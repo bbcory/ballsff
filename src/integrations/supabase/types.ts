@@ -32,6 +32,30 @@ export type Database = {
         }
         Relationships: []
       }
+      check_ins: {
+        Row: {
+          created_at: string
+          display_name: string
+          espn_team_id: number | null
+          id: string
+          team_name: string
+        }
+        Insert: {
+          created_at?: string
+          display_name?: string
+          espn_team_id?: number | null
+          id?: string
+          team_name?: string
+        }
+        Update: {
+          created_at?: string
+          display_name?: string
+          espn_team_id?: number | null
+          id?: string
+          team_name?: string
+        }
+        Relationships: []
+      }
       draft_picks: {
         Row: {
           created_at: string
