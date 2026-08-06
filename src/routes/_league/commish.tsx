@@ -136,7 +136,7 @@ function CommishConsole() {
       />
 
       <Tabs defaultValue="dues">
-        <TabsList className="mb-5 flex w-full flex-wrap justify-start gap-1 bg-surface-2 p-1">
+        <TabsList className="mb-5 flex h-auto w-full flex-wrap justify-start gap-1 bg-surface-2 p-1">
           <TabsTrigger value="dues" className="gap-1.5">
             <Wallet className="h-3.5 w-3.5" /> Dues
           </TabsTrigger>
