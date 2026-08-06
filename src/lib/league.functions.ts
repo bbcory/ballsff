@@ -18,6 +18,7 @@ import type {
   PlayerRanking,
   NewsPost,
   RuleSection,
+  WeeklyRecap,
   DuesStatus,
   Role,
 } from "./league-types";
@@ -48,6 +49,12 @@ export const getLeagueData = createServerFn({ method: "GET" }).handler(async () 
       supabase.from("rules_sections").select("*").order("sort_order"),
     ]);
 
+  const recaps = await supabase
+    .from("weekly_recaps")
+    .select("*")
+    .order("season", { ascending: false })
+    .order("week", { ascending: false });
+
   return {
     role: role as Role,
     teams: (teams.data ?? []) as unknown as Team[],
@@ -61,6 +68,7 @@ export const getLeagueData = createServerFn({ method: "GET" }).handler(async () 
     announcements: (announcements.data ?? []) as unknown as Announcement[],
     news: (news.data ?? []) as unknown as NewsPost[],
     rules: (rules.data ?? []) as unknown as RuleSection[],
+    recaps: (recaps.data ?? []) as unknown as WeeklyRecap[],
   };
 });
 
@@ -350,6 +358,57 @@ export const deleteTrade = createServerFn({ method: "POST" })
     await requireCommissioner();
     const supabase = await db();
     await supabase.from("trades").delete().eq("id", data.id);
+    return { ok: true };
+  });
+
+/* ---------------- Weekly recap ---------------- */
+
+export const saveWeeklyRecap = createServerFn({ method: "POST" })
+  .inputValidator(
+    (data: {
+      id?: string;
+      season: number;
+      week: number;
+      headline: string;
+      body: string;
+      matchup_home: string;
+      matchup_away: string;
+      matchup_note: string;
+      awards: { label: string; winner: string; detail: string }[];
+    }) => data,
+  )
+  .handler(async ({ data }) => {
+    await requireCommissioner();
+    const supabase = await db();
+    const row = {
+      season: data.season,
+      week: data.week,
+      headline: data.headline.trim().slice(0, 160),
+      body: data.body.trim().slice(0, 6000),
+      matchup_home: data.matchup_home.trim().slice(0, 120),
+      matchup_away: data.matchup_away.trim().slice(0, 120),
+      matchup_note: data.matchup_note.trim().slice(0, 1000),
+      awards: data.awards
+        .filter((a) => a.label.trim() || a.winner.trim())
+        .map((a) => ({
+          label: a.label.trim().slice(0, 60),
+          winner: a.winner.trim().slice(0, 80),
+          detail: a.detail.trim().slice(0, 160),
+        })),
+    };
+    const { error } = data.id
+      ? await supabase.from("weekly_recaps").update(row).eq("id", data.id)
+      : await supabase.from("weekly_recaps").insert(row);
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });
+
+export const deleteWeeklyRecap = createServerFn({ method: "POST" })
+  .inputValidator((data: { id: string }) => data)
+  .handler(async ({ data }) => {
+    await requireCommissioner();
+    const supabase = await db();
+    await supabase.from("weekly_recaps").delete().eq("id", data.id);
     return { ok: true };
   });
 
