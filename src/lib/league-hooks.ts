@@ -3,6 +3,7 @@ import { useCallback } from "react";
 import { toast } from "sonner";
 
 import { leagueQuery, playerRankingsQuery } from "./league-queries";
+import { useMyTeam } from "./my-team";
 
 export function useLeague() {
   return useSuspenseQuery(leagueQuery).data;
@@ -11,6 +12,16 @@ export function useLeague() {
 export function usePlayerRankings() {
   return useSuspenseQuery(playerRankingsQuery).data;
 }
+
+/** The league team (database row) matching the ESPN team this device claimed. */
+export function useMyLeagueTeam() {
+  const { teamId: espnTeamId } = useMyTeam();
+  const data = useLeague();
+  const team =
+    espnTeamId == null ? null : (data.teams.find((t) => t.espn_team_id === espnTeamId) ?? null);
+  return { espnTeamId, team, teamId: team?.id ?? null };
+}
+
 
 export function useLeagueActions() {
   const queryClient = useQueryClient();
