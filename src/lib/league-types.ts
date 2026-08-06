@@ -142,3 +142,11 @@ export function ordinal(n: number) {
   const suffix = s[(v - 20) % 10] ?? s[v] ?? "th";
   return `${n}${suffix}`;
 }
+
+export interface CheckIn {
+  id: string;
+  display_name: string;
+  espn_team_id: number | null;
+  team_name: string;
+  created_at: string;
+}

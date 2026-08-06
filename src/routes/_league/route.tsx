@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 
 import { leagueQuery } from "@/lib/league-queries";
+import { CheckInGate } from "@/components/league/check-in-gate";
 
 export const Route = createFileRoute("/_league")({
   loader: ({ context }) => context.queryClient.ensureQueryData(leagueQuery),
@@ -68,6 +69,8 @@ function LeagueLayout() {
       <main className="mx-auto max-w-6xl px-4 pb-24 pt-6">
         <Outlet />
       </main>
+
+      <CheckInGate />
     </div>
   );
 }
