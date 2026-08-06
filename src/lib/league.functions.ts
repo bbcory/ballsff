@@ -19,6 +19,7 @@ import type {
   NewsPost,
   RuleSection,
   WeeklyRecap,
+  CheckIn,
   DuesStatus,
   Role,
 } from "./league-types";
@@ -526,5 +527,41 @@ export const clearPlayerRankings = createServerFn({ method: "POST" }).handler(as
   await requireCommissioner();
   const supabase = await db();
   await supabase.from("player_rankings").delete().neq("rank", -1);
+  return { ok: true };
+});
+
+/* ---------------- Check-ins ---------------- */
+
+export const recordCheckIn = createServerFn({ method: "POST" })
+  .inputValidator((data: { name: string; espnTeamId: number | null; teamName: string }) => data)
+  .handler(async ({ data }) => {
+    const supabase = await db();
+    const name = (data.name ?? "").trim().slice(0, 60);
+    const teamName = (data.teamName ?? "").trim().slice(0, 80);
+    if (!name && !teamName) throw new Error("Tell us who you are first.");
+    const { error } = await supabase.from("check_ins").insert({
+      display_name: name,
+      espn_team_id: data.espnTeamId ?? null,
+      team_name: teamName,
+    });
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });
+
+export const listCheckIns = createServerFn({ method: "GET" }).handler(async () => {
+  await requireCommissioner();
+  const supabase = await db();
+  const { data } = await supabase
+    .from("check_ins")
+    .select("*")
+    .order("created_at", { ascending: false })
+    .limit(200);
+  return (data ?? []) as unknown as CheckIn[];
+});
+
+export const clearCheckIns = createServerFn({ method: "POST" }).handler(async () => {
+  await requireCommissioner();
+  const supabase = await db();
+  await supabase.from("check_ins").delete().neq("display_name", "\u0000");
   return { ok: true };
 });
