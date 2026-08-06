@@ -138,17 +138,19 @@ function DraftOrderPage() {
                   const overall = (round - 1) * order.length + i + 1;
                   const owner = ownerFor(team.id, round);
                   const traded = owner && owner.id !== team.id;
+                  const mine = myTeamId !== null && (owner?.id ?? team.id) === myTeamId;
                   return (
                     <div
                       key={team.id}
-                      className="flex items-center gap-3 rounded-xl border border-border bg-surface-2 px-3 py-2"
+                      className={`flex items-center gap-3 rounded-xl border border-border bg-surface-2 px-3 py-2 ${mine ? MINE_ROW : ""}`}
                     >
                       <span className="num w-12 shrink-0 text-xs font-semibold text-muted-foreground">
                         {round}.{String(i + 1).padStart(2, "0")}
                       </span>
                       <div className="min-w-0 flex-1">
-                        <p className="truncate text-sm font-semibold">
-                          {traded ? owner!.name : team.name}
+                        <p className="flex items-center gap-2 truncate text-sm font-semibold">
+                          <span className="truncate">{traded ? owner!.name : team.name}</span>
+                          {mine && <YouTag />}
                         </p>
                         <p className="truncate text-[11px] text-muted-foreground">
                           {traded ? `via ${team.abbrev}` : team.owner_name || team.abbrev}
