@@ -224,6 +224,82 @@ function Dashboard() {
   );
 }
 
+/* ---------------- Player rankings by position ---------------- */
+
+const POSITIONS = ["QB", "RB", "WR", "TE"] as const;
+
+function PositionRankingsPanel() {
+  const { data: players = [], isLoading } = useQuery(playerRankingsQuery);
+
+  const byPosition = POSITIONS.map((pos) => ({
+    pos,
+    players: players
+      .filter((p) => (p.position ?? "").toUpperCase().startsWith(pos))
+      .sort((a, b) => a.rank - b.rank)
+      .slice(0, 5),
+  }));
+
+  const hasAny = byPosition.some((g) => g.players.length > 0);
+
+  return (
+    <section className="panel mb-6 p-5">
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2">
+          <Star className="h-4 w-4 text-primary" />
+          <h2 className="text-lg font-bold uppercase tracking-tight">Player Rankings</h2>
+        </div>
+        <Link
+          to="/players"
+          className="flex items-center gap-1 text-[11px] font-semibold uppercase tracking-widest text-primary hover:underline"
+        >
+          Full board <ArrowRight className="h-3.5 w-3.5" />
+        </Link>
+      </div>
+
+      {isLoading && <p className="text-sm text-muted-foreground">Loading rankings…</p>}
+
+      {!isLoading && !hasAny && (
+        <p className="text-sm text-muted-foreground">
+          No player rankings imported yet — the commissioner can paste a board under Commish → Player
+          Rankings.
+        </p>
+      )}
+
+      {hasAny && (
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          {byPosition.map((group) => (
+            <div key={group.pos} className="rounded-lg border border-border bg-surface-2 p-3">
+              <p className="mb-2 text-[11px] font-bold uppercase tracking-[0.2em] text-primary">
+                Top {group.pos}
+              </p>
+              {group.players.length === 0 ? (
+                <p className="text-xs text-muted-foreground">No {group.pos}s ranked.</p>
+              ) : (
+                <ol className="space-y-1.5">
+                  {group.players.map((p, i) => (
+                    <li key={p.id} className="flex items-baseline gap-2 text-sm">
+                      <span className="num w-4 shrink-0 text-xs font-semibold text-muted-foreground">
+                        {i + 1}
+                      </span>
+                      <span className="min-w-0 flex-1 truncate font-medium">{p.name}</span>
+                      {p.nfl_team && (
+                        <span className="shrink-0 text-[10px] uppercase tracking-widest text-muted-foreground">
+                          {p.nfl_team}
+                        </span>
+                      )}
+                    </li>
+                  ))}
+                </ol>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
+    </section>
+  );
+}
+
+
 /* ---------------- My team ---------------- */
 
 const OUT_ORDER: Record<string, number> = {
