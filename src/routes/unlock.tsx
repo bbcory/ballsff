@@ -36,8 +36,8 @@ function UnlockPage() {
     try {
       const result = await unlock({ data: { password } });
       if (result.ok) {
+        await router.invalidate();
         await router.navigate({ to: "/" });
-        router.invalidate();
       } else {
         setError(true);
       }
