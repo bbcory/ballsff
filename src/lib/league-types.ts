@@ -1,12 +1,37 @@
 export type Role = "member" | "commissioner";
 
+export type DuesStatus = "paid" | "unpaid" | "commish";
+
+export const DUES_LABELS: Record<DuesStatus, string> = {
+  paid: "Paid",
+  unpaid: "Unpaid",
+  commish: "Commish covered",
+};
+
 export interface Team {
   id: string;
   name: string;
   abbrev: string;
   owner_name: string;
   sort_order: number;
+  dues_status: DuesStatus;
 }
+
+export interface NewsPost {
+  id: string;
+  title: string;
+  body: string;
+  pinned: boolean;
+  created_at: string;
+}
+
+export interface RuleSection {
+  id: string;
+  title: string;
+  body: string;
+  sort_order: number;
+}
+
 
 export interface RosterPlayer {
   id: string;
