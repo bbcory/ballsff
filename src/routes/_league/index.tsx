@@ -1,8 +1,9 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
-import { ArrowRight, Layers, Megaphone, Plus, TrendingUp, Trash2, Users } from "lucide-react";
+import { ArrowRight, Layers, Newspaper, Megaphone, Plus, TrendingUp, Trash2, Users } from "lucide-react";
 
+import { useCommish } from "@/lib/commish";
 import { useLeague, useLeagueActions } from "@/lib/league-hooks";
 import { addAnnouncement, deleteAnnouncement } from "@/lib/league.functions";
 import { PageHeader } from "@/components/league/page-header";
@@ -32,7 +33,7 @@ function Dashboard() {
   const remove = useServerFn(deleteAnnouncement);
   const [note, setNote] = useState("");
 
-  const isCommish = data.role === "commissioner";
+  const isCommish = useCommish();
   const teamById = new Map(data.teams.map((t) => [t.id, t]));
   const latestWeek = data.weeks[0];
   const previousWeek = data.weeks[1];
@@ -111,7 +112,31 @@ function Dashboard() {
         </section>
 
         <div className="space-y-6">
+          {data.news.length > 0 && (
+            <section className="panel p-5">
+              <div className="mb-3 flex items-center gap-2">
+                <Newspaper className="h-4 w-4 text-primary" />
+                <h2 className="text-lg font-bold uppercase tracking-tight">League News</h2>
+              </div>
+              <ul className="space-y-3">
+                {data.news.slice(0, 4).map((n) => (
+                  <li key={n.id} className="rounded-lg border border-border bg-surface-2 p-3">
+                    <p className="text-sm font-semibold">
+                      {n.pinned && <span className="mr-2 text-[10px] uppercase tracking-widest text-primary">Pinned</span>}
+                      {n.title}
+                    </p>
+                    {n.body && <p className="mt-1 whitespace-pre-wrap text-sm text-muted-foreground">{n.body}</p>}
+                    <span className="mt-2 block text-[11px] uppercase tracking-widest text-muted-foreground">
+                      {new Date(n.created_at).toLocaleDateString()}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+
           <section className="panel p-5">
+
             <div className="mb-3 flex items-center gap-2">
               <Megaphone className="h-4 w-4 text-primary" />
               <h2 className="text-lg font-bold uppercase tracking-tight">Announcements</h2>

@@ -3,6 +3,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
 import { Search, Upload } from "lucide-react";
 
+import { useCommish } from "@/lib/commish";
 import { useLeague, useLeagueActions, usePlayerRankings } from "@/lib/league-hooks";
 import { playerRankingsQuery } from "@/lib/league-queries";
 import { clearPlayerRankings, importPlayerRankings } from "@/lib/league.functions";
@@ -34,7 +35,7 @@ function PlayersPage() {
   const importRankings = useServerFn(importPlayerRankings);
   const clearRankings = useServerFn(clearPlayerRankings);
 
-  const isCommish = league.role === "commissioner";
+  const isCommish = useCommish();
   const [query, setQuery] = useState("");
   const [position, setPosition] = useState("ALL");
   const [open, setOpen] = useState(false);

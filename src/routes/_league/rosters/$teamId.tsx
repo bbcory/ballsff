@@ -3,6 +3,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
 import { ArrowLeft, Pencil, Plus, Trash2 } from "lucide-react";
 
+import { useCommish } from "@/lib/commish";
 import { useLeague, useLeagueActions } from "@/lib/league-hooks";
 import { deletePlayer, savePlayer, saveTeam } from "@/lib/league.functions";
 import { PageHeader } from "@/components/league/page-header";
@@ -48,7 +49,7 @@ function TeamPage() {
   const team = data.teams.find((t) => t.id === teamId);
   if (!team) throw notFound();
 
-  const isCommish = data.role === "commissioner";
+  const isCommish = useCommish();
   const roster = data.players
     .filter((p) => p.team_id === teamId)
     .sort((a, b) => a.position.localeCompare(b.position) || a.name.localeCompare(b.name));

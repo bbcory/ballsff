@@ -3,6 +3,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { useMemo, useState } from "react";
 import { ChevronDown, ChevronUp, Pencil, Plus, Trash2 } from "lucide-react";
 
+import { useCommish } from "@/lib/commish";
 import { useLeague, useLeagueActions } from "@/lib/league-hooks";
 import { deleteRankingWeek, saveRankingWeek } from "@/lib/league.functions";
 import { PageHeader } from "@/components/league/page-header";
@@ -33,7 +34,7 @@ function RankingsPage() {
   const saveWeek = useServerFn(saveRankingWeek);
   const removeWeek = useServerFn(deleteRankingWeek);
 
-  const isCommish = data.role === "commissioner";
+  const isCommish = useCommish();
   const teamById = new Map(data.teams.map((t) => [t.id, t]));
   const [selectedId, setSelectedId] = useState<string | undefined>(data.weeks[0]?.id);
   const selected = data.weeks.find((w) => w.id === selectedId) ?? data.weeks[0];

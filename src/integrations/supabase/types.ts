@@ -104,6 +104,30 @@ export type Database = {
         }
         Relationships: []
       }
+      news_posts: {
+        Row: {
+          body: string
+          created_at: string
+          id: string
+          pinned: boolean
+          title: string
+        }
+        Insert: {
+          body?: string
+          created_at?: string
+          id?: string
+          pinned?: boolean
+          title: string
+        }
+        Update: {
+          body?: string
+          created_at?: string
+          id?: string
+          pinned?: boolean
+          title?: string
+        }
+        Relationships: []
+      }
       player_rankings: {
         Row: {
           created_at: string
@@ -241,10 +265,35 @@ export type Database = {
           },
         ]
       }
+      rules_sections: {
+        Row: {
+          body: string
+          created_at: string
+          id: string
+          sort_order: number
+          title: string
+        }
+        Insert: {
+          body?: string
+          created_at?: string
+          id?: string
+          sort_order?: number
+          title: string
+        }
+        Update: {
+          body?: string
+          created_at?: string
+          id?: string
+          sort_order?: number
+          title?: string
+        }
+        Relationships: []
+      }
       teams: {
         Row: {
           abbrev: string
           created_at: string
+          dues_status: string
           id: string
           name: string
           owner_name: string
@@ -253,6 +302,7 @@ export type Database = {
         Insert: {
           abbrev: string
           created_at?: string
+          dues_status?: string
           id?: string
           name: string
           owner_name?: string
@@ -261,6 +311,7 @@ export type Database = {
         Update: {
           abbrev?: string
           created_at?: string
+          dues_status?: string
           id?: string
           name?: string
           owner_name?: string
