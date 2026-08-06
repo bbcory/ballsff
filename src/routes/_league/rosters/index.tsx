@@ -2,7 +2,8 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { Search, Users } from "lucide-react";
 
-import { useLeague } from "@/lib/league-hooks";
+import { useLeague, useMyLeagueTeam } from "@/lib/league-hooks";
+import { MINE_ROW, YouTag } from "@/components/league/you-tag";
 import { DuesBadge } from "@/components/league/dues-badge";
 import { PageHeader } from "@/components/league/page-header";
 import { Input } from "@/components/ui/input";
