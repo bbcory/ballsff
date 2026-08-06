@@ -1,0 +1,153 @@
+export const ESPN_LEAGUE_ID = "1275383238";
+export const ESPN_SEASON = 2026;
+
+const BASE = "https://lm-api-reads.fantasy.espn.com/apis/v3/games/ffl/seasons";
+
+export interface EspnTeam {
+  id: number;
+  name: string;
+  abbrev: string;
+  logo: string | null;
+  owner: string;
+  wins: number;
+  losses: number;
+  ties: number;
+  pointsFor: number;
+  pointsAgainst: number;
+  streak: string;
+  roster: { name: string; position: string; slot: string; injury: string }[];
+}
+
+export interface EspnMatchup {
+  week: number;
+  homeTeamId: number;
+  awayTeamId: number | null;
+  homeScore: number;
+  awayScore: number;
+  winner: string;
+}
+
+export interface EspnLeague {
+  leagueId: string;
+  season: number;
+  name: string;
+  size: number;
+  currentWeek: number;
+  drafted: boolean;
+  teams: EspnTeam[];
+  matchups: EspnMatchup[];
+  error: string | null;
+}
+
+const POSITIONS: Record<number, string> = {
+  1: "QB",
+  2: "RB",
+  3: "WR",
+  4: "TE",
+  5: "K",
+  9: "DT",
+  10: "LB",
+  16: "D/ST",
+};
+
+const SLOTS: Record<number, string> = {
+  0: "QB",
+  2: "RB",
+  4: "WR",
+  6: "TE",
+  16: "D/ST",
+  17: "K",
+  20: "BE",
+  21: "IR",
+  23: "FLEX",
+};
+
+function num(v: unknown): number {
+  return typeof v === "number" && Number.isFinite(v) ? v : 0;
+}
+
+export async function fetchEspnLeague(): Promise<EspnLeague> {
+  const empty: EspnLeague = {
+    leagueId: ESPN_LEAGUE_ID,
+    season: ESPN_SEASON,
+    name: "",
+    size: 0,
+    currentWeek: 1,
+    drafted: false,
+    teams: [],
+    matchups: [],
+    error: null,
+  };
+
+  try {
+    const url = `${BASE}/${ESPN_SEASON}/segments/0/leagues/${ESPN_LEAGUE_ID}?view=mTeam&view=mSettings&view=mRoster&view=mMatchupScore`;
+    const res = await fetch(url, {
+      headers: { "User-Agent": "Mozilla/5.0", accept: "application/json" },
+    });
+    if (!res.ok) {
+      return { ...empty, error: `ESPN returned ${res.status}. The league may be private or the season not started.` };
+    }
+    const data = (await res.json()) as Record<string, any>;
+
+    const members = new Map<string, string>();
+    for (const m of (data["members"] ?? []) as any[]) {
+      const name = [m.firstName, m.lastName].filter(Boolean).join(" ").trim() || m.displayName || "";
+      members.set(String(m.id), name);
+    }
+
+    const teams: EspnTeam[] = ((data["teams"] ?? []) as any[]).map((t) => {
+      const overall = t.record?.overall ?? {};
+      const streakLen = num(overall.streakLength);
+      const streakType = overall.streakType === "WIN" ? "W" : overall.streakType === "LOSS" ? "L" : "";
+      const entries = (t.roster?.entries ?? []) as any[];
+      return {
+        id: num(t.id),
+        name: String(t.name ?? `Team ${t.id}`),
+        abbrev: String(t.abbrev ?? ""),
+        logo: typeof t.logo === "string" ? t.logo : null,
+        owner: members.get(String(t.primaryOwner)) ?? "",
+        wins: num(overall.wins),
+        losses: num(overall.losses),
+        ties: num(overall.ties),
+        pointsFor: num(overall.pointsFor),
+        pointsAgainst: num(overall.pointsAgainst),
+        streak: streakType && streakLen ? `${streakType}${streakLen}` : "—",
+        roster: entries.map((e) => {
+          const p = e.playerPoolEntry?.player ?? {};
+          return {
+            name: String(p.fullName ?? "Unknown"),
+            position: POSITIONS[num(p.defaultPositionId)] ?? "",
+            slot: SLOTS[num(e.lineupSlotId)] ?? "",
+            injury: p.injuryStatus && p.injuryStatus !== "ACTIVE" ? String(p.injuryStatus) : "",
+          };
+        }),
+      };
+    });
+
+    const matchups: EspnMatchup[] = ((data["schedule"] ?? []) as any[])
+      .filter((m) => m.home)
+      .map((m) => ({
+        week: num(m.matchupPeriodId),
+        homeTeamId: num(m.home?.teamId),
+        awayTeamId: m.away ? num(m.away.teamId) : null,
+        homeScore: num(m.home?.totalPoints),
+        awayScore: num(m.away?.totalPoints),
+        winner: String(m.winner ?? "UNDECIDED"),
+      }));
+
+    return {
+      ...empty,
+      name: String(data["settings"]?.name ?? "ESPN League"),
+      size: num(data["settings"]?.size) || teams.length,
+      currentWeek: num(data["status"]?.currentMatchupPeriod) || 1,
+      drafted: Boolean(data["draftDetail"]?.drafted),
+      teams,
+      matchups,
+    };
+  } catch (error) {
+    return {
+      ...empty,
+      error: error instanceof Error ? error.message : "Could not reach ESPN.",
+    };
+  }
+}
