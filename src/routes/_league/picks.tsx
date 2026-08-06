@@ -172,7 +172,7 @@ function PicksPage() {
                   className={`border-b border-border last:border-0 ${dimmed ? "opacity-40" : ""} ${mine ? "bg-primary/[0.06]" : ""}`}
                 >
                   <td
-                    className={`sticky left-0 z-10 px-4 py-2.5 ${mine ? "border-l-2 border-l-primary bg-primary/[0.06]" : "bg-card"}`}
+                    className={`sticky left-0 z-10 px-4 py-2.5 ${mine ? MINE_ROW : "bg-card"}`}
                   >
                     <p className="flex items-center gap-2 truncate font-semibold">
                       <span className="truncate">{team.name}</span>
