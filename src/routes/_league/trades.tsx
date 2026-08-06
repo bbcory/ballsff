@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Check, Plus, Trash2, X } from "lucide-react";
 
 import { useCommish } from "@/lib/commish";
-import { useLeague, useLeagueActions } from "@/lib/league-hooks";
+import { useLeague, useLeagueActions, useMyLeagueTeam } from "@/lib/league-hooks";
 import { deleteTrade, proposeTrade, resolveTrade } from "@/lib/league.functions";
 import { PageHeader } from "@/components/league/page-header";
 import { StatusBadge } from "./index";
