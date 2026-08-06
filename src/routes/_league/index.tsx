@@ -33,6 +33,7 @@ export const Route = createFileRoute("/_league/")({
 function Dashboard() {
   const data = useLeague();
   const isCommish = useCommish();
+  const { teamId: myTeamId } = useMyLeagueTeam();
 
   const teamById = new Map(data.teams.map((t) => [t.id, t]));
   const latestWeek = data.weeks[0];
