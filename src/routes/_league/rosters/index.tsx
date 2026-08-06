@@ -56,16 +56,20 @@ function RostersPage() {
         {teams.map((team) => {
           const roster = data.players.filter((p) => p.team_id === team.id);
           const picks = data.picks.filter((p) => p.current_team_id === team.id);
+          const mine = myTeamId !== null && team.id === myTeamId;
           return (
             <Link
               key={team.id}
               to="/rosters/$teamId"
               params={{ teamId: team.id }}
-              className="panel group p-4 transition-colors hover:border-primary/60"
+              className={`panel group p-4 transition-colors hover:border-primary/60 ${mine ? MINE_ROW : ""}`}
             >
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
-                  <p className="truncate font-bold">{team.name}</p>
+                  <p className="flex items-center gap-2 truncate font-bold">
+                    <span className="truncate">{team.name}</span>
+                    {mine && <YouTag />}
+                  </p>
                   <p className="truncate text-xs text-muted-foreground">
                     {team.owner_name || "Owner not set"}
                   </p>
