@@ -13,7 +13,9 @@ function sessionConfig() {
     cookie: {
       httpOnly: true,
       secure: true,
-      sameSite: "lax" as const,
+      // The app is viewed inside an iframe (Lovable preview), where a
+      // SameSite=Lax cookie is dropped — the gate would never stay unlocked.
+      sameSite: "none" as const,
       path: "/",
     },
   };
