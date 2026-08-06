@@ -150,7 +150,15 @@ function TradesPage() {
       {open && (
         <section className="panel mb-6 p-5">
           <div className="mb-4 grid gap-3 sm:grid-cols-2">
-            <TeamPicker label="Team A" value={teamA} onChange={setTeamA} teams={data.teams} />
+            <TeamPicker
+              label="Team A"
+              value={teamA}
+              onChange={(v) => {
+                setTouchedTeamA(true);
+                setTeamA(v);
+              }}
+              teams={data.teams}
+            />
             <TeamPicker label="Team B" value={teamB} onChange={setTeamB} teams={data.teams} />
           </div>
 
