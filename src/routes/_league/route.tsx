@@ -1,6 +1,4 @@
-import { createFileRoute, Link, Outlet, redirect, useRouter } from "@tanstack/react-router";
-import { useServerFn } from "@tanstack/react-start";
-import { useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
+import { createFileRoute, Link, Outlet } from "@tanstack/react-router";
 import {
   LayoutDashboard,
   Users,
@@ -9,21 +7,12 @@ import {
   ArrowLeftRight,
   BookOpen,
   ListOrdered,
-  LogOut,
   Shield,
 } from "lucide-react";
 
-import { getAccess, lockLeague } from "@/lib/league.functions";
 import { leagueQuery } from "@/lib/league-queries";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 
 export const Route = createFileRoute("/_league")({
-  beforeLoad: async () => {
-    const { role } = await getAccess();
-    if (!role) throw redirect({ to: "/unlock" });
-    return { role };
-  },
   loader: ({ context }) => context.queryClient.ensureQueryData(leagueQuery),
   component: LeagueLayout,
 });
@@ -39,18 +28,6 @@ const NAV = [
 ] as const;
 
 function LeagueLayout() {
-  const { data } = useSuspenseQuery(leagueQuery);
-  const router = useRouter();
-  const queryClient = useQueryClient();
-  const lock = useServerFn(lockLeague);
-
-  async function onLock() {
-    await lock();
-    queryClient.clear();
-    await router.navigate({ to: "/unlock", replace: true });
-    router.invalidate();
-  }
-
   return (
     <div className="min-h-screen bg-background">
       <header className="sticky top-0 z-40 border-b border-border bg-background/85 backdrop-blur-xl">
@@ -61,17 +38,6 @@ function LeagueLayout() {
             </span>
             <span className="text-base font-extrabold uppercase tracking-tight">League HQ</span>
           </Link>
-          <div className="flex items-center gap-2">
-            <Badge
-              variant="outline"
-              className="border-border bg-surface-2 text-[10px] font-semibold uppercase tracking-widest text-muted-foreground"
-            >
-              {data.role === "commissioner" ? "Commissioner" : "Member"}
-            </Badge>
-            <Button size="icon" variant="ghost" onClick={onLock} aria-label="Lock league">
-              <LogOut className="h-4 w-4" />
-            </Button>
-          </div>
         </div>
         <nav className="mx-auto max-w-6xl overflow-x-auto px-4 pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           <ul className="flex items-center gap-1">
