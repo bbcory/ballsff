@@ -37,6 +37,7 @@ function RankingsPage() {
 
   const isCommish = useCommish();
   const teamById = new Map(data.teams.map((t) => [t.id, t]));
+  const { teamId: myTeamId } = useMyLeagueTeam();
   const [selectedId, setSelectedId] = useState<string | undefined>(data.weeks[0]?.id);
   const selected = data.weeks.find((w) => w.id === selectedId) ?? data.weeks[0];
   const selectedIndex = selected ? data.weeks.findIndex((w) => w.id === selected.id) : -1;
