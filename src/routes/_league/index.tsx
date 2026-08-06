@@ -1,7 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
-import { ArrowRight, Layers, Megaphone, Plus, TrendingUp, Trash2, Users } from "lucide-react";
+import { ArrowRight, Layers, Newspaper, Megaphone, Plus, TrendingUp, Trash2, Users } from "lucide-react";
 
 import { useCommish } from "@/lib/commish";
 import { useLeague, useLeagueActions } from "@/lib/league-hooks";
