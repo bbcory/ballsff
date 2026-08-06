@@ -436,6 +436,45 @@ export type Database = {
           },
         ]
       }
+      weekly_recaps: {
+        Row: {
+          awards: Json
+          body: string
+          created_at: string
+          headline: string
+          id: string
+          matchup_away: string
+          matchup_home: string
+          matchup_note: string
+          season: number
+          week: number
+        }
+        Insert: {
+          awards?: Json
+          body?: string
+          created_at?: string
+          headline?: string
+          id?: string
+          matchup_away?: string
+          matchup_home?: string
+          matchup_note?: string
+          season: number
+          week: number
+        }
+        Update: {
+          awards?: Json
+          body?: string
+          created_at?: string
+          headline?: string
+          id?: string
+          matchup_away?: string
+          matchup_home?: string
+          matchup_note?: string
+          season?: number
+          week?: number
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
