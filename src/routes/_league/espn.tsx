@@ -4,6 +4,8 @@ import { useState } from "react";
 import { RefreshCw } from "lucide-react";
 
 import { espnLeagueQuery } from "@/lib/espn-queries";
+import { useMyTeam } from "@/lib/my-team";
+import { MINE_ROW, YouTag } from "@/components/league/you-tag";
 import { PageHeader } from "@/components/league/page-header";
 import { Button } from "@/components/ui/button";
 
@@ -33,6 +35,7 @@ function EspnPage() {
   const { data, refetch, isFetching } = useSuspenseQuery(espnLeagueQuery);
   const [week, setWeek] = useState(data.currentWeek);
   const [openTeam, setOpenTeam] = useState<number | null>(null);
+  const { teamId: myEspnId } = useMyTeam();
 
   const teamById = new Map(data.teams.map((t) => [t.id, t]));
   const weeks = Array.from(new Set(data.matchups.map((m) => m.week))).sort((a, b) => a - b);
@@ -78,7 +81,10 @@ function EspnPage() {
             </thead>
             <tbody>
               {standings.map((t, i) => (
-                <tr key={t.id} className="border-t border-border/70">
+                <tr
+                  key={t.id}
+                  className={`border-t border-border/70 ${t.id === myEspnId ? MINE_ROW : ""}`}
+                >
                   <td className="num px-4 py-2.5 text-muted-foreground">{i + 1}</td>
                   <td className="px-2 py-2.5">
                     <button
@@ -86,7 +92,10 @@ function EspnPage() {
                       onClick={() => setOpenTeam(openTeam === t.id ? null : t.id)}
                       className="text-left"
                     >
-                      <span className="font-semibold">{t.name}</span>
+                      <span className="inline-flex items-center gap-2 font-semibold">
+                        {t.name}
+                        {t.id === myEspnId && <YouTag />}
+                      </span>
                       <span className="block text-xs text-muted-foreground">
                         {t.owner || t.abbrev}
                       </span>
