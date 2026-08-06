@@ -15,13 +15,13 @@ import {
 export const Route = createFileRoute("/_league/draft-order")({
   head: () => ({
     meta: [
-      { title: "Draft Order — League HQ" },
+      { title: "Draft Order — Balls League" },
       {
         name: "description",
         content:
           "Full 16-round snake draft order for the league, round by round, with current pick owners.",
       },
-      { property: "og:title", content: "Draft Order — League HQ" },
+      { property: "og:title", content: "Draft Order — Balls League" },
       { property: "og:description", content: "Every slot of the 16-round snake draft, in order." },
     ],
   }),

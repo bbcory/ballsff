@@ -14,12 +14,12 @@ import { Input } from "@/components/ui/input";
 export const Route = createFileRoute("/_league/rankings")({
   head: () => ({
     meta: [
-      { title: "Power Rankings — League HQ" },
+      { title: "Power Rankings — Balls League" },
       {
         name: "description",
         content: "Weekly commissioner power rankings with week-over-week movement and notes for every team.",
       },
-      { property: "og:title", content: "Power Rankings — League HQ" },
+      { property: "og:title", content: "Power Rankings — Balls League" },
       { property: "og:description", content: "Weekly rankings, movement and commissioner notes." },
     ],
   }),

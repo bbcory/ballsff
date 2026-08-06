@@ -11,12 +11,12 @@ export const Route = createFileRoute("/_league/espn")({
   loader: ({ context }) => context.queryClient.ensureQueryData(espnLeagueQuery),
   head: () => ({
     meta: [
-      { title: "ESPN Standings & Matchups — League HQ" },
+      { title: "ESPN Standings & Matchups — Balls League" },
       {
         name: "description",
         content: "Live ESPN standings, records and weekly matchups pulled straight from our fantasy league.",
       },
-      { property: "og:title", content: "ESPN Standings & Matchups — League HQ" },
+      { property: "og:title", content: "ESPN Standings & Matchups — Balls League" },
       { property: "og:description", content: "Live records, points and matchups synced from ESPN." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },

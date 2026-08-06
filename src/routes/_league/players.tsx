@@ -15,12 +15,12 @@ import { Textarea } from "@/components/ui/textarea";
 export const Route = createFileRoute("/_league/players")({
   head: () => ({
     meta: [
-      { title: "Player Rankings — League HQ" },
+      { title: "Player Rankings — Balls League" },
       {
         name: "description",
         content: "Manually maintained player rankings from outside sources, searchable by name, position and team.",
       },
-      { property: "og:title", content: "Player Rankings — League HQ" },
+      { property: "og:title", content: "Player Rankings — Balls League" },
       { property: "og:description", content: "Searchable player rankings maintained by the commissioner." },
     ],
   }),

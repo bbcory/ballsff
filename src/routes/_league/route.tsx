@@ -43,7 +43,7 @@ function LeagueLayout() {
             <span className="flex h-9 w-9 items-center justify-center rounded-xl border border-border bg-surface-2">
               <Shield className="h-4.5 w-4.5 text-primary" />
             </span>
-            <span className="text-base font-extrabold uppercase tracking-tight">League HQ</span>
+            <span className="text-base font-extrabold uppercase tracking-tight">Balls League</span>
           </Link>
         </div>
         <nav className="mx-auto max-w-6xl overflow-x-auto px-4 pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">

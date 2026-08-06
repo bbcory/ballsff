@@ -48,12 +48,12 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 export const Route = createFileRoute("/_league/commish")({
   head: () => ({
     meta: [
-      { title: "Commissioner Tools — League HQ" },
+      { title: "Commissioner Tools — Balls League" },
       {
         name: "description",
         content: "Commissioner-only controls: dues tracking, trade review, power rankings, news and the rulebook.",
       },
-      { property: "og:title", content: "Commissioner Tools — League HQ" },
+      { property: "og:title", content: "Commissioner Tools — Balls League" },
       { property: "og:description", content: "Run the league from one place." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
