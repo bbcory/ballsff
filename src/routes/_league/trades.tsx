@@ -44,6 +44,7 @@ function TradesPage() {
   const remove = useServerFn(deleteTrade);
 
   const isCommish = useCommish();
+  const { teamId: myTeamId } = useMyLeagueTeam();
   const teamById = new Map(data.teams.map((t) => [t.id, t]));
 
   const [open, setOpen] = useState(false);
@@ -52,6 +53,20 @@ function TradesPage() {
   const [proposedBy, setProposedBy] = useState("");
   const [note, setNote] = useState("");
   const [selected, setSelected] = useState<Selection>({});
+  const [touchedTeamA, setTouchedTeamA] = useState(false);
+
+  // Default the proposing side to the team this device claimed.
+  useEffect(() => {
+    if (touchedTeamA || !myTeamId) return;
+    setTeamA(myTeamId);
+    setTeamB((prev) => (prev === myTeamId ? (data.teams.find((t) => t.id !== myTeamId)?.id ?? prev) : prev));
+  }, [myTeamId, touchedTeamA, data.teams]);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const saved = window.localStorage.getItem("league-my-name");
+    if (saved) setProposedBy((prev) => prev || saved);
+  }, []);
 
   const pending = data.trades.filter((t) => t.status === "pending");
   const settled = data.trades.filter((t) => t.status !== "pending");
