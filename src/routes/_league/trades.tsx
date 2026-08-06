@@ -3,6 +3,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
 import { Check, Plus, Trash2, X } from "lucide-react";
 
+import { useCommish } from "@/lib/commish";
 import { useLeague, useLeagueActions } from "@/lib/league-hooks";
 import { deleteTrade, proposeTrade, resolveTrade } from "@/lib/league.functions";
 import { PageHeader } from "@/components/league/page-header";
@@ -42,7 +43,7 @@ function TradesPage() {
   const resolve = useServerFn(resolveTrade);
   const remove = useServerFn(deleteTrade);
 
-  const isCommish = data.role === "commissioner";
+  const isCommish = useCommish();
   const teamById = new Map(data.teams.map((t) => [t.id, t]));
 
   const [open, setOpen] = useState(false);

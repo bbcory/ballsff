@@ -3,6 +3,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
 import { ArrowRight, Layers, Megaphone, Plus, TrendingUp, Trash2, Users } from "lucide-react";
 
+import { useCommish } from "@/lib/commish";
 import { useLeague, useLeagueActions } from "@/lib/league-hooks";
 import { addAnnouncement, deleteAnnouncement } from "@/lib/league.functions";
 import { PageHeader } from "@/components/league/page-header";
@@ -32,7 +33,7 @@ function Dashboard() {
   const remove = useServerFn(deleteAnnouncement);
   const [note, setNote] = useState("");
 
-  const isCommish = data.role === "commissioner";
+  const isCommish = useCommish();
   const teamById = new Map(data.teams.map((t) => [t.id, t]));
   const latestWeek = data.weeks[0];
   const previousWeek = data.weeks[1];

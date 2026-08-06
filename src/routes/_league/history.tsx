@@ -3,6 +3,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
 import { Pencil, Plus, Trash2 } from "lucide-react";
 
+import { useCommish } from "@/lib/commish";
 import { useLeague, useLeagueActions } from "@/lib/league-hooks";
 import { deleteHistoryEntry, saveHistoryEntry } from "@/lib/league.functions";
 import { PageHeader } from "@/components/league/page-header";
@@ -35,7 +36,7 @@ function HistoryPage() {
   const save = useServerFn(saveHistoryEntry);
   const remove = useServerFn(deleteHistoryEntry);
 
-  const isCommish = data.role === "commissioner";
+  const isCommish = useCommish();
   const [open, setOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [form, setForm] = useState(empty);
