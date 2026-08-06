@@ -165,10 +165,19 @@ function PicksPage() {
                       (p.current_team_id === focusTeam || team.id === focusTeam),
                   )
                 : false;
+              const mine = myTeamId !== null && team.id === myTeamId;
               return (
-                <tr key={team.id} className={`border-b border-border last:border-0 ${dimmed ? "opacity-40" : ""}`}>
-                  <td className="sticky left-0 z-10 bg-card px-4 py-2.5">
-                    <p className="truncate font-semibold">{team.name}</p>
+                <tr
+                  key={team.id}
+                  className={`border-b border-border last:border-0 ${dimmed ? "opacity-40" : ""} ${mine ? "bg-primary/[0.06]" : ""}`}
+                >
+                  <td
+                    className={`sticky left-0 z-10 px-4 py-2.5 ${mine ? "border-l-2 border-l-primary bg-primary/[0.06]" : "bg-card"}`}
+                  >
+                    <p className="flex items-center gap-2 truncate font-semibold">
+                      <span className="truncate">{team.name}</span>
+                      {mine && <YouTag />}
+                    </p>
                     <p className="num text-[11px] uppercase tracking-widest text-muted-foreground">
                       {team.abbrev}
                     </p>
