@@ -184,11 +184,12 @@ export function RecapPanel() {
         <div className="flex gap-2">
           <Button
             onClick={async () => {
+              const { id, ...rest } = draft;
               const ok = await run(
-                () => save({ data: { ...draft } }),
-                draft.id ? "Recap updated" : "Recap posted",
+                () => save({ data: id ? { id, ...rest } : rest }),
+                id ? "Recap updated" : "Recap posted",
               );
-              if (ok && !draft.id) setDraft(emptyDraft(draft.season, draft.week + 1));
+              if (ok && !id) setDraft(emptyDraft(draft.season, draft.week + 1));
             }}
           >
             {draft.id ? "Save changes" : "Post recap"}
