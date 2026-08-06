@@ -33,6 +33,7 @@ const ROUNDS = 16;
 
 function DraftOrderPage() {
   const data = useLeague();
+  const { teamId: myTeamId } = useMyLeagueTeam();
   const [roundFilter, setRoundFilter] = useState<string>("all");
 
   const order = useMemo(
