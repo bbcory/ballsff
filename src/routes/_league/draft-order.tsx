@@ -106,7 +106,9 @@ function DraftOrderPage() {
           {order.map((team, i) => (
             <li
               key={team.id}
-              className="flex items-center gap-2 rounded-lg border border-border bg-surface-2 px-2.5 py-1.5 text-xs"
+              className={`flex items-center gap-2 rounded-lg border border-border bg-surface-2 px-2.5 py-1.5 text-xs ${
+                myTeamId !== null && team.id === myTeamId ? MINE_ROW : ""
+              }`}
             >
               <span className="num font-bold text-primary">{i + 1}</span>
               <span className="font-semibold">{team.abbrev}</span>
