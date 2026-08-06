@@ -59,6 +59,7 @@ function PicksPage() {
   const [yearForm, setYearForm] = useState({ year: (years[years.length - 1] ?? 2026) + 1, rounds: 16 });
 
   const isCommish = useCommish();
+  const { teamId: myTeamId } = useMyLeagueTeam();
   const teamById = new Map(data.teams.map((t) => [t.id, t]));
   const activeYear = year ?? years[0];
   const yearPicks = data.picks.filter((p) => p.year === activeYear);
