@@ -115,6 +115,25 @@ export interface PlayerRanking {
   source: string;
 }
 
+export interface RecapAward {
+  label: string;
+  winner: string;
+  detail: string;
+}
+
+export interface WeeklyRecap {
+  id: string;
+  season: number;
+  week: number;
+  headline: string;
+  body: string;
+  matchup_home: string;
+  matchup_away: string;
+  matchup_note: string;
+  awards: RecapAward[];
+  created_at: string;
+}
+
 export const POSITIONS = ["QB", "RB", "WR", "TE", "K", "DEF", "FLEX", "BENCH", "IR"];
 
 export function ordinal(n: number) {
