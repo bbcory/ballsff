@@ -22,12 +22,12 @@ import {
 export const Route = createFileRoute("/_league/trades")({
   head: () => ({
     meta: [
-      { title: "Trade Center — League HQ" },
+      { title: "Trade Center — Balls League" },
       {
         name: "description",
         content: "Propose trades with players and draft picks, then let the commissioner approve and auto-update ownership.",
       },
-      { property: "og:title", content: "Trade Center — League HQ" },
+      { property: "og:title", content: "Trade Center — Balls League" },
       { property: "og:description", content: "Propose, review and approve league trades." },
     ],
   }),

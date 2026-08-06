@@ -17,12 +17,12 @@ import { Badge } from "@/components/ui/badge";
 export const Route = createFileRoute("/_league/")({
   head: () => ({
     meta: [
-      { title: "League Dashboard — League HQ" },
+      { title: "League Dashboard — Balls League" },
       {
         name: "description",
         content: "Weekly recap, power rankings, matchup of the week and your team's injury report.",
       },
-      { property: "og:title", content: "League Dashboard — League HQ" },
+      { property: "og:title", content: "League Dashboard — Balls League" },
       { property: "og:description", content: "Weekly recap, power rankings and matchup of the week." },
     ],
   }),
@@ -52,7 +52,7 @@ function Dashboard() {
         <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_50%_0%,hsl(var(--primary)/0.22),transparent_65%)]" />
         <div className="relative">
           <span className="text-[11px] font-semibold uppercase tracking-[0.32em] text-primary">
-            League HQ
+            Balls League
           </span>
           <h1 className="mt-3 text-4xl font-extrabold uppercase leading-[0.95] tracking-tight sm:text-6xl">
             Balls Fantasy

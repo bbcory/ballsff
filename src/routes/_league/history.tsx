@@ -15,12 +15,12 @@ import { Badge } from "@/components/ui/badge";
 export const Route = createFileRoute("/_league/history")({
   head: () => ({
     meta: [
-      { title: "League History — League HQ" },
+      { title: "League History — Balls League" },
       {
         name: "description",
         content: "A living archive of champions, records, rivalries and the dumb stuff nobody should forget.",
       },
-      { property: "og:title", content: "League History — League HQ" },
+      { property: "og:title", content: "League History — Balls League" },
       { property: "og:description", content: "Champions, records and legendary league moments." },
     ],
   }),
