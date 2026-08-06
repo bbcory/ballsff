@@ -331,7 +331,7 @@ function NewsPanel() {
 
   async function submit() {
     const ok = await run(
-      () => save({ data: { id: form.id, title: form.title, body: form.body, pinned: form.pinned } }),
+      () => save({ data: { ...(form.id ? { id: form.id } : {}), title: form.title, body: form.body, pinned: form.pinned } }),
       "News posted.",
     );
     if (ok) setForm(EMPTY_NEWS);
@@ -424,7 +424,7 @@ function RulesPanel() {
   async function submit() {
     const order = form.sort_order || (data.rules.at(-1)?.sort_order ?? 0) + 1;
     const ok = await run(
-      () => save({ data: { id: form.id, title: form.title, body: form.body, sort_order: order } }),
+      () => save({ data: { ...(form.id ? { id: form.id } : {}), title: form.title, body: form.body, sort_order: order } }),
       "Rules updated.",
     );
     if (ok) setForm(EMPTY_RULE);

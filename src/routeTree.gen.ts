@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as LeagueRouteRouteImport } from './routes/_league/route'
 import { Route as UnlockRouteImport } from './routes/unlock'
 import { Route as LeagueIndexRouteImport } from './routes/_league/index'
+import { Route as LeagueCommishRouteImport } from './routes/_league/commish'
 import { Route as LeagueHistoryRouteImport } from './routes/_league/history'
 import { Route as LeaguePicksRouteImport } from './routes/_league/picks'
 import { Route as LeaguePlayersRouteImport } from './routes/_league/players'
@@ -33,6 +34,11 @@ const UnlockRoute = UnlockRouteImport.update({
 const LeagueIndexRoute = LeagueIndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => LeagueRouteRoute,
+} as any)
+const LeagueCommishRoute = LeagueCommishRouteImport.update({
+  id: '/commish',
+  path: '/commish',
   getParentRoute: () => LeagueRouteRoute,
 } as any)
 const LeagueHistoryRoute = LeagueHistoryRouteImport.update({
@@ -79,6 +85,7 @@ const LeagueRostersTeamIdRoute = LeagueRostersTeamIdRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof LeagueIndexRoute
   '/unlock': typeof UnlockRoute
+  '/commish': typeof LeagueCommishRoute
   '/history': typeof LeagueHistoryRoute
   '/picks': typeof LeaguePicksRoute
   '/players': typeof LeaguePlayersRoute
@@ -90,6 +97,7 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/unlock': typeof UnlockRoute
+  '/commish': typeof LeagueCommishRoute
   '/history': typeof LeagueHistoryRoute
   '/picks': typeof LeaguePicksRoute
   '/players': typeof LeaguePlayersRoute
@@ -104,6 +112,7 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/_league': typeof LeagueRouteRouteWithChildren
   '/unlock': typeof UnlockRoute
+  '/_league/commish': typeof LeagueCommishRoute
   '/_league/history': typeof LeagueHistoryRoute
   '/_league/picks': typeof LeaguePicksRoute
   '/_league/players': typeof LeaguePlayersRoute
@@ -119,6 +128,7 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/unlock'
+    | '/commish'
     | '/history'
     | '/picks'
     | '/players'
@@ -130,6 +140,7 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/unlock'
+    | '/commish'
     | '/history'
     | '/picks'
     | '/players'
@@ -143,6 +154,7 @@ export interface FileRouteTypes {
     | '__root__'
     | '/_league'
     | '/unlock'
+    | '/_league/commish'
     | '/_league/history'
     | '/_league/picks'
     | '/_league/players'
@@ -180,6 +192,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof LeagueIndexRouteImport
+      parentRoute: typeof LeagueRouteRoute
+    }
+    '/_league/commish': {
+      id: '/_league/commish'
+      path: '/commish'
+      fullPath: '/commish'
+      preLoaderRoute: typeof LeagueCommishRouteImport
       parentRoute: typeof LeagueRouteRoute
     }
     '/_league/history': {
@@ -242,6 +261,7 @@ declare module '@tanstack/react-router' {
 }
 
 interface LeagueRouteRouteChildren {
+  LeagueCommishRoute: typeof LeagueCommishRoute
   LeagueHistoryRoute: typeof LeagueHistoryRoute
   LeaguePicksRoute: typeof LeaguePicksRoute
   LeaguePlayersRoute: typeof LeaguePlayersRoute
@@ -254,6 +274,7 @@ interface LeagueRouteRouteChildren {
 }
 
 const LeagueRouteRouteChildren: LeagueRouteRouteChildren = {
+  LeagueCommishRoute: LeagueCommishRoute,
   LeagueHistoryRoute: LeagueHistoryRoute,
   LeaguePicksRoute: LeaguePicksRoute,
   LeaguePlayersRoute: LeaguePlayersRoute,
