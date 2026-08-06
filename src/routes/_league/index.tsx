@@ -6,9 +6,10 @@ import { Activity, Flame, Megaphone, Newspaper, Plus, Trash2, Trophy } from "luc
 
 import { useCommish } from "@/lib/commish";
 import { espnLeagueQuery } from "@/lib/espn-queries";
-import { useLeague, useLeagueActions } from "@/lib/league-hooks";
+import { useLeague, useLeagueActions, useMyLeagueTeam } from "@/lib/league-hooks";
 import { useMyTeam } from "@/lib/my-team";
 import { addAnnouncement, deleteAnnouncement } from "@/lib/league.functions";
+import { MINE_ROW, YouTag } from "@/components/league/you-tag";
 
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -32,6 +33,7 @@ export const Route = createFileRoute("/_league/")({
 function Dashboard() {
   const data = useLeague();
   const isCommish = useCommish();
+  const { teamId: myTeamId } = useMyLeagueTeam();
 
   const teamById = new Map(data.teams.map((t) => [t.id, t]));
   const latestWeek = data.weeks[0];
@@ -104,14 +106,19 @@ function Dashboard() {
                   const team = teamById.get(entry.team_id);
                   const prev = prevRankByTeam.get(entry.team_id);
                   const delta = prev ? prev - entry.rank : 0;
+                  const mine = myTeamId !== null && entry.team_id === myTeamId;
                   return (
-                    <li key={entry.id} className="flex items-start gap-3 py-2.5">
+                    <li
+                      key={entry.id}
+                      className={`flex items-start gap-3 py-2.5 ${mine ? `${MINE_ROW} -mx-2 rounded-r px-2` : ""}`}
+                    >
                       <span className="num w-7 shrink-0 text-right text-lg font-semibold text-muted-foreground">
                         {entry.rank}
                       </span>
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-2">
                           <span className="truncate font-semibold">{team?.name ?? "Unknown"}</span>
+                          {mine && <YouTag />}
                           <Movement delta={delta} hasPrev={prev !== undefined} />
                         </div>
                         {entry.note && <p className="text-sm text-muted-foreground">{entry.note}</p>}

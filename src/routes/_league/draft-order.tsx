@@ -2,7 +2,8 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { ArrowDown, ArrowUp } from "lucide-react";
 
-import { useLeague } from "@/lib/league-hooks";
+import { useLeague, useMyLeagueTeam } from "@/lib/league-hooks";
+import { MINE_ROW, YouTag } from "@/components/league/you-tag";
 import { PageHeader } from "@/components/league/page-header";
 import {
   Select,
@@ -32,6 +33,7 @@ const ROUNDS = 16;
 
 function DraftOrderPage() {
   const data = useLeague();
+  const { teamId: myTeamId } = useMyLeagueTeam();
   const [roundFilter, setRoundFilter] = useState<string>("all");
 
   const order = useMemo(
@@ -104,7 +106,9 @@ function DraftOrderPage() {
           {order.map((team, i) => (
             <li
               key={team.id}
-              className="flex items-center gap-2 rounded-lg border border-border bg-surface-2 px-2.5 py-1.5 text-xs"
+              className={`flex items-center gap-2 rounded-lg border border-border bg-surface-2 px-2.5 py-1.5 text-xs ${
+                myTeamId !== null && team.id === myTeamId ? MINE_ROW : ""
+              }`}
             >
               <span className="num font-bold text-primary">{i + 1}</span>
               <span className="font-semibold">{team.abbrev}</span>
@@ -134,17 +138,19 @@ function DraftOrderPage() {
                   const overall = (round - 1) * order.length + i + 1;
                   const owner = ownerFor(team.id, round);
                   const traded = owner && owner.id !== team.id;
+                  const mine = myTeamId !== null && (owner?.id ?? team.id) === myTeamId;
                   return (
                     <div
                       key={team.id}
-                      className="flex items-center gap-3 rounded-xl border border-border bg-surface-2 px-3 py-2"
+                      className={`flex items-center gap-3 rounded-xl border border-border bg-surface-2 px-3 py-2 ${mine ? MINE_ROW : ""}`}
                     >
                       <span className="num w-12 shrink-0 text-xs font-semibold text-muted-foreground">
                         {round}.{String(i + 1).padStart(2, "0")}
                       </span>
                       <div className="min-w-0 flex-1">
-                        <p className="truncate text-sm font-semibold">
-                          {traded ? owner!.name : team.name}
+                        <p className="flex items-center gap-2 truncate text-sm font-semibold">
+                          <span className="truncate">{traded ? owner!.name : team.name}</span>
+                          {mine && <YouTag />}
                         </p>
                         <p className="truncate text-[11px] text-muted-foreground">
                           {traded ? `via ${team.abbrev}` : team.owner_name || team.abbrev}

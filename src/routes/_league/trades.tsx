@@ -1,10 +1,10 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Check, Plus, Trash2, X } from "lucide-react";
 
 import { useCommish } from "@/lib/commish";
-import { useLeague, useLeagueActions } from "@/lib/league-hooks";
+import { useLeague, useLeagueActions, useMyLeagueTeam } from "@/lib/league-hooks";
 import { deleteTrade, proposeTrade, resolveTrade } from "@/lib/league.functions";
 import { PageHeader } from "@/components/league/page-header";
 import { StatusBadge } from "./index";
@@ -44,6 +44,7 @@ function TradesPage() {
   const remove = useServerFn(deleteTrade);
 
   const isCommish = useCommish();
+  const { teamId: myTeamId } = useMyLeagueTeam();
   const teamById = new Map(data.teams.map((t) => [t.id, t]));
 
   const [open, setOpen] = useState(false);
@@ -52,6 +53,20 @@ function TradesPage() {
   const [proposedBy, setProposedBy] = useState("");
   const [note, setNote] = useState("");
   const [selected, setSelected] = useState<Selection>({});
+  const [touchedTeamA, setTouchedTeamA] = useState(false);
+
+  // Default the proposing side to the team this device claimed.
+  useEffect(() => {
+    if (touchedTeamA || !myTeamId) return;
+    setTeamA(myTeamId);
+    setTeamB((prev) => (prev === myTeamId ? (data.teams.find((t) => t.id !== myTeamId)?.id ?? prev) : prev));
+  }, [myTeamId, touchedTeamA, data.teams]);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const saved = window.localStorage.getItem("league-my-name");
+    if (saved) setProposedBy((prev) => prev || saved);
+  }, []);
 
   const pending = data.trades.filter((t) => t.status === "pending");
   const settled = data.trades.filter((t) => t.status !== "pending");
@@ -135,7 +150,15 @@ function TradesPage() {
       {open && (
         <section className="panel mb-6 p-5">
           <div className="mb-4 grid gap-3 sm:grid-cols-2">
-            <TeamPicker label="Team A" value={teamA} onChange={setTeamA} teams={data.teams} />
+            <TeamPicker
+              label="Team A"
+              value={teamA}
+              onChange={(v) => {
+                setTouchedTeamA(true);
+                setTeamA(v);
+              }}
+              teams={data.teams}
+            />
             <TeamPicker label="Team B" value={teamB} onChange={setTeamB} teams={data.teams} />
           </div>
 

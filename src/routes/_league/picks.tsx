@@ -4,7 +4,8 @@ import { useMemo, useState } from "react";
 import { ArrowRight, Plus } from "lucide-react";
 
 import { useCommish } from "@/lib/commish";
-import { useLeague, useLeagueActions } from "@/lib/league-hooks";
+import { useLeague, useLeagueActions, useMyLeagueTeam } from "@/lib/league-hooks";
+import { MINE_ROW, YouTag } from "@/components/league/you-tag";
 import { addPickYear, setPickOwner } from "@/lib/league.functions";
 import { PageHeader } from "@/components/league/page-header";
 import { Button } from "@/components/ui/button";
@@ -58,6 +59,7 @@ function PicksPage() {
   const [yearForm, setYearForm] = useState({ year: (years[years.length - 1] ?? 2026) + 1, rounds: 16 });
 
   const isCommish = useCommish();
+  const { teamId: myTeamId } = useMyLeagueTeam();
   const teamById = new Map(data.teams.map((t) => [t.id, t]));
   const activeYear = year ?? years[0];
   const yearPicks = data.picks.filter((p) => p.year === activeYear);
@@ -163,10 +165,19 @@ function PicksPage() {
                       (p.current_team_id === focusTeam || team.id === focusTeam),
                   )
                 : false;
+              const mine = myTeamId !== null && team.id === myTeamId;
               return (
-                <tr key={team.id} className={`border-b border-border last:border-0 ${dimmed ? "opacity-40" : ""}`}>
-                  <td className="sticky left-0 z-10 bg-card px-4 py-2.5">
-                    <p className="truncate font-semibold">{team.name}</p>
+                <tr
+                  key={team.id}
+                  className={`border-b border-border last:border-0 ${dimmed ? "opacity-40" : ""} ${mine ? "bg-primary/[0.06]" : ""}`}
+                >
+                  <td
+                    className={`sticky left-0 z-10 px-4 py-2.5 ${mine ? MINE_ROW : "bg-card"}`}
+                  >
+                    <p className="flex items-center gap-2 truncate font-semibold">
+                      <span className="truncate">{team.name}</span>
+                      {mine && <YouTag />}
+                    </p>
                     <p className="num text-[11px] uppercase tracking-widest text-muted-foreground">
                       {team.abbrev}
                     </p>

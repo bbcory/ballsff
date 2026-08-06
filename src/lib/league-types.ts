@@ -15,6 +15,7 @@ export interface Team {
   owner_name: string;
   sort_order: number;
   dues_status: DuesStatus;
+  espn_team_id: number | null;
 }
 
 export interface NewsPost {
