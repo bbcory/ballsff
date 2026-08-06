@@ -257,12 +257,17 @@ function RankingsPage() {
               {entries.map((entry) => {
                 const prev = prevRanks.get(entry.team_id);
                 const team = teamById.get(entry.team_id);
+                const mine = myTeamId !== null && entry.team_id === myTeamId;
                 return (
-                  <li key={entry.id} className="flex items-start gap-4 px-5 py-3">
+                  <li
+                    key={entry.id}
+                    className={`flex items-start gap-4 px-5 py-3 ${mine ? MINE_ROW : ""}`}
+                  >
                     <span className="num w-8 shrink-0 text-right text-xl font-bold text-primary">{entry.rank}</span>
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="font-semibold">{team?.name}</span>
+                        {mine && <YouTag />}
                         <span className="num text-[11px] uppercase tracking-widest text-muted-foreground">
                           {team?.abbrev}
                         </span>
