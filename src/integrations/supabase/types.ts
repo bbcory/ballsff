@@ -318,6 +318,7 @@ export type Database = {
           abbrev: string
           created_at: string
           dues_status: string
+          espn_team_id: number | null
           id: string
           name: string
           owner_name: string
@@ -327,6 +328,7 @@ export type Database = {
           abbrev: string
           created_at?: string
           dues_status?: string
+          espn_team_id?: number | null
           id?: string
           name: string
           owner_name?: string
@@ -336,6 +338,7 @@ export type Database = {
           abbrev?: string
           created_at?: string
           dues_status?: string
+          espn_team_id?: number | null
           id?: string
           name?: string
           owner_name?: string
