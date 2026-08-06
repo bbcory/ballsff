@@ -69,6 +69,8 @@ function Dashboard() {
         </div>
       </section>
 
+      <PositionRankingsPanel />
+
 
       {recap && (recap.headline || recap.body) && (
         <section className="panel mb-6 p-5">
