@@ -11,6 +11,7 @@ import {
   Wallet,
   Shield,
   Trophy,
+  Star,
 } from "lucide-react";
 
 import { leagueQuery } from "@/lib/league-queries";
@@ -23,6 +24,7 @@ export const Route = createFileRoute("/_league")({
 
 const NAV = [
   { to: "/", label: "Dashboard", icon: LayoutDashboard },
+  { to: "/players", label: "Player Rankings", icon: Star },
   { to: "/espn", label: "ESPN", icon: Trophy },
   { to: "/rosters", label: "Rosters", icon: Users },
   { to: "/picks", label: "Draft Picks", icon: Layers },
@@ -30,7 +32,6 @@ const NAV = [
   { to: "/rankings", label: "Power Rankings", icon: TrendingUp },
   { to: "/trades", label: "Trades", icon: ArrowLeftRight },
   { to: "/history", label: "History", icon: BookOpen },
-  { to: "/players", label: "Players", icon: ListOrdered },
   { to: "/rules", label: "Rules", icon: ScrollText },
   { to: "/commish", label: "Commish", icon: Wallet },
 ] as const;
