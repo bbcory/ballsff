@@ -22,13 +22,13 @@ import type {
 } from "./league-types";
 
 export const getAccess = createServerFn({ method: "POST" }).handler(async () => {
-  const role = await currentRole(); console.log("Access check:", { role }); return { role };
+  return { role: await currentRole() };
 });
 
 export const unlockLeague = createServerFn({ method: "POST" })
   .inputValidator((data: { password: string }) => data)
   .handler(async ({ data }) => {
-    const role = checkPassword(data.password); console.log("Unlock attempt:", { role, passwordLength: data.password.length });
+    const role = checkPassword(data.password);
     if (!role) return { ok: false as const };
     const session = await getLeagueSession();
     await session.update({ role });
