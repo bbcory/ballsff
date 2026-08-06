@@ -3,7 +3,10 @@ import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
 import {
   ArrowLeftRight,
+  BookOpen,
   Check,
+  ChevronDown,
+  ChevronUp,
   Layers,
   ListOrdered,
   Lock,
@@ -21,10 +24,14 @@ import {
 import { useCommish, setCommishUnlocked } from "@/lib/commish";
 import { useLeague, useLeagueActions } from "@/lib/league-hooks";
 import {
+  deleteHistoryEntry,
   deleteNewsPost,
+  deleteRankingWeek,
   deleteRuleSection,
   resolveTrade,
+  saveHistoryEntry,
   saveNewsPost,
+  saveRankingWeek,
   saveRuleSection,
   setTeamDues,
   verifyCommishPin,
@@ -135,6 +142,12 @@ function CommishConsole() {
           <TabsTrigger value="trades" className="gap-1.5">
             <ArrowLeftRight className="h-3.5 w-3.5" /> Trade review
           </TabsTrigger>
+          <TabsTrigger value="rankings" className="gap-1.5">
+            <TrendingUp className="h-3.5 w-3.5" /> Power rankings
+          </TabsTrigger>
+          <TabsTrigger value="history" className="gap-1.5">
+            <BookOpen className="h-3.5 w-3.5" /> History
+          </TabsTrigger>
           <TabsTrigger value="news" className="gap-1.5">
             <Newspaper className="h-3.5 w-3.5" /> News
           </TabsTrigger>
@@ -142,7 +155,7 @@ function CommishConsole() {
             <ScrollText className="h-3.5 w-3.5" /> Rules
           </TabsTrigger>
           <TabsTrigger value="more" className="gap-1.5">
-            <TrendingUp className="h-3.5 w-3.5" /> Editors
+            <Layers className="h-3.5 w-3.5" /> Editors
           </TabsTrigger>
         </TabsList>
 
@@ -151,6 +164,12 @@ function CommishConsole() {
         </TabsContent>
         <TabsContent value="trades">
           <TradeReviewPanel />
+        </TabsContent>
+        <TabsContent value="rankings">
+          <RankingsPanel />
+        </TabsContent>
+        <TabsContent value="history">
+          <HistoryPanel />
         </TabsContent>
         <TabsContent value="news">
           <NewsPanel />
@@ -524,6 +543,326 @@ function EditorLinks() {
             </span>
           ))}
         </div>
+      </div>
+    </div>
+  );
+}
+
+/* ---------------- Power rankings ---------------- */
+
+function RankingsPanel() {
+  const data = useLeague();
+  const { run } = useLeagueActions();
+  const saveWeek = useServerFn(saveRankingWeek);
+  const removeWeek = useServerFn(deleteRankingWeek);
+
+  const teamById = new Map(data.teams.map((t) => [t.id, t]));
+  const [open, setOpen] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [meta, setMeta] = useState({ season: new Date().getFullYear(), week: 1, intro: "" });
+  const [order, setOrder] = useState<{ team_id: string; note: string }[]>([]);
+
+  function startNew() {
+    const latest = data.weeks[0];
+    const latestEntries = latest
+      ? data.entries.filter((e) => e.week_id === latest.id).sort((a, b) => a.rank - b.rank)
+      : [];
+    setOrder(
+      latestEntries.length > 0
+        ? latestEntries.map((e) => ({ team_id: e.team_id, note: "" }))
+        : data.teams.map((t) => ({ team_id: t.id, note: "" })),
+    );
+    setMeta({
+      season: latest?.season ?? new Date().getFullYear(),
+      week: (latest?.week ?? 0) + 1,
+      intro: "",
+    });
+    setEditingId(null);
+    setOpen(true);
+  }
+
+  function startEdit(weekId: string) {
+    const week = data.weeks.find((w) => w.id === weekId);
+    if (!week) return;
+    const rows = data.entries.filter((e) => e.week_id === week.id).sort((a, b) => a.rank - b.rank);
+    setOrder(rows.map((e) => ({ team_id: e.team_id, note: e.note })));
+    setMeta({ season: week.season, week: week.week, intro: week.intro });
+    setEditingId(week.id);
+    setOpen(true);
+  }
+
+  function move(index: number, direction: -1 | 1) {
+    const next = [...order];
+    const target = index + direction;
+    if (target < 0 || target >= next.length) return;
+    const a = next[index]!;
+    const b = next[target]!;
+    next[index] = b;
+    next[target] = a;
+    setOrder(next);
+  }
+
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="text-sm text-muted-foreground">
+          Build a new week or fix an existing one. Rankings publish instantly to the league.
+        </p>
+        <Button size="sm" onClick={startNew}>
+          <Plus className="mr-1.5 h-3.5 w-3.5" /> New week
+        </Button>
+      </div>
+
+      {open && (
+        <section className="panel space-y-3 p-5">
+          <p className="text-sm font-semibold">{editingId ? "Edit week" : "New week"}</p>
+          <div className="grid gap-3 sm:grid-cols-[110px_110px_1fr]">
+            <Input
+              type="number"
+              value={meta.season}
+              onChange={(e) => setMeta({ ...meta, season: Number(e.target.value) })}
+              placeholder="Season"
+              className="bg-surface-2"
+            />
+            <Input
+              type="number"
+              value={meta.week}
+              onChange={(e) => setMeta({ ...meta, week: Number(e.target.value) })}
+              placeholder="Week"
+              className="bg-surface-2"
+            />
+            <Input
+              value={meta.intro}
+              onChange={(e) => setMeta({ ...meta, intro: e.target.value })}
+              placeholder="Intro blurb (optional)"
+              className="bg-surface-2"
+            />
+          </div>
+
+          <ol className="divide-y divide-border rounded-xl border border-border">
+            {order.map((row, index) => (
+              <li key={row.team_id} className="flex items-center gap-2 px-3 py-2">
+                <span className="num w-6 shrink-0 text-right font-bold text-primary">{index + 1}</span>
+                <div className="flex shrink-0 flex-col">
+                  <button
+                    className="text-muted-foreground transition-colors hover:text-foreground disabled:opacity-30"
+                    disabled={index === 0}
+                    aria-label="Move up"
+                    onClick={() => move(index, -1)}
+                  >
+                    <ChevronUp className="h-4 w-4" />
+                  </button>
+                  <button
+                    className="text-muted-foreground transition-colors hover:text-foreground disabled:opacity-30"
+                    disabled={index === order.length - 1}
+                    aria-label="Move down"
+                    onClick={() => move(index, 1)}
+                  >
+                    <ChevronDown className="h-4 w-4" />
+                  </button>
+                </div>
+                <span className="w-28 shrink-0 truncate text-sm font-semibold">
+                  {teamById.get(row.team_id)?.name ?? "Team"}
+                </span>
+                <Input
+                  value={row.note}
+                  onChange={(e) => {
+                    const next = [...order];
+                    next[index] = { ...row, note: e.target.value };
+                    setOrder(next);
+                  }}
+                  placeholder="Note (optional)"
+                  className="h-9 bg-surface-2"
+                />
+              </li>
+            ))}
+          </ol>
+
+          <div className="flex gap-2">
+            <Button
+              onClick={async () => {
+                const ok = await run(
+                  () =>
+                    saveWeek({
+                      data: {
+                        ...(editingId ? { id: editingId } : {}),
+                        season: meta.season,
+                        week: meta.week,
+                        intro: meta.intro,
+                        entries: order.map((e, i) => ({ team_id: e.team_id, rank: i + 1, note: e.note })),
+                      },
+                    }),
+                  "Rankings published",
+                );
+                if (ok) setOpen(false);
+              }}
+            >
+              Publish rankings
+            </Button>
+            <Button variant="ghost" onClick={() => setOpen(false)}>
+              Cancel
+            </Button>
+          </div>
+        </section>
+      )}
+
+      <div className="panel divide-y divide-border">
+        {data.weeks.length === 0 ? (
+          <p className="px-4 py-10 text-center text-sm text-muted-foreground">No weeks posted yet.</p>
+        ) : (
+          data.weeks.map((week) => (
+            <div key={week.id} className="flex items-center justify-between gap-3 px-4 py-3">
+              <div>
+                <p className="num font-semibold">
+                  {week.season} · Week {week.week}
+                </p>
+                {week.intro && <p className="truncate text-xs text-muted-foreground">{week.intro}</p>}
+              </div>
+              <div className="flex shrink-0 gap-1">
+                <Button size="sm" variant="ghost" onClick={() => startEdit(week.id)}>
+                  Edit
+                </Button>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => run(() => removeWeek({ data: { id: week.id } }), "Week deleted")}
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                </Button>
+              </div>
+            </div>
+          ))
+        )}
+      </div>
+    </div>
+  );
+}
+
+/* ---------------- League history ---------------- */
+
+const HISTORY_CATEGORIES = ["Champion", "Record", "Moment", "Rivalry", "Rule"];
+const EMPTY_HISTORY = { id: "", title: "", season_year: "", category: "Champion", body: "" };
+
+function HistoryPanel() {
+  const data = useLeague();
+  const { run } = useLeagueActions();
+  const save = useServerFn(saveHistoryEntry);
+  const remove = useServerFn(deleteHistoryEntry);
+  const [form, setForm] = useState(EMPTY_HISTORY);
+
+  return (
+    <div className="space-y-4">
+      <div className="panel space-y-3 p-5">
+        <p className="text-sm font-semibold">{form.id ? "Edit entry" : "Add to league history"}</p>
+        <div className="grid gap-3 sm:grid-cols-[1fr_130px]">
+          <Input
+            value={form.title}
+            onChange={(e) => setForm({ ...form, title: e.target.value })}
+            placeholder="e.g. 2025 Champion — Team Name"
+            className="bg-surface-2"
+          />
+          <Input
+            value={form.season_year}
+            onChange={(e) => setForm({ ...form, season_year: e.target.value })}
+            placeholder="Season"
+            className="bg-surface-2"
+          />
+        </div>
+        <div className="flex flex-wrap gap-2">
+          {HISTORY_CATEGORIES.map((cat) => (
+            <button
+              key={cat}
+              onClick={() => setForm({ ...form, category: cat })}
+              className={`rounded-lg border px-3 py-1.5 text-xs font-semibold uppercase tracking-widest transition-colors ${
+                form.category === cat
+                  ? "border-primary/60 bg-primary/15 text-primary"
+                  : "border-border bg-surface-2 text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              {cat}
+            </button>
+          ))}
+        </div>
+        <Textarea
+          value={form.body}
+          onChange={(e) => setForm({ ...form, body: e.target.value })}
+          placeholder="Record, final score, runner-up, or the whole story."
+          className="min-h-28 bg-surface-2"
+        />
+        <div className="flex gap-2">
+          <Button
+            size="sm"
+            disabled={!form.title.trim()}
+            onClick={async () => {
+              const ok = await run(
+                () =>
+                  save({
+                    data: {
+                      ...(form.id ? { id: form.id } : {}),
+                      title: form.title,
+                      season_year: form.season_year ? Number(form.season_year) : null,
+                      category: form.category,
+                      body: form.body,
+                    },
+                  }),
+                form.id ? "Entry updated" : "Entry added",
+              );
+              if (ok) setForm(EMPTY_HISTORY);
+            }}
+          >
+            <Plus className="mr-1.5 h-3.5 w-3.5" /> {form.id ? "Save changes" : "Add entry"}
+          </Button>
+          {form.id && (
+            <Button size="sm" variant="ghost" onClick={() => setForm(EMPTY_HISTORY)}>
+              Cancel
+            </Button>
+          )}
+        </div>
+      </div>
+
+      <div className="panel divide-y divide-border">
+        {data.history.length === 0 ? (
+          <p className="px-4 py-10 text-center text-sm text-muted-foreground">Nothing in the archive yet.</p>
+        ) : (
+          data.history.map((entry) => (
+            <div key={entry.id} className="flex items-start justify-between gap-3 px-4 py-3">
+              <div className="min-w-0">
+                <p className="font-semibold">
+                  <span className="mr-2 text-[10px] uppercase tracking-widest text-primary">{entry.category}</span>
+                  {entry.title}
+                  {entry.season_year ? <span className="num ml-2 text-muted-foreground">{entry.season_year}</span> : null}
+                </p>
+                {entry.body && (
+                  <p className="mt-1 whitespace-pre-wrap text-sm text-muted-foreground">{entry.body}</p>
+                )}
+              </div>
+              <div className="flex shrink-0 gap-1">
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onClick={() =>
+                    setForm({
+                      id: entry.id,
+                      title: entry.title,
+                      season_year: entry.season_year ? String(entry.season_year) : "",
+                      category: entry.category,
+                      body: entry.body,
+                    })
+                  }
+                >
+                  Edit
+                </Button>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => run(() => remove({ data: { id: entry.id } }), "Entry deleted")}
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                </Button>
+              </div>
+            </div>
+          ))
+        )}
       </div>
     </div>
   );
