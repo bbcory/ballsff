@@ -26,6 +26,8 @@ export const Route = createFileRoute("/_league/")({
       },
       { property: "og:title", content: "League Dashboard — Balls League" },
       { property: "og:description", content: "Weekly recap, power rankings and matchup of the week." },
+      { property: "og:image", content: "https://ballsff.com/icon.png" },
+      { name: "twitter:image", content: "https://ballsff.com/icon.png" },
     ],
   }),
   component: Dashboard,
