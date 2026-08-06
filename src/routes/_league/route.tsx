@@ -23,6 +23,7 @@ const NAV = [
   { to: "/", label: "Dashboard", icon: LayoutDashboard },
   { to: "/rosters", label: "Rosters", icon: Users },
   { to: "/picks", label: "Draft Picks", icon: Layers },
+  { to: "/draft-order", label: "Draft Order", icon: ListOrdered },
   { to: "/rankings", label: "Power Rankings", icon: TrendingUp },
   { to: "/trades", label: "Trades", icon: ArrowLeftRight },
   { to: "/history", label: "History", icon: BookOpen },
