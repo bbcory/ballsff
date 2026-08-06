@@ -55,7 +55,7 @@ function PicksPage() {
   const [editing, setEditing] = useState<string | null>(null);
   const [newOwner, setNewOwner] = useState<string>("");
   const [yearOpen, setYearOpen] = useState(false);
-  const [yearForm, setYearForm] = useState({ year: (years[years.length - 1] ?? 2026) + 1, rounds: 5 });
+  const [yearForm, setYearForm] = useState({ year: (years[years.length - 1] ?? 2026) + 1, rounds: 16 });
 
   const isCommish = useCommish();
   const teamById = new Map(data.teams.map((t) => [t.id, t]));

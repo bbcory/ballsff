@@ -3,6 +3,7 @@ import { useState } from "react";
 import { Search, Users } from "lucide-react";
 
 import { useLeague } from "@/lib/league-hooks";
+import { DuesBadge } from "@/components/league/dues-badge";
 import { PageHeader } from "@/components/league/page-header";
 import { Input } from "@/components/ui/input";
 
@@ -67,9 +68,12 @@ function RostersPage() {
                     {team.owner_name || "Owner not set"}
                   </p>
                 </div>
-                <span className="num rounded-lg border border-border bg-surface-2 px-2 py-1 text-[11px] font-semibold uppercase tracking-widest text-primary">
-                  {team.abbrev}
-                </span>
+                <div className="flex shrink-0 flex-col items-end gap-1.5">
+                  <span className="num rounded-lg border border-border bg-surface-2 px-2 py-1 text-[11px] font-semibold uppercase tracking-widest text-primary">
+                    {team.abbrev}
+                  </span>
+                  <DuesBadge status={team.dues_status} />
+                </div>
               </div>
               <div className="mt-4 flex items-center gap-4 text-xs text-muted-foreground">
                 <span className="flex items-center gap-1.5">

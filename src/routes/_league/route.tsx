@@ -7,6 +7,8 @@ import {
   ArrowLeftRight,
   BookOpen,
   ListOrdered,
+  ScrollText,
+  Wallet,
   Shield,
 } from "lucide-react";
 
@@ -25,6 +27,8 @@ const NAV = [
   { to: "/trades", label: "Trades", icon: ArrowLeftRight },
   { to: "/history", label: "History", icon: BookOpen },
   { to: "/players", label: "Players", icon: ListOrdered },
+  { to: "/rules", label: "Rules", icon: ScrollText },
+  { to: "/commish", label: "Commish", icon: Wallet },
 ] as const;
 
 function LeagueLayout() {
