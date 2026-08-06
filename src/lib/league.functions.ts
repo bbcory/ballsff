@@ -21,7 +21,7 @@ import type {
   Role,
 } from "./league-types";
 
-export const getAccess = createServerFn({ method: "GET" }).handler(async () => {
+export const getAccess = createServerFn({ method: "POST" }).handler(async () => {
   const role = await currentRole(); console.log("Access check:", { role }); return { role };
 });
 
