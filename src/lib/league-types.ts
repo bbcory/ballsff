@@ -1,0 +1,100 @@
+export type Role = "member" | "commissioner";
+
+export interface Team {
+  id: string;
+  name: string;
+  abbrev: string;
+  owner_name: string;
+  sort_order: number;
+}
+
+export interface RosterPlayer {
+  id: string;
+  team_id: string;
+  name: string;
+  position: string;
+  nfl_team: string;
+  notes: string;
+  sort_order: number;
+}
+
+export interface DraftPick {
+  id: string;
+  year: number;
+  round: number;
+  original_team_id: string;
+  current_team_id: string;
+  notes: string;
+}
+
+export interface RankingWeek {
+  id: string;
+  season: number;
+  week: number;
+  intro: string;
+  created_at: string;
+}
+
+export interface RankingEntry {
+  id: string;
+  week_id: string;
+  team_id: string;
+  rank: number;
+  note: string;
+}
+
+export interface Trade {
+  id: string;
+  status: "pending" | "accepted" | "rejected";
+  proposed_by: string;
+  team_a_id: string;
+  team_b_id: string;
+  note: string;
+  created_at: string;
+  resolved_at: string | null;
+}
+
+export interface TradeItem {
+  id: string;
+  trade_id: string;
+  kind: "player" | "pick";
+  player_id: string | null;
+  pick_id: string | null;
+  label: string;
+  from_team_id: string;
+  to_team_id: string;
+}
+
+export interface HistoryEntry {
+  id: string;
+  title: string;
+  season_year: number | null;
+  category: string;
+  body: string;
+  created_at: string;
+}
+
+export interface Announcement {
+  id: string;
+  body: string;
+  created_at: string;
+}
+
+export interface PlayerRanking {
+  id: string;
+  rank: number;
+  name: string;
+  position: string;
+  nfl_team: string;
+  tier: string;
+  source: string;
+}
+
+export const POSITIONS = ["QB", "RB", "WR", "TE", "K", "DEF", "FLEX", "BENCH", "IR"];
+
+export function ordinal(n: number) {
+  const s = ["th", "st", "nd", "rd"];
+  const v = n % 100;
+  const suffix = s[(v - 20) % 10] ?? s[v] ?? "th";
+  return `${n}${suffix}`;
+}

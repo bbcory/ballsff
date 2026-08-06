@@ -1,0 +1,92 @@
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { useState } from "react";
+import { Search, Users } from "lucide-react";
+
+import { useLeague } from "@/lib/league-hooks";
+import { PageHeader } from "@/components/league/page-header";
+import { Input } from "@/components/ui/input";
+
+export const Route = createFileRoute("/_league/rosters/")({
+  head: () => ({
+    meta: [
+      { title: "Rosters — League HQ" },
+      { name: "description", content: "Every team's current roster in our private fantasy football league." },
+      { property: "og:title", content: "Rosters — League HQ" },
+      { property: "og:description", content: "Browse all 12 rosters and jump into any team." },
+    ],
+  }),
+  component: RostersPage,
+});
+
+function RostersPage() {
+  const data = useLeague();
+  const [query, setQuery] = useState("");
+
+  const term = query.trim().toLowerCase();
+  const teams = data.teams.filter((team) => {
+    if (!term) return true;
+    if (team.name.toLowerCase().includes(term) || team.owner_name.toLowerCase().includes(term)) return true;
+    return data.players.some(
+      (p) => p.team_id === team.id && p.name.toLowerCase().includes(term),
+    );
+  });
+
+  return (
+    <>
+      <PageHeader
+        eyebrow="Teams"
+        title="Rosters"
+        description="Tap a team to see its full roster. Search by team, owner or player."
+      />
+
+      <div className="relative mb-5">
+        <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+        <Input
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder="Search teams, owners or players…"
+          className="h-11 bg-surface-2 pl-9"
+        />
+      </div>
+
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        {teams.map((team) => {
+          const roster = data.players.filter((p) => p.team_id === team.id);
+          const picks = data.picks.filter((p) => p.current_team_id === team.id);
+          return (
+            <Link
+              key={team.id}
+              to="/rosters/$teamId"
+              params={{ teamId: team.id }}
+              className="panel group p-4 transition-colors hover:border-primary/60"
+            >
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="truncate font-bold">{team.name}</p>
+                  <p className="truncate text-xs text-muted-foreground">
+                    {team.owner_name || "Owner not set"}
+                  </p>
+                </div>
+                <span className="num rounded-lg border border-border bg-surface-2 px-2 py-1 text-[11px] font-semibold uppercase tracking-widest text-primary">
+                  {team.abbrev}
+                </span>
+              </div>
+              <div className="mt-4 flex items-center gap-4 text-xs text-muted-foreground">
+                <span className="flex items-center gap-1.5">
+                  <Users className="h-3.5 w-3.5" />
+                  <span className="num">{roster.length}</span> players
+                </span>
+                <span>
+                  <span className="num">{picks.length}</span> picks owned
+                </span>
+              </div>
+            </Link>
+          );
+        })}
+      </div>
+      {teams.length === 0 && (
+        <p className="panel px-6 py-12 text-center text-sm text-muted-foreground">No teams match that search.</p>
+      )}
+    </>
+  );
+}
