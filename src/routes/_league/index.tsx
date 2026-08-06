@@ -9,7 +9,7 @@ import { espnLeagueQuery } from "@/lib/espn-queries";
 import { useLeague, useLeagueActions } from "@/lib/league-hooks";
 import { useMyTeam } from "@/lib/my-team";
 import { addAnnouncement, deleteAnnouncement } from "@/lib/league.functions";
-import { PageHeader } from "@/components/league/page-header";
+
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
@@ -48,15 +48,24 @@ function Dashboard() {
 
   return (
     <>
-      <PageHeader
-        eyebrow="League HQ"
-        title="Dashboard"
-        description={
-          recap
-            ? `${recap.season} · Week ${recap.week} recap`
-            : "Weekly recap, rankings and matchup of the week."
-        }
-      />
+      <section className="panel relative mb-6 overflow-hidden px-6 py-10 text-center sm:py-14">
+        <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_50%_0%,hsl(var(--primary)/0.22),transparent_65%)]" />
+        <div className="relative">
+          <span className="text-[11px] font-semibold uppercase tracking-[0.32em] text-primary">
+            League HQ
+          </span>
+          <h1 className="mt-3 text-4xl font-extrabold uppercase leading-[0.95] tracking-tight sm:text-6xl">
+            Balls Fantasy
+            <span className="block text-primary">2026</span>
+          </h1>
+          <p className="mx-auto mt-4 max-w-md text-sm text-muted-foreground">
+            {recap
+              ? `${recap.season} · Week ${recap.week} recap`
+              : "Weekly recap, rankings and matchup of the week."}
+          </p>
+        </div>
+      </section>
+
 
       {recap && (recap.headline || recap.body) && (
         <section className="panel mb-6 p-5">
