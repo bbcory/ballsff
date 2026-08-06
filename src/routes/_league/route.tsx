@@ -11,6 +11,7 @@ import {
   Wallet,
   Shield,
   Trophy,
+  Star,
 } from "lucide-react";
 
 import { leagueQuery } from "@/lib/league-queries";
