@@ -1,15 +1,3 @@
-import type { Role } from "./league-types";
-
-export function checkPassword(input: string): Role | null {
-  const commish = process.env["COMMISSIONER_PASSWORD"];
-  const member = process.env["LEAGUE_PASSWORD"];
-  const value = input.trim();
-  if (!value) return null;
-  if (commish && value === commish) return "commissioner";
-  if (member && value === member) return "member";
-  return null;
-}
-
 type AnyClient = {
   from: (table: string) => any;
 };

@@ -1,12 +1,10 @@
 import { createServerFn } from "@tanstack/react-start";
 import {
-  getLeagueSession,
-  currentRole,
   requireMember,
   requireCommissioner,
   db,
 } from "./session.server";
-import { checkPassword, applyTrade } from "./league.server";
+import { applyTrade } from "./league.server";
 import type {
   Team,
   RosterPlayer,
@@ -20,26 +18,6 @@ import type {
   PlayerRanking,
   Role,
 } from "./league-types";
-
-export const getAccess = createServerFn({ method: "POST" }).handler(async () => {
-  return { role: await currentRole() };
-});
-
-export const unlockLeague = createServerFn({ method: "POST" })
-  .inputValidator((data: { password: string }) => data)
-  .handler(async ({ data }) => {
-    const role = checkPassword(data.password);
-    if (!role) return { ok: false as const };
-    const session = await getLeagueSession();
-    await session.update({ role });
-    return { ok: true as const, role };
-  });
-
-export const lockLeague = createServerFn({ method: "POST" }).handler(async () => {
-  const session = await getLeagueSession();
-  await session.clear();
-  return { ok: true as const };
-});
 
 export const getLeagueData = createServerFn({ method: "GET" }).handler(async () => {
   const role = await requireMember();
