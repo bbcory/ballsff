@@ -1,0 +1,525 @@
+export type Json =
+  | string
+  | number
+  | boolean
+  | null
+  | { [key: string]: Json | undefined }
+  | Json[]
+
+export type Database = {
+  // Allows to automatically instantiate createClient with right options
+  // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
+  __InternalSupabase: {
+    PostgrestVersion: "14.15"
+  }
+  public: {
+    Tables: {
+      announcements: {
+        Row: {
+          body: string
+          created_at: string
+          id: string
+        }
+        Insert: {
+          body: string
+          created_at?: string
+          id?: string
+        }
+        Update: {
+          body?: string
+          created_at?: string
+          id?: string
+        }
+        Relationships: []
+      }
+      draft_picks: {
+        Row: {
+          created_at: string
+          current_team_id: string
+          id: string
+          notes: string
+          original_team_id: string
+          round: number
+          year: number
+        }
+        Insert: {
+          created_at?: string
+          current_team_id: string
+          id?: string
+          notes?: string
+          original_team_id: string
+          round: number
+          year: number
+        }
+        Update: {
+          created_at?: string
+          current_team_id?: string
+          id?: string
+          notes?: string
+          original_team_id?: string
+          round?: number
+          year?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "draft_picks_current_team_id_fkey"
+            columns: ["current_team_id"]
+            isOneToOne: false
+            referencedRelation: "teams"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "draft_picks_original_team_id_fkey"
+            columns: ["original_team_id"]
+            isOneToOne: false
+            referencedRelation: "teams"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      history_entries: {
+        Row: {
+          body: string
+          category: string
+          created_at: string
+          id: string
+          season_year: number | null
+          title: string
+        }
+        Insert: {
+          body?: string
+          category?: string
+          created_at?: string
+          id?: string
+          season_year?: number | null
+          title: string
+        }
+        Update: {
+          body?: string
+          category?: string
+          created_at?: string
+          id?: string
+          season_year?: number | null
+          title?: string
+        }
+        Relationships: []
+      }
+      player_rankings: {
+        Row: {
+          created_at: string
+          id: string
+          name: string
+          nfl_team: string
+          position: string
+          rank: number
+          source: string
+          tier: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          name: string
+          nfl_team?: string
+          position?: string
+          rank: number
+          source?: string
+          tier?: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          name?: string
+          nfl_team?: string
+          position?: string
+          rank?: number
+          source?: string
+          tier?: string
+        }
+        Relationships: []
+      }
+      power_ranking_entries: {
+        Row: {
+          id: string
+          note: string
+          rank: number
+          team_id: string
+          week_id: string
+        }
+        Insert: {
+          id?: string
+          note?: string
+          rank: number
+          team_id: string
+          week_id: string
+        }
+        Update: {
+          id?: string
+          note?: string
+          rank?: number
+          team_id?: string
+          week_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "power_ranking_entries_team_id_fkey"
+            columns: ["team_id"]
+            isOneToOne: false
+            referencedRelation: "teams"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "power_ranking_entries_week_id_fkey"
+            columns: ["week_id"]
+            isOneToOne: false
+            referencedRelation: "power_ranking_weeks"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      power_ranking_weeks: {
+        Row: {
+          created_at: string
+          id: string
+          intro: string
+          season: number
+          week: number
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          intro?: string
+          season: number
+          week: number
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          intro?: string
+          season?: number
+          week?: number
+        }
+        Relationships: []
+      }
+      roster_players: {
+        Row: {
+          created_at: string
+          id: string
+          name: string
+          nfl_team: string
+          notes: string
+          position: string
+          sort_order: number
+          team_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          name: string
+          nfl_team?: string
+          notes?: string
+          position?: string
+          sort_order?: number
+          team_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          name?: string
+          nfl_team?: string
+          notes?: string
+          position?: string
+          sort_order?: number
+          team_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "roster_players_team_id_fkey"
+            columns: ["team_id"]
+            isOneToOne: false
+            referencedRelation: "teams"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      teams: {
+        Row: {
+          abbrev: string
+          created_at: string
+          id: string
+          name: string
+          owner_name: string
+          sort_order: number
+        }
+        Insert: {
+          abbrev: string
+          created_at?: string
+          id?: string
+          name: string
+          owner_name?: string
+          sort_order?: number
+        }
+        Update: {
+          abbrev?: string
+          created_at?: string
+          id?: string
+          name?: string
+          owner_name?: string
+          sort_order?: number
+        }
+        Relationships: []
+      }
+      trade_items: {
+        Row: {
+          from_team_id: string
+          id: string
+          kind: string
+          label: string
+          pick_id: string | null
+          player_id: string | null
+          to_team_id: string
+          trade_id: string
+        }
+        Insert: {
+          from_team_id: string
+          id?: string
+          kind: string
+          label?: string
+          pick_id?: string | null
+          player_id?: string | null
+          to_team_id: string
+          trade_id: string
+        }
+        Update: {
+          from_team_id?: string
+          id?: string
+          kind?: string
+          label?: string
+          pick_id?: string | null
+          player_id?: string | null
+          to_team_id?: string
+          trade_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "trade_items_from_team_id_fkey"
+            columns: ["from_team_id"]
+            isOneToOne: false
+            referencedRelation: "teams"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "trade_items_pick_id_fkey"
+            columns: ["pick_id"]
+            isOneToOne: false
+            referencedRelation: "draft_picks"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "trade_items_player_id_fkey"
+            columns: ["player_id"]
+            isOneToOne: false
+            referencedRelation: "roster_players"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "trade_items_to_team_id_fkey"
+            columns: ["to_team_id"]
+            isOneToOne: false
+            referencedRelation: "teams"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "trade_items_trade_id_fkey"
+            columns: ["trade_id"]
+            isOneToOne: false
+            referencedRelation: "trades"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      trades: {
+        Row: {
+          created_at: string
+          id: string
+          note: string
+          proposed_by: string
+          resolved_at: string | null
+          status: string
+          team_a_id: string
+          team_b_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          note?: string
+          proposed_by?: string
+          resolved_at?: string | null
+          status?: string
+          team_a_id: string
+          team_b_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          note?: string
+          proposed_by?: string
+          resolved_at?: string | null
+          status?: string
+          team_a_id?: string
+          team_b_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "trades_team_a_id_fkey"
+            columns: ["team_a_id"]
+            isOneToOne: false
+            referencedRelation: "teams"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "trades_team_b_id_fkey"
+            columns: ["team_b_id"]
+            isOneToOne: false
+            referencedRelation: "teams"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+    }
+    Views: {
+      [_ in never]: never
+    }
+    Functions: {
+      [_ in never]: never
+    }
+    Enums: {
+      [_ in never]: never
+    }
+    CompositeTypes: {
+      [_ in never]: never
+    }
+  }
+}
+
+type DatabaseWithoutInternals = Omit<Database, "__InternalSupabase">
+
+type DefaultSchema = DatabaseWithoutInternals[Extract<keyof Database, "public">]
+
+export type Tables<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof (DefaultSchema["Tables"] & DefaultSchema["Views"])
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
+        DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])
+    : never = never,
+> = DefaultSchemaTableNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
+      DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])[TableName] extends {
+      Row: infer R
+    }
+    ? R
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof (DefaultSchema["Tables"] &
+        DefaultSchema["Views"])
+    ? (DefaultSchema["Tables"] &
+        DefaultSchema["Views"])[DefaultSchemaTableNameOrOptions] extends {
+        Row: infer R
+      }
+      ? R
+      : never
+    : never
+
+export type TablesInsert<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof DefaultSchema["Tables"]
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
+    : never = never,
+> = DefaultSchemaTableNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
+      Insert: infer I
+    }
+    ? I
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"]
+    ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
+        Insert: infer I
+      }
+      ? I
+      : never
+    : never
+
+export type TablesUpdate<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof DefaultSchema["Tables"]
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
+    : never = never,
+> = DefaultSchemaTableNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
+      Update: infer U
+    }
+    ? U
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"]
+    ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
+        Update: infer U
+      }
+      ? U
+      : never
+    : never
+
+export type Enums<
+  DefaultSchemaEnumNameOrOptions extends
+    | keyof DefaultSchema["Enums"]
+    | { schema: keyof DatabaseWithoutInternals },
+  EnumName extends DefaultSchemaEnumNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"]
+    : never = never,
+> = DefaultSchemaEnumNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"][EnumName]
+  : DefaultSchemaEnumNameOrOptions extends keyof DefaultSchema["Enums"]
+    ? DefaultSchema["Enums"][DefaultSchemaEnumNameOrOptions]
+    : never
+
+export type CompositeTypes<
+  PublicCompositeTypeNameOrOptions extends
+    | keyof DefaultSchema["CompositeTypes"]
+    | { schema: keyof DatabaseWithoutInternals },
+  CompositeTypeName extends PublicCompositeTypeNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"]
+    : never = never,
+> = PublicCompositeTypeNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"][CompositeTypeName]
+  : PublicCompositeTypeNameOrOptions extends keyof DefaultSchema["CompositeTypes"]
+    ? DefaultSchema["CompositeTypes"][PublicCompositeTypeNameOrOptions]
+    : never
+
+export const Constants = {
+  public: {
+    Enums: {},
+  },
+} as const

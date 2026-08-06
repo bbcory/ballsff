@@ -9,61 +9,249 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
-import { Route as IndexRouteImport } from './routes/index'
+import { Route as LeagueRouteRouteImport } from './routes/_league/route'
+import { Route as UnlockRouteImport } from './routes/unlock'
+import { Route as LeagueIndexRouteImport } from './routes/_league/index'
+import { Route as LeagueHistoryRouteImport } from './routes/_league/history'
+import { Route as LeaguePicksRouteImport } from './routes/_league/picks'
+import { Route as LeaguePlayersRouteImport } from './routes/_league/players'
+import { Route as LeagueRankingsRouteImport } from './routes/_league/rankings'
+import { Route as LeagueTradesRouteImport } from './routes/_league/trades'
+import { Route as LeagueRostersIndexRouteImport } from './routes/_league/rosters/index'
+import { Route as LeagueRostersTeamIdRouteImport } from './routes/_league/rosters/$teamId'
 
-const IndexRoute = IndexRouteImport.update({
+const LeagueRouteRoute = LeagueRouteRouteImport.update({
+  id: '/_league',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const UnlockRoute = UnlockRouteImport.update({
+  id: '/unlock',
+  path: '/unlock',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LeagueIndexRoute = LeagueIndexRouteImport.update({
   id: '/',
   path: '/',
-  getParentRoute: () => rootRouteImport,
+  getParentRoute: () => LeagueRouteRoute,
+} as any)
+const LeagueHistoryRoute = LeagueHistoryRouteImport.update({
+  id: '/history',
+  path: '/history',
+  getParentRoute: () => LeagueRouteRoute,
+} as any)
+const LeaguePicksRoute = LeaguePicksRouteImport.update({
+  id: '/picks',
+  path: '/picks',
+  getParentRoute: () => LeagueRouteRoute,
+} as any)
+const LeaguePlayersRoute = LeaguePlayersRouteImport.update({
+  id: '/players',
+  path: '/players',
+  getParentRoute: () => LeagueRouteRoute,
+} as any)
+const LeagueRankingsRoute = LeagueRankingsRouteImport.update({
+  id: '/rankings',
+  path: '/rankings',
+  getParentRoute: () => LeagueRouteRoute,
+} as any)
+const LeagueTradesRoute = LeagueTradesRouteImport.update({
+  id: '/trades',
+  path: '/trades',
+  getParentRoute: () => LeagueRouteRoute,
+} as any)
+const LeagueRostersIndexRoute = LeagueRostersIndexRouteImport.update({
+  id: '/rosters/',
+  path: '/rosters/',
+  getParentRoute: () => LeagueRouteRoute,
+} as any)
+const LeagueRostersTeamIdRoute = LeagueRostersTeamIdRouteImport.update({
+  id: '/rosters/$teamId',
+  path: '/rosters/$teamId',
+  getParentRoute: () => LeagueRouteRoute,
 } as any)
 
 export interface FileRoutesByFullPath {
-  '/': typeof IndexRoute
+  '/': typeof LeagueIndexRoute
+  '/unlock': typeof UnlockRoute
+  '/history': typeof LeagueHistoryRoute
+  '/picks': typeof LeaguePicksRoute
+  '/players': typeof LeaguePlayersRoute
+  '/rankings': typeof LeagueRankingsRoute
+  '/trades': typeof LeagueTradesRoute
+  '/rosters/$teamId': typeof LeagueRostersTeamIdRoute
+  '/rosters/': typeof LeagueRostersIndexRoute
 }
 export interface FileRoutesByTo {
-  '/': typeof IndexRoute
+  '/unlock': typeof UnlockRoute
+  '/history': typeof LeagueHistoryRoute
+  '/picks': typeof LeaguePicksRoute
+  '/players': typeof LeaguePlayersRoute
+  '/rankings': typeof LeagueRankingsRoute
+  '/trades': typeof LeagueTradesRoute
+  '/': typeof LeagueIndexRoute
+  '/rosters/$teamId': typeof LeagueRostersTeamIdRoute
+  '/rosters': typeof LeagueRostersIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
-  '/': typeof IndexRoute
+  '/_league': typeof LeagueRouteRouteWithChildren
+  '/unlock': typeof UnlockRoute
+  '/_league/history': typeof LeagueHistoryRoute
+  '/_league/picks': typeof LeaguePicksRoute
+  '/_league/players': typeof LeaguePlayersRoute
+  '/_league/rankings': typeof LeagueRankingsRoute
+  '/_league/trades': typeof LeagueTradesRoute
+  '/_league/': typeof LeagueIndexRoute
+  '/_league/rosters/$teamId': typeof LeagueRostersTeamIdRoute
+  '/_league/rosters/': typeof LeagueRostersIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/'
+  fullPaths:
+    | '/'
+    | '/unlock'
+    | '/history'
+    | '/picks'
+    | '/players'
+    | '/rankings'
+    | '/trades'
+    | '/rosters/$teamId'
+    | '/rosters/'
   fileRoutesByTo: FileRoutesByTo
-  to: '/'
-  id: '__root__' | '/'
+  to:
+    | '/unlock'
+    | '/history'
+    | '/picks'
+    | '/players'
+    | '/rankings'
+    | '/trades'
+    | '/'
+    | '/rosters/$teamId'
+    | '/rosters'
+  id:
+    | '__root__'
+    | '/_league'
+    | '/unlock'
+    | '/_league/history'
+    | '/_league/picks'
+    | '/_league/players'
+    | '/_league/rankings'
+    | '/_league/trades'
+    | '/_league/'
+    | '/_league/rosters/$teamId'
+    | '/_league/rosters/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
-  IndexRoute: typeof IndexRoute
+  LeagueRouteRoute: typeof LeagueRouteRouteWithChildren
+  UnlockRoute: typeof UnlockRoute
 }
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
-    '/': {
-      id: '/'
+    '/_league': {
+      id: '/_league'
+      path: ''
+      fullPath: '/'
+      preLoaderRoute: typeof LeagueRouteRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/unlock': {
+      id: '/unlock'
+      path: '/unlock'
+      fullPath: '/unlock'
+      preLoaderRoute: typeof UnlockRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/_league/': {
+      id: '/_league/'
       path: '/'
       fullPath: '/'
-      preLoaderRoute: typeof IndexRouteImport
-      parentRoute: typeof rootRouteImport
+      preLoaderRoute: typeof LeagueIndexRouteImport
+      parentRoute: typeof LeagueRouteRoute
+    }
+    '/_league/history': {
+      id: '/_league/history'
+      path: '/history'
+      fullPath: '/history'
+      preLoaderRoute: typeof LeagueHistoryRouteImport
+      parentRoute: typeof LeagueRouteRoute
+    }
+    '/_league/picks': {
+      id: '/_league/picks'
+      path: '/picks'
+      fullPath: '/picks'
+      preLoaderRoute: typeof LeaguePicksRouteImport
+      parentRoute: typeof LeagueRouteRoute
+    }
+    '/_league/players': {
+      id: '/_league/players'
+      path: '/players'
+      fullPath: '/players'
+      preLoaderRoute: typeof LeaguePlayersRouteImport
+      parentRoute: typeof LeagueRouteRoute
+    }
+    '/_league/rankings': {
+      id: '/_league/rankings'
+      path: '/rankings'
+      fullPath: '/rankings'
+      preLoaderRoute: typeof LeagueRankingsRouteImport
+      parentRoute: typeof LeagueRouteRoute
+    }
+    '/_league/trades': {
+      id: '/_league/trades'
+      path: '/trades'
+      fullPath: '/trades'
+      preLoaderRoute: typeof LeagueTradesRouteImport
+      parentRoute: typeof LeagueRouteRoute
+    }
+    '/_league/rosters/': {
+      id: '/_league/rosters/'
+      path: '/rosters'
+      fullPath: '/rosters/'
+      preLoaderRoute: typeof LeagueRostersIndexRouteImport
+      parentRoute: typeof LeagueRouteRoute
+    }
+    '/_league/rosters/$teamId': {
+      id: '/_league/rosters/$teamId'
+      path: '/rosters/$teamId'
+      fullPath: '/rosters/$teamId'
+      preLoaderRoute: typeof LeagueRostersTeamIdRouteImport
+      parentRoute: typeof LeagueRouteRoute
     }
   }
 }
 
+interface LeagueRouteRouteChildren {
+  LeagueHistoryRoute: typeof LeagueHistoryRoute
+  LeaguePicksRoute: typeof LeaguePicksRoute
+  LeaguePlayersRoute: typeof LeaguePlayersRoute
+  LeagueRankingsRoute: typeof LeagueRankingsRoute
+  LeagueTradesRoute: typeof LeagueTradesRoute
+  LeagueIndexRoute: typeof LeagueIndexRoute
+  LeagueRostersTeamIdRoute: typeof LeagueRostersTeamIdRoute
+  LeagueRostersIndexRoute: typeof LeagueRostersIndexRoute
+}
+
+const LeagueRouteRouteChildren: LeagueRouteRouteChildren = {
+  LeagueHistoryRoute: LeagueHistoryRoute,
+  LeaguePicksRoute: LeaguePicksRoute,
+  LeaguePlayersRoute: LeaguePlayersRoute,
+  LeagueRankingsRoute: LeagueRankingsRoute,
+  LeagueTradesRoute: LeagueTradesRoute,
+  LeagueIndexRoute: LeagueIndexRoute,
+  LeagueRostersTeamIdRoute: LeagueRostersTeamIdRoute,
+  LeagueRostersIndexRoute: LeagueRostersIndexRoute,
+}
+
+const LeagueRouteRouteWithChildren = LeagueRouteRoute._addFileChildren(
+  LeagueRouteRouteChildren,
+)
+
 const rootRouteChildren: RootRouteChildren = {
-  IndexRoute: IndexRoute,
+  LeagueRouteRoute: LeagueRouteRouteWithChildren,
+  UnlockRoute: UnlockRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
-
-import type { getRouter } from './router.tsx'
-import type { startInstance } from './start.ts'
-declare module '@tanstack/react-start' {
-  interface Register {
-    ssr: true
-    router: Awaited<ReturnType<typeof getRouter>>
-    config: Awaited<ReturnType<typeof startInstance.getOptions>>
-  }
-}

@@ -1,0 +1,393 @@
+import { createServerFn } from "@tanstack/react-start";
+import {
+  getLeagueSession,
+  currentRole,
+  requireMember,
+  requireCommissioner,
+  db,
+} from "./session.server";
+import { checkPassword, applyTrade } from "./league.server";
+import type {
+  Team,
+  RosterPlayer,
+  DraftPick,
+  RankingWeek,
+  RankingEntry,
+  Trade,
+  TradeItem,
+  HistoryEntry,
+  Announcement,
+  PlayerRanking,
+  Role,
+} from "./league-types";
+
+export const getAccess = createServerFn({ method: "GET" }).handler(async () => {
+  return { role: await currentRole() };
+});
+
+export const unlockLeague = createServerFn({ method: "POST" })
+  .inputValidator((data: { password: string }) => data)
+  .handler(async ({ data }) => {
+    const role = checkPassword(data.password);
+    if (!role) return { ok: false as const };
+    const session = await getLeagueSession();
+    await session.update({ role });
+    return { ok: true as const, role };
+  });
+
+export const lockLeague = createServerFn({ method: "POST" }).handler(async () => {
+  const session = await getLeagueSession();
+  await session.clear();
+  return { ok: true as const };
+});
+
+export const getLeagueData = createServerFn({ method: "GET" }).handler(async () => {
+  const role = await requireMember();
+  const supabase = await db();
+  const [teams, players, picks, weeks, entries, trades, items, history, announcements] =
+    await Promise.all([
+      supabase.from("teams").select("*").order("sort_order"),
+      supabase.from("roster_players").select("*").order("sort_order"),
+      supabase.from("draft_picks").select("*").order("year").order("round"),
+      supabase
+        .from("power_ranking_weeks")
+        .select("*")
+        .order("season", { ascending: false })
+        .order("week", { ascending: false }),
+      supabase.from("power_ranking_entries").select("*").order("rank"),
+      supabase.from("trades").select("*").order("created_at", { ascending: false }),
+      supabase.from("trade_items").select("*"),
+      supabase.from("history_entries").select("*").order("created_at", { ascending: false }),
+      supabase.from("announcements").select("*").order("created_at", { ascending: false }),
+    ]);
+
+  return {
+    role: role as Role,
+    teams: (teams.data ?? []) as unknown as Team[],
+    players: (players.data ?? []) as unknown as RosterPlayer[],
+    picks: (picks.data ?? []) as unknown as DraftPick[],
+    weeks: (weeks.data ?? []) as unknown as RankingWeek[],
+    entries: (entries.data ?? []) as unknown as RankingEntry[],
+    trades: (trades.data ?? []) as unknown as Trade[],
+    tradeItems: (items.data ?? []) as unknown as TradeItem[],
+    history: (history.data ?? []) as unknown as HistoryEntry[],
+    announcements: (announcements.data ?? []) as unknown as Announcement[],
+  };
+});
+
+export const getPlayerRankings = createServerFn({ method: "GET" }).handler(async () => {
+  await requireMember();
+  const supabase = await db();
+  const { data } = await supabase.from("player_rankings").select("*").order("rank");
+  return (data ?? []) as unknown as PlayerRanking[];
+});
+
+/* ---------------- Teams & rosters ---------------- */
+
+export const saveTeam = createServerFn({ method: "POST" })
+  .inputValidator((data: { id: string; name: string; abbrev: string; owner_name: string }) => data)
+  .handler(async ({ data }) => {
+    await requireCommissioner();
+    const supabase = await db();
+    const { error } = await supabase
+      .from("teams")
+      .update({ name: data.name, abbrev: data.abbrev, owner_name: data.owner_name })
+      .eq("id", data.id);
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });
+
+export const savePlayer = createServerFn({ method: "POST" })
+  .inputValidator(
+    (data: {
+      id?: string;
+      team_id: string;
+      name: string;
+      position: string;
+      nfl_team: string;
+      notes: string;
+    }) => data,
+  )
+  .handler(async ({ data }) => {
+    await requireCommissioner();
+    const supabase = await db();
+    const row = {
+      team_id: data.team_id,
+      name: data.name,
+      position: data.position,
+      nfl_team: data.nfl_team,
+      notes: data.notes,
+    };
+    const { error } = data.id
+      ? await supabase.from("roster_players").update(row).eq("id", data.id)
+      : await supabase.from("roster_players").insert(row);
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });
+
+export const deletePlayer = createServerFn({ method: "POST" })
+  .inputValidator((data: { id: string }) => data)
+  .handler(async ({ data }) => {
+    await requireCommissioner();
+    const supabase = await db();
+    await supabase.from("roster_players").delete().eq("id", data.id);
+    return { ok: true };
+  });
+
+/* ---------------- Draft picks ---------------- */
+
+export const setPickOwner = createServerFn({ method: "POST" })
+  .inputValidator((data: { id: string; current_team_id: string; notes?: string }) => data)
+  .handler(async ({ data }) => {
+    await requireCommissioner();
+    const supabase = await db();
+    const { error } = await supabase
+      .from("draft_picks")
+      .update({ current_team_id: data.current_team_id, ...(data.notes !== undefined ? { notes: data.notes } : {}) })
+      .eq("id", data.id);
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });
+
+export const addPickYear = createServerFn({ method: "POST" })
+  .inputValidator((data: { year: number; rounds: number }) => data)
+  .handler(async ({ data }) => {
+    await requireCommissioner();
+    const supabase = await db();
+    const { data: teams } = await supabase.from("teams").select("id");
+    const rows: { year: number; round: number; original_team_id: string; current_team_id: string }[] = [];
+    for (const t of teams ?? []) {
+      for (let r = 1; r <= data.rounds; r++) {
+        rows.push({ year: data.year, round: r, original_team_id: t.id, current_team_id: t.id });
+      }
+    }
+    const { error } = await supabase.from("draft_picks").upsert(rows, {
+      onConflict: "year,round,original_team_id",
+      ignoreDuplicates: true,
+    });
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });
+
+/* ---------------- Power rankings ---------------- */
+
+export const saveRankingWeek = createServerFn({ method: "POST" })
+  .inputValidator(
+    (data: {
+      id?: string;
+      season: number;
+      week: number;
+      intro: string;
+      entries: { team_id: string; rank: number; note: string }[];
+    }) => data,
+  )
+  .handler(async ({ data }) => {
+    await requireCommissioner();
+    const supabase = await db();
+    let weekId = data.id;
+    if (weekId) {
+      const { error } = await supabase
+        .from("power_ranking_weeks")
+        .update({ season: data.season, week: data.week, intro: data.intro })
+        .eq("id", weekId);
+      if (error) throw new Error(error.message);
+      await supabase.from("power_ranking_entries").delete().eq("week_id", weekId);
+    } else {
+      const { data: created, error } = await supabase
+        .from("power_ranking_weeks")
+        .insert({ season: data.season, week: data.week, intro: data.intro })
+        .select("id")
+        .single();
+      if (error) throw new Error(error.message);
+      weekId = created.id;
+    }
+    const { error: entryError } = await supabase
+      .from("power_ranking_entries")
+      .insert(data.entries.map((e) => ({ ...e, week_id: weekId! })));
+    if (entryError) throw new Error(entryError.message);
+    return { ok: true, id: weekId };
+  });
+
+export const deleteRankingWeek = createServerFn({ method: "POST" })
+  .inputValidator((data: { id: string }) => data)
+  .handler(async ({ data }) => {
+    await requireCommissioner();
+    const supabase = await db();
+    await supabase.from("power_ranking_weeks").delete().eq("id", data.id);
+    return { ok: true };
+  });
+
+/* ---------------- Trades ---------------- */
+
+export const proposeTrade = createServerFn({ method: "POST" })
+  .inputValidator(
+    (data: {
+      team_a_id: string;
+      team_b_id: string;
+      proposed_by: string;
+      note: string;
+      items: {
+        kind: "player" | "pick";
+        id: string;
+        label: string;
+        from_team_id: string;
+        to_team_id: string;
+      }[];
+    }) => data,
+  )
+  .handler(async ({ data }) => {
+    await requireMember();
+    if (data.items.length === 0) throw new Error("Add at least one asset to the trade.");
+    const supabase = await db();
+    const { data: trade, error } = await supabase
+      .from("trades")
+      .insert({
+        team_a_id: data.team_a_id,
+        team_b_id: data.team_b_id,
+        proposed_by: data.proposed_by,
+        note: data.note,
+        status: "pending",
+      })
+      .select("id")
+      .single();
+    if (error) throw new Error(error.message);
+    const { error: itemError } = await supabase.from("trade_items").insert(
+      data.items.map((i) => ({
+        trade_id: trade.id,
+        kind: i.kind,
+        player_id: i.kind === "player" ? i.id : null,
+        pick_id: i.kind === "pick" ? i.id : null,
+        label: i.label,
+        from_team_id: i.from_team_id,
+        to_team_id: i.to_team_id,
+      })),
+    );
+    if (itemError) throw new Error(itemError.message);
+    return { ok: true };
+  });
+
+export const resolveTrade = createServerFn({ method: "POST" })
+  .inputValidator((data: { id: string; accept: boolean }) => data)
+  .handler(async ({ data }) => {
+    await requireCommissioner();
+    const supabase = await db();
+    if (data.accept) await applyTrade(supabase, data.id);
+    const { error } = await supabase
+      .from("trades")
+      .update({
+        status: data.accept ? "accepted" : "rejected",
+        resolved_at: new Date().toISOString(),
+      })
+      .eq("id", data.id);
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });
+
+export const deleteTrade = createServerFn({ method: "POST" })
+  .inputValidator((data: { id: string }) => data)
+  .handler(async ({ data }) => {
+    await requireCommissioner();
+    const supabase = await db();
+    await supabase.from("trades").delete().eq("id", data.id);
+    return { ok: true };
+  });
+
+/* ---------------- History & announcements ---------------- */
+
+export const saveHistoryEntry = createServerFn({ method: "POST" })
+  .inputValidator(
+    (data: {
+      id?: string;
+      title: string;
+      season_year: number | null;
+      category: string;
+      body: string;
+    }) => data,
+  )
+  .handler(async ({ data }) => {
+    await requireCommissioner();
+    const supabase = await db();
+    const row = {
+      title: data.title,
+      season_year: data.season_year,
+      category: data.category,
+      body: data.body,
+    };
+    const { error } = data.id
+      ? await supabase.from("history_entries").update(row).eq("id", data.id)
+      : await supabase.from("history_entries").insert(row);
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });
+
+export const deleteHistoryEntry = createServerFn({ method: "POST" })
+  .inputValidator((data: { id: string }) => data)
+  .handler(async ({ data }) => {
+    await requireCommissioner();
+    const supabase = await db();
+    await supabase.from("history_entries").delete().eq("id", data.id);
+    return { ok: true };
+  });
+
+export const addAnnouncement = createServerFn({ method: "POST" })
+  .inputValidator((data: { body: string }) => data)
+  .handler(async ({ data }) => {
+    await requireCommissioner();
+    const supabase = await db();
+    const { error } = await supabase.from("announcements").insert({ body: data.body });
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });
+
+export const deleteAnnouncement = createServerFn({ method: "POST" })
+  .inputValidator((data: { id: string }) => data)
+  .handler(async ({ data }) => {
+    await requireCommissioner();
+    const supabase = await db();
+    await supabase.from("announcements").delete().eq("id", data.id);
+    return { ok: true };
+  });
+
+/* ---------------- Player rankings ---------------- */
+
+export const importPlayerRankings = createServerFn({ method: "POST" })
+  .inputValidator((data: { text: string; source: string; replace: boolean }) => data)
+  .handler(async ({ data }) => {
+    await requireCommissioner();
+    const supabase = await db();
+    const rows = data.text
+      .split("\n")
+      .map((line) => line.trim())
+      .filter(Boolean)
+      .map((line, index) => {
+        const parts = line.split(/[,\t|]/).map((p) => p.trim());
+        const leading = parts[0] ?? "";
+        const hasRank = /^\d+[.)]?$/.test(leading);
+        const rank = hasRank ? parseInt(leading, 10) : index + 1;
+        const rest = hasRank ? parts.slice(1) : parts;
+        const nameField = rest[0] ?? leading.replace(/^\d+[.)]?\s*/, "");
+        return {
+          rank,
+          name: nameField,
+          position: (rest[1] ?? "").toUpperCase(),
+          nfl_team: (rest[2] ?? "").toUpperCase(),
+          tier: rest[3] ?? "",
+          source: data.source,
+        };
+      })
+      .filter((r) => r.name.length > 0);
+
+    if (data.replace) await supabase.from("player_rankings").delete().neq("rank", -1);
+    if (rows.length > 0) {
+      const { error } = await supabase.from("player_rankings").insert(rows);
+      if (error) throw new Error(error.message);
+    }
+    return { ok: true, count: rows.length };
+  });
+
+export const clearPlayerRankings = createServerFn({ method: "POST" }).handler(async () => {
+  await requireCommissioner();
+  const supabase = await db();
+  await supabase.from("player_rankings").delete().neq("rank", -1);
+  return { ok: true };
+});
