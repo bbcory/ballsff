@@ -22,6 +22,7 @@ export const Route = createFileRoute("/_league/rosters/")({
 
 function RostersPage() {
   const data = useLeague();
+  const { teamId: myTeamId } = useMyLeagueTeam();
   const [query, setQuery] = useState("");
 
   const term = query.trim().toLowerCase();
