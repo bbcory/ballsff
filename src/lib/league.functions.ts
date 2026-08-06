@@ -16,13 +16,16 @@ import type {
   HistoryEntry,
   Announcement,
   PlayerRanking,
+  NewsPost,
+  RuleSection,
+  DuesStatus,
   Role,
 } from "./league-types";
 
 export const getLeagueData = createServerFn({ method: "GET" }).handler(async () => {
   const role = await requireMember();
   const supabase = await db();
-  const [teams, players, picks, weeks, entries, trades, items, history, announcements] =
+  const [teams, players, picks, weeks, entries, trades, items, history, announcements, news, rules] =
     await Promise.all([
       supabase.from("teams").select("*").order("sort_order"),
       supabase.from("roster_players").select("*").order("sort_order"),
@@ -37,6 +40,12 @@ export const getLeagueData = createServerFn({ method: "GET" }).handler(async () 
       supabase.from("trade_items").select("*"),
       supabase.from("history_entries").select("*").order("created_at", { ascending: false }),
       supabase.from("announcements").select("*").order("created_at", { ascending: false }),
+      supabase
+        .from("news_posts")
+        .select("*")
+        .order("pinned", { ascending: false })
+        .order("created_at", { ascending: false }),
+      supabase.from("rules_sections").select("*").order("sort_order"),
     ]);
 
   return {
@@ -50,8 +59,82 @@ export const getLeagueData = createServerFn({ method: "GET" }).handler(async () 
     tradeItems: (items.data ?? []) as unknown as TradeItem[],
     history: (history.data ?? []) as unknown as HistoryEntry[],
     announcements: (announcements.data ?? []) as unknown as Announcement[],
+    news: (news.data ?? []) as unknown as NewsPost[],
+    rules: (rules.data ?? []) as unknown as RuleSection[],
   };
 });
+
+export const verifyCommishPin = createServerFn({ method: "POST" })
+  .inputValidator((data: { pin: string }) => data)
+  .handler(async ({ data }) => {
+    const expected = process.env["COMMISSIONER_PASSWORD"];
+    const pin = (data.pin ?? "").trim();
+    if (!expected) throw new Error("Commissioner PIN is not configured.");
+    if (!pin || pin !== expected) return { ok: false as const };
+    return { ok: true as const };
+  });
+
+export const setTeamDues = createServerFn({ method: "POST" })
+  .inputValidator((data: { id: string; dues_status: DuesStatus }) => data)
+  .handler(async ({ data }) => {
+    await requireCommissioner();
+    const supabase = await db();
+    const { error } = await supabase
+      .from("teams")
+      .update({ dues_status: data.dues_status })
+      .eq("id", data.id);
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });
+
+export const saveNewsPost = createServerFn({ method: "POST" })
+  .inputValidator((data: { id?: string; title: string; body: string; pinned: boolean }) => data)
+  .handler(async ({ data }) => {
+    await requireCommissioner();
+    const title = data.title.trim().slice(0, 140);
+    if (!title) throw new Error("Give the post a title.");
+    const supabase = await db();
+    const row = { title, body: data.body.trim().slice(0, 5000), pinned: data.pinned };
+    const { error } = data.id
+      ? await supabase.from("news_posts").update(row).eq("id", data.id)
+      : await supabase.from("news_posts").insert(row);
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });
+
+export const deleteNewsPost = createServerFn({ method: "POST" })
+  .inputValidator((data: { id: string }) => data)
+  .handler(async ({ data }) => {
+    await requireCommissioner();
+    const supabase = await db();
+    await supabase.from("news_posts").delete().eq("id", data.id);
+    return { ok: true };
+  });
+
+export const saveRuleSection = createServerFn({ method: "POST" })
+  .inputValidator((data: { id?: string; title: string; body: string; sort_order: number }) => data)
+  .handler(async ({ data }) => {
+    await requireCommissioner();
+    const title = data.title.trim().slice(0, 140);
+    if (!title) throw new Error("Give the rule a title.");
+    const supabase = await db();
+    const row = { title, body: data.body.trim().slice(0, 8000), sort_order: data.sort_order };
+    const { error } = data.id
+      ? await supabase.from("rules_sections").update(row).eq("id", data.id)
+      : await supabase.from("rules_sections").insert(row);
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });
+
+export const deleteRuleSection = createServerFn({ method: "POST" })
+  .inputValidator((data: { id: string }) => data)
+  .handler(async ({ data }) => {
+    await requireCommissioner();
+    const supabase = await db();
+    await supabase.from("rules_sections").delete().eq("id", data.id);
+    return { ok: true };
+  });
+
 
 export const getPlayerRankings = createServerFn({ method: "GET" }).handler(async () => {
   await requireMember();
