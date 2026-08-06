@@ -483,19 +483,36 @@ export const importPlayerRankings = createServerFn({ method: "POST" })
         const parts = line.split(/[,\t|]/).map((p) => p.trim());
         const leading = parts[0] ?? "";
         const hasRank = /^\d+[.)]?$/.test(leading);
-        const rank = hasRank ? parseInt(leading, 10) : index + 1;
+        let rank = hasRank ? parseInt(leading, 10) : index + 1;
         const rest = hasRank ? parts.slice(1) : parts;
-        const nameField = rest[0] ?? leading.replace(/^\d+[.)]?\s*/, "");
-        return {
-          rank,
-          name: nameField,
-          position: (rest[1] ?? "").toUpperCase(),
-          nfl_team: (rest[2] ?? "").toUpperCase(),
-          tier: rest[3] ?? "",
-          source: data.source,
-        };
+        let nameField = rest[0] ?? leading.replace(/^\d+[.)]?\s*/, "");
+        let position = (rest[1] ?? "").toUpperCase();
+        let nfl_team = (rest[2] ?? "").toUpperCase();
+        const tier = rest[3] ?? "";
+
+        // Fallback for space-separated pastes: "1. Ja'Marr Chase WR CIN"
+        if (!position) {
+          const m = nameField.match(
+            /^\s*(?:(\d+)[.)]?\s+)?(.+?)\s+(QB|RB|WR|TE|K|PK|DEF|DST|D\/ST)\b[\s,-]*([A-Z]{2,4})?/i,
+          );
+          if (m) {
+            if (!hasRank && m[1]) rank = parseInt(m[1], 10);
+            nameField = (m[2] ?? "").trim();
+            position = (m[3] ?? "").toUpperCase().replace("D/ST", "DEF").replace("DST", "DEF");
+            nfl_team = (m[4] ?? "").toUpperCase();
+          } else if (!hasRank) {
+            const r = nameField.match(/^\s*(\d+)[.)]?\s+(.*)$/);
+            if (r) {
+              rank = parseInt(r[1] ?? "", 10);
+              nameField = (r[2] ?? "").trim();
+            }
+          }
+        }
+
+        return { rank, name: nameField.trim(), position, nfl_team, tier, source: data.source };
       })
       .filter((r) => r.name.length > 0);
+
 
     if (data.replace) await supabase.from("player_rankings").delete().neq("rank", -1);
     if (rows.length > 0) {
