@@ -38,6 +38,7 @@ import {
 } from "@/lib/league.functions";
 import { DUES_LABELS, type DuesStatus, type NewsPost, type RuleSection } from "@/lib/league-types";
 import { DuesBadge } from "@/components/league/dues-badge";
+import { RecapPanel } from "@/components/league/recap-panel";
 import { PageHeader } from "@/components/league/page-header";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -145,6 +146,9 @@ function CommishConsole() {
           <TabsTrigger value="rankings" className="gap-1.5">
             <TrendingUp className="h-3.5 w-3.5" /> Power rankings
           </TabsTrigger>
+          <TabsTrigger value="recap" className="gap-1.5">
+            <Newspaper className="h-3.5 w-3.5" /> Weekly recap
+          </TabsTrigger>
           <TabsTrigger value="history" className="gap-1.5">
             <BookOpen className="h-3.5 w-3.5" /> History
           </TabsTrigger>
@@ -167,6 +171,9 @@ function CommishConsole() {
         </TabsContent>
         <TabsContent value="rankings">
           <RankingsPanel />
+        </TabsContent>
+        <TabsContent value="recap">
+          <RecapPanel />
         </TabsContent>
         <TabsContent value="history">
           <HistoryPanel />
