@@ -184,6 +184,21 @@ function MockDraftPage() {
       if (pool.length === 0) return;
       const roster: Record<string, number> = {};
       for (const p of rosters[onClockSlot] ?? []) addToRoster(roster, p.player.position);
+
+      // AI teams always spend their final two picks on a defense and a kicker.
+      const picksLeft = picksForSlot(onClockSlot, teamCount, rounds).filter(
+        (o) => o >= overall,
+      ).length;
+      const missing = (["DEF", "K"] as const).filter((pos) => (roster[pos] ?? 0) < 1);
+      if (missing.length > 0 && picksLeft <= missing.length) {
+        const want = missing[0]!;
+        const forced = pool.find((p) => normalizePosition(p.position) === want);
+        if (forced) {
+          makePick(forced, onClockSlot, overall);
+          return;
+        }
+      }
+
       const choice = aiPick(
         pool,
         roster,
