@@ -99,7 +99,8 @@ function MockDraftPage() {
           position: normalizePosition(r.position),
           nfl_team: r.nfl_team,
         }))
-        .sort((a, b) => a.rank - b.rank),
+        // Kickers and defenses are ranked on their own boards, so they sit below the skill players.
+        .sort((a, b) => sortKey(a) - sortKey(b)),
     [rankings],
   );
 
