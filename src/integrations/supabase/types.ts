@@ -167,6 +167,166 @@ export type Database = {
         }
         Relationships: []
       }
+      mock_room_picks: {
+        Row: {
+          created_at: string
+          drafted_by: string
+          id: string
+          is_ai: boolean
+          nfl_team: string
+          overall: number
+          player_name: string
+          player_rank: number
+          position: string
+          room_id: string
+          round: number
+          slot: number
+          team_name: string
+        }
+        Insert: {
+          created_at?: string
+          drafted_by?: string
+          id?: string
+          is_ai?: boolean
+          nfl_team?: string
+          overall: number
+          player_name: string
+          player_rank?: number
+          position?: string
+          room_id: string
+          round: number
+          slot: number
+          team_name?: string
+        }
+        Update: {
+          created_at?: string
+          drafted_by?: string
+          id?: string
+          is_ai?: boolean
+          nfl_team?: string
+          overall?: number
+          player_name?: string
+          player_rank?: number
+          position?: string
+          room_id?: string
+          round?: number
+          slot?: number
+          team_name?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "mock_room_picks_room_id_fkey"
+            columns: ["room_id"]
+            isOneToOne: false
+            referencedRelation: "mock_rooms"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      mock_room_seats: {
+        Row: {
+          autopick: boolean
+          claim_key: string
+          created_at: string
+          display_name: string
+          id: string
+          is_ai: boolean
+          ready: boolean
+          room_id: string
+          slot: number
+          team_name: string
+          updated_at: string
+        }
+        Insert: {
+          autopick?: boolean
+          claim_key?: string
+          created_at?: string
+          display_name?: string
+          id?: string
+          is_ai?: boolean
+          ready?: boolean
+          room_id: string
+          slot: number
+          team_name?: string
+          updated_at?: string
+        }
+        Update: {
+          autopick?: boolean
+          claim_key?: string
+          created_at?: string
+          display_name?: string
+          id?: string
+          is_ai?: boolean
+          ready?: boolean
+          room_id?: string
+          slot?: number
+          team_name?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "mock_room_seats_room_id_fkey"
+            columns: ["room_id"]
+            isOneToOne: false
+            referencedRelation: "mock_rooms"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      mock_rooms: {
+        Row: {
+          ai_speed_ms: number
+          board: Json
+          code: string
+          created_at: string
+          current_overall: number
+          host_key: string
+          id: string
+          name: string
+          noise: Json
+          pick_deadline: string | null
+          rounds: number
+          seconds_per_pick: number
+          status: string
+          team_count: number
+          updated_at: string
+        }
+        Insert: {
+          ai_speed_ms?: number
+          board?: Json
+          code: string
+          created_at?: string
+          current_overall?: number
+          host_key?: string
+          id?: string
+          name?: string
+          noise?: Json
+          pick_deadline?: string | null
+          rounds?: number
+          seconds_per_pick?: number
+          status?: string
+          team_count?: number
+          updated_at?: string
+        }
+        Update: {
+          ai_speed_ms?: number
+          board?: Json
+          code?: string
+          created_at?: string
+          current_overall?: number
+          host_key?: string
+          id?: string
+          name?: string
+          noise?: Json
+          pick_deadline?: string | null
+          rounds?: number
+          seconds_per_pick?: number
+          status?: string
+          team_count?: number
+          updated_at?: string
+        }
+        Relationships: []
+      }
       news_posts: {
         Row: {
           body: string
