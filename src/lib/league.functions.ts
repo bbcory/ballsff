@@ -602,9 +602,7 @@ export const deleteRankingSnapshot = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     await requireCommissioner();
     const supabase = await db();
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    void supabase;
-    await supabaseAdmin.from("player_ranking_snapshots").delete().eq("id", data.id);
+    await supabase.from("player_ranking_snapshots").delete().eq("id", data.id);
     return { ok: true };
   });
 
