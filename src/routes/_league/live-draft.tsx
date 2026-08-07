@@ -23,7 +23,13 @@ import { PageHeader } from "@/components/league/page-header";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useLeague, useMyLeagueTeam } from "@/lib/league-hooks";
-import { buildLineup, normalizePosition, slotForPick, type MockPick } from "@/lib/mock-draft";
+import {
+  buildLineup,
+  normalizePosition,
+  picksForSlot,
+  slotForPick,
+  type MockPick,
+} from "@/lib/mock-draft";
 import { getClaimKey, type RoomPick, type RoomState } from "@/lib/mock-room";
 import {
   claimSeat,
