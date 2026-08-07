@@ -180,7 +180,7 @@ function MockDraftPage() {
         roster,
         roundForPick(overall, teamCount),
         rounds,
-        noise[onClockSlot - 1] ?? 6,
+        noise[onClockSlot - 1] ?? 1,
       );
       if (choice) makePick(choice, onClockSlot, overall);
     }, 260);

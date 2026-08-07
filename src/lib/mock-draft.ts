@@ -104,9 +104,31 @@ function needMultiplier(
   return 1;
 }
 
-/** Personality per AI team: how far off the board they're willing to reach. */
+/**
+ * Personality per AI team: a multiplier on how far off the board they reach.
+ * ~1 is a by-the-board drafter, >1 is a gunslinger.
+ */
 export function makeTeamNoise(teamCount: number): number[] {
-  return Array.from({ length: teamCount }, () => 4 + Math.random() * 7);
+  return Array.from({ length: teamCount }, () => 0.8 + Math.random() * 0.55);
+}
+
+/**
+ * How "flat" the board weighting is for a given round.
+ * Early rounds are steep (elite tiers are real), later rounds flatten out.
+ */
+function reachForRound(round: number, personality: number): number {
+  const base =
+    round <= 1 ? 0.7 : round <= 2 ? 1.1 : round <= 3 ? 1.7 : round <= 5 ? 2.6 : 3.5 + (round - 5) * 1.2;
+  return Math.max(0.5, base * personality);
+}
+
+/** How deep into the remaining board an AI will even consider, by round. */
+function poolSizeForRound(round: number): number {
+  if (round <= 1) return 5;
+  if (round <= 2) return 8;
+  if (round <= 3) return 12;
+  if (round <= 5) return 18;
+  return Math.min(45, 18 + (round - 5) * 6);
 }
 
 export function aiPick(
@@ -114,13 +136,18 @@ export function aiPick(
   roster: Record<string, number>,
   round: number,
   totalRounds: number,
-  reach: number,
+  personality: number,
 ): BoardPlayer | null {
   if (available.length === 0) return null;
-  const pool = available.slice(0, 45);
+  const reach = reachForRound(round, personality || 1);
+  const pool = available.slice(0, poolSizeForRound(round));
+  // Early on, need matters much less than raw board value.
+  const needWeight = Math.min(1, Math.max(0, (round - 2) / 4));
   const weights = pool.map((p, i) => {
     const base = Math.exp(-i / reach);
-    return base * needMultiplier(normalizePosition(p.position), roster, round, totalRounds);
+    const need = needMultiplier(normalizePosition(p.position), roster, round, totalRounds);
+    const blended = 1 + (need - 1) * needWeight;
+    return base * Math.max(0.02, blended);
   });
   const total = weights.reduce((a, b) => a + b, 0);
   if (total <= 0) return pool[0] ?? null;
