@@ -541,7 +541,71 @@ export const importPlayerRankings = createServerFn({ method: "POST" })
       if (error) throw new Error(error.message);
     }
 
+    // Archive the resulting board so past rankings can be revisited later in the season.
+    const { data: board } = await supabase
+      .from("player_rankings")
+      .select("rank, name, position, nfl_team, tier, source")
+      .order("rank");
+    const boardRows = board ?? [];
+    if (boardRows.length > 0) {
+      const stamp = new Date().toLocaleDateString("en-US", { month: "short", day: "numeric" });
+      await supabase.from("player_ranking_snapshots").insert({
+        label: `${data.source?.trim() || "Rankings"} — ${stamp}`,
+        source: data.source ?? "",
+        player_count: boardRows.length,
+        players: boardRows,
+      });
+    }
+
     return { ok: true, count: rows.length };
+  });
+
+export const listRankingSnapshots = createServerFn({ method: "GET" }).handler(async () => {
+  await requireMember();
+  const supabase = await db();
+  const { data } = await supabase
+    .from("player_ranking_snapshots")
+    .select("id, label, source, player_count, created_at")
+    .order("created_at", { ascending: false });
+  return (data ?? []) as {
+    id: string;
+    label: string;
+    source: string;
+    player_count: number;
+    created_at: string;
+  }[];
+});
+
+export const getRankingSnapshot = createServerFn({ method: "POST" })
+  .inputValidator((data: { id: string }) => data)
+  .handler(async ({ data }) => {
+    await requireMember();
+    const supabase = await db();
+    const { data: row } = await supabase
+      .from("player_ranking_snapshots")
+      .select("*")
+      .eq("id", data.id)
+      .maybeSingle();
+    if (!row) return null;
+    return row as unknown as {
+      id: string;
+      label: string;
+      source: string;
+      player_count: number;
+      created_at: string;
+      players: { rank: number; name: string; position: string; nfl_team: string; tier: string }[];
+    };
+  });
+
+export const deleteRankingSnapshot = createServerFn({ method: "POST" })
+  .inputValidator((data: { id: string }) => data)
+  .handler(async ({ data }) => {
+    await requireCommissioner();
+    const supabase = await db();
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    void supabase;
+    await supabaseAdmin.from("player_ranking_snapshots").delete().eq("id", data.id);
+    return { ok: true };
   });
 
 export const clearPlayerRankings = createServerFn({ method: "POST" }).handler(async () => {
@@ -550,6 +614,7 @@ export const clearPlayerRankings = createServerFn({ method: "POST" }).handler(as
   await supabase.from("player_rankings").delete().neq("rank", -1);
   return { ok: true };
 });
+
 
 /* ---------------- Check-ins ---------------- */
 
