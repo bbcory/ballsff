@@ -120,7 +120,17 @@ function EspnPage() {
                   key={t.id}
                   className={`border-t border-border/70 ${t.id === myEspnId ? MINE_ROW : ""}`}
                 >
-                  <td className="num px-4 py-2.5 text-muted-foreground">{i + 1}</td>
+                  <td className="px-4 py-2.5">
+                    <span className="flex items-center gap-1.5">
+                      <span className="num text-muted-foreground">{i + 1}</span>
+                      <Movement
+                        delta={(prevRankByTeam.get(t.id) ?? i + 1) - (i + 1)}
+                        hasPrev={prevRankByTeam.has(t.id)}
+                        showNew={false}
+                      />
+                    </span>
+                  </td>
+
                   <td className="px-2 py-2.5">
                     <button
                       type="button"
