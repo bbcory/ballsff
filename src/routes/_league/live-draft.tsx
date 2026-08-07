@@ -23,7 +23,13 @@ import { PageHeader } from "@/components/league/page-header";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useLeague, useMyLeagueTeam } from "@/lib/league-hooks";
-import { buildLineup, normalizePosition, slotForPick, type MockPick } from "@/lib/mock-draft";
+import {
+  buildLineup,
+  normalizePosition,
+  picksForSlot,
+  slotForPick,
+  type MockPick,
+} from "@/lib/mock-draft";
 import { getClaimKey, type RoomPick, type RoomState } from "@/lib/mock-room";
 import {
   claimSeat,
@@ -437,9 +443,26 @@ function DraftRoom({
     [board, takenNames],
   );
 
+  // Same rule the AI follows: your last picks must fill DEF and K if you still need them.
+  const forcedPos = useMemo(() => {
+    if (!mySlot || complete || room.status !== "drafting") return null;
+    const have = new Set(
+      picks.filter((p) => p.slot === mySlot).map((p) => normalizePosition(p.position)),
+    );
+    const missing = (["DEF", "K"] as const).filter((pos) => !have.has(pos));
+    if (missing.length === 0) return null;
+    const picksLeft = picksForSlot(mySlot, room.team_count, room.rounds).filter(
+      (o) => o >= overall,
+    ).length;
+    return picksLeft <= missing.length ? missing[0]! : null;
+  }, [mySlot, complete, room.status, room.team_count, room.rounds, picks, overall]);
+
   const term = query.trim().toLowerCase();
   const listed = available
-    .filter((p) => (posFilter === "ALL" ? true : normalizePosition(p.position) === posFilter))
+    .filter((p) => (forcedPos ? normalizePosition(p.position) === forcedPos : true))
+    .filter((p) =>
+      posFilter === "ALL" || forcedPos ? true : normalizePosition(p.position) === posFilter,
+    )
     .filter((p) =>
       !term ? true : p.name.toLowerCase().includes(term) || p.nfl_team.toLowerCase().includes(term),
     )
@@ -790,6 +813,15 @@ function DraftRoom({
                 Autopick my picks (step away and the AI drafts for you)
               </label>
             )}
+
+            {forcedPos && (
+              <p className="mt-3 rounded-md border border-primary/40 bg-primary/10 px-3 py-2 text-xs text-primary">
+                Roster requirement: you're out of spare picks, so this selection must be a{" "}
+                {forcedPos === "DEF" ? "defense" : "kicker"}.
+              </p>
+            )}
+
+
 
             <ul className="mt-3 max-h-[560px] space-y-1 overflow-y-auto pr-1">
               {listed.map((p) => {
