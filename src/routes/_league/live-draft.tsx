@@ -443,9 +443,26 @@ function DraftRoom({
     [board, takenNames],
   );
 
+  // Same rule the AI follows: your last picks must fill DEF and K if you still need them.
+  const forcedPos = useMemo(() => {
+    if (!mySlot || complete || room.status !== "drafting") return null;
+    const have = new Set(
+      picks.filter((p) => p.slot === mySlot).map((p) => normalizePosition(p.position)),
+    );
+    const missing = (["DEF", "K"] as const).filter((pos) => !have.has(pos));
+    if (missing.length === 0) return null;
+    const picksLeft = picksForSlot(mySlot, room.team_count, room.rounds).filter(
+      (o) => o >= overall,
+    ).length;
+    return picksLeft <= missing.length ? missing[0]! : null;
+  }, [mySlot, complete, room.status, room.team_count, room.rounds, picks, overall]);
+
   const term = query.trim().toLowerCase();
   const listed = available
-    .filter((p) => (posFilter === "ALL" ? true : normalizePosition(p.position) === posFilter))
+    .filter((p) => (forcedPos ? normalizePosition(p.position) === forcedPos : true))
+    .filter((p) =>
+      posFilter === "ALL" || forcedPos ? true : normalizePosition(p.position) === posFilter,
+    )
     .filter((p) =>
       !term ? true : p.name.toLowerCase().includes(term) || p.nfl_team.toLowerCase().includes(term),
     )
