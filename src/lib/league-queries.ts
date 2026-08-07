@@ -1,5 +1,10 @@
 import { queryOptions } from "@tanstack/react-query";
-import { getLeagueData, getPlayerRankings, listCheckIns } from "./league.functions";
+import {
+  getLeagueData,
+  getPlayerRankings,
+  listCheckIns,
+  listRankingSnapshots,
+} from "./league.functions";
 
 export const leagueQuery = queryOptions({
   queryKey: ["league"],
@@ -14,4 +19,9 @@ export const playerRankingsQuery = queryOptions({
 export const checkInsQuery = queryOptions({
   queryKey: ["check-ins"],
   queryFn: () => listCheckIns(),
+});
+
+export const rankingSnapshotsQuery = queryOptions({
+  queryKey: ["ranking-snapshots"],
+  queryFn: () => listRankingSnapshots(),
 });

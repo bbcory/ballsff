@@ -110,7 +110,7 @@ function PowerArchive() {
                   >
                     <span className="w-6 font-mono text-xs text-muted-foreground">{entry.rank}</span>
                     <span className="font-semibold">{team?.name ?? "Unknown"}</span>
-                    <Movement current={entry.rank} previous={prev} />
+                    <Movement delta={prev === undefined ? 0 : prev - entry.rank} hasPrev={prev !== undefined} />
                     {entry.note && (
                       <span className="ml-auto truncate text-xs text-muted-foreground">{entry.note}</span>
                     )}
@@ -127,6 +127,7 @@ function PowerArchive() {
 
 function PlayerArchive() {
   const { data: snapshots } = useSuspenseQuery(rankingSnapshotsQuery);
+  type Snap = (typeof snapshots)[number];
   const { run } = useLeagueActions();
   const isCommish = useCommish();
   const removeSnapshot = useServerFn(deleteRankingSnapshot);
