@@ -191,6 +191,33 @@ export type Database = {
         }
         Relationships: []
       }
+      player_ranking_snapshots: {
+        Row: {
+          created_at: string
+          id: string
+          label: string
+          player_count: number
+          players: Json
+          source: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          label?: string
+          player_count?: number
+          players?: Json
+          source?: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          label?: string
+          player_count?: number
+          players?: Json
+          source?: string
+        }
+        Relationships: []
+      }
       player_rankings: {
         Row: {
           created_at: string
