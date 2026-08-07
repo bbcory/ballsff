@@ -127,7 +127,6 @@ function PowerArchive() {
 
 function PlayerArchive() {
   const { data: snapshots } = useSuspenseQuery(rankingSnapshotsQuery);
-  type Snap = (typeof snapshots)[number];
   const { run } = useLeagueActions();
   const isCommish = useCommish();
   const removeSnapshot = useServerFn(deleteRankingSnapshot);
