@@ -21,6 +21,7 @@ import {
   buildLineup,
   makeTeamNoise,
   normalizePosition,
+  picksForSlot,
   roundForPick,
   slotForPick,
   type BoardPlayer,
