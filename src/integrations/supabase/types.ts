@@ -128,6 +128,45 @@ export type Database = {
         }
         Relationships: []
       }
+      mock_drafts: {
+        Row: {
+          created_at: string
+          espn_team_id: number | null
+          id: string
+          owner_key: string
+          owner_name: string
+          picks: Json
+          rounds: number
+          slot: number
+          team_count: number
+          title: string
+        }
+        Insert: {
+          created_at?: string
+          espn_team_id?: number | null
+          id?: string
+          owner_key: string
+          owner_name?: string
+          picks?: Json
+          rounds?: number
+          slot: number
+          team_count?: number
+          title?: string
+        }
+        Update: {
+          created_at?: string
+          espn_team_id?: number | null
+          id?: string
+          owner_key?: string
+          owner_name?: string
+          picks?: Json
+          rounds?: number
+          slot?: number
+          team_count?: number
+          title?: string
+        }
+        Relationships: []
+      }
       news_posts: {
         Row: {
           body: string
