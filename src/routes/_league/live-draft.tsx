@@ -144,8 +144,8 @@ function LiveDraftPage() {
 
   const stateQuery = useQuery({
     queryKey: ["mock-room", roomId],
-    queryFn: () => getRoom({ data: { id: roomId! } }),
-    enabled: !!roomId,
+    queryFn: () => getRoom({ data: { id: roomId!, claimKey } }),
+    enabled: !!roomId && !!claimKey,
     refetchInterval: 1200,
   });
 
@@ -409,10 +409,8 @@ function DraftRoom({
 
   const [mySlot, setMySlot] = useState<number | null>(null);
   useEffect(() => {
-    // The server never returns claim keys, so track our seat by name + non-AI state.
-    const mine = seats.find((s) => !s.is_ai && s.display_name === (displayName || "Manager"));
-    setMySlot(mine?.slot ?? null);
-  }, [seats, displayName]);
+    setMySlot(seats.find((s) => s.mine)?.slot ?? null);
+  }, [seats]);
 
   const mySeat = mySlot ? seats.find((s) => s.slot === mySlot) : undefined;
 

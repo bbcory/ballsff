@@ -8,6 +8,7 @@ export interface RoomSeat {
   is_ai: boolean;
   ready: boolean;
   autopick: boolean;
+  mine?: boolean;
 }
 
 export interface RoomPick {

@@ -99,7 +99,7 @@ export const createRoom = createServerFn({ method: "POST" })
   });
 
 export const getRoom = createServerFn({ method: "POST" })
-  .inputValidator((data: { id?: string; code?: string }) => data)
+  .inputValidator((data: { id?: string; code?: string; claimKey?: string }) => data)
   .handler(async ({ data }) => {
     await requireMember();
     const supabase = await db();
@@ -114,6 +114,15 @@ export const getRoom = createServerFn({ method: "POST" })
     }
     if (!id) return null;
     const state = await advanceRoom(id);
+    if (state && data.claimKey) {
+      const { data: mine } = await supabase
+        .from("mock_room_seats")
+        .select("slot")
+        .eq("room_id", id)
+        .eq("claim_key", data.claimKey);
+      const slots = new Set((mine ?? []).map((s) => s.slot));
+      state.seats = state.seats.map((s) => ({ ...s, mine: slots.has(s.slot) }));
+    }
     return state as RoomState | null;
   });
 

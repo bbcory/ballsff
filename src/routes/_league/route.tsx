@@ -14,6 +14,7 @@ import {
   Star,
   Swords,
   Archive,
+  Radio,
 } from "lucide-react";
 
 import { leagueQuery } from "@/lib/league-queries";
@@ -32,6 +33,7 @@ const NAV = [
   { to: "/picks", label: "Picks", icon: Layers },
   { to: "/draft-order", label: "Order", icon: ListOrdered },
   { to: "/mock-draft", label: "Mock", icon: Swords },
+  { to: "/live-draft", label: "Live", icon: Radio },
   { to: "/rankings", label: "Power", icon: TrendingUp },
   { to: "/trades", label: "Trades", icon: ArrowLeftRight },
   { to: "/archive", label: "Archive", icon: Archive },
