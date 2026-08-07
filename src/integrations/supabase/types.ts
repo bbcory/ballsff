@@ -198,6 +198,7 @@ export type Database = {
           name: string
           nfl_team: string
           position: string
+          prev_rank: number | null
           rank: number
           source: string
           tier: string
@@ -208,6 +209,7 @@ export type Database = {
           name: string
           nfl_team?: string
           position?: string
+          prev_rank?: number | null
           rank: number
           source?: string
           tier?: string
@@ -218,6 +220,7 @@ export type Database = {
           name?: string
           nfl_team?: string
           position?: string
+          prev_rank?: number | null
           rank?: number
           source?: string
           tier?: string

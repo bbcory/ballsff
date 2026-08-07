@@ -1,0 +1,1 @@
+ALTER TABLE public.player_rankings ADD COLUMN IF NOT EXISTS prev_rank integer;
