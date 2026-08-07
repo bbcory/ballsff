@@ -245,7 +245,8 @@ export const startRoom = createServerFn({ method: "POST" })
       .from("mock_rooms")
       .update({
         status: "drafting",
-        current_overall: 1,
+        // 0 forces the engine to set a proper clock for whoever is on the board first.
+        current_overall: 0,
         pick_deadline: new Date(Date.now() + 3000).toISOString(),
       })
       .eq("id", data.roomId);
