@@ -234,16 +234,28 @@ function MockDraftPage() {
     makePick,
   ]);
 
+  const myRoster = rosters[slot] ?? [];
+  const myLineup = useMemo(() => buildLineup(myRoster), [myRoster]);
+
+  // Same rule the AI follows: your last picks must fill DEF and K if you still need them.
+  const forcedPos = useMemo(() => {
+    if (!started || complete) return null;
+    const have = new Set(myRoster.map((p) => p.player.position));
+    const missing = (["DEF", "K"] as const).filter((pos) => !have.has(pos));
+    if (missing.length === 0) return null;
+    const picksLeft = picksForSlot(slot, teamCount, rounds).filter((o) => o >= overall).length;
+    return picksLeft <= missing.length ? missing[0]! : null;
+  }, [started, complete, myRoster, slot, teamCount, rounds, overall]);
+
   const term = query.trim().toLowerCase();
   const listed = available
-    .filter((p) => (posFilter === "ALL" ? true : p.position === posFilter))
+    .filter((p) => (forcedPos ? p.position === forcedPos : true))
+    .filter((p) => (posFilter === "ALL" || forcedPos ? true : p.position === posFilter))
     .filter((p) =>
       !term ? true : p.name.toLowerCase().includes(term) || p.nfl_team.toLowerCase().includes(term),
     )
     .slice(0, 120);
 
-  const myRoster = rosters[slot] ?? [];
-  const myLineup = useMemo(() => buildLineup(myRoster), [myRoster]);
 
   const save = async () => {
     if (!ownerKey) {
