@@ -42,17 +42,34 @@ function PlayersPage() {
   const [text, setText] = useState("");
   const [source, setSource] = useState("");
 
-  const positions = ["ALL", ...Array.from(new Set(rankings.map((r) => r.position).filter(Boolean)))];
+  const isSpecial = (pos: string) => pos === "K" || pos === "DEF";
+  const skillPositions = Array.from(
+    new Set(rankings.map((r) => r.position).filter((p) => p && !isSpecial(p))),
+  );
+  const hasK = rankings.some((r) => r.position === "K");
+  const hasDef = rankings.some((r) => r.position === "DEF");
+  const positions = [
+    "ALL",
+    ...skillPositions,
+    ...(hasK ? ["K"] : []),
+    ...(hasDef ? ["DEF"] : []),
+  ];
   const term = query.trim().toLowerCase();
-  const rows = rankings.filter((r) => {
-    if (position !== "ALL" && r.position !== position) return false;
-    if (!term) return true;
-    return (
-      r.name.toLowerCase().includes(term) ||
-      r.nfl_team.toLowerCase().includes(term) ||
-      r.tier.toLowerCase().includes(term)
-    );
-  });
+  const rows = rankings
+    .filter((r) => {
+      // K and DEF are ranked on their own boards, so they stay out of the overall list.
+      if (position === "ALL") return !isSpecial(r.position);
+      return r.position === position;
+    })
+    .filter((r) => {
+      if (!term) return true;
+      return (
+        r.name.toLowerCase().includes(term) ||
+        r.nfl_team.toLowerCase().includes(term) ||
+        r.tier.toLowerCase().includes(term)
+      );
+    })
+    .sort((a, b) => a.rank - b.rank);
 
   return (
     <>
