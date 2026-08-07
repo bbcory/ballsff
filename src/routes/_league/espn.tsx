@@ -7,6 +7,8 @@ import { espnLeagueQuery } from "@/lib/espn-queries";
 import { useMyTeam } from "@/lib/my-team";
 import { MINE_ROW, YouTag } from "@/components/league/you-tag";
 import { PageHeader } from "@/components/league/page-header";
+import { Movement } from "@/components/league/movement";
+
 import { Button } from "@/components/ui/button";
 
 export const Route = createFileRoute("/_league/espn")({
