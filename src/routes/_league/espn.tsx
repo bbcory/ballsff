@@ -7,6 +7,8 @@ import { espnLeagueQuery } from "@/lib/espn-queries";
 import { useMyTeam } from "@/lib/my-team";
 import { MINE_ROW, YouTag } from "@/components/league/you-tag";
 import { PageHeader } from "@/components/league/page-header";
+import { Movement } from "@/components/league/movement";
+
 import { Button } from "@/components/ui/button";
 
 export const Route = createFileRoute("/_league/espn")({
@@ -44,6 +46,41 @@ function EspnPage() {
   const standings = [...data.teams].sort(
     (a, b) => b.wins - a.wins || a.losses - b.losses || b.pointsFor - a.pointsFor,
   );
+
+  // Standings as they stood before the most recent completed week, so we can show movement.
+  const playedWeeks = data.matchups
+    .filter((m) => m.winner !== "UNDECIDED")
+    .map((m) => m.week);
+  const lastPlayedWeek = playedWeeks.length > 0 ? Math.max(...playedWeeks) : 0;
+  const prevRankByTeam = new Map<number, number>();
+  if (lastPlayedWeek > 1) {
+    const rec = new Map<number, { w: number; l: number; t: number; pf: number }>();
+    for (const t of data.teams) rec.set(t.id, { w: 0, l: 0, t: 0, pf: 0 });
+    for (const m of data.matchups) {
+      if (m.week >= lastPlayedWeek || m.winner === "UNDECIDED" || m.awayTeamId === null) continue;
+      const home = rec.get(m.homeTeamId);
+      const away = rec.get(m.awayTeamId);
+      if (!home || !away) continue;
+      home.pf += m.homeScore;
+      away.pf += m.awayScore;
+      if (m.winner === "HOME") {
+        home.w += 1;
+        away.l += 1;
+      } else if (m.winner === "AWAY") {
+        away.w += 1;
+        home.l += 1;
+      } else {
+        home.t += 1;
+        away.t += 1;
+      }
+    }
+    [...rec.entries()]
+      .sort(
+        ([, a], [, b]) => b.w - a.w || a.l - b.l || b.pf - a.pf,
+      )
+      .forEach(([id], i) => prevRankByTeam.set(id, i + 1));
+  }
+
 
   return (
     <>
@@ -85,7 +122,17 @@ function EspnPage() {
                   key={t.id}
                   className={`border-t border-border/70 ${t.id === myEspnId ? MINE_ROW : ""}`}
                 >
-                  <td className="num px-4 py-2.5 text-muted-foreground">{i + 1}</td>
+                  <td className="px-4 py-2.5">
+                    <span className="flex items-center gap-1.5">
+                      <span className="num text-muted-foreground">{i + 1}</span>
+                      <Movement
+                        delta={(prevRankByTeam.get(t.id) ?? i + 1) - (i + 1)}
+                        hasPrev={prevRankByTeam.has(t.id)}
+                        showNew={false}
+                      />
+                    </span>
+                  </td>
+
                   <td className="px-2 py-2.5">
                     <button
                       type="button"

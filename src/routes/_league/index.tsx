@@ -11,6 +11,8 @@ import { playerRankingsQuery } from "@/lib/league-queries";
 import { useMyTeam } from "@/lib/my-team";
 import { addAnnouncement, deleteAnnouncement } from "@/lib/league.functions";
 import { MINE_ROW, YouTag } from "@/components/league/you-tag";
+import { Movement } from "@/components/league/movement";
+
 
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -483,18 +485,8 @@ function AnnouncementsPanel({ isCommish }: { isCommish: boolean }) {
   );
 }
 
-export function Movement({ delta, hasPrev }: { delta: number; hasPrev: boolean }) {
-  if (!hasPrev)
-    return (
-      <span className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">new</span>
-    );
-  if (delta === 0) return <span className="text-[11px] text-muted-foreground">—</span>;
-  return (
-    <span className={`num text-[11px] font-semibold ${delta > 0 ? "text-success" : "text-destructive"}`}>
-      {delta > 0 ? `▲${delta}` : `▼${Math.abs(delta)}`}
-    </span>
-  );
-}
+export { Movement };
+
 
 export function StatusBadge({ status }: { status: string }) {
   const cls =

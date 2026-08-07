@@ -8,6 +8,8 @@ import { useLeague, useLeagueActions, usePlayerRankings } from "@/lib/league-hoo
 import { playerRankingsQuery } from "@/lib/league-queries";
 import { clearPlayerRankings, importPlayerRankings } from "@/lib/league.functions";
 import { PageHeader } from "@/components/league/page-header";
+import { Movement } from "@/components/league/movement";
+
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -178,6 +180,13 @@ function PlayersPage() {
               <span className="num w-9 shrink-0 text-right text-sm font-semibold text-muted-foreground">
                 {row.rank}
               </span>
+              <span className="w-9 shrink-0">
+                <Movement
+                  delta={row.prev_rank ? row.prev_rank - row.rank : 0}
+                  hasPrev={row.prev_rank !== null && row.prev_rank !== undefined}
+                  showNew={false}
+                />
+              </span>
               <span className="num w-12 shrink-0 rounded-md border border-border bg-surface-2 py-1 text-center text-[11px] font-semibold uppercase text-primary">
                 {row.position || "—"}
               </span>
@@ -187,6 +196,7 @@ function PlayersPage() {
               </span>
             </div>
           ))}
+
         </div>
       )}
     </>
