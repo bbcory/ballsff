@@ -814,6 +814,15 @@ function DraftRoom({
               </label>
             )}
 
+            {forcedPos && (
+              <p className="mt-3 rounded-md border border-primary/40 bg-primary/10 px-3 py-2 text-xs text-primary">
+                Roster requirement: you're out of spare picks, so this selection must be a{" "}
+                {forcedPos === "DEF" ? "defense" : "kicker"}.
+              </p>
+            )}
+
+
+
             <ul className="mt-3 max-h-[560px] space-y-1 overflow-y-auto pr-1">
               {listed.map((p) => {
                 const pos = normalizePosition(p.position);
