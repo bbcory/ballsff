@@ -455,11 +455,11 @@ function MockDraftPage() {
                       <span className="flex-1 truncate text-sm font-semibold">{p.name}</span>
                       <span
                         className={cn(
-                          "text-xs font-bold",
+                          "w-12 text-right text-xs font-bold",
                           POS_COLORS[p.position] ?? "text-muted-foreground",
                         )}
                       >
-                        {p.position}
+                        {posRanks[p.id] ?? p.position}
                       </span>
                       <span className="w-10 text-right text-xs text-muted-foreground">
                         {p.nfl_team}
