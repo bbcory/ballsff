@@ -25,14 +25,14 @@ export const Route = createFileRoute("/_league")({
 });
 
 const NAV = [
-  { to: "/", label: "Dashboard", icon: LayoutDashboard },
-  { to: "/players", label: "Player Rankings", icon: Star },
+  { to: "/", label: "Home", icon: LayoutDashboard },
+  { to: "/players", label: "Players", icon: Star },
   { to: "/espn", label: "ESPN", icon: Trophy },
   { to: "/rosters", label: "Rosters", icon: Users },
-  { to: "/picks", label: "Draft Picks", icon: Layers },
-  { to: "/draft-order", label: "Draft Order", icon: ListOrdered },
-  { to: "/mock-draft", label: "Mock Draft", icon: Swords },
-  { to: "/rankings", label: "Power Rankings", icon: TrendingUp },
+  { to: "/picks", label: "Picks", icon: Layers },
+  { to: "/draft-order", label: "Order", icon: ListOrdered },
+  { to: "/mock-draft", label: "Mock", icon: Swords },
+  { to: "/rankings", label: "Power", icon: TrendingUp },
   { to: "/trades", label: "Trades", icon: ArrowLeftRight },
   { to: "/archive", label: "Archive", icon: Archive },
   { to: "/history", label: "History", icon: BookOpen },
@@ -52,17 +52,17 @@ function LeagueLayout() {
             <span className="text-base font-extrabold uppercase tracking-tight">Balls League</span>
           </Link>
         </div>
-        <nav className="mx-auto max-w-6xl overflow-x-auto px-4 pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-          <ul className="flex items-center gap-1">
+        <nav className="mx-auto max-w-6xl px-4 pb-2">
+          <ul className="flex flex-wrap items-center gap-x-0.5 gap-y-1 lg:flex-nowrap lg:justify-between">
             {NAV.map((item) => (
-              <li key={item.to}>
+              <li key={item.to} className="min-w-0">
                 <Link
                   to={item.to}
                   activeOptions={{ exact: item.to === "/" }}
-                  className="flex items-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-surface-2 hover:text-foreground"
+                  className="flex items-center gap-1 whitespace-nowrap rounded-lg px-2 py-1.5 text-[13px] font-medium text-muted-foreground transition-colors hover:bg-surface-2 hover:text-foreground lg:gap-1 lg:px-1.5 lg:text-xs"
                   activeProps={{ className: "bg-surface-2 text-foreground" }}
                 >
-                  <item.icon className="h-4 w-4" />
+                  <item.icon className="h-3.5 w-3.5 shrink-0" />
                   {item.label}
                 </Link>
               </li>
@@ -70,6 +70,7 @@ function LeagueLayout() {
           </ul>
         </nav>
       </header>
+
 
       <main className="mx-auto max-w-6xl px-4 pb-24 pt-6">
         <Outlet />
