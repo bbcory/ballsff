@@ -514,6 +514,20 @@ export const importPlayerRankings = createServerFn({ method: "POST" })
       })
       .filter((r) => r.name.length > 0);
 
+    // Remember where each player sat before this import so the UI can show movement.
+    const { data: existing } = await supabase
+      .from("player_rankings")
+      .select("name, position, rank, prev_rank");
+    const key = (name: string, position: string) =>
+      `${name.trim().toLowerCase()}|${(position || "").toUpperCase()}`;
+    const prevByKey = new Map<string, number>();
+    for (const row of (existing ?? []) as { name: string; position: string; rank: number }[]) {
+      prevByKey.set(key(row.name, row.position), row.rank);
+    }
+    const withPrev = rows.map((r) => {
+      const prev = prevByKey.get(key(r.name, r.position));
+      return { ...r, prev_rank: prev === undefined || prev === r.rank ? (prev ?? null) : prev };
+    });
 
     if (data.replace) {
       // A skill-player import shouldn't wipe the separately maintained K / DEF boards.
@@ -522,10 +536,11 @@ export const importPlayerRankings = createServerFn({ method: "POST" })
       if (importsSpecial) await del.neq("rank", -1);
       else await del.not("position", "in", '("K","DEF")');
     }
-    if (rows.length > 0) {
-      const { error } = await supabase.from("player_rankings").insert(rows);
+    if (withPrev.length > 0) {
+      const { error } = await supabase.from("player_rankings").insert(withPrev);
       if (error) throw new Error(error.message);
     }
+
     return { ok: true, count: rows.length };
   });
 
