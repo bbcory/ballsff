@@ -109,12 +109,14 @@ export interface Announcement {
 export interface PlayerRanking {
   id: string;
   rank: number;
+  prev_rank: number | null;
   name: string;
   position: string;
   nfl_team: string;
   tier: string;
   source: string;
 }
+
 
 export interface RecapAward {
   label: string;
