@@ -62,6 +62,13 @@ function ownerKeyFromStorage() {
   return (window.localStorage.getItem("league-my-name") ?? "").trim();
 }
 
+const isSpecial = (pos: string) => pos === "K" || pos === "DEF";
+
+/** K / DEF are ranked on separate boards, so push them below every skill player. */
+function sortKey(p: { rank: number; position: string }) {
+  return (isSpecial(normalizePosition(p.position)) ? 10000 : 0) + p.rank;
+}
+
 function MockDraftPage() {
   const league = useLeague();
   const { data: rankings = [] } = useQuery(playerRankingsQuery);
