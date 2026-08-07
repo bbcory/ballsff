@@ -250,6 +250,22 @@ export async function humanPick(
   const player = availableFrom(state.board, state.picks).find((p) => p.name === playerName);
   if (!player) throw new Error("That player is already off the board.");
 
+  // Every roster must end with a defense and a kicker.
+  const have = new Set(
+    state.picks.filter((p) => p.slot === slot).map((p) => normalizePosition(p.position)),
+  );
+  const missing = (["DEF", "K"] as const).filter((pos) => !have.has(pos));
+  if (missing.length > 0) {
+    const picksLeft = picksForSlot(slot, state.room.team_count, state.room.rounds).filter(
+      (o) => o >= overall,
+    ).length;
+    if (picksLeft <= missing.length && normalizePosition(player.position) !== missing[0]) {
+      throw new Error(
+        `You still need a ${missing[0] === "DEF" ? "defense" : "kicker"} — this pick has to fill it.`,
+      );
+    }
+  }
+
   const ok = await insertPick(state, slot, overall, player, seat?.display_name ?? "", false);
   if (!ok) throw new Error("Someone just took that pick.");
   await setClock(state, state.picks.length + 1);
