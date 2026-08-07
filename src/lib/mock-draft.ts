@@ -140,7 +140,12 @@ export function aiPick(
 ): BoardPlayer | null {
   if (available.length === 0) return null;
   const reach = reachForRound(round, personality || 1);
-  const pool = available.slice(0, poolSizeForRound(round));
+  const skill = available.filter((p) => {
+    const pos = normalizePosition(p.position);
+    return pos !== "K" && pos !== "DEF";
+  });
+  const source = skill.length > 0 ? skill : available;
+  const pool = source.slice(0, poolSizeForRound(round));
   // Early on, need matters much less than raw board value.
   const needWeight = Math.min(1, Math.max(0, (round - 2) / 4));
   const weights = pool.map((p, i) => {
