@@ -515,7 +515,13 @@ export const importPlayerRankings = createServerFn({ method: "POST" })
       .filter((r) => r.name.length > 0);
 
 
-    if (data.replace) await supabase.from("player_rankings").delete().neq("rank", -1);
+    if (data.replace) {
+      // A skill-player import shouldn't wipe the separately maintained K / DEF boards.
+      const importsSpecial = rows.some((r) => r.position === "K" || r.position === "DEF");
+      const del = supabase.from("player_rankings").delete();
+      if (importsSpecial) await del.neq("rank", -1);
+      else await del.not("position", "in", '("K","DEF")');
+    }
     if (rows.length > 0) {
       const { error } = await supabase.from("player_rankings").insert(rows);
       if (error) throw new Error(error.message);
