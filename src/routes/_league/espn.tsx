@@ -45,6 +45,41 @@ function EspnPage() {
     (a, b) => b.wins - a.wins || a.losses - b.losses || b.pointsFor - a.pointsFor,
   );
 
+  // Standings as they stood before the most recent completed week, so we can show movement.
+  const playedWeeks = data.matchups
+    .filter((m) => m.winner !== "UNDECIDED")
+    .map((m) => m.week);
+  const lastPlayedWeek = playedWeeks.length > 0 ? Math.max(...playedWeeks) : 0;
+  const prevRankByTeam = new Map<number, number>();
+  if (lastPlayedWeek > 1) {
+    const rec = new Map<number, { w: number; l: number; t: number; pf: number }>();
+    for (const t of data.teams) rec.set(t.id, { w: 0, l: 0, t: 0, pf: 0 });
+    for (const m of data.matchups) {
+      if (m.week >= lastPlayedWeek || m.winner === "UNDECIDED" || m.awayTeamId === null) continue;
+      const home = rec.get(m.homeTeamId);
+      const away = rec.get(m.awayTeamId);
+      if (!home || !away) continue;
+      home.pf += m.homeScore;
+      away.pf += m.awayScore;
+      if (m.winner === "HOME") {
+        home.w += 1;
+        away.l += 1;
+      } else if (m.winner === "AWAY") {
+        away.w += 1;
+        home.l += 1;
+      } else {
+        home.t += 1;
+        away.t += 1;
+      }
+    }
+    [...rec.entries()]
+      .sort(
+        ([, a], [, b]) => b.w - a.w || a.l - b.l || b.pf - a.pf,
+      )
+      .forEach(([id], i) => prevRankByTeam.set(id, i + 1));
+  }
+
+
   return (
     <>
       <PageHeader
