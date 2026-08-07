@@ -26,21 +26,22 @@ export const Route = createFileRoute("/_league")({
 });
 
 const NAV = [
-  { to: "/", label: "Home", icon: LayoutDashboard },
-  { to: "/players", label: "Players", icon: Star },
-  { to: "/espn", label: "ESPN", icon: Trophy },
-  { to: "/rosters", label: "Rosters", icon: Users },
-  { to: "/picks", label: "Picks", icon: Layers },
-  { to: "/draft-order", label: "Order", icon: ListOrdered },
-  { to: "/mock-draft", label: "Mock", icon: Swords },
-  { to: "/live-draft", label: "Live", icon: Radio },
-  { to: "/rankings", label: "Power", icon: TrendingUp },
-  { to: "/trades", label: "Trades", icon: ArrowLeftRight },
-  { to: "/archive", label: "Archive", icon: Archive },
-  { to: "/history", label: "History", icon: BookOpen },
-  { to: "/rules", label: "Rules", icon: ScrollText },
-  { to: "/commish", label: "Commish", icon: Wallet },
+  { to: "/", label: "Home", full: "Home", icon: LayoutDashboard },
+  { to: "/players", label: "Players", full: "Player Ranks", icon: Star },
+  { to: "/espn", label: "ESPN", full: "ESPN League", icon: Trophy },
+  { to: "/rosters", label: "Rosters", full: "Rosters", icon: Users },
+  { to: "/picks", label: "Picks", full: "Draft Picks", icon: Layers },
+  { to: "/draft-order", label: "Order", full: "Draft Order", icon: ListOrdered },
+  { to: "/mock-draft", label: "Mock", full: "Solo Mock", icon: Swords },
+  { to: "/live-draft", label: "Live", full: "Live Mock", icon: Radio },
+  { to: "/rankings", label: "Power", full: "Power Ranks", icon: TrendingUp },
+  { to: "/trades", label: "Trades", full: "Trades", icon: ArrowLeftRight },
+  { to: "/archive", label: "Archive", full: "Archive", icon: Archive },
+  { to: "/history", label: "History", full: "History", icon: BookOpen },
+  { to: "/rules", label: "Rules", full: "Rules", icon: ScrollText },
+  { to: "/commish", label: "Commish", full: "Commish Tools", icon: Wallet },
 ] as const;
+
 
 function LeagueLayout() {
   return (
@@ -60,13 +61,16 @@ function LeagueLayout() {
               <li key={item.to} className="min-w-0">
                 <Link
                   to={item.to}
+                  title={item.full}
                   activeOptions={{ exact: item.to === "/" }}
                   className="flex items-center gap-1 whitespace-nowrap rounded-lg px-2 py-1.5 text-[13px] font-medium text-muted-foreground transition-colors hover:bg-surface-2 hover:text-foreground lg:gap-1 lg:px-1.5 lg:text-xs"
                   activeProps={{ className: "bg-surface-2 text-foreground" }}
                 >
                   <item.icon className="h-3.5 w-3.5 shrink-0" />
-                  {item.label}
+                  <span className="lg:hidden">{item.full}</span>
+                  <span className="hidden lg:inline">{item.label}</span>
                 </Link>
+
               </li>
             ))}
           </ul>
