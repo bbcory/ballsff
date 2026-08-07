@@ -16,6 +16,7 @@ import { Route as LeagueCommishRouteImport } from './routes/_league/commish'
 import { Route as LeagueDraftOrderRouteImport } from './routes/_league/draft-order'
 import { Route as LeagueEspnRouteImport } from './routes/_league/espn'
 import { Route as LeagueHistoryRouteImport } from './routes/_league/history'
+import { Route as LeagueMockDraftRouteImport } from './routes/_league/mock-draft'
 import { Route as LeaguePicksRouteImport } from './routes/_league/picks'
 import { Route as LeaguePlayersRouteImport } from './routes/_league/players'
 import { Route as LeagueRankingsRouteImport } from './routes/_league/rankings'
@@ -56,6 +57,11 @@ const LeagueEspnRoute = LeagueEspnRouteImport.update({
 const LeagueHistoryRoute = LeagueHistoryRouteImport.update({
   id: '/history',
   path: '/history',
+  getParentRoute: () => LeagueRouteRoute,
+} as any)
+const LeagueMockDraftRoute = LeagueMockDraftRouteImport.update({
+  id: '/mock-draft',
+  path: '/mock-draft',
   getParentRoute: () => LeagueRouteRoute,
 } as any)
 const LeaguePicksRoute = LeaguePicksRouteImport.update({
@@ -101,6 +107,7 @@ export interface FileRoutesByFullPath {
   '/draft-order': typeof LeagueDraftOrderRoute
   '/espn': typeof LeagueEspnRoute
   '/history': typeof LeagueHistoryRoute
+  '/mock-draft': typeof LeagueMockDraftRoute
   '/picks': typeof LeaguePicksRoute
   '/players': typeof LeaguePlayersRoute
   '/rankings': typeof LeagueRankingsRoute
@@ -115,6 +122,7 @@ export interface FileRoutesByTo {
   '/draft-order': typeof LeagueDraftOrderRoute
   '/espn': typeof LeagueEspnRoute
   '/history': typeof LeagueHistoryRoute
+  '/mock-draft': typeof LeagueMockDraftRoute
   '/picks': typeof LeaguePicksRoute
   '/players': typeof LeaguePlayersRoute
   '/rankings': typeof LeagueRankingsRoute
@@ -132,6 +140,7 @@ export interface FileRoutesById {
   '/_league/draft-order': typeof LeagueDraftOrderRoute
   '/_league/espn': typeof LeagueEspnRoute
   '/_league/history': typeof LeagueHistoryRoute
+  '/_league/mock-draft': typeof LeagueMockDraftRoute
   '/_league/picks': typeof LeaguePicksRoute
   '/_league/players': typeof LeaguePlayersRoute
   '/_league/rankings': typeof LeagueRankingsRoute
@@ -150,6 +159,7 @@ export interface FileRouteTypes {
     | '/draft-order'
     | '/espn'
     | '/history'
+    | '/mock-draft'
     | '/picks'
     | '/players'
     | '/rankings'
@@ -164,6 +174,7 @@ export interface FileRouteTypes {
     | '/draft-order'
     | '/espn'
     | '/history'
+    | '/mock-draft'
     | '/picks'
     | '/players'
     | '/rankings'
@@ -180,6 +191,7 @@ export interface FileRouteTypes {
     | '/_league/draft-order'
     | '/_league/espn'
     | '/_league/history'
+    | '/_league/mock-draft'
     | '/_league/picks'
     | '/_league/players'
     | '/_league/rankings'
@@ -246,6 +258,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LeagueHistoryRouteImport
       parentRoute: typeof LeagueRouteRoute
     }
+    '/_league/mock-draft': {
+      id: '/_league/mock-draft'
+      path: '/mock-draft'
+      fullPath: '/mock-draft'
+      preLoaderRoute: typeof LeagueMockDraftRouteImport
+      parentRoute: typeof LeagueRouteRoute
+    }
     '/_league/picks': {
       id: '/_league/picks'
       path: '/picks'
@@ -303,6 +322,7 @@ interface LeagueRouteRouteChildren {
   LeagueDraftOrderRoute: typeof LeagueDraftOrderRoute
   LeagueEspnRoute: typeof LeagueEspnRoute
   LeagueHistoryRoute: typeof LeagueHistoryRoute
+  LeagueMockDraftRoute: typeof LeagueMockDraftRoute
   LeaguePicksRoute: typeof LeaguePicksRoute
   LeaguePlayersRoute: typeof LeaguePlayersRoute
   LeagueRankingsRoute: typeof LeagueRankingsRoute
@@ -318,6 +338,7 @@ const LeagueRouteRouteChildren: LeagueRouteRouteChildren = {
   LeagueDraftOrderRoute: LeagueDraftOrderRoute,
   LeagueEspnRoute: LeagueEspnRoute,
   LeagueHistoryRoute: LeagueHistoryRoute,
+  LeagueMockDraftRoute: LeagueMockDraftRoute,
   LeaguePicksRoute: LeaguePicksRoute,
   LeaguePlayersRoute: LeaguePlayersRoute,
   LeagueRankingsRoute: LeagueRankingsRoute,
@@ -339,13 +360,3 @@ const rootRouteChildren: RootRouteChildren = {
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
-
-import type { getRouter } from './router.tsx'
-import type { startInstance } from './start.ts'
-declare module '@tanstack/react-start' {
-  interface Register {
-    ssr: true
-    router: Awaited<ReturnType<typeof getRouter>>
-    config: Awaited<ReturnType<typeof startInstance.getOptions>>
-  }
-}
