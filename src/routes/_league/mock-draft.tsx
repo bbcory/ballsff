@@ -18,6 +18,7 @@ import {
 import {
   addToRoster,
   aiPick,
+  buildLineup,
   makeTeamNoise,
   normalizePosition,
   roundForPick,
