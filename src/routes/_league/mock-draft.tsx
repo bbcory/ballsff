@@ -208,6 +208,7 @@ function MockDraftPage() {
     .slice(0, 120);
 
   const myRoster = rosters[slot] ?? [];
+  const myLineup = useMemo(() => buildLineup(myRoster), [myRoster]);
 
   const save = async () => {
     if (!ownerKey) {
