@@ -112,6 +112,17 @@ function MockDraftPage() {
     [rankings],
   );
 
+  // Positional rank (QB1, RB2, …) derived from the board order within each position.
+  const posRanks = useMemo(() => {
+    const counts: Record<string, number> = {};
+    const map: Record<string, string> = {};
+    for (const p of board) {
+      counts[p.position] = (counts[p.position] ?? 0) + 1;
+      map[p.id] = `${p.position}${counts[p.position]}`;
+    }
+    return map;
+  }, [board]);
+
   const mySlotDefault = Math.max(
     1,
     teams.findIndex((t) => t.id === myTeam?.id) + 1 || 1,
