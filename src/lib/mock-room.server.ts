@@ -237,9 +237,6 @@ export async function humanPick(
   const overall = state.picks.length + 1;
   const slot = slotForPick(overall, state.room.team_count);
   const seat = state.seats.find((s) => s.slot === slot);
-  if (!seat || seat.is_ai || seat.claimKeyMatches === false) {
-    // fall through to the ownership check below
-  }
   const supabase = await db();
   const { data: owner } = await supabase
     .from("mock_room_seats")
