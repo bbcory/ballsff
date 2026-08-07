@@ -61,13 +61,16 @@ function LeagueLayout() {
               <li key={item.to} className="min-w-0">
                 <Link
                   to={item.to}
+                  title={item.full}
                   activeOptions={{ exact: item.to === "/" }}
                   className="flex items-center gap-1 whitespace-nowrap rounded-lg px-2 py-1.5 text-[13px] font-medium text-muted-foreground transition-colors hover:bg-surface-2 hover:text-foreground lg:gap-1 lg:px-1.5 lg:text-xs"
                   activeProps={{ className: "bg-surface-2 text-foreground" }}
                 >
                   <item.icon className="h-3.5 w-3.5 shrink-0" />
-                  {item.label}
+                  <span className="lg:hidden">{item.full}</span>
+                  <span className="hidden lg:inline">{item.label}</span>
                 </Link>
+
               </li>
             ))}
           </ul>
