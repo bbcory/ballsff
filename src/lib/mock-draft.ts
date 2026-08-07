@@ -88,8 +88,8 @@ function needMultiplier(
   const starter = STARTERS[position] ?? 0;
 
   if (position === "K" || position === "DEF") {
-    if (round < totalRounds - 1) return 0.002;
-    return count >= 1 ? 0.02 : 8;
+    // Kickers and defenses are handled explicitly at the end of the draft.
+    return 0;
   }
 
   if (count >= target) return 0.12;
