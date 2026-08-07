@@ -12,6 +12,7 @@ import {
   Shield,
   Trophy,
   Star,
+  Swords,
 } from "lucide-react";
 
 import { leagueQuery } from "@/lib/league-queries";
