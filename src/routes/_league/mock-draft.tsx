@@ -18,6 +18,7 @@ import {
 import {
   addToRoster,
   aiPick,
+  buildLineup,
   makeTeamNoise,
   normalizePosition,
   roundForPick,
@@ -207,6 +208,7 @@ function MockDraftPage() {
     .slice(0, 120);
 
   const myRoster = rosters[slot] ?? [];
+  const myLineup = useMemo(() => buildLineup(myRoster), [myRoster]);
 
   const save = async () => {
     if (!ownerKey) {
@@ -444,16 +446,54 @@ function MockDraftPage() {
                   Your roster ({myRoster.length})
                 </h2>
                 <ul className="mt-2 space-y-1">
-                  {myRoster.map((p) => (
+                  {myLineup.starters.map((row, i) => (
+                    <li
+                      key={`${row.label}-${i}`}
+                      className={cn(
+                        "flex items-center gap-2 rounded-md px-2.5 py-1.5 text-sm",
+                        row.pick ? "bg-surface-2" : "border border-dashed border-border",
+                      )}
+                    >
+                      <span className="w-12 text-xs font-bold uppercase tracking-widest text-muted-foreground">
+                        {row.label}
+                      </span>
+                      {row.pick ? (
+                        <>
+                          <span className="flex-1 truncate font-semibold">
+                            {row.pick.player.name}
+                          </span>
+                          <span className="text-xs text-muted-foreground">R{row.pick.round}</span>
+                          <span
+                            className={cn(
+                              "w-8 text-right text-xs font-bold",
+                              POS_COLORS[row.pick.player.position] ?? "text-muted-foreground",
+                            )}
+                          >
+                            {row.pick.player.position}
+                          </span>
+                        </>
+                      ) : (
+                        <span className="flex-1 text-xs text-muted-foreground">Empty</span>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+
+                <h3 className="mt-4 text-xs font-bold uppercase tracking-widest text-muted-foreground">
+                  Bench ({myLineup.bench.length})
+                </h3>
+                <ul className="mt-2 space-y-1">
+                  {myLineup.bench.map((p) => (
                     <li
                       key={p.overall}
                       className="flex items-center gap-2 rounded-md bg-surface-2 px-2.5 py-1.5 text-sm"
                     >
-                      <span className="w-8 text-xs text-muted-foreground">R{p.round}</span>
+                      <span className="w-12 text-xs text-muted-foreground">BN</span>
                       <span className="flex-1 truncate font-semibold">{p.player.name}</span>
+                      <span className="text-xs text-muted-foreground">R{p.round}</span>
                       <span
                         className={cn(
-                          "text-xs font-bold",
+                          "w-8 text-right text-xs font-bold",
                           POS_COLORS[p.player.position] ?? "text-muted-foreground",
                         )}
                       >
@@ -461,11 +501,12 @@ function MockDraftPage() {
                       </span>
                     </li>
                   ))}
-                  {myRoster.length === 0 && (
-                    <li className="py-3 text-sm text-muted-foreground">Nothing drafted yet.</li>
+                  {myLineup.bench.length === 0 && (
+                    <li className="py-2 text-sm text-muted-foreground">No bench players yet.</li>
                   )}
                 </ul>
               </section>
+
 
               <section className="panel p-4">
                 <h2 className="flex items-center gap-1.5 text-sm font-bold uppercase tracking-widest text-muted-foreground">

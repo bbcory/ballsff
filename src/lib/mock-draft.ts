@@ -167,3 +167,36 @@ export function addToRoster(roster: Record<string, number>, position: string) {
   const p = normalizePosition(position);
   roster[p] = (roster[p] ?? 0) + 1;
 }
+
+/** Starting lineup shape used when displaying a drafted roster. */
+export const LINEUP_SLOTS: { label: string; accepts: string[] }[] = [
+  { label: "QB", accepts: ["QB"] },
+  { label: "RB", accepts: ["RB"] },
+  { label: "RB", accepts: ["RB"] },
+  { label: "WR", accepts: ["WR"] },
+  { label: "WR", accepts: ["WR"] },
+  { label: "TE", accepts: ["TE"] },
+  { label: "FLEX", accepts: ["RB", "WR", "TE"] },
+  { label: "K", accepts: ["K"] },
+  { label: "D/ST", accepts: ["DEF"] },
+];
+
+export interface LineupRow {
+  label: string;
+  pick: MockPick | null;
+}
+
+/** Fill the starting lineup best-player-first, everything else goes to the bench. */
+export function buildLineup(picks: MockPick[]): { starters: LineupRow[]; bench: MockPick[] } {
+  const pool = [...picks].sort((a, b) => a.overall - b.overall);
+  const used = new Set<number>();
+  const starters: LineupRow[] = LINEUP_SLOTS.map((s) => {
+    const found = pool.find(
+      (p) => !used.has(p.overall) && s.accepts.includes(normalizePosition(p.player.position)),
+    );
+    if (found) used.add(found.overall);
+    return { label: s.label, pick: found ?? null };
+  });
+  const bench = pool.filter((p) => !used.has(p.overall));
+  return { starters, bench };
+}
