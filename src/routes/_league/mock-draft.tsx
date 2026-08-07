@@ -21,6 +21,7 @@ import {
   buildLineup,
   makeTeamNoise,
   normalizePosition,
+  picksForSlot,
   roundForPick,
   slotForPick,
   type BoardPlayer,
@@ -62,6 +63,13 @@ function ownerKeyFromStorage() {
   return (window.localStorage.getItem("league-my-name") ?? "").trim();
 }
 
+const isSpecial = (pos: string) => pos === "K" || pos === "DEF";
+
+/** K / DEF are ranked on separate boards, so push them below every skill player. */
+function sortKey(p: { rank: number; position: string }) {
+  return (isSpecial(normalizePosition(p.position)) ? 10000 : 0) + p.rank;
+}
+
 function MockDraftPage() {
   const league = useLeague();
   const { data: rankings = [] } = useQuery(playerRankingsQuery);
@@ -99,7 +107,8 @@ function MockDraftPage() {
           position: normalizePosition(r.position),
           nfl_team: r.nfl_team,
         }))
-        .sort((a, b) => a.rank - b.rank),
+        // Kickers and defenses are ranked on their own boards, so they sit below the skill players.
+        .sort((a, b) => sortKey(a) - sortKey(b)),
     [rankings],
   );
 
@@ -176,6 +185,21 @@ function MockDraftPage() {
       if (pool.length === 0) return;
       const roster: Record<string, number> = {};
       for (const p of rosters[onClockSlot] ?? []) addToRoster(roster, p.player.position);
+
+      // AI teams always spend their final two picks on a defense and a kicker.
+      const picksLeft = picksForSlot(onClockSlot, teamCount, rounds).filter(
+        (o) => o >= overall,
+      ).length;
+      const missing = (["DEF", "K"] as const).filter((pos) => (roster[pos] ?? 0) < 1);
+      if (missing.length > 0 && picksLeft <= missing.length) {
+        const want = missing[0]!;
+        const forced = pool.find((p) => normalizePosition(p.position) === want);
+        if (forced) {
+          makePick(forced, onClockSlot, overall);
+          return;
+        }
+      }
+
       const choice = aiPick(
         pool,
         roster,
