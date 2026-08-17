@@ -212,7 +212,10 @@ function RoomLobbyList({
   const find = useServerFn(getRoom);
 
   const [name, setName] = useState(defaultName);
-  const [teamCount, setTeamCount] = useState(Math.max(4, teamNames.length || 12));
+  const [teamCount, setTeamCount] = useState(
+    Math.min(14, Math.max(8, teamNames.length || 12)),
+  );
+
   const [rounds, setRounds] = useState(16);
   const [seconds, setSeconds] = useState(60);
   const [aiSpeed, setAiSpeed] = useState(1500);
