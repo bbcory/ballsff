@@ -234,7 +234,8 @@ function RoomLobbyList({
           rounds,
           secondsPerPick: seconds,
           aiSpeedMs: aiSpeed,
-          teamNames,
+          teamNames: teamNames.slice(0, teamCount),
+
         },
       });
       onCreated(res.id, hostKey);
