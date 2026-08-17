@@ -212,7 +212,10 @@ function RoomLobbyList({
   const find = useServerFn(getRoom);
 
   const [name, setName] = useState(defaultName);
-  const [teamCount, setTeamCount] = useState(Math.max(4, teamNames.length || 12));
+  const [teamCount, setTeamCount] = useState(
+    Math.min(14, Math.max(8, teamNames.length || 12)),
+  );
+
   const [rounds, setRounds] = useState(16);
   const [seconds, setSeconds] = useState(60);
   const [aiSpeed, setAiSpeed] = useState(1500);
@@ -231,7 +234,8 @@ function RoomLobbyList({
           rounds,
           secondsPerPick: seconds,
           aiSpeedMs: aiSpeed,
-          teamNames,
+          teamNames: teamNames.slice(0, teamCount),
+
         },
       });
       onCreated(res.id, hostKey);
@@ -285,8 +289,19 @@ function RoomLobbyList({
               />
             </Field>
             <Field label="Teams">
-              <NumberInput value={teamCount} min={4} max={20} onChange={setTeamCount} />
+              <select
+                value={teamCount}
+                onChange={(e) => setTeamCount(Number(e.target.value))}
+                className="h-9 w-24 rounded-md border border-input bg-background px-2 text-sm text-foreground"
+              >
+                {[8, 9, 10, 11, 12, 13, 14].map((n) => (
+                  <option key={n} value={n}>
+                    {n}
+                  </option>
+                ))}
+              </select>
             </Field>
+
             <Field label="Rounds">
               <NumberInput value={rounds} min={4} max={24} onChange={setRounds} />
             </Field>
