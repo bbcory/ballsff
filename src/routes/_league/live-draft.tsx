@@ -285,8 +285,19 @@ function RoomLobbyList({
               />
             </Field>
             <Field label="Teams">
-              <NumberInput value={teamCount} min={4} max={20} onChange={setTeamCount} />
+              <select
+                value={teamCount}
+                onChange={(e) => setTeamCount(Number(e.target.value))}
+                className="h-9 w-24 rounded-md border border-input bg-background px-2 text-sm text-foreground"
+              >
+                {[8, 9, 10, 11, 12, 13, 14].map((n) => (
+                  <option key={n} value={n}>
+                    {n}
+                  </option>
+                ))}
+              </select>
             </Field>
+
             <Field label="Rounds">
               <NumberInput value={rounds} min={4} max={24} onChange={setRounds} />
             </Field>
