@@ -213,7 +213,7 @@ function RoomLobbyList({
 
   const [name, setName] = useState(defaultName);
   const [teamCount, setTeamCount] = useState(
-    Math.min(14, Math.max(8, teamNames.length || 12)),
+    Math.min(14, Math.max(8, teamNames.length || 10)),
   );
 
   const [rounds, setRounds] = useState(16);
@@ -261,7 +261,7 @@ function RoomLobbyList({
       <PageHeader
         eyebrow="Draft prep"
         title="Live Mock Draft"
-        description="Spin up a room, share the code, and draft together. Any seat nobody claims is run by the same AI that powers the solo mock, so a 3-man mock still fills all 12 teams."
+        description="Spin up a room, share the code, and draft together. Any seat nobody claims is run by the same AI that powers the solo mock, so a 3-man mock still fills all 10 teams."
       />
 
       {loading && (

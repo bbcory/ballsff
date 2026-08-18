@@ -55,7 +55,7 @@ export const createRoom = createServerFn({ method: "POST" })
       throw new Error("Import more players on the Player Rankings page first.");
     }
 
-    const teamCount = Math.min(20, Math.max(4, data.teamCount || 12));
+    const teamCount = Math.min(20, Math.max(4, data.teamCount || 10));
     const rounds = Math.min(24, Math.max(4, data.rounds || 16));
 
     let code = generateCode();

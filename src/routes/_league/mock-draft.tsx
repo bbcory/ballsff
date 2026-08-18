@@ -93,7 +93,7 @@ function MockDraftPage() {
     () => [...league.teams].sort((a, b) => a.sort_order - b.sort_order),
     [league.teams],
   );
-  const teamCount = teams.length || 12;
+  const teamCount = teams.length || 10;
   const rounds = 16;
   const totalPicks = teamCount * rounds;
 

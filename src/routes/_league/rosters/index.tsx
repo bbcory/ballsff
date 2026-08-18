@@ -14,7 +14,7 @@ export const Route = createFileRoute("/_league/rosters/")({
       { title: "Rosters — Balls League" },
       { name: "description", content: "Every team's current roster in our private fantasy football league." },
       { property: "og:title", content: "Rosters — Balls League" },
-      { property: "og:description", content: "Browse all 12 rosters and jump into any team." },
+      { property: "og:description", content: "Browse all 10 rosters and jump into any team." },
     ],
   }),
   component: RostersPage,
