@@ -22,6 +22,8 @@ import type {
   CheckIn,
   DuesStatus,
   Role,
+  PositionalEdition,
+  PositionalEntry,
 } from "./league-types";
 
 export const getLeagueData = createServerFn({ method: "GET" }).handler(async () => {
