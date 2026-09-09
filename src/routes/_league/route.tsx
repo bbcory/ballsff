@@ -121,8 +121,9 @@ function LeagueLayout() {
         </div>
         <div
           className={`grid transition-all duration-300 ease-in-out ${
-            navOpen ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"
+            navOpen ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] overflow-hidden opacity-0"
           }`}
+
         >
           <nav ref={navRef} className="mx-auto w-full max-w-6xl min-h-0 px-4">
             <ul className="flex flex-wrap items-center gap-x-1 gap-y-1 pb-2">
