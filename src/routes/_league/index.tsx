@@ -74,6 +74,8 @@ function Dashboard() {
         </div>
       </section>
 
+      <MyMatchupPanel />
+
       <PositionRankingsPanel />
 
 
