@@ -50,11 +50,18 @@ export const getLeagueData = createServerFn({ method: "GET" }).handler(async () 
       supabase.from("rules_sections").select("*").order("sort_order"),
     ]);
 
-  const recaps = await supabase
-    .from("weekly_recaps")
-    .select("*")
-    .order("season", { ascending: false })
-    .order("week", { ascending: false });
+  const [recaps, posEditions, posEntries] = await Promise.all([
+    supabase
+      .from("weekly_recaps")
+      .select("*")
+      .order("season", { ascending: false })
+      .order("week", { ascending: false }),
+    supabase
+      .from("positional_ranking_editions")
+      .select("*")
+      .order("created_at", { ascending: false }),
+    supabase.from("positional_ranking_entries").select("*").order("rank"),
+  ]);
 
   return {
     role: role as Role,
@@ -70,6 +77,8 @@ export const getLeagueData = createServerFn({ method: "GET" }).handler(async () 
     news: (news.data ?? []) as unknown as NewsPost[],
     rules: (rules.data ?? []) as unknown as RuleSection[],
     recaps: (recaps.data ?? []) as unknown as WeeklyRecap[],
+    posEditions: (posEditions.data ?? []) as unknown as PositionalEdition[],
+    posEntries: (posEntries.data ?? []) as unknown as PositionalEntry[],
   };
 });
 
