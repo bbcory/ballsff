@@ -414,6 +414,78 @@ export type Database = {
         }
         Relationships: []
       }
+      positional_ranking_editions: {
+        Row: {
+          created_at: string
+          id: string
+          intro: string
+          label: string
+          season: number
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          intro?: string
+          label?: string
+          season: number
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          intro?: string
+          label?: string
+          season?: number
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      positional_ranking_entries: {
+        Row: {
+          created_at: string
+          edition_id: string
+          id: string
+          note: string
+          position_group: string
+          rank: number
+          team_id: string
+        }
+        Insert: {
+          created_at?: string
+          edition_id: string
+          id?: string
+          note?: string
+          position_group: string
+          rank: number
+          team_id: string
+        }
+        Update: {
+          created_at?: string
+          edition_id?: string
+          id?: string
+          note?: string
+          position_group?: string
+          rank?: number
+          team_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "positional_ranking_entries_edition_id_fkey"
+            columns: ["edition_id"]
+            isOneToOne: false
+            referencedRelation: "positional_ranking_editions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "positional_ranking_entries_team_id_fkey"
+            columns: ["team_id"]
+            isOneToOne: false
+            referencedRelation: "teams"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       power_ranking_entries: {
         Row: {
           id: string
