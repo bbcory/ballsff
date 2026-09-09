@@ -15,7 +15,14 @@ export interface EspnTeam {
   pointsFor: number;
   pointsAgainst: number;
   streak: string;
-  roster: { name: string; position: string; slot: string; injury: string }[];
+  roster: {
+    playerId: number;
+    name: string;
+    position: string;
+    slot: string;
+    injury: string;
+    proTeam: string;
+  }[];
 }
 
 export interface EspnMatchup {
@@ -61,6 +68,49 @@ const SLOTS: Record<number, string> = {
   21: "IR",
   23: "FLEX",
 };
+
+export const PRO_TEAMS: Record<number, string> = {
+  0: "FA",
+  1: "ATL",
+  2: "BUF",
+  3: "CHI",
+  4: "CIN",
+  5: "CLE",
+  6: "DAL",
+  7: "DEN",
+  8: "DET",
+  9: "GB",
+  10: "TEN",
+  11: "IND",
+  12: "KC",
+  13: "LV",
+  14: "LAR",
+  15: "MIA",
+  16: "MIN",
+  17: "NE",
+  18: "NO",
+  19: "NYG",
+  20: "NYJ",
+  21: "PHI",
+  22: "ARI",
+  23: "PIT",
+  24: "LAC",
+  25: "SF",
+  26: "SEA",
+  27: "TB",
+  28: "WSH",
+  29: "CAR",
+  30: "JAX",
+  33: "BAL",
+  34: "HOU",
+};
+
+const SLOT_ORDER = ["QB", "RB", "WR", "TE", "FLEX", "D/ST", "K", "BE", "IR"];
+
+function slotRank(slot: string) {
+  const i = SLOT_ORDER.indexOf(slot);
+  return i === -1 ? 99 : i;
+}
 
 function num(v: unknown): number {
   return typeof v === "number" && Number.isFinite(v) ? v : 0;
@@ -112,15 +162,19 @@ export async function fetchEspnLeague(): Promise<EspnLeague> {
         pointsFor: num(overall.pointsFor),
         pointsAgainst: num(overall.pointsAgainst),
         streak: streakType && streakLen ? `${streakType}${streakLen}` : "—",
-        roster: entries.map((e) => {
-          const p = e.playerPoolEntry?.player ?? {};
-          return {
-            name: String(p.fullName ?? "Unknown"),
-            position: POSITIONS[num(p.defaultPositionId)] ?? "",
-            slot: SLOTS[num(e.lineupSlotId)] ?? "",
-            injury: p.injuryStatus && p.injuryStatus !== "ACTIVE" ? String(p.injuryStatus) : "",
-          };
-        }),
+        roster: entries
+          .map((e) => {
+            const p = e.playerPoolEntry?.player ?? {};
+            return {
+              playerId: num(p.id),
+              name: String(p.fullName ?? "Unknown"),
+              position: POSITIONS[num(p.defaultPositionId)] ?? "",
+              slot: SLOTS[num(e.lineupSlotId)] ?? "",
+              injury: p.injuryStatus && p.injuryStatus !== "ACTIVE" ? String(p.injuryStatus) : "",
+              proTeam: PRO_TEAMS[num(p.proTeamId)] ?? "",
+            };
+          })
+          .sort((a, b) => slotRank(a.slot) - slotRank(b.slot) || a.name.localeCompare(b.name)),
       };
     });
 
