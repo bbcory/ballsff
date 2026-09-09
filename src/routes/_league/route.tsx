@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { createFileRoute, Link, Outlet } from "@tanstack/react-router";
 import {
   LayoutDashboard,
@@ -15,6 +16,8 @@ import {
   Swords,
   Archive,
   Radio,
+  ChevronUp,
+  ChevronDown,
 } from "lucide-react";
 
 import { leagueQuery } from "@/lib/league-queries";
@@ -45,6 +48,7 @@ const NAV = [
 
 
 function LeagueLayout() {
+  const [navOpen, setNavOpen] = useState(true);
   return (
     <div className="min-h-screen bg-background">
       <header className="sticky top-0 z-40 border-b border-border bg-background/85 backdrop-blur-xl">
@@ -55,27 +59,43 @@ function LeagueLayout() {
             </span>
             <span className="text-base font-extrabold uppercase tracking-tight">Balls League</span>
           </Link>
+          <button
+            type="button"
+            onClick={() => setNavOpen((v) => !v)}
+            aria-label={navOpen ? "Hide menu" : "Show menu"}
+            aria-expanded={navOpen}
+            className="flex items-center gap-1.5 rounded-lg border border-border bg-surface-2 px-3 py-1.5 text-xs font-semibold text-muted-foreground transition-colors hover:text-foreground"
+          >
+            Menu
+            {navOpen ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
+          </button>
         </div>
-        <nav className="mx-auto max-w-6xl px-4 pb-2">
-          <ul className="flex flex-wrap items-center gap-x-0.5 gap-y-1 lg:flex-nowrap lg:justify-between">
-            {NAV.map((item) => (
-              <li key={item.to} className="min-w-0">
-                <Link
-                  to={item.to}
-                  title={item.full}
-                  activeOptions={{ exact: item.to === "/" }}
-                  className="flex items-center gap-1 whitespace-nowrap rounded-lg px-2 py-1.5 text-[13px] font-medium text-muted-foreground transition-colors hover:bg-surface-2 hover:text-foreground lg:gap-1 lg:px-1.5 lg:text-xs"
-                  activeProps={{ className: "bg-surface-2 text-foreground" }}
-                >
-                  <item.icon className="h-3.5 w-3.5 shrink-0" />
-                  <span className="lg:hidden">{item.full}</span>
-                  <span className="hidden lg:inline">{item.label}</span>
-                </Link>
-
-              </li>
-            ))}
-          </ul>
-        </nav>
+        <div
+          className={`grid transition-all duration-300 ease-in-out ${
+            navOpen ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"
+          }`}
+        >
+          <nav className="mx-auto w-full max-w-6xl overflow-hidden px-4">
+            <ul className="flex flex-wrap items-center gap-x-0.5 gap-y-1 pb-2 lg:flex-nowrap lg:justify-between">
+              {NAV.map((item) => (
+                <li key={item.to} className="min-w-0">
+                  <Link
+                    to={item.to}
+                    title={item.full}
+                    activeOptions={{ exact: item.to === "/" }}
+                    onClick={() => setNavOpen(false)}
+                    className="flex items-center gap-1 whitespace-nowrap rounded-lg px-2 py-1.5 text-[13px] font-medium text-muted-foreground transition-colors hover:bg-surface-2 hover:text-foreground lg:gap-1 lg:px-1.5 lg:text-xs"
+                    activeProps={{ className: "bg-surface-2 text-foreground" }}
+                  >
+                    <item.icon className="h-3.5 w-3.5 shrink-0" />
+                    <span className="lg:hidden">{item.full}</span>
+                    <span className="hidden lg:inline">{item.label}</span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </nav>
+        </div>
       </header>
 
 
