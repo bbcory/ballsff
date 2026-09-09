@@ -29,6 +29,7 @@ const NAV = [
   { to: "/", label: "Home", full: "Home", icon: LayoutDashboard },
   { to: "/players", label: "Players", full: "Player Ranks", icon: Star },
   { to: "/espn", label: "ESPN", full: "ESPN League", icon: Trophy },
+  { to: "/matchups", label: "Games", full: "Matchups", icon: Swords },
   { to: "/rosters", label: "Rosters", full: "Rosters", icon: Users },
   { to: "/picks", label: "Picks", full: "Draft Picks", icon: Layers },
   { to: "/draft-order", label: "Order", full: "Draft Order", icon: ListOrdered },

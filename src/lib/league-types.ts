@@ -42,6 +42,8 @@ export interface RosterPlayer {
   nfl_team: string;
   notes: string;
   sort_order: number;
+  espn_player_id?: number | null;
+  lineup_slot?: string;
 }
 
 export interface DraftPick {

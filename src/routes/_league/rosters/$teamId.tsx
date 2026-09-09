@@ -7,6 +7,7 @@ import { useCommish } from "@/lib/commish";
 import { useLeague, useLeagueActions } from "@/lib/league-hooks";
 import { deletePlayer, savePlayer, saveTeam } from "@/lib/league.functions";
 import { PageHeader } from "@/components/league/page-header";
+import { NflTeamLogo, PlayerAvatar } from "@/components/league/player-avatar";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -52,7 +53,7 @@ function TeamPage() {
   const isCommish = useCommish();
   const roster = data.players
     .filter((p) => p.team_id === teamId)
-    .sort((a, b) => a.position.localeCompare(b.position) || a.name.localeCompare(b.name));
+    .sort((a, b) => a.sort_order - b.sort_order || a.name.localeCompare(b.name));
   const picks = data.picks
     .filter((p) => p.current_team_id === teamId)
     .sort((a, b) => a.year - b.year || a.round - b.round);
@@ -139,12 +140,19 @@ function TeamPage() {
               {roster.map((player) => (
                 <li key={player.id} className="flex items-center gap-3 px-5 py-3">
                   <span className="num w-12 shrink-0 rounded-md border border-border bg-surface-2 py-1 text-center text-[11px] font-semibold uppercase text-primary">
-                    {player.position || "—"}
+                    {player.lineup_slot || player.position || "—"}
                   </span>
+                  <PlayerAvatar
+                    playerId={player.espn_player_id}
+                    name={player.name}
+                    position={player.position}
+                    proTeam={player.nfl_team}
+                  />
                   <div className="min-w-0 flex-1">
                     <p className="truncate font-medium">{player.name}</p>
-                    <p className="truncate text-xs text-muted-foreground">
-                      {[player.nfl_team, player.notes].filter(Boolean).join(" · ")}
+                    <p className="flex items-center gap-1.5 truncate text-xs text-muted-foreground">
+                      <NflTeamLogo abbrev={player.nfl_team} size={14} />
+                      {[player.nfl_team, player.position, player.notes].filter(Boolean).join(" · ")}
                     </p>
                   </div>
                   {isCommish && (

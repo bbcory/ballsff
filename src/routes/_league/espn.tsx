@@ -8,6 +8,7 @@ import { useMyTeam } from "@/lib/my-team";
 import { MINE_ROW, YouTag } from "@/components/league/you-tag";
 import { PageHeader } from "@/components/league/page-header";
 import { Movement } from "@/components/league/movement";
+import { PlayerAvatar } from "@/components/league/player-avatar";
 
 import { Button } from "@/components/ui/button";
 
@@ -178,8 +179,9 @@ function EspnPage() {
             <ul className="grid gap-1.5 sm:grid-cols-2">
               {teamById.get(openTeam)?.roster.map((p, i) => (
                 <li key={`${p.name}-${i}`} className="flex items-center justify-between gap-3 rounded-lg bg-surface-2 px-3 py-2 text-sm">
-                  <span className="truncate">
-                    {p.name}
+                  <span className="flex min-w-0 items-center gap-2 truncate">
+                    <PlayerAvatar playerId={p.playerId} name={p.name} position={p.position} proTeam={p.proTeam} size={28} />
+                    <span className="truncate">{p.name}</span>
                     {p.injury && <span className="ml-2 text-xs text-destructive">{p.injury}</span>}
                   </span>
                   <span className="num shrink-0 text-xs uppercase tracking-widest text-muted-foreground">

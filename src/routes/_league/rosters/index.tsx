@@ -1,8 +1,13 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
-import { Search, Users } from "lucide-react";
+import { RefreshCw, Search, Users } from "lucide-react";
 
-import { useLeague, useMyLeagueTeam } from "@/lib/league-hooks";
+import { useCommish } from "@/lib/commish";
+import { syncEspnRosters } from "@/lib/espn-sync.functions";
+import { Button } from "@/components/ui/button";
+
+import { useLeague, useLeagueActions, useMyLeagueTeam } from "@/lib/league-hooks";
 import { MINE_ROW, YouTag } from "@/components/league/you-tag";
 import { DuesBadge } from "@/components/league/dues-badge";
 import { PageHeader } from "@/components/league/page-header";
@@ -24,6 +29,10 @@ function RostersPage() {
   const data = useLeague();
   const { teamId: myTeamId } = useMyLeagueTeam();
   const [query, setQuery] = useState("");
+  const isCommish = useCommish();
+  const { run } = useLeagueActions();
+  const sync = useServerFn(syncEspnRosters);
+  const [syncing, setSyncing] = useState(false);
 
   const term = query.trim().toLowerCase();
   const teams = data.teams.filter((team) => {
@@ -40,6 +49,23 @@ function RostersPage() {
         eyebrow="Teams"
         title="Rosters"
         description="Tap a team to see its full roster. Search by team, owner or player."
+        action={
+          isCommish ? (
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={syncing}
+              onClick={async () => {
+                setSyncing(true);
+                await run(() => sync(), "Rosters synced from ESPN");
+                setSyncing(false);
+              }}
+            >
+              <RefreshCw className={`mr-2 h-4 w-4 ${syncing ? "animate-spin" : ""}`} />
+              Sync from ESPN
+            </Button>
+          ) : undefined
+        }
       />
 
       <div className="relative mb-5">
