@@ -134,10 +134,18 @@ function CommishConsole() {
         title="Commissioner Tools"
         description="Everything that only you can change: dues, trades, rankings, news and the rulebook."
         action={
-          <Button size="sm" variant="outline" onClick={() => setCommishUnlocked(false)}>
-            <LogOut className="mr-1.5 h-3.5 w-3.5" /> Lock
-          </Button>
+          <div className="flex items-center gap-2">
+            <Button size="sm" variant="outline" asChild>
+              <Link to="/archive">
+                <Archive className="mr-1.5 h-3.5 w-3.5" /> Archive
+              </Link>
+            </Button>
+            <Button size="sm" variant="outline" onClick={() => setCommishUnlocked(false)}>
+              <LogOut className="mr-1.5 h-3.5 w-3.5" /> Lock
+            </Button>
+          </div>
         }
+
       />
 
       <Tabs defaultValue="dues">
