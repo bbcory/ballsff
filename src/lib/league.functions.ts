@@ -649,3 +649,54 @@ export const clearCheckIns = createServerFn({ method: "POST" }).handler(async ()
   await supabase.from("check_ins").delete().neq("display_name", "\u0000");
   return { ok: true };
 });
+
+/* ---------------- Positional (position-group) rankings ---------------- */
+
+export const savePositionalEdition = createServerFn({ method: "POST" })
+  .inputValidator(
+    (data: {
+      id?: string;
+      season: number;
+      label: string;
+      intro: string;
+      entries: { position_group: string; team_id: string; rank: number; note: string }[];
+    }) => data,
+  )
+  .handler(async ({ data }) => {
+    await requireCommissioner();
+    const supabase = await db();
+    const label = data.label.trim().slice(0, 80) || "Position rankings";
+    let editionId = data.id;
+    if (editionId) {
+      const { error } = await supabase
+        .from("positional_ranking_editions")
+        .update({ season: data.season, label, intro: data.intro.trim().slice(0, 1000) })
+        .eq("id", editionId);
+      if (error) throw new Error(error.message);
+      await supabase.from("positional_ranking_entries").delete().eq("edition_id", editionId);
+    } else {
+      const { data: created, error } = await supabase
+        .from("positional_ranking_editions")
+        .insert({ season: data.season, label, intro: data.intro.trim().slice(0, 1000) })
+        .select("id")
+        .single();
+      if (error) throw new Error(error.message);
+      editionId = created.id;
+    }
+    if (data.entries.length > 0) {
+      const { error: entryError } = await supabase
+        .from("positional_ranking_entries")
+        .insert(data.entries.map((e) => ({ ...e, edition_id: editionId! })));
+      if (entryError) throw new Error(entryError.message);
+    }
+    return { ok: true, id: editionId };
+  });
+
+export const deletePositionalEdition = createServerFn({ method: "POST" })
+  .inputValidator((data: { id: string }) => data)
+  .handler(async ({ data }) => {
+    await requireCommissioner();
+    const supabase = await db();
+    await supabase.from("positional_ranking_editions").delete().eq("id", data.id);
+    return { ok: true };
+  });
