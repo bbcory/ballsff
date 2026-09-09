@@ -205,3 +205,82 @@ export async function fetchEspnLeague(): Promise<EspnLeague> {
     };
   }
 }
+
+export interface EspnBoxPlayer {
+  playerId: number;
+  name: string;
+  position: string;
+  slot: string;
+  injury: string;
+  proTeam: string;
+  points: number;
+  projected: number;
+}
+
+export interface EspnBoxTeam {
+  teamId: number;
+  total: number;
+  projected: number;
+  players: EspnBoxPlayer[];
+}
+
+export interface EspnBoxscore {
+  week: number;
+  home: EspnBoxTeam | null;
+  away: EspnBoxTeam | null;
+  winner: string;
+  error: string | null;
+}
+
+function boxSide(side: any, week: number): EspnBoxTeam | null {
+  if (!side) return null;
+  const entries = (side.rosterForCurrentScoringPeriod?.entries ??
+    side.rosterForMatchupPeriod?.entries ??
+    []) as any[];
+  const players: EspnBoxPlayer[] = entries.map((e) => {
+    const p = e.playerPoolEntry?.player ?? {};
+    const stats = (p.stats ?? []) as any[];
+    const actual = stats.find((s) => num(s.scoringPeriodId) === week && num(s.statSourceId) === 0);
+    const proj = stats.find((s) => num(s.scoringPeriodId) === week && num(s.statSourceId) === 1);
+    return {
+      playerId: num(p.id),
+      name: String(p.fullName ?? "Unknown"),
+      position: POSITIONS[num(p.defaultPositionId)] ?? "",
+      slot: SLOTS[num(e.lineupSlotId)] ?? "",
+      injury: p.injuryStatus && p.injuryStatus !== "ACTIVE" ? String(p.injuryStatus) : "",
+      proTeam: PRO_TEAMS[num(p.proTeamId)] ?? "",
+      points: num(actual?.appliedTotal ?? e.playerPoolEntry?.appliedStatTotal),
+      projected: num(proj?.appliedTotal),
+    };
+  });
+  players.sort((a, b) => slotRank(a.slot) - slotRank(b.slot) || b.projected - a.projected);
+  return {
+    teamId: num(side.teamId),
+    total: num(side.totalPoints),
+    projected: num(side.totalProjectedPoints),
+    players,
+  };
+}
+
+export async function fetchEspnBoxscore(week: number, homeTeamId: number): Promise<EspnBoxscore> {
+  const empty: EspnBoxscore = { week, home: null, away: null, winner: "UNDECIDED", error: null };
+  try {
+    const url = `${BASE}/${ESPN_SEASON}/segments/0/leagues/${ESPN_LEAGUE_ID}?view=mMatchup&view=mMatchupScore&view=mRoster&scoringPeriodId=${week}`;
+    const res = await fetch(url, { headers: { "User-Agent": "Mozilla/5.0", accept: "application/json" } });
+    if (!res.ok) return { ...empty, error: `ESPN returned ${res.status}.` };
+    const data = (await res.json()) as Record<string, any>;
+    const game = ((data["schedule"] ?? []) as any[]).find(
+      (m) => num(m.matchupPeriodId) === week && num(m.home?.teamId) === homeTeamId,
+    );
+    if (!game) return { ...empty, error: "That matchup could not be found." };
+    return {
+      week,
+      home: boxSide(game.home, week),
+      away: boxSide(game.away, week),
+      winner: String(game.winner ?? "UNDECIDED"),
+      error: null,
+    };
+  } catch (error) {
+    return { ...empty, error: error instanceof Error ? error.message : "Could not reach ESPN." };
+  }
+}
