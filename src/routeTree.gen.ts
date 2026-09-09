@@ -27,6 +27,7 @@ import { Route as LeagueRulesRouteImport } from './routes/_league/rules'
 import { Route as LeagueTradesRouteImport } from './routes/_league/trades'
 import { Route as LeagueRostersIndexRouteImport } from './routes/_league/rosters/index'
 import { Route as LeagueRostersTeamIdRouteImport } from './routes/_league/rosters/$teamId'
+import { Route as LeagueMatchupsWeekHomeRouteImport } from './routes/_league/matchups_.$week.$home'
 
 const LeagueRouteRoute = LeagueRouteRouteImport.update({
   id: '/_league',
@@ -117,6 +118,11 @@ const LeagueRostersTeamIdRoute = LeagueRostersTeamIdRouteImport.update({
   path: '/rosters/$teamId',
   getParentRoute: () => LeagueRouteRoute,
 } as any)
+const LeagueMatchupsWeekHomeRoute = LeagueMatchupsWeekHomeRouteImport.update({
+  id: '/matchups_/$week/$home',
+  path: '/matchups/$week/$home',
+  getParentRoute: () => LeagueRouteRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof LeagueIndexRoute
@@ -136,6 +142,7 @@ export interface FileRoutesByFullPath {
   '/trades': typeof LeagueTradesRoute
   '/rosters/$teamId': typeof LeagueRostersTeamIdRoute
   '/rosters/': typeof LeagueRostersIndexRoute
+  '/matchups/$week/$home': typeof LeagueMatchupsWeekHomeRoute
 }
 export interface FileRoutesByTo {
   '/unlock': typeof UnlockRoute
@@ -155,6 +162,7 @@ export interface FileRoutesByTo {
   '/': typeof LeagueIndexRoute
   '/rosters/$teamId': typeof LeagueRostersTeamIdRoute
   '/rosters': typeof LeagueRostersIndexRoute
+  '/matchups/$week/$home': typeof LeagueMatchupsWeekHomeRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -176,6 +184,7 @@ export interface FileRoutesById {
   '/_league/': typeof LeagueIndexRoute
   '/_league/rosters/$teamId': typeof LeagueRostersTeamIdRoute
   '/_league/rosters/': typeof LeagueRostersIndexRoute
+  '/_league/matchups_/$week/$home': typeof LeagueMatchupsWeekHomeRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -197,6 +206,7 @@ export interface FileRouteTypes {
     | '/trades'
     | '/rosters/$teamId'
     | '/rosters/'
+    | '/matchups/$week/$home'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/unlock'
@@ -216,6 +226,7 @@ export interface FileRouteTypes {
     | '/'
     | '/rosters/$teamId'
     | '/rosters'
+    | '/matchups/$week/$home'
   id:
     | '__root__'
     | '/_league'
@@ -236,6 +247,7 @@ export interface FileRouteTypes {
     | '/_league/'
     | '/_league/rosters/$teamId'
     | '/_league/rosters/'
+    | '/_league/matchups_/$week/$home'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -371,6 +383,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LeagueRostersTeamIdRouteImport
       parentRoute: typeof LeagueRouteRoute
     }
+    '/_league/matchups_/$week/$home': {
+      id: '/_league/matchups_/$week/$home'
+      path: '/matchups/$week/$home'
+      fullPath: '/matchups/$week/$home'
+      preLoaderRoute: typeof LeagueMatchupsWeekHomeRouteImport
+      parentRoute: typeof LeagueRouteRoute
+    }
   }
 }
 
@@ -391,6 +410,7 @@ interface LeagueRouteRouteChildren {
   LeagueIndexRoute: typeof LeagueIndexRoute
   LeagueRostersTeamIdRoute: typeof LeagueRostersTeamIdRoute
   LeagueRostersIndexRoute: typeof LeagueRostersIndexRoute
+  LeagueMatchupsWeekHomeRoute: typeof LeagueMatchupsWeekHomeRoute
 }
 
 const LeagueRouteRouteChildren: LeagueRouteRouteChildren = {
@@ -410,6 +430,7 @@ const LeagueRouteRouteChildren: LeagueRouteRouteChildren = {
   LeagueIndexRoute: LeagueIndexRoute,
   LeagueRostersTeamIdRoute: LeagueRostersTeamIdRoute,
   LeagueRostersIndexRoute: LeagueRostersIndexRoute,
+  LeagueMatchupsWeekHomeRoute: LeagueMatchupsWeekHomeRoute,
 }
 
 const LeagueRouteRouteWithChildren = LeagueRouteRoute._addFileChildren(
