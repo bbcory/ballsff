@@ -22,6 +22,7 @@ import { Route as LeagueMatchupsRouteImport } from './routes/_league/matchups'
 import { Route as LeagueMockDraftRouteImport } from './routes/_league/mock-draft'
 import { Route as LeaguePicksRouteImport } from './routes/_league/picks'
 import { Route as LeaguePlayersRouteImport } from './routes/_league/players'
+import { Route as LeaguePositionRanksRouteImport } from './routes/_league/position-ranks'
 import { Route as LeagueRankingsRouteImport } from './routes/_league/rankings'
 import { Route as LeagueRulesRouteImport } from './routes/_league/rules'
 import { Route as LeagueTradesRouteImport } from './routes/_league/trades'
@@ -93,6 +94,11 @@ const LeaguePlayersRoute = LeaguePlayersRouteImport.update({
   path: '/players',
   getParentRoute: () => LeagueRouteRoute,
 } as any)
+const LeaguePositionRanksRoute = LeaguePositionRanksRouteImport.update({
+  id: '/position-ranks',
+  path: '/position-ranks',
+  getParentRoute: () => LeagueRouteRoute,
+} as any)
 const LeagueRankingsRoute = LeagueRankingsRouteImport.update({
   id: '/rankings',
   path: '/rankings',
@@ -137,6 +143,7 @@ export interface FileRoutesByFullPath {
   '/mock-draft': typeof LeagueMockDraftRoute
   '/picks': typeof LeaguePicksRoute
   '/players': typeof LeaguePlayersRoute
+  '/position-ranks': typeof LeaguePositionRanksRoute
   '/rankings': typeof LeagueRankingsRoute
   '/rules': typeof LeagueRulesRoute
   '/trades': typeof LeagueTradesRoute
@@ -156,6 +163,7 @@ export interface FileRoutesByTo {
   '/mock-draft': typeof LeagueMockDraftRoute
   '/picks': typeof LeaguePicksRoute
   '/players': typeof LeaguePlayersRoute
+  '/position-ranks': typeof LeaguePositionRanksRoute
   '/rankings': typeof LeagueRankingsRoute
   '/rules': typeof LeagueRulesRoute
   '/trades': typeof LeagueTradesRoute
@@ -178,6 +186,7 @@ export interface FileRoutesById {
   '/_league/mock-draft': typeof LeagueMockDraftRoute
   '/_league/picks': typeof LeaguePicksRoute
   '/_league/players': typeof LeaguePlayersRoute
+  '/_league/position-ranks': typeof LeaguePositionRanksRoute
   '/_league/rankings': typeof LeagueRankingsRoute
   '/_league/rules': typeof LeagueRulesRoute
   '/_league/trades': typeof LeagueTradesRoute
@@ -201,6 +210,7 @@ export interface FileRouteTypes {
     | '/mock-draft'
     | '/picks'
     | '/players'
+    | '/position-ranks'
     | '/rankings'
     | '/rules'
     | '/trades'
@@ -220,6 +230,7 @@ export interface FileRouteTypes {
     | '/mock-draft'
     | '/picks'
     | '/players'
+    | '/position-ranks'
     | '/rankings'
     | '/rules'
     | '/trades'
@@ -241,6 +252,7 @@ export interface FileRouteTypes {
     | '/_league/mock-draft'
     | '/_league/picks'
     | '/_league/players'
+    | '/_league/position-ranks'
     | '/_league/rankings'
     | '/_league/rules'
     | '/_league/trades'
@@ -348,6 +360,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LeaguePlayersRouteImport
       parentRoute: typeof LeagueRouteRoute
     }
+    '/_league/position-ranks': {
+      id: '/_league/position-ranks'
+      path: '/position-ranks'
+      fullPath: '/position-ranks'
+      preLoaderRoute: typeof LeaguePositionRanksRouteImport
+      parentRoute: typeof LeagueRouteRoute
+    }
     '/_league/rankings': {
       id: '/_league/rankings'
       path: '/rankings'
@@ -404,6 +423,7 @@ interface LeagueRouteRouteChildren {
   LeagueMockDraftRoute: typeof LeagueMockDraftRoute
   LeaguePicksRoute: typeof LeaguePicksRoute
   LeaguePlayersRoute: typeof LeaguePlayersRoute
+  LeaguePositionRanksRoute: typeof LeaguePositionRanksRoute
   LeagueRankingsRoute: typeof LeagueRankingsRoute
   LeagueRulesRoute: typeof LeagueRulesRoute
   LeagueTradesRoute: typeof LeagueTradesRoute
@@ -424,6 +444,7 @@ const LeagueRouteRouteChildren: LeagueRouteRouteChildren = {
   LeagueMockDraftRoute: LeagueMockDraftRoute,
   LeaguePicksRoute: LeaguePicksRoute,
   LeaguePlayersRoute: LeaguePlayersRoute,
+  LeaguePositionRanksRoute: LeaguePositionRanksRoute,
   LeagueRankingsRoute: LeagueRankingsRoute,
   LeagueRulesRoute: LeagueRulesRoute,
   LeagueTradesRoute: LeagueTradesRoute,
