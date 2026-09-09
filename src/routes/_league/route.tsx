@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { createFileRoute, Link, Outlet } from "@tanstack/react-router";
 import {
   LayoutDashboard,
@@ -48,10 +48,11 @@ const NAV = [
 
 
 function LeagueLayout() {
-  const [navOpen, setNavOpen] = useState(() => {
-    if (typeof window === "undefined") return true;
-    return window.localStorage.getItem("balls-nav-open") !== "0";
-  });
+  const [navOpen, setNavOpen] = useState(true);
+
+  useEffect(() => {
+    if (window.localStorage.getItem("balls-nav-open") === "0") setNavOpen(false);
+  }, []);
 
   const toggleNav = () => {
     setNavOpen((v) => {
