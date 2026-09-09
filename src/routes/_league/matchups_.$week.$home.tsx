@@ -48,7 +48,7 @@ function BoxscorePage() {
   const homeTeam = box.home ? teamById.get(box.home.teamId) : undefined;
 
   return (
-    <div className="flex h-[calc(100dvh-8rem)] min-h-0 flex-col gap-3 overflow-hidden">
+    <div className="flex h-[calc(100dvh-8rem)] min-h-0 flex-col gap-2 overflow-hidden">
       <div className="flex shrink-0 items-center justify-between">
         <Link
           to="/matchups"
@@ -63,7 +63,7 @@ function BoxscorePage() {
 
       {box.error && <p className="panel shrink-0 px-3 py-2 text-xs text-destructive">{box.error}</p>}
 
-      <div className="panel shrink-0 grid grid-cols-[1fr_auto_1fr] items-center gap-2 px-3 py-2.5">
+      <div className="panel shrink-0 grid grid-cols-[1fr_auto_1fr] items-center gap-2 px-3 py-2">
         <TeamHead name={awayTeam?.name ?? "Bye"} logo={awayTeam?.logo ?? null} side={box.away} />
         <div className="shrink-0 px-2 text-center">
           <span className="num text-[10px] font-bold uppercase tracking-widest text-muted-foreground">VS</span>
@@ -71,7 +71,7 @@ function BoxscorePage() {
         <TeamHead name={homeTeam?.name ?? "—"} logo={homeTeam?.logo ?? null} side={box.home} align="right" />
       </div>
 
-      <div className="grid flex-1 grid-cols-1 gap-3 min-h-0 lg:grid-cols-2">
+      <div className="grid flex-1 grid-cols-1 gap-2 min-h-0 lg:grid-cols-2">
         <Lineup title={awayTeam?.name ?? "Away"} team={awayTeam} side={box.away} />
         <Lineup title={homeTeam?.name ?? "Home"} team={homeTeam} side={box.home} />
       </div>
@@ -122,7 +122,7 @@ function Lineup({
 
   return (
     <section className="panel flex min-h-0 flex-col overflow-hidden">
-      <header className="flex shrink-0 items-center justify-between border-b border-border px-3 py-2">
+      <header className="flex shrink-0 items-center justify-between border-b border-border px-3 py-1.5">
         <div className="flex min-w-0 items-center gap-2">
           <span className="flex h-7 w-7 shrink-0 items-center justify-center overflow-hidden rounded-full border border-border bg-surface-2">
             {team?.logo ? (
@@ -145,7 +145,7 @@ function Lineup({
         </div>
       </header>
 
-      <div className="grid shrink-0 grid-cols-[2rem_1fr_2.25rem_2.25rem] items-center gap-2 border-b border-border bg-surface-2/50 px-3 py-1 text-[9px] uppercase tracking-widest text-muted-foreground">
+      <div className="grid shrink-0 grid-cols-[1.75rem_1fr_2rem_2rem] items-center gap-2 border-b border-border bg-surface-2/50 px-3 py-1 text-[9px] uppercase tracking-widest text-muted-foreground">
         <span>Slot</span>
         <span>Player</span>
         <span className="text-right">Proj</span>
@@ -157,7 +157,7 @@ function Lineup({
           <Row key={p.playerId} p={p} />
         ))}
         {bench.length > 0 && (
-          <div className="grid grid-cols-[2rem_1fr_2.25rem_2.25rem] items-center gap-2 border-y border-border bg-surface-2/30 px-3 py-1 text-[9px] uppercase tracking-widest text-muted-foreground">
+          <div className="grid grid-cols-[1.75rem_1fr_2rem_2rem] items-center gap-2 border-y border-border bg-surface-2/30 px-3 py-1 text-[9px] uppercase tracking-widest text-muted-foreground">
             <span>BN</span>
             <span>Bench</span>
             <span />
@@ -179,19 +179,19 @@ function Row({ p, dim }: { p: EspnBoxPlayer; dim?: boolean }) {
   const isBench = !STARTER_ORDER.includes(p.slot);
   return (
     <div
-      className={`grid grid-cols-[2rem_1fr_2.25rem_2.25rem] items-center gap-2 border-b border-border/60 px-3 py-1.5 last:border-0 ${
+      className={`grid grid-cols-[1.75rem_1fr_2rem_2rem] items-center gap-2 border-b border-border/60 px-3 py-1 last:border-0 ${
         dim ? "opacity-70" : ""
       }`}
     >
       <span
-        className={`num flex h-5 w-5 items-center justify-center rounded text-[9px] font-bold uppercase ${
+        className={`num flex h-4 w-4 items-center justify-center rounded text-[8px] font-bold uppercase ${
           isBench ? "text-muted-foreground" : "bg-primary/10 text-primary"
         }`}
       >
         {isBench ? "BN" : p.slot}
       </span>
       <div className="flex min-w-0 items-center gap-2">
-        <PlayerAvatar playerId={p.playerId} name={p.name} position={p.position} proTeam={p.proTeam} size={24} />
+        <PlayerAvatar playerId={p.playerId} name={p.name} position={p.position} proTeam={p.proTeam} size={22} />
         <div className="min-w-0">
           <p className="truncate text-[12px] font-medium leading-tight">{p.name}</p>
           <p className="truncate text-[10px] text-muted-foreground">
