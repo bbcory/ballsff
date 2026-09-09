@@ -44,41 +44,38 @@ function BoxscorePage() {
   const { data: box } = useSuspenseQuery(espnBoxscoreQuery(w, Number(home)));
 
   const teamById = new Map(league.teams.map((t) => [t.id, t]));
-  const homeTeam = box.home ? teamById.get(box.home.teamId) : undefined;
   const awayTeam = box.away ? teamById.get(box.away.teamId) : undefined;
+  const homeTeam = box.home ? teamById.get(box.home.teamId) : undefined;
 
   return (
-    <>
-      <Link
-        to="/matchups"
-        className="mb-4 inline-flex items-center gap-1.5 text-xs font-semibold text-muted-foreground transition-colors hover:text-foreground"
-      >
-        <ArrowLeft className="h-3.5 w-3.5" /> All matchups
-      </Link>
+    <div className="flex h-[calc(100dvh-8rem)] min-h-0 flex-col gap-2 overflow-hidden">
+      <div className="flex shrink-0 items-center justify-between">
+        <Link
+          to="/matchups"
+          className="inline-flex items-center gap-1.5 text-xs font-semibold text-muted-foreground transition-colors hover:text-foreground"
+        >
+          <ArrowLeft className="h-3.5 w-3.5" /> All matchups
+        </Link>
+        <span className="text-[11px] uppercase tracking-widest text-muted-foreground">
+          Week {w} · {box.winner === "UNDECIDED" ? "In progress" : "Final"}
+        </span>
+      </div>
 
-      {box.error && <p className="panel mb-5 px-4 py-3 text-sm text-destructive">{box.error}</p>}
+      {box.error && <p className="panel shrink-0 px-3 py-2 text-xs text-destructive">{box.error}</p>}
 
-      <div className="panel mb-5 flex items-center justify-between gap-3 p-4">
+      <div className="panel shrink-0 grid grid-cols-[1fr_auto_1fr] items-center gap-2 px-3 py-2">
         <TeamHead name={awayTeam?.name ?? "Bye"} logo={awayTeam?.logo ?? null} side={box.away} />
-        <div className="shrink-0 text-center">
-          <p className="text-[11px] uppercase tracking-widest text-muted-foreground">Week {w}</p>
-          <p className="num text-xs text-muted-foreground">
-            {box.winner === "UNDECIDED" ? "In progress" : "Final"}
-          </p>
+        <div className="shrink-0 px-2 text-center">
+          <span className="num text-[10px] font-bold uppercase tracking-widest text-muted-foreground">VS</span>
         </div>
-        <TeamHead
-          name={homeTeam?.name ?? "—"}
-          logo={homeTeam?.logo ?? null}
-          side={box.home}
-          align="right"
-        />
+        <TeamHead name={homeTeam?.name ?? "—"} logo={homeTeam?.logo ?? null} side={box.home} align="right" />
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-2">
-        <Lineup title={awayTeam?.name ?? "Away"} side={box.away} />
-        <Lineup title={homeTeam?.name ?? "Home"} side={box.home} />
+      <div className="grid flex-1 grid-cols-1 gap-2 min-h-0 lg:grid-cols-2">
+        <Lineup title={awayTeam?.name ?? "Away"} team={awayTeam} side={box.away} />
+        <Lineup title={homeTeam?.name ?? "Home"} team={homeTeam} side={box.home} />
       </div>
-    </>
+    </div>
   );
 }
 
@@ -95,77 +92,116 @@ function TeamHead({
 }) {
   return (
     <div
-      className={`flex min-w-0 flex-1 items-center gap-3 ${align === "right" ? "flex-row-reverse text-right" : ""}`}
+      className={`flex min-w-0 items-center gap-2 ${align === "right" ? "flex-row-reverse text-right" : ""}`}
     >
-      <span className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full border border-border bg-surface-2">
+      <span className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-full border border-border bg-surface-2">
         {logo ? <img src={logo} alt="" loading="lazy" className="h-full w-full object-cover" /> : null}
       </span>
       <div className="min-w-0">
-        <p className="truncate text-sm font-semibold">{name}</p>
-        <p className="num text-lg font-bold text-primary">{fmt(side?.total ?? 0)}</p>
-        <p className="num text-[11px] text-muted-foreground">Proj {fmt(side?.projected ?? 0)}</p>
+        <p className="truncate text-xs font-bold">{name}</p>
+        <p className="num text-[11px] text-muted-foreground">
+          {fmt(side?.total ?? 0)} <span className="opacity-70">· Proj {fmt(side?.projected ?? 0)}</span>
+        </p>
       </div>
     </div>
   );
 }
 
-function Lineup({ title, side }: { title: string; side: EspnBoxTeam | null }) {
+function Lineup({
+  title,
+  team,
+  side,
+}: {
+  title: string;
+  team: { name: string; logo: string | null; wins: number; losses: number; ties: number } | undefined;
+  side: EspnBoxTeam | null;
+}) {
   const players = side?.players ?? [];
   const starters = players.filter((p) => STARTER_ORDER.includes(p.slot));
   const bench = players.filter((p) => !STARTER_ORDER.includes(p.slot));
 
   return (
-    <section className="panel overflow-hidden">
-      <header className="flex items-center justify-between border-b border-border px-4 py-3">
-        <h2 className="truncate text-sm font-bold">{title}</h2>
-        <span className="num text-xs text-muted-foreground">
-          {fmt(starters.reduce((s, p) => s + p.points, 0))} pts
-        </span>
+    <section className="panel flex min-h-0 flex-col overflow-hidden">
+      <header className="flex shrink-0 items-center justify-between border-b border-border px-3 py-1.5">
+        <div className="flex min-w-0 items-center gap-2">
+          <span className="flex h-7 w-7 shrink-0 items-center justify-center overflow-hidden rounded-full border border-border bg-surface-2">
+            {team?.logo ? (
+              <img src={team.logo} alt="" loading="lazy" className="h-full w-full object-cover" />
+            ) : null}
+          </span>
+          <div className="min-w-0">
+            <h2 className="truncate text-xs font-bold">{title}</h2>
+            {team && (
+              <p className="num text-[10px] text-muted-foreground">
+                {team.wins}-{team.losses}
+                {team.ties ? `-${team.ties}` : ""}
+              </p>
+            )}
+          </div>
+        </div>
+        <div className="text-right">
+          <p className="num text-sm font-bold text-primary">{fmt(side?.total ?? 0)}</p>
+          <p className="num text-[10px] text-muted-foreground">Proj {fmt(side?.projected ?? 0)}</p>
+        </div>
       </header>
-      <div className="grid grid-cols-[3rem_1fr_3.5rem_3.5rem] items-center gap-2 border-b border-border px-4 py-2 text-[10px] uppercase tracking-widest text-muted-foreground">
+
+      <div className="grid shrink-0 grid-cols-[1.75rem_1fr_2rem_2rem] items-center gap-2 border-b border-border bg-surface-2/50 px-3 py-1 text-[9px] uppercase tracking-widest text-muted-foreground">
         <span>Slot</span>
         <span>Player</span>
         <span className="text-right">Proj</span>
         <span className="text-right">Pts</span>
       </div>
-      {starters.map((p) => (
-        <Row key={p.playerId} p={p} />
-      ))}
-      {bench.length > 0 && (
-        <p className="border-y border-border bg-surface-2 px-4 py-1.5 text-[10px] uppercase tracking-widest text-muted-foreground">
-          Bench
-        </p>
-      )}
-      {bench.map((p) => (
-        <Row key={p.playerId} p={p} dim />
-      ))}
-      {players.length === 0 && (
-        <p className="px-4 py-8 text-center text-sm text-muted-foreground">No lineup available.</p>
-      )}
+
+      <div className="flex-1 overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        {starters.map((p) => (
+          <Row key={p.playerId} p={p} />
+        ))}
+        {bench.length > 0 && (
+          <div className="grid grid-cols-[1.75rem_1fr_2rem_2rem] items-center gap-2 border-y border-border bg-surface-2/30 px-3 py-1 text-[9px] uppercase tracking-widest text-muted-foreground">
+            <span>BN</span>
+            <span>Bench</span>
+            <span />
+            <span />
+          </div>
+        )}
+        {bench.map((p) => (
+          <Row key={p.playerId} p={p} dim />
+        ))}
+        {players.length === 0 && (
+          <p className="px-3 py-6 text-center text-xs text-muted-foreground">No lineup available.</p>
+        )}
+      </div>
     </section>
   );
 }
 
 function Row({ p, dim }: { p: EspnBoxPlayer; dim?: boolean }) {
+  const isBench = !STARTER_ORDER.includes(p.slot);
   return (
     <div
-      className={`grid grid-cols-[3rem_1fr_3.5rem_3.5rem] items-center gap-2 border-b border-border/60 px-4 py-2 last:border-0 ${
+      className={`grid grid-cols-[1.75rem_1fr_2rem_2rem] items-center gap-2 border-b border-border/60 px-3 py-1 last:border-0 ${
         dim ? "opacity-70" : ""
       }`}
     >
-      <span className="num text-[11px] font-bold uppercase text-muted-foreground">{p.slot}</span>
+      <span
+        className={`num flex h-4 w-4 items-center justify-center rounded text-[8px] font-bold uppercase ${
+          isBench ? "text-muted-foreground" : "bg-primary/10 text-primary"
+        }`}
+      >
+        {isBench ? "BN" : p.slot}
+      </span>
       <div className="flex min-w-0 items-center gap-2">
-        <PlayerAvatar playerId={p.playerId} name={p.name} position={p.position} proTeam={p.proTeam} size={28} />
+        <PlayerAvatar playerId={p.playerId} name={p.name} position={p.position} proTeam={p.proTeam} size={22} />
         <div className="min-w-0">
-          <p className="truncate text-[13px] font-medium">{p.name}</p>
-          <p className="truncate text-[11px] text-muted-foreground">
+          <p className="truncate text-[12px] font-medium leading-tight">{p.name}</p>
+          <p className="truncate text-[10px] text-muted-foreground">
             {p.proTeam} · {p.position}
             {p.injury && <span className="ml-1 text-destructive">{p.injury.slice(0, 1)}</span>}
           </p>
         </div>
       </div>
-      <span className="num text-right text-xs text-muted-foreground">{fmt(p.projected)}</span>
-      <span className="num text-right text-sm font-semibold">{fmt(p.points)}</span>
+      <span className="num text-right text-[11px] text-muted-foreground">{fmt(p.projected)}</span>
+      <span className="num text-right text-[12px] font-semibold">{fmt(p.points)}</span>
     </div>
   );
 }
