@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { RefreshCw } from "lucide-react";
@@ -77,7 +77,12 @@ function MatchupsPage() {
           const away = m.awayTeamId === null ? null : (teamById.get(m.awayTeamId) ?? null);
           const live = m.winner === "UNDECIDED" && (m.homeScore > 0 || m.awayScore > 0);
           return (
-            <article key={i} className="panel p-4">
+            <Link
+              key={i}
+              to="/matchups/$week/$home"
+              params={{ week: String(m.week), home: String(m.homeTeamId) }}
+              className="panel block p-4 transition-colors hover:border-primary/50"
+            >
               <div className="mb-3 flex items-center justify-between text-[11px] uppercase tracking-widest text-muted-foreground">
                 <span>Week {m.week}</span>
                 <span className={live ? "text-primary" : ""}>
@@ -97,7 +102,7 @@ function MatchupsPage() {
                 win={m.winner === "HOME"}
                 mine={home?.id === myEspnId}
               />
-            </article>
+            </Link>
           );
         })}
         {games.length === 0 && (

@@ -48,7 +48,21 @@ const NAV = [
 
 
 function LeagueLayout() {
-  const [navOpen, setNavOpen] = useState(true);
+  const [navOpen, setNavOpen] = useState(() => {
+    if (typeof window === "undefined") return true;
+    return window.localStorage.getItem("balls-nav-open") !== "0";
+  });
+
+  const toggleNav = () => {
+    setNavOpen((v) => {
+      const next = !v;
+      if (typeof window !== "undefined") {
+        window.localStorage.setItem("balls-nav-open", next ? "1" : "0");
+      }
+      return next;
+    });
+  };
+
   return (
     <div className="min-h-screen bg-background">
       <header className="sticky top-0 z-40 border-b border-border bg-background/85 backdrop-blur-xl">
@@ -61,7 +75,7 @@ function LeagueLayout() {
           </Link>
           <button
             type="button"
-            onClick={() => setNavOpen((v) => !v)}
+            onClick={toggleNav}
             aria-label={navOpen ? "Hide menu" : "Show menu"}
             aria-expanded={navOpen}
             className="flex items-center gap-1.5 rounded-lg border border-border bg-surface-2 px-3 py-1.5 text-xs font-semibold text-muted-foreground transition-colors hover:text-foreground"
@@ -83,7 +97,6 @@ function LeagueLayout() {
                     to={item.to}
                     title={item.full}
                     activeOptions={{ exact: item.to === "/" }}
-                    onClick={() => setNavOpen(false)}
                     className="flex items-center gap-1 whitespace-nowrap rounded-lg px-2 py-1.5 text-[13px] font-medium text-muted-foreground transition-colors hover:bg-surface-2 hover:text-foreground lg:gap-1 lg:px-1.5 lg:text-xs"
                     activeProps={{ className: "bg-surface-2 text-foreground" }}
                   >

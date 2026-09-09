@@ -155,7 +155,7 @@ function Row({ p, dim }: { p: EspnBoxPlayer; dim?: boolean }) {
     >
       <span className="num text-[11px] font-bold uppercase text-muted-foreground">{p.slot}</span>
       <div className="flex min-w-0 items-center gap-2">
-        <PlayerAvatar playerId={p.playerId} name={p.name} position={p.position} team={p.proTeam} />
+        <PlayerAvatar playerId={p.playerId} name={p.name} position={p.position} proTeam={p.proTeam} size={28} />
         <div className="min-w-0">
           <p className="truncate text-[13px] font-medium">{p.name}</p>
           <p className="truncate text-[11px] text-muted-foreground">
