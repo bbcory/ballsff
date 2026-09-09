@@ -37,6 +37,7 @@ const NAV: NavEntry[] = [
   { to: "/rosters", label: "Rosters", icon: Users },
   { to: "/players", label: "Player Ranks", icon: Star },
   { to: "/rankings", label: "Power Ranks", icon: TrendingUp },
+  { to: "/position-ranks", label: "Pos Ranks", icon: ListOrdered },
   { to: "/trades", label: "Trades", icon: ArrowLeftRight },
   {
     label: "Draft",

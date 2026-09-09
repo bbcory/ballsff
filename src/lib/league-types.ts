@@ -155,3 +155,36 @@ export interface CheckIn {
   team_name: string;
   created_at: string;
 }
+
+/* ---------------- Positional (position-group) team rankings ---------------- */
+
+export const POSITION_GROUPS = ["QB", "RB", "WR", "TE", "K", "DEF", "BENCH", "OVERALL"] as const;
+export type PositionGroup = (typeof POSITION_GROUPS)[number];
+
+export const POSITION_GROUP_LABELS: Record<PositionGroup, string> = {
+  QB: "Quarterbacks",
+  RB: "Running Backs",
+  WR: "Wide Receivers",
+  TE: "Tight Ends",
+  K: "Kickers",
+  DEF: "Defense / ST",
+  BENCH: "Bench Depth",
+  OVERALL: "Overall Roster",
+};
+
+export interface PositionalEdition {
+  id: string;
+  season: number;
+  label: string;
+  intro: string;
+  created_at: string;
+}
+
+export interface PositionalEntry {
+  id: string;
+  edition_id: string;
+  position_group: string;
+  team_id: string;
+  rank: number;
+  note: string;
+}
