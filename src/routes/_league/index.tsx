@@ -5,14 +5,15 @@ import { useState } from "react";
 import { Activity, ArrowRight, Flame, Megaphone, Newspaper, Plus, Star, Trash2, Trophy } from "lucide-react";
 
 import { useCommish } from "@/lib/commish";
-import { espnLeagueQuery } from "@/lib/espn-queries";
+import { espnBoxscoreQuery, espnLeagueQuery } from "@/lib/espn-queries";
+import type { EspnBoxPlayer, EspnBoxTeam } from "@/lib/espn.server";
 import { useLeague, useLeagueActions, useMyLeagueTeam } from "@/lib/league-hooks";
 import { playerRankingsQuery } from "@/lib/league-queries";
 import { useMyTeam } from "@/lib/my-team";
 import { addAnnouncement, deleteAnnouncement } from "@/lib/league.functions";
 import { MINE_ROW, YouTag } from "@/components/league/you-tag";
 import { Movement } from "@/components/league/movement";
-
+import { PlayerAvatar } from "@/components/league/player-avatar";
 
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -72,6 +73,8 @@ function Dashboard() {
           </p>
         </div>
       </section>
+
+      <MyMatchupPanel />
 
       <PositionRankingsPanel />
 
@@ -300,6 +303,192 @@ function PositionRankingsPanel() {
         </div>
       )}
     </section>
+  );
+}
+
+
+/* ---------------- My matchup ---------------- */
+
+const STARTER_ORDER = ["QB", "RB", "WR", "TE", "FLEX", "D/ST", "K"];
+
+function fmt(n: number) {
+  return n.toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+}
+
+function MyMatchupPanel() {
+  const { espnTeamId, team } = useMyLeagueTeam();
+  const { data: espn, isLoading: leagueLoading } = useQuery(espnLeagueQuery);
+  const currentWeek = espn?.currentWeek ?? 1;
+
+  const myMatchup = espn?.matchups.find(
+    (m) => m.week === currentWeek && (m.homeTeamId === espnTeamId || m.awayTeamId === espnTeamId),
+  );
+  const homeTeamId = myMatchup?.homeTeamId;
+
+  const { data: box, isLoading: boxLoading } = useQuery({
+    ...espnBoxscoreQuery(currentWeek, homeTeamId ?? 1),
+    enabled: homeTeamId != null,
+  });
+
+  if (leagueLoading) {
+    return (
+      <section className="panel mb-6 p-5">
+        <p className="text-sm text-muted-foreground">Loading your matchup…</p>
+      </section>
+    );
+  }
+
+  if (espnTeamId == null) {
+    return (
+      <section className="panel mb-6 p-5">
+        <h2 className="text-lg font-bold uppercase tracking-tight">Your Matchup</h2>
+        <p className="mt-1 text-sm text-muted-foreground">
+          Pick your team above or in the check-in prompt to see your weekly matchup here.
+        </p>
+      </section>
+    );
+  }
+
+  if (!myMatchup) {
+    return (
+      <section className="panel mb-6 p-5">
+        <h2 className="text-lg font-bold uppercase tracking-tight">Your Matchup</h2>
+        <p className="mt-1 text-sm text-muted-foreground">No Week {currentWeek} matchup found for {team?.name ?? "your team"}.</p>
+      </section>
+    );
+  }
+
+  if (boxLoading || !box) {
+    return (
+      <section className="panel mb-6 p-5">
+        <h2 className="text-lg font-bold uppercase tracking-tight">Your Matchup — Week {currentWeek}</h2>
+        <p className="mt-1 text-sm text-muted-foreground">Loading box score…</p>
+      </section>
+    );
+  }
+
+  const teamById = new Map((espn?.teams ?? []).map((t) => [t.id, t]));
+  const awayTeam = box.away ? teamById.get(box.away.teamId) : undefined;
+  const homeTeam = box.home ? teamById.get(box.home.teamId) : undefined;
+
+  return (
+    <section className="panel mb-6 overflow-hidden">
+      <div className="flex items-center justify-between border-b border-border px-4 py-3">
+        <div>
+          <h2 className="text-lg font-bold uppercase tracking-tight">Your Matchup</h2>
+          <p className="text-[11px] uppercase tracking-widest text-muted-foreground">
+            Week {currentWeek} · {box.winner === "UNDECIDED" ? "In progress" : "Final"}
+          </p>
+        </div>
+        <Link
+          to="/matchups/$week/$home"
+          params={{ week: String(currentWeek), home: String(homeTeamId) }}
+          className="text-[11px] font-semibold uppercase tracking-widest text-primary hover:underline"
+        >
+          Full box score →
+        </Link>
+      </div>
+
+      <div className="grid grid-cols-2 gap-px bg-border">
+        <MatchupSide team={awayTeam} side={box.away} />
+        <MatchupSide team={homeTeam} side={box.home} />
+      </div>
+    </section>
+  );
+}
+
+function MatchupSide({
+  team,
+  side,
+}: {
+  team: { name: string; logo: string | null; wins: number; losses: number; ties: number } | undefined;
+  side: EspnBoxTeam | null;
+}) {
+  const players = side?.players ?? [];
+  const starters = players.filter((p) => STARTER_ORDER.includes(p.slot));
+  const bench = players.filter((p) => !STARTER_ORDER.includes(p.slot));
+
+  return (
+    <div className="flex flex-col bg-surface">
+      <header className="flex items-center justify-between border-b border-border px-3 py-2">
+        <div className="flex min-w-0 items-center gap-2">
+          <span className="flex h-7 w-7 shrink-0 items-center justify-center overflow-hidden rounded-full border border-border bg-surface-2">
+            {team?.logo ? <img src={team.logo} alt="" loading="lazy" className="h-full w-full object-cover" /> : null}
+          </span>
+          <div className="min-w-0">
+            <p className="truncate text-[11px] font-bold">{team?.name ?? "—"}</p>
+            {team && (
+              <p className="num text-[9px] text-muted-foreground">
+                {team.wins}-{team.losses}
+                {team.ties ? `-${team.ties}` : ""}
+              </p>
+            )}
+          </div>
+        </div>
+        <div className="text-right">
+          <p className="num text-sm font-bold text-primary">{fmt(side?.total ?? 0)}</p>
+          <p className="num text-[9px] text-muted-foreground">Proj {fmt(side?.projected ?? 0)}</p>
+        </div>
+      </header>
+
+      <div className="grid shrink-0 grid-cols-[1.25rem_1fr_2rem] items-center gap-x-1.5 gap-y-0 border-b border-border bg-surface-2/50 px-3 py-1 text-[8px] uppercase tracking-widest text-muted-foreground">
+        <span>S</span>
+        <span>Player</span>
+        <span className="text-right">Pts</span>
+      </div>
+
+      <div className="max-h-[16rem] overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        {starters.map((p) => (
+          <MatchupRow key={p.playerId} p={p} />
+        ))}
+        {bench.length > 0 && (
+          <div className="grid grid-cols-[1.25rem_1fr_2rem] items-center gap-x-1.5 gap-y-0 border-y border-border bg-surface-2/30 px-3 py-1 text-[8px] uppercase tracking-widest text-muted-foreground">
+            <span>BN</span>
+            <span>Bench</span>
+            <span />
+          </div>
+        )}
+        {bench.map((p) => (
+          <MatchupRow key={p.playerId} p={p} dim />
+        ))}
+        {players.length === 0 && (
+          <p className="px-3 py-6 text-center text-xs text-muted-foreground">No lineup available.</p>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function MatchupRow({ p, dim }: { p: EspnBoxPlayer; dim?: boolean }) {
+  const isBench = !STARTER_ORDER.includes(p.slot);
+  return (
+    <div
+      className={`grid grid-cols-[1.25rem_1fr_2rem] items-center gap-x-1.5 gap-y-0 border-b border-border/60 px-3 py-1.5 last:border-0 ${
+        dim ? "opacity-70" : ""
+      }`}
+    >
+      <span
+        className={`num flex h-3.5 w-3.5 items-center justify-center rounded text-[7px] font-bold uppercase ${
+          isBench ? "text-muted-foreground" : "bg-primary/10 text-primary"
+        }`}
+      >
+        {isBench ? "BN" : p.slot}
+      </span>
+      <div className="flex min-w-0 items-center gap-1.5">
+        <PlayerAvatar playerId={p.playerId} name={p.name} position={p.position} proTeam={p.proTeam} size={20} />
+        <div className="min-w-0">
+          <p className="truncate text-[11px] font-medium leading-tight">{p.name}</p>
+          <p className="truncate text-[9px] text-muted-foreground">
+            {p.proTeam} · {p.position}
+            {p.injury && <span className="ml-1 text-destructive">{p.injury.slice(0, 1)}</span>}
+          </p>
+        </div>
+      </div>
+      <div className="text-right leading-none">
+        <span className="num block text-[11px] font-semibold">{fmt(p.points)}</span>
+        <span className="num block text-[9px] text-muted-foreground">{fmt(p.projected)}</span>
+      </div>
+    </div>
   );
 }
 
