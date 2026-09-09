@@ -5,14 +5,15 @@ import { useState } from "react";
 import { Activity, ArrowRight, Flame, Megaphone, Newspaper, Plus, Star, Trash2, Trophy } from "lucide-react";
 
 import { useCommish } from "@/lib/commish";
-import { espnLeagueQuery } from "@/lib/espn-queries";
+import { espnBoxscoreQuery, espnLeagueQuery } from "@/lib/espn-queries";
+import type { EspnBoxPlayer, EspnBoxTeam } from "@/lib/espn.server";
 import { useLeague, useLeagueActions, useMyLeagueTeam } from "@/lib/league-hooks";
 import { playerRankingsQuery } from "@/lib/league-queries";
 import { useMyTeam } from "@/lib/my-team";
 import { addAnnouncement, deleteAnnouncement } from "@/lib/league.functions";
 import { MINE_ROW, YouTag } from "@/components/league/you-tag";
 import { Movement } from "@/components/league/movement";
-
+import { PlayerAvatar } from "@/components/league/player-avatar";
 
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
