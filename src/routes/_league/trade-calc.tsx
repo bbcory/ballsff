@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
-import { ArrowLeftRight, Lock, RotateCcw, Search, X } from "lucide-react";
+import { Lock, RotateCcw, X } from "lucide-react";
 
 import { espnLeagueQuery, espnPlayerCatalogQuery } from "@/lib/espn-queries";
 import { PageHeader } from "@/components/league/page-header";
@@ -84,48 +84,6 @@ function Gate({ onUnlock }: { onUnlock: () => void }) {
   );
 }
 
-function fmt(n: number) {
-  return Math.round(n).toLocaleString();
-}
-
-function pct(n: number) {
-  return `${(n * 100).toFixed(1)}%`;
-}
-
-function mod(n: number) {
-  return `×${n.toFixed(2)}`;
-}
-
-function PlayerRow({
-  value,
-  onRemove,
-}: {
-  value: PlayerValue;
-  onRemove: () => void;
-}) {
-  const p = value.player;
-  return (
-    <div className="flex items-center gap-2.5 rounded-xl border border-border bg-surface-2 px-3 py-2">
-      <PlayerAvatar playerId={p.playerId} name={p.name} position={p.position} proTeam={p.proTeam} size={28} />
-      <span className="min-w-0 flex-1">
-        <span className="block truncate text-sm font-medium">{p.name}</span>
-        <span className="block truncate text-[11px] uppercase tracking-widest text-muted-foreground">
-          {[p.position, p.proTeam, p.injury].filter(Boolean).join(" · ")}
-        </span>
-      </span>
-      <span className="num shrink-0 text-sm font-bold text-primary">{fmt(value.finalTV)}</span>
-      <button
-        type="button"
-        onClick={onRemove}
-        aria-label={`Remove ${p.name}`}
-        className="shrink-0 rounded-md p-1 text-muted-foreground transition-colors hover:text-destructive"
-      >
-        <X className="h-4 w-4" />
-      </button>
-    </div>
-  );
-}
-
 function TradeCalcPage() {
   const [unlocked, setUnlocked] = useState(false);
   const [checked, setChecked] = useState(false);
@@ -139,10 +97,19 @@ function TradeCalcPage() {
   const week = league.data?.currentWeek ?? 1;
   const catalog = useQuery({ ...espnPlayerCatalogQuery(week), enabled: unlocked });
 
+  const teams = league.data?.teams ?? [];
+
+  const [teamA, setTeamA] = useState<number | null>(null);
+  const [teamB, setTeamB] = useState<number | null>(null);
   const [sideA, setSideA] = useState<number[]>([]);
   const [sideB, setSideB] = useState<number[]>([]);
-  const [target, setTarget] = useState<"a" | "b">("a");
-  const [query, setQuery] = useState("");
+
+  useEffect(() => {
+    if (teams.length >= 2 && teamA === null && teamB === null) {
+      setTeamA(teams[0]!.id);
+      setTeamB(teams[1]!.id);
+    }
+  }, [teams, teamA, teamB]);
 
   const pool: ValuationPlayer[] = useMemo(
     () =>
@@ -161,17 +128,6 @@ function TradeCalcPage() {
 
   const values = useMemo(() => buildValuation(pool, week), [pool, week]);
 
-  const term = query.trim().toLowerCase();
-  const results = useMemo(() => {
-    if (!term) return [];
-    return pool
-      .filter((p) => isTradeable(p.position))
-      .filter((p) => !sideA.includes(p.playerId) && !sideB.includes(p.playerId))
-      .filter((p) => p.name.toLowerCase().includes(term) || p.proTeam.toLowerCase().includes(term))
-      .sort((a, b) => (values.get(b.playerId)?.finalTV ?? 0) - (values.get(a.playerId)?.finalTV ?? 0))
-      .slice(0, 12);
-  }, [pool, term, sideA, sideB, values]);
-
   const pick = (ids: number[]) =>
     ids.map((id) => values.get(id)).filter((v): v is PlayerValue => Boolean(v));
 
@@ -182,28 +138,44 @@ function TradeCalcPage() {
   const total = Math.max(1, result.a.adjusted + result.b.adjusted);
   const shareA = (result.a.adjusted / total) * 100;
 
-  const verdictLine =
-    valuesA.length === 0 || valuesB.length === 0
-      ? "Add players to both sides"
-      : result.favors === null
-        ? "Fair"
-        : `${result.verdict} — Side ${result.favors.toUpperCase()}`;
-
-  const addPlayer = (id: number) => {
-    if (target === "a") setSideA((s) => [...s, id]);
-    else setSideB((s) => [...s, id]);
-    setQuery("");
-  };
+  const both = valuesA.length > 0 && valuesB.length > 0;
+  const teamName = (id: number | null) => teams.find((t) => t.id === id)?.name ?? "Team";
+  const verdictLine = !both
+    ? "Pick players on both sides"
+    : result.favors === null
+      ? "Even trade"
+      : `${result.verdict} — ${teamName(result.favors === "a" ? teamB : teamA)}`;
 
   if (!checked) return null;
   if (!unlocked) return <Gate onUnlock={() => setUnlocked(true)} />;
+
+  const sides = [
+    {
+      key: "a" as const,
+      label: "Team A sends",
+      teamId: teamA,
+      setTeam: setTeamA,
+      ids: sideA,
+      setIds: setSideA,
+      values: valuesA,
+    },
+    {
+      key: "b" as const,
+      label: "Team B sends",
+      teamId: teamB,
+      setTeam: setTeamB,
+      ids: sideB,
+      setIds: setSideB,
+      values: valuesB,
+    },
+  ];
 
   return (
     <>
       <PageHeader
         eyebrow="Tools"
         title="Trade Calculator"
-        description="Values built from live ESPN projections using our exact league settings — 10-team, 1QB, TE receptions at 1.25."
+        description="Pick two teams, tap the players going each way, and see how the deal grades under our league settings."
         action={
           <Button
             size="sm"
@@ -211,7 +183,6 @@ function TradeCalcPage() {
             onClick={() => {
               setSideA([]);
               setSideB([]);
-              setQuery("");
             }}
           >
             <RotateCcw className="mr-1.5 h-3.5 w-3.5" /> Reset
@@ -219,8 +190,8 @@ function TradeCalcPage() {
         }
       />
 
-      {catalog.isLoading ? (
-        <p className="panel px-6 py-14 text-center text-sm text-muted-foreground">Loading the ESPN player board…</p>
+      {catalog.isLoading || league.isLoading ? (
+        <p className="panel px-6 py-14 text-center text-sm text-muted-foreground">Loading the league…</p>
       ) : catalog.data?.error ? (
         <p className="panel px-6 py-14 text-center text-sm text-destructive">{catalog.data.error}</p>
       ) : (
@@ -230,7 +201,7 @@ function TradeCalcPage() {
             <p className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">Verdict</p>
             <p
               className={`mt-1 text-2xl font-extrabold uppercase tracking-tight ${
-                valuesA.length === 0 || valuesB.length === 0
+                !both
                   ? "text-muted-foreground"
                   : result.verdict === "Fair"
                     ? "text-success"
@@ -241,174 +212,105 @@ function TradeCalcPage() {
             >
               {verdictLine}
             </p>
-            <p className="num mt-1 text-xs text-muted-foreground">Gap {pct(result.gap)}</p>
 
             <div className="mt-4 flex h-3 overflow-hidden rounded-full bg-surface-2">
-              <span className="bg-primary" style={{ width: `${shareA}%` }} />
+              <span className="bg-primary" style={{ width: `${both ? shareA : 50}%` }} />
               <span className="flex-1 bg-success/70" />
             </div>
             <div className="mt-2 flex justify-between text-[11px] uppercase tracking-widest text-muted-foreground">
-              <span>
-                Side A <span className="num font-bold text-foreground">{fmt(result.a.adjusted)}</span>
-              </span>
-              <span>
-                <span className="num font-bold text-foreground">{fmt(result.b.adjusted)}</span> Side B
-              </span>
+              <span className="truncate">{teamName(teamA)}</span>
+              <span className="truncate">{teamName(teamB)}</span>
             </div>
-          </div>
-
-          {/* Search */}
-          <div className="panel mb-4 px-4 py-4">
-            <div className="mb-3 flex gap-1.5">
-              {(["a", "b"] as const).map((s) => (
-                <button
-                  key={s}
-                  type="button"
-                  onClick={() => setTarget(s)}
-                  className={`flex-1 rounded-lg border px-3 py-2 text-xs font-semibold uppercase tracking-widest transition-colors ${
-                    target === s
-                      ? "border-primary/60 bg-primary/15 text-primary"
-                      : "border-border bg-surface-2 text-muted-foreground hover:text-foreground"
-                  }`}
-                >
-                  Add to Side {s.toUpperCase()}
-                </button>
-              ))}
-            </div>
-            <div className="relative">
-              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-              <Input
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder="Search players…"
-                className="h-11 bg-surface-2 pl-9"
-              />
-            </div>
-            {term && (
-              <div className="mt-2 space-y-1.5">
-                {results.length === 0 ? (
-                  <p className="py-3 text-center text-xs text-muted-foreground">No tradeable players match.</p>
-                ) : (
-                  results.map((p) => (
-                    <button
-                      key={p.playerId}
-                      type="button"
-                      onClick={() => addPlayer(p.playerId)}
-                      className="flex w-full items-center gap-2.5 rounded-xl border border-border bg-surface-2 px-3 py-2 text-left transition-colors hover:border-primary/50"
-                    >
-                      <PlayerAvatar
-                        playerId={p.playerId}
-                        name={p.name}
-                        position={p.position}
-                        proTeam={p.proTeam}
-                        size={28}
-                      />
-                      <span className="min-w-0 flex-1">
-                        <span className="block truncate text-sm font-medium">{p.name}</span>
-                        <span className="block truncate text-[11px] uppercase tracking-widest text-muted-foreground">
-                          {[p.position, p.proTeam, p.injury].filter(Boolean).join(" · ")}
-                        </span>
-                      </span>
-                      <span className="num shrink-0 text-sm font-bold text-primary">
-                        {fmt(values.get(p.playerId)?.finalTV ?? 0)}
-                      </span>
-                    </button>
-                  ))
-                )}
-              </div>
-            )}
-            <p className="mt-2 text-[11px] text-muted-foreground">
-              Kickers and defenses are left out — they never move a verdict in this league.
-            </p>
           </div>
 
           {/* Sides */}
           <div className="mb-4 grid gap-3 sm:grid-cols-2">
-            {([
-              { key: "a" as const, label: "Side A", values: valuesA, totals: result.a, set: setSideA, ids: sideA },
-              { key: "b" as const, label: "Side B", values: valuesB, totals: result.b, set: setSideB, ids: sideB },
-            ]).map((side) => (
-              <div key={side.key} className="panel px-4 py-4">
-                <div className="mb-3 flex items-center justify-between">
-                  <span className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">
+            {sides.map((side) => {
+              const team = teams.find((t) => t.id === side.teamId);
+              const roster = (team?.roster ?? []).filter((r) => isTradeable(r.position));
+              return (
+                <div key={side.key} className="panel px-4 py-4">
+                  <p className="mb-2 text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">
                     {side.label}
-                  </span>
-                  <span className="num text-sm font-bold">{fmt(side.totals.adjusted)}</span>
-                </div>
-                <div className="space-y-1.5">
-                  {side.values.length === 0 ? (
-                    <p className="rounded-xl border border-dashed border-border px-3 py-6 text-center text-xs text-muted-foreground">
-                      Nothing here yet.
-                    </p>
-                  ) : (
-                    side.values.map((v) => (
-                      <PlayerRow
-                        key={v.player.playerId}
-                        value={v}
-                        onRemove={() => side.set(side.ids.filter((id) => id !== v.player.playerId))}
-                      />
-                    ))
-                  )}
-                </div>
-                <dl className="mt-3 space-y-1 border-t border-border pt-3 text-[11px] text-muted-foreground">
-                  <div className="flex justify-between">
-                    <dt>Raw total</dt>
-                    <dd className="num">{fmt(side.totals.raw)}</dd>
-                  </div>
-                  <div className="flex justify-between">
-                    <dt>
-                      Package multiplier ({side.totals.count} {side.totals.count === 1 ? "player" : "players"})
-                    </dt>
-                    <dd className="num">{mod(side.totals.packageMult)}</dd>
-                  </div>
-                  <div className="flex justify-between">
-                    <dt>Waiver fill</dt>
-                    <dd className="num">+{fmt(side.totals.waiverFill)}</dd>
-                  </div>
-                  <div className="flex justify-between font-semibold text-foreground">
-                    <dt>Adjusted total</dt>
-                    <dd className="num">{fmt(side.totals.adjusted)}</dd>
-                  </div>
-                </dl>
-              </div>
-            ))}
-          </div>
-
-          {/* Breakdown */}
-          {valuesA.length + valuesB.length > 0 && (
-            <div className="panel mb-4 overflow-x-auto">
-              <div className="min-w-[560px]">
-                <div className="flex items-center gap-2 bg-surface-2 px-4 py-2 text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">
-                  <span className="flex-1">Player</span>
-                  <span className="w-16 text-right">Pts</span>
-                  <span className="w-16 text-right">VORP</span>
-                  <span className="w-16 text-right">Base</span>
-                  <span className="w-14 text-right">Games</span>
-                  <span className="w-14 text-right">Health</span>
-                  <span className="w-12 text-right">TE+</span>
-                  <span className="w-16 text-right">Value</span>
-                </div>
-                {[...valuesA, ...valuesB].map((v) => (
-                  <div
-                    key={v.player.playerId}
-                    className="flex items-center gap-2 border-t border-border px-4 py-2 text-xs"
+                  </p>
+                  <select
+                    value={side.teamId ?? ""}
+                    onChange={(e) => {
+                      side.setTeam(Number(e.target.value));
+                      side.setIds([]);
+                    }}
+                    className="mb-3 h-11 w-full rounded-lg border border-border bg-surface-2 px-3 text-sm font-semibold"
                   >
-                    <span className="min-w-0 flex-1 truncate font-medium">
-                      {v.player.name}
-                      <span className="ml-1.5 text-[10px] uppercase text-muted-foreground">{v.player.position}</span>
-                    </span>
-                    <span className="num w-16 text-right">{v.leaguePoints.toFixed(1)}</span>
-                    <span className="num w-16 text-right">{v.vorp.toFixed(1)}</span>
-                    <span className="num w-16 text-right">{fmt(v.baseTV)}</span>
-                    <span className="num w-14 text-right">{mod(v.gamesMod)}</span>
-                    <span className="num w-14 text-right">{mod(v.availMod)}</span>
-                    <span className="num w-12 text-right">{mod(v.teFlexOpt)}</span>
-                    <span className="num w-16 text-right font-bold text-primary">{fmt(v.finalTV)}</span>
+                    {teams.map((t) => (
+                      <option key={t.id} value={t.id}>
+                        {t.name}
+                      </option>
+                    ))}
+                  </select>
+
+                  {side.ids.length > 0 && (
+                    <div className="mb-3 flex flex-wrap gap-1.5">
+                      {side.values.map((v) => (
+                        <button
+                          key={v.player.playerId}
+                          type="button"
+                          onClick={() => side.setIds(side.ids.filter((id) => id !== v.player.playerId))}
+                          className="flex items-center gap-1 rounded-full border border-primary/60 bg-primary/15 px-2.5 py-1 text-xs font-semibold text-primary"
+                        >
+                          {v.player.name}
+                          <X className="h-3 w-3" />
+                        </button>
+                      ))}
+                    </div>
+                  )}
+
+                  <div className="max-h-72 space-y-1.5 overflow-y-auto pr-1">
+                    {roster.length === 0 ? (
+                      <p className="rounded-xl border border-dashed border-border px-3 py-6 text-center text-xs text-muted-foreground">
+                        No tradeable players on this roster.
+                      </p>
+                    ) : (
+                      roster.map((r) => {
+                        const selected = side.ids.includes(r.playerId);
+                        return (
+                          <button
+                            key={r.playerId}
+                            type="button"
+                            onClick={() =>
+                              side.setIds(
+                                selected
+                                  ? side.ids.filter((id) => id !== r.playerId)
+                                  : [...side.ids, r.playerId],
+                              )
+                            }
+                            className={`flex w-full items-center gap-2.5 rounded-xl border px-3 py-2 text-left transition-colors ${
+                              selected
+                                ? "border-primary/60 bg-primary/15"
+                                : "border-border bg-surface-2 hover:border-primary/40"
+                            }`}
+                          >
+                            <PlayerAvatar
+                              playerId={r.playerId}
+                              name={r.name}
+                              position={r.position}
+                              proTeam={r.proTeam}
+                              size={28}
+                            />
+                            <span className="min-w-0 flex-1">
+                              <span className="block truncate text-sm font-medium">{r.name}</span>
+                              <span className="block truncate text-[11px] uppercase tracking-widest text-muted-foreground">
+                                {[r.position, r.proTeam, r.injury].filter(Boolean).join(" · ")}
+                              </span>
+                            </span>
+                          </button>
+                        );
+                      })
+                    )}
                   </div>
-                ))}
-              </div>
-            </div>
-          )}
+                </div>
+              );
+            })}
+          </div>
 
           {/* How it works */}
           <div className="panel px-4 py-4 text-xs leading-relaxed text-muted-foreground">
@@ -416,16 +318,13 @@ function TradeCalcPage() {
               How it works
             </p>
             <p>
-              Each player starts from their ESPN season projection, with tight ends getting an extra 0.25 points per
-              projected catch for our 1.25 PPR rule. We subtract the points a replacement starter would give you (QB12,
-              RB25, WR27, TE13) to get value over replacement, then scale everyone against the most valuable player in
-              the league.
+              Every player is graded off their live ESPN season outlook, with tight ends credited extra for our 1.25
+              per-catch rule, then measured against what a replacement starter would give you.
             </p>
             <p className="mt-2">
-              That number is then adjusted for games left in the season (byes included), injury status, weekly
-              consistency and a small bonus for elite tight ends. Sides get a bump for concentrating value in fewer
-              players, and the side sending more bodies gets credit for the roster spot they have to refill. Kickers
-              and defenses are worth zero.
+              We also factor in games left (byes included), injury status, and the fact that giving up more bodies means
+              filling a roster spot. Kickers and defenses don't count. You only see the grade — not the numbers behind
+              it.
             </p>
           </div>
         </>
