@@ -39,6 +39,7 @@ const NAV: NavEntry[] = [
   { to: "/rankings", label: "Power Ranks", icon: TrendingUp },
   { to: "/position-ranks", label: "Pos Ranks", icon: ListOrdered },
   { to: "/trades", label: "Trades", icon: ArrowLeftRight },
+  { to: "/trade-calc", label: "Trade Calc", icon: Calculator },
   {
     label: "Draft",
     icon: Layers,
