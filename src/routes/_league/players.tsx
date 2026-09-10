@@ -164,8 +164,14 @@ function PlayersPage() {
             {shown.map((p) => {
               const owner = p.onTeamId ? teamNames.get(p.onTeamId) : null;
               const mine = p.onTeamId !== null && p.onTeamId === myTeamId;
+              const freeAgent = !p.onTeamId;
               return (
-                <div key={p.playerId} className={`flex items-center gap-3 px-4 py-2.5 ${mine ? MINE_ROW : ""}`}>
+                <div
+                  key={p.playerId}
+                  className={`flex items-center gap-3 px-4 py-2.5 ${mine ? MINE_ROW : ""} ${
+                    freeAgent ? "border-l-2 border-l-success/50 bg-success/[0.05]" : ""
+                  }`}
+                >
                   <span className="num w-9 shrink-0 text-right text-sm font-semibold text-muted-foreground">
                     {p.rank}
                   </span>
