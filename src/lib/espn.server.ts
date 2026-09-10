@@ -193,8 +193,8 @@ export async function fetchEspnLeague(): Promise<EspnLeague> {
         week: num(m.matchupPeriodId),
         homeTeamId: num(m.home?.teamId),
         awayTeamId: m.away ? num(m.away.teamId) : null,
-        homeScore: num(m.home?.totalPoints),
-        awayScore: num(m.away?.totalPoints),
+        homeScore: sideScore(m.home),
+        awayScore: sideScore(m.away),
         winner: String(m.winner ?? "UNDECIDED"),
       }));
 
@@ -263,10 +263,13 @@ function boxSide(side: any, week: number): EspnBoxTeam | null {
     };
   });
   players.sort((a, b) => slotRank(a.slot) - slotRank(b.slot) || b.projected - a.projected);
+  const starterSum = players
+    .filter((p) => p.slot && p.slot !== "BE" && p.slot !== "IR")
+    .reduce((sum, p) => sum + p.points, 0);
   return {
     teamId: num(side.teamId),
-    total: num(side.totalPoints),
-    projected: num(side.totalProjectedPoints),
+    total: Math.max(sideScore(side), starterSum),
+    projected: sideProjected(side),
     players,
   };
 }
