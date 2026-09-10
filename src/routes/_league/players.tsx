@@ -3,9 +3,10 @@ import { useQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { RefreshCw, Search } from "lucide-react";
 
-import { espnLeagueQuery, espnPlayerCatalogQuery } from "@/lib/espn-queries";
+import { espnLeagueQuery, espnPlayerCatalogQuery, espnRankMovementQuery } from "@/lib/espn-queries";
 import { useMyTeam } from "@/lib/my-team";
 import { PageHeader } from "@/components/league/page-header";
+import { Movement } from "@/components/league/movement";
 import { PlayerAvatar } from "@/components/league/player-avatar";
 import { MINE_ROW, YouTag } from "@/components/league/you-tag";
 
