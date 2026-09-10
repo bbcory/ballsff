@@ -70,6 +70,23 @@ function consensusOf(rankings: any, week: number): { avg: number | null; sources
   return { avg: null, sources: 0 };
 }
 
+/** proTeamId → bye week, from ESPN's pro-team schedule. Empty map on failure. */
+async function fetchByeWeeks(): Promise<Record<number, number>> {
+  try {
+    const res = await fetch(`${BASE}/${ESPN_SEASON}?view=proTeamSchedules_wl`, {
+      headers: { "User-Agent": "Mozilla/5.0", accept: "application/json" },
+    });
+    if (!res.ok) return {};
+    const data = (await res.json()) as Record<string, any>;
+    const teams = (data["settings"]?.proTeams ?? []) as any[];
+    const map: Record<number, number> = {};
+    for (const t of teams) map[num(t?.id)] = num(t?.byeWeek);
+    return map;
+  } catch {
+    return {};
+  }
+}
+
 export async function fetchEspnPlayerCatalog(week: number): Promise<EspnPlayerCatalog> {
   const wk = week > 0 ? week : 1;
   const empty: EspnPlayerCatalog = {
