@@ -144,6 +144,11 @@ function PlayersPage() {
         </div>
       </div>
 
+      <div className="mb-3 flex items-center gap-2 text-xs text-muted-foreground">
+        <span className="inline-block h-3.5 w-3.5 rounded border border-success/30 bg-success/[0.05]" />
+        Highlighted rows are unrostered free agents.
+      </div>
+
       {catalog.isLoading ? (
         <p className="panel px-6 py-14 text-center text-sm text-muted-foreground">Loading the ESPN player board…</p>
       ) : catalog.data?.error ? (
