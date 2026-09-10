@@ -1,18 +1,16 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useServerFn } from "@tanstack/react-start";
-import { useState } from "react";
-import { Search, Upload } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
+import { useMemo, useState } from "react";
+import { RefreshCw, Search } from "lucide-react";
 
-import { useCommish } from "@/lib/commish";
-import { useLeague, useLeagueActions, usePlayerRankings } from "@/lib/league-hooks";
-import { playerRankingsQuery } from "@/lib/league-queries";
-import { clearPlayerRankings, importPlayerRankings } from "@/lib/league.functions";
+import { espnLeagueQuery, espnPlayerCatalogQuery } from "@/lib/espn-queries";
+import { useMyTeam } from "@/lib/my-team";
 import { PageHeader } from "@/components/league/page-header";
-import { Movement } from "@/components/league/movement";
+import { PlayerAvatar } from "@/components/league/player-avatar";
+import { MINE_ROW, YouTag } from "@/components/league/you-tag";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
 
 export const Route = createFileRoute("/_league/players")({
   head: () => ({
@@ -20,145 +18,109 @@ export const Route = createFileRoute("/_league/players")({
       { title: "Player Rankings — Balls League" },
       {
         name: "description",
-        content: "Manually maintained player rankings from outside sources, searchable by name, position and team.",
+        content:
+          "The full ESPN fantasy player catalog with consensus expert rankings, weekly projections, roster status and injuries.",
       },
       { property: "og:title", content: "Player Rankings — Balls League" },
-      { property: "og:description", content: "Searchable player rankings maintained by the commissioner." },
+      {
+        property: "og:description",
+        content: "Consensus rankings and projections for every player, pulled live from ESPN.",
+      },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
     ],
   }),
-  loader: ({ context }) => context.queryClient.ensureQueryData(playerRankingsQuery),
   component: PlayersPage,
 });
 
+const FILTERS = ["ALL", "QB", "RB", "WR", "TE", "FLEX", "K", "D/ST"] as const;
+const FLEX = ["RB", "WR", "TE"];
+
+function statusTone(injury: string) {
+  if (injury === "OUT" || injury === "INJURY_RESERVE" || injury === "SUSPENSION") return "text-destructive";
+  if (injury === "QUESTIONABLE" || injury === "DOUBTFUL") return "text-amber-400";
+  return "text-muted-foreground";
+}
+
+function shortInjury(injury: string) {
+  const map: Record<string, string> = {
+    OUT: "OUT",
+    QUESTIONABLE: "Q",
+    DOUBTFUL: "D",
+    INJURY_RESERVE: "IR",
+    SUSPENSION: "SUSP",
+    DAY_TO_DAY: "DTD",
+  };
+  return map[injury] ?? injury.slice(0, 3);
+}
+
 function PlayersPage() {
-  const league = useLeague();
-  const rankings = usePlayerRankings();
-  const { run } = useLeagueActions();
-  const importRankings = useServerFn(importPlayerRankings);
-  const clearRankings = useServerFn(clearPlayerRankings);
+  const league = useQuery(espnLeagueQuery);
+  const week = league.data?.currentWeek ?? 1;
+  const catalog = useQuery(espnPlayerCatalogQuery(week));
+  const { teamId: myTeamId } = useMyTeam();
 
-  const isCommish = useCommish();
   const [query, setQuery] = useState("");
-  const [position, setPosition] = useState("ALL");
-  const [open, setOpen] = useState(false);
-  const [text, setText] = useState("");
-  const [source, setSource] = useState("");
+  const [filter, setFilter] = useState<(typeof FILTERS)[number]>("ALL");
+  const [freeAgentsOnly, setFreeAgentsOnly] = useState(false);
+  const [limit, setLimit] = useState(100);
 
-  const isSpecial = (pos: string) => pos === "K" || pos === "DEF";
-  const skillPositions = Array.from(
-    new Set(rankings.map((r) => r.position).filter((p) => p && !isSpecial(p))),
-  );
-  const hasK = rankings.some((r) => r.position === "K");
-  const hasDef = rankings.some((r) => r.position === "DEF");
-  const positions = [
-    "ALL",
-    ...skillPositions,
-    ...(hasK ? ["K"] : []),
-    ...(hasDef ? ["DEF"] : []),
-  ];
+  const teamNames = useMemo(() => {
+    const map = new Map<number, string>();
+    for (const t of league.data?.teams ?? []) map.set(t.id, t.name);
+    return map;
+  }, [league.data]);
+
+  const players = catalog.data?.players ?? [];
   const term = query.trim().toLowerCase();
-  const rows = rankings
-    .filter((r) => {
-      // K and DEF are ranked on their own boards, so they stay out of the overall list.
-      if (position === "ALL") return !isSpecial(r.position);
-      return r.position === position;
-    })
-    .filter((r) => {
+
+  const rows = useMemo(() => {
+    return players.filter((p) => {
+      if (filter === "FLEX" ? !FLEX.includes(p.position) : filter !== "ALL" && p.position !== filter) return false;
+      if (freeAgentsOnly && p.onTeamId) return false;
       if (!term) return true;
-      return (
-        r.name.toLowerCase().includes(term) ||
-        r.nfl_team.toLowerCase().includes(term) ||
-        r.tier.toLowerCase().includes(term)
-      );
-    })
-    .sort((a, b) => a.rank - b.rank);
+      return p.name.toLowerCase().includes(term) || p.proTeam.toLowerCase().includes(term);
+    });
+  }, [players, filter, freeAgentsOnly, term]);
+
+  const shown = rows.slice(0, limit);
 
   return (
     <>
       <PageHeader
         eyebrow="Reference"
         title="Player Rankings"
-        description="Paste rankings from anywhere — one player per line, comma separated: rank, name, position, team, tier."
+        description={`Every player in ESPN's fantasy catalog, ordered by the consensus of the outside expert rankings ESPN publishes. Week ${week} projections, roster status and injuries update automatically.`}
         action={
-          isCommish ? (
-            <Button size="sm" onClick={() => setOpen((v) => !v)}>
-              <Upload className="mr-1.5 h-3.5 w-3.5" /> {open ? "Close" : "Import"}
-            </Button>
-          ) : undefined
+          <Button size="sm" variant="outline" onClick={() => catalog.refetch()} disabled={catalog.isFetching}>
+            <RefreshCw className={`mr-1.5 h-3.5 w-3.5 ${catalog.isFetching ? "animate-spin" : ""}`} /> Refresh
+          </Button>
         }
       />
-
-      {open && isCommish && (
-        <section className="panel mb-6 space-y-3 p-5">
-          <Input
-            value={source}
-            onChange={(e) => setSource(e.target.value)}
-            placeholder="Source (e.g. FantasyPros PPR, June)"
-            className="bg-surface-2"
-          />
-          <Textarea
-            value={text}
-            onChange={(e) => setText(e.target.value)}
-            placeholder={"1, Ja'Marr Chase, WR, CIN, Tier 1\n2, Bijan Robinson, RB, ATL, Tier 1"}
-            className="min-h-40 bg-surface-2 font-mono text-xs"
-          />
-          <div className="flex flex-wrap gap-2">
-            <Button
-              disabled={!text.trim()}
-              onClick={async () => {
-                const ok = await run(
-                  () => importRankings({ data: { text, source, replace: true } }),
-                  "Rankings replaced",
-                );
-                if (ok) {
-                  setText("");
-                  setOpen(false);
-                }
-              }}
-            >
-              Replace all
-            </Button>
-            <Button
-              variant="outline"
-              disabled={!text.trim()}
-              onClick={async () => {
-                const ok = await run(
-                  () => importRankings({ data: { text, source, replace: false } }),
-                  "Rankings appended",
-                );
-                if (ok) setText("");
-              }}
-            >
-              Append
-            </Button>
-            <Button
-              variant="ghost"
-              className="text-destructive"
-              onClick={() => run(() => clearRankings(), "Rankings cleared")}
-            >
-              Clear all
-            </Button>
-          </div>
-        </section>
-      )}
 
       <div className="mb-4 flex flex-wrap items-center gap-2">
         <div className="relative min-w-56 flex-1">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <Input
             value={query}
-            onChange={(e) => setQuery(e.target.value)}
+            onChange={(e) => {
+              setQuery(e.target.value);
+              setLimit(100);
+            }}
             placeholder="Search players…"
             className="h-11 bg-surface-2 pl-9"
           />
         </div>
         <div className="flex flex-wrap gap-1.5">
-          {positions.map((pos) => (
+          {FILTERS.map((pos) => (
             <button
               key={pos}
-              onClick={() => setPosition(pos)}
+              onClick={() => {
+                setFilter(pos);
+                setLimit(100);
+              }}
               className={`rounded-lg border px-3 py-1.5 text-xs font-semibold uppercase tracking-widest transition-colors ${
-                position === pos
+                filter === pos
                   ? "border-primary/60 bg-primary/15 text-primary"
                   : "border-border bg-surface text-muted-foreground hover:text-foreground"
               }`}
@@ -166,38 +128,94 @@ function PlayersPage() {
               {pos}
             </button>
           ))}
+          <button
+            onClick={() => {
+              setFreeAgentsOnly((v) => !v);
+              setLimit(100);
+            }}
+            className={`rounded-lg border px-3 py-1.5 text-xs font-semibold uppercase tracking-widest transition-colors ${
+              freeAgentsOnly
+                ? "border-primary/60 bg-primary/15 text-primary"
+                : "border-border bg-surface text-muted-foreground hover:text-foreground"
+            }`}
+          >
+            Free agents
+          </button>
         </div>
       </div>
 
-      {rows.length === 0 ? (
-        <p className="panel px-6 py-14 text-center text-sm text-muted-foreground">
-          {rankings.length === 0 ? "No rankings imported yet." : "No players match that search."}
-        </p>
+      {catalog.isLoading ? (
+        <p className="panel px-6 py-14 text-center text-sm text-muted-foreground">Loading the ESPN player board…</p>
+      ) : catalog.data?.error ? (
+        <p className="panel px-6 py-14 text-center text-sm text-destructive">{catalog.data.error}</p>
+      ) : shown.length === 0 ? (
+        <p className="panel px-6 py-14 text-center text-sm text-muted-foreground">No players match that search.</p>
       ) : (
-        <div className="panel divide-y divide-border overflow-hidden">
-          {rows.map((row) => (
-            <div key={row.id} className="flex items-center gap-3 px-4 py-2.5">
-              <span className="num w-9 shrink-0 text-right text-sm font-semibold text-muted-foreground">
-                {row.rank}
-              </span>
-              <span className="w-9 shrink-0">
-                <Movement
-                  delta={row.prev_rank ? row.prev_rank - row.rank : 0}
-                  hasPrev={row.prev_rank !== null && row.prev_rank !== undefined}
-                  showNew={false}
-                />
-              </span>
-              <span className="num w-12 shrink-0 rounded-md border border-border bg-surface-2 py-1 text-center text-[11px] font-semibold uppercase text-primary">
-                {row.position || "—"}
-              </span>
-              <span className="min-w-0 flex-1 truncate font-medium">{row.name}</span>
-              <span className="num shrink-0 text-[11px] uppercase tracking-widest text-muted-foreground">
-                {[row.nfl_team, row.tier].filter(Boolean).join(" · ")}
-              </span>
+        <>
+          <div className="panel divide-y divide-border overflow-hidden">
+            <div className="flex items-center gap-3 bg-surface-2 px-4 py-2 text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">
+              <span className="w-9 text-right">#</span>
+              <span className="w-12 text-center">Pos</span>
+              <span className="flex-1">Player</span>
+              <span className="hidden w-14 text-right sm:block">Own %</span>
+              <span className="w-14 text-right">Wk {week}</span>
             </div>
-          ))}
 
-        </div>
+            {shown.map((p) => {
+              const owner = p.onTeamId ? teamNames.get(p.onTeamId) : null;
+              const mine = p.onTeamId !== null && p.onTeamId === myTeamId;
+              return (
+                <div key={p.playerId} className={`flex items-center gap-3 px-4 py-2.5 ${mine ? MINE_ROW : ""}`}>
+                  <span className="num w-9 shrink-0 text-right text-sm font-semibold text-muted-foreground">
+                    {p.rank}
+                  </span>
+                  <span className="num w-12 shrink-0 rounded-md border border-border bg-surface-2 py-1 text-center text-[11px] font-semibold uppercase text-primary">
+                    {p.position}
+                    {p.position !== "D/ST" ? p.posRank : ""}
+                  </span>
+                  <PlayerAvatar
+                    playerId={p.playerId}
+                    name={p.name}
+                    position={p.position}
+                    proTeam={p.proTeam}
+                    size={30}
+                  />
+                  <span className="min-w-0 flex-1">
+                    <span className="flex items-center gap-1.5">
+                      <span className="truncate font-medium">{p.name}</span>
+                      {p.injury && (
+                        <span className={`shrink-0 text-[10px] font-bold ${statusTone(p.injury)}`}>
+                          {shortInjury(p.injury)}
+                        </span>
+                      )}
+                      {mine && <YouTag />}
+                    </span>
+                    <span className="block truncate text-[11px] uppercase tracking-widest text-muted-foreground">
+                      {[p.proTeam, owner ?? "Free agent"].filter(Boolean).join(" · ")}
+                    </span>
+                  </span>
+                  <span className="num hidden w-14 shrink-0 text-right text-xs text-muted-foreground sm:block">
+                    {p.percentOwned}%
+                  </span>
+                  <span className="num w-14 shrink-0 text-right text-sm font-semibold">
+                    {p.weekProjection ? p.weekProjection.toFixed(1) : "—"}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+
+          <div className="mt-4 flex items-center justify-between gap-3 text-xs text-muted-foreground">
+            <span>
+              Showing {shown.length} of {rows.length}
+            </span>
+            {shown.length < rows.length && (
+              <Button size="sm" variant="outline" onClick={() => setLimit((n) => n + 200)}>
+                Show more
+              </Button>
+            )}
+          </div>
+        </>
       )}
     </>
   );
