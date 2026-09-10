@@ -116,6 +116,15 @@ function num(v: unknown): number {
   return typeof v === "number" && Number.isFinite(v) ? v : 0;
 }
 
+// ESPN leaves totalPoints at 0 until a matchup is finalized; live scoring lands in totalPointsLive.
+function sideScore(side: any): number {
+  return Math.max(num(side?.totalPoints), num(side?.totalPointsLive));
+}
+
+function sideProjected(side: any): number {
+  return Math.max(num(side?.totalProjectedPoints), num(side?.totalProjectedPointsLive));
+}
+
 export async function fetchEspnLeague(): Promise<EspnLeague> {
   const empty: EspnLeague = {
     leagueId: ESPN_LEAGUE_ID,
