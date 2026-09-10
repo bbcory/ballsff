@@ -6,6 +6,7 @@ import {
   Layers,
   TrendingUp,
   ArrowLeftRight,
+  Calculator,
   BookOpen,
   ListOrdered,
   ScrollText,
