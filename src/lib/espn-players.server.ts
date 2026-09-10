@@ -142,16 +142,18 @@ export async function fetchEspnPlayerCatalog(week: number): Promise<EspnPlayerCa
       })
       .filter((r) => r.position !== "" && r.position !== "DT" && r.position !== "LB");
 
-    // Consensus expert ranks only cover the draftable core, so fall back to ESPN's own
-    // draft board and then to projections/ownership for the long tail.
+    // ESPN's overall board is draftRanksByRankType.PPR.rank (Gibbs 1, Bijan 2, Chase 3...).
+    // Everyone outside that board falls back to season projection and ownership.
     rows.sort((a, b) => {
-      const tier = (r: typeof a) => (r.consensus !== null ? 0 : r._draftRank ? 1 : 2);
-      const ta = tier(a);
-      const tb = tier(b);
+      const ta = a._draftRank ? 0 : 1;
+      const tb = b._draftRank ? 0 : 1;
       if (ta !== tb) return ta - tb;
-      if (ta === 0) return (a.consensus ?? 0) - (b.consensus ?? 0);
-      if (ta === 1) return (a._draftRank ?? 0) - (b._draftRank ?? 0);
-      return b.seasonProjection - a.seasonProjection || b.percentOwned - a.percentOwned;
+      if (ta === 0) return (a._draftRank ?? 0) - (b._draftRank ?? 0);
+      return (
+        b.percentOwned - a.percentOwned ||
+        b.seasonProjection - a.seasonProjection ||
+        b.seasonPoints - a.seasonPoints
+      );
     });
 
     const posCount: Record<string, number> = {};
