@@ -101,6 +101,30 @@ export type Database = {
           },
         ]
       }
+      espn_rank_snapshots: {
+        Row: {
+          created_at: string
+          id: string
+          ranks: Json
+          snapshot_date: string
+          week: number
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          ranks?: Json
+          snapshot_date: string
+          week?: number
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          ranks?: Json
+          snapshot_date?: string
+          week?: number
+        }
+        Relationships: []
+      }
       history_entries: {
         Row: {
           body: string
