@@ -122,6 +122,7 @@ export async function fetchEspnPlayerCatalog(week: number): Promise<EspnPlayerCa
 
     const data = (await res.json()) as Record<string, any>;
     const raw = (data["players"] ?? []) as any[];
+    const byes = await fetchByeWeeks();
 
     const rows = raw
       .map((entry) => {
