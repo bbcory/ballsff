@@ -356,7 +356,9 @@ function TradeCalcPage() {
                     <dd className="num">{fmt(side.totals.raw)}</dd>
                   </div>
                   <div className="flex justify-between">
-                    <dt>Package multiplier ({side.totals.count || 0} assets)</dt>
+                    <dt>
+                      Package multiplier ({side.totals.count} {side.totals.count === 1 ? "player" : "players"})
+                    </dt>
                     <dd className="num">{mod(side.totals.packageMult)}</dd>
                   </div>
                   <div className="flex justify-between">
