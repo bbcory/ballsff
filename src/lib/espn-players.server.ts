@@ -168,3 +168,64 @@ export async function fetchEspnPlayerCatalog(week: number): Promise<EspnPlayerCa
     return { ...empty, error: error instanceof Error ? error.message : "Could not reach ESPN." };
   }
 }
+
+// ---------------------------------------------------------------------------
+// Daily board snapshots → rank movement vs. the previous snapshot
+// ---------------------------------------------------------------------------
+
+export interface EspnRankMovement {
+  /** playerId → previous overall rank. */
+  prev: Record<number, number>;
+  /** Date of the snapshot being compared against, or null if this is the first. */
+  comparedTo: string | null;
+}
+
+const SNAPSHOT_LIMIT = 400;
+
+function todayUtc(): string {
+  return new Date().toISOString().slice(0, 10);
+}
+
+/**
+ * Returns each player's previous overall rank compared to the last stored
+ * snapshot. If no snapshot exists for today yet, the current board is saved
+ * as today's snapshot and movement is measured against the one before it.
+ */
+export async function getEspnRankMovement(week: number): Promise<EspnRankMovement> {
+  const none: EspnRankMovement = { prev: {}, comparedTo: null };
+  try {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const today = todayUtc();
+
+    const { data: snaps } = await supabaseAdmin
+      .from("espn_rank_snapshots")
+      .select("snapshot_date, ranks")
+      .order("snapshot_date", { ascending: false })
+      .limit(2);
+
+    const list = (snaps ?? []) as { snapshot_date: string; ranks: Record<string, number> }[];
+    const todays = list.find((s) => s.snapshot_date === today);
+    const previous = list.find((s) => s.snapshot_date !== today);
+
+    if (!todays) {
+      const catalog = await fetchEspnPlayerCatalog(week);
+      if (catalog.error || catalog.players.length === 0) return none;
+      const ranks: Record<string, number> = {};
+      for (const p of catalog.players.slice(0, SNAPSHOT_LIMIT)) ranks[String(p.playerId)] = p.rank;
+      await supabaseAdmin.from("espn_rank_snapshots").upsert(
+        { snapshot_date: today, week, ranks },
+        { onConflict: "snapshot_date" },
+      );
+    }
+
+    if (!previous) return none;
+    const prev: Record<number, number> = {};
+    for (const [id, rank] of Object.entries(previous.ranks ?? {})) {
+      const n = Number(rank);
+      if (Number.isFinite(n)) prev[Number(id)] = n;
+    }
+    return { prev, comparedTo: previous.snapshot_date };
+  } catch {
+    return none;
+  }
+}
