@@ -59,6 +59,7 @@ function PlayersPage() {
   const league = useQuery(espnLeagueQuery);
   const week = league.data?.currentWeek ?? 1;
   const catalog = useQuery(espnPlayerCatalogQuery(week));
+  const movement = useQuery(espnRankMovementQuery(week));
   const { teamId: myTeamId } = useMyTeam();
 
   const [query, setQuery] = useState("");
@@ -160,7 +161,7 @@ function PlayersPage() {
         <>
           <div className="panel divide-y divide-border overflow-hidden">
             <div className="flex items-center gap-3 bg-surface-2 px-4 py-2 text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">
-              <span className="w-9 text-right">#</span>
+              <span className="w-14 text-right">#</span>
               <span className="w-12 text-center">Pos</span>
               <span className="flex-1">Player</span>
               <span className="hidden w-14 text-right sm:block">Own %</span>
@@ -178,8 +179,15 @@ function PlayersPage() {
                     freeAgent ? "border-l-2 border-l-success/50 bg-success/[0.05]" : ""
                   }`}
                 >
-                  <span className="num w-9 shrink-0 text-right text-sm font-semibold text-muted-foreground">
-                    {p.rank}
+                  <span className="flex w-14 shrink-0 items-center justify-end gap-1">
+                    {movement.data?.comparedTo ? (
+                      <Movement
+                        delta={(movement.data.prev[p.playerId] ?? p.rank) - p.rank}
+                        hasPrev={movement.data.prev[p.playerId] !== undefined}
+                        showNew={false}
+                      />
+                    ) : null}
+                    <span className="num text-sm font-semibold text-muted-foreground">{p.rank}</span>
                   </span>
                   <span className="num w-12 shrink-0 rounded-md border border-border bg-surface-2 py-1 text-center text-[11px] font-semibold uppercase text-primary">
                     {p.position}
