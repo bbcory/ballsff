@@ -90,7 +90,7 @@ function PlayersPage() {
       <PageHeader
         eyebrow="Reference"
         title="Player Rankings"
-        description={`Every player in ESPN's fantasy catalog, ordered by the consensus of the outside expert rankings ESPN publishes. Week ${week} projections, roster status and injuries update automatically.`}
+        description={`Every player in ESPN's fantasy catalog, in ESPN's own overall board order. Week ${week} projections, roster status and injuries update automatically.`}
         action={
           <Button size="sm" variant="outline" onClick={() => catalog.refetch()} disabled={catalog.isFetching}>
             <RefreshCw className={`mr-1.5 h-3.5 w-3.5 ${catalog.isFetching ? "animate-spin" : ""}`} /> Refresh
