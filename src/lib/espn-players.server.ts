@@ -34,6 +34,10 @@ export interface EspnCatalogPlayer {
   weekProjection: number;
   seasonProjection: number;
   seasonPoints: number;
+  /** Season projected receptions (ESPN stat 53) — used for TE-premium scoring. */
+  projReceptions: number;
+  /** NFL bye week, 0 when unknown. */
+  byeWeek: number;
 }
 
 export interface EspnPlayerCatalog {
