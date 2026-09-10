@@ -158,6 +158,8 @@ export async function fetchEspnPlayerCatalog(week: number): Promise<EspnPlayerCa
           weekProjection: Math.round(num(weekProj?.appliedTotal) * 10) / 10,
           seasonProjection: Math.round(num(seasonProj?.appliedTotal) * 10) / 10,
           seasonPoints: Math.round(num(seasonActual?.appliedTotal) * 10) / 10,
+          projReceptions: Math.round(num(seasonProj?.stats?.["53"]) * 10) / 10,
+          byeWeek: byes[num(p.proTeamId)] ?? 0,
           _draftRank: draftRank,
         };
       })
