@@ -48,7 +48,11 @@ function num(v: unknown): number {
   return typeof v === "number" && Number.isFinite(v) ? v : 0;
 }
 
-/** ESPN publishes several outside ranking sources plus their average (rankSourceId 0). */
+/**
+ * ESPN's `rankings` buckets are POSITIONAL ranks (scoped by slotId) from several
+ * outside sources plus their average (rankSourceId 0). They are NOT overall ranks —
+ * the top kicker shows up as rank 1 there — so this only feeds the positional column.
+ */
 function consensusOf(rankings: any, week: number): { avg: number | null; sources: number } {
   const buckets = [rankings?.[String(week)], rankings?.["0"]].filter(Boolean) as any[][];
   for (const bucket of buckets) {
