@@ -144,6 +144,11 @@ function PlayersPage() {
         </div>
       </div>
 
+      <div className="mb-3 flex items-center gap-2 text-xs text-muted-foreground">
+        <span className="inline-block h-3.5 w-3.5 rounded border border-success/30 bg-success/[0.05]" />
+        Highlighted rows are unrostered free agents.
+      </div>
+
       {catalog.isLoading ? (
         <p className="panel px-6 py-14 text-center text-sm text-muted-foreground">Loading the ESPN player board…</p>
       ) : catalog.data?.error ? (
@@ -164,8 +169,14 @@ function PlayersPage() {
             {shown.map((p) => {
               const owner = p.onTeamId ? teamNames.get(p.onTeamId) : null;
               const mine = p.onTeamId !== null && p.onTeamId === myTeamId;
+              const freeAgent = !p.onTeamId;
               return (
-                <div key={p.playerId} className={`flex items-center gap-3 px-4 py-2.5 ${mine ? MINE_ROW : ""}`}>
+                <div
+                  key={p.playerId}
+                  className={`flex items-center gap-3 px-4 py-2.5 ${mine ? MINE_ROW : ""} ${
+                    freeAgent ? "border-l-2 border-l-success/50 bg-success/[0.05]" : ""
+                  }`}
+                >
                   <span className="num w-9 shrink-0 text-right text-sm font-semibold text-muted-foreground">
                     {p.rank}
                   </span>
