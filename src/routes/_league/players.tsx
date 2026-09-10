@@ -149,6 +149,9 @@ function PlayersPage() {
       <div className="mb-3 flex items-center gap-2 text-xs text-muted-foreground">
         <span className="inline-block h-3.5 w-3.5 rounded border border-success/30 bg-success/[0.05]" />
         Highlighted rows are unrostered free agents.
+        {movement.data?.comparedTo && (
+          <span className="ml-auto">Arrows show rank change since {movement.data.comparedTo}.</span>
+        )}
       </div>
 
       {catalog.isLoading ? (
