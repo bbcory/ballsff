@@ -114,7 +114,7 @@ function PositionRanksPage() {
     const teamIds = data.teams.map((t) => t.id);
     const base = emptyBoard(teamIds);
     if (!editionId) return base;
-    for (const g of POSITION_GROUPS) {
+    for (const g of RANKED_GROUPS) {
       const existing = data.posEntries
         .filter((e) => e.edition_id === editionId && e.position_group === g)
         .sort((a, b) => a.rank - b.rank)
@@ -148,7 +148,7 @@ function PositionRanksPage() {
     setEditorOpen(true);
   }
 
-  function move(g: PositionGroup, index: number, direction: -1 | 1) {
+  function move(g: RankedGroup, index: number, direction: -1 | 1) {
     setBoard((prev) => {
       const list = [...prev[g]];
       const target = index + direction;
@@ -166,7 +166,7 @@ function PositionRanksPage() {
       <PageHeader
         eyebrow="Roster strength"
         title="Position Rankings"
-        description="Who has the best QB room, backfield, receivers, tight ends and bench — updated a few times a season."
+        description="Who has the best QB room, backfield, receivers and tight ends — overall roster is the average of those four."
         action={
           isCommish ? (
             <div className="flex gap-2">
