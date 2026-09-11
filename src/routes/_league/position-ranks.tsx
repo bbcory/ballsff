@@ -9,8 +9,11 @@ import { deletePositionalEdition, savePositionalEdition } from "@/lib/league.fun
 import {
   POSITION_GROUPS,
   POSITION_GROUP_LABELS,
+  RANKED_GROUPS,
   type PositionGroup,
+  type RankedGroup,
 } from "@/lib/league-types";
+import { computeComposite, scoreTone } from "@/lib/positional-composite";
 import { MINE_ROW, YouTag } from "@/components/league/you-tag";
 import { PageHeader } from "@/components/league/page-header";
 import { Movement } from "@/components/league/movement";
@@ -39,11 +42,11 @@ export const Route = createFileRoute("/_league/position-ranks")({
 });
 
 type DraftEntry = { team_id: string; note: string };
-type DraftBoard = Record<PositionGroup, DraftEntry[]>;
+type DraftBoard = Record<RankedGroup, DraftEntry[]>;
 
 function emptyBoard(teamIds: string[]): DraftBoard {
   return Object.fromEntries(
-    POSITION_GROUPS.map((g) => [g, teamIds.map((id) => ({ team_id: id, note: "" }))]),
+    RANKED_GROUPS.map((g) => [g, teamIds.map((id) => ({ team_id: id, note: "" }))]),
   ) as DraftBoard;
 }
 
@@ -64,28 +67,39 @@ function PositionRanksPage() {
   const previous = selectedIndex >= 0 ? editions[selectedIndex + 1] : undefined;
 
   const [group, setGroup] = useState<PositionGroup>("OVERALL");
+  const [editGroup, setEditGroup] = useState<RankedGroup>("QB");
 
-  const rows = useMemo(
-    () =>
-      selected
-        ? data.posEntries
-            .filter((e) => e.edition_id === selected.id && e.position_group === group)
-            .sort((a, b) => a.rank - b.rank)
-        : [],
-    [data.posEntries, selected, group],
+  const composite = useMemo(
+    () => (selected ? computeComposite(data.posEntries, selected.id) : []),
+    [data.posEntries, selected],
   );
 
-  const prevRanks = useMemo(
-    () =>
-      new Map(
-        previous
-          ? data.posEntries
-              .filter((e) => e.edition_id === previous.id && e.position_group === group)
-              .map((e) => [e.team_id, e.rank] as const)
-          : [],
-      ),
-    [data.posEntries, previous, group],
-  );
+  const rows = useMemo(() => {
+    if (!selected) return [];
+    if (group === "OVERALL")
+      return composite.map((c) => ({
+        id: `composite-${c.team_id}`,
+        team_id: c.team_id,
+        rank: c.rank,
+        note: "",
+        score: c.score,
+      }));
+    return data.posEntries
+      .filter((e) => e.edition_id === selected.id && e.position_group === group)
+      .sort((a, b) => a.rank - b.rank)
+      .map((e) => ({ id: e.id, team_id: e.team_id, rank: e.rank, note: e.note, score: undefined }));
+  }, [data.posEntries, selected, group, composite]);
+
+  const prevRanks = useMemo(() => {
+    if (!previous) return new Map<string, number>();
+    if (group === "OVERALL")
+      return new Map(computeComposite(data.posEntries, previous.id).map((c) => [c.team_id, c.rank] as const));
+    return new Map(
+      data.posEntries
+        .filter((e) => e.edition_id === previous.id && e.position_group === group)
+        .map((e) => [e.team_id, e.rank] as const),
+    );
+  }, [data.posEntries, previous, group]);
 
   const [editorOpen, setEditorOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -100,7 +114,7 @@ function PositionRanksPage() {
     const teamIds = data.teams.map((t) => t.id);
     const base = emptyBoard(teamIds);
     if (!editionId) return base;
-    for (const g of POSITION_GROUPS) {
+    for (const g of RANKED_GROUPS) {
       const existing = data.posEntries
         .filter((e) => e.edition_id === editionId && e.position_group === g)
         .sort((a, b) => a.rank - b.rank)
@@ -134,7 +148,7 @@ function PositionRanksPage() {
     setEditorOpen(true);
   }
 
-  function move(g: PositionGroup, index: number, direction: -1 | 1) {
+  function move(g: RankedGroup, index: number, direction: -1 | 1) {
     setBoard((prev) => {
       const list = [...prev[g]];
       const target = index + direction;
@@ -152,7 +166,7 @@ function PositionRanksPage() {
       <PageHeader
         eyebrow="Roster strength"
         title="Position Rankings"
-        description="Who has the best QB room, backfield, receivers, tight ends and bench — updated a few times a season."
+        description="Who has the best QB room, backfield, receivers and tight ends — overall roster is the average of those four."
         action={
           isCommish ? (
             <div className="flex gap-2">
@@ -208,13 +222,13 @@ function PositionRanksPage() {
           </div>
 
           <div className="mb-3 flex flex-wrap gap-1.5">
-            {POSITION_GROUPS.map((g) => (
+            {RANKED_GROUPS.map((g) => (
               <button
                 key={g}
                 type="button"
-                onClick={() => setGroup(g)}
+                onClick={() => setEditGroup(g)}
                 className={`rounded-lg border px-2.5 py-1.5 text-[12px] font-semibold transition-colors ${
-                  g === group
+                  g === editGroup
                     ? "border-primary/60 bg-primary/10 text-foreground"
                     : "border-border bg-surface-2 text-muted-foreground hover:text-foreground"
                 }`}
@@ -223,9 +237,12 @@ function PositionRanksPage() {
               </button>
             ))}
           </div>
+          <p className="mb-3 text-xs text-muted-foreground">
+            Overall roster is calculated automatically from these four groups.
+          </p>
 
           <ol className="mb-4 space-y-2">
-            {board[group].map((entry, index) => (
+            {board[editGroup].map((entry, index) => (
               <li
                 key={entry.team_id}
                 className="flex items-center gap-2 rounded-lg border border-border bg-surface-2 p-2"
@@ -239,23 +256,23 @@ function PositionRanksPage() {
                   placeholder="Short note…"
                   onChange={(e) =>
                     setBoard((prev) => {
-                      const list = [...prev[group]];
+                      const list = [...prev[editGroup]];
                       list[index] = { ...entry, note: e.target.value };
-                      return { ...prev, [group]: list };
+                      return { ...prev, [editGroup]: list };
                     })
                   }
                   className="h-9 flex-1 bg-card"
                 />
                 <div className="flex shrink-0 flex-col">
                   <button
-                    onClick={() => move(group, index, -1)}
+                    onClick={() => move(editGroup, index, -1)}
                     className="text-muted-foreground transition-colors hover:text-foreground"
                     aria-label="Move up"
                   >
                     <ChevronUp className="h-4 w-4" />
                   </button>
                   <button
-                    onClick={() => move(group, index, 1)}
+                    onClick={() => move(editGroup, index, 1)}
                     className="text-muted-foreground transition-colors hover:text-foreground"
                     aria-label="Move down"
                   >
@@ -269,7 +286,7 @@ function PositionRanksPage() {
           <div className="flex gap-2">
             <Button
               onClick={async () => {
-                const entries = POSITION_GROUPS.flatMap((g) =>
+                const entries = RANKED_GROUPS.flatMap((g) =>
                   board[g].map((e, i) => ({
                     position_group: g,
                     team_id: e.team_id,
@@ -396,6 +413,14 @@ function PositionRanksPage() {
                             delta={prev ? prev - row.rank : 0}
                             hasPrev={prev !== undefined}
                           />
+                          {row.score !== undefined && (
+                            <span
+                              className={`num rounded-md border px-1.5 py-0.5 text-[10px] font-bold ${scoreTone(row.score).border} ${scoreTone(row.score).bg} ${scoreTone(row.score).text}`}
+                              title="Composite grade from QB/RB/WR/TE ranks"
+                            >
+                              {row.score}
+                            </span>
+                          )}
                         </div>
                         {row.note && (
                           <p className="mt-0.5 text-sm text-muted-foreground">{row.note}</p>

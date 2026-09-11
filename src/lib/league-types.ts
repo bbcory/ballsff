@@ -158,17 +158,18 @@ export interface CheckIn {
 
 /* ---------------- Positional (position-group) team rankings ---------------- */
 
-export const POSITION_GROUPS = ["QB", "RB", "WR", "TE", "K", "DEF", "BENCH", "OVERALL"] as const;
+export const POSITION_GROUPS = ["QB", "RB", "WR", "TE", "OVERALL"] as const;
 export type PositionGroup = (typeof POSITION_GROUPS)[number];
+
+/** Groups the commissioner ranks by hand. OVERALL is computed from these. */
+export const RANKED_GROUPS = ["QB", "RB", "WR", "TE"] as const;
+export type RankedGroup = (typeof RANKED_GROUPS)[number];
 
 export const POSITION_GROUP_LABELS: Record<PositionGroup, string> = {
   QB: "Quarterbacks",
   RB: "Running Backs",
   WR: "Wide Receivers",
   TE: "Tight Ends",
-  K: "Kickers",
-  DEF: "Defense / ST",
-  BENCH: "Bench Depth",
   OVERALL: "Overall Roster",
 };
 
