@@ -222,13 +222,13 @@ function PositionRanksPage() {
           </div>
 
           <div className="mb-3 flex flex-wrap gap-1.5">
-            {POSITION_GROUPS.map((g) => (
+            {RANKED_GROUPS.map((g) => (
               <button
                 key={g}
                 type="button"
-                onClick={() => setGroup(g)}
+                onClick={() => setEditGroup(g)}
                 className={`rounded-lg border px-2.5 py-1.5 text-[12px] font-semibold transition-colors ${
-                  g === group
+                  g === editGroup
                     ? "border-primary/60 bg-primary/10 text-foreground"
                     : "border-border bg-surface-2 text-muted-foreground hover:text-foreground"
                 }`}
@@ -237,9 +237,12 @@ function PositionRanksPage() {
               </button>
             ))}
           </div>
+          <p className="mb-3 text-xs text-muted-foreground">
+            Overall roster is calculated automatically from these four groups.
+          </p>
 
           <ol className="mb-4 space-y-2">
-            {board[group].map((entry, index) => (
+            {board[editGroup].map((entry, index) => (
               <li
                 key={entry.team_id}
                 className="flex items-center gap-2 rounded-lg border border-border bg-surface-2 p-2"
@@ -253,23 +256,23 @@ function PositionRanksPage() {
                   placeholder="Short note…"
                   onChange={(e) =>
                     setBoard((prev) => {
-                      const list = [...prev[group]];
+                      const list = [...prev[editGroup]];
                       list[index] = { ...entry, note: e.target.value };
-                      return { ...prev, [group]: list };
+                      return { ...prev, [editGroup]: list };
                     })
                   }
                   className="h-9 flex-1 bg-card"
                 />
                 <div className="flex shrink-0 flex-col">
                   <button
-                    onClick={() => move(group, index, -1)}
+                    onClick={() => move(editGroup, index, -1)}
                     className="text-muted-foreground transition-colors hover:text-foreground"
                     aria-label="Move up"
                   >
                     <ChevronUp className="h-4 w-4" />
                   </button>
                   <button
-                    onClick={() => move(group, index, 1)}
+                    onClick={() => move(editGroup, index, 1)}
                     className="text-muted-foreground transition-colors hover:text-foreground"
                     aria-label="Move down"
                   >
@@ -283,7 +286,7 @@ function PositionRanksPage() {
           <div className="flex gap-2">
             <Button
               onClick={async () => {
-                const entries = POSITION_GROUPS.flatMap((g) =>
+                const entries = RANKED_GROUPS.flatMap((g) =>
                   board[g].map((e, i) => ({
                     position_group: g,
                     team_id: e.team_id,
