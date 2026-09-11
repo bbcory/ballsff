@@ -77,6 +77,8 @@ function Dashboard() {
 
       <MyMatchupPanel />
 
+      <RosterGradePanel />
+
       <PositionRankingsPanel />
 
 
