@@ -14,6 +14,7 @@ import { addAnnouncement, deleteAnnouncement } from "@/lib/league.functions";
 import { MINE_ROW, YouTag } from "@/components/league/you-tag";
 import { Movement } from "@/components/league/movement";
 import { PlayerAvatar } from "@/components/league/player-avatar";
+import { ProjTrend } from "@/components/league/proj-trend";
 
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
