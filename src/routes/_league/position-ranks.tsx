@@ -413,6 +413,14 @@ function PositionRanksPage() {
                             delta={prev ? prev - row.rank : 0}
                             hasPrev={prev !== undefined}
                           />
+                          {row.score !== undefined && (
+                            <span
+                              className={`num rounded-md border px-1.5 py-0.5 text-[10px] font-bold ${scoreTone(row.score).border} ${scoreTone(row.score).bg} ${scoreTone(row.score).text}`}
+                              title="Composite grade from QB/RB/WR/TE ranks"
+                            >
+                              {row.score}
+                            </span>
+                          )}
                         </div>
                         {row.note && (
                           <p className="mt-0.5 text-sm text-muted-foreground">{row.note}</p>
