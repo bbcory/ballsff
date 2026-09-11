@@ -5,6 +5,7 @@ import { ArrowLeft } from "lucide-react";
 import { espnBoxscoreQuery, espnLeagueQuery } from "@/lib/espn-queries";
 import type { EspnBoxPlayer, EspnBoxTeam } from "@/lib/espn.server";
 import { PlayerAvatar } from "@/components/league/player-avatar";
+import { ProjTrend } from "@/components/league/proj-trend";
 
 export const Route = createFileRoute("/_league/matchups_/$week/$home")({
   loader: async ({ context, params }) => {
