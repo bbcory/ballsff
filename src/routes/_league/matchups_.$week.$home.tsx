@@ -99,9 +99,12 @@ function TeamHead({
       </span>
       <div className="min-w-0">
         <p className="truncate text-xs font-bold">{name}</p>
-        <p className="num text-[10px] text-muted-foreground">
-          {fmt(side?.total ?? 0)} <span className="opacity-70">· {fmt(side?.projected ?? 0)}</span>
-        </p>
+        <p className="num text-[10px] text-muted-foreground">{fmt(side?.total ?? 0)}</p>
+        <ProjTrend
+          live={side?.projected ?? 0}
+          original={side?.projectedOriginal ?? side?.projected ?? 0}
+          className="text-[9px] text-muted-foreground"
+        />
       </div>
     </div>
   );
