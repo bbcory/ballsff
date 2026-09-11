@@ -267,10 +267,13 @@ function boxSide(side: any, week: number): EspnBoxTeam | null {
   const starterSum = players
     .filter((p) => p.slot && p.slot !== "BE" && p.slot !== "IR")
     .reduce((sum, p) => sum + p.points, 0);
+  const original = num(side.totalProjectedPoints);
+  const live = num(side.totalProjectedPointsLive) || original || sideProjected(side);
   return {
     teamId: num(side.teamId),
     total: Math.max(sideScore(side), starterSum),
-    projected: sideProjected(side),
+    projected: live,
+    projectedOriginal: original || live,
     players,
   };
 }
