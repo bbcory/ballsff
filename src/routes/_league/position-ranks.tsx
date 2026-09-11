@@ -42,11 +42,11 @@ export const Route = createFileRoute("/_league/position-ranks")({
 });
 
 type DraftEntry = { team_id: string; note: string };
-type DraftBoard = Record<PositionGroup, DraftEntry[]>;
+type DraftBoard = Record<RankedGroup, DraftEntry[]>;
 
 function emptyBoard(teamIds: string[]): DraftBoard {
   return Object.fromEntries(
-    POSITION_GROUPS.map((g) => [g, teamIds.map((id) => ({ team_id: id, note: "" }))]),
+    RANKED_GROUPS.map((g) => [g, teamIds.map((id) => ({ team_id: id, note: "" }))]),
   ) as DraftBoard;
 }
 
@@ -67,28 +67,39 @@ function PositionRanksPage() {
   const previous = selectedIndex >= 0 ? editions[selectedIndex + 1] : undefined;
 
   const [group, setGroup] = useState<PositionGroup>("OVERALL");
+  const [editGroup, setEditGroup] = useState<RankedGroup>("QB");
 
-  const rows = useMemo(
-    () =>
-      selected
-        ? data.posEntries
-            .filter((e) => e.edition_id === selected.id && e.position_group === group)
-            .sort((a, b) => a.rank - b.rank)
-        : [],
-    [data.posEntries, selected, group],
+  const composite = useMemo(
+    () => (selected ? computeComposite(data.posEntries, selected.id) : []),
+    [data.posEntries, selected],
   );
 
-  const prevRanks = useMemo(
-    () =>
-      new Map(
-        previous
-          ? data.posEntries
-              .filter((e) => e.edition_id === previous.id && e.position_group === group)
-              .map((e) => [e.team_id, e.rank] as const)
-          : [],
-      ),
-    [data.posEntries, previous, group],
-  );
+  const rows = useMemo(() => {
+    if (!selected) return [];
+    if (group === "OVERALL")
+      return composite.map((c) => ({
+        id: `composite-${c.team_id}`,
+        team_id: c.team_id,
+        rank: c.rank,
+        note: "",
+        score: c.score,
+      }));
+    return data.posEntries
+      .filter((e) => e.edition_id === selected.id && e.position_group === group)
+      .sort((a, b) => a.rank - b.rank)
+      .map((e) => ({ id: e.id, team_id: e.team_id, rank: e.rank, note: e.note, score: undefined }));
+  }, [data.posEntries, selected, group, composite]);
+
+  const prevRanks = useMemo(() => {
+    if (!previous) return new Map<string, number>();
+    if (group === "OVERALL")
+      return new Map(computeComposite(data.posEntries, previous.id).map((c) => [c.team_id, c.rank] as const));
+    return new Map(
+      data.posEntries
+        .filter((e) => e.edition_id === previous.id && e.position_group === group)
+        .map((e) => [e.team_id, e.rank] as const),
+    );
+  }, [data.posEntries, previous, group]);
 
   const [editorOpen, setEditorOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
