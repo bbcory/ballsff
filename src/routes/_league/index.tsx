@@ -9,6 +9,7 @@ import { espnBoxscoreQuery, espnLeagueQuery } from "@/lib/espn-queries";
 import type { EspnBoxPlayer, EspnBoxTeam } from "@/lib/espn.server";
 import { useLeague, useLeagueActions, useMyLeagueTeam } from "@/lib/league-hooks";
 import { playerRankingsQuery } from "@/lib/league-queries";
+import { computeComposite, scoreTone } from "@/lib/positional-composite";
 import { useMyTeam } from "@/lib/my-team";
 import { addAnnouncement, deleteAnnouncement } from "@/lib/league.functions";
 import { MINE_ROW, YouTag } from "@/components/league/you-tag";
@@ -305,6 +306,58 @@ function PositionRankingsPanel() {
           ))}
         </div>
       )}
+    </section>
+  );
+}
+
+/* ---------------- Overall roster grades (composite) ---------------- */
+
+function RosterGradePanel() {
+  const data = useLeague();
+  const { teamId: myTeamId } = useMyLeagueTeam();
+  const edition = data.posEditions[0];
+  const rows = edition ? computeComposite(data.posEntries, edition.id) : [];
+  if (!edition || rows.length === 0) return null;
+
+  return (
+    <section className="panel mb-6 p-5">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h2 className="text-lg font-bold uppercase tracking-tight">Roster Grades</h2>
+          <p className="text-xs text-muted-foreground">
+            {edition.season} · {edition.label || "Overall roster"} — average of QB/RB/WR/TE ranks
+          </p>
+        </div>
+        <Link
+          to="/position-ranks"
+          className="flex items-center gap-1 text-[11px] font-semibold uppercase tracking-widest text-primary hover:underline"
+        >
+          Position ranks <ArrowRight className="h-3.5 w-3.5" />
+        </Link>
+      </div>
+
+      <ol className="grid gap-1.5 sm:grid-cols-2">
+        {rows.map((row) => {
+          const team = data.teams.find((t) => t.id === row.team_id);
+          const tone = scoreTone(row.score);
+          const mine = myTeamId !== null && row.team_id === myTeamId;
+          return (
+            <li
+              key={row.team_id}
+              className={`flex items-center gap-2 rounded-lg border border-border bg-surface-2 px-3 py-2 ${mine ? MINE_ROW : ""}`}
+            >
+              <span className="num w-5 shrink-0 text-sm font-bold text-primary">{row.rank}</span>
+              <span className="min-w-0 flex-1 truncate text-sm font-semibold">{team?.name}</span>
+              {mine && <YouTag />}
+              <span
+                className={`num shrink-0 rounded-md border px-1.5 py-0.5 text-[10px] font-bold ${tone.border} ${tone.bg} ${tone.text}`}
+              >
+                {row.score}
+              </span>
+            </li>
+          );
+        })}
+      </ol>
     </section>
   );
 }
