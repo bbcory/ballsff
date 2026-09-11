@@ -5,6 +5,7 @@ import { ArrowLeft } from "lucide-react";
 import { espnBoxscoreQuery, espnLeagueQuery } from "@/lib/espn-queries";
 import type { EspnBoxPlayer, EspnBoxTeam } from "@/lib/espn.server";
 import { PlayerAvatar } from "@/components/league/player-avatar";
+import { ProjTrend } from "@/components/league/proj-trend";
 
 export const Route = createFileRoute("/_league/matchups_/$week/$home")({
   loader: async ({ context, params }) => {
@@ -99,9 +100,12 @@ function TeamHead({
       </span>
       <div className="min-w-0">
         <p className="truncate text-xs font-bold">{name}</p>
-        <p className="num text-[10px] text-muted-foreground">
-          {fmt(side?.total ?? 0)} <span className="opacity-70">· {fmt(side?.projected ?? 0)}</span>
-        </p>
+        <p className="num text-[10px] text-muted-foreground">{fmt(side?.total ?? 0)}</p>
+        <ProjTrend
+          live={side?.projected ?? 0}
+          original={side?.projectedOriginal ?? side?.projected ?? 0}
+          className="text-[9px] text-muted-foreground"
+        />
       </div>
     </div>
   );
@@ -141,7 +145,11 @@ function Lineup({
         </div>
         <div className="text-right">
           <p className="num text-sm font-bold text-primary">{fmt(side?.total ?? 0)}</p>
-          <p className="num text-[9px] text-muted-foreground">Proj {fmt(side?.projected ?? 0)}</p>
+          <ProjTrend
+            live={side?.projected ?? 0}
+            original={side?.projectedOriginal ?? side?.projected ?? 0}
+            className="text-[9px] text-muted-foreground"
+          />
         </div>
       </header>
 

@@ -14,6 +14,7 @@ import { addAnnouncement, deleteAnnouncement } from "@/lib/league.functions";
 import { MINE_ROW, YouTag } from "@/components/league/you-tag";
 import { Movement } from "@/components/league/movement";
 import { PlayerAvatar } from "@/components/league/player-avatar";
+import { ProjTrend } from "@/components/league/proj-trend";
 
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -427,7 +428,12 @@ function MatchupSide({
         </div>
         <div className="text-right">
           <p className="num text-sm font-bold text-primary">{fmt(side?.total ?? 0)}</p>
-          <p className="num text-[9px] text-muted-foreground">Proj {fmt(side?.projected ?? 0)}</p>
+          <ProjTrend
+            live={side?.projected ?? 0}
+            original={side?.projectedOriginal ?? side?.projected ?? 0}
+            className="text-[9px] text-muted-foreground"
+          />
+
         </div>
       </header>
 
