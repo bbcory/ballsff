@@ -9,8 +9,11 @@ import { deletePositionalEdition, savePositionalEdition } from "@/lib/league.fun
 import {
   POSITION_GROUPS,
   POSITION_GROUP_LABELS,
+  RANKED_GROUPS,
   type PositionGroup,
+  type RankedGroup,
 } from "@/lib/league-types";
+import { computeComposite, scoreTone } from "@/lib/positional-composite";
 import { MINE_ROW, YouTag } from "@/components/league/you-tag";
 import { PageHeader } from "@/components/league/page-header";
 import { Movement } from "@/components/league/movement";
