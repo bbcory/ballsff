@@ -230,6 +230,7 @@ export interface EspnBoxTeam {
   teamId: number;
   total: number;
   projected: number;
+  projectedOriginal: number;
   players: EspnBoxPlayer[];
 }
 
