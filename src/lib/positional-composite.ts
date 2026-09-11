@@ -1,4 +1,4 @@
-import { RANKED_GROUPS, type PositionalEntry } from "./league-types";
+import { RANKED_GROUPS, type PositionalEntry, type RankedGroup } from "./league-types";
 
 export interface CompositeRow {
   team_id: string;
@@ -12,7 +12,9 @@ export interface CompositeRow {
  * Score is a 55-100 grade where 100 = ranked first in every group.
  */
 export function computeComposite(entries: PositionalEntry[], editionId: string): CompositeRow[] {
-  const rows = entries.filter((e) => e.edition_id === editionId && RANKED_GROUPS.includes(e.position_group as never));
+  const rows = entries.filter(
+    (e) => e.edition_id === editionId && RANKED_GROUPS.includes(e.position_group as RankedGroup),
+  );
   const byTeam = new Map<string, number[]>();
   for (const row of rows) {
     const list = byTeam.get(row.team_id) ?? [];
