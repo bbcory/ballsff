@@ -28,13 +28,13 @@ import {
 export const Route = createFileRoute("/_league/picks")({
   head: () => ({
     meta: [
-      { title: "Draft Pick Ownership — Balls League" },
+      { title: "Draft Pick Ownership — BB Fantasy" },
       {
         name: "description",
         content:
           "Every current and future draft pick in the league, with original owner and current owner clearly mapped.",
       },
-      { property: "og:title", content: "Draft Pick Ownership — Balls League" },
+      { property: "og:title", content: "Draft Pick Ownership — BB Fantasy" },
       { property: "og:description", content: "Know exactly who owns whose picks before you trade." },
     ],
   }),

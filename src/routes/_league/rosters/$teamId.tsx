@@ -22,9 +22,9 @@ import {
 export const Route = createFileRoute("/_league/rosters/$teamId")({
   head: () => ({
     meta: [
-      { title: "Team Roster — Balls League" },
+      { title: "Team Roster — BB Fantasy" },
       { name: "description", content: "Full current roster and owned draft picks for this league team." },
-      { property: "og:title", content: "Team Roster — Balls League" },
+      { property: "og:title", content: "Team Roster — BB Fantasy" },
       { property: "og:description", content: "Full current roster and owned draft picks." },
     ],
   }),

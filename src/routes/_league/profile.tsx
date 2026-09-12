@@ -15,10 +15,10 @@ import { Input } from "@/components/ui/input";
 export const Route = createFileRoute("/_league/profile")({
   head: () => ({
     meta: [
-      { title: "Profile — Balls League" },
-      { name: "description", content: "Your Balls League account, team and password." },
-      { property: "og:title", content: "Profile — Balls League" },
-      { property: "og:description", content: "Manage your Balls League account." },
+      { title: "Profile — BB Fantasy" },
+      { name: "description", content: "Your BB Fantasy account, team and password." },
+      { property: "og:title", content: "Profile — BB Fantasy" },
+      { property: "og:description", content: "Manage your BB Fantasy account." },
     ],
   }),
   component: ProfilePage,

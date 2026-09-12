@@ -5,15 +5,15 @@ import { LegalShell } from "./privacy";
 export const Route = createFileRoute("/terms")({
   head: () => ({
     meta: [
-      { title: "Terms of Use — Balls League" },
+      { title: "Terms of Use — BB Fantasy" },
       {
         name: "description",
-        content: "Terms of use for the private Balls League fantasy football companion app.",
+        content: "Terms of use for the private BB Fantasy fantasy football companion app.",
       },
-      { property: "og:title", content: "Terms of Use — Balls League" },
+      { property: "og:title", content: "Terms of Use — BB Fantasy" },
       {
         property: "og:description",
-        content: "The rules for using the private Balls League fantasy football app.",
+        content: "The rules for using the private BB Fantasy fantasy football app.",
       },
     ],
   }),
@@ -26,7 +26,7 @@ function TermsPage() {
   return (
     <LegalShell title="Terms of Use" updated="September 12, 2026">
       <p>
-        Balls League is a private, invite-only companion app for one fantasy football league. By
+        BB Fantasy is a private, invite-only companion app for one fantasy football league. By
         creating an account you agree to the terms below.
       </p>
 

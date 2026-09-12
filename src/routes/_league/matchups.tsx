@@ -14,12 +14,12 @@ export const Route = createFileRoute("/_league/matchups")({
   loader: ({ context }) => context.queryClient.ensureQueryData(espnLeagueQuery),
   head: () => ({
     meta: [
-      { title: "Weekly Matchups & Scores — Balls League" },
+      { title: "Weekly Matchups & Scores — BB Fantasy" },
       {
         name: "description",
         content: "Every head-to-head matchup and score for the week, synced live from our ESPN league.",
       },
-      { property: "og:title", content: "Weekly Matchups & Scores — Balls League" },
+      { property: "og:title", content: "Weekly Matchups & Scores — BB Fantasy" },
       { property: "og:description", content: "Head-to-head scoreboard for every week of the season." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },

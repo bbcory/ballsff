@@ -16,13 +16,13 @@ import { Input } from "@/components/ui/input";
 export const Route = createFileRoute("/_league/players")({
   head: () => ({
     meta: [
-      { title: "Player Rankings — Balls League" },
+      { title: "Player Rankings — BB Fantasy" },
       {
         name: "description",
         content:
           "The full ESPN fantasy player catalog with consensus expert rankings, weekly projections, roster status and injuries.",
       },
-      { property: "og:title", content: "Player Rankings — Balls League" },
+      { property: "og:title", content: "Player Rankings — BB Fantasy" },
       {
         property: "og:description",
         content: "Consensus rankings and projections for every player, pulled live from ESPN.",

@@ -19,12 +19,12 @@ export const Route = createFileRoute("/_league/matchups_/$week/$home")({
   },
   head: () => ({
     meta: [
-      { title: "Matchup Box Score — Balls League" },
+      { title: "Matchup Box Score — BB Fantasy" },
       {
         name: "description",
         content: "Full starting lineups, bench and ESPN projections for this head-to-head matchup.",
       },
-      { property: "og:title", content: "Matchup Box Score — Balls League" },
+      { property: "og:title", content: "Matchup Box Score — BB Fantasy" },
       { property: "og:description", content: "Starters, bench and projections for this matchup." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },

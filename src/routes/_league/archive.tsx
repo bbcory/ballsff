@@ -15,13 +15,13 @@ import { Button } from "@/components/ui/button";
 export const Route = createFileRoute("/_league/archive")({
   head: () => ({
     meta: [
-      { title: "Rankings Archive — Balls League" },
+      { title: "Rankings Archive — BB Fantasy" },
       {
         name: "description",
         content:
           "Every past power ranking week and saved player ranking board, kept so you can see how the season moved.",
       },
-      { property: "og:title", content: "Rankings Archive — Balls League" },
+      { property: "og:title", content: "Rankings Archive — BB Fantasy" },
       { property: "og:description", content: "Browse past power rankings and player ranking boards." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },

@@ -12,12 +12,12 @@ import { MINE_ROW, YouTag } from "@/components/league/you-tag";
 export const Route = createFileRoute("/_league/trophy-room")({
   head: () => ({
     meta: [
-      { title: "Trophy Room — Balls League" },
+      { title: "Trophy Room — BB Fantasy" },
       {
         name: "description",
-        content: "Every badge earned and every weekly award handed out in the Balls League.",
+        content: "Every badge earned and every weekly award handed out in the BB Fantasy.",
       },
-      { property: "og:title", content: "Trophy Room — Balls League" },
+      { property: "og:title", content: "Trophy Room — BB Fantasy" },
       { property: "og:description", content: "Badge cases, weekly awards and the all-time award leaderboard." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },

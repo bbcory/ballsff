@@ -49,13 +49,13 @@ import { cn } from "@/lib/utils";
 export const Route = createFileRoute("/_league/live-draft")({
   head: () => ({
     meta: [
-      { title: "Live Mock Draft — Balls League" },
+      { title: "Live Mock Draft — BB Fantasy" },
       {
         name: "description",
         content:
           "Draft together in real time: create a room, claim a slot, ready up, and let AI managers fill every empty seat.",
       },
-      { property: "og:title", content: "Live Mock Draft — Balls League" },
+      { property: "og:title", content: "Live Mock Draft — BB Fantasy" },
       {
         property: "og:description",
         content: "Multiplayer mock draft rooms with a pick clock and AI managers.",
@@ -167,7 +167,7 @@ function LiveDraftPage() {
         teamNames={[...league.teams]
           .sort((a, b) => a.sort_order - b.sort_order)
           .map((t) => t.name)}
-        defaultName={myTeam ? `${myTeam.name}'s mock` : "Balls League mock"}
+        defaultName={myTeam ? `${myTeam.name}'s mock` : "BB Fantasy mock"}
         onEnter={(id) => setRoomId(id)}
         onCreated={async (id, key) => {
           rememberHost(id, key);

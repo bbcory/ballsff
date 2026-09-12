@@ -32,13 +32,13 @@ import { cn } from "@/lib/utils";
 export const Route = createFileRoute("/_league/mock-draft")({
   head: () => ({
     meta: [
-      { title: "Mock Draft — Balls League" },
+      { title: "Mock Draft — BB Fantasy" },
       {
         name: "description",
         content:
           "Run a full 16-round snake mock draft against AI managers that pick off the league board with real roster needs.",
       },
-      { property: "og:title", content: "Mock Draft — Balls League" },
+      { property: "og:title", content: "Mock Draft — BB Fantasy" },
       {
         property: "og:description",
         content: "Pick your draft slot and mock against the rest of the league.",
