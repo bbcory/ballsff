@@ -116,6 +116,7 @@ function LeagueLayout() {
   if (!ready || !user) return <Splash />;
 
   return (
+    <PlayerSheetProvider>
     <div className="min-h-screen bg-background">
       <header className="sticky top-0 z-40 border-b border-border bg-background pt-[env(safe-area-inset-top)]">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-2.5">
@@ -142,6 +143,7 @@ function LeagueLayout() {
       <main className="mx-auto max-w-6xl px-4 pt-4 pb-[calc(5.5rem+env(safe-area-inset-bottom))]">
         <Outlet />
       </main>
+    </PlayerSheetProvider>
 
       <Sheet open={sheetOpen} onOpenChange={setSheetOpen}>
         <SheetContent
