@@ -33,6 +33,7 @@ import { leagueQuery } from "@/lib/league-queries";
 import { useAuth } from "@/lib/auth";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { OnlinePill } from "@/components/league/online-pill";
+import { formatUnread, useUnreadChat } from "@/lib/chat-unread";
 
 export const Route = createFileRoute("/_league")({
   loader: ({ context }) => context.queryClient.ensureQueryData(leagueQuery),
@@ -102,6 +103,7 @@ function LeagueLayout() {
   const navigate = useNavigate();
   const [sheetOpen, setSheetOpen] = useState(false);
   const pathname = useRouterState({ select: (s) => s.location.pathname });
+  const unread = useUnreadChat(Boolean(user), pathname.startsWith("/chat"));
 
   useEffect(() => {
     if (ready && !user) void navigate({ to: "/login", replace: true });
@@ -193,7 +195,14 @@ function LeagueLayout() {
                 className="flex min-h-14 flex-col items-center justify-center gap-0.5 px-0.5 py-2 text-[9px] font-semibold uppercase text-muted-foreground"
                 activeProps={{ className: "text-primary" }}
               >
-                <tab.icon className="h-5 w-5" />
+                <span className="relative">
+                  <tab.icon className="h-5 w-5" />
+                  {tab.to === "/chat" && unread > 0 && (
+                    <span className="absolute -right-2.5 -top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[9px] font-bold leading-none text-primary-foreground">
+                      {formatUnread(unread)}
+                    </span>
+                  )}
+                </span>
                 {tab.label}
               </Link>
             </li>
