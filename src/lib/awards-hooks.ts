@@ -14,14 +14,14 @@ const EMPTY = {
 /** Badge + award data, with a background sync of any newly finished week. */
 export function useAwards() {
   const queryClient = useQueryClient();
-  const sync = useServerFn(syncWeeklyAwards);
+  const sync = useServerFn(syncWeeklyAwards) as () => Promise<{ inserted: number }>;
   const { data } = useQuery(awardsQuery);
 
   useQuery({
     queryKey: ["awards-sync"],
     staleTime: 1000 * 60 * 10,
     queryFn: async () => {
-      const result = await sync({ data: undefined as never });
+      const result = await sync();
       if (result.inserted > 0) await queryClient.invalidateQueries({ queryKey: ["awards"] });
       return result;
     },
