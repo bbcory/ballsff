@@ -4,6 +4,7 @@ import { useState } from "react";
 import { ArrowLeft, Pencil, Plus, Trash2 } from "lucide-react";
 
 import { useCommish } from "@/lib/commish";
+import { useOpenPlayer } from "@/lib/player-sheet";
 import { useLeague, useLeagueActions } from "@/lib/league-hooks";
 import { deletePlayer, savePlayer, saveTeam } from "@/lib/league.functions";
 import { PageHeader } from "@/components/league/page-header";
@@ -41,6 +42,7 @@ function TeamPage() {
   const save = useServerFn(savePlayer);
   const remove = useServerFn(deletePlayer);
   const updateTeam = useServerFn(saveTeam);
+  const openPlayer = useOpenPlayer();
 
   const [editingId, setEditingId] = useState<string | null>(null);
   const [form, setForm] = useState(emptyPlayer);

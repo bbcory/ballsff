@@ -42,6 +42,7 @@ function EspnPage() {
   const [week, setWeek] = useState(data.currentWeek);
   const [openTeam, setOpenTeam] = useState<number | null>(null);
   const { teamId: myEspnId } = useMyTeam();
+  const openPlayer = useOpenPlayer();
 
   const teams = data.teams.map((team) => teamIdentity(team, branding));
   const teamById = new Map(teams.map((t) => [t.id, t]));
