@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/lib/auth";
 import { useMyLeagueTeam } from "@/lib/league-hooks";
+import { useLeaguePresence } from "@/lib/presence";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/league/page-header";
 
