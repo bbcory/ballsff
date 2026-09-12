@@ -122,14 +122,17 @@ function LeagueLayout() {
             </span>
             <span className="font-display text-xl uppercase">BB Fantasy</span>
           </Link>
-          <Link
-            to="/profile"
-            aria-label="Open profile"
-            className="flex h-9 w-9 items-center justify-center rounded-full border border-border bg-surface-2 text-muted-foreground"
-            activeProps={{ className: "border-primary/50 text-primary" }}
-          >
-            <UserIcon className="h-4 w-4" />
-          </Link>
+          <div className="flex items-center gap-2">
+            <OnlinePill />
+            <Link
+              to="/profile"
+              aria-label="Open profile"
+              className="flex h-9 w-9 items-center justify-center rounded-full border border-border bg-surface-2 text-muted-foreground"
+              activeProps={{ className: "border-primary/50 text-primary" }}
+            >
+              <UserIcon className="h-4 w-4" />
+            </Link>
+          </div>
         </div>
       </header>
 
