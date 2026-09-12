@@ -91,6 +91,7 @@ function TeamHead({
   side: EspnBoxTeam | null;
   align?: "left" | "right";
 }) {
+  const badges = <TeamBadges espnId={side?.teamId} max={2} />;
   return (
     <div
       className={`flex min-w-0 items-center gap-2 ${align === "right" ? "flex-row-reverse text-right" : ""}`}
