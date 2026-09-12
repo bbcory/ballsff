@@ -47,6 +47,7 @@ import {
 import { DUES_LABELS, type DuesStatus, type NewsPost, type RuleSection } from "@/lib/league-types";
 import { DuesBadge } from "@/components/league/dues-badge";
 import { RecapPanel } from "@/components/league/recap-panel";
+import { AwardsPanel } from "@/components/league/awards-panel";
 import { PageHeader } from "@/components/league/page-header";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
