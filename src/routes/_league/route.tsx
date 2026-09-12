@@ -195,7 +195,14 @@ function LeagueLayout() {
                 className="flex min-h-14 flex-col items-center justify-center gap-0.5 px-0.5 py-2 text-[9px] font-semibold uppercase text-muted-foreground"
                 activeProps={{ className: "text-primary" }}
               >
-                <tab.icon className="h-5 w-5" />
+                <span className="relative">
+                  <tab.icon className="h-5 w-5" />
+                  {tab.to === "/chat" && unread > 0 && (
+                    <span className="absolute -right-2.5 -top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[9px] font-bold leading-none text-primary-foreground">
+                      {formatUnread(unread)}
+                    </span>
+                  )}
+                </span>
                 {tab.label}
               </Link>
             </li>
