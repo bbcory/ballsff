@@ -149,20 +149,6 @@ function ProfilePage() {
           </span>
           <Input value={displayName} onChange={(e) => setDisplayName(e.target.value)} />
         </label>
-        {teamId && (!selectedBrand || canBrand) && (
-          <div className="space-y-3 rounded-lg border border-border bg-surface p-3">
-            <div>
-              <p className="text-xs font-semibold uppercase text-muted-foreground">BB Fantasy team identity</p>
-              <p className="mt-1 text-[11px] text-muted-foreground">The first member to save this team becomes its owner.</p>
-            </div>
-            <Input value={teamName} onChange={(event) => setTeamName(event.target.value)} placeholder="Team display name" />
-            <label className="flex h-11 cursor-pointer items-center justify-center gap-2 rounded-lg border border-border bg-surface-2 text-sm font-semibold">
-              <Camera className="h-4 w-4 text-primary" /> Update team image
-              <input type="file" accept="image/*" className="sr-only" onChange={(event) => void uploadTeamImage(event.target.files?.[0])} />
-            </label>
-          </div>
-        )}
-        {teamId && selectedBrand && !canBrand && <p className="text-xs text-muted-foreground">This team’s BB Fantasy identity is managed by its owner.</p>}
         <label className="block space-y-1.5">
           <span className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">
             Your team
@@ -180,6 +166,20 @@ function ProfilePage() {
             ))}
           </select>
         </label>
+        {teamId && (!selectedBrand || canBrand) && (
+          <div className="space-y-3 rounded-lg border border-border bg-surface p-3">
+            <div>
+              <p className="text-xs font-semibold uppercase text-muted-foreground">BB Fantasy team identity</p>
+              <p className="mt-1 text-[11px] text-muted-foreground">The first member to save this team becomes its owner.</p>
+            </div>
+            <Input value={teamName} onChange={(event) => setTeamName(event.target.value)} placeholder="Team display name" />
+            <label className="flex h-11 cursor-pointer items-center justify-center gap-2 rounded-lg border border-border bg-surface-2 text-sm font-semibold">
+              <Camera className="h-4 w-4 text-primary" /> Update team image
+              <input type="file" accept="image/*" className="sr-only" onChange={(event) => void uploadTeamImage(event.target.files?.[0])} />
+            </label>
+          </div>
+        )}
+        {teamId && selectedBrand && !canBrand && <p className="text-xs text-muted-foreground">This team’s BB Fantasy identity is managed by its owner.</p>}
         <Button className="h-11 w-full" disabled={busy} onClick={() => void saveProfile()}>
           Save
         </Button>

@@ -12,7 +12,10 @@ import { YouTag } from "@/components/league/you-tag";
 import { Button } from "@/components/ui/button";
 
 export const Route = createFileRoute("/_league/matchups")({
-  loader: ({ context }) => context.queryClient.ensureQueryData(espnLeagueQuery),
+  loader: ({ context }) => Promise.all([
+    context.queryClient.ensureQueryData(espnLeagueQuery),
+    context.queryClient.ensureQueryData(teamBrandingQuery),
+  ]),
   head: () => ({
     meta: [
       { title: "Weekly Matchups & Scores — BB Fantasy" },
@@ -142,37 +145,3 @@ function CompactSide({ team, score, win, mine, reverse = false }: { team: { name
   </div>;
 }
 
-function Side({
-  team,
-  score,
-  win,
-  mine,
-}: {
-  team: { name: string; logo: string | null; owner: string; wins: number; losses: number; ties: number } | null;
-  score: number;
-  win: boolean;
-  mine: boolean;
-}) {
-  return (
-    <div className="flex items-center gap-3">
-      <span className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full border border-border bg-surface-2">
-        {team?.logo ? (
-          <img src={team.logo} alt="" loading="lazy" className="h-full w-full object-cover" />
-        ) : null}
-      </span>
-      <div className="min-w-0 flex-1">
-        <p className={`flex items-center gap-2 truncate text-sm ${win ? "font-bold" : "font-medium"}`}>
-          <span className="truncate">{team?.name ?? "Bye"}</span>
-          {mine && <YouTag />}
-        </p>
-        <p className="num truncate text-xs text-muted-foreground">
-          {team ? `${team.wins}-${team.losses}${team.ties ? `-${team.ties}` : ""}` : ""}
-          {team?.owner ? ` · ${team.owner}` : ""}
-        </p>
-      </div>
-      <span className={`num text-lg ${win ? "font-bold text-primary" : "text-muted-foreground"}`}>
-        {fmt(score)}
-      </span>
-    </div>
-  );
-}

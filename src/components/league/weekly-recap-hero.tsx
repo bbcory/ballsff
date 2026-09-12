@@ -103,7 +103,7 @@ export function WeeklyRecapHero() {
           {!myMatchup ? (
             <p className="text-sm text-muted-foreground">
               {espnTeamId == null
-                ? "Pick your team on the Profile tab to see your weekly result here."
+                ? "Pick your team from the profile icon to see your weekly result here."
                 : `No Week ${week} matchup found for your team.`}
             </p>
           ) : (

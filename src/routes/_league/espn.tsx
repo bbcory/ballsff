@@ -4,6 +4,7 @@ import { useState } from "react";
 import { RefreshCw } from "lucide-react";
 
 import { espnLeagueQuery } from "@/lib/espn-queries";
+import { teamBrandingQuery, teamIdentity } from "@/lib/team-branding";
 import { useMyTeam } from "@/lib/my-team";
 import { MINE_ROW, YouTag } from "@/components/league/you-tag";
 import { PageHeader } from "@/components/league/page-header";
@@ -13,7 +14,7 @@ import { PlayerAvatar } from "@/components/league/player-avatar";
 import { Button } from "@/components/ui/button";
 
 export const Route = createFileRoute("/_league/espn")({
-  loader: ({ context }) => context.queryClient.ensureQueryData(espnLeagueQuery),
+  loader: ({ context }) => Promise.all([context.queryClient.ensureQueryData(espnLeagueQuery), context.queryClient.ensureQueryData(teamBrandingQuery)]),
   head: () => ({
     meta: [
       { title: "ESPN Standings & Matchups — BB Fantasy" },
@@ -36,15 +37,17 @@ function fmt(n: number) {
 
 function EspnPage() {
   const { data, refetch, isFetching } = useSuspenseQuery(espnLeagueQuery);
+  const { data: branding } = useSuspenseQuery(teamBrandingQuery);
   const [week, setWeek] = useState(data.currentWeek);
   const [openTeam, setOpenTeam] = useState<number | null>(null);
   const { teamId: myEspnId } = useMyTeam();
 
-  const teamById = new Map(data.teams.map((t) => [t.id, t]));
+  const teams = data.teams.map((team) => teamIdentity(team, branding));
+  const teamById = new Map(teams.map((t) => [t.id, t]));
   const weeks = Array.from(new Set(data.matchups.map((m) => m.week))).sort((a, b) => a - b);
   const weekGames = data.matchups.filter((m) => m.week === week);
 
-  const standings = [...data.teams].sort(
+  const standings = [...teams].sort(
     (a, b) => b.wins - a.wins || a.losses - b.losses || b.pointsFor - a.pointsFor,
   );
 
