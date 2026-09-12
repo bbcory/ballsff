@@ -785,6 +785,33 @@ export type Database = {
           },
         ]
       }
+      team_branding: {
+        Row: {
+          created_at: string
+          display_name: string | null
+          espn_team_id: number
+          image_path: string | null
+          owner_user_id: string
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          display_name?: string | null
+          espn_team_id: number
+          image_path?: string | null
+          owner_user_id: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          display_name?: string | null
+          espn_team_id?: number
+          image_path?: string | null
+          owner_user_id?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       teams: {
         Row: {
           abbrev: string
