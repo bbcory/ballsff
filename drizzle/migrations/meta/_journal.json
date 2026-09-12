@@ -8,6 +8,20 @@
       "when": 1789220374863,
       "tag": "0000_create_badges_and_awards",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1789226074646,
+      "tag": "0001_accounts_roles_chat",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1789226099180,
+      "tag": "0002_chat_image_policies",
+      "breakpoints": true
     }
   ]
 }

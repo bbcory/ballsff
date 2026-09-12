@@ -41,9 +41,10 @@ import {
   saveRankingWeek,
   saveRuleSection,
   setTeamDues,
-  verifyCommishPin,
   clearCheckIns,
 } from "@/lib/league.functions";
+import { claimCommish } from "@/lib/account.functions";
+import { useAuth } from "@/lib/auth";
 import { DUES_LABELS, type DuesStatus, type NewsPost, type RuleSection } from "@/lib/league-types";
 import { DuesBadge } from "@/components/league/dues-badge";
 import { RecapPanel } from "@/components/league/recap-panel";
@@ -79,7 +80,8 @@ function CommishPage() {
 /* ---------------- PIN gate ---------------- */
 
 function PinGate() {
-  const verify = useServerFn(verifyCommishPin);
+  const verify = useServerFn(claimCommish);
+  const { refresh } = useAuth();
   const [pin, setPin] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -90,8 +92,10 @@ function PinGate() {
     setError("");
     try {
       const result = await verify({ data: { pin } });
-      if (result.ok) setCommishUnlocked(true);
-      else setError("That PIN doesn't match.");
+      if (result.ok) {
+        setCommishUnlocked(true);
+        await refresh();
+      } else setError("That PIN doesn't match.");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Something went wrong.");
     } finally {

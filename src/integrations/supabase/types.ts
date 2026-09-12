@@ -68,6 +68,36 @@ export type Database = {
         }
         Relationships: []
       }
+      chat_messages: {
+        Row: {
+          body: string
+          created_at: string
+          display_name: string
+          id: string
+          image_path: string | null
+          team_name: string
+          user_id: string
+        }
+        Insert: {
+          body?: string
+          created_at?: string
+          display_name?: string
+          id?: string
+          image_path?: string | null
+          team_name?: string
+          user_id: string
+        }
+        Update: {
+          body?: string
+          created_at?: string
+          display_name?: string
+          id?: string
+          image_path?: string | null
+          team_name?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       check_ins: {
         Row: {
           created_at: string
@@ -609,6 +639,36 @@ export type Database = {
         }
         Relationships: []
       }
+      profiles: {
+        Row: {
+          created_at: string
+          display_name: string
+          espn_team_id: number | null
+          updated_at: string
+          user_id: string
+          username: string
+          username_key: string
+        }
+        Insert: {
+          created_at?: string
+          display_name?: string
+          espn_team_id?: number | null
+          updated_at?: string
+          user_id: string
+          username: string
+          username_key: string
+        }
+        Update: {
+          created_at?: string
+          display_name?: string
+          espn_team_id?: number | null
+          updated_at?: string
+          user_id?: string
+          username?: string
+          username_key?: string
+        }
+        Relationships: []
+      }
       roster_players: {
         Row: {
           created_at: string
@@ -875,6 +935,27 @@ export type Database = {
           },
         ]
       }
+      user_roles: {
+        Row: {
+          created_at: string
+          id: string
+          role: Database["public"]["Enums"]["app_role"]
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          role: Database["public"]["Enums"]["app_role"]
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          role?: Database["public"]["Enums"]["app_role"]
+          user_id?: string
+        }
+        Relationships: []
+      }
       weekly_awards: {
         Row: {
           created_at: string
@@ -958,10 +1039,16 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      has_role: {
+        Args: {
+          _role: Database["public"]["Enums"]["app_role"]
+          _user_id: string
+        }
+        Returns: boolean
+      }
     }
     Enums: {
-      [_ in never]: never
+      app_role: "commish" | "member"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -1088,6 +1175,8 @@ export type CompositeTypes<
 
 export const Constants = {
   public: {
-    Enums: {},
+    Enums: {
+      app_role: ["commish", "member"],
+    },
   },
 } as const
