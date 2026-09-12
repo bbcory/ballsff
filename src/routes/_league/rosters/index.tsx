@@ -16,9 +16,9 @@ import { Input } from "@/components/ui/input";
 export const Route = createFileRoute("/_league/rosters/")({
   head: () => ({
     meta: [
-      { title: "Rosters — Balls League" },
+      { title: "Rosters — BB Fantasy" },
       { name: "description", content: "Every team's current roster in our private fantasy football league." },
-      { property: "og:title", content: "Rosters — Balls League" },
+      { property: "og:title", content: "Rosters — BB Fantasy" },
       { property: "og:description", content: "Browse all 10 rosters and jump into any team." },
     ],
   }),

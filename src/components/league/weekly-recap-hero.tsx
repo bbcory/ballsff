@@ -7,6 +7,7 @@ import { useAwards } from "@/lib/awards-hooks";
 import { espnLeagueQuery } from "@/lib/espn-queries";
 import { useLeague, useMyLeagueTeam } from "@/lib/league-hooks";
 import { releasedRecapWeek, standingsThroughWeek } from "@/lib/weekly-recap";
+import { teamBrandingQuery, teamIdentity } from "@/lib/team-branding";
 import { badgeIcon } from "./badge-row";
 import { MINE_ROW, YouTag } from "./you-tag";
 
@@ -19,6 +20,7 @@ function fmt(n: number) {
 /** Tuesday 6am ET weekly recap: your result, the award winners and the new standings. */
 export function WeeklyRecapHero() {
   const { data: espn } = useQuery(espnLeagueQuery);
+  const { data: branding = [] } = useQuery(teamBrandingQuery);
   const { awards } = useAwards();
   const league = useLeague();
   const { espnTeamId, teamId: myTeamId } = useMyLeagueTeam();
@@ -36,7 +38,7 @@ export function WeeklyRecapHero() {
     );
   }
 
-  const espnTeamById = new Map(espn.teams.map((t) => [t.id, t]));
+  const espnTeamById = new Map(espn.teams.map((team) => teamIdentity(team, branding)).map((t) => [t.id, t]));
   const leagueTeamByEspn = new Map(
     league.teams.filter((t) => t.espn_team_id != null).map((t) => [t.espn_team_id as number, t]),
   );
@@ -101,7 +103,7 @@ export function WeeklyRecapHero() {
           {!myMatchup ? (
             <p className="text-sm text-muted-foreground">
               {espnTeamId == null
-                ? "Pick your team on the Profile tab to see your weekly result here."
+                ? "Pick your team from the profile icon to see your weekly result here."
                 : `No Week ${week} matchup found for your team.`}
             </p>
           ) : (

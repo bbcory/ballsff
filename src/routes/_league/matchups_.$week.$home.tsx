@@ -7,11 +7,13 @@ import type { EspnBoxPlayer, EspnBoxTeam } from "@/lib/espn.server";
 import { PlayerAvatar } from "@/components/league/player-avatar";
 import { ProjTrend } from "@/components/league/proj-trend";
 import { TeamBadges } from "@/components/league/team-badges";
+import { teamBrandingQuery, teamIdentity } from "@/lib/team-branding";
 
 export const Route = createFileRoute("/_league/matchups_/$week/$home")({
   loader: async ({ context, params }) => {
     await Promise.all([
       context.queryClient.ensureQueryData(espnLeagueQuery),
+      context.queryClient.ensureQueryData(teamBrandingQuery),
       context.queryClient.ensureQueryData(
         espnBoxscoreQuery(Number(params.week), Number(params.home)),
       ),
@@ -19,12 +21,12 @@ export const Route = createFileRoute("/_league/matchups_/$week/$home")({
   },
   head: () => ({
     meta: [
-      { title: "Matchup Box Score — Balls League" },
+      { title: "Matchup Box Score — BB Fantasy" },
       {
         name: "description",
         content: "Full starting lineups, bench and ESPN projections for this head-to-head matchup.",
       },
-      { property: "og:title", content: "Matchup Box Score — Balls League" },
+      { property: "og:title", content: "Matchup Box Score — BB Fantasy" },
       { property: "og:description", content: "Starters, bench and projections for this matchup." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
@@ -43,9 +45,10 @@ function BoxscorePage() {
   const { week, home } = Route.useParams();
   const w = Number(week);
   const { data: league } = useSuspenseQuery(espnLeagueQuery);
+  const { data: branding } = useSuspenseQuery(teamBrandingQuery);
   const { data: box } = useSuspenseQuery(espnBoxscoreQuery(w, Number(home)));
 
-  const teamById = new Map(league.teams.map((t) => [t.id, t]));
+  const teamById = new Map(league.teams.map((team) => teamIdentity(team, branding)).map((t) => [t.id, t]));
   const awayTeam = box.away ? teamById.get(box.away.teamId) : undefined;
   const homeTeam = box.home ? teamById.get(box.home.teamId) : undefined;
 

@@ -6,12 +6,12 @@ import { PageHeader } from "@/components/league/page-header";
 export const Route = createFileRoute("/_league/rules")({
   head: () => ({
     meta: [
-      { title: "League Rules — Balls League" },
+      { title: "League Rules — BB Fantasy" },
       {
         name: "description",
         content: "The official rulebook for our private fantasy football league: format, fees, trades and draft picks.",
       },
-      { property: "og:title", content: "League Rules — Balls League" },
+      { property: "og:title", content: "League Rules — BB Fantasy" },
       { property: "og:description", content: "Format, entry fee, trade rules and draft pick rules in one place." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },

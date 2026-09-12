@@ -5,15 +5,15 @@ import { LegalShell } from "./privacy";
 export const Route = createFileRoute("/support")({
   head: () => ({
     meta: [
-      { title: "Support — Balls League" },
+      { title: "Support — BB Fantasy" },
       {
         name: "description",
-        content: "Get help with the Balls League fantasy football companion app.",
+        content: "Get help with the BB Fantasy fantasy football companion app.",
       },
-      { property: "og:title", content: "Support — Balls League" },
+      { property: "og:title", content: "Support — BB Fantasy" },
       {
         property: "og:description",
-        content: "Help and contact details for the Balls League fantasy football app.",
+        content: "Help and contact details for the BB Fantasy fantasy football app.",
       },
     ],
   }),
@@ -26,7 +26,7 @@ function SupportPage() {
   return (
     <LegalShell title="Support">
       <p>
-        Balls League is a private companion app for one fantasy football league. It shows rosters,
+        BB Fantasy is a private companion app for one fantasy football league. It shows rosters,
         matchups, power rankings, draft tools, trades, trophies and league chat alongside our ESPN
         league.
       </p>

@@ -21,13 +21,13 @@ export const Route = createFileRoute("/login")({
     search["demo"] === "1" || search["demo"] === 1 ? { demo: "1" } : {},
   head: () => ({
     meta: [
-      { title: "Sign in — Balls League" },
+      { title: "Sign in — BB Fantasy" },
       {
         name: "description",
-        content: "Sign in to the private Balls League fantasy football companion app.",
+        content: "Sign in to the private BB Fantasy fantasy football companion app.",
       },
-      { property: "og:title", content: "Sign in — Balls League" },
-      { property: "og:description", content: "Private league access for Balls League members." },
+      { property: "og:title", content: "Sign in — BB Fantasy" },
+      { property: "og:description", content: "Private league access for BB Fantasy members." },
     ],
   }),
   component: LoginPage,
@@ -90,7 +90,7 @@ function LoginPage() {
           <span className="flex h-14 w-14 items-center justify-center rounded-2xl border border-border bg-surface-2">
             <Shield className="h-7 w-7 text-primary" />
           </span>
-          <h1 className="mt-4 text-2xl font-extrabold uppercase tracking-tight">Balls League</h1>
+          <h1 className="mt-4 text-2xl font-extrabold uppercase tracking-tight">BB Fantasy</h1>
           <p className="mt-1 text-sm text-muted-foreground">Private league. Members only.</p>
         </div>
 

@@ -1,6 +1,6 @@
 import { queryOptions } from "@tanstack/react-query";
 import { getEspnBoxscore, getEspnLeague } from "./espn.functions";
-import { getEspnPlayerCatalog, getPlayerRankMovement } from "./espn-players.functions";
+import { getEspnPlayerCatalog, getEspnPlayerDetail, getPlayerRankMovement } from "./espn-players.functions";
 
 export const espnPlayerCatalogQuery = (week: number) =>
   queryOptions({
@@ -14,6 +14,13 @@ export const espnRankMovementQuery = (week: number) =>
     queryKey: ["espn-rank-movement", week],
     queryFn: () => getPlayerRankMovement({ data: { week } }),
     staleTime: 1000 * 60 * 60,
+  });
+
+export const espnPlayerDetailQuery = (playerId: number, week: number) =>
+  queryOptions({
+    queryKey: ["espn-player-detail", playerId, week],
+    queryFn: () => getEspnPlayerDetail({ data: { playerId, week } }),
+    staleTime: 1000 * 60 * 15,
   });
 
 export const espnLeagueQuery = queryOptions({

@@ -3,16 +3,16 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 export const Route = createFileRoute("/privacy")({
   head: () => ({
     meta: [
-      { title: "Privacy Policy — Balls League" },
+      { title: "Privacy Policy — BB Fantasy" },
       {
         name: "description",
         content:
-          "How the Balls League fantasy football companion app collects, uses and deletes member data.",
+          "How the BB Fantasy fantasy football companion app collects, uses and deletes member data.",
       },
-      { property: "og:title", content: "Privacy Policy — Balls League" },
+      { property: "og:title", content: "Privacy Policy — BB Fantasy" },
       {
         property: "og:description",
-        content: "Privacy policy for the private Balls League fantasy football app.",
+        content: "Privacy policy for the private BB Fantasy fantasy football app.",
       },
     ],
   }),
@@ -25,7 +25,7 @@ function PrivacyPage() {
   return (
     <LegalShell title="Privacy Policy" updated="September 12, 2026">
       <p>
-        Balls League is a private companion app for one invite-only fantasy football league. It is
+        BB Fantasy is a private companion app for one invite-only fantasy football league. It is
         not a public service and it is not advertising supported. We collect the smallest amount of
         information needed to run the league.
       </p>
@@ -103,7 +103,7 @@ export function LegalShell({
     <div className="min-h-screen bg-background pb-[max(2rem,env(safe-area-inset-bottom))]">
       <header className="sticky top-0 z-10 border-b border-border bg-background pt-[env(safe-area-inset-top)]">
         <div className="mx-auto flex max-w-2xl items-center justify-between px-4 py-3">
-          <span className="text-sm font-extrabold uppercase tracking-tight">Balls League</span>
+          <span className="text-sm font-extrabold uppercase tracking-tight">BB Fantasy</span>
           <Link to="/" className="text-xs font-semibold text-primary">
             Open app
           </Link>

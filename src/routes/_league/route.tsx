@@ -26,6 +26,7 @@ import {
   MessageCircle,
   User as UserIcon,
   Menu,
+  Search,
 } from "lucide-react";
 
 import { leagueQuery } from "@/lib/league-queries";
@@ -45,7 +46,6 @@ const SECTIONS: NavSection[] = [
     label: "Teams & ranks",
     items: [
       { to: "/rosters", label: "Rosters", icon: Users, hint: "Every team's roster" },
-      { to: "/players", label: "Player Ranks", icon: Star, hint: "Live ESPN player board" },
       { to: "/rankings", label: "Power Ranks", icon: TrendingUp, hint: "Weekly power rankings" },
       { to: "/position-ranks", label: "Pos Ranks", icon: ListOrdered, hint: "Best group by position" },
     ],
@@ -80,9 +80,9 @@ const SECTIONS: NavSection[] = [
 
 const TABS = [
   { to: "/", label: "Home", icon: LayoutDashboard, exact: true },
-  { to: "/matchups", label: "Matchup", icon: Swords, exact: false },
+  { to: "/matchups", label: "Matchups", icon: Swords, exact: false },
   { to: "/chat", label: "Chat", icon: MessageCircle, exact: false },
-  { to: "/profile", label: "Profile", icon: UserIcon, exact: false },
+  { to: "/players", label: "Players", icon: Search, exact: false },
 ];
 
 function Splash() {
@@ -91,7 +91,7 @@ function Splash() {
       <span className="flex h-14 w-14 items-center justify-center rounded-2xl border border-border bg-surface-2">
         <Shield className="h-7 w-7 text-primary" />
       </span>
-      <span className="text-base font-extrabold uppercase tracking-tight">Balls League</span>
+      <span className="font-display text-xl uppercase">BB Fantasy</span>
     </div>
   );
 }
@@ -120,16 +120,16 @@ function LeagueLayout() {
             <span className="flex h-8 w-8 items-center justify-center rounded-xl border border-border bg-surface-2">
               <Shield className="h-4 w-4 text-primary" />
             </span>
-            <span className="text-sm font-extrabold uppercase tracking-tight">Balls League</span>
+            <span className="font-display text-xl uppercase">BB Fantasy</span>
           </Link>
-          <button
-            type="button"
-            onClick={() => setSheetOpen(true)}
-            aria-label="Open league menu"
-            className="flex items-center gap-1.5 rounded-lg border border-border bg-surface-2 px-3 py-1.5 text-xs font-semibold text-muted-foreground"
+          <Link
+            to="/profile"
+            aria-label="Open profile"
+            className="flex h-9 w-9 items-center justify-center rounded-full border border-border bg-surface-2 text-muted-foreground"
+            activeProps={{ className: "border-primary/50 text-primary" }}
           >
-            <Menu className="h-3.5 w-3.5" /> League
-          </button>
+            <UserIcon className="h-4 w-4" />
+          </Link>
         </div>
       </header>
 
@@ -186,7 +186,7 @@ function LeagueLayout() {
               <Link
                 to={tab.to}
                 activeOptions={{ exact: tab.exact }}
-                className="flex flex-col items-center gap-0.5 py-2 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground"
+                className="flex min-h-14 flex-col items-center justify-center gap-0.5 px-0.5 py-2 text-[9px] font-semibold uppercase text-muted-foreground"
                 activeProps={{ className: "text-primary" }}
               >
                 <tab.icon className="h-5 w-5" />
@@ -198,7 +198,7 @@ function LeagueLayout() {
             <button
               type="button"
               onClick={() => setSheetOpen(true)}
-              className="flex w-full flex-col items-center gap-0.5 py-2 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground"
+              className="flex min-h-14 w-full flex-col items-center justify-center gap-0.5 px-0.5 py-2 text-[9px] font-semibold uppercase text-muted-foreground"
             >
               <Menu className="h-5 w-5" />
               League

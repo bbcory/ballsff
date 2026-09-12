@@ -12,6 +12,7 @@ import { playerRankingsQuery } from "@/lib/league-queries";
 import { computeComposite, scoreTone } from "@/lib/positional-composite";
 import { useMyTeam } from "@/lib/my-team";
 import { addAnnouncement, deleteAnnouncement } from "@/lib/league.functions";
+import { teamBrandingQuery, teamIdentity } from "@/lib/team-branding";
 import { MINE_ROW, YouTag } from "@/components/league/you-tag";
 import { Movement } from "@/components/league/movement";
 import { PlayerAvatar } from "@/components/league/player-avatar";
@@ -27,12 +28,12 @@ import { Badge } from "@/components/ui/badge";
 export const Route = createFileRoute("/_league/")({
   head: () => ({
     meta: [
-      { title: "League Dashboard — Balls League" },
+      { title: "League Dashboard — BB Fantasy" },
       {
         name: "description",
         content: "Weekly recap, power rankings, matchup of the week and your team's injury report.",
       },
-      { property: "og:title", content: "League Dashboard — Balls League" },
+      { property: "og:title", content: "League Dashboard — BB Fantasy" },
       { property: "og:description", content: "Weekly recap, power rankings and matchup of the week." },
       { property: "og:image", content: "https://ballsff.com/icon.png" },
       { name: "twitter:image", content: "https://ballsff.com/icon.png" },
@@ -63,14 +64,14 @@ function Dashboard() {
     <>
       <WeeklyRecapHero />
 
-      <section className="panel relative mb-6 overflow-hidden px-6 py-10 text-center sm:py-14">
+      <section className="panel relative mb-6 overflow-hidden rounded-lg px-6 py-8 text-center sm:py-12">
         <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_50%_0%,hsl(var(--primary)/0.22),transparent_65%)]" />
         <div className="relative">
           <span className="text-[11px] font-semibold uppercase tracking-[0.32em] text-primary">
-            Balls League
+            BB Fantasy
           </span>
-          <h1 className="mt-3 text-4xl font-extrabold uppercase leading-[0.95] tracking-tight sm:text-6xl">
-            Balls Fantasy
+          <h1 className="mt-3 text-5xl uppercase leading-[0.95] sm:text-7xl">
+            BB Fantasy
             <span className="block text-primary">2026</span>
           </h1>
           <p className="mx-auto mt-4 max-w-md text-sm text-muted-foreground">
@@ -381,6 +382,7 @@ function fmt(n: number) {
 function MyMatchupPanel() {
   const { espnTeamId, team } = useMyLeagueTeam();
   const { data: espn, isLoading: leagueLoading } = useQuery(espnLeagueQuery);
+  const { data: branding = [] } = useQuery(teamBrandingQuery);
   const currentWeek = espn?.currentWeek ?? 1;
 
   const myMatchup = espn?.matchups.find(
@@ -406,7 +408,7 @@ function MyMatchupPanel() {
       <section className="panel mb-6 p-5">
         <h2 className="text-lg font-bold uppercase tracking-tight">Your Matchup</h2>
         <p className="mt-1 text-sm text-muted-foreground">
-          Pick your team on the Profile tab to see your weekly matchup here.
+          Pick your team from the profile icon to see your weekly matchup here.
         </p>
       </section>
     );
@@ -430,7 +432,7 @@ function MyMatchupPanel() {
     );
   }
 
-  const teamById = new Map((espn?.teams ?? []).map((t) => [t.id, t]));
+  const teamById = new Map((espn?.teams ?? []).map((team) => teamIdentity(team, branding)).map((t) => [t.id, t]));
   const awayTeam = box.away ? teamById.get(box.away.teamId) : undefined;
   const homeTeam = box.home ? teamById.get(box.home.teamId) : undefined;
 

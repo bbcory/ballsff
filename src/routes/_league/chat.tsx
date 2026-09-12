@@ -12,10 +12,10 @@ import { PageHeader } from "@/components/league/page-header";
 export const Route = createFileRoute("/_league/chat")({
   head: () => ({
     meta: [
-      { title: "League Chat — Balls League" },
-      { name: "description", content: "Talk trash with the Balls League group chat." },
-      { property: "og:title", content: "League Chat — Balls League" },
-      { property: "og:description", content: "The Balls League group chat." },
+      { title: "League Chat — BB Fantasy" },
+      { name: "description", content: "Talk trash with the BB Fantasy group chat." },
+      { property: "og:title", content: "League Chat — BB Fantasy" },
+      { property: "og:description", content: "The BB Fantasy group chat." },
     ],
   }),
   component: ChatPage,
