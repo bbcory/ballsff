@@ -78,6 +78,8 @@ function Dashboard() {
 
       <MyMatchupPanel />
 
+      <WeeklyAwardsCard />
+
       <RosterGradePanel />
 
       <PositionRankingsPanel />
