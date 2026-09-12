@@ -16,6 +16,8 @@ import { MINE_ROW, YouTag } from "@/components/league/you-tag";
 import { Movement } from "@/components/league/movement";
 import { PlayerAvatar } from "@/components/league/player-avatar";
 import { ProjTrend } from "@/components/league/proj-trend";
+import { TeamBadges } from "@/components/league/team-badges";
+import { WeeklyAwardsCard } from "@/components/league/weekly-awards-card";
 
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -77,6 +79,8 @@ function Dashboard() {
       </section>
 
       <MyMatchupPanel />
+
+      <WeeklyAwardsCard />
 
       <RosterGradePanel />
 
@@ -472,7 +476,10 @@ function MatchupSide({
             {team?.logo ? <img src={team.logo} alt="" loading="lazy" className="h-full w-full object-cover" /> : null}
           </span>
           <div className="min-w-0">
-            <p className="truncate text-[11px] font-bold">{team?.name ?? "—"}</p>
+            <p className="flex items-center gap-1 truncate text-[11px] font-bold">
+              <span className="truncate">{team?.name ?? "—"}</span>
+              <TeamBadges espnId={side?.teamId} max={2} />
+            </p>
             {team && (
               <p className="num text-[9px] text-muted-foreground">
                 {team.wins}-{team.losses}

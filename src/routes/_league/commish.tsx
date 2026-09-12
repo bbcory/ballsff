@@ -12,6 +12,7 @@ import {
   Layers,
   ListOrdered,
   Lock,
+  Medal,
   LogOut,
   Newspaper,
   Plus,
@@ -46,6 +47,7 @@ import {
 import { DUES_LABELS, type DuesStatus, type NewsPost, type RuleSection } from "@/lib/league-types";
 import { DuesBadge } from "@/components/league/dues-badge";
 import { RecapPanel } from "@/components/league/recap-panel";
+import { AwardsPanel } from "@/components/league/awards-panel";
 import { PageHeader } from "@/components/league/page-header";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -173,6 +175,9 @@ function CommishConsole() {
           <TabsTrigger value="rules" className="gap-1.5">
             <ScrollText className="h-3.5 w-3.5" /> Rules
           </TabsTrigger>
+          <TabsTrigger value="awards" className="gap-1.5">
+            <Medal className="h-3.5 w-3.5" /> Awards
+          </TabsTrigger>
           <TabsTrigger value="checkins" className="gap-1.5">
             <UserCheck className="h-3.5 w-3.5" /> Check-ins
           </TabsTrigger>
@@ -201,6 +206,9 @@ function CommishConsole() {
         </TabsContent>
         <TabsContent value="rules">
           <RulesPanel />
+        </TabsContent>
+        <TabsContent value="awards">
+          <AwardsPanel />
         </TabsContent>
         <TabsContent value="checkins">
           <CheckInsPanel />

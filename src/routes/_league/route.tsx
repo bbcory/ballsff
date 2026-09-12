@@ -13,6 +13,7 @@ import {
   Wallet,
   Shield,
   Trophy,
+  Medal,
   Star,
   Swords,
   Radio,
@@ -56,6 +57,7 @@ const NAV: NavEntry[] = [
     icon: BookOpen,
     items: [
       { to: "/espn", label: "ESPN League", icon: Trophy, hint: "Standings straight from ESPN" },
+      { to: "/trophy-room", label: "Trophy Room", icon: Medal, hint: "Badges and weekly awards" },
       { to: "/history", label: "History", icon: BookOpen, hint: "Past champions" },
       { to: "/rules", label: "Rules", icon: ScrollText, hint: "The rulebook" },
     ],

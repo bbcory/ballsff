@@ -32,6 +32,42 @@ export type Database = {
         }
         Relationships: []
       }
+      badge_definitions: {
+        Row: {
+          active: boolean
+          color: string
+          created_at: string
+          description: string
+          icon: string
+          name: string
+          slug: string
+          sort_order: number
+          tier: string
+        }
+        Insert: {
+          active?: boolean
+          color?: string
+          created_at?: string
+          description?: string
+          icon?: string
+          name: string
+          slug: string
+          sort_order?: number
+          tier?: string
+        }
+        Update: {
+          active?: boolean
+          color?: string
+          created_at?: string
+          description?: string
+          icon?: string
+          name?: string
+          slug?: string
+          sort_order?: number
+          tier?: string
+        }
+        Relationships: []
+      }
       check_ins: {
         Row: {
           created_at: string
@@ -644,6 +680,51 @@ export type Database = {
         }
         Relationships: []
       }
+      team_badges: {
+        Row: {
+          badge_slug: string
+          created_at: string
+          id: string
+          note: string
+          season: number | null
+          source: string
+          team_id: string
+        }
+        Insert: {
+          badge_slug: string
+          created_at?: string
+          id?: string
+          note?: string
+          season?: number | null
+          source?: string
+          team_id: string
+        }
+        Update: {
+          badge_slug?: string
+          created_at?: string
+          id?: string
+          note?: string
+          season?: number | null
+          source?: string
+          team_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "team_badges_badge_slug_fkey"
+            columns: ["badge_slug"]
+            isOneToOne: false
+            referencedRelation: "badge_definitions"
+            referencedColumns: ["slug"]
+          },
+          {
+            foreignKeyName: "team_badges_team_id_fkey"
+            columns: ["team_id"]
+            isOneToOne: false
+            referencedRelation: "teams"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       teams: {
         Row: {
           abbrev: string
@@ -793,6 +874,45 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      weekly_awards: {
+        Row: {
+          created_at: string
+          detail: string
+          espn_team_id: number | null
+          id: string
+          is_override: boolean
+          kind: string
+          season: number
+          team_name: string
+          value: number
+          week: number
+        }
+        Insert: {
+          created_at?: string
+          detail?: string
+          espn_team_id?: number | null
+          id?: string
+          is_override?: boolean
+          kind: string
+          season: number
+          team_name?: string
+          value?: number
+          week: number
+        }
+        Update: {
+          created_at?: string
+          detail?: string
+          espn_team_id?: number | null
+          id?: string
+          is_override?: boolean
+          kind?: string
+          season?: number
+          team_name?: string
+          value?: number
+          week?: number
+        }
+        Relationships: []
       }
       weekly_recaps: {
         Row: {

@@ -6,6 +6,7 @@ import { espnBoxscoreQuery, espnLeagueQuery } from "@/lib/espn-queries";
 import type { EspnBoxPlayer, EspnBoxTeam } from "@/lib/espn.server";
 import { PlayerAvatar } from "@/components/league/player-avatar";
 import { ProjTrend } from "@/components/league/proj-trend";
+import { TeamBadges } from "@/components/league/team-badges";
 
 export const Route = createFileRoute("/_league/matchups_/$week/$home")({
   loader: async ({ context, params }) => {
@@ -91,6 +92,7 @@ function TeamHead({
   side: EspnBoxTeam | null;
   align?: "left" | "right";
 }) {
+  const badges = <TeamBadges espnId={side?.teamId} max={2} />;
   return (
     <div
       className={`flex min-w-0 items-center gap-2 ${align === "right" ? "flex-row-reverse text-right" : ""}`}
@@ -99,7 +101,14 @@ function TeamHead({
         {logo ? <img src={logo} alt="" loading="lazy" className="h-full w-full object-cover" /> : null}
       </span>
       <div className="min-w-0">
-        <p className="truncate text-xs font-bold">{name}</p>
+        <p
+          className={`flex items-center gap-1 truncate text-xs font-bold ${
+            align === "right" ? "flex-row-reverse" : ""
+          }`}
+        >
+          <span className="truncate">{name}</span>
+          {badges}
+        </p>
         <p className="num text-[10px] text-muted-foreground">{fmt(side?.total ?? 0)}</p>
         <ProjTrend
           live={side?.projected ?? 0}
