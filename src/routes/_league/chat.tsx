@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/lib/auth";
 import { useMyLeagueTeam } from "@/lib/league-hooks";
+import { useLeaguePresence } from "@/lib/presence";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/league/page-header";
 
@@ -35,6 +36,7 @@ const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
 
 function ChatPage() {
   const { user, profile, isCommish } = useAuth();
+  const { isOnline } = useLeaguePresence();
   const myTeam = useMyLeagueTeam();
   const [messages, setMessages] = useState<Message[]>([]);
   const [imageUrls, setImageUrls] = useState<Record<string, string>>({});
@@ -169,7 +171,13 @@ function ChatPage() {
                 }`}
               >
                 <div className="flex items-center gap-2">
-                  <span className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                  <span className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                    {isOnline(m.user_id) && (
+                      <span
+                        aria-label="Online now"
+                        className="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-500"
+                      />
+                    )}
                     {m.display_name}
                     {m.team_name ? ` · ${m.team_name}` : ""}
                   </span>
