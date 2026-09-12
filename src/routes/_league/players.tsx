@@ -8,6 +8,8 @@ import { useMyTeam } from "@/lib/my-team";
 import { PageHeader } from "@/components/league/page-header";
 import { Movement } from "@/components/league/movement";
 import { PlayerAvatar } from "@/components/league/player-avatar";
+import { PlayerQuickView } from "@/components/league/player-quick-view";
+import type { EspnCatalogPlayer } from "@/lib/espn-players.server";
 import { MINE_ROW, YouTag } from "@/components/league/you-tag";
 
 import { Button } from "@/components/ui/button";
@@ -16,7 +18,7 @@ import { Input } from "@/components/ui/input";
 export const Route = createFileRoute("/_league/players")({
   head: () => ({
     meta: [
-      { title: "Player Rankings — BB Fantasy" },
+      { title: "Players — BB Fantasy" },
       {
         name: "description",
         content:
@@ -66,6 +68,7 @@ function PlayersPage() {
   const [filter, setFilter] = useState<(typeof FILTERS)[number]>("ALL");
   const [freeAgentsOnly, setFreeAgentsOnly] = useState(false);
   const [limit, setLimit] = useState(100);
+  const [selected, setSelected] = useState<EspnCatalogPlayer | null>(null);
 
   const teamNames = useMemo(() => {
     const map = new Map<number, string>();
@@ -90,9 +93,9 @@ function PlayersPage() {
   return (
     <>
       <PageHeader
-        eyebrow="Reference"
-        title="Player Rankings"
-        description={`Every player in ESPN's fantasy catalog, in ESPN's own overall board order. Week ${week} projections, roster status and injuries update automatically.`}
+        eyebrow="ESPN player center"
+        title="Players"
+        description={`Search every player, check availability, and compare ESPN's Week ${week} rankings and projections.`}
         action={
           <Button size="sm" variant="outline" onClick={() => catalog.refetch()} disabled={catalog.isFetching}>
             <RefreshCw className={`mr-1.5 h-3.5 w-3.5 ${catalog.isFetching ? "animate-spin" : ""}`} /> Refresh
@@ -162,7 +165,7 @@ function PlayersPage() {
         <p className="panel px-6 py-14 text-center text-sm text-muted-foreground">No players match that search.</p>
       ) : (
         <>
-          <div className="panel divide-y divide-border overflow-hidden">
+          <div className="panel divide-y divide-border overflow-hidden rounded-lg">
             <div className="flex items-center gap-3 bg-surface-2 px-4 py-2 text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">
               <span className="w-14 text-right">#</span>
               <span className="w-12 text-center">Pos</span>
@@ -176,9 +179,11 @@ function PlayersPage() {
               const mine = p.onTeamId !== null && p.onTeamId === myTeamId;
               const freeAgent = !p.onTeamId;
               return (
-                <div
+                <button
+                  type="button"
                   key={p.playerId}
-                  className={`flex items-center gap-3 px-4 py-2.5 ${mine ? MINE_ROW : ""} ${
+                  onClick={() => setSelected(p)}
+                  className={`flex w-full items-center gap-2 px-3 py-2.5 text-left ${mine ? MINE_ROW : ""} ${
                     freeAgent ? "border-l-2 border-l-success/50 bg-success/[0.05]" : ""
                   }`}
                 >
@@ -223,7 +228,7 @@ function PlayersPage() {
                   <span className="num w-14 shrink-0 text-right text-sm font-semibold">
                     {p.weekProjection ? p.weekProjection.toFixed(1) : "—"}
                   </span>
-                </div>
+                </button>
               );
             })}
           </div>
@@ -240,6 +245,12 @@ function PlayersPage() {
           </div>
         </>
       )}
+      <PlayerQuickView
+        player={selected}
+        owner={selected?.onTeamId ? teamNames.get(selected.onTeamId) ?? null : null}
+        open={selected !== null}
+        onOpenChange={(open) => { if (!open) setSelected(null); }}
+      />
     </>
   );
 }
