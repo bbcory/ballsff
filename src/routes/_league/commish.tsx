@@ -12,6 +12,7 @@ import {
   Layers,
   ListOrdered,
   Lock,
+  Medal,
   LogOut,
   Newspaper,
   Plus,
