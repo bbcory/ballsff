@@ -222,5 +222,6 @@ function LeagueLayout() {
         </ul>
       </nav>
     </div>
+    </PlayerSheetProvider>
   );
 }
