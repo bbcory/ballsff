@@ -183,16 +183,16 @@ function EspnPage() {
               {teamById.get(openTeam)?.roster.map((p, i) => (
                 <li key={`${p.name}-${i}`} className="flex items-center justify-between gap-3 rounded-lg bg-surface-2 px-3 py-2 text-sm">
                   {p.playerId ? (
-                    <Link
-                      to="/players/$playerId"
-                      params={{ playerId: String(p.playerId) }}
-                      className="flex min-w-0 items-center gap-2 truncate"
+                    <button
+                      type="button"
+                      onClick={() => openPlayer(p.playerId!)}
+                      className="flex min-w-0 items-center gap-2 truncate text-left"
                       aria-label={`View ${p.name}`}
                     >
                       <PlayerAvatar playerId={p.playerId} name={p.name} position={p.position} proTeam={p.proTeam} size={28} />
                       <span className="truncate">{p.name}</span>
                       {p.injury && <span className="ml-2 text-xs text-destructive">{p.injury}</span>}
-                    </Link>
+                    </button>
                   ) : (
                     <span className="flex min-w-0 items-center gap-2 truncate">
                       <PlayerAvatar playerId={p.playerId} name={p.name} position={p.position} proTeam={p.proTeam} size={28} />

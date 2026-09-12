@@ -143,10 +143,10 @@ function TeamPage() {
                     {player.lineup_slot || player.position || "—"}
                   </span>
                   {player.espn_player_id ? (
-                    <Link
-                      to="/players/$playerId"
-                      params={{ playerId: String(player.espn_player_id) }}
-                      className="flex min-w-0 flex-1 items-center gap-3"
+                    <button
+                      type="button"
+                      onClick={() => openPlayer(player.espn_player_id!)}
+                      className="flex min-w-0 flex-1 items-center gap-3 text-left"
                       aria-label={`View ${player.name}`}
                     >
                       <PlayerAvatar
@@ -162,7 +162,7 @@ function TeamPage() {
                           {[player.nfl_team, player.position, player.notes].filter(Boolean).join(" · ")}
                         </p>
                       </div>
-                    </Link>
+                    </button>
                   ) : (
                     <>
                       <PlayerAvatar

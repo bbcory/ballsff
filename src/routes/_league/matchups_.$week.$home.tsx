@@ -208,10 +208,10 @@ function Row({ p, dim }: { p: EspnBoxPlayer; dim?: boolean }) {
       >
         {isBench ? "BN" : p.slot}
       </span>
-      <Link
-        to="/players/$playerId"
-        params={{ playerId: String(p.playerId) }}
-        className="flex min-w-0 items-center gap-1.5 rounded py-0.5 transition-colors active:bg-surface-2"
+      <button
+        type="button"
+        onClick={() => openPlayer(p.playerId)}
+        className="flex min-w-0 items-center gap-1.5 rounded py-0.5 text-left transition-colors active:bg-surface-2"
         aria-label={`View ${p.name}`}
       >
         <PlayerAvatar playerId={p.playerId} name={p.name} position={p.position} proTeam={p.proTeam} size={18} />
@@ -222,7 +222,7 @@ function Row({ p, dim }: { p: EspnBoxPlayer; dim?: boolean }) {
             {p.injury && <span className="ml-1 text-destructive">{p.injury.slice(0, 1)}</span>}
           </p>
         </div>
-      </Link>
+      </button>
       <div className="text-right leading-none">
         <span className="num block text-[9px] text-muted-foreground">{fmt(p.projected)}</span>
         <span className="num block text-[11px] font-semibold">{fmt(p.points)}</span>
