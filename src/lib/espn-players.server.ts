@@ -14,6 +14,7 @@ const POSITIONS: Record<number, string> = {
 };
 
 export interface EspnCatalogPlayer {
+  week: number;
   playerId: number;
   name: string;
   position: string;
@@ -38,6 +39,8 @@ export interface EspnCatalogPlayer {
   projReceptions: number;
   /** NFL bye week, 0 when unknown. */
   byeWeek: number;
+  opponent: string;
+  news: string;
 }
 
 export interface EspnPlayerCatalog {
@@ -87,6 +90,30 @@ async function fetchByeWeeks(): Promise<Record<number, number>> {
   }
 }
 
+async function fetchProSchedule(week: number): Promise<Record<number, string>> {
+  try {
+    const res = await fetch(`${BASE}/${ESPN_SEASON}?view=proTeamSchedules_wl`, {
+      headers: { "User-Agent": "Mozilla/5.0", accept: "application/json" },
+    });
+    if (!res.ok) return {};
+    const data = (await res.json()) as Record<string, any>;
+    const games = (data["settings"]?.proTeams ?? []).flatMap((team: any) => {
+      const entries = team?.proGamesByScoringPeriod?.[String(week)] ?? [];
+      return entries.map((game: any) => ({ teamId: num(team.id), game }));
+    });
+    const result: Record<number, string> = {};
+    for (const { teamId, game } of games) {
+      const home = num(game.homeProTeamId);
+      const away = num(game.awayProTeamId);
+      const opponent = teamId === home ? away : home;
+      if (opponent) result[teamId] = `${teamId === home ? "vs" : "@"} ${PRO_TEAMS[opponent] ?? ""}`;
+    }
+    return result;
+  } catch {
+    return {};
+  }
+}
+
 export async function fetchEspnPlayerCatalog(week: number): Promise<EspnPlayerCatalog> {
   const wk = week > 0 ? week : 1;
   const empty: EspnPlayerCatalog = {
@@ -122,7 +149,7 @@ export async function fetchEspnPlayerCatalog(week: number): Promise<EspnPlayerCa
 
     const data = (await res.json()) as Record<string, any>;
     const raw = (data["players"] ?? []) as any[];
-    const byes = await fetchByeWeeks();
+    const [byes, opponents] = await Promise.all([fetchByeWeeks(), fetchProSchedule(wk)]);
 
     const rows = raw
       .map((entry) => {
@@ -143,6 +170,7 @@ export async function fetchEspnPlayerCatalog(week: number): Promise<EspnPlayerCa
         const ownership = p.ownership ?? {};
 
         return {
+          week: wk,
           playerId: num(p.id),
           name: String(p.fullName ?? "Unknown"),
           position,
@@ -161,6 +189,8 @@ export async function fetchEspnPlayerCatalog(week: number): Promise<EspnPlayerCa
           seasonPoints: Math.round(num(seasonActual?.appliedTotal) * 10) / 10,
           projReceptions: Math.round(num(seasonProj?.stats?.["53"]) * 10) / 10,
           byeWeek: byes[num(p.proTeamId)] ?? 0,
+          opponent: opponents[num(p.proTeamId)] ?? "",
+          news: String(p.seasonOutlook ?? "").trim(),
           _draftRank: draftRank,
         };
       })
@@ -190,6 +220,71 @@ export async function fetchEspnPlayerCatalog(week: number): Promise<EspnPlayerCa
     return { ...empty, players };
   } catch (error) {
     return { ...empty, error: error instanceof Error ? error.message : "Could not reach ESPN." };
+  }
+}
+
+export interface EspnPlayerWeek {
+  week: number;
+  opponent: string;
+  points: number;
+  passingYards: number;
+  passingTouchdowns: number;
+  interceptions: number;
+  rushingYards: number;
+  rushingTouchdowns: number;
+  receptions: number;
+  receivingYards: number;
+  receivingTouchdowns: number;
+}
+
+export interface EspnPlayerDetail {
+  player: EspnCatalogPlayer | null;
+  weeks: EspnPlayerWeek[];
+  error: string | null;
+}
+
+export async function fetchEspnPlayerDetail(playerId: number, week: number): Promise<EspnPlayerDetail> {
+  const catalog = await fetchEspnPlayerCatalog(week);
+  const player = catalog.players.find((item) => item.playerId === playerId) ?? null;
+  if (!player) return { player: null, weeks: [], error: catalog.error ?? "Player not found." };
+  try {
+    const filter = {
+      players: {
+        filterIds: { value: [playerId] },
+        filterStatsForTopScoringPeriodIds: {
+          value: Math.max(week, 1),
+          additionalValue: Array.from({ length: Math.max(week, 1) }, (_, index) => `11${ESPN_SEASON}${index + 1}`),
+        },
+      },
+    };
+    const [res, schedule] = await Promise.all([
+      fetch(`${BASE}/${ESPN_SEASON}/segments/0/leagues/${ESPN_LEAGUE_ID}?view=kona_playercard`, {
+        headers: { "User-Agent": "Mozilla/5.0", accept: "application/json", "x-fantasy-filter": JSON.stringify(filter) },
+      }),
+      Promise.all(Array.from({ length: Math.max(week, 1) }, (_, index) => fetchProSchedule(index + 1))),
+    ]);
+    if (!res.ok) return { player, weeks: [], error: null };
+    const data = (await res.json()) as Record<string, any>;
+    const rawPlayer = (data["players"]?.[0]?.player ?? {}) as any;
+    const proTeamId = num(rawPlayer.proTeamId);
+    const weeks = ((rawPlayer.stats ?? []) as any[])
+      .filter((stat) => num(stat.statSourceId) === 0 && num(stat.statSplitTypeId) === 1 && num(stat.scoringPeriodId) > 0)
+      .map((stat) => {
+        const s = stat.stats ?? {};
+        const scoringWeek = num(stat.scoringPeriodId);
+        return {
+          week: scoringWeek,
+          opponent: schedule[scoringWeek - 1]?.[proTeamId] ?? "",
+          points: Math.round(num(stat.appliedTotal) * 10) / 10,
+          passingYards: num(s["3"]), passingTouchdowns: num(s["4"]), interceptions: num(s["20"]),
+          rushingYards: num(s["24"]), rushingTouchdowns: num(s["25"]), receptions: num(s["53"]),
+          receivingYards: num(s["42"]), receivingTouchdowns: num(s["43"]),
+        };
+      })
+      .sort((a, b) => b.week - a.week);
+    return { player, weeks, error: null };
+  } catch {
+    return { player, weeks: [], error: null };
   }
 }
 
