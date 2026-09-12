@@ -205,6 +205,9 @@ function CommishConsole() {
         <TabsContent value="rules">
           <RulesPanel />
         </TabsContent>
+        <TabsContent value="awards">
+          <AwardsPanel />
+        </TabsContent>
         <TabsContent value="checkins">
           <CheckInsPanel />
         </TabsContent>
