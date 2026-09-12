@@ -1,13 +1,14 @@
 import { useEffect, useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { LogOut, ShieldCheck } from "lucide-react";
+import { Camera, LogOut, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
 
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/lib/auth";
 import { setMyTeamId } from "@/lib/my-team";
 import { espnLeagueQuery } from "@/lib/espn-queries";
+import { teamBrandingQuery } from "@/lib/team-branding";
 import { PageHeader } from "@/components/league/page-header";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -29,17 +30,26 @@ function ProfilePage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { data: espn } = useQuery(espnLeagueQuery);
+  const { data: branding = [] } = useQuery(teamBrandingQuery);
 
   const [displayName, setDisplayName] = useState("");
   const [teamId, setTeamId] = useState<number | null>(null);
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [busy, setBusy] = useState(false);
+  const [teamName, setTeamName] = useState("");
+  const selectedBrand = branding.find((item) => item.espn_team_id === teamId);
+  const canBrand = Boolean(user && selectedBrand && (selectedBrand.owner_user_id === user.id || isCommish));
 
   useEffect(() => {
     setDisplayName(profile?.display_name ?? "");
     setTeamId(profile?.espn_team_id ?? null);
   }, [profile]);
+
+  useEffect(() => {
+    const espnTeam = espn?.teams.find((team) => team.id === teamId);
+    setTeamName(selectedBrand?.display_name ?? espnTeam?.name ?? "");
+  }, [teamId, selectedBrand?.display_name, espn?.teams]);
 
   const saveProfile = async () => {
     if (!user) return;
@@ -53,9 +63,47 @@ function ProfilePage() {
       toast.error("Couldn't save that.");
       return;
     }
+    if (teamId && !selectedBrand) {
+      const claim = await supabase.from("team_branding").insert({
+        espn_team_id: teamId,
+        owner_user_id: user.id,
+        display_name: teamName.trim() || null,
+      });
+      if (claim.error && claim.error.code !== "23505") toast.info("That team already has an owner.");
+    } else if (teamId && canBrand) {
+      await supabase.from("team_branding").update({ display_name: teamName.trim() || null }).eq("espn_team_id", teamId);
+    }
     setMyTeamId(teamId);
+    await queryClient.invalidateQueries({ queryKey: ["team-branding"] });
     await refresh();
     toast.success("Saved");
+  };
+
+  const uploadTeamImage = async (file: File | undefined) => {
+    if (!user || !teamId || !file || (!canBrand && selectedBrand)) return;
+    if (!file.type.startsWith("image/") || file.size > 5 * 1024 * 1024) {
+      toast.error("Choose an image smaller than 5 MB.");
+      return;
+    }
+    setBusy(true);
+    const ext = file.name.split(".").pop()?.toLowerCase() || "jpg";
+    const path = `${user.id}/${teamId}-${Date.now()}.${ext}`;
+    const uploaded = await supabase.storage.from("team-images").upload(path, file, { contentType: file.type });
+    if (uploaded.error) {
+      setBusy(false);
+      toast.error("Couldn't upload that team image.");
+      return;
+    }
+    const saved = selectedBrand
+      ? await supabase.from("team_branding").update({ image_path: path }).eq("espn_team_id", teamId)
+      : await supabase.from("team_branding").insert({ espn_team_id: teamId, owner_user_id: user.id, display_name: teamName.trim() || null, image_path: path });
+    setBusy(false);
+    if (saved.error) {
+      toast.error(saved.error.code === "23505" ? "That team already has an owner." : "Couldn't save that image.");
+      return;
+    }
+    await queryClient.invalidateQueries({ queryKey: ["team-branding"] });
+    toast.success("Team image updated");
   };
 
   const changePassword = async () => {
@@ -101,6 +149,20 @@ function ProfilePage() {
           </span>
           <Input value={displayName} onChange={(e) => setDisplayName(e.target.value)} />
         </label>
+        {teamId && (!selectedBrand || canBrand) && (
+          <div className="space-y-3 rounded-lg border border-border bg-surface p-3">
+            <div>
+              <p className="text-xs font-semibold uppercase text-muted-foreground">BB Fantasy team identity</p>
+              <p className="mt-1 text-[11px] text-muted-foreground">The first member to save this team becomes its owner.</p>
+            </div>
+            <Input value={teamName} onChange={(event) => setTeamName(event.target.value)} placeholder="Team display name" />
+            <label className="flex h-11 cursor-pointer items-center justify-center gap-2 rounded-lg border border-border bg-surface-2 text-sm font-semibold">
+              <Camera className="h-4 w-4 text-primary" /> Update team image
+              <input type="file" accept="image/*" className="sr-only" onChange={(event) => void uploadTeamImage(event.target.files?.[0])} />
+            </label>
+          </div>
+        )}
+        {teamId && selectedBrand && !canBrand && <p className="text-xs text-muted-foreground">This team’s BB Fantasy identity is managed by its owner.</p>}
         <label className="block space-y-1.5">
           <span className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">
             Your team
