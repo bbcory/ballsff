@@ -142,19 +142,44 @@ function TeamPage() {
                   <span className="num w-12 shrink-0 rounded-md border border-border bg-surface-2 py-1 text-center text-[11px] font-semibold uppercase text-primary">
                     {player.lineup_slot || player.position || "—"}
                   </span>
-                  <PlayerAvatar
-                    playerId={player.espn_player_id}
-                    name={player.name}
-                    position={player.position}
-                    proTeam={player.nfl_team}
-                  />
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate font-medium">{player.name}</p>
-                    <p className="flex items-center gap-1.5 truncate text-xs text-muted-foreground">
-                      <NflTeamLogo abbrev={player.nfl_team} size={14} />
-                      {[player.nfl_team, player.position, player.notes].filter(Boolean).join(" · ")}
-                    </p>
-                  </div>
+                  {player.espn_player_id ? (
+                    <Link
+                      to="/players/$playerId"
+                      params={{ playerId: String(player.espn_player_id) }}
+                      className="flex min-w-0 flex-1 items-center gap-3"
+                      aria-label={`View ${player.name}`}
+                    >
+                      <PlayerAvatar
+                        playerId={player.espn_player_id}
+                        name={player.name}
+                        position={player.position}
+                        proTeam={player.nfl_team}
+                      />
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate font-medium">{player.name}</p>
+                        <p className="flex items-center gap-1.5 truncate text-xs text-muted-foreground">
+                          <NflTeamLogo abbrev={player.nfl_team} size={14} />
+                          {[player.nfl_team, player.position, player.notes].filter(Boolean).join(" · ")}
+                        </p>
+                      </div>
+                    </Link>
+                  ) : (
+                    <>
+                      <PlayerAvatar
+                        playerId={player.espn_player_id}
+                        name={player.name}
+                        position={player.position}
+                        proTeam={player.nfl_team}
+                      />
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate font-medium">{player.name}</p>
+                        <p className="flex items-center gap-1.5 truncate text-xs text-muted-foreground">
+                          <NflTeamLogo abbrev={player.nfl_team} size={14} />
+                          {[player.nfl_team, player.position, player.notes].filter(Boolean).join(" · ")}
+                        </p>
+                      </div>
+                    </>
+                  )}
                   {isCommish && (
                     <div className="flex shrink-0 gap-1">
                       <button

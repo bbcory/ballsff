@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { RefreshCw } from "lucide-react";
@@ -182,11 +182,24 @@ function EspnPage() {
             <ul className="grid gap-1.5 sm:grid-cols-2">
               {teamById.get(openTeam)?.roster.map((p, i) => (
                 <li key={`${p.name}-${i}`} className="flex items-center justify-between gap-3 rounded-lg bg-surface-2 px-3 py-2 text-sm">
-                  <span className="flex min-w-0 items-center gap-2 truncate">
-                    <PlayerAvatar playerId={p.playerId} name={p.name} position={p.position} proTeam={p.proTeam} size={28} />
-                    <span className="truncate">{p.name}</span>
-                    {p.injury && <span className="ml-2 text-xs text-destructive">{p.injury}</span>}
-                  </span>
+                  {p.playerId ? (
+                    <Link
+                      to="/players/$playerId"
+                      params={{ playerId: String(p.playerId) }}
+                      className="flex min-w-0 items-center gap-2 truncate"
+                      aria-label={`View ${p.name}`}
+                    >
+                      <PlayerAvatar playerId={p.playerId} name={p.name} position={p.position} proTeam={p.proTeam} size={28} />
+                      <span className="truncate">{p.name}</span>
+                      {p.injury && <span className="ml-2 text-xs text-destructive">{p.injury}</span>}
+                    </Link>
+                  ) : (
+                    <span className="flex min-w-0 items-center gap-2 truncate">
+                      <PlayerAvatar playerId={p.playerId} name={p.name} position={p.position} proTeam={p.proTeam} size={28} />
+                      <span className="truncate">{p.name}</span>
+                      {p.injury && <span className="ml-2 text-xs text-destructive">{p.injury}</span>}
+                    </span>
+                  )}
                   <span className="num shrink-0 text-xs uppercase tracking-widest text-muted-foreground">
                     {p.slot || p.position}
                   </span>
