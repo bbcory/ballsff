@@ -6,6 +6,7 @@ import { espnBoxscoreQuery, espnLeagueQuery } from "@/lib/espn-queries";
 import type { EspnBoxPlayer, EspnBoxTeam } from "@/lib/espn.server";
 import { PlayerAvatar } from "@/components/league/player-avatar";
 import { ProjTrend } from "@/components/league/proj-trend";
+import { TeamBadges } from "@/components/league/team-badges";
 
 export const Route = createFileRoute("/_league/matchups_/$week/$home")({
   loader: async ({ context, params }) => {
