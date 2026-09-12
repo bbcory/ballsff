@@ -18,6 +18,7 @@ import { PlayerAvatar } from "@/components/league/player-avatar";
 import { ProjTrend } from "@/components/league/proj-trend";
 import { TeamBadges } from "@/components/league/team-badges";
 import { WeeklyAwardsCard } from "@/components/league/weekly-awards-card";
+import { WeeklyRecapHero } from "@/components/league/weekly-recap-hero";
 
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -60,6 +61,8 @@ function Dashboard() {
 
   return (
     <>
+      <WeeklyRecapHero />
+
       <section className="panel relative mb-6 overflow-hidden px-6 py-10 text-center sm:py-14">
         <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_50%_0%,hsl(var(--primary)/0.22),transparent_65%)]" />
         <div className="relative">
