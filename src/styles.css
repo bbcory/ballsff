@@ -177,3 +177,38 @@
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
 }
+
+/* --- Native WebView shell (Median) --- */
+html {
+  -webkit-text-size-adjust: 100%;
+  overscroll-behavior-y: none;
+}
+
+body {
+  overscroll-behavior-y: none;
+  overflow-x: hidden;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.legal-copy h2 {
+  margin-top: 1.5rem;
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: var(--foreground);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.legal-copy ul {
+  list-style: disc;
+  padding-left: 1.1rem;
+}
+
+.legal-copy li {
+  margin-top: 0.35rem;
+}
+
+.legal-copy a {
+  color: var(--primary);
+  text-decoration: underline;
+}
