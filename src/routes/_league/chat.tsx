@@ -36,6 +36,7 @@ const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
 
 function ChatPage() {
   const { user, profile, isCommish } = useAuth();
+  const { isOnline } = useLeaguePresence();
   const myTeam = useMyLeagueTeam();
   const [messages, setMessages] = useState<Message[]>([]);
   const [imageUrls, setImageUrls] = useState<Record<string, string>>({});
