@@ -163,7 +163,7 @@ function TrophyRoom() {
                           {meta.label}
                         </p>
                         <p className="truncate text-sm font-semibold">
-                          {team?.name ?? row.team_name || "—"}
+                          {team?.name ?? (row.team_name || "—")}
                         </p>
                         {row.detail && (
                           <p className="num truncate text-xs text-muted-foreground">{row.detail}</p>

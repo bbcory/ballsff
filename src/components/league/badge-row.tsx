@@ -40,7 +40,7 @@ export function badgeIcon(key: string): LucideIcon {
 }
 
 export function badgeTone(color: string) {
-  return COLORS[color] ?? COLORS.amber;
+  return COLORS[color] ?? COLORS['amber'];
 }
 
 export function BadgeChip({
