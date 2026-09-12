@@ -34,6 +34,7 @@ import { useAuth } from "@/lib/auth";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { OnlinePill } from "@/components/league/online-pill";
 import { formatUnread, useUnreadChat } from "@/lib/chat-unread";
+import { PlayerSheetProvider } from "@/lib/player-sheet";
 
 export const Route = createFileRoute("/_league")({
   loader: ({ context }) => context.queryClient.ensureQueryData(leagueQuery),
@@ -116,6 +117,7 @@ function LeagueLayout() {
   if (!ready || !user) return <Splash />;
 
   return (
+    <PlayerSheetProvider>
     <div className="min-h-screen bg-background">
       <header className="sticky top-0 z-40 border-b border-border bg-background pt-[env(safe-area-inset-top)]">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-2.5">
@@ -220,5 +222,6 @@ function LeagueLayout() {
         </ul>
       </nav>
     </div>
+    </PlayerSheetProvider>
   );
 }

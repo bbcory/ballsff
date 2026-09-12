@@ -4,6 +4,7 @@ import { useState } from "react";
 import { ArrowLeft, Pencil, Plus, Trash2 } from "lucide-react";
 
 import { useCommish } from "@/lib/commish";
+import { useOpenPlayer } from "@/lib/player-sheet";
 import { useLeague, useLeagueActions } from "@/lib/league-hooks";
 import { deletePlayer, savePlayer, saveTeam } from "@/lib/league.functions";
 import { PageHeader } from "@/components/league/page-header";
@@ -41,6 +42,7 @@ function TeamPage() {
   const save = useServerFn(savePlayer);
   const remove = useServerFn(deletePlayer);
   const updateTeam = useServerFn(saveTeam);
+  const openPlayer = useOpenPlayer();
 
   const [editingId, setEditingId] = useState<string | null>(null);
   const [form, setForm] = useState(emptyPlayer);
@@ -143,10 +145,10 @@ function TeamPage() {
                     {player.lineup_slot || player.position || "—"}
                   </span>
                   {player.espn_player_id ? (
-                    <Link
-                      to="/players/$playerId"
-                      params={{ playerId: String(player.espn_player_id) }}
-                      className="flex min-w-0 flex-1 items-center gap-3"
+                    <button
+                      type="button"
+                      onClick={() => openPlayer(player.espn_player_id!)}
+                      className="flex min-w-0 flex-1 items-center gap-3 text-left"
                       aria-label={`View ${player.name}`}
                     >
                       <PlayerAvatar
@@ -162,7 +164,7 @@ function TeamPage() {
                           {[player.nfl_team, player.position, player.notes].filter(Boolean).join(" · ")}
                         </p>
                       </div>
-                    </Link>
+                    </button>
                   ) : (
                     <>
                       <PlayerAvatar
