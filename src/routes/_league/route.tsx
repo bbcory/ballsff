@@ -103,6 +103,7 @@ function LeagueLayout() {
   const navigate = useNavigate();
   const [sheetOpen, setSheetOpen] = useState(false);
   const pathname = useRouterState({ select: (s) => s.location.pathname });
+  const unread = useUnreadChat(Boolean(user), pathname.startsWith("/chat"));
 
   useEffect(() => {
     if (ready && !user) void navigate({ to: "/login", replace: true });
