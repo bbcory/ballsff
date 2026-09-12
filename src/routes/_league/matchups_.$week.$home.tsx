@@ -3,6 +3,7 @@ import { useSuspenseQuery } from "@tanstack/react-query";
 import { ArrowLeft } from "lucide-react";
 
 import { espnBoxscoreQuery, espnLeagueQuery } from "@/lib/espn-queries";
+import { useOpenPlayer } from "@/lib/player-sheet";
 import type { EspnBoxPlayer, EspnBoxTeam } from "@/lib/espn.server";
 import { PlayerAvatar } from "@/components/league/player-avatar";
 import { ProjTrend } from "@/components/league/proj-trend";
@@ -194,6 +195,7 @@ function Lineup({
 }
 
 function Row({ p, dim }: { p: EspnBoxPlayer; dim?: boolean }) {
+  const openPlayer = useOpenPlayer();
   const isBench = !STARTER_ORDER.includes(p.slot);
   return (
     <div

@@ -5,6 +5,7 @@ import { useState } from "react";
 import { Activity, ArrowRight, Flame, Megaphone, Newspaper, Plus, Star, Trash2, Trophy } from "lucide-react";
 
 import { useCommish } from "@/lib/commish";
+import { useOpenPlayer } from "@/lib/player-sheet";
 import { espnBoxscoreQuery, espnLeagueQuery } from "@/lib/espn-queries";
 import type { EspnBoxPlayer, EspnBoxTeam } from "@/lib/espn.server";
 import { useLeague, useLeagueActions, useMyLeagueTeam } from "@/lib/league-hooks";
@@ -533,6 +534,7 @@ function MatchupSide({
 }
 
 function MatchupRow({ p, dim }: { p: EspnBoxPlayer; dim?: boolean }) {
+  const openPlayer = useOpenPlayer();
   const isBench = !STARTER_ORDER.includes(p.slot);
   return (
     <div

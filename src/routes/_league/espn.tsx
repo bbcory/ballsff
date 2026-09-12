@@ -1,9 +1,10 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { RefreshCw } from "lucide-react";
 
 import { espnLeagueQuery } from "@/lib/espn-queries";
+import { useOpenPlayer } from "@/lib/player-sheet";
 import { teamBrandingQuery, teamIdentity } from "@/lib/team-branding";
 import { useMyTeam } from "@/lib/my-team";
 import { MINE_ROW, YouTag } from "@/components/league/you-tag";
