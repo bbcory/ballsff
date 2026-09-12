@@ -34,6 +34,7 @@ import { useAuth } from "@/lib/auth";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { OnlinePill } from "@/components/league/online-pill";
 import { formatUnread, useUnreadChat } from "@/lib/chat-unread";
+import { PlayerSheetProvider } from "@/lib/player-sheet";
 
 export const Route = createFileRoute("/_league")({
   loader: ({ context }) => context.queryClient.ensureQueryData(leagueQuery),
@@ -143,7 +144,6 @@ function LeagueLayout() {
       <main className="mx-auto max-w-6xl px-4 pt-4 pb-[calc(5.5rem+env(safe-area-inset-bottom))]">
         <Outlet />
       </main>
-    </PlayerSheetProvider>
 
       <Sheet open={sheetOpen} onOpenChange={setSheetOpen}>
         <SheetContent
