@@ -57,6 +57,12 @@ function MatchupsPage() {
 
       {data.error && <p className="panel mb-5 px-4 py-3 text-sm text-destructive">{data.error}</p>}
 
+      <SosPanel
+        matchups={data.matchups}
+        espnTeams={data.teams.map((t) => ({ id: t.id, name: t.name }))}
+        currentWeek={data.currentWeek}
+      />
+
       <div className="mb-5 flex gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {weeks.map((w) => (
           <button
