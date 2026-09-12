@@ -33,6 +33,7 @@ import { leagueQuery } from "@/lib/league-queries";
 import { useAuth } from "@/lib/auth";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { OnlinePill } from "@/components/league/online-pill";
+import { formatUnread, useUnreadChat } from "@/lib/chat-unread";
 
 export const Route = createFileRoute("/_league")({
   loader: ({ context }) => context.queryClient.ensureQueryData(leagueQuery),
