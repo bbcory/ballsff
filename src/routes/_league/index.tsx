@@ -16,6 +16,8 @@ import { MINE_ROW, YouTag } from "@/components/league/you-tag";
 import { Movement } from "@/components/league/movement";
 import { PlayerAvatar } from "@/components/league/player-avatar";
 import { ProjTrend } from "@/components/league/proj-trend";
+import { TeamBadges } from "@/components/league/team-badges";
+import { WeeklyAwardsCard } from "@/components/league/weekly-awards-card";
 
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
