@@ -6,6 +6,7 @@ import { RefreshCw } from "lucide-react";
 import { espnLeagueQuery } from "@/lib/espn-queries";
 import { useMyTeam } from "@/lib/my-team";
 import { PageHeader } from "@/components/league/page-header";
+import { SosPanel } from "@/components/league/sos-panel";
 import { YouTag } from "@/components/league/you-tag";
 import { Button } from "@/components/ui/button";
 
