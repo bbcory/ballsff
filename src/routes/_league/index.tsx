@@ -406,7 +406,7 @@ function MyMatchupPanel() {
       <section className="panel mb-6 p-5">
         <h2 className="text-lg font-bold uppercase tracking-tight">Your Matchup</h2>
         <p className="mt-1 text-sm text-muted-foreground">
-          Pick your team above or in the check-in prompt to see your weekly matchup here.
+          Pick your team on the Profile tab to see your weekly matchup here.
         </p>
       </section>
     );
