@@ -523,6 +523,97 @@ export type Database = {
         }
         Relationships: []
       }
+      lineup_slots: {
+        Row: {
+          id: string
+          league_id: string
+          lineup_id: string
+          player_id: string | null
+          slot_index: number
+          slot_type: string
+        }
+        Insert: {
+          id?: string
+          league_id: string
+          lineup_id: string
+          player_id?: string | null
+          slot_index: number
+          slot_type: string
+        }
+        Update: {
+          id?: string
+          league_id?: string
+          lineup_id?: string
+          player_id?: string | null
+          slot_index?: number
+          slot_type?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "lineup_slots_league_id_fkey"
+            columns: ["league_id"]
+            isOneToOne: false
+            referencedRelation: "leagues"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "lineup_slots_lineup_id_fkey"
+            columns: ["lineup_id"]
+            isOneToOne: false
+            referencedRelation: "lineups"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "lineup_slots_player_id_fkey"
+            columns: ["player_id"]
+            isOneToOne: false
+            referencedRelation: "nfl_players"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      lineups: {
+        Row: {
+          id: string
+          league_id: string
+          status: string
+          team_id: string
+          updated_at: string
+          week: number
+        }
+        Insert: {
+          id?: string
+          league_id: string
+          status?: string
+          team_id: string
+          updated_at?: string
+          week: number
+        }
+        Update: {
+          id?: string
+          league_id?: string
+          status?: string
+          team_id?: string
+          updated_at?: string
+          week?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "lineups_league_id_fkey"
+            columns: ["league_id"]
+            isOneToOne: false
+            referencedRelation: "leagues"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "lineups_team_id_fkey"
+            columns: ["team_id"]
+            isOneToOne: false
+            referencedRelation: "teams_v2"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       mock_drafts: {
         Row: {
           created_at: string
@@ -1290,6 +1381,55 @@ export type Database = {
         }
         Relationships: []
       }
+      schedule_matchups: {
+        Row: {
+          away_team_id: string
+          home_team_id: string
+          id: string
+          is_playoff: boolean
+          league_id: string
+          week: number
+        }
+        Insert: {
+          away_team_id: string
+          home_team_id: string
+          id?: string
+          is_playoff?: boolean
+          league_id: string
+          week: number
+        }
+        Update: {
+          away_team_id?: string
+          home_team_id?: string
+          id?: string
+          is_playoff?: boolean
+          league_id?: string
+          week?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "schedule_matchups_away_team_id_fkey"
+            columns: ["away_team_id"]
+            isOneToOne: false
+            referencedRelation: "teams_v2"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "schedule_matchups_home_team_id_fkey"
+            columns: ["home_team_id"]
+            isOneToOne: false
+            referencedRelation: "teams_v2"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "schedule_matchups_league_id_fkey"
+            columns: ["league_id"]
+            isOneToOne: false
+            referencedRelation: "leagues"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       team_badges: {
         Row: {
           badge_slug: string
@@ -1361,6 +1501,60 @@ export type Database = {
           updated_at?: string
         }
         Relationships: []
+      }
+      team_week_scores: {
+        Row: {
+          actual: number
+          finalized_at: string | null
+          finalized_by: string | null
+          id: string
+          is_final: boolean
+          league_id: string
+          projected: number
+          team_id: string
+          updated_at: string
+          week: number
+        }
+        Insert: {
+          actual?: number
+          finalized_at?: string | null
+          finalized_by?: string | null
+          id?: string
+          is_final?: boolean
+          league_id: string
+          projected?: number
+          team_id: string
+          updated_at?: string
+          week: number
+        }
+        Update: {
+          actual?: number
+          finalized_at?: string | null
+          finalized_by?: string | null
+          id?: string
+          is_final?: boolean
+          league_id?: string
+          projected?: number
+          team_id?: string
+          updated_at?: string
+          week?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "team_week_scores_league_id_fkey"
+            columns: ["league_id"]
+            isOneToOne: false
+            referencedRelation: "leagues"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "team_week_scores_team_id_fkey"
+            columns: ["team_id"]
+            isOneToOne: false
+            referencedRelation: "teams_v2"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       teams: {
         Row: {
