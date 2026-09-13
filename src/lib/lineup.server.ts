@@ -144,7 +144,7 @@ async function rosterWithPoints(leagueId: string, teamIds: string[], season: num
 
 
   const ids = (spots ?? []).map((s) => s.player_id);
-  const [{ data: stats }, { data: projs }, { data: priorStats }, { data: seasonGames }, { data: allPlayers }] = await Promise.all([
+  const [{ data: stats }, { data: projs }, { data: priorStats }, { data: allPlayers }] = await Promise.all([
     ids.length
       ? db.from("player_stats").select("player_id, stats_json").eq("season", season).eq("week", week).in("player_id", ids)
       : { data: [] },
@@ -159,11 +159,9 @@ async function rosterWithPoints(leagueId: string, teamIds: string[], season: num
     ids.length && week > 1
       ? db.from("player_stats").select("player_id, week, stats_json").eq("season", season).lt("week", week).in("player_id", ids)
       : { data: [] },
-    week > 1
-      ? db.from("nfl_games").select("week, home_team, away_team").eq("season", season).lt("week", week)
-      : { data: [] },
     db.from("nfl_players").select("id, position, nfl_team").in("id", ids),
   ]);
+
   const statLine = new Map((stats ?? []).map((r) => [r.player_id, (r.stats_json ?? {}) as StatLine]));
   const projLine = new Map((projs ?? []).map((r) => [r.player_id, { stats: (r.stats_json ?? {}) as StatLine, updatedAt: r.updated_at }]));
   const playerMeta = new Map((allPlayers ?? []).map((p) => [p.id, p]));
