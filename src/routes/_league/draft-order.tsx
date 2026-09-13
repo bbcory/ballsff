@@ -43,8 +43,8 @@ function DraftOrderPage() {
     return [...teams].sort((a, b) => (a.draft_slot ?? 99) - (b.draft_slot ?? 99));
   }, [bundle.data]);
 
-  const totalRounds = settings.data?.draft?.rounds ?? 16;
-  const isSnake = (settings.data?.draft?.type ?? "snake") === "snake";
+  const totalRounds = settings.data?.settings.draft?.rounds ?? 16;
+  const isSnake = (settings.data?.settings.draft?.type ?? "snake") === "snake";
 
   const rounds = Array.from({ length: totalRounds }, (_, i) => i + 1).filter(
     (r) => roundFilter === "all" || Number(roundFilter) === r,
