@@ -1,5 +1,5 @@
 import { queryOptions } from "@tanstack/react-query";
-import { draftState, leagueBundle, listMyLeagues, playerPool, teamRoster } from "./engine.functions";
+import { draftState, leagueBundle, leagueSchedule, leagueStandings, leagueWeekInfo, listMyLeagues, playerPool, teamRoster, teamWeek, weekScoreboard } from "./engine.functions";
 
 export const myLeaguesQuery = queryOptions({
   queryKey: ["engine", "leagues"],
@@ -38,4 +38,44 @@ export const leagueRostersQuery = (leagueId: string | null) =>
     queryFn: () => teamRoster({ data: { leagueId: leagueId! } }),
     enabled: Boolean(leagueId),
     staleTime: 30_000,
+  });
+
+export const weekInfoQuery = (leagueId: string | null) =>
+  queryOptions({
+    queryKey: ["engine", "week", leagueId],
+    queryFn: () => leagueWeekInfo({ data: { leagueId: leagueId! } }),
+    enabled: Boolean(leagueId),
+    staleTime: 5 * 60_000,
+  });
+
+export const teamWeekQuery = (leagueId: string | null, teamId: string | null, week: number | null) =>
+  queryOptions({
+    queryKey: ["engine", "teamweek", leagueId, teamId, week],
+    queryFn: () => teamWeek({ data: { leagueId: leagueId!, teamId: teamId!, week: week! } }),
+    enabled: Boolean(leagueId && teamId && week),
+    staleTime: 30_000,
+  });
+
+export const scoreboardQuery = (leagueId: string | null, week: number | null) =>
+  queryOptions({
+    queryKey: ["engine", "scoreboard", leagueId, week],
+    queryFn: () => weekScoreboard({ data: { leagueId: leagueId!, week: week! } }),
+    enabled: Boolean(leagueId && week),
+    staleTime: 60_000,
+  });
+
+export const standingsQuery = (leagueId: string | null) =>
+  queryOptions({
+    queryKey: ["engine", "standings", leagueId],
+    queryFn: () => leagueStandings({ data: { leagueId: leagueId! } }),
+    enabled: Boolean(leagueId),
+    staleTime: 60_000,
+  });
+
+export const scheduleQuery = (leagueId: string | null) =>
+  queryOptions({
+    queryKey: ["engine", "schedule", leagueId],
+    queryFn: () => leagueSchedule({ data: { leagueId: leagueId! } }),
+    enabled: Boolean(leagueId),
+    staleTime: 5 * 60_000,
   });

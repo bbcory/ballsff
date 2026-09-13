@@ -1,0 +1,419 @@
+/**
+ * Lineups, schedule and weekly scoring.
+ * Our database owns all of this; Sleeper only supplies player stats.
+ */
+import { syncNflState, syncWeekProjections, syncWeekStats } from "./sleeper.server";
+
+async function admin() {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  return supabaseAdmin;
+}
+
+export interface SlotDef {
+  slot: string;
+  count: number;
+}
+
+export const FLEX_POSITIONS = ["RB", "WR", "TE"];
+
+export const DEFAULT_SLOTS: SlotDef[] = [
+  { slot: "QB", count: 1 },
+  { slot: "RB", count: 2 },
+  { slot: "WR", count: 2 },
+  { slot: "TE", count: 1 },
+  { slot: "FLEX", count: 1 },
+  { slot: "DEF", count: 1 },
+  { slot: "K", count: 1 },
+  { slot: "BN", count: 6 },
+  { slot: "IR", count: 1 },
+];
+
+export function slotAccepts(slot: string, position: string) {
+  if (slot === "BN" || slot === "IR") return true;
+  if (slot === "FLEX") return FLEX_POSITIONS.includes(position);
+  return slot === position;
+}
+
+/** Starting slots in display order (everything that is not bench or IR). */
+export function startingSlots(slots: SlotDef[]) {
+  return slots.filter((s) => s.slot !== "BN" && s.slot !== "IR");
+}
+
+async function leagueSlots(leagueId: string): Promise<SlotDef[]> {
+  const db = await admin();
+  const { data } = await db.from("league_settings").select("roster_slots_json, schedule_json").eq("league_id", leagueId).maybeSingle();
+  const raw = data?.roster_slots_json as SlotDef[] | null;
+  return Array.isArray(raw) && raw.length > 0 ? raw : DEFAULT_SLOTS;
+}
+
+export async function leagueWeeks(leagueId: string) {
+  const db = await admin();
+  const { data } = await db.from("league_settings").select("schedule_json").eq("league_id", leagueId).maybeSingle();
+  const sched = (data?.schedule_json ?? {}) as { regular_season_weeks?: number };
+  return Math.min(17, Math.max(4, sched.regular_season_weeks ?? 14));
+}
+
+export async function currentWeek() {
+  const state = await syncNflState().catch(() => null);
+  return { week: Math.max(1, state?.week ?? 1), season: state?.season ?? new Date().getFullYear() };
+}
+
+/** Cache the week's stats/projections at most every 5 minutes. */
+async function ensureWeekData(season: number, week: number) {
+  const db = await admin();
+  const { data } = await db
+    .from("player_stats")
+    .select("updated_at")
+    .eq("season", season)
+    .eq("week", week)
+    .order("updated_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  const fresh = data?.updated_at && Date.now() - new Date(data.updated_at).getTime() < 5 * 60 * 1000;
+  if (fresh) return;
+  await Promise.all([syncWeekStats(season, week).catch(() => null), syncWeekProjections(season, week).catch(() => null)]);
+}
+
+interface PlayerRow {
+  id: string;
+  name: string;
+  position: string;
+  nflTeam: string;
+  injury: string;
+  headshot: string | null;
+  rank: number;
+  points: number;
+  projected: number;
+}
+
+async function rosterWithPoints(leagueId: string, teamIds: string[], season: number, week: number) {
+  const db = await admin();
+  const { data: spots } = await db
+    .from("roster_spots")
+    .select("team_id, player_id, nfl_players(id, full_name, position, nfl_team, injury_status, headshot_url, ppr_rank)")
+    .eq("league_id", leagueId)
+    .in("team_id", teamIds);
+
+  const ids = (spots ?? []).map((s) => s.player_id);
+  const [{ data: stats }, { data: projs }] = await Promise.all([
+    ids.length ? db.from("player_stats").select("player_id, pts_ppr").eq("season", season).eq("week", week).in("player_id", ids) : { data: [] },
+    ids.length
+      ? db.from("player_projections").select("player_id, proj_ppr").eq("season", season).eq("week", week).in("player_id", ids)
+      : { data: [] },
+  ]);
+  const pts = new Map((stats ?? []).map((r) => [r.player_id, Number(r.pts_ppr)]));
+  const proj = new Map((projs ?? []).map((r) => [r.player_id, Number(r.proj_ppr)]));
+
+  const byTeam = new Map<string, PlayerRow[]>();
+  for (const s of spots ?? []) {
+    const p = s.nfl_players;
+    if (!p) continue;
+    const row: PlayerRow = {
+      id: p.id,
+      name: p.full_name,
+      position: p.position,
+      nflTeam: p.nfl_team,
+      injury: p.injury_status ?? "",
+      headshot: p.headshot_url,
+      rank: p.ppr_rank ?? 9999,
+      points: pts.get(p.id) ?? 0,
+      projected: proj.get(p.id) ?? 0,
+    };
+    const list = byTeam.get(s.team_id) ?? [];
+    list.push(row);
+    byTeam.set(s.team_id, list);
+  }
+  return byTeam;
+}
+
+/** Create the week's lineup rows for a team, auto-filling the best legal starters. */
+export async function ensureLineup(leagueId: string, teamId: string, week: number) {
+  const db = await admin();
+  const slots = await leagueSlots(leagueId);
+
+  const { data: existing } = await db
+    .from("lineups")
+    .select("id, status")
+    .eq("league_id", leagueId)
+    .eq("team_id", teamId)
+    .eq("week", week)
+    .maybeSingle();
+  if (existing) return { lineupId: existing.id, status: existing.status, slots };
+
+  const { data: created, error } = await db
+    .from("lineups")
+    .insert({ league_id: leagueId, team_id: teamId, week, status: "open" })
+    .select("id, status")
+    .single();
+  if (error || !created) throw new Error("Could not open that lineup.");
+
+  const { season } = await currentWeek();
+  const roster = (await rosterWithPoints(leagueId, [teamId], season, week)).get(teamId) ?? [];
+  const pool = [...roster].sort((a, b) => a.rank - b.rank);
+  const used = new Set<string>();
+  const rows: { lineup_id: string; league_id: string; slot_type: string; slot_index: number; player_id: string | null }[] = [];
+
+  for (const def of slots) {
+    for (let i = 1; i <= def.count; i++) {
+      let pick: PlayerRow | null = null;
+      if (def.slot !== "IR") {
+        pick = pool.find((p) => !used.has(p.id) && slotAccepts(def.slot, p.position)) ?? null;
+      }
+      if (pick) used.add(pick.id);
+      rows.push({ lineup_id: created.id, league_id: leagueId, slot_type: def.slot, slot_index: i, player_id: pick?.id ?? null });
+    }
+  }
+  await db.from("lineup_slots").insert(rows);
+  return { lineupId: created.id, status: created.status, slots };
+}
+
+/** One team's lineup for a week, with points and the bench pool. */
+export async function getTeamWeek(leagueId: string, teamId: string, week: number) {
+  const db = await admin();
+  const { season } = await currentWeek();
+  await ensureWeekData(season, week);
+  const { lineupId, status, slots } = await ensureLineup(leagueId, teamId, week);
+
+  const [{ data: slotRows }, rosterMap, { data: team }] = await Promise.all([
+    db.from("lineup_slots").select("id, slot_type, slot_index, player_id").eq("lineup_id", lineupId).order("slot_index"),
+    rosterWithPoints(leagueId, [teamId], season, week),
+    db.from("teams_v2").select("id, name, abbr, logo_url, owner_user_id").eq("id", teamId).maybeSingle(),
+  ]);
+
+  const roster = rosterMap.get(teamId) ?? [];
+  const byId = new Map(roster.map((p) => [p.id, p]));
+  const order = new Map(slots.map((s, i) => [s.slot, i]));
+
+  const filled = (slotRows ?? [])
+    .map((r) => ({
+      slotId: r.id,
+      slot: r.slot_type,
+      index: r.slot_index,
+      player: r.player_id ? byId.get(r.player_id) ?? null : null,
+    }))
+    .sort((a, b) => (order.get(a.slot) ?? 99) - (order.get(b.slot) ?? 99) || a.index - b.index);
+
+  const starters = filled.filter((s) => s.slot !== "BN" && s.slot !== "IR");
+  const assigned = new Set(filled.map((s) => s.player?.id).filter(Boolean) as string[]);
+
+  return {
+    week,
+    season,
+    team: team ?? null,
+    lineupId,
+    status,
+    slots: filled,
+    unassigned: roster.filter((p) => !assigned.has(p.id)).sort((a, b) => a.rank - b.rank),
+    projected: round(starters.reduce((t, s) => t + (s.player?.projected ?? 0), 0)),
+    actual: round(starters.reduce((t, s) => t + (s.player?.points ?? 0), 0)),
+    emptyStarters: starters.filter((s) => !s.player).length,
+  };
+}
+
+function round(n: number) {
+  return Math.round(n * 100) / 100;
+}
+
+/** Save a full lineup. Rejects illegal slots and duplicate players in plain English. */
+export async function saveLineup(
+  leagueId: string,
+  teamId: string,
+  week: number,
+  assignments: { slotId: string; playerId: string | null }[],
+) {
+  const db = await admin();
+  const { lineupId } = await ensureLineup(leagueId, teamId, week);
+
+  const { data: lineup } = await db.from("lineups").select("status").eq("id", lineupId).maybeSingle();
+  if (lineup?.status === "locked" || lineup?.status === "final") throw new Error("This week's lineup is locked.");
+
+  const [{ data: slotRows }, { data: spots }] = await Promise.all([
+    db.from("lineup_slots").select("id, slot_type").eq("lineup_id", lineupId),
+    db.from("roster_spots").select("player_id, nfl_players(position)").eq("league_id", leagueId).eq("team_id", teamId),
+  ]);
+  const slotType = new Map((slotRows ?? []).map((r) => [r.id, r.slot_type]));
+  const position = new Map((spots ?? []).map((r) => [r.player_id, r.nfl_players?.position ?? ""]));
+
+  const seen = new Set<string>();
+  for (const a of assignments) {
+    const slot = slotType.get(a.slotId);
+    if (!slot) throw new Error("That roster spot no longer exists.");
+    if (!a.playerId) continue;
+    const pos = position.get(a.playerId);
+    if (!pos) throw new Error("You can only start players on your roster.");
+    if (!slotAccepts(slot, pos)) throw new Error(`A ${pos} cannot start at ${slot}.`);
+    if (seen.has(a.playerId)) throw new Error("A player can only fill one spot.");
+    seen.add(a.playerId);
+  }
+
+  for (const a of assignments) {
+    await db.from("lineup_slots").update({ player_id: a.playerId }).eq("id", a.slotId).eq("lineup_id", lineupId);
+  }
+  await db.from("lineups").update({ updated_at: new Date().toISOString() }).eq("id", lineupId);
+  return { ok: true };
+}
+
+/** Round-robin schedule for the whole regular season. Commissioner action. */
+export async function generateSchedule(leagueId: string) {
+  const db = await admin();
+  const weeks = await leagueWeeks(leagueId);
+  const { data: teams } = await db.from("teams_v2").select("id, draft_slot").eq("league_id", leagueId).order("draft_slot");
+  const list = (teams ?? []).map((t) => t.id);
+  if (list.length < 2) throw new Error("Add teams before making a schedule.");
+  if (list.length % 2 === 1) list.push("BYE");
+
+  await db.from("schedule_matchups").delete().eq("league_id", leagueId);
+
+  const n = list.length;
+  const rotation = [...list];
+  const rows: { league_id: string; week: number; home_team_id: string; away_team_id: string }[] = [];
+
+  for (let week = 1; week <= weeks; week++) {
+    for (let i = 0; i < n / 2; i++) {
+      const a = rotation[i]!;
+      const b = rotation[n - 1 - i]!;
+      if (a === "BYE" || b === "BYE") continue;
+      const homeFirst = (week + i) % 2 === 0;
+      rows.push({
+        league_id: leagueId,
+        week,
+        home_team_id: homeFirst ? a : b,
+        away_team_id: homeFirst ? b : a,
+      });
+    }
+    // rotate all but the first entry
+    const fixed = rotation[0]!;
+    const rest = rotation.slice(1);
+    rest.unshift(rest.pop()!);
+    rotation.splice(0, rotation.length, fixed, ...rest);
+  }
+
+  for (let i = 0; i < rows.length; i += 400) await db.from("schedule_matchups").insert(rows.slice(i, i + 400));
+  return { weeks, games: rows.length };
+}
+
+/** Every matchup for a week with live totals from starters only. */
+export async function getScoreboard(leagueId: string, week: number) {
+  const db = await admin();
+  const { season } = await currentWeek();
+  await ensureWeekData(season, week);
+
+  const [{ data: games }, { data: teams }] = await Promise.all([
+    db.from("schedule_matchups").select("id, week, home_team_id, away_team_id, is_playoff").eq("league_id", leagueId).eq("week", week),
+    db.from("teams_v2").select("id, name, abbr, logo_url, owner_user_id").eq("league_id", leagueId).order("draft_slot"),
+  ]);
+
+  const teamIds = (teams ?? []).map((t) => t.id);
+  if (teamIds.length === 0) return { week, season, games: [], teams: [], weeks: await leagueWeeks(leagueId) };
+
+  const rosterMap = await rosterWithPoints(leagueId, teamIds, season, week);
+  const { data: lineups } = await db.from("lineups").select("id, team_id").eq("league_id", leagueId).eq("week", week);
+  const lineupIds = (lineups ?? []).map((l) => l.id);
+  const { data: slotRows } = lineupIds.length
+    ? await db.from("lineup_slots").select("lineup_id, slot_type, player_id").in("lineup_id", lineupIds)
+    : { data: [] };
+
+  const totals = new Map<string, { projected: number; actual: number; started: boolean }>();
+  for (const t of teams ?? []) {
+    const lineup = (lineups ?? []).find((l) => l.team_id === t.id);
+    const roster = rosterMap.get(t.id) ?? [];
+    const byId = new Map(roster.map((p) => [p.id, p]));
+    let projected = 0;
+    let actual = 0;
+    let started = false;
+    if (lineup) {
+      for (const s of slotRows ?? []) {
+        if (s.lineup_id !== lineup.id || s.slot_type === "BN" || s.slot_type === "IR" || !s.player_id) continue;
+        const p = byId.get(s.player_id);
+        if (!p) continue;
+        started = true;
+        projected += p.projected;
+        actual += p.points;
+      }
+    }
+    totals.set(t.id, { projected: round(projected), actual: round(actual), started });
+  }
+
+  const teamById = new Map((teams ?? []).map((t) => [t.id, t]));
+  return {
+    week,
+    season,
+    weeks: await leagueWeeks(leagueId),
+    teams: teams ?? [],
+    games: (games ?? []).map((g) => ({
+      id: g.id,
+      week: g.week,
+      isPlayoff: g.is_playoff,
+      home: { ...teamById.get(g.home_team_id)!, ...totals.get(g.home_team_id)! },
+      away: { ...teamById.get(g.away_team_id)!, ...totals.get(g.away_team_id)! },
+    })),
+  };
+}
+
+/** Standings from every completed week's scoreboard. */
+export async function getStandings(leagueId: string) {
+  const db = await admin();
+  const { week: nowWeek, season } = await currentWeek();
+  const [{ data: teams }, { data: games }] = await Promise.all([
+    db.from("teams_v2").select("id, name, abbr, logo_url, owner_user_id").eq("league_id", leagueId).order("draft_slot"),
+    db.from("schedule_matchups").select("week, home_team_id, away_team_id").eq("league_id", leagueId).lt("week", nowWeek),
+  ]);
+  const rows = new Map(
+    (teams ?? []).map((t) => [t.id, { ...t, wins: 0, losses: 0, ties: 0, pointsFor: 0, pointsAgainst: 0 }]),
+  );
+
+  const { data: scores } = await db.from("team_week_scores").select("team_id, week, actual").eq("league_id", leagueId);
+  const scoreKey = (teamId: string, week: number) => `${teamId}:${week}`;
+  const scoreMap = new Map((scores ?? []).map((s) => [scoreKey(s.team_id, s.week), Number(s.actual)]));
+
+  for (const g of games ?? []) {
+    const h = rows.get(g.home_team_id);
+    const a = rows.get(g.away_team_id);
+    if (!h || !a) continue;
+    const hs = scoreMap.get(scoreKey(g.home_team_id, g.week)) ?? 0;
+    const as = scoreMap.get(scoreKey(g.away_team_id, g.week)) ?? 0;
+    if (hs === 0 && as === 0) continue;
+    h.pointsFor += hs;
+    h.pointsAgainst += as;
+    a.pointsFor += as;
+    a.pointsAgainst += hs;
+    if (hs > as) {
+      h.wins++;
+      a.losses++;
+    } else if (as > hs) {
+      a.wins++;
+      h.losses++;
+    } else {
+      h.ties++;
+      a.ties++;
+    }
+  }
+
+  return {
+    season,
+    week: nowWeek,
+    standings: [...rows.values()]
+      .map((r) => ({ ...r, pointsFor: round(r.pointsFor), pointsAgainst: round(r.pointsAgainst) }))
+      .sort((x, y) => y.wins - x.wins || y.pointsFor - x.pointsFor),
+  };
+}
+
+/** Store the week's totals so standings keep working after the week rolls over. */
+export async function snapshotWeekScores(leagueId: string, week: number) {
+  const db = await admin();
+  const board = await getScoreboard(leagueId, week);
+  const rows = board.teams.map((t) => {
+    const game = board.games.find((g) => g.home.id === t.id || g.away.id === t.id);
+    const side = game ? (game.home.id === t.id ? game.home : game.away) : null;
+    return {
+      league_id: leagueId,
+      team_id: t.id,
+      week,
+      projected: side?.projected ?? 0,
+      actual: side?.actual ?? 0,
+      updated_at: new Date().toISOString(),
+    };
+  });
+  if (rows.length) await db.from("team_week_scores").upsert(rows, { onConflict: "league_id,team_id,week" });
+  return { saved: rows.length };
+}

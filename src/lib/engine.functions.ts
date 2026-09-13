@@ -230,3 +230,93 @@ export const teamRoster = createServerFn({ method: "POST" })
       })),
     };
   });
+
+/* ---------- Lineups, schedule and scoring (our engine, not ESPN) ---------- */
+
+async function lineups() {
+  return await import("./lineup.server");
+}
+
+async function assertTeamOwner(leagueId: string, teamId: string, userId: string, role: string) {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { data: team } = await supabaseAdmin
+    .from("teams_v2")
+    .select("owner_user_id, league_id")
+    .eq("id", teamId)
+    .maybeSingle();
+  if (!team || team.league_id !== leagueId) throw new Error("That team is not in this league.");
+  const isCommish = role === "commissioner" || role === "co_commissioner";
+  if (team.owner_user_id !== userId && !isCommish) throw new Error("That is not your team.");
+}
+
+export const leagueWeekInfo = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { leagueId: string }) => d)
+  .handler(async ({ data, context }) => {
+    await assertMember(data.leagueId, context.userId);
+    const l = await lineups();
+    const [{ week, season }, weeks] = await Promise.all([l.currentWeek(), l.leagueWeeks(data.leagueId)]);
+    return { week: Math.min(week, weeks), season, weeks };
+  });
+
+export const teamWeek = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { leagueId: string; teamId: string; week: number }) => d)
+  .handler(async ({ data, context }) => {
+    await assertMember(data.leagueId, context.userId);
+    const l = await lineups();
+    return l.getTeamWeek(data.leagueId, data.teamId, data.week);
+  });
+
+export const saveTeamLineup = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { leagueId: string; teamId: string; week: number; assignments: { slotId: string; playerId: string | null }[] }) => d)
+  .handler(async ({ data, context }) => {
+    const role = await assertMember(data.leagueId, context.userId);
+    await assertTeamOwner(data.leagueId, data.teamId, context.userId, role);
+    const l = await lineups();
+    return l.saveLineup(data.leagueId, data.teamId, data.week, data.assignments);
+  });
+
+export const weekScoreboard = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { leagueId: string; week: number }) => d)
+  .handler(async ({ data, context }) => {
+    await assertMember(data.leagueId, context.userId);
+    const l = await lineups();
+    const board = await l.getScoreboard(data.leagueId, data.week);
+    await l.snapshotWeekScores(data.leagueId, data.week).catch(() => null);
+    return board;
+  });
+
+export const leagueStandings = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { leagueId: string }) => d)
+  .handler(async ({ data, context }) => {
+    await assertMember(data.leagueId, context.userId);
+    const l = await lineups();
+    return l.getStandings(data.leagueId);
+  });
+
+export const leagueSchedule = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { leagueId: string }) => d)
+  .handler(async ({ data, context }) => {
+    await assertMember(data.leagueId, context.userId);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const [{ data: games }, { data: teams }] = await Promise.all([
+      supabaseAdmin.from("schedule_matchups").select("id, week, home_team_id, away_team_id, is_playoff").eq("league_id", data.leagueId).order("week"),
+      supabaseAdmin.from("teams_v2").select("id, name, abbr, owner_user_id").eq("league_id", data.leagueId).order("draft_slot"),
+    ]);
+    return { games: games ?? [], teams: teams ?? [] };
+  });
+
+export const buildSchedule = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { leagueId: string }) => d)
+  .handler(async ({ data, context }) => {
+    const role = await assertMember(data.leagueId, context.userId);
+    if (role !== "commissioner" && role !== "co_commissioner") throw new Error("Commissioner only.");
+    const l = await lineups();
+    return l.generateSchedule(data.leagueId);
+  });

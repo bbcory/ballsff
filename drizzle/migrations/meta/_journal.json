@@ -57,6 +57,13 @@
       "when": 1789276423921,
       "tag": "0007_add_admin_app_role",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1789305239562,
+      "tag": "0008_lineups_schedule_scores",
+      "breakpoints": true
     }
   ]
 }
