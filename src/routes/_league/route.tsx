@@ -76,7 +76,12 @@ const SECTIONS: NavSection[] = [
       { to: "/trophy-room", label: "Trophy Room", icon: Medal, hint: "Badges and weekly awards" },
       { to: "/history", label: "History", icon: BookOpen, hint: "Past champions" },
       { to: "/rules", label: "Rules", icon: ScrollText, hint: "The rulebook" },
-      { to: "/commish", label: "Commish", icon: Wallet, hint: "Commissioner tools" },
+    ],
+  },
+  {
+    label: "Commissioner only",
+    items: [
+      { to: "/commish", label: "Commish tools", icon: Wallet, hint: "Rankings, dues, news, recaps" },
     ],
   },
 ];
