@@ -1,0 +1,434 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+
+import { supabase } from "@/integrations/supabase/client";
+
+export const CHAT_PAGE_SIZE = 30;
+export const QUICK_REACTIONS = ["🔥", "😂", "💀", "👍", "😭", "🏈"];
+
+export type ChatAttachment =
+  | { type: "gif"; url: string; preview?: string; width?: number; height?: number }
+  | {
+      type: "player";
+      playerId: string;
+      name: string;
+      position: string;
+      team: string;
+      rank?: number | null;
+      proj?: number | null;
+    };
+
+export type ChatMessage = {
+  id: string;
+  userId: string;
+  displayName: string;
+  teamName: string;
+  body: string;
+  imagePath: string | null;
+  attachment: ChatAttachment | null;
+  replyToId: string | null;
+  mentions: string[];
+  createdAt: string;
+  status?: "pending" | "failed";
+};
+
+export type Reaction = { messageId: string; userId: string; displayName: string; emoji: string };
+
+export type ChatRoom =
+  | { kind: "league"; leagueId: string }
+  | { kind: "dm"; threadId: string };
+
+export function roomKey(room: ChatRoom | null): string {
+  if (!room) return "";
+  return room.kind === "league" ? `league:${room.leagueId}` : `dm:${room.threadId}`;
+}
+
+type Row = Record<string, unknown>;
+
+function asAttachment(value: unknown): ChatAttachment | null {
+  if (!value || typeof value !== "object") return null;
+  const v = value as { type?: string };
+  return v.type === "gif" || v.type === "player" ? (value as ChatAttachment) : null;
+}
+
+function toMessage(row: Row): ChatMessage {
+  return {
+    id: String(row["id"]),
+    userId: String(row["user_id"]),
+    displayName: String(row["display_name"] ?? "Member"),
+    teamName: String(row["team_name"] ?? ""),
+    body: String(row["body"] ?? ""),
+    imagePath: (row["image_path"] as string | null) ?? null,
+    attachment: asAttachment(row["attachment"]),
+    replyToId: (row["reply_to_id"] as string | null) ?? null,
+    mentions: Array.isArray(row["mentions"]) ? (row["mentions"] as string[]) : [],
+    createdAt: String(row["created_at"]),
+  };
+}
+
+function tables(room: ChatRoom) {
+  return room.kind === "league"
+    ? { messages: "chat_messages" as const, reactions: "chat_reactions" as const }
+    : { messages: "dm_messages" as const, reactions: "dm_reactions" as const };
+}
+
+function scopeFilter(room: ChatRoom) {
+  return room.kind === "league"
+    ? { column: "league_id", value: room.leagueId }
+    : { column: "thread_id", value: room.threadId };
+}
+
+export type SendInput = {
+  body: string;
+  imagePath?: string | null;
+  attachment?: ChatAttachment | null;
+  replyToId?: string | null;
+  mentions?: string[];
+};
+
+export type ChatIdentity = {
+  userId: string;
+  displayName: string;
+  teamName: string;
+};
+
+/**
+ * One chat room (the league room or a DM thread): newest 30 messages, older
+ * pages on demand, live inserts/deletes, reactions, and optimistic sending.
+ */
+export function useChatRoom(room: ChatRoom | null, me: ChatIdentity | null) {
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [reactions, setReactions] = useState<Reaction[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [loadingOlder, setLoadingOlder] = useState(false);
+  const [hasMore, setHasMore] = useState(false);
+  const key = roomKey(room);
+  const messagesRef = useRef<ChatMessage[]>([]);
+  messagesRef.current = messages;
+
+  const loadReactions = useCallback(
+    async (ids: string[]) => {
+      if (!room || ids.length === 0) return;
+      const { data } = await supabase
+        .from(tables(room).reactions)
+        .select("message_id, user_id, display_name, emoji")
+        .in("message_id", ids);
+      if (!data) return;
+      setReactions((prev) => {
+        const kept = prev.filter((r) => !ids.includes(r.messageId));
+        return [
+          ...kept,
+          ...data.map((r) => ({
+            messageId: r.message_id,
+            userId: r.user_id,
+            displayName: r.display_name ?? "",
+            emoji: r.emoji,
+          })),
+        ];
+      });
+    },
+    [room],
+  );
+
+  // Initial page + realtime subscription.
+  useEffect(() => {
+    if (!room) {
+      setMessages([]);
+      setLoading(false);
+      return;
+    }
+    let active = true;
+    setLoading(true);
+    const { messages: table } = tables(room);
+    const scope = scopeFilter(room);
+
+    void supabase
+      .from(table)
+      .select("*")
+      .eq(scope.column, scope.value)
+      .order("created_at", { ascending: false })
+      .limit(CHAT_PAGE_SIZE)
+      .then(({ data }) => {
+        if (!active) return;
+        const rows = ((data ?? []) as Row[]).map(toMessage).reverse();
+        setMessages(rows);
+        setHasMore(rows.length === CHAT_PAGE_SIZE);
+        setLoading(false);
+        void loadReactions(rows.map((m) => m.id));
+      });
+
+    const channel = supabase
+      .channel(`chat-${key}`)
+      .on(
+        "postgres_changes",
+        {
+          event: "INSERT",
+          schema: "public",
+          table,
+          filter: `${scope.column}=eq.${scope.value}`,
+        },
+        (payload) => {
+          const msg = toMessage(payload.new as Row);
+          setMessages((prev) =>
+            prev.some((m) => m.id === msg.id)
+              ? prev
+              : [...prev.filter((m) => !(m.status === "pending" && m.userId === msg.userId && m.body === msg.body)), msg],
+          );
+        },
+      )
+      .on(
+        "postgres_changes",
+        {
+          event: "DELETE",
+          schema: "public",
+          table,
+        },
+        (payload) => {
+          const old = payload.old as Row;
+          setMessages((prev) => prev.filter((m) => m.id !== String(old["id"])));
+        },
+      )
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: tables(room).reactions },
+        () => {
+          void loadReactions(messagesRef.current.map((m) => m.id));
+        },
+      )
+      .subscribe();
+
+    return () => {
+      active = false;
+      void supabase.removeChannel(channel);
+    };
+  }, [key, room, loadReactions]);
+
+  const loadOlder = useCallback(async () => {
+    if (!room || loadingOlder || !hasMore) return;
+    const oldest = messagesRef.current[0];
+    if (!oldest) return;
+    setLoadingOlder(true);
+    const scope = scopeFilter(room);
+    const { data } = await supabase
+      .from(tables(room).messages)
+      .select("*")
+      .eq(scope.column, scope.value)
+      .lt("created_at", oldest.createdAt)
+      .order("created_at", { ascending: false })
+      .limit(CHAT_PAGE_SIZE);
+    const rows = ((data ?? []) as Row[]).map(toMessage).reverse();
+    setMessages((prev) => [...rows, ...prev]);
+    setHasMore(rows.length === CHAT_PAGE_SIZE);
+    setLoadingOlder(false);
+    void loadReactions(rows.map((m) => m.id));
+  }, [room, loadingOlder, hasMore, loadReactions]);
+
+  const send = useCallback(
+    async (input: SendInput) => {
+      if (!room || !me) return false;
+      const text = input.body.trim();
+      if (!text && !input.imagePath && !input.attachment) return false;
+      const tempId = `tmp-${crypto.randomUUID()}`;
+      const optimistic: ChatMessage = {
+        id: tempId,
+        userId: me.userId,
+        displayName: me.displayName,
+        teamName: me.teamName,
+        body: text,
+        imagePath: input.imagePath ?? null,
+        attachment: input.attachment ?? null,
+        replyToId: input.replyToId ?? null,
+        mentions: input.mentions ?? [],
+        createdAt: new Date().toISOString(),
+        status: "pending",
+      };
+      setMessages((prev) => [...prev, optimistic]);
+
+      const base = {
+        user_id: me.userId,
+        display_name: me.displayName,
+        body: text,
+        image_path: input.imagePath ?? null,
+        attachment: (input.attachment ?? null) as never,
+        reply_to_id: input.replyToId ?? null,
+      };
+
+      const { data, error } =
+        room.kind === "league"
+          ? await supabase
+              .from("chat_messages")
+              .insert({
+                ...base,
+                team_name: me.teamName,
+                league_id: room.leagueId,
+                mentions: (input.mentions ?? []) as never,
+              })
+              .select("*")
+              .single()
+          : await supabase
+              .from("dm_messages")
+              .insert({ ...base, thread_id: room.threadId })
+              .select("*")
+              .single();
+
+      if (error || !data) {
+        setMessages((prev) =>
+          prev.map((m) => (m.id === tempId ? { ...m, status: "failed" as const } : m)),
+        );
+        return false;
+      }
+
+      if (room.kind === "dm") {
+        void supabase
+          .from("dm_threads")
+          .update({ last_message_at: new Date().toISOString() })
+          .eq("id", room.threadId);
+      }
+
+      const saved = toMessage(data as Row);
+      setMessages((prev) => {
+        const withoutTemp = prev.filter((m) => m.id !== tempId);
+        return withoutTemp.some((m) => m.id === saved.id) ? withoutTemp : [...withoutTemp, saved];
+      });
+      return true;
+    },
+    [room, me],
+  );
+
+  const remove = useCallback(
+    async (id: string) => {
+      if (!room) return;
+      setMessages((prev) => prev.filter((m) => m.id !== id));
+      await supabase.from(tables(room).messages).delete().eq("id", id);
+    },
+    [room],
+  );
+
+  const retry = useCallback(
+    async (id: string) => {
+      const failed = messagesRef.current.find((m) => m.id === id);
+      if (!failed) return;
+      setMessages((prev) => prev.filter((m) => m.id !== id));
+      await send({
+        body: failed.body,
+        imagePath: failed.imagePath,
+        attachment: failed.attachment,
+        replyToId: failed.replyToId,
+        mentions: failed.mentions,
+      });
+    },
+    [send],
+  );
+
+  const toggleReaction = useCallback(
+    async (messageId: string, emoji: string) => {
+      if (!room || !me || messageId.startsWith("tmp-")) return;
+      const mine = reactions.some(
+        (r) => r.messageId === messageId && r.userId === me.userId && r.emoji === emoji,
+      );
+      if (mine) {
+        setReactions((prev) =>
+          prev.filter(
+            (r) => !(r.messageId === messageId && r.userId === me.userId && r.emoji === emoji),
+          ),
+        );
+        await supabase
+          .from(tables(room).reactions)
+          .delete()
+          .eq("message_id", messageId)
+          .eq("user_id", me.userId)
+          .eq("emoji", emoji);
+      } else {
+        setReactions((prev) => [
+          ...prev,
+          { messageId, userId: me.userId, displayName: me.displayName, emoji },
+        ]);
+        await supabase.from(tables(room).reactions).insert({
+          message_id: messageId,
+          user_id: me.userId,
+          display_name: me.displayName,
+          emoji,
+        });
+      }
+    },
+    [room, me, reactions],
+  );
+
+  const reactionsByMessage = useMemo(() => {
+    const map = new Map<string, { emoji: string; count: number; names: string[]; mine: boolean }[]>();
+    for (const r of reactions) {
+      const list = map.get(r.messageId) ?? [];
+      const found = list.find((x) => x.emoji === r.emoji);
+      if (found) {
+        found.count += 1;
+        found.names.push(r.displayName);
+        if (r.userId === me?.userId) found.mine = true;
+      } else {
+        list.push({
+          emoji: r.emoji,
+          count: 1,
+          names: [r.displayName],
+          mine: r.userId === me?.userId,
+        });
+      }
+      map.set(r.messageId, list);
+    }
+    return map;
+  }, [reactions, me?.userId]);
+
+  return {
+    messages,
+    loading,
+    loadingOlder,
+    hasMore,
+    loadOlder,
+    send,
+    remove,
+    retry,
+    toggleReaction,
+    reactionsByMessage,
+  };
+}
+
+/** Batches signed URLs for chat photos so each image is fetched once. */
+export function useChatImages(paths: (string | null)[]) {
+  const [urls, setUrls] = useState<Record<string, string>>({});
+  const wanted = useMemo(
+    () => paths.filter((p): p is string => !!p && !urls[p]),
+    [paths, urls],
+  );
+
+  useEffect(() => {
+    if (wanted.length === 0) return;
+    let active = true;
+    void supabase.storage
+      .from("chat-images")
+      .createSignedUrls(wanted, 60 * 60)
+      .then(({ data }) => {
+        if (!active || !data) return;
+        setUrls((prev) => {
+          const next = { ...prev };
+          for (const d of data) if (d.path && d.signedUrl) next[d.path] = d.signedUrl;
+          return next;
+        });
+      });
+    return () => {
+      active = false;
+    };
+  }, [wanted]);
+
+  return urls;
+}
+
+export function formatDayLabel(iso: string): string {
+  const date = new Date(iso);
+  const today = new Date();
+  const yesterday = new Date(today.getTime() - 86_400_000);
+  const same = (a: Date, b: Date) => a.toDateString() === b.toDateString();
+  if (same(date, today)) return "Today";
+  if (same(date, yesterday)) return "Yesterday";
+  return date.toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" });
+}
+
+export function formatTime(iso: string): string {
+  return new Date(iso).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+}

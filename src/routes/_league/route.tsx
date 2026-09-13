@@ -39,7 +39,7 @@ import { leagueQuery } from "@/lib/league-queries";
 import { useAuth } from "@/lib/auth";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { OnlinePill } from "@/components/league/online-pill";
-import { formatUnread, useUnreadChat } from "@/lib/chat-unread";
+import { ChatTabBadge } from "@/components/chat/chat-tab-badge";
 import { PlayerSheetProvider } from "@/lib/player-sheet";
 import { ActiveLeagueProvider, useActiveLeague } from "@/lib/active-league";
 import { LeagueSwitcher } from "@/components/league/league-switcher";
@@ -141,7 +141,7 @@ function LeagueLayout() {
   const navigate = useNavigate();
   const [sheetOpen, setSheetOpen] = useState(false);
   const pathname = useRouterState({ select: (s) => s.location.pathname });
-  const unread = useUnreadChat(Boolean(user), pathname.startsWith("/chat"));
+  
   const sections: NavSection[] = isSiteAdmin
     ? [...SECTIONS, { label: "Site admin", items: [{ to: "/admin", label: "Admin", icon: ShieldCheck, hint: "All leagues" }] }]
     : SECTIONS;
@@ -242,11 +242,7 @@ function LeagueLayout() {
               >
                 <span className="relative">
                   <tab.icon className="h-5 w-5" />
-                  {tab.to === "/chat" && unread > 0 && (
-                    <span className="absolute -right-2.5 -top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[9px] font-bold leading-none text-primary-foreground">
-                      {formatUnread(unread)}
-                    </span>
-                  )}
+                  {tab.to === "/chat" && <ChatTabBadge />}
                 </span>
                 {tab.label}
               </Link>

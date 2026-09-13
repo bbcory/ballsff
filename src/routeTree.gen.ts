@@ -42,6 +42,7 @@ import { Route as LeagueScoresRouteImport } from './routes/_league/scores'
 import { Route as LeagueTradeCalcRouteImport } from './routes/_league/trade-calc'
 import { Route as LeagueTradesRouteImport } from './routes/_league/trades'
 import { Route as LeagueTrophyRoomRouteImport } from './routes/_league/trophy-room'
+import { Route as LeagueChatThreadIdRouteImport } from './routes/_league/chat_.$threadId'
 import { Route as LeaguePlayersPlayerIdRouteImport } from './routes/_league/players.$playerId'
 import { Route as LeagueRostersIndexRouteImport } from './routes/_league/rosters/index'
 import { Route as LeagueRostersTeamIdRouteImport } from './routes/_league/rosters/$teamId'
@@ -212,6 +213,11 @@ const LeagueTrophyRoomRoute = LeagueTrophyRoomRouteImport.update({
   path: '/trophy-room',
   getParentRoute: () => LeagueRouteRoute,
 } as any)
+const LeagueChatThreadIdRoute = LeagueChatThreadIdRouteImport.update({
+  id: '/chat_/$threadId',
+  path: '/chat/$threadId',
+  getParentRoute: () => LeagueRouteRoute,
+} as any)
 const LeaguePlayersPlayerIdRoute = LeaguePlayersPlayerIdRouteImport.update({
   id: '/$playerId',
   path: '/$playerId',
@@ -271,6 +277,7 @@ export interface FileRoutesByFullPath {
   '/trade-calc': typeof LeagueTradeCalcRoute
   '/trades': typeof LeagueTradesRoute
   '/trophy-room': typeof LeagueTrophyRoomRoute
+  '/chat/$threadId': typeof LeagueChatThreadIdRoute
   '/players/$playerId': typeof LeaguePlayersPlayerIdRoute
   '/rosters/$teamId': typeof LeagueRostersTeamIdRoute
   '/rosters/': typeof LeagueRostersIndexRoute
@@ -310,6 +317,7 @@ export interface FileRoutesByTo {
   '/trades': typeof LeagueTradesRoute
   '/trophy-room': typeof LeagueTrophyRoomRoute
   '/': typeof LeagueIndexRoute
+  '/chat/$threadId': typeof LeagueChatThreadIdRoute
   '/players/$playerId': typeof LeaguePlayersPlayerIdRoute
   '/rosters/$teamId': typeof LeagueRostersTeamIdRoute
   '/rosters': typeof LeagueRostersIndexRoute
@@ -351,6 +359,7 @@ export interface FileRoutesById {
   '/_league/trades': typeof LeagueTradesRoute
   '/_league/trophy-room': typeof LeagueTrophyRoomRoute
   '/_league/': typeof LeagueIndexRoute
+  '/_league/chat_/$threadId': typeof LeagueChatThreadIdRoute
   '/_league/players/$playerId': typeof LeaguePlayersPlayerIdRoute
   '/_league/rosters/$teamId': typeof LeagueRostersTeamIdRoute
   '/_league/rosters/': typeof LeagueRostersIndexRoute
@@ -392,6 +401,7 @@ export interface FileRouteTypes {
     | '/trade-calc'
     | '/trades'
     | '/trophy-room'
+    | '/chat/$threadId'
     | '/players/$playerId'
     | '/rosters/$teamId'
     | '/rosters/'
@@ -431,6 +441,7 @@ export interface FileRouteTypes {
     | '/trades'
     | '/trophy-room'
     | '/'
+    | '/chat/$threadId'
     | '/players/$playerId'
     | '/rosters/$teamId'
     | '/rosters'
@@ -471,6 +482,7 @@ export interface FileRouteTypes {
     | '/_league/trades'
     | '/_league/trophy-room'
     | '/_league/'
+    | '/_league/chat_/$threadId'
     | '/_league/players/$playerId'
     | '/_league/rosters/$teamId'
     | '/_league/rosters/'
@@ -720,6 +732,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LeagueTrophyRoomRouteImport
       parentRoute: typeof LeagueRouteRoute
     }
+    '/_league/chat_/$threadId': {
+      id: '/_league/chat_/$threadId'
+      path: '/chat/$threadId'
+      fullPath: '/chat/$threadId'
+      preLoaderRoute: typeof LeagueChatThreadIdRouteImport
+      parentRoute: typeof LeagueRouteRoute
+    }
     '/_league/players/$playerId': {
       id: '/_league/players/$playerId'
       path: '/$playerId'
@@ -810,6 +829,7 @@ interface LeagueRouteRouteChildren {
   LeagueTradesRoute: typeof LeagueTradesRoute
   LeagueTrophyRoomRoute: typeof LeagueTrophyRoomRoute
   LeagueIndexRoute: typeof LeagueIndexRoute
+  LeagueChatThreadIdRoute: typeof LeagueChatThreadIdRoute
   LeagueRostersTeamIdRoute: typeof LeagueRostersTeamIdRoute
   LeagueRostersIndexRoute: typeof LeagueRostersIndexRoute
   LeagueMatchupsWeekHomeRoute: typeof LeagueMatchupsWeekHomeRoute
@@ -843,6 +863,7 @@ const LeagueRouteRouteChildren: LeagueRouteRouteChildren = {
   LeagueTradesRoute: LeagueTradesRoute,
   LeagueTrophyRoomRoute: LeagueTrophyRoomRoute,
   LeagueIndexRoute: LeagueIndexRoute,
+  LeagueChatThreadIdRoute: LeagueChatThreadIdRoute,
   LeagueRostersTeamIdRoute: LeagueRostersTeamIdRoute,
   LeagueRostersIndexRoute: LeagueRostersIndexRoute,
   LeagueMatchupsWeekHomeRoute: LeagueMatchupsWeekHomeRoute,

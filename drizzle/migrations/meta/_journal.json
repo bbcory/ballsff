@@ -78,6 +78,20 @@
       "when": 1789309343327,
       "tag": "0010_nfl_live_games",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1789310048016,
+      "tag": "0011_chat_rebuild",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1789310125141,
+      "tag": "0012_dm_reactions",
+      "breakpoints": true
     }
   ]
 }
