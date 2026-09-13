@@ -33,6 +33,7 @@ function MatchupDetail() {
   const homeWeek = useQuery(teamWeekQuery(activeLeagueId, home, week));
   const awayWeek = useQuery(teamWeekQuery(activeLeagueId, awayId, week));
 
+  const openPlayer = useOpenPlayer();
   const homeStarters = (homeWeek.data?.slots ?? []).filter((s) => s.slot !== "BN" && s.slot !== "IR");
   const awayStarters = (awayWeek.data?.slots ?? []).filter((s) => s.slot !== "BN" && s.slot !== "IR");
 
