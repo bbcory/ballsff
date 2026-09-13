@@ -168,12 +168,6 @@ async function rosterWithPoints(leagueId: string, teamIds: string[], season: num
   const projLine = new Map((projs ?? []).map((r) => [r.player_id, { stats: (r.stats_json ?? {}) as StatLine, updatedAt: r.updated_at }]));
   const playerMeta = new Map((allPlayers ?? []).map((p) => [p.id, p]));
   const priorByPlayer = new Map<string, number[]>();
-  const allowed = new Map<string, number[]>();
-  const opponentByWeekTeam = new Map<string, string>();
-  for (const game of seasonGames ?? []) {
-    opponentByWeekTeam.set(`${game.week}:${game.home_team}`, game.away_team);
-    opponentByWeekTeam.set(`${game.week}:${game.away_team}`, game.home_team);
-  }
   for (const row of priorStats ?? []) {
     const meta = playerMeta.get(row.player_id);
     if (!meta) continue;
@@ -181,14 +175,8 @@ async function rosterWithPoints(leagueId: string, teamIds: string[], season: num
     const history = priorByPlayer.get(row.player_id) ?? [];
     history.push(value);
     priorByPlayer.set(row.player_id, history);
-    const opponent = opponentByWeekTeam.get(`${row.week}:${meta.nfl_team}`);
-    if (opponent) {
-      const key = `${opponent}:${meta.position}`;
-      const samples = allowed.get(key) ?? [];
-      samples.push(value);
-      allowed.set(key, samples);
-    }
   }
+
 
   const byTeam = new Map<string, PlayerRow[]>();
   for (const s of spots ?? []) {
