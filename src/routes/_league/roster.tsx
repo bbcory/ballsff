@@ -1,15 +1,27 @@
 import { useEffect, useMemo, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { UserSquare2 } from "lucide-react";
+import { Check, ChevronDown, LockKeyhole, Plus, UserSquare2 } from "lucide-react";
 import { toast } from "sonner";
 
+import { PlayerAvatar } from "@/components/league/player-avatar";
 import { SectionCard } from "@/components/league/section-card";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { useOpenPlayer } from "@/lib/player-sheet";
 import { useActiveLeague } from "@/lib/active-league";
 import { leagueBundleQuery, teamWeekQuery, weekInfoQuery } from "@/lib/engine-queries";
 import { rosterAddDrop, saveTeamLineup } from "@/lib/engine.functions";
+import type { PlayerRow } from "@/lib/lineup.server";
 
 export const Route = createFileRoute("/_league/roster")({
   head: () => ({
@@ -28,17 +40,14 @@ export const Route = createFileRoute("/_league/roster")({
 const SLOT_LABEL: Record<string, string> = { DEF: "D/ST", BN: "BE", IR: "IR" };
 
 function slotAccepts(slot: string, position: string) {
-  if (slot === "BN" || slot === "IR") return true;
+  if (slot === "BN") return true;
   if (slot === "FLEX") return ["RB", "WR", "TE"].includes(position);
-  if (slot === "SUPERFLEX") return ["QB", "RB", "WR", "TE"].includes(position);
-  if (slot === "W-R") return ["RB", "WR"].includes(position);
+  if (slot === "IR") return true;
   return slot === position;
 }
 
-function StatusDot({ status }: { status: string }) {
-  const tone =
-    status === "in" ? "bg-emerald-400 animate-pulse" : status === "post" ? "bg-muted-foreground/50" : "bg-sky-400";
-  return <span className={`inline-block h-1.5 w-1.5 rounded-full ${tone}`} />;
+function irEligible(injury: string) {
+  return /^(IR|O|OUT|PUP|SUS|SUSPENDED)$/i.test(injury);
 }
 
 function RosterPage() {
@@ -55,16 +64,20 @@ function RosterPage() {
 
   const teamWeek = useQuery(teamWeekQuery(activeLeagueId, teamId, week));
   const [draft, setDraft] = useState<Record<string, string | null>>({});
+  const [selectedSlotId, setSelectedSlotId] = useState<string | null>(null);
+  const [dropPlayer, setDropPlayer] = useState<PlayerRow | null>(null);
 
   useEffect(() => {
     if (!teamWeek.data) return;
     setDraft(Object.fromEntries(teamWeek.data.slots.map((s) => [s.slotId, s.player?.id ?? null])));
+    setSelectedSlotId(null);
   }, [teamWeek.data]);
 
   const roster = useMemo(() => {
     const rows = (teamWeek.data?.slots ?? []).flatMap((s) => (s.player ? [s.player] : []));
     return [...rows, ...(teamWeek.data?.unassigned ?? [])];
   }, [teamWeek.data]);
+  const playerById = useMemo(() => new Map(roster.map((player) => [player.id, player])), [roster]);
 
   const save = useMutation({
     mutationFn: () =>
@@ -97,9 +110,49 @@ function RosterPage() {
     return <p className="text-sm text-muted-foreground">You do not own a team in this league yet.</p>;
   }
 
-  const used = new Set(Object.values(draft).filter(Boolean) as string[]);
   const openPlayer = useOpenPlayer();
   const data = teamWeek.data;
+  const slots = data?.slots ?? [];
+  const slotById = new Map(slots.map((slot) => [slot.slotId, slot]));
+  const selectedSlot = selectedSlotId ? slotById.get(selectedSlotId) : undefined;
+  const selectedPlayerId = selectedSlotId ? draft[selectedSlotId] : null;
+  const selectedPlayer = selectedPlayerId ? playerById.get(selectedPlayerId) : null;
+
+  function playerLocked(player: PlayerRow | null | undefined) {
+    return Boolean(player && (player.gameStatus === "in" || player.gameStatus === "post"));
+  }
+
+  function canMove(player: PlayerRow | null | undefined, destination: string) {
+    if (!player) return true;
+    if (playerLocked(player)) return false;
+    if (!slotAccepts(destination, player.position)) return false;
+    return destination !== "IR" || irEligible(player.injury);
+  }
+
+  function chooseSlot(slotId: string) {
+    const target = slotById.get(slotId);
+    if (!target) return;
+    const targetPlayerId = draft[slotId];
+    const targetPlayer = targetPlayerId ? playerById.get(targetPlayerId) : null;
+    if (!selectedSlotId) {
+      if (!targetPlayer || playerLocked(targetPlayer)) return;
+      setSelectedSlotId(slotId);
+      return;
+    }
+    if (selectedSlotId === slotId) {
+      setSelectedSlotId(null);
+      return;
+    }
+    if (!selectedSlot || !canMove(selectedPlayer, target.slot) || !canMove(targetPlayer, selectedSlot.slot)) return;
+    setDraft((current) => ({ ...current, [selectedSlotId]: targetPlayerId ?? null, [slotId]: selectedPlayerId ?? null }));
+    setSelectedSlotId(null);
+  }
+
+  const groups = [
+    { title: "Starters", hint: "Tap a player, then tap a highlighted destination.", slots: slots.filter((s) => s.slot !== "BN" && s.slot !== "IR") },
+    { title: "Bench", hint: "Bench players remain available for legal starter spots.", slots: slots.filter((s) => s.slot === "BN") },
+    { title: "Injured reserve", hint: "Only Out, IR, PUP or Suspended players are eligible.", slots: slots.filter((s) => s.slot === "IR") },
+  ];
 
   return (
     <div className="space-y-3">
@@ -109,18 +162,12 @@ function RosterPage() {
         icon={UserSquare2}
         weight="hero"
         action={
-          <select
-            value={week ?? ""}
-            onChange={(e) => setWeek(Number(e.target.value))}
-            className="min-h-9 rounded-lg border border-border bg-surface-2 px-2 text-sm"
-            aria-label="Choose week"
-          >
-            {Array.from({ length: info.data?.weeks ?? 14 }, (_, i) => i + 1).map((w) => (
-              <option key={w} value={w}>
-                Wk {w}
-              </option>
-            ))}
-          </select>
+          <label className="relative block">
+            <select value={week ?? ""} onChange={(e) => setWeek(Number(e.target.value))} className="min-h-10 appearance-none rounded-lg border border-border bg-surface-2 py-2 pl-3 pr-8 text-sm" aria-label="Choose week">
+              {Array.from({ length: info.data?.weeks ?? 14 }, (_, i) => i + 1).map((w) => <option key={w} value={w}>Wk {w}</option>)}
+            </select>
+            <ChevronDown className="pointer-events-none absolute right-2 top-3 h-4 w-4 text-muted-foreground" />
+          </label>
         }
       >
         <div className="mb-3 grid grid-cols-3 gap-2 text-center">
@@ -140,72 +187,49 @@ function RosterPage() {
 
         {teamWeek.isLoading && <p className="text-sm text-muted-foreground">Loading your roster…</p>}
 
-        <ul className="space-y-1.5">
-          {(data?.slots ?? []).map((s) => {
-            const legal = roster.filter((p) => slotAccepts(s.slot, p.position) && (!used.has(p.id) || draft[s.slotId] === p.id));
-            const p = s.player;
-            return (
-              <li key={s.slotId} className="rounded-lg border border-border bg-surface-2/60 px-2.5 py-2">
-                <div className="flex items-center gap-2">
-                  <span className="w-9 shrink-0 text-[11px] font-bold uppercase text-muted-foreground">
-                    {SLOT_LABEL[s.slot] ?? s.slot}
-                  </span>
-                  <select
-                    value={draft[s.slotId] ?? ""}
-                    onChange={(e) => setDraft((d) => ({ ...d, [s.slotId]: e.target.value || null }))}
-                    className="min-h-10 min-w-0 flex-1 rounded-lg border border-border bg-background px-2 text-sm"
-                    aria-label={`${s.slot} slot`}
-                  >
-                    <option value="">Empty</option>
-                    {legal.map((o) => (
-                      <option key={o.id} value={o.id}>
-                        {o.name} · {o.position} {o.nflTeam || ""}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                {p && (
-                  <div className="mt-1 flex items-center justify-between gap-2 pl-11 text-[11px] text-muted-foreground">
-                    <button
-                      type="button"
-                      onClick={() => openPlayer(p.id)}
-                      className="flex min-w-0 items-center gap-1.5 truncate text-left"
-                    >
-                      <StatusDot status={p.gameStatus} />
-                      <span className="truncate">
-                        {p.name} · {p.opponent}
-                        {p.gameStatus === "in" ? ` · Q${p.period} ${p.clock}` : p.gameStatus === "post" ? " · Final" : ""}
-                      </span>
-                    </button>
-                    <span className="flex shrink-0 items-center gap-2 tabular-nums">
-                      <span className="font-semibold text-foreground">{p.points.toFixed(1)}</span>
-                      <span>proj {p.liveProjected.toFixed(1)}</span>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          if (confirm(`Drop ${p.name}?`)) drop.mutate(p.id);
-                        }}
-                        className="rounded-md border border-border px-1.5 py-0.5 font-semibold text-destructive"
-                      >
-                        Drop
+        <div className="space-y-5">
+          {groups.map((group) => group.slots.length > 0 && (
+            <section key={group.title} className="border-t-4 border-surface-2 pt-3 first:border-t-0 first:pt-0">
+              <div className="mb-2"><h2 className="text-sm font-bold uppercase">{group.title}</h2><p className="text-[11px] text-muted-foreground">{selectedSlotId ? group.hint : group.title === "Starters" ? "Tap any unlocked player to move them." : group.hint}</p></div>
+              <ul className="space-y-1.5">
+                {group.slots.map((slot) => {
+                  const playerId = draft[slot.slotId];
+                  const player = playerId ? playerById.get(playerId) ?? null : null;
+                  const selected = selectedSlotId === slot.slotId;
+                  const eligible = Boolean(selectedSlotId && selectedSlot && canMove(selectedPlayer, slot.slot) && canMove(player, selectedSlot.slot));
+                  const locked = playerLocked(player);
+                  return (
+                    <li key={slot.slotId}>
+                      <button type="button" onClick={() => chooseSlot(slot.slotId)} disabled={locked && !selected} className={`grid min-h-16 w-full grid-cols-[2.25rem_2.5rem_minmax(0,1fr)_auto] items-center gap-2 rounded-lg border px-2 py-2 text-left transition-colors ${selected ? "border-primary bg-primary/10" : eligible ? "border-primary/60 bg-primary/5" : "border-border bg-surface-2/60"}`}>
+                        <span className="text-center text-[10px] font-bold uppercase text-muted-foreground">{SLOT_LABEL[slot.slot] ?? slot.slot}</span>
+                        <PlayerAvatar playerId={player?.id} headshot={player?.headshot} name={player?.name ?? "Empty"} position={player?.position} proTeam={player?.nflTeam} size={38} />
+                        <span className="min-w-0"><span className="flex items-center gap-1"><span className="truncate text-sm font-semibold">{player?.name ?? "Empty slot"}</span>{locked && <LockKeyhole className="h-3 w-3 shrink-0 text-muted-foreground" />}</span>{player && <span className="block truncate text-[11px] text-muted-foreground">{player.position} · {player.nflTeam || "FA"} · {player.opponent}{player.gameStatus === "in" ? ` · Q${player.period} ${player.clock}` : player.gameStatus === "post" ? " · Final" : ""}</span>}</span>
+                        <span className="min-w-12 text-right"><span className="block text-sm font-bold tabular-nums">{player?.points.toFixed(1) ?? "—"}</span><span className="block text-[10px] text-muted-foreground">P {player?.liveProjected.toFixed(1) ?? "—"}</span>{eligible && <Check className="ml-auto mt-1 h-3.5 w-3.5 text-primary" />}</span>
                       </button>
-                    </span>
-                  </div>
-                )}
-              </li>
-            );
-          })}
-        </ul>
+                      {player && <div className="mt-1 flex justify-end gap-1"><Button variant="ghost" size="sm" onClick={() => openPlayer(player.id)}>Details</Button><Button variant="ghost" size="sm" className="text-destructive" disabled={locked} onClick={() => setDropPlayer(player)}>Drop</Button></div>}
+                    </li>
+                  );
+                })}
+              </ul>
+            </section>
+          ))}
+        </div>
+
+        {data?.unassigned?.length ? <section className="mt-5 border-t-4 border-surface-2 pt-3"><h2 className="text-sm font-bold uppercase">Unassigned</h2><p className="mt-1 text-xs text-destructive">These players need an open bench or eligible starter spot before saving.</p></section> : null}
 
         <div className="mt-3 flex items-center justify-between gap-3">
-          <Link to="/players" className="text-xs font-semibold text-primary">
-            Add a free agent
-          </Link>
+          <Button variant="outline" size="sm" asChild><Link to="/players"><Plus className="mr-1.5 h-4 w-4" /> Add player</Link></Button>
           <Button onClick={() => save.mutate()} disabled={save.isPending}>
             {save.isPending ? "Saving…" : "Save lineup"}
           </Button>
         </div>
       </SectionCard>
+      <AlertDialog open={Boolean(dropPlayer)} onOpenChange={(open) => !open && setDropPlayer(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader><AlertDialogTitle>Drop {dropPlayer?.name}?</AlertDialogTitle><AlertDialogDescription>This removes the player from your roster and applies your league's waiver rules.</AlertDialogDescription></AlertDialogHeader>
+          <AlertDialogFooter><AlertDialogCancel>Keep player</AlertDialogCancel><AlertDialogAction onClick={() => { if (dropPlayer) drop.mutate(dropPlayer.id); setDropPlayer(null); }}>Drop player</AlertDialogAction></AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

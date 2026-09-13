@@ -5,6 +5,7 @@ import { ChevronLeft, Clock3 } from "lucide-react";
 import { PlayerAvatar } from "@/components/league/player-avatar";
 import { useActiveLeague } from "@/lib/active-league";
 import { scoreboardQuery, teamWeekQuery } from "@/lib/engine-queries";
+import type { PlayerRow } from "@/lib/lineup.server";
 import { useOpenPlayer } from "@/lib/player-sheet";
 
 export const Route = createFileRoute("/_league/scores/$week/$home")({
@@ -64,9 +65,7 @@ function MatchupDetail() {
   );
 }
 
-type Entry = NonNullable<ReturnType<typeof teamWeekQuery>["queryFn"]> extends () => Promise<infer T>
-  ? T["slots"][number] | undefined
-  : never;
+type Entry = { slotId: string; slot: string; index: number; player: PlayerRow | null } | undefined;
 
 function MatchupSection({ title, away, home, bench = false }: { title: string; away: Entry[]; home: Entry[]; bench?: boolean }) {
   const count = Math.max(away.length, home.length);
