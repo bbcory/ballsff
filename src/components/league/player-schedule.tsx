@@ -1,3 +1,5 @@
+import { useState } from "react";
+import { Info } from "lucide-react";
 import type { EspnPlayerGame } from "@/lib/espn-players.server";
 
 function ratingTone(rating: number) {
@@ -10,28 +12,37 @@ function ratingTone(rating: number) {
 
 /** Full-season game list: opponent, 1-10 matchup rating, projection or result. */
 export function PlayerSchedule({ schedule, week }: { schedule: EspnPlayerGame[]; week: number }) {
+  const [showKey, setShowKey] = useState(false);
+
   if (schedule.length === 0) {
     return <p className="p-4 text-sm text-muted-foreground">The NFL schedule for this player is not available right now.</p>;
   }
 
   return (
     <div>
-      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-1 pb-2">
+      <div className="flex items-center justify-between gap-x-3 px-1 pb-2">
         <span className="text-[10px] font-semibold uppercase text-muted-foreground">Week · Opponent</span>
-        <span className="flex items-center gap-1.5">
-          <span className="text-[10px] font-semibold uppercase text-muted-foreground">Matchup</span>
-          <span className="flex items-center gap-1">
-            {[
-              { label: "Tough", tone: "border-orange-500/30 bg-orange-500/15 text-orange-400" },
-              { label: "Even", tone: "border-amber-500/30 bg-amber-500/15 text-amber-400" },
-              { label: "Smash", tone: "border-emerald-500/30 bg-emerald-500/15 text-emerald-400" },
-            ].map((b) => (
-              <span key={b.label} className={`rounded border px-1 py-px text-[8px] font-bold uppercase ${b.tone}`}>
-                {b.label}
-              </span>
-            ))}
-          </span>
-          <span className="text-[10px] font-semibold uppercase text-muted-foreground">· Points</span>
+        <span className="relative flex items-center gap-1">
+          <span className="text-[10px] font-semibold uppercase text-muted-foreground">Matchup difficulty</span>
+          <button
+            type="button"
+            aria-label="What does matchup difficulty mean?"
+            onClick={() => setShowKey((v) => !v)}
+            className="flex h-4 w-4 items-center justify-center rounded-full border border-muted-foreground/40 text-muted-foreground transition-colors active:bg-muted"
+          >
+            <Info size={10} strokeWidth={2.5} />
+          </button>
+          {showKey && (
+            <div className="absolute right-0 top-6 z-30 w-52 rounded-lg border border-border bg-popover p-2.5 text-[10px] leading-relaxed text-popover-foreground shadow-lg">
+              <p className="mb-1.5 font-semibold uppercase tracking-wide text-muted-foreground">Matchup difficulty</p>
+              <p className="mb-1.5">
+                The colored number rates the defense your player faces that week — <span className="font-semibold text-emerald-400">10</span> is the softest (smash spot), <span className="font-semibold text-destructive">1</span> is the toughest.
+              </p>
+              <p>
+                Points are actual once the week is played; otherwise it's ESPN's projection, or an estimate marked "Est." for later weeks.
+              </p>
+            </div>
+          )}
         </span>
       </div>
       <div className="divide-y divide-border overflow-hidden rounded-lg border border-border">
@@ -72,10 +83,6 @@ export function PlayerSchedule({ schedule, week }: { schedule: EspnPlayerGame[];
           );
         })}
       </div>
-      <p className="px-1 pt-2 text-[10px] leading-relaxed text-muted-foreground">
-        Matchup rating: 10 is the softest defense, 1 is the toughest. Weeks marked “Est.” use a projection estimated from the
-        season outlook — ESPN only publishes a live projection for the current week.
-      </p>
     </div>
   );
 }
