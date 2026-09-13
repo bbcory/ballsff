@@ -32,6 +32,7 @@ import {
   Plus,
   ShieldCheck,
   Settings2,
+  UserSquare2,
 } from "lucide-react";
 
 import { leagueQuery } from "@/lib/league-queries";
@@ -106,6 +107,7 @@ const SECTIONS: NavSection[] = [
 const TABS = [
   { to: "/", label: "Home", icon: LayoutDashboard, exact: true },
   { to: "/scores", label: "Scores", icon: Swords, exact: false },
+  { to: "/roster", label: "Roster", icon: UserSquare2, exact: false },
   { to: "/chat", label: "Chat", icon: MessageCircle, exact: false },
   { to: "/players", label: "Players", icon: Search, exact: false },
 ];

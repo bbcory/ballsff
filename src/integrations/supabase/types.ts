@@ -1019,6 +1019,60 @@ export type Database = {
         }
         Relationships: []
       }
+      nfl_games: {
+        Row: {
+          away_score: number
+          away_team: string
+          clock: string
+          external_id: string
+          home_score: number
+          home_team: string
+          id: string
+          kickoff: string | null
+          period: number
+          possession: string
+          season: number
+          seconds_remaining: number
+          status: string
+          updated_at: string
+          week: number
+        }
+        Insert: {
+          away_score?: number
+          away_team: string
+          clock?: string
+          external_id: string
+          home_score?: number
+          home_team: string
+          id?: string
+          kickoff?: string | null
+          period?: number
+          possession?: string
+          season: number
+          seconds_remaining?: number
+          status?: string
+          updated_at?: string
+          week: number
+        }
+        Update: {
+          away_score?: number
+          away_team?: string
+          clock?: string
+          external_id?: string
+          home_score?: number
+          home_team?: string
+          id?: string
+          kickoff?: string | null
+          period?: number
+          possession?: string
+          season?: number
+          seconds_remaining?: number
+          status?: string
+          updated_at?: string
+          week?: number
+        }
+        Relationships: []
+      }
       nfl_players: {
         Row: {
           adp_ppr: number | null
