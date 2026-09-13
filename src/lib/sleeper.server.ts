@@ -212,10 +212,11 @@ export async function syncSeasonRanks(season: number, force = false) {
   });
 
   const now = new Date().toISOString();
-  const rows = scored.map((r, i) => ({ id: r.id, ppr_rank: i + 1, proj_ppr: r.proj, adp_ppr: r.adp, updated_at: now }));
+  void now;
+  const rows = scored.map((r, i) => ({ id: r.id, ppr_rank: i + 1, proj_ppr: r.proj, adp_ppr: r.adp }));
 
-  for (let i = 0; i < rows.length; i += 500) {
-    const { error } = await db.from("nfl_players").upsert(rows.slice(i, i + 500) as never, { onConflict: "id" });
+  for (let i = 0; i < rows.length; i += 800) {
+    const { error } = await db.rpc("apply_ppr_ranks", { _rows: rows.slice(i, i + 800) as never });
     if (error) throw new Error(error.message);
   }
   return { ranked: rows.length, skipped: false };
