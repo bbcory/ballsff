@@ -1,3 +1,4 @@
+import { useOpenPlayer } from "@/lib/player-sheet";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { ChevronLeft } from "lucide-react";
@@ -75,7 +76,14 @@ function MatchupDetail() {
               .filter((s) => s.slot === "BN" || s.slot === "IR")
               .map((s) => (
                 <div key={s.slotId} className="flex items-center justify-between gap-2 border-t border-border/60 py-1">
-                  <span className="min-w-0 truncate text-xs">{s.player?.name ?? "Empty"}</span>
+                  <button
+                    type="button"
+                    disabled={!s.player}
+                    onClick={() => s.player && openPlayer(s.player.id)}
+                    className="min-w-0 truncate text-left text-xs"
+                  >
+                    {s.player?.name ?? "Empty"}
+                  </button>
                   <span className="shrink-0 text-xs tabular-nums text-muted-foreground">
                     {(s.player?.points ?? 0).toFixed(1)}
                   </span>
@@ -88,16 +96,22 @@ function MatchupDetail() {
   );
 }
 
-type Entry = { player: { name: string; position: string; nflTeam: string; points: number; projected: number } | null } | undefined;
+type Entry = { player: { id: string; name: string; position: string; nflTeam: string; points: number; projected: number } | null } | undefined;
 
 function PlayerCell({ entry, align }: { entry: Entry; align: "left" | "right" }) {
   const p = entry?.player ?? null;
+  const openPlayer = useOpenPlayer();
   return (
-    <div className={`min-w-0 ${align === "right" ? "text-right" : ""}`}>
+    <button
+      type="button"
+      disabled={!p}
+      onClick={() => p && openPlayer(p.id)}
+      className={`min-w-0 w-full ${align === "right" ? "text-right" : "text-left"}`}
+    >
       <p className="truncate text-xs font-medium">{p?.name ?? "Empty"}</p>
       <p className="truncate text-[10px] text-muted-foreground">
         {p ? `${p.position} · ${p.nflTeam || "FA"} · ${p.points.toFixed(1)} pts` : "—"}
       </p>
-    </div>
+    </button>
   );
 }
