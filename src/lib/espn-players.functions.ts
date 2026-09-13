@@ -12,3 +12,7 @@ export const getPlayerRankMovement = createServerFn({ method: "GET" })
 export const getEspnPlayerDetail = createServerFn({ method: "GET" })
   .inputValidator((data: { playerId: number; week: number }) => data)
   .handler(async ({ data }) => fetchEspnPlayerDetail(data.playerId, data.week));
+
+export const getWeekMatchupGrades = createServerFn({ method: "GET" })
+  .inputValidator((data: { week: number }) => data)
+  .handler(async ({ data }) => fetchWeekMatchupGrades(data.week));
