@@ -348,7 +348,7 @@ export async function generateSchedule(leagueId: string) {
 export async function getScoreboard(leagueId: string, week: number) {
   const db = await admin();
   const { season } = await currentWeek();
-  await ensureWeekData(season, week);
+  const live = await ensureWeekData(season, week);
 
   const [{ data: games }, { data: teams }] = await Promise.all([
     db.from("schedule_matchups").select("id, week, home_team_id, away_team_id, is_playoff").eq("league_id", leagueId).eq("week", week),
@@ -356,7 +356,7 @@ export async function getScoreboard(leagueId: string, week: number) {
   ]);
 
   const teamIds = (teams ?? []).map((t) => t.id);
-  if (teamIds.length === 0) return { week, season, games: [], teams: [], weeks: await leagueWeeks(leagueId) };
+  if (teamIds.length === 0) return { week, season, live, games: [], teams: [], weeks: await leagueWeeks(leagueId) };
 
   // Every team needs a lineup for the week, otherwise its score would read zero.
   for (const id of teamIds) await ensureLineup(leagueId, id, week).catch(() => null);
