@@ -277,7 +277,14 @@ export async function getPlayerDetail(leagueId: string, playerId: string, userId
       kickoff: game?.kickoff ?? null,
       opponent: game ? `${game.isHome ? "vs" : "@"} ${game.opponent}` : "BYE",
       matchupGrade,
+      statLine: formatStatLine(
+        ((statRows ?? []).find((r) => r.week === week)?.stats_json ?? {}) as StatLine,
+        player.position,
+      ),
+      isRedZone: game?.isRedZone ?? false,
+      gameScore: game ? `${game.awayTeam} ${game.awayScore}-${game.homeScore} ${game.homeTeam}` : "",
     },
+
     seasonPoints,
     log,
     schedule: outlook.filter((g) => g.week >= week),
