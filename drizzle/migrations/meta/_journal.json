@@ -50,6 +50,13 @@
       "when": 1789274715521,
       "tag": "0006_apply_ppr_ranks_fn",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1789276423921,
+      "tag": "0007_add_admin_app_role",
+      "breakpoints": true
     }
   ]
 }

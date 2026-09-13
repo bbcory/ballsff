@@ -27,6 +27,8 @@ import {
   User as UserIcon,
   Menu,
   Search,
+  Plus,
+  ShieldCheck,
 } from "lucide-react";
 
 import { leagueQuery } from "@/lib/league-queries";
@@ -35,7 +37,7 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sh
 import { OnlinePill } from "@/components/league/online-pill";
 import { formatUnread, useUnreadChat } from "@/lib/chat-unread";
 import { PlayerSheetProvider } from "@/lib/player-sheet";
-import { ActiveLeagueProvider } from "@/lib/active-league";
+import { ActiveLeagueProvider, useActiveLeague } from "@/lib/active-league";
 import { LeagueSwitcher } from "@/components/league/league-switcher";
 
 export const Route = createFileRoute("/_league")({
@@ -79,6 +81,7 @@ const SECTIONS: NavSection[] = [
       { to: "/trophy-room", label: "Trophy Room", icon: Medal, hint: "Badges and weekly awards" },
       { to: "/history", label: "History", icon: BookOpen, hint: "Past champions" },
       { to: "/rules", label: "Rules", icon: ScrollText, hint: "The rulebook" },
+      { to: "/leagues", label: "Leagues", icon: Plus, hint: "Create or join a league" },
     ],
   },
   {
@@ -107,12 +110,28 @@ function Splash() {
   );
 }
 
+/** Sends brand-new users (no league memberships yet) to the create/join hub. */
+function NoLeagueGate() {
+  const { leagues, loading } = useActiveLeague();
+  const navigate = useNavigate();
+  const pathname = useRouterState({ select: (s) => s.location.pathname });
+  useEffect(() => {
+    if (!loading && leagues.length === 0 && pathname !== "/leagues") {
+      void navigate({ to: "/leagues", replace: true });
+    }
+  }, [loading, leagues.length, pathname, navigate]);
+  return null;
+}
+
 function LeagueLayout() {
-  const { ready, user } = useAuth();
+  const { ready, user, isSiteAdmin } = useAuth();
   const navigate = useNavigate();
   const [sheetOpen, setSheetOpen] = useState(false);
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const unread = useUnreadChat(Boolean(user), pathname.startsWith("/chat"));
+  const sections: NavSection[] = isSiteAdmin
+    ? [...SECTIONS, { label: "Site admin", items: [{ to: "/admin", label: "Admin", icon: ShieldCheck, hint: "All leagues" }] }]
+    : SECTIONS;
 
   useEffect(() => {
     if (ready && !user) void navigate({ to: "/login", replace: true });
@@ -126,6 +145,7 @@ function LeagueLayout() {
 
   return (
     <ActiveLeagueProvider>
+    <NoLeagueGate />
     <PlayerSheetProvider>
     <div className="min-h-screen bg-background">
       <header className="sticky top-0 z-40 border-b border-border bg-background pt-[env(safe-area-inset-top)]">
@@ -164,7 +184,7 @@ function LeagueLayout() {
             <SheetTitle className="uppercase tracking-tight">League</SheetTitle>
           </SheetHeader>
           <div className="mt-4 space-y-5">
-            {SECTIONS.map((section) => (
+            {sections.map((section) => (
               <div key={section.label}>
                 <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
                   {section.label}

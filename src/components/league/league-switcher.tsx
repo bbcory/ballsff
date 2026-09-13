@@ -1,4 +1,5 @@
-import { Check, ChevronDown } from "lucide-react";
+import { Link } from "@tanstack/react-router";
+import { Check, ChevronDown, Plus } from "lucide-react";
 import { useState } from "react";
 import { useActiveLeague } from "@/lib/active-league";
 
@@ -42,6 +43,13 @@ export function LeagueSwitcher() {
                 {activeLeague?.id === l.id && <Check className="h-4 w-4 text-primary" />}
               </button>
             ))}
+            <Link
+              to="/leagues"
+              onClick={() => setOpen(false)}
+              className="flex w-full items-center gap-2 border-t border-border px-3 py-2.5 text-left text-sm font-semibold text-primary hover:bg-surface-2"
+            >
+              <Plus className="h-4 w-4" /> Create or join a league
+            </Link>
           </div>
         </>
       )}
