@@ -11,9 +11,9 @@ import {
   ChevronUp,
   Layers,
   ListOrdered,
-  Lock,
   Medal,
   LogOut,
+  Shield,
   Newspaper,
   Plus,
   ScrollText,
@@ -43,7 +43,6 @@ import {
   setTeamDues,
   clearCheckIns,
 } from "@/lib/league.functions";
-import { claimCommish } from "@/lib/account.functions";
 import { useAuth } from "@/lib/auth";
 import { DUES_LABELS, type DuesStatus, type NewsPost, type RuleSection } from "@/lib/league-types";
 import { DuesBadge } from "@/components/league/dues-badge";
