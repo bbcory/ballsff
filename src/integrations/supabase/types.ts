@@ -75,6 +75,7 @@ export type Database = {
           display_name: string
           id: string
           image_path: string | null
+          league_id: string | null
           team_name: string
           user_id: string
         }
@@ -84,6 +85,7 @@ export type Database = {
           display_name?: string
           id?: string
           image_path?: string | null
+          league_id?: string | null
           team_name?: string
           user_id: string
         }
@@ -93,10 +95,19 @@ export type Database = {
           display_name?: string
           id?: string
           image_path?: string | null
+          league_id?: string | null
           team_name?: string
           user_id?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "chat_messages_league_id_fkey"
+            columns: ["league_id"]
+            isOneToOne: false
+            referencedRelation: "leagues"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       check_ins: {
         Row: {
@@ -167,6 +178,176 @@ export type Database = {
           },
         ]
       }
+      draft_picks_v2: {
+        Row: {
+          draft_id: string
+          forced_by_commissioner: boolean
+          id: string
+          is_autopick: boolean
+          league_id: string
+          overall_pick: number
+          pick_in_round: number
+          picked_at: string | null
+          player_id: string | null
+          round: number
+          team_id: string
+        }
+        Insert: {
+          draft_id: string
+          forced_by_commissioner?: boolean
+          id?: string
+          is_autopick?: boolean
+          league_id: string
+          overall_pick: number
+          pick_in_round: number
+          picked_at?: string | null
+          player_id?: string | null
+          round: number
+          team_id: string
+        }
+        Update: {
+          draft_id?: string
+          forced_by_commissioner?: boolean
+          id?: string
+          is_autopick?: boolean
+          league_id?: string
+          overall_pick?: number
+          pick_in_round?: number
+          picked_at?: string | null
+          player_id?: string | null
+          round?: number
+          team_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "draft_picks_v2_draft_id_fkey"
+            columns: ["draft_id"]
+            isOneToOne: false
+            referencedRelation: "drafts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "draft_picks_v2_league_id_fkey"
+            columns: ["league_id"]
+            isOneToOne: false
+            referencedRelation: "leagues"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "draft_picks_v2_player_id_fkey"
+            columns: ["player_id"]
+            isOneToOne: false
+            referencedRelation: "nfl_players"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "draft_picks_v2_team_id_fkey"
+            columns: ["team_id"]
+            isOneToOne: false
+            referencedRelation: "teams_v2"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      draft_queues: {
+        Row: {
+          id: string
+          league_id: string
+          player_id: string
+          rank: number
+          team_id: string
+        }
+        Insert: {
+          id?: string
+          league_id: string
+          player_id: string
+          rank?: number
+          team_id: string
+        }
+        Update: {
+          id?: string
+          league_id?: string
+          player_id?: string
+          rank?: number
+          team_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "draft_queues_league_id_fkey"
+            columns: ["league_id"]
+            isOneToOne: false
+            referencedRelation: "leagues"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "draft_queues_player_id_fkey"
+            columns: ["player_id"]
+            isOneToOne: false
+            referencedRelation: "nfl_players"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "draft_queues_team_id_fkey"
+            columns: ["team_id"]
+            isOneToOne: false
+            referencedRelation: "teams_v2"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      drafts: {
+        Row: {
+          completed_at: string | null
+          current_overall_pick: number
+          current_team_id: string | null
+          id: string
+          league_id: string
+          pick_expires_at: string | null
+          rounds: number
+          seconds_per_pick: number
+          started_at: string | null
+          status: string
+          type: string
+          updated_at: string
+        }
+        Insert: {
+          completed_at?: string | null
+          current_overall_pick?: number
+          current_team_id?: string | null
+          id?: string
+          league_id: string
+          pick_expires_at?: string | null
+          rounds?: number
+          seconds_per_pick?: number
+          started_at?: string | null
+          status?: string
+          type?: string
+          updated_at?: string
+        }
+        Update: {
+          completed_at?: string | null
+          current_overall_pick?: number
+          current_team_id?: string | null
+          id?: string
+          league_id?: string
+          pick_expires_at?: string | null
+          rounds?: number
+          seconds_per_pick?: number
+          started_at?: string | null
+          status?: string
+          type?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "drafts_league_id_fkey"
+            columns: ["league_id"]
+            isOneToOne: false
+            referencedRelation: "leagues"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       espn_rank_snapshots: {
         Row: {
           created_at: string
@@ -215,6 +396,130 @@ export type Database = {
           id?: string
           season_year?: number | null
           title?: string
+        }
+        Relationships: []
+      }
+      league_members: {
+        Row: {
+          created_at: string
+          id: string
+          league_id: string
+          role: string
+          status: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          league_id: string
+          role?: string
+          status?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          league_id?: string
+          role?: string
+          status?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "league_members_league_id_fkey"
+            columns: ["league_id"]
+            isOneToOne: false
+            referencedRelation: "leagues"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      league_settings: {
+        Row: {
+          draft_json: Json
+          league_id: string
+          lock_lineups_at: string
+          roster_slots_json: Json
+          schedule_json: Json
+          scoring_json: Json
+          team_count: number
+          trade_json: Json
+          updated_at: string
+          waiver_json: Json
+          week_lock_time: string | null
+        }
+        Insert: {
+          draft_json?: Json
+          league_id: string
+          lock_lineups_at?: string
+          roster_slots_json?: Json
+          schedule_json?: Json
+          scoring_json?: Json
+          team_count?: number
+          trade_json?: Json
+          updated_at?: string
+          waiver_json?: Json
+          week_lock_time?: string | null
+        }
+        Update: {
+          draft_json?: Json
+          league_id?: string
+          lock_lineups_at?: string
+          roster_slots_json?: Json
+          schedule_json?: Json
+          scoring_json?: Json
+          team_count?: number
+          trade_json?: Json
+          updated_at?: string
+          waiver_json?: Json
+          week_lock_time?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "league_settings_league_id_fkey"
+            columns: ["league_id"]
+            isOneToOne: true
+            referencedRelation: "leagues"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      leagues: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          id: string
+          invite_code: string
+          is_test_league: boolean
+          name: string
+          season_year: number
+          slug: string
+          status: string
+          timezone: string
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          invite_code: string
+          is_test_league?: boolean
+          name: string
+          season_year?: number
+          slug: string
+          status?: string
+          timezone?: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          invite_code?: string
+          is_test_league?: boolean
+          name?: string
+          season_year?: number
+          slug?: string
+          status?: string
+          timezone?: string
         }
         Relationships: []
       }
@@ -441,6 +746,146 @@ export type Database = {
         }
         Relationships: []
       }
+      nfl_players: {
+        Row: {
+          age: number | null
+          external_id: string
+          external_source: string
+          first_name: string
+          full_name: string
+          headshot_url: string | null
+          id: string
+          injury_status: string
+          is_active: boolean
+          is_fantasy: boolean
+          last_name: string
+          nfl_team: string
+          number: number | null
+          position: string
+          search_name: string
+          search_rank: number | null
+          status: string
+          updated_at: string
+          years_exp: number | null
+        }
+        Insert: {
+          age?: number | null
+          external_id: string
+          external_source?: string
+          first_name?: string
+          full_name: string
+          headshot_url?: string | null
+          id?: string
+          injury_status?: string
+          is_active?: boolean
+          is_fantasy?: boolean
+          last_name?: string
+          nfl_team?: string
+          number?: number | null
+          position?: string
+          search_name?: string
+          search_rank?: number | null
+          status?: string
+          updated_at?: string
+          years_exp?: number | null
+        }
+        Update: {
+          age?: number | null
+          external_id?: string
+          external_source?: string
+          first_name?: string
+          full_name?: string
+          headshot_url?: string | null
+          id?: string
+          injury_status?: string
+          is_active?: boolean
+          is_fantasy?: boolean
+          last_name?: string
+          nfl_team?: string
+          number?: number | null
+          position?: string
+          search_name?: string
+          search_rank?: number | null
+          status?: string
+          updated_at?: string
+          years_exp?: number | null
+        }
+        Relationships: []
+      }
+      nfl_state: {
+        Row: {
+          pulled_at: string
+          raw_json: Json
+          season: number
+          season_type: string
+          sport: string
+          week: number
+        }
+        Insert: {
+          pulled_at?: string
+          raw_json?: Json
+          season: number
+          season_type?: string
+          sport?: string
+          week: number
+        }
+        Update: {
+          pulled_at?: string
+          raw_json?: Json
+          season?: number
+          season_type?: string
+          sport?: string
+          week?: number
+        }
+        Relationships: []
+      }
+      player_projections: {
+        Row: {
+          id: string
+          player_id: string
+          proj_half_ppr: number
+          proj_ppr: number
+          proj_std: number
+          season: number
+          season_type: string
+          stats_json: Json
+          updated_at: string
+          week: number
+        }
+        Insert: {
+          id?: string
+          player_id: string
+          proj_half_ppr?: number
+          proj_ppr?: number
+          proj_std?: number
+          season: number
+          season_type?: string
+          stats_json?: Json
+          updated_at?: string
+          week: number
+        }
+        Update: {
+          id?: string
+          player_id?: string
+          proj_half_ppr?: number
+          proj_ppr?: number
+          proj_std?: number
+          season?: number
+          season_type?: string
+          stats_json?: Json
+          updated_at?: string
+          week?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "player_projections_player_id_fkey"
+            columns: ["player_id"]
+            isOneToOne: false
+            referencedRelation: "nfl_players"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       player_ranking_snapshots: {
         Row: {
           created_at: string
@@ -503,6 +948,53 @@ export type Database = {
           tier?: string
         }
         Relationships: []
+      }
+      player_stats: {
+        Row: {
+          id: string
+          player_id: string
+          pts_half_ppr: number
+          pts_ppr: number
+          pts_std: number
+          season: number
+          season_type: string
+          stats_json: Json
+          updated_at: string
+          week: number
+        }
+        Insert: {
+          id?: string
+          player_id: string
+          pts_half_ppr?: number
+          pts_ppr?: number
+          pts_std?: number
+          season: number
+          season_type?: string
+          stats_json?: Json
+          updated_at?: string
+          week: number
+        }
+        Update: {
+          id?: string
+          player_id?: string
+          pts_half_ppr?: number
+          pts_ppr?: number
+          pts_std?: number
+          season?: number
+          season_type?: string
+          stats_json?: Json
+          updated_at?: string
+          week?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "player_stats_player_id_fkey"
+            columns: ["player_id"]
+            isOneToOne: false
+            referencedRelation: "nfl_players"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       positional_ranking_editions: {
         Row: {
@@ -716,6 +1208,55 @@ export type Database = {
           },
         ]
       }
+      roster_spots: {
+        Row: {
+          acquired_at: string
+          acquisition: string
+          id: string
+          league_id: string
+          player_id: string
+          team_id: string
+        }
+        Insert: {
+          acquired_at?: string
+          acquisition?: string
+          id?: string
+          league_id: string
+          player_id: string
+          team_id: string
+        }
+        Update: {
+          acquired_at?: string
+          acquisition?: string
+          id?: string
+          league_id?: string
+          player_id?: string
+          team_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "roster_spots_league_id_fkey"
+            columns: ["league_id"]
+            isOneToOne: false
+            referencedRelation: "leagues"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "roster_spots_player_id_fkey"
+            columns: ["player_id"]
+            isOneToOne: false
+            referencedRelation: "nfl_players"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "roster_spots_team_id_fkey"
+            columns: ["team_id"]
+            isOneToOne: false
+            referencedRelation: "teams_v2"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       rules_sections: {
         Row: {
           body: string
@@ -845,6 +1386,53 @@ export type Database = {
         }
         Relationships: []
       }
+      teams_v2: {
+        Row: {
+          abbr: string
+          created_at: string
+          draft_slot: number | null
+          faab_balance: number
+          id: string
+          league_id: string
+          logo_url: string | null
+          name: string
+          owner_user_id: string | null
+          waiver_priority: number
+        }
+        Insert: {
+          abbr?: string
+          created_at?: string
+          draft_slot?: number | null
+          faab_balance?: number
+          id?: string
+          league_id: string
+          logo_url?: string | null
+          name: string
+          owner_user_id?: string | null
+          waiver_priority?: number
+        }
+        Update: {
+          abbr?: string
+          created_at?: string
+          draft_slot?: number | null
+          faab_balance?: number
+          id?: string
+          league_id?: string
+          logo_url?: string | null
+          name?: string
+          owner_user_id?: string | null
+          waiver_priority?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "teams_v2_league_id_fkey"
+            columns: ["league_id"]
+            isOneToOne: false
+            referencedRelation: "leagues"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       trade_items: {
         Row: {
           from_team_id: string
@@ -962,6 +1550,35 @@ export type Database = {
           },
         ]
       }
+      user_preferences: {
+        Row: {
+          last_active_league_id: string | null
+          theme: string | null
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          last_active_league_id?: string | null
+          theme?: string | null
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          last_active_league_id?: string | null
+          theme?: string | null
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "user_preferences_last_active_league_id_fkey"
+            columns: ["last_active_league_id"]
+            isOneToOne: false
+            referencedRelation: "leagues"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       user_roles: {
         Row: {
           created_at: string
@@ -1072,6 +1689,18 @@ export type Database = {
           _user_id: string
         }
         Returns: boolean
+      }
+      is_league_commish: {
+        Args: { _league_id: string; _user_id: string }
+        Returns: boolean
+      }
+      is_league_member: {
+        Args: { _league_id: string; _user_id: string }
+        Returns: boolean
+      }
+      league_role: {
+        Args: { _league_id: string; _user_id: string }
+        Returns: string
       }
     }
     Enums: {
