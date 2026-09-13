@@ -183,18 +183,8 @@ export async function joinLeagueByCode(userId: string, inviteCode: string) {
 
   await db.from("league_members").insert({ league_id: league.id, user_id: userId, role: "member", status: "active" });
 
-  // Claim the first unclaimed team, if one is open.
-  const { data: openTeam } = await db
-    .from("teams_v2")
-    .select("id")
-    .eq("league_id", league.id)
-    .is("owner_user_id", null)
-    .order("draft_slot")
-    .limit(1)
-    .maybeSingle();
-  if (openTeam) {
-    await db.from("teams_v2").update({ owner_user_id: userId }).eq("id", openTeam.id).is("owner_user_id", null);
-  }
+  // No auto-claim: the new member picks their own team from the open list.
+
 
   await db.from("user_preferences").upsert(
     { user_id: userId, last_active_league_id: league.id, updated_at: new Date().toISOString() },
@@ -296,20 +286,97 @@ export async function listUserLeagues(userId: string) {
   const db = await admin();
   const { data } = await db
     .from("league_members")
-    .select("role, leagues(id, name, slug, is_test_league, status, season_year)")
+    .select("role, leagues(id, name, slug, is_test_league, status, season_year, invite_code)")
     .eq("user_id", userId)
     .eq("status", "active");
 
+  const leagueIds = (data ?? []).filter((r) => r.leagues).map((r) => r.leagues!.id);
+  const { data: myTeams } = leagueIds.length
+    ? await db.from("teams_v2").select("id, name, league_id").in("league_id", leagueIds).eq("owner_user_id", userId)
+    : { data: [] as { id: string; name: string; league_id: string }[] };
+
   return (data ?? [])
     .filter((r) => r.leagues)
-    .map((r) => ({
-      id: r.leagues!.id,
-      name: r.leagues!.name,
-      isTest: r.leagues!.is_test_league,
-      status: r.leagues!.status,
-      season: r.leagues!.season_year,
-      role: r.role,
-    }));
+    .map((r) => {
+      const mine = (myTeams ?? []).find((t) => t.league_id === r.leagues!.id) ?? null;
+      return {
+        id: r.leagues!.id,
+        name: r.leagues!.name,
+        isTest: r.leagues!.is_test_league,
+        status: r.leagues!.status,
+        season: r.leagues!.season_year,
+        role: r.role,
+        inviteCode: r.leagues!.invite_code,
+        myTeamId: mine?.id ?? null,
+        myTeamName: mine?.name ?? null,
+      };
+    });
+}
+
+/** Every team in a league with its owner, for the commissioner's assignment screen. */
+export async function listTeamOwners(leagueId: string) {
+  const db = await admin();
+  const [{ data: teams }, { data: members }] = await Promise.all([
+    db.from("teams_v2").select("id, name, abbr, draft_slot, owner_user_id").eq("league_id", leagueId).order("draft_slot"),
+    db.from("league_members").select("user_id, role").eq("league_id", leagueId).eq("status", "active"),
+  ]);
+  const userIds = Array.from(
+    new Set([...(members ?? []).map((m) => m.user_id), ...(teams ?? []).map((t) => t.owner_user_id).filter(Boolean) as string[]]),
+  );
+  const { data: profiles } = userIds.length
+    ? await db.from("profiles").select("user_id, username, display_name").in("user_id", userIds)
+    : { data: [] as { user_id: string; username: string; display_name: string }[] };
+  const nameOf = (id: string | null) => {
+    if (!id) return null;
+    const p = (profiles ?? []).find((x) => x.user_id === id);
+    return p?.display_name || p?.username || "Unknown member";
+  };
+
+  return {
+    teams: (teams ?? []).map((t) => ({
+      id: t.id,
+      name: t.name,
+      abbr: t.abbr,
+      slot: t.draft_slot,
+      ownerId: t.owner_user_id,
+      ownerName: nameOf(t.owner_user_id),
+    })),
+    members: (members ?? []).map((m) => ({
+      userId: m.user_id,
+      role: m.role,
+      name: nameOf(m.user_id) ?? "Member",
+    })),
+  };
+}
+
+/** Commissioner/site-admin: attach, swap or clear a team's owner. */
+export async function setTeamOwner(leagueId: string, teamId: string, userId: string | null) {
+  const db = await admin();
+  const { data: team } = await db.from("teams_v2").select("id, league_id, name").eq("id", teamId).maybeSingle();
+  if (!team || team.league_id !== leagueId) throw new Error("That team is not in this league.");
+
+  if (userId) {
+    const { data: member } = await db
+      .from("league_members")
+      .select("id")
+      .eq("league_id", leagueId)
+      .eq("user_id", userId)
+      .eq("status", "active")
+      .maybeSingle();
+    if (!member) throw new Error("That person is not a member of this league yet.");
+    // One team per person: release whatever else they hold here.
+    await db.from("teams_v2").update({ owner_user_id: null }).eq("league_id", leagueId).eq("owner_user_id", userId);
+  }
+
+  await db.from("teams_v2").update({ owner_user_id: userId }).eq("id", teamId);
+  await db.from("league_transactions").insert({
+    league_id: leagueId,
+    kind: "commissioner",
+    team_id: teamId,
+    summary: userId ? `${team.name} assigned to a new owner` : `${team.name} owner cleared`,
+    detail: { teamId, userId },
+  });
+  return { ok: true };
 }
 
 /** Player pool with league availability folded in. */

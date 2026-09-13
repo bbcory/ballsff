@@ -1,5 +1,13 @@
 import { queryOptions } from "@tanstack/react-query";
-import { draftState, leagueBundle, leagueTrades, leagueTransactions, leagueSchedule, leagueSettings, leagueStandings, leagueWeekInfo, listMyLeagues, leagueWaivers, playerDetail, playerPool, teamRoster, teamWeek, weekScoreboard } from "./engine.functions";
+import { draftState, leagueBundle, leagueTrades, leagueTransactions, leagueSchedule, leagueSettings, leagueStandings, leagueWeekInfo, listMyLeagues, leagueWaivers, playerDetail, playerPool, teamOwners, teamRoster, teamWeek, weekScoreboard } from "./engine.functions";
+
+export const teamOwnersQuery = (leagueId: string | null) =>
+  queryOptions({
+    queryKey: ["engine", "team-owners", leagueId],
+    queryFn: () => teamOwners({ data: { leagueId: leagueId! } }),
+    enabled: Boolean(leagueId),
+    staleTime: 30_000,
+  });
 
 export const myLeaguesQuery = queryOptions({
   queryKey: ["engine", "leagues"],

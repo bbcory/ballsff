@@ -576,7 +576,6 @@ function RulesPanel() {
 const EDITORS = [
   { to: "/rankings", label: "Power rankings creator", icon: TrendingUp, blurb: "Build and publish a new week." },
   { to: "/rosters", label: "Rosters", icon: Users, blurb: "Rename teams, owners and edit players." },
-  { to: "/picks", label: "Draft pick ownership", icon: Layers, blurb: "Reassign any 2026 pick." },
   { to: "/players", label: "Player rankings import", icon: ListOrdered, blurb: "Paste in a ranking list." },
 ] as const;
 

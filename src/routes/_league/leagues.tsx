@@ -2,10 +2,11 @@ import { useState } from "react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { Plus, LogIn, Users, Shield, Settings2 } from "lucide-react";
+import { Plus, LogIn, Users, Shield, Settings2, Copy } from "lucide-react";
 
-import { myLeaguesQuery } from "@/lib/engine-queries";
-import { createLeague, joinLeague } from "@/lib/engine.functions";
+import { myLeaguesQuery, teamOwnersQuery } from "@/lib/engine-queries";
+import { useActiveLeague } from "@/lib/active-league";
+import { assignTeamOwner, claimTeam, createLeague, joinLeague } from "@/lib/engine.functions";
 import { DEFAULT_SETTINGS, scoringLabel, starterCount, type LeagueSettings } from "@/lib/league-settings";
 import { LeagueSettingsForm } from "@/components/league/settings-form";
 import { PageHeader } from "@/components/league/page-header";
@@ -40,6 +41,7 @@ function LeaguesPage() {
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState<"create" | "join" | null>(null);
   const [error, setError] = useState("");
+  const [copied, setCopied] = useState<string | null>(null);
 
   async function finish(leagueId: string) {
     await queryClient.invalidateQueries({ queryKey: ["engine"] });
@@ -88,12 +90,28 @@ function LeaguesPage() {
                 <span className="block truncate text-sm font-semibold">{l.name}</span>
                 <span className="block text-[11px] uppercase text-muted-foreground">
                   {l.isTest ? "Test league" : `${l.season} season`} · {l.role === "member" ? "Member" : "Commissioner"}
+                  {l.myTeamName ? ` · ${l.myTeamName}` : " · No team yet"}
                 </span>
               </span>
+              <button
+                type="button"
+                onClick={() => {
+                  void navigator.clipboard?.writeText(l.inviteCode);
+                  setCopied(l.id);
+                  window.setTimeout(() => setCopied(null), 1600);
+                }}
+                className="flex shrink-0 items-center gap-1 rounded-md bg-surface-2 px-2 py-1.5 text-[11px] font-semibold uppercase tracking-wide"
+              >
+                <Copy className="h-3 w-3" />
+                {copied === l.id ? "Copied" : l.inviteCode}
+              </button>
             </div>
           ))}
         </div>
       )}
+
+      <TeamsPanel />
+      
 
       {error && <p className="text-sm text-red-400">{error}</p>}
 
@@ -161,6 +179,82 @@ function LeaguesPage() {
 
       <p className="flex items-center justify-center gap-1.5 pb-2 text-[11px] text-muted-foreground">
         <Shield className="h-3 w-3" /> Every league is private and separate.
+      </p>
+    </div>
+  );
+}
+
+/** Claim an open team, or (as commissioner) hand teams out to members. */
+function TeamsPanel() {
+  const { activeLeagueId, activeLeague, isCommish } = useActiveLeague();
+  const queryClient = useQueryClient();
+  const owners = useQuery(teamOwnersQuery(activeLeagueId));
+  const claim = useServerFn(claimTeam);
+  const assign = useServerFn(assignTeamOwner);
+  const [busyTeam, setBusyTeam] = useState<string | null>(null);
+  const [err, setErr] = useState("");
+
+  if (!activeLeagueId || !owners.data) return null;
+  const { teams, members } = owners.data;
+
+  async function refresh() {
+    await queryClient.invalidateQueries({ queryKey: ["engine"] });
+  }
+
+  async function run(teamId: string, fn: () => Promise<unknown>) {
+    setBusyTeam(teamId);
+    setErr("");
+    try {
+      await fn();
+      await refresh();
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : "That didn't work.");
+    }
+    setBusyTeam(null);
+  }
+
+  return (
+    <div className="panel space-y-3 p-4">
+      <div className="flex items-center gap-2">
+        <Users className="h-4 w-4 text-primary" />
+        <h2 className="text-sm font-bold uppercase tracking-wide">Teams in {activeLeague?.name ?? "this league"}</h2>
+      </div>
+      {err && <p className="text-sm text-red-400">{err}</p>}
+      <div className="divide-y divide-border">
+        {teams.map((t) => (
+          <div key={t.id} className="flex items-center gap-2 py-2.5">
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-sm font-semibold">{t.name}</span>
+              <span className="block text-[11px] text-muted-foreground">{t.ownerName ?? "Open team"}</span>
+            </span>
+            {isCommish ? (
+              <select
+                value={t.ownerId ?? ""}
+                disabled={busyTeam === t.id}
+                onChange={(e) => void run(t.id, () => assign({ data: { leagueId: activeLeagueId, teamId: t.id, userId: e.target.value || null } }))}
+                className="h-9 max-w-[46%] rounded-md bg-surface-2 px-2 text-xs"
+              >
+                <option value="">Open team</option>
+                {members.map((m) => (
+                  <option key={m.userId} value={m.userId}>{m.name}</option>
+                ))}
+              </select>
+            ) : !t.ownerId ? (
+              <Button
+                size="sm"
+                variant="outline"
+                className="h-9"
+                disabled={busyTeam === t.id}
+                onClick={() => void run(t.id, () => claim({ data: { leagueId: activeLeagueId, teamId: t.id } }))}
+              >
+                Claim
+              </Button>
+            ) : null}
+          </div>
+        ))}
+      </div>
+      <p className="text-[11px] text-muted-foreground">
+        {isCommish ? "Pick an owner for each team. Everyone can hold one team per league." : "Open teams are yours to claim."}
       </p>
     </div>
   );
