@@ -174,7 +174,7 @@ function RosterPage() {
                         {p.name} · {p.opponent}
                         {p.gameStatus === "in" ? ` · Q${p.period} ${p.clock}` : p.gameStatus === "post" ? " · Final" : ""}
                       </span>
-                    </span>
+                    </button>
                     <span className="flex shrink-0 items-center gap-2 tabular-nums">
                       <span className="font-semibold text-foreground">{p.points.toFixed(1)}</span>
                       <span>proj {p.liveProjected.toFixed(1)}</span>
