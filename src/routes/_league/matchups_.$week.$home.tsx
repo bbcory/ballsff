@@ -2,7 +2,9 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { ArrowLeft } from "lucide-react";
 
-import { espnBoxscoreQuery, espnLeagueQuery } from "@/lib/espn-queries";
+import { espnBoxscoreQuery, espnLeagueQuery, espnWeekGradesQuery } from "@/lib/espn-queries";
+import type { TeamMatchupGrade } from "@/lib/espn-players.server";
+import { difficultyTone } from "@/lib/strength-of-schedule";
 import { useOpenPlayer } from "@/lib/player-sheet";
 import type { EspnBoxPlayer, EspnBoxTeam } from "@/lib/espn.server";
 import { PlayerAvatar } from "@/components/league/player-avatar";
@@ -15,6 +17,7 @@ export const Route = createFileRoute("/_league/matchups_/$week/$home")({
     await Promise.all([
       context.queryClient.ensureQueryData(espnLeagueQuery),
       context.queryClient.ensureQueryData(teamBrandingQuery),
+      context.queryClient.ensureQueryData(espnWeekGradesQuery(Number(params.week))),
       context.queryClient.ensureQueryData(
         espnBoxscoreQuery(Number(params.week), Number(params.home)),
       ),
@@ -48,6 +51,7 @@ function BoxscorePage() {
   const { data: league } = useSuspenseQuery(espnLeagueQuery);
   const { data: branding } = useSuspenseQuery(teamBrandingQuery);
   const { data: box } = useSuspenseQuery(espnBoxscoreQuery(w, Number(home)));
+  const { data: grades } = useSuspenseQuery(espnWeekGradesQuery(w));
 
   const teamById = new Map(league.teams.map((team) => teamIdentity(team, branding)).map((t) => [t.id, t]));
   const awayTeam = box.away ? teamById.get(box.away.teamId) : undefined;
