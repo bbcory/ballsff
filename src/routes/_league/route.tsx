@@ -145,6 +145,7 @@ function LeagueLayout() {
 
   return (
     <ActiveLeagueProvider>
+    <NoLeagueGate />
     <PlayerSheetProvider>
     <div className="min-h-screen bg-background">
       <header className="sticky top-0 z-40 border-b border-border bg-background pt-[env(safe-area-inset-top)]">
@@ -183,7 +184,7 @@ function LeagueLayout() {
             <SheetTitle className="uppercase tracking-tight">League</SheetTitle>
           </SheetHeader>
           <div className="mt-4 space-y-5">
-            {SECTIONS.map((section) => (
+            {sections.map((section) => (
               <div key={section.label}>
                 <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
                   {section.label}
