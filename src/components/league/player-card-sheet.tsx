@@ -9,6 +9,8 @@ import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { playerDetailQuery } from "@/lib/engine-queries";
 import { placeWaiverClaim, rosterAddDrop } from "@/lib/engine.functions";
+import { gradeLabel, gradeTone } from "@/lib/grade-tone";
+
 
 function statusChip(status: string, period: number, clock: string, opponent: string) {
   if (status === "in") return `Q${period} ${clock} · ${opponent}`;
