@@ -4,7 +4,13 @@ import { Swords, Trophy } from "lucide-react";
 
 import { SectionCard } from "@/components/league/section-card";
 import { useActiveLeague } from "@/lib/active-league";
-import { leagueBundleQuery, scoreboardQuery, standingsQuery, weekInfoQuery } from "@/lib/engine-queries";
+import {
+  leagueBundleQuery,
+  leagueRostersQuery as leagueRosterQuery,
+  scoreboardQuery,
+  standingsQuery,
+  weekInfoQuery,
+} from "@/lib/engine-queries";
 
 function fmt(n: number) {
   return n.toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
@@ -273,5 +279,3 @@ export function EngineMyTeam() {
     </SectionCard>
   );
 }
-
-import { leagueRostersQuery as leagueRosterQuery } from "@/lib/engine-queries";
