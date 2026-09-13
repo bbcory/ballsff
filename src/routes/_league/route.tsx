@@ -125,6 +125,7 @@ function LeagueLayout() {
   if (!ready || !user) return <Splash />;
 
   return (
+    <ActiveLeagueProvider>
     <PlayerSheetProvider>
     <div className="min-h-screen bg-background">
       <header className="sticky top-0 z-40 border-b border-border bg-background pt-[env(safe-area-inset-top)]">
@@ -136,6 +137,7 @@ function LeagueLayout() {
             <span className="font-display text-xl uppercase">BB Fantasy</span>
           </Link>
           <div className="flex items-center gap-2">
+            <LeagueSwitcher />
             <OnlinePill />
             <Link
               to="/profile"
