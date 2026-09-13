@@ -83,10 +83,6 @@ export function PlayerSchedule({ schedule, week }: { schedule: EspnPlayerGame[];
           );
         })}
       </div>
-      <p className="px-1 pt-2 text-[10px] leading-relaxed text-muted-foreground">
-        Matchup rating: 10 is the softest defense, 1 is the toughest. Weeks marked “Est.” use a projection estimated from the
-        season outlook — ESPN only publishes a live projection for the current week.
-      </p>
     </div>
   );
 }
