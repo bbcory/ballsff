@@ -105,7 +105,14 @@ export interface PlayerRow {
   matchupGrade: number | null;
   projectionSource: "feed" | "recent_form" | "baseline";
   projectionUpdatedAt: string | null;
+  /** Live NFL game context for the row: score, red zone and kickoff. */
+  statLine: string;
+  isRedZone: boolean;
+  hasPossession: boolean;
+  gameScore: string;
+  kickoff: string | null;
 }
+
 
 const POSITION_BASELINE: Record<string, number> = { QB: 17, RB: 10, WR: 9, TE: 7, K: 7, DEF: 7 };
 
@@ -211,7 +218,13 @@ async function rosterWithPoints(leagueId: string, teamIds: string[], season: num
       matchupGrade: game ? grades.grade(game.opponent, p.position, game.isHome) : null,
       projectionSource: feedPoints > 0 ? "feed" : fallback.source,
       projectionUpdatedAt: feedProjection?.updatedAt ?? null,
+      statLine: formatStatLine(statLine.get(p.id), p.position),
+      isRedZone: game?.isRedZone ?? false,
+      hasPossession: game?.hasPossession ?? false,
+      gameScore: game ? `${game.awayTeam} ${game.awayScore}-${game.homeScore} ${game.homeTeam}` : "",
+      kickoff: game?.kickoff ?? null,
     };
+
     const list = byTeam.get(s.team_id) ?? [];
     list.push(row);
     byTeam.set(s.team_id, list);
