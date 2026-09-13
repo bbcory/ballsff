@@ -3,6 +3,9 @@
  * Our database owns all of this; Sleeper only supplies player stats.
  */
 import { syncNflState, syncWeekProjections, syncWeekStats } from "./sleeper.server";
+import { anyGameLive, gameStateByTeam, syncGames } from "./nfl-live.server";
+import { DEFAULT_SCORING, type ScoringRules } from "./league-settings";
+import { scoreStatLine, type StatLine } from "./scoring";
 
 async function admin() {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
