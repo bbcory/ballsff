@@ -230,9 +230,17 @@ function Row({ p, dim, grade }: { p: EspnBoxPlayer; dim?: boolean; grade?: TeamM
         <PlayerAvatar playerId={p.playerId} name={p.name} position={p.position} proTeam={p.proTeam} size={18} />
         <div className="min-w-0">
           <p className="truncate text-[11px] font-medium leading-tight">{p.name}</p>
-          <p className="truncate text-[9px] text-muted-foreground">
+          <p className="flex items-center gap-1 truncate text-[9px] text-muted-foreground">
             {p.proTeam} · {p.position}
-            {p.injury && <span className="ml-1 text-destructive">{p.injury.slice(0, 1)}</span>}
+            {p.injury && <span className="text-destructive">{p.injury.slice(0, 1)}</span>}
+            {tone && grade && (
+              <span
+                title={`Matchup grade ${rating}/10 (${grade.ratingLabel}) ${grade.opponent}`}
+                className={`num inline-flex shrink-0 items-center rounded border px-1 text-[8px] font-bold leading-3 ${tone.text} ${tone.bg} ${tone.border}`}
+              >
+                {rating}
+              </span>
+            )}
           </p>
         </div>
       </button>
