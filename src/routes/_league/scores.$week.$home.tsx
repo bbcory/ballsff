@@ -2,6 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { ChevronLeft, Clock3 } from "lucide-react";
 
+import { gradeTone } from "@/lib/grade-tone";
 import { PlayerAvatar } from "@/components/league/player-avatar";
 import { useActiveLeague } from "@/lib/active-league";
 import { scoreboardQuery, teamWeekQuery } from "@/lib/engine-queries";
@@ -107,7 +108,7 @@ function PlayerCell({ entry, align }: { entry: Entry; align: "left" | "right" })
         <span className={`flex items-center gap-1 text-[10px] text-muted-foreground ${align === "right" ? "justify-end" : ""}`}>
           {p?.gameStatus === "in" && <Clock3 className="h-2.5 w-2.5 text-success" />}{liveLabel ?? "—"}
         </span>
-        {p && <span className={`mt-0.5 flex items-center gap-1.5 text-[10px] ${align === "right" ? "justify-end" : ""}`}><strong className="text-foreground">{p.points.toFixed(1)}</strong><span className="text-muted-foreground">P {p.liveProjected.toFixed(1)}</span><span className="rounded border border-primary/30 bg-primary/10 px-1 font-bold text-primary">{p.matchupGrade}</span></span>}
+        {p && <span className={`mt-0.5 flex items-center gap-1.5 text-[10px] ${align === "right" ? "justify-end" : ""}`}><strong className="text-foreground">{p.points.toFixed(1)}</strong><span className="text-muted-foreground">P {p.liveProjected.toFixed(1)}</span>{p.matchupGrade != null && <span className={`rounded border px-1 font-bold ${gradeTone(p.matchupGrade)}`}>{p.matchupGrade}</span>}</span>}
       </span>
     </button>
   );
