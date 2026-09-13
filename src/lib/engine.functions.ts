@@ -356,3 +356,108 @@ export const importEspnSeasonNow = createServerFn({ method: "POST" })
     return { ...result, espnRecords: check };
   });
 
+
+/* ---------- Transactions: add, drop, trade ---------- */
+
+async function tx() {
+  return await import("./transactions.server");
+}
+
+async function myTeamIds(leagueId: string, userId: string) {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { data } = await supabaseAdmin
+    .from("teams_v2")
+    .select("id")
+    .eq("league_id", leagueId)
+    .eq("owner_user_id", userId);
+  return (data ?? []).map((t) => t.id);
+}
+
+export const leagueTrades = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { leagueId: string }) => d)
+  .handler(async ({ data, context }) => {
+    await assertMember(data.leagueId, context.userId);
+    return (await tx()).listTrades(data.leagueId);
+  });
+
+export const leagueTransactions = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { leagueId: string; limit?: number }) => d)
+  .handler(async ({ data, context }) => {
+    await assertMember(data.leagueId, context.userId);
+    return (await tx()).listTransactions(data.leagueId, data.limit ?? 50);
+  });
+
+export const proposeLeagueTrade = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator(
+    (d: {
+      leagueId: string;
+      fromTeamId: string;
+      toTeamId: string;
+      sendPlayerIds: string[];
+      receivePlayerIds: string[];
+      note?: string;
+    }) => d,
+  )
+  .handler(async ({ data, context }) => {
+    const role = await assertMember(data.leagueId, context.userId);
+    await assertTeamOwner(data.leagueId, data.fromTeamId, context.userId, role);
+    return (await tx()).proposeTrade({
+      leagueId: data.leagueId,
+      userId: context.userId,
+      from: { teamId: data.fromTeamId, playerIds: data.sendPlayerIds },
+      to: { teamId: data.toTeamId, playerIds: data.receivePlayerIds },
+      note: data.note ?? "",
+    });
+  });
+
+export const respondLeagueTrade = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { leagueId: string; tradeId: string; action: "accept" | "reject" | "cancel" | "approve" | "veto" }) => d)
+  .handler(async ({ data, context }) => {
+    const role = await assertMember(data.leagueId, context.userId);
+    return (await tx()).respondToTrade({
+      leagueId: data.leagueId,
+      tradeId: data.tradeId,
+      userId: context.userId,
+      action: data.action,
+      isCommish: role === "commissioner" || role === "co_commissioner",
+      myTeamIds: await myTeamIds(data.leagueId, context.userId),
+    });
+  });
+
+export const rosterAddDrop = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { leagueId: string; teamId: string; addPlayerId?: string | null; dropPlayerId?: string | null }) => d)
+  .handler(async ({ data, context }) => {
+    const role = await assertMember(data.leagueId, context.userId);
+    await assertTeamOwner(data.leagueId, data.teamId, context.userId, role);
+    const isCommish = role === "commissioner" || role === "co_commissioner";
+    const owned = await myTeamIds(data.leagueId, context.userId);
+    return (await tx()).addDropPlayer({
+      leagueId: data.leagueId,
+      teamId: data.teamId,
+      userId: context.userId,
+      addPlayerId: data.addPlayerId ?? null,
+      dropPlayerId: data.dropPlayerId ?? null,
+      byCommish: isCommish && !owned.includes(data.teamId),
+    });
+  });
+
+/** Commissioner (or site admin) hands a player to any team in the league. */
+export const commishMovePlayer = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { leagueId: string; playerId: string; toTeamId: string }) => d)
+  .handler(async ({ data, context }) => {
+    const role = await assertMember(data.leagueId, context.userId).catch(() => "");
+    const isCommish = role === "commissioner" || role === "co_commissioner";
+    if (!isCommish) await assertSiteAdmin(context.supabase, context.userId);
+    return (await tx()).forceMovePlayer({
+      leagueId: data.leagueId,
+      playerId: data.playerId,
+      toTeamId: data.toTeamId,
+      userId: context.userId,
+    });
+  });
