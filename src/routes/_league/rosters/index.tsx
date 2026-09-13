@@ -1,15 +1,11 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useServerFn } from "@tanstack/react-start";
+import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { RefreshCw, Search, Users } from "lucide-react";
+import { Search, Users } from "lucide-react";
 
-import { useCommish } from "@/lib/commish";
-import { syncEspnRosters } from "@/lib/espn-sync.functions";
-import { Button } from "@/components/ui/button";
-
-import { useLeague, useLeagueActions, useMyLeagueTeam } from "@/lib/league-hooks";
+import { useActiveLeague } from "@/lib/active-league";
+import { leagueBundleQuery, leagueRostersQuery } from "@/lib/engine-queries";
 import { MINE_ROW, YouTag } from "@/components/league/you-tag";
-import { DuesBadge } from "@/components/league/dues-badge";
 import { PageHeader } from "@/components/league/page-header";
 import { Input } from "@/components/ui/input";
 
@@ -17,30 +13,28 @@ export const Route = createFileRoute("/_league/rosters/")({
   head: () => ({
     meta: [
       { title: "Rosters — BB Fantasy" },
-      { name: "description", content: "Every team's current roster in our private fantasy football league." },
+      { name: "description", content: "Every team's current roster in your fantasy football league." },
       { property: "og:title", content: "Rosters — BB Fantasy" },
-      { property: "og:description", content: "Browse all 10 rosters and jump into any team." },
+      { property: "og:description", content: "Browse every roster and jump into any team." },
     ],
   }),
   component: RostersPage,
 });
 
 function RostersPage() {
-  const data = useLeague();
-  const { teamId: myTeamId } = useMyLeagueTeam();
+  const { activeLeagueId } = useActiveLeague();
+  const bundle = useQuery(leagueBundleQuery(activeLeagueId));
+  const rosters = useQuery(leagueRostersQuery(activeLeagueId));
   const [query, setQuery] = useState("");
-  const isCommish = useCommish();
-  const { run } = useLeagueActions();
-  const sync = useServerFn(syncEspnRosters);
-  const [syncing, setSyncing] = useState(false);
 
+  const myTeamId = bundle.data?.myTeamId ?? null;
+  const rows = rosters.data?.rows ?? [];
   const term = query.trim().toLowerCase();
-  const teams = data.teams.filter((team) => {
+
+  const teams = (bundle.data?.teams ?? []).filter((team) => {
     if (!term) return true;
-    if (team.name.toLowerCase().includes(term) || team.owner_name.toLowerCase().includes(term)) return true;
-    return data.players.some(
-      (p) => p.team_id === team.id && p.name.toLowerCase().includes(term),
-    );
+    if (team.name.toLowerCase().includes(term) || (team.abbr ?? "").toLowerCase().includes(term)) return true;
+    return rows.some((p) => p.teamId === team.id && p.name.toLowerCase().includes(term));
   });
 
   return (
@@ -48,24 +42,7 @@ function RostersPage() {
       <PageHeader
         eyebrow="Teams"
         title="Rosters"
-        description="Tap a team to see its full roster. Search by team, owner or player."
-        action={
-          isCommish ? (
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={syncing}
-              onClick={async () => {
-                setSyncing(true);
-                await run(() => sync(), "Rosters synced from ESPN");
-                setSyncing(false);
-              }}
-            >
-              <RefreshCw className={`mr-2 h-4 w-4 ${syncing ? "animate-spin" : ""}`} />
-              Sync from ESPN
-            </Button>
-          ) : undefined
-        }
+        description="Tap a team to see its full roster. Search by team or player."
       />
 
       <div className="relative mb-5">
@@ -73,15 +50,16 @@ function RostersPage() {
         <Input
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="Search teams, owners or players…"
+          placeholder="Search teams or players…"
           className="h-11 bg-surface-2 pl-9"
         />
       </div>
 
+      {bundle.isLoading && <p className="text-sm text-muted-foreground">Loading teams…</p>}
+
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {teams.map((team) => {
-          const roster = data.players.filter((p) => p.team_id === team.id);
-          const picks = data.picks.filter((p) => p.current_team_id === team.id);
+          const roster = rows.filter((p) => p.teamId === team.id);
           const mine = myTeamId !== null && team.id === myTeamId;
           return (
             <Link
@@ -97,30 +75,25 @@ function RostersPage() {
                     {mine && <YouTag />}
                   </p>
                   <p className="truncate text-xs text-muted-foreground">
-                    {team.owner_name || "Owner not set"}
+                    {team.owner_user_id ? "Claimed" : "Open team"}
                   </p>
                 </div>
-                <div className="flex shrink-0 flex-col items-end gap-1.5">
-                  <span className="num rounded-lg border border-border bg-surface-2 px-2 py-1 text-[11px] font-semibold uppercase tracking-widest text-primary">
-                    {team.abbrev}
-                  </span>
-                  <DuesBadge status={team.dues_status} />
-                </div>
+                <span className="num shrink-0 rounded-lg border border-border bg-surface-2 px-2 py-1 text-[11px] font-semibold uppercase tracking-widest text-primary">
+                  {team.abbr}
+                </span>
               </div>
               <div className="mt-4 flex items-center gap-4 text-xs text-muted-foreground">
                 <span className="flex items-center gap-1.5">
                   <Users className="h-3.5 w-3.5" />
                   <span className="num">{roster.length}</span> players
                 </span>
-                <span>
-                  <span className="num">{picks.length}</span> picks owned
-                </span>
               </div>
             </Link>
           );
         })}
       </div>
-      {teams.length === 0 && (
+
+      {!bundle.isLoading && teams.length === 0 && (
         <p className="panel px-6 py-12 text-center text-sm text-muted-foreground">No teams match that search.</p>
       )}
     </>
