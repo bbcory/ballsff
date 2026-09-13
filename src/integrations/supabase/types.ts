@@ -1240,6 +1240,36 @@ export type Database = {
         }
         Relationships: []
       }
+      nfl_dvp: {
+        Row: {
+          defense_team: string
+          games: number
+          mean_stats: Json
+          position: string
+          sample_weight: number
+          season: number
+          updated_at: string
+        }
+        Insert: {
+          defense_team: string
+          games?: number
+          mean_stats?: Json
+          position: string
+          sample_weight?: number
+          season: number
+          updated_at?: string
+        }
+        Update: {
+          defense_team?: string
+          games?: number
+          mean_stats?: Json
+          position?: string
+          sample_weight?: number
+          season?: number
+          updated_at?: string
+        }
+        Relationships: []
+      }
       nfl_games: {
         Row: {
           away_score: number
@@ -1289,6 +1319,45 @@ export type Database = {
           season?: number
           seconds_remaining?: number
           status?: string
+          updated_at?: string
+          week?: number
+        }
+        Relationships: []
+      }
+      nfl_player_weeks: {
+        Row: {
+          external_id: string
+          id: string
+          opponent: string
+          points_ppr: number
+          position: string
+          season: number
+          stats_json: Json
+          team: string
+          updated_at: string
+          week: number
+        }
+        Insert: {
+          external_id: string
+          id?: string
+          opponent?: string
+          points_ppr?: number
+          position: string
+          season: number
+          stats_json?: Json
+          team?: string
+          updated_at?: string
+          week: number
+        }
+        Update: {
+          external_id?: string
+          id?: string
+          opponent?: string
+          points_ppr?: number
+          position?: string
+          season?: number
+          stats_json?: Json
+          team?: string
           updated_at?: string
           week?: number
         }
