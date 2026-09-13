@@ -5,7 +5,9 @@ import { Check, ChevronDown, LockKeyhole, Plus, UserSquare2 } from "lucide-react
 import { toast } from "sonner";
 
 import { PlayerAvatar } from "@/components/league/player-avatar";
+import { LivePlayerMeta, liveRowTone } from "@/components/league/live-player-meta";
 import { SectionCard } from "@/components/league/section-card";
+
 import {
   AlertDialog,
   AlertDialogAction,

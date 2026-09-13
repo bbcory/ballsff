@@ -1,13 +1,15 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { ChevronLeft, Clock3 } from "lucide-react";
+import { ChevronLeft } from "lucide-react";
 
 import { gradeTone } from "@/lib/grade-tone";
 import { PlayerAvatar } from "@/components/league/player-avatar";
+import { LivePlayerMeta, liveRowTone } from "@/components/league/live-player-meta";
 import { useActiveLeague } from "@/lib/active-league";
 import { scoreboardQuery, teamWeekQuery } from "@/lib/engine-queries";
 import type { PlayerRow } from "@/lib/lineup.server";
 import { useOpenPlayer } from "@/lib/player-sheet";
+
 
 export const Route = createFileRoute("/_league/scores/$week/$home")({
   head: () => ({
