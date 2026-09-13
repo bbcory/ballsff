@@ -1,0 +1,74 @@
+/**
+ * Shared live game treatment for a player row: a pulsing dot while his game is
+ * being played, the real NFL score and clock, a red-zone tag when his team has
+ * the ball inside the 20, and a position-aware stat line.
+ */
+import type { PlayerRow } from "@/lib/lineup.server";
+
+/** Border/background tone for the whole row based on live state. */
+export function liveRowTone(player: PlayerRow | null | undefined) {
+  if (!player) return "";
+  if (player.isRedZone) return "border-destructive/60 bg-destructive/10";
+  if (player.gameStatus === "in") return "border-success/40 bg-success/5";
+  return "";
+}
+
+function kickoffLabel(iso: string | null) {
+  if (!iso) return "";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  return d.toLocaleString(undefined, { weekday: "short", hour: "numeric", minute: "2-digit" });
+}
+
+/** "CIN 17-14 · Q3 4:12" while live, "Final" after, kickoff before. */
+export function gameContextLabel(player: PlayerRow) {
+  if (player.gameStatus === "bye") return "BYE";
+  if (player.gameStatus === "in") {
+    const period = player.period || 1;
+    const quarter = period > 4 ? "OT" : `Q${period}`;
+    const clock = `${quarter}${player.clock ? ` ${player.clock}` : ""}`;
+    return player.gameScore ? `${player.gameScore} · ${clock}` : clock;
+  }
+
+  if (player.gameStatus === "post") return player.gameScore ? `Final ${player.gameScore}` : "Final";
+  const time = kickoffLabel(player.kickoff);
+  return time ? `${player.opponent} ${time}` : player.opponent;
+}
+
+export function LiveDot({ player }: { player: PlayerRow }) {
+  if (player.gameStatus !== "in") return null;
+  return (
+    <span className={`relative flex h-1.5 w-1.5 shrink-0 ${player.isRedZone ? "text-destructive" : "text-success"}`} aria-hidden>
+      <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-current opacity-70" />
+      <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-current" />
+    </span>
+  );
+}
+
+export function RedZoneTag({ player }: { player: PlayerRow }) {
+  if (!player.isRedZone) return null;
+  return (
+    <span className="rounded border border-destructive/50 bg-destructive/20 px-1 text-[9px] font-bold uppercase leading-tight text-destructive">
+      RZ
+    </span>
+  );
+}
+
+/** Game context + stat line, stacked, truncating before it can push the row. */
+export function LivePlayerMeta({ player, align = "left" }: { player: PlayerRow; align?: "left" | "right" }) {
+  const justify = align === "right" ? "justify-end" : "";
+  return (
+    <>
+      <span className={`flex items-center gap-1 text-[10px] text-muted-foreground ${justify}`}>
+        <LiveDot player={player} />
+        <span className="truncate">{gameContextLabel(player)}</span>
+        <RedZoneTag player={player} />
+      </span>
+      {player.statLine && (
+        <span className={`block truncate text-[10px] ${player.gameStatus === "in" ? "text-foreground/80" : "text-muted-foreground"} ${align === "right" ? "text-right" : ""}`}>
+          {player.statLine}
+        </span>
+      )}
+    </>
+  );
+}

@@ -6,8 +6,10 @@
 import { DEFAULT_SCORING, type ScoringRules } from "./league-settings";
 import { scoreStatLine, type StatLine } from "./scoring";
 import { currentWeek } from "./lineup.server";
-import { gameStateByTeam } from "./nfl-live.server";
+import { gameStateByTeam, type TeamGameState } from "./nfl-live.server";
 import { ensureDvp, getGradeTable, type GradeTable } from "./matchup-grade.server";
+import { formatStatLine } from "./stat-line";
+
 
 
 async function admin() {
@@ -193,7 +195,7 @@ export async function getPlayerDetail(leagueId: string, playerId: string, userId
       gameStateByTeam(season, week).catch(() => new Map()),
     ]);
 
-  const game = (games as Map<string, { status: string; period: number; clock: string; secondsRemaining: number; opponent: string; isHome: boolean; kickoff: string | null }>).get(player.nfl_team) ?? null;
+  const game = (games as Map<string, TeamGameState>).get(player.nfl_team) ?? null;
   await ensureDvp(season, week).catch(() => null);
   const grades = await getGradeTable(season, scoring);
   const [news, outlook] = await Promise.all([
@@ -277,7 +279,14 @@ export async function getPlayerDetail(leagueId: string, playerId: string, userId
       kickoff: game?.kickoff ?? null,
       opponent: game ? `${game.isHome ? "vs" : "@"} ${game.opponent}` : "BYE",
       matchupGrade,
+      statLine: formatStatLine(
+        ((statRows ?? []).find((r) => r.week === week)?.stats_json ?? {}) as StatLine,
+        player.position,
+      ),
+      isRedZone: game?.isRedZone ?? false,
+      gameScore: game ? `${game.awayTeam} ${game.awayScore}-${game.homeScore} ${game.homeTeam}` : "",
     },
+
     seasonPoints,
     log,
     schedule: outlook.filter((g) => g.week >= week),

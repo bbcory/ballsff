@@ -56,8 +56,9 @@ export const weekInfoQuery = (leagueId: string | null) =>
     staleTime: 5 * 60_000,
   });
 
-/** Poll every 12s while NFL games are being played, otherwise back off. */
-const livePoll = (data: { live?: boolean } | undefined) => (data?.live ? 12_000 : 120_000);
+/** Poll every 20s while NFL games are being played, otherwise back off. */
+const livePoll = (data: { live?: boolean } | undefined) => (data?.live ? 20_000 : 120_000);
+
 
 export const teamWeekQuery = (leagueId: string | null, teamId: string | null, week: number | null) =>
   queryOptions({
@@ -124,8 +125,13 @@ export const playerDetailQuery = (leagueId: string | null, playerId: string | nu
     queryKey: ["engine", "player", leagueId, playerId],
     queryFn: () => playerDetail({ data: { leagueId: leagueId!, playerId: playerId! } }),
     enabled: Boolean(leagueId && playerId),
-    staleTime: 20_000,
+    staleTime: 10_000,
+    refetchInterval: (q) => {
+      const d = q.state.data as { live?: { gameStatus?: string } } | undefined;
+      return d?.live?.gameStatus === "in" ? 20_000 : 120_000;
+    },
   });
+
 
 export const leagueWaiversQuery = (leagueId: string | null) =>
   queryOptions({
