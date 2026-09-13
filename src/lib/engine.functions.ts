@@ -235,7 +235,9 @@ export const teamRoster = createServerFn({ method: "POST" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: rows } = await supabaseAdmin
       .from("roster_spots")
-      .select("team_id, acquisition, nfl_players(id, full_name, position, nfl_team, injury_status, headshot_url, search_rank)")
+      .select(
+        "team_id, acquisition, nfl_players(id, full_name, position, nfl_team, injury_status, headshot_url, search_rank, ppr_rank, proj_ppr)",
+      )
       .eq("league_id", data.leagueId);
     return {
       rows: (rows ?? []).map((r) => ({
