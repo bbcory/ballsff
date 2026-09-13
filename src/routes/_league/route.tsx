@@ -33,7 +33,8 @@ import {
   ShieldCheck,
   Settings2,
   UserSquare2,
-, Repeat } from "lucide-react";
+  Repeat,
+} from "lucide-react";
 
 import { leagueQuery } from "@/lib/league-queries";
 import { useAuth } from "@/lib/auth";
