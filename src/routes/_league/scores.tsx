@@ -1,11 +1,11 @@
 import { useEffect, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { Swords, Trophy } from "lucide-react";
+import { Swords } from "lucide-react";
 
 import { SectionCard } from "@/components/league/section-card";
 import { useActiveLeague } from "@/lib/active-league";
-import { scoreboardQuery, standingsQuery, weekInfoQuery } from "@/lib/engine-queries";
+import { scoreboardQuery, weekInfoQuery } from "@/lib/engine-queries";
 import { leagueBundleQuery } from "@/lib/engine-queries";
 
 export const Route = createFileRoute("/_league/scores")({
@@ -33,7 +33,6 @@ function ScoresPage() {
   }, [info.data, week]);
 
   const board = useQuery(scoreboardQuery(activeLeagueId, week));
-  const standings = useQuery(standingsQuery(activeLeagueId));
   const myTeamId = bundle.data?.myTeamId ?? null;
   const weeks = info.data?.weeks ?? 14;
 
@@ -90,29 +89,6 @@ function ScoresPage() {
             </Link>
           ))}
         </div>
-      </SectionCard>
-
-      <SectionCard title="Standings" icon={Trophy} collapsible defaultOpen>
-        {standings.isLoading && <p className="text-sm text-muted-foreground">Loading standings…</p>}
-        <ol className="space-y-1">
-          {(standings.data?.standings ?? []).map((t, i) => (
-            <li
-              key={t.id}
-              className={`flex items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-sm ${
-                t.id === myTeamId ? "bg-primary/10" : ""
-              }`}
-            >
-              <span className="flex min-w-0 items-center gap-2">
-                <span className="w-5 text-right text-xs text-muted-foreground">{i + 1}</span>
-                <span className="truncate">{t.name}</span>
-              </span>
-              <span className="shrink-0 tabular-nums text-xs text-muted-foreground">
-                {t.wins}-{t.losses}
-                {t.ties ? `-${t.ties}` : ""} · {t.pointsFor.toFixed(1)} PF
-              </span>
-            </li>
-          ))}
-        </ol>
       </SectionCard>
     </div>
   );

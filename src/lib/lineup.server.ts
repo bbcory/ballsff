@@ -345,7 +345,6 @@ export async function saveLineup(
   const slotType = new Map((slotRows ?? []).map((r) => [r.id, r.slot_type]));
   const position = new Map((spots ?? []).map((r) => [r.player_id, r.nfl_players?.position ?? ""]));
   const playerInfo = new Map((spots ?? []).map((r) => [r.player_id, r.nfl_players]));
-  const previous = new Map((slotRows ?? []).map((r) => [r.id, r.player_id]));
   const games = await gameStateByTeam(season, week).catch(() => new Map());
 
   const seen = new Set<string>();
