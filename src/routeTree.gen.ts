@@ -16,6 +16,7 @@ import { Route as SupportRouteImport } from './routes/support'
 import { Route as TermsRouteImport } from './routes/terms'
 import { Route as UnlockRouteImport } from './routes/unlock'
 import { Route as LeagueIndexRouteImport } from './routes/_league/index'
+import { Route as LeagueAdminRouteImport } from './routes/_league/admin'
 import { Route as LeagueArchiveRouteImport } from './routes/_league/archive'
 import { Route as LeagueChatRouteImport } from './routes/_league/chat'
 import { Route as LeagueCommishRouteImport } from './routes/_league/commish'
@@ -73,6 +74,11 @@ const UnlockRoute = UnlockRouteImport.update({
 const LeagueIndexRoute = LeagueIndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => LeagueRouteRoute,
+} as any)
+const LeagueAdminRoute = LeagueAdminRouteImport.update({
+  id: '/admin',
+  path: '/admin',
   getParentRoute: () => LeagueRouteRoute,
 } as any)
 const LeagueArchiveRoute = LeagueArchiveRouteImport.update({
@@ -203,6 +209,7 @@ export interface FileRoutesByFullPath {
   '/support': typeof SupportRoute
   '/terms': typeof TermsRoute
   '/unlock': typeof UnlockRoute
+  '/admin': typeof LeagueAdminRoute
   '/archive': typeof LeagueArchiveRoute
   '/chat': typeof LeagueChatRoute
   '/commish': typeof LeagueCommishRoute
@@ -234,6 +241,7 @@ export interface FileRoutesByTo {
   '/support': typeof SupportRoute
   '/terms': typeof TermsRoute
   '/unlock': typeof UnlockRoute
+  '/admin': typeof LeagueAdminRoute
   '/archive': typeof LeagueArchiveRoute
   '/chat': typeof LeagueChatRoute
   '/commish': typeof LeagueCommishRoute
@@ -268,6 +276,7 @@ export interface FileRoutesById {
   '/support': typeof SupportRoute
   '/terms': typeof TermsRoute
   '/unlock': typeof UnlockRoute
+  '/_league/admin': typeof LeagueAdminRoute
   '/_league/archive': typeof LeagueArchiveRoute
   '/_league/chat': typeof LeagueChatRoute
   '/_league/commish': typeof LeagueCommishRoute
@@ -303,6 +312,7 @@ export interface FileRouteTypes {
     | '/support'
     | '/terms'
     | '/unlock'
+    | '/admin'
     | '/archive'
     | '/chat'
     | '/commish'
@@ -334,6 +344,7 @@ export interface FileRouteTypes {
     | '/support'
     | '/terms'
     | '/unlock'
+    | '/admin'
     | '/archive'
     | '/chat'
     | '/commish'
@@ -367,6 +378,7 @@ export interface FileRouteTypes {
     | '/support'
     | '/terms'
     | '/unlock'
+    | '/_league/admin'
     | '/_league/archive'
     | '/_league/chat'
     | '/_league/commish'
@@ -452,6 +464,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof LeagueIndexRouteImport
+      parentRoute: typeof LeagueRouteRoute
+    }
+    '/_league/admin': {
+      id: '/_league/admin'
+      path: '/admin'
+      fullPath: '/admin'
+      preLoaderRoute: typeof LeagueAdminRouteImport
       parentRoute: typeof LeagueRouteRoute
     }
     '/_league/archive': {
@@ -638,6 +657,7 @@ const LeaguePlayersRouteWithChildren = LeaguePlayersRoute._addFileChildren(
 )
 
 interface LeagueRouteRouteChildren {
+  LeagueAdminRoute: typeof LeagueAdminRoute
   LeagueArchiveRoute: typeof LeagueArchiveRoute
   LeagueChatRoute: typeof LeagueChatRoute
   LeagueCommishRoute: typeof LeagueCommishRoute
@@ -665,6 +685,7 @@ interface LeagueRouteRouteChildren {
 }
 
 const LeagueRouteRouteChildren: LeagueRouteRouteChildren = {
+  LeagueAdminRoute: LeagueAdminRoute,
   LeagueArchiveRoute: LeagueArchiveRoute,
   LeagueChatRoute: LeagueChatRoute,
   LeagueCommishRoute: LeagueCommishRoute,

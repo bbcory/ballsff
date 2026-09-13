@@ -45,6 +45,12 @@ export function LeagueSwitcher() {
           </div>
         </>
       )}
+      <Link
+        to="/leagues"
+        className="mt-1 flex w-full items-center gap-2.5 border-t border-border px-3.5 py-2.5 text-left text-[13px] font-semibold text-primary hover:bg-surface-2"
+      >
+        <Plus className="h-4 w-4" /> Create or join a league
+      </Link>
     </div>
   );
 }
