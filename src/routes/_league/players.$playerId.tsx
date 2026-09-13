@@ -1,9 +1,11 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowLeft, Activity, ShieldCheck } from "lucide-react";
+import { ArrowLeft, Activity, CalendarDays, ShieldCheck } from "lucide-react";
 import { espnLeagueQuery, espnPlayerDetailQuery } from "@/lib/espn-queries";
 import { PlayerAvatar } from "@/components/league/player-avatar";
+import { PlayerSchedule } from "@/components/league/player-schedule";
 import { Badge } from "@/components/ui/badge";
+
 
 export const Route = createFileRoute("/_league/players/$playerId")({
   head: () => ({ meta: [
