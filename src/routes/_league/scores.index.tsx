@@ -8,7 +8,7 @@ import { useActiveLeague } from "@/lib/active-league";
 import { scoreboardQuery, weekInfoQuery } from "@/lib/engine-queries";
 import { leagueBundleQuery } from "@/lib/engine-queries";
 
-export const Route = createFileRoute("/_league/scores")({
+export const Route = createFileRoute("/_league/scores/")({
   head: () => ({
     meta: [
       { title: "Scoreboard — BB Fantasy" },

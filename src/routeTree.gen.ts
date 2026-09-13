@@ -36,7 +36,6 @@ import { Route as LeagueRankingsRouteImport } from './routes/_league/rankings'
 import { Route as LeagueRosterRouteImport } from './routes/_league/roster'
 import { Route as LeagueRulesRouteImport } from './routes/_league/rules'
 import { Route as LeagueScheduleRouteImport } from './routes/_league/schedule'
-import { Route as LeagueScoresRouteImport } from './routes/_league/scores'
 import { Route as LeagueTradeCalcRouteImport } from './routes/_league/trade-calc'
 import { Route as LeagueTradesRouteImport } from './routes/_league/trades'
 import { Route as LeagueTrophyRoomRouteImport } from './routes/_league/trophy-room'
@@ -45,6 +44,7 @@ import { Route as LeagueChatThreadIdRouteImport } from './routes/_league/chat_.$
 import { Route as LeaguePlayersPlayerIdRouteImport } from './routes/_league/players.$playerId'
 import { Route as LeagueRostersIndexRouteImport } from './routes/_league/rosters/index'
 import { Route as LeagueRostersTeamIdRouteImport } from './routes/_league/rosters/$teamId'
+import { Route as LeagueScoresIndexRouteImport } from './routes/_league/scores.index'
 import { Route as LeagueMatchupsWeekHomeRouteImport } from './routes/_league/matchups_.$week.$home'
 import { Route as LeagueScoresWeekHomeRouteImport } from './routes/_league/scores.$week.$home'
 import { Route as ApiPublicHooksProcessWaiversRouteImport } from './routes/api/public/hooks/process-waivers'
@@ -183,11 +183,6 @@ const LeagueScheduleRoute = LeagueScheduleRouteImport.update({
   path: '/schedule',
   getParentRoute: () => LeagueRouteRoute,
 } as any)
-const LeagueScoresRoute = LeagueScoresRouteImport.update({
-  id: '/scores',
-  path: '/scores',
-  getParentRoute: () => LeagueRouteRoute,
-} as any)
 const LeagueTradeCalcRoute = LeagueTradeCalcRouteImport.update({
   id: '/trade-calc',
   path: '/trade-calc',
@@ -228,15 +223,20 @@ const LeagueRostersTeamIdRoute = LeagueRostersTeamIdRouteImport.update({
   path: '/rosters/$teamId',
   getParentRoute: () => LeagueRouteRoute,
 } as any)
+const LeagueScoresIndexRoute = LeagueScoresIndexRouteImport.update({
+  id: '/scores/',
+  path: '/scores/',
+  getParentRoute: () => LeagueRouteRoute,
+} as any)
 const LeagueMatchupsWeekHomeRoute = LeagueMatchupsWeekHomeRouteImport.update({
   id: '/matchups_/$week/$home',
   path: '/matchups/$week/$home',
   getParentRoute: () => LeagueRouteRoute,
 } as any)
 const LeagueScoresWeekHomeRoute = LeagueScoresWeekHomeRouteImport.update({
-  id: '/$week/$home',
-  path: '/$week/$home',
-  getParentRoute: () => LeagueScoresRoute,
+  id: '/scores/$week/$home',
+  path: '/scores/$week/$home',
+  getParentRoute: () => LeagueRouteRoute,
 } as any)
 const ApiPublicHooksProcessWaiversRoute =
   ApiPublicHooksProcessWaiversRouteImport.update({
@@ -272,7 +272,6 @@ export interface FileRoutesByFullPath {
   '/roster': typeof LeagueRosterRoute
   '/rules': typeof LeagueRulesRoute
   '/schedule': typeof LeagueScheduleRoute
-  '/scores': typeof LeagueScoresRouteWithChildren
   '/trade-calc': typeof LeagueTradeCalcRoute
   '/trades': typeof LeagueTradesRoute
   '/trophy-room': typeof LeagueTrophyRoomRoute
@@ -281,6 +280,7 @@ export interface FileRoutesByFullPath {
   '/players/$playerId': typeof LeaguePlayersPlayerIdRoute
   '/rosters/$teamId': typeof LeagueRostersTeamIdRoute
   '/rosters/': typeof LeagueRostersIndexRoute
+  '/scores/': typeof LeagueScoresIndexRoute
   '/matchups/$week/$home': typeof LeagueMatchupsWeekHomeRoute
   '/scores/$week/$home': typeof LeagueScoresWeekHomeRoute
   '/api/public/hooks/process-waivers': typeof ApiPublicHooksProcessWaiversRoute
@@ -311,7 +311,6 @@ export interface FileRoutesByTo {
   '/roster': typeof LeagueRosterRoute
   '/rules': typeof LeagueRulesRoute
   '/schedule': typeof LeagueScheduleRoute
-  '/scores': typeof LeagueScoresRouteWithChildren
   '/trade-calc': typeof LeagueTradeCalcRoute
   '/trades': typeof LeagueTradesRoute
   '/trophy-room': typeof LeagueTrophyRoomRoute
@@ -321,6 +320,7 @@ export interface FileRoutesByTo {
   '/players/$playerId': typeof LeaguePlayersPlayerIdRoute
   '/rosters/$teamId': typeof LeagueRostersTeamIdRoute
   '/rosters': typeof LeagueRostersIndexRoute
+  '/scores': typeof LeagueScoresIndexRoute
   '/matchups/$week/$home': typeof LeagueMatchupsWeekHomeRoute
   '/scores/$week/$home': typeof LeagueScoresWeekHomeRoute
   '/api/public/hooks/process-waivers': typeof ApiPublicHooksProcessWaiversRoute
@@ -353,7 +353,6 @@ export interface FileRoutesById {
   '/_league/roster': typeof LeagueRosterRoute
   '/_league/rules': typeof LeagueRulesRoute
   '/_league/schedule': typeof LeagueScheduleRoute
-  '/_league/scores': typeof LeagueScoresRouteWithChildren
   '/_league/trade-calc': typeof LeagueTradeCalcRoute
   '/_league/trades': typeof LeagueTradesRoute
   '/_league/trophy-room': typeof LeagueTrophyRoomRoute
@@ -363,6 +362,7 @@ export interface FileRoutesById {
   '/_league/players/$playerId': typeof LeaguePlayersPlayerIdRoute
   '/_league/rosters/$teamId': typeof LeagueRostersTeamIdRoute
   '/_league/rosters/': typeof LeagueRostersIndexRoute
+  '/_league/scores/': typeof LeagueScoresIndexRoute
   '/_league/matchups_/$week/$home': typeof LeagueMatchupsWeekHomeRoute
   '/_league/scores/$week/$home': typeof LeagueScoresWeekHomeRoute
   '/api/public/hooks/process-waivers': typeof ApiPublicHooksProcessWaiversRoute
@@ -396,7 +396,6 @@ export interface FileRouteTypes {
     | '/roster'
     | '/rules'
     | '/schedule'
-    | '/scores'
     | '/trade-calc'
     | '/trades'
     | '/trophy-room'
@@ -405,6 +404,7 @@ export interface FileRouteTypes {
     | '/players/$playerId'
     | '/rosters/$teamId'
     | '/rosters/'
+    | '/scores/'
     | '/matchups/$week/$home'
     | '/scores/$week/$home'
     | '/api/public/hooks/process-waivers'
@@ -435,7 +435,6 @@ export interface FileRouteTypes {
     | '/roster'
     | '/rules'
     | '/schedule'
-    | '/scores'
     | '/trade-calc'
     | '/trades'
     | '/trophy-room'
@@ -445,6 +444,7 @@ export interface FileRouteTypes {
     | '/players/$playerId'
     | '/rosters/$teamId'
     | '/rosters'
+    | '/scores'
     | '/matchups/$week/$home'
     | '/scores/$week/$home'
     | '/api/public/hooks/process-waivers'
@@ -476,7 +476,6 @@ export interface FileRouteTypes {
     | '/_league/roster'
     | '/_league/rules'
     | '/_league/schedule'
-    | '/_league/scores'
     | '/_league/trade-calc'
     | '/_league/trades'
     | '/_league/trophy-room'
@@ -486,6 +485,7 @@ export interface FileRouteTypes {
     | '/_league/players/$playerId'
     | '/_league/rosters/$teamId'
     | '/_league/rosters/'
+    | '/_league/scores/'
     | '/_league/matchups_/$week/$home'
     | '/_league/scores/$week/$home'
     | '/api/public/hooks/process-waivers'
@@ -692,13 +692,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LeagueScheduleRouteImport
       parentRoute: typeof LeagueRouteRoute
     }
-    '/_league/scores': {
-      id: '/_league/scores'
-      path: '/scores'
-      fullPath: '/scores'
-      preLoaderRoute: typeof LeagueScoresRouteImport
-      parentRoute: typeof LeagueRouteRoute
-    }
     '/_league/trade-calc': {
       id: '/_league/trade-calc'
       path: '/trade-calc'
@@ -755,6 +748,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LeagueRostersTeamIdRouteImport
       parentRoute: typeof LeagueRouteRoute
     }
+    '/_league/scores/': {
+      id: '/_league/scores/'
+      path: '/scores'
+      fullPath: '/scores/'
+      preLoaderRoute: typeof LeagueScoresIndexRouteImport
+      parentRoute: typeof LeagueRouteRoute
+    }
     '/_league/matchups_/$week/$home': {
       id: '/_league/matchups_/$week/$home'
       path: '/matchups/$week/$home'
@@ -764,10 +764,10 @@ declare module '@tanstack/react-router' {
     }
     '/_league/scores/$week/$home': {
       id: '/_league/scores/$week/$home'
-      path: '/$week/$home'
+      path: '/scores/$week/$home'
       fullPath: '/scores/$week/$home'
       preLoaderRoute: typeof LeagueScoresWeekHomeRouteImport
-      parentRoute: typeof LeagueScoresRoute
+      parentRoute: typeof LeagueRouteRoute
     }
     '/api/public/hooks/process-waivers': {
       id: '/api/public/hooks/process-waivers'
@@ -791,18 +791,6 @@ const LeaguePlayersRouteWithChildren = LeaguePlayersRoute._addFileChildren(
   LeaguePlayersRouteChildren,
 )
 
-interface LeagueScoresRouteChildren {
-  LeagueScoresWeekHomeRoute: typeof LeagueScoresWeekHomeRoute
-}
-
-const LeagueScoresRouteChildren: LeagueScoresRouteChildren = {
-  LeagueScoresWeekHomeRoute: LeagueScoresWeekHomeRoute,
-}
-
-const LeagueScoresRouteWithChildren = LeagueScoresRoute._addFileChildren(
-  LeagueScoresRouteChildren,
-)
-
 interface LeagueRouteRouteChildren {
   LeagueAdminRoute: typeof LeagueAdminRoute
   LeagueArchiveRoute: typeof LeagueArchiveRoute
@@ -824,7 +812,6 @@ interface LeagueRouteRouteChildren {
   LeagueRosterRoute: typeof LeagueRosterRoute
   LeagueRulesRoute: typeof LeagueRulesRoute
   LeagueScheduleRoute: typeof LeagueScheduleRoute
-  LeagueScoresRoute: typeof LeagueScoresRouteWithChildren
   LeagueTradeCalcRoute: typeof LeagueTradeCalcRoute
   LeagueTradesRoute: typeof LeagueTradesRoute
   LeagueTrophyRoomRoute: typeof LeagueTrophyRoomRoute
@@ -833,7 +820,9 @@ interface LeagueRouteRouteChildren {
   LeagueChatThreadIdRoute: typeof LeagueChatThreadIdRoute
   LeagueRostersTeamIdRoute: typeof LeagueRostersTeamIdRoute
   LeagueRostersIndexRoute: typeof LeagueRostersIndexRoute
+  LeagueScoresIndexRoute: typeof LeagueScoresIndexRoute
   LeagueMatchupsWeekHomeRoute: typeof LeagueMatchupsWeekHomeRoute
+  LeagueScoresWeekHomeRoute: typeof LeagueScoresWeekHomeRoute
 }
 
 const LeagueRouteRouteChildren: LeagueRouteRouteChildren = {
@@ -857,7 +846,6 @@ const LeagueRouteRouteChildren: LeagueRouteRouteChildren = {
   LeagueRosterRoute: LeagueRosterRoute,
   LeagueRulesRoute: LeagueRulesRoute,
   LeagueScheduleRoute: LeagueScheduleRoute,
-  LeagueScoresRoute: LeagueScoresRouteWithChildren,
   LeagueTradeCalcRoute: LeagueTradeCalcRoute,
   LeagueTradesRoute: LeagueTradesRoute,
   LeagueTrophyRoomRoute: LeagueTrophyRoomRoute,
@@ -866,7 +854,9 @@ const LeagueRouteRouteChildren: LeagueRouteRouteChildren = {
   LeagueChatThreadIdRoute: LeagueChatThreadIdRoute,
   LeagueRostersTeamIdRoute: LeagueRostersTeamIdRoute,
   LeagueRostersIndexRoute: LeagueRostersIndexRoute,
+  LeagueScoresIndexRoute: LeagueScoresIndexRoute,
   LeagueMatchupsWeekHomeRoute: LeagueMatchupsWeekHomeRoute,
+  LeagueScoresWeekHomeRoute: LeagueScoresWeekHomeRoute,
 }
 
 const LeagueRouteRouteWithChildren = LeagueRouteRoute._addFileChildren(
