@@ -163,7 +163,7 @@ export async function getPlayerPool(leagueId: string, opts: { position?: string;
       name: p.full_name,
       position: p.position,
       nflTeam: p.nfl_team,
-      injury: p.injury_status || p.status || "",
+      injury: p.injury_status || (p.status && p.status !== "Active" ? p.status : ""),
       headshot: p.headshot_url,
       rank: p.search_rank ?? 9999,
       order: i + 1,
