@@ -6,6 +6,8 @@ import { syncNflState, syncWeekProjections, syncWeekStats } from "./sleeper.serv
 import { anyGameLive, gameStateByTeam, syncGames } from "./nfl-live.server";
 import { DEFAULT_SCORING, type ScoringRules } from "./league-settings";
 import { scoreStatLine, type StatLine } from "./scoring";
+import { ensureDvp, getGradeTable } from "./matchup-grade.server";
+
 
 async function admin() {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
