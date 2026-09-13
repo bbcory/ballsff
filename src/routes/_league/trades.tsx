@@ -1,13 +1,19 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { useEffect, useState } from "react";
-import { Check, Plus, Trash2, X } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { Check, Plus, X } from "lucide-react";
+import { toast } from "sonner";
 
-import { useCommish } from "@/lib/commish";
-import { useLeague, useLeagueActions, useMyLeagueTeam } from "@/lib/league-hooks";
-import { deleteTrade, proposeTrade, resolveTrade } from "@/lib/league.functions";
 import { PageHeader } from "@/components/league/page-header";
-import { StatusBadge } from "./index";
+import { useActiveLeague } from "@/lib/active-league";
+import {
+  leagueBundleQuery,
+  leagueRostersQuery,
+  leagueTradesQuery,
+  leagueTransactionsQuery,
+} from "@/lib/engine-queries";
+import { proposeLeagueTrade, respondLeagueTrade } from "@/lib/engine.functions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -25,113 +31,143 @@ export const Route = createFileRoute("/_league/trades")({
       { title: "Trade Center — BB Fantasy" },
       {
         name: "description",
-        content: "Propose trades with players and draft picks, then let the commissioner approve and auto-update ownership.",
+        content:
+          "Offer players to any team in your league, accept or reject offers, and let the commissioner approve or veto.",
       },
       { property: "og:title", content: "Trade Center — BB Fantasy" },
       { property: "og:description", content: "Propose, review and approve league trades." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
     ],
   }),
   component: TradesPage,
 });
 
-type Selection = Record<string, boolean>;
+const STATUS_LABEL: Record<string, string> = {
+  pending: "Pending",
+  in_review: "In review",
+  executed: "Completed",
+  rejected: "Rejected",
+  cancelled: "Cancelled",
+  vetoed: "Vetoed",
+};
+
+function StatusPill({ status }: { status: string }) {
+  const tone =
+    status === "executed"
+      ? "border-success/50 bg-success/15 text-success"
+      : status === "pending" || status === "in_review"
+        ? "border-primary/50 bg-primary/15 text-primary"
+        : "border-border bg-surface-2 text-muted-foreground";
+  return (
+    <span className={`rounded-full border px-2 py-0.5 text-[10px] font-bold uppercase tracking-widest ${tone}`}>
+      {STATUS_LABEL[status] ?? status}
+    </span>
+  );
+}
 
 function TradesPage() {
-  const data = useLeague();
-  const { run } = useLeagueActions();
-  const propose = useServerFn(proposeTrade);
-  const resolve = useServerFn(resolveTrade);
-  const remove = useServerFn(deleteTrade);
+  const { activeLeagueId: leagueId } = useActiveLeague();
+  const qc = useQueryClient();
+  const bundle = useQuery(leagueBundleQuery(leagueId));
+  const rosters = useQuery(leagueRostersQuery(leagueId));
+  const trades = useQuery(leagueTradesQuery(leagueId));
+  const log = useQuery(leagueTransactionsQuery(leagueId));
 
-  const isCommish = useCommish();
-  const { teamId: myTeamId } = useMyLeagueTeam();
-  const teamById = new Map(data.teams.map((t) => [t.id, t]));
+  const propose = useServerFn(proposeLeagueTrade);
+  const respond = useServerFn(respondLeagueTrade);
+
+  const teams = useMemo(() => bundle.data?.teams ?? [], [bundle.data]);
+  const rows = useMemo(() => rosters.data?.rows ?? [], [rosters.data]);
+  const myTeamId = bundle.data?.myTeamId ?? null;
+  const role = bundle.data?.role ?? "member";
+  const isCommish = role === "commissioner" || role === "co_commissioner";
 
   const [open, setOpen] = useState(false);
-  const [teamA, setTeamA] = useState(data.teams[0]?.id ?? "");
-  const [teamB, setTeamB] = useState(data.teams[1]?.id ?? "");
-  const [proposedBy, setProposedBy] = useState("");
+  const [otherTeam, setOtherTeam] = useState<string>("");
+  const [send, setSend] = useState<string[]>([]);
+  const [receive, setReceive] = useState<string[]>([]);
   const [note, setNote] = useState("");
-  const [selected, setSelected] = useState<Selection>({});
-  const [touchedTeamA, setTouchedTeamA] = useState(false);
-
-  // Default the proposing side to the team this device claimed.
-  useEffect(() => {
-    if (touchedTeamA || !myTeamId) return;
-    setTeamA(myTeamId);
-    setTeamB((prev) => (prev === myTeamId ? (data.teams.find((t) => t.id !== myTeamId)?.id ?? prev) : prev));
-  }, [myTeamId, touchedTeamA, data.teams]);
+  const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    if (typeof window === "undefined") return;
-    const saved = window.localStorage.getItem("league-my-name");
-    if (saved) setProposedBy((prev) => prev || saved);
-  }, []);
+    if (!otherTeam && teams.length > 0) {
+      const first = teams.find((t) => t.id !== myTeamId);
+      if (first) setOtherTeam(first.id);
+    }
+  }, [teams, myTeamId, otherTeam]);
 
-  const pending = data.trades.filter((t) => t.status === "pending");
-  const settled = data.trades.filter((t) => t.status !== "pending");
+  const teamName = (id: string | null) => teams.find((t) => t.id === id)?.name ?? "Team";
+  const teamAbbr = (id: string | null) => teams.find((t) => t.id === id)?.abbr ?? "—";
+  const rosterOf = (id: string | null) =>
+    rows.filter((r) => r.teamId === id).sort((a, b) => a.rank - b.rank);
 
-  function assetsFor(teamId: string) {
-    return {
-      players: data.players.filter((p) => p.team_id === teamId),
-      picks: data.picks
-        .filter((p) => p.current_team_id === teamId)
-        .sort((a, b) => a.year - b.year || a.round - b.round),
-    };
-  }
-
-  function toggle(key: string) {
-    setSelected((prev) => ({ ...prev, [key]: !prev[key] }));
+  async function refresh() {
+    await Promise.all([
+      qc.invalidateQueries({ queryKey: ["engine", "trades", leagueId] }),
+      qc.invalidateQueries({ queryKey: ["engine", "rosters", leagueId] }),
+      qc.invalidateQueries({ queryKey: ["engine", "transactions", leagueId] }),
+    ]);
   }
 
   async function submit() {
-    const items: {
-      kind: "player" | "pick";
-      id: string;
-      label: string;
-      from_team_id: string;
-      to_team_id: string;
-    }[] = [];
-    for (const [from, to] of [
-      [teamA, teamB],
-      [teamB, teamA],
-    ] as const) {
-      const assets = assetsFor(from);
-      for (const player of assets.players) {
-        if (selected[`player:${player.id}`]) {
-          items.push({
-            kind: "player",
-            id: player.id,
-            label: `${player.name}${player.position ? ` (${player.position})` : ""}`,
-            from_team_id: from,
-            to_team_id: to,
-          });
-        }
-      }
-      for (const pick of assets.picks) {
-        if (selected[`pick:${pick.id}`]) {
-          items.push({
-            kind: "pick",
-            id: pick.id,
-            label: `${pick.year} Round ${pick.round} (${teamById.get(pick.original_team_id)?.abbrev})`,
-            from_team_id: from,
-            to_team_id: to,
-          });
-        }
-      }
-    }
-    const ok = await run(
-      () =>
-        propose({
-          data: { team_a_id: teamA, team_b_id: teamB, proposed_by: proposedBy, note, items },
-        }),
-      "Trade proposed",
-    );
-    if (ok) {
-      setSelected({});
+    if (!leagueId || !myTeamId) return;
+    setBusy(true);
+    try {
+      await propose({
+        data: {
+          leagueId,
+          fromTeamId: myTeamId,
+          toTeamId: otherTeam,
+          sendPlayerIds: send,
+          receivePlayerIds: receive,
+          note,
+        },
+      });
+      toast.success("Offer sent");
+      setSend([]);
+      setReceive([]);
       setNote("");
       setOpen(false);
+      await refresh();
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Could not send that offer.");
+    } finally {
+      setBusy(false);
     }
+  }
+
+  async function act(tradeId: string, action: "accept" | "reject" | "cancel" | "approve" | "veto") {
+    if (!leagueId) return;
+    setBusy(true);
+    try {
+      const res = await respond({ data: { leagueId, tradeId, action } });
+      toast.success(
+        res.status === "executed"
+          ? "Trade completed — rosters updated"
+          : res.status === "in_review"
+            ? "Accepted — waiting on commissioner review"
+            : `Trade ${res.status}`,
+      );
+      await refresh();
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "That did not work.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const all = trades.data?.trades ?? [];
+  const live = all.filter((t) => t.status === "pending" || t.status === "in_review");
+  const done = all.filter((t) => t.status !== "pending" && t.status !== "in_review");
+
+  if (!leagueId) {
+    return (
+      <>
+        <PageHeader eyebrow="Trade center" title="Trades" />
+        <p className="panel px-6 py-12 text-center text-sm text-muted-foreground">Pick a league first.</p>
+      </>
+    );
   }
 
   return (
@@ -139,124 +175,157 @@ function TradesPage() {
       <PageHeader
         eyebrow="Trade center"
         title="Trades"
-        description="Propose deals with players and picks. Approved trades move rosters and pick ownership automatically."
+        description="Offer players to another team. Once both sides agree, rosters move automatically."
         action={
-          <Button size="sm" onClick={() => setOpen((v) => !v)}>
-            <Plus className="mr-1.5 h-3.5 w-3.5" /> {open ? "Close" : "Propose trade"}
-          </Button>
+          myTeamId ? (
+            <Button size="sm" onClick={() => setOpen((v) => !v)}>
+              <Plus className="mr-1.5 h-3.5 w-3.5" /> {open ? "Close" : "Offer trade"}
+            </Button>
+          ) : null
         }
       />
 
-      {open && (
+      {open && myTeamId && (
         <section className="panel mb-6 p-5">
-          <div className="mb-4 grid gap-3 sm:grid-cols-2">
-            <TeamPicker
-              label="Team A"
-              value={teamA}
-              onChange={(v) => {
-                setTouchedTeamA(true);
-                setTeamA(v);
+          <div className="mb-4 space-y-1.5">
+            <label className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">
+              Trade with
+            </label>
+            <Select
+              value={otherTeam}
+              onValueChange={(v) => {
+                setOtherTeam(v);
+                setReceive([]);
               }}
-              teams={data.teams}
-            />
-            <TeamPicker label="Team B" value={teamB} onChange={setTeamB} teams={data.teams} />
+            >
+              <SelectTrigger className="h-11 bg-surface-2">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {teams
+                  .filter((t) => t.id !== myTeamId)
+                  .map((t) => (
+                    <SelectItem key={t.id} value={t.id}>
+                      {t.name}
+                    </SelectItem>
+                  ))}
+              </SelectContent>
+            </Select>
           </div>
 
           <div className="grid gap-4 md:grid-cols-2">
-            {[teamA, teamB].map((teamId) => {
-              const assets = assetsFor(teamId);
-              const other = teamId === teamA ? teamB : teamA;
-              return (
-                <div key={teamId} className="rounded-xl border border-border bg-surface-2 p-4">
-                  <p className="mb-3 text-xs font-semibold uppercase tracking-widest text-muted-foreground">
-                    {teamById.get(teamId)?.name} sends to {teamById.get(other)?.abbrev}
-                  </p>
-                  <div className="max-h-64 space-y-1.5 overflow-y-auto pr-1">
-                    {assets.players.map((player) => (
-                      <AssetRow
-                        key={player.id}
-                        checked={!!selected[`player:${player.id}`]}
-                        onToggle={() => toggle(`player:${player.id}`)}
-                        label={player.name}
-                        meta={player.position}
-                      />
-                    ))}
-                    {assets.picks.map((pick) => (
-                      <AssetRow
-                        key={pick.id}
-                        checked={!!selected[`pick:${pick.id}`]}
-                        onToggle={() => toggle(`pick:${pick.id}`)}
-                        label={`${pick.year} Round ${pick.round}`}
-                        meta={
-                          pick.original_team_id === teamId
-                            ? "own"
-                            : `via ${teamById.get(pick.original_team_id)?.abbrev}`
-                        }
-                      />
-                    ))}
-                  </div>
+            {[
+              { title: "You send", teamId: myTeamId, ids: send, setIds: setSend },
+              { title: `${teamName(otherTeam)} sends`, teamId: otherTeam, ids: receive, setIds: setReceive },
+            ].map((side) => (
+              <div key={side.title} className="rounded-xl border border-border bg-surface-2 p-4">
+                <p className="mb-3 text-xs font-semibold uppercase tracking-widest text-muted-foreground">
+                  {side.title}
+                </p>
+                <div className="max-h-64 space-y-1 overflow-y-auto pr-1">
+                  {rosterOf(side.teamId).length === 0 ? (
+                    <p className="py-6 text-center text-xs text-muted-foreground">No players yet.</p>
+                  ) : (
+                    rosterOf(side.teamId).map((p) => (
+                      <label
+                        key={p.playerId}
+                        className="flex cursor-pointer items-center gap-2.5 rounded-lg px-2 py-2 transition-colors hover:bg-card"
+                      >
+                        <Checkbox
+                          checked={side.ids.includes(p.playerId)}
+                          onCheckedChange={() =>
+                            side.setIds(
+                              side.ids.includes(p.playerId)
+                                ? side.ids.filter((id) => id !== p.playerId)
+                                : [...side.ids, p.playerId],
+                            )
+                          }
+                        />
+                        <span className="min-w-0 flex-1 truncate text-sm">{p.name}</span>
+                        <span className="num shrink-0 text-[11px] uppercase tracking-widest text-muted-foreground">
+                          {p.position} · {p.nflTeam}
+                        </span>
+                      </label>
+                    ))
+                  )}
                 </div>
-              );
-            })}
+              </div>
+            ))}
           </div>
 
-          <div className="mt-4 grid gap-3 sm:grid-cols-2">
-            <Input
-              value={proposedBy}
-              onChange={(e) => setProposedBy(e.target.value)}
-              placeholder="Your name"
-              className="bg-surface-2"
-            />
-            <Input
-              value={note}
-              onChange={(e) => setNote(e.target.value)}
-              placeholder="Note (optional)"
-              className="bg-surface-2"
-            />
-          </div>
-          <Button className="mt-4" disabled={teamA === teamB} onClick={submit}>
-            Submit proposal
+          <Input
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
+            placeholder="Note (optional)"
+            className="mt-4 h-11 bg-surface-2"
+          />
+          <Button
+            className="mt-4 w-full sm:w-auto"
+            disabled={busy || !otherTeam || (send.length === 0 && receive.length === 0)}
+            onClick={submit}
+          >
+            Send offer
           </Button>
-          {teamA === teamB && (
-            <p className="mt-2 text-xs text-destructive">Pick two different teams.</p>
-          )}
         </section>
       )}
 
       <section className="mb-6">
         <h2 className="mb-3 text-sm font-bold uppercase tracking-widest text-muted-foreground">
-          Pending · {pending.length}
+          Open offers · {live.length}
         </h2>
-        {pending.length === 0 ? (
-          <p className="panel px-5 py-10 text-center text-sm text-muted-foreground">No pending trades.</p>
+        {live.length === 0 ? (
+          <p className="panel px-5 py-10 text-center text-sm text-muted-foreground">No open offers.</p>
         ) : (
           <div className="space-y-3">
-            {pending.map((trade) => (
-              <TradeCard
-                key={trade.id}
-                trade={trade}
-                items={data.tradeItems.filter((i) => i.trade_id === trade.id)}
-                teamById={teamById}
-                actions={
-                  isCommish ? (
-                    <div className="flex gap-2">
-                      <Button
-                        size="sm"
-                        onClick={() => run(() => resolve({ data: { id: trade.id, accept: true } }), "Trade approved — rosters and picks updated")}
-                      >
-                        <Check className="mr-1 h-3.5 w-3.5" /> Approve
+            {live.map((t) => {
+              const iSent = t.fromTeamId === myTeamId;
+              const iReceived = t.toTeamId === myTeamId;
+              return (
+                <TradeCard key={t.id} trade={t} teamName={teamName} teamAbbr={teamAbbr}>
+                  <div className="flex flex-wrap gap-2">
+                    {t.status === "pending" && iReceived && (
+                      <>
+                        <Button size="sm" disabled={busy} onClick={() => act(t.id, "accept")}>
+                          <Check className="mr-1 h-3.5 w-3.5" /> Accept
+                        </Button>
+                        <Button size="sm" variant="outline" disabled={busy} onClick={() => act(t.id, "reject")}>
+                          <X className="mr-1 h-3.5 w-3.5" /> Reject
+                        </Button>
+                      </>
+                    )}
+                    {t.status === "pending" && iSent && (
+                      <Button size="sm" variant="outline" disabled={busy} onClick={() => act(t.id, "cancel")}>
+                        Cancel offer
                       </Button>
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() => run(() => resolve({ data: { id: trade.id, accept: false } }), "Trade rejected")}
-                      >
-                        <X className="mr-1 h-3.5 w-3.5" /> Reject
-                      </Button>
-                    </div>
-                  ) : null
-                }
-              />
+                    )}
+                    {isCommish && (
+                      <>
+                        <Button size="sm" variant="outline" disabled={busy} onClick={() => act(t.id, "approve")}>
+                          Approve
+                        </Button>
+                        <Button size="sm" variant="outline" disabled={busy} onClick={() => act(t.id, "veto")}>
+                          Veto
+                        </Button>
+                      </>
+                    )}
+                  </div>
+                </TradeCard>
+              );
+            })}
+          </div>
+        )}
+      </section>
+
+      <section className="mb-6">
+        <h2 className="mb-3 text-sm font-bold uppercase tracking-widest text-muted-foreground">
+          Trade history · {done.length}
+        </h2>
+        {done.length === 0 ? (
+          <p className="panel px-5 py-10 text-center text-sm text-muted-foreground">No completed trades yet.</p>
+        ) : (
+          <div className="space-y-3">
+            {done.map((t) => (
+              <TradeCard key={t.id} trade={t} teamName={teamName} teamAbbr={teamAbbr} />
             ))}
           </div>
         )}
@@ -264,127 +333,80 @@ function TradesPage() {
 
       <section>
         <h2 className="mb-3 text-sm font-bold uppercase tracking-widest text-muted-foreground">
-          Trade log · {settled.length}
+          Transaction log
         </h2>
-        {settled.length === 0 ? (
-          <p className="panel px-5 py-10 text-center text-sm text-muted-foreground">No completed trades yet.</p>
+        {(log.data?.rows ?? []).length === 0 ? (
+          <p className="panel px-5 py-10 text-center text-sm text-muted-foreground">Nothing has moved yet.</p>
         ) : (
-          <div className="space-y-3">
-            {settled.map((trade) => (
-              <TradeCard
-                key={trade.id}
-                trade={trade}
-                items={data.tradeItems.filter((i) => i.trade_id === trade.id)}
-                teamById={teamById}
-                actions={
-                  isCommish ? (
-                    <button
-                      className="text-muted-foreground transition-colors hover:text-destructive"
-                      aria-label="Delete trade"
-                      onClick={() => run(() => remove({ data: { id: trade.id } }), "Trade removed")}
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </button>
-                  ) : null
-                }
-              />
+          <ul className="panel divide-y divide-border">
+            {(log.data?.rows ?? []).map((r) => (
+              <li key={r.id} className="flex items-start justify-between gap-3 px-4 py-3">
+                <span className="min-w-0 flex-1 text-sm">{r.summary}</span>
+                <span className="num shrink-0 text-[11px] uppercase tracking-widest text-muted-foreground">
+                  {new Date(r.createdAt).toLocaleDateString()}
+                </span>
+              </li>
             ))}
-          </div>
+          </ul>
         )}
       </section>
     </>
   );
 }
 
-function TeamPicker({
-  label,
-  value,
-  onChange,
-  teams,
-}: {
-  label: string;
-  value: string;
-  onChange: (value: string) => void;
-  teams: { id: string; name: string }[];
-}) {
-  return (
-    <div className="space-y-1.5">
-      <label className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">{label}</label>
-      <Select value={value} onValueChange={onChange}>
-        <SelectTrigger className="bg-surface-2">
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
-          {teams.map((t) => (
-            <SelectItem key={t.id} value={t.id}>
-              {t.name}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
-    </div>
-  );
-}
-
-function AssetRow({
-  checked,
-  onToggle,
-  label,
-  meta,
-}: {
-  checked: boolean;
-  onToggle: () => void;
-  label: string;
-  meta: string;
-}) {
-  return (
-    <label className="flex cursor-pointer items-center gap-2.5 rounded-lg px-2 py-1.5 transition-colors hover:bg-card">
-      <Checkbox checked={checked} onCheckedChange={onToggle} />
-      <span className="flex-1 truncate text-sm">{label}</span>
-      <span className="num text-[11px] uppercase tracking-widest text-muted-foreground">{meta}</span>
-    </label>
-  );
+interface TradeRow {
+  id: string;
+  fromTeamId: string;
+  toTeamId: string;
+  status: string;
+  note: string;
+  createdAt: string;
+  items: { id: string; playerId: string; toTeamId: string; name: string; position: string; nflTeam: string }[];
 }
 
 function TradeCard({
   trade,
-  items,
-  teamById,
-  actions,
+  teamName,
+  teamAbbr,
+  children,
 }: {
-  trade: { id: string; status: string; proposed_by: string; note: string; created_at: string; team_a_id: string; team_b_id: string };
-  items: { id: string; label: string; from_team_id: string; to_team_id: string }[];
-  teamById: Map<string, { abbrev: string; name: string }>;
-  actions: React.ReactNode;
+  trade: TradeRow;
+  teamName: (id: string | null) => string;
+  teamAbbr: (id: string | null) => string;
+  children?: React.ReactNode;
 }) {
   return (
     <article className="panel p-4">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <span className="font-bold">
-            {teamById.get(trade.team_a_id)?.abbrev} ↔ {teamById.get(trade.team_b_id)?.abbrev}
+            {teamAbbr(trade.fromTeamId)} ↔ {teamAbbr(trade.toTeamId)}
           </span>
-          <StatusBadge status={trade.status} />
+          <StatusPill status={trade.status} />
         </div>
         <span className="text-[11px] uppercase tracking-widest text-muted-foreground">
-          {trade.proposed_by ? `${trade.proposed_by} · ` : ""}
-          {new Date(trade.created_at).toLocaleDateString()}
+          {new Date(trade.createdAt).toLocaleDateString()}
         </span>
       </div>
       <div className="grid gap-3 sm:grid-cols-2">
-        {[trade.team_a_id, trade.team_b_id].map((teamId) => {
-          const received = items.filter((i) => i.to_team_id === teamId);
+        {[trade.fromTeamId, trade.toTeamId].map((teamId) => {
+          const received = trade.items.filter((i) => i.toTeamId === teamId);
           return (
             <div key={teamId} className="rounded-lg border border-border bg-surface-2 p-3">
               <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-widest text-primary">
-                {teamById.get(teamId)?.abbrev} receives
+                {teamName(teamId)} gets
               </p>
               {received.length === 0 ? (
                 <p className="text-sm text-muted-foreground">Nothing</p>
               ) : (
                 <ul className="space-y-0.5 text-sm">
-                  {received.map((item) => (
-                    <li key={item.id}>{item.label}</li>
+                  {received.map((i) => (
+                    <li key={i.id}>
+                      {i.name}{" "}
+                      <span className="text-[11px] uppercase tracking-widest text-muted-foreground">
+                        {i.position} · {i.nflTeam}
+                      </span>
+                    </li>
                   ))}
                 </ul>
               )}
@@ -393,7 +415,7 @@ function TradeCard({
         })}
       </div>
       {trade.note && <p className="mt-3 text-sm text-muted-foreground">{trade.note}</p>}
-      {actions && <div className="mt-3 flex justify-end">{actions}</div>}
+      {children && <div className="mt-3 flex justify-end">{children}</div>}
     </article>
   );
 }

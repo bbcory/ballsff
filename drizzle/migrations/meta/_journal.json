@@ -64,6 +64,13 @@
       "when": 1789305239562,
       "tag": "0008_lineups_schedule_scores",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1789308730310,
+      "tag": "0009_league_trades_and_transactions",
+      "breakpoints": true
     }
   ]
 }
