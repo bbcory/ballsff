@@ -235,7 +235,9 @@ export const teamRoster = createServerFn({ method: "POST" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: rows } = await supabaseAdmin
       .from("roster_spots")
-      .select("team_id, acquisition, nfl_players(id, full_name, position, nfl_team, injury_status, headshot_url, search_rank)")
+      .select(
+        "team_id, acquisition, nfl_players(id, full_name, position, nfl_team, injury_status, headshot_url, search_rank, ppr_rank, proj_ppr)",
+      )
       .eq("league_id", data.leagueId);
     return {
       rows: (rows ?? []).map((r) => ({
@@ -246,7 +248,8 @@ export const teamRoster = createServerFn({ method: "POST" })
         nflTeam: r.nfl_players?.nfl_team ?? "",
         injury: r.nfl_players?.injury_status ?? "",
         headshot: r.nfl_players?.headshot_url ?? null,
-        rank: r.nfl_players?.search_rank ?? 9999,
+        rank: r.nfl_players?.ppr_rank ?? r.nfl_players?.search_rank ?? 9999,
+        proj: Number(r.nfl_players?.proj_ppr ?? 0),
       })),
     };
   });

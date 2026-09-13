@@ -306,6 +306,9 @@ export async function getScoreboard(leagueId: string, week: number) {
   const teamIds = (teams ?? []).map((t) => t.id);
   if (teamIds.length === 0) return { week, season, games: [], teams: [], weeks: await leagueWeeks(leagueId) };
 
+  // Every team needs a lineup for the week, otherwise its score would read zero.
+  for (const id of teamIds) await ensureLineup(leagueId, id, week).catch(() => null);
+
   const rosterMap = await rosterWithPoints(leagueId, teamIds, season, week);
   const { data: lineups } = await db.from("lineups").select("id, team_id").eq("league_id", leagueId).eq("week", week);
   const lineupIds = (lineups ?? []).map((l) => l.id);
