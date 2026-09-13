@@ -748,6 +748,7 @@ export type Database = {
       }
       nfl_players: {
         Row: {
+          adp_ppr: number | null
           age: number | null
           external_id: string
           external_source: string
@@ -762,6 +763,8 @@ export type Database = {
           nfl_team: string
           number: number | null
           position: string
+          ppr_rank: number | null
+          proj_ppr: number
           search_name: string
           search_rank: number | null
           status: string
@@ -769,6 +772,7 @@ export type Database = {
           years_exp: number | null
         }
         Insert: {
+          adp_ppr?: number | null
           age?: number | null
           external_id: string
           external_source?: string
@@ -783,6 +787,8 @@ export type Database = {
           nfl_team?: string
           number?: number | null
           position?: string
+          ppr_rank?: number | null
+          proj_ppr?: number
           search_name?: string
           search_rank?: number | null
           status?: string
@@ -790,6 +796,7 @@ export type Database = {
           years_exp?: number | null
         }
         Update: {
+          adp_ppr?: number | null
           age?: number | null
           external_id?: string
           external_source?: string
@@ -804,6 +811,8 @@ export type Database = {
           nfl_team?: string
           number?: number | null
           position?: string
+          ppr_rank?: number | null
+          proj_ppr?: number
           search_name?: string
           search_rank?: number | null
           status?: string
@@ -1683,6 +1692,7 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      apply_ppr_ranks: { Args: { _rows: Json }; Returns: number }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]

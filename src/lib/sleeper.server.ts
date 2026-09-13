@@ -154,6 +154,95 @@ export async function syncNflPlayers(force = false): Promise<PlayerSyncResult> {
   return { synced: rows.length, skipped: false, lastUpdated: now };
 }
 
+interface SeasonProjRow {
+  player_id: string;
+  stats?: Record<string, number> | null;
+}
+
+/**
+ * Redraft PPR ranking, value over replacement. A QB's raw points beat every
+ * skill player, so ranking on points alone floats QBs to the top. Instead each
+ * player is measured against the last startable player at his own position in a
+ * 10-team, 1QB, full-PPR league. Refreshed at most once every 12 hours.
+ */
+const REPLACEMENT_SLOT: Record<string, number> = { QB: 10, RB: 25, WR: 30, TE: 10, K: 10, DEF: 10 };
+
+
+export async function syncSeasonRanks(season: number, force = false) {
+  const db = await admin();
+  const { data: anyRanked } = await db
+    .from("nfl_players")
+    .select("updated_at")
+    .not("ppr_rank", "is", null)
+    .order("updated_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+
+  if (!force && anyRanked && Date.now() - new Date(anyRanked.updated_at).getTime() < 12 * 60 * 60 * 1000) {
+    return { ranked: 0, skipped: true };
+  }
+
+  // Paginate: PostgREST caps a plain select at 1000 rows.
+  const idMap = new Map<string, string>();
+  for (let from = 0; ; from += 1000) {
+    const { data } = await db
+      .from("nfl_players")
+      .select("id, external_id")
+      .eq("external_source", "sleeper")
+      .range(from, from + 999);
+    if (!data || data.length === 0) break;
+    for (const r of data) idMap.set(r.external_id, r.id);
+    if (data.length < 1000) break;
+  }
+
+  const scored: Array<{ id: string; proj: number; adp: number | null; value: number }> = [];
+
+  // One request per position: the combined multi-position query returns a
+  // truncated list.
+  for (const pos of FANTASY_POSITIONS) {
+    let raw: SeasonProjRow[];
+    try {
+      const res = await fetch(
+        `https://api.sleeper.com/projections/nfl/${season}?season_type=regular&order_by=ppr&position[]=${pos}`,
+        { headers: { accept: "application/json" } },
+      );
+      if (!res.ok) throw new Error(String(res.status));
+      raw = (await res.json()) as SeasonProjRow[];
+    } catch {
+      continue;
+    }
+
+    const group = raw.flatMap((row) => {
+      const ourId = idMap.get(String(row.player_id));
+      if (!ourId) return [];
+      const s = row.stats ?? {};
+      const adpRaw = Number(s["adp_ppr"] ?? 999);
+      return [
+        {
+          id: ourId,
+          proj: Number(s["pts_ppr"] ?? 0),
+          adp: adpRaw > 0 && adpRaw < 999 ? adpRaw : null,
+        },
+      ];
+    });
+
+    group.sort((a, b) => b.proj - a.proj);
+    const slot = REPLACEMENT_SLOT[pos] ?? 12;
+    const replacement = group[Math.min(slot, group.length) - 1]?.proj ?? 0;
+    for (const g of group) scored.push({ ...g, value: g.proj - replacement });
+  }
+
+  scored.sort((a, b) => b.value - a.value || b.proj - a.proj);
+
+  const rows = scored.map((r, i) => ({ id: r.id, ppr_rank: i + 1, proj_ppr: r.proj, adp_ppr: r.adp }));
+
+  for (let i = 0; i < rows.length; i += 800) {
+    const { error } = await db.rpc("apply_ppr_ranks", { _rows: rows.slice(i, i + 800) as never });
+    if (error) throw new Error(error.message);
+  }
+  return { ranked: rows.length, skipped: false };
+}
+
 type StatMap = Record<string, Record<string, number>>;
 
 /** Cache one week of actual stats. */
