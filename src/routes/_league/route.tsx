@@ -27,6 +27,8 @@ import {
   User as UserIcon,
   Menu,
   Search,
+  ClipboardList,
+  CalendarDays,
   Plus,
   ShieldCheck,
 } from "lucide-react";
@@ -75,6 +77,13 @@ const SECTIONS: NavSection[] = [
     ],
   },
   {
+    label: "My team",
+    items: [
+      { to: "/lineup", label: "Set Lineup", icon: ClipboardList, hint: "Starters, flex and bench" },
+      { to: "/schedule", label: "Schedule", icon: CalendarDays, hint: "Every week, every opponent" },
+    ],
+  },
+  {
     label: "League",
     items: [
       { to: "/espn", label: "ESPN League", icon: Trophy, hint: "Standings straight from ESPN" },
@@ -94,7 +103,7 @@ const SECTIONS: NavSection[] = [
 
 const TABS = [
   { to: "/", label: "Home", icon: LayoutDashboard, exact: true },
-  { to: "/matchups", label: "Scores", icon: Swords, exact: false },
+  { to: "/scores", label: "Scores", icon: Swords, exact: false },
   { to: "/chat", label: "Chat", icon: MessageCircle, exact: false },
   { to: "/players", label: "Players", icon: Search, exact: false },
 ];

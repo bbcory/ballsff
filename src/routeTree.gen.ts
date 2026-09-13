@@ -35,6 +35,7 @@ import { Route as LeaguePositionRanksRouteImport } from './routes/_league/positi
 import { Route as LeagueProfileRouteImport } from './routes/_league/profile'
 import { Route as LeagueRankingsRouteImport } from './routes/_league/rankings'
 import { Route as LeagueRulesRouteImport } from './routes/_league/rules'
+import { Route as LeagueScheduleRouteImport } from './routes/_league/schedule'
 import { Route as LeagueScoresRouteImport } from './routes/_league/scores'
 import { Route as LeagueTradeCalcRouteImport } from './routes/_league/trade-calc'
 import { Route as LeagueTradesRouteImport } from './routes/_league/trades'
@@ -174,6 +175,11 @@ const LeagueRulesRoute = LeagueRulesRouteImport.update({
   path: '/rules',
   getParentRoute: () => LeagueRouteRoute,
 } as any)
+const LeagueScheduleRoute = LeagueScheduleRouteImport.update({
+  id: '/schedule',
+  path: '/schedule',
+  getParentRoute: () => LeagueRouteRoute,
+} as any)
 const LeagueScoresRoute = LeagueScoresRouteImport.update({
   id: '/scores',
   path: '/scores',
@@ -246,6 +252,7 @@ export interface FileRoutesByFullPath {
   '/profile': typeof LeagueProfileRoute
   '/rankings': typeof LeagueRankingsRoute
   '/rules': typeof LeagueRulesRoute
+  '/schedule': typeof LeagueScheduleRoute
   '/scores': typeof LeagueScoresRouteWithChildren
   '/trade-calc': typeof LeagueTradeCalcRoute
   '/trades': typeof LeagueTradesRoute
@@ -281,6 +288,7 @@ export interface FileRoutesByTo {
   '/profile': typeof LeagueProfileRoute
   '/rankings': typeof LeagueRankingsRoute
   '/rules': typeof LeagueRulesRoute
+  '/schedule': typeof LeagueScheduleRoute
   '/scores': typeof LeagueScoresRouteWithChildren
   '/trade-calc': typeof LeagueTradeCalcRoute
   '/trades': typeof LeagueTradesRoute
@@ -319,6 +327,7 @@ export interface FileRoutesById {
   '/_league/profile': typeof LeagueProfileRoute
   '/_league/rankings': typeof LeagueRankingsRoute
   '/_league/rules': typeof LeagueRulesRoute
+  '/_league/schedule': typeof LeagueScheduleRoute
   '/_league/scores': typeof LeagueScoresRouteWithChildren
   '/_league/trade-calc': typeof LeagueTradeCalcRoute
   '/_league/trades': typeof LeagueTradesRoute
@@ -358,6 +367,7 @@ export interface FileRouteTypes {
     | '/profile'
     | '/rankings'
     | '/rules'
+    | '/schedule'
     | '/scores'
     | '/trade-calc'
     | '/trades'
@@ -393,6 +403,7 @@ export interface FileRouteTypes {
     | '/profile'
     | '/rankings'
     | '/rules'
+    | '/schedule'
     | '/scores'
     | '/trade-calc'
     | '/trades'
@@ -430,6 +441,7 @@ export interface FileRouteTypes {
     | '/_league/profile'
     | '/_league/rankings'
     | '/_league/rules'
+    | '/_league/schedule'
     | '/_league/scores'
     | '/_league/trade-calc'
     | '/_league/trades'
@@ -635,6 +647,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LeagueRulesRouteImport
       parentRoute: typeof LeagueRouteRoute
     }
+    '/_league/schedule': {
+      id: '/_league/schedule'
+      path: '/schedule'
+      fullPath: '/schedule'
+      preLoaderRoute: typeof LeagueScheduleRouteImport
+      parentRoute: typeof LeagueRouteRoute
+    }
     '/_league/scores': {
       id: '/_league/scores'
       path: '/scores'
@@ -745,6 +764,7 @@ interface LeagueRouteRouteChildren {
   LeagueProfileRoute: typeof LeagueProfileRoute
   LeagueRankingsRoute: typeof LeagueRankingsRoute
   LeagueRulesRoute: typeof LeagueRulesRoute
+  LeagueScheduleRoute: typeof LeagueScheduleRoute
   LeagueScoresRoute: typeof LeagueScoresRouteWithChildren
   LeagueTradeCalcRoute: typeof LeagueTradeCalcRoute
   LeagueTradesRoute: typeof LeagueTradesRoute
@@ -775,6 +795,7 @@ const LeagueRouteRouteChildren: LeagueRouteRouteChildren = {
   LeagueProfileRoute: LeagueProfileRoute,
   LeagueRankingsRoute: LeagueRankingsRoute,
   LeagueRulesRoute: LeagueRulesRoute,
+  LeagueScheduleRoute: LeagueScheduleRoute,
   LeagueScoresRoute: LeagueScoresRouteWithChildren,
   LeagueTradeCalcRoute: LeagueTradeCalcRoute,
   LeagueTradesRoute: LeagueTradesRoute,
