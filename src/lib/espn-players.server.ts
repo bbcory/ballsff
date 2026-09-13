@@ -237,16 +237,105 @@ export interface EspnPlayerWeek {
   receivingTouchdowns: number;
 }
 
+/** One week of a player's NFL season: opponent, matchup difficulty and points. */
+export interface EspnPlayerGame {
+  week: number;
+  /** "vs DAL" / "@ KC", empty on a bye. */
+  opponent: string;
+  home: boolean;
+  bye: boolean;
+  /** 1 = brutal matchup, 10 = smash spot. 0 when unknown (bye / no data). */
+  rating: number;
+  ratingLabel: string;
+  projection: number;
+  projectionIsEstimate: boolean;
+  actual: number | null;
+  played: boolean;
+}
+
 export interface EspnPlayerDetail {
   player: EspnCatalogPlayer | null;
   weeks: EspnPlayerWeek[];
+  schedule: EspnPlayerGame[];
   error: string | null;
+}
+
+interface ProGame {
+  week: number;
+  opponentId: number;
+  home: boolean;
+}
+
+/** Whole-season pro schedule in one request: proTeamId → games, plus bye weeks. */
+async function fetchFullProSchedule(): Promise<{
+  games: Record<number, ProGame[]>;
+  byes: Record<number, number>;
+  lastWeek: number;
+}> {
+  const out = { games: {} as Record<number, ProGame[]>, byes: {} as Record<number, number>, lastWeek: 0 };
+  try {
+    const res = await fetch(`${BASE}/${ESPN_SEASON}?view=proTeamSchedules_wl`, {
+      headers: { "User-Agent": "Mozilla/5.0", accept: "application/json" },
+    });
+    if (!res.ok) return out;
+    const data = (await res.json()) as Record<string, any>;
+    for (const team of (data["settings"]?.proTeams ?? []) as any[]) {
+      const teamId = num(team?.id);
+      if (!teamId) continue;
+      out.byes[teamId] = num(team?.byeWeek);
+      const byPeriod = (team?.proGamesByScoringPeriod ?? {}) as Record<string, any[]>;
+      const games: ProGame[] = [];
+      for (const [period, entries] of Object.entries(byPeriod)) {
+        const week = Number(period);
+        if (!Number.isFinite(week)) continue;
+        const game = entries?.[0];
+        if (!game) continue;
+        const home = num(game.homeProTeamId) === teamId;
+        games.push({ week, opponentId: home ? num(game.awayProTeamId) : num(game.homeProTeamId), home });
+        if (week > out.lastWeek) out.lastWeek = week;
+      }
+      games.sort((a, b) => a.week - b.week);
+      out.games[teamId] = games;
+    }
+    return out;
+  } catch {
+    return out;
+  }
+}
+
+const RATING_LABELS = ["Brutal", "Brutal", "Tough", "Tough", "Even", "Even", "Favorable", "Favorable", "Smash", "Smash"];
+
+/**
+ * proTeamId → 1-10 matchup rating for offensive players facing that defense.
+ * Derived from each D/ST unit's own fantasy production in the ESPN catalog:
+ * the best defenses are the hardest matchups (1), the worst are the easiest (10).
+ */
+function buildMatchupRatings(catalog: EspnPlayerCatalog): Record<number, number> {
+  const abbrevToId: Record<string, number> = {};
+  for (const [id, abbrev] of Object.entries(PRO_TEAMS)) abbrevToId[abbrev] = Number(id);
+
+  const units = catalog.players
+    .filter((p) => p.position === "D/ST" && abbrevToId[p.proTeam])
+    .map((p) => ({
+      teamId: abbrevToId[p.proTeam] as number,
+      strength: p.seasonPoints > 0 ? p.seasonPoints : p.seasonProjection,
+    }))
+    .sort((a, b) => b.strength - a.strength);
+
+  const ratings: Record<number, number> = {};
+  const n = units.length;
+  if (n < 2) return ratings;
+  units.forEach((unit, i) => {
+    ratings[unit.teamId] = Math.min(10, Math.max(1, Math.round(1 + (i / (n - 1)) * 9)));
+  });
+  return ratings;
 }
 
 export async function fetchEspnPlayerDetail(playerId: number, week: number): Promise<EspnPlayerDetail> {
   const catalog = await fetchEspnPlayerCatalog(week);
   const player = catalog.players.find((item) => item.playerId === playerId) ?? null;
-  if (!player) return { player: null, weeks: [], error: catalog.error ?? "Player not found." };
+  if (!player) return { player: null, weeks: [], schedule: [], error: catalog.error ?? "Player not found." };
+
   try {
     const filter = {
       players: {
