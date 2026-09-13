@@ -43,7 +43,7 @@ interface EspnEvent {
       period?: number;
       type?: { state?: string; shortDetail?: string };
     };
-    competitors?: Array<{ homeAway?: string; score?: string; team?: { abbreviation?: string } }>;
+    competitors?: Array<{ id?: string; homeAway?: string; score?: string; team?: { id?: string; abbreviation?: string } }>;
     situation?: {
       possession?: string;
       isRedZone?: boolean;
