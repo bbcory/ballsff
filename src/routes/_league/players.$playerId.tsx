@@ -53,6 +53,11 @@ function PlayerDetailPage() {
       </section>
 
       <section className="panel overflow-hidden rounded-lg">
+        <div className="flex items-center gap-2 border-b border-border p-4"><CalendarDays className="h-4 w-4 text-primary" /><h2 className="text-lg uppercase">Season schedule</h2></div>
+        <div className="p-4"><PlayerSchedule schedule={detail.data?.schedule ?? []} week={week} /></div>
+      </section>
+
+      <section className="panel overflow-hidden rounded-lg">
         <div className="flex items-center gap-2 border-b border-border p-4"><Activity className="h-4 w-4 text-primary" /><h2 className="text-lg uppercase">Weekly results</h2></div>
         {(detail.data?.weeks.length ?? 0) > 0 ? (
           <div className="divide-y divide-border">
@@ -60,6 +65,7 @@ function PlayerDetailPage() {
           </div>
         ) : <p className="p-5 text-sm text-muted-foreground">Weekly ESPN stats will appear after games are played.</p>}
       </section>
+
     </div>
   );
 }
