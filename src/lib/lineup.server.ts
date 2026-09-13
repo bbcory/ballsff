@@ -206,7 +206,7 @@ async function rosterWithPoints(leagueId: string, teamIds: string[], season: num
       period: game?.period ?? 0,
       clock: game?.clock ?? "",
       opponent: game ? `${game.isHome ? "vs" : "@"} ${game.opponent}` : "BYE",
-      matchupGrade: game ? matchupGrade(projected, p.proj_ppr, p.position) : 5,
+      matchupGrade: game ? grades.grade(game.opponent, p.position, game.isHome) : null,
       projectionSource: feedPoints > 0 ? "feed" : fallback.source,
       projectionUpdatedAt: feedProjection?.updatedAt ?? null,
     };
