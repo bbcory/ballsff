@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { Copy, Lock } from "lucide-react";
+import { Lock } from "lucide-react";
 
 import { leagueSettingsQuery } from "@/lib/engine-queries";
 import { saveLeagueSettings } from "@/lib/engine.functions";
