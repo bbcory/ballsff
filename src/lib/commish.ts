@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 
 import { useAuth } from "./auth";
+import { useActiveLeague } from "./active-league";
 
 const KEY = "league-commish-locked";
 const listeners = new Set<() => void>();
@@ -22,9 +23,15 @@ export function isCommishUnlocked() {
   return !isLocallyLocked();
 }
 
-/** True when the signed-in account has the commissioner role and hasn't locked this device. */
+/**
+ * True when the signed-in account may use commissioner tools and hasn't locked
+ * this device. Power comes from the database: the site-wide commish/admin
+ * roles, or the commissioner role on the active league. The localStorage flag
+ * only hides the tools; it never grants anything.
+ */
 export function useCommish() {
-  const { isCommish } = useAuth();
+  const { isCommish, isSiteAdmin } = useAuth();
+  const { isCommish: isLeagueCommish } = useActiveLeague();
   const [locked, setLocked] = useState(false);
 
   useEffect(() => {
@@ -38,5 +45,5 @@ export function useCommish() {
     };
   }, []);
 
-  return isCommish && !locked;
+  return (isCommish || isSiteAdmin || isLeagueCommish) && !locked;
 }
