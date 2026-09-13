@@ -17,17 +17,8 @@ function statusChip(status: string, period: number, clock: string, opponent: str
   return opponent;
 }
 
-function gradeLabel(grade: number) {
-  if (grade >= 7) return "Favorable";
-  if (grade <= 3) return "Tough";
-  return "Neutral";
-}
+const gradeClass = gradeTone;
 
-function gradeClass(grade: number) {
-  if (grade >= 7) return "border-success/30 bg-success/10 text-success";
-  if (grade <= 3) return "border-destructive/30 bg-destructive/10 text-destructive";
-  return "border-border bg-surface-2 text-muted-foreground";
-}
 
 export function PlayerCardSheet({
   leagueId,
