@@ -125,8 +125,13 @@ export const playerDetailQuery = (leagueId: string | null, playerId: string | nu
     queryKey: ["engine", "player", leagueId, playerId],
     queryFn: () => playerDetail({ data: { leagueId: leagueId!, playerId: playerId! } }),
     enabled: Boolean(leagueId && playerId),
-    staleTime: 20_000,
+    staleTime: 10_000,
+    refetchInterval: (q) => {
+      const d = q.state.data as { live?: { gameStatus?: string } } | undefined;
+      return d?.live?.gameStatus === "in" ? 20_000 : 120_000;
+    },
   });
+
 
 export const leagueWaiversQuery = (leagueId: string | null) =>
   queryOptions({
