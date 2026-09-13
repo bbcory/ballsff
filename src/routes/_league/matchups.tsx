@@ -8,6 +8,7 @@ import { teamBrandingQuery, teamIdentity } from "@/lib/team-branding";
 import { useMyTeam } from "@/lib/my-team";
 import { PageHeader } from "@/components/league/page-header";
 import { SosPanel } from "@/components/league/sos-panel";
+import { SectionCard } from "@/components/league/section-card";
 import { YouTag } from "@/components/league/you-tag";
 import { Button } from "@/components/ui/button";
 
@@ -79,7 +80,7 @@ function MatchupsPage() {
             key={w}
             type="button"
             onClick={() => setWeek(w)}
-            className={`num shrink-0 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
+            className={`num min-h-11 shrink-0 rounded-lg px-3.5 text-xs font-semibold transition-colors ${
               w === week ? "bg-primary text-primary-foreground" : "bg-surface-2 text-muted-foreground"
             }`}
           >
@@ -100,14 +101,13 @@ function MatchupsPage() {
         </div>
       </section>
 
-      <div className="pt-2">
-        <p className="mb-2 text-[11px] font-bold uppercase text-muted-foreground">Schedule outlook</p>
+      <SectionCard title="Schedule outlook" collapsible defaultOpen={false} weight="quiet">
         <SosPanel
           matchups={data.matchups}
           espnTeams={teams.map((t) => ({ id: t.id, name: t.name }))}
           currentWeek={data.currentWeek}
         />
-      </div>
+      </SectionCard>
     </div>
   );
 }
