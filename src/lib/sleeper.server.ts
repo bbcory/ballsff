@@ -154,6 +154,73 @@ export async function syncNflPlayers(force = false): Promise<PlayerSyncResult> {
   return { synced: rows.length, skipped: false, lastUpdated: now };
 }
 
+interface SeasonProjRow {
+  player_id: string;
+  stats?: Record<string, number> | null;
+}
+
+/**
+ * Redraft PPR ranking. Market ADP (PPR, 1QB) drives the order because it is the
+ * accurate redraft consensus; season PPR projection breaks ties and ranks the
+ * long tail with no ADP. Refreshed at most once every 12 hours.
+ */
+export async function syncSeasonRanks(season: number, force = false) {
+  const db = await admin();
+  const { data: anyRanked } = await db
+    .from("nfl_players")
+    .select("updated_at")
+    .not("ppr_rank", "is", null)
+    .order("updated_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+
+  if (!force && anyRanked && Date.now() - new Date(anyRanked.updated_at).getTime() < 12 * 60 * 60 * 1000) {
+    return { ranked: 0, skipped: true };
+  }
+
+  const positions = FANTASY_POSITIONS.map((p) => `position[]=${p}`).join("&");
+  let raw: SeasonProjRow[];
+  try {
+    const res = await fetch(
+      `https://api.sleeper.com/projections/nfl/${season}?season_type=regular&order_by=ppr&${positions}`,
+      { headers: { accept: "application/json" } },
+    );
+    if (!res.ok) throw new Error(String(res.status));
+    raw = (await res.json()) as SeasonProjRow[];
+  } catch {
+    return { ranked: 0, skipped: true, error: "Sleeper projections unavailable" };
+  }
+
+  const { data: pool } = await db.from("nfl_players").select("id, external_id").eq("external_source", "sleeper");
+  const idMap = new Map((pool ?? []).map((p) => [p.external_id, p.id]));
+
+  const scored = raw.flatMap((row) => {
+    const ourId = idMap.get(String(row.player_id));
+    if (!ourId) return [];
+    const s = row.stats ?? {};
+    const proj = Number(s["pts_ppr"] ?? 0);
+    const adpRaw = Number(s["adp_ppr"] ?? 999);
+    const adp = adpRaw > 0 && adpRaw < 999 ? adpRaw : null;
+    return [{ id: ourId, proj, adp }];
+  });
+
+  scored.sort((a, b) => {
+    if (a.adp !== null && b.adp !== null) return a.adp - b.adp;
+    if (a.adp !== null) return -1;
+    if (b.adp !== null) return 1;
+    return b.proj - a.proj;
+  });
+
+  const now = new Date().toISOString();
+  const rows = scored.map((r, i) => ({ id: r.id, ppr_rank: i + 1, proj_ppr: r.proj, adp_ppr: r.adp, updated_at: now }));
+
+  for (let i = 0; i < rows.length; i += 500) {
+    const { error } = await db.from("nfl_players").upsert(rows.slice(i, i + 500) as never, { onConflict: "id" });
+    if (error) throw new Error(error.message);
+  }
+  return { ranked: rows.length, skipped: false };
+}
+
 type StatMap = Record<string, Record<string, number>>;
 
 /** Cache one week of actual stats. */
