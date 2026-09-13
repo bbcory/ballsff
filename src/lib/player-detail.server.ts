@@ -194,6 +194,8 @@ export async function getPlayerDetail(leagueId: string, playerId: string, userId
     ]);
 
   const game = (games as Map<string, { status: string; period: number; clock: string; secondsRemaining: number; opponent: string; isHome: boolean; kickoff: string | null }>).get(player.nfl_team) ?? null;
+  await ensureDvp(season, week).catch(() => null);
+  const grades = await getGradeTable(season, scoring);
   const [news, outlook] = await Promise.all([
     playerNews(player.id, player.full_name),
     playerOutlook(
@@ -201,9 +203,14 @@ export async function getPlayerDetail(leagueId: string, playerId: string, userId
       player.position,
       season,
       scoring,
+      grades,
     ),
   ]);
-  const matchupGrade = outlook.find((row) => row.week === week)?.grade ?? null;
+  const matchupGrade =
+    (game ? grades.grade(game.opponent, player.position, game.isHome) : null) ??
+    outlook.find((row) => row.week === week)?.grade ??
+    null;
+
 
 
 
