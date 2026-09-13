@@ -32,7 +32,7 @@ async function log(entry: {
   teamId?: string | null;
   otherTeamId?: string | null;
   summary: string;
-  detail?: Record<string, unknown>;
+  detail?: Record<string, string | number | boolean | null>;
   userId: string;
 }) {
   const db = await admin();
@@ -42,7 +42,7 @@ async function log(entry: {
     team_id: entry.teamId ?? null,
     other_team_id: entry.otherTeamId ?? null,
     summary: entry.summary,
-    detail: entry.detail ?? {},
+    detail: (entry.detail ?? {}) as Record<string, string | number | boolean | null>,
     created_by: entry.userId,
   });
 }
