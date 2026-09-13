@@ -1,0 +1,248 @@
+import { useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useNavigate } from "@tanstack/react-router";
+import { toast } from "sonner";
+import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Input } from "@/components/ui/input";
+import { playerDetailQuery } from "@/lib/engine-queries";
+import { placeWaiverClaim, rosterAddDrop } from "@/lib/engine.functions";
+
+function statusChip(status: string, period: number, clock: string, opponent: string) {
+  if (status === "in") return `Q${period} ${clock} · ${opponent}`;
+  if (status === "post") return `Final · ${opponent}`;
+  if (status === "bye") return "Bye week";
+  return opponent;
+}
+
+export function PlayerCardSheet({
+  leagueId,
+  playerId,
+  open,
+  onOpenChange,
+}: {
+  leagueId: string | null;
+  playerId: string | null;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}) {
+  const navigate = useNavigate();
+  const qc = useQueryClient();
+  const [bid, setBid] = useState("0");
+  const detail = useQuery(playerDetailQuery(open ? leagueId : null, open ? playerId : null));
+  const d = detail.data;
+
+  const refresh = () => {
+    qc.invalidateQueries({ queryKey: ["engine"] });
+  };
+
+  const add = useMutation({
+    mutationFn: () =>
+      rosterAddDrop({ data: { leagueId: leagueId!, teamId: d!.myTeamId!, addPlayerId: playerId! } }),
+    onSuccess: () => {
+      toast.success(`${d?.player.name} added to your team.`);
+      refresh();
+      onOpenChange(false);
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+
+  const claim = useMutation({
+    mutationFn: () =>
+      placeWaiverClaim({ data: { leagueId: leagueId!, playerId: playerId!, bid: Number(bid) || 0 } }),
+    onSuccess: () => {
+      toast.success("Waiver claim placed.");
+      refresh();
+      onOpenChange(false);
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+
+  const drop = useMutation({
+    mutationFn: () =>
+      rosterAddDrop({ data: { leagueId: leagueId!, teamId: d!.owner!.id, dropPlayerId: playerId! } }),
+    onSuccess: () => {
+      toast.success(`${d?.player.name} dropped.`);
+      refresh();
+      onOpenChange(false);
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+
+  const goDropFirst = () => {
+    onOpenChange(false);
+    toast.info("Your roster is full — drop someone, then add this player.");
+    navigate({ to: "/roster" });
+  };
+
+  return (
+    <Sheet open={open} onOpenChange={onOpenChange}>
+      <SheetContent side="bottom" className="max-h-[88vh] overflow-y-auto rounded-t-2xl px-4 pb-[calc(env(safe-area-inset-bottom)+1rem)]">
+        {!d ? (
+          <div className="py-10 text-center text-sm text-muted-foreground">
+            {detail.isError ? "Could not load that player." : "Loading player…"}
+          </div>
+        ) : (
+          <>
+            <SheetHeader className="px-0 text-left">
+              <div className="flex items-center gap-3">
+                {d.player.headshot ? (
+                  <img src={d.player.headshot} alt={d.player.name} className="h-14 w-14 rounded-full bg-muted object-cover" />
+                ) : (
+                  <div className="flex h-14 w-14 items-center justify-center rounded-full bg-muted text-sm font-semibold">
+                    {d.player.position}
+                  </div>
+                )}
+                <div className="min-w-0">
+                  <SheetTitle className="truncate text-lg">{d.player.name}</SheetTitle>
+                  <p className="text-xs text-muted-foreground">
+                    {d.player.position} · {d.player.nflTeam || "FA"}
+                    {d.player.rank ? ` · PPR #${d.player.rank}` : ""}
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    {statusChip(d.live.gameStatus, d.live.period, d.live.clock, d.live.opponent)}
+                  </p>
+                </div>
+              </div>
+            </SheetHeader>
+
+            <div className="mt-3 flex items-center gap-2 text-xs">
+              {d.player.injury ? <Badge variant="destructive">{d.player.injury}</Badge> : null}
+              {d.owner ? (
+                <Badge variant="secondary">{d.owner.isMine ? "On your team" : d.owner.name}</Badge>
+              ) : d.availability === "waivers" ? (
+                <Badge variant="outline">On waivers</Badge>
+              ) : d.availability === "locked" ? (
+                <Badge variant="outline">Game started</Badge>
+              ) : (
+                <Badge variant="outline">Free agent</Badge>
+              )}
+            </div>
+
+            <div className="mt-3 grid grid-cols-3 gap-2 rounded-xl border bg-card p-3 text-center">
+              <div>
+                <p className="text-[11px] uppercase text-muted-foreground">Week {d.week}</p>
+                <p className="text-base font-semibold">{d.live.points.toFixed(1)}</p>
+              </div>
+              <div>
+                <p className="text-[11px] uppercase text-muted-foreground">Projected</p>
+                <p className="text-base font-semibold">{d.live.liveProjected.toFixed(1)}</p>
+              </div>
+              <div>
+                <p className="text-[11px] uppercase text-muted-foreground">Season</p>
+                <p className="text-base font-semibold">{d.seasonPoints.toFixed(1)}</p>
+              </div>
+            </div>
+
+            <div className="mt-3 space-y-2">
+              {d.owner?.isMine ? (
+                <Button variant="destructive" className="w-full" disabled={drop.isPending} onClick={() => drop.mutate()}>
+                  Drop player
+                </Button>
+              ) : d.owner ? (
+                <Button className="w-full" variant="secondary" disabled>
+                  Rostered by {d.owner.name}
+                </Button>
+              ) : !d.myTeamId ? (
+                <Button className="w-full" variant="secondary" disabled>
+                  You do not have a team in this league
+                </Button>
+              ) : d.availability === "waivers" ? (
+                <div className="flex gap-2">
+                  <Input
+                    inputMode="numeric"
+                    value={bid}
+                    onChange={(e) => setBid(e.target.value)}
+                    className="w-24"
+                    aria-label="Waiver bid"
+                  />
+                  <Button className="flex-1" disabled={claim.isPending} onClick={() => claim.mutate()}>
+                    Place waiver claim
+                  </Button>
+                </div>
+              ) : d.availability === "locked" ? (
+                <Button className="w-full" variant="secondary" disabled>
+                  Locked — game already started
+                </Button>
+              ) : (
+                <Button
+                  className="w-full"
+                  disabled={add.isPending}
+                  onClick={() => (d.rosterFull ? goDropFirst() : add.mutate())}
+                >
+                  {d.rosterFull ? "Roster full — drop someone" : "Add player"}
+                </Button>
+              )}
+              {d.waiverUntil && d.availability === "waivers" ? (
+                <p className="text-center text-[11px] text-muted-foreground">
+                  Clears {new Date(d.waiverUntil).toLocaleString()}
+                </p>
+              ) : null}
+            </div>
+
+            <Tabs defaultValue="news" className="mt-4">
+              <TabsList className="grid w-full grid-cols-3">
+                <TabsTrigger value="news">News</TabsTrigger>
+                <TabsTrigger value="log">Game log</TabsTrigger>
+                <TabsTrigger value="sched">Schedule</TabsTrigger>
+              </TabsList>
+
+              <TabsContent value="news" className="space-y-2 pt-3">
+                {d.news.length === 0 ? (
+                  <p className="text-sm text-muted-foreground">No recent headlines for this player.</p>
+                ) : (
+                  d.news.map((item) => (
+                    <a
+                      key={item.headline}
+                      href={item.link || undefined}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="block rounded-lg border bg-card p-3"
+                    >
+                      <p className="text-sm font-medium">{item.headline}</p>
+                      {item.summary ? (
+                        <p className="mt-1 line-clamp-3 text-xs text-muted-foreground">{item.summary}</p>
+                      ) : null}
+                    </a>
+                  ))
+                )}
+              </TabsContent>
+
+              <TabsContent value="log" className="pt-3">
+                {d.log.length === 0 ? (
+                  <p className="text-sm text-muted-foreground">No games played yet this season.</p>
+                ) : (
+                  <ul className="divide-y rounded-lg border bg-card">
+                    {d.log.map((row) => (
+                      <li key={row.week} className="flex items-center justify-between px-3 py-2 text-sm">
+                        <span className="text-muted-foreground">Week {row.week}</span>
+                        <span className="font-semibold">{row.points.toFixed(1)}</span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </TabsContent>
+
+              <TabsContent value="sched" className="pt-3">
+                {d.schedule.length === 0 ? (
+                  <p className="text-sm text-muted-foreground">Schedule unavailable right now.</p>
+                ) : (
+                  <ul className="divide-y rounded-lg border bg-card">
+                    {d.schedule.map((g) => (
+                      <li key={g.week} className="flex items-center justify-between px-3 py-2 text-sm">
+                        <span className="text-muted-foreground">Week {g.week}</span>
+                        <span>{g.opponent}</span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </TabsContent>
+            </Tabs>
+          </>
+        )}
+      </SheetContent>
+    </Sheet>
+  );
+}

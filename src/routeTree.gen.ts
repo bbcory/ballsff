@@ -42,12 +42,14 @@ import { Route as LeagueScoresRouteImport } from './routes/_league/scores'
 import { Route as LeagueTradeCalcRouteImport } from './routes/_league/trade-calc'
 import { Route as LeagueTradesRouteImport } from './routes/_league/trades'
 import { Route as LeagueTrophyRoomRouteImport } from './routes/_league/trophy-room'
+import { Route as LeagueWaiversRouteImport } from './routes/_league/waivers'
 import { Route as LeagueChatThreadIdRouteImport } from './routes/_league/chat_.$threadId'
 import { Route as LeaguePlayersPlayerIdRouteImport } from './routes/_league/players.$playerId'
 import { Route as LeagueRostersIndexRouteImport } from './routes/_league/rosters/index'
 import { Route as LeagueRostersTeamIdRouteImport } from './routes/_league/rosters/$teamId'
 import { Route as LeagueMatchupsWeekHomeRouteImport } from './routes/_league/matchups_.$week.$home'
 import { Route as LeagueScoresWeekHomeRouteImport } from './routes/_league/scores.$week.$home'
+import { Route as ApiPublicHooksProcessWaiversRouteImport } from './routes/api/public/hooks/process-waivers'
 
 const LeagueRouteRoute = LeagueRouteRouteImport.update({
   id: '/_league',
@@ -213,6 +215,11 @@ const LeagueTrophyRoomRoute = LeagueTrophyRoomRouteImport.update({
   path: '/trophy-room',
   getParentRoute: () => LeagueRouteRoute,
 } as any)
+const LeagueWaiversRoute = LeagueWaiversRouteImport.update({
+  id: '/waivers',
+  path: '/waivers',
+  getParentRoute: () => LeagueRouteRoute,
+} as any)
 const LeagueChatThreadIdRoute = LeagueChatThreadIdRouteImport.update({
   id: '/chat_/$threadId',
   path: '/chat/$threadId',
@@ -243,6 +250,12 @@ const LeagueScoresWeekHomeRoute = LeagueScoresWeekHomeRouteImport.update({
   path: '/$week/$home',
   getParentRoute: () => LeagueScoresRoute,
 } as any)
+const ApiPublicHooksProcessWaiversRoute =
+  ApiPublicHooksProcessWaiversRouteImport.update({
+    id: '/api/public/hooks/process-waivers',
+    path: '/api/public/hooks/process-waivers',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof LeagueIndexRoute
@@ -277,12 +290,14 @@ export interface FileRoutesByFullPath {
   '/trade-calc': typeof LeagueTradeCalcRoute
   '/trades': typeof LeagueTradesRoute
   '/trophy-room': typeof LeagueTrophyRoomRoute
+  '/waivers': typeof LeagueWaiversRoute
   '/chat/$threadId': typeof LeagueChatThreadIdRoute
   '/players/$playerId': typeof LeaguePlayersPlayerIdRoute
   '/rosters/$teamId': typeof LeagueRostersTeamIdRoute
   '/rosters/': typeof LeagueRostersIndexRoute
   '/matchups/$week/$home': typeof LeagueMatchupsWeekHomeRoute
   '/scores/$week/$home': typeof LeagueScoresWeekHomeRoute
+  '/api/public/hooks/process-waivers': typeof ApiPublicHooksProcessWaiversRoute
 }
 export interface FileRoutesByTo {
   '/login': typeof LoginRoute
@@ -316,6 +331,7 @@ export interface FileRoutesByTo {
   '/trade-calc': typeof LeagueTradeCalcRoute
   '/trades': typeof LeagueTradesRoute
   '/trophy-room': typeof LeagueTrophyRoomRoute
+  '/waivers': typeof LeagueWaiversRoute
   '/': typeof LeagueIndexRoute
   '/chat/$threadId': typeof LeagueChatThreadIdRoute
   '/players/$playerId': typeof LeaguePlayersPlayerIdRoute
@@ -323,6 +339,7 @@ export interface FileRoutesByTo {
   '/rosters': typeof LeagueRostersIndexRoute
   '/matchups/$week/$home': typeof LeagueMatchupsWeekHomeRoute
   '/scores/$week/$home': typeof LeagueScoresWeekHomeRoute
+  '/api/public/hooks/process-waivers': typeof ApiPublicHooksProcessWaiversRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -358,6 +375,7 @@ export interface FileRoutesById {
   '/_league/trade-calc': typeof LeagueTradeCalcRoute
   '/_league/trades': typeof LeagueTradesRoute
   '/_league/trophy-room': typeof LeagueTrophyRoomRoute
+  '/_league/waivers': typeof LeagueWaiversRoute
   '/_league/': typeof LeagueIndexRoute
   '/_league/chat_/$threadId': typeof LeagueChatThreadIdRoute
   '/_league/players/$playerId': typeof LeaguePlayersPlayerIdRoute
@@ -365,6 +383,7 @@ export interface FileRoutesById {
   '/_league/rosters/': typeof LeagueRostersIndexRoute
   '/_league/matchups_/$week/$home': typeof LeagueMatchupsWeekHomeRoute
   '/_league/scores/$week/$home': typeof LeagueScoresWeekHomeRoute
+  '/api/public/hooks/process-waivers': typeof ApiPublicHooksProcessWaiversRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -401,12 +420,14 @@ export interface FileRouteTypes {
     | '/trade-calc'
     | '/trades'
     | '/trophy-room'
+    | '/waivers'
     | '/chat/$threadId'
     | '/players/$playerId'
     | '/rosters/$teamId'
     | '/rosters/'
     | '/matchups/$week/$home'
     | '/scores/$week/$home'
+    | '/api/public/hooks/process-waivers'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/login'
@@ -440,6 +461,7 @@ export interface FileRouteTypes {
     | '/trade-calc'
     | '/trades'
     | '/trophy-room'
+    | '/waivers'
     | '/'
     | '/chat/$threadId'
     | '/players/$playerId'
@@ -447,6 +469,7 @@ export interface FileRouteTypes {
     | '/rosters'
     | '/matchups/$week/$home'
     | '/scores/$week/$home'
+    | '/api/public/hooks/process-waivers'
   id:
     | '__root__'
     | '/_league'
@@ -481,6 +504,7 @@ export interface FileRouteTypes {
     | '/_league/trade-calc'
     | '/_league/trades'
     | '/_league/trophy-room'
+    | '/_league/waivers'
     | '/_league/'
     | '/_league/chat_/$threadId'
     | '/_league/players/$playerId'
@@ -488,6 +512,7 @@ export interface FileRouteTypes {
     | '/_league/rosters/'
     | '/_league/matchups_/$week/$home'
     | '/_league/scores/$week/$home'
+    | '/api/public/hooks/process-waivers'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -497,6 +522,7 @@ export interface RootRouteChildren {
   SupportRoute: typeof SupportRoute
   TermsRoute: typeof TermsRoute
   UnlockRoute: typeof UnlockRoute
+  ApiPublicHooksProcessWaiversRoute: typeof ApiPublicHooksProcessWaiversRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -732,6 +758,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LeagueTrophyRoomRouteImport
       parentRoute: typeof LeagueRouteRoute
     }
+    '/_league/waivers': {
+      id: '/_league/waivers'
+      path: '/waivers'
+      fullPath: '/waivers'
+      preLoaderRoute: typeof LeagueWaiversRouteImport
+      parentRoute: typeof LeagueRouteRoute
+    }
     '/_league/chat_/$threadId': {
       id: '/_league/chat_/$threadId'
       path: '/chat/$threadId'
@@ -773,6 +806,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/scores/$week/$home'
       preLoaderRoute: typeof LeagueScoresWeekHomeRouteImport
       parentRoute: typeof LeagueScoresRoute
+    }
+    '/api/public/hooks/process-waivers': {
+      id: '/api/public/hooks/process-waivers'
+      path: '/api/public/hooks/process-waivers'
+      fullPath: '/api/public/hooks/process-waivers'
+      preLoaderRoute: typeof ApiPublicHooksProcessWaiversRouteImport
+      parentRoute: typeof rootRouteImport
     }
   }
 }
@@ -828,6 +868,7 @@ interface LeagueRouteRouteChildren {
   LeagueTradeCalcRoute: typeof LeagueTradeCalcRoute
   LeagueTradesRoute: typeof LeagueTradesRoute
   LeagueTrophyRoomRoute: typeof LeagueTrophyRoomRoute
+  LeagueWaiversRoute: typeof LeagueWaiversRoute
   LeagueIndexRoute: typeof LeagueIndexRoute
   LeagueChatThreadIdRoute: typeof LeagueChatThreadIdRoute
   LeagueRostersTeamIdRoute: typeof LeagueRostersTeamIdRoute
@@ -862,6 +903,7 @@ const LeagueRouteRouteChildren: LeagueRouteRouteChildren = {
   LeagueTradeCalcRoute: LeagueTradeCalcRoute,
   LeagueTradesRoute: LeagueTradesRoute,
   LeagueTrophyRoomRoute: LeagueTrophyRoomRoute,
+  LeagueWaiversRoute: LeagueWaiversRoute,
   LeagueIndexRoute: LeagueIndexRoute,
   LeagueChatThreadIdRoute: LeagueChatThreadIdRoute,
   LeagueRostersTeamIdRoute: LeagueRostersTeamIdRoute,
@@ -880,6 +922,7 @@ const rootRouteChildren: RootRouteChildren = {
   SupportRoute: SupportRoute,
   TermsRoute: TermsRoute,
   UnlockRoute: UnlockRoute,
+  ApiPublicHooksProcessWaiversRoute: ApiPublicHooksProcessWaiversRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

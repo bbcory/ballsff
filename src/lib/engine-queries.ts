@@ -1,5 +1,5 @@
 import { queryOptions } from "@tanstack/react-query";
-import { draftState, leagueBundle, leagueTrades, leagueTransactions, leagueSchedule, leagueSettings, leagueStandings, leagueWeekInfo, listMyLeagues, playerPool, teamRoster, teamWeek, weekScoreboard } from "./engine.functions";
+import { draftState, leagueBundle, leagueTrades, leagueTransactions, leagueSchedule, leagueSettings, leagueStandings, leagueWeekInfo, listMyLeagues, leagueWaivers, playerDetail, playerPool, teamRoster, teamWeek, weekScoreboard } from "./engine.functions";
 
 export const myLeaguesQuery = queryOptions({
   queryKey: ["engine", "leagues"],
@@ -109,4 +109,20 @@ export const leagueTransactionsQuery = (leagueId: string | null) =>
     queryFn: () => leagueTransactions({ data: { leagueId: leagueId! } }),
     enabled: Boolean(leagueId),
     staleTime: 15_000,
+  });
+
+export const playerDetailQuery = (leagueId: string | null, playerId: string | null) =>
+  queryOptions({
+    queryKey: ["engine", "player", leagueId, playerId],
+    queryFn: () => playerDetail({ data: { leagueId: leagueId!, playerId: playerId! } }),
+    enabled: Boolean(leagueId && playerId),
+    staleTime: 20_000,
+  });
+
+export const leagueWaiversQuery = (leagueId: string | null) =>
+  queryOptions({
+    queryKey: ["engine", "waivers", leagueId],
+    queryFn: () => leagueWaivers({ data: { leagueId: leagueId! } }),
+    enabled: Boolean(leagueId),
+    staleTime: 30_000,
   });

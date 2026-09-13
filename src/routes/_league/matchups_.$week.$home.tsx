@@ -5,7 +5,6 @@ import { ArrowLeft } from "lucide-react";
 import { espnBoxscoreQuery, espnLeagueQuery, espnWeekGradesQuery } from "@/lib/espn-queries";
 import type { TeamMatchupGrade } from "@/lib/espn-players.server";
 import { difficultyTone } from "@/lib/strength-of-schedule";
-import { useOpenPlayer } from "@/lib/player-sheet";
 import type { EspnBoxPlayer, EspnBoxTeam } from "@/lib/espn.server";
 import { PlayerAvatar } from "@/components/league/player-avatar";
 import { ProjTrend } from "@/components/league/proj-trend";
@@ -202,7 +201,6 @@ function Lineup({
 }
 
 function Row({ p, dim, grade }: { p: EspnBoxPlayer; dim?: boolean; grade: TeamMatchupGrade | undefined }) {
-  const openPlayer = useOpenPlayer();
   const isBench = !STARTER_ORDER.includes(p.slot);
   // D/ST players want the inverse: a weak opposing offense is a good matchup.
   const raw = grade?.rating ?? 0;
@@ -223,7 +221,6 @@ function Row({ p, dim, grade }: { p: EspnBoxPlayer; dim?: boolean; grade: TeamMa
       </span>
       <button
         type="button"
-        onClick={() => openPlayer(p.playerId)}
         className="flex min-w-0 items-center gap-1.5 rounded py-0.5 text-left transition-colors active:bg-surface-2"
         aria-label={`View ${p.name}`}
       >

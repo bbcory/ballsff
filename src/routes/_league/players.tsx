@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { useActiveLeague } from "@/lib/active-league";
 import { leagueBundleQuery, playerPoolQuery } from "@/lib/engine-queries";
 import { refreshPlayerFeed } from "@/lib/engine.functions";
+import { useOpenPlayer } from "@/lib/player-sheet";
 
 export const Route = createFileRoute("/_league/players")({
   head: () => ({
@@ -30,7 +31,8 @@ function PlayersPage() {
   const { activeLeagueId, isCommish } = useActiveLeague();
   const [filter, setFilter] = useState("ALL");
   const [query, setQuery] = useState("");
-  const [freeOnly, setFreeOnly] = useState(false);
+  const [avail, setAvail] = useState<"all" | "free" | "rostered">("all");
+  const openPlayer = useOpenPlayer();
 
   const bundle = useQuery(leagueBundleQuery(activeLeagueId));
   const pool = useQuery(playerPoolQuery(activeLeagueId, filter, query));
@@ -47,7 +49,9 @@ function PlayersPage() {
     return map;
   }, [bundle.data]);
 
-  const players = (pool.data?.players ?? []).filter((p) => (freeOnly ? !p.ownedByTeamId : true));
+  const players = (pool.data?.players ?? []).filter((p) =>
+    avail === "free" ? !p.ownedByTeamId : avail === "rostered" ? Boolean(p.ownedByTeamId) : true,
+  );
 
   return (
     <div>
@@ -81,14 +85,23 @@ function PlayersPage() {
               {pos === "DEF" ? "D/ST" : pos}
             </button>
           ))}
-          <button
-            onClick={() => setFreeOnly((v) => !v)}
-            className={`min-h-9 rounded-lg border px-3 text-xs font-semibold uppercase tracking-widest transition-colors ${
-              freeOnly ? "border-primary/60 bg-primary/15 text-primary" : "border-border bg-surface text-muted-foreground"
-            }`}
-          >
-            Free agents
-          </button>
+        </div>
+        <div className="flex gap-1.5">
+          {([
+            ["all", "All"],
+            ["free", "Free agents"],
+            ["rostered", "Rostered"],
+          ] as const).map(([key, label]) => (
+            <button
+              key={key}
+              onClick={() => setAvail(key)}
+              className={`min-h-9 flex-1 rounded-lg border px-3 text-xs font-semibold uppercase tracking-widest transition-colors ${
+                avail === key ? "border-primary/60 bg-primary/15 text-primary" : "border-border bg-surface text-muted-foreground"
+              }`}
+            >
+              {label}
+            </button>
+          ))}
         </div>
       </div>
 
@@ -107,7 +120,7 @@ function PlayersPage() {
           {players.map((p, i) => {
             const owner = p.ownedByTeamId ? teamNames.get(p.ownedByTeamId) : null;
             return (
-              <div key={p.id} className={`flex items-center gap-3 px-3 py-2.5 ${owner ? "" : "border-l-2 border-l-success/50 bg-success/[0.05]"}`}>
+              <button key={p.id} type="button" onClick={() => openPlayer(p.id)} className={`flex w-full items-center gap-3 px-3 py-2.5 text-left ${owner ? "" : "border-l-2 border-l-success/50 bg-success/[0.05]"}`}>
                 <span className="num w-6 text-right text-xs text-muted-foreground">{i + 1}</span>
                 <span className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full border border-border bg-surface-2">
                   {p.headshot ? <img src={p.headshot} alt="" loading="lazy" className="h-full w-full object-cover" /> : <span className="text-[10px]">{p.position}</span>}
@@ -120,7 +133,7 @@ function PlayersPage() {
                   </p>
                 </div>
                 <span className={`shrink-0 text-[11px] ${owner ? "text-muted-foreground" : "font-semibold text-success"}`}>{owner ?? "Free agent"}</span>
-              </div>
+              </button>
             );
           })}
         </div>

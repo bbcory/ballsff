@@ -6,6 +6,7 @@ import { toast } from "sonner";
 
 import { SectionCard } from "@/components/league/section-card";
 import { Button } from "@/components/ui/button";
+import { useOpenPlayer } from "@/lib/player-sheet";
 import { useActiveLeague } from "@/lib/active-league";
 import { leagueBundleQuery, teamWeekQuery, weekInfoQuery } from "@/lib/engine-queries";
 import { rosterAddDrop, saveTeamLineup } from "@/lib/engine.functions";
@@ -97,6 +98,7 @@ function RosterPage() {
   }
 
   const used = new Set(Object.values(draft).filter(Boolean) as string[]);
+  const openPlayer = useOpenPlayer();
   const data = teamWeek.data;
 
   return (
@@ -164,13 +166,17 @@ function RosterPage() {
                 </div>
                 {p && (
                   <div className="mt-1 flex items-center justify-between gap-2 pl-11 text-[11px] text-muted-foreground">
-                    <span className="flex min-w-0 items-center gap-1.5 truncate">
+                    <button
+                      type="button"
+                      onClick={() => openPlayer(p.id)}
+                      className="flex min-w-0 items-center gap-1.5 truncate text-left"
+                    >
                       <StatusDot status={p.gameStatus} />
                       <span className="truncate">
-                        {p.opponent}
+                        {p.name} · {p.opponent}
                         {p.gameStatus === "in" ? ` · Q${p.period} ${p.clock}` : p.gameStatus === "post" ? " · Final" : ""}
                       </span>
-                    </span>
+                    </button>
                     <span className="flex shrink-0 items-center gap-2 tabular-nums">
                       <span className="font-semibold text-foreground">{p.points.toFixed(1)}</span>
                       <span>proj {p.liveProjected.toFixed(1)}</span>

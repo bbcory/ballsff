@@ -625,6 +625,7 @@ export type Database = {
           trade_json: Json
           updated_at: string
           waiver_json: Json
+          waivers_processed_at: string | null
           week_lock_time: string | null
         }
         Insert: {
@@ -638,6 +639,7 @@ export type Database = {
           trade_json?: Json
           updated_at?: string
           waiver_json?: Json
+          waivers_processed_at?: string | null
           week_lock_time?: string | null
         }
         Update: {
@@ -651,6 +653,7 @@ export type Database = {
           trade_json?: Json
           updated_at?: string
           waiver_json?: Json
+          waivers_processed_at?: string | null
           week_lock_time?: string | null
         }
         Relationships: [
@@ -841,6 +844,45 @@ export type Database = {
             columns: ["team_id"]
             isOneToOne: false
             referencedRelation: "teams_v2"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      league_waiver_players: {
+        Row: {
+          created_at: string
+          id: string
+          league_id: string
+          player_id: string
+          waiver_until: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          league_id: string
+          player_id: string
+          waiver_until: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          league_id?: string
+          player_id?: string
+          waiver_until?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "league_waiver_players_league_id_fkey"
+            columns: ["league_id"]
+            isOneToOne: false
+            referencedRelation: "leagues"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "league_waiver_players_player_id_fkey"
+            columns: ["player_id"]
+            isOneToOne: false
+            referencedRelation: "nfl_players"
             referencedColumns: ["id"]
           },
         ]
@@ -1353,6 +1395,35 @@ export type Database = {
           week?: number
         }
         Relationships: []
+      }
+      player_news: {
+        Row: {
+          fetched_at: string
+          id: string
+          items: Json
+          player_id: string
+        }
+        Insert: {
+          fetched_at?: string
+          id?: string
+          items?: Json
+          player_id: string
+        }
+        Update: {
+          fetched_at?: string
+          id?: string
+          items?: Json
+          player_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "player_news_player_id_fkey"
+            columns: ["player_id"]
+            isOneToOne: true
+            referencedRelation: "nfl_players"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       player_projections: {
         Row: {
@@ -2217,6 +2288,77 @@ export type Database = {
           user_id?: string
         }
         Relationships: []
+      }
+      waiver_claims: {
+        Row: {
+          bid: number
+          created_at: string
+          created_by: string | null
+          drop_player_id: string | null
+          id: string
+          league_id: string
+          player_id: string
+          processed_at: string | null
+          result_note: string
+          status: string
+          team_id: string
+        }
+        Insert: {
+          bid?: number
+          created_at?: string
+          created_by?: string | null
+          drop_player_id?: string | null
+          id?: string
+          league_id: string
+          player_id: string
+          processed_at?: string | null
+          result_note?: string
+          status?: string
+          team_id: string
+        }
+        Update: {
+          bid?: number
+          created_at?: string
+          created_by?: string | null
+          drop_player_id?: string | null
+          id?: string
+          league_id?: string
+          player_id?: string
+          processed_at?: string | null
+          result_note?: string
+          status?: string
+          team_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "waiver_claims_drop_player_id_fkey"
+            columns: ["drop_player_id"]
+            isOneToOne: false
+            referencedRelation: "nfl_players"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "waiver_claims_league_id_fkey"
+            columns: ["league_id"]
+            isOneToOne: false
+            referencedRelation: "leagues"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "waiver_claims_player_id_fkey"
+            columns: ["player_id"]
+            isOneToOne: false
+            referencedRelation: "nfl_players"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "waiver_claims_team_id_fkey"
+            columns: ["team_id"]
+            isOneToOne: false
+            referencedRelation: "teams_v2"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       weekly_awards: {
         Row: {

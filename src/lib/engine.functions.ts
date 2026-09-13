@@ -461,3 +461,56 @@ export const commishMovePlayer = createServerFn({ method: "POST" })
       userId: context.userId,
     });
   });
+
+/* ---------- Player detail popup + waivers ---------- */
+
+export const playerDetail = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { leagueId: string; playerId: string }) => d)
+  .handler(async ({ data, context }) => {
+    await assertMember(data.leagueId, context.userId);
+    const { getPlayerDetail } = await import("./player-detail.server");
+    return getPlayerDetail(data.leagueId, data.playerId, context.userId);
+  });
+
+async function wv() {
+  return await import("./waivers.server");
+}
+
+export const leagueWaivers = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { leagueId: string }) => d)
+  .handler(async ({ data, context }) => {
+    await assertMember(data.leagueId, context.userId);
+    return (await wv()).listClaims(data.leagueId);
+  });
+
+export const placeWaiverClaim = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { leagueId: string; playerId: string; dropPlayerId?: string | null; bid?: number }) => d)
+  .handler(async ({ data, context }) => {
+    await assertMember(data.leagueId, context.userId);
+    return (await wv()).placeClaim({
+      leagueId: data.leagueId,
+      userId: context.userId,
+      playerId: data.playerId,
+      dropPlayerId: data.dropPlayerId ?? null,
+      bid: data.bid ?? 0,
+    });
+  });
+
+export const cancelWaiverClaim = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { claimId: string }) => d)
+  .handler(async ({ data, context }) => (await wv()).cancelClaim(data.claimId, context.userId));
+
+/** Commissioner or site admin settles every claim that has cleared waivers. */
+export const processWaiversNow = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { leagueId: string }) => d)
+  .handler(async ({ data, context }) => {
+    const role = await assertMember(data.leagueId, context.userId).catch(() => "");
+    const isCommish = role === "commissioner" || role === "co_commissioner";
+    if (!isCommish) await assertSiteAdmin(context.supabase, context.userId);
+    return (await wv()).processWaivers(data.leagueId);
+  });
