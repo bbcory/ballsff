@@ -219,7 +219,7 @@ export async function ensureLineup(leagueId: string, teamId: string, week: numbe
 export async function getTeamWeek(leagueId: string, teamId: string, week: number) {
   const db = await admin();
   const { season } = await currentWeek();
-  await ensureWeekData(season, week);
+  const live = await ensureWeekData(season, week);
   const { lineupId, status, slots } = await ensureLineup(leagueId, teamId, week);
 
   const [{ data: slotRows }, rosterMap, { data: team }] = await Promise.all([
@@ -247,14 +247,18 @@ export async function getTeamWeek(leagueId: string, teamId: string, week: number
   return {
     week,
     season,
+    live,
     team: team ?? null,
     lineupId,
     status,
     slots: filled,
     unassigned: roster.filter((p) => !assigned.has(p.id)).sort((a, b) => a.rank - b.rank),
     projected: round(starters.reduce((t, s) => t + (s.player?.projected ?? 0), 0)),
+    liveProjected: round(starters.reduce((t, s) => t + (s.player?.liveProjected ?? 0), 0)),
     actual: round(starters.reduce((t, s) => t + (s.player?.points ?? 0), 0)),
     emptyStarters: starters.filter((s) => !s.player).length,
+    yetToPlay: starters.filter((s) => s.player && s.player.gameStatus === "pre").length,
+    inPlay: starters.filter((s) => s.player && s.player.gameStatus === "in").length,
   };
 }
 
