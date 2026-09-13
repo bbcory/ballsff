@@ -1,0 +1,140 @@
+import { createFileRoute } from "@tanstack/react-router";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
+
+import { PageHeader } from "@/components/league/page-header";
+import { Button } from "@/components/ui/button";
+import { useActiveLeague } from "@/lib/active-league";
+import { leagueWaiversQuery } from "@/lib/engine-queries";
+import { cancelWaiverClaim, processWaiversNow } from "@/lib/engine.functions";
+import { useOpenPlayer } from "@/lib/player-sheet";
+
+export const Route = createFileRoute("/_league/waivers")({
+  head: () => ({
+    meta: [
+      { title: "Waivers — BB Fantasy" },
+      { name: "description", content: "See who is on waivers in your league, track pending claims and their results." },
+      { property: "og:title", content: "Waivers — BB Fantasy" },
+      { property: "og:description", content: "Players on waivers and pending claims for your fantasy league." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
+    ],
+  }),
+  component: WaiversPage,
+});
+
+function WaiversPage() {
+  const { activeLeagueId, isCommish } = useActiveLeague();
+  const qc = useQueryClient();
+  const openPlayer = useOpenPlayer();
+  const waivers = useQuery(leagueWaiversQuery(activeLeagueId));
+
+  const refresh = () => qc.invalidateQueries({ queryKey: ["engine"] });
+
+  const cancel = useMutation({
+    mutationFn: (claimId: string) => cancelWaiverClaim({ data: { claimId } }),
+    onSuccess: () => {
+      toast.success("Claim cancelled.");
+      refresh();
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+
+  const process = useMutation({
+    mutationFn: () => processWaiversNow({ data: { leagueId: activeLeagueId! } }),
+    onSuccess: (r) => {
+      toast.success(`${r.awarded} claim${r.awarded === 1 ? "" : "s"} awarded.`);
+      refresh();
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+
+  const onWaivers = waivers.data?.onWaivers ?? [];
+  const claims = waivers.data?.claims ?? [];
+  const pending = claims.filter((c) => c.status === "pending");
+  const settled = claims.filter((c) => c.status !== "pending");
+
+  return (
+    <div className="space-y-3">
+      <PageHeader
+        eyebrow="Transactions"
+        title="Waivers"
+        description="Dropped players sit on waivers before anyone can add them. Claims are settled by priority or budget when the waiver period ends."
+        action={
+          isCommish ? (
+            <Button size="sm" variant="outline" disabled={process.isPending} onClick={() => process.mutate()}>
+              Process waivers
+            </Button>
+          ) : null
+        }
+      />
+
+      <section className="panel p-3">
+        <h2 className="mb-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">On waivers</h2>
+        {onWaivers.length === 0 ? (
+          <p className="text-sm text-muted-foreground">Nobody is on waivers right now.</p>
+        ) : (
+          <ul className="divide-y divide-border">
+            {onWaivers.map((w) => (
+              <li key={w.playerId} className="flex items-center justify-between gap-2 py-2">
+                <button type="button" onClick={() => openPlayer(w.playerId)} className="min-w-0 text-left">
+                  <p className="truncate text-sm font-semibold">{w.name}</p>
+                  <p className="text-[11px] text-muted-foreground">
+                    {w.position} · {w.nflTeam}
+                  </p>
+                </button>
+                <span className="shrink-0 text-[11px] text-muted-foreground">
+                  Clears {new Date(w.clearsAt).toLocaleString()}
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      <section className="panel p-3">
+        <h2 className="mb-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
+          Pending claims
+        </h2>
+        {pending.length === 0 ? (
+          <p className="text-sm text-muted-foreground">No claims in yet.</p>
+        ) : (
+          <ul className="divide-y divide-border">
+            {pending.map((c) => (
+              <li key={c.id} className="flex items-center justify-between gap-2 py-2">
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-semibold">{c.playerName}</p>
+                  <p className="text-[11px] text-muted-foreground">
+                    {c.teamName}
+                    {c.bid > 0 ? ` · $${c.bid}` : ""}
+                  </p>
+                </div>
+                <Button size="sm" variant="ghost" onClick={() => cancel.mutate(c.id)}>
+                  Cancel
+                </Button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      {settled.length > 0 && (
+        <section className="panel p-3">
+          <h2 className="mb-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">Results</h2>
+          <ul className="divide-y divide-border">
+            {settled.map((c) => (
+              <li key={c.id} className="py-2 text-sm">
+                <span className="font-semibold">{c.teamName}</span>{" "}
+                <span className={c.status === "won" ? "text-success" : "text-muted-foreground"}>
+                  {c.status === "won" ? "won" : c.status === "lost" ? "missed out on" : "failed on"}
+                </span>{" "}
+                {c.playerName}
+                {c.note ? <span className="block text-[11px] text-muted-foreground">{c.note}</span> : null}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+    </div>
+  );
+}
