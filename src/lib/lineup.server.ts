@@ -368,14 +368,25 @@ export async function getScoreboard(leagueId: string, week: number) {
     ? await db.from("lineup_slots").select("lineup_id, slot_type, player_id").in("lineup_id", lineupIds)
     : { data: [] };
 
-  const totals = new Map<string, { projected: number; actual: number; started: boolean }>();
+  interface Total {
+    projected: number;
+    liveProjected: number;
+    actual: number;
+    started: boolean;
+    yetToPlay: number;
+    inPlay: number;
+  }
+  const totals = new Map<string, Total>();
   for (const t of teams ?? []) {
     const lineup = (lineups ?? []).find((l) => l.team_id === t.id);
     const roster = rosterMap.get(t.id) ?? [];
     const byId = new Map(roster.map((p) => [p.id, p]));
     let projected = 0;
+    let liveProjected = 0;
     let actual = 0;
     let started = false;
+    let yetToPlay = 0;
+    let inPlay = 0;
     if (lineup) {
       for (const s of slotRows ?? []) {
         if (s.lineup_id !== lineup.id || s.slot_type === "BN" || s.slot_type === "IR" || !s.player_id) continue;
@@ -383,10 +394,20 @@ export async function getScoreboard(leagueId: string, week: number) {
         if (!p) continue;
         started = true;
         projected += p.projected;
+        liveProjected += p.liveProjected;
         actual += p.points;
+        if (p.gameStatus === "pre") yetToPlay += 1;
+        if (p.gameStatus === "in") inPlay += 1;
       }
     }
-    totals.set(t.id, { projected: round(projected), actual: round(actual), started });
+    totals.set(t.id, {
+      projected: round(projected),
+      liveProjected: round(liveProjected),
+      actual: round(actual),
+      started,
+      yetToPlay,
+      inPlay,
+    });
   }
 
   // Finalized weeks (ported in or locked by a commissioner) win over live math.
@@ -400,8 +421,11 @@ export async function getScoreboard(leagueId: string, week: number) {
     const current = totals.get(f.team_id);
     totals.set(f.team_id, {
       projected: Number(f.projected) || current?.projected || 0,
+      liveProjected: Number(f.actual),
       actual: Number(f.actual),
       started: true,
+      yetToPlay: 0,
+      inPlay: 0,
     });
   }
 
@@ -410,6 +434,7 @@ export async function getScoreboard(leagueId: string, week: number) {
   return {
     week,
     season,
+    live,
     weeks: await leagueWeeks(leagueId),
     teams: teams ?? [],
     games: (games ?? []).map((g) => ({
