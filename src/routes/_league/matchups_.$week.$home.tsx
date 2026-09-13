@@ -2,7 +2,9 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { ArrowLeft } from "lucide-react";
 
-import { espnBoxscoreQuery, espnLeagueQuery } from "@/lib/espn-queries";
+import { espnBoxscoreQuery, espnLeagueQuery, espnWeekGradesQuery } from "@/lib/espn-queries";
+import type { TeamMatchupGrade } from "@/lib/espn-players.server";
+import { difficultyTone } from "@/lib/strength-of-schedule";
 import { useOpenPlayer } from "@/lib/player-sheet";
 import type { EspnBoxPlayer, EspnBoxTeam } from "@/lib/espn.server";
 import { PlayerAvatar } from "@/components/league/player-avatar";
@@ -15,6 +17,7 @@ export const Route = createFileRoute("/_league/matchups_/$week/$home")({
     await Promise.all([
       context.queryClient.ensureQueryData(espnLeagueQuery),
       context.queryClient.ensureQueryData(teamBrandingQuery),
+      context.queryClient.ensureQueryData(espnWeekGradesQuery(Number(params.week))),
       context.queryClient.ensureQueryData(
         espnBoxscoreQuery(Number(params.week), Number(params.home)),
       ),
@@ -48,6 +51,7 @@ function BoxscorePage() {
   const { data: league } = useSuspenseQuery(espnLeagueQuery);
   const { data: branding } = useSuspenseQuery(teamBrandingQuery);
   const { data: box } = useSuspenseQuery(espnBoxscoreQuery(w, Number(home)));
+  const { data: grades } = useSuspenseQuery(espnWeekGradesQuery(w));
 
   const teamById = new Map(league.teams.map((team) => teamIdentity(team, branding)).map((t) => [t.id, t]));
   const awayTeam = box.away ? teamById.get(box.away.teamId) : undefined;
@@ -63,7 +67,8 @@ function BoxscorePage() {
           <ArrowLeft className="h-3.5 w-3.5" /> All matchups
         </Link>
         <span className="text-[11px] uppercase tracking-widest text-muted-foreground">
-          Week {w} · {box.winner === "UNDECIDED" ? "In progress" : "Final"}
+          Week {w} · {box.winner === "UNDECIDED" ? "In progress" : "Final"} ·{" "}
+          <span title="Matchup grade: 10 = smash spot, 1 = brutal matchup">grade 1–10</span>
         </span>
       </div>
 
@@ -78,8 +83,8 @@ function BoxscorePage() {
       </div>
 
       <div className="grid flex-1 grid-cols-2 gap-2 min-h-0">
-        <Lineup title={awayTeam?.name ?? "Away"} team={awayTeam} side={box.away} />
-        <Lineup title={homeTeam?.name ?? "Home"} team={homeTeam} side={box.home} />
+        <Lineup title={awayTeam?.name ?? "Away"} team={awayTeam} side={box.away} grades={grades} />
+        <Lineup title={homeTeam?.name ?? "Home"} team={homeTeam} side={box.home} grades={grades} />
       </div>
     </div>
   );
@@ -128,10 +133,12 @@ function Lineup({
   title,
   team,
   side,
+  grades,
 }: {
   title: string;
   team: { name: string; logo: string | null; wins: number; losses: number; ties: number } | undefined;
   side: EspnBoxTeam | null;
+  grades: Record<string, TeamMatchupGrade>;
 }) {
   const players = side?.players ?? [];
   const starters = players.filter((p) => STARTER_ORDER.includes(p.slot));
@@ -174,7 +181,7 @@ function Lineup({
 
       <div className="flex-1 overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {starters.map((p) => (
-          <Row key={p.playerId} p={p} />
+          <Row key={p.playerId} p={p} grade={grades[p.proTeam]} />
         ))}
         {bench.length > 0 && (
           <div className="grid grid-cols-[1.25rem_1fr_2.25rem] items-center gap-x-1.5 gap-y-0 border-y border-border bg-surface-2/30 px-2 py-1 text-[8px] uppercase tracking-widest text-muted-foreground">
@@ -184,7 +191,7 @@ function Lineup({
           </div>
         )}
         {bench.map((p) => (
-          <Row key={p.playerId} p={p} dim />
+          <Row key={p.playerId} p={p} dim grade={grades[p.proTeam]} />
         ))}
         {players.length === 0 && (
           <p className="px-2 py-6 text-center text-xs text-muted-foreground">No lineup available.</p>
@@ -194,9 +201,13 @@ function Lineup({
   );
 }
 
-function Row({ p, dim }: { p: EspnBoxPlayer; dim?: boolean }) {
+function Row({ p, dim, grade }: { p: EspnBoxPlayer; dim?: boolean; grade: TeamMatchupGrade | undefined }) {
   const openPlayer = useOpenPlayer();
   const isBench = !STARTER_ORDER.includes(p.slot);
+  // D/ST players want the inverse: a weak opposing offense is a good matchup.
+  const raw = grade?.rating ?? 0;
+  const rating = raw ? (p.position === "D/ST" ? 11 - raw : raw) : 0;
+  const tone = rating ? difficultyTone(rating) : null;
   return (
     <div
       className={`grid grid-cols-[1.25rem_1fr_2.25rem] items-center gap-x-1.5 gap-y-0 border-b border-border/60 px-2 py-1 last:border-0 ${
@@ -219,9 +230,17 @@ function Row({ p, dim }: { p: EspnBoxPlayer; dim?: boolean }) {
         <PlayerAvatar playerId={p.playerId} name={p.name} position={p.position} proTeam={p.proTeam} size={18} />
         <div className="min-w-0">
           <p className="truncate text-[11px] font-medium leading-tight">{p.name}</p>
-          <p className="truncate text-[9px] text-muted-foreground">
+          <p className="flex items-center gap-1 truncate text-[9px] text-muted-foreground">
             {p.proTeam} · {p.position}
-            {p.injury && <span className="ml-1 text-destructive">{p.injury.slice(0, 1)}</span>}
+            {p.injury && <span className="text-destructive">{p.injury.slice(0, 1)}</span>}
+            {tone && grade && (
+              <span
+                title={`Matchup grade ${rating}/10 (${grade.ratingLabel}) ${grade.opponent}`}
+                className={`num inline-flex shrink-0 items-center rounded border px-1 text-[8px] font-bold leading-3 ${tone.text} ${tone.bg} ${tone.border}`}
+              >
+                {rating}
+              </span>
+            )}
           </p>
         </div>
       </button>

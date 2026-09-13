@@ -1,6 +1,13 @@
 import { queryOptions } from "@tanstack/react-query";
 import { getEspnBoxscore, getEspnLeague } from "./espn.functions";
-import { getEspnPlayerCatalog, getEspnPlayerDetail, getPlayerRankMovement } from "./espn-players.functions";
+import { getEspnPlayerCatalog, getEspnPlayerDetail, getPlayerRankMovement, getWeekMatchupGrades } from "./espn-players.functions";
+
+export const espnWeekGradesQuery = (week: number) =>
+  queryOptions({
+    queryKey: ["espn-week-grades", week],
+    queryFn: () => getWeekMatchupGrades({ data: { week } }),
+    staleTime: 1000 * 60 * 60,
+  });
 
 export const espnPlayerCatalogQuery = (week: number) =>
   queryOptions({

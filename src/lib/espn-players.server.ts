@@ -428,6 +428,47 @@ export async function fetchEspnPlayerDetail(playerId: number, week: number): Pro
   }
 }
 
+// ---------------------------------------------------------------------------
+// Per-week matchup grades for every NFL team (used on the boxscore screen)
+// ---------------------------------------------------------------------------
+
+export interface TeamMatchupGrade {
+  /** "vs DAL" / "@ KC", empty on a bye. */
+  opponent: string;
+  /** 1 = brutal matchup, 10 = smash spot. 0 on a bye / no data. */
+  rating: number;
+  ratingLabel: string;
+}
+
+/**
+ * proTeam abbrev → matchup grade for one scoring week, so the boxscore can
+ * badge every player without a per-player request.
+ */
+export async function fetchWeekMatchupGrades(week: number): Promise<Record<string, TeamMatchupGrade>> {
+  const out: Record<string, TeamMatchupGrade> = {};
+  try {
+    const [catalog, pro] = await Promise.all([fetchEspnPlayerCatalog(week), fetchFullProSchedule()]);
+    const ratings = buildMatchupRatings(catalog);
+    for (const [id, abbrev] of Object.entries(PRO_TEAMS)) {
+      const teamId = Number(id);
+      const game = pro.games[teamId]?.find((g) => g.week === week) ?? null;
+      if (!game) {
+        out[abbrev] = { opponent: "", rating: 0, ratingLabel: "" };
+        continue;
+      }
+      const rating = ratings[game.opponentId] ?? 0;
+      out[abbrev] = {
+        opponent: `${game.home ? "vs" : "@"} ${PRO_TEAMS[game.opponentId] ?? ""}`.trim(),
+        rating,
+        ratingLabel: rating ? RATING_LABELS[rating - 1] ?? "" : "",
+      };
+    }
+    return out;
+  } catch {
+    return out;
+  }
+}
+
 
 // ---------------------------------------------------------------------------
 // Daily board snapshots → rank movement vs. the previous snapshot
