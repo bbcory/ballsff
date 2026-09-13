@@ -201,7 +201,7 @@ function Lineup({
   );
 }
 
-function Row({ p, dim, grade }: { p: EspnBoxPlayer; dim?: boolean; grade?: TeamMatchupGrade }) {
+function Row({ p, dim, grade }: { p: EspnBoxPlayer; dim?: boolean; grade: TeamMatchupGrade | undefined }) {
   const openPlayer = useOpenPlayer();
   const isBench = !STARTER_ORDER.includes(p.slot);
   // D/ST players want the inverse: a weak opposing offense is a good matchup.
