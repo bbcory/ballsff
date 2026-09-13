@@ -484,6 +484,188 @@ export type Database = {
           },
         ]
       }
+      league_trade_items: {
+        Row: {
+          from_team_id: string
+          id: string
+          league_id: string
+          player_id: string
+          to_team_id: string
+          trade_id: string
+        }
+        Insert: {
+          from_team_id: string
+          id?: string
+          league_id: string
+          player_id: string
+          to_team_id: string
+          trade_id: string
+        }
+        Update: {
+          from_team_id?: string
+          id?: string
+          league_id?: string
+          player_id?: string
+          to_team_id?: string
+          trade_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "league_trade_items_from_team_id_fkey"
+            columns: ["from_team_id"]
+            isOneToOne: false
+            referencedRelation: "teams_v2"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "league_trade_items_league_id_fkey"
+            columns: ["league_id"]
+            isOneToOne: false
+            referencedRelation: "leagues"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "league_trade_items_player_id_fkey"
+            columns: ["player_id"]
+            isOneToOne: false
+            referencedRelation: "nfl_players"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "league_trade_items_to_team_id_fkey"
+            columns: ["to_team_id"]
+            isOneToOne: false
+            referencedRelation: "teams_v2"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "league_trade_items_trade_id_fkey"
+            columns: ["trade_id"]
+            isOneToOne: false
+            referencedRelation: "league_trades"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      league_trades: {
+        Row: {
+          created_at: string
+          from_team_id: string
+          id: string
+          league_id: string
+          note: string
+          proposed_by: string | null
+          resolved_at: string | null
+          resolved_by: string | null
+          status: string
+          to_team_id: string
+        }
+        Insert: {
+          created_at?: string
+          from_team_id: string
+          id?: string
+          league_id: string
+          note?: string
+          proposed_by?: string | null
+          resolved_at?: string | null
+          resolved_by?: string | null
+          status?: string
+          to_team_id: string
+        }
+        Update: {
+          created_at?: string
+          from_team_id?: string
+          id?: string
+          league_id?: string
+          note?: string
+          proposed_by?: string | null
+          resolved_at?: string | null
+          resolved_by?: string | null
+          status?: string
+          to_team_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "league_trades_from_team_id_fkey"
+            columns: ["from_team_id"]
+            isOneToOne: false
+            referencedRelation: "teams_v2"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "league_trades_league_id_fkey"
+            columns: ["league_id"]
+            isOneToOne: false
+            referencedRelation: "leagues"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "league_trades_to_team_id_fkey"
+            columns: ["to_team_id"]
+            isOneToOne: false
+            referencedRelation: "teams_v2"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      league_transactions: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          detail: Json
+          id: string
+          kind: string
+          league_id: string
+          other_team_id: string | null
+          summary: string
+          team_id: string | null
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          detail?: Json
+          id?: string
+          kind: string
+          league_id: string
+          other_team_id?: string | null
+          summary?: string
+          team_id?: string | null
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          detail?: Json
+          id?: string
+          kind?: string
+          league_id?: string
+          other_team_id?: string | null
+          summary?: string
+          team_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "league_transactions_league_id_fkey"
+            columns: ["league_id"]
+            isOneToOne: false
+            referencedRelation: "leagues"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "league_transactions_other_team_id_fkey"
+            columns: ["other_team_id"]
+            isOneToOne: false
+            referencedRelation: "teams_v2"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "league_transactions_team_id_fkey"
+            columns: ["team_id"]
+            isOneToOne: false
+            referencedRelation: "teams_v2"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       leagues: {
         Row: {
           created_at: string
