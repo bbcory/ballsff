@@ -1,0 +1,69 @@
+import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { myLeaguesQuery } from "./engine-queries";
+import { setActiveLeague } from "./engine.functions";
+
+const STORAGE_KEY = "bb-active-league";
+
+export interface LeagueSummary {
+  id: string;
+  name: string;
+  isTest: boolean;
+  status: string;
+  season: number;
+  role: string;
+}
+
+interface Ctx {
+  leagues: LeagueSummary[];
+  activeLeagueId: string | null;
+  activeLeague: LeagueSummary | null;
+  isCommish: boolean;
+  loading: boolean;
+  switchLeague: (id: string) => void;
+}
+
+const ActiveLeagueContext = createContext<Ctx>({
+  leagues: [],
+  activeLeagueId: null,
+  activeLeague: null,
+  isCommish: false,
+  loading: true,
+  switchLeague: () => {},
+});
+
+export function useActiveLeague() {
+  return useContext(ActiveLeagueContext);
+}
+
+/** Holds which league the user is looking at. Nothing is ever hardcoded. */
+export function ActiveLeagueProvider({ children }: { children: ReactNode }) {
+  const leaguesQuery = useQuery(myLeaguesQuery);
+  const leagues = useMemo(() => leaguesQuery.data?.leagues ?? [], [leaguesQuery.data]);
+  const [activeId, setActiveId] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (leagues.length === 0) return;
+    const stored = typeof window === "undefined" ? null : window.localStorage.getItem(STORAGE_KEY);
+    const valid = stored && leagues.some((l) => l.id === stored) ? stored : (leagues.find((l) => !l.isTest) ?? leagues[0])!.id;
+    setActiveId((current) => current ?? valid);
+  }, [leagues]);
+
+  const value = useMemo<Ctx>(() => {
+    const active = leagues.find((l) => l.id === activeId) ?? null;
+    return {
+      leagues,
+      activeLeagueId: activeId,
+      activeLeague: active,
+      isCommish: active?.role === "commissioner" || active?.role === "co_commissioner",
+      loading: leaguesQuery.isLoading,
+      switchLeague: (id: string) => {
+        setActiveId(id);
+        if (typeof window !== "undefined") window.localStorage.setItem(STORAGE_KEY, id);
+        void setActiveLeague({ data: { leagueId: id } });
+      },
+    };
+  }, [leagues, activeId, leaguesQuery.isLoading]);
+
+  return <ActiveLeagueContext.Provider value={value}>{children}</ActiveLeagueContext.Provider>;
+}

@@ -19,6 +19,7 @@ import { Route as LeagueIndexRouteImport } from './routes/_league/index'
 import { Route as LeagueArchiveRouteImport } from './routes/_league/archive'
 import { Route as LeagueChatRouteImport } from './routes/_league/chat'
 import { Route as LeagueCommishRouteImport } from './routes/_league/commish'
+import { Route as LeagueDraftRouteImport } from './routes/_league/draft'
 import { Route as LeagueDraftOrderRouteImport } from './routes/_league/draft-order'
 import { Route as LeagueEspnRouteImport } from './routes/_league/espn'
 import { Route as LeagueHistoryRouteImport } from './routes/_league/history'
@@ -86,6 +87,11 @@ const LeagueChatRoute = LeagueChatRouteImport.update({
 const LeagueCommishRoute = LeagueCommishRouteImport.update({
   id: '/commish',
   path: '/commish',
+  getParentRoute: () => LeagueRouteRoute,
+} as any)
+const LeagueDraftRoute = LeagueDraftRouteImport.update({
+  id: '/draft',
+  path: '/draft',
   getParentRoute: () => LeagueRouteRoute,
 } as any)
 const LeagueDraftOrderRoute = LeagueDraftOrderRouteImport.update({
@@ -194,6 +200,7 @@ export interface FileRoutesByFullPath {
   '/archive': typeof LeagueArchiveRoute
   '/chat': typeof LeagueChatRoute
   '/commish': typeof LeagueCommishRoute
+  '/draft': typeof LeagueDraftRoute
   '/draft-order': typeof LeagueDraftOrderRoute
   '/espn': typeof LeagueEspnRoute
   '/history': typeof LeagueHistoryRoute
@@ -223,6 +230,7 @@ export interface FileRoutesByTo {
   '/archive': typeof LeagueArchiveRoute
   '/chat': typeof LeagueChatRoute
   '/commish': typeof LeagueCommishRoute
+  '/draft': typeof LeagueDraftRoute
   '/draft-order': typeof LeagueDraftOrderRoute
   '/espn': typeof LeagueEspnRoute
   '/history': typeof LeagueHistoryRoute
@@ -255,6 +263,7 @@ export interface FileRoutesById {
   '/_league/archive': typeof LeagueArchiveRoute
   '/_league/chat': typeof LeagueChatRoute
   '/_league/commish': typeof LeagueCommishRoute
+  '/_league/draft': typeof LeagueDraftRoute
   '/_league/draft-order': typeof LeagueDraftOrderRoute
   '/_league/espn': typeof LeagueEspnRoute
   '/_league/history': typeof LeagueHistoryRoute
@@ -288,6 +297,7 @@ export interface FileRouteTypes {
     | '/archive'
     | '/chat'
     | '/commish'
+    | '/draft'
     | '/draft-order'
     | '/espn'
     | '/history'
@@ -317,6 +327,7 @@ export interface FileRouteTypes {
     | '/archive'
     | '/chat'
     | '/commish'
+    | '/draft'
     | '/draft-order'
     | '/espn'
     | '/history'
@@ -348,6 +359,7 @@ export interface FileRouteTypes {
     | '/_league/archive'
     | '/_league/chat'
     | '/_league/commish'
+    | '/_league/draft'
     | '/_league/draft-order'
     | '/_league/espn'
     | '/_league/history'
@@ -449,6 +461,13 @@ declare module '@tanstack/react-router' {
       path: '/commish'
       fullPath: '/commish'
       preLoaderRoute: typeof LeagueCommishRouteImport
+      parentRoute: typeof LeagueRouteRoute
+    }
+    '/_league/draft': {
+      id: '/_league/draft'
+      path: '/draft'
+      fullPath: '/draft'
+      preLoaderRoute: typeof LeagueDraftRouteImport
       parentRoute: typeof LeagueRouteRoute
     }
     '/_league/draft-order': {
@@ -603,6 +622,7 @@ interface LeagueRouteRouteChildren {
   LeagueArchiveRoute: typeof LeagueArchiveRoute
   LeagueChatRoute: typeof LeagueChatRoute
   LeagueCommishRoute: typeof LeagueCommishRoute
+  LeagueDraftRoute: typeof LeagueDraftRoute
   LeagueDraftOrderRoute: typeof LeagueDraftOrderRoute
   LeagueEspnRoute: typeof LeagueEspnRoute
   LeagueHistoryRoute: typeof LeagueHistoryRoute
@@ -628,6 +648,7 @@ const LeagueRouteRouteChildren: LeagueRouteRouteChildren = {
   LeagueArchiveRoute: LeagueArchiveRoute,
   LeagueChatRoute: LeagueChatRoute,
   LeagueCommishRoute: LeagueCommishRoute,
+  LeagueDraftRoute: LeagueDraftRoute,
   LeagueDraftOrderRoute: LeagueDraftOrderRoute,
   LeagueEspnRoute: LeagueEspnRoute,
   LeagueHistoryRoute: LeagueHistoryRoute,

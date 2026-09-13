@@ -35,6 +35,8 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sh
 import { OnlinePill } from "@/components/league/online-pill";
 import { formatUnread, useUnreadChat } from "@/lib/chat-unread";
 import { PlayerSheetProvider } from "@/lib/player-sheet";
+import { ActiveLeagueProvider } from "@/lib/active-league";
+import { LeagueSwitcher } from "@/components/league/league-switcher";
 
 export const Route = createFileRoute("/_league")({
   loader: ({ context }) => context.queryClient.ensureQueryData(leagueQuery),
@@ -63,6 +65,7 @@ const SECTIONS: NavSection[] = [
   {
     label: "Draft",
     items: [
+      { to: "/draft", label: "Draft Room", icon: Radio, hint: "Live snake draft in this app" },
       { to: "/picks", label: "Draft Picks", icon: Layers, hint: "Who owns which pick" },
       { to: "/draft-order", label: "Draft Order", icon: ListOrdered, hint: "16-round snake board" },
       { to: "/mock-draft", label: "Solo Mock", icon: Swords, hint: "Draft against the AI" },
@@ -122,6 +125,7 @@ function LeagueLayout() {
   if (!ready || !user) return <Splash />;
 
   return (
+    <ActiveLeagueProvider>
     <PlayerSheetProvider>
     <div className="min-h-screen bg-background">
       <header className="sticky top-0 z-40 border-b border-border bg-background pt-[env(safe-area-inset-top)]">
@@ -133,6 +137,7 @@ function LeagueLayout() {
             <span className="font-display text-xl uppercase">BB Fantasy</span>
           </Link>
           <div className="flex items-center gap-2">
+            <LeagueSwitcher />
             <OnlinePill />
             <Link
               to="/profile"
@@ -228,5 +233,6 @@ function LeagueLayout() {
       </nav>
     </div>
     </PlayerSheetProvider>
+    </ActiveLeagueProvider>
   );
 }
