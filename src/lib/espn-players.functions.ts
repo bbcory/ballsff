@@ -1,5 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
-import { fetchEspnPlayerCatalog, fetchEspnPlayerDetail, getEspnRankMovement } from "./espn-players.server";
+import { fetchEspnPlayerCatalog, fetchEspnPlayerDetail, fetchWeekMatchupGrades, getEspnRankMovement } from "./espn-players.server";
 
 export const getEspnPlayerCatalog = createServerFn({ method: "GET" })
   .inputValidator((data: { week: number }) => data)
