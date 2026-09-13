@@ -100,7 +100,7 @@ export interface PlayerRow {
   period: number;
   clock: string;
   opponent: string;
-  matchupGrade: number;
+  matchupGrade: number | null;
   projectionSource: "feed" | "recent_form" | "baseline";
   projectionUpdatedAt: string | null;
 }
