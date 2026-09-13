@@ -280,12 +280,25 @@ export function PlayerCardSheet({
                 ) : (
                   <ul className="divide-y rounded-lg border bg-card">
                     {d.schedule.map((g) => (
-                      <li key={g.week} className="flex items-center justify-between px-3 py-2 text-sm">
-                        <span className="text-muted-foreground">Week {g.week}</span>
-                        <span>{g.opponent}</span>
+                      <li key={g.week} className="flex items-center justify-between gap-2 px-3 py-2 text-sm">
+                        <span className="w-16 shrink-0 text-muted-foreground">Week {g.week}</span>
+                        <span className="min-w-0 flex-1 truncate">{g.bye ? "Bye week" : g.opponent}</span>
+                        {g.bye ? null : (
+                          <>
+                            <span className="shrink-0 text-xs text-muted-foreground">
+                              {g.projected.toFixed(1)} proj
+                            </span>
+                            {g.grade != null ? (
+                              <span className={`shrink-0 rounded border px-1.5 text-xs font-bold ${gradeClass(g.grade)}`}>
+                                {g.grade}
+                              </span>
+                            ) : null}
+                          </>
+                        )}
                       </li>
                     ))}
                   </ul>
+
                 )}
               </TabsContent>
             </Tabs>
