@@ -143,7 +143,7 @@ async function rosterWithPoints(leagueId: string, teamIds: string[], season: num
   const [{ data: spots }, scoring, games] = await Promise.all([
     db
       .from("roster_spots")
-      .select("team_id, player_id, nfl_players(id, full_name, position, nfl_team, injury_status, headshot_url, ppr_rank)")
+      .select("team_id, player_id, nfl_players(id, full_name, position, nfl_team, injury_status, headshot_url, ppr_rank, proj_ppr)")
       .eq("league_id", leagueId)
       .in("team_id", teamIds),
     leagueScoring(leagueId),
@@ -227,7 +227,7 @@ async function rosterWithPoints(leagueId: string, teamIds: string[], season: num
       period: game?.period ?? 0,
       clock: game?.clock ?? "",
       opponent: game ? `${game.isHome ? "vs" : "@"} ${game.opponent}` : "BYE",
-      matchupGrade: game ? matchupGrade(p.position, game.opponent, allowed) : 5,
+      matchupGrade: game ? matchupGrade(projected, p.proj_ppr, p.position) : 5,
       projectionSource: feedPoints > 0 ? "feed" : fallback.source,
       projectionUpdatedAt: feedProjection?.updatedAt ?? null,
     };
