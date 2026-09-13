@@ -73,7 +73,7 @@ function LeaguesPage() {
 
   return (
     <div className="mx-auto max-w-lg space-y-4">
-      <PageHeader title="Your leagues" subtitle="Create your own league, or join one with an invite code." />
+      <PageHeader title="Your leagues" description="Create your own league, or join one with an invite code." />
 
       {leagues.length > 0 && (
         <div className="panel divide-y divide-border">

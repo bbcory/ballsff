@@ -170,7 +170,7 @@ export async function getAdminLeagueDetail(leagueId: string) {
 /** Edit-mode league updates (site admin). Server re-checks the admin role before calling this. */
 export async function adminUpdateLeague(leagueId: string, updates: { name?: string; status?: string; is_test_league?: boolean }) {
   const db = await admin();
-  const patch: Record<string, unknown> = {};
+  const patch: { name?: string; status?: string; is_test_league?: boolean } = {};
   if (updates.name !== undefined) {
     const clean = updates.name.trim().slice(0, 60);
     if (clean.length < 2) throw new Error("Give the league a name.");

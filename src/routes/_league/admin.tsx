@@ -63,7 +63,7 @@ function AdminPage() {
 
   return (
     <div className="mx-auto max-w-2xl space-y-4">
-      <PageHeader title="Site admin" subtitle="Every league on the platform. Read-only unless edit mode is on." />
+      <PageHeader title="Site admin" description="Every league on the platform. Read-only unless edit mode is on." />
 
       <div
         className={`flex items-center justify-between gap-3 rounded-xl border px-4 py-3 ${
