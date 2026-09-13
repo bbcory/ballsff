@@ -43,6 +43,13 @@
       "when": 1789274671128,
       "tag": "0005_nfl_players_ppr_rank",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1789274715521,
+      "tag": "0006_apply_ppr_ranks_fn",
+      "breakpoints": true
     }
   ]
 }

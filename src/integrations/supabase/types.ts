@@ -1692,6 +1692,7 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      apply_ppr_ranks: { Args: { _rows: Json }; Returns: number }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]
