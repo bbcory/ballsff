@@ -58,9 +58,14 @@ export async function currentWeek() {
   return { week: Math.max(1, state?.week ?? 1), season: state?.season ?? new Date().getFullYear() };
 }
 
-/** Cache the week's stats/projections at most every 5 minutes. */
+/**
+ * Cache the week's stats/projections. Every 20 seconds while games are being
+ * played, every 5 minutes otherwise.
+ */
 async function ensureWeekData(season: number, week: number) {
   const db = await admin();
+  await syncGames(season, week).catch(() => null);
+  const live = await anyGameLive(season, week).catch(() => false);
   const { data } = await db
     .from("player_stats")
     .select("updated_at")
@@ -69,9 +74,11 @@ async function ensureWeekData(season: number, week: number) {
     .order("updated_at", { ascending: false })
     .limit(1)
     .maybeSingle();
-  const fresh = data?.updated_at && Date.now() - new Date(data.updated_at).getTime() < 5 * 60 * 1000;
-  if (fresh) return;
+  const maxAge = live ? 20 * 1000 : 5 * 60 * 1000;
+  const fresh = data?.updated_at && Date.now() - new Date(data.updated_at).getTime() < maxAge;
+  if (fresh) return live;
   await Promise.all([syncWeekStats(season, week).catch(() => null), syncWeekProjections(season, week).catch(() => null)]);
+  return live;
 }
 
 interface PlayerRow {
@@ -84,30 +91,63 @@ interface PlayerRow {
   rank: number;
   points: number;
   projected: number;
+  /** Points already scored plus what is still expected from an unfinished game. */
+  liveProjected: number;
+  gameStatus: "pre" | "in" | "post" | "bye";
+  period: number;
+  clock: string;
+  opponent: string;
+}
+
+/** Scoring rules for a league, falling back to the defaults. */
+async function leagueScoring(leagueId: string): Promise<ScoringRules> {
+  const db = await admin();
+  const { data } = await db.from("league_settings").select("scoring_json").eq("league_id", leagueId).maybeSingle();
+  const raw = (data?.scoring_json ?? {}) as Partial<ScoringRules>;
+  return { ...DEFAULT_SCORING, ...raw };
 }
 
 async function rosterWithPoints(leagueId: string, teamIds: string[], season: number, week: number) {
   const db = await admin();
-  const { data: spots } = await db
-    .from("roster_spots")
-    .select("team_id, player_id, nfl_players(id, full_name, position, nfl_team, injury_status, headshot_url, ppr_rank)")
-    .eq("league_id", leagueId)
-    .in("team_id", teamIds);
+  const [{ data: spots }, scoring, games] = await Promise.all([
+    db
+      .from("roster_spots")
+      .select("team_id, player_id, nfl_players(id, full_name, position, nfl_team, injury_status, headshot_url, ppr_rank)")
+      .eq("league_id", leagueId)
+      .in("team_id", teamIds),
+    leagueScoring(leagueId),
+    gameStateByTeam(season, week).catch(() => new Map()),
+  ]);
 
   const ids = (spots ?? []).map((s) => s.player_id);
   const [{ data: stats }, { data: projs }] = await Promise.all([
-    ids.length ? db.from("player_stats").select("player_id, pts_ppr").eq("season", season).eq("week", week).in("player_id", ids) : { data: [] },
     ids.length
-      ? db.from("player_projections").select("player_id, proj_ppr").eq("season", season).eq("week", week).in("player_id", ids)
+      ? db.from("player_stats").select("player_id, stats_json").eq("season", season).eq("week", week).in("player_id", ids)
+      : { data: [] },
+    ids.length
+      ? db
+          .from("player_projections")
+          .select("player_id, stats_json")
+          .eq("season", season)
+          .eq("week", week)
+          .in("player_id", ids)
       : { data: [] },
   ]);
-  const pts = new Map((stats ?? []).map((r) => [r.player_id, Number(r.pts_ppr)]));
-  const proj = new Map((projs ?? []).map((r) => [r.player_id, Number(r.proj_ppr)]));
+  const statLine = new Map((stats ?? []).map((r) => [r.player_id, (r.stats_json ?? {}) as StatLine]));
+  const projLine = new Map((projs ?? []).map((r) => [r.player_id, (r.stats_json ?? {}) as StatLine]));
 
   const byTeam = new Map<string, PlayerRow[]>();
   for (const s of spots ?? []) {
     const p = s.nfl_players;
     if (!p) continue;
+    const points = scoreStatLine(statLine.get(p.id), p.position, scoring);
+    const projected = scoreStatLine(projLine.get(p.id), p.position, scoring);
+    const game = games.get(p.nfl_team) ?? null;
+    const status: PlayerRow["gameStatus"] = game ? game.status : "bye";
+    const remainingShare = game && game.status === "in" ? Math.min(1, Math.max(0, game.secondsRemaining / 3600)) : 0;
+    const liveProjected =
+      status === "post" ? points : status === "in" ? round(points + projected * remainingShare) : projected;
+
     const row: PlayerRow = {
       id: p.id,
       name: p.full_name,
@@ -116,8 +156,13 @@ async function rosterWithPoints(leagueId: string, teamIds: string[], season: num
       injury: p.injury_status ?? "",
       headshot: p.headshot_url,
       rank: p.ppr_rank ?? 9999,
-      points: pts.get(p.id) ?? 0,
-      projected: proj.get(p.id) ?? 0,
+      points,
+      projected,
+      liveProjected,
+      gameStatus: status,
+      period: game?.period ?? 0,
+      clock: game?.clock ?? "",
+      opponent: game ? `${game.isHome ? "vs" : "@"} ${game.opponent}` : "BYE",
     };
     const list = byTeam.get(s.team_id) ?? [];
     list.push(row);
