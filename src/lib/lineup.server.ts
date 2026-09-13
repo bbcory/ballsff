@@ -6,6 +6,8 @@ import { syncNflState, syncWeekProjections, syncWeekStats } from "./sleeper.serv
 import { anyGameLive, gameStateByTeam, syncGames } from "./nfl-live.server";
 import { DEFAULT_SCORING, type ScoringRules } from "./league-settings";
 import { scoreStatLine, type StatLine } from "./scoring";
+import { ensureDvp, getGradeTable } from "./matchup-grade.server";
+
 
 async function admin() {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -100,7 +102,7 @@ export interface PlayerRow {
   period: number;
   clock: string;
   opponent: string;
-  matchupGrade: number;
+  matchupGrade: number | null;
   projectionSource: "feed" | "recent_form" | "baseline";
   projectionUpdatedAt: string | null;
 }
@@ -116,18 +118,8 @@ function projectionFallback(position: string, prior: number[]) {
   return { points: round(weighted * 0.72 + baseline * 0.28), source: "recent_form" as const };
 }
 
-/**
- * 1-10 matchup grade: how this week's projection compares with what the player
- * normally produces (their season projection spread over a 17-game slate).
- */
-function matchupGrade(weekProjection: number, seasonProjection: number | null, position: string) {
-  const baseline = seasonProjection && seasonProjection > 0
-    ? seasonProjection / 17
-    : POSITION_BASELINE[position] ?? 7;
-  if (baseline <= 0.5 || weekProjection <= 0) return 5;
-  const ratio = weekProjection / baseline;
-  return Math.max(1, Math.min(10, Math.round(5.5 + (ratio - 1) * 12)));
-}
+
+
 
 
 /** Scoring rules for a league, falling back to the defaults. */
@@ -140,6 +132,7 @@ async function leagueScoring(leagueId: string): Promise<ScoringRules> {
 
 async function rosterWithPoints(leagueId: string, teamIds: string[], season: number, week: number) {
   const db = await admin();
+  await ensureDvp(season, week).catch(() => null);
   const [{ data: spots }, scoring, games] = await Promise.all([
     db
       .from("roster_spots")
@@ -149,9 +142,11 @@ async function rosterWithPoints(leagueId: string, teamIds: string[], season: num
     leagueScoring(leagueId),
     gameStateByTeam(season, week).catch(() => new Map()),
   ]);
+  const grades = await getGradeTable(season, scoring);
+
 
   const ids = (spots ?? []).map((s) => s.player_id);
-  const [{ data: stats }, { data: projs }, { data: priorStats }, { data: seasonGames }, { data: allPlayers }] = await Promise.all([
+  const [{ data: stats }, { data: projs }, { data: priorStats }, { data: allPlayers }] = await Promise.all([
     ids.length
       ? db.from("player_stats").select("player_id, stats_json").eq("season", season).eq("week", week).in("player_id", ids)
       : { data: [] },
@@ -166,21 +161,13 @@ async function rosterWithPoints(leagueId: string, teamIds: string[], season: num
     ids.length && week > 1
       ? db.from("player_stats").select("player_id, week, stats_json").eq("season", season).lt("week", week).in("player_id", ids)
       : { data: [] },
-    week > 1
-      ? db.from("nfl_games").select("week, home_team, away_team").eq("season", season).lt("week", week)
-      : { data: [] },
     db.from("nfl_players").select("id, position, nfl_team").in("id", ids),
   ]);
+
   const statLine = new Map((stats ?? []).map((r) => [r.player_id, (r.stats_json ?? {}) as StatLine]));
   const projLine = new Map((projs ?? []).map((r) => [r.player_id, { stats: (r.stats_json ?? {}) as StatLine, updatedAt: r.updated_at }]));
   const playerMeta = new Map((allPlayers ?? []).map((p) => [p.id, p]));
   const priorByPlayer = new Map<string, number[]>();
-  const allowed = new Map<string, number[]>();
-  const opponentByWeekTeam = new Map<string, string>();
-  for (const game of seasonGames ?? []) {
-    opponentByWeekTeam.set(`${game.week}:${game.home_team}`, game.away_team);
-    opponentByWeekTeam.set(`${game.week}:${game.away_team}`, game.home_team);
-  }
   for (const row of priorStats ?? []) {
     const meta = playerMeta.get(row.player_id);
     if (!meta) continue;
@@ -188,14 +175,8 @@ async function rosterWithPoints(leagueId: string, teamIds: string[], season: num
     const history = priorByPlayer.get(row.player_id) ?? [];
     history.push(value);
     priorByPlayer.set(row.player_id, history);
-    const opponent = opponentByWeekTeam.get(`${row.week}:${meta.nfl_team}`);
-    if (opponent) {
-      const key = `${opponent}:${meta.position}`;
-      const samples = allowed.get(key) ?? [];
-      samples.push(value);
-      allowed.set(key, samples);
-    }
   }
+
 
   const byTeam = new Map<string, PlayerRow[]>();
   for (const s of spots ?? []) {
@@ -227,7 +208,7 @@ async function rosterWithPoints(leagueId: string, teamIds: string[], season: num
       period: game?.period ?? 0,
       clock: game?.clock ?? "",
       opponent: game ? `${game.isHome ? "vs" : "@"} ${game.opponent}` : "BYE",
-      matchupGrade: game ? matchupGrade(projected, p.proj_ppr, p.position) : 5,
+      matchupGrade: game ? grades.grade(game.opponent, p.position, game.isHome) : null,
       projectionSource: feedPoints > 0 ? "feed" : fallback.source,
       projectionUpdatedAt: feedProjection?.updatedAt ?? null,
     };

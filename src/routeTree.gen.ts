@@ -49,6 +49,7 @@ import { Route as LeagueScoresIndexRouteImport } from './routes/_league/scores.i
 import { Route as LeagueMatchupsWeekHomeRouteImport } from './routes/_league/matchups_.$week.$home'
 import { Route as LeagueScoresWeekHomeRouteImport } from './routes/_league/scores.$week.$home'
 import { Route as ApiPublicHooksProcessWaiversRouteImport } from './routes/api/public/hooks/process-waivers'
+import { Route as ApiPublicHooksRefreshDvpRouteImport } from './routes/api/public/hooks/refresh-dvp'
 
 const LeagueRouteRoute = LeagueRouteRouteImport.update({
   id: '/_league',
@@ -250,6 +251,12 @@ const ApiPublicHooksProcessWaiversRoute =
     path: '/api/public/hooks/process-waivers',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicHooksRefreshDvpRoute =
+  ApiPublicHooksRefreshDvpRouteImport.update({
+    id: '/api/public/hooks/refresh-dvp',
+    path: '/api/public/hooks/refresh-dvp',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof LeagueIndexRoute
@@ -291,6 +298,7 @@ export interface FileRoutesByFullPath {
   '/matchups/$week/$home': typeof LeagueMatchupsWeekHomeRoute
   '/scores/$week/$home': typeof LeagueScoresWeekHomeRoute
   '/api/public/hooks/process-waivers': typeof ApiPublicHooksProcessWaiversRoute
+  '/api/public/hooks/refresh-dvp': typeof ApiPublicHooksRefreshDvpRoute
 }
 export interface FileRoutesByTo {
   '/login': typeof LoginRoute
@@ -331,6 +339,7 @@ export interface FileRoutesByTo {
   '/matchups/$week/$home': typeof LeagueMatchupsWeekHomeRoute
   '/scores/$week/$home': typeof LeagueScoresWeekHomeRoute
   '/api/public/hooks/process-waivers': typeof ApiPublicHooksProcessWaiversRoute
+  '/api/public/hooks/refresh-dvp': typeof ApiPublicHooksRefreshDvpRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -374,6 +383,7 @@ export interface FileRoutesById {
   '/_league/matchups_/$week/$home': typeof LeagueMatchupsWeekHomeRoute
   '/_league/scores/$week/$home': typeof LeagueScoresWeekHomeRoute
   '/api/public/hooks/process-waivers': typeof ApiPublicHooksProcessWaiversRoute
+  '/api/public/hooks/refresh-dvp': typeof ApiPublicHooksRefreshDvpRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -417,6 +427,7 @@ export interface FileRouteTypes {
     | '/matchups/$week/$home'
     | '/scores/$week/$home'
     | '/api/public/hooks/process-waivers'
+    | '/api/public/hooks/refresh-dvp'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/login'
@@ -457,6 +468,7 @@ export interface FileRouteTypes {
     | '/matchups/$week/$home'
     | '/scores/$week/$home'
     | '/api/public/hooks/process-waivers'
+    | '/api/public/hooks/refresh-dvp'
   id:
     | '__root__'
     | '/_league'
@@ -499,6 +511,7 @@ export interface FileRouteTypes {
     | '/_league/matchups_/$week/$home'
     | '/_league/scores/$week/$home'
     | '/api/public/hooks/process-waivers'
+    | '/api/public/hooks/refresh-dvp'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -509,6 +522,7 @@ export interface RootRouteChildren {
   TermsRoute: typeof TermsRoute
   UnlockRoute: typeof UnlockRoute
   ApiPublicHooksProcessWaiversRoute: typeof ApiPublicHooksProcessWaiversRoute
+  ApiPublicHooksRefreshDvpRoute: typeof ApiPublicHooksRefreshDvpRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -793,6 +807,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicHooksProcessWaiversRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/hooks/refresh-dvp': {
+      id: '/api/public/hooks/refresh-dvp'
+      path: '/api/public/hooks/refresh-dvp'
+      fullPath: '/api/public/hooks/refresh-dvp'
+      preLoaderRoute: typeof ApiPublicHooksRefreshDvpRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -900,6 +921,7 @@ const rootRouteChildren: RootRouteChildren = {
   TermsRoute: TermsRoute,
   UnlockRoute: UnlockRoute,
   ApiPublicHooksProcessWaiversRoute: ApiPublicHooksProcessWaiversRoute,
+  ApiPublicHooksRefreshDvpRoute: ApiPublicHooksRefreshDvpRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

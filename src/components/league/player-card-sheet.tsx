@@ -9,6 +9,8 @@ import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { playerDetailQuery } from "@/lib/engine-queries";
 import { placeWaiverClaim, rosterAddDrop } from "@/lib/engine.functions";
+import { gradeLabel, gradeTone } from "@/lib/grade-tone";
+
 
 function statusChip(status: string, period: number, clock: string, opponent: string) {
   if (status === "in") return `Q${period} ${clock} · ${opponent}`;
@@ -17,17 +19,8 @@ function statusChip(status: string, period: number, clock: string, opponent: str
   return opponent;
 }
 
-function gradeLabel(grade: number) {
-  if (grade >= 7) return "Favorable";
-  if (grade <= 3) return "Tough";
-  return "Neutral";
-}
+const gradeClass = gradeTone;
 
-function gradeClass(grade: number) {
-  if (grade >= 7) return "border-success/30 bg-success/10 text-success";
-  if (grade <= 3) return "border-destructive/30 bg-destructive/10 text-destructive";
-  return "border-border bg-surface-2 text-muted-foreground";
-}
 
 export function PlayerCardSheet({
   leagueId,
@@ -157,7 +150,11 @@ export function PlayerCardSheet({
                 <div className="min-w-0">
                   <p className="text-[10px] font-bold uppercase text-muted-foreground">Matchup grade</p>
                   <p className="truncate text-sm font-semibold">{gradeLabel(d.live.matchupGrade)} · {d.live.opponent}</p>
+                  <p className="truncate text-[10px] text-muted-foreground">
+                    How this defense handles {d.player.position}s
+                  </p>
                 </div>
+
               </div>
             ) : null}
 

@@ -7,6 +7,8 @@ import { DEFAULT_SCORING, type ScoringRules } from "./league-settings";
 import { scoreStatLine, type StatLine } from "./scoring";
 import { currentWeek } from "./lineup.server";
 import { gameStateByTeam } from "./nfl-live.server";
+import { ensureDvp, getGradeTable, type GradeTable } from "./matchup-grade.server";
+
 
 async function admin() {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -96,22 +98,17 @@ interface WeekProjection {
   stats?: Record<string, number> | null;
 }
 
-function gradeFrom(projected: number, baseline: number) {
-  if (baseline <= 0.5) return null;
-  const ratio = projected / baseline;
-  return Math.max(1, Math.min(10, Math.round(5.5 + (ratio - 1) * 12)));
-}
-
 /**
  * Week-by-week outlook straight from the public per-player projection feed:
- * opponent, bye weeks, league-scored projection and a matchup grade that
- * compares each week against that player's own season baseline.
+ * opponent, bye weeks and a league-scored projection. The matchup grade comes
+ * from how that opponent defends this player's position.
  */
 async function playerOutlook(
   sleeperId: string,
   position: string,
   season: number,
   scoring: ScoringRules,
+  grades: GradeTable,
 ): Promise<OutlookWeek[]> {
   if (!sleeperId) return [];
   let weeks: Record<string, WeekProjection | null>;
@@ -126,7 +123,7 @@ async function playerOutlook(
     return [];
   }
 
-  const rows = Object.entries(weeks ?? {})
+  return Object.entries(weeks ?? {})
     .map(([key, value]) => {
       const week = Number(value?.week ?? key);
       const bye = !value;
@@ -134,23 +131,19 @@ async function playerOutlook(
         ? Math.round(scoreStatLine(value.stats as StatLine, position, scoring) * 100) / 100
         : 0;
       const away = value?.is_away_team ?? false;
+      const code = (value?.opponent ?? "").toUpperCase();
       return {
         week,
         bye,
         projected,
-        opponent: bye ? "BYE" : `${away ? "@" : "vs"} ${value?.opponent ?? "—"}`,
+        opponent: bye ? "BYE" : `${away ? "@" : "vs"} ${code || "—"}`,
+        grade: bye || !code ? null : grades.grade(code, position, !away),
       };
     })
     .filter((row) => row.week > 0)
     .sort((a, b) => a.week - b.week);
-
-  const played = rows.filter((row) => !row.bye && row.projected > 0);
-  const baseline = played.length > 0 ? played.reduce((sum, row) => sum + row.projected, 0) / played.length : 0;
-  return rows.map((row) => ({
-    ...row,
-    grade: row.bye ? null : gradeFrom(row.projected, baseline),
-  }));
 }
+
 
 
 export type Availability = "rostered" | "free_agent" | "waivers" | "locked";
@@ -201,6 +194,8 @@ export async function getPlayerDetail(leagueId: string, playerId: string, userId
     ]);
 
   const game = (games as Map<string, { status: string; period: number; clock: string; secondsRemaining: number; opponent: string; isHome: boolean; kickoff: string | null }>).get(player.nfl_team) ?? null;
+  await ensureDvp(season, week).catch(() => null);
+  const grades = await getGradeTable(season, scoring);
   const [news, outlook] = await Promise.all([
     playerNews(player.id, player.full_name),
     playerOutlook(
@@ -208,9 +203,14 @@ export async function getPlayerDetail(leagueId: string, playerId: string, userId
       player.position,
       season,
       scoring,
+      grades,
     ),
   ]);
-  const matchupGrade = outlook.find((row) => row.week === week)?.grade ?? null;
+  const matchupGrade =
+    (game ? grades.grade(game.opponent, player.position, game.isHome) : null) ??
+    outlook.find((row) => row.week === week)?.grade ??
+    null;
+
 
 
 
