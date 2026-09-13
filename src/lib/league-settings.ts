@@ -221,14 +221,15 @@ export function normalizeSettings(row: {
 }
 
 export function settingsToRow(s: LeagueSettings) {
+  const json = (v: unknown) => v as never;
   return {
     team_count: s.teamCount,
-    roster_slots_json: s.slots,
-    scoring_json: s.scoring,
-    draft_json: s.draft,
-    waiver_json: s.waivers,
-    trade_json: s.trades,
-    schedule_json: s.schedule,
+    roster_slots_json: json(s.slots),
+    scoring_json: json(s.scoring),
+    draft_json: json(s.draft),
+    waiver_json: json(s.waivers),
+    trade_json: json(s.trades),
+    schedule_json: json(s.schedule),
     lock_lineups_at: s.lockLineupsAt,
     week_lock_time: s.weekLockTime,
   };
