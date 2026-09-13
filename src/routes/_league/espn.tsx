@@ -4,7 +4,6 @@ import { useState } from "react";
 import { RefreshCw } from "lucide-react";
 
 import { espnLeagueQuery } from "@/lib/espn-queries";
-import { useOpenPlayer } from "@/lib/player-sheet";
 import { teamBrandingQuery, teamIdentity } from "@/lib/team-branding";
 import { useMyTeam } from "@/lib/my-team";
 import { MINE_ROW, YouTag } from "@/components/league/you-tag";
@@ -42,7 +41,6 @@ function EspnPage() {
   const [week, setWeek] = useState(data.currentWeek);
   const [openTeam, setOpenTeam] = useState<number | null>(null);
   const { teamId: myEspnId } = useMyTeam();
-  const openPlayer = useOpenPlayer();
 
   const teams = data.teams.map((team) => teamIdentity(team, branding));
   const teamById = new Map(teams.map((t) => [t.id, t]));
@@ -187,7 +185,6 @@ function EspnPage() {
                   {p.playerId ? (
                     <button
                       type="button"
-                      onClick={() => openPlayer(p.playerId!)}
                       className="flex min-w-0 items-center gap-2 truncate text-left"
                       aria-label={`View ${p.name}`}
                     >

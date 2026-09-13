@@ -164,10 +164,14 @@ function RosterPage() {
                 </div>
                 {p && (
                   <div className="mt-1 flex items-center justify-between gap-2 pl-11 text-[11px] text-muted-foreground">
-                    <span className="flex min-w-0 items-center gap-1.5 truncate">
+                    <button
+                      type="button"
+                      onClick={() => openPlayer(p.id)}
+                      className="flex min-w-0 items-center gap-1.5 truncate text-left"
+                    >
                       <StatusDot status={p.gameStatus} />
                       <span className="truncate">
-                        {p.opponent}
+                        {p.name} · {p.opponent}
                         {p.gameStatus === "in" ? ` · Q${p.period} ${p.clock}` : p.gameStatus === "post" ? " · Final" : ""}
                       </span>
                     </span>

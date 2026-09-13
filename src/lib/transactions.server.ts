@@ -83,6 +83,8 @@ export async function addDropPlayer(opts: {
   addPlayerId?: string | null;
   dropPlayerId?: string | null;
   byCommish?: boolean;
+  /** Set when this add is the result of a settled waiver claim. */
+  viaWaiver?: boolean;
 }) {
   const db = await admin();
   const team = await teamInLeague(opts.leagueId, opts.teamId);
@@ -101,10 +103,18 @@ export async function addDropPlayer(opts: {
       .update({ player_id: null })
       .eq("league_id", opts.leagueId)
       .eq("player_id", opts.dropPlayerId);
+    const w = await import("./waivers.server");
+    await w.placeOnWaivers(opts.leagueId, opts.dropPlayerId).catch(() => null);
   }
 
   if (opts.addPlayerId) {
     await assertFreeAgent(opts.leagueId, opts.addPlayerId);
+    if (!opts.viaWaiver && !opts.byCommish) {
+      const w = await import("./waivers.server");
+      if (await w.isOnWaivers(opts.leagueId, opts.addPlayerId)) {
+        throw new Error("That player is on waivers — put in a claim instead.");
+      }
+    }
     const limit = await rosterLimit(opts.leagueId);
     const { count } = await db
       .from("roster_spots")
@@ -116,9 +126,14 @@ export async function addDropPlayer(opts: {
       league_id: opts.leagueId,
       team_id: opts.teamId,
       player_id: opts.addPlayerId,
-      acquisition: opts.byCommish ? "commissioner" : "free_agent",
+      acquisition: opts.byCommish ? "commissioner" : opts.viaWaiver ? "waiver" : "free_agent",
     });
     if (error) throw new Error("Could not add that player.");
+    await db
+      .from("league_waiver_players")
+      .delete()
+      .eq("league_id", opts.leagueId)
+      .eq("player_id", opts.addPlayerId);
   }
 
   const added = opts.addPlayerId ? names.get(opts.addPlayerId)?.name : null;
