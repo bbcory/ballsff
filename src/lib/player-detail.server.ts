@@ -280,7 +280,7 @@ export async function getPlayerDetail(leagueId: string, playerId: string, userId
     },
     seasonPoints,
     log,
-    schedule: schedule.filter((g) => g.week >= week).slice(0, 8),
+    schedule: outlook.filter((g) => g.week >= week),
     news,
     availability,
     waiverUntil,
