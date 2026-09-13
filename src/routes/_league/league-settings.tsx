@@ -27,7 +27,7 @@ export const Route = createFileRoute("/_league/league-settings")({
 });
 
 function LeagueSettingsPage() {
-  const { activeId, active, isCommish } = useActiveLeague();
+  const { activeLeagueId: activeId, isCommish } = useActiveLeague();
   const queryClient = useQueryClient();
   const { data } = useQuery(leagueSettingsQuery(activeId));
   const save = useServerFn(saveLeagueSettings);
@@ -60,20 +60,6 @@ function LeagueSettingsPage() {
         title="League settings"
         description={isCommish ? "You can change any rule below." : "Your commissioner sets these rules."}
       />
-
-      {active?.inviteCode && isCommish && (
-        <button
-          type="button"
-          onClick={() => void navigator.clipboard?.writeText(active.inviteCode!)}
-          className="panel flex w-full items-center justify-between px-4 py-3 text-left"
-        >
-          <span>
-            <span className="block text-[11px] uppercase text-muted-foreground">Invite code</span>
-            <span className="font-display text-lg tracking-wider">{active.inviteCode}</span>
-          </span>
-          <Copy className="h-4 w-4 text-primary" />
-        </button>
-      )}
 
       {!isCommish && (
         <p className="flex items-center gap-2 rounded-lg border border-border bg-surface-2 px-3 py-2 text-[11px] text-muted-foreground">
