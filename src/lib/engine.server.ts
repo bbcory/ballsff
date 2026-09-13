@@ -2,7 +2,7 @@
  * League engine — our database is the only source of truth.
  * Sleeper supplies players/stats only; it never owns league state.
  */
-import { syncNflPlayers, syncNflState } from "./sleeper.server";
+import { syncNflPlayers, syncNflState, syncSeasonRanks } from "./sleeper.server";
 
 export const DEFAULT_ROUNDS = 15;
 export const DEFAULT_SECONDS_PER_PICK = 90;
@@ -134,13 +134,14 @@ export async function getPlayerPool(leagueId: string, opts: { position?: string;
   const db = await admin();
   const state = await syncNflState().catch(() => null);
   const sync = await syncNflPlayers(false);
+  await syncSeasonRanks(state?.season ?? new Date().getFullYear()).catch(() => null);
 
   let q = db
     .from("nfl_players")
-    .select("id, full_name, position, nfl_team, injury_status, status, headshot_url, search_rank, years_exp")
+    .select("id, full_name, position, nfl_team, injury_status, status, headshot_url, ppr_rank, years_exp")
     .eq("is_fantasy", true)
     .eq("is_active", true)
-    .order("search_rank", { ascending: true, nullsFirst: false })
+    .order("ppr_rank", { ascending: true, nullsFirst: false })
     .limit(opts.limit ?? 300);
 
   if (opts.position && opts.position !== "ALL") q = q.eq("position", opts.position);
@@ -165,7 +166,7 @@ export async function getPlayerPool(leagueId: string, opts: { position?: string;
       nflTeam: p.nfl_team,
       injury: p.injury_status || (p.status && p.status !== "Active" ? p.status : ""),
       headshot: p.headshot_url,
-      rank: p.search_rank ?? 9999,
+      rank: p.ppr_rank ?? 9999,
       order: i + 1,
       ownedByTeamId: ownerByPlayer.get(p.id) ?? null,
     })),
@@ -178,11 +179,11 @@ export async function getAvailableBoard(leagueId: string, limit = 400) {
   const [{ data: players }, { data: taken }] = await Promise.all([
     db
       .from("nfl_players")
-      .select("id, full_name, position, nfl_team, injury_status, headshot_url, search_rank")
+      .select("id, full_name, position, nfl_team, injury_status, headshot_url, ppr_rank")
       .eq("is_fantasy", true)
       .eq("is_active", true)
-      .not("search_rank", "is", null)
-      .order("search_rank", { ascending: true })
+      .not("ppr_rank", "is", null)
+      .order("ppr_rank", { ascending: true })
       .limit(limit + 300),
     db.from("roster_spots").select("player_id").eq("league_id", leagueId),
   ]);
@@ -198,7 +199,7 @@ export async function getAvailableBoard(leagueId: string, limit = 400) {
       nflTeam: p.nfl_team,
       injury: p.injury_status ?? "",
       headshot: p.headshot_url,
-      rank: p.search_rank ?? 9999,
+      rank: p.ppr_rank ?? 9999,
     }));
 }
 
