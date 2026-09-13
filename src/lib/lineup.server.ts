@@ -116,18 +116,8 @@ function projectionFallback(position: string, prior: number[]) {
   return { points: round(weighted * 0.72 + baseline * 0.28), source: "recent_form" as const };
 }
 
-/**
- * 1-10 matchup grade: how this week's projection compares with what the player
- * normally produces (their season projection spread over a 17-game slate).
- */
-function matchupGrade(weekProjection: number, seasonProjection: number | null, position: string) {
-  const baseline = seasonProjection && seasonProjection > 0
-    ? seasonProjection / 17
-    : POSITION_BASELINE[position] ?? 7;
-  if (baseline <= 0.5 || weekProjection <= 0) return 5;
-  const ratio = weekProjection / baseline;
-  return Math.max(1, Math.min(10, Math.round(5.5 + (ratio - 1) * 12)));
-}
+
+
 
 
 /** Scoring rules for a league, falling back to the defaults. */
