@@ -109,10 +109,13 @@ export interface PlayerRow {
   projectionUpdatedAt: string | null;
   /** Live NFL game context for the row: score, red zone and kickoff. */
   statLine: string;
+  /** Raw cached stat map for this week, for the live box-score popup. */
+  stats: Record<string, number>;
   isRedZone: boolean;
   hasPossession: boolean;
   gameScore: string;
   kickoff: string | null;
+
 }
 
 
@@ -221,6 +224,8 @@ async function rosterWithPoints(leagueId: string, teamIds: string[], season: num
       projectionSource: feedPoints > 0 ? "feed" : fallback.source,
       projectionUpdatedAt: feedProjection?.updatedAt ?? null,
       statLine: formatStatLine(statLine.get(p.id), p.position),
+      stats: (statLine.get(p.id) ?? {}) as Record<string, number>,
+
       isRedZone: game?.isRedZone ?? false,
       hasPossession: game?.hasPossession ?? false,
       gameScore: game ? `${game.awayTeam} ${game.awayScore}-${game.homeScore} ${game.homeTeam}` : "",

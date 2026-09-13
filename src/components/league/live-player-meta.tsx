@@ -3,7 +3,11 @@
  * being played, the real NFL score and clock, a red-zone tag when his team has
  * the ball inside the 20, and a position-aware stat line.
  */
+import { useState } from "react";
+
 import type { PlayerRow } from "@/lib/lineup.server";
+import { LiveGameSheet } from "./live-game-sheet";
+
 
 /** Border/background tone for the whole row based on live state. */
 export function liveRowTone(player: PlayerRow | null | undefined) {
@@ -57,9 +61,25 @@ export function RedZoneTag({ player }: { player: PlayerRow }) {
 /** Game context + stat line, stacked, truncating before it can push the row. */
 export function LivePlayerMeta({ player, align = "left" }: { player: PlayerRow; align?: "left" | "right" }) {
   const justify = align === "right" ? "justify-end" : "";
+  const [open, setOpen] = useState(false);
+  const tappable = player.gameStatus === "in" || player.gameStatus === "post";
+
+  const openSheet = (e: React.MouseEvent | React.KeyboardEvent) => {
+    e.stopPropagation();
+    e.preventDefault();
+    setOpen(true);
+  };
+
   return (
     <>
-      <span className={`flex items-center gap-1 text-[10px] text-muted-foreground ${justify}`}>
+      <span
+        role={tappable ? "button" : undefined}
+        tabIndex={tappable ? 0 : undefined}
+        aria-label={tappable ? `${player.name} game stats` : undefined}
+        onClick={tappable ? openSheet : undefined}
+        onKeyDown={tappable ? (e) => { if (e.key === "Enter" || e.key === " ") openSheet(e); } : undefined}
+        className={`flex items-center gap-1 text-[10px] text-muted-foreground ${justify} ${tappable ? "cursor-pointer underline decoration-dotted underline-offset-2 hover:text-foreground" : ""}`}
+      >
         <LiveDot player={player} />
         <span className="truncate">{gameContextLabel(player)}</span>
         <RedZoneTag player={player} />
@@ -69,6 +89,8 @@ export function LivePlayerMeta({ player, align = "left" }: { player: PlayerRow; 
           {player.statLine}
         </span>
       )}
+      {tappable && <LiveGameSheet player={player} open={open} onOpenChange={setOpen} />}
     </>
   );
 }
+
