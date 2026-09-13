@@ -109,11 +109,13 @@ export function HeroMatchup() {
           <p className={`num text-4xl font-bold leading-none ${leading === "opp" ? "text-primary" : "text-foreground"}`}>
             {fmt(oppScore)}
           </p>
-          <ProjTrend
-            live={oppSide?.projected ?? 0}
-            original={oppSide?.projectedOriginal ?? oppSide?.projected ?? 0}
-            className="mt-1 justify-end text-[11px] text-muted-foreground"
-          />
+          <div className="mt-1 flex justify-end">
+            <ProjTrend
+              live={oppSide?.projected ?? 0}
+              original={oppSide?.projectedOriginal ?? oppSide?.projected ?? 0}
+              className="text-[11px] text-muted-foreground"
+            />
+          </div>
         </div>
       </div>
 

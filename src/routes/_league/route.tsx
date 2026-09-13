@@ -83,7 +83,7 @@ const SECTIONS: NavSection[] = [
 
 const TABS = [
   { to: "/", label: "Home", icon: LayoutDashboard, exact: true },
-  { to: "/matchups", label: "Matchups", icon: Swords, exact: false },
+  { to: "/matchups", label: "Scores", icon: Swords, exact: false },
   { to: "/chat", label: "Chat", icon: MessageCircle, exact: false },
   { to: "/players", label: "Players", icon: Search, exact: false },
 ];
