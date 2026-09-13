@@ -81,7 +81,7 @@ function ScoresPage() {
                     )}
                   </span>
                   <span className="flex shrink-0 items-baseline gap-2">
-                    <span className="text-[11px] text-muted-foreground">{side.projected.toFixed(1)} proj</span>
+                    <span className="text-[11px] text-muted-foreground">{(side.liveProjected ?? side.projected).toFixed(1)} proj</span>
                     <span className="font-display text-lg tabular-nums">{side.actual.toFixed(1)}</span>
                   </span>
                 </div>

@@ -92,9 +92,9 @@ export function EngineHero() {
       </div>
 
       <div className="mt-3 grid grid-cols-[1fr_auto_1fr] items-center gap-3">
-        <Side name={mine.name} score={mine.actual} projected={mine.projected} you />
+        <Side name={mine.name} score={mine.actual} projected={mine.liveProjected ?? mine.projected} you />
         <span className="text-[11px] font-bold uppercase tracking-[0.2em] text-muted-foreground">vs</span>
-        <Side name={them.name} score={them.actual} projected={them.projected} align="right" />
+        <Side name={them.name} score={them.actual} projected={them.liveProjected ?? them.projected} align="right" />
       </div>
 
       <p className="mt-3 text-center text-xs text-muted-foreground">
@@ -128,7 +128,7 @@ function Side({
         {you && <span className="ml-1.5 rounded bg-primary/15 px-1.5 text-[10px] font-bold uppercase text-primary">You</span>}
       </p>
       <p className="font-display text-3xl tabular-nums leading-tight">{fmt(score)}</p>
-      <p className="text-[11px] text-muted-foreground">{fmt(projected)} proj</p>
+      <p className="text-[11px] text-muted-foreground">{fmt(projected)} live proj</p>
     </div>
   );
 }
