@@ -1275,15 +1275,19 @@ export type Database = {
           away_score: number
           away_team: string
           clock: string
+          down_distance: string
           external_id: string
           home_score: number
           home_team: string
           id: string
+          is_red_zone: boolean
           kickoff: string | null
           period: number
           possession: string
+          possession_text: string
           season: number
           seconds_remaining: number
+          short_detail: string
           status: string
           updated_at: string
           week: number
@@ -1292,15 +1296,19 @@ export type Database = {
           away_score?: number
           away_team: string
           clock?: string
+          down_distance?: string
           external_id: string
           home_score?: number
           home_team: string
           id?: string
+          is_red_zone?: boolean
           kickoff?: string | null
           period?: number
           possession?: string
+          possession_text?: string
           season: number
           seconds_remaining?: number
+          short_detail?: string
           status?: string
           updated_at?: string
           week: number
@@ -1309,15 +1317,19 @@ export type Database = {
           away_score?: number
           away_team?: string
           clock?: string
+          down_distance?: string
           external_id?: string
           home_score?: number
           home_team?: string
           id?: string
+          is_red_zone?: boolean
           kickoff?: string | null
           period?: number
           possession?: string
+          possession_text?: string
           season?: number
           seconds_remaining?: number
+          short_detail?: string
           status?: string
           updated_at?: string
           week?: number
