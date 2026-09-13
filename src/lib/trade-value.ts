@@ -7,17 +7,17 @@
  */
 
 export interface ValuationPlayer {
-  playerId: number;
+  playerId: string;
   name: string;
   position: string;
   proTeam: string;
   injury: string;
-  /** ESPN season projected points (1.0 PPR). */
+  /** Season projected fantasy points (full PPR). */
   seasonProjection: number;
-  /** ESPN season projected receptions (used for the TE premium correction). */
-  projReceptions: number;
+  /** Season projected receptions, when known (TE premium correction). */
+  projReceptions?: number;
   /** NFL bye week, 0 when unknown. */
-  byeWeek: number;
+  byeWeek?: number;
 }
 
 export interface PlayerValue {
@@ -85,7 +85,7 @@ export function isTradeable(position: string): boolean {
 export function leaguePointsFor(p: ValuationPlayer): number {
   if (!isTradeable(p.position)) return 0;
   const base = p.seasonProjection;
-  return p.position === "TE" ? base + 0.25 * p.projReceptions : base;
+  return p.position === "TE" ? base + 0.25 * (p.projReceptions ?? 0) : base;
 }
 
 export function availabilityMod(injury: string): number {
@@ -96,7 +96,8 @@ export function availabilityMod(injury: string): number {
 export function gamesRemainingFor(p: ValuationPlayer, currentWeek: number): number {
   const week = Math.max(1, currentWeek);
   let left = Math.max(0, LAST_FANTASY_WEEK - week + 1);
-  if (p.byeWeek >= week && p.byeWeek <= LAST_FANTASY_WEEK) left = Math.max(0, left - 1);
+  const bye = p.byeWeek ?? 0;
+  if (bye >= week && bye <= LAST_FANTASY_WEEK) left = Math.max(0, left - 1);
   return left;
 }
 
@@ -111,7 +112,7 @@ function clamp(n: number, lo: number, hi: number): number {
 export function buildValuation(
   pool: ValuationPlayer[],
   currentWeek: number,
-): Map<number, PlayerValue> {
+): Map<string, PlayerValue> {
   const offense = pool.filter((p) => (OFFENSE as readonly string[]).includes(p.position));
 
   const byPos = new Map<string, ValuationPlayer[]>();
@@ -148,7 +149,7 @@ export function buildValuation(
       .map((r) => r.p.playerId),
   );
 
-  const out = new Map<number, PlayerValue>();
+  const out = new Map<string, PlayerValue>();
 
   for (const p of pool) {
     if (!isTradeable(p.position)) {

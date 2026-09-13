@@ -248,7 +248,8 @@ export const teamRoster = createServerFn({ method: "POST" })
         nflTeam: r.nfl_players?.nfl_team ?? "",
         injury: r.nfl_players?.injury_status ?? "",
         headshot: r.nfl_players?.headshot_url ?? null,
-        rank: r.nfl_players?.search_rank ?? 9999,
+        rank: r.nfl_players?.ppr_rank ?? r.nfl_players?.search_rank ?? 9999,
+        proj: Number(r.nfl_players?.proj_ppr ?? 0),
       })),
     };
   });
