@@ -46,6 +46,7 @@ async function loadProfile(userId: string) {
   return {
     profile: (profile as Profile | null) ?? null,
     isCommish: (roles ?? []).some((r) => r.role === "commish"),
+    isSiteAdmin: (roles ?? []).some((r) => r.role === "admin"),
   };
 }
 
@@ -54,17 +55,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [profile, setProfile] = useState<Profile | null>(null);
   const [isCommish, setIsCommish] = useState(false);
+  const [isSiteAdmin, setIsSiteAdmin] = useState(false);
 
   const hydrate = useCallback(async (nextUser: User | null) => {
     setUser(nextUser);
     if (!nextUser) {
       setProfile(null);
       setIsCommish(false);
+      setIsSiteAdmin(false);
       return;
     }
     const result = await loadProfile(nextUser.id);
     setProfile(result.profile);
     setIsCommish(result.isCommish);
+    setIsSiteAdmin(result.isSiteAdmin);
     if (result.profile?.espn_team_id != null) setMyTeamId(result.profile.espn_team_id);
   }, []);
 
@@ -104,8 +108,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const value = useMemo(
-    () => ({ ready, user, profile, isCommish, refresh, signIn, signOut }),
-    [ready, user, profile, isCommish, refresh, signIn, signOut],
+    () => ({ ready, user, profile, isCommish, isSiteAdmin, refresh, signIn, signOut }),
+    [ready, user, profile, isCommish, isSiteAdmin, refresh, signIn, signOut],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

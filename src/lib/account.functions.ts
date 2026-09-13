@@ -132,9 +132,8 @@ export const setMemberPassword = createServerFn({ method: "POST" })
       .from("user_roles")
       .select("role")
       .eq("user_id", context.userId)
-      .eq("role", "commish")
-      .maybeSingle();
-    if (!actor.data) throw new Error("Commissioner access required.");
+      .in("role", ["commish", "admin"]);
+    if (!(actor.data ?? []).length) throw new Error("Commissioner access required.");
 
     const res = await supabaseAdmin.auth.admin.updateUserById(data.userId, {
       password: data.password,
