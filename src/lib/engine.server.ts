@@ -33,58 +33,158 @@ export function snakeSlot(overall: number, teamCount: number) {
 }
 
 /**
- * Make sure the signed-in user has their leagues. Creates Big Balls (real) and
- * a hidden Test League the first time, seeding team names from the existing
- * league roster when available.
+ * Create a brand-new league owned by the signed-in user. No leagues are ever
+ * auto-created — users create one here or join with an invite code.
  */
-export async function ensureUserLeagues(userId: string, displayName: string) {
+export async function createLeague(userId: string, name: string, teamCount: number) {
   const db = await admin();
-  const { data: memberships } = await db
+  const clean = name.trim().slice(0, 60);
+  if (clean.length < 2) throw new Error("Give the league a name.");
+  const count = Math.min(14, Math.max(8, Math.floor(teamCount) || 10));
+
+  const { data: league, error } = await db
+    .from("leagues")
+    .insert({
+      name: clean,
+      slug: `${slug(clean)}-${code().toLowerCase()}`,
+      season_year: new Date().getFullYear(),
+      status: "setup",
+      invite_code: code(),
+      created_by: userId,
+      is_test_league: false,
+    })
+    .select("id")
+    .single();
+  if (error || !league) throw new Error("Could not create the league.");
+
+  await db.from("league_members").insert({ league_id: league.id, user_id: userId, role: "commissioner", status: "active" });
+  await db.from("league_settings").insert({ league_id: league.id, team_count: count });
+
+  const teamRows = Array.from({ length: count }, (_, i) => ({
+    league_id: league.id,
+    name: `Team ${i + 1}`,
+    abbr: String(i + 1),
+    draft_slot: i + 1,
+    waiver_priority: i + 1,
+    owner_user_id: i === 0 ? userId : null,
+  }));
+  await db.from("teams_v2").insert(teamRows);
+  await db.from("user_preferences").upsert(
+    { user_id: userId, last_active_league_id: league.id, updated_at: new Date().toISOString() },
+    { onConflict: "user_id" },
+  );
+  return { leagueId: league.id };
+}
+
+/** Join an existing league with its invite code and claim the first open team. */
+export async function joinLeagueByCode(userId: string, inviteCode: string) {
+  const db = await admin();
+  const clean = inviteCode.trim().toUpperCase();
+  if (clean.length < 4) throw new Error("Enter the league's invite code.");
+
+  const { data: league } = await db
+    .from("leagues")
+    .select("id, name")
+    .eq("invite_code", clean)
+    .maybeSingle();
+  if (!league) throw new Error("No league matches that code.");
+
+  const { data: existing } = await db
     .from("league_members")
-    .select("league_id, role, leagues(id, name, slug, is_test_league, status, season_year)")
+    .select("id")
+    .eq("league_id", league.id)
     .eq("user_id", userId)
-    .eq("status", "active");
+    .eq("status", "active")
+    .maybeSingle();
+  if (existing) return { leagueId: league.id, leagueName: league.name, already: true };
 
-  if ((memberships?.length ?? 0) > 0) return;
+  await db.from("league_members").insert({ league_id: league.id, user_id: userId, role: "member", status: "active" });
 
-  const { data: legacyTeams } = await db.from("teams").select("name, owner_name, sort_order").order("sort_order");
-  const names = (legacyTeams ?? []).map((t) => t.name).filter(Boolean);
-
-  for (const spec of [
-    { name: "Big Balls", test: false },
-    { name: "Test League", test: true },
-  ]) {
-    const { data: league } = await db
-      .from("leagues")
-      .insert({
-        name: spec.name,
-        slug: `${slug(spec.name)}-${code().toLowerCase()}`,
-        season_year: new Date().getFullYear(),
-        status: "setup",
-        invite_code: code(),
-        created_by: userId,
-        is_test_league: spec.test,
-      })
-      .select("id")
-      .single();
-    if (!league) continue;
-
-    await db.from("league_members").insert({ league_id: league.id, user_id: userId, role: "commissioner", status: "active" });
-    await db.from("league_settings").insert({ league_id: league.id, team_count: 10 });
-
-    const teamRows = Array.from({ length: 10 }, (_, i) => ({
-      league_id: league.id,
-      name: spec.test ? `Test Team ${i + 1}` : (names[i] ?? `Team ${i + 1}`),
-      abbr: String(i + 1),
-      draft_slot: i + 1,
-      waiver_priority: i + 1,
-      owner_user_id: i === 0 ? userId : null,
-    }));
-    await db.from("teams_v2").insert(teamRows);
+  // Claim the first unclaimed team, if one is open.
+  const { data: openTeam } = await db
+    .from("teams_v2")
+    .select("id")
+    .eq("league_id", league.id)
+    .is("owner_user_id", null)
+    .order("draft_slot")
+    .limit(1)
+    .maybeSingle();
+  if (openTeam) {
+    await db.from("teams_v2").update({ owner_user_id: userId }).eq("id", openTeam.id).is("owner_user_id", null);
   }
 
-  await db.from("user_preferences").upsert({ user_id: userId, updated_at: new Date().toISOString() }, { onConflict: "user_id" });
-  void displayName;
+  await db.from("user_preferences").upsert(
+    { user_id: userId, last_active_league_id: league.id, updated_at: new Date().toISOString() },
+    { onConflict: "user_id" },
+  );
+  return { leagueId: league.id, leagueName: league.name, already: false };
+}
+
+/** Site-admin overview of every league on the platform. */
+export async function listAllLeaguesAdmin() {
+  const db = await admin();
+  const [{ data: leagues }, { data: members }, { data: teams }, { data: drafts }] = await Promise.all([
+    db.from("leagues").select("id, name, slug, season_year, status, is_test_league, invite_code, created_at").order("created_at"),
+    db.from("league_members").select("league_id, role, status").eq("status", "active"),
+    db.from("teams_v2").select("league_id"),
+    db.from("drafts").select("league_id, status"),
+  ]);
+  return (leagues ?? []).map((l) => ({
+    id: l.id,
+    name: l.name,
+    season: l.season_year,
+    status: l.status,
+    isTest: l.is_test_league,
+    inviteCode: l.invite_code,
+    createdAt: l.created_at,
+    memberCount: (members ?? []).filter((m) => m.league_id === l.id).length,
+    commishCount: (members ?? []).filter((m) => m.league_id === l.id && m.role !== "member").length,
+    teamCount: (teams ?? []).filter((t) => t.league_id === l.id).length,
+    draftStatus: (drafts ?? []).find((d) => d.league_id === l.id)?.status ?? null,
+  }));
+}
+
+/** Read-only detail for one league (site admin). */
+export async function getAdminLeagueDetail(leagueId: string) {
+  const db = await admin();
+  const [{ data: league }, { data: settings }, { data: teams }, { data: members }, { data: draft }, { data: picks }] =
+    await Promise.all([
+      db.from("leagues").select("*").eq("id", leagueId).maybeSingle(),
+      db.from("league_settings").select("*").eq("league_id", leagueId).maybeSingle(),
+      db.from("teams_v2").select("id, name, abbr, draft_slot, owner_user_id, waiver_priority, faab_balance").eq("league_id", leagueId).order("draft_slot"),
+      db.from("league_members").select("user_id, role, status, created_at").eq("league_id", leagueId),
+      db.from("drafts").select("id, status, rounds, current_overall_pick, started_at, completed_at").eq("league_id", leagueId).maybeSingle(),
+      db.from("draft_picks_v2").select("id", { count: "exact", head: true }).eq("league_id", leagueId).not("player_id", "is", null),
+    ]);
+  if (!league) throw new Error("League not found.");
+  return {
+    league,
+    settings,
+    teams: teams ?? [],
+    members: members ?? [],
+    draft,
+    picksMade: picks ?? 0,
+  };
+}
+
+/** Edit-mode league updates (site admin). Server re-checks the admin role before calling this. */
+export async function adminUpdateLeague(leagueId: string, updates: { name?: string; status?: string; is_test_league?: boolean }) {
+  const db = await admin();
+  const patch: Record<string, unknown> = {};
+  if (updates.name !== undefined) {
+    const clean = updates.name.trim().slice(0, 60);
+    if (clean.length < 2) throw new Error("Give the league a name.");
+    patch.name = clean;
+  }
+  if (updates.status !== undefined) {
+    if (!["setup", "drafting", "in_season", "complete"].includes(updates.status)) throw new Error("Unknown status.");
+    patch.status = updates.status;
+  }
+  if (updates.is_test_league !== undefined) patch.is_test_league = Boolean(updates.is_test_league);
+  if (Object.keys(patch).length === 0) return { ok: true };
+  const { error } = await db.from("leagues").update(patch).eq("id", leagueId);
+  if (error) throw new Error("Could not update the league.");
+  return { ok: true };
 }
 
 /** Everything a league screen needs in one read. */
