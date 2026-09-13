@@ -16,9 +16,23 @@ export function PlayerSchedule({ schedule, week }: { schedule: EspnPlayerGame[];
 
   return (
     <div>
-      <div className="flex items-center justify-between px-1 pb-2 text-[10px] font-semibold uppercase text-muted-foreground">
-        <span>Week · Opponent</span>
-        <span>Matchup · Points</span>
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-1 pb-2">
+        <span className="text-[10px] font-semibold uppercase text-muted-foreground">Week · Opponent</span>
+        <span className="flex items-center gap-1.5">
+          <span className="text-[10px] font-semibold uppercase text-muted-foreground">Matchup</span>
+          <span className="flex items-center gap-1">
+            {[
+              { label: "Tough", tone: "border-orange-500/30 bg-orange-500/15 text-orange-400" },
+              { label: "Even", tone: "border-amber-500/30 bg-amber-500/15 text-amber-400" },
+              { label: "Smash", tone: "border-emerald-500/30 bg-emerald-500/15 text-emerald-400" },
+            ].map((b) => (
+              <span key={b.label} className={`rounded border px-1 py-px text-[8px] font-bold uppercase ${b.tone}`}>
+                {b.label}
+              </span>
+            ))}
+          </span>
+          <span className="text-[10px] font-semibold uppercase text-muted-foreground">· Points</span>
+        </span>
       </div>
       <div className="divide-y divide-border overflow-hidden rounded-lg border border-border">
         {schedule.map((game) => {
