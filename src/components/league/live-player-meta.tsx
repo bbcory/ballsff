@@ -24,9 +24,12 @@ function kickoffLabel(iso: string | null) {
 export function gameContextLabel(player: PlayerRow) {
   if (player.gameStatus === "bye") return "BYE";
   if (player.gameStatus === "in") {
-    const clock = `Q${player.period || 1}${player.clock ? ` ${player.clock}` : ""}`;
+    const period = player.period || 1;
+    const quarter = period > 4 ? "OT" : `Q${period}`;
+    const clock = `${quarter}${player.clock ? ` ${player.clock}` : ""}`;
     return player.gameScore ? `${player.gameScore} · ${clock}` : clock;
   }
+
   if (player.gameStatus === "post") return player.gameScore ? `Final ${player.gameScore}` : "Final";
   const time = kickoffLabel(player.kickoff);
   return time ? `${player.opponent} ${time}` : player.opponent;
