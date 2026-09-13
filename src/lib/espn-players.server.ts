@@ -336,34 +336,44 @@ export async function fetchEspnPlayerDetail(playerId: number, week: number): Pro
   const player = catalog.players.find((item) => item.playerId === playerId) ?? null;
   if (!player) return { player: null, weeks: [], schedule: [], error: catalog.error ?? "Player not found." };
 
+  const ratings = buildMatchupRatings(catalog);
+
   try {
     const filter = {
       players: {
         filterIds: { value: [playerId] },
         filterStatsForTopScoringPeriodIds: {
           value: Math.max(week, 1),
-          additionalValue: Array.from({ length: Math.max(week, 1) }, (_, index) => `11${ESPN_SEASON}${index + 1}`),
+          additionalValue: Array.from({ length: 18 }, (_, index) => `11${ESPN_SEASON}${index + 1}`),
         },
       },
     };
-    const [res, schedule] = await Promise.all([
+    const [res, pro] = await Promise.all([
       fetch(`${BASE}/${ESPN_SEASON}/segments/0/leagues/${ESPN_LEAGUE_ID}?view=kona_playercard`, {
         headers: { "User-Agent": "Mozilla/5.0", accept: "application/json", "x-fantasy-filter": JSON.stringify(filter) },
       }),
-      Promise.all(Array.from({ length: Math.max(week, 1) }, (_, index) => fetchProSchedule(index + 1))),
+      fetchFullProSchedule(),
     ]);
-    if (!res.ok) return { player, weeks: [], error: null };
-    const data = (await res.json()) as Record<string, any>;
+
+    const abbrevToId: Record<string, number> = {};
+    for (const [id, abbrev] of Object.entries(PRO_TEAMS)) abbrevToId[abbrev] = Number(id);
+
+    const data = res.ok ? ((await res.json()) as Record<string, any>) : {};
     const rawPlayer = (data["players"]?.[0]?.player ?? {}) as any;
-    const proTeamId = num(rawPlayer.proTeamId);
-    const weeks = ((rawPlayer.stats ?? []) as any[])
+    const proTeamId = num(rawPlayer.proTeamId) || abbrevToId[player.proTeam] || 0;
+    const stats = (rawPlayer.stats ?? []) as any[];
+
+    const label = (id: number, home: boolean) => `${home ? "vs" : "@"} ${PRO_TEAMS[id] ?? ""}`.trim();
+
+    const weeks = stats
       .filter((stat) => num(stat.statSourceId) === 0 && num(stat.statSplitTypeId) === 1 && num(stat.scoringPeriodId) > 0)
       .map((stat) => {
         const s = stat.stats ?? {};
         const scoringWeek = num(stat.scoringPeriodId);
+        const game = pro.games[proTeamId]?.find((g) => g.week === scoringWeek);
         return {
           week: scoringWeek,
-          opponent: schedule[scoringWeek - 1]?.[proTeamId] ?? "",
+          opponent: game ? label(game.opponentId, game.home) : "",
           points: Math.round(num(stat.appliedTotal) * 10) / 10,
           passingYards: num(s["3"]), passingTouchdowns: num(s["4"]), interceptions: num(s["20"]),
           rushingYards: num(s["24"]), rushingTouchdowns: num(s["25"]), receptions: num(s["53"]),
@@ -371,11 +381,53 @@ export async function fetchEspnPlayerDetail(playerId: number, week: number): Pro
         };
       })
       .sort((a, b) => b.week - a.week);
-    return { player, weeks, error: null };
+
+    // ESPN only publishes projections for scored/current weeks; later weeks get an
+    // estimate from the season projection, nudged by the matchup rating.
+    const projByWeek = new Map<number, number>();
+    for (const stat of stats) {
+      if (num(stat.statSourceId) !== 1 || num(stat.statSplitTypeId) !== 1) continue;
+      const w = num(stat.scoringPeriodId);
+      if (w > 0) projByWeek.set(w, Math.round(num(stat.appliedTotal) * 10) / 10);
+    }
+    const actualByWeek = new Map<number, number>();
+    for (const row of weeks) actualByWeek.set(row.week, row.points);
+
+    const byeWeek = pro.byes[proTeamId] ?? player.byeWeek ?? 0;
+    const lastWeek = pro.lastWeek || 18;
+    const baseline =
+      player.seasonProjection > 0 ? player.seasonProjection / Math.max(lastWeek - (byeWeek ? 1 : 0), 1) : player.weekProjection;
+
+    const schedule: EspnPlayerGame[] = Array.from({ length: lastWeek }, (_, index) => {
+      const w = index + 1;
+      const game = pro.games[proTeamId]?.find((g) => g.week === w) ?? null;
+      const bye = !game;
+      const rating = game ? ratings[game.opponentId] ?? 0 : 0;
+      const actual = actualByWeek.has(w) ? (actualByWeek.get(w) as number) : null;
+      const played = w < Math.max(week, 1) && actual !== null;
+      const espnProj = projByWeek.get(w);
+      const estimate = rating ? baseline * (0.85 + ((rating - 1) / 9) * 0.3) : baseline;
+      const projection = bye ? 0 : Math.round((espnProj ?? estimate) * 10) / 10;
+      return {
+        week: w,
+        opponent: game ? label(game.opponentId, game.home) : "",
+        home: game?.home ?? false,
+        bye,
+        rating,
+        ratingLabel: rating ? RATING_LABELS[rating - 1] ?? "" : "",
+        projection,
+        projectionIsEstimate: !bye && espnProj === undefined,
+        actual,
+        played,
+      };
+    });
+
+    return { player, weeks, schedule, error: null };
   } catch {
-    return { player, weeks: [], error: null };
+    return { player, weeks: [], schedule: [], error: null };
   }
 }
+
 
 // ---------------------------------------------------------------------------
 // Daily board snapshots → rank movement vs. the previous snapshot
