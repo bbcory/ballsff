@@ -37,7 +37,7 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sh
 import { OnlinePill } from "@/components/league/online-pill";
 import { formatUnread, useUnreadChat } from "@/lib/chat-unread";
 import { PlayerSheetProvider } from "@/lib/player-sheet";
-import { ActiveLeagueProvider } from "@/lib/active-league";
+import { ActiveLeagueProvider, useActiveLeague } from "@/lib/active-league";
 import { LeagueSwitcher } from "@/components/league/league-switcher";
 
 export const Route = createFileRoute("/_league")({
