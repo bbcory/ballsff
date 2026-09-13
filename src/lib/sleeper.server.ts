@@ -182,8 +182,18 @@ export async function syncSeasonRanks(season: number, force = false) {
     return { ranked: 0, skipped: true };
   }
 
-  const { data: pool } = await db.from("nfl_players").select("id, external_id").eq("external_source", "sleeper");
-  const idMap = new Map((pool ?? []).map((p) => [p.external_id, p.id]));
+  // Paginate: PostgREST caps a plain select at 1000 rows.
+  const idMap = new Map<string, string>();
+  for (let from = 0; ; from += 1000) {
+    const { data } = await db
+      .from("nfl_players")
+      .select("id, external_id")
+      .eq("external_source", "sleeper")
+      .range(from, from + 999);
+    if (!data || data.length === 0) break;
+    for (const r of data) idMap.set(r.external_id, r.id);
+    if (data.length < 1000) break;
+  }
 
   const scored: Array<{ id: string; proj: number; adp: number | null; value: number }> = [];
 
