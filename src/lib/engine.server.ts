@@ -163,7 +163,7 @@ export async function getAdminLeagueDetail(leagueId: string) {
     teams: teams ?? [],
     members: members ?? [],
     draft,
-    picksMade: picks ?? 0,
+    picksMade: picksMade ?? 0,
   };
 }
 
