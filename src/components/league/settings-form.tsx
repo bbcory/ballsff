@@ -33,6 +33,8 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
 const selectClass =
   "h-9 rounded-md border border-border bg-surface-2 px-2 text-sm text-foreground";
 const numClass = "h-9 w-20 bg-surface-2 text-right text-sm";
+/** Reception values leagues can pick from. */
+const REC_OPTIONS = [0, 0.5, 1, 1.25, 1.5, 2];
 
 export function LeagueSettingsForm({
   value,

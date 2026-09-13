@@ -48,12 +48,17 @@ export const weekInfoQuery = (leagueId: string | null) =>
     staleTime: 5 * 60_000,
   });
 
+/** Poll every 12s while NFL games are being played, otherwise back off. */
+const livePoll = (data: { live?: boolean } | undefined) => (data?.live ? 12_000 : 120_000);
+
 export const teamWeekQuery = (leagueId: string | null, teamId: string | null, week: number | null) =>
   queryOptions({
     queryKey: ["engine", "teamweek", leagueId, teamId, week],
     queryFn: () => teamWeek({ data: { leagueId: leagueId!, teamId: teamId!, week: week! } }),
     enabled: Boolean(leagueId && teamId && week),
-    staleTime: 30_000,
+    staleTime: 10_000,
+    refetchOnWindowFocus: true,
+    refetchInterval: (q) => livePoll(q.state.data as { live?: boolean } | undefined),
   });
 
 export const scoreboardQuery = (leagueId: string | null, week: number | null) =>
@@ -61,7 +66,9 @@ export const scoreboardQuery = (leagueId: string | null, week: number | null) =>
     queryKey: ["engine", "scoreboard", leagueId, week],
     queryFn: () => weekScoreboard({ data: { leagueId: leagueId!, week: week! } }),
     enabled: Boolean(leagueId && week),
-    staleTime: 60_000,
+    staleTime: 10_000,
+    refetchOnWindowFocus: true,
+    refetchInterval: (q) => livePoll(q.state.data as { live?: boolean } | undefined),
   });
 
 export const standingsQuery = (leagueId: string | null) =>
