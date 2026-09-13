@@ -132,7 +132,7 @@ function TeamCell({
   align,
 }: {
   team: { name: string; logo: string | null; wins: number; losses: number; ties: number } | undefined;
-  espnId?: number;
+  espnId?: number | undefined;
   align: "left" | "right";
 }) {
   return (
