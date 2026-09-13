@@ -52,7 +52,7 @@ export async function syncNflState(maxAgeMs = 15 * 60 * 1000): Promise<NflStateR
       season: Number(raw.season),
       week: Math.max(1, raw.display_week ?? raw.week ?? 1),
       season_type: raw.season_type ?? "regular",
-      raw_json: raw as unknown as Record<string, unknown>,
+      raw_json: raw as never,
       pulled_at: new Date().toISOString(),
     };
     await db.from("nfl_state").upsert(row, { onConflict: "sport" });
@@ -210,7 +210,7 @@ async function writeGrain(
       season,
       week,
       season_type: "regular",
-      stats_json: s as unknown as Record<string, unknown>,
+      stats_json: s as never,
       updated_at: now,
     };
     return [
