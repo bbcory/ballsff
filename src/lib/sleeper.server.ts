@@ -1,0 +1,227 @@
+/**
+ * Sleeper NFL feed — READ ONLY.
+ *
+ * Sleeper is never the league host. We cache its public NFL data into our own
+ * tables and every screen reads our tables, never Sleeper directly.
+ */
+
+const BASE = "https://api.sleeper.app/v1";
+
+export const FANTASY_POSITIONS = ["QB", "RB", "WR", "TE", "K", "DEF"] as const;
+
+async function getJson<T>(path: string): Promise<T> {
+  const res = await fetch(`${BASE}${path}`, { headers: { accept: "application/json" } });
+  if (!res.ok) throw new Error(`Sleeper ${path} failed (${res.status})`);
+  return (await res.json()) as T;
+}
+
+function normalizeName(name: string) {
+  return name
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9 ]/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+export interface NflStateRow {
+  season: number;
+  week: number;
+  seasonType: string;
+  pulledAt: string;
+}
+
+async function admin() {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  return supabaseAdmin;
+}
+
+/** Cache /state/nfl. Cheap call; refreshed every 15 minutes in season. */
+export async function syncNflState(maxAgeMs = 15 * 60 * 1000): Promise<NflStateRow> {
+  const db = await admin();
+  const { data: existing } = await db.from("nfl_state").select("*").eq("sport", "nfl").maybeSingle();
+  if (existing && Date.now() - new Date(existing.pulled_at).getTime() < maxAgeMs) {
+    return { season: existing.season, week: existing.week, seasonType: existing.season_type, pulledAt: existing.pulled_at };
+  }
+
+  try {
+    const raw = await getJson<{ season: string; week: number; season_type: string; display_week?: number }>("/state/nfl");
+    const row = {
+      sport: "nfl",
+      season: Number(raw.season),
+      week: Math.max(1, raw.display_week ?? raw.week ?? 1),
+      season_type: raw.season_type ?? "regular",
+      raw_json: raw as unknown as Record<string, unknown>,
+      pulled_at: new Date().toISOString(),
+    };
+    await db.from("nfl_state").upsert(row, { onConflict: "sport" });
+    return { season: row.season, week: row.week, seasonType: row.season_type, pulledAt: row.pulled_at };
+  } catch {
+    if (existing) {
+      return { season: existing.season, week: existing.week, seasonType: existing.season_type, pulledAt: existing.pulled_at };
+    }
+    throw new Error("NFL state is unavailable and nothing is cached yet.");
+  }
+}
+
+interface SleeperPlayer {
+  player_id: string;
+  full_name?: string;
+  first_name?: string;
+  last_name?: string;
+  position?: string | null;
+  fantasy_positions?: string[] | null;
+  team?: string | null;
+  status?: string | null;
+  injury_status?: string | null;
+  number?: number | null;
+  years_exp?: number | null;
+  age?: number | null;
+  search_rank?: number | null;
+  active?: boolean;
+}
+
+export interface PlayerSyncResult {
+  synced: number;
+  skipped: boolean;
+  lastUpdated: string | null;
+  error?: string;
+}
+
+/**
+ * Cache /players/nfl. Called at most once per 24h unless the commissioner
+ * forces a refresh. Only fantasy-relevant positions are stored.
+ */
+export async function syncNflPlayers(force = false): Promise<PlayerSyncResult> {
+  const db = await admin();
+  const { data: newest } = await db
+    .from("nfl_players")
+    .select("updated_at")
+    .order("updated_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+
+  const lastUpdated = newest?.updated_at ?? null;
+  const fresh = lastUpdated && Date.now() - new Date(lastUpdated).getTime() < 24 * 60 * 60 * 1000;
+  if (fresh && !force) return { synced: 0, skipped: true, lastUpdated };
+
+  let raw: Record<string, SleeperPlayer>;
+  try {
+    raw = await getJson<Record<string, SleeperPlayer>>("/players/nfl");
+  } catch (err) {
+    return { synced: 0, skipped: true, lastUpdated, error: err instanceof Error ? err.message : "Sleeper is unreachable" };
+  }
+
+  const now = new Date().toISOString();
+  const rows: Array<Record<string, unknown>> = [];
+
+  for (const p of Object.values(raw)) {
+    const pos = (p.position || p.fantasy_positions?.[0] || "").toUpperCase();
+    if (!FANTASY_POSITIONS.includes(pos as (typeof FANTASY_POSITIONS)[number])) continue;
+    const name = p.full_name || `${p.first_name ?? ""} ${p.last_name ?? ""}`.trim();
+    if (!name) continue;
+
+    rows.push({
+      external_source: "sleeper",
+      external_id: String(p.player_id),
+      full_name: name,
+      first_name: p.first_name ?? "",
+      last_name: p.last_name ?? "",
+      search_name: normalizeName(name),
+      position: pos,
+      nfl_team: (p.team ?? "FA").toUpperCase(),
+      status: p.status ?? "",
+      injury_status: p.injury_status ?? "",
+      headshot_url: pos === "DEF" ? null : `https://sleepercdn.com/content/nfl/players/${p.player_id}.jpg`,
+      number: p.number ?? null,
+      years_exp: p.years_exp ?? null,
+      age: p.age ?? null,
+      search_rank: p.search_rank ?? null,
+      is_active: p.active !== false,
+      is_fantasy: true,
+      updated_at: now,
+    });
+  }
+
+  for (let i = 0; i < rows.length; i += 500) {
+    const { error } = await db
+      .from("nfl_players")
+      .upsert(rows.slice(i, i + 500) as never, { onConflict: "external_source,external_id" });
+    if (error) throw new Error(error.message);
+  }
+
+  return { synced: rows.length, skipped: false, lastUpdated: now };
+}
+
+type StatMap = Record<string, Record<string, number>>;
+
+/** Cache one week of actual stats. */
+export async function syncWeekStats(season: number, week: number) {
+  const db = await admin();
+  let raw: StatMap;
+  try {
+    raw = await getJson<StatMap>(`/stats/nfl/regular/${season}/${week}`);
+  } catch {
+    return { synced: 0, error: "Sleeper stats unavailable" };
+  }
+  return { synced: await writeGrain(db, raw, season, week, "player_stats"), error: null };
+}
+
+/** Cache one week of projections. Non-fatal when missing. */
+export async function syncWeekProjections(season: number, week: number) {
+  const db = await admin();
+  let raw: StatMap;
+  try {
+    raw = await getJson<StatMap>(`/projections/nfl/regular/${season}/${week}`);
+  } catch {
+    return { synced: 0, error: "Sleeper projections unavailable" };
+  }
+  return { synced: await writeGrain(db, raw, season, week, "player_projections"), error: null };
+}
+
+async function writeGrain(
+  db: Awaited<ReturnType<typeof admin>>,
+  raw: StatMap,
+  season: number,
+  week: number,
+  table: "player_stats" | "player_projections",
+) {
+  const ids = Object.keys(raw);
+  if (ids.length === 0) return 0;
+
+  const idMap = new Map<string, string>();
+  for (let i = 0; i < ids.length; i += 800) {
+    const { data } = await db
+      .from("nfl_players")
+      .select("id, external_id")
+      .in("external_id", ids.slice(i, i + 800));
+    for (const r of data ?? []) idMap.set(r.external_id, r.id);
+  }
+
+  const now = new Date().toISOString();
+  const isProj = table === "player_projections";
+  const rows = ids.flatMap((extId) => {
+    const ourId = idMap.get(extId);
+    if (!ourId) return [];
+    const s = raw[extId] ?? {};
+    const base = {
+      player_id: ourId,
+      season,
+      week,
+      season_type: "regular",
+      stats_json: s as unknown as Record<string, unknown>,
+      updated_at: now,
+    };
+    return [
+      isProj
+        ? { ...base, proj_std: s["pts_std"] ?? 0, proj_half_ppr: s["pts_half_ppr"] ?? 0, proj_ppr: s["pts_ppr"] ?? 0 }
+        : { ...base, pts_std: s["pts_std"] ?? 0, pts_half_ppr: s["pts_half_ppr"] ?? 0, pts_ppr: s["pts_ppr"] ?? 0 },
+    ];
+  });
+
+  for (let i = 0; i < rows.length; i += 500) {
+    await db.from(table).upsert(rows.slice(i, i + 500) as never, { onConflict: "player_id,season,week,season_type" });
+  }
+  return rows.length;
+}
