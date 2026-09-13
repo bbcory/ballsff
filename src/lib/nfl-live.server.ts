@@ -63,7 +63,7 @@ function secondsLeft(state: string, period: number, clock: number) {
 
 
 /** Refresh the cached game state for a week. Throttled to ~20 seconds. */
-export async function syncGames(season: number, week: number, maxAgeMs = 20_000) {
+export async function syncGames(season: number, week: number, maxAgeMs = 15_000) {
   const db = await admin();
   const { data: newest } = await db
     .from("nfl_games")
