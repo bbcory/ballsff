@@ -94,22 +94,20 @@ function MatchupSection({ title, away, home, bench = false }: { title: string; a
 function PlayerCell({ entry, align }: { entry: Entry; align: "left" | "right" }) {
   const p = entry?.player ?? null;
   const openPlayer = useOpenPlayer();
-  const liveLabel = p?.gameStatus === "in" ? `Q${p.period} ${p.clock}` : p?.gameStatus === "post" ? "Final" : p?.opponent;
   return (
     <button
       type="button"
       disabled={!p}
       onClick={() => p && openPlayer(p.id)}
-      className={`grid min-h-12 min-w-0 w-full grid-cols-[auto_minmax(0,1fr)] items-center gap-1.5 ${align === "right" ? "[&>span]:order-2 text-right" : "text-left"}`}
+      className={`grid min-h-12 min-w-0 w-full grid-cols-[auto_minmax(0,1fr)] items-center gap-1.5 rounded-lg border border-transparent px-1 py-1 transition-colors ${liveRowTone(p)} ${align === "right" ? "[&>span]:order-2 text-right" : "text-left"}`}
     >
       <PlayerAvatar playerId={p?.id} headshot={p?.headshot} name={p?.name ?? "Empty"} position={p?.position} proTeam={p?.nflTeam} size={30} />
       <span className="min-w-0">
         <span className="block truncate text-[11px] font-semibold">{p?.name ?? "Empty"}</span>
-        <span className={`flex items-center gap-1 text-[10px] text-muted-foreground ${align === "right" ? "justify-end" : ""}`}>
-          {p?.gameStatus === "in" && <Clock3 className="h-2.5 w-2.5 text-success" />}{liveLabel ?? "—"}
-        </span>
+        {p ? <LivePlayerMeta player={p} align={align} /> : <span className="block text-[10px] text-muted-foreground">—</span>}
         {p && <span className={`mt-0.5 flex items-center gap-1.5 text-[10px] ${align === "right" ? "justify-end" : ""}`}><strong className="text-foreground">{p.points.toFixed(1)}</strong><span className="text-muted-foreground">P {p.liveProjected.toFixed(1)}</span>{p.matchupGrade != null && <span className={`rounded border px-1 font-bold ${gradeTone(p.matchupGrade)}`}>{p.matchupGrade}</span>}</span>}
       </span>
     </button>
   );
 }
+
