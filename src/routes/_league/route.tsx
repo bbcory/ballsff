@@ -32,6 +32,7 @@ import {
   Plus,
   ShieldCheck,
   Settings2,
+  UserSquare2,
 } from "lucide-react";
 
 import { leagueQuery } from "@/lib/league-queries";
