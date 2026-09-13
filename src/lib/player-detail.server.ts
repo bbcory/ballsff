@@ -116,6 +116,44 @@ async function leagueScoring(leagueId: string): Promise<ScoringRules> {
   return { ...DEFAULT_SCORING, ...((data?.scoring_json ?? {}) as Partial<ScoringRules>) };
 }
 
+const POSITION_BASELINE: Record<string, number> = { QB: 17, RB: 10, WR: 9, TE: 7, K: 7, DEF: 7 };
+
+async function playerMatchupGrade(
+  position: string,
+  opponent: string | null,
+  season: number,
+  week: number,
+  scoring: ScoringRules,
+) {
+  if (!opponent || week <= 1) return 5;
+  const db = await admin();
+  const [{ data: players }, { data: priorGames }] = await Promise.all([
+    db.from("nfl_players").select("id, nfl_team").eq("position", position),
+    db.from("nfl_games").select("week, home_team, away_team").eq("season", season).lt("week", week),
+  ]);
+  const ids = (players ?? []).map((player) => player.id);
+  if (ids.length === 0) return 5;
+  const { data: stats } = await db
+    .from("player_stats")
+    .select("player_id, week, stats_json")
+    .eq("season", season)
+    .lt("week", week)
+    .in("player_id", ids);
+  const teamByPlayer = new Map((players ?? []).map((player) => [player.id, player.nfl_team]));
+  const opponentByWeekTeam = new Map<string, string>();
+  for (const gameRow of priorGames ?? []) {
+    opponentByWeekTeam.set(`${gameRow.week}:${gameRow.home_team}`, gameRow.away_team);
+    opponentByWeekTeam.set(`${gameRow.week}:${gameRow.away_team}`, gameRow.home_team);
+  }
+  const samples = (stats ?? [])
+    .filter((row) => opponentByWeekTeam.get(`${row.week}:${teamByPlayer.get(row.player_id)}`) === opponent)
+    .map((row) => scoreStatLine((row.stats_json ?? {}) as StatLine, position, scoring));
+  if (samples.length < 2) return 5;
+  const average = samples.reduce((sum, value) => sum + value, 0) / samples.length;
+  const baseline = POSITION_BASELINE[position] ?? 7;
+  return Math.max(1, Math.min(10, Math.round(5 + ((average - baseline) / Math.max(baseline, 1)) * 5)));
+}
+
 export type Availability = "rostered" | "free_agent" | "waivers" | "locked";
 
 export async function getPlayerDetail(leagueId: string, playerId: string, userId: string) {
@@ -163,9 +201,11 @@ export async function getPlayerDetail(leagueId: string, playerId: string, userId
       gameStateByTeam(season, week).catch(() => new Map()),
     ]);
 
-  const [news, schedule] = await Promise.all([
+  const game = (games as Map<string, { status: string; period: number; clock: string; secondsRemaining: number; opponent: string; isHome: boolean; kickoff: string | null }>).get(player.nfl_team) ?? null;
+  const [news, schedule, matchupGrade] = await Promise.all([
     playerNews(player.id, player.full_name),
     teamSchedule(player.nfl_team),
+    playerMatchupGrade(player.position, game?.opponent ?? null, season, week, scoring),
   ]);
 
   const log = (statRows ?? []).map((r) => ({
@@ -174,7 +214,6 @@ export async function getPlayerDetail(leagueId: string, playerId: string, userId
   }));
   const seasonPoints = Math.round(log.reduce((t, r) => t + r.points, 0) * 100) / 100;
 
-  const game = (games as Map<string, { status: string; period: number; clock: string; secondsRemaining: number; opponent: string; isHome: boolean; kickoff: string | null }>).get(player.nfl_team) ?? null;
   const thisWeek = log.find((r) => r.week === week)?.points ?? 0;
   const projected =
     Math.round(scoreStatLine((projRow?.stats_json ?? {}) as StatLine, player.position, scoring) * 100) / 100;
@@ -231,6 +270,7 @@ export async function getPlayerDetail(leagueId: string, playerId: string, userId
       clock: game?.clock ?? "",
       kickoff: game?.kickoff ?? null,
       opponent: game ? `${game.isHome ? "vs" : "@"} ${game.opponent}` : "BYE",
+      matchupGrade,
     },
     seasonPoints,
     log,
