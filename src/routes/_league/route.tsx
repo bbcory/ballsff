@@ -76,14 +76,19 @@ const SECTIONS: NavSection[] = [
       { to: "/trophy-room", label: "Trophy Room", icon: Medal, hint: "Badges and weekly awards" },
       { to: "/history", label: "History", icon: BookOpen, hint: "Past champions" },
       { to: "/rules", label: "Rules", icon: ScrollText, hint: "The rulebook" },
-      { to: "/commish", label: "Commish", icon: Wallet, hint: "Commissioner tools" },
+    ],
+  },
+  {
+    label: "Commissioner only",
+    items: [
+      { to: "/commish", label: "Commish tools", icon: Wallet, hint: "Rankings, dues, news, recaps" },
     ],
   },
 ];
 
 const TABS = [
   { to: "/", label: "Home", icon: LayoutDashboard, exact: true },
-  { to: "/matchups", label: "Matchups", icon: Swords, exact: false },
+  { to: "/matchups", label: "Scores", icon: Swords, exact: false },
   { to: "/chat", label: "Chat", icon: MessageCircle, exact: false },
   { to: "/players", label: "Players", icon: Search, exact: false },
 ];

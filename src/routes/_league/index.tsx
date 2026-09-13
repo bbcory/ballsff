@@ -5,20 +5,18 @@ import { useState } from "react";
 import { Activity, ArrowRight, Flame, Megaphone, Newspaper, Plus, Star, Trash2, Trophy } from "lucide-react";
 
 import { useCommish } from "@/lib/commish";
-import { useOpenPlayer } from "@/lib/player-sheet";
-import { espnBoxscoreQuery, espnLeagueQuery } from "@/lib/espn-queries";
-import type { EspnBoxPlayer, EspnBoxTeam } from "@/lib/espn.server";
+import { espnLeagueQuery } from "@/lib/espn-queries";
 import { useLeague, useLeagueActions, useMyLeagueTeam } from "@/lib/league-hooks";
 import { playerRankingsQuery } from "@/lib/league-queries";
 import { computeComposite, scoreTone } from "@/lib/positional-composite";
 import { useMyTeam } from "@/lib/my-team";
 import { addAnnouncement, deleteAnnouncement } from "@/lib/league.functions";
-import { teamBrandingQuery, teamIdentity } from "@/lib/team-branding";
 import { MINE_ROW, YouTag } from "@/components/league/you-tag";
 import { Movement } from "@/components/league/movement";
-import { PlayerAvatar } from "@/components/league/player-avatar";
-import { ProjTrend } from "@/components/league/proj-trend";
-import { TeamBadges } from "@/components/league/team-badges";
+import { SectionCard } from "@/components/league/section-card";
+import { HeroMatchup } from "@/components/league/home/hero-matchup";
+import { LeagueScoreboard } from "@/components/league/home/league-scoreboard";
+import { StandingsPowerCard } from "@/components/league/home/standings-power";
 import { WeeklyAwardsCard } from "@/components/league/weekly-awards-card";
 import { WeeklyRecapHero } from "@/components/league/weekly-recap-hero";
 
@@ -32,10 +30,10 @@ export const Route = createFileRoute("/_league/")({
       { title: "League Dashboard — BB Fantasy" },
       {
         name: "description",
-        content: "Weekly recap, power rankings, matchup of the week and your team's injury report.",
+        content: "Your live matchup, the league scoreboard, standings, power rankings and weekly awards.",
       },
       { property: "og:title", content: "League Dashboard — BB Fantasy" },
-      { property: "og:description", content: "Weekly recap, power rankings and matchup of the week." },
+      { property: "og:description", content: "Your live matchup, league scoreboard and weekly awards." },
       { property: "og:image", content: "https://ballsff.com/icon.png" },
       { name: "twitter:image", content: "https://ballsff.com/icon.png" },
     ],
@@ -46,200 +44,88 @@ export const Route = createFileRoute("/_league/")({
 function Dashboard() {
   const data = useLeague();
   const isCommish = useCommish();
-  const { teamId: myTeamId } = useMyLeagueTeam();
-
-  const teamById = new Map(data.teams.map((t) => [t.id, t]));
-  const latestWeek = data.weeks[0];
-  const previousWeek = data.weeks[1];
-  const latestEntries = latestWeek
-    ? data.entries.filter((e) => e.week_id === latestWeek.id).sort((a, b) => a.rank - b.rank)
-    : [];
-  const prevRankByTeam = new Map(
-    previousWeek
-      ? data.entries.filter((e) => e.week_id === previousWeek.id).map((e) => [e.team_id, e.rank])
-      : [],
-  );
   const recap = data.recaps[0];
 
   return (
     <>
-      <WeeklyRecapHero />
+      <HeroMatchup />
 
-      <section className="panel relative mb-6 overflow-hidden rounded-lg px-6 py-8 text-center sm:py-12">
-        <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_50%_0%,hsl(var(--primary)/0.22),transparent_65%)]" />
-        <div className="relative">
-          <span className="text-[11px] font-semibold uppercase tracking-[0.32em] text-primary">
-            BB Fantasy
-          </span>
-          <h1 className="mt-3 text-5xl uppercase leading-[0.95] sm:text-7xl">
-            BB Fantasy
-            <span className="block text-primary">2026</span>
-          </h1>
-          <p className="mx-auto mt-4 max-w-md text-sm text-muted-foreground">
-            {recap
-              ? `${recap.season} · Week ${recap.week} recap`
-              : "Weekly recap, rankings and matchup of the week."}
-          </p>
-        </div>
-      </section>
+      <LeagueScoreboard />
 
-      <MyMatchupPanel />
+      <StandingsPowerCard />
 
-      <WeeklyAwardsCard />
+      <SectionCard title="Weekly recap" icon={Newspaper} collapsible defaultOpen={false} weight="quiet">
+        <WeeklyRecapHero />
+        {recap && (recap.headline || recap.body) && (
+          <div className="mt-3">
+            {recap.headline && <h3 className="text-base font-bold tracking-tight">{recap.headline}</h3>}
+            {recap.body && (
+              <p className="mt-1 whitespace-pre-wrap text-sm leading-relaxed text-muted-foreground">{recap.body}</p>
+            )}
+          </div>
+        )}
+      </SectionCard>
+
+      <SectionCard title="Weekly awards" icon={Trophy} collapsible defaultOpen={false} weight="quiet">
+        <WeeklyAwardsCard />
+        {recap && recap.awards.length > 0 && (
+          <ul className="mt-3 space-y-2">
+            {recap.awards.map((award, index) => (
+              <li key={index} className="rounded-lg border border-border bg-surface-2 p-3">
+                <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
+                  {award.label}
+                </p>
+                <p className="mt-0.5 font-semibold">{award.winner || "—"}</p>
+                {award.detail && <p className="num text-sm text-muted-foreground">{award.detail}</p>}
+              </li>
+            ))}
+          </ul>
+        )}
+      </SectionCard>
 
       <RosterGradePanel />
 
       <PositionRankingsPanel />
 
+      <SectionCard title="Matchup of the week" icon={Flame} collapsible defaultOpen={false} weight="quiet">
+        {recap && (recap.matchup_home || recap.matchup_away) ? (
+          <>
+            <div className="rounded-lg border border-border bg-surface-2 p-4 text-center">
+              <p className="text-base font-bold">{recap.matchup_home || "TBD"}</p>
+              <p className="my-1 text-[11px] font-semibold uppercase tracking-[0.2em] text-primary">vs</p>
+              <p className="text-base font-bold">{recap.matchup_away || "TBD"}</p>
+            </div>
+            {recap.matchup_note && (
+              <p className="mt-3 whitespace-pre-wrap text-sm text-muted-foreground">{recap.matchup_note}</p>
+            )}
+          </>
+        ) : (
+          <p className="text-sm text-muted-foreground">The commissioner hasn't picked this week's matchup yet.</p>
+        )}
+      </SectionCard>
 
-      {recap && (recap.headline || recap.body) && (
-        <section className="panel mb-6 p-5">
-          <div className="mb-2 flex items-center gap-2">
-            <Newspaper className="h-4 w-4 text-primary" />
-            <span className="text-[11px] font-semibold uppercase tracking-[0.18em] text-primary">
-              Week {recap.week} recap
-            </span>
-          </div>
-          {recap.headline && <h2 className="text-xl font-extrabold tracking-tight">{recap.headline}</h2>}
-          {recap.body && (
-            <p className="mt-2 whitespace-pre-wrap text-sm leading-relaxed text-muted-foreground">
-              {recap.body}
-            </p>
-          )}
-        </section>
+      <MyTeamPanel />
+
+      {data.news.length > 0 && (
+        <SectionCard title="League news" icon={Newspaper} collapsible defaultOpen={false} weight="quiet">
+          <ul className="space-y-3">
+            {data.news.slice(0, 4).map((n) => (
+              <li key={n.id} className="rounded-lg border border-border bg-surface-2 p-3">
+                <p className="text-sm font-semibold">
+                  {n.pinned && <span className="mr-2 text-[11px] uppercase tracking-widest text-primary">Pinned</span>}
+                  {n.title}
+                </p>
+                {n.body && <p className="mt-1 whitespace-pre-wrap text-sm text-muted-foreground">{n.body}</p>}
+                <span className="mt-2 block text-[11px] uppercase tracking-widest text-muted-foreground">
+                  {new Date(n.created_at).toLocaleDateString()}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </SectionCard>
       )}
 
-      <div className="grid gap-6 lg:grid-cols-[1.4fr_1fr]">
-        <div className="space-y-6">
-          <section className="panel p-5">
-            <div className="mb-4">
-              <h2 className="text-lg font-bold uppercase tracking-tight">Power Rankings</h2>
-              <p className="text-xs text-muted-foreground">
-                {latestWeek ? `${latestWeek.season} · Week ${latestWeek.week}` : "No rankings posted yet"}
-              </p>
-            </div>
-
-            {latestEntries.length === 0 ? (
-              <p className="py-8 text-center text-sm text-muted-foreground">
-                The commissioner hasn't posted rankings yet.
-              </p>
-            ) : (
-              <ol className="divide-y divide-border">
-                {latestEntries.map((entry) => {
-                  const team = teamById.get(entry.team_id);
-                  const prev = prevRankByTeam.get(entry.team_id);
-                  const delta = prev ? prev - entry.rank : 0;
-                  const mine = myTeamId !== null && entry.team_id === myTeamId;
-                  return (
-                    <li
-                      key={entry.id}
-                      className={`flex items-start gap-3 py-2.5 ${mine ? `${MINE_ROW} -mx-2 rounded-r px-2` : ""}`}
-                    >
-                      <span className="num w-7 shrink-0 text-right text-lg font-semibold text-muted-foreground">
-                        {entry.rank}
-                      </span>
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center gap-2">
-                          <span className="truncate font-semibold">{team?.name ?? "Unknown"}</span>
-                          {mine && <YouTag />}
-                          <Movement delta={delta} hasPrev={prev !== undefined} />
-                        </div>
-                        {entry.note && <p className="text-sm text-muted-foreground">{entry.note}</p>}
-                      </div>
-                    </li>
-                  );
-                })}
-              </ol>
-            )}
-          </section>
-
-          <MyTeamPanel />
-        </div>
-
-        <div className="space-y-6">
-          <section className="panel p-5">
-            <div className="mb-3 flex items-center gap-2">
-              <Flame className="h-4 w-4 text-primary" />
-              <h2 className="text-lg font-bold uppercase tracking-tight">Matchup of the Week</h2>
-            </div>
-            {recap && (recap.matchup_home || recap.matchup_away) ? (
-              <>
-                <div className="rounded-lg border border-border bg-surface-2 p-4 text-center">
-                  <p className="text-base font-bold">{recap.matchup_home || "TBD"}</p>
-                  <p className="my-1 text-[11px] font-semibold uppercase tracking-[0.2em] text-primary">
-                    vs
-                  </p>
-                  <p className="text-base font-bold">{recap.matchup_away || "TBD"}</p>
-                </div>
-                {recap.matchup_note && (
-                  <p className="mt-3 whitespace-pre-wrap text-sm text-muted-foreground">
-                    {recap.matchup_note}
-                  </p>
-                )}
-              </>
-            ) : (
-              <p className="text-sm text-muted-foreground">
-                The commissioner hasn't picked this week's matchup yet.
-              </p>
-            )}
-          </section>
-
-          <section className="panel p-5">
-            <div className="mb-3 flex items-center gap-2">
-              <Trophy className="h-4 w-4 text-primary" />
-              <h2 className="text-lg font-bold uppercase tracking-tight">Weekly Awards</h2>
-            </div>
-            {recap && recap.awards.length > 0 ? (
-              <ul className="space-y-2">
-                {recap.awards.map((award, index) => (
-                  <li key={index} className="rounded-lg border border-border bg-surface-2 p-3">
-                    <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
-                      {award.label}
-                    </p>
-                    <p className="mt-0.5 font-semibold">{award.winner || "—"}</p>
-                    {award.detail && (
-                      <p className="num text-sm text-muted-foreground">{award.detail}</p>
-                    )}
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p className="text-sm text-muted-foreground">No awards handed out yet this week.</p>
-            )}
-          </section>
-
-          {data.news.length > 0 && (
-            <section className="panel p-5">
-              <div className="mb-3 flex items-center gap-2">
-                <Newspaper className="h-4 w-4 text-primary" />
-                <h2 className="text-lg font-bold uppercase tracking-tight">League News</h2>
-              </div>
-              <ul className="space-y-3">
-                {data.news.slice(0, 4).map((n) => (
-                  <li key={n.id} className="rounded-lg border border-border bg-surface-2 p-3">
-                    <p className="text-sm font-semibold">
-                      {n.pinned && (
-                        <span className="mr-2 text-[10px] uppercase tracking-widest text-primary">
-                          Pinned
-                        </span>
-                      )}
-                      {n.title}
-                    </p>
-                    {n.body && (
-                      <p className="mt-1 whitespace-pre-wrap text-sm text-muted-foreground">{n.body}</p>
-                    )}
-                    <span className="mt-2 block text-[11px] uppercase tracking-widest text-muted-foreground">
-                      {new Date(n.created_at).toLocaleDateString()}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          )}
-
-          <AnnouncementsPanel isCommish={isCommish} />
-        </div>
-      </div>
+      <AnnouncementsPanel isCommish={isCommish} />
     </>
   );
 }
@@ -262,48 +148,44 @@ function PositionRankingsPanel() {
   const hasAny = byPosition.some((g) => g.players.length > 0);
 
   return (
-    <section className="panel mb-6 p-5">
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <Star className="h-4 w-4 text-primary" />
-          <h2 className="text-lg font-bold uppercase tracking-tight">Player Rankings</h2>
-        </div>
+    <SectionCard
+      title="Player rankings"
+      icon={Star}
+      collapsible
+      defaultOpen={false}
+      weight="quiet"
+      action={
         <Link
           to="/players"
-          className="flex items-center gap-1 text-[11px] font-semibold uppercase tracking-widest text-primary hover:underline"
+          className="flex min-h-11 items-center gap-1 text-[11px] font-semibold uppercase tracking-widest text-primary"
         >
           Full board <ArrowRight className="h-3.5 w-3.5" />
         </Link>
-      </div>
-
+      }
+    >
       {isLoading && <p className="text-sm text-muted-foreground">Loading rankings…</p>}
 
       {!isLoading && !hasAny && (
         <p className="text-sm text-muted-foreground">
-          No player rankings imported yet — the commissioner can paste a board under Commish → Player
-          Rankings.
+          No player rankings imported yet — the commissioner can paste a board under Commish → Player Rankings.
         </p>
       )}
 
       {hasAny && (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {byPosition.map((group) => (
             <div key={group.pos} className="rounded-lg border border-border bg-surface-2 p-3">
-              <p className="mb-2 text-[11px] font-bold uppercase tracking-[0.2em] text-primary">
-                Top {group.pos}
-              </p>
+              <p className="mb-2 text-[11px] font-bold uppercase tracking-[0.2em] text-primary">Top {group.pos}</p>
               {group.players.length === 0 ? (
                 <p className="text-xs text-muted-foreground">No {group.pos}s ranked.</p>
               ) : (
                 <ol className="space-y-1.5">
                   {group.players.map((p, i) => (
                     <li key={p.id} className="flex items-baseline gap-2 text-sm">
-                      <span className="num w-4 shrink-0 text-xs font-semibold text-muted-foreground">
-                        {i + 1}
-                      </span>
+                      <span className="num w-4 shrink-0 text-xs font-semibold text-muted-foreground">{i + 1}</span>
                       <span className="min-w-0 flex-1 truncate font-medium">{p.name}</span>
                       {p.nfl_team && (
-                        <span className="shrink-0 text-[10px] uppercase tracking-widest text-muted-foreground">
+                        <span className="shrink-0 text-[11px] uppercase tracking-widest text-muted-foreground">
                           {p.nfl_team}
                         </span>
                       )}
@@ -315,7 +197,7 @@ function PositionRankingsPanel() {
           ))}
         </div>
       )}
-    </section>
+    </SectionCard>
   );
 }
 
@@ -329,22 +211,21 @@ function RosterGradePanel() {
   if (!edition || rows.length === 0) return null;
 
   return (
-    <section className="panel mb-6 p-5">
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <h2 className="text-lg font-bold uppercase tracking-tight">Roster Grades</h2>
-          <p className="text-xs text-muted-foreground">
-            {edition.season} · {edition.label || "Overall roster"} — average of QB/RB/WR/TE ranks
-          </p>
-        </div>
+    <SectionCard
+      title="Roster grades"
+      eyebrow={`${edition.season} avg`}
+      collapsible
+      defaultOpen={false}
+      weight="quiet"
+      action={
         <Link
           to="/position-ranks"
-          className="flex items-center gap-1 text-[11px] font-semibold uppercase tracking-widest text-primary hover:underline"
+          className="flex min-h-11 items-center gap-1 text-[11px] font-semibold uppercase tracking-widest text-primary"
         >
-          Position ranks <ArrowRight className="h-3.5 w-3.5" />
+          Details <ArrowRight className="h-3.5 w-3.5" />
         </Link>
-      </div>
-
+      }
+    >
       <ol className="grid gap-1.5 sm:grid-cols-2">
         {rows.map((row) => {
           const team = data.teams.find((t) => t.id === row.team_id);
@@ -353,13 +234,13 @@ function RosterGradePanel() {
           return (
             <li
               key={row.team_id}
-              className={`flex items-center gap-2 rounded-lg border border-border bg-surface-2 px-3 py-2 ${mine ? MINE_ROW : ""}`}
+              className={`flex min-h-11 items-center gap-2 rounded-lg border border-border bg-surface-2 px-3 py-2 ${mine ? MINE_ROW : ""}`}
             >
               <span className="num w-5 shrink-0 text-sm font-bold text-primary">{row.rank}</span>
               <span className="min-w-0 flex-1 truncate text-sm font-semibold">{team?.name}</span>
               {mine && <YouTag />}
               <span
-                className={`num shrink-0 rounded-md border px-1.5 py-0.5 text-[10px] font-bold ${tone.border} ${tone.bg} ${tone.text}`}
+                className={`num shrink-0 rounded-md border px-1.5 py-0.5 text-[11px] font-bold ${tone.border} ${tone.bg} ${tone.text}`}
               >
                 {row.score}
               </span>
@@ -367,211 +248,9 @@ function RosterGradePanel() {
           );
         })}
       </ol>
-    </section>
+    </SectionCard>
   );
 }
-
-
-/* ---------------- My matchup ---------------- */
-
-const STARTER_ORDER = ["QB", "RB", "WR", "TE", "FLEX", "D/ST", "K"];
-
-function fmt(n: number) {
-  return n.toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
-}
-
-function MyMatchupPanel() {
-  const { espnTeamId, team } = useMyLeagueTeam();
-  const { data: espn, isLoading: leagueLoading } = useQuery(espnLeagueQuery);
-  const { data: branding = [] } = useQuery(teamBrandingQuery);
-  const currentWeek = espn?.currentWeek ?? 1;
-
-  const myMatchup = espn?.matchups.find(
-    (m) => m.week === currentWeek && (m.homeTeamId === espnTeamId || m.awayTeamId === espnTeamId),
-  );
-  const homeTeamId = myMatchup?.homeTeamId;
-
-  const { data: box, isLoading: boxLoading } = useQuery({
-    ...espnBoxscoreQuery(currentWeek, homeTeamId ?? 1),
-    enabled: homeTeamId != null,
-  });
-
-  if (leagueLoading) {
-    return (
-      <section className="panel mb-6 p-5">
-        <p className="text-sm text-muted-foreground">Loading your matchup…</p>
-      </section>
-    );
-  }
-
-  if (espnTeamId == null) {
-    return (
-      <section className="panel mb-6 p-5">
-        <h2 className="text-lg font-bold uppercase tracking-tight">Your Matchup</h2>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Pick your team from the profile icon to see your weekly matchup here.
-        </p>
-      </section>
-    );
-  }
-
-  if (!myMatchup) {
-    return (
-      <section className="panel mb-6 p-5">
-        <h2 className="text-lg font-bold uppercase tracking-tight">Your Matchup</h2>
-        <p className="mt-1 text-sm text-muted-foreground">No Week {currentWeek} matchup found for {team?.name ?? "your team"}.</p>
-      </section>
-    );
-  }
-
-  if (boxLoading || !box) {
-    return (
-      <section className="panel mb-6 p-5">
-        <h2 className="text-lg font-bold uppercase tracking-tight">Your Matchup — Week {currentWeek}</h2>
-        <p className="mt-1 text-sm text-muted-foreground">Loading box score…</p>
-      </section>
-    );
-  }
-
-  const teamById = new Map((espn?.teams ?? []).map((team) => teamIdentity(team, branding)).map((t) => [t.id, t]));
-  const awayTeam = box.away ? teamById.get(box.away.teamId) : undefined;
-  const homeTeam = box.home ? teamById.get(box.home.teamId) : undefined;
-
-  return (
-    <section className="panel mb-6 overflow-hidden">
-      <div className="flex items-center justify-between border-b border-border px-4 py-3">
-        <div>
-          <h2 className="text-lg font-bold uppercase tracking-tight">Your Matchup</h2>
-          <p className="text-[11px] uppercase tracking-widest text-muted-foreground">
-            Week {currentWeek} · {box.winner === "UNDECIDED" ? "In progress" : "Final"}
-          </p>
-        </div>
-        <Link
-          to="/matchups/$week/$home"
-          params={{ week: String(currentWeek), home: String(homeTeamId) }}
-          className="text-[11px] font-semibold uppercase tracking-widest text-primary hover:underline"
-        >
-          Full box score →
-        </Link>
-      </div>
-
-      <div className="grid grid-cols-2 gap-px bg-border">
-        <MatchupSide team={awayTeam} side={box.away} />
-        <MatchupSide team={homeTeam} side={box.home} />
-      </div>
-    </section>
-  );
-}
-
-function MatchupSide({
-  team,
-  side,
-}: {
-  team: { name: string; logo: string | null; wins: number; losses: number; ties: number } | undefined;
-  side: EspnBoxTeam | null;
-}) {
-  const players = side?.players ?? [];
-  const starters = players.filter((p) => STARTER_ORDER.includes(p.slot));
-  const bench = players.filter((p) => !STARTER_ORDER.includes(p.slot));
-
-  return (
-    <div className="flex flex-col bg-surface">
-      <header className="flex items-center justify-between border-b border-border px-3 py-2">
-        <div className="flex min-w-0 items-center gap-2">
-          <span className="flex h-7 w-7 shrink-0 items-center justify-center overflow-hidden rounded-full border border-border bg-surface-2">
-            {team?.logo ? <img src={team.logo} alt="" loading="lazy" className="h-full w-full object-cover" /> : null}
-          </span>
-          <div className="min-w-0">
-            <p className="flex items-center gap-1 truncate text-[11px] font-bold">
-              <span className="truncate">{team?.name ?? "—"}</span>
-              <TeamBadges espnId={side?.teamId} max={2} />
-            </p>
-            {team && (
-              <p className="num text-[9px] text-muted-foreground">
-                {team.wins}-{team.losses}
-                {team.ties ? `-${team.ties}` : ""}
-              </p>
-            )}
-          </div>
-        </div>
-        <div className="text-right">
-          <p className="num text-sm font-bold text-primary">{fmt(side?.total ?? 0)}</p>
-          <ProjTrend
-            live={side?.projected ?? 0}
-            original={side?.projectedOriginal ?? side?.projected ?? 0}
-            className="text-[9px] text-muted-foreground"
-          />
-
-        </div>
-      </header>
-
-      <div className="grid shrink-0 grid-cols-[1.25rem_1fr_2rem] items-center gap-x-1.5 gap-y-0 border-b border-border bg-surface-2/50 px-3 py-1 text-[8px] uppercase tracking-widest text-muted-foreground">
-        <span>S</span>
-        <span>Player</span>
-        <span className="text-right">Pts</span>
-      </div>
-
-      <div className="max-h-[16rem] overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-        {starters.map((p) => (
-          <MatchupRow key={p.playerId} p={p} />
-        ))}
-        {bench.length > 0 && (
-          <div className="grid grid-cols-[1.25rem_1fr_2rem] items-center gap-x-1.5 gap-y-0 border-y border-border bg-surface-2/30 px-3 py-1 text-[8px] uppercase tracking-widest text-muted-foreground">
-            <span>BN</span>
-            <span>Bench</span>
-            <span />
-          </div>
-        )}
-        {bench.map((p) => (
-          <MatchupRow key={p.playerId} p={p} dim />
-        ))}
-        {players.length === 0 && (
-          <p className="px-3 py-6 text-center text-xs text-muted-foreground">No lineup available.</p>
-        )}
-      </div>
-    </div>
-  );
-}
-
-function MatchupRow({ p, dim }: { p: EspnBoxPlayer; dim?: boolean }) {
-  const openPlayer = useOpenPlayer();
-  const isBench = !STARTER_ORDER.includes(p.slot);
-  return (
-    <div
-      className={`grid grid-cols-[1.25rem_1fr_2rem] items-center gap-x-1.5 gap-y-0 border-b border-border/60 px-3 py-1.5 last:border-0 ${
-        dim ? "opacity-70" : ""
-      }`}
-    >
-      <span
-        className={`num flex h-3.5 w-3.5 items-center justify-center rounded text-[7px] font-bold uppercase ${
-          isBench ? "text-muted-foreground" : "bg-primary/10 text-primary"
-        }`}
-      >
-        {isBench ? "BN" : p.slot}
-      </span>
-      <button
-        type="button"
-        onClick={() => openPlayer(p.playerId)}
-        className="flex min-w-0 items-center gap-1.5 rounded py-0.5 text-left"
-        aria-label={`View ${p.name}`}
-      >
-        <PlayerAvatar playerId={p.playerId} name={p.name} position={p.position} proTeam={p.proTeam} size={20} />
-        <div className="min-w-0">
-          <p className="truncate text-[11px] font-medium leading-tight">{p.name}</p>
-          <p className="truncate text-[9px] text-muted-foreground">
-            {p.proTeam} · {p.position}
-            {p.injury && <span className="ml-1 text-destructive">{p.injury.slice(0, 1)}</span>}
-          </p>
-        </div>
-      </button>
-      <div className="text-right leading-none">
-        <span className="num block text-[11px] font-semibold">{fmt(p.points)}</span>
-        <span className="num block text-[9px] text-muted-foreground">{fmt(p.projected)}</span>
-      </div>
-    </div>
-  );
-}
-
 
 /* ---------------- My team ---------------- */
 
@@ -595,17 +274,18 @@ function MyTeamPanel() {
     .sort((a, b) => (OUT_ORDER[a.injury] ?? 9) - (OUT_ORDER[b.injury] ?? 9));
 
   return (
-    <section className="panel p-5">
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <Activity className="h-4 w-4 text-primary" />
-          <h2 className="text-lg font-bold uppercase tracking-tight">My Team</h2>
-        </div>
-        {teams.length > 0 && (
+    <SectionCard
+      title="My team"
+      icon={Activity}
+      collapsible
+      defaultOpen={false}
+      weight="quiet"
+      action={
+        teams.length > 0 ? (
           <select
             value={teamId ?? ""}
             onChange={(e) => choose(e.target.value ? Number(e.target.value) : null)}
-            className="rounded-lg border border-border bg-surface-2 px-3 py-1.5 text-sm"
+            className="min-h-11 rounded-lg border border-border bg-surface-2 px-3 text-sm"
             aria-label="Select your team"
           >
             <option value="">Pick your team…</option>
@@ -615,9 +295,9 @@ function MyTeamPanel() {
               </option>
             ))}
           </select>
-        )}
-      </div>
-
+        ) : null
+      }
+    >
       {isLoading && <p className="text-sm text-muted-foreground">Loading teams…</p>}
 
       {!isLoading && !myTeam && (
@@ -662,7 +342,7 @@ function MyTeamPanel() {
           ) : (
             <ul className="divide-y divide-border">
               {injured.map((p) => (
-                <li key={`${p.name}-${p.slot}`} className="flex items-center gap-3 py-2">
+                <li key={`${p.name}-${p.slot}`} className="flex min-h-11 items-center gap-3 py-2">
                   <span className="w-10 shrink-0 text-xs font-semibold uppercase text-muted-foreground">
                     {p.position}
                   </span>
@@ -674,7 +354,7 @@ function MyTeamPanel() {
           )}
         </>
       )}
-    </section>
+    </SectionCard>
   );
 }
 
@@ -684,7 +364,7 @@ function InjuryBadge({ status }: { status: string }) {
     ? "border-destructive/40 bg-destructive/10 text-destructive"
     : "border-warning/40 bg-warning/10 text-warning";
   return (
-    <Badge variant="outline" className={`text-[10px] font-semibold uppercase tracking-widest ${cls}`}>
+    <Badge variant="outline" className={`text-[11px] font-semibold uppercase tracking-widest ${cls}`}>
       {status.replace(/_/g, " ")}
     </Badge>
   );
@@ -700,11 +380,7 @@ function AnnouncementsPanel({ isCommish }: { isCommish: boolean }) {
   const [note, setNote] = useState("");
 
   return (
-    <section className="panel p-5">
-      <div className="mb-3 flex items-center gap-2">
-        <Megaphone className="h-4 w-4 text-primary" />
-        <h2 className="text-lg font-bold uppercase tracking-tight">Announcements</h2>
-      </div>
+    <SectionCard title="Announcements" icon={Megaphone} collapsible defaultOpen={false} weight="quiet">
       {isCommish && (
         <div className="mb-4 space-y-2">
           <Textarea
@@ -738,7 +414,7 @@ function AnnouncementsPanel({ isCommish }: { isCommish: boolean }) {
                 </span>
                 {isCommish && (
                   <button
-                    className="text-muted-foreground transition-colors hover:text-destructive"
+                    className="flex h-11 w-11 items-center justify-center text-muted-foreground transition-colors hover:text-destructive"
                     onClick={() => run(() => remove({ data: { id: a.id } }), "Announcement removed")}
                     aria-label="Delete announcement"
                   >
@@ -750,12 +426,11 @@ function AnnouncementsPanel({ isCommish }: { isCommish: boolean }) {
           ))}
         </ul>
       )}
-    </section>
+    </SectionCard>
   );
 }
 
 export { Movement };
-
 
 export function StatusBadge({ status }: { status: string }) {
   const cls =
@@ -765,7 +440,7 @@ export function StatusBadge({ status }: { status: string }) {
         ? "border-destructive/40 bg-destructive/10 text-destructive"
         : "border-warning/40 bg-warning/10 text-warning";
   return (
-    <Badge variant="outline" className={`text-[10px] font-semibold uppercase tracking-widest ${cls}`}>
+    <Badge variant="outline" className={`text-[11px] font-semibold uppercase tracking-widest ${cls}`}>
       {status}
     </Badge>
   );
