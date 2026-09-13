@@ -147,7 +147,7 @@ export async function listAllLeaguesAdmin() {
 /** Read-only detail for one league (site admin). */
 export async function getAdminLeagueDetail(leagueId: string) {
   const db = await admin();
-  const [{ data: league }, { data: settings }, { data: teams }, { data: members }, { data: draft }, { data: picks }] =
+  const [{ data: league }, { data: settings }, { data: teams }, { data: members }, { data: draft }, { count: picksMade }] =
     await Promise.all([
       db.from("leagues").select("*").eq("id", leagueId).maybeSingle(),
       db.from("league_settings").select("*").eq("league_id", leagueId).maybeSingle(),
