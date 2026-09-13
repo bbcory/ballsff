@@ -5,20 +5,63 @@ async function engine() {
   return await import("./engine.server");
 }
 
-export const bootstrapLeagues = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
-  .handler(async ({ context }) => {
-    const e = await engine();
-    await e.ensureUserLeagues(context.userId, "");
-    return { leagues: await e.listUserLeagues(context.userId) };
-  });
+/** True only when the caller holds the site-admin role. */
+async function assertSiteAdmin(supabase: { rpc: (fn: string, args: Record<string, unknown>) => Promise<{ data: unknown }> }, userId: string) {
+  const { data: isAdmin } = await supabase.rpc("has_role", { _user_id: userId, _role: "admin" });
+  if (!isAdmin) throw new Error("Site admin access required.");
+}
 
 export const listMyLeagues = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     const e = await engine();
-    await e.ensureUserLeagues(context.userId, "");
     return { leagues: await e.listUserLeagues(context.userId) };
+  });
+
+export const createLeague = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { name: string; teamCount: number }) => d)
+  .handler(async ({ data, context }) => {
+    const e = await engine();
+    return e.createLeague(context.userId, data.name, data.teamCount);
+  });
+
+export const joinLeague = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { inviteCode: string }) => d)
+  .handler(async ({ data, context }) => {
+    const e = await engine();
+    return e.joinLeagueByCode(context.userId, data.inviteCode);
+  });
+
+export const adminLeagues = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    await assertSiteAdmin(context.supabase, context.userId);
+    const e = await engine();
+    return { leagues: await e.listAllLeaguesAdmin() };
+  });
+
+export const adminLeagueDetail = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { leagueId: string }) => d)
+  .handler(async ({ data, context }) => {
+    await assertSiteAdmin(context.supabase, context.userId);
+    const e = await engine();
+    return e.getAdminLeagueDetail(data.leagueId);
+  });
+
+export const adminUpdateLeague = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { leagueId: string; name?: string; status?: string; isTest?: boolean }) => d)
+  .handler(async ({ data, context }) => {
+    await assertSiteAdmin(context.supabase, context.userId);
+    const e = await engine();
+    return e.adminUpdateLeague(data.leagueId, {
+      ...(data.name !== undefined ? { name: data.name } : {}),
+      ...(data.status !== undefined ? { status: data.status } : {}),
+      ...(data.isTest !== undefined ? { is_test_league: data.isTest } : {}),
+    });
   });
 
 export const leagueBundle = createServerFn({ method: "POST" })
