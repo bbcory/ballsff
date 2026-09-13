@@ -52,6 +52,7 @@ function irEligible(injury: string) {
 
 function RosterPage() {
   const { activeLeagueId } = useActiveLeague();
+  const openPlayer = useOpenPlayer();
   const qc = useQueryClient();
   const bundle = useQuery(leagueBundleQuery(activeLeagueId));
   const info = useQuery(weekInfoQuery(activeLeagueId));
@@ -110,7 +111,6 @@ function RosterPage() {
     return <p className="text-sm text-muted-foreground">You do not own a team in this league yet.</p>;
   }
 
-  const openPlayer = useOpenPlayer();
   const data = teamWeek.data;
   const slots = data?.slots ?? [];
   const slotById = new Map(slots.map((slot) => [slot.slotId, slot]));
