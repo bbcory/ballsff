@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import type { Database } from "@/integrations/supabase/types";
+import type { LeagueSettings } from "./league-settings";
 
 async function engine() {
   return await import("./engine.server");
@@ -22,10 +23,29 @@ export const listMyLeagues = createServerFn({ method: "GET" })
 
 export const createLeague = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { name: string; teamCount: number }) => d)
+  .inputValidator((d: { name: string; settings: LeagueSettings; teamName?: string }) => d)
   .handler(async ({ data, context }) => {
     const e = await engine();
-    return e.createLeague(context.userId, data.name, data.teamCount);
+    return e.createLeague(context.userId, data.name, data.settings, { teamName: data.teamName ?? "" });
+  });
+
+export const leagueSettings = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { leagueId: string }) => d)
+  .handler(async ({ data, context }) => {
+    await assertMember(data.leagueId, context.userId);
+    const e = await engine();
+    return { settings: await e.getLeagueSettings(data.leagueId) };
+  });
+
+export const saveLeagueSettings = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { leagueId: string; settings: LeagueSettings }) => d)
+  .handler(async ({ data, context }) => {
+    const role = await assertMember(data.leagueId, context.userId);
+    if (role !== "commissioner" && role !== "co_commissioner") throw new Error("Commissioner only.");
+    const e = await engine();
+    return e.saveLeagueSettings(data.leagueId, data.settings);
   });
 
 export const joinLeague = createServerFn({ method: "POST" })
@@ -320,3 +340,16 @@ export const buildSchedule = createServerFn({ method: "POST" })
     const l = await lineups();
     return l.generateSchedule(data.leagueId);
   });
+
+/** One-time port of the ESPN season into this league. Site admin only. */
+export const importEspnSeasonNow = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { leagueId: string }) => d)
+  .handler(async ({ data, context }) => {
+    await assertSiteAdmin(context.supabase, context.userId);
+    const { importEspnSeason, espnRecordCheck } = await import("./espn-import.server");
+    const result = await importEspnSeason(data.leagueId);
+    const check = await espnRecordCheck(data.leagueId).catch(() => []);
+    return { ...result, espnRecords: check };
+  });
+

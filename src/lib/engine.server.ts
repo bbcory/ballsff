@@ -3,6 +3,13 @@
  * Sleeper supplies players/stats only; it never owns league state.
  */
 import { syncNflPlayers, syncNflState, syncSeasonRanks } from "./sleeper.server";
+import {
+  DEFAULT_SLOTS,
+  SLOT_ORDER,
+  normalizeSettings,
+  settingsToRow,
+  type LeagueSettings,
+} from "./league-settings";
 
 export const DEFAULT_ROUNDS = 15;
 export const DEFAULT_SECONDS_PER_PICK = 90;
@@ -35,12 +42,19 @@ export function snakeSlot(overall: number, teamCount: number) {
 /**
  * Create a brand-new league owned by the signed-in user. No leagues are ever
  * auto-created — users create one here or join with an invite code.
+ * Every rule the owner picked in the wizard is stored with the league.
  */
-export async function createLeague(userId: string, name: string, teamCount: number) {
+export async function createLeague(
+  userId: string,
+  name: string,
+  settings: LeagueSettings,
+  options?: { teamName?: string },
+) {
   const db = await admin();
   const clean = name.trim().slice(0, 60);
   if (clean.length < 2) throw new Error("Give the league a name.");
-  const count = Math.min(14, Math.max(8, Math.floor(teamCount) || 10));
+  const safe = sanitizeSettings(settings);
+  const count = safe.teamCount;
 
   const { data: league, error } = await db
     .from("leagues")
@@ -58,14 +72,16 @@ export async function createLeague(userId: string, name: string, teamCount: numb
   if (error || !league) throw new Error("Could not create the league.");
 
   await db.from("league_members").insert({ league_id: league.id, user_id: userId, role: "commissioner", status: "active" });
-  await db.from("league_settings").insert({ league_id: league.id, team_count: count });
+  await db.from("league_settings").insert({ league_id: league.id, ...settingsToRow(safe) });
 
+  const ownTeam = options?.teamName?.trim().slice(0, 40);
   const teamRows = Array.from({ length: count }, (_, i) => ({
     league_id: league.id,
-    name: `Team ${i + 1}`,
+    name: i === 0 && ownTeam ? ownTeam : `Team ${i + 1}`,
     abbr: String(i + 1),
     draft_slot: i + 1,
     waiver_priority: i + 1,
+    faab_balance: safe.waivers.type === "faab" ? safe.waivers.faab_budget : 0,
     owner_user_id: i === 0 ? userId : null,
   }));
   await db.from("teams_v2").insert(teamRows);
@@ -74,6 +90,73 @@ export async function createLeague(userId: string, name: string, teamCount: numb
     { onConflict: "user_id" },
   );
   return { leagueId: league.id };
+}
+
+/** Clamp anything a client could send into a legal league configuration. */
+export function sanitizeSettings(input: LeagueSettings): LeagueSettings {
+  const s = normalizeSettings({
+    team_count: input.teamCount,
+    roster_slots_json: input.slots,
+    scoring_json: input.scoring,
+    draft_json: input.draft,
+    waiver_json: input.waivers,
+    trade_json: input.trades,
+    schedule_json: input.schedule,
+    lock_lineups_at: input.lockLineupsAt,
+    week_lock_time: input.weekLockTime,
+  });
+  s.teamCount = Math.min(16, Math.max(4, Math.floor(s.teamCount) || 10));
+  if (s.teamCount % 2 === 1) s.teamCount += 1;
+  s.slots = s.slots
+    .filter((x) => SLOT_ORDER.includes(x.slot))
+    .map((x) => ({ slot: x.slot, count: Math.min(12, Math.max(0, Math.floor(x.count) || 0)) }))
+    .filter((x) => x.count > 0);
+  if (!s.slots.length) s.slots = DEFAULT_SLOTS;
+  s.draft.rounds = Math.min(30, Math.max(1, Math.floor(s.draft.rounds) || 15));
+  s.draft.seconds_per_pick = Math.min(600, Math.max(15, Math.floor(s.draft.seconds_per_pick) || 90));
+  s.waivers.faab_budget = Math.min(1000, Math.max(0, Math.floor(s.waivers.faab_budget) || 0));
+  s.trades.review_hours = Math.min(168, Math.max(0, Math.floor(s.trades.review_hours) || 0));
+  s.schedule.regular_season_weeks = Math.min(17, Math.max(4, Math.floor(s.schedule.regular_season_weeks) || 14));
+  s.schedule.playoff_teams = Math.min(s.teamCount, Math.max(2, Math.floor(s.schedule.playoff_teams) || 6));
+  return s;
+}
+
+/** Read the league's full rule set. */
+export async function getLeagueSettings(leagueId: string) {
+  const db = await admin();
+  const { data } = await db.from("league_settings").select("*").eq("league_id", leagueId).maybeSingle();
+  return normalizeSettings(data);
+}
+
+/** Commissioner save. Team count changes add or remove unclaimed teams only. */
+export async function saveLeagueSettings(leagueId: string, input: LeagueSettings) {
+  const db = await admin();
+  const safe = sanitizeSettings(input);
+  await db
+    .from("league_settings")
+    .upsert({ league_id: leagueId, ...settingsToRow(safe), updated_at: new Date().toISOString() }, { onConflict: "league_id" });
+
+  const { data: teams } = await db
+    .from("teams_v2")
+    .select("id, owner_user_id, draft_slot")
+    .eq("league_id", leagueId)
+    .order("draft_slot");
+  const current = teams ?? [];
+  if (current.length < safe.teamCount) {
+    const rows = Array.from({ length: safe.teamCount - current.length }, (_, i) => ({
+      league_id: leagueId,
+      name: `Team ${current.length + i + 1}`,
+      abbr: String(current.length + i + 1),
+      draft_slot: current.length + i + 1,
+      waiver_priority: current.length + i + 1,
+      faab_balance: safe.waivers.type === "faab" ? safe.waivers.faab_budget : 0,
+    }));
+    await db.from("teams_v2").insert(rows);
+  } else if (current.length > safe.teamCount) {
+    const removable = current.slice(safe.teamCount).filter((t) => !t.owner_user_id);
+    if (removable.length) await db.from("teams_v2").delete().in("id", removable.map((t) => t.id));
+  }
+  return { settings: safe };
 }
 
 /** Join an existing league with its invite code and claim the first open team. */

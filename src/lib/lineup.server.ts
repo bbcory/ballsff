@@ -334,7 +334,24 @@ export async function getScoreboard(leagueId: string, week: number) {
     totals.set(t.id, { projected: round(projected), actual: round(actual), started });
   }
 
+  // Finalized weeks (ported in or locked by a commissioner) win over live math.
+  const { data: finals } = await db
+    .from("team_week_scores")
+    .select("team_id, actual, projected")
+    .eq("league_id", leagueId)
+    .eq("week", week)
+    .eq("is_final", true);
+  for (const f of finals ?? []) {
+    const current = totals.get(f.team_id);
+    totals.set(f.team_id, {
+      projected: Number(f.projected) || current?.projected || 0,
+      actual: Number(f.actual),
+      started: true,
+    });
+  }
+
   const teamById = new Map((teams ?? []).map((t) => [t.id, t]));
+
   return {
     week,
     season,
@@ -401,19 +418,31 @@ export async function getStandings(leagueId: string) {
 /** Store the week's totals so standings keep working after the week rolls over. */
 export async function snapshotWeekScores(leagueId: string, week: number) {
   const db = await admin();
+  // Finalized weeks (imported or locked by a commissioner) are never overwritten.
+  const { data: locked } = await db
+    .from("team_week_scores")
+    .select("team_id")
+    .eq("league_id", leagueId)
+    .eq("week", week)
+    .eq("is_final", true);
+  const lockedIds = new Set((locked ?? []).map((r) => r.team_id));
+
   const board = await getScoreboard(leagueId, week);
-  const rows = board.teams.map((t) => {
-    const game = board.games.find((g) => g.home.id === t.id || g.away.id === t.id);
-    const side = game ? (game.home.id === t.id ? game.home : game.away) : null;
-    return {
-      league_id: leagueId,
-      team_id: t.id,
-      week,
-      projected: side?.projected ?? 0,
-      actual: side?.actual ?? 0,
-      updated_at: new Date().toISOString(),
-    };
-  });
+  const rows = board.teams
+    .filter((t) => !lockedIds.has(t.id))
+    .map((t) => {
+      const game = board.games.find((g) => g.home.id === t.id || g.away.id === t.id);
+      const side = game ? (game.home.id === t.id ? game.home : game.away) : null;
+      return {
+        league_id: leagueId,
+        team_id: t.id,
+        week,
+        projected: side?.projected ?? 0,
+        actual: side?.actual ?? 0,
+        updated_at: new Date().toISOString(),
+      };
+    });
   if (rows.length) await db.from("team_week_scores").upsert(rows, { onConflict: "league_id,team_id,week" });
   return { saved: rows.length };
 }
+

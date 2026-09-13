@@ -31,6 +31,7 @@ import {
   CalendarDays,
   Plus,
   ShieldCheck,
+  Settings2,
 } from "lucide-react";
 
 import { leagueQuery } from "@/lib/league-queries";
@@ -91,6 +92,7 @@ const SECTIONS: NavSection[] = [
       { to: "/history", label: "History", icon: BookOpen, hint: "Past champions" },
       { to: "/rules", label: "Rules", icon: ScrollText, hint: "The rulebook" },
       { to: "/leagues", label: "Leagues", icon: Plus, hint: "Create or join a league" },
+      { to: "/league-settings", label: "Settings", icon: Settings2, hint: "Roster, scoring, draft, waivers, trades" },
     ],
   },
   {
