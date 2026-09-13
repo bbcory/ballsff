@@ -96,21 +96,16 @@ export const ensureDemoAccount = createServerFn({ method: "POST" }).handler(asyn
   return { ok: true as const };
 });
 
-/** One-time upgrade: trade the commissioner PIN for the commissioner role. */
+/**
+ * The old commissioner PIN no longer grants any role. Roles are assigned in
+ * the database only (league commissioner via league membership, site admin via
+ * the user_roles table). This function remains only so stale clients get a
+ * clear answer instead of a missing-function error.
+ */
 export const claimCommish = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((data: { pin: string }) => data)
-  .handler(async ({ data, context }) => {
-    const expected = process.env["COMMISSIONER_PASSWORD"];
-    if (!expected) throw new Error("Commissioner PIN is not configured.");
-    if ((data.pin ?? "").trim() !== expected) return { ok: false as const };
-
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    await supabaseAdmin
-      .from("user_roles")
-      .upsert({ user_id: context.userId, role: "commish" }, { onConflict: "user_id,role" });
-    return { ok: true as const };
-  });
+  .handler(async () => ({ ok: false as const }));
 
 export const listMembers = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])

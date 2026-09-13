@@ -25,6 +25,8 @@ type AuthValue = {
   user: User | null;
   profile: Profile | null;
   isCommish: boolean;
+  /** Site-wide admin (platform owner). Distinct from any league commissioner. */
+  isSiteAdmin: boolean;
   refresh: () => Promise<void>;
   signIn: (username: string, password: string) => Promise<void>;
   signOut: () => Promise<void>;
