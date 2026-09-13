@@ -2,23 +2,20 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { Activity, ArrowRight, Flame, Megaphone, Newspaper, Plus, Star, Trash2, Trophy } from "lucide-react";
+import { ArrowRight, Megaphone, Newspaper, Plus, Star, Trash2 } from "lucide-react";
 
 import { useCommish } from "@/lib/commish";
-import { espnLeagueQuery } from "@/lib/espn-queries";
-import { useLeague, useLeagueActions, useMyLeagueTeam } from "@/lib/league-hooks";
+import { useLeague, useLeagueActions } from "@/lib/league-hooks";
 import { playerRankingsQuery } from "@/lib/league-queries";
-import { computeComposite, scoreTone } from "@/lib/positional-composite";
-import { useMyTeam } from "@/lib/my-team";
 import { addAnnouncement, deleteAnnouncement } from "@/lib/league.functions";
-import { MINE_ROW, YouTag } from "@/components/league/you-tag";
 import { Movement } from "@/components/league/movement";
 import { SectionCard } from "@/components/league/section-card";
-import { HeroMatchup } from "@/components/league/home/hero-matchup";
-import { LeagueScoreboard } from "@/components/league/home/league-scoreboard";
-import { StandingsPowerCard } from "@/components/league/home/standings-power";
-import { WeeklyAwardsCard } from "@/components/league/weekly-awards-card";
-import { WeeklyRecapHero } from "@/components/league/weekly-recap-hero";
+import {
+  EngineHero,
+  EngineMyTeam,
+  EngineScoreboard,
+  EngineStandings,
+} from "@/components/league/home/engine-panels";
 
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
