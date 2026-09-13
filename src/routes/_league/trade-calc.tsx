@@ -38,7 +38,7 @@ export const Route = createFileRoute("/_league/trade-calc")({
 });
 
 function TradeCalcPage() {
-  const { leagueId } = useActiveLeague();
+  const { activeLeagueId: leagueId } = useActiveLeague();
   const bundle = useQuery(leagueBundleQuery(leagueId));
   const rosters = useQuery(leagueRostersQuery(leagueId));
   const info = useQuery(weekInfoQuery(leagueId));
