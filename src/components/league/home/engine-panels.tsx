@@ -153,7 +153,7 @@ export function EngineScoreboard() {
   return (
     <SectionCard
       title="Scoreboard"
-      eyebrow={week ? `Week ${week}` : undefined}
+      eyebrow={week ? `Week ${week}` : ""}
       icon={Swords}
       action={
         <Link to="/scores" className="text-[11px] font-semibold uppercase tracking-widest text-primary">
