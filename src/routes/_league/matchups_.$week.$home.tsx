@@ -201,9 +201,13 @@ function Lineup({
   );
 }
 
-function Row({ p, dim }: { p: EspnBoxPlayer; dim?: boolean }) {
+function Row({ p, dim, grade }: { p: EspnBoxPlayer; dim?: boolean; grade?: TeamMatchupGrade }) {
   const openPlayer = useOpenPlayer();
   const isBench = !STARTER_ORDER.includes(p.slot);
+  // D/ST players want the inverse: a weak opposing offense is a good matchup.
+  const raw = grade?.rating ?? 0;
+  const rating = raw ? (p.position === "D/ST" ? 11 - raw : raw) : 0;
+  const tone = rating ? difficultyTone(rating) : null;
   return (
     <div
       className={`grid grid-cols-[1.25rem_1fr_2.25rem] items-center gap-x-1.5 gap-y-0 border-b border-border/60 px-2 py-1 last:border-0 ${
