@@ -106,9 +106,22 @@ export function PlayerCardSheet({
                     {d.player.position} · {d.player.nflTeam || "FA"}
                     {d.player.rank ? ` · PPR #${d.player.rank}` : ""}
                   </p>
-                  <p className="text-xs text-muted-foreground">
-                    {statusChip(d.live.gameStatus, d.live.period, d.live.clock, d.live.opponent)}
+                  <p className="flex items-center gap-1 text-xs text-muted-foreground">
+                    {d.live.gameStatus === "in" && (
+                      <span className={`relative flex h-1.5 w-1.5 ${d.live.isRedZone ? "text-destructive" : "text-success"}`} aria-hidden>
+                        <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-current opacity-70" />
+                        <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-current" />
+                      </span>
+                    )}
+                    {d.live.gameStatus === "in" && d.live.gameScore
+                      ? `${d.live.gameScore} · Q${d.live.period || 1} ${d.live.clock}`
+                      : statusChip(d.live.gameStatus, d.live.period, d.live.clock, d.live.opponent)}
+                    {d.live.isRedZone && (
+                      <span className="rounded border border-destructive/50 bg-destructive/20 px-1 text-[9px] font-bold uppercase text-destructive">RZ</span>
+                    )}
                   </p>
+                  {d.live.statLine && <p className="truncate text-xs text-foreground/80">{d.live.statLine}</p>}
+
                 </div>
               </div>
             </SheetHeader>
