@@ -84,7 +84,7 @@ async function ensureWeekData(season: number, week: number) {
   return live;
 }
 
-interface PlayerRow {
+export interface PlayerRow {
   id: string;
   name: string;
   position: string;
@@ -100,6 +100,28 @@ interface PlayerRow {
   period: number;
   clock: string;
   opponent: string;
+  matchupGrade: number;
+  projectionSource: "feed" | "recent_form" | "baseline";
+  projectionUpdatedAt: string | null;
+}
+
+const POSITION_BASELINE: Record<string, number> = { QB: 17, RB: 10, WR: 9, TE: 7, K: 7, DEF: 7 };
+
+function projectionFallback(position: string, prior: number[]) {
+  const baseline = POSITION_BASELINE[position] ?? 6;
+  if (prior.length === 0) return { points: baseline, source: "baseline" as const };
+  const recent = prior.slice(-4);
+  const weighted = recent.reduce((sum, value, index) => sum + value * (index + 1), 0) /
+    recent.reduce((sum, _value, index) => sum + index + 1, 0);
+  return { points: round(weighted * 0.72 + baseline * 0.28), source: "recent_form" as const };
+}
+
+function matchupGrade(position: string, opponent: string, allowed: Map<string, number[]>) {
+  const samples = allowed.get(`${opponent}:${position}`) ?? [];
+  if (samples.length < 2) return 5;
+  const average = samples.reduce((sum, value) => sum + value, 0) / samples.length;
+  const baseline = POSITION_BASELINE[position] ?? 7;
+  return Math.max(1, Math.min(10, Math.round(5 + ((average - baseline) / Math.max(baseline, 1)) * 5)));
 }
 
 /** Scoring rules for a league, falling back to the defaults. */
@@ -123,28 +145,61 @@ async function rosterWithPoints(leagueId: string, teamIds: string[], season: num
   ]);
 
   const ids = (spots ?? []).map((s) => s.player_id);
-  const [{ data: stats }, { data: projs }] = await Promise.all([
+  const [{ data: stats }, { data: projs }, { data: priorStats }, { data: seasonGames }, { data: allPlayers }] = await Promise.all([
     ids.length
       ? db.from("player_stats").select("player_id, stats_json").eq("season", season).eq("week", week).in("player_id", ids)
       : { data: [] },
     ids.length
       ? db
           .from("player_projections")
-          .select("player_id, stats_json")
+          .select("player_id, stats_json, updated_at")
           .eq("season", season)
           .eq("week", week)
           .in("player_id", ids)
       : { data: [] },
+    ids.length && week > 1
+      ? db.from("player_stats").select("player_id, week, stats_json").eq("season", season).lt("week", week).in("player_id", ids)
+      : { data: [] },
+    week > 1
+      ? db.from("nfl_games").select("week, home_team, away_team").eq("season", season).lt("week", week)
+      : { data: [] },
+    db.from("nfl_players").select("id, position, nfl_team").in("id", ids),
   ]);
   const statLine = new Map((stats ?? []).map((r) => [r.player_id, (r.stats_json ?? {}) as StatLine]));
-  const projLine = new Map((projs ?? []).map((r) => [r.player_id, (r.stats_json ?? {}) as StatLine]));
+  const projLine = new Map((projs ?? []).map((r) => [r.player_id, { stats: (r.stats_json ?? {}) as StatLine, updatedAt: r.updated_at }]));
+  const playerMeta = new Map((allPlayers ?? []).map((p) => [p.id, p]));
+  const priorByPlayer = new Map<string, number[]>();
+  const allowed = new Map<string, number[]>();
+  const opponentByWeekTeam = new Map<string, string>();
+  for (const game of seasonGames ?? []) {
+    opponentByWeekTeam.set(`${game.week}:${game.home_team}`, game.away_team);
+    opponentByWeekTeam.set(`${game.week}:${game.away_team}`, game.home_team);
+  }
+  for (const row of priorStats ?? []) {
+    const meta = playerMeta.get(row.player_id);
+    if (!meta) continue;
+    const value = scoreStatLine((row.stats_json ?? {}) as StatLine, meta.position, scoring);
+    const history = priorByPlayer.get(row.player_id) ?? [];
+    history.push(value);
+    priorByPlayer.set(row.player_id, history);
+    const opponent = opponentByWeekTeam.get(`${row.week}:${meta.nfl_team}`);
+    if (opponent) {
+      const key = `${opponent}:${meta.position}`;
+      const samples = allowed.get(key) ?? [];
+      samples.push(value);
+      allowed.set(key, samples);
+    }
+  }
 
   const byTeam = new Map<string, PlayerRow[]>();
   for (const s of spots ?? []) {
     const p = s.nfl_players;
     if (!p) continue;
     const points = scoreStatLine(statLine.get(p.id), p.position, scoring);
-    const projected = scoreStatLine(projLine.get(p.id), p.position, scoring);
+    const feedProjection = projLine.get(p.id);
+    const feedPoints = scoreStatLine(feedProjection?.stats, p.position, scoring);
+    const fallback = projectionFallback(p.position, priorByPlayer.get(p.id) ?? []);
+    const projected = feedPoints > 0 ? feedPoints : fallback.points;
     const game = games.get(p.nfl_team) ?? null;
     const status: PlayerRow["gameStatus"] = game ? game.status : "bye";
     const remainingShare = game && game.status === "in" ? Math.min(1, Math.max(0, game.secondsRemaining / 3600)) : 0;
@@ -166,6 +221,9 @@ async function rosterWithPoints(leagueId: string, teamIds: string[], season: num
       period: game?.period ?? 0,
       clock: game?.clock ?? "",
       opponent: game ? `${game.isHome ? "vs" : "@"} ${game.opponent}` : "BYE",
+      matchupGrade: game ? matchupGrade(p.position, game.opponent, allowed) : 5,
+      projectionSource: feedPoints > 0 ? "feed" : fallback.source,
+      projectionUpdatedAt: feedProjection?.updatedAt ?? null,
     };
     const list = byTeam.get(s.team_id) ?? [];
     list.push(row);
@@ -279,12 +337,15 @@ export async function saveLineup(
   const { data: lineup } = await db.from("lineups").select("status").eq("id", lineupId).maybeSingle();
   if (lineup?.status === "locked" || lineup?.status === "final") throw new Error("This week's lineup is locked.");
 
-  const [{ data: slotRows }, { data: spots }] = await Promise.all([
-    db.from("lineup_slots").select("id, slot_type").eq("lineup_id", lineupId),
-    db.from("roster_spots").select("player_id, nfl_players(position)").eq("league_id", leagueId).eq("team_id", teamId),
+  const [{ data: slotRows }, { data: spots }, { season }] = await Promise.all([
+    db.from("lineup_slots").select("id, slot_type, player_id").eq("lineup_id", lineupId),
+    db.from("roster_spots").select("player_id, nfl_players(position, nfl_team, injury_status)").eq("league_id", leagueId).eq("team_id", teamId),
+    currentWeek(),
   ]);
   const slotType = new Map((slotRows ?? []).map((r) => [r.id, r.slot_type]));
   const position = new Map((spots ?? []).map((r) => [r.player_id, r.nfl_players?.position ?? ""]));
+  const playerInfo = new Map((spots ?? []).map((r) => [r.player_id, r.nfl_players]));
+  const games = await gameStateByTeam(season, week).catch(() => new Map());
 
   const seen = new Set<string>();
   for (const a of assignments) {
@@ -294,8 +355,21 @@ export async function saveLineup(
     const pos = position.get(a.playerId);
     if (!pos) throw new Error("You can only start players on your roster.");
     if (!slotAccepts(slot, pos)) throw new Error(`A ${pos} cannot start at ${slot}.`);
+    const info = playerInfo.get(a.playerId);
+    if (slot === "IR" && !/^(IR|O|OUT|PUP|SUS|SUSPENDED)$/i.test(info?.injury_status ?? "")) {
+      throw new Error(`${info ? "That player" : "A healthy player"} is not eligible for IR.`);
+    }
     if (seen.has(a.playerId)) throw new Error("A player can only fill one spot.");
     seen.add(a.playerId);
+  }
+
+  const oldSlotByPlayer = new Map((slotRows ?? []).filter((r) => r.player_id).map((r) => [r.player_id as string, r.id]));
+  const newSlotByPlayer = new Map(assignments.filter((a) => a.playerId).map((a) => [a.playerId as string, a.slotId]));
+  for (const [playerId, oldSlot] of oldSlotByPlayer) {
+    if (newSlotByPlayer.get(playerId) === oldSlot) continue;
+    const team = playerInfo.get(playerId)?.nfl_team ?? "";
+    const game = games.get(team);
+    if (game && game.status !== "pre") throw new Error("Players cannot move after their NFL game starts.");
   }
 
   for (const a of assignments) {

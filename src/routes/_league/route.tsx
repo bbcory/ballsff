@@ -25,7 +25,6 @@ import {
   User as UserIcon,
   Menu,
   Search,
-  ClipboardList,
   CalendarDays,
   Plus,
   ShieldCheck,
@@ -59,7 +58,7 @@ const SECTIONS: NavSection[] = [
   {
     label: "Teams & ranks",
     items: [
-      { to: "/rosters", label: "Rosters", icon: Users, hint: "Every team's roster" },
+      { to: "/rosters", label: "League Rosters", icon: Users, hint: "Every team's players" },
       { to: "/rankings", label: "Power Ranks", icon: TrendingUp, hint: "Weekly power rankings" },
       { to: "/position-ranks", label: "Pos Ranks", icon: ListOrdered, hint: "Best group by position" },
     ],
@@ -74,19 +73,13 @@ const SECTIONS: NavSection[] = [
   {
     label: "Draft",
     items: [
-      { to: "/draft", label: "Draft Room", icon: Radio, hint: "Live snake draft in this app" },
-      { to: "/draft-order", label: "Draft Order", icon: ListOrdered, hint: "16-round snake board" },
+      { to: "/draft", label: "League Draft", icon: Radio, hint: "Your league's live draft room" },
+      { to: "/draft-order", label: "Draft Setup", icon: ListOrdered, hint: "Order and snake board" },
       { to: "/mock-draft", label: "Solo Mock", icon: Swords, hint: "Draft against the AI" },
       { to: "/live-draft", label: "Live Mock", icon: Radio, hint: "Mock with the group" },
     ],
   },
-  {
-    label: "My team",
-    items: [
-      { to: "/lineup", label: "Set Lineup", icon: ClipboardList, hint: "Starters, flex and bench" },
-      { to: "/schedule", label: "Schedule", icon: CalendarDays, hint: "Every week, every opponent" },
-    ],
-  },
+  { label: "Season", items: [{ to: "/schedule", label: "Schedule", icon: CalendarDays, hint: "Every week, every opponent" }] },
   {
     label: "League",
     items: [
@@ -109,7 +102,7 @@ const SECTIONS: NavSection[] = [
 const TABS = [
   { to: "/", label: "Home", icon: LayoutDashboard, exact: true },
   { to: "/scores", label: "Scores", icon: Swords, exact: false },
-  { to: "/roster", label: "Roster", icon: UserSquare2, exact: false },
+  { to: "/roster", label: "My Team", icon: UserSquare2, exact: false },
   { to: "/chat", label: "Chat", icon: MessageCircle, exact: false },
   { to: "/players", label: "Players", icon: Search, exact: false },
 ];

@@ -87,7 +87,7 @@ export function WeeklyRecapHero() {
           </div>
         </div>
         <Link
-          to="/matchups"
+          to="/scores"
           className="text-[11px] font-semibold uppercase tracking-widest text-primary hover:underline"
         >
           All matchups →
@@ -127,8 +127,7 @@ export function WeeklyRecapHero() {
                   <span className="num text-lg font-semibold">{fmt(oppScore)}</span>
                 </div>
                 <Link
-                  to="/matchups/$week/$home"
-                  params={{ week: String(week), home: String(myMatchup.homeTeamId) }}
+                  to="/scores"
                   className="mt-2 inline-block text-[11px] font-semibold uppercase tracking-widest text-primary hover:underline"
                 >
                   Box score →
