@@ -1,10 +1,11 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { useQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
-import { ArrowDown, ArrowUp } from "lucide-react";
 
-import { useLeague, useMyLeagueTeam } from "@/lib/league-hooks";
-import { MINE_ROW, YouTag } from "@/components/league/you-tag";
 import { PageHeader } from "@/components/league/page-header";
+import { YouTag } from "@/components/league/you-tag";
+import { useActiveLeague } from "@/lib/active-league";
+import { leagueBundleQuery, leagueSettingsQuery } from "@/lib/engine-queries";
 import {
   Select,
   SelectContent,
@@ -19,53 +20,41 @@ export const Route = createFileRoute("/_league/draft-order")({
       { title: "Draft Order — BB Fantasy" },
       {
         name: "description",
-        content:
-          "Full 16-round snake draft order for the league, round by round, with current pick owners.",
+        content: "Round-by-round draft order for your league, built from your own draft settings.",
       },
       { property: "og:title", content: "Draft Order — BB Fantasy" },
-      { property: "og:description", content: "Every slot of the 16-round snake draft, in order." },
+      { property: "og:description", content: "Every pick of your league's draft, in order." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
     ],
   }),
   component: DraftOrderPage,
 });
 
-const ROUNDS = 16;
-
 function DraftOrderPage() {
-  const data = useLeague();
-  const { teamId: myTeamId } = useMyLeagueTeam();
-  const [roundFilter, setRoundFilter] = useState<string>("all");
+  const { activeLeagueId: leagueId } = useActiveLeague();
+  const bundle = useQuery(leagueBundleQuery(leagueId));
+  const settings = useQuery(leagueSettingsQuery(leagueId));
+  const [roundFilter, setRoundFilter] = useState("all");
 
-  const order = useMemo(
-    () => [...data.teams].sort((a, b) => a.sort_order - b.sort_order),
-    [data.teams],
-  );
+  const myTeamId = bundle.data?.myTeamId ?? null;
+  const order = useMemo(() => {
+    const teams = bundle.data?.teams ?? [];
+    return [...teams].sort((a, b) => (a.draft_slot ?? 99) - (b.draft_slot ?? 99));
+  }, [bundle.data]);
 
-  const teamById = useMemo(() => new Map(data.teams.map((t) => [t.id, t])), [data.teams]);
-  const year = useMemo(
-    () => (data.picks.length ? Math.min(...data.picks.map((p) => p.year)) : new Date().getFullYear()),
-    [data.picks],
-  );
+  const totalRounds = settings.data?.draft?.rounds ?? 16;
+  const isSnake = (settings.data?.draft?.type ?? "snake") === "snake";
 
-  const ownerFor = (teamId: string, round: number) => {
-    const pick = data.picks.find(
-      (p) => p.year === year && p.round === round && p.original_team_id === teamId,
-    );
-    if (!pick) return null;
-    return teamById.get(pick.current_team_id) ?? null;
-  };
-
-  const rounds = Array.from({ length: ROUNDS }, (_, i) => i + 1).filter(
+  const rounds = Array.from({ length: totalRounds }, (_, i) => i + 1).filter(
     (r) => roundFilter === "all" || Number(roundFilter) === r,
   );
 
-  if (order.length === 0) {
+  if (!leagueId) {
     return (
       <>
-        <PageHeader eyebrow="Draft" title="Draft Order" />
-        <p className="panel px-6 py-12 text-center text-sm text-muted-foreground">
-          Add teams to see the draft order.
-        </p>
+        <PageHeader eyebrow="Draft" title="Draft order" />
+        <p className="panel px-6 py-12 text-center text-sm text-muted-foreground">Pick a league first.</p>
       </>
     );
   }
@@ -74,97 +63,70 @@ function DraftOrderPage() {
     <>
       <PageHeader
         eyebrow="Draft"
-        title="Draft Order"
-        description={`${ROUNDS}-round snake draft. Round 1 runs 1 → ${order.length}, then every even round reverses.`}
+        title="Draft order"
+        description={`${totalRounds} rounds · ${isSnake ? "Snake" : "Linear"} order · ${order.length} teams`}
+        action={
+          <Select value={roundFilter} onValueChange={setRoundFilter}>
+            <SelectTrigger className="h-10 w-36 bg-surface-2">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All rounds</SelectItem>
+              {Array.from({ length: totalRounds }, (_, i) => i + 1).map((r) => (
+                <SelectItem key={r} value={String(r)}>
+                  Round {r}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        }
       />
 
-      <div className="mb-5 flex flex-wrap items-center gap-3">
-        <Select value={roundFilter} onValueChange={setRoundFilter}>
-          <SelectTrigger className="h-11 w-44 bg-surface-2">
-            <SelectValue placeholder="All rounds" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">All rounds</SelectItem>
-            {Array.from({ length: ROUNDS }, (_, i) => i + 1).map((r) => (
-              <SelectItem key={r} value={String(r)}>
-                Round {r}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-        <p className="text-xs text-muted-foreground">
-          <span className="num">{order.length}</span> teams ·{" "}
-          <span className="num">{order.length * ROUNDS}</span> total picks
+      {order.length === 0 ? (
+        <p className="panel px-6 py-12 text-center text-sm text-muted-foreground">
+          No teams in this league yet.
         </p>
-      </div>
-
-      <div className="panel mb-5 p-4">
-        <p className="mb-3 text-[11px] font-semibold uppercase tracking-[0.18em] text-primary">
-          Round 1 order
-        </p>
-        <ol className="flex flex-wrap gap-2">
-          {order.map((team, i) => (
-            <li
-              key={team.id}
-              className={`flex items-center gap-2 rounded-lg border border-border bg-surface-2 px-2.5 py-1.5 text-xs ${
-                myTeamId !== null && team.id === myTeamId ? MINE_ROW : ""
-              }`}
-            >
-              <span className="num font-bold text-primary">{i + 1}</span>
-              <span className="font-semibold">{team.abbrev}</span>
-              <span className="hidden text-muted-foreground sm:inline">{team.name}</span>
-            </li>
-          ))}
-        </ol>
-      </div>
-
-      <div className="space-y-4">
-        {rounds.map((round) => {
-          const reversed = round % 2 === 0;
-          const slots = reversed ? [...order].reverse() : order;
-          return (
-            <section key={round} className="panel p-4">
-              <div className="mb-3 flex items-center justify-between gap-3">
-                <h2 className="text-sm font-extrabold uppercase tracking-tight">
-                  Round <span className="num">{round}</span>
-                </h2>
-                <span className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-widest text-muted-foreground">
-                  {reversed ? <ArrowUp className="h-3.5 w-3.5" /> : <ArrowDown className="h-3.5 w-3.5" />}
-                  {reversed ? "Reverse" : "Forward"}
-                </span>
-              </div>
-              <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-                {slots.map((team, i) => {
-                  const overall = (round - 1) * order.length + i + 1;
-                  const owner = ownerFor(team.id, round);
-                  const traded = owner && owner.id !== team.id;
-                  const mine = myTeamId !== null && (owner?.id ?? team.id) === myTeamId;
-                  return (
-                    <div
-                      key={team.id}
-                      className={`flex items-center gap-3 rounded-xl border border-border bg-surface-2 px-3 py-2 ${mine ? MINE_ROW : ""}`}
-                    >
-                      <span className="num w-12 shrink-0 text-xs font-semibold text-muted-foreground">
-                        {round}.{String(i + 1).padStart(2, "0")}
-                      </span>
-                      <div className="min-w-0 flex-1">
-                        <p className="flex items-center gap-2 truncate text-sm font-semibold">
-                          <span className="truncate">{traded ? owner!.name : team.name}</span>
+      ) : (
+        <div className="space-y-5">
+          {rounds.map((round) => {
+            const reversed = isSnake && round % 2 === 0;
+            const teamsThisRound = reversed ? [...order].reverse() : order;
+            return (
+              <section key={round} className="panel overflow-hidden">
+                <header className="flex items-center justify-between border-b border-border bg-surface-2 px-4 py-2.5">
+                  <h2 className="text-sm font-bold uppercase tracking-widest">Round {round}</h2>
+                  {reversed && (
+                    <span className="text-[10px] font-bold uppercase tracking-widest text-primary">
+                      Reverse
+                    </span>
+                  )}
+                </header>
+                <ul className="divide-y divide-border">
+                  {teamsThisRound.map((team, index) => {
+                    const overall = (round - 1) * order.length + index + 1;
+                    const mine = team.id === myTeamId;
+                    return (
+                      <li
+                        key={team.id}
+                        className={`flex items-center gap-3 px-4 py-2.5 ${mine ? "bg-primary/5" : ""}`}
+                      >
+                        <span className="num w-14 shrink-0 text-xs text-muted-foreground">
+                          {round}.{String(index + 1).padStart(2, "0")}
+                        </span>
+                        <span className="min-w-0 flex-1 truncate text-sm font-semibold">
+                          {team.name}
                           {mine && <YouTag />}
-                        </p>
-                        <p className="truncate text-[11px] text-muted-foreground">
-                          {traded ? `via ${team.abbrev}` : team.owner_name || team.abbrev}
-                        </p>
-                      </div>
-                      <span className="num shrink-0 text-[11px] text-muted-foreground">#{overall}</span>
-                    </div>
-                  );
-                })}
-              </div>
-            </section>
-          );
-        })}
-      </div>
+                        </span>
+                        <span className="num shrink-0 text-xs text-muted-foreground">#{overall}</span>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </section>
+            );
+          })}
+        </div>
+      )}
     </>
   );
 }
