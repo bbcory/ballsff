@@ -7,6 +7,8 @@ import { DEFAULT_SCORING, type ScoringRules } from "./league-settings";
 import { scoreStatLine, type StatLine } from "./scoring";
 import { currentWeek } from "./lineup.server";
 import { gameStateByTeam } from "./nfl-live.server";
+import { ensureDvp, getGradeTable, type GradeTable } from "./matchup-grade.server";
+
 
 async function admin() {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
