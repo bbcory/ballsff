@@ -73,63 +73,24 @@ export const Route = createFileRoute("/_league/commish")({
 });
 
 function CommishPage() {
-  const unlocked = useCommish();
-  return unlocked ? <CommishConsole /> : <PinGate />;
-}
-
-/* ---------------- PIN gate ---------------- */
-
-function PinGate() {
-  const verify = useServerFn(claimCommish);
-  const { refresh } = useAuth();
-  const [pin, setPin] = useState("");
-  const [error, setError] = useState("");
-  const [busy, setBusy] = useState(false);
-
-  async function submit(event: React.FormEvent) {
-    event.preventDefault();
-    setBusy(true);
-    setError("");
-    try {
-      const result = await verify({ data: { pin } });
-      if (result.ok) {
-        setCommishUnlocked(true);
-        await refresh();
-      } else setError("That PIN doesn't match.");
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Something went wrong.");
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  return (
-    <div className="mx-auto max-w-sm pt-10">
-      <div className="panel p-6">
-        <span className="flex h-11 w-11 items-center justify-center rounded-xl border border-border bg-surface-2">
-          <Lock className="h-5 w-5 text-primary" />
-        </span>
-        <h1 className="mt-4 text-xl font-extrabold">Commissioner tools</h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Enter the commissioner PIN to unlock editing on this device.
-        </p>
-        <form onSubmit={submit} className="mt-5 space-y-3">
-          <Input
-            type="password"
-            value={pin}
-            autoFocus
-            onChange={(e) => setPin(e.target.value)}
-            placeholder="Commissioner PIN"
-            className="h-11 bg-surface-2"
-          />
-          {error && <p className="text-sm text-red-400">{error}</p>}
-          <Button type="submit" className="h-11 w-full" disabled={busy || !pin.trim()}>
-            {busy ? "Checking…" : "Unlock"}
-          </Button>
-        </form>
+  const allowed = useCommish();
+  if (!allowed) {
+    return (
+      <div className="mx-auto max-w-sm pt-10">
+        <div className="panel p-6">
+          <span className="flex h-11 w-11 items-center justify-center rounded-xl border border-border bg-surface-2">
+            <Shield className="h-5 w-5 text-primary" />
+          </span>
+          <h1 className="mt-4 text-xl font-extrabold">Commissioner only</h1>
+          <p className="mt-1 text-sm text-muted-foreground">
+            These tools belong to the league commissioner. If that's you, sign in with your
+            commissioner account — there is no PIN to share anymore.
+          </p>
+        </div>
       </div>
-    </div>
-  );
+    );
+  }
+  return <CommishConsole />;
 }
 
 /* ---------------- Console ---------------- */
