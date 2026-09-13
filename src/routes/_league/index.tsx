@@ -213,7 +213,7 @@ function RosterGradePanel() {
   return (
     <SectionCard
       title="Roster grades"
-      eyebrow={`${edition.season} · average of QB/RB/WR/TE ranks`}
+      eyebrow={`${edition.season} avg`}
       collapsible
       defaultOpen={false}
       weight="quiet"
