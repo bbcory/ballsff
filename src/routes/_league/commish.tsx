@@ -43,7 +43,7 @@ import {
   setTeamDues,
   clearCheckIns,
 } from "@/lib/league.functions";
-import { useAuth } from "@/lib/auth";
+
 import { DUES_LABELS, type DuesStatus, type NewsPost, type RuleSection } from "@/lib/league-types";
 import { DuesBadge } from "@/components/league/dues-badge";
 import { RecapPanel } from "@/components/league/recap-panel";

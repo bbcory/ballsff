@@ -23,6 +23,7 @@ import { Route as LeagueDraftRouteImport } from './routes/_league/draft'
 import { Route as LeagueDraftOrderRouteImport } from './routes/_league/draft-order'
 import { Route as LeagueEspnRouteImport } from './routes/_league/espn'
 import { Route as LeagueHistoryRouteImport } from './routes/_league/history'
+import { Route as LeagueLeaguesRouteImport } from './routes/_league/leagues'
 import { Route as LeagueLiveDraftRouteImport } from './routes/_league/live-draft'
 import { Route as LeagueMatchupsRouteImport } from './routes/_league/matchups'
 import { Route as LeagueMockDraftRouteImport } from './routes/_league/mock-draft'
@@ -107,6 +108,11 @@ const LeagueEspnRoute = LeagueEspnRouteImport.update({
 const LeagueHistoryRoute = LeagueHistoryRouteImport.update({
   id: '/history',
   path: '/history',
+  getParentRoute: () => LeagueRouteRoute,
+} as any)
+const LeagueLeaguesRoute = LeagueLeaguesRouteImport.update({
+  id: '/leagues',
+  path: '/leagues',
   getParentRoute: () => LeagueRouteRoute,
 } as any)
 const LeagueLiveDraftRoute = LeagueLiveDraftRouteImport.update({
@@ -204,6 +210,7 @@ export interface FileRoutesByFullPath {
   '/draft-order': typeof LeagueDraftOrderRoute
   '/espn': typeof LeagueEspnRoute
   '/history': typeof LeagueHistoryRoute
+  '/leagues': typeof LeagueLeaguesRoute
   '/live-draft': typeof LeagueLiveDraftRoute
   '/matchups': typeof LeagueMatchupsRoute
   '/mock-draft': typeof LeagueMockDraftRoute
@@ -234,6 +241,7 @@ export interface FileRoutesByTo {
   '/draft-order': typeof LeagueDraftOrderRoute
   '/espn': typeof LeagueEspnRoute
   '/history': typeof LeagueHistoryRoute
+  '/leagues': typeof LeagueLeaguesRoute
   '/live-draft': typeof LeagueLiveDraftRoute
   '/matchups': typeof LeagueMatchupsRoute
   '/mock-draft': typeof LeagueMockDraftRoute
@@ -267,6 +275,7 @@ export interface FileRoutesById {
   '/_league/draft-order': typeof LeagueDraftOrderRoute
   '/_league/espn': typeof LeagueEspnRoute
   '/_league/history': typeof LeagueHistoryRoute
+  '/_league/leagues': typeof LeagueLeaguesRoute
   '/_league/live-draft': typeof LeagueLiveDraftRoute
   '/_league/matchups': typeof LeagueMatchupsRoute
   '/_league/mock-draft': typeof LeagueMockDraftRoute
@@ -301,6 +310,7 @@ export interface FileRouteTypes {
     | '/draft-order'
     | '/espn'
     | '/history'
+    | '/leagues'
     | '/live-draft'
     | '/matchups'
     | '/mock-draft'
@@ -331,6 +341,7 @@ export interface FileRouteTypes {
     | '/draft-order'
     | '/espn'
     | '/history'
+    | '/leagues'
     | '/live-draft'
     | '/matchups'
     | '/mock-draft'
@@ -363,6 +374,7 @@ export interface FileRouteTypes {
     | '/_league/draft-order'
     | '/_league/espn'
     | '/_league/history'
+    | '/_league/leagues'
     | '/_league/live-draft'
     | '/_league/matchups'
     | '/_league/mock-draft'
@@ -489,6 +501,13 @@ declare module '@tanstack/react-router' {
       path: '/history'
       fullPath: '/history'
       preLoaderRoute: typeof LeagueHistoryRouteImport
+      parentRoute: typeof LeagueRouteRoute
+    }
+    '/_league/leagues': {
+      id: '/_league/leagues'
+      path: '/leagues'
+      fullPath: '/leagues'
+      preLoaderRoute: typeof LeagueLeaguesRouteImport
       parentRoute: typeof LeagueRouteRoute
     }
     '/_league/live-draft': {
@@ -626,6 +645,7 @@ interface LeagueRouteRouteChildren {
   LeagueDraftOrderRoute: typeof LeagueDraftOrderRoute
   LeagueEspnRoute: typeof LeagueEspnRoute
   LeagueHistoryRoute: typeof LeagueHistoryRoute
+  LeagueLeaguesRoute: typeof LeagueLeaguesRoute
   LeagueLiveDraftRoute: typeof LeagueLiveDraftRoute
   LeagueMatchupsRoute: typeof LeagueMatchupsRoute
   LeagueMockDraftRoute: typeof LeagueMockDraftRoute
@@ -652,6 +672,7 @@ const LeagueRouteRouteChildren: LeagueRouteRouteChildren = {
   LeagueDraftOrderRoute: LeagueDraftOrderRoute,
   LeagueEspnRoute: LeagueEspnRoute,
   LeagueHistoryRoute: LeagueHistoryRoute,
+  LeagueLeaguesRoute: LeagueLeaguesRoute,
   LeagueLiveDraftRoute: LeagueLiveDraftRoute,
   LeagueMatchupsRoute: LeagueMatchupsRoute,
   LeagueMockDraftRoute: LeagueMockDraftRoute,
