@@ -130,6 +130,7 @@ async function leagueScoring(leagueId: string): Promise<ScoringRules> {
 
 async function rosterWithPoints(leagueId: string, teamIds: string[], season: number, week: number) {
   const db = await admin();
+  await ensureDvp(season, week).catch(() => null);
   const [{ data: spots }, scoring, games] = await Promise.all([
     db
       .from("roster_spots")
@@ -139,6 +140,8 @@ async function rosterWithPoints(leagueId: string, teamIds: string[], season: num
     leagueScoring(leagueId),
     gameStateByTeam(season, week).catch(() => new Map()),
   ]);
+  const grades = await getGradeTable(season, scoring);
+
 
   const ids = (spots ?? []).map((s) => s.player_id);
   const [{ data: stats }, { data: projs }, { data: priorStats }, { data: seasonGames }, { data: allPlayers }] = await Promise.all([
