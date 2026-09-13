@@ -182,41 +182,48 @@ export async function syncSeasonRanks(season: number, force = false) {
     return { ranked: 0, skipped: true };
   }
 
-  const positions = FANTASY_POSITIONS.map((p) => `position[]=${p}`).join("&");
-  let raw: SeasonProjRow[];
-  try {
-    const res = await fetch(
-      `https://api.sleeper.com/projections/nfl/${season}?season_type=regular&order_by=ppr&${positions}`,
-      { headers: { accept: "application/json" } },
-    );
-    if (!res.ok) throw new Error(String(res.status));
-    raw = (await res.json()) as SeasonProjRow[];
-  } catch {
-    return { ranked: 0, skipped: true, error: "Sleeper projections unavailable" };
-  }
-
   const { data: pool } = await db.from("nfl_players").select("id, external_id").eq("external_source", "sleeper");
   const idMap = new Map((pool ?? []).map((p) => [p.external_id, p.id]));
 
-  const scored = raw.flatMap((row) => {
-    const ourId = idMap.get(String(row.player_id));
-    if (!ourId) return [];
-    const s = row.stats ?? {};
-    const proj = Number(s["pts_ppr"] ?? 0);
-    const adpRaw = Number(s["adp_ppr"] ?? 999);
-    const adp = adpRaw > 0 && adpRaw < 999 ? adpRaw : null;
-    return [{ id: ourId, proj, adp }];
-  });
+  const scored: Array<{ id: string; proj: number; adp: number | null; value: number }> = [];
 
-  scored.sort((a, b) => {
-    if (a.adp !== null && b.adp !== null) return a.adp - b.adp;
-    if (a.adp !== null) return -1;
-    if (b.adp !== null) return 1;
-    return b.proj - a.proj;
-  });
+  // One request per position: the combined multi-position query returns a
+  // truncated list.
+  for (const pos of FANTASY_POSITIONS) {
+    let raw: SeasonProjRow[];
+    try {
+      const res = await fetch(
+        `https://api.sleeper.com/projections/nfl/${season}?season_type=regular&order_by=ppr&position[]=${pos}`,
+        { headers: { accept: "application/json" } },
+      );
+      if (!res.ok) throw new Error(String(res.status));
+      raw = (await res.json()) as SeasonProjRow[];
+    } catch {
+      continue;
+    }
 
-  const now = new Date().toISOString();
-  void now;
+    const group = raw.flatMap((row) => {
+      const ourId = idMap.get(String(row.player_id));
+      if (!ourId) return [];
+      const s = row.stats ?? {};
+      const adpRaw = Number(s["adp_ppr"] ?? 999);
+      return [
+        {
+          id: ourId,
+          proj: Number(s["pts_ppr"] ?? 0),
+          adp: adpRaw > 0 && adpRaw < 999 ? adpRaw : null,
+        },
+      ];
+    });
+
+    group.sort((a, b) => b.proj - a.proj);
+    const slot = REPLACEMENT_SLOT[pos] ?? 12;
+    const replacement = group[Math.min(slot, group.length) - 1]?.proj ?? 0;
+    for (const g of group) scored.push({ ...g, value: g.proj - replacement });
+  }
+
+  scored.sort((a, b) => b.value - a.value || b.proj - a.proj);
+
   const rows = scored.map((r, i) => ({ id: r.id, ppr_rank: i + 1, proj_ppr: r.proj, adp_ppr: r.adp }));
 
   for (let i = 0; i < rows.length; i += 800) {
