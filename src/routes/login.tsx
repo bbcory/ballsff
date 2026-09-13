@@ -1,14 +1,12 @@
 import { useEffect, useState } from "react";
 import { createFileRoute, Link, useNavigate, useSearch } from "@tanstack/react-router";
-import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { Shield } from "lucide-react";
+import { Eye, EyeOff, Shield } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { useAuth } from "@/lib/auth";
-import { espnLeagueQuery } from "@/lib/espn-queries";
+import { rememberedUsername, useAuth } from "@/lib/auth";
 import {
   DEMO_PASSWORD,
   DEMO_USERNAME,
@@ -41,16 +39,21 @@ function LoginPage() {
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [displayName, setDisplayName] = useState("");
-  const [teamId, setTeamId] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
+  const [remember, setRemember] = useState(true);
+  const [showPassword, setShowPassword] = useState(false);
 
-  const { data: espn } = useQuery(espnLeagueQuery);
   const createAccount = useServerFn(registerAccount);
   const seedDemo = useServerFn(ensureDemoAccount);
 
   useEffect(() => {
     if (ready && user) void navigate({ to: "/", replace: true });
   }, [ready, user, navigate]);
+
+  useEffect(() => {
+    const last = rememberedUsername();
+    if (last) setUsername(last);
+  }, []);
 
   useEffect(() => {
     if (demo !== "1") return;
@@ -69,11 +72,11 @@ function LoginPage() {
             username: username.trim(),
             password,
             displayName: displayName.trim() || username.trim(),
-            espnTeamId: teamId,
+            espnTeamId: null,
           },
         });
       }
-      await signIn(username, password);
+      await signIn(username, password, remember);
       await refresh();
       toast.success(mode === "signup" ? "Account created" : "Welcome back");
       void navigate({ to: "/", replace: true });
@@ -121,26 +124,13 @@ function LoginPage() {
                   placeholder="Cory"
                 />
               </Field>
-              <Field label="Your team">
-                <select
-                  value={teamId ?? ""}
-                  onChange={(e) => setTeamId(e.target.value ? Number(e.target.value) : null)}
-                  className="h-11 w-full rounded-lg border border-border bg-surface-2 px-3 text-sm"
-                >
-                  <option value="">Pick your team…</option>
-                  {(espn?.teams ?? []).map((t) => (
-                    <option key={t.id} value={t.id}>
-                      {t.name}
-                    </option>
-                  ))}
-                </select>
-              </Field>
             </>
           )}
 
           <Field label="Password">
+            <div className="relative">
             <Input
-              type="password"
+              type={showPassword ? "text" : "password"}
               value={password}
               autoComplete={mode === "signup" ? "new-password" : "current-password"}
               onChange={(e) => setPassword(e.target.value)}
@@ -148,8 +138,28 @@ function LoginPage() {
                 if (e.key === "Enter") void submit();
               }}
               placeholder="••••••••"
+              className="pr-11"
             />
+            <button
+              type="button"
+              aria-label={showPassword ? "Hide password" : "Show password"}
+              onClick={() => setShowPassword((v) => !v)}
+              className="absolute right-0 top-0 flex h-11 w-11 items-center justify-center text-muted-foreground"
+            >
+              {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+            </button>
+            </div>
           </Field>
+
+          <label className="flex items-center gap-2.5 py-1 text-sm">
+            <input
+              type="checkbox"
+              checked={remember}
+              onChange={(e) => setRemember(e.target.checked)}
+              className="h-5 w-5 rounded border-border bg-surface-2 accent-[hsl(var(--primary))]"
+            />
+            <span>Keep me signed in</span>
+          </label>
 
           <Button className="h-11 w-full" disabled={busy} onClick={() => void submit()}>
             {busy ? "One sec…" : mode === "signup" ? "Create account" : "Sign in"}

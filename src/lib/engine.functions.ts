@@ -216,6 +216,30 @@ export const claimTeam = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
+export const teamOwners = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { leagueId: string }) => d)
+  .handler(async ({ data, context }) => {
+    const role = await assertMember(data.leagueId, context.userId).catch(async () => {
+      await assertSiteAdmin(context.supabase, context.userId);
+      return "admin";
+    });
+    const e = await engine();
+    return { ...(await e.listTeamOwners(data.leagueId)), role };
+  });
+
+export const assignTeamOwner = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { leagueId: string; teamId: string; userId: string | null }) => d)
+  .handler(async ({ data, context }) => {
+    const role = await assertMember(data.leagueId, context.userId).catch(() => null);
+    if (role !== "commissioner" && role !== "co_commissioner") {
+      await assertSiteAdmin(context.supabase, context.userId);
+    }
+    const e = await engine();
+    return e.setTeamOwner(data.leagueId, data.teamId, data.userId);
+  });
+
 export const setActiveLeague = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: { leagueId: string }) => d)

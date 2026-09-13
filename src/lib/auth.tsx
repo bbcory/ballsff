@@ -28,11 +28,31 @@ type AuthValue = {
   /** Site-wide admin (platform owner). Distinct from any league commissioner. */
   isSiteAdmin: boolean;
   refresh: () => Promise<void>;
-  signIn: (username: string, password: string) => Promise<void>;
+  signIn: (username: string, password: string, remember?: boolean) => Promise<void>;
   signOut: () => Promise<void>;
 };
 
 const AuthContext = createContext<AuthValue | null>(null);
+
+const REMEMBER_KEY = "bb-remember";
+const LAST_USER_KEY = "bb-last-username";
+/** Lives only as long as the app process: cleared when the app is killed, kept when backgrounded. */
+const LAUNCH_KEY = "bb-launch";
+
+export function rememberedUsername() {
+  if (typeof window === "undefined") return "";
+  return window.localStorage.getItem(LAST_USER_KEY) ?? "";
+}
+
+/** When "remember me" was off, drop the session on a fresh app launch. */
+async function enforceRememberMe() {
+  if (typeof window === "undefined") return;
+  const fresh = window.sessionStorage.getItem(LAUNCH_KEY) === null;
+  window.sessionStorage.setItem(LAUNCH_KEY, "1");
+  if (fresh && window.localStorage.getItem(REMEMBER_KEY) === "0") {
+    await supabase.auth.signOut();
+  }
+}
 
 async function loadProfile(userId: string) {
   const [{ data: profile }, { data: roles }] = await Promise.all([
@@ -74,11 +94,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     let active = true;
-    supabase.auth.getSession().then(async ({ data }) => {
+    void (async () => {
+      await enforceRememberMe();
+      const { data } = await supabase.auth.getSession();
       if (!active) return;
       await hydrate(data.session?.user ?? null);
       if (active) setReady(true);
-    });
+    })();
     const { data: sub } = supabase.auth.onAuthStateChange((event, session) => {
       if (event === "TOKEN_REFRESHED" || event === "INITIAL_SESSION") return;
       void hydrate(session?.user ?? null);
@@ -94,17 +116,25 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await hydrate(data.user ?? null);
   }, [hydrate]);
 
-  const signIn = useCallback(async (username: string, password: string) => {
+  const signIn = useCallback(async (username: string, password: string, remember = true) => {
     const { error } = await supabase.auth.signInWithPassword({
       email: usernameToEmail(username),
       password,
     });
     if (error) throw new Error("Wrong username or password.");
+    if (typeof window !== "undefined") {
+      window.localStorage.setItem(REMEMBER_KEY, remember ? "1" : "0");
+      window.localStorage.setItem(LAST_USER_KEY, remember ? username.trim() : "");
+      window.sessionStorage.setItem(LAUNCH_KEY, "1");
+    }
   }, []);
 
   const signOut = useCallback(async () => {
     await supabase.auth.signOut();
     setMyTeamId(null);
+    if (typeof window !== "undefined") {
+      window.localStorage.removeItem("bb-active-league");
+    }
   }, []);
 
   const value = useMemo(

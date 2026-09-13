@@ -9,7 +9,6 @@ import {
 import {
   LayoutDashboard,
   Users,
-  Layers,
   TrendingUp,
   ArrowLeftRight,
   Calculator,
@@ -18,7 +17,6 @@ import {
   ScrollText,
   Wallet,
   Shield,
-  Trophy,
   Medal,
   Star,
   Swords,
@@ -34,6 +32,7 @@ import {
   Settings2,
   UserSquare2,
   Repeat,
+  LogOut,
 } from "lucide-react";
 
 import { leagueQuery } from "@/lib/league-queries";
@@ -46,7 +45,10 @@ import { ActiveLeagueProvider, useActiveLeague } from "@/lib/active-league";
 import { LeagueSwitcher } from "@/components/league/league-switcher";
 
 export const Route = createFileRoute("/_league")({
-  loader: ({ context }) => context.queryClient.ensureQueryData(leagueQuery),
+  // Never block paint on league data: warm it in the background instead.
+  loader: ({ context }) => {
+    void context.queryClient.prefetchQuery(leagueQuery);
+  },
   component: LeagueLayout,
 });
 
@@ -73,7 +75,6 @@ const SECTIONS: NavSection[] = [
     label: "Draft",
     items: [
       { to: "/draft", label: "Draft Room", icon: Radio, hint: "Live snake draft in this app" },
-      { to: "/picks", label: "Draft Picks", icon: Layers, hint: "Who owns which pick" },
       { to: "/draft-order", label: "Draft Order", icon: ListOrdered, hint: "16-round snake board" },
       { to: "/mock-draft", label: "Solo Mock", icon: Swords, hint: "Draft against the AI" },
       { to: "/live-draft", label: "Live Mock", icon: Radio, hint: "Mock with the group" },
@@ -89,7 +90,6 @@ const SECTIONS: NavSection[] = [
   {
     label: "League",
     items: [
-      { to: "/espn", label: "ESPN League", icon: Trophy, hint: "Standings straight from ESPN" },
       { to: "/waivers", label: "Waivers", icon: Repeat, hint: "Claims and players on waivers" },
       { to: "/trophy-room", label: "Trophy Room", icon: Medal, hint: "Badges and weekly awards" },
       { to: "/history", label: "History", icon: BookOpen, hint: "Past champions" },
@@ -138,8 +138,22 @@ function NoLeagueGate() {
   return null;
 }
 
+/** Shows which league and team you're in, right at the top of the menu. */
+function MenuContext() {
+  const { activeLeague } = useActiveLeague();
+  if (!activeLeague) return null;
+  return (
+    <div className="mt-3 rounded-xl border border-border bg-surface-2 px-3 py-2.5">
+      <p className="truncate text-sm font-semibold">{activeLeague.name}</p>
+      <p className="text-[11px] uppercase tracking-wide text-muted-foreground">
+        {activeLeague.myTeamName ?? "No team yet"} · {activeLeague.role === "member" ? "Member" : "Commissioner"}
+      </p>
+    </div>
+  );
+}
+
 function LeagueLayout() {
-  const { ready, user, isSiteAdmin } = useAuth();
+  const { ready, user, isSiteAdmin, signOut } = useAuth();
   const navigate = useNavigate();
   const [sheetOpen, setSheetOpen] = useState(false);
   const pathname = useRouterState({ select: (s) => s.location.pathname });
@@ -198,6 +212,7 @@ function LeagueLayout() {
           <SheetHeader>
             <SheetTitle className="uppercase tracking-tight">League</SheetTitle>
           </SheetHeader>
+          <MenuContext />
           <div className="mt-4 space-y-5">
             {sections.map((section) => (
               <div key={section.label}>
@@ -209,10 +224,10 @@ function LeagueLayout() {
                     <Link
                       key={item.to}
                       to={item.to}
-                      className="flex items-start gap-2.5 rounded-lg px-2.5 py-2 transition-colors hover:bg-surface-2"
-                      activeProps={{ className: "bg-surface-2" }}
+                      className="flex min-h-12 items-center gap-3 rounded-xl px-2.5 py-2 transition-colors active:bg-surface-2"
+                      activeProps={{ className: "bg-surface-2 ring-1 ring-primary/30" }}
                     >
-                      <item.icon className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
+                      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-surface-2"><item.icon className="h-4 w-4 text-primary" /></span>
                       <span className="min-w-0">
                         <span className="block text-sm font-medium text-foreground">
                           {item.label}
@@ -228,6 +243,13 @@ function LeagueLayout() {
                 </div>
               </div>
             ))}
+            <button
+              type="button"
+              onClick={() => void signOut()}
+              className="flex min-h-11 w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm font-medium text-muted-foreground"
+            >
+              <LogOut className="h-4 w-4" /> Sign out
+            </button>
           </div>
         </SheetContent>
       </Sheet>

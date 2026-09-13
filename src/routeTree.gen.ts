@@ -22,7 +22,6 @@ import { Route as LeagueChatRouteImport } from './routes/_league/chat'
 import { Route as LeagueCommishRouteImport } from './routes/_league/commish'
 import { Route as LeagueDraftRouteImport } from './routes/_league/draft'
 import { Route as LeagueDraftOrderRouteImport } from './routes/_league/draft-order'
-import { Route as LeagueEspnRouteImport } from './routes/_league/espn'
 import { Route as LeagueHistoryRouteImport } from './routes/_league/history'
 import { Route as LeagueLeagueSettingsRouteImport } from './routes/_league/league-settings'
 import { Route as LeagueLeaguesRouteImport } from './routes/_league/leagues'
@@ -30,7 +29,6 @@ import { Route as LeagueLineupRouteImport } from './routes/_league/lineup'
 import { Route as LeagueLiveDraftRouteImport } from './routes/_league/live-draft'
 import { Route as LeagueMatchupsRouteImport } from './routes/_league/matchups'
 import { Route as LeagueMockDraftRouteImport } from './routes/_league/mock-draft'
-import { Route as LeaguePicksRouteImport } from './routes/_league/picks'
 import { Route as LeaguePlayersRouteImport } from './routes/_league/players'
 import { Route as LeaguePositionRanksRouteImport } from './routes/_league/position-ranks'
 import { Route as LeagueProfileRouteImport } from './routes/_league/profile'
@@ -115,11 +113,6 @@ const LeagueDraftOrderRoute = LeagueDraftOrderRouteImport.update({
   path: '/draft-order',
   getParentRoute: () => LeagueRouteRoute,
 } as any)
-const LeagueEspnRoute = LeagueEspnRouteImport.update({
-  id: '/espn',
-  path: '/espn',
-  getParentRoute: () => LeagueRouteRoute,
-} as any)
 const LeagueHistoryRoute = LeagueHistoryRouteImport.update({
   id: '/history',
   path: '/history',
@@ -153,11 +146,6 @@ const LeagueMatchupsRoute = LeagueMatchupsRouteImport.update({
 const LeagueMockDraftRoute = LeagueMockDraftRouteImport.update({
   id: '/mock-draft',
   path: '/mock-draft',
-  getParentRoute: () => LeagueRouteRoute,
-} as any)
-const LeaguePicksRoute = LeaguePicksRouteImport.update({
-  id: '/picks',
-  path: '/picks',
   getParentRoute: () => LeagueRouteRoute,
 } as any)
 const LeaguePlayersRoute = LeaguePlayersRouteImport.update({
@@ -270,7 +258,6 @@ export interface FileRoutesByFullPath {
   '/commish': typeof LeagueCommishRoute
   '/draft': typeof LeagueDraftRoute
   '/draft-order': typeof LeagueDraftOrderRoute
-  '/espn': typeof LeagueEspnRoute
   '/history': typeof LeagueHistoryRoute
   '/league-settings': typeof LeagueLeagueSettingsRoute
   '/leagues': typeof LeagueLeaguesRoute
@@ -278,7 +265,6 @@ export interface FileRoutesByFullPath {
   '/live-draft': typeof LeagueLiveDraftRoute
   '/matchups': typeof LeagueMatchupsRoute
   '/mock-draft': typeof LeagueMockDraftRoute
-  '/picks': typeof LeaguePicksRoute
   '/players': typeof LeaguePlayersRouteWithChildren
   '/position-ranks': typeof LeaguePositionRanksRoute
   '/profile': typeof LeagueProfileRoute
@@ -311,7 +297,6 @@ export interface FileRoutesByTo {
   '/commish': typeof LeagueCommishRoute
   '/draft': typeof LeagueDraftRoute
   '/draft-order': typeof LeagueDraftOrderRoute
-  '/espn': typeof LeagueEspnRoute
   '/history': typeof LeagueHistoryRoute
   '/league-settings': typeof LeagueLeagueSettingsRoute
   '/leagues': typeof LeagueLeaguesRoute
@@ -319,7 +304,6 @@ export interface FileRoutesByTo {
   '/live-draft': typeof LeagueLiveDraftRoute
   '/matchups': typeof LeagueMatchupsRoute
   '/mock-draft': typeof LeagueMockDraftRoute
-  '/picks': typeof LeaguePicksRoute
   '/players': typeof LeaguePlayersRouteWithChildren
   '/position-ranks': typeof LeaguePositionRanksRoute
   '/profile': typeof LeagueProfileRoute
@@ -355,7 +339,6 @@ export interface FileRoutesById {
   '/_league/commish': typeof LeagueCommishRoute
   '/_league/draft': typeof LeagueDraftRoute
   '/_league/draft-order': typeof LeagueDraftOrderRoute
-  '/_league/espn': typeof LeagueEspnRoute
   '/_league/history': typeof LeagueHistoryRoute
   '/_league/league-settings': typeof LeagueLeagueSettingsRoute
   '/_league/leagues': typeof LeagueLeaguesRoute
@@ -363,7 +346,6 @@ export interface FileRoutesById {
   '/_league/live-draft': typeof LeagueLiveDraftRoute
   '/_league/matchups': typeof LeagueMatchupsRoute
   '/_league/mock-draft': typeof LeagueMockDraftRoute
-  '/_league/picks': typeof LeaguePicksRoute
   '/_league/players': typeof LeaguePlayersRouteWithChildren
   '/_league/position-ranks': typeof LeaguePositionRanksRoute
   '/_league/profile': typeof LeagueProfileRoute
@@ -400,7 +382,6 @@ export interface FileRouteTypes {
     | '/commish'
     | '/draft'
     | '/draft-order'
-    | '/espn'
     | '/history'
     | '/league-settings'
     | '/leagues'
@@ -408,7 +389,6 @@ export interface FileRouteTypes {
     | '/live-draft'
     | '/matchups'
     | '/mock-draft'
-    | '/picks'
     | '/players'
     | '/position-ranks'
     | '/profile'
@@ -441,7 +421,6 @@ export interface FileRouteTypes {
     | '/commish'
     | '/draft'
     | '/draft-order'
-    | '/espn'
     | '/history'
     | '/league-settings'
     | '/leagues'
@@ -449,7 +428,6 @@ export interface FileRouteTypes {
     | '/live-draft'
     | '/matchups'
     | '/mock-draft'
-    | '/picks'
     | '/players'
     | '/position-ranks'
     | '/profile'
@@ -484,7 +462,6 @@ export interface FileRouteTypes {
     | '/_league/commish'
     | '/_league/draft'
     | '/_league/draft-order'
-    | '/_league/espn'
     | '/_league/history'
     | '/_league/league-settings'
     | '/_league/leagues'
@@ -492,7 +469,6 @@ export interface FileRouteTypes {
     | '/_league/live-draft'
     | '/_league/matchups'
     | '/_league/mock-draft'
-    | '/_league/picks'
     | '/_league/players'
     | '/_league/position-ranks'
     | '/_league/profile'
@@ -618,13 +594,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LeagueDraftOrderRouteImport
       parentRoute: typeof LeagueRouteRoute
     }
-    '/_league/espn': {
-      id: '/_league/espn'
-      path: '/espn'
-      fullPath: '/espn'
-      preLoaderRoute: typeof LeagueEspnRouteImport
-      parentRoute: typeof LeagueRouteRoute
-    }
     '/_league/history': {
       id: '/_league/history'
       path: '/history'
@@ -672,13 +641,6 @@ declare module '@tanstack/react-router' {
       path: '/mock-draft'
       fullPath: '/mock-draft'
       preLoaderRoute: typeof LeagueMockDraftRouteImport
-      parentRoute: typeof LeagueRouteRoute
-    }
-    '/_league/picks': {
-      id: '/_league/picks'
-      path: '/picks'
-      fullPath: '/picks'
-      preLoaderRoute: typeof LeaguePicksRouteImport
       parentRoute: typeof LeagueRouteRoute
     }
     '/_league/players': {
@@ -848,7 +810,6 @@ interface LeagueRouteRouteChildren {
   LeagueCommishRoute: typeof LeagueCommishRoute
   LeagueDraftRoute: typeof LeagueDraftRoute
   LeagueDraftOrderRoute: typeof LeagueDraftOrderRoute
-  LeagueEspnRoute: typeof LeagueEspnRoute
   LeagueHistoryRoute: typeof LeagueHistoryRoute
   LeagueLeagueSettingsRoute: typeof LeagueLeagueSettingsRoute
   LeagueLeaguesRoute: typeof LeagueLeaguesRoute
@@ -856,7 +817,6 @@ interface LeagueRouteRouteChildren {
   LeagueLiveDraftRoute: typeof LeagueLiveDraftRoute
   LeagueMatchupsRoute: typeof LeagueMatchupsRoute
   LeagueMockDraftRoute: typeof LeagueMockDraftRoute
-  LeaguePicksRoute: typeof LeaguePicksRoute
   LeaguePlayersRoute: typeof LeaguePlayersRouteWithChildren
   LeaguePositionRanksRoute: typeof LeaguePositionRanksRoute
   LeagueProfileRoute: typeof LeagueProfileRoute
@@ -883,7 +843,6 @@ const LeagueRouteRouteChildren: LeagueRouteRouteChildren = {
   LeagueCommishRoute: LeagueCommishRoute,
   LeagueDraftRoute: LeagueDraftRoute,
   LeagueDraftOrderRoute: LeagueDraftOrderRoute,
-  LeagueEspnRoute: LeagueEspnRoute,
   LeagueHistoryRoute: LeagueHistoryRoute,
   LeagueLeagueSettingsRoute: LeagueLeagueSettingsRoute,
   LeagueLeaguesRoute: LeagueLeaguesRoute,
@@ -891,7 +850,6 @@ const LeagueRouteRouteChildren: LeagueRouteRouteChildren = {
   LeagueLiveDraftRoute: LeagueLiveDraftRoute,
   LeagueMatchupsRoute: LeagueMatchupsRoute,
   LeagueMockDraftRoute: LeagueMockDraftRoute,
-  LeaguePicksRoute: LeaguePicksRoute,
   LeaguePlayersRoute: LeaguePlayersRouteWithChildren,
   LeaguePositionRanksRoute: LeaguePositionRanksRoute,
   LeagueProfileRoute: LeagueProfileRoute,

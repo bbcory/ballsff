@@ -12,6 +12,9 @@ export interface LeagueSummary {
   status: string;
   season: number;
   role: string;
+  inviteCode?: string;
+  myTeamId?: string | null;
+  myTeamName?: string | null;
 }
 
 interface Ctx {
