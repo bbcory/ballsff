@@ -41,10 +41,16 @@ interface EspnEvent {
       displayClock?: string;
       clock?: number;
       period?: number;
-      type?: { state?: string };
+      type?: { state?: string; shortDetail?: string };
     };
     competitors?: Array<{ homeAway?: string; score?: string; team?: { abbreviation?: string } }>;
-    situation?: { possession?: string };
+    situation?: {
+      possession?: string;
+      isRedZone?: boolean;
+      downDistanceText?: string;
+      shortDownDistanceText?: string;
+      possessionText?: string;
+    };
   }>;
 }
 
@@ -54,6 +60,7 @@ function secondsLeft(state: string, period: number, clock: number) {
   const quartersLeft = Math.max(0, 4 - Math.min(period || 1, 4));
   return Math.max(0, Math.round(quartersLeft * 900 + (clock || 0)));
 }
+
 
 /** Refresh the cached game state for a week. Throttled to ~20 seconds. */
 export async function syncGames(season: number, week: number, maxAgeMs = 20_000) {
