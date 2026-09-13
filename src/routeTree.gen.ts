@@ -49,6 +49,7 @@ import { Route as LeagueRostersIndexRouteImport } from './routes/_league/rosters
 import { Route as LeagueRostersTeamIdRouteImport } from './routes/_league/rosters/$teamId'
 import { Route as LeagueMatchupsWeekHomeRouteImport } from './routes/_league/matchups_.$week.$home'
 import { Route as LeagueScoresWeekHomeRouteImport } from './routes/_league/scores.$week.$home'
+import { Route as ApiPublicHooksProcessWaiversRouteImport } from './routes/api/public/hooks/process-waivers'
 
 const LeagueRouteRoute = LeagueRouteRouteImport.update({
   id: '/_league',
@@ -249,6 +250,12 @@ const LeagueScoresWeekHomeRoute = LeagueScoresWeekHomeRouteImport.update({
   path: '/$week/$home',
   getParentRoute: () => LeagueScoresRoute,
 } as any)
+const ApiPublicHooksProcessWaiversRoute =
+  ApiPublicHooksProcessWaiversRouteImport.update({
+    id: '/api/public/hooks/process-waivers',
+    path: '/api/public/hooks/process-waivers',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof LeagueIndexRoute
@@ -290,6 +297,7 @@ export interface FileRoutesByFullPath {
   '/rosters/': typeof LeagueRostersIndexRoute
   '/matchups/$week/$home': typeof LeagueMatchupsWeekHomeRoute
   '/scores/$week/$home': typeof LeagueScoresWeekHomeRoute
+  '/api/public/hooks/process-waivers': typeof ApiPublicHooksProcessWaiversRoute
 }
 export interface FileRoutesByTo {
   '/login': typeof LoginRoute
@@ -331,6 +339,7 @@ export interface FileRoutesByTo {
   '/rosters': typeof LeagueRostersIndexRoute
   '/matchups/$week/$home': typeof LeagueMatchupsWeekHomeRoute
   '/scores/$week/$home': typeof LeagueScoresWeekHomeRoute
+  '/api/public/hooks/process-waivers': typeof ApiPublicHooksProcessWaiversRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -374,6 +383,7 @@ export interface FileRoutesById {
   '/_league/rosters/': typeof LeagueRostersIndexRoute
   '/_league/matchups_/$week/$home': typeof LeagueMatchupsWeekHomeRoute
   '/_league/scores/$week/$home': typeof LeagueScoresWeekHomeRoute
+  '/api/public/hooks/process-waivers': typeof ApiPublicHooksProcessWaiversRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -417,6 +427,7 @@ export interface FileRouteTypes {
     | '/rosters/'
     | '/matchups/$week/$home'
     | '/scores/$week/$home'
+    | '/api/public/hooks/process-waivers'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/login'
@@ -458,6 +469,7 @@ export interface FileRouteTypes {
     | '/rosters'
     | '/matchups/$week/$home'
     | '/scores/$week/$home'
+    | '/api/public/hooks/process-waivers'
   id:
     | '__root__'
     | '/_league'
@@ -500,6 +512,7 @@ export interface FileRouteTypes {
     | '/_league/rosters/'
     | '/_league/matchups_/$week/$home'
     | '/_league/scores/$week/$home'
+    | '/api/public/hooks/process-waivers'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -509,6 +522,7 @@ export interface RootRouteChildren {
   SupportRoute: typeof SupportRoute
   TermsRoute: typeof TermsRoute
   UnlockRoute: typeof UnlockRoute
+  ApiPublicHooksProcessWaiversRoute: typeof ApiPublicHooksProcessWaiversRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -793,6 +807,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LeagueScoresWeekHomeRouteImport
       parentRoute: typeof LeagueScoresRoute
     }
+    '/api/public/hooks/process-waivers': {
+      id: '/api/public/hooks/process-waivers'
+      path: '/api/public/hooks/process-waivers'
+      fullPath: '/api/public/hooks/process-waivers'
+      preLoaderRoute: typeof ApiPublicHooksProcessWaiversRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -901,6 +922,7 @@ const rootRouteChildren: RootRouteChildren = {
   SupportRoute: SupportRoute,
   TermsRoute: TermsRoute,
   UnlockRoute: UnlockRoute,
+  ApiPublicHooksProcessWaiversRoute: ApiPublicHooksProcessWaiversRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
