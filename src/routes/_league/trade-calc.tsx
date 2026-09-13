@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
 import { RotateCcw, X } from "lucide-react";
@@ -121,18 +121,7 @@ function TradeCalcPage() {
         eyebrow="Tools"
         title="Trade Calculator"
         description="Pick two teams, tap the players going each way, and see how the deal grades in your league."
-        action={
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={() => {
-              setSideA([]);
-              setSideB([]);
-            }}
-          >
-            <RotateCcw className="mr-1.5 h-3.5 w-3.5" /> Reset
-          </Button>
-        }
+        action={<div className="flex gap-2"><Button size="sm" variant="outline" asChild><Link to="/trades">Trade Center</Link></Button><Button size="sm" variant="outline" onClick={() => { setSideA([]); setSideB([]); }}><RotateCcw className="mr-1.5 h-3.5 w-3.5" /> Reset</Button></div>}
       />
 
       {!leagueId ? (

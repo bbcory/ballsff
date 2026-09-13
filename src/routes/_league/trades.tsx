@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useMemo, useState } from "react";
@@ -176,13 +176,7 @@ function TradesPage() {
         eyebrow="Trade center"
         title="Trades"
         description="Offer players to another team. Once both sides agree, rosters move automatically."
-        action={
-          myTeamId ? (
-            <Button size="sm" onClick={() => setOpen((v) => !v)}>
-              <Plus className="mr-1.5 h-3.5 w-3.5" /> {open ? "Close" : "Offer trade"}
-            </Button>
-          ) : null
-        }
+        action={<div className="flex gap-2"><Button size="sm" variant="outline" asChild><Link to="/trade-calc">Calculator</Link></Button>{myTeamId ? <Button size="sm" onClick={() => setOpen((v) => !v)}><Plus className="mr-1.5 h-3.5 w-3.5" /> {open ? "Close" : "Offer"}</Button> : null}</div>}
       />
 
       {open && myTeamId && (

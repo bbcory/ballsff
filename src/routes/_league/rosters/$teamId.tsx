@@ -4,8 +4,9 @@ import { ArrowLeft } from "lucide-react";
 
 import { useActiveLeague } from "@/lib/active-league";
 import { leagueBundleQuery, leagueRostersQuery } from "@/lib/engine-queries";
+import { useOpenPlayer } from "@/lib/player-sheet";
 import { PageHeader } from "@/components/league/page-header";
-import { NflTeamLogo } from "@/components/league/player-avatar";
+import { NflTeamLogo, PlayerAvatar } from "@/components/league/player-avatar";
 import { Button } from "@/components/ui/button";
 
 export const Route = createFileRoute("/_league/rosters/$teamId")({
@@ -27,6 +28,7 @@ function TeamPage() {
   const { activeLeagueId } = useActiveLeague();
   const bundle = useQuery(leagueBundleQuery(activeLeagueId));
   const rosters = useQuery(leagueRostersQuery(activeLeagueId));
+  const openPlayer = useOpenPlayer();
 
   const team = (bundle.data?.teams ?? []).find((t) => t.id === teamId) ?? null;
   const roster = (rosters.data?.rows ?? [])
@@ -65,10 +67,12 @@ function TeamPage() {
         ) : (
           <ul className="divide-y divide-border">
             {roster.map((player) => (
-              <li key={player.playerId} className="flex items-center gap-3 px-5 py-3">
+              <li key={player.playerId}>
+                <button type="button" onClick={() => openPlayer(player.playerId)} className="grid min-h-16 w-full grid-cols-[auto_auto_minmax(0,1fr)_auto] items-center gap-3 px-4 py-3 text-left">
                 <span className="num w-12 shrink-0 rounded-md border border-border bg-surface-2 py-1 text-center text-[11px] font-semibold uppercase text-primary">
                   {player.position || "—"}
                 </span>
+                 <PlayerAvatar playerId={player.playerId} headshot={player.headshot} name={player.name} position={player.position} proTeam={player.nflTeam} size={38} />
                 <div className="min-w-0 flex-1">
                   <p className="truncate font-medium">{player.name}</p>
                   <p className="flex items-center gap-1.5 truncate text-xs text-muted-foreground">
@@ -81,6 +85,7 @@ function TeamPage() {
                     {player.injury.replace(/_/g, " ")}
                   </span>
                 )}
+                </button>
               </li>
             ))}
           </ul>
