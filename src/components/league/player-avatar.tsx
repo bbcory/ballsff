@@ -4,24 +4,25 @@ const TEAM_LOGO = "https://a.espncdn.com/i/teamlogos/nfl/500/scoreboard";
 /** Official ESPN headshot (or team logo for a D/ST), falling back to initials. */
 export function PlayerAvatar({
   playerId,
+  headshot,
   name,
   position,
   proTeam,
   size = 36,
 }: {
-  playerId?: number | null | undefined;
+  playerId?: number | string | null | undefined;
+  headshot?: string | null | undefined;
   name: string;
   position?: string | undefined;
   proTeam?: string | undefined;
   size?: number | undefined;
 }) {
   const isDst = (position ?? "").toUpperCase().includes("D");
-  const src =
-    isDst && proTeam
+  const src = headshot || (isDst && proTeam
       ? `${TEAM_LOGO}/${proTeam.toLowerCase()}.png`
-      : playerId
+      : typeof playerId === "number"
         ? `${HEADSHOT}/${playerId}.png`
-        : null;
+        : null);
 
   const initials = name
     .split(" ")

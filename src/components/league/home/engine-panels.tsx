@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { Swords, Trophy } from "lucide-react";
+import { Activity, AlertTriangle, ArrowRight, Radio, Trophy } from "lucide-react";
 
 import { SectionCard } from "@/components/league/section-card";
 import { useActiveLeague } from "@/lib/active-league";
@@ -83,18 +83,12 @@ export function EngineHero() {
   const diff = mine.actual - them.actual;
 
   return (
-    <Shell>
+    <Link to="/scores/$week/$home" params={{ week: String(game.week), home: game.home.id }} className="panel mb-4 block p-4 transition-colors active:bg-surface-2" aria-label={`Open ${mine.name} versus ${them.name} matchup`}>
       <div className="flex items-center justify-between gap-3">
         <span className="text-[11px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">
           Week {week}
         </span>
-        <Link
-          to="/scores/$week/$home"
-          params={{ week: String(game.week), home: game.home.id }}
-          className="text-[11px] font-semibold uppercase tracking-widest text-primary"
-        >
-          Full box score
-        </Link>
+        <span className="flex items-center gap-1 text-[11px] font-semibold uppercase text-primary">Matchup <ArrowRight className="h-3.5 w-3.5" /></span>
       </div>
 
       <div className="mt-3 grid grid-cols-[1fr_auto_1fr] items-center gap-3">
@@ -110,7 +104,7 @@ export function EngineHero() {
             ? `You're up ${fmt(Math.abs(diff))}.`
             : `You're down ${fmt(Math.abs(diff))}.`}
       </p>
-    </Shell>
+    </Link>
   );
 }
 
@@ -144,54 +138,43 @@ function Shell({ children }: { children: React.ReactNode }) {
 }
 
 /** Every game this week in your league. */
-export function EngineScoreboard() {
+export function EngineLeaguePulse() {
   const { bundle, week, board } = useHomeData();
   const myTeamId = bundle.data?.myTeamId ?? null;
   const games = board.data?.games ?? [];
   if (!bundle.data?.league) return null;
+  const mine = games.find((g) => g.home.id === myTeamId || g.away.id === myTeamId);
+  const others = games.filter((g) => g !== mine);
+  const closest = [...others].sort((a, b) => Math.abs(a.home.actual - a.away.actual) - Math.abs(b.home.actual - b.away.actual))[0];
+  const leaders = games.flatMap((g) => [g.home, g.away]).sort((a, b) => b.actual - a.actual);
+  const leader = leaders[0];
 
   return (
     <SectionCard
-      title="Scoreboard"
+      title="League pulse"
       eyebrow={week ? `Week ${week}` : ""}
-      icon={Swords}
+      icon={Radio}
       action={
         <Link to="/scores" className="text-[11px] font-semibold uppercase tracking-widest text-primary">
-          All weeks
+          All scores
         </Link>
       }
     >
       {games.length === 0 ? (
         <p className="text-sm text-muted-foreground">No games scheduled for this week yet.</p>
       ) : (
-        <div className="space-y-2">
-          {games.map((g) => (
-            <Link
-              key={g.id}
-              to="/scores/$week/$home"
-              params={{ week: String(g.week), home: g.home.id }}
-              className="block rounded-xl border border-border bg-surface-2/60 px-3 py-2.5"
-            >
-              {[g.away, g.home].map((side, i) => (
-                <div key={side.id} className={`flex items-center justify-between gap-2 ${i === 0 ? "mb-1.5" : ""}`}>
-                  <span className="flex min-w-0 items-center gap-2">
-                    <span className="truncate text-sm font-medium">{side.name}</span>
-                    {side.id === myTeamId && (
-                      <span className="rounded bg-primary/15 px-1.5 text-[10px] font-bold uppercase text-primary">You</span>
-                    )}
-                  </span>
-                  <span className="flex shrink-0 items-baseline gap-2">
-                    <span className="text-[11px] text-muted-foreground">{fmt(side.projected)} proj</span>
-                    <span className="font-display text-lg tabular-nums">{fmt(side.actual)}</span>
-                  </span>
-                </div>
-              ))}
-            </Link>
-          ))}
+        <div className="grid gap-2 sm:grid-cols-2">
+          {closest && <PulseLink icon={Activity} label="Closest game" value={`${closest.away.name} ${fmt(closest.away.actual)} · ${closest.home.name} ${fmt(closest.home.actual)}`} week={closest.week} home={closest.home.id} />}
+          {leader && <div className="rounded-lg border border-border bg-surface-2/60 px-3 py-3"><p className="text-[10px] font-bold uppercase text-muted-foreground">Weekly high score</p><p className="mt-1 truncate text-sm font-semibold">{leader.name}</p><p className="num text-lg font-bold text-primary">{fmt(leader.actual)}</p></div>}
+          {mine && ((mine.home.id === myTeamId ? mine.home : mine.away).yetToPlay > 0) && <div className="rounded-lg border border-warning/40 bg-warning/10 px-3 py-3"><p className="flex items-center gap-1.5 text-[10px] font-bold uppercase text-warning"><AlertTriangle className="h-3.5 w-3.5" /> Your lineup</p><p className="mt-1 text-sm">{(mine.home.id === myTeamId ? mine.home : mine.away).yetToPlay} starter(s) still to play.</p></div>}
         </div>
       )}
     </SectionCard>
   );
+}
+
+function PulseLink({ icon: Icon, label, value, week, home }: { icon: typeof Activity; label: string; value: string; week: number; home: string }) {
+  return <Link to="/scores/$week/$home" params={{ week: String(week), home }} className="rounded-lg border border-border bg-surface-2/60 px-3 py-3"><p className="flex items-center gap-1.5 text-[10px] font-bold uppercase text-muted-foreground"><Icon className="h-3.5 w-3.5 text-primary" />{label}</p><p className="mt-1 truncate text-sm font-semibold">{value}</p></Link>;
 }
 
 /** Standings built from our own weekly results. */
@@ -252,8 +235,8 @@ export function EngineMyTeam() {
       defaultOpen={false}
       weight="quiet"
       action={
-        <Link to="/lineup" className="text-[11px] font-semibold uppercase tracking-widest text-primary">
-          Set lineup
+        <Link to="/roster" className="text-[11px] font-semibold uppercase tracking-widest text-primary">
+          My team
         </Link>
       }
     >

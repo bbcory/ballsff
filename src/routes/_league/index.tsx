@@ -13,7 +13,7 @@ import { SectionCard } from "@/components/league/section-card";
 import {
   EngineHero,
   EngineMyTeam,
-  EngineScoreboard,
+  EngineLeaguePulse,
   EngineStandings,
 } from "@/components/league/home/engine-panels";
 
@@ -46,7 +46,7 @@ function Dashboard() {
     <>
       <EngineHero />
 
-      <EngineScoreboard />
+      <EngineLeaguePulse />
 
       <EngineStandings />
 
