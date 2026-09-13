@@ -1,0 +1,112 @@
+/**
+ * One-time port of an ESPN season into our own league tables.
+ * After this runs the league is fully self-contained: schedule_matchups and
+ * team_week_scores hold the real matchups, scores and records.
+ */
+import { fetchEspnLeague } from "./espn.server";
+
+async function admin() {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  return supabaseAdmin;
+}
+
+/** Match our engine teams to ESPN teams through the legacy teams table (by name). */
+export async function mapEspnTeams(leagueId: string) {
+  const db = await admin();
+  const [{ data: engineTeams }, { data: legacy }] = await Promise.all([
+    db.from("teams_v2").select("id, name").eq("league_id", leagueId),
+    db.from("teams").select("name, espn_team_id"),
+  ]);
+  const norm = (s: string) => s.trim().toLowerCase().replace(/\s+/g, " ");
+  const byName = new Map<string, number>();
+  for (const t of legacy ?? []) {
+    if (typeof t.espn_team_id === "number") byName.set(norm(t.name), t.espn_team_id);
+  }
+  const map = new Map<number, string>();
+  const unmatched: string[] = [];
+  for (const t of engineTeams ?? []) {
+    const espnId = byName.get(norm(t.name));
+    if (espnId === undefined) unmatched.push(t.name);
+    else map.set(espnId, t.id);
+  }
+  return { map, unmatched };
+}
+
+export async function importEspnSeason(leagueId: string) {
+  const db = await admin();
+  const league = await fetchEspnLeague();
+  if (league.error) throw new Error(league.error);
+
+  const { map, unmatched } = await mapEspnTeams(leagueId);
+  if (map.size === 0) throw new Error("No teams could be matched to ESPN by name.");
+
+  const games: { league_id: string; week: number; home_team_id: string; away_team_id: string; is_playoff: boolean }[] = [];
+  const scores: {
+    league_id: string;
+    team_id: string;
+    week: number;
+    projected: number;
+    actual: number;
+    is_final: boolean;
+    updated_at: string;
+  }[] = [];
+  const now = new Date().toISOString();
+  const regularWeeks = 14;
+
+  for (const m of league.matchups) {
+    const home = map.get(m.homeTeamId);
+    const away = m.awayTeamId === null ? undefined : map.get(m.awayTeamId);
+    if (!home || !away) continue;
+    games.push({
+      league_id: leagueId,
+      week: m.week,
+      home_team_id: home,
+      away_team_id: away,
+      is_playoff: m.week > regularWeeks,
+    });
+    const played = m.week < league.currentWeek && (m.homeScore > 0 || m.awayScore > 0);
+    if (played) {
+      scores.push(
+        { league_id: leagueId, team_id: home, week: m.week, projected: 0, actual: m.homeScore, is_final: true, updated_at: now },
+        { league_id: leagueId, team_id: away, week: m.week, projected: 0, actual: m.awayScore, is_final: true, updated_at: now },
+      );
+    }
+  }
+
+  if (games.length === 0) throw new Error("ESPN returned no matchups for this season.");
+
+  // Replace any generated schedule with the real one.
+  await db.from("schedule_matchups").delete().eq("league_id", leagueId);
+  for (let i = 0; i < games.length; i += 400) {
+    const { error } = await db.from("schedule_matchups").insert(games.slice(i, i + 400));
+    if (error) throw new Error(error.message);
+  }
+  for (let i = 0; i < scores.length; i += 400) {
+    const { error } = await db
+      .from("team_week_scores")
+      .upsert(scores.slice(i, i + 400), { onConflict: "league_id,team_id,week" });
+    if (error) throw new Error(error.message);
+  }
+
+  return {
+    games: games.length,
+    weeksScored: [...new Set(scores.map((s) => s.week))].sort((a, b) => a - b),
+    teamsMatched: map.size,
+    unmatched,
+    currentWeek: league.currentWeek,
+  };
+}
+
+/** Records straight from ESPN, for eyeballing against our imported standings. */
+export async function espnRecordCheck(leagueId: string) {
+  const league = await fetchEspnLeague();
+  if (league.error) throw new Error(league.error);
+  const { map } = await mapEspnTeams(leagueId);
+  return league.teams.map((t) => ({
+    espnTeamId: t.id,
+    teamId: map.get(t.id) ?? null,
+    name: t.name,
+    record: `${t.wins}-${t.losses}${t.ties ? `-${t.ties}` : ""}`,
+    pointsFor: t.pointsFor,
+  }));
+}

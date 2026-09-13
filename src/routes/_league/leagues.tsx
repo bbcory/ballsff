@@ -2,10 +2,12 @@ import { useState } from "react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { Plus, LogIn, Users, Shield } from "lucide-react";
+import { Plus, LogIn, Users, Shield, Settings2 } from "lucide-react";
 
 import { myLeaguesQuery } from "@/lib/engine-queries";
 import { createLeague, joinLeague } from "@/lib/engine.functions";
+import { DEFAULT_SETTINGS, scoringLabel, starterCount, type LeagueSettings } from "@/lib/league-settings";
+import { LeagueSettingsForm } from "@/components/league/settings-form";
 import { PageHeader } from "@/components/league/page-header";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -32,7 +34,9 @@ function LeaguesPage() {
   const join = useServerFn(joinLeague);
 
   const [name, setName] = useState("");
-  const [teamCount, setTeamCount] = useState(10);
+  const [teamName, setTeamName] = useState("");
+  const [settings, setSettings] = useState<LeagueSettings>(DEFAULT_SETTINGS);
+  const [showSettings, setShowSettings] = useState(false);
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState<"create" | "join" | null>(null);
   const [error, setError] = useState("");
@@ -48,7 +52,7 @@ function LeaguesPage() {
     setBusy("create");
     setError("");
     try {
-      const res = await create({ data: { name, teamCount } });
+      const res = await create({ data: { name, settings, teamName } });
       await finish(res.leagueId);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not create the league.");
@@ -93,40 +97,47 @@ function LeaguesPage() {
 
       {error && <p className="text-sm text-red-400">{error}</p>}
 
-      <form onSubmit={submitCreate} className="panel space-y-3 p-4">
-        <div className="flex items-center gap-2">
-          <Plus className="h-4 w-4 text-primary" />
-          <h2 className="text-sm font-bold uppercase tracking-wide">Create a league</h2>
-        </div>
-        <Input
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          placeholder="League name"
-          className="h-11 bg-surface-2"
-          maxLength={60}
-        />
-        <label className="block text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-          Teams
-          <select
-            value={teamCount}
-            onChange={(e) => setTeamCount(Number(e.target.value))}
-            className="mt-1 h-11 w-full rounded-md border border-border bg-surface-2 px-3 text-sm text-foreground"
+      <form onSubmit={submitCreate} className="space-y-4">
+        <div className="panel space-y-3 p-4">
+          <div className="flex items-center gap-2">
+            <Plus className="h-4 w-4 text-primary" />
+            <h2 className="text-sm font-bold uppercase tracking-wide">Create a league</h2>
+          </div>
+          <Input
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            placeholder="League name"
+            className="h-11 bg-surface-2"
+            maxLength={60}
+          />
+          <Input
+            value={teamName}
+            onChange={(e) => setTeamName(e.target.value)}
+            placeholder="Your team name (optional)"
+            className="h-11 bg-surface-2"
+            maxLength={40}
+          />
+          <p className="text-[11px] text-muted-foreground">
+            {settings.teamCount} teams · {scoringLabel(settings.scoring)} · {settings.draft.type === "snake" ? "Snake" : "Linear"} draft ·{" "}
+            {starterCount(settings.slots)} starters. You become the commissioner.
+          </p>
+          <Button
+            type="button"
+            variant="outline"
+            className="h-10 w-full"
+            onClick={() => setShowSettings((v) => !v)}
           >
-            {[8, 10, 12, 14].map((n) => (
-              <option key={n} value={n}>
-                {n} teams
-              </option>
-            ))}
-          </select>
-        </label>
-        <p className="text-[11px] text-muted-foreground">
-          Snake draft · Full PPR · QB/RB/RB/WR/WR/TE/FLEX/DST/K + 6 bench + 1 IR · Rolling waivers.
-          You become the commissioner.
-        </p>
-        <Button type="submit" className="h-11 w-full" disabled={busy !== null || name.trim().length < 2}>
-          {busy === "create" ? "Creating…" : "Create league"}
-        </Button>
+            <Settings2 className="mr-1.5 h-4 w-4" />
+            {showSettings ? "Hide league settings" : "Customize league settings"}
+          </Button>
+          <Button type="submit" className="h-11 w-full" disabled={busy !== null || name.trim().length < 2}>
+            {busy === "create" ? "Creating…" : "Create league"}
+          </Button>
+        </div>
+
+        {showSettings && <LeagueSettingsForm value={settings} onChange={setSettings} />}
       </form>
+
 
       <form onSubmit={submitJoin} className="panel space-y-3 p-4">
         <div className="flex items-center gap-2">

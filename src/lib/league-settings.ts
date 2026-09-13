@@ -1,0 +1,251 @@
+/**
+ * Every knob a league owner can set. Stored in league_settings as JSON, shared
+ * by the create wizard, the commissioner settings screen and the scoring engine.
+ */
+
+export interface SlotDef {
+  slot: string;
+  count: number;
+}
+
+export const SLOT_LABELS: Record<string, string> = {
+  QB: "Quarterback",
+  RB: "Running back",
+  WR: "Wide receiver",
+  TE: "Tight end",
+  FLEX: "Flex (RB/WR/TE)",
+  SUPERFLEX: "Superflex (QB/RB/WR/TE)",
+  WRRB: "W/R (RB/WR)",
+  DEF: "Defense / Special teams",
+  K: "Kicker",
+  BN: "Bench",
+  IR: "Injured reserve",
+};
+
+export const SLOT_ORDER = ["QB", "RB", "WR", "TE", "FLEX", "SUPERFLEX", "WRRB", "DEF", "K", "BN", "IR"];
+
+export const DEFAULT_SLOTS: SlotDef[] = [
+  { slot: "QB", count: 1 },
+  { slot: "RB", count: 2 },
+  { slot: "WR", count: 2 },
+  { slot: "TE", count: 1 },
+  { slot: "FLEX", count: 1 },
+  { slot: "DEF", count: 1 },
+  { slot: "K", count: 1 },
+  { slot: "BN", count: 6 },
+  { slot: "IR", count: 1 },
+];
+
+export interface ScoringRules {
+  preset: "standard" | "half_ppr" | "ppr" | "custom";
+  pass_yd: number;
+  pass_td: number;
+  pass_int: number;
+  pass_2pt: number;
+  rush_yd: number;
+  rush_td: number;
+  rec: number;
+  rec_te_bonus: number;
+  rec_yd: number;
+  rec_td: number;
+  fum_lost: number;
+  rush_rec_2pt: number;
+  fg_0_39: number;
+  fg_40_49: number;
+  fg_50_plus: number;
+  fg_miss: number;
+  xp: number;
+  def_sack: number;
+  def_int: number;
+  def_fum_rec: number;
+  def_td: number;
+  def_safety: number;
+  def_pa_0: number;
+  def_pa_1_6: number;
+  def_pa_7_13: number;
+  def_pa_14_20: number;
+  def_pa_21_27: number;
+  def_pa_28_34: number;
+  def_pa_35_plus: number;
+}
+
+const BASE_SCORING: Omit<ScoringRules, "preset" | "rec"> = {
+  pass_yd: 0.04,
+  pass_td: 4,
+  pass_int: -2,
+  pass_2pt: 2,
+  rush_yd: 0.1,
+  rush_td: 6,
+  rec_te_bonus: 0,
+  rec_yd: 0.1,
+  rec_td: 6,
+  fum_lost: -2,
+  rush_rec_2pt: 2,
+  fg_0_39: 3,
+  fg_40_49: 4,
+  fg_50_plus: 5,
+  fg_miss: -1,
+  xp: 1,
+  def_sack: 1,
+  def_int: 2,
+  def_fum_rec: 2,
+  def_td: 6,
+  def_safety: 2,
+  def_pa_0: 5,
+  def_pa_1_6: 4,
+  def_pa_7_13: 3,
+  def_pa_14_20: 1,
+  def_pa_21_27: 0,
+  def_pa_28_34: -1,
+  def_pa_35_plus: -4,
+};
+
+export function presetScoring(preset: "standard" | "half_ppr" | "ppr"): ScoringRules {
+  const rec = preset === "ppr" ? 1 : preset === "half_ppr" ? 0.5 : 0;
+  return { preset, rec, ...BASE_SCORING };
+}
+
+export const DEFAULT_SCORING = presetScoring("ppr");
+
+export interface DraftRules {
+  type: "snake" | "linear";
+  rounds: number;
+  seconds_per_pick: number;
+  order: "manual" | "random";
+  scheduled_at: string | null;
+}
+
+export const DEFAULT_DRAFT: DraftRules = {
+  type: "snake",
+  rounds: 15,
+  seconds_per_pick: 90,
+  order: "random",
+  scheduled_at: null,
+};
+
+export interface WaiverRules {
+  type: "rolling" | "faab" | "none";
+  faab_budget: number;
+  waiver_days: number;
+  lock_weekday: string;
+  lock_time: string;
+  max_acquisitions_per_week: number | null;
+}
+
+export const DEFAULT_WAIVERS: WaiverRules = {
+  type: "rolling",
+  faab_budget: 100,
+  waiver_days: 2,
+  lock_weekday: "wed",
+  lock_time: "03:00",
+  max_acquisitions_per_week: null,
+};
+
+export interface TradeRules {
+  review: "none" | "commissioner" | "league_vote";
+  review_hours: number;
+  votes_to_veto: number;
+  deadline_week: number;
+}
+
+export const DEFAULT_TRADES: TradeRules = {
+  review: "commissioner",
+  review_hours: 24,
+  votes_to_veto: 4,
+  deadline_week: 11,
+};
+
+export interface ScheduleRules {
+  regular_season_weeks: number;
+  playoff_teams: number;
+  playoff_weeks: number[];
+  tiebreaker: "points_for" | "head_to_head" | "points_against";
+}
+
+export const DEFAULT_SCHEDULE: ScheduleRules = {
+  regular_season_weeks: 14,
+  playoff_teams: 6,
+  playoff_weeks: [15, 16, 17],
+  tiebreaker: "points_for",
+};
+
+export interface LeagueSettings {
+  teamCount: number;
+  slots: SlotDef[];
+  scoring: ScoringRules;
+  draft: DraftRules;
+  waivers: WaiverRules;
+  trades: TradeRules;
+  schedule: ScheduleRules;
+  lockLineupsAt: "nfl_game_start" | "first_kickoff" | "weekly_time";
+  weekLockTime: string | null;
+}
+
+export const DEFAULT_SETTINGS: LeagueSettings = {
+  teamCount: 10,
+  slots: DEFAULT_SLOTS,
+  scoring: DEFAULT_SCORING,
+  draft: DEFAULT_DRAFT,
+  waivers: DEFAULT_WAIVERS,
+  trades: DEFAULT_TRADES,
+  schedule: DEFAULT_SCHEDULE,
+  lockLineupsAt: "nfl_game_start",
+  weekLockTime: null,
+};
+
+/** Fill any gaps in stored JSON so old leagues keep working. */
+export function normalizeSettings(row: {
+  team_count?: number | null;
+  roster_slots_json?: unknown;
+  scoring_json?: unknown;
+  draft_json?: unknown;
+  waiver_json?: unknown;
+  trade_json?: unknown;
+  schedule_json?: unknown;
+  lock_lineups_at?: string | null;
+  week_lock_time?: string | null;
+} | null): LeagueSettings {
+  const slots = Array.isArray(row?.roster_slots_json) ? (row!.roster_slots_json as SlotDef[]) : DEFAULT_SLOTS;
+  const scoring = { ...DEFAULT_SCORING, ...(typeof row?.scoring_json === "object" ? row!.scoring_json : {}) } as ScoringRules;
+  return {
+    teamCount: row?.team_count ?? 10,
+    slots: slots.length ? slots : DEFAULT_SLOTS,
+    scoring,
+    draft: { ...DEFAULT_DRAFT, ...(typeof row?.draft_json === "object" ? row!.draft_json : {}) },
+    waivers: { ...DEFAULT_WAIVERS, ...(typeof row?.waiver_json === "object" ? row!.waiver_json : {}) },
+    trades: { ...DEFAULT_TRADES, ...(typeof row?.trade_json === "object" ? row!.trade_json : {}) },
+    schedule: { ...DEFAULT_SCHEDULE, ...(typeof row?.schedule_json === "object" ? row!.schedule_json : {}) },
+    lockLineupsAt: (row?.lock_lineups_at as LeagueSettings["lockLineupsAt"]) ?? "nfl_game_start",
+    weekLockTime: row?.week_lock_time ?? null,
+  };
+}
+
+export function settingsToRow(s: LeagueSettings) {
+  return {
+    team_count: s.teamCount,
+    roster_slots_json: s.slots,
+    scoring_json: s.scoring,
+    draft_json: s.draft,
+    waiver_json: s.waivers,
+    trade_json: s.trades,
+    schedule_json: s.schedule,
+    lock_lineups_at: s.lockLineupsAt,
+    week_lock_time: s.weekLockTime,
+  };
+}
+
+/** Starting spots (everything except bench and IR). */
+export function starterCount(slots: SlotDef[]) {
+  return slots.filter((s) => s.slot !== "BN" && s.slot !== "IR").reduce((n, s) => n + s.count, 0);
+}
+
+export function rosterSize(slots: SlotDef[]) {
+  return slots.filter((s) => s.slot !== "IR").reduce((n, s) => n + s.count, 0);
+}
+
+export function scoringLabel(s: ScoringRules) {
+  if (s.preset === "ppr") return "Full PPR";
+  if (s.preset === "half_ppr") return "Half PPR";
+  if (s.preset === "standard") return "Standard";
+  return "Custom";
+}
