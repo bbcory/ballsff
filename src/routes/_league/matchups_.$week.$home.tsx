@@ -67,7 +67,8 @@ function BoxscorePage() {
           <ArrowLeft className="h-3.5 w-3.5" /> All matchups
         </Link>
         <span className="text-[11px] uppercase tracking-widest text-muted-foreground">
-          Week {w} · {box.winner === "UNDECIDED" ? "In progress" : "Final"}
+          Week {w} · {box.winner === "UNDECIDED" ? "In progress" : "Final"} ·{" "}
+          <span title="Matchup grade: 10 = smash spot, 1 = brutal matchup">grade 1–10</span>
         </span>
       </div>
 
@@ -82,8 +83,8 @@ function BoxscorePage() {
       </div>
 
       <div className="grid flex-1 grid-cols-2 gap-2 min-h-0">
-        <Lineup title={awayTeam?.name ?? "Away"} team={awayTeam} side={box.away} />
-        <Lineup title={homeTeam?.name ?? "Home"} team={homeTeam} side={box.home} />
+        <Lineup title={awayTeam?.name ?? "Away"} team={awayTeam} side={box.away} grades={grades} />
+        <Lineup title={homeTeam?.name ?? "Home"} team={homeTeam} side={box.home} grades={grades} />
       </div>
     </div>
   );
