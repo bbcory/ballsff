@@ -41,67 +41,18 @@ export const Route = createFileRoute("/_league/")({
 function Dashboard() {
   const data = useLeague();
   const isCommish = useCommish();
-  const recap = data.recaps[0];
 
   return (
     <>
-      <HeroMatchup />
+      <EngineHero />
 
-      <LeagueScoreboard />
+      <EngineScoreboard />
 
-      <StandingsPowerCard />
-
-      <SectionCard title="Weekly recap" icon={Newspaper} collapsible defaultOpen={false} weight="quiet">
-        <WeeklyRecapHero />
-        {recap && (recap.headline || recap.body) && (
-          <div className="mt-3">
-            {recap.headline && <h3 className="text-base font-bold tracking-tight">{recap.headline}</h3>}
-            {recap.body && (
-              <p className="mt-1 whitespace-pre-wrap text-sm leading-relaxed text-muted-foreground">{recap.body}</p>
-            )}
-          </div>
-        )}
-      </SectionCard>
-
-      <SectionCard title="Weekly awards" icon={Trophy} collapsible defaultOpen={false} weight="quiet">
-        <WeeklyAwardsCard />
-        {recap && recap.awards.length > 0 && (
-          <ul className="mt-3 space-y-2">
-            {recap.awards.map((award, index) => (
-              <li key={index} className="rounded-lg border border-border bg-surface-2 p-3">
-                <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
-                  {award.label}
-                </p>
-                <p className="mt-0.5 font-semibold">{award.winner || "—"}</p>
-                {award.detail && <p className="num text-sm text-muted-foreground">{award.detail}</p>}
-              </li>
-            ))}
-          </ul>
-        )}
-      </SectionCard>
-
-      <RosterGradePanel />
+      <EngineStandings />
 
       <PositionRankingsPanel />
 
-      <SectionCard title="Matchup of the week" icon={Flame} collapsible defaultOpen={false} weight="quiet">
-        {recap && (recap.matchup_home || recap.matchup_away) ? (
-          <>
-            <div className="rounded-lg border border-border bg-surface-2 p-4 text-center">
-              <p className="text-base font-bold">{recap.matchup_home || "TBD"}</p>
-              <p className="my-1 text-[11px] font-semibold uppercase tracking-[0.2em] text-primary">vs</p>
-              <p className="text-base font-bold">{recap.matchup_away || "TBD"}</p>
-            </div>
-            {recap.matchup_note && (
-              <p className="mt-3 whitespace-pre-wrap text-sm text-muted-foreground">{recap.matchup_note}</p>
-            )}
-          </>
-        ) : (
-          <p className="text-sm text-muted-foreground">The commissioner hasn't picked this week's matchup yet.</p>
-        )}
-      </SectionCard>
-
-      <MyTeamPanel />
+      <EngineMyTeam />
 
       {data.news.length > 0 && (
         <SectionCard title="League news" icon={Newspaper} collapsible defaultOpen={false} weight="quiet">
