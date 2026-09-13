@@ -17,6 +17,18 @@ function statusChip(status: string, period: number, clock: string, opponent: str
   return opponent;
 }
 
+function gradeLabel(grade: number) {
+  if (grade >= 7) return "Favorable";
+  if (grade <= 3) return "Tough";
+  return "Neutral";
+}
+
+function gradeClass(grade: number) {
+  if (grade >= 7) return "border-success/30 bg-success/10 text-success";
+  if (grade <= 3) return "border-destructive/30 bg-destructive/10 text-destructive";
+  return "border-border bg-surface-2 text-muted-foreground";
+}
+
 export function PlayerCardSheet({
   leagueId,
   playerId,
@@ -136,6 +148,34 @@ export function PlayerCardSheet({
               </div>
             </div>
 
+            <div className="mt-2 grid grid-cols-[auto_minmax(0,1fr)] items-center gap-3 rounded-xl border bg-card px-3 py-2.5">
+              <div className={`grid h-11 w-11 place-items-center rounded-lg border ${gradeClass(d.live.matchupGrade)}`}>
+                <span className="text-lg font-bold tabular-nums">{d.live.matchupGrade}</span>
+                <span className="-mt-1 text-[9px] font-bold uppercase">of 10</span>
+              </div>
+              <div className="min-w-0">
+                <p className="text-[10px] font-bold uppercase text-muted-foreground">Matchup grade</p>
+                <p className="truncate text-sm font-semibold">{gradeLabel(d.live.matchupGrade)} · {d.live.opponent}</p>
+              </div>
+            </div>
+
+            {d.schedule.length > 0 ? (
+              <div className="mt-3">
+                <div className="mb-1.5 flex items-center justify-between">
+                  <p className="text-[10px] font-bold uppercase text-muted-foreground">Remaining schedule</p>
+                  <span className="text-[10px] text-muted-foreground">Next {Math.min(4, d.schedule.length)}</span>
+                </div>
+                <div className="grid grid-cols-4 gap-1.5">
+                  {d.schedule.slice(0, 4).map((game) => (
+                    <div key={game.week} className="min-w-0 rounded-lg border bg-card px-1.5 py-2 text-center">
+                      <p className="text-[9px] font-bold uppercase text-muted-foreground">W{game.week}</p>
+                      <p className="truncate text-xs font-semibold">{game.opponent}</p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ) : null}
+
             <div className="mt-3 space-y-2">
               {d.owner?.isMine ? (
                 <Button variant="destructive" className="w-full" disabled={drop.isPending} onClick={() => drop.mutate()}>
@@ -186,7 +226,7 @@ export function PlayerCardSheet({
               <TabsList className="grid w-full grid-cols-3">
                 <TabsTrigger value="news">News</TabsTrigger>
                 <TabsTrigger value="log">Game log</TabsTrigger>
-                <TabsTrigger value="sched">Schedule</TabsTrigger>
+                <TabsTrigger value="sched">Full schedule</TabsTrigger>
               </TabsList>
 
               <TabsContent value="news" className="space-y-2 pt-3">
