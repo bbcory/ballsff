@@ -62,8 +62,6 @@ export function LeagueSettingsForm({
     { key: "pass_int", label: "Interception thrown" },
     { key: "rush_yd", label: "Rushing yards (per yard)", step: 0.01 },
     { key: "rush_td", label: "Rushing TD" },
-    { key: "rec", label: "Per reception", step: 0.5 },
-    { key: "rec_te_bonus", label: "TE reception bonus", step: 0.5 },
     { key: "rec_yd", label: "Receiving yards (per yard)", step: 0.01 },
     { key: "rec_td", label: "Receiving TD" },
     { key: "fum_lost", label: "Fumble lost" },
@@ -170,6 +168,28 @@ export function LeagueSettingsForm({
             </button>
           ))}
         </div>
+        <Row label="Points per reception">
+          <select
+            className={selectClass}
+            value={value.scoring.rec}
+            onChange={(e) => setScoring({ rec: num(e.target.value) })}
+          >
+            {REC_OPTIONS.map((n) => (
+              <option key={n} value={n}>{n}</option>
+            ))}
+          </select>
+        </Row>
+        <Row label="TE points per reception">
+          <select
+            className={selectClass}
+            value={value.scoring.rec + value.scoring.rec_te_bonus}
+            onChange={(e) => setScoring({ rec_te_bonus: num(e.target.value) - value.scoring.rec })}
+          >
+            {REC_OPTIONS.map((n) => (
+              <option key={n} value={n}>{n}</option>
+            ))}
+          </select>
+        </Row>
         {scoringFields.map((f) => (
           <Row key={f.key} label={f.label}>
             <Input
