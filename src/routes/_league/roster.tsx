@@ -6,6 +6,7 @@ import { toast } from "sonner";
 
 import { SectionCard } from "@/components/league/section-card";
 import { Button } from "@/components/ui/button";
+import { useOpenPlayer } from "@/lib/player-sheet";
 import { useActiveLeague } from "@/lib/active-league";
 import { leagueBundleQuery, teamWeekQuery, weekInfoQuery } from "@/lib/engine-queries";
 import { rosterAddDrop, saveTeamLineup } from "@/lib/engine.functions";
@@ -97,6 +98,7 @@ function RosterPage() {
   }
 
   const used = new Set(Object.values(draft).filter(Boolean) as string[]);
+  const openPlayer = useOpenPlayer();
   const data = teamWeek.data;
 
   return (
