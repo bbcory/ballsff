@@ -1,67 +1,127 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
 import { supabase } from "@/integrations/supabase/client";
 
-const KEY = "bb-chat-last-seen";
+const EPOCH = new Date(0).toISOString();
+const SEEN_EVENT = "bb-chat-seen";
 
-export function getChatLastSeen(): string {
+function localKey(room: string) {
+  return `bb-chat-seen:${room}`;
+}
+
+function localSeen(room: string): string {
   try {
-    return localStorage.getItem(KEY) ?? new Date(0).toISOString();
+    return localStorage.getItem(localKey(room)) ?? EPOCH;
   } catch {
-    return new Date(0).toISOString();
+    return EPOCH;
   }
 }
 
-export function markChatSeen() {
+/** Marks a room read for this user, on this device and in the database. */
+export async function markRoomSeen(userId: string | null, room: string) {
+  const now = new Date().toISOString();
   try {
-    localStorage.setItem(KEY, new Date().toISOString());
+    localStorage.setItem(localKey(room), now);
   } catch {
     // ignore storage failures
   }
-  window.dispatchEvent(new Event("bb-chat-seen"));
+  window.dispatchEvent(new CustomEvent(SEEN_EVENT, { detail: room }));
+  if (!userId) return;
+  await supabase
+    .from("chat_reads")
+    .upsert({ user_id: userId, room_key: room, last_seen_at: now }, { onConflict: "user_id,room_key" });
 }
 
-/** Unread league chat count for the signed-in user; refreshes on new messages and when chat is viewed. */
-export function useUnreadChat(enabled: boolean, viewingChat: boolean): number {
-  const [count, setCount] = useState(0);
+async function lastSeen(userId: string, room: string): Promise<string> {
+  const { data } = await supabase
+    .from("chat_reads")
+    .select("last_seen_at")
+    .eq("user_id", userId)
+    .eq("room_key", room)
+    .maybeSingle();
+  const remote = data?.last_seen_at ?? EPOCH;
+  const local = localSeen(room);
+  return remote > local ? remote : local;
+}
+
+export type ChatUnread = { total: number; league: number; dm: number; mention: boolean };
+
+const EMPTY: ChatUnread = { total: 0, league: 0, dm: 0, mention: false };
+
+/**
+ * Unread counts for the league room plus every DM thread, with a separate flag
+ * when the user was @mentioned.
+ */
+export function useUnreadChat(
+  userId: string | null,
+  leagueId: string | null,
+  viewingChat: boolean,
+): ChatUnread {
+  const [state, setState] = useState<ChatUnread>(EMPTY);
+
+  const refresh = useCallback(async () => {
+    if (!userId) {
+      setState(EMPTY);
+      return;
+    }
+
+    let league = 0;
+    let mention = false;
+    if (leagueId) {
+      const since = await lastSeen(userId, `league:${leagueId}`);
+      const { data } = await supabase
+        .from("chat_messages")
+        .select("user_id, mentions")
+        .eq("league_id", leagueId)
+        .gt("created_at", since)
+        .limit(200);
+      const rows = (data ?? []).filter((r) => r.user_id !== userId);
+      league = rows.length;
+      mention = rows.some((r) => Array.isArray(r.mentions) && (r.mentions as string[]).includes(userId));
+    }
+
+    let dm = 0;
+    const { data: threads } = await supabase.from("dm_threads").select("id");
+    for (const thread of threads ?? []) {
+      const since = await lastSeen(userId, `dm:${thread.id}`);
+      const { count } = await supabase
+        .from("dm_messages")
+        .select("id", { count: "exact", head: true })
+        .eq("thread_id", thread.id)
+        .neq("user_id", userId)
+        .gt("created_at", since);
+      dm += count ?? 0;
+    }
+    if (dm > 0) mention = true;
+
+    setState({ total: league + dm, league, dm, mention });
+  }, [userId, leagueId]);
 
   useEffect(() => {
-    if (!enabled) return;
-    let cancelled = false;
-
-    const refresh = async () => {
-      const since = getChatLastSeen();
-      const { count: n } = await supabase
-        .from("chat_messages")
-        .select("id", { count: "exact", head: true })
-        .gt("created_at", since);
-      if (!cancelled) setCount(n ?? 0);
-    };
-
+    if (!userId) return;
     void refresh();
-    const onSeen = () => setCount(0);
-    window.addEventListener("bb-chat-seen", onSeen);
+    const onSeen = () => void refresh();
+    window.addEventListener(SEEN_EVENT, onSeen);
     const channel = supabase
       .channel("chat-unread")
-      .on(
-        "postgres_changes",
-        { event: "INSERT", schema: "public", table: "chat_messages" },
-        () => void refresh(),
+      .on("postgres_changes", { event: "INSERT", schema: "public", table: "chat_messages" }, () =>
+        void refresh(),
+      )
+      .on("postgres_changes", { event: "INSERT", schema: "public", table: "dm_messages" }, () =>
+        void refresh(),
       )
       .subscribe();
-
     return () => {
-      cancelled = true;
-      window.removeEventListener("bb-chat-seen", onSeen);
+      window.removeEventListener(SEEN_EVENT, onSeen);
       void supabase.removeChannel(channel);
     };
-  }, [enabled]);
+  }, [userId, refresh]);
 
   useEffect(() => {
-    if (enabled && viewingChat) markChatSeen();
-  }, [enabled, viewingChat, count]);
+    if (userId && viewingChat && leagueId) void markRoomSeen(userId, `league:${leagueId}`);
+  }, [userId, viewingChat, leagueId, state.league]);
 
-  return count;
+  return state;
 }
 
 export function formatUnread(count: number): string {

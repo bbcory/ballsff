@@ -70,32 +70,41 @@ export type Database = {
       }
       chat_messages: {
         Row: {
+          attachment: Json | null
           body: string
           created_at: string
           display_name: string
           id: string
           image_path: string | null
           league_id: string | null
+          mentions: Json
+          reply_to_id: string | null
           team_name: string
           user_id: string
         }
         Insert: {
+          attachment?: Json | null
           body?: string
           created_at?: string
           display_name?: string
           id?: string
           image_path?: string | null
           league_id?: string | null
+          mentions?: Json
+          reply_to_id?: string | null
           team_name?: string
           user_id: string
         }
         Update: {
+          attachment?: Json | null
           body?: string
           created_at?: string
           display_name?: string
           id?: string
           image_path?: string | null
           league_id?: string | null
+          mentions?: Json
+          reply_to_id?: string | null
           team_name?: string
           user_id?: string
         }
@@ -107,7 +116,67 @@ export type Database = {
             referencedRelation: "leagues"
             referencedColumns: ["id"]
           },
+          {
+            foreignKeyName: "chat_messages_reply_to_id_fkey"
+            columns: ["reply_to_id"]
+            isOneToOne: false
+            referencedRelation: "chat_messages"
+            referencedColumns: ["id"]
+          },
         ]
+      }
+      chat_reactions: {
+        Row: {
+          created_at: string
+          display_name: string
+          emoji: string
+          id: string
+          message_id: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          display_name?: string
+          emoji: string
+          id?: string
+          message_id: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          display_name?: string
+          emoji?: string
+          id?: string
+          message_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "chat_reactions_message_id_fkey"
+            columns: ["message_id"]
+            isOneToOne: false
+            referencedRelation: "chat_messages"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      chat_reads: {
+        Row: {
+          last_seen_at: string
+          room_key: string
+          user_id: string
+        }
+        Insert: {
+          last_seen_at?: string
+          room_key: string
+          user_id: string
+        }
+        Update: {
+          last_seen_at?: string
+          room_key?: string
+          user_id?: string
+        }
+        Relationships: []
       }
       check_ins: {
         Row: {
@@ -130,6 +199,116 @@ export type Database = {
           espn_team_id?: number | null
           id?: string
           team_name?: string
+        }
+        Relationships: []
+      }
+      dm_messages: {
+        Row: {
+          attachment: Json | null
+          body: string
+          created_at: string
+          display_name: string
+          id: string
+          image_path: string | null
+          reply_to_id: string | null
+          thread_id: string
+          user_id: string
+        }
+        Insert: {
+          attachment?: Json | null
+          body?: string
+          created_at?: string
+          display_name?: string
+          id?: string
+          image_path?: string | null
+          reply_to_id?: string | null
+          thread_id: string
+          user_id: string
+        }
+        Update: {
+          attachment?: Json | null
+          body?: string
+          created_at?: string
+          display_name?: string
+          id?: string
+          image_path?: string | null
+          reply_to_id?: string | null
+          thread_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "dm_messages_reply_to_id_fkey"
+            columns: ["reply_to_id"]
+            isOneToOne: false
+            referencedRelation: "dm_messages"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "dm_messages_thread_id_fkey"
+            columns: ["thread_id"]
+            isOneToOne: false
+            referencedRelation: "dm_threads"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      dm_reactions: {
+        Row: {
+          created_at: string
+          display_name: string
+          emoji: string
+          id: string
+          message_id: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          display_name?: string
+          emoji: string
+          id?: string
+          message_id: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          display_name?: string
+          emoji?: string
+          id?: string
+          message_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "dm_reactions_message_id_fkey"
+            columns: ["message_id"]
+            isOneToOne: false
+            referencedRelation: "dm_messages"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      dm_threads: {
+        Row: {
+          created_at: string
+          id: string
+          last_message_at: string
+          user_high: string
+          user_low: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          last_message_at?: string
+          user_high: string
+          user_low: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          last_message_at?: string
+          user_high?: string
+          user_low?: string
         }
         Relationships: []
       }
@@ -2128,6 +2307,10 @@ export type Database = {
           _role: Database["public"]["Enums"]["app_role"]
           _user_id: string
         }
+        Returns: boolean
+      }
+      is_dm_participant: {
+        Args: { _thread_id: string; _user_id: string }
         Returns: boolean
       }
       is_league_commish: {
