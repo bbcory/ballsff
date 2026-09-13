@@ -1,0 +1,431 @@
+/**
+ * Roster transactions for our own engine: add, drop, trade.
+ * Everything here is league-scoped and writes an entry to league_transactions
+ * so the league can see exactly what happened and when.
+ */
+import { getLeagueSettings } from "./engine.server";
+
+async function admin() {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  return supabaseAdmin;
+}
+
+export interface PlayerLite {
+  id: string;
+  name: string;
+  position: string;
+  nflTeam: string;
+}
+
+async function playersByIds(ids: string[]): Promise<Map<string, PlayerLite>> {
+  if (ids.length === 0) return new Map();
+  const db = await admin();
+  const { data } = await db.from("nfl_players").select("id, full_name, position, nfl_team").in("id", ids);
+  return new Map(
+    (data ?? []).map((p) => [p.id, { id: p.id, name: p.full_name, position: p.position, nflTeam: p.nfl_team }]),
+  );
+}
+
+async function log(entry: {
+  leagueId: string;
+  kind: string;
+  teamId?: string | null;
+  otherTeamId?: string | null;
+  summary: string;
+  detail?: Record<string, unknown>;
+  userId: string;
+}) {
+  const db = await admin();
+  await db.from("league_transactions").insert({
+    league_id: entry.leagueId,
+    kind: entry.kind,
+    team_id: entry.teamId ?? null,
+    other_team_id: entry.otherTeamId ?? null,
+    summary: entry.summary,
+    detail: entry.detail ?? {},
+    created_by: entry.userId,
+  });
+}
+
+async function rosterLimit(leagueId: string) {
+  const settings = await getLeagueSettings(leagueId);
+  return settings.slots.reduce((sum, s) => sum + s.count, 0);
+}
+
+async function teamInLeague(leagueId: string, teamId: string) {
+  const db = await admin();
+  const { data } = await db
+    .from("teams_v2")
+    .select("id, name, abbr, league_id, owner_user_id")
+    .eq("id", teamId)
+    .maybeSingle();
+  if (!data || data.league_id !== leagueId) throw new Error("That team is not in this league.");
+  return data;
+}
+
+/** Free agents only: a player already rostered in this league cannot be added. */
+async function assertFreeAgent(leagueId: string, playerId: string) {
+  const db = await admin();
+  const { data } = await db
+    .from("roster_spots")
+    .select("id")
+    .eq("league_id", leagueId)
+    .eq("player_id", playerId)
+    .maybeSingle();
+  if (data) throw new Error("That player is already on a roster in this league.");
+}
+
+/** Drop a player, then add a free agent. Either half can be skipped. */
+export async function addDropPlayer(opts: {
+  leagueId: string;
+  teamId: string;
+  userId: string;
+  addPlayerId?: string | null;
+  dropPlayerId?: string | null;
+  byCommish?: boolean;
+}) {
+  const db = await admin();
+  const team = await teamInLeague(opts.leagueId, opts.teamId);
+  const names = await playersByIds([opts.addPlayerId, opts.dropPlayerId].filter(Boolean) as string[]);
+
+  if (opts.dropPlayerId) {
+    const { error } = await db
+      .from("roster_spots")
+      .delete()
+      .eq("league_id", opts.leagueId)
+      .eq("team_id", opts.teamId)
+      .eq("player_id", opts.dropPlayerId);
+    if (error) throw new Error("Could not drop that player.");
+    await db
+      .from("lineup_slots")
+      .update({ player_id: null })
+      .eq("league_id", opts.leagueId)
+      .eq("player_id", opts.dropPlayerId);
+  }
+
+  if (opts.addPlayerId) {
+    await assertFreeAgent(opts.leagueId, opts.addPlayerId);
+    const limit = await rosterLimit(opts.leagueId);
+    const { count } = await db
+      .from("roster_spots")
+      .select("id", { count: "exact", head: true })
+      .eq("league_id", opts.leagueId)
+      .eq("team_id", opts.teamId);
+    if ((count ?? 0) >= limit) throw new Error("Roster is full — drop someone first.");
+    const { error } = await db.from("roster_spots").insert({
+      league_id: opts.leagueId,
+      team_id: opts.teamId,
+      player_id: opts.addPlayerId,
+      acquisition: opts.byCommish ? "commissioner" : "free_agent",
+    });
+    if (error) throw new Error("Could not add that player.");
+  }
+
+  const added = opts.addPlayerId ? names.get(opts.addPlayerId)?.name : null;
+  const dropped = opts.dropPlayerId ? names.get(opts.dropPlayerId)?.name : null;
+  const summary = [added ? `added ${added}` : null, dropped ? `dropped ${dropped}` : null]
+    .filter(Boolean)
+    .join(" and ");
+
+  await log({
+    leagueId: opts.leagueId,
+    kind: opts.addPlayerId && opts.dropPlayerId ? "add_drop" : opts.addPlayerId ? "add" : "drop",
+    teamId: opts.teamId,
+    summary: `${team.name} ${summary}${opts.byCommish ? " (commissioner)" : ""}`,
+    detail: { addPlayerId: opts.addPlayerId ?? null, dropPlayerId: opts.dropPlayerId ?? null },
+    userId: opts.userId,
+  });
+
+  return { ok: true as const };
+}
+
+/** Commissioner/site-admin move: hand a player straight to another team. */
+export async function forceMovePlayer(opts: {
+  leagueId: string;
+  playerId: string;
+  toTeamId: string;
+  userId: string;
+}) {
+  const db = await admin();
+  const to = await teamInLeague(opts.leagueId, opts.toTeamId);
+  const names = await playersByIds([opts.playerId]);
+
+  const { data: existing } = await db
+    .from("roster_spots")
+    .select("id, team_id")
+    .eq("league_id", opts.leagueId)
+    .eq("player_id", opts.playerId)
+    .maybeSingle();
+
+  if (existing) {
+    await db.from("roster_spots").update({ team_id: opts.toTeamId, acquisition: "commissioner" }).eq("id", existing.id);
+    await db
+      .from("lineup_slots")
+      .update({ player_id: null })
+      .eq("league_id", opts.leagueId)
+      .eq("player_id", opts.playerId);
+  } else {
+    await db.from("roster_spots").insert({
+      league_id: opts.leagueId,
+      team_id: opts.toTeamId,
+      player_id: opts.playerId,
+      acquisition: "commissioner",
+    });
+  }
+
+  await log({
+    leagueId: opts.leagueId,
+    kind: "commish_move",
+    teamId: opts.toTeamId,
+    otherTeamId: existing?.team_id ?? null,
+    summary: `Commissioner moved ${names.get(opts.playerId)?.name ?? "a player"} to ${to.name}`,
+    detail: { playerId: opts.playerId },
+    userId: opts.userId,
+  });
+
+  return { ok: true as const };
+}
+
+export interface TradeSide {
+  teamId: string;
+  playerIds: string[];
+}
+
+async function assertOwnsAll(leagueId: string, teamId: string, playerIds: string[]) {
+  if (playerIds.length === 0) return;
+  const db = await admin();
+  const { data } = await db
+    .from("roster_spots")
+    .select("player_id")
+    .eq("league_id", leagueId)
+    .eq("team_id", teamId)
+    .in("player_id", playerIds);
+  if ((data ?? []).length !== playerIds.length) throw new Error("One of those players is no longer on that roster.");
+}
+
+/** Propose a trade between two teams in the same league. */
+export async function proposeTrade(opts: {
+  leagueId: string;
+  userId: string;
+  from: TradeSide;
+  to: TradeSide;
+  note: string;
+}) {
+  const db = await admin();
+  if (opts.from.teamId === opts.to.teamId) throw new Error("Pick two different teams.");
+  if (opts.from.playerIds.length === 0 && opts.to.playerIds.length === 0) {
+    throw new Error("Add at least one player to the trade.");
+  }
+  await teamInLeague(opts.leagueId, opts.from.teamId);
+  await teamInLeague(opts.leagueId, opts.to.teamId);
+  await assertOwnsAll(opts.leagueId, opts.from.teamId, opts.from.playerIds);
+  await assertOwnsAll(opts.leagueId, opts.to.teamId, opts.to.playerIds);
+
+  const { data: trade, error } = await db
+    .from("league_trades")
+    .insert({
+      league_id: opts.leagueId,
+      from_team_id: opts.from.teamId,
+      to_team_id: opts.to.teamId,
+      note: opts.note,
+      proposed_by: opts.userId,
+      status: "pending",
+    })
+    .select("id")
+    .single();
+  if (error || !trade) throw new Error("Could not save that trade.");
+
+  const items = [
+    ...opts.from.playerIds.map((playerId) => ({
+      trade_id: trade.id,
+      league_id: opts.leagueId,
+      player_id: playerId,
+      from_team_id: opts.from.teamId,
+      to_team_id: opts.to.teamId,
+    })),
+    ...opts.to.playerIds.map((playerId) => ({
+      trade_id: trade.id,
+      league_id: opts.leagueId,
+      player_id: playerId,
+      from_team_id: opts.to.teamId,
+      to_team_id: opts.from.teamId,
+    })),
+  ];
+  await db.from("league_trade_items").insert(items);
+
+  return { tradeId: trade.id };
+}
+
+async function executeTrade(leagueId: string, tradeId: string, userId: string) {
+  const db = await admin();
+  const { data: items } = await db
+    .from("league_trade_items")
+    .select("player_id, from_team_id, to_team_id")
+    .eq("trade_id", tradeId);
+
+  for (const item of items ?? []) {
+    await db
+      .from("roster_spots")
+      .update({ team_id: item.to_team_id, acquisition: "trade" })
+      .eq("league_id", leagueId)
+      .eq("player_id", item.player_id);
+    await db.from("lineup_slots").update({ player_id: null }).eq("league_id", leagueId).eq("player_id", item.player_id);
+  }
+
+  const { data: trade } = await db
+    .from("league_trades")
+    .select("from_team_id, to_team_id")
+    .eq("id", tradeId)
+    .maybeSingle();
+  const names = await playersByIds((items ?? []).map((i) => i.player_id));
+  const { data: teams } = await db.from("teams_v2").select("id, name").eq("league_id", leagueId);
+  const teamName = (id: string) => teams?.find((t) => t.id === id)?.name ?? "Team";
+
+  await db
+    .from("league_trades")
+    .update({ status: "executed", resolved_at: new Date().toISOString(), resolved_by: userId })
+    .eq("id", tradeId);
+
+  await log({
+    leagueId,
+    kind: "trade",
+    teamId: trade?.from_team_id ?? null,
+    otherTeamId: trade?.to_team_id ?? null,
+    summary: `Trade completed: ${teamName(trade?.from_team_id ?? "")} ↔ ${teamName(trade?.to_team_id ?? "")} — ${(items ?? [])
+      .map((i) => names.get(i.player_id)?.name ?? "player")
+      .join(", ")}`,
+    detail: { tradeId },
+    userId,
+  });
+}
+
+/**
+ * Accept, reject or cancel a trade. When league settings require commissioner
+ * review, accepting parks the trade in review instead of executing it.
+ */
+export async function respondToTrade(opts: {
+  leagueId: string;
+  tradeId: string;
+  userId: string;
+  action: "accept" | "reject" | "cancel" | "approve" | "veto";
+  isCommish: boolean;
+  myTeamIds: string[];
+}) {
+  const db = await admin();
+  const { data: trade } = await db
+    .from("league_trades")
+    .select("id, league_id, status, from_team_id, to_team_id, proposed_by")
+    .eq("id", opts.tradeId)
+    .maybeSingle();
+  if (!trade || trade.league_id !== opts.leagueId) throw new Error("That trade does not exist.");
+  if (trade.status === "executed") throw new Error("That trade is already done.");
+
+  const mine = (id: string) => opts.myTeamIds.includes(id);
+
+  if (opts.action === "cancel") {
+    if (!mine(trade.from_team_id) && !opts.isCommish) throw new Error("Only the proposing team can cancel.");
+    await db.from("league_trades").update({ status: "cancelled", resolved_at: new Date().toISOString() }).eq("id", trade.id);
+    return { status: "cancelled" as const };
+  }
+
+  if (opts.action === "reject") {
+    if (!mine(trade.to_team_id) && !opts.isCommish) throw new Error("Only the receiving team can reject.");
+    await db.from("league_trades").update({ status: "rejected", resolved_at: new Date().toISOString() }).eq("id", trade.id);
+    return { status: "rejected" as const };
+  }
+
+  if (opts.action === "veto") {
+    if (!opts.isCommish) throw new Error("Commissioner only.");
+    await db
+      .from("league_trades")
+      .update({ status: "vetoed", resolved_at: new Date().toISOString(), resolved_by: opts.userId })
+      .eq("id", trade.id);
+    await log({
+      leagueId: opts.leagueId,
+      kind: "trade_veto",
+      teamId: trade.from_team_id,
+      otherTeamId: trade.to_team_id,
+      summary: "Commissioner vetoed a trade",
+      detail: { tradeId: trade.id },
+      userId: opts.userId,
+    });
+    return { status: "vetoed" as const };
+  }
+
+  if (opts.action === "approve") {
+    if (!opts.isCommish) throw new Error("Commissioner only.");
+    await executeTrade(opts.leagueId, trade.id, opts.userId);
+    return { status: "executed" as const };
+  }
+
+  // accept
+  if (!mine(trade.to_team_id) && !opts.isCommish) throw new Error("Only the receiving team can accept.");
+  const settings = await getLeagueSettings(opts.leagueId);
+  if (settings.trades.review === "none") {
+    await executeTrade(opts.leagueId, trade.id, opts.userId);
+    return { status: "executed" as const };
+  }
+  await db.from("league_trades").update({ status: "in_review" }).eq("id", trade.id);
+  return { status: "in_review" as const };
+}
+
+/** Trades plus their items for one league, newest first. */
+export async function listTrades(leagueId: string) {
+  const db = await admin();
+  const { data: trades } = await db
+    .from("league_trades")
+    .select("id, from_team_id, to_team_id, status, note, created_at, resolved_at")
+    .eq("league_id", leagueId)
+    .order("created_at", { ascending: false });
+
+  const ids = (trades ?? []).map((t) => t.id);
+  const { data: items } = ids.length
+    ? await db
+        .from("league_trade_items")
+        .select("id, trade_id, player_id, from_team_id, to_team_id, nfl_players(full_name, position, nfl_team)")
+        .in("trade_id", ids)
+    : { data: [] };
+
+  return {
+    trades: (trades ?? []).map((t) => ({
+      id: t.id,
+      fromTeamId: t.from_team_id,
+      toTeamId: t.to_team_id,
+      status: t.status,
+      note: t.note,
+      createdAt: t.created_at,
+      resolvedAt: t.resolved_at,
+      items: (items ?? [])
+        .filter((i) => i.trade_id === t.id)
+        .map((i) => ({
+          id: i.id,
+          playerId: i.player_id,
+          fromTeamId: i.from_team_id,
+          toTeamId: i.to_team_id,
+          name: i.nfl_players?.full_name ?? "Player",
+          position: i.nfl_players?.position ?? "",
+          nflTeam: i.nfl_players?.nfl_team ?? "",
+        })),
+    })),
+  };
+}
+
+export async function listTransactions(leagueId: string, limit = 50) {
+  const db = await admin();
+  const { data } = await db
+    .from("league_transactions")
+    .select("id, kind, team_id, other_team_id, summary, created_at")
+    .eq("league_id", leagueId)
+    .order("created_at", { ascending: false })
+    .limit(limit);
+  return {
+    rows: (data ?? []).map((r) => ({
+      id: r.id,
+      kind: r.kind,
+      teamId: r.team_id,
+      otherTeamId: r.other_team_id,
+      summary: r.summary,
+      createdAt: r.created_at,
+    })),
+  };
+}
