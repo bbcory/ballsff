@@ -160,10 +160,14 @@ interface SeasonProjRow {
 }
 
 /**
- * Redraft PPR ranking. Market ADP (PPR, 1QB) drives the order because it is the
- * accurate redraft consensus; season PPR projection breaks ties and ranks the
- * long tail with no ADP. Refreshed at most once every 12 hours.
+ * Redraft PPR ranking, value over replacement. A QB's raw points beat every
+ * skill player, so ranking on points alone floats QBs to the top. Instead each
+ * player is measured against the last startable player at his own position in a
+ * 10-team, 1QB, full-PPR league. Refreshed at most once every 12 hours.
  */
+const REPLACEMENT_SLOT: Record<string, number> = { QB: 10, RB: 25, WR: 30, TE: 10, K: 10, DEF: 10 };
+
+
 export async function syncSeasonRanks(season: number, force = false) {
   const db = await admin();
   const { data: anyRanked } = await db
