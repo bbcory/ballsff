@@ -96,6 +96,15 @@ export async function syncGames(season: number, week: number, maxAgeMs = 20_000)
     const rawState = comp.status?.type?.state ?? "pre";
     const status = rawState === "in" ? "in" : rawState === "post" ? "post" : "pre";
     const period = comp.status?.period ?? 0;
+    // The feed reports possession as an ESPN team id; translate it to the
+    // abbreviation our player rows use.
+    const possId = comp.situation?.possession ?? "";
+    const possAbbr =
+      possId && home.team.id === possId
+        ? teamCode(home.team.abbreviation)
+        : possId && away.team.id === possId
+          ? teamCode(away.team.abbreviation)
+          : "";
     return [
       {
         season,
@@ -108,7 +117,11 @@ export async function syncGames(season: number, week: number, maxAgeMs = 20_000)
         period,
         clock: comp.status?.displayClock ?? "",
         seconds_remaining: secondsLeft(status, period, comp.status?.clock ?? 0),
-        possession: comp.situation?.possession ?? "",
+        possession: possAbbr,
+        is_red_zone: status === "in" && Boolean(comp.situation?.isRedZone),
+        down_distance: comp.situation?.shortDownDistanceText ?? comp.situation?.downDistanceText ?? "",
+        possession_text: comp.situation?.possessionText ?? "",
+        short_detail: comp.status?.type?.shortDetail ?? "",
         home_score: Number(home.score ?? 0) || 0,
         away_score: Number(away.score ?? 0) || 0,
         updated_at: now,
@@ -131,6 +144,15 @@ export interface TeamGameState {
   isHome: boolean;
   kickoff: string | null;
   hasPossession: boolean;
+  /** True only for the team that currently has the ball inside the 20. */
+  isRedZone: boolean;
+  downDistance: string;
+  teamScore: number;
+  oppScore: number;
+  homeTeam: string;
+  awayTeam: string;
+  homeScore: number;
+  awayScore: number;
 }
 
 /** NFL team abbreviation -> its game state for the week. */
@@ -146,12 +168,35 @@ export async function gameStateByTeam(season: number, week: number): Promise<Map
       clock: g.clock,
       secondsRemaining: g.seconds_remaining,
       kickoff: g.kickoff,
+      downDistance: g.down_distance ?? "",
+      homeTeam: g.home_team,
+      awayTeam: g.away_team,
+      homeScore: g.home_score,
+      awayScore: g.away_score,
     };
-    map.set(g.home_team, { ...base, opponent: g.away_team, isHome: true, hasPossession: g.possession === g.home_team });
-    map.set(g.away_team, { ...base, opponent: g.home_team, isHome: false, hasPossession: g.possession === g.away_team });
+    const redZone = Boolean(g.is_red_zone) && g.status === "in";
+    map.set(g.home_team, {
+      ...base,
+      opponent: g.away_team,
+      isHome: true,
+      hasPossession: g.possession === g.home_team,
+      isRedZone: redZone && g.possession === g.home_team,
+      teamScore: g.home_score,
+      oppScore: g.away_score,
+    });
+    map.set(g.away_team, {
+      ...base,
+      opponent: g.home_team,
+      isHome: false,
+      hasPossession: g.possession === g.away_team,
+      isRedZone: redZone && g.possession === g.away_team,
+      teamScore: g.away_score,
+      oppScore: g.home_score,
+    });
   }
   return map;
 }
+
 
 /** True when at least one game of that week is being played right now. */
 export async function anyGameLive(season: number, week: number) {
