@@ -150,7 +150,11 @@ export function PlayerCardSheet({
                 <div className="min-w-0">
                   <p className="text-[10px] font-bold uppercase text-muted-foreground">Matchup grade</p>
                   <p className="truncate text-sm font-semibold">{gradeLabel(d.live.matchupGrade)} · {d.live.opponent}</p>
+                  <p className="truncate text-[10px] text-muted-foreground">
+                    How this defense handles {d.player.position}s
+                  </p>
                 </div>
+
               </div>
             ) : null}
 
