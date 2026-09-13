@@ -201,11 +201,18 @@ export async function getPlayerDetail(leagueId: string, playerId: string, userId
     ]);
 
   const game = (games as Map<string, { status: string; period: number; clock: string; secondsRemaining: number; opponent: string; isHome: boolean; kickoff: string | null }>).get(player.nfl_team) ?? null;
-  const [news, schedule, matchupGrade] = await Promise.all([
+  const [news, outlook] = await Promise.all([
     playerNews(player.id, player.full_name),
-    teamSchedule(player.nfl_team),
-    playerMatchupGrade(player.position, game?.opponent ?? null, season, week, scoring),
+    playerOutlook(
+      player.external_source === "sleeper" ? player.external_id : "",
+      player.position,
+      season,
+      scoring,
+    ),
   ]);
+  const matchupGrade = outlook.find((row) => row.week === week)?.grade ?? null;
+
+
 
   const log = (statRows ?? []).map((r) => ({
     week: r.week,
