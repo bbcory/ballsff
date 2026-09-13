@@ -162,7 +162,7 @@ export async function getPlayerDetail(leagueId: string, playerId: string, userId
   const [{ data: player }, scoring] = await Promise.all([
     db
       .from("nfl_players")
-      .select("id, full_name, position, nfl_team, injury_status, status, headshot_url, ppr_rank, proj_ppr, adp_ppr, age, years_exp, number")
+      .select("id, full_name, position, nfl_team, injury_status, status, headshot_url, ppr_rank, proj_ppr, adp_ppr, age, years_exp, number, external_id, external_source")
       .eq("id", playerId)
       .maybeSingle(),
     leagueScoring(leagueId),
