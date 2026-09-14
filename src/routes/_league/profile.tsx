@@ -26,6 +26,40 @@ export const Route = createFileRoute("/_league/profile")({
 });
 
 function ProfilePage() {
+  const [confirming, setConfirming] = useState(false);
+  const [confirmText, setConfirmText] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [soleLeagues, setSoleLeagues] = useState<string[]>([]);
+  const checkSole = useServerFn(soleCommishLeagues);
+  const runDelete = useServerFn(deleteMyAccount);
+  const nav = useNavigate();
+
+  useEffect(() => {
+    let alive = true;
+    void checkSole({})
+      .then((r) => {
+        if (alive) setSoleLeagues(r.leagues ?? []);
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [checkSole]);
+
+  async function handleDelete() {
+    setBusy(true);
+    try {
+      await runDelete({});
+      await supabase.auth.signOut();
+      toast.success("Your account has been deleted.");
+      nav({ to: "/login" });
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Couldn't delete the account.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   const { user, profile, isCommish, refresh, signOut } = useAuth();
   const { activeLeague } = useActiveLeague();
   const navigate = useNavigate();
