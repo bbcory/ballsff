@@ -89,7 +89,13 @@ export async function loadPlayerValues(settings: LeagueSettings): Promise<Player
   for (const row of projections) {
     const position = positionById.get(row.player_id);
     if (!position) continue;
-    const points = scoreStatLine((row.stats_json ?? {}) as StatLine, position, settings.scoring);
+    const stats = (row.stats_json ?? {}) as StatLine & Record<string, unknown>;
+    // Some weeks only carry a draft-position placeholder (no game projected at
+    // all). Counting those as a zero-point week would fake an injury and drag a
+    // healthy player's per-game average down, so skip them entirely.
+    const projected = stats["gp"] !== undefined || Object.keys(stats).some((k) => !k.startsWith("adp") && !k.startsWith("pos_adp"));
+    if (!projected) continue;
+    const points = scoreStatLine(stats, position, settings.scoring);
     const acc = weekly.get(row.player_id) ?? { total: 0, weeks: 0 };
     acc.total += points;
     acc.weeks += 1;
