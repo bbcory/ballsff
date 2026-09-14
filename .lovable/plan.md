@@ -12,11 +12,15 @@ So today your extra RB depth literally does not count, a QB2 never counts at all
 
 ## What changes
 
-### 1. Every rostered player counts, at full value
+### 1. Every rostered player at a group counts — no cutoff
 
-No roster-slot cutoff and no penalty for having more bodies. A team's score at a group is simply the sum of every player's value at that group. If you have four elite WRs, all four count fully — being deep is a strength, not something to discount.
+The old "only your top 1 QB / 2 RB / 3 WR / 1 TE count" rule is gone entirely. Every rostered QB, RB, WR, and TE contributes, so a QB2 (or a second top-7 QB) counts fully, and your third elite RB counts too.
 
-### 2. Value comes only from where the player sits in your rankings
+### 2. Group score = AVERAGE of player values, not a total
+
+Each team's score at a group is the average value of its rostered players at that group. A team with three elite RBs scores higher than a team with eight merely decent ones, because quality is what moves the average — sheer headcount can't inflate it, and having fewer players isn't punished either.
+
+### 3. Value comes only from where the player sits in your rankings
 
 Each player's value is a decay curve on his rank *within his position* on your board. The curve is steep at the top and flattens fast:
 
@@ -24,17 +28,11 @@ Each player's value is a decay curve on his rank *within his position* on your b
 - Mid-tier (roughly positional 10-25): modest value
 - Deep (positional 40+): near zero
 
-That's what keeps "five bad WRs" from beating "three elite WRs" — not a depth penalty, just the fact that bad players are worth almost nothing. Your QB room of 3rd + 13th beats 5th + 30th for the same reason. Unranked players get a tiny floor value so a body still beats an empty spot.
+So two top-7 QBs average out to a very strong QB room, and a QB room of 3rd + 13th clearly beats 5th + 30th. Unranked players get a tiny floor value so a body still beats an empty spot.
 
-### 3. Positional weighting for the composite only
+### 4. Composite = weighted blend of group averages
 
-Group scores are shown raw per position. For the overall composite, groups are weighted for fantasy relevance: WR 1.0, RB 1.0, QB 0.8, TE 0.6.
-
-### 4. Composite = strength, not rank average
-
-The composite grade sums each team's group scores with fantasy-relevant weights (RB and WR carry the most, QB next, TE least), then scales the result across the league. A genuinely elite RB room lifts the composite the way it should.
-
-Group weights: WR 1.0, RB 1.0, QB 0.8, TE 0.6.
+Group scores are shown raw per position. The overall composite blends the four group averages with fantasy-relevant weights: WR 1.0, RB 1.0, QB 0.8, TE 0.6. A genuinely elite RB room lifts the composite the way it should, and no team is rewarded for roster count alone.
 
 ### 5. Bigger ranking pool
 
@@ -50,7 +48,7 @@ Tapping a team's group rank shows which players counted and how much each contri
 
 ## Technical notes
 
-- `src/lib/rankings.functions.ts`: replace `GROUP_DEPTH` slicing in `autoTeamPositionRanks` with full-depth summation with no slot cutoff; value function keyed on position rank from the board (fallback to projection board ranks).
+- `src/lib/rankings.functions.ts`: replace `GROUP_DEPTH` slicing in `autoTeamPositionRanks` with average value over all rostered players at the group (no slot cutoff); value function keyed on position rank from the board (fallback to projection board ranks).
 - `projectionBoard()` gains per-position quotas rather than a single `limit` on `proj_ppr` order.
 - `src/lib/positional-composite.ts`: `computeComposite` gains a score-based path used for automatic rankings; the manual-edition (published override) path keeps its current rank-average behavior.
 - `src/routes/_league/position-ranks.tsx` and the home composite panel read the new scores; add the per-group contribution breakdown.
