@@ -509,17 +509,38 @@ function AutoRanksPanel() {
   return (
     <section className="panel mb-6 overflow-hidden">
       <div className="border-b border-border px-5 py-4">
-        <h2 className="text-sm font-bold uppercase tracking-wide">
-          Automatic rankings
-          <span className="ml-2 text-[11px] font-medium normal-case text-muted-foreground">
-            {auto.data?.hasCustomBoard ? "your board + projected points" : "from projected points"}
-          </span>
-        </h2>
+        <div className="flex items-start gap-3">
+          <h2 className="min-w-0 flex-1 text-sm font-bold uppercase tracking-wide">
+            Automatic rankings
+            <span className="ml-2 text-[11px] font-medium normal-case text-muted-foreground">
+              {auto.data?.hasCustomBoard ? "your board + projected points" : "from projected points"}
+            </span>
+          </h2>
+          {isCommish && (
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={marketBusy}
+              onClick={async () => {
+                setMarketBusy(true);
+                const res = await refreshMarket({});
+                setMarketBusy(false);
+                toast[res.error ? "error" : "success"](
+                  res.error ? `Market check failed: ${res.error}` : `Market values refreshed (${res.saved})`,
+                );
+                await auto.refetch();
+              }}
+            >
+              Market check
+            </Button>
+          )}
+        </div>
         <p className="mt-1 text-[11px] text-muted-foreground">
           Value is rest-of-season points above a replacement player, counted by the lineup each team
           actually starts.
         </p>
       </div>
+
       <div className="flex flex-wrap gap-1.5 border-b border-border px-4 py-3">
         {(["OVERALL", ...RANKED_GROUPS] as const).map((g) => (
           <button
