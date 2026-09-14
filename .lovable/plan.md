@@ -48,7 +48,7 @@ Tapping a team's group rank shows which players counted and how much each contri
 
 ## Technical notes
 
-- `src/lib/rankings.functions.ts`: replace `GROUP_DEPTH` slicing in `autoTeamPositionRanks` with full-depth summation with no slot cutoff; value function keyed on position rank from the board (fallback to projection board ranks).
+- `src/lib/rankings.functions.ts`: replace `GROUP_DEPTH` slicing in `autoTeamPositionRanks` with average value over all rostered players at the group (no slot cutoff); value function keyed on position rank from the board (fallback to projection board ranks).
 - `projectionBoard()` gains per-position quotas rather than a single `limit` on `proj_ppr` order.
 - `src/lib/positional-composite.ts`: `computeComposite` gains a score-based path used for automatic rankings; the manual-edition (published override) path keeps its current rank-average behavior.
 - `src/routes/_league/position-ranks.tsx` and the home composite panel read the new scores; add the per-group contribution breakdown.
