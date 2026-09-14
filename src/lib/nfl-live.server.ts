@@ -207,24 +207,28 @@ export async function gameStateByTeam(season: number, week: number): Promise<Map
   const map = new Map<string, TeamGameState>();
 
   for (const g of data ?? []) {
+    const stale =
+      g.status === "in" && Date.now() - new Date(g.updated_at as string).getTime() > LIVE_STALE_MS;
     const base = {
       status: g.status as "pre" | "in" | "post",
       period: g.period,
       clock: g.clock,
-      secondsRemaining: g.seconds_remaining,
+      // A stale row must never pad a projection with "time remaining".
+      secondsRemaining: stale ? 0 : g.seconds_remaining,
       kickoff: g.kickoff,
-      downDistance: g.down_distance ?? "",
+      downDistance: stale ? "" : (g.down_distance ?? ""),
       homeTeam: g.home_team,
       awayTeam: g.away_team,
       homeScore: g.home_score,
       awayScore: g.away_score,
+      stale,
     };
-    const redZone = Boolean(g.is_red_zone) && g.status === "in";
+    const redZone = Boolean(g.is_red_zone) && g.status === "in" && !stale;
     map.set(g.home_team, {
       ...base,
       opponent: g.away_team,
       isHome: true,
-      hasPossession: g.possession === g.home_team,
+      hasPossession: !stale && g.possession === g.home_team,
       isRedZone: redZone && g.possession === g.home_team,
       teamScore: g.home_score,
       oppScore: g.away_score,
@@ -233,7 +237,7 @@ export async function gameStateByTeam(season: number, week: number): Promise<Map
       ...base,
       opponent: g.home_team,
       isHome: false,
-      hasPossession: g.possession === g.away_team,
+      hasPossession: !stale && g.possession === g.away_team,
       isRedZone: redZone && g.possession === g.away_team,
       teamScore: g.away_score,
       oppScore: g.home_score,
@@ -241,6 +245,23 @@ export async function gameStateByTeam(season: number, week: number): Promise<Map
   }
   return map;
 }
+
+/** When the week's game info was last refreshed, and whether it is trustworthy. */
+export async function liveHealth(season: number, week: number) {
+  const db = await admin();
+  const { data } = await db
+    .from("nfl_games")
+    .select("updated_at")
+    .eq("season", season)
+    .eq("week", week)
+    .order("updated_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  const lastSyncedAt = data?.updated_at ?? null;
+  const stale = !lastSyncedAt || Date.now() - new Date(lastSyncedAt).getTime() > LIVE_STALE_MS;
+  return { lastSyncedAt, stale };
+}
+
 
 
 /** True when at least one game of that week is being played right now. */
