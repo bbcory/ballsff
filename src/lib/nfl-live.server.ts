@@ -272,6 +272,7 @@ export async function anyGameLive(season: number, week: number) {
     .select("id", { count: "exact", head: true })
     .eq("season", season)
     .eq("week", week)
-    .eq("status", "in");
+    .eq("status", "in")
+    .gt("updated_at", new Date(Date.now() - LIVE_STALE_MS).toISOString());
   return (count ?? 0) > 0;
 }
