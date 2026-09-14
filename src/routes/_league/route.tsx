@@ -193,8 +193,10 @@ function LeagueLayout() {
         </div>
       </header>
 
-      <main className="mx-auto max-w-6xl px-4 pt-4 pb-[calc(5.5rem+env(safe-area-inset-bottom))]">
-        <Outlet />
+      <main className="flex-1 overflow-y-auto overscroll-contain">
+        <div className="mx-auto max-w-6xl px-4 pt-4 pb-8">
+          <Outlet />
+        </div>
       </main>
 
       <Sheet open={sheetOpen} onOpenChange={setSheetOpen}>
