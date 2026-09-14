@@ -6,7 +6,8 @@ import { ArrowRight, Megaphone, Newspaper, Plus, Star, Trash2 } from "lucide-rea
 
 import { useCommish } from "@/lib/commish";
 import { useLeague, useLeagueActions } from "@/lib/league-hooks";
-import { playerRankingsQuery } from "@/lib/league-queries";
+import { rankingBoardQuery } from "@/lib/rankings-queries";
+import { useOpenPlayer } from "@/lib/player-sheet";
 import { addAnnouncement, deleteAnnouncement } from "@/lib/league.functions";
 import { Movement } from "@/components/league/movement";
 import { SectionCard } from "@/components/league/section-card";
@@ -152,7 +153,7 @@ function PositionRankingsPanel() {
                         )}
                         <span className="min-w-0 flex-1 truncate font-medium">{p.full_name}</span>
                         {p.prev_overall_rank != null && p.prev_overall_rank !== p.overall_rank && (
-                          <Movement current={p.overall_rank} previous={p.prev_overall_rank} />
+                          <Movement delta={p.prev_overall_rank - p.overall_rank} hasPrev showNew={false} />
                         )}
                         {p.nfl_team && (
                           <span className="shrink-0 text-[11px] uppercase tracking-widest text-muted-foreground">
