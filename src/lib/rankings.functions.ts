@@ -247,21 +247,40 @@ export function rankValue(positionRank: number | null | undefined): number {
   return 100 * Math.exp(-(positionRank - 1) / VALUE_DECAY);
 }
 
+/**
+ * How much each additional player at a group counts, best first: the top guy
+ * counts fully, the second adds a quarter of his value, and it halves from
+ * there. A weak backup adds almost nothing but can never drag a room down, and
+ * stacking bodies can't inflate a group either.
+ */
+const DEPTH_WEIGHTS = [1, 0.25, 0.12, 0.06, 0.03];
+function depthWeight(index: number): number {
+  return DEPTH_WEIGHTS[index] ?? DEPTH_WEIGHTS[DEPTH_WEIGHTS.length - 1]! / 2 ** (index - DEPTH_WEIGHTS.length + 1);
+}
+
+/** Group strength: best player's value plus diminishing credit for the rest. */
+export function groupScore(values: number[]): number {
+  return [...values]
+    .sort((a, b) => b - a)
+    .reduce((sum, value, i) => sum + value * depthWeight(i), 0);
+}
+
 export interface AutoGroupRank {
   team_id: string;
   position_group: string;
   rank: number;
-  /** Average value of every rostered player at this group (0-100 scale). */
+  /** Strength of the whole group (0-100+ scale, best player anchors it). */
   score: number;
   players: { name: string; rank: number; value: number }[];
 }
 
 /**
  * Team position strength from the commissioner's player board. Every rostered
- * QB/RB/WR/TE counts with no slot cutoff, and a team's score at a group is the
- * AVERAGE of its players' values — headcount can't inflate it, and quality is
- * what moves it.
+ * QB/RB/WR/TE counts, anchored by the best player at the group with
+ * diminishing credit for depth behind him — so a strong QB2 helps, a weak one
+ * never hurts, and roster count alone can't inflate a room.
  */
+
 export const autoTeamPositionRanks = createServerFn({ method: "POST" })
   .inputValidator((d: { leagueId: string }) => d)
   .handler(async ({ data }) => {
