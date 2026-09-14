@@ -231,63 +231,45 @@ export const resetRankingBoard = createServerFn({ method: "POST" }).handler(asyn
 
 /* ---------------- Automatic team position rankings ---------------- */
 
-/** Floor value for a rostered player who isn't ranked on the board at all. */
-const UNRANKED_VALUE = 3;
-/** How quickly value decays down a position's ranking. Higher = flatter curve. */
-const VALUE_DECAY = 10;
-
-/**
- * A player's strength value, purely from where he sits in his position's
- * ranking: the positional #1 is worth 100, elite tier falls off steeply, and
- * deep-round players are worth almost nothing. A rostered but unranked body
- * still counts a little.
- */
-export function rankValue(positionRank: number | null | undefined): number {
-  if (!positionRank || positionRank < 1) return UNRANKED_VALUE;
-  return 100 * Math.exp(-(positionRank - 1) / VALUE_DECAY);
-}
-
-/**
- * How much each additional player at a group counts, best first: the top guy
- * counts fully, the second adds a quarter of his value, and it halves from
- * there. A weak backup adds almost nothing but can never drag a room down, and
- * stacking bodies can't inflate a group either.
- */
-const DEPTH_WEIGHTS = [1, 0.25, 0.12, 0.06, 0.03];
-function depthWeight(index: number): number {
-  return DEPTH_WEIGHTS[index] ?? DEPTH_WEIGHTS[DEPTH_WEIGHTS.length - 1]! / 2 ** (index - DEPTH_WEIGHTS.length + 1);
-}
-
-/** Group strength: best player's value plus diminishing credit for the rest. */
-export function groupScore(values: number[]): number {
-  return [...values]
-    .sort((a, b) => b - a)
-    .reduce((sum, value, i) => sum + value * depthWeight(i), 0);
-}
-
 export interface AutoGroupRank {
   team_id: string;
   position_group: string;
   rank: number;
-  /** Strength of the whole group (0-100+ scale, best player anchors it). */
+  /** Room strength on the familiar 55-100 band. */
   score: number;
-  players: { name: string; rank: number; value: number }[];
+  /** Raw points above replacement the room is worth. */
+  surplus: number;
+  players: {
+    name: string;
+    rank: number;
+    value: number;
+    ros: number;
+    role: PlayerRole;
+    offMarket: boolean;
+  }[];
 }
 
-/**
- * Team position strength from the commissioner's player board. Every rostered
- * QB/RB/WR/TE counts, anchored by the best player at the group with
- * diminishing credit for depth behind him — so a strong QB2 helps, a weak one
- * never hurts, and roster count alone can't inflate a room.
- */
+/** Refresh the cached public market values used as a sanity check. */
+export const refreshMarketValueCache = createServerFn({ method: "POST" }).handler(async () => {
+  await requireCommissioner();
+  return refreshMarketValues();
+});
 
+/**
+ * Team position strength measured in projected points above replacement for
+ * this league's exact settings. Your board sets the order within a position,
+ * the projections set the size of the gaps, and each room is scored by the
+ * lineup it actually fields: starters full value, the flex to the best
+ * leftover, bench bodies as thin insurance.
+ */
 export const autoTeamPositionRanks = createServerFn({ method: "POST" })
   .inputValidator((d: { leagueId: string }) => d)
   .handler(async ({ data }) => {
     await requireMember();
     const supabase = await db();
+    const settings = await getLeagueSettings(data.leagueId);
 
-    const [{ data: teams }, { data: spots }, boardRes] = await Promise.all([
+    const [{ data: teams }, { data: spots }, boardRes, values, market] = await Promise.all([
       supabase.from("teams_v2").select("id, name, abbr").eq("league_id", data.leagueId),
       supabase
         .from("roster_spots")
@@ -297,6 +279,8 @@ export const autoTeamPositionRanks = createServerFn({ method: "POST" })
         .from("ranking_board_entries")
         .select("player_id, overall_rank, position, position_rank")
         .order("overall_rank"),
+      loadPlayerValues(settings),
+      marketPositionRanks(),
     ]);
 
     const boardRows = (boardRes.data ?? []) as {
@@ -306,60 +290,90 @@ export const autoTeamPositionRanks = createServerFn({ method: "POST" })
       position_rank: number;
     }[];
 
-    let positionRankByPlayer = new Map<string, number>(
-      boardRows.map((r) => [r.player_id, r.position_rank]),
-    );
-    if (positionRankByPlayer.size === 0) {
+    let boardRankByPlayer = new Map<string, number>(boardRows.map((r) => [r.player_id, r.position_rank]));
+    if (boardRankByPlayer.size === 0) {
       const fallback = await projectionBoard();
-      positionRankByPlayer = new Map(fallback.map((p) => [p.player_id, p.position_rank]));
+      boardRankByPlayer = new Map(fallback.map((p) => [p.player_id, p.position_rank]));
     }
 
     const teamRows = (teams ?? []) as { id: string; name: string; abbr: string }[];
-    const rosterRows = (spots ?? []) as unknown as {
-      team_id: string;
-      nfl_players: PlayerRow | null;
-    }[];
+    const rosterRows = (spots ?? []) as unknown as { team_id: string; nfl_players: PlayerRow | null }[];
 
-    const groups = ["QB", "RB", "WR", "TE"] as const;
-    const byTeamGroup = new Map<string, { name: string; rank: number; value: number }[]>();
+    // Board order decides who is ahead; projections decide by how much.
+    const byPosition = new Map<string, { id: string; ros: number; boardRank: number }[]>();
+    for (const [playerId, boardRank] of boardRankByPlayer) {
+      const position = normalizePosition(
+        rosterRows.find((r) => r.nfl_players?.id === playerId)?.nfl_players?.position ?? "",
+      );
+      const key = position || "UNK";
+      (byPosition.get(key) ?? byPosition.set(key, []).get(key)!).push({
+        id: playerId,
+        ros: values.ros.get(playerId) ?? 0,
+        boardRank,
+      });
+    }
+    const blended = new Map<string, number>();
+    for (const list of byPosition.values()) {
+      for (const [id, value] of blendBoardOrder(list)) blended.set(id, value);
+    }
+
+    const levels = replacementLevels(values.pool, settings.slots, settings.teamCount);
+
+    const byTeam = new Map<string, ValuedPlayer[]>();
     for (const row of rosterRows) {
       const p = row.nfl_players;
       if (!p) continue;
       const group = normalizePosition(p.position);
-      if (!(groups as readonly string[]).includes(group)) continue;
-      const rank = positionRankByPlayer.get(p.id) ?? 0;
-      const key = `${row.team_id}|${group}`;
-      const list = byTeamGroup.get(key) ?? [];
-      list.push({ name: p.full_name, rank, value: rankValue(rank) });
-      byTeamGroup.set(key, list);
+      const ros = blended.get(p.id) ?? values.ros.get(p.id) ?? 0;
+      const list = byTeam.get(row.team_id) ?? [];
+      list.push({
+        id: p.id,
+        name: p.full_name,
+        position: group,
+        ros,
+        vor: Math.max(0, Math.round((ros - (levels[group] ?? 0)) * 10) / 10),
+        boardRank: boardRankByPlayer.get(p.id) ?? 0,
+      });
+      byTeam.set(row.team_id, list);
+    }
+
+    const rooms = new Map<string, Record<string, RoomResult>>();
+    for (const team of teamRows) {
+      rooms.set(team.id, scoreTeamRooms(byTeam.get(team.id) ?? [], settings.slots));
     }
 
     const results: AutoGroupRank[] = [];
-    for (const group of groups) {
+    for (const group of VALUE_GROUPS) {
+      const raws = teamRows.map((t) => rooms.get(t.id)?.[group]?.raw ?? 0);
+      const band = bandScores(raws);
       const scored = teamRows.map((team) => {
-        const list = (byTeamGroup.get(`${team.id}|${group}`) ?? []).sort((a, b) => b.value - a.value);
-        const score = groupScore(list.map((p) => p.value));
-
+        const room = rooms.get(team.id)?.[group];
+        const raw = room?.raw ?? 0;
         return {
           team_id: team.id,
-          position_group: group,
-          score: Math.round(score * 10) / 10,
-          players: list.map((p) => ({
+          position_group: group as string,
+          surplus: raw,
+          score: band(raw),
+          players: (room?.players ?? []).map((p) => ({
             name: p.name,
-            rank: p.rank,
-            value: Math.round(p.value * 10) / 10,
+            rank: p.boardRank,
+            value: p.contribution,
+            ros: p.ros,
+            role: p.role,
+            offMarket: marketFlag(p.boardRank, market.get(p.id)),
           })),
           rank: 0,
         };
       });
-      scored.sort((a, b) => b.score - a.score);
+      scored.sort((a, b) => b.surplus - a.surplus);
       scored.forEach((row, i) => results.push({ ...row, rank: i + 1 }));
     }
 
     return {
       teams: teamRows,
       entries: results,
-      composite: compositeFromGroupScores(results),
+      composite: compositeFromSurplus(results),
       hasCustomBoard: boardRows.length > 0,
     };
   });
+
