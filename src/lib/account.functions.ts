@@ -141,3 +141,77 @@ export const setMemberPassword = createServerFn({ method: "POST" })
     if (res.error) throw new Error(res.error.message);
     return { ok: true as const };
   });
+
+/**
+ * Lets a member delete their own account. Personal data goes away immediately;
+ * the league, its history and its scores stay so everyone else can keep playing.
+ */
+export const deleteMyAccount = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const userId = context.userId;
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+
+    // Release any teams so a commissioner can reassign them.
+    await supabaseAdmin.from("teams_v2").update({ owner_user_id: null }).eq("owner_user_id", userId);
+    await supabaseAdmin
+      .from("team_branding")
+      .update({ owner_user_id: null })
+      .eq("owner_user_id", userId);
+
+    // Keep the conversation readable, drop the identity.
+    await supabaseAdmin
+      .from("chat_messages")
+      .update({ display_name: "Deleted user", team_name: "" })
+      .eq("user_id", userId);
+    await supabaseAdmin
+      .from("dm_messages")
+      .update({ body: "[message removed]" })
+      .eq("user_id", userId);
+
+    await supabaseAdmin.from("chat_reactions").delete().eq("user_id", userId);
+    await supabaseAdmin.from("dm_reactions").delete().eq("user_id", userId);
+    await supabaseAdmin.from("chat_reads").delete().eq("user_id", userId);
+    await supabaseAdmin.from("user_preferences").delete().eq("user_id", userId);
+    await supabaseAdmin.from("league_members").delete().eq("user_id", userId);
+    await supabaseAdmin.from("user_roles").delete().eq("user_id", userId);
+    await supabaseAdmin.from("profiles").delete().eq("user_id", userId);
+
+    const res = await supabaseAdmin.auth.admin.deleteUser(userId);
+    if (res.error) throw new Error("We couldn't finish deleting the account. Please email support.");
+    return { ok: true as const };
+  });
+
+/** Warns if you're the only commissioner somewhere before you delete. */
+export const soleCommishLeagues = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const mine = await supabaseAdmin
+      .from("league_members")
+      .select("league_id, role")
+      .eq("user_id", context.userId);
+    const commishLeagues = (mine.data ?? []).filter((m) => m.role === "commissioner");
+    if (!commishLeagues.length) return { leagues: [] as string[] };
+
+    const others = await supabaseAdmin
+      .from("league_members")
+      .select("league_id, user_id, role")
+      .in(
+        "league_id",
+        commishLeagues.map((m) => m.league_id),
+      )
+      .eq("role", "commissioner");
+
+    const soleIds = commishLeagues
+      .map((m) => m.league_id)
+      .filter(
+        (id) =>
+          (others.data ?? []).filter((o) => o.league_id === id && o.user_id !== context.userId)
+            .length === 0,
+      );
+    if (!soleIds.length) return { leagues: [] as string[] };
+
+    const leagues = await supabaseAdmin.from("leagues").select("id, name").in("id", soleIds);
+    return { leagues: (leagues.data ?? []).map((l) => l.name as string) };
+  });
