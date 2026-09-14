@@ -11,6 +11,37 @@ export interface CompositeRow {
 export const GROUP_WEIGHTS: Record<string, number> = { QB: 0.8, RB: 1, WR: 1, TE: 0.6 };
 
 /**
+ * Overall roster strength = total points above replacement across every
+ * position room, put on the familiar 55-100 band. Summing surplus (rather
+ * than averaging group grades) means a thin room only costs a team the value
+ * it's actually missing.
+ */
+export function compositeFromSurplus(
+  rows: { team_id: string; position_group: string; surplus: number }[],
+): CompositeRow[] {
+  const byTeam = new Map<string, number>();
+  for (const row of rows) {
+    const weight = GROUP_WEIGHTS[row.position_group] ?? 0.25;
+    byTeam.set(row.team_id, (byTeam.get(row.team_id) ?? 0) + row.surplus * weight);
+  }
+  const totals = [...byTeam.values()];
+  const min = totals.length ? Math.min(...totals) : 0;
+  const max = totals.length ? Math.max(...totals) : 1;
+  const span = Math.max(max - min, 1);
+  return [...byTeam.entries()]
+    .map(([team_id, total]) => ({
+      team_id,
+      avgRank: 0,
+      score: Math.round(55 + ((total - min) / span) * 45),
+      rank: 0,
+      surplus: Math.round(total * 10) / 10,
+    }))
+    .sort((a, b) => b.surplus - a.surplus)
+    .map((row, i) => ({ ...row, rank: i + 1 }));
+}
+
+
+/**
  * Overall roster ranking from position-group strength scores (0-100 averages
  * per group). Groups are blended with fantasy-relevant weights, then the
  * league is scaled onto the familiar 55-100 grade band.
