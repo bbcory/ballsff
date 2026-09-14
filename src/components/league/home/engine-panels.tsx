@@ -375,17 +375,7 @@ export function EngineComposite() {
   const autoEntries = auto.data?.entries ?? [];
   const automatic = {
     label: auto.data?.hasCustomBoard ? "Auto · your board" : "Auto · projections",
-    composite: computeComposite(
-      autoEntries.map((e, i) => ({
-        id: String(i),
-        edition_id: "auto",
-        position_group: e.position_group,
-        team_id: e.team_id,
-        rank: e.rank,
-        note: "",
-      })),
-      "auto",
-    ),
+    composite: auto.data?.composite ?? [],
     rankFor: (teamId: string, group: string) =>
       autoEntries.find((e) => e.team_id === teamId && e.position_group === group)?.rank ?? null,
     nameFor: (id: string) => auto.data?.teams.find((t) => t.id === id)?.name ?? "Team",

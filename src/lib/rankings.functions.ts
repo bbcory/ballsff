@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 
+import { compositeFromGroupScores } from "./positional-composite";
 import { db, requireCommissioner, requireMember } from "./session.server";
 
 export interface BoardPlayer {
@@ -63,20 +64,31 @@ function withPositionRanks(list: BoardPlayer[]): BoardPlayer[] {
   });
 }
 
-/** The automatic board: everyone ordered by projected PPR points. */
-async function projectionBoard(limit = 300): Promise<BoardPlayer[]> {
+/** Per-position seeding quotas so every group has real depth on the board. */
+const SEED_QUOTAS: Record<string, number> = { QB: 48, RB: 90, WR: 120, TE: 48, K: 32, DEF: 32 };
+
+/**
+ * The automatic board: the deepest active fantasy-relevant players at every
+ * position (including low/zero-projection bodies), ordered by projected PPR.
+ */
+async function projectionBoard(): Promise<BoardPlayer[]> {
   const supabase = await db();
-  const { data } = await supabase
-    .from("nfl_players")
-    .select(PLAYER_COLUMNS)
-    .eq("is_fantasy", true)
-    .eq("is_active", true)
-    .order("proj_ppr", { ascending: false })
-    .limit(limit);
-  const rows = ((data ?? []) as PlayerRow[]).filter((r) =>
-    (BOARD_POSITIONS as readonly string[]).includes(normalizePosition(r.position)),
+  const batches = await Promise.all(
+    Object.entries(SEED_QUOTAS).map(async ([position, quota]) => {
+      const { data } = await supabase
+        .from("nfl_players")
+        .select(PLAYER_COLUMNS)
+        .eq("is_fantasy", true)
+        .eq("is_active", true)
+        .eq("position", position)
+        .order("proj_ppr", { ascending: false, nullsFirst: false })
+        .limit(quota);
+      return ((data ?? []) as PlayerRow[]).filter((r) => normalizePosition(r.position) === position);
+    }),
   );
-  return withPositionRanks(rows.map((r, i) => toBoardPlayer(r, i + 1)));
+  const merged = batches.flat();
+  merged.sort((a, b) => Number(b.proj_ppr ?? 0) - Number(a.proj_ppr ?? 0));
+  return withPositionRanks(merged.map((r, i) => toBoardPlayer(r, i + 1)));
 }
 
 /** Saved board when one exists, otherwise the projection board. */
@@ -219,21 +231,36 @@ export const resetRankingBoard = createServerFn({ method: "POST" }).handler(asyn
 
 /* ---------------- Automatic team position rankings ---------------- */
 
+/** Floor value for a rostered player who isn't ranked on the board at all. */
+const UNRANKED_VALUE = 3;
+/** How quickly value decays down a position's ranking. Higher = flatter curve. */
+const VALUE_DECAY = 10;
+
+/**
+ * A player's strength value, purely from where he sits in his position's
+ * ranking: the positional #1 is worth 100, elite tier falls off steeply, and
+ * deep-round players are worth almost nothing. A rostered but unranked body
+ * still counts a little.
+ */
+export function rankValue(positionRank: number | null | undefined): number {
+  if (!positionRank || positionRank < 1) return UNRANKED_VALUE;
+  return 100 * Math.exp(-(positionRank - 1) / VALUE_DECAY);
+}
+
 export interface AutoGroupRank {
   team_id: string;
   position_group: string;
   rank: number;
+  /** Average value of every rostered player at this group (0-100 scale). */
   score: number;
-  players: { name: string; rank: number }[];
+  players: { name: string; rank: number; value: number }[];
 }
 
-/** How many players of each group count toward a team's strength at that spot. */
-const GROUP_DEPTH: Record<string, number> = { QB: 1, RB: 2, WR: 3, TE: 1 };
-
 /**
- * Team position ranks calculated from the commissioner board: each rostered
- * player is worth more the higher they sit, and only the starters-depth best
- * players at a group count.
+ * Team position strength from the commissioner's player board. Every rostered
+ * QB/RB/WR/TE counts with no slot cutoff, and a team's score at a group is the
+ * AVERAGE of its players' values — headcount can't inflate it, and quality is
+ * what moves it.
  */
 export const autoTeamPositionRanks = createServerFn({ method: "POST" })
   .inputValidator((d: { leagueId: string }) => d)
@@ -260,10 +287,12 @@ export const autoTeamPositionRanks = createServerFn({ method: "POST" })
       position_rank: number;
     }[];
 
-    let rankByPlayer = new Map<string, number>(boardRows.map((r) => [r.player_id, r.overall_rank]));
-    if (rankByPlayer.size === 0) {
-      const fallback = await projectionBoard(400);
-      rankByPlayer = new Map(fallback.map((p) => [p.player_id, p.overall_rank]));
+    let positionRankByPlayer = new Map<string, number>(
+      boardRows.map((r) => [r.player_id, r.position_rank]),
+    );
+    if (positionRankByPlayer.size === 0) {
+      const fallback = await projectionBoard();
+      positionRankByPlayer = new Map(fallback.map((p) => [p.player_id, p.position_rank]));
     }
 
     const teamRows = (teams ?? []) as { id: string; name: string; abbr: string }[];
@@ -273,29 +302,36 @@ export const autoTeamPositionRanks = createServerFn({ method: "POST" })
     }[];
 
     const groups = ["QB", "RB", "WR", "TE"] as const;
-    const byTeamGroup = new Map<string, { name: string; rank: number }[]>();
+    const byTeamGroup = new Map<string, { name: string; rank: number; value: number }[]>();
     for (const row of rosterRows) {
       const p = row.nfl_players;
       if (!p) continue;
       const group = normalizePosition(p.position);
       if (!(groups as readonly string[]).includes(group)) continue;
-      const rank = rankByPlayer.get(p.id) ?? 999;
+      const rank = positionRankByPlayer.get(p.id) ?? 0;
       const key = `${row.team_id}|${group}`;
       const list = byTeamGroup.get(key) ?? [];
-      list.push({ name: p.full_name, rank });
+      list.push({ name: p.full_name, rank, value: rankValue(rank) });
       byTeamGroup.set(key, list);
     }
 
     const results: AutoGroupRank[] = [];
     for (const group of groups) {
-      const depth = GROUP_DEPTH[group] ?? 2;
       const scored = teamRows.map((team) => {
-        const list = (byTeamGroup.get(`${team.id}|${group}`) ?? [])
-          .sort((a, b) => a.rank - b.rank)
-          .slice(0, depth);
-        // Value drops off smoothly the deeper a player sits on the board.
-        const score = list.reduce((sum, p) => sum + Math.max(0, 300 - p.rank) / 3, 0);
-        return { team_id: team.id, position_group: group, score, players: list, rank: 0 };
+        const list = (byTeamGroup.get(`${team.id}|${group}`) ?? []).sort((a, b) => b.value - a.value);
+        const score =
+          list.length > 0 ? list.reduce((sum, p) => sum + p.value, 0) / list.length : 0;
+        return {
+          team_id: team.id,
+          position_group: group,
+          score: Math.round(score * 10) / 10,
+          players: list.map((p) => ({
+            name: p.name,
+            rank: p.rank,
+            value: Math.round(p.value * 10) / 10,
+          })),
+          rank: 0,
+        };
       });
       scored.sort((a, b) => b.score - a.score);
       scored.forEach((row, i) => results.push({ ...row, rank: i + 1 }));
@@ -304,6 +340,7 @@ export const autoTeamPositionRanks = createServerFn({ method: "POST" })
     return {
       teams: teamRows,
       entries: results,
+      composite: compositeFromGroupScores(results),
       hasCustomBoard: boardRows.length > 0,
     };
   });
