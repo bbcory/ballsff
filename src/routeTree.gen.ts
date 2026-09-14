@@ -32,6 +32,7 @@ import { Route as LeagueMockDraftRouteImport } from './routes/_league/mock-draft
 import { Route as LeaguePlayersRouteImport } from './routes/_league/players'
 import { Route as LeaguePositionRanksRouteImport } from './routes/_league/position-ranks'
 import { Route as LeagueProfileRouteImport } from './routes/_league/profile'
+import { Route as LeagueRankBoardRouteImport } from './routes/_league/rank-board'
 import { Route as LeagueRankingsRouteImport } from './routes/_league/rankings'
 import { Route as LeagueRosterRouteImport } from './routes/_league/roster'
 import { Route as LeagueRulesRouteImport } from './routes/_league/rules'
@@ -166,6 +167,11 @@ const LeagueProfileRoute = LeagueProfileRouteImport.update({
   path: '/profile',
   getParentRoute: () => LeagueRouteRoute,
 } as any)
+const LeagueRankBoardRoute = LeagueRankBoardRouteImport.update({
+  id: '/rank-board',
+  path: '/rank-board',
+  getParentRoute: () => LeagueRouteRoute,
+} as any)
 const LeagueRankingsRoute = LeagueRankingsRouteImport.update({
   id: '/rankings',
   path: '/rankings',
@@ -288,6 +294,7 @@ export interface FileRoutesByFullPath {
   '/players': typeof LeaguePlayersRouteWithChildren
   '/position-ranks': typeof LeaguePositionRanksRoute
   '/profile': typeof LeagueProfileRoute
+  '/rank-board': typeof LeagueRankBoardRoute
   '/rankings': typeof LeagueRankingsRoute
   '/roster': typeof LeagueRosterRoute
   '/rules': typeof LeagueRulesRoute
@@ -330,6 +337,7 @@ export interface FileRoutesByTo {
   '/players': typeof LeaguePlayersRouteWithChildren
   '/position-ranks': typeof LeaguePositionRanksRoute
   '/profile': typeof LeagueProfileRoute
+  '/rank-board': typeof LeagueRankBoardRoute
   '/rankings': typeof LeagueRankingsRoute
   '/roster': typeof LeagueRosterRoute
   '/rules': typeof LeagueRulesRoute
@@ -374,6 +382,7 @@ export interface FileRoutesById {
   '/_league/players': typeof LeaguePlayersRouteWithChildren
   '/_league/position-ranks': typeof LeaguePositionRanksRoute
   '/_league/profile': typeof LeagueProfileRoute
+  '/_league/rank-board': typeof LeagueRankBoardRoute
   '/_league/rankings': typeof LeagueRankingsRoute
   '/_league/roster': typeof LeagueRosterRoute
   '/_league/rules': typeof LeagueRulesRoute
@@ -420,6 +429,7 @@ export interface FileRouteTypes {
     | '/players'
     | '/position-ranks'
     | '/profile'
+    | '/rank-board'
     | '/rankings'
     | '/roster'
     | '/rules'
@@ -462,6 +472,7 @@ export interface FileRouteTypes {
     | '/players'
     | '/position-ranks'
     | '/profile'
+    | '/rank-board'
     | '/rankings'
     | '/roster'
     | '/rules'
@@ -505,6 +516,7 @@ export interface FileRouteTypes {
     | '/_league/players'
     | '/_league/position-ranks'
     | '/_league/profile'
+    | '/_league/rank-board'
     | '/_league/rankings'
     | '/_league/roster'
     | '/_league/rules'
@@ -702,6 +714,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LeagueProfileRouteImport
       parentRoute: typeof LeagueRouteRoute
     }
+    '/_league/rank-board': {
+      id: '/_league/rank-board'
+      path: '/rank-board'
+      fullPath: '/rank-board'
+      preLoaderRoute: typeof LeagueRankBoardRouteImport
+      parentRoute: typeof LeagueRouteRoute
+    }
     '/_league/rankings': {
       id: '/_league/rankings'
       path: '/rankings'
@@ -881,6 +900,7 @@ interface LeagueRouteRouteChildren {
   LeaguePlayersRoute: typeof LeaguePlayersRouteWithChildren
   LeaguePositionRanksRoute: typeof LeaguePositionRanksRoute
   LeagueProfileRoute: typeof LeagueProfileRoute
+  LeagueRankBoardRoute: typeof LeagueRankBoardRoute
   LeagueRankingsRoute: typeof LeagueRankingsRoute
   LeagueRosterRoute: typeof LeagueRosterRoute
   LeagueRulesRoute: typeof LeagueRulesRoute
@@ -914,6 +934,7 @@ const LeagueRouteRouteChildren: LeagueRouteRouteChildren = {
   LeaguePlayersRoute: LeaguePlayersRouteWithChildren,
   LeaguePositionRanksRoute: LeaguePositionRanksRoute,
   LeagueProfileRoute: LeagueProfileRoute,
+  LeagueRankBoardRoute: LeagueRankBoardRoute,
   LeagueRankingsRoute: LeagueRankingsRoute,
   LeagueRosterRoute: LeagueRosterRoute,
   LeagueRulesRoute: LeagueRulesRoute,
