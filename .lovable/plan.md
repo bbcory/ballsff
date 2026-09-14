@@ -44,13 +44,13 @@ Your board is currently seeded from the top 300 by projection overall, which is 
 - Include players with a low or zero projection as long as they're active and fantasy-relevant, so newly promoted starters appear.
 - Keep search-and-add in the editor for anyone still missing.
 
-### 5. Transparency in the UI
+### 6. Transparency in the UI
 
 Tapping a team's group rank shows which players counted and how much each contributed, so the number is explainable.
 
 ## Technical notes
 
-- `src/lib/rankings.functions.ts`: replace `GROUP_DEPTH` slicing in `autoTeamPositionRanks` with weighted full-depth summation; value function keyed on position rank from the board (fallback to projection board ranks).
+- `src/lib/rankings.functions.ts`: replace `GROUP_DEPTH` slicing in `autoTeamPositionRanks` with full-depth summation with no slot cutoff; value function keyed on position rank from the board (fallback to projection board ranks).
 - `projectionBoard()` gains per-position quotas rather than a single `limit` on `proj_ppr` order.
 - `src/lib/positional-composite.ts`: `computeComposite` gains a score-based path used for automatic rankings; the manual-edition (published override) path keeps its current rank-average behavior.
 - `src/routes/_league/position-ranks.tsx` and the home composite panel read the new scores; add the per-group contribution breakdown.
