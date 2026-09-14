@@ -36,7 +36,7 @@ The composite grade sums each team's group scores with fantasy-relevant weights 
 
 Group weights: WR 1.0, RB 1.0, QB 0.8, TE 0.6.
 
-### 4. Bigger ranking pool
+### 5. Bigger ranking pool
 
 Your board is currently seeded from the top 300 by projection overall, which is why QBs stop around 32 and an injury-replacement starter is missing. Changes:
 
