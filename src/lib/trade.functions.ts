@@ -296,8 +296,8 @@ export const gradeTrade = createServerFn({ method: "POST" })
 
       const rosterAfter = after.length;
       const warning =
-        rosterAfter > limit
-          ? `Over the ${limit}-man roster limit by ${rosterAfter - limit}. Someone has to go.`
+        rosterAfter > limit && rosterAfter > before.length
+          ? `${rosterAfter - limit} over the ${limit}-man roster limit — someone has to go.`
           : rosterAfter < limit - 2
             ? `${limit - rosterAfter} open roster spots after the deal — waiver help needed.`
             : "";
