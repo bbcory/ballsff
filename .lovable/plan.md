@@ -12,23 +12,25 @@ So today your extra RB depth literally does not count, a QB2 never counts at all
 
 ## What changes
 
-### 1. Depth counts, but with diminishing returns
+### 1. Every rostered player counts, at full value
 
-Every rostered player at a group contributes, ordered best to worst, with each additional body worth less:
+No roster-slot cutoff and no penalty for having more bodies. A team's score at a group is simply the sum of every player's value at that group. If you have four elite WRs, all four count fully — being deep is a strength, not something to discount.
 
-- 1st at the group: 100% of his value
-- 2nd: 55%
-- 3rd: 30%
-- 4th: 15%
-- 5th and beyond: 7% each, capped so a hoarder can't stack junk into a high score
+### 2. Value comes only from where the player sits in your rankings
 
-Result: your 3 top-16 RBs (two in the top 6) produce a huge RB score, while five bad WRs add up to almost nothing. A QB room of 3rd + 13th clearly beats 5th + 30th, but the backup never swings it on its own.
+Each player's value is a decay curve on his rank *within his position* on your board. The curve is steep at the top and flattens fast:
 
-### 2. Player value comes from your rank, on a curve
+- Positional top-5: very large value
+- Mid-tier (roughly positional 10-25): modest value
+- Deep (positional 40+): near zero
 
-Instead of a straight line to 300, value uses a decay curve on the player's rank *within his position* on your board: the QB1 is worth far more than the QB6, and the gap between QB20 and QB30 is tiny. Unranked players get a small floor value rather than zero, so an unranked body is still better than an empty spot.
+That's what keeps "five bad WRs" from beating "three elite WRs" — not a depth penalty, just the fact that bad players are worth almost nothing. Your QB room of 3rd + 13th beats 5th + 30th for the same reason. Unranked players get a tiny floor value so a body still beats an empty spot.
 
-### 3. Composite = strength, not rank average
+### 3. Positional weighting for the composite only
+
+Group scores are shown raw per position. For the overall composite, groups are weighted for fantasy relevance: WR 1.0, RB 1.0, QB 0.8, TE 0.6.
+
+### 4. Composite = strength, not rank average
 
 The composite grade sums each team's group scores with fantasy-relevant weights (RB and WR carry the most, QB next, TE least), then scales the result across the league. A genuinely elite RB room lifts the composite the way it should.
 
