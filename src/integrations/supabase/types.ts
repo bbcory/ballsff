@@ -1752,6 +1752,7 @@ export type Database = {
           created_at: string
           id: string
           intro: string
+          is_published: boolean
           label: string
           season: number
           updated_at: string
@@ -1760,6 +1761,7 @@ export type Database = {
           created_at?: string
           id?: string
           intro?: string
+          is_published?: boolean
           label?: string
           season: number
           updated_at?: string
@@ -1768,6 +1770,7 @@ export type Database = {
           created_at?: string
           id?: string
           intro?: string
+          is_published?: boolean
           label?: string
           season?: number
           updated_at?: string
@@ -1911,6 +1914,47 @@ export type Database = {
           username_key?: string
         }
         Relationships: []
+      }
+      ranking_board_entries: {
+        Row: {
+          id: string
+          note: string
+          overall_rank: number
+          player_id: string
+          position: string
+          position_rank: number
+          prev_overall_rank: number | null
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          note?: string
+          overall_rank: number
+          player_id: string
+          position?: string
+          position_rank?: number
+          prev_overall_rank?: number | null
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          note?: string
+          overall_rank?: number
+          player_id?: string
+          position?: string
+          position_rank?: number
+          prev_overall_rank?: number | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ranking_board_entries_player_id_fkey"
+            columns: ["player_id"]
+            isOneToOne: true
+            referencedRelation: "nfl_players"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       roster_players: {
         Row: {
