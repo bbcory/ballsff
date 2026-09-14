@@ -381,7 +381,10 @@ export function EngineComposite() {
     nameFor: (id: string) => auto.data?.teams.find((t) => t.id === id)?.name ?? "Team",
   };
 
-  const view = manual ?? automatic;
+  const bothAvailable = Boolean(manual && automatic.composite.length > 0);
+  const [source, setSource] = useState<"published" | "playerBoard">("published");
+
+  const view = bothAvailable && source === "playerBoard" ? automatic : (manual ?? automatic);
   if (view.composite.length === 0) return null;
 
   return (
@@ -393,9 +396,37 @@ export function EngineComposite() {
       defaultOpen={false}
       weight="quiet"
       action={
-        <Link to="/position-ranks" className="text-[11px] font-semibold uppercase tracking-widest text-primary">
-          By position
-        </Link>
+        <span className="flex items-center gap-2">
+          {bothAvailable && (
+            <span className="flex overflow-hidden rounded-lg border border-border">
+              {(
+                [
+                  ["published", "Board"],
+                  ["playerBoard", "Players"],
+                ] as const
+              ).map(([key, label]) => (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setSource(key);
+                  }}
+                  className={`px-2 py-1 text-[10px] font-bold uppercase tracking-widest ${
+                    (source === "published") === (key === "published")
+                      ? "bg-primary/15 text-primary"
+                      : "text-muted-foreground"
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+            </span>
+          )}
+          <Link to="/position-ranks" className="text-[11px] font-semibold uppercase tracking-widest text-primary">
+            By position
+          </Link>
+        </span>
       }
     >
       <ol className="space-y-1">
