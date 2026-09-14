@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 
+import { compositeFromGroupScores } from "./positional-composite";
 import { db, requireCommissioner, requireMember } from "./session.server";
 
 export interface BoardPlayer {
