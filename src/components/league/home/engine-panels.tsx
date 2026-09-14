@@ -16,6 +16,7 @@ import {
   standingsQuery,
   weekInfoQuery,
 } from "@/lib/engine-queries";
+import { autoTeamRanksQuery } from "@/lib/rankings-queries";
 
 function fmt(n: number) {
   return n.toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
