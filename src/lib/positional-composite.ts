@@ -7,6 +7,44 @@ export interface CompositeRow {
   score: number;
 }
 
+/** Fantasy-relevance weights used when blending group strengths into the composite. */
+export const GROUP_WEIGHTS: Record<string, number> = { QB: 0.8, RB: 1, WR: 1, TE: 0.6 };
+
+/**
+ * Overall roster ranking from position-group strength scores (0-100 averages
+ * per group). Groups are blended with fantasy-relevant weights, then the
+ * league is scaled onto the familiar 55-100 grade band.
+ */
+export function compositeFromGroupScores(
+  rows: { team_id: string; position_group: string; score: number }[],
+): CompositeRow[] {
+  const byTeam = new Map<string, { weighted: number; weight: number }>();
+  for (const row of rows) {
+    const weight = GROUP_WEIGHTS[row.position_group];
+    if (!weight) continue;
+    const acc = byTeam.get(row.team_id) ?? { weighted: 0, weight: 0 };
+    acc.weighted += row.score * weight;
+    acc.weight += weight;
+    byTeam.set(row.team_id, acc);
+  }
+  const raw = [...byTeam.entries()].map(([team_id, acc]) => ({
+    team_id,
+    score: acc.weight > 0 ? acc.weighted / acc.weight : 0,
+  }));
+  const values = raw.map((r) => r.score);
+  const min = values.length ? Math.min(...values) : 0;
+  const max = values.length ? Math.max(...values) : 1;
+  return raw
+    .map((r) => ({
+      team_id: r.team_id,
+      avgRank: 0,
+      score: Math.round(55 + ((r.score - min) / Math.max(max - min, 1)) * 45),
+      rank: 0,
+    }))
+    .sort((a, b) => b.score - a.score)
+    .map((row, i) => ({ ...row, rank: i + 1 }));
+}
+
 /**
  * Overall roster ranking = average of a team's QB/RB/WR/TE ranks in the edition.
  * Score is a 55-100 grade where 100 = ranked first in every group.
