@@ -199,6 +199,31 @@ export function scoreTeamRooms(
   return results;
 }
 
+/**
+ * Projected points the starting lineup produces: every player the lineup
+ * actually uses (fixed starters plus flex), at full projected value. Bench
+ * bodies are excluded — this is "what this team scores", not "what it owns".
+ */
+export function startingTotals(
+  players: ValuedPlayer[],
+  slots: SlotDef[],
+): { total: number; byGroup: Record<string, number> } {
+  const rooms = scoreTeamRooms(players, slots);
+  let total = 0;
+  const byGroup: Record<string, number> = {};
+  for (const [group, room] of Object.entries(rooms)) {
+    const sum = room.players.filter((p) => p.role !== "insurance").reduce((n, p) => n + p.ros, 0);
+    byGroup[group] = Math.round(sum * 10) / 10;
+    total += sum;
+  }
+  return { total: Math.round(total * 10) / 10, byGroup };
+}
+
+/** Total roster spots a team may carry (bench included, IR excluded). */
+export function rosterCapacity(slots: SlotDef[]): number {
+  return slots.filter((s) => s.slot !== "IR").reduce((n, s) => n + s.count, 0);
+}
+
 /** Put raw surplus totals onto the familiar 55-100 grade band. */
 export function bandScores(values: number[]): (raw: number) => number {
   const min = values.length ? Math.min(...values) : 0;

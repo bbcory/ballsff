@@ -66,9 +66,15 @@ type PoolPlayer = { id: string; position: string; proj_ppr: number | null };
  * projection from here on, scored with this league's rules, times the weeks
  * left in the regular season.
  */
-export async function loadPlayerValues(settings: LeagueSettings): Promise<PlayerValueInputs> {
+export async function loadPlayerValues(
+  settings: LeagueSettings,
+  options?: { playoffWeighted?: boolean; playoffMultiplier?: number },
+): Promise<PlayerValueInputs> {
   const supabase = await db();
   const context = await seasonContext(settings);
+  const playoffWeeks = new Set(settings.schedule.playoff_weeks ?? []);
+  const playoffMultiplier = options?.playoffWeighted ? (options.playoffMultiplier ?? 2) : 1;
+  const weightFor = (week: number) => (playoffWeeks.has(week) ? playoffMultiplier : 1);
 
   const players: PoolPlayer[] = [];
   for (let page = 0; page < 10; page += 1) {
@@ -96,9 +102,12 @@ export async function loadPlayerValues(settings: LeagueSettings): Promise<Player
     const projected = stats["gp"] !== undefined || Object.keys(stats).some((k) => !k.startsWith("adp") && !k.startsWith("pos_adp"));
     if (!projected) continue;
     const points = scoreStatLine(stats, position, settings.scoring);
+    // Fantasy playoff weeks can be weighted heavier so a player who is strong
+    // when titles are decided is worth more than one who fades in December.
+    const weight = weightFor(row.week);
     const acc = weekly.get(row.player_id) ?? { total: 0, weeks: 0 };
-    acc.total += points;
-    acc.weeks += 1;
+    acc.total += points * weight;
+    acc.weeks += weight;
     weekly.set(row.player_id, acc);
   }
 
@@ -191,6 +200,37 @@ export async function marketPositionRanks(): Promise<Map<string, number>> {
   const out = new Map<string, number>();
   for (const row of (data ?? []) as { player_id: string | null; position_rank: number | null }[]) {
     if (row.player_id && row.position_rank) out.set(row.player_id, row.position_rank);
+  }
+  return out;
+}
+
+/** Cached market value and position rank by player id. Empty when never fetched. */
+export async function marketValuesByPlayer(): Promise<
+  Map<string, { value: number; positionRank: number | null; position: string }>
+> {
+  const supabase = await db();
+  const out = new Map<string, { value: number; positionRank: number | null; position: string }>();
+  for (let page = 0; page < 5; page += 1) {
+    const { data } = await supabase
+      .from("market_values")
+      .select("player_id, value, position_rank, position")
+      .not("player_id", "is", null)
+      .range(page * 1000, page * 1000 + 999);
+    const rows = (data ?? []) as {
+      player_id: string | null;
+      value: number | null;
+      position_rank: number | null;
+      position: string | null;
+    }[];
+    for (const row of rows) {
+      if (!row.player_id) continue;
+      out.set(row.player_id, {
+        value: Number(row.value ?? 0),
+        positionRank: row.position_rank,
+        position: normalizeGroup(row.position),
+      });
+    }
+    if (rows.length < 1000) break;
   }
   return out;
 }
