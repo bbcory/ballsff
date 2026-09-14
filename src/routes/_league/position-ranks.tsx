@@ -170,7 +170,7 @@ function PositionRanksPage() {
       <PageHeader
         eyebrow="Roster strength"
         title="Position Rankings"
-        description="Who has the best QB room, backfield, receivers and tight ends — overall roster is the average of those four."
+        description="Who has the best QB room, backfield, receivers and tight ends — each group is led by its best player, with depth adding on top."
         action={
           isCommish ? (
             <div className="flex gap-2">
