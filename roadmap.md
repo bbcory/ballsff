@@ -6,3 +6,4 @@
 - [x] Consolidate duplicate routes, labels, and contextual links
 - [x] Remove legacy ESPN ownership controls from Profile
 - [x] Verify build, behavior, and 360/402/430px layouts
+- [x] Rebuild matchup grades with completed-game, position-specific difficulty and evidence

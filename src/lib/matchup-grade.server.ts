@@ -349,7 +349,7 @@ async function completedWeek(season: number, requestedWeek: number) {
   const grouped = new Map<number, string[]>();
   for (const game of data ?? []) grouped.set(game.week, [...(grouped.get(game.week) ?? []), game.status]);
   const finals = [...grouped.entries()].filter(([, statuses]) => statuses.length >= 13 && statuses.every((status) => status === "post")).map(([week]) => week);
-  return Math.max(0, ...finals, requestedWeek - 1);
+  return Math.max(0, ...finals);
 }
 
 /** Rebuilds auditable neutral-scoring evidence. League-specific grades are built at read time. */
