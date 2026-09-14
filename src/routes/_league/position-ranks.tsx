@@ -469,8 +469,12 @@ function AutoRanksPanel() {
   const entries = auto.data?.entries ?? [];
   const teams = auto.data?.teams ?? [];
   const [group, setGroup] = useState<RankedGroup | "OVERALL">("OVERALL");
+  const [marketBusy, setMarketBusy] = useState(false);
+  const refreshMarket = useServerFn(refreshMarketValueCache);
+  const isCommish = useCommish();
 
   if (entries.length === 0) return null;
+
 
   const composite = auto.data?.composite ?? [];
   const nameFor = (id: string) => teams.find((t) => t.id === id)?.name ?? "Team";
