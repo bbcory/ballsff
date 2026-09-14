@@ -472,17 +472,7 @@ function AutoRanksPanel() {
 
   if (entries.length === 0) return null;
 
-  const composite = computeComposite(
-    entries.map((e, i) => ({
-      id: String(i),
-      edition_id: "auto",
-      position_group: e.position_group,
-      team_id: e.team_id,
-      rank: e.rank,
-      note: "",
-    })),
-    "auto",
-  );
+  const composite = auto.data?.composite ?? [];
   const nameFor = (id: string) => teams.find((t) => t.id === id)?.name ?? "Team";
 
   const rows =
@@ -499,8 +489,10 @@ function AutoRanksPanel() {
           .map((e) => ({
             team_id: e.team_id,
             rank: e.rank,
-            score: undefined,
-            detail: e.players.map((p) => p.name).join(", "),
+            score: e.score as number | undefined,
+            detail: e.players
+              .map((p) => `${p.name}${p.rank ? ` (#${p.rank})` : ""} · ${p.value}`)
+              .join("  ·  "),
           }));
 
   return (
