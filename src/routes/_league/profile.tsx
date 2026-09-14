@@ -28,7 +28,7 @@ export const Route = createFileRoute("/_league/profile")({
 function ProfilePage() {
   const [confirming, setConfirming] = useState(false);
   const [confirmText, setConfirmText] = useState("");
-  const [busy, setBusy] = useState(false);
+  const [delBusy, setDelBusy] = useState(false);
   const [soleLeagues, setSoleLeagues] = useState<string[]>([]);
   const checkSole = useServerFn(soleCommishLeagues);
   const runDelete = useServerFn(deleteMyAccount);
@@ -47,7 +47,7 @@ function ProfilePage() {
   }, [checkSole]);
 
   async function handleDelete() {
-    setBusy(true);
+    setDelBusy(true);
     try {
       await runDelete({});
       await supabase.auth.signOut();
