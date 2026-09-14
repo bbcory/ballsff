@@ -670,6 +670,7 @@ export const savePositionalEdition = createServerFn({ method: "POST" })
       season: number;
       label: string;
       intro: string;
+      isPublished?: boolean;
       entries: { position_group: string; team_id: string; rank: number; note: string }[];
     }) => data,
   )
@@ -681,14 +682,24 @@ export const savePositionalEdition = createServerFn({ method: "POST" })
     if (editionId) {
       const { error } = await supabase
         .from("positional_ranking_editions")
-        .update({ season: data.season, label, intro: data.intro.trim().slice(0, 1000) })
+        .update({
+          season: data.season,
+          label,
+          intro: data.intro.trim().slice(0, 1000),
+          ...(data.isPublished === undefined ? {} : { is_published: data.isPublished }),
+        })
         .eq("id", editionId);
       if (error) throw new Error(error.message);
       await supabase.from("positional_ranking_entries").delete().eq("edition_id", editionId);
     } else {
       const { data: created, error } = await supabase
         .from("positional_ranking_editions")
-        .insert({ season: data.season, label, intro: data.intro.trim().slice(0, 1000) })
+        .insert({
+          season: data.season,
+          label,
+          intro: data.intro.trim().slice(0, 1000),
+          is_published: data.isPublished ?? false,
+        })
         .select("id")
         .single();
       if (error) throw new Error(error.message);
@@ -701,6 +712,31 @@ export const savePositionalEdition = createServerFn({ method: "POST" })
       if (entryError) throw new Error(entryError.message);
     }
     return { ok: true, id: editionId };
+  });
+
+/** Publishing a hand-made set makes the home screen use it instead of the automatic ranks. */
+export const setPositionalPublished = createServerFn({ method: "POST" })
+  .inputValidator((data: { id: string; published: boolean }) => data)
+  .handler(async ({ data }) => {
+    await requireCommissioner();
+    const supabase = await db();
+    await supabase
+      .from("positional_ranking_editions")
+      .update({ is_published: false })
+      .neq("id", data.id);
+    if (data.published) {
+      const { error } = await supabase
+        .from("positional_ranking_editions")
+        .update({ is_published: true })
+        .eq("id", data.id);
+      if (error) throw new Error(error.message);
+    } else {
+      await supabase
+        .from("positional_ranking_editions")
+        .update({ is_published: false })
+        .eq("id", data.id);
+    }
+    return { ok: true };
   });
 
 export const deletePositionalEdition = createServerFn({ method: "POST" })
