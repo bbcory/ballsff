@@ -63,20 +63,31 @@ function withPositionRanks(list: BoardPlayer[]): BoardPlayer[] {
   });
 }
 
-/** The automatic board: everyone ordered by projected PPR points. */
-async function projectionBoard(limit = 300): Promise<BoardPlayer[]> {
+/** Per-position seeding quotas so every group has real depth on the board. */
+const SEED_QUOTAS: Record<string, number> = { QB: 48, RB: 90, WR: 120, TE: 48, K: 32, DEF: 32 };
+
+/**
+ * The automatic board: the deepest active fantasy-relevant players at every
+ * position (including low/zero-projection bodies), ordered by projected PPR.
+ */
+async function projectionBoard(): Promise<BoardPlayer[]> {
   const supabase = await db();
-  const { data } = await supabase
-    .from("nfl_players")
-    .select(PLAYER_COLUMNS)
-    .eq("is_fantasy", true)
-    .eq("is_active", true)
-    .order("proj_ppr", { ascending: false })
-    .limit(limit);
-  const rows = ((data ?? []) as PlayerRow[]).filter((r) =>
-    (BOARD_POSITIONS as readonly string[]).includes(normalizePosition(r.position)),
+  const batches = await Promise.all(
+    Object.entries(SEED_QUOTAS).map(async ([position, quota]) => {
+      const { data } = await supabase
+        .from("nfl_players")
+        .select(PLAYER_COLUMNS)
+        .eq("is_fantasy", true)
+        .eq("is_active", true)
+        .eq("position", position)
+        .order("proj_ppr", { ascending: false, nullsFirst: false })
+        .limit(quota);
+      return ((data ?? []) as PlayerRow[]).filter((r) => normalizePosition(r.position) === position);
+    }),
   );
-  return withPositionRanks(rows.map((r, i) => toBoardPlayer(r, i + 1)));
+  const merged = batches.flat();
+  merged.sort((a, b) => Number(b.proj_ppr ?? 0) - Number(a.proj_ppr ?? 0));
+  return withPositionRanks(merged.map((r, i) => toBoardPlayer(r, i + 1)));
 }
 
 /** Saved board when one exists, otherwise the projection board. */
