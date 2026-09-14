@@ -56,7 +56,7 @@ function ProfilePage() {
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Couldn't delete the account.");
     } finally {
-      setBusy(false);
+      setDelBusy(false);
     }
   }
 
@@ -242,7 +242,7 @@ function ProfilePage() {
               <Button
                 variant="destructive"
                 className="h-11 flex-1"
-                disabled={busy || confirmText.trim().toUpperCase() !== "DELETE"}
+                disabled={delBusy || confirmText.trim().toUpperCase() !== "DELETE"}
                 onClick={() => void handleDelete()}
               >
                 Delete forever
