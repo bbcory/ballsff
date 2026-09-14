@@ -199,11 +199,14 @@ export interface TeamGameState {
 
 /** NFL team abbreviation -> its game state for the week. */
 export async function gameStateByTeam(season: number, week: number): Promise<Map<string, TeamGameState>> {
-  // The background job keeps this fresh; only fall back to a blocking pull
-  // when the stored rows are already past the trust window.
-  await syncGames(season, week, LIVE_STALE_MS / 2).catch(() => null);
   const db = await admin();
-  const { data } = await db.from("nfl_games").select("*").eq("season", season).eq("week", week);
+  let { data } = await db.from("nfl_games").select("*").eq("season", season).eq("week", week);
+  // The once-a-minute background job keeps these fresh. Only block on a pull
+  // when the week has never been stored at all.
+  if (!data || data.length === 0) {
+    await syncGames(season, week, LIVE_STALE_MS).catch(() => null);
+    ({ data } = await db.from("nfl_games").select("*").eq("season", season).eq("week", week));
+  }
   const map = new Map<string, TeamGameState>();
 
   for (const g of data ?? []) {
