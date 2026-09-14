@@ -3,7 +3,7 @@
  * Our database owns all of this; Sleeper only supplies player stats.
  */
 import { syncNflState, syncWeekProjections, syncWeekStats } from "./sleeper.server";
-import { anyGameLive, gameStateByTeam, syncGames } from "./nfl-live.server";
+import { anyGameLive, gameStateByTeam, liveHealth } from "./nfl-live.server";
 import { DEFAULT_SCORING, type ScoringRules } from "./league-settings";
 import { scoreStatLine, type StatLine } from "./scoring";
 import { ensureDvp, getGradeTable, type MatchupGradeDetail } from "./matchup-grade.server";
@@ -120,6 +120,8 @@ export interface PlayerRow {
   /** Raw cached stat map for this week, for the live box-score popup. */
   stats: Record<string, number>;
   isRedZone: boolean;
+  /** The live feed for this player's game is behind; don't show live markers. */
+  isStale: boolean;
   hasPossession: boolean;
   gameScore: string;
   kickoff: string | null;
@@ -209,9 +211,16 @@ async function rosterWithPoints(leagueId: string, teamIds: string[], season: num
     const projected = feedPoints > 0 ? feedPoints : fallback.points;
     const game = games.get(p.nfl_team) ?? null;
     const status: PlayerRow["gameStatus"] = game ? game.status : "bye";
-    const remainingShare = game && game.status === "in" ? Math.min(1, Math.max(0, game.secondsRemaining / 3600)) : 0;
+    // A game we cannot currently see (stale feed) is treated as finished, so a
+    // frozen scoreboard can never inflate anyone's projection.
+    const trustLive = Boolean(game) && game!.status === "in" && !game!.stale;
+    const remainingShare = trustLive ? Math.min(1, Math.max(0, game!.secondsRemaining / 3600)) : 0;
     const liveProjected =
-      status === "post" ? points : status === "in" ? round(points + projected * remainingShare) : projected;
+      status === "post" || (status === "in" && !trustLive)
+        ? points
+        : status === "in"
+          ? round(Math.max(points, points + projected * remainingShare))
+          : projected;
 
     const row: PlayerRow = {
       id: p.id,
@@ -236,6 +245,7 @@ async function rosterWithPoints(leagueId: string, teamIds: string[], season: num
       stats: (statLine.get(p.id) ?? {}) as Record<string, number>,
 
       isRedZone: game?.isRedZone ?? false,
+      isStale: Boolean(game?.stale),
       hasPossession: game?.hasPossession ?? false,
       gameScore: game ? `${game.awayTeam} ${game.awayScore}-${game.homeScore} ${game.homeTeam}` : "",
       kickoff: game?.kickoff ?? null,
@@ -321,7 +331,9 @@ export async function getTeamWeek(leagueId: string, teamId: string, week: number
   return {
     week,
     season,
-    live,
+    live: live.live,
+    liveStale: live.stale,
+    liveSyncedAt: live.lastSyncedAt,
     team: team ?? null,
     lineupId,
     status,
@@ -446,7 +458,7 @@ export async function getScoreboard(leagueId: string, week: number) {
   ]);
 
   const teamIds = (teams ?? []).map((t) => t.id);
-  if (teamIds.length === 0) return { week, season, live, games: [], teams: [], weeks: await leagueWeeks(leagueId) };
+  if (teamIds.length === 0) return { week, season, live: live.live, liveStale: live.stale, liveSyncedAt: live.lastSyncedAt, games: [], teams: [], weeks: await leagueWeeks(leagueId) };
 
   // Every team needs a lineup for the week, otherwise its score would read zero.
   for (const id of teamIds) await ensureLineup(leagueId, id, week).catch(() => null);
@@ -524,7 +536,9 @@ export async function getScoreboard(leagueId: string, week: number) {
   return {
     week,
     season,
-    live,
+    live: live.live,
+    liveStale: live.stale,
+    liveSyncedAt: live.lastSyncedAt,
     weeks: await leagueWeeks(leagueId),
     teams: teams ?? [],
     games: (games ?? []).map((g) => ({
