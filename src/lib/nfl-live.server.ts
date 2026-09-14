@@ -163,10 +163,17 @@ export async function syncGames(season: number, week: number, maxAgeMs = 15_000)
   });
 
   if (rows.length > 0) {
-    await db.from("nfl_games").upsert(rows, { onConflict: "season,week,external_id" });
+    const { error } = await db.from("nfl_games").upsert(rows, { onConflict: "season,week,external_id" });
+    if (error) {
+      console.error("[live] scoreboard write failed", error.message);
+      return { skipped: true, error: `Live game write failed: ${error.message}` };
+    }
   }
-  return { skipped: false, games: rows.length };
+  return { skipped: false, games: rows.length, source };
 }
+
+/** Cached game state older than this is not trusted as "live" any more. */
+export const LIVE_STALE_MS = 120_000;
 
 export interface TeamGameState {
   status: "pre" | "in" | "post";
@@ -186,14 +193,19 @@ export interface TeamGameState {
   awayTeam: string;
   homeScore: number;
   awayScore: number;
+  /** The stored game info is too old to be believed as live right now. */
+  stale: boolean;
 }
 
 /** NFL team abbreviation -> its game state for the week. */
 export async function gameStateByTeam(season: number, week: number): Promise<Map<string, TeamGameState>> {
-  await syncGames(season, week).catch(() => null);
+  // The background job keeps this fresh; only fall back to a blocking pull
+  // when the stored rows are already past the trust window.
+  await syncGames(season, week, LIVE_STALE_MS / 2).catch(() => null);
   const db = await admin();
   const { data } = await db.from("nfl_games").select("*").eq("season", season).eq("week", week);
   const map = new Map<string, TeamGameState>();
+
   for (const g of data ?? []) {
     const base = {
       status: g.status as "pre" | "in" | "post",
