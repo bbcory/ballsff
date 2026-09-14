@@ -338,8 +338,8 @@ export const autoTeamPositionRanks = createServerFn({ method: "POST" })
     for (const group of groups) {
       const scored = teamRows.map((team) => {
         const list = (byTeamGroup.get(`${team.id}|${group}`) ?? []).sort((a, b) => b.value - a.value);
-        const score =
-          list.length > 0 ? list.reduce((sum, p) => sum + p.value, 0) / list.length : 0;
+        const score = groupScore(list.map((p) => p.value));
+
         return {
           team_id: team.id,
           position_group: group,
