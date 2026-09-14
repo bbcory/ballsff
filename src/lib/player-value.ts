@@ -1,0 +1,204 @@
+/**
+ * Roster value math.
+ *
+ * Players are valued in projected fantasy points above a replacement-level
+ * player at their position for this league's exact settings — not by ranking
+ * position — so the gap between the #3 and #5 receiver is small while the gap
+ * between #10 and #21 is huge. Rooms are then scored by the lineup they
+ * actually produce: starters at full value, the flex awarded to the best
+ * leftover, and bench bodies worth only a sliver as insurance.
+ */
+
+import type { SlotDef } from "./league-settings";
+
+export const VALUE_GROUPS = ["QB", "RB", "WR", "TE"] as const;
+export type ValueGroup = (typeof VALUE_GROUPS)[number];
+
+export const FLEX_ELIGIBLE: Record<string, string[]> = {
+  FLEX: ["RB", "WR", "TE"],
+  WRRB: ["RB", "WR"],
+  SUPERFLEX: ["QB", "RB", "WR", "TE"],
+};
+
+export type PlayerRole = "starter" | "flex" | "insurance";
+
+export interface ValuedPlayer {
+  id: string;
+  name: string;
+  position: string;
+  /** Rest-of-season projected points in this league's scoring. */
+  ros: number;
+  /** Points above replacement at the position. Never negative. */
+  vor: number;
+  /** Where the board ranks him at his position, when the board has him. */
+  boardRank: number;
+}
+
+export interface RoomPlayer extends ValuedPlayer {
+  role: PlayerRole;
+  /** How much of his value actually reached the room score. */
+  contribution: number;
+}
+
+export interface RoomResult {
+  group: string;
+  raw: number;
+  players: RoomPlayer[];
+}
+
+/** Starting slots of a fixed position (bench and IR excluded). */
+export function fixedStarters(slots: SlotDef[], position: string): number {
+  return slots.filter((s) => s.slot === position).reduce((n, s) => n + s.count, 0);
+}
+
+export function flexSlots(slots: SlotDef[]): { kind: string; count: number }[] {
+  return slots
+    .filter((s) => FLEX_ELIGIBLE[s.slot] && s.count > 0)
+    .map((s) => ({ kind: s.slot, count: s.count }));
+}
+
+/**
+ * Replacement level per position: the projected points of the first player at
+ * that position who would NOT be a starter anywhere in the league once every
+ * team fills its lineup, flex spots included.
+ */
+export function replacementLevels(
+  pool: Record<string, number[]>,
+  slots: SlotDef[],
+  teamCount: number,
+): Record<string, number> {
+  const used: Record<string, number> = {};
+  const sorted: Record<string, number[]> = {};
+  for (const [position, values] of Object.entries(pool)) {
+    sorted[position] = [...values].sort((a, b) => b - a);
+    used[position] = Math.min(
+      fixedStarters(slots, position) * teamCount,
+      sorted[position]!.length,
+    );
+  }
+
+  for (const flex of flexSlots(slots)) {
+    const eligible = FLEX_ELIGIBLE[flex.kind]!.filter((p) => sorted[p]?.length);
+    let picks = flex.count * teamCount;
+    while (picks > 0) {
+      let best: string | null = null;
+      let bestValue = -Infinity;
+      for (const position of eligible) {
+        const next = sorted[position]![used[position]!];
+        if (next === undefined) continue;
+        if (next > bestValue) {
+          bestValue = next;
+          best = position;
+        }
+      }
+      if (!best) break;
+      used[best] = used[best]! + 1;
+      picks -= 1;
+    }
+  }
+
+  const levels: Record<string, number> = {};
+  for (const [position, values] of Object.entries(sorted)) {
+    const index = Math.min(used[position] ?? 0, Math.max(values.length - 1, 0));
+    levels[position] = values[index] ?? 0;
+  }
+  return levels;
+}
+
+/**
+ * Your board sets the order, the projections set the gaps: within a position
+ * the projected-point values are re-dealt in the order your board ranks the
+ * players, so a guy you rate higher inherits the higher projection curve.
+ */
+export function blendBoardOrder(
+  players: { id: string; ros: number; boardRank: number }[],
+): Map<string, number> {
+  const out = new Map<string, number>();
+  const ranked = players.filter((p) => p.boardRank > 0).sort((a, b) => a.boardRank - b.boardRank);
+  const curve = ranked.map((p) => p.ros).sort((a, b) => b - a);
+  ranked.forEach((p, i) => out.set(p.id, curve[i] ?? 0));
+  for (const p of players) if (!out.has(p.id)) out.set(p.id, p.ros);
+  return out;
+}
+
+/** Diminishing insurance credit for bench bodies behind the starters. */
+const INSURANCE_WEIGHTS = [0.22, 0.11, 0.05, 0.02];
+function insuranceWeight(index: number): number {
+  return INSURANCE_WEIGHTS[index] ?? 0.01;
+}
+
+/**
+ * Score one team's rooms. Starters count fully, the flex goes to whichever
+ * RB/WR/TE leftover has the most value, and everyone else is insurance.
+ */
+export function scoreTeamRooms(
+  players: ValuedPlayer[],
+  slots: SlotDef[],
+): Record<string, RoomResult> {
+  const byGroup = new Map<string, ValuedPlayer[]>();
+  for (const p of players) {
+    const list = byGroup.get(p.position) ?? [];
+    list.push(p);
+    byGroup.set(p.position, list);
+  }
+  for (const list of byGroup.values()) list.sort((a, b) => b.vor - a.vor);
+
+  const consumed: Record<string, number> = {};
+  const roles = new Map<string, PlayerRole>();
+  for (const [group, list] of byGroup) {
+    const count = Math.min(fixedStarters(slots, group), list.length);
+    consumed[group] = count;
+    for (let i = 0; i < count; i += 1) roles.set(list[i]!.id, "starter");
+  }
+
+  for (const flex of flexSlots(slots)) {
+    let picks = flex.count;
+    while (picks > 0) {
+      let best: ValuedPlayer | null = null;
+      let bestGroup: string | null = null;
+      for (const group of FLEX_ELIGIBLE[flex.kind]!) {
+        const next = byGroup.get(group)?.[consumed[group] ?? 0];
+        if (next && (!best || next.vor > best.vor)) {
+          best = next;
+          bestGroup = group;
+        }
+      }
+      if (!best || !bestGroup) break;
+      roles.set(best.id, "flex");
+      consumed[bestGroup] = (consumed[bestGroup] ?? 0) + 1;
+      picks -= 1;
+    }
+  }
+
+  const results: Record<string, RoomResult> = {};
+  for (const [group, list] of byGroup) {
+    let insuranceIndex = 0;
+    let raw = 0;
+    const scored: RoomPlayer[] = list.map((p) => {
+      const role = roles.get(p.id) ?? "insurance";
+      const weight = role === "insurance" ? insuranceWeight(insuranceIndex++) : 1;
+      const contribution = Math.round(p.vor * weight * 10) / 10;
+      raw += p.vor * weight;
+      return { ...p, role, contribution };
+    });
+    results[group] = { group, raw: Math.round(raw * 10) / 10, players: scored };
+  }
+  return results;
+}
+
+/** Put raw surplus totals onto the familiar 55-100 grade band. */
+export function bandScores(values: number[]): (raw: number) => number {
+  const min = values.length ? Math.min(...values) : 0;
+  const max = values.length ? Math.max(...values) : 1;
+  const span = Math.max(max - min, 1);
+  return (raw: number) => Math.round(55 + ((raw - min) / span) * 45);
+}
+
+/**
+ * Flag a player whose model value looks far off the public market. Purely a
+ * sanity marker — it never changes the value used for ranking.
+ */
+export function marketFlag(modelRank: number, marketRank: number | null | undefined): boolean {
+  if (!marketRank || !modelRank) return false;
+  return Math.abs(modelRank - marketRank) >= Math.max(12, modelRank * 0.6);
+}
