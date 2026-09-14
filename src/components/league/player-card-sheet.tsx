@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/input";
 import { playerDetailQuery } from "@/lib/engine-queries";
 import { placeWaiverClaim, rosterAddDrop } from "@/lib/engine.functions";
 import { gradeLabel, gradeTone } from "@/lib/grade-tone";
+import { MatchupGradeChip } from "./matchup-grade-chip";
 
 
 function statusChip(status: string, period: number, clock: string, opponent: string) {
@@ -154,17 +155,14 @@ export function PlayerCardSheet({
               </div>
             </div>
 
-            {d.live.matchupGrade != null ? (
+            {d.live.matchupDetail ? (
               <div className="mt-2 grid grid-cols-[auto_minmax(0,1fr)] items-center gap-3 rounded-xl border bg-card px-3 py-2.5">
-                <div className={`grid h-11 w-11 place-items-center rounded-lg border ${gradeClass(d.live.matchupGrade)}`}>
-                  <span className="text-lg font-bold tabular-nums">{d.live.matchupGrade}</span>
-                  <span className="-mt-1 text-[9px] font-bold uppercase">of 10</span>
-                </div>
+                <MatchupGradeChip detail={d.live.matchupDetail} compact={false} />
                 <div className="min-w-0">
                   <p className="text-[10px] font-bold uppercase text-muted-foreground">Matchup grade</p>
-                  <p className="truncate text-sm font-semibold">{gradeLabel(d.live.matchupGrade)} · {d.live.opponent}</p>
+                  <p className="truncate text-sm font-semibold">{gradeLabel(d.live.matchupDetail.grade)} · {d.live.opponent}</p>
                   <p className="truncate text-[10px] text-muted-foreground">
-                    How this defense handles {d.player.position}s
+                    Tap the grade for rank, trend and confidence
                   </p>
                 </div>
 
@@ -181,12 +179,12 @@ export function PlayerCardSheet({
                   {d.schedule.slice(0, 4).map((game) => (
                     <div
                       key={game.week}
-                      className={`min-w-0 rounded-lg border px-1.5 py-2 text-center ${game.grade != null ? gradeClass(game.grade) : "bg-card"}`}
+                       className={`min-w-0 rounded-lg border px-1.5 py-2 text-center ${game.grade != null ? gradeClass(game.grade) : "bg-card"}`}
                     >
                       <p className="text-[9px] font-bold uppercase opacity-70">W{game.week}</p>
                       <p className="truncate text-xs font-semibold">{game.bye ? "BYE" : game.opponent}</p>
                       <p className="text-[9px] font-bold tabular-nums opacity-80">
-                        {game.bye ? "—" : `${game.grade ?? "–"}/10`}
+                        {game.bye ? "—" : game.gradeDetail ? <MatchupGradeChip detail={game.gradeDetail} /> : "–"}
                       </p>
                     </div>
                   ))}
@@ -298,11 +296,7 @@ export function PlayerCardSheet({
                             <span className="shrink-0 text-xs text-muted-foreground">
                               {g.projected.toFixed(1)} proj
                             </span>
-                            {g.grade != null ? (
-                              <span className={`shrink-0 rounded border px-1.5 text-xs font-bold ${gradeClass(g.grade)}`}>
-                                {g.grade}
-                              </span>
-                            ) : null}
+                            {g.gradeDetail ? <MatchupGradeChip detail={g.gradeDetail} /> : null}
                           </>
                         )}
                       </li>

@@ -7,7 +7,7 @@ import { DEFAULT_SCORING, type ScoringRules } from "./league-settings";
 import { scoreStatLine, type StatLine } from "./scoring";
 import { currentWeek } from "./lineup.server";
 import { gameStateByTeam, type TeamGameState } from "./nfl-live.server";
-import { ensureDvp, getGradeTable, type GradeTable } from "./matchup-grade.server";
+import { ensureDvp, getGradeTable, type GradeTable, type MatchupGradeDetail } from "./matchup-grade.server";
 import { formatStatLine } from "./stat-line";
 
 
@@ -91,6 +91,7 @@ export interface OutlookWeek {
   bye: boolean;
   projected: number;
   grade: number | null;
+  gradeDetail: MatchupGradeDetail | null;
 }
 
 interface WeekProjection {
@@ -140,6 +141,7 @@ async function playerOutlook(
         projected,
         opponent: bye ? "BYE" : `${away ? "@" : "vs"} ${code || "—"}`,
         grade: bye || !code ? null : grades.grade(code, position, !away),
+        gradeDetail: bye || !code ? null : grades.detail(code, position, !away),
       };
     })
     .filter((row) => row.week > 0)
@@ -197,7 +199,7 @@ export async function getPlayerDetail(leagueId: string, playerId: string, userId
 
   const game = (games as Map<string, TeamGameState>).get(player.nfl_team) ?? null;
   await ensureDvp(season, week).catch(() => null);
-  const grades = await getGradeTable(season, scoring);
+  const grades = await getGradeTable(season, scoring, week);
   const [news, outlook] = await Promise.all([
     playerNews(player.id, player.full_name),
     playerOutlook(
@@ -211,6 +213,10 @@ export async function getPlayerDetail(leagueId: string, playerId: string, userId
   const matchupGrade =
     (game ? grades.grade(game.opponent, player.position, game.isHome) : null) ??
     outlook.find((row) => row.week === week)?.grade ??
+    null;
+  const matchupDetail =
+    (game ? grades.detail(game.opponent, player.position, game.isHome) : null) ??
+    outlook.find((row) => row.week === week)?.gradeDetail ??
     null;
 
 
@@ -279,6 +285,7 @@ export async function getPlayerDetail(leagueId: string, playerId: string, userId
       kickoff: game?.kickoff ?? null,
       opponent: game ? `${game.isHome ? "vs" : "@"} ${game.opponent}` : "BYE",
       matchupGrade,
+      matchupDetail,
       statLine: formatStatLine(
         ((statRows ?? []).find((r) => r.week === week)?.stats_json ?? {}) as StatLine,
         player.position,

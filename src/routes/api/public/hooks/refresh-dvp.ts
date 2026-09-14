@@ -27,8 +27,9 @@ export const Route = createFileRoute("/api/public/hooks/refresh-dvp")({
           backfilled = res.stored;
         }
 
-        const stored = await syncDvpWeek(season, state.week).catch(() => 0);
-        const { rebuilt } = await rebuildDvp(season);
+        const completedWeek = Math.max(0, state.week - 1);
+        const stored = completedWeek > 0 ? await syncDvpWeek(season, completedWeek).catch(() => 0) : 0;
+        const { rebuilt } = await rebuildDvp(season, state.week);
 
         return new Response(JSON.stringify({ ok: true, season, week: state.week, stored, backfilled, rebuilt }), {
           headers: { "Content-Type": "application/json" },

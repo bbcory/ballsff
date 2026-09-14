@@ -7,12 +7,9 @@
 const SCOREBOARD = "https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard";
 
 /** Feed abbreviations that differ from the ones our player table uses. */
-const TEAM_FIX: Record<string, string> = { WSH: "WAS", JAX: "JAX", LAR: "LAR", LV: "LV" };
+import { canonicalTeamCode } from "./nfl-team-codes";
 
-function teamCode(abbr: string) {
-  const up = (abbr || "").toUpperCase();
-  return TEAM_FIX[up] ?? up;
-}
+const teamCode = canonicalTeamCode;
 
 async function admin() {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
