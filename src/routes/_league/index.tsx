@@ -6,7 +6,8 @@ import { ArrowRight, Megaphone, Newspaper, Plus, Star, Trash2 } from "lucide-rea
 
 import { useCommish } from "@/lib/commish";
 import { useLeague, useLeagueActions } from "@/lib/league-hooks";
-import { playerRankingsQuery } from "@/lib/league-queries";
+import { rankingBoardQuery } from "@/lib/rankings-queries";
+import { useOpenPlayer } from "@/lib/player-sheet";
 import { addAnnouncement, deleteAnnouncement } from "@/lib/league.functions";
 import { Movement } from "@/components/league/movement";
 import { SectionCard } from "@/components/league/section-card";
@@ -86,13 +87,16 @@ function Dashboard() {
 const POSITIONS = ["QB", "RB", "WR", "TE"] as const;
 
 function PositionRankingsPanel() {
-  const { data: players = [], isLoading } = useQuery(playerRankingsQuery);
+  const { data, isLoading } = useQuery(rankingBoardQuery);
+  const isCommish = useCommish();
+  const openPlayer = useOpenPlayer();
+  const players = data?.players ?? [];
 
   const byPosition = POSITIONS.map((pos) => ({
     pos,
     players: players
-      .filter((p) => (p.position ?? "").toUpperCase().startsWith(pos))
-      .sort((a, b) => a.rank - b.rank)
+      .filter((p) => p.position === pos)
+      .sort((a, b) => a.overall_rank - b.overall_rank)
       .slice(0, 5),
   }));
 
@@ -101,25 +105,24 @@ function PositionRankingsPanel() {
   return (
     <SectionCard
       title="Player rankings"
+      eyebrow={data?.source === "custom" ? "Commissioner board" : "Projected points"}
       icon={Star}
       collapsible
       defaultOpen={false}
       weight="quiet"
       action={
         <Link
-          to="/players"
+          to={isCommish ? "/rank-board" : "/players"}
           className="flex min-h-11 items-center gap-1 text-[11px] font-semibold uppercase tracking-widest text-primary"
         >
-          Full board <ArrowRight className="h-3.5 w-3.5" />
+          {isCommish ? "Edit board" : "Full board"} <ArrowRight className="h-3.5 w-3.5" />
         </Link>
       }
     >
       {isLoading && <p className="text-sm text-muted-foreground">Loading rankings…</p>}
 
       {!isLoading && !hasAny && (
-        <p className="text-sm text-muted-foreground">
-          No player rankings imported yet — the commissioner can paste a board under Commish → Player Rankings.
-        </p>
+        <p className="text-sm text-muted-foreground">No players ranked yet.</p>
       )}
 
       {hasAny && (
@@ -132,14 +135,32 @@ function PositionRankingsPanel() {
               ) : (
                 <ol className="space-y-1.5">
                   {group.players.map((p, i) => (
-                    <li key={p.id} className="flex items-baseline gap-2 text-sm">
-                      <span className="num w-4 shrink-0 text-xs font-semibold text-muted-foreground">{i + 1}</span>
-                      <span className="min-w-0 flex-1 truncate font-medium">{p.name}</span>
-                      {p.nfl_team && (
-                        <span className="shrink-0 text-[11px] uppercase tracking-widest text-muted-foreground">
-                          {p.nfl_team}
-                        </span>
-                      )}
+                    <li key={p.player_id}>
+                      <button
+                        onClick={() => openPlayer(p.player_id)}
+                        className="flex w-full items-center gap-2 py-1 text-left text-sm"
+                      >
+                        <span className="num w-4 shrink-0 text-xs font-semibold text-muted-foreground">{i + 1}</span>
+                        {p.headshot_url ? (
+                          <img
+                            src={p.headshot_url}
+                            alt=""
+                            loading="lazy"
+                            className="h-7 w-7 shrink-0 rounded-full border border-border object-cover"
+                          />
+                        ) : (
+                          <span className="h-7 w-7 shrink-0 rounded-full border border-border bg-card" />
+                        )}
+                        <span className="min-w-0 flex-1 truncate font-medium">{p.full_name}</span>
+                        {p.prev_overall_rank != null && p.prev_overall_rank !== p.overall_rank && (
+                          <Movement delta={p.prev_overall_rank - p.overall_rank} hasPrev showNew={false} />
+                        )}
+                        {p.nfl_team && (
+                          <span className="shrink-0 text-[11px] uppercase tracking-widest text-muted-foreground">
+                            {p.nfl_team}
+                          </span>
+                        )}
+                      </button>
                     </li>
                   ))}
                 </ol>
@@ -151,6 +172,7 @@ function PositionRankingsPanel() {
     </SectionCard>
   );
 }
+
 
 
 /* ---------------- Announcements ---------------- */

@@ -120,6 +120,13 @@
       "when": 1789394980725,
       "tag": "0016_matchup_grade_model_v2",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1789402828227,
+      "tag": "0017_ranking_board",
+      "breakpoints": true
     }
   ]
 }

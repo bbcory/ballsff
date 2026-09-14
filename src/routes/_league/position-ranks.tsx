@@ -5,7 +5,10 @@ import { ChevronDown, ChevronUp, Pencil, Plus, Trash2 } from "lucide-react";
 
 import { useCommish } from "@/lib/commish";
 import { useLeague, useLeagueActions, useMyLeagueTeam } from "@/lib/league-hooks";
-import { deletePositionalEdition, savePositionalEdition } from "@/lib/league.functions";
+import { deletePositionalEdition, savePositionalEdition, setPositionalPublished } from "@/lib/league.functions";
+import { useQuery } from "@tanstack/react-query";
+import { useActiveLeague } from "@/lib/active-league";
+import { autoTeamRanksQuery } from "@/lib/rankings-queries";
 import {
   POSITION_GROUPS,
   POSITION_GROUP_LABELS,
@@ -56,6 +59,7 @@ function PositionRanksPage() {
   const isCommish = useCommish();
   const saveEdition = useServerFn(savePositionalEdition);
   const removeEdition = useServerFn(deletePositionalEdition);
+  const publishEdition = useServerFn(setPositionalPublished);
 
   const teamById = useMemo(() => new Map(data.teams.map((t) => [t.id, t])), [data.teams]);
   const { teamId: myTeamId } = useMyLeagueTeam();
@@ -319,6 +323,8 @@ function PositionRanksPage() {
         </section>
       )}
 
+      <AutoRanksPanel />
+
       {editions.length === 0 ? (
         <p className="panel px-6 py-14 text-center text-sm text-muted-foreground">
           No position rankings posted yet.
@@ -355,6 +361,22 @@ function PositionRanksPage() {
                 )}
               </div>
               {isCommish && selected && (
+                <div className="flex shrink-0 items-center gap-2">
+                <Button
+                  size="sm"
+                  variant={selected.is_published ? "default" : "outline"}
+                  onClick={() =>
+                    run(
+                      () =>
+                        publishEdition({ data: { id: selected.id, published: !selected.is_published } }),
+                      selected.is_published
+                        ? "Back to automatic rankings"
+                        : "This set now shows on the home screen",
+                    )
+                  }
+                >
+                  {selected.is_published ? "Using this set" : "Use on home"}
+                </Button>
                 <button
                   className="text-muted-foreground transition-colors hover:text-destructive"
                   aria-label="Delete set"
@@ -364,6 +386,7 @@ function PositionRanksPage() {
                 >
                   <Trash2 className="h-4 w-4" />
                 </button>
+                </div>
               )}
             </div>
 
@@ -435,5 +458,100 @@ function PositionRanksPage() {
         </div>
       )}
     </>
+  );
+}
+
+
+/** Automatic team position ranks, calculated from the commissioner's player board. */
+function AutoRanksPanel() {
+  const { activeLeagueId } = useActiveLeague();
+  const auto = useQuery(autoTeamRanksQuery(activeLeagueId));
+  const entries = auto.data?.entries ?? [];
+  const teams = auto.data?.teams ?? [];
+  const [group, setGroup] = useState<RankedGroup | "OVERALL">("OVERALL");
+
+  if (entries.length === 0) return null;
+
+  const composite = computeComposite(
+    entries.map((e, i) => ({
+      id: String(i),
+      edition_id: "auto",
+      position_group: e.position_group,
+      team_id: e.team_id,
+      rank: e.rank,
+      note: "",
+    })),
+    "auto",
+  );
+  const nameFor = (id: string) => teams.find((t) => t.id === id)?.name ?? "Team";
+
+  const rows =
+    group === "OVERALL"
+      ? composite.map((c) => ({
+          team_id: c.team_id,
+          rank: c.rank,
+          score: c.score as number | undefined,
+          detail: "",
+        }))
+      : entries
+          .filter((e) => e.position_group === group)
+          .sort((a, b) => a.rank - b.rank)
+          .map((e) => ({
+            team_id: e.team_id,
+            rank: e.rank,
+            score: undefined,
+            detail: e.players.map((p) => p.name).join(", "),
+          }));
+
+  return (
+    <section className="panel mb-6 overflow-hidden">
+      <div className="border-b border-border px-5 py-4">
+        <h2 className="text-sm font-bold uppercase tracking-wide">
+          Automatic rankings
+          <span className="ml-2 text-[11px] font-medium normal-case text-muted-foreground">
+            {auto.data?.hasCustomBoard ? "from your ranking board" : "from projected points"}
+          </span>
+        </h2>
+      </div>
+      <div className="flex flex-wrap gap-1.5 border-b border-border px-4 py-3">
+        {(["OVERALL", ...RANKED_GROUPS] as const).map((g) => (
+          <button
+            key={g}
+            type="button"
+            onClick={() => setGroup(g)}
+            className={`rounded-lg border px-2.5 py-1.5 text-[12px] font-semibold transition-colors ${
+              g === group
+                ? "border-primary/60 bg-primary/10 text-foreground"
+                : "border-border bg-surface-2 text-muted-foreground hover:text-foreground"
+            }`}
+          >
+            {POSITION_GROUP_LABELS[g as PositionGroup]}
+          </button>
+        ))}
+      </div>
+      <ol className="divide-y divide-border">
+        {rows.map((row) => {
+          const tone = row.score === undefined ? null : scoreTone(row.score);
+          return (
+            <li key={row.team_id} className="flex items-center gap-3 px-5 py-3">
+              <span className="num w-6 text-right text-sm font-bold text-primary">{row.rank}</span>
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-sm font-semibold">{nameFor(row.team_id)}</span>
+                {row.detail && (
+                  <span className="block truncate text-[11px] text-muted-foreground">{row.detail}</span>
+                )}
+              </span>
+              {tone && (
+                <span
+                  className={`shrink-0 rounded-md border px-2 py-1 text-xs font-bold tabular-nums ${tone.text} ${tone.bg} ${tone.border}`}
+                >
+                  {row.score}
+                </span>
+              )}
+            </li>
+          );
+        })}
+      </ol>
+    </section>
   );
 }

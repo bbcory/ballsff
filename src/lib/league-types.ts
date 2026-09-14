@@ -179,6 +179,7 @@ export interface PositionalEdition {
   label: string;
   intro: string;
   created_at: string;
+  is_published?: boolean;
 }
 
 export interface PositionalEntry {
