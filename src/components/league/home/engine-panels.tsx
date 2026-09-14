@@ -348,19 +348,55 @@ export function EngineStandings() {
   );
 }
 
-/** Commissioner's position-by-position rankings, averaged into a roster grade. */
+/**
+ * Roster rankings. Calculated automatically from the commissioner's player
+ * board, unless a hand-made set has been published on the Position Rankings page.
+ */
 export function EngineComposite() {
   const league = useLeague();
-  const edition = league.posEditions[0] ?? null;
-  if (!edition) return null;
-  const composite = computeComposite(league.posEntries, edition.id);
-  if (composite.length === 0) return null;
-  const nameFor = (id: string) => league.teams.find((t) => t.id === id)?.name ?? "Team";
+  const { activeLeagueId } = useActiveLeague();
+  const auto = useQuery(autoTeamRanksQuery(activeLeagueId));
+
+  const published = league.posEditions.find((e) => e.is_published) ?? null;
+
+  const manual = published
+    ? {
+        label: published.label,
+        composite: computeComposite(league.posEntries, published.id),
+        rankFor: (teamId: string, group: string) =>
+          league.posEntries.find(
+            (e) => e.edition_id === published.id && e.team_id === teamId && e.position_group === group,
+          )?.rank ?? null,
+        nameFor: (id: string) => league.teams.find((t) => t.id === id)?.name ?? "Team",
+      }
+    : null;
+
+  const autoEntries = auto.data?.entries ?? [];
+  const automatic = {
+    label: auto.data?.hasCustomBoard ? "Auto · your board" : "Auto · projections",
+    composite: computeComposite(
+      autoEntries.map((e, i) => ({
+        id: String(i),
+        edition_id: "auto",
+        position_group: e.position_group,
+        team_id: e.team_id,
+        rank: e.rank,
+        note: "",
+      })),
+      "auto",
+    ),
+    rankFor: (teamId: string, group: string) =>
+      autoEntries.find((e) => e.team_id === teamId && e.position_group === group)?.rank ?? null,
+    nameFor: (id: string) => auto.data?.teams.find((t) => t.id === id)?.name ?? "Team",
+  };
+
+  const view = manual ?? automatic;
+  if (view.composite.length === 0) return null;
 
   return (
     <SectionCard
       title="Roster rankings"
-      eyebrow={edition.label}
+      eyebrow={view.label}
       icon={Activity}
       collapsible
       defaultOpen={false}
@@ -372,17 +408,15 @@ export function EngineComposite() {
       }
     >
       <ol className="space-y-1">
-        {composite.map((row) => {
+        {view.composite.map((row) => {
           const tone = scoreTone(row.score);
-          const ranks = RANKED_GROUPS.map(
-            (g) => `${g} ${league.posEntries.find((e) => e.edition_id === edition.id && e.team_id === row.team_id && e.position_group === g)?.rank ?? "—"}`,
-          ).join(" · ");
+          const ranks = RANKED_GROUPS.map((g) => `${g} ${view.rankFor(row.team_id, g) ?? "—"}`).join(" · ");
           return (
             <li key={row.team_id} className="flex items-center justify-between gap-2 rounded-lg px-2 py-1.5">
               <span className="min-w-0">
                 <span className="flex items-center gap-2 text-sm">
                   <span className="w-5 text-right text-xs text-muted-foreground">{row.rank}</span>
-                  <span className="truncate">{nameFor(row.team_id)}</span>
+                  <span className="truncate">{view.nameFor(row.team_id)}</span>
                 </span>
                 <span className="ml-7 block text-[11px] text-muted-foreground">{ranks}</span>
               </span>
@@ -396,6 +430,7 @@ export function EngineComposite() {
     </SectionCard>
   );
 }
+
 
 /** Your roster, straight from our records. */
 export function EngineMyTeam() {
