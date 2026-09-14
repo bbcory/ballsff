@@ -1,59 +1,104 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { useEffect } from "react";
 
+import { APP_NAME, DELETE_ACCOUNT_MAILTO, SUPPORT_EMAIL } from "@/lib/app-config";
 import { LegalShell } from "./privacy";
 
 export const Route = createFileRoute("/support")({
   head: () => ({
     meta: [
-      { title: "Support — BB Fantasy" },
+      { title: `Support | ${APP_NAME}` },
       {
         name: "description",
-        content: "Get help with the BB Fantasy fantasy football companion app.",
+        content: `Help, contact details and account deletion for the ${APP_NAME} fantasy football app.`,
       },
-      { property: "og:title", content: "Support — BB Fantasy" },
+      { property: "og:title", content: `Support | ${APP_NAME}` },
       {
         property: "og:description",
-        content: "Help and contact details for the BB Fantasy fantasy football app.",
+        content: `Get help with ${APP_NAME}, or delete your account.`,
       },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
     ],
   }),
   component: SupportPage,
 });
 
-const CONTACT = "cory.rines@icloud.com";
-
 function SupportPage() {
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    if (window.location.hash === "#delete-account") {
+      document.getElementById("delete-account")?.scrollIntoView({ behavior: "smooth" });
+    }
+  }, []);
+
   return (
     <LegalShell title="Support">
       <p>
-        BB Fantasy is a private companion app for one fantasy football league. It shows rosters,
-        matchups, power rankings, draft tools, trades, trophies and league chat alongside our ESPN
-        league.
+        {APP_NAME} is a fantasy football platform for private leagues — rosters, lineups, waivers,
+        trades, live matchups, standings and league chat, all in one place. It is not affiliated
+        with the NFL, ESPN, Yahoo or Sleeper.
+      </p>
+
+      <h2>Contact us</h2>
+      <p>
+        Email <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>. We reply within 1–2 business
+        days.
       </p>
 
       <h2>Common questions</h2>
       <ul>
         <li>
-          <strong>I forgot my password.</strong> Email the commissioner and he will set a new one
-          for you — there is no email reset because accounts use usernames only.
+          <strong>How do I join a league?</strong> Open Leagues, enter the invite code your
+          commissioner sent you, then claim an open team.
         </li>
         <li>
-          <strong>My team is wrong.</strong> Open Profile and pick the right team.
+          <strong>How do I add, drop, claim or trade?</strong> Open Players to add a free agent (or
+          file a waiver claim while waivers are running), My Team to drop someone, and Trades to
+          propose a deal to another owner.
         </li>
         <li>
-          <strong>Scores look stale.</strong> Pull down or reopen the app; scores come from ESPN and
-          refresh on load.
+          <strong>I forgot my password.</strong> Accounts use a username instead of an email, so
+          your commissioner can set a new password for you from the commissioner tools.
         </li>
         <li>
-          <strong>Delete my account.</strong> Email the address below and it is removed within 30
-          days.
+          <strong>Login trouble on iPhone.</strong> Sign in inside the app itself rather than a link
+          opened in a mail or social in-app browser — those windows discard the session when they
+          close.
+        </li>
+        <li>
+          <strong>Scores look stale.</strong> Pull down to refresh or reopen the app. Live stats
+          come from a third-party feed and can lag a minute behind the broadcast.
+        </li>
+        <li>
+          <strong>Is this an official NFL or ESPN app?</strong> No. Player names and statistics are
+          public sports data from a third-party feed.
         </li>
       </ul>
 
-      <h2>Contact</h2>
+      <h2>Commissioners</h2>
       <p>
-        Email <a href={`mailto:${CONTACT}`}>{CONTACT}</a>. Replies usually come within a couple of
-        days.
+        Commissioners can edit rosters, fix scores, force transactions, reassign teams, veto trades
+        and change league settings from the commissioner tools. If you need something undone that
+        the tools can't reach, email us with your league name and what happened.
+      </p>
+
+      <h2>Reporting a bug</h2>
+      <p>
+        Email us with your device (for example iPhone 14), your iOS or Android version, the screen
+        you were on, what you tapped, and what happened instead. Screenshots help a lot.
+      </p>
+
+      <h2 id="delete-account">Delete your account</h2>
+      <p>
+        In the app: <strong>Profile → Delete account</strong>, then type DELETE to confirm. Your
+        login, profile and personal details are removed immediately, your team is released so the
+        commissioner can reassign it, and your chat messages show as "Deleted user". Your league,
+        its history and its scores keep going for everyone else.
+      </p>
+      <p>
+        Can't reach the app? <a href={DELETE_ACCOUNT_MAILTO}>Email a deletion request</a> and we
+        will complete it within 30 days.
       </p>
     </LegalShell>
   );

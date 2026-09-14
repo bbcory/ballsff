@@ -1,90 +1,144 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 
+import { APP_NAME, LEGAL_NAME, SUPPORT_EMAIL, APP_CONFIG } from "@/lib/app-config";
+
 export const Route = createFileRoute("/privacy")({
   head: () => ({
     meta: [
-      { title: "Privacy Policy — BB Fantasy" },
+      { title: `Privacy Policy | ${APP_NAME}` },
       {
         name: "description",
-        content:
-          "How the BB Fantasy fantasy football companion app collects, uses and deletes member data.",
+        content: `How ${APP_NAME} collects, uses, stores and deletes the information of people who play in its fantasy football leagues.`,
       },
-      { property: "og:title", content: "Privacy Policy — BB Fantasy" },
+      { property: "og:title", content: `Privacy Policy | ${APP_NAME}` },
       {
         property: "og:description",
-        content: "Privacy policy for the private BB Fantasy fantasy football app.",
+        content: `Privacy policy for the ${APP_NAME} fantasy football platform.`,
       },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
     ],
   }),
   component: PrivacyPage,
 });
 
-const CONTACT = "cory.rines@icloud.com";
-
 function PrivacyPage() {
   return (
-    <LegalShell title="Privacy Policy" updated="September 12, 2026">
+    <LegalShell title="Privacy Policy" updated={APP_CONFIG.lastUpdated}>
+      <h2>Who we are</h2>
       <p>
-        BB Fantasy is a private companion app for one invite-only fantasy football league. It is
-        not a public service and it is not advertising supported. We collect the smallest amount of
-        information needed to run the league.
+        {APP_NAME} is operated by {LEGAL_NAME}, an individual developer. It is a fantasy football
+        platform where groups of friends run their own leagues: teams, rosters, lineups, waivers,
+        trades, matchups, standings and league chat.
+      </p>
+      <p>
+        {APP_NAME} is not affiliated with, endorsed by or sponsored by the NFL, the NFLPA, ESPN,
+        Yahoo, Sleeper or any professional team. Questions?{" "}
+        <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>
       </p>
 
       <h2>What we collect</h2>
       <ul>
         <li>
-          <strong>Account details</strong> — the username you choose and an encrypted password. We
-          do not ask for an email address or a phone number.
+          <strong>Account</strong> — the username you choose and an encrypted (hashed) password. An
+          email address is not required to sign up. If you send us one, we only use it to reply.
         </li>
         <li>
-          <strong>Profile details</strong> — your display name and the fantasy team you claim.
+          <strong>Profile</strong> — your display name, the league you belong to and the team you
+          own.
         </li>
         <li>
-          <strong>Chat</strong> — the messages and photos you post in the league chat, along with
-          who posted them and when.
+          <strong>League activity</strong> — rosters, lineups, waiver claims, trades, scores,
+          transactions and commissioner actions.
         </li>
         <li>
-          <strong>League activity</strong> — trade proposals, mock drafts, check-ins and other
-          actions you take inside the app.
+          <strong>Your content</strong> — chat messages, direct messages, reactions and any photos
+          you upload to chat.
+        </li>
+        <li>
+          <strong>Device and diagnostics</strong> — basic device type, timestamps and error logs
+          needed to find and fix bugs.
         </li>
       </ul>
 
-      <h2>What we do with it</h2>
+      <h2>What we do not collect</h2>
       <p>
-        It is used only to show the league to its members: rosters, matchups, rankings, chat and
-        commissioner tools. We do not sell data, we do not share it with advertisers, and we do not
-        use it to build profiles for marketing.
+        We do not collect payment card details (there are no payments in the app), we do not use
+        advertising or third-party marketing analytics, and we do not collect your location, your
+        contacts, your photo library or health data. We do not sell personal information to anyone.
       </p>
 
-      <h2>Public fantasy data</h2>
+      <h2>How we use it</h2>
+      <ul>
+        <li>To run your leagues and show matchups, rosters and standings</li>
+        <li>To deliver league notices such as draft, trade, waiver and scoring updates</li>
+        <li>To keep accounts secure and prevent abuse</li>
+        <li>To fix bugs and improve the app</li>
+        <li>To comply with the law</li>
+      </ul>
       <p>
-        Team names, records, scores and player information are read from the public ESPN fantasy
-        league feed. That information belongs to ESPN and is displayed here for convenience.
+        If you are in a region with data-protection laws such as the GDPR, our legal bases are
+        performing the service you asked for, our legitimate interest in security and abuse
+        prevention, and your consent where consent is required (for example push notifications).
       </p>
 
-      <h2>Storage and security</h2>
+      <h2>Who else touches the data</h2>
+      <ul>
+        <li>
+          <strong>Our cloud hosting and database provider</strong> stores accounts, league data and
+          chat on our behalf.
+        </li>
+        <li>
+          <strong>Sleeper</strong> supplies public NFL player names, schedules and statistics. Your
+          private league data and chat are never sent to them.
+        </li>
+      </ul>
+      <p>We do not share your information with advertisers or data brokers.</p>
+
+      <h2>How long we keep it</h2>
       <p>
-        Data is stored with our hosting provider on encrypted servers. Passwords are hashed and are
-        never visible to anyone, including the commissioner, who can only reset them.
+        Account and league data is kept while your account is open. When you delete your account we
+        remove or anonymize your personal data right away, and in any case within 30 days, except
+        records we must keep for security, fraud prevention or legal reasons. League history,
+        scores and results stay with the league so it can keep playing.
+      </p>
+
+      <h2>Your choices</h2>
+      <p>
+        You can view and correct your details in Profile, and you can delete your account at any
+        time from Profile → Delete account. You can also email{" "}
+        <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a> to ask for access, correction or
+        deletion.
       </p>
 
       <h2>Children</h2>
-      <p>The app is intended for members of our league who are 13 or older.</p>
-
-      <h2>Deleting your data</h2>
       <p>
-        Email <a href={`mailto:${CONTACT}`}>{CONTACT}</a> and ask for deletion. Your account,
-        profile, chat messages and uploaded photos will be removed within 30 days.
+        {APP_NAME} is not directed at children under 13 and we do not knowingly create accounts for
+        them. If you believe a child under 13 has an account, email us and we will remove it.
+      </p>
+
+      <h2>Security</h2>
+      <p>
+        We use reasonable technical measures — encrypted connections, hashed passwords and
+        access-controlled database rules — to protect your data. No online service can promise
+        perfect security.
+      </p>
+
+      <h2>Where data lives</h2>
+      <p>
+        Our servers are located in the United States. If you use the app from elsewhere, your data
+        is processed in the United States.
       </p>
 
       <h2>Changes</h2>
       <p>
-        If this policy changes we will post the new version here and update the date at the top.
+        If this policy changes we will post the new version on this page and update the date at the
+        top.
       </p>
 
       <h2>Contact</h2>
       <p>
-        Questions? <a href={`mailto:${CONTACT}`}>{CONTACT}</a>
+        {LEGAL_NAME} — <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>
       </p>
     </LegalShell>
   );
@@ -103,7 +157,7 @@ export function LegalShell({
     <div className="min-h-screen bg-background pb-[max(2rem,env(safe-area-inset-bottom))]">
       <header className="sticky top-0 z-10 border-b border-border bg-background pt-[env(safe-area-inset-top)]">
         <div className="mx-auto flex max-w-2xl items-center justify-between px-4 py-3">
-          <span className="text-sm font-extrabold uppercase tracking-tight">BB Fantasy</span>
+          <span className="text-sm font-extrabold uppercase tracking-tight">{APP_NAME}</span>
           <Link to="/" className="text-xs font-semibold text-primary">
             Open app
           </Link>
@@ -119,7 +173,26 @@ export function LegalShell({
         <div className="legal-copy mt-5 space-y-4 text-sm leading-relaxed text-muted-foreground">
           {children}
         </div>
+        <LegalFooter />
       </main>
     </div>
+  );
+}
+
+export function LegalFooter() {
+  return (
+    <p className="mt-10 text-center text-[11px] text-muted-foreground">
+      <Link to="/privacy" className="underline">
+        Privacy
+      </Link>
+      {" · "}
+      <Link to="/terms" className="underline">
+        Terms
+      </Link>
+      {" · "}
+      <Link to="/support" className="underline">
+        Support
+      </Link>
+    </p>
   );
 }
