@@ -57,10 +57,15 @@ export function flexSlots(slots: SlotDef[]): { kind: string; count: number }[] {
     .map((s) => ({ kind: s.slot, count: s.count }));
 }
 
+/** Share of bench spots realistically spent on rosterable offensive skill players. */
+const BENCH_USE = 0.6;
+
 /**
  * Replacement level per position: the projected points of the first player at
- * that position who would NOT be a starter anywhere in the league once every
- * team fills its lineup, flex spots included.
+ * that position who is genuinely free — past every league starting spot (flex
+ * included) and past the bench spots teams actually spend on skill players.
+ * Using a rostered-depth baseline instead of a bare starter baseline keeps a
+ * good WR3 worth something while the true free-agent tier lands at zero.
  */
 export function replacementLevels(
   pool: Record<string, number[]>,
@@ -77,14 +82,13 @@ export function replacementLevels(
     );
   }
 
-  for (const flex of flexSlots(slots)) {
-    const eligible = FLEX_ELIGIBLE[flex.kind]!.filter((p) => sorted[p]?.length);
-    let picks = flex.count * teamCount;
-    while (picks > 0) {
+  const takeBest = (eligible: string[], picks: number) => {
+    let left = picks;
+    while (left > 0) {
       let best: string | null = null;
       let bestValue = -Infinity;
       for (const position of eligible) {
-        const next = sorted[position]![used[position]!];
+        const next = sorted[position]?.[used[position] ?? 0];
         if (next === undefined) continue;
         if (next > bestValue) {
           bestValue = next;
@@ -92,10 +96,18 @@ export function replacementLevels(
         }
       }
       if (!best) break;
-      used[best] = used[best]! + 1;
-      picks -= 1;
+      used[best] = (used[best] ?? 0) + 1;
+      left -= 1;
     }
+  };
+
+  for (const flex of flexSlots(slots)) {
+    takeBest(FLEX_ELIGIBLE[flex.kind]!.filter((p) => sorted[p]?.length), flex.count * teamCount);
   }
+
+  const bench = slots.filter((s) => s.slot === "BN").reduce((n, s) => n + s.count, 0);
+  const benchPool = ["QB", "RB", "WR", "TE"].filter((p) => sorted[p]?.length);
+  takeBest(benchPool, Math.round(bench * teamCount * BENCH_USE));
 
   const levels: Record<string, number> = {};
   for (const [position, values] of Object.entries(sorted)) {
@@ -104,6 +116,7 @@ export function replacementLevels(
   }
   return levels;
 }
+
 
 /**
  * Your board sets the order, the projections set the gaps: within a position
