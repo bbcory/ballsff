@@ -231,14 +231,6 @@ export const resetRankingBoard = createServerFn({ method: "POST" }).handler(asyn
 
 /* ---------------- Automatic team position rankings ---------------- */
 
-export interface AutoGroupRank {
-  team_id: string;
-  position_group: string;
-  rank: number;
-  score: number;
-  players: { name: string; rank: number }[];
-}
-
 /** Floor value for a rostered player who isn't ranked on the board at all. */
 const UNRANKED_VALUE = 3;
 /** How quickly value decays down a position's ranking. Higher = flatter curve. */
