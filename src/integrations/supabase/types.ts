@@ -1017,6 +1017,53 @@ export type Database = {
           },
         ]
       }
+      market_values: {
+        Row: {
+          fetched_at: string
+          full_name: string
+          id: string
+          match_key: string
+          overall_rank: number | null
+          player_id: string | null
+          position: string
+          position_rank: number | null
+          source: string
+          value: number
+        }
+        Insert: {
+          fetched_at?: string
+          full_name: string
+          id?: string
+          match_key: string
+          overall_rank?: number | null
+          player_id?: string | null
+          position: string
+          position_rank?: number | null
+          source?: string
+          value?: number
+        }
+        Update: {
+          fetched_at?: string
+          full_name?: string
+          id?: string
+          match_key?: string
+          overall_rank?: number | null
+          player_id?: string | null
+          position?: string
+          position_rank?: number | null
+          source?: string
+          value?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "market_values_player_id_fkey"
+            columns: ["player_id"]
+            isOneToOne: false
+            referencedRelation: "nfl_players"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       matchup_grade_snapshots: {
         Row: {
           adjusted_score: number
