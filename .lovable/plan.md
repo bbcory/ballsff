@@ -12,11 +12,15 @@ So today your extra RB depth literally does not count, a QB2 never counts at all
 
 ## What changes
 
-### 1. Every rostered player counts, at full value
+### 1. Every rostered player at a group counts — no cutoff
 
-No roster-slot cutoff and no penalty for having more bodies. A team's score at a group is simply the sum of every player's value at that group. If you have four elite WRs, all four count fully — being deep is a strength, not something to discount.
+The old "only your top 1 QB / 2 RB / 3 WR / 1 TE count" rule is gone entirely. Every rostered QB, RB, WR, and TE contributes, so a QB2 (or a second top-7 QB) counts fully, and your third elite RB counts too.
 
-### 2. Value comes only from where the player sits in your rankings
+### 2. Group score = AVERAGE of player values, not a total
+
+Each team's score at a group is the average value of its rostered players at that group. A team with three elite RBs scores higher than a team with eight merely decent ones, because quality is what moves the average — sheer headcount can't inflate it, and having fewer players isn't punished either.
+
+### 3. Value comes only from where the player sits in your rankings
 
 Each player's value is a decay curve on his rank *within his position* on your board. The curve is steep at the top and flattens fast:
 
@@ -24,7 +28,7 @@ Each player's value is a decay curve on his rank *within his position* on your b
 - Mid-tier (roughly positional 10-25): modest value
 - Deep (positional 40+): near zero
 
-That's what keeps "five bad WRs" from beating "three elite WRs" — not a depth penalty, just the fact that bad players are worth almost nothing. Your QB room of 3rd + 13th beats 5th + 30th for the same reason. Unranked players get a tiny floor value so a body still beats an empty spot.
+So two top-7 QBs average out to a very strong QB room, and a QB room of 3rd + 13th clearly beats 5th + 30th. Unranked players get a tiny floor value so a body still beats an empty spot.
 
 ### 3. Positional weighting for the composite only
 
