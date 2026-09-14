@@ -8,6 +8,7 @@ import { PlayerAvatar } from "@/components/league/player-avatar";
 import { MatchupGradeChip } from "@/components/league/matchup-grade-chip";
 import { LivePlayerMeta, liveRowTone } from "@/components/league/live-player-meta";
 import { SectionCard } from "@/components/league/section-card";
+import { LiveStatusBar } from "@/components/league/live-status-bar";
 
 import {
   AlertDialog,
@@ -173,6 +174,13 @@ function RosterPage() {
           </label>
         }
       >
+        <LiveStatusBar
+          live={data?.live}
+          stale={data?.liveStale}
+          syncedAt={data?.liveSyncedAt}
+          refreshing={teamWeek.isFetching}
+          onRefresh={() => teamWeek.refetch()}
+        />
         <div className="mb-3 grid grid-cols-3 gap-2 text-center">
           <div className="rounded-lg bg-surface-2/60 py-2">
             <p className="text-[10px] uppercase text-muted-foreground">Points</p>

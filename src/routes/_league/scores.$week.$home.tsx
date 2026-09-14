@@ -5,6 +5,7 @@ import { ChevronLeft } from "lucide-react";
 import { MatchupGradeChip } from "@/components/league/matchup-grade-chip";
 import { PlayerAvatar } from "@/components/league/player-avatar";
 import { LivePlayerMeta, liveRowTone } from "@/components/league/live-player-meta";
+import { LiveStatusBar } from "@/components/league/live-status-bar";
 import { useActiveLeague } from "@/lib/active-league";
 import { scoreboardQuery, teamWeekQuery } from "@/lib/engine-queries";
 import type { PlayerRow } from "@/lib/lineup.server";
@@ -50,6 +51,17 @@ function MatchupDetail() {
         <ChevronLeft className="h-4 w-4" /> Scoreboard
       </Link>
 
+      <LiveStatusBar
+        live={board.data?.live}
+        stale={board.data?.liveStale}
+        syncedAt={board.data?.liveSyncedAt}
+        refreshing={board.isFetching || homeWeek.isFetching}
+        onRefresh={() => {
+          board.refetch();
+          homeWeek.refetch();
+          awayWeek.refetch();
+        }}
+      />
       <div className="panel mb-3 grid grid-cols-2 gap-2 px-3 py-3">
         {[awayWeek.data, homeWeek.data].map((side, i) => (
           <div key={i} className={i === 1 ? "text-right" : ""}>

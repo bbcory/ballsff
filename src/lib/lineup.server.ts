@@ -3,7 +3,7 @@
  * Our database owns all of this; Sleeper only supplies player stats.
  */
 import { syncNflState, syncWeekProjections, syncWeekStats } from "./sleeper.server";
-import { anyGameLive, gameStateByTeam, syncGames } from "./nfl-live.server";
+import { anyGameLive, gameStateByTeam, liveHealth } from "./nfl-live.server";
 import { DEFAULT_SCORING, type ScoringRules } from "./league-settings";
 import { scoreStatLine, type StatLine } from "./scoring";
 import { ensureDvp, getGradeTable, type MatchupGradeDetail } from "./matchup-grade.server";
@@ -66,27 +66,29 @@ export async function currentWeek() {
 }
 
 /**
- * Cache the week's stats/projections. Every 20 seconds while games are being
- * played, every 5 minutes otherwise.
+ * Make sure the week's stats/projections exist. Screens must never wait on a
+ * full refresh: the background job keeps the current week fresh, so we only
+ * pull inline the first time a week is ever opened.
  */
 async function ensureWeekData(season: number, week: number) {
   const db = await admin();
-  await syncGames(season, week).catch(() => null);
-  const live = await anyGameLive(season, week).catch(() => false);
-  const { data } = await db
-    .from("player_stats")
-    .select("updated_at")
-    .eq("season", season)
-    .eq("week", week)
-    .order("updated_at", { ascending: false })
-    .limit(1)
-    .maybeSingle();
-  const maxAge = live ? 20 * 1000 : 5 * 60 * 1000;
-  const fresh = data?.updated_at && Date.now() - new Date(data.updated_at).getTime() < maxAge;
-  if (fresh) return live;
-  await Promise.all([syncWeekStats(season, week).catch(() => null), syncWeekProjections(season, week).catch(() => null)]);
-  return live;
+  const [live, health, stats, projections] = await Promise.all([
+    anyGameLive(season, week).catch(() => false),
+    liveHealth(season, week).catch(() => ({ lastSyncedAt: null, stale: true })),
+    db.from("player_stats").select("id").eq("season", season).eq("week", week).limit(1).maybeSingle(),
+    db.from("player_projections").select("id").eq("season", season).eq("week", week).limit(1).maybeSingle(),
+  ]);
+
+  // Only pull what is actually missing, and never chase stats for a week that
+  // has not been played yet — that is what made switching weeks crawl.
+  const { week: nowWeek } = await currentWeek();
+  const jobs: Promise<unknown>[] = [];
+  if (!stats.data && week <= nowWeek) jobs.push(syncWeekStats(season, week).catch(() => null));
+  if (!projections.data) jobs.push(syncWeekProjections(season, week).catch(() => null));
+  if (jobs.length) await Promise.all(jobs);
+  return { live, stale: live && health.stale, lastSyncedAt: health.lastSyncedAt };
 }
+
 
 export interface PlayerRow {
   id: string;
@@ -113,6 +115,8 @@ export interface PlayerRow {
   /** Raw cached stat map for this week, for the live box-score popup. */
   stats: Record<string, number>;
   isRedZone: boolean;
+  /** The live feed for this player's game is behind; don't show live markers. */
+  isStale: boolean;
   hasPossession: boolean;
   gameScore: string;
   kickoff: string | null;
@@ -202,9 +206,16 @@ async function rosterWithPoints(leagueId: string, teamIds: string[], season: num
     const projected = feedPoints > 0 ? feedPoints : fallback.points;
     const game = games.get(p.nfl_team) ?? null;
     const status: PlayerRow["gameStatus"] = game ? game.status : "bye";
-    const remainingShare = game && game.status === "in" ? Math.min(1, Math.max(0, game.secondsRemaining / 3600)) : 0;
+    // A game we cannot currently see (stale feed) is treated as finished, so a
+    // frozen scoreboard can never inflate anyone's projection.
+    const trustLive = Boolean(game) && game!.status === "in" && !game!.stale;
+    const remainingShare = trustLive ? Math.min(1, Math.max(0, game!.secondsRemaining / 3600)) : 0;
     const liveProjected =
-      status === "post" ? points : status === "in" ? round(points + projected * remainingShare) : projected;
+      status === "post" || (status === "in" && !trustLive)
+        ? points
+        : status === "in"
+          ? round(Math.max(points, points + projected * remainingShare))
+          : projected;
 
     const row: PlayerRow = {
       id: p.id,
@@ -229,6 +240,7 @@ async function rosterWithPoints(leagueId: string, teamIds: string[], season: num
       stats: (statLine.get(p.id) ?? {}) as Record<string, number>,
 
       isRedZone: game?.isRedZone ?? false,
+      isStale: Boolean(game?.stale),
       hasPossession: game?.hasPossession ?? false,
       gameScore: game ? `${game.awayTeam} ${game.awayScore}-${game.homeScore} ${game.homeTeam}` : "",
       kickoff: game?.kickoff ?? null,
@@ -314,7 +326,9 @@ export async function getTeamWeek(leagueId: string, teamId: string, week: number
   return {
     week,
     season,
-    live,
+    live: live.live,
+    liveStale: live.stale,
+    liveSyncedAt: live.lastSyncedAt,
     team: team ?? null,
     lineupId,
     status,
@@ -439,10 +453,10 @@ export async function getScoreboard(leagueId: string, week: number) {
   ]);
 
   const teamIds = (teams ?? []).map((t) => t.id);
-  if (teamIds.length === 0) return { week, season, live, games: [], teams: [], weeks: await leagueWeeks(leagueId) };
+  if (teamIds.length === 0) return { week, season, live: live.live, liveStale: live.stale, liveSyncedAt: live.lastSyncedAt, games: [], teams: [], weeks: await leagueWeeks(leagueId) };
 
   // Every team needs a lineup for the week, otherwise its score would read zero.
-  for (const id of teamIds) await ensureLineup(leagueId, id, week).catch(() => null);
+  await Promise.all(teamIds.map((id) => ensureLineup(leagueId, id, week).catch(() => null)));
 
   const rosterMap = await rosterWithPoints(leagueId, teamIds, season, week);
   const { data: lineups } = await db.from("lineups").select("id, team_id").eq("league_id", leagueId).eq("week", week);
@@ -517,7 +531,9 @@ export async function getScoreboard(leagueId: string, week: number) {
   return {
     week,
     season,
-    live,
+    live: live.live,
+    liveStale: live.stale,
+    liveSyncedAt: live.lastSyncedAt,
     weeks: await leagueWeeks(leagueId),
     teams: teams ?? [],
     games: (games ?? []).map((g) => ({

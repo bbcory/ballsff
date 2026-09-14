@@ -397,8 +397,18 @@ export async function ensureDvp(season: number, week: number) {
   return true;
 }
 
+/**
+ * Grades only change when a new game goes final, so we build them once and
+ * reuse them. Rebuilding on every screen load cost ~6 seconds per request.
+ */
+const GRADE_CACHE = new Map<string, { at: number; table: GradeTable }>();
+const GRADE_TTL_MS = 10 * 60_000;
+
 export async function getGradeTable(season: number, scoring: ScoringRules = DEFAULT_SCORING, requestedWeek = 1): Promise<GradeTable> {
   const through = await completedWeek(season, requestedWeek);
+  const cacheKey = `${season}|${requestedWeek}|${through}|${scoringKey(scoring)}`;
+  const cached = GRADE_CACHE.get(cacheKey);
+  if (cached && Date.now() - cached.at < GRADE_TTL_MS) return cached.table;
   const rows = await loadWeekRows([season - 1, season]);
   const aggregates = aggregateSamples(buildSamples(rows, scoring, season, through), season, through);
   if (!aggregates.length) return EMPTY_TABLE;
@@ -464,11 +474,13 @@ export async function getGradeTable(season: number, scoring: ScoringRules = DEFA
     onConflict: "season,week,scoring_key,context_team,position",
   });
 
-  return {
+  const table: GradeTable = {
     allowed: (team, position) => scores.get(`${canonicalTeamCode(team)}|${position}`) ?? null,
     grade: (team, position) => details.get(`${canonicalTeamCode(team)}|${position}`)?.grade ?? null,
     detail: (team, position) => details.get(`${canonicalTeamCode(team)}|${position}`) ?? null,
   };
+  GRADE_CACHE.set(cacheKey, { at: Date.now(), table });
+  return table;
 }
 
 export async function scoringFor(leagueId: string | null): Promise<ScoringRules> {

@@ -1,8 +1,13 @@
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { Activity, AlertTriangle, ArrowRight, Radio, Trophy } from "lucide-react";
+import { useState } from "react";
+import { Activity, AlertTriangle, ArrowRight, Crown, Radio, Trophy } from "lucide-react";
 
+import { Movement } from "@/components/league/movement";
 import { SectionCard } from "@/components/league/section-card";
+import { useLeague } from "@/lib/league-hooks";
+import { computeComposite, scoreTone } from "@/lib/positional-composite";
+import { RANKED_GROUPS } from "@/lib/league-types";
 import { useActiveLeague } from "@/lib/active-league";
 import {
   leagueBundleQuery,
@@ -28,7 +33,8 @@ function useHomeData() {
 
 /** The first thing you see: your live score for the current week. */
 export function EngineHero() {
-  const { bundle, week, board } = useHomeData();
+  const { activeLeagueId, bundle, week, board } = useHomeData();
+  const standings = useQuery(standingsQuery(activeLeagueId));
   const myTeamId = bundle.data?.myTeamId ?? null;
   const games = board.data?.games ?? [];
   const game = games.find((g) => g.home.id === myTeamId || g.away.id === myTeamId) ?? null;
@@ -81,6 +87,10 @@ export function EngineHero() {
   const mine = game.home.id === myTeamId ? game.home : game.away;
   const them = game.home.id === myTeamId ? game.away : game.home;
   const diff = mine.actual - them.actual;
+  const recordFor = (id: string) => {
+    const row = (standings.data?.standings ?? []).find((t) => t.id === id);
+    return row ? `${row.wins}-${row.losses}${row.ties ? `-${row.ties}` : ""}` : "";
+  };
 
   return (
     <Link to="/scores/$week/$home" params={{ week: String(game.week), home: game.home.id }} className="panel mb-4 block p-4 transition-colors active:bg-surface-2" aria-label={`Open ${mine.name} versus ${them.name} matchup`}>
@@ -92,12 +102,17 @@ export function EngineHero() {
       </div>
 
       <div className="mt-3 grid grid-cols-[1fr_auto_1fr] items-center gap-3">
-        <Side name={mine.name} score={mine.actual} projected={mine.liveProjected ?? mine.projected} you />
+        <Side team={mine} record={recordFor(mine.id)} you />
         <span className="text-[11px] font-bold uppercase tracking-[0.2em] text-muted-foreground">vs</span>
-        <Side name={them.name} score={them.actual} projected={them.liveProjected ?? them.projected} align="right" />
+        <Side team={them} record={recordFor(them.id)} align="right" />
       </div>
 
-      <p className="mt-3 text-center text-xs text-muted-foreground">
+      <p className="mt-2 text-center text-[11px] text-muted-foreground">
+        {mine.yetToPlay > 0 ? `${mine.yetToPlay} of your starters still to play` : "All your starters have played"}
+        {mine.inPlay > 0 ? ` · ${mine.inPlay} on the field now` : ""}
+      </p>
+
+      <p className="mt-1 text-center text-xs text-muted-foreground">
         {diff === 0
           ? "Dead even right now."
           : diff > 0
@@ -108,29 +123,76 @@ export function EngineHero() {
   );
 }
 
+type BoardSide = {
+  id: string;
+  name: string;
+  abbr: string;
+  logo_url: string | null;
+  actual: number;
+  projected: number;
+  liveProjected: number;
+  yetToPlay: number;
+  inPlay: number;
+};
+
 function Side({
-  name,
-  score,
-  projected,
+  team,
+  record,
   you = false,
   align = "left",
 }: {
-  name: string;
-  score: number;
-  projected: number;
+  team: BoardSide;
+  record: string;
   you?: boolean;
   align?: "left" | "right";
 }) {
+  const champions = useChampionTeams();
+  const projected = team.liveProjected ?? team.projected;
+  const delta = Math.round((projected - team.projected) * 10) / 10;
+  const right = align === "right";
   return (
-    <div className={align === "right" ? "text-right" : ""}>
-      <p className="truncate text-sm font-semibold">
-        {name}
-        {you && <span className="ml-1.5 rounded bg-primary/15 px-1.5 text-[10px] font-bold uppercase text-primary">You</span>}
+    <div className={right ? "text-right" : ""}>
+      <span className={`flex items-center gap-1.5 ${right ? "justify-end" : ""}`}>
+        <TeamCrest team={team} />
+        <span className="min-w-0 truncate text-sm font-semibold">{team.name}</span>
+        {champions.has(team.name.toLowerCase()) && <Crown className="h-3.5 w-3.5 shrink-0 text-warning" aria-label="Past champion" />}
+        {you && <span className="shrink-0 rounded bg-primary/15 px-1.5 text-[10px] font-bold uppercase text-primary">You</span>}
+      </span>
+      {record && <p className="text-[10px] uppercase tracking-widest text-muted-foreground">{record}</p>}
+      <p className="font-display text-3xl tabular-nums leading-tight">{fmt(team.actual)}</p>
+      <p className={`flex items-center gap-1 text-[11px] text-muted-foreground ${right ? "justify-end" : ""}`}>
+        {fmt(projected)} live proj
+        {delta !== 0 && (
+          <span className={delta > 0 ? "text-success" : "text-destructive"}>
+            {delta > 0 ? "▲" : "▼"}
+            {fmt(Math.abs(delta))}
+          </span>
+        )}
       </p>
-      <p className="font-display text-3xl tabular-nums leading-tight">{fmt(score)}</p>
-      <p className="text-[11px] text-muted-foreground">{fmt(projected)} live proj</p>
     </div>
   );
+}
+
+function TeamCrest({ team }: { team: { name: string; abbr: string; logo_url: string | null } }) {
+  if (team.logo_url)
+    return <img src={team.logo_url} alt="" className="h-6 w-6 shrink-0 rounded-full object-cover" loading="lazy" />;
+  return (
+    <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-surface-2 text-[9px] font-bold uppercase text-muted-foreground">
+      {(team.abbr || team.name).slice(0, 3)}
+    </span>
+  );
+}
+
+/** Team names (lowercased) that have won a title, from our league history. */
+function useChampionTeams() {
+  const data = useLeague();
+  const names = new Set<string>();
+  for (const h of data.history ?? []) {
+    if ((h.category ?? "").toLowerCase().includes("champ")) {
+      for (const t of data.teams) if (h.title.toLowerCase().includes(t.name.toLowerCase())) names.add(t.name.toLowerCase());
+    }
+  }
+  return names;
 }
 
 function Shell({ children }: { children: React.ReactNode }) {
@@ -177,38 +239,159 @@ function PulseLink({ icon: Icon, label, value, week, home }: { icon: typeof Acti
   return <Link to="/scores/$week/$home" params={{ week: String(week), home }} className="rounded-lg border border-border bg-surface-2/60 px-3 py-3"><p className="flex items-center gap-1.5 text-[10px] font-bold uppercase text-muted-foreground"><Icon className="h-3.5 w-3.5 text-primary" />{label}</p><p className="mt-1 truncate text-sm font-semibold">{value}</p></Link>;
 }
 
-/** Standings built from our own weekly results. */
+/** Standings from our weekly results, with the latest power rankings alongside. */
 export function EngineStandings() {
   const { activeLeagueId, bundle } = useHomeData();
   const standings = useQuery(standingsQuery(activeLeagueId));
+  const league = useLeague();
   const myTeamId = bundle.data?.myTeamId ?? null;
   const rows = standings.data?.standings ?? [];
+  const [tab, setTab] = useState<"standings" | "power">("standings");
+
+  const latest = league.weeks[0] ?? null;
+  const previous = league.weeks[1] ?? null;
+  const power = latest
+    ? league.entries
+        .filter((e) => e.week_id === latest.id)
+        .sort((a, b) => a.rank - b.rank)
+        .map((e) => {
+          const prev = previous ? league.entries.find((p) => p.week_id === previous.id && p.team_id === e.team_id) : null;
+          return {
+            ...e,
+            name: league.teams.find((t) => t.id === e.team_id)?.name ?? "Team",
+            delta: prev ? prev.rank - e.rank : 0,
+            hasPrev: Boolean(prev),
+          };
+        })
+    : [];
+
   if (!bundle.data?.league) return null;
 
   return (
-    <SectionCard title="Standings" icon={Trophy} collapsible defaultOpen>
-      {standings.isLoading && <p className="text-sm text-muted-foreground">Loading standings…</p>}
-      {!standings.isLoading && rows.length === 0 && (
-        <p className="text-sm text-muted-foreground">Standings appear once teams are set up.</p>
+    <SectionCard
+      title={tab === "standings" ? "Standings" : "Power rankings"}
+      icon={Trophy}
+      collapsible
+      defaultOpen
+      action={
+        <span className="flex overflow-hidden rounded-lg border border-border">
+          {(["standings", "power"] as const).map((key) => (
+            <button
+              key={key}
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                setTab(key);
+              }}
+              className={`px-2 py-1 text-[10px] font-bold uppercase tracking-widest ${tab === key ? "bg-primary/15 text-primary" : "text-muted-foreground"}`}
+            >
+              {key === "standings" ? "W-L" : "Power"}
+            </button>
+          ))}
+        </span>
+      }
+    >
+      {tab === "standings" ? (
+        <>
+          {standings.isLoading && <p className="text-sm text-muted-foreground">Loading standings…</p>}
+          {!standings.isLoading && rows.length === 0 && (
+            <p className="text-sm text-muted-foreground">Standings appear once teams are set up.</p>
+          )}
+          <ol className="space-y-1">
+            {rows.map((t, i) => (
+              <li
+                key={t.id}
+                className={`flex items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-sm ${t.id === myTeamId ? "bg-primary/10" : ""}`}
+              >
+                <span className="flex min-w-0 items-center gap-2">
+                  <span className="w-5 text-right text-xs text-muted-foreground">{i + 1}</span>
+                  <span className="truncate">{t.name}</span>
+                </span>
+                <span className="shrink-0 tabular-nums text-xs text-muted-foreground">
+                  {t.wins}-{t.losses}
+                  {t.ties ? `-${t.ties}` : ""} · {fmt(t.pointsFor)} PF
+                </span>
+              </li>
+            ))}
+          </ol>
+        </>
+      ) : (
+        <>
+          {power.length === 0 ? (
+            <p className="text-sm text-muted-foreground">
+              No power rankings published yet — post one from the commissioner tools.
+            </p>
+          ) : (
+            <>
+              <p className="mb-2 text-[11px] uppercase tracking-widest text-muted-foreground">
+                Week {latest?.week} · {latest?.season}
+              </p>
+              <ol className="space-y-1">
+                {power.map((e) => (
+                  <li key={e.id} className="rounded-lg px-2 py-1.5">
+                    <span className="flex items-center justify-between gap-2 text-sm">
+                      <span className="flex min-w-0 items-center gap-2">
+                        <span className="w-5 text-right text-xs text-muted-foreground">{e.rank}</span>
+                        <span className="truncate">{e.name}</span>
+                      </span>
+                      <Movement delta={e.delta} hasPrev={e.hasPrev} />
+                    </span>
+                    {e.note && <p className="ml-7 text-xs text-muted-foreground">{e.note}</p>}
+                  </li>
+                ))}
+              </ol>
+            </>
+          )}
+        </>
       )}
+    </SectionCard>
+  );
+}
+
+/** Commissioner's position-by-position rankings, averaged into a roster grade. */
+export function EngineComposite() {
+  const league = useLeague();
+  const edition = league.posEditions[0] ?? null;
+  if (!edition) return null;
+  const composite = computeComposite(league.posEntries, edition.id);
+  if (composite.length === 0) return null;
+  const nameFor = (id: string) => league.teams.find((t) => t.id === id)?.name ?? "Team";
+
+  return (
+    <SectionCard
+      title="Roster rankings"
+      eyebrow={edition.label}
+      icon={Activity}
+      collapsible
+      defaultOpen={false}
+      weight="quiet"
+      action={
+        <Link to="/position-ranks" className="text-[11px] font-semibold uppercase tracking-widest text-primary">
+          By position
+        </Link>
+      }
+    >
       <ol className="space-y-1">
-        {rows.map((t, i) => (
-          <li
-            key={t.id}
-            className={`flex items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-sm ${
-              t.id === myTeamId ? "bg-primary/10" : ""
-            }`}
-          >
-            <span className="flex min-w-0 items-center gap-2">
-              <span className="w-5 text-right text-xs text-muted-foreground">{i + 1}</span>
-              <span className="truncate">{t.name}</span>
-            </span>
-            <span className="shrink-0 tabular-nums text-xs text-muted-foreground">
-              {t.wins}-{t.losses}
-              {t.ties ? `-${t.ties}` : ""} · {fmt(t.pointsFor)} PF
-            </span>
-          </li>
-        ))}
+        {composite.map((row) => {
+          const tone = scoreTone(row.score);
+          const ranks = RANKED_GROUPS.map(
+            (g) => `${g} ${league.posEntries.find((e) => e.edition_id === edition.id && e.team_id === row.team_id && e.position_group === g)?.rank ?? "—"}`,
+          ).join(" · ");
+          return (
+            <li key={row.team_id} className="flex items-center justify-between gap-2 rounded-lg px-2 py-1.5">
+              <span className="min-w-0">
+                <span className="flex items-center gap-2 text-sm">
+                  <span className="w-5 text-right text-xs text-muted-foreground">{row.rank}</span>
+                  <span className="truncate">{nameFor(row.team_id)}</span>
+                </span>
+                <span className="ml-7 block text-[11px] text-muted-foreground">{ranks}</span>
+              </span>
+              <span className={`shrink-0 rounded-md border px-2 py-1 text-xs font-bold tabular-nums ${tone.text} ${tone.bg} ${tone.border}`}>
+                {row.score}
+              </span>
+            </li>
+          );
+        })}
       </ol>
     </SectionCard>
   );

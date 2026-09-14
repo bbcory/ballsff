@@ -15,6 +15,7 @@ import {
   EngineMyTeam,
   EngineLeaguePulse,
   EngineStandings,
+  EngineComposite,
 } from "@/components/league/home/engine-panels";
 
 import { Button } from "@/components/ui/button";
@@ -49,6 +50,8 @@ function Dashboard() {
       <EngineLeaguePulse />
 
       <EngineStandings />
+
+      <EngineComposite />
 
       <PositionRankingsPanel />
 

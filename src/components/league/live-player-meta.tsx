@@ -12,6 +12,7 @@ import { LiveGameSheet } from "./live-game-sheet";
 /** Border/background tone for the whole row based on live state. */
 export function liveRowTone(player: PlayerRow | null | undefined) {
   if (!player) return "";
+  if (player.isStale) return "";
   if (player.isRedZone) return "border-destructive/60 bg-destructive/10";
   if (player.gameStatus === "in") return "border-success/40 bg-success/5";
   return "";
@@ -27,6 +28,7 @@ function kickoffLabel(iso: string | null) {
 /** "CIN 17-14 · Q3 4:12" while live, "Final" after, kickoff before. */
 export function gameContextLabel(player: PlayerRow) {
   if (player.gameStatus === "bye") return "BYE";
+  if (player.gameStatus === "in" && player.isStale) return player.gameScore ? `${player.gameScore} · delayed` : "Scores delayed";
   if (player.gameStatus === "in") {
     const period = player.period || 1;
     const quarter = period > 4 ? "OT" : `Q${period}`;
@@ -40,7 +42,7 @@ export function gameContextLabel(player: PlayerRow) {
 }
 
 export function LiveDot({ player }: { player: PlayerRow }) {
-  if (player.gameStatus !== "in") return null;
+  if (player.gameStatus !== "in" || player.isStale) return null;
   return (
     <span className={`relative flex h-1.5 w-1.5 shrink-0 ${player.isRedZone ? "text-destructive" : "text-success"}`} aria-hidden>
       <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-current opacity-70" />
@@ -50,7 +52,7 @@ export function LiveDot({ player }: { player: PlayerRow }) {
 }
 
 export function RedZoneTag({ player }: { player: PlayerRow }) {
-  if (!player.isRedZone) return null;
+  if (!player.isRedZone || player.isStale) return null;
   return (
     <span className="rounded border border-destructive/50 bg-destructive/20 px-1 text-[9px] font-bold uppercase leading-tight text-destructive">
       RZ
@@ -85,7 +87,7 @@ export function LivePlayerMeta({ player, align = "left" }: { player: PlayerRow; 
         <RedZoneTag player={player} />
       </span>
       {player.statLine && (
-        <span className={`block truncate text-[10px] ${player.gameStatus === "in" ? "text-foreground/80" : "text-muted-foreground"} ${align === "right" ? "text-right" : ""}`}>
+        <span className={`block truncate text-[10px] ${player.gameStatus === "in" && !player.isStale ? "text-foreground/80" : "text-muted-foreground"} ${align === "right" ? "text-right" : ""}`}>
           {player.statLine}
         </span>
       )}
