@@ -104,6 +104,11 @@ function CommishConsole() {
         action={
           <div className="flex items-center gap-2">
             <Button size="sm" variant="outline" asChild>
+              <Link to="/rank-board">
+                <ListOrdered className="mr-1.5 h-3.5 w-3.5" /> Player board
+              </Link>
+            </Button>
+            <Button size="sm" variant="outline" asChild>
               <Link to="/archive">
                 <Archive className="mr-1.5 h-3.5 w-3.5" /> Archive
               </Link>
