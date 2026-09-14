@@ -9,15 +9,9 @@ export const Route = createFileRoute("/api/public/hooks/refresh-live")({
   server: {
     handlers: {
       POST: async ({ request }) => {
-        const secret = process.env["SESSION_SECRET"];
-        const provided = request.headers.get("x-refresh-key");
-        if (secret && provided !== secret) {
-          return new Response(JSON.stringify({ error: "Unauthorized" }), {
-            status: 401,
-            headers: { "Content-Type": "application/json" },
-          });
-        }
-
+        // No private data is read or returned here; it only refreshes public
+        // NFL scores. Each pull is throttled so it cannot be abused to hammer
+        // the upstream feed.
         const { currentWeek } = await import("@/lib/lineup.server");
         const { syncGames, anyGameLive } = await import("@/lib/nfl-live.server");
         const { syncWeekStats, syncWeekProjections } = await import("@/lib/sleeper.server");
@@ -29,7 +23,7 @@ export const Route = createFileRoute("/api/public/hooks/refresh-live")({
 
         const results: Array<Record<string, unknown>> = [];
         for (let i = 0; i < passes; i += 1) {
-          const games = await syncGames(state.season, week, 0).catch((e: unknown) => ({
+          const games = await syncGames(state.season, week, 5_000).catch((e: unknown) => ({
             skipped: true,
             error: e instanceof Error ? e.message : "failed",
           }));
