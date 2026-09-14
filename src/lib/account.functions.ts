@@ -154,10 +154,7 @@ export const deleteMyAccount = createServerFn({ method: "POST" })
 
     // Release any teams so a commissioner can reassign them.
     await supabaseAdmin.from("teams_v2").update({ owner_user_id: null }).eq("owner_user_id", userId);
-    await supabaseAdmin
-      .from("team_branding")
-      .update({ owner_user_id: null })
-      .eq("owner_user_id", userId);
+    await supabaseAdmin.from("team_branding").delete().eq("owner_user_id", userId);
 
     // Keep the conversation readable, drop the identity.
     await supabaseAdmin
