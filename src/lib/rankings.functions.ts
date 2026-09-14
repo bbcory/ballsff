@@ -290,32 +290,40 @@ export const autoTeamPositionRanks = createServerFn({ method: "POST" })
       position_rank: number;
     }[];
 
-    let boardRankByPlayer = new Map<string, number>(boardRows.map((r) => [r.player_id, r.position_rank]));
-    if (boardRankByPlayer.size === 0) {
+    let boardEntries = boardRows.map((r) => ({
+      player_id: r.player_id,
+      position: normalizePosition(r.position),
+      position_rank: r.position_rank,
+    }));
+    if (boardEntries.length === 0) {
       const fallback = await projectionBoard();
-      boardRankByPlayer = new Map(fallback.map((p) => [p.player_id, p.position_rank]));
+      boardEntries = fallback.map((p) => ({
+        player_id: p.player_id,
+        position: normalizePosition(p.position),
+        position_rank: p.position_rank,
+      }));
     }
+    const boardRankByPlayer = new Map(boardEntries.map((r) => [r.player_id, r.position_rank]));
 
     const teamRows = (teams ?? []) as { id: string; name: string; abbr: string }[];
     const rosterRows = (spots ?? []) as unknown as { team_id: string; nfl_players: PlayerRow | null }[];
 
     // Board order decides who is ahead; projections decide by how much.
     const byPosition = new Map<string, { id: string; ros: number; boardRank: number }[]>();
-    for (const [playerId, boardRank] of boardRankByPlayer) {
-      const position = normalizePosition(
-        rosterRows.find((r) => r.nfl_players?.id === playerId)?.nfl_players?.position ?? "",
-      );
-      const key = position || "UNK";
-      (byPosition.get(key) ?? byPosition.set(key, []).get(key)!).push({
-        id: playerId,
-        ros: values.ros.get(playerId) ?? 0,
-        boardRank,
+    for (const entry of boardEntries) {
+      const list = byPosition.get(entry.position) ?? [];
+      list.push({
+        id: entry.player_id,
+        ros: values.ros.get(entry.player_id) ?? 0,
+        boardRank: entry.position_rank,
       });
+      byPosition.set(entry.position, list);
     }
     const blended = new Map<string, number>();
     for (const list of byPosition.values()) {
       for (const [id, value] of blendBoardOrder(list)) blended.set(id, value);
     }
+
 
     const levels = replacementLevels(values.pool, settings.slots, settings.teamCount);
 
