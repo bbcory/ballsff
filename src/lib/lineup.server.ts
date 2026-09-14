@@ -66,27 +66,34 @@ export async function currentWeek() {
 }
 
 /**
- * Cache the week's stats/projections. Every 20 seconds while games are being
- * played, every 5 minutes otherwise.
+ * Make sure the week's stats/projections exist. Screens must never wait on a
+ * full refresh: the background job keeps the current week fresh, so we only
+ * pull inline the first time a week is ever opened.
  */
 async function ensureWeekData(season: number, week: number) {
   const db = await admin();
-  await syncGames(season, week).catch(() => null);
-  const live = await anyGameLive(season, week).catch(() => false);
-  const { data } = await db
-    .from("player_stats")
-    .select("updated_at")
-    .eq("season", season)
-    .eq("week", week)
-    .order("updated_at", { ascending: false })
-    .limit(1)
-    .maybeSingle();
-  const maxAge = live ? 20 * 1000 : 5 * 60 * 1000;
-  const fresh = data?.updated_at && Date.now() - new Date(data.updated_at).getTime() < maxAge;
-  if (fresh) return live;
-  await Promise.all([syncWeekStats(season, week).catch(() => null), syncWeekProjections(season, week).catch(() => null)]);
-  return live;
+  const [live, health, { data }] = await Promise.all([
+    anyGameLive(season, week).catch(() => false),
+    liveHealth(season, week).catch(() => ({ lastSyncedAt: null, stale: true })),
+    db
+      .from("player_stats")
+      .select("updated_at")
+      .eq("season", season)
+      .eq("week", week)
+      .order("updated_at", { ascending: false })
+      .limit(1)
+      .maybeSingle(),
+  ]);
+
+  if (!data?.updated_at) {
+    await Promise.all([
+      syncWeekStats(season, week).catch(() => null),
+      syncWeekProjections(season, week).catch(() => null),
+    ]);
+  }
+  return { live, stale: live && health.stale, lastSyncedAt: health.lastSyncedAt };
 }
+
 
 export interface PlayerRow {
   id: string;
