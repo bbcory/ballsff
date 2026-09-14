@@ -20,11 +20,11 @@ export function LiveStatusBar({
   onRefresh,
   refreshing,
 }: {
-  live?: boolean;
-  stale?: boolean;
-  syncedAt?: string | null;
+  live?: boolean | undefined;
+  stale?: boolean | undefined;
+  syncedAt?: string | null | undefined;
   onRefresh: () => void;
-  refreshing?: boolean;
+  refreshing?: boolean | undefined;
 }) {
   return (
     <div className="mb-2 flex items-center justify-between gap-2 text-[11px] text-muted-foreground">
