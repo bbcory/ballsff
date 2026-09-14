@@ -1,8 +1,13 @@
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { Activity, AlertTriangle, ArrowRight, Radio, Trophy } from "lucide-react";
+import { useState } from "react";
+import { Activity, AlertTriangle, ArrowRight, Crown, Radio, Trophy } from "lucide-react";
 
+import { Movement } from "@/components/league/movement";
 import { SectionCard } from "@/components/league/section-card";
+import { useLeague } from "@/lib/league-hooks";
+import { computeComposite, scoreTone } from "@/lib/positional-composite";
+import { RANKED_GROUPS } from "@/lib/league-types";
 import { useActiveLeague } from "@/lib/active-league";
 import {
   leagueBundleQuery,
@@ -28,7 +33,9 @@ function useHomeData() {
 
 /** The first thing you see: your live score for the current week. */
 export function EngineHero() {
-  const { bundle, week, board } = useHomeData();
+  const { activeLeagueId, bundle, week, board } = useHomeData();
+  const standings = useQuery(standingsQuery(activeLeagueId));
+  const champions = useChampionTeams();
   const myTeamId = bundle.data?.myTeamId ?? null;
   const games = board.data?.games ?? [];
   const game = games.find((g) => g.home.id === myTeamId || g.away.id === myTeamId) ?? null;
@@ -81,6 +88,10 @@ export function EngineHero() {
   const mine = game.home.id === myTeamId ? game.home : game.away;
   const them = game.home.id === myTeamId ? game.away : game.home;
   const diff = mine.actual - them.actual;
+  const recordFor = (id: string) => {
+    const row = (standings.data?.standings ?? []).find((t) => t.id === id);
+    return row ? `${row.wins}-${row.losses}${row.ties ? `-${row.ties}` : ""}` : "";
+  };
 
   return (
     <Link to="/scores/$week/$home" params={{ week: String(game.week), home: game.home.id }} className="panel mb-4 block p-4 transition-colors active:bg-surface-2" aria-label={`Open ${mine.name} versus ${them.name} matchup`}>
@@ -92,12 +103,17 @@ export function EngineHero() {
       </div>
 
       <div className="mt-3 grid grid-cols-[1fr_auto_1fr] items-center gap-3">
-        <Side name={mine.name} score={mine.actual} projected={mine.liveProjected ?? mine.projected} you />
+        <Side team={mine} record={recordFor(mine.id)} you />
         <span className="text-[11px] font-bold uppercase tracking-[0.2em] text-muted-foreground">vs</span>
-        <Side name={them.name} score={them.actual} projected={them.liveProjected ?? them.projected} align="right" />
+        <Side team={them} record={recordFor(them.id)} align="right" />
       </div>
 
-      <p className="mt-3 text-center text-xs text-muted-foreground">
+      <p className="mt-2 text-center text-[11px] text-muted-foreground">
+        {mine.yetToPlay > 0 ? `${mine.yetToPlay} of your starters still to play` : "All your starters have played"}
+        {mine.inPlay > 0 ? ` · ${mine.inPlay} on the field now` : ""}
+      </p>
+
+      <p className="mt-1 text-center text-xs text-muted-foreground">
         {diff === 0
           ? "Dead even right now."
           : diff > 0
@@ -108,29 +124,76 @@ export function EngineHero() {
   );
 }
 
+type BoardSide = {
+  id: string;
+  name: string;
+  abbr: string;
+  logo_url: string | null;
+  actual: number;
+  projected: number;
+  liveProjected: number;
+  yetToPlay: number;
+  inPlay: number;
+};
+
 function Side({
-  name,
-  score,
-  projected,
+  team,
+  record,
   you = false,
   align = "left",
 }: {
-  name: string;
-  score: number;
-  projected: number;
+  team: BoardSide;
+  record: string;
   you?: boolean;
   align?: "left" | "right";
 }) {
+  const champions = useChampionTeams();
+  const projected = team.liveProjected ?? team.projected;
+  const delta = Math.round((projected - team.projected) * 10) / 10;
+  const right = align === "right";
   return (
-    <div className={align === "right" ? "text-right" : ""}>
-      <p className="truncate text-sm font-semibold">
-        {name}
-        {you && <span className="ml-1.5 rounded bg-primary/15 px-1.5 text-[10px] font-bold uppercase text-primary">You</span>}
+    <div className={right ? "text-right" : ""}>
+      <span className={`flex items-center gap-1.5 ${right ? "justify-end" : ""}`}>
+        <TeamCrest team={team} />
+        <span className="min-w-0 truncate text-sm font-semibold">{team.name}</span>
+        {champions.has(team.name.toLowerCase()) && <Crown className="h-3.5 w-3.5 shrink-0 text-warning" aria-label="Past champion" />}
+        {you && <span className="shrink-0 rounded bg-primary/15 px-1.5 text-[10px] font-bold uppercase text-primary">You</span>}
+      </span>
+      {record && <p className="text-[10px] uppercase tracking-widest text-muted-foreground">{record}</p>}
+      <p className="font-display text-3xl tabular-nums leading-tight">{fmt(team.actual)}</p>
+      <p className={`flex items-center gap-1 text-[11px] text-muted-foreground ${right ? "justify-end" : ""}`}>
+        {fmt(projected)} live proj
+        {delta !== 0 && (
+          <span className={delta > 0 ? "text-success" : "text-destructive"}>
+            {delta > 0 ? "▲" : "▼"}
+            {fmt(Math.abs(delta))}
+          </span>
+        )}
       </p>
-      <p className="font-display text-3xl tabular-nums leading-tight">{fmt(score)}</p>
-      <p className="text-[11px] text-muted-foreground">{fmt(projected)} live proj</p>
     </div>
   );
+}
+
+function TeamCrest({ team }: { team: { name: string; abbr: string; logo_url: string | null } }) {
+  if (team.logo_url)
+    return <img src={team.logo_url} alt="" className="h-6 w-6 shrink-0 rounded-full object-cover" loading="lazy" />;
+  return (
+    <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-surface-2 text-[9px] font-bold uppercase text-muted-foreground">
+      {(team.abbr || team.name).slice(0, 3)}
+    </span>
+  );
+}
+
+/** Team names (lowercased) that have won a title, from our league history. */
+function useChampionTeams() {
+  const data = useLeague();
+  const names = new Set<string>();
+  for (const h of data.history ?? []) {
+    if ((h.category ?? "").toLowerCase().includes("champ")) {
+      for (const t of data.teams) if (h.title.toLowerCase().includes(t.name.toLowerCase())) names.add(t.name.toLowerCase());
+    }
+  }
+  return names;
 }
 
 function Shell({ children }: { children: React.ReactNode }) {
