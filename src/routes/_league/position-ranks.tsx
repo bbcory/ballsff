@@ -475,25 +475,36 @@ function AutoRanksPanel() {
   const composite = auto.data?.composite ?? [];
   const nameFor = (id: string) => teams.find((t) => t.id === id)?.name ?? "Team";
 
-  const rows =
+  type AutoRow = {
+    team_id: string;
+    rank: number;
+    score: number | undefined;
+    surplus?: number;
+    players: {
+      name: string;
+      rank: number;
+      value: number;
+      ros: number;
+      role: string;
+      offMarket: boolean;
+    }[];
+  };
+
+  const rows: AutoRow[] =
     group === "OVERALL"
-      ? composite.map((c) => ({
-          team_id: c.team_id,
-          rank: c.rank,
-          score: c.score as number | undefined,
-          detail: "",
-        }))
+      ? composite.map((c) => ({ team_id: c.team_id, rank: c.rank, score: c.score, players: [] }))
       : entries
           .filter((e) => e.position_group === group)
           .sort((a, b) => a.rank - b.rank)
           .map((e) => ({
             team_id: e.team_id,
             rank: e.rank,
-            score: e.score as number | undefined,
-            detail: e.players
-              .map((p) => `${p.name}${p.rank ? ` (#${p.rank})` : ""} · ${p.value}`)
-              .join("  ·  "),
+            score: e.score,
+            surplus: e.surplus,
+            players: e.players,
           }));
+
+  const roleLabel: Record<string, string> = { starter: "Starter", flex: "Flex", insurance: "Depth" };
 
   return (
     <section className="panel mb-6 overflow-hidden">
@@ -501,9 +512,13 @@ function AutoRanksPanel() {
         <h2 className="text-sm font-bold uppercase tracking-wide">
           Automatic rankings
           <span className="ml-2 text-[11px] font-medium normal-case text-muted-foreground">
-            {auto.data?.hasCustomBoard ? "from your ranking board" : "from projected points"}
+            {auto.data?.hasCustomBoard ? "your board + projected points" : "from projected points"}
           </span>
         </h2>
+        <p className="mt-1 text-[11px] text-muted-foreground">
+          Value is rest-of-season points above a replacement player, counted by the lineup each team
+          actually starts.
+        </p>
       </div>
       <div className="flex flex-wrap gap-1.5 border-b border-border px-4 py-3">
         {(["OVERALL", ...RANKED_GROUPS] as const).map((g) => (
@@ -525,20 +540,53 @@ function AutoRanksPanel() {
         {rows.map((row) => {
           const tone = row.score === undefined ? null : scoreTone(row.score);
           return (
-            <li key={row.team_id} className="flex items-center gap-3 px-5 py-3">
-              <span className="num w-6 text-right text-sm font-bold text-primary">{row.rank}</span>
-              <span className="min-w-0 flex-1">
-                <span className="block truncate text-sm font-semibold">{nameFor(row.team_id)}</span>
-                {row.detail && (
-                  <span className="block truncate text-[11px] text-muted-foreground">{row.detail}</span>
-                )}
-              </span>
-              {tone && (
-                <span
-                  className={`shrink-0 rounded-md border px-2 py-1 text-xs font-bold tabular-nums ${tone.text} ${tone.bg} ${tone.border}`}
-                >
-                  {row.score}
+            <li key={row.team_id} className="px-5 py-3">
+              <div className="flex items-center gap-3">
+                <span className="num w-6 text-right text-sm font-bold text-primary">{row.rank}</span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-sm font-semibold">{nameFor(row.team_id)}</span>
+                  {row.surplus !== undefined && (
+                    <span className="block text-[11px] text-muted-foreground">
+                      {row.surplus.toFixed(1)} pts above replacement
+                    </span>
+                  )}
                 </span>
+                {tone && (
+                  <span
+                    className={`shrink-0 rounded-md border px-2 py-1 text-xs font-bold tabular-nums ${tone.text} ${tone.bg} ${tone.border}`}
+                  >
+                    {row.score}
+                  </span>
+                )}
+              </div>
+              {row.players.length > 0 && (
+                <ul className="mt-2 space-y-1 pl-9">
+                  {row.players.map((p) => (
+                    <li
+                      key={`${row.team_id}-${p.name}`}
+                      className="flex items-center gap-2 text-[11px] text-muted-foreground"
+                    >
+                      <span
+                        className={`shrink-0 rounded border px-1 py-0.5 text-[9px] font-bold uppercase ${
+                          p.role === "insurance"
+                            ? "border-border text-muted-foreground"
+                            : "border-primary/50 text-primary"
+                        }`}
+                      >
+                        {roleLabel[p.role] ?? p.role}
+                      </span>
+                      <span className="min-w-0 flex-1 truncate text-foreground">
+                        {p.name}
+                        {p.rank ? ` · #${p.rank}` : ""}
+                        {p.offMarket && <span title="Far from public market value"> ⚠</span>}
+                      </span>
+                      <span className="num shrink-0">{p.ros.toFixed(0)} proj</span>
+                      <span className="num shrink-0 w-12 text-right text-foreground">
+                        +{p.value.toFixed(1)}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
               )}
             </li>
           );
@@ -547,3 +595,4 @@ function AutoRanksPanel() {
     </section>
   );
 }
+
