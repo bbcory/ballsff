@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { gradeLabel, gradeTone } from "./grade-tone";
-import { canonicalTeamCode, NFL_TEAM_CODES } from "./nfl-team-codes";
+import { gradeLabel, gradeTone } from "../src/lib/grade-tone";
+import { canonicalTeamCode, NFL_TEAM_CODES } from "../src/lib/nfl-team-codes";
 
 describe("matchup grade direction", () => {
   it("keeps easy grades green and hard grades red", () => {
