@@ -158,6 +158,73 @@ function ProfilePage() {
         <LogOut className="mr-2 h-4 w-4" /> Sign out
       </Button>
 
+      <section className="panel mt-4 space-y-3 border-destructive/40 p-4">
+        <h2 className="flex items-center gap-1.5 text-sm font-bold uppercase tracking-widest text-destructive">
+          <Trash2 className="h-4 w-4" /> Delete account
+        </h2>
+        <p className="text-xs text-muted-foreground">
+          This removes your login, your profile and your personal details right away. Your team is
+          released so the commissioner can reassign it, and your chat messages show as “Deleted
+          user”. Your league, its history and its scores stay.
+        </p>
+
+        {soleLeagues.length > 0 && (
+          <p className="flex items-start gap-2 rounded-lg border border-warning/40 bg-warning/10 p-2.5 text-xs text-warning">
+            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+            <span>
+              You're the only commissioner of {soleLeagues.join(", ")}. Hand that over to someone
+              else first, or the league will have no one in charge.
+            </span>
+          </p>
+        )}
+
+        {!confirming ? (
+          <Button
+            variant="outline"
+            className="h-11 w-full border-destructive/50 text-destructive"
+            onClick={() => setConfirming(true)}
+          >
+            Delete account
+          </Button>
+        ) : (
+          <>
+            <Input
+              value={confirmText}
+              onChange={(e) => setConfirmText(e.target.value)}
+              placeholder="Type DELETE to confirm"
+              autoCapitalize="characters"
+            />
+            <div className="flex gap-2">
+              <Button
+                variant="outline"
+                className="h-11 flex-1"
+                onClick={() => {
+                  setConfirming(false);
+                  setConfirmText("");
+                }}
+              >
+                Cancel
+              </Button>
+              <Button
+                variant="destructive"
+                className="h-11 flex-1"
+                disabled={busy || confirmText.trim().toUpperCase() !== "DELETE"}
+                onClick={() => void handleDelete()}
+              >
+                Delete forever
+              </Button>
+            </div>
+          </>
+        )}
+        <p className="text-xs text-muted-foreground">
+          Need help instead?{" "}
+          <Link to="/support" hash="delete-account" className="underline">
+            Support
+          </Link>
+        </p>
+      </section>
+
+
       <p className="mt-6 text-center text-[11px] text-muted-foreground">
         <Link to="/privacy" className="underline">
           Privacy
