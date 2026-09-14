@@ -30,15 +30,9 @@ Each player's value is a decay curve on his rank *within his position* on your b
 
 So two top-7 QBs average out to a very strong QB room, and a QB room of 3rd + 13th clearly beats 5th + 30th. Unranked players get a tiny floor value so a body still beats an empty spot.
 
-### 3. Positional weighting for the composite only
+### 4. Composite = weighted blend of group averages
 
-Group scores are shown raw per position. For the overall composite, groups are weighted for fantasy relevance: WR 1.0, RB 1.0, QB 0.8, TE 0.6.
-
-### 4. Composite = strength, not rank average
-
-The composite grade sums each team's group scores with fantasy-relevant weights (RB and WR carry the most, QB next, TE least), then scales the result across the league. A genuinely elite RB room lifts the composite the way it should.
-
-Group weights: WR 1.0, RB 1.0, QB 0.8, TE 0.6.
+Group scores are shown raw per position. The overall composite blends the four group averages with fantasy-relevant weights: WR 1.0, RB 1.0, QB 0.8, TE 0.6. A genuinely elite RB room lifts the composite the way it should, and no team is rewarded for roster count alone.
 
 ### 5. Bigger ranking pool
 
