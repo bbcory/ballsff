@@ -72,25 +72,20 @@ export async function currentWeek() {
  */
 async function ensureWeekData(season: number, week: number) {
   const db = await admin();
-  const [live, health, { data }] = await Promise.all([
+  const [live, health, stats, projections] = await Promise.all([
     anyGameLive(season, week).catch(() => false),
     liveHealth(season, week).catch(() => ({ lastSyncedAt: null, stale: true })),
-    db
-      .from("player_stats")
-      .select("updated_at")
-      .eq("season", season)
-      .eq("week", week)
-      .order("updated_at", { ascending: false })
-      .limit(1)
-      .maybeSingle(),
+    db.from("player_stats").select("id").eq("season", season).eq("week", week).limit(1).maybeSingle(),
+    db.from("player_projections").select("id").eq("season", season).eq("week", week).limit(1).maybeSingle(),
   ]);
 
-  if (!data?.updated_at) {
-    await Promise.all([
-      syncWeekStats(season, week).catch(() => null),
-      syncWeekProjections(season, week).catch(() => null),
-    ]);
-  }
+  // Only pull what is actually missing, and never chase stats for a week that
+  // has not been played yet — that is what made switching weeks crawl.
+  const { week: nowWeek } = await currentWeek();
+  const jobs: Promise<unknown>[] = [];
+  if (!stats.data && week <= nowWeek) jobs.push(syncWeekStats(season, week).catch(() => null));
+  if (!projections.data) jobs.push(syncWeekProjections(season, week).catch(() => null));
+  if (jobs.length) await Promise.all(jobs);
   return { live, stale: live && health.stale, lastSyncedAt: health.lastSyncedAt };
 }
 

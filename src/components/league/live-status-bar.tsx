@@ -32,7 +32,7 @@ export function LiveStatusBar({
         {stale
           ? `Scores delayed — last update ${ago(syncedAt)}`
           : live
-            ? "Live · updating every 20 seconds"
+            ? "Live · updating every 12 seconds"
             : `Scores updated ${ago(syncedAt)}`}
       </span>
       <button
