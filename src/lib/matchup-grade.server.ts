@@ -1,12 +1,13 @@
 /**
- * Matchup grades built on defense-vs-position (DvP).
+ * Position-specific matchup difficulty.
  *
- * The question a grade answers is: how well does this week's opponent defend
- * this player's position? We cache what every NFL defense actually gives up to
- * each position, game by game, then score that with the league's own rules and
- * rank all 32 defenses so the full 1-10 scale is always in use.
+ * 1 = easiest opponent (green); 10 = hardest opponent (red). Only completed
+ * games before the week being graded are eligible. Results are adjusted for
+ * the quality of the players each defense faced and shrunk toward league
+ * average when the sample is thin.
  */
 import { DEFAULT_SCORING, type ScoringRules } from "./league-settings";
+import { canonicalTeamCode, NFL_TEAM_CODES } from "./nfl-team-codes";
 import { scoreStatLine, type StatLine } from "./scoring";
 
 async function admin() {
@@ -16,16 +17,13 @@ async function admin() {
 
 export const GRADE_POSITIONS = ["QB", "RB", "WR", "TE", "K", "DEF"] as const;
 export type GradePosition = (typeof GRADE_POSITIONS)[number];
+export type GradeConfidence = "low" | "medium" | "high";
 
-/** How many players at a position a real lineup cares about in one NFL game. */
-const SLOTS_PER_GAME: Record<string, number> = { QB: 1, RB: 3, WR: 4, TE: 2, K: 1, DEF: 1 };
-
-const PRIOR_SEASON_WEIGHT = 0.35;
-const RECENT_BOOST = 1.6;
-const RECENT_WEEKS = 4;
-const HOME_FACTOR = 1.03;
-const AWAY_FACTOR = 0.97;
-const DVP_MAX_AGE_MS = 60 * 60 * 1000;
+const DVP_MAX_AGE_MS = 6 * 60 * 60 * 1000;
+const MODEL_VERSION = "dvp-v2.1";
+const PRIOR_HALF_LIFE = 7;
+const CURRENT_HALF_LIFE = 4;
+const LOW_SAMPLE_PRIOR = 4;
 
 interface FeedRow {
   week?: number;
@@ -36,17 +34,96 @@ interface FeedRow {
   player?: { position?: string | null } | null;
 }
 
+interface WeekRow {
+  season: number;
+  week: number;
+  external_id: string;
+  position: string;
+  team: string;
+  opponent: string;
+  points_ppr: number;
+  stats_json: StatLine;
+}
+
+interface GameSample {
+  season: number;
+  week: number;
+  contextTeam: string;
+  position: GradePosition;
+  actual: number;
+  expected: number;
+  weight: number;
+  stats: StatLine;
+}
+
+interface Aggregate {
+  team: string;
+  position: GradePosition;
+  currentGames: number;
+  priorGames: number;
+  score: number;
+  seasonScore: number;
+  priorScore: number;
+  recentScore: number;
+  vsAverage: number;
+  completedThroughWeek: number;
+  updatedAt: string;
+}
+
+export interface MatchupGradeDetail {
+  grade: number;
+  opponent: string;
+  position: string;
+  positionRank: number;
+  confidence: GradeConfidence;
+  seasonScore: number;
+  priorScore: number;
+  recentScore: number;
+  vsAverage: number;
+  currentGames: number;
+  priorGames: number;
+  completedThroughWeek: number;
+  updatedAt: string;
+  stale: boolean;
+  modelVersion: string;
+  explanation: string;
+}
+
+export interface GradeTable {
+  /** 1 (easy/green) to 10 (hard/red). */
+  grade: (contextTeam: string, position: string, isHome?: boolean) => number | null;
+  detail: (contextTeam: string, position: string, isHome?: boolean) => MatchupGradeDetail | null;
+  /** Opponent-adjusted fantasy points allowed per game. Higher means easier. */
+  allowed: (contextTeam: string, position: string) => number | null;
+}
+
+const EMPTY_TABLE: GradeTable = { grade: () => null, detail: () => null, allowed: () => null };
+
 function feedUrl(season: number, week: number, position: string) {
   return `https://api.sleeper.app/stats/nfl/${season}/${week}?season_type=regular&position[]=${position}&order_by=pts_ppr`;
 }
 
-/** Cache one position's weekly stat lines (with team and opponent) for a week. */
+function num(stats: StatLine, key: string) {
+  const value = stats[key];
+  return typeof value === "number" && Number.isFinite(value) ? value : 0;
+}
+
+/** Excludes dressed backups who recorded no role at the position. */
+function hasMeaningfulRole(position: string, stats: StatLine) {
+  if (num(stats, "gp") <= 0 && num(stats, "gms_active") <= 0) return false;
+  if (position === "QB") return num(stats, "pass_att") + num(stats, "rush_att") >= 3;
+  if (position === "RB") return num(stats, "rush_att") + num(stats, "rec") + num(stats, "rec_tgt") > 0;
+  if (position === "WR" || position === "TE") return num(stats, "rec") + num(stats, "rec_tgt") + num(stats, "rush_att") > 0;
+  if (position === "K") return num(stats, "fga") + num(stats, "fgm") + num(stats, "xpa") + num(stats, "xpm") > 0;
+  return position === "DEF";
+}
+
 async function syncPositionWeek(season: number, week: number, position: string) {
   let rows: FeedRow[];
   try {
-    const res = await fetch(feedUrl(season, week, position), { headers: { accept: "application/json" } });
-    if (!res.ok) throw new Error(String(res.status));
-    const body = (await res.json()) as FeedRow[] | null;
+    const response = await fetch(feedUrl(season, week, position), { headers: { accept: "application/json" } });
+    if (!response.ok) throw new Error(String(response.status));
+    const body = (await response.json()) as FeedRow[] | null;
     rows = Array.isArray(body) ? body : [];
   } catch {
     return 0;
@@ -54,235 +131,346 @@ async function syncPositionWeek(season: number, week: number, position: string) 
 
   const now = new Date().toISOString();
   const seen = new Set<string>();
-  const out = rows.flatMap((r) => {
-    const id = r.player_id;
-    const opponent = (r.opponent ?? "").toUpperCase();
-    if (!id || !opponent || seen.has(id)) return [];
+  const output = rows.flatMap((row) => {
+    const id = row.player_id;
+    const opponent = canonicalTeamCode(row.opponent);
+    const team = canonicalTeamCode(row.team);
+    const stats = (row.stats ?? {}) as StatLine;
+    if (!id || !opponent || !team || seen.has(id) || !hasMeaningfulRole(position, stats)) return [];
     seen.add(id);
-    const stats = (r.stats ?? {}) as StatLine;
-    return [
-      {
-        season,
-        week,
-        external_id: id,
-        position,
-        team: (r.team ?? "").toUpperCase(),
-        opponent,
-        points_ppr: Number(stats["pts_ppr"] ?? 0) || 0,
-        stats_json: stats as unknown as never,
-        updated_at: now,
-      },
-    ];
+    return [{
+      season,
+      week,
+      external_id: id,
+      position,
+      team,
+      opponent,
+      points_ppr: Number(stats["pts_ppr"] ?? 0) || 0,
+      stats_json: stats as unknown as never,
+      updated_at: now,
+    }];
   });
-  if (out.length === 0) return 0;
+  if (!output.length) return 0;
 
   const db = await admin();
-  for (let i = 0; i < out.length; i += 400) {
-    await db.from("nfl_player_weeks").upsert(out.slice(i, i + 400), { onConflict: "season,week,external_id" });
+  for (let index = 0; index < output.length; index += 400) {
+    await db.from("nfl_player_weeks").upsert(output.slice(index, index + 400), { onConflict: "season,week,external_id" });
   }
-  return out.length;
+  return output.length;
 }
 
-/** Cache every position for one week. */
 export async function syncDvpWeek(season: number, week: number) {
   let stored = 0;
   for (const position of GRADE_POSITIONS) stored += await syncPositionWeek(season, week, position);
   return stored;
 }
 
-/** Backfill a range of weeks (used once per season for the prior year). */
 export async function backfillDvpSeason(season: number, fromWeek = 1, toWeek = 18) {
   let stored = 0;
-  for (let week = fromWeek; week <= toWeek; week++) stored += await syncDvpWeek(season, week);
+  for (let week = fromWeek; week <= toWeek; week += 1) stored += await syncDvpWeek(season, week);
   return { season, stored };
-}
-
-interface WeekRow {
-  season: number;
-  week: number;
-  position: string;
-  opponent: string;
-  points_ppr: number;
-  stats_json: StatLine;
 }
 
 async function loadWeekRows(seasons: number[]): Promise<WeekRow[]> {
   const db = await admin();
-  const out: WeekRow[] = [];
+  const output: WeekRow[] = [];
   for (const season of seasons) {
     let from = 0;
     for (;;) {
       const { data } = await db
         .from("nfl_player_weeks")
-        .select("season, week, position, opponent, points_ppr, stats_json")
+        .select("season, week, external_id, position, team, opponent, points_ppr, stats_json")
         .eq("season", season)
         .order("week")
         .range(from, from + 999);
       const batch = (data ?? []) as unknown as WeekRow[];
-      out.push(...batch);
+      output.push(...batch);
       if (batch.length < 1000) break;
       from += 1000;
     }
   }
-  return out;
+  return output;
 }
 
-/**
- * Recompute the cached defense-vs-position table for a season: for every
- * defense and position, the recency-weighted mean stat line allowed to the
- * players who actually matter in a lineup.
- */
-export async function rebuildDvp(season: number) {
-  const rows = await loadWeekRows([season, season - 1]);
-  if (rows.length === 0) return { rebuilt: 0 };
+function gameKey(row: WeekRow) {
+  return `${row.season}|${row.week}|${canonicalTeamCode(row.opponent)}|${row.position}`;
+}
 
-  const latestWeek = rows.reduce((max, r) => (r.season === season && r.week > max ? r.week : max), 0);
+function playerHistoryKey(row: WeekRow) {
+  return `${row.external_id}|${row.position}`;
+}
 
-  // group by defense + position + season + week so we can keep only the top slots
+function average(values: number[]) {
+  return values.length ? values.reduce((sum, value) => sum + value, 0) / values.length : 0;
+}
+
+function addStats(target: StatLine, source: StatLine) {
+  for (const [key, value] of Object.entries(source)) {
+    if (typeof value === "number" && Number.isFinite(value)) target[key] = (target[key] ?? 0) + value;
+  }
+}
+
+function eligibleRows(rows: WeekRow[], scoring: ScoringRules) {
+  const active = rows.filter((row) => hasMeaningfulRole(row.position, row.stats_json ?? {}));
+  if (rows[0]?.position !== "QB") return active;
+  return active.sort((a, b) => num(b.stats_json, "pass_att") - num(a.stats_json, "pass_att") || scoreStatLine(b.stats_json, "QB", scoring) - scoreStatLine(a.stats_json, "QB", scoring)).slice(0, 1);
+}
+
+function buildSamples(rows: WeekRow[], scoring: ScoringRules, season: number, completedThroughWeek: number) {
+  const eligible = rows
+    .filter((row) => GRADE_POSITIONS.includes(row.position as GradePosition))
+    .filter((row) => row.season < season || row.week <= completedThroughWeek)
+    .filter((row) => canonicalTeamCode(row.opponent) && canonicalTeamCode(row.team))
+    .sort((a, b) => a.season - b.season || a.week - b.week);
+
   const byGame = new Map<string, WeekRow[]>();
-  for (const r of rows) {
-    if (!r.opponent) continue;
-    const key = `${r.opponent}|${r.position}|${r.season}|${r.week}`;
-    const list = byGame.get(key) ?? [];
-    list.push(r);
-    byGame.set(key, list);
+  for (const row of eligible) {
+    const list = byGame.get(gameKey(row)) ?? [];
+    list.push(row);
+    byGame.set(gameKey(row), list);
   }
 
-  interface Agg {
-    weight: number;
-    weeks: Set<string>;
-    stats: Record<string, number>;
-  }
-  const agg = new Map<string, Agg>();
+  const history = new Map<string, number[]>();
+  const positionHistory = new Map<string, number[]>();
+  const samples: GameSample[] = [];
 
-  for (const [key, list] of byGame) {
-    const [defense, position, seasonStr, weekStr] = key.split("|") as [string, string, string, string];
-    const rowSeason = Number(seasonStr);
-    const rowWeek = Number(weekStr);
-    const slots = SLOTS_PER_GAME[position] ?? 2;
-    const top = [...list].sort((a, b) => b.points_ppr - a.points_ppr).slice(0, slots);
+  for (const list of byGame.values()) {
+    const first = list[0];
+    if (!first) continue;
+    const position = first.position as GradePosition;
+    const selected = eligibleRows(list, scoring);
+    if (!selected.length) continue;
 
-    let weight = rowSeason === season ? 1 : PRIOR_SEASON_WEIGHT;
-    if (rowSeason === season && latestWeek > 0 && rowWeek > latestWeek - RECENT_WEEKS) weight *= RECENT_BOOST;
-
-    const aggKey = `${defense}|${position}`;
-    const entry = agg.get(aggKey) ?? { weight: 0, weeks: new Set<string>(), stats: {} };
-    for (const row of top) {
-      entry.weight += weight;
-      for (const [stat, value] of Object.entries(row.stats_json ?? {})) {
-        if (typeof value !== "number" || !Number.isFinite(value)) continue;
-        entry.stats[stat] = (entry.stats[stat] ?? 0) + value * weight;
-      }
+    let actual = 0;
+    let expected = 0;
+    const combinedStats: StatLine = {};
+    for (const row of selected) {
+      const points = scoreStatLine(row.stats_json, position, scoring);
+      actual += points;
+      const personal = history.get(playerHistoryKey(row)) ?? [];
+      const positional = positionHistory.get(position) ?? [];
+      expected += personal.length >= 2 ? average(personal.slice(-6)) : average(positional.slice(-32)) || points;
+      personal.push(points);
+      history.set(playerHistoryKey(row), personal);
+      positional.push(points);
+      positionHistory.set(position, positional);
+      addStats(combinedStats, row.stats_json);
     }
-    if (top.length > 0) entry.weeks.add(`${rowSeason}:${rowWeek}`);
-    agg.set(aggKey, entry);
-  }
 
-  const now = new Date().toISOString();
-  const out = [...agg.entries()].flatMap(([key, entry]) => {
-    if (entry.weight <= 0) return [];
-    const [defense, position] = key.split("|") as [string, string];
-    const mean: Record<string, number> = {};
-    for (const [stat, total] of Object.entries(entry.stats)) {
-      mean[stat] = Math.round((total / entry.weight) * 1000) / 1000;
-    }
-    return [
-      {
-        season,
-        defense_team: defense,
-        position,
-        games: entry.weeks.size,
-        sample_weight: Math.round(entry.weight * 100) / 100,
-        mean_stats: mean as unknown as never,
-        updated_at: now,
-      },
-    ];
-  });
-
-  const db = await admin();
-  for (let i = 0; i < out.length; i += 300) {
-    await db.from("nfl_dvp").upsert(out.slice(i, i + 300), { onConflict: "season,defense_team,position" });
+    const age = first.season === season ? Math.max(0, completedThroughWeek - first.week) : Math.max(0, 18 - first.week);
+    const halfLife = first.season === season ? CURRENT_HALF_LIFE : PRIOR_HALF_LIFE;
+    const seasonWeight = first.season === season ? 1 : Math.max(0.08, 0.55 * (1 - completedThroughWeek / 12));
+    samples.push({
+      season: first.season,
+      week: first.week,
+      contextTeam: canonicalTeamCode(first.opponent),
+      position,
+      actual,
+      expected,
+      weight: seasonWeight * Math.pow(0.5, age / halfLife),
+      stats: combinedStats,
+    });
   }
-  return { rebuilt: out.length };
+  return samples;
 }
 
-/** Refresh the DvP cache when it is stale (hourly), pulling the latest week first. */
+function aggregateSamples(samples: GameSample[], season: number, completedThroughWeek: number): Aggregate[] {
+  const positionMean = new Map<string, number>();
+  for (const position of GRADE_POSITIONS) {
+    const current = samples.filter((sample) => sample.position === position && sample.season === season);
+    const fallback = samples.filter((sample) => sample.position === position);
+    positionMean.set(position, average((current.length ? current : fallback).map((sample) => sample.actual)));
+  }
+
+  const output: Aggregate[] = [];
+  const updatedAt = new Date().toISOString();
+  for (const position of GRADE_POSITIONS) {
+    const leagueMean = positionMean.get(position) ?? 0;
+    for (const team of NFL_TEAM_CODES) {
+      const teamSamples = samples.filter((sample) => sample.position === position && sample.contextTeam === team);
+      if (!teamSamples.length) continue;
+      const current = teamSamples.filter((sample) => sample.season === season);
+      const prior = teamSamples.filter((sample) => sample.season === season - 1);
+      const weighted = teamSamples.reduce((sum, sample) => sum + sample.weight, 0);
+      const actual = teamSamples.reduce((sum, sample) => sum + sample.actual * sample.weight, 0) / Math.max(weighted, 0.001);
+      const expected = teamSamples.reduce((sum, sample) => sum + sample.expected * sample.weight, 0) / Math.max(weighted, 0.001);
+      const rawAdjusted = actual - expected + leagueMean;
+      const shrink = weighted / (weighted + LOW_SAMPLE_PRIOR);
+      const score = rawAdjusted * shrink + leagueMean * (1 - shrink);
+      const recent = [...current].sort((a, b) => b.week - a.week).slice(0, 4);
+      output.push({
+        team,
+        position,
+        currentGames: current.length,
+        priorGames: prior.length,
+        score,
+        seasonScore: current.length ? average(current.map((sample) => sample.actual)) : leagueMean,
+        priorScore: prior.length ? average(prior.map((sample) => sample.actual)) : leagueMean,
+        recentScore: recent.length ? average(recent.map((sample) => sample.actual)) : leagueMean,
+        vsAverage: actual - expected,
+        completedThroughWeek,
+        updatedAt,
+      });
+    }
+  }
+  return output;
+}
+
+function confidence(currentGames: number, priorGames: number): GradeConfidence {
+  if (currentGames >= 6) return "high";
+  if (currentGames >= 3 || currentGames + priorGames >= 12) return "medium";
+  return "low";
+}
+
+function gradeForRank(rank: number, count: number) {
+  if (count <= 1) return 5;
+  return Math.max(1, Math.min(10, Math.floor(((rank - 1) * 10) / count) + 1));
+}
+
+function explanationFor(row: Aggregate, rank: number) {
+  const direction = row.vsAverage >= 1 ? "allowed more" : row.vsAverage <= -1 ? "allowed fewer" : "allowed about as many";
+  const trend = row.recentScore > row.seasonScore + 1 ? " The matchup has become easier recently." : row.recentScore < row.seasonScore - 1 ? " The matchup has become harder recently." : " Recent results are steady.";
+  return `${row.team} has ${direction} fantasy points than its opponents normally produce at ${row.position}. It ranks ${rank} of 32 from hardest to easiest at this position.${trend}`;
+}
+
+function scoringKey(scoring: ScoringRules) {
+  const entries = Object.entries(scoring).sort(([left], [right]) => left.localeCompare(right));
+  let hash = 2166136261;
+  for (const char of JSON.stringify(entries)) {
+    hash ^= char.charCodeAt(0);
+    hash = Math.imul(hash, 16777619);
+  }
+  return `fnv1a-${(hash >>> 0).toString(16)}`;
+}
+
+async function completedWeek(season: number, requestedWeek: number) {
+  const db = await admin();
+  const { data } = await db.from("nfl_games").select("week, status").eq("season", season).lt("week", requestedWeek);
+  const grouped = new Map<number, string[]>();
+  for (const game of data ?? []) grouped.set(game.week, [...(grouped.get(game.week) ?? []), game.status]);
+  const finals = [...grouped.entries()].filter(([, statuses]) => statuses.length >= 13 && statuses.every((status) => status === "post")).map(([week]) => week);
+  return Math.max(0, ...finals);
+}
+
+/** Rebuilds auditable neutral-scoring evidence. League-specific grades are built at read time. */
+export async function rebuildDvp(season: number, requestedWeek = 1) {
+  const through = await completedWeek(season, requestedWeek);
+  const rows = await loadWeekRows([season - 1, season]);
+  const aggregates = aggregateSamples(buildSamples(rows, DEFAULT_SCORING, season, through), season, through);
+  if (!aggregates.length) return { rebuilt: 0 };
+  const db = await admin();
+  const payload = aggregates.map((row) => ({
+    season,
+    defense_team: row.team,
+    position: row.position,
+    games: row.currentGames + row.priorGames,
+    sample_weight: row.currentGames + row.priorGames,
+    mean_stats: {} as never,
+    current_games: row.currentGames,
+    prior_games: row.priorGames,
+    current_score: row.seasonScore,
+    prior_score: row.priorScore,
+    recent_score: row.recentScore,
+    adjusted_score: row.score,
+    confidence: confidence(row.currentGames, row.priorGames),
+    completed_through_week: row.completedThroughWeek,
+    source: "sleeper-weekly-verified",
+    model_version: MODEL_VERSION,
+    evidence: { vsAverage: row.vsAverage } as never,
+    updated_at: row.updatedAt,
+  }));
+  for (let index = 0; index < payload.length; index += 300) {
+    await db.from("nfl_dvp").upsert(payload.slice(index, index + 300), { onConflict: "season,defense_team,position" });
+  }
+  return { rebuilt: payload.length };
+}
+
+/** Refresh only completed weeks; the week being played can never grade itself. */
 export async function ensureDvp(season: number, week: number) {
   const db = await admin();
-  const { data } = await db
-    .from("nfl_dvp")
-    .select("updated_at")
-    .eq("season", season)
-    .order("updated_at", { ascending: false })
-    .limit(1)
-    .maybeSingle();
-  if (data?.updated_at && Date.now() - new Date(data.updated_at).getTime() < DVP_MAX_AGE_MS) return false;
-  await syncDvpWeek(season, week).catch(() => 0);
-  if (week > 1) await syncDvpWeek(season, week - 1).catch(() => 0);
-  await rebuildDvp(season).catch(() => null);
+  const { data } = await db.from("nfl_dvp").select("updated_at, model_version, completed_through_week").eq("season", season).order("updated_at", { ascending: false }).limit(1).maybeSingle();
+  const through = await completedWeek(season, week);
+  const fresh = data?.model_version === MODEL_VERSION && data.completed_through_week === through && Date.now() - new Date(data.updated_at).getTime() < DVP_MAX_AGE_MS;
+  if (fresh) return false;
+  if (through > 0) await syncDvpWeek(season, through).catch(() => 0);
+  await rebuildDvp(season, week);
   return true;
 }
 
-export interface GradeTable {
-  /** 1 (brutal matchup) to 10 (get this player in your lineup). */
-  grade: (defenseTeam: string, position: string, isHome?: boolean) => number | null;
-  /** League-scored points this defense allows per starting slot at the position. */
-  allowed: (defenseTeam: string, position: string) => number | null;
-}
+export async function getGradeTable(season: number, scoring: ScoringRules = DEFAULT_SCORING, requestedWeek = 1): Promise<GradeTable> {
+  const through = await completedWeek(season, requestedWeek);
+  const rows = await loadWeekRows([season - 1, season]);
+  const aggregates = aggregateSamples(buildSamples(rows, scoring, season, through), season, through);
+  if (!aggregates.length) return EMPTY_TABLE;
 
-const EMPTY_TABLE: GradeTable = { grade: () => null, allowed: () => null };
-
-function percentile(sorted: number[], value: number) {
-  if (sorted.length === 0) return 0.5;
-  let below = 0;
-  let equal = 0;
-  for (const v of sorted) {
-    if (v < value) below += 1;
-    else if (v === value) equal += 1;
+  const details = new Map<string, MatchupGradeDetail>();
+  const scores = new Map<string, number>();
+  const snapshots: Array<Record<string, unknown>> = [];
+  for (const position of GRADE_POSITIONS) {
+    const group = aggregates.filter((row) => row.position === position).sort((a, b) => a.score - b.score || a.team.localeCompare(b.team));
+    group.forEach((row, index) => {
+      // Lower allowed score is a harder defense, hence a higher difficulty rank/grade.
+      const hardRank = index + 1;
+      const difficultyOrder = group.length - index;
+      const grade = gradeForRank(difficultyOrder, group.length);
+      const detail: MatchupGradeDetail = {
+        grade,
+        opponent: row.team,
+        position,
+        positionRank: hardRank,
+        confidence: confidence(row.currentGames, row.priorGames),
+        seasonScore: row.seasonScore,
+        priorScore: row.priorScore,
+        recentScore: row.recentScore,
+        vsAverage: row.vsAverage,
+        currentGames: row.currentGames,
+        priorGames: row.priorGames,
+        completedThroughWeek: row.completedThroughWeek,
+        updatedAt: row.updatedAt,
+        stale: false,
+        modelVersion: MODEL_VERSION,
+        explanation: explanationFor(row, hardRank),
+      };
+      details.set(`${row.team}|${position}`, detail);
+      scores.set(`${row.team}|${position}`, row.score);
+      snapshots.push({
+        season,
+        week: requestedWeek,
+        scoring_key: scoringKey(scoring),
+        context_team: row.team,
+        position,
+        grade,
+        position_rank: hardRank,
+        confidence: detail.confidence,
+        adjusted_score: row.score,
+        evidence: {
+          currentGames: row.currentGames,
+          priorGames: row.priorGames,
+          seasonScore: row.seasonScore,
+          priorScore: row.priorScore,
+          recentScore: row.recentScore,
+          vsAverage: row.vsAverage,
+          completedThroughWeek: row.completedThroughWeek,
+          explanation: detail.explanation,
+        },
+        model_version: MODEL_VERSION,
+        source_updated_at: row.updatedAt,
+      });
+    });
   }
-  return (below + equal / 2) / sorted.length;
-}
 
-/**
- * Build the 1-10 grade lookup for one league's scoring rules. More points
- * allowed at that position means a better matchup, so grade 10 is the softest
- * defense in the league against that position.
- */
-export async function getGradeTable(season: number, scoring: ScoringRules = DEFAULT_SCORING): Promise<GradeTable> {
   const db = await admin();
-  const { data } = await db
-    .from("nfl_dvp")
-    .select("defense_team, position, mean_stats, games")
-    .eq("season", season);
-  const rows = data ?? [];
-  if (rows.length === 0) return EMPTY_TABLE;
-
-  const scored = new Map<string, number>();
-  const byPosition = new Map<string, number[]>();
-  for (const row of rows) {
-    if (!row.games) continue;
-    const value = scoreStatLine((row.mean_stats ?? {}) as StatLine, row.position, scoring);
-    scored.set(`${row.defense_team}|${row.position}`, value);
-    const list = byPosition.get(row.position) ?? [];
-    list.push(value);
-    byPosition.set(row.position, list);
-  }
-  for (const list of byPosition.values()) list.sort((a, b) => a - b);
+  await db.from("matchup_grade_snapshots").upsert(snapshots as never[], {
+    onConflict: "season,week,scoring_key,context_team,position",
+  });
 
   return {
-    allowed: (team, position) => scored.get(`${(team || "").toUpperCase()}|${position}`) ?? null,
-    grade: (team, position, isHome) => {
-      const value = scored.get(`${(team || "").toUpperCase()}|${position}`);
-      const spread = byPosition.get(position);
-      if (value == null || !spread || spread.length < 8) return null;
-      const adjusted = value * (isHome === undefined ? 1 : isHome ? HOME_FACTOR : AWAY_FACTOR);
-      const p = percentile(spread, adjusted);
-      return Math.max(1, Math.min(10, Math.ceil(p * 10)));
-    },
+    allowed: (team, position) => scores.get(`${canonicalTeamCode(team)}|${position}`) ?? null,
+    grade: (team, position) => details.get(`${canonicalTeamCode(team)}|${position}`)?.grade ?? null,
+    detail: (team, position) => details.get(`${canonicalTeamCode(team)}|${position}`) ?? null,
   };
 }
 
-/** Scoring rules for a league, falling back to the defaults. */
 export async function scoringFor(leagueId: string | null): Promise<ScoringRules> {
   if (!leagueId) return DEFAULT_SCORING;
   const db = await admin();

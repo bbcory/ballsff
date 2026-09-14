@@ -6,7 +6,7 @@ import { syncNflState, syncWeekProjections, syncWeekStats } from "./sleeper.serv
 import { anyGameLive, gameStateByTeam, syncGames } from "./nfl-live.server";
 import { DEFAULT_SCORING, type ScoringRules } from "./league-settings";
 import { scoreStatLine, type StatLine } from "./scoring";
-import { ensureDvp, getGradeTable } from "./matchup-grade.server";
+import { ensureDvp, getGradeTable, type MatchupGradeDetail } from "./matchup-grade.server";
 import { formatStatLine } from "./stat-line";
 
 
@@ -105,6 +105,7 @@ export interface PlayerRow {
   clock: string;
   opponent: string;
   matchupGrade: number | null;
+  matchupDetail: MatchupGradeDetail | null;
   projectionSource: "feed" | "recent_form" | "baseline";
   projectionUpdatedAt: string | null;
   /** Live NFL game context for the row: score, red zone and kickoff. */
@@ -154,7 +155,7 @@ async function rosterWithPoints(leagueId: string, teamIds: string[], season: num
     leagueScoring(leagueId),
     gameStateByTeam(season, week).catch(() => new Map()),
   ]);
-  const grades = await getGradeTable(season, scoring);
+  const grades = await getGradeTable(season, scoring, week);
 
 
   const ids = (spots ?? []).map((s) => s.player_id);
@@ -221,6 +222,7 @@ async function rosterWithPoints(leagueId: string, teamIds: string[], season: num
       clock: game?.clock ?? "",
       opponent: game ? `${game.isHome ? "vs" : "@"} ${game.opponent}` : "BYE",
       matchupGrade: game ? grades.grade(game.opponent, p.position, game.isHome) : null,
+      matchupDetail: game ? grades.detail(game.opponent, p.position, game.isHome) : null,
       projectionSource: feedPoints > 0 ? "feed" : fallback.source,
       projectionUpdatedAt: feedProjection?.updatedAt ?? null,
       statLine: formatStatLine(statLine.get(p.id), p.position),

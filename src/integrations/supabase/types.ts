@@ -1017,6 +1017,57 @@ export type Database = {
           },
         ]
       }
+      matchup_grade_snapshots: {
+        Row: {
+          adjusted_score: number
+          confidence: string
+          context_team: string
+          evidence: Json
+          grade: number
+          id: string
+          model_version: string
+          position: string
+          position_rank: number
+          published_at: string
+          scoring_key: string
+          season: number
+          source_updated_at: string
+          week: number
+        }
+        Insert: {
+          adjusted_score: number
+          confidence: string
+          context_team: string
+          evidence?: Json
+          grade: number
+          id?: string
+          model_version?: string
+          position: string
+          position_rank: number
+          published_at?: string
+          scoring_key: string
+          season: number
+          source_updated_at: string
+          week: number
+        }
+        Update: {
+          adjusted_score?: number
+          confidence?: string
+          context_team?: string
+          evidence?: Json
+          grade?: number
+          id?: string
+          model_version?: string
+          position?: string
+          position_rank?: number
+          published_at?: string
+          scoring_key?: string
+          season?: number
+          source_updated_at?: string
+          week?: number
+        }
+        Relationships: []
+      }
       mock_drafts: {
         Row: {
           created_at: string
@@ -1242,30 +1293,63 @@ export type Database = {
       }
       nfl_dvp: {
         Row: {
+          adjusted_score: number | null
+          completed_through_week: number
+          confidence: string
+          current_games: number
+          current_score: number | null
           defense_team: string
+          evidence: Json
           games: number
           mean_stats: Json
+          model_version: string
           position: string
+          prior_games: number
+          prior_score: number | null
+          recent_score: number | null
           sample_weight: number
           season: number
+          source: string
           updated_at: string
         }
         Insert: {
+          adjusted_score?: number | null
+          completed_through_week?: number
+          confidence?: string
+          current_games?: number
+          current_score?: number | null
           defense_team: string
+          evidence?: Json
           games?: number
           mean_stats?: Json
+          model_version?: string
           position: string
+          prior_games?: number
+          prior_score?: number | null
+          recent_score?: number | null
           sample_weight?: number
           season: number
+          source?: string
           updated_at?: string
         }
         Update: {
+          adjusted_score?: number | null
+          completed_through_week?: number
+          confidence?: string
+          current_games?: number
+          current_score?: number | null
           defense_team?: string
+          evidence?: Json
           games?: number
           mean_stats?: Json
+          model_version?: string
           position?: string
+          prior_games?: number
+          prior_score?: number | null
+          recent_score?: number | null
           sample_weight?: number
           season?: number
+          source?: string
           updated_at?: string
         }
         Relationships: []

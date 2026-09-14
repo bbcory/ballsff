@@ -5,6 +5,7 @@ import { Check, ChevronDown, LockKeyhole, Plus, UserSquare2 } from "lucide-react
 import { toast } from "sonner";
 
 import { PlayerAvatar } from "@/components/league/player-avatar";
+import { MatchupGradeChip } from "@/components/league/matchup-grade-chip";
 import { LivePlayerMeta, liveRowTone } from "@/components/league/live-player-meta";
 import { SectionCard } from "@/components/league/section-card";
 
@@ -206,7 +207,7 @@ function RosterPage() {
                         <span className="text-center text-[10px] font-bold uppercase text-muted-foreground">{SLOT_LABEL[slot.slot] ?? slot.slot}</span>
                         <PlayerAvatar playerId={player?.id} headshot={player?.headshot} name={player?.name ?? "Empty"} position={player?.position} proTeam={player?.nflTeam} size={38} />
                         <span className="min-w-0"><span className="flex items-center gap-1"><span className="truncate text-sm font-semibold">{player?.name ?? "Empty slot"}</span>{locked && <LockKeyhole className="h-3 w-3 shrink-0 text-muted-foreground" />}</span>{player && <span className="block truncate text-[11px] text-muted-foreground">{player.position} · {player.nflTeam || "FA"} · {player.opponent}</span>}{player && <LivePlayerMeta player={player} />}</span>
-                        <span className="min-w-12 text-right"><span className="block text-sm font-bold tabular-nums">{player?.points.toFixed(1) ?? "—"}</span><span className="block text-[10px] text-muted-foreground">P {player?.liveProjected.toFixed(1) ?? "—"}</span>{eligible && <Check className="ml-auto mt-1 h-3.5 w-3.5 text-primary" />}</span>
+                        <span className="min-w-12 text-right"><span className="block text-sm font-bold tabular-nums">{player?.points.toFixed(1) ?? "—"}</span><span className="flex items-center justify-end gap-1 text-[10px] text-muted-foreground">P {player?.liveProjected.toFixed(1) ?? "—"}{player?.matchupDetail && <MatchupGradeChip detail={player.matchupDetail} />}</span>{eligible && <Check className="ml-auto mt-1 h-3.5 w-3.5 text-primary" />}</span>
 
                       </button>
                       {player && <div className="mt-1 flex justify-end gap-1"><Button variant="ghost" size="sm" onClick={() => openPlayer(player.id)}>Details</Button><Button variant="ghost" size="sm" className="text-destructive" disabled={locked} onClick={() => setDropPlayer(player)}>Drop</Button></div>}
