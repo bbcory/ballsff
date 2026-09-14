@@ -55,8 +55,8 @@ function TradeCalcPage() {
   const [teamB, setTeamB] = useState<string | null>(null);
   const [sideA, setSideA] = useState<string[]>([]);
   const [sideB, setSideB] = useState<string[]>([]);
-  const [marketWeight, setMarketWeight] = useState(0.25);
-  const [playoffWeighted, setPlayoffWeighted] = useState(true);
+  const marketWeight = 0.25;
+  const playoffWeighted = false;
   const [open, setOpen] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
 
@@ -203,38 +203,14 @@ function TradeCalcPage() {
             ) : null}
           </div>
 
-          <div className="panel mb-4 space-y-3 px-4 py-4">
-            <label className="block">
-              <span className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">
-                Market weight — {Math.round(marketWeight * 100)}% public market,{" "}
-                {100 - Math.round(marketWeight * 100)}% our league model
-              </span>
-              <input
-                type="range"
-                min={0}
-                max={60}
-                step={5}
-                value={Math.round(marketWeight * 100)}
-                onChange={(e) => setMarketWeight(Number(e.target.value) / 100)}
-                className="mt-2 h-11 w-full accent-primary"
-              />
-            </label>
-            <button
-              type="button"
-              onClick={() => setPlayoffWeighted((v) => !v)}
-              className={`h-11 w-full rounded-lg border px-3 text-sm font-semibold transition-colors ${
-                playoffWeighted ? "border-primary/60 bg-primary/15 text-primary" : "border-border bg-surface-2"
-              }`}
-            >
-              {playoffWeighted ? "Playoff weeks weighted double" : "Straight rest-of-season"}
-            </button>
-            {data && !data.hasMarket ? (
+          {data && !data.hasMarket ? (
+            <div className="panel mb-4 px-4 py-4">
               <p className="text-[11px] text-muted-foreground">
                 No public market values cached yet — the market column mirrors our own value until the
                 commissioner runs a market check on Position Ranks.
               </p>
-            ) : null}
-          </div>
+            </div>
+          ) : null}
 
           <div className="mb-4 grid gap-3 sm:grid-cols-2">
             {sides.map((side) => {
