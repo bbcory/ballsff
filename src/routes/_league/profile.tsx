@@ -1,12 +1,14 @@
 import { useEffect, useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
-import { LogOut, ShieldCheck, Users } from "lucide-react";
+import { useServerFn } from "@tanstack/react-start";
+import { AlertTriangle, LogOut, ShieldCheck, Trash2, Users } from "lucide-react";
 import { toast } from "sonner";
 
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/lib/auth";
 import { useActiveLeague } from "@/lib/active-league";
+import { deleteMyAccount, soleCommishLeagues } from "@/lib/account.functions";
 import { PageHeader } from "@/components/league/page-header";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -24,6 +26,40 @@ export const Route = createFileRoute("/_league/profile")({
 });
 
 function ProfilePage() {
+  const [confirming, setConfirming] = useState(false);
+  const [confirmText, setConfirmText] = useState("");
+  const [delBusy, setDelBusy] = useState(false);
+  const [soleLeagues, setSoleLeagues] = useState<string[]>([]);
+  const checkSole = useServerFn(soleCommishLeagues);
+  const runDelete = useServerFn(deleteMyAccount);
+  const nav = useNavigate();
+
+  useEffect(() => {
+    let alive = true;
+    void checkSole({})
+      .then((r) => {
+        if (alive) setSoleLeagues(r.leagues ?? []);
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [checkSole]);
+
+  async function handleDelete() {
+    setDelBusy(true);
+    try {
+      await runDelete({});
+      await supabase.auth.signOut();
+      toast.success("Your account has been deleted.");
+      nav({ to: "/login" });
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Couldn't delete the account.");
+    } finally {
+      setDelBusy(false);
+    }
+  }
+
   const { user, profile, isCommish, refresh, signOut } = useAuth();
   const { activeLeague } = useActiveLeague();
   const navigate = useNavigate();
@@ -155,6 +191,73 @@ function ProfilePage() {
       >
         <LogOut className="mr-2 h-4 w-4" /> Sign out
       </Button>
+
+      <section className="panel mt-4 space-y-3 border-destructive/40 p-4">
+        <h2 className="flex items-center gap-1.5 text-sm font-bold uppercase tracking-widest text-destructive">
+          <Trash2 className="h-4 w-4" /> Delete account
+        </h2>
+        <p className="text-xs text-muted-foreground">
+          This removes your login, your profile and your personal details right away. Your team is
+          released so the commissioner can reassign it, and your chat messages show as “Deleted
+          user”. Your league, its history and its scores stay.
+        </p>
+
+        {soleLeagues.length > 0 && (
+          <p className="flex items-start gap-2 rounded-lg border border-warning/40 bg-warning/10 p-2.5 text-xs text-warning">
+            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+            <span>
+              You're the only commissioner of {soleLeagues.join(", ")}. Hand that over to someone
+              else first, or the league will have no one in charge.
+            </span>
+          </p>
+        )}
+
+        {!confirming ? (
+          <Button
+            variant="outline"
+            className="h-11 w-full border-destructive/50 text-destructive"
+            onClick={() => setConfirming(true)}
+          >
+            Delete account
+          </Button>
+        ) : (
+          <>
+            <Input
+              value={confirmText}
+              onChange={(e) => setConfirmText(e.target.value)}
+              placeholder="Type DELETE to confirm"
+              autoCapitalize="characters"
+            />
+            <div className="flex gap-2">
+              <Button
+                variant="outline"
+                className="h-11 flex-1"
+                onClick={() => {
+                  setConfirming(false);
+                  setConfirmText("");
+                }}
+              >
+                Cancel
+              </Button>
+              <Button
+                variant="destructive"
+                className="h-11 flex-1"
+                disabled={delBusy || confirmText.trim().toUpperCase() !== "DELETE"}
+                onClick={() => void handleDelete()}
+              >
+                Delete forever
+              </Button>
+            </div>
+          </>
+        )}
+        <p className="text-xs text-muted-foreground">
+          Need help instead?{" "}
+          <Link to="/support" hash="delete-account" className="underline">
+            Support
+          </Link>
+        </p>
+      </section>
+
 
       <p className="mt-6 text-center text-[11px] text-muted-foreground">
         <Link to="/privacy" className="underline">

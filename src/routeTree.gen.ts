@@ -42,6 +42,7 @@ import { Route as LeagueTradeCalcRouteImport } from './routes/_league/trade-calc
 import { Route as LeagueTradesRouteImport } from './routes/_league/trades'
 import { Route as LeagueTrophyRoomRouteImport } from './routes/_league/trophy-room'
 import { Route as LeagueWaiversRouteImport } from './routes/_league/waivers'
+import { Route as SupportDeleteAccountRouteImport } from './routes/support_.delete-account'
 import { Route as LeagueChatThreadIdRouteImport } from './routes/_league/chat_.$threadId'
 import { Route as LeaguePlayersPlayerIdRouteImport } from './routes/_league/players.$playerId'
 import { Route as LeagueRostersIndexRouteImport } from './routes/_league/rosters/index'
@@ -217,6 +218,11 @@ const LeagueWaiversRoute = LeagueWaiversRouteImport.update({
   path: '/waivers',
   getParentRoute: () => LeagueRouteRoute,
 } as any)
+const SupportDeleteAccountRoute = SupportDeleteAccountRouteImport.update({
+  id: '/support_/delete-account',
+  path: '/support/delete-account',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const LeagueChatThreadIdRoute = LeagueChatThreadIdRouteImport.update({
   id: '/chat_/$threadId',
   path: '/chat/$threadId',
@@ -304,6 +310,7 @@ export interface FileRoutesByFullPath {
   '/trades': typeof LeagueTradesRoute
   '/trophy-room': typeof LeagueTrophyRoomRoute
   '/waivers': typeof LeagueWaiversRoute
+  '/support/delete-account': typeof SupportDeleteAccountRoute
   '/chat/$threadId': typeof LeagueChatThreadIdRoute
   '/players/$playerId': typeof LeaguePlayersPlayerIdRoute
   '/rosters/$teamId': typeof LeagueRostersTeamIdRoute
@@ -346,6 +353,7 @@ export interface FileRoutesByTo {
   '/trades': typeof LeagueTradesRoute
   '/trophy-room': typeof LeagueTrophyRoomRoute
   '/waivers': typeof LeagueWaiversRoute
+  '/support/delete-account': typeof SupportDeleteAccountRoute
   '/': typeof LeagueIndexRoute
   '/chat/$threadId': typeof LeagueChatThreadIdRoute
   '/players/$playerId': typeof LeaguePlayersPlayerIdRoute
@@ -392,6 +400,7 @@ export interface FileRoutesById {
   '/_league/trades': typeof LeagueTradesRoute
   '/_league/trophy-room': typeof LeagueTrophyRoomRoute
   '/_league/waivers': typeof LeagueWaiversRoute
+  '/support_/delete-account': typeof SupportDeleteAccountRoute
   '/_league/': typeof LeagueIndexRoute
   '/_league/chat_/$threadId': typeof LeagueChatThreadIdRoute
   '/_league/players/$playerId': typeof LeaguePlayersPlayerIdRoute
@@ -439,6 +448,7 @@ export interface FileRouteTypes {
     | '/trades'
     | '/trophy-room'
     | '/waivers'
+    | '/support/delete-account'
     | '/chat/$threadId'
     | '/players/$playerId'
     | '/rosters/$teamId'
@@ -481,6 +491,7 @@ export interface FileRouteTypes {
     | '/trades'
     | '/trophy-room'
     | '/waivers'
+    | '/support/delete-account'
     | '/'
     | '/chat/$threadId'
     | '/players/$playerId'
@@ -526,6 +537,7 @@ export interface FileRouteTypes {
     | '/_league/trades'
     | '/_league/trophy-room'
     | '/_league/waivers'
+    | '/support_/delete-account'
     | '/_league/'
     | '/_league/chat_/$threadId'
     | '/_league/players/$playerId'
@@ -546,6 +558,7 @@ export interface RootRouteChildren {
   SupportRoute: typeof SupportRoute
   TermsRoute: typeof TermsRoute
   UnlockRoute: typeof UnlockRoute
+  SupportDeleteAccountRoute: typeof SupportDeleteAccountRoute
   ApiPublicHooksProcessWaiversRoute: typeof ApiPublicHooksProcessWaiversRoute
   ApiPublicHooksRefreshDvpRoute: typeof ApiPublicHooksRefreshDvpRoute
   ApiPublicHooksRefreshLiveRoute: typeof ApiPublicHooksRefreshLiveRoute
@@ -784,6 +797,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LeagueWaiversRouteImport
       parentRoute: typeof LeagueRouteRoute
     }
+    '/support_/delete-account': {
+      id: '/support_/delete-account'
+      path: '/support/delete-account'
+      fullPath: '/support/delete-account'
+      preLoaderRoute: typeof SupportDeleteAccountRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/_league/chat_/$threadId': {
       id: '/_league/chat_/$threadId'
       path: '/chat/$threadId'
@@ -962,6 +982,7 @@ const rootRouteChildren: RootRouteChildren = {
   SupportRoute: SupportRoute,
   TermsRoute: TermsRoute,
   UnlockRoute: UnlockRoute,
+  SupportDeleteAccountRoute: SupportDeleteAccountRoute,
   ApiPublicHooksProcessWaiversRoute: ApiPublicHooksProcessWaiversRoute,
   ApiPublicHooksRefreshDvpRoute: ApiPublicHooksRefreshDvpRoute,
   ApiPublicHooksRefreshLiveRoute: ApiPublicHooksRefreshLiveRoute,

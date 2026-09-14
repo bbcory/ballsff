@@ -1,74 +1,135 @@
 import { createFileRoute } from "@tanstack/react-router";
 
+import { APP_CONFIG, APP_NAME, JURISDICTION, LEGAL_NAME, SUPPORT_EMAIL } from "@/lib/app-config";
 import { LegalShell } from "./privacy";
 
 export const Route = createFileRoute("/terms")({
   head: () => ({
     meta: [
-      { title: "Terms of Use — BB Fantasy" },
+      { title: `Terms of Use | ${APP_NAME}` },
       {
         name: "description",
-        content: "Terms of use for the private BB Fantasy fantasy football companion app.",
+        content: `The rules for using ${APP_NAME}, a fantasy football platform for private leagues.`,
       },
-      { property: "og:title", content: "Terms of Use — BB Fantasy" },
+      { property: "og:title", content: `Terms of Use | ${APP_NAME}` },
       {
         property: "og:description",
-        content: "The rules for using the private BB Fantasy fantasy football app.",
+        content: `Terms of use for the ${APP_NAME} fantasy football platform.`,
       },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
     ],
   }),
   component: TermsPage,
 });
 
-const CONTACT = "cory.rines@icloud.com";
-
 function TermsPage() {
   return (
-    <LegalShell title="Terms of Use" updated="September 12, 2026">
+    <LegalShell title="Terms of Use" updated={APP_CONFIG.lastUpdated}>
       <p>
-        BB Fantasy is a private, invite-only companion app for one fantasy football league. By
-        creating an account you agree to the terms below.
+        These terms are an agreement between you and {LEGAL_NAME}, who operates {APP_NAME}. By
+        creating an account or using the app you agree to them. If you do not agree, do not use the
+        app.
       </p>
 
-      <h2>Who can use it</h2>
+      <h2>What {APP_NAME} is</h2>
       <p>
-        Accounts are for members of our league. Do not share your login. The commissioner may remove
-        an account at any time.
+        A platform for running private fantasy football leagues: teams, rosters, lineups, waivers,
+        trades, matchups, standings and chat.
+      </p>
+
+      <h2>Eligibility</h2>
+      <p>
+        You must be at least 13 years old to have an account. There are no payments in the app; if
+        paid features are ever added, they will require you to be 18 or older and these terms will
+        be updated first.
+      </p>
+
+      <h2>Not affiliated, and not gambling</h2>
+      <p>
+        {APP_NAME} is not affiliated with, endorsed by or sponsored by the NFL, the NFLPA, ESPN,
+        Yahoo, Sleeper or any professional team or player. Fantasy football played here is a game of
+        skill among friends. The app does not accept entry fees, does not hold money and does not
+        award prizes. Any dues or side bets your league arranges are strictly between you and your
+        league members, and we are not part of them.
       </p>
 
       <h2>Your account</h2>
       <p>
-        You are responsible for what happens under your login. Because accounts use a username
-        instead of an email address, there is no automatic password reset — ask the commissioner to
-        set a new password for you.
+        One account per person. Keep your password private and do not share commissioner
+        credentials. You are responsible for activity under your login. Tell us right away if you
+        think someone else is using it.
       </p>
 
-      <h2>Conduct</h2>
-      <ul>
-        <li>No harassment, threats, hate speech or sexually explicit material in chat.</li>
-        <li>Do not upload photos you do not have the right to share.</li>
-        <li>Do not attempt to break, scrape or overload the app.</li>
-      </ul>
+      <h2>Your content</h2>
       <p>
-        The commissioner can delete any message or photo and can revoke access for anyone who
-        ignores these rules.
+        Chat messages, team names, logos and photos you post stay yours. You give us permission to
+        store and display them inside the app so your league can see them. Do not post anything
+        illegal, hateful, harassing, sexually explicit, or that you do not have the right to share,
+        and do not try to break, scrape or overload the app. We may remove content and suspend or
+        close accounts that break these rules.
       </p>
 
-      <h2>League decisions</h2>
+      <h2>Commissioners</h2>
       <p>
-        Rankings, awards, trade grades and dues tracking in this app are for fun and record keeping.
-        Official league results live on ESPN, and the commissioner has final say on disputes.
+        Each league's commissioner can edit that league's settings, rosters, scores, transactions
+        and membership, and has final say on league disputes. Commissioner powers apply only inside
+        their own league.
       </p>
 
-      <h2>No warranty</h2>
+      <h2>Availability and sports data</h2>
       <p>
-        The app is provided as is. Scores, projections and player data come from third-party feeds
-        and may be delayed or wrong. We are not liable for any loss that comes from using the app.
+        The app is provided as is, with no uptime guarantee. Scores, projections, injury notes and
+        player data come from third-party feeds and may be delayed, incomplete or wrong — Sunday
+        stats in particular can lag. Lineup, waiver and trade decisions you make are your own, and
+        we are not responsible for outcomes based on bad or late data.
       </p>
+
+      <h2>Intellectual property</h2>
+      <p>
+        The {APP_NAME} name, design and software belong to {LEGAL_NAME}. Player names, teams and
+        statistics are factual sports information supplied by third parties.
+      </p>
+
+      <h2>Termination</h2>
+      <p>
+        You can delete your account at any time from Profile → Delete account. We may suspend or
+        close an account that violates these terms or puts the service at risk.
+      </p>
+
+      <h2>Disclaimer of warranties</h2>
+      <p>
+        To the fullest extent the law allows, {APP_NAME} is provided without warranties of any kind,
+        express or implied, including merchantability, fitness for a particular purpose and
+        non-infringement.
+      </p>
+
+      <h2>Limitation of liability</h2>
+      <p>
+        To the fullest extent the law allows, {LEGAL_NAME} is not liable for indirect, incidental or
+        consequential damages, or for lost data or lost league results. Total liability for any
+        claim is limited to $50 or the amount you paid us in the past 12 months, whichever is
+        greater.
+      </p>
+
+      <h2>Indemnity</h2>
+      <p>
+        You agree to cover {LEGAL_NAME} for claims arising from your content or your misuse of the
+        app.
+      </p>
+
+      <h2>Governing law</h2>
+      <p>
+        These terms are governed by the laws of the {JURISDICTION}, without regard to conflict of
+        law rules.
+      </p>
+
+      <h2>Changes</h2>
+      <p>We may update these terms; the new version will be posted here with a new date.</p>
 
       <h2>Contact</h2>
       <p>
-        Questions about these terms? <a href={`mailto:${CONTACT}`}>{CONTACT}</a>
+        <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>
       </p>
     </LegalShell>
   );
