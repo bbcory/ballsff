@@ -59,7 +59,47 @@ function secondsLeft(state: string, period: number, clock: number) {
 }
 
 
-/** Refresh the cached game state for a week. Throttled to ~20 seconds. */
+/**
+ * Pull the week's scoreboard. We try more than one public endpoint so a single
+ * blocked host can never freeze the live view.
+ */
+async function fetchScoreboard(season: number, week: number) {
+  const sources: Array<{ name: string; url: string; pick: (json: unknown) => EspnEvent[] }> = [
+    {
+      name: "espn-site",
+      url: `${SCOREBOARD}?seasontype=2&week=${week}&dates=${season}`,
+      pick: (json) => ((json as { events?: EspnEvent[] }).events ?? []),
+    },
+    {
+      name: "espn-cdn",
+      url: `https://cdn.espn.com/core/nfl/scoreboard?xhr=1&year=${season}&seasontype=2&week=${week}`,
+      pick: (json) => ((json as { content?: { sbData?: { events?: EspnEvent[] } } }).content?.sbData?.events ?? []),
+    },
+    {
+      name: "espn-web-api",
+      url: `https://site.web.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard?seasontype=2&week=${week}&dates=${season}`,
+      pick: (json) => ((json as { events?: EspnEvent[] }).events ?? []),
+    },
+  ];
+
+  const errors: string[] = [];
+  for (const source of sources) {
+    try {
+      const res = await fetch(source.url, {
+        headers: { accept: "application/json", "user-agent": "Mozilla/5.0 (compatible; BBFantasy/1.0)" },
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const events = source.pick(await res.json());
+      if (events.length > 0) return { events, source: source.name, errors };
+      errors.push(`${source.name}: empty`);
+    } catch (err) {
+      errors.push(`${source.name}: ${err instanceof Error ? err.message : "failed"}`);
+    }
+  }
+  return { events: [] as EspnEvent[], source: null, errors };
+}
+
+/** Refresh the cached game state for a week. Throttled to ~15 seconds. */
 export async function syncGames(season: number, week: number, maxAgeMs = 15_000) {
   const db = await admin();
   const { data: newest } = await db
@@ -72,16 +112,12 @@ export async function syncGames(season: number, week: number, maxAgeMs = 15_000)
     .maybeSingle();
   if (newest?.updated_at && Date.now() - new Date(newest.updated_at).getTime() < maxAgeMs) return { skipped: true };
 
-  let events: EspnEvent[];
-  try {
-    const res = await fetch(`${SCOREBOARD}?seasontype=2&week=${week}&dates=${season}`, {
-      headers: { accept: "application/json" },
-    });
-    if (!res.ok) throw new Error(String(res.status));
-    events = ((await res.json()) as { events?: EspnEvent[] }).events ?? [];
-  } catch {
-    return { skipped: true, error: "Live game feed unavailable" };
+  const { events, source, errors } = await fetchScoreboard(season, week);
+  if (events.length === 0) {
+    console.error("[live] scoreboard unavailable", errors.join(" | "));
+    return { skipped: true, error: `Live game feed unavailable (${errors.join("; ")})` };
   }
+
 
   const now = new Date().toISOString();
   const rows = events.flatMap((e) => {
