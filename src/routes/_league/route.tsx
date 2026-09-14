@@ -169,8 +169,8 @@ function LeagueLayout() {
     <ActiveLeagueProvider>
     <NoLeagueGate />
     <PlayerSheetProvider>
-    <div className="min-h-screen bg-background">
-      <header className="sticky top-0 z-40 border-b border-border bg-background pt-[env(safe-area-inset-top)]">
+    <div className="flex h-[100dvh] flex-col overflow-hidden bg-background">
+      <header className="shrink-0 border-b border-border bg-background pt-[env(safe-area-inset-top)]">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-2.5">
           <Link to="/" className="flex items-center gap-2.5">
             <span className="flex h-8 w-8 items-center justify-center rounded-xl border border-border bg-surface-2">
