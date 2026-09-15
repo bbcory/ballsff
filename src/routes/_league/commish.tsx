@@ -17,6 +17,7 @@ import {
   Newspaper,
   Plus,
   ScrollText,
+  Sigma,
   Trash2,
   TrendingUp,
   UserCheck,
@@ -27,6 +28,7 @@ import {
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 
+import { useAuth } from "@/lib/auth";
 import { useCommish, setCommishUnlocked } from "@/lib/commish";
 import { checkInsQuery } from "@/lib/league-queries";
 import { useLeague, useLeagueActions } from "@/lib/league-hooks";
@@ -58,12 +60,12 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 export const Route = createFileRoute("/_league/commish")({
   head: () => ({
     meta: [
-      { title: "Commissioner Tools — BB Fantasy" },
+      { title: "Admin Settings — BB Fantasy" },
       {
         name: "description",
-        content: "Commissioner-only controls: dues tracking, trade review, power rankings, news and the rulebook.",
+        content: "Admin-only controls: dues tracking, trade review, power rankings, news and the rulebook.",
       },
-      { property: "og:title", content: "Commissioner Tools — BB Fantasy" },
+      { property: "og:title", content: "Admin Settings — BB Fantasy" },
       { property: "og:description", content: "Run the league from one place." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
@@ -81,9 +83,9 @@ function CommishPage() {
           <span className="flex h-11 w-11 items-center justify-center rounded-xl border border-border bg-surface-2">
             <Shield className="h-5 w-5 text-primary" />
           </span>
-          <h1 className="mt-4 text-xl font-extrabold">Commissioner only</h1>
+          <h1 className="mt-4 text-xl font-extrabold">Admins only</h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            These tools belong to the league commissioner. If that's you, sign in with your
+            These settings belong to the league commissioner. If that's you, sign in with your
             commissioner account — there is no PIN to share anymore.
           </p>
         </div>
