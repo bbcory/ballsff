@@ -70,7 +70,7 @@ Quarantine: `espn-players.server.ts`, `espn.server.ts`, `espn-import.server.ts` 
 ## 7. P2 later
 
 - Rename Commissioner Tools to Admin Settings, restrict site-level area to you, and publish the projection/value formula there.
-- Proprietary weekly + rest-of-season projection model for new leagues, with an admin-only switch for Big Balls.
+- Build OUR OWN proprietary projection engine (usage/role, opponent defense, weather/venue, injuries/news, betting totals when available), weekly + rest-of-season, for new leagues, with an admin-only projection-source switch for Big Balls. Today: Sleeper supplies raw projected stats and we score them through our own league scoring — that is not our own projection model yet.
 - Retroactive lineup editing as an explicit, logged commissioner action rather than an accident of missing locks.
 - Prune unused shadcn primitives.
 
