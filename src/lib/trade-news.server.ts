@@ -240,7 +240,7 @@ export async function listTradeNews(leagueId: string, limit = 3): Promise<TradeN
     const payload = (row.payload ?? {}) as { sides?: TradeNewsSide[]; week?: number };
     return {
       id: row.id,
-      tradeId: row.trad_id ?? row.trade_id ?? null,
+      tradeId: row.trade_id ?? null,
       headline: row.headline,
       summary: row.summary,
       verdict: row.verdict,
