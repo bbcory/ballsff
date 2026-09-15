@@ -15,9 +15,9 @@ import { Button } from "@/components/ui/button";
 export const Route = createFileRoute("/_league/league-settings")({
   head: () => ({
     meta: [
-      { title: "League Settings — BB Fantasy" },
+      { title: "League Settings — BB Sports" },
       { name: "description", content: "Roster spots, scoring, draft, waivers and trade rules for your league." },
-      { property: "og:title", content: "League Settings — BB Fantasy" },
+      { property: "og:title", content: "League Settings — BB Sports" },
       { property: "og:description", content: "Roster spots, scoring, draft, waivers and trade rules for your league." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },

@@ -15,9 +15,9 @@ import { useOpenPlayer } from "@/lib/player-sheet";
 export const Route = createFileRoute("/_league/scores/$week/$home")({
   head: () => ({
     meta: [
-      { title: "Matchup — BB Fantasy" },
+      { title: "Matchup — BB Sports" },
       { name: "description", content: "Head-to-head fantasy matchup with starters, bench and live points." },
-      { property: "og:title", content: "Matchup — BB Fantasy" },
+      { property: "og:title", content: "Matchup — BB Sports" },
       { property: "og:description", content: "Head-to-head fantasy matchup with starters, bench and live points." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },

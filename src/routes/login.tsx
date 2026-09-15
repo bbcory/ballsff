@@ -19,13 +19,13 @@ export const Route = createFileRoute("/login")({
     search["demo"] === "1" || search["demo"] === 1 ? { demo: "1" } : {},
   head: () => ({
     meta: [
-      { title: "Sign in — BB Fantasy" },
+      { title: "Sign in — BB Sports" },
       {
         name: "description",
-        content: "Sign in to the private BB Fantasy fantasy football companion app.",
+        content: "Sign in to the private BB Sports fantasy football companion app.",
       },
-      { property: "og:title", content: "Sign in — BB Fantasy" },
-      { property: "og:description", content: "Private league access for BB Fantasy members." },
+      { property: "og:title", content: "Sign in — BB Sports" },
+      { property: "og:description", content: "Private league access for BB Sports members." },
     ],
   }),
   component: LoginPage,
@@ -93,7 +93,7 @@ function LoginPage() {
           <span className="flex h-14 w-14 items-center justify-center rounded-2xl border border-border bg-surface-2">
             <Shield className="h-7 w-7 text-primary" />
           </span>
-          <h1 className="mt-4 text-2xl font-extrabold uppercase tracking-tight">BB Fantasy</h1>
+          <h1 className="mt-4 text-2xl font-extrabold uppercase tracking-tight">BB Sports</h1>
           <p className="mt-1 text-sm text-muted-foreground">Private league. Members only.</p>
         </div>
 
@@ -111,7 +111,7 @@ function LoginPage() {
               autoCorrect="off"
               autoComplete="username"
               onChange={(e) => setUsername(e.target.value)}
-              placeholder="corybuckees"
+              placeholder="Username"
             />
           </Field>
 

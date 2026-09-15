@@ -21,12 +21,12 @@ import {
 export const Route = createFileRoute("/_league/settings/notifications")({
   head: () => ({
     meta: [
-      { title: "Notifications — BB Fantasy" },
+      { title: "Notifications — BB Sports" },
       {
         name: "description",
         content: "Choose which fantasy football alerts reach your phone and when.",
       },
-      { property: "og:title", content: "Notification settings — BB Fantasy" },
+      { property: "og:title", content: "Notification settings — BB Sports" },
       {
         property: "og:description",
         content: "Trade, waiver, draft and chat alerts, on your terms.",

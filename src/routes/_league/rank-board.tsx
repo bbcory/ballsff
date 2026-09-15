@@ -37,12 +37,12 @@ import {
 export const Route = createFileRoute("/_league/rank-board")({
   head: () => ({
     meta: [
-      { title: "Ranking Board — BB Fantasy" },
+      { title: "Ranking Board — BB Sports" },
       {
         name: "description",
         content: "Build your own overall and positional player rankings and publish them to the league.",
       },
-      { property: "og:title", content: "Ranking Board — BB Fantasy" },
+      { property: "og:title", content: "Ranking Board — BB Sports" },
       { property: "og:description", content: "Drag players into the order you believe in." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },

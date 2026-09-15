@@ -32,12 +32,12 @@ import { Badge } from "@/components/ui/badge";
 export const Route = createFileRoute("/_league/")({
   head: () => ({
     meta: [
-      { title: "League Dashboard — BB Fantasy" },
+      { title: "League Dashboard — BB Sports" },
       {
         name: "description",
         content: "Your live matchup, the league scoreboard, standings, power rankings and weekly awards.",
       },
-      { property: "og:title", content: "League Dashboard — BB Fantasy" },
+      { property: "og:title", content: "League Dashboard — BB Sports" },
       { property: "og:description", content: "Your live matchup, league scoreboard and weekly awards." },
       { property: "og:image", content: "https://ballsff.com/icon.png" },
       { name: "twitter:image", content: "https://ballsff.com/icon.png" },

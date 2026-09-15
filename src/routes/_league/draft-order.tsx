@@ -17,12 +17,12 @@ import {
 export const Route = createFileRoute("/_league/draft-order")({
   head: () => ({
     meta: [
-      { title: "Draft Order — BB Fantasy" },
+      { title: "Draft Order — BB Sports" },
       {
         name: "description",
         content: "Round-by-round draft order for your league, built from your own draft settings.",
       },
-      { property: "og:title", content: "Draft Order — BB Fantasy" },
+      { property: "og:title", content: "Draft Order — BB Sports" },
       { property: "og:description", content: "Every pick of your league's draft, in order." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },

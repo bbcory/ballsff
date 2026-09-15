@@ -135,7 +135,7 @@ function Splash() {
       <span className="flex h-14 w-14 items-center justify-center rounded-2xl border border-border bg-surface-2">
         <Shield className="h-7 w-7 text-primary" />
       </span>
-      <span className="font-display text-xl uppercase">BB Fantasy</span>
+      <span className="font-display text-xl uppercase">BB Sports</span>
     </div>
   );
 }
@@ -223,7 +223,7 @@ function LeagueLayout() {
             <span className="flex h-8 w-8 items-center justify-center rounded-xl border border-border bg-surface-2">
               <Shield className="h-4 w-4 text-primary" />
             </span>
-            <span className="font-display text-xl uppercase">BB Fantasy</span>
+            <span className="font-display text-xl uppercase">Fantasy</span>
           </Link>
           <div className="flex items-center gap-2">
             <LeagueSwitcher />

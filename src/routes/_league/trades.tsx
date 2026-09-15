@@ -28,13 +28,13 @@ import {
 export const Route = createFileRoute("/_league/trades")({
   head: () => ({
     meta: [
-      { title: "Trade Center — BB Fantasy" },
+      { title: "Trade Center — BB Sports" },
       {
         name: "description",
         content:
           "Offer players to any team in your league, accept or reject offers, and let the commissioner approve or veto.",
       },
-      { property: "og:title", content: "Trade Center — BB Fantasy" },
+      { property: "og:title", content: "Trade Center — BB Sports" },
       { property: "og:description", content: "Propose, review and approve league trades." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },

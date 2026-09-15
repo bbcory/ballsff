@@ -16,13 +16,13 @@ import { Button } from "@/components/ui/button";
 export const Route = createFileRoute("/_league/trade-calc")({
   head: () => ({
     meta: [
-      { title: "Trade Calculator — BB Fantasy" },
+      { title: "Trade Calculator — BB Sports" },
       {
         name: "description",
         content:
           "Grade any trade with your league's own value engine: rest-of-season points above replacement, your rankings board, a public market check and full lineup impact.",
       },
-      { property: "og:title", content: "Trade Calculator — BB Fantasy" },
+      { property: "og:title", content: "Trade Calculator — BB Sports" },
       {
         property: "og:description",
         content: "Value any two sides of a trade with your exact league settings and rankings.",

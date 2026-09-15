@@ -176,7 +176,7 @@ export const sendTestPush = createServerFn({ method: "POST" })
   .handler(async ({ context }) => {
     const { sendPushToUsers } = await import("./push.server");
     return sendPushToUsers([context.userId], {
-      title: "BB Fantasy",
+      title: "BB Sports",
       body: "Notifications are working.",
       path: "/",
     });

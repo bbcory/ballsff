@@ -14,12 +14,12 @@ import { setPlayerTradeBlock, toggleWatchPlayer } from "@/lib/engine.functions";
 export const Route = createFileRoute("/_league/watchlist")({
   head: () => ({
     meta: [
-      { title: "Watchlist & Trade Block — BB Fantasy" },
+      { title: "Watchlist & Trade Block — BB Sports" },
       {
         name: "description",
         content: "Track players you are eyeing and see everyone your league has made available in a trade.",
       },
-      { property: "og:title", content: "Watchlist & Trade Block — BB Fantasy" },
+      { property: "og:title", content: "Watchlist & Trade Block — BB Sports" },
       { property: "og:description", content: "Your private watchlist plus the league-wide trade block." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },

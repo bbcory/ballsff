@@ -32,9 +32,9 @@ const adminDetailQuery = (leagueId: string | null) =>
 export const Route = createFileRoute("/_league/admin")({
   head: () => ({
     meta: [
-      { title: "Site Admin — BB Fantasy" },
+      { title: "Site Admin — BB Sports" },
       { name: "description", content: "Platform-wide league oversight." },
-      { property: "og:title", content: "Site Admin — BB Fantasy" },
+      { property: "og:title", content: "Site Admin — BB Sports" },
       { property: "og:description", content: "Platform-wide league oversight." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },

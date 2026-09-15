@@ -33,9 +33,9 @@ import type { PlayerRow } from "@/lib/lineup.server";
 export const Route = createFileRoute("/_league/roster")({
   head: () => ({
     meta: [
-      { title: "My Roster — BB Fantasy" },
+      { title: "My Roster — BB Sports" },
       { name: "description", content: "Set your starters, move players to IR and drop players from your fantasy roster." },
-      { property: "og:title", content: "My Roster — BB Fantasy" },
+      { property: "og:title", content: "My Roster — BB Sports" },
       { property: "og:description", content: "Set your starters, move players to IR and drop players from your fantasy roster." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
