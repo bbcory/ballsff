@@ -225,6 +225,13 @@
       "when": 1789495713796,
       "tag": "0031_game_alert_preference",
       "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1789497460200,
+      "tag": "0032_multi_sport_scoreboard",
+      "breakpoints": true
     }
   ]
 }

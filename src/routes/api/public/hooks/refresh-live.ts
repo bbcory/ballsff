@@ -17,6 +17,16 @@ export const Route = createFileRoute("/api/public/hooks/refresh-live")({
         const { syncWeekStats, syncWeekProjections } = await import("@/lib/sleeper.server");
         const { syncLivePlays } = await import("@/lib/live-scores.server");
         const { dispatchGameAlerts } = await import("@/lib/live-alerts.server");
+        const { collectAllSports } = await import("@/lib/sports-scores.server");
+        const { SPORT_KEYS } = await import("@/lib/sports-config");
+
+        // Eastern calendar day, which is how the scoreboard groups a slate.
+        const today = new Intl.DateTimeFormat("en-CA", {
+          timeZone: "America/New_York",
+          year: "numeric",
+          month: "2-digit",
+          day: "2-digit",
+        }).format(new Date());
 
         const body = (await request.json().catch(() => ({}))) as { week?: number; passes?: number };
         const state = await currentWeek();
@@ -39,7 +49,9 @@ export const Route = createFileRoute("/api/public/hooks/refresh-live")({
               syncWeekProjections(state.season, week).catch(() => null),
             ]);
           }
-          results.push({ pass: i + 1, games, live });
+          // Every league in the Live Scores area rides along with the same job.
+          const scores = await collectAllSports(today, SPORT_KEYS).catch(() => null);
+          results.push({ pass: i + 1, games, live, scores });
           if (!live) break;
           if (i < passes - 1) await new Promise((r) => setTimeout(r, 15_000));
         }

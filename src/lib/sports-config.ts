@@ -1,0 +1,54 @@
+/** The leagues the Live Scores area covers. Shared by client and server. */
+export const SPORTS = [
+  { key: "nfl", label: "NFL", path: "football/nfl", periodLabel: "Q", periods: 4 },
+  { key: "ncaaf", label: "CFB", path: "football/college-football", periodLabel: "Q", periods: 4 },
+  { key: "nba", label: "NBA", path: "basketball/nba", periodLabel: "Q", periods: 4 },
+  { key: "mlb", label: "MLB", path: "baseball/mlb", periodLabel: "Inn", periods: 9 },
+  { key: "nhl", label: "NHL", path: "hockey/nhl", periodLabel: "P", periods: 3 },
+] as const;
+
+export type SportKey = (typeof SPORTS)[number]["key"];
+
+export const SPORT_KEYS = SPORTS.map((s) => s.key) as SportKey[];
+
+export function isSportKey(value: unknown): value is SportKey {
+  return typeof value === "string" && (SPORT_KEYS as string[]).includes(value);
+}
+
+export function sportConfig(key: SportKey) {
+  return SPORTS.find((s) => s.key === key) ?? SPORTS[0];
+}
+
+/** "Q3", "P2", "Inn 7", "OT" — whatever reads right for that league. */
+export function periodText(sport: SportKey, period: number, label: string) {
+  if (label) return label;
+  const cfg = sportConfig(sport);
+  if (!period) return "";
+  if (period > cfg.periods) return sport === "mlb" ? `Inn ${period}` : "OT";
+  return sport === "mlb" ? `Inn ${period}` : `${cfg.periodLabel}${period}`;
+}
+
+/** Local YYYY-MM-DD for a date. */
+export function dateKey(d: Date) {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${y}-${m}-${day}`;
+}
+
+export function shiftDate(key: string, days: number) {
+  const [y, m, d] = key.split("-").map(Number);
+  const dt = new Date(y ?? 2026, (m ?? 1) - 1, d ?? 1);
+  dt.setDate(dt.getDate() + days);
+  return dateKey(dt);
+}
+
+export function dayLabel(key: string) {
+  const [y, m, d] = key.split("-").map(Number);
+  const dt = new Date(y ?? 2026, (m ?? 1) - 1, d ?? 1);
+  const today = dateKey(new Date());
+  if (key === today) return "Today";
+  if (key === shiftDate(today, -1)) return "Yest";
+  if (key === shiftDate(today, 1)) return "Tmrw";
+  return dt.toLocaleDateString(undefined, { weekday: "short", day: "numeric" });
+}

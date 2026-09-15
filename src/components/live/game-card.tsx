@@ -63,6 +63,7 @@ export function GameCard({ game, followed }: { game: GameCardGame; followed?: bo
     <Link
       to="/live/$gameId"
       params={{ gameId: game.externalId }}
+      search={{ sport: "nfl" as const }}
       className="block rounded-2xl border border-border bg-surface-2 p-3 transition-colors active:bg-surface-2/70"
     >
       <div className="mb-2 flex items-center justify-between gap-2">
