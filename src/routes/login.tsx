@@ -94,7 +94,7 @@ function LoginPage() {
             <Shield className="h-7 w-7 text-primary" />
           </span>
           <h1 className="mt-4 text-2xl font-extrabold uppercase tracking-tight">BB Sports</h1>
-          <p className="mt-1 text-sm text-muted-foreground">Private league. Members only.</p>
+          <p className="mt-1 text-sm text-muted-foreground">Sports and Fantasy your way</p>
         </div>
 
         {demo === "1" && (
