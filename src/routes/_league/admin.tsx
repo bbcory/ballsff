@@ -1,11 +1,15 @@
 import { useState } from "react";
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { queryOptions, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { ChevronDown, ChevronUp, Pencil, Shield, ShieldAlert } from "lucide-react";
+import { Archive, ChevronDown, ChevronUp, ListOrdered, Pencil, Shield, ShieldAlert, Sigma } from "lucide-react";
+import { toast } from "sonner";
 
 import { useAuth } from "@/lib/auth";
 import { adminLeagueDetail, adminLeagues, adminUpdateLeague } from "@/lib/engine.functions";
+import { formulasPublishedQuery } from "@/lib/site-settings";
+import { setFormulasPublished } from "@/lib/site-settings.functions";
+import { CheckInsPanel } from "@/components/league/check-ins-panel";
 import { PageHeader } from "@/components/league/page-header";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -82,6 +86,8 @@ function AdminPage() {
       </div>
 
       {error && <p className="text-sm text-red-400">{error.message}</p>}
+
+      <OwnerTools />
 
       <div className="panel divide-y divide-border">
         {leagues.map((l) => (
@@ -218,6 +224,68 @@ function LeagueDetail({ leagueId, editMode }: { leagueId: string; editMode: bool
         </div>
       )}
       {msg && <p className="text-[12px] text-muted-foreground">{msg}</p>}
+    </div>
+  );
+}
+
+/* ---------------- Owner-only tools ---------------- */
+
+const OWNER_LINKS = [
+  { to: "/rank-board", label: "Player ranking board", icon: ListOrdered, blurb: "Your master overall and positional order." },
+  { to: "/players", label: "Player rankings import", icon: ListOrdered, blurb: "Paste in a ranking list." },
+  { to: "/archive", label: "Rankings archive", icon: Archive, blurb: "Saved boards and past power ranking weeks." },
+  { to: "/formulas", label: "Formulas & trade logic", icon: Sigma, blurb: "How every number on the site is produced." },
+] as const;
+
+function OwnerTools() {
+  const queryClient = useQueryClient();
+  const { data: published = false } = useQuery(formulasPublishedQuery);
+  const publish = useServerFn(setFormulasPublished);
+  const [saving, setSaving] = useState(false);
+
+  return (
+    <div className="space-y-4">
+      <div className="grid gap-3 sm:grid-cols-2">
+        {OWNER_LINKS.map((item) => (
+          <Link key={item.label} to={item.to} className="panel p-4 transition-colors hover:border-primary/60">
+            <item.icon className="h-4.5 w-4.5 text-primary" />
+            <p className="mt-3 font-bold">{item.label}</p>
+            <p className="text-xs text-muted-foreground">{item.blurb}</p>
+          </Link>
+        ))}
+      </div>
+
+      <div className="panel flex flex-wrap items-center justify-between gap-3 p-4">
+        <div className="min-w-0">
+          <p className="text-sm font-semibold">Publish formulas to league members</p>
+          <p className="text-xs text-muted-foreground">
+            {published
+              ? "Every signed-in member can read the formulas page."
+              : "Hidden. Only you can open the formulas page."}
+          </p>
+        </div>
+        <Button
+          size="sm"
+          variant={published ? "default" : "outline"}
+          disabled={saving}
+          onClick={async () => {
+            setSaving(true);
+            try {
+              await publish({ data: { enabled: !published } });
+              await queryClient.invalidateQueries({ queryKey: ["site-settings"] });
+              toast.success(published ? "Formulas hidden" : "Formulas published");
+            } catch (e) {
+              toast.error(e instanceof Error ? e.message : "Could not save");
+            } finally {
+              setSaving(false);
+            }
+          }}
+        >
+          {published ? "Unpublish" : "Publish"}
+        </Button>
+      </div>
+
+      <CheckInsPanel />
     </div>
   );
 }
