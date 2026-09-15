@@ -9,6 +9,7 @@ import { MatchupGradeChip } from "@/components/league/matchup-grade-chip";
 import { LivePlayerMeta, liveRowTone } from "@/components/league/live-player-meta";
 import { SectionCard } from "@/components/league/section-card";
 import { LiveStatusBar } from "@/components/league/live-status-bar";
+import { LineupAlerts } from "@/components/league/lineup-alerts";
 
 import {
   AlertDialog,
