@@ -51,6 +51,7 @@ import { Route as LeagueRostersTeamIdRouteImport } from './routes/_league/roster
 import { Route as LeagueScoresIndexRouteImport } from './routes/_league/scores.index'
 import { Route as LeagueMatchupsWeekHomeRouteImport } from './routes/_league/matchups_.$week.$home'
 import { Route as LeagueScoresWeekHomeRouteImport } from './routes/_league/scores.$week.$home'
+import { Route as ApiPublicHooksBackfillHistoryRouteImport } from './routes/api/public/hooks/backfill-history'
 import { Route as ApiPublicHooksProcessWaiversRouteImport } from './routes/api/public/hooks/process-waivers'
 import { Route as ApiPublicHooksRefreshDvpRouteImport } from './routes/api/public/hooks/refresh-dvp'
 import { Route as ApiPublicHooksRefreshLiveRouteImport } from './routes/api/public/hooks/refresh-live'
@@ -264,6 +265,12 @@ const LeagueScoresWeekHomeRoute = LeagueScoresWeekHomeRouteImport.update({
   path: '/$week/$home',
   getParentRoute: () => LeagueScoresRoute,
 } as any)
+const ApiPublicHooksBackfillHistoryRoute =
+  ApiPublicHooksBackfillHistoryRouteImport.update({
+    id: '/api/public/hooks/backfill-history',
+    path: '/api/public/hooks/backfill-history',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicHooksProcessWaiversRoute =
   ApiPublicHooksProcessWaiversRouteImport.update({
     id: '/api/public/hooks/process-waivers',
@@ -325,6 +332,7 @@ export interface FileRoutesByFullPath {
   '/scores/': typeof LeagueScoresIndexRoute
   '/matchups/$week/$home': typeof LeagueMatchupsWeekHomeRoute
   '/scores/$week/$home': typeof LeagueScoresWeekHomeRoute
+  '/api/public/hooks/backfill-history': typeof ApiPublicHooksBackfillHistoryRoute
   '/api/public/hooks/process-waivers': typeof ApiPublicHooksProcessWaiversRoute
   '/api/public/hooks/refresh-dvp': typeof ApiPublicHooksRefreshDvpRoute
   '/api/public/hooks/refresh-live': typeof ApiPublicHooksRefreshLiveRoute
@@ -370,6 +378,7 @@ export interface FileRoutesByTo {
   '/scores': typeof LeagueScoresIndexRoute
   '/matchups/$week/$home': typeof LeagueMatchupsWeekHomeRoute
   '/scores/$week/$home': typeof LeagueScoresWeekHomeRoute
+  '/api/public/hooks/backfill-history': typeof ApiPublicHooksBackfillHistoryRoute
   '/api/public/hooks/process-waivers': typeof ApiPublicHooksProcessWaiversRoute
   '/api/public/hooks/refresh-dvp': typeof ApiPublicHooksRefreshDvpRoute
   '/api/public/hooks/refresh-live': typeof ApiPublicHooksRefreshLiveRoute
@@ -418,6 +427,7 @@ export interface FileRoutesById {
   '/_league/scores/': typeof LeagueScoresIndexRoute
   '/_league/matchups_/$week/$home': typeof LeagueMatchupsWeekHomeRoute
   '/_league/scores/$week/$home': typeof LeagueScoresWeekHomeRoute
+  '/api/public/hooks/backfill-history': typeof ApiPublicHooksBackfillHistoryRoute
   '/api/public/hooks/process-waivers': typeof ApiPublicHooksProcessWaiversRoute
   '/api/public/hooks/refresh-dvp': typeof ApiPublicHooksRefreshDvpRoute
   '/api/public/hooks/refresh-live': typeof ApiPublicHooksRefreshLiveRoute
@@ -466,6 +476,7 @@ export interface FileRouteTypes {
     | '/scores/'
     | '/matchups/$week/$home'
     | '/scores/$week/$home'
+    | '/api/public/hooks/backfill-history'
     | '/api/public/hooks/process-waivers'
     | '/api/public/hooks/refresh-dvp'
     | '/api/public/hooks/refresh-live'
@@ -511,6 +522,7 @@ export interface FileRouteTypes {
     | '/scores'
     | '/matchups/$week/$home'
     | '/scores/$week/$home'
+    | '/api/public/hooks/backfill-history'
     | '/api/public/hooks/process-waivers'
     | '/api/public/hooks/refresh-dvp'
     | '/api/public/hooks/refresh-live'
@@ -558,6 +570,7 @@ export interface FileRouteTypes {
     | '/_league/scores/'
     | '/_league/matchups_/$week/$home'
     | '/_league/scores/$week/$home'
+    | '/api/public/hooks/backfill-history'
     | '/api/public/hooks/process-waivers'
     | '/api/public/hooks/refresh-dvp'
     | '/api/public/hooks/refresh-live'
@@ -571,6 +584,7 @@ export interface RootRouteChildren {
   TermsRoute: typeof TermsRoute
   UnlockRoute: typeof UnlockRoute
   SupportDeleteAccountRoute: typeof SupportDeleteAccountRoute
+  ApiPublicHooksBackfillHistoryRoute: typeof ApiPublicHooksBackfillHistoryRoute
   ApiPublicHooksProcessWaiversRoute: typeof ApiPublicHooksProcessWaiversRoute
   ApiPublicHooksRefreshDvpRoute: typeof ApiPublicHooksRefreshDvpRoute
   ApiPublicHooksRefreshLiveRoute: typeof ApiPublicHooksRefreshLiveRoute
@@ -872,6 +886,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LeagueScoresWeekHomeRouteImport
       parentRoute: typeof LeagueScoresRoute
     }
+    '/api/public/hooks/backfill-history': {
+      id: '/api/public/hooks/backfill-history'
+      path: '/api/public/hooks/backfill-history'
+      fullPath: '/api/public/hooks/backfill-history'
+      preLoaderRoute: typeof ApiPublicHooksBackfillHistoryRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/hooks/process-waivers': {
       id: '/api/public/hooks/process-waivers'
       path: '/api/public/hooks/process-waivers'
@@ -1004,6 +1025,7 @@ const rootRouteChildren: RootRouteChildren = {
   TermsRoute: TermsRoute,
   UnlockRoute: UnlockRoute,
   SupportDeleteAccountRoute: SupportDeleteAccountRoute,
+  ApiPublicHooksBackfillHistoryRoute: ApiPublicHooksBackfillHistoryRoute,
   ApiPublicHooksProcessWaiversRoute: ApiPublicHooksProcessWaiversRoute,
   ApiPublicHooksRefreshDvpRoute: ApiPublicHooksRefreshDvpRoute,
   ApiPublicHooksRefreshLiveRoute: ApiPublicHooksRefreshLiveRoute,
