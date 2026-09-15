@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowDown, CornerUpLeft, ImagePlus, Send, Sticker, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
@@ -200,6 +200,9 @@ export function ChatRoomView({
       setAttachment(null);
       setMentionIds([]);
       setAtBottom(true);
+      atBottomRef.current = true;
+      requestAnimationFrame(() => scrollToBottom());
+
       textRef.current?.focus();
     }
   };
@@ -232,7 +235,7 @@ export function ChatRoomView({
   const canSend = Boolean(text.trim() || attachment);
 
   return (
-    <div className="flex h-[calc(100dvh-10.5rem)] flex-col">
+    <div className="relative flex h-[calc(100dvh-10.5rem)] min-h-0 flex-col">
       {header}
 
       <div
