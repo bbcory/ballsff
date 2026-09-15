@@ -61,40 +61,65 @@ export async function leagueWeeks(leagueId: string) {
   return Math.min(17, Math.max(4, sched.regular_season_weeks ?? 14));
 }
 
+/** Tiny in-process cache so a burst of visitors shares one answer. */
+function memo<T>(ttlMs: number) {
+  const store = new Map<string, { at: number; value: Promise<T> }>();
+  return (key: string, load: () => Promise<T>) => {
+    const hit = store.get(key);
+    if (hit && Date.now() - hit.at < ttlMs) return hit.value;
+    const value = load().catch((err) => {
+      store.delete(key);
+      throw err;
+    });
+    store.set(key, { at: Date.now(), value });
+    return value;
+  };
+}
+
+const weekMemo = memo<{ week: number; season: number }>(60_000);
+const weekDataMemo = memo<{ live: boolean; stale: boolean; lastSyncedAt: string | null }>(10_000);
+/** Weeks we've already kicked a background backfill for this process. */
+const backfilled = new Set<string>();
+
 /**
  * The week the whole app is on. We decide this ourselves so the league rolls
  * over at 12:00 AM ET every Tuesday; if the outside feed is ever further
  * ahead we take its number so we are never behind real life.
  */
 export async function currentWeek() {
-  const state = await syncNflState().catch(() => null);
-  const season = state?.season ?? seasonForDate();
-  const derived = weekForDate(season);
-  return { week: Math.max(1, derived, state?.week ?? 1), season };
+  return weekMemo("nfl", async () => {
+    const state = await syncNflState().catch(() => null);
+    const season = state?.season ?? seasonForDate();
+    const derived = weekForDate(season);
+    return { week: Math.max(1, derived, state?.week ?? 1), season };
+  });
 }
 
 /**
- * Make sure the week's stats/projections exist. Screens must never wait on a
- * full refresh: the background job keeps the current week fresh, so we only
- * pull inline the first time a week is ever opened.
+ * Report the week's live state. Screens never wait on a refresh: the scheduled
+ * job is the writer, and a missing week is backfilled in the background.
  */
 async function ensureWeekData(season: number, week: number) {
-  const db = await admin();
-  const [live, health, stats, projections] = await Promise.all([
-    anyGameLive(season, week).catch(() => false),
-    liveHealth(season, week).catch(() => ({ lastSyncedAt: null, stale: true })),
-    db.from("player_stats").select("id").eq("season", season).eq("week", week).limit(1).maybeSingle(),
-    db.from("player_projections").select("id").eq("season", season).eq("week", week).limit(1).maybeSingle(),
-  ]);
+  return weekDataMemo(`${season}:${week}`, async () => {
+    const db = await admin();
+    const [live, health, stats, projections] = await Promise.all([
+      anyGameLive(season, week).catch(() => false),
+      liveHealth(season, week).catch(() => ({ lastSyncedAt: null, stale: true })),
+      db.from("player_stats").select("id").eq("season", season).eq("week", week).limit(1).maybeSingle(),
+      db.from("player_projections").select("id").eq("season", season).eq("week", week).limit(1).maybeSingle(),
+    ]);
 
-  // Only pull what is actually missing, and never chase stats for a week that
-  // has not been played yet — that is what made switching weeks crawl.
-  const { week: nowWeek } = await currentWeek();
-  const jobs: Promise<unknown>[] = [];
-  if (!stats.data && week <= nowWeek) jobs.push(syncWeekStats(season, week).catch(() => null));
-  if (!projections.data) jobs.push(syncWeekProjections(season, week).catch(() => null));
-  if (jobs.length) await Promise.all(jobs);
-  return { live, stale: live && health.stale, lastSyncedAt: health.lastSyncedAt };
+    // A week we have never cached gets pulled in the background — once per
+    // process — so nobody is left staring at a spinner while it happens.
+    const key = `${season}:${week}`;
+    if ((!stats.data || !projections.data) && !backfilled.has(key)) {
+      backfilled.add(key);
+      const { week: nowWeek } = await currentWeek();
+      if (!stats.data && week <= nowWeek) void syncWeekStats(season, week).catch(() => null);
+      if (!projections.data) void syncWeekProjections(season, week).catch(() => null);
+    }
+    return { live, stale: live && health.stale, lastSyncedAt: health.lastSyncedAt };
+  });
 }
 
 
