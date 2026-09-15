@@ -232,7 +232,6 @@ function LeagueDetail({ leagueId, editMode }: { leagueId: string; editMode: bool
 
 const OWNER_LINKS = [
   { to: "/rank-board", label: "Player ranking board", icon: ListOrdered, blurb: "Your master overall and positional order." },
-  { to: "/players", label: "Player rankings import", icon: ListOrdered, blurb: "Paste in a ranking list." },
   { to: "/archive", label: "Rankings archive", icon: Archive, blurb: "Saved boards and past power ranking weeks." },
   { to: "/formulas", label: "Formulas & trade logic", icon: Sigma, blurb: "How every number on the site is produced." },
 ] as const;
