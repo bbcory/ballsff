@@ -245,6 +245,12 @@ export async function forceMovePlayer(opts: {
     });
   }
 
+  {
+    const { seatNewPlayers } = await import("./lineup.server");
+    await seatNewPlayers(opts.leagueId, [opts.toTeamId, existing?.team_id ?? ""].filter(Boolean));
+  }
+
+
   await log({
     leagueId: opts.leagueId,
     kind: "commish_move",
