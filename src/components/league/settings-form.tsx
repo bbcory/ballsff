@@ -84,13 +84,15 @@ export function LeagueSettingsForm({
     { key: "def_fum_rec", label: "Fumble recovery" },
     { key: "def_td", label: "Defensive TD" },
     { key: "def_safety", label: "Safety" },
+    { key: "def_block_kick", label: "Blocked kick" },
     { key: "def_pa_0", label: "Shutout" },
     { key: "def_pa_1_6", label: "1–6 allowed" },
     { key: "def_pa_7_13", label: "7–13 allowed" },
-    { key: "def_pa_14_20", label: "14–20 allowed" },
-    { key: "def_pa_21_27", label: "21–27 allowed" },
+    { key: "def_pa_14_17", label: "14–17 allowed" },
+    { key: "def_pa_18_27", label: "18–27 allowed" },
     { key: "def_pa_28_34", label: "28–34 allowed" },
-    { key: "def_pa_35_plus", label: "35+ allowed" },
+    { key: "def_pa_35_45", label: "35–45 allowed" },
+    { key: "def_pa_46_plus", label: "46+ allowed" },
   ];
 
   return (
