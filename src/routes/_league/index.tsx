@@ -10,6 +10,8 @@ import { rankingBoardQuery } from "@/lib/rankings-queries";
 import { useOpenPlayer } from "@/lib/player-sheet";
 import { addAnnouncement, deleteAnnouncement } from "@/lib/league.functions";
 import { Movement } from "@/components/league/movement";
+import { DraftHub } from "@/components/league/home/draft-hub";
+import { useActiveLeague } from "@/lib/active-league";
 import { SectionCard } from "@/components/league/section-card";
 import { ActivityFeed } from "@/components/league/activity-feed";
 import {
@@ -45,6 +47,11 @@ export const Route = createFileRoute("/_league/")({
 function Dashboard() {
   const data = useLeague();
   const isCommish = useCommish();
+  const { activeLeague } = useActiveLeague();
+
+  // Before a league has drafted, the home tab is the draft hub instead of rosters and standings.
+  const preDraft = activeLeague?.status === "setup" || activeLeague?.status === "drafting";
+  if (preDraft) return <DraftHub />;
 
   return (
     <>
