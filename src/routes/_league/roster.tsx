@@ -27,6 +27,7 @@ import { useOpenPlayer } from "@/lib/player-sheet";
 import { useActiveLeague } from "@/lib/active-league";
 import { leagueBundleQuery, leagueWatchlistQuery, teamWeekQuery, weekInfoQuery } from "@/lib/engine-queries";
 import { rosterAddDrop, saveTeamLineup, setPlayerTradeBlock } from "@/lib/engine.functions";
+import { clearPendingAdd, getPendingAdd, type PendingAdd } from "@/lib/pending-add";
 import type { PlayerRow } from "@/lib/lineup.server";
 
 export const Route = createFileRoute("/_league/roster")({
@@ -127,11 +128,28 @@ function RosterPage() {
     onError: (e: Error) => toast.error(e.message),
   });
 
+  // A player someone tried to add from the Players tab while their roster was full.
+  const [pending, setPending] = useState<PendingAdd | null>(null);
+  useEffect(() => {
+    setPending(getPendingAdd(activeLeagueId));
+  }, [activeLeagueId]);
+
   const drop = useMutation({
     mutationFn: (playerId: string) =>
-      rosterAddDrop({ data: { leagueId: activeLeagueId!, teamId: teamId!, dropPlayerId: playerId } }),
+      rosterAddDrop({
+        data: {
+          leagueId: activeLeagueId!,
+          teamId: teamId!,
+          dropPlayerId: playerId,
+          addPlayerId: pending && teamId === myTeamId ? pending.playerId : null,
+        },
+      }),
     onSuccess: () => {
-      toast.success("Player dropped.");
+      toast.success(pending ? `Dropped and added ${pending.playerName}.` : "Player dropped.");
+      if (pending) {
+        clearPendingAdd();
+        setPending(null);
+      }
       void qc.invalidateQueries({ queryKey: ["engine"] });
     },
     onError: (e: Error) => toast.error(e.message),
@@ -187,6 +205,25 @@ function RosterPage() {
 
   return (
     <div className="space-y-3">
+      {pending && teamId === myTeamId && (
+        <div className="panel flex items-center gap-3 rounded-lg border border-primary/40 bg-primary/[0.07] px-4 py-3">
+          <span className="min-w-0 flex-1 text-sm">
+            <span className="block font-semibold">Drop someone to add {pending.playerName}</span>
+            <span className="block text-xs text-muted-foreground">Pick a player below and confirm the drop — {pending.playerName} is added in the same step.</span>
+          </span>
+          <Button
+            size="sm"
+            variant="ghost"
+            onClick={() => {
+              clearPendingAdd();
+              setPending(null);
+            }}
+          >
+            Cancel
+          </Button>
+        </div>
+      )}
+
       <SectionCard
         title={data?.team?.name ?? "My roster"}
         eyebrow={`Week ${week ?? "—"}`}
@@ -306,8 +343,8 @@ function RosterPage() {
       </SectionCard>
       <AlertDialog open={Boolean(dropPlayer)} onOpenChange={(open) => !open && setDropPlayer(null)}>
         <AlertDialogContent>
-          <AlertDialogHeader><AlertDialogTitle>Drop {dropPlayer?.name}?</AlertDialogTitle><AlertDialogDescription>This removes the player from your roster and applies your league's waiver rules.</AlertDialogDescription></AlertDialogHeader>
-          <AlertDialogFooter><AlertDialogCancel>Keep player</AlertDialogCancel><AlertDialogAction onClick={() => { if (dropPlayer) drop.mutate(dropPlayer.id); setDropPlayer(null); }}>Drop player</AlertDialogAction></AlertDialogFooter>
+          <AlertDialogHeader><AlertDialogTitle>Drop {dropPlayer?.name}?</AlertDialogTitle><AlertDialogDescription>{pending && teamId === myTeamId ? `${dropPlayer?.name} leaves your roster and ${pending.playerName} is added in his place.` : "This removes the player from your roster and applies your league's waiver rules."}</AlertDialogDescription></AlertDialogHeader>
+          <AlertDialogFooter><AlertDialogCancel>Keep player</AlertDialogCancel><AlertDialogAction onClick={() => { if (dropPlayer) drop.mutate(dropPlayer.id); setDropPlayer(null); }}>{pending && teamId === myTeamId ? "Drop and add" : "Drop player"}</AlertDialogAction></AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
     </div>

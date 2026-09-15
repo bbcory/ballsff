@@ -43,6 +43,47 @@ export type Database = {
           },
         ]
       }
+      auto_recaps: {
+        Row: {
+          data: Json
+          generated_at: string
+          headline: string
+          id: string
+          league_id: string
+          season: number
+          summary: string
+          week: number
+        }
+        Insert: {
+          data?: Json
+          generated_at?: string
+          headline?: string
+          id?: string
+          league_id: string
+          season: number
+          summary?: string
+          week: number
+        }
+        Update: {
+          data?: Json
+          generated_at?: string
+          headline?: string
+          id?: string
+          league_id?: string
+          season?: number
+          summary?: string
+          week?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "auto_recaps_league_id_fkey"
+            columns: ["league_id"]
+            isOneToOne: false
+            referencedRelation: "leagues"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       badge_definitions: {
         Row: {
           active: boolean

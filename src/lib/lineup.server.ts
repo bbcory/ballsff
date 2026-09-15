@@ -8,6 +8,7 @@ import { DEFAULT_SCORING, type ScoringRules } from "./league-settings";
 import { scoreStatLine, type StatLine } from "./scoring";
 import { ensureDvp, getGradeTable, type MatchupGradeDetail } from "./matchup-grade.server";
 import { formatStatLine } from "./stat-line";
+import { seasonForDate, weekForDate } from "./season-week";
 
 
 
@@ -60,9 +61,16 @@ export async function leagueWeeks(leagueId: string) {
   return Math.min(17, Math.max(4, sched.regular_season_weeks ?? 14));
 }
 
+/**
+ * The week the whole app is on. We decide this ourselves so the league rolls
+ * over at 12:00 AM ET every Tuesday; if the outside feed is ever further
+ * ahead we take its number so we are never behind real life.
+ */
 export async function currentWeek() {
   const state = await syncNflState().catch(() => null);
-  return { week: Math.max(1, state?.week ?? 1), season: state?.season ?? new Date().getFullYear() };
+  const season = state?.season ?? seasonForDate();
+  const derived = weekForDate(season);
+  return { week: Math.max(1, derived, state?.week ?? 1), season };
 }
 
 /**

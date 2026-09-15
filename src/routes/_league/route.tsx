@@ -35,6 +35,7 @@ import {
   UserSquare2,
   Repeat,
   LogOut,
+  Newspaper,
 } from "lucide-react";
 
 import { leagueQuery } from "@/lib/league-queries";
@@ -95,6 +96,7 @@ const SECTIONS: NavSection[] = [
   {
     label: "League",
     items: [
+      { to: "/recap", label: "Weekly Recap", icon: Newspaper, hint: "Posted every Tuesday at midnight" },
       { to: "/waivers", label: "Waivers", icon: Repeat, hint: "Claims and players on waivers" },
       { to: "/trophy-room", label: "Trophy Room", icon: Medal, hint: "Badges and weekly awards" },
       { to: "/history", label: "History", icon: BookOpen, hint: "Past champions" },
