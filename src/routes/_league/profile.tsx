@@ -153,6 +153,15 @@ function ProfilePage() {
           Get an alert on this device for trades, waiver results and league chat.
         </p>
         <PushToggle />
+        <Button variant="outline" className="h-11 w-full" asChild>
+          <Link to="/settings/notifications">Choose what you get alerted about</Link>
+        </Button>
+      </section>
+
+      <section className="panel mt-4 p-4">
+        <Button variant="outline" className="h-11 w-full" asChild>
+          <Link to="/settings">All settings</Link>
+        </Button>
       </section>
 
       <section className="panel mt-4 space-y-3 p-4">
