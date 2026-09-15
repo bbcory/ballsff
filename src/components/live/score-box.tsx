@@ -17,6 +17,7 @@ export interface ScoreBoxGame {
   externalId: string;
   startTime: string | null;
   status: "pre" | "in" | "post";
+  seasonType?: string;
   statusDetail: string;
   period: number;
   periodLabel: string;
@@ -75,7 +76,7 @@ function Side({ team, game, winning }: { team: ScoreBoxTeam; game: ScoreBoxGame;
 }
 
 /** Compact box score. Four of these fill a page of the scoreboard. */
-export function ScoreBox({ game }: { game: ScoreBoxGame }) {
+export function ScoreBox({ game, date }: { game: ScoreBoxGame; date?: string | undefined }) {
   const live = game.status === "in";
   const done = game.status === "post";
   const status = live
