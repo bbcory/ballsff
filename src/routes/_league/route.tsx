@@ -37,6 +37,7 @@ import {
 
 import { leagueQuery } from "@/lib/league-queries";
 import { useAuth } from "@/lib/auth";
+import { useFormulasPublished } from "@/lib/site-settings";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { OnlinePill } from "@/components/league/online-pill";
 import { ChatTabBadge } from "@/components/chat/chat-tab-badge";
@@ -152,9 +153,30 @@ function LeagueLayout() {
   const [sheetOpen, setSheetOpen] = useState(false);
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   
+  const formulasPublished = useFormulasPublished();
   const sections: NavSection[] = isSiteAdmin
-    ? [...SECTIONS, { label: "Site admin", items: [{ to: "/admin", label: "Admin", icon: ShieldCheck, hint: "All leagues" }] }]
-    : SECTIONS;
+    ? [
+        ...SECTIONS,
+        {
+          label: "Site admin",
+          items: [
+            { to: "/admin", label: "Admin", icon: ShieldCheck, hint: "All leagues, board, formulas" },
+          ],
+        },
+      ]
+    : formulasPublished
+      ? SECTIONS.map((sec) =>
+          sec.label === "League"
+            ? {
+                ...sec,
+                items: [
+                  ...sec.items,
+                  { to: "/formulas", label: "How numbers work", icon: Sigma, hint: "Scoring, projections, value" },
+                ],
+              }
+            : sec,
+        )
+      : SECTIONS;
 
   useEffect(() => {
     if (ready && !user) void navigate({ to: "/login", replace: true });
