@@ -192,9 +192,11 @@ function CommishConsole() {
         <TabsContent value="awards">
           <AwardsPanel />
         </TabsContent>
-        <TabsContent value="checkins">
-          <CheckInsPanel />
-        </TabsContent>
+        {isSiteAdmin && (
+          <TabsContent value="checkins">
+            <CheckInsPanel />
+          </TabsContent>
+        )}
         <TabsContent value="more">
           <EditorLinks />
         </TabsContent>
