@@ -209,6 +209,7 @@ export function normalizeSettings(row: {
   schedule_json?: unknown;
   lock_lineups_at?: string | null;
   week_lock_time?: string | null;
+  projection_source?: string | null;
 } | null): LeagueSettings {
   const slots = Array.isArray(row?.roster_slots_json) ? (row!.roster_slots_json as SlotDef[]) : DEFAULT_SLOTS;
   const scoring = { ...DEFAULT_SCORING, ...(typeof row?.scoring_json === "object" ? row!.scoring_json : {}) } as ScoringRules;
