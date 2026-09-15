@@ -720,7 +720,7 @@ export const savePositionalEdition = createServerFn({ method: "POST" })
           season: data.season,
           label,
           intro: data.intro.trim().slice(0, 1000),
-          is_published: data.isPublished ?? false,
+          is_published: data.isPublished ?? true,
           league_id: leagueId,
         })
         .select("id")
@@ -733,6 +733,18 @@ export const savePositionalEdition = createServerFn({ method: "POST" })
         .from("positional_ranking_entries")
         .insert(data.entries.map((e) => ({ ...e, edition_id: editionId! })));
       if (entryError) throw new Error(entryError.message);
+    }
+    // The newest hand-made set becomes the one shown everywhere; older sets step aside.
+    if (data.isPublished !== false) {
+      await supabase
+        .from("positional_ranking_editions")
+        .update({ is_published: true })
+        .eq("id", editionId!);
+      await supabase
+        .from("positional_ranking_editions")
+        .update({ is_published: false })
+        .eq("league_id", leagueId)
+        .neq("id", editionId!);
     }
     return { ok: true, id: editionId };
   });
