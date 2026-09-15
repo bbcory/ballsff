@@ -62,7 +62,13 @@ export async function enablePush(): Promise<PushResult> {
   const serviceWorkerRegistration = await navigator.serviceWorker.register(
     `/firebase-messaging-sw.js?${query}`,
   );
-  const messaging = getMessaging(initializeApp(firebaseConfig));
+  const config = {
+    apiKey: firebaseConfig.apiKey!,
+    projectId: firebaseConfig.projectId!,
+    appId: appId!,
+    messagingSenderId: firebaseConfig.messagingSenderId,
+  };
+  const messaging = getMessaging(initializeApp(config));
   const token = await getToken(messaging, { vapidKey, serviceWorkerRegistration });
   return token ? { status: "registered", token } : { status: "denied" };
 }
