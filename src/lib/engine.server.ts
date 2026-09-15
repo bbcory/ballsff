@@ -720,3 +720,26 @@ export async function sweepExpiredPick(leagueId: string) {
   await autopickFor(leagueId, draft.current_team_id);
   return { autopicked: true };
 }
+
+/** A member's personal auto-draft queue (used first when their clock expires). */
+export async function getDraftQueue(leagueId: string, teamId: string) {
+  const db = await admin();
+  const { data } = await db
+    .from("draft_queues")
+    .select("player_id, rank")
+    .eq("league_id", leagueId)
+    .eq("team_id", teamId)
+    .order("rank");
+  return (data ?? []).map((r) => r.player_id);
+}
+
+export async function setDraftQueue(leagueId: string, teamId: string, playerIds: string[]) {
+  const db = await admin();
+  await db.from("draft_queues").delete().eq("league_id", leagueId).eq("team_id", teamId);
+  const rows = playerIds.slice(0, 100).map((player_id, i) => ({ league_id: leagueId, team_id: teamId, player_id, rank: i + 1 }));
+  if (rows.length > 0) {
+    const { error } = await db.from("draft_queues").insert(rows);
+    if (error) throw new Error(error.message);
+  }
+  return rows.length;
+}
