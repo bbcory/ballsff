@@ -102,6 +102,19 @@ const boardRankByPlayer = new Map(boardRows.map((r) => [r.player_id, r.position_
 
 const levels = replacementLevels(values.pool, settings.slots, settings.teamCount);
 
+/* Quarterback value is shaped toward the board in one-QB leagues. */
+const superflex = settings.slots.some((s) => s.slot === "SUPERFLEX" && s.count > 0);
+const qbFallbackRank = new Map<string, number>();
+rosterRows
+  .filter((r) => r.nfl_players && normalizeGroup(r.nfl_players.position) === "QB")
+  .map((r) => ({
+    id: r.nfl_players!.id,
+    ros: blended.get(r.nfl_players!.id) ?? values.ros.get(r.nfl_players!.id) ?? 0,
+  }))
+  .sort((x, y) => y.ros - x.ros)
+  .forEach((p, i) => qbFallbackRank.set(p.id, i + 1));
+const qbRankOf = (id: string) => boardRankByPlayer.get(id) || qbFallbackRank.get(id) || 99;
+
 /* Every rostered player, valued. */
 const byTeam = new Map<string, ValuedPlayer[]>();
 const meta = new Map<string, RosterRow["nfl_players"]>();
