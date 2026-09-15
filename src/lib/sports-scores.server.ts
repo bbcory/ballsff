@@ -199,6 +199,16 @@ function localDateKey(iso: string | undefined, fallback: string) {
   return parts;
 }
 
+/** "preseason" | "postseason" | "" (regular season) straight off the feed. */
+function seasonType(ev: EspnEvent) {
+  const slug = (ev.season?.slug ?? "").toLowerCase();
+  if (slug.includes("pre")) return "preseason";
+  if (slug.includes("post")) return "postseason";
+  if (ev.season?.type === 1) return "preseason";
+  if (ev.season?.type === 3) return "postseason";
+  return "";
+}
+
 function eventRows(sport: SportKey, events: EspnEvent[], fallbackDate: string) {
   return events.flatMap((ev) => {
     const comp = ev.competitions?.[0];
@@ -227,6 +237,7 @@ function eventRows(sport: SportKey, events: EspnEvent[], fallbackDate: string) {
         game_date: localDateKey(ev.date, fallbackDate),
         start_time: ev.date ?? null,
         status: state,
+        season_type: seasonType(ev),
         status_detail: status?.type?.shortDetail ?? "",
         period: status?.period ?? 0,
         period_label: "",
