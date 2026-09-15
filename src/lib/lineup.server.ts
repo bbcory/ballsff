@@ -572,11 +572,23 @@ export async function getScoreboard(leagueId: string, week: number) {
   const teamIds = (teams ?? []).map((t) => t.id);
   if (teamIds.length === 0) return { week, season, live: live.live, liveStale: live.stale, liveSyncedAt: live.lastSyncedAt, games: [], teams: [], weeks: await leagueWeeks(leagueId) };
 
-  // Every team needs a lineup for the week, otherwise its score would read zero.
-  await Promise.all(teamIds.map((id) => ensureLineup(leagueId, id, week).catch(() => null)));
+  // Every team needs a lineup for the week, otherwise its score would read
+  // zero — but only build the ones that are genuinely missing.
+  const { data: existingLineups } = await db
+    .from("lineups")
+    .select("id, team_id")
+    .eq("league_id", leagueId)
+    .eq("week", week);
+  const haveLineup = new Set((existingLineups ?? []).map((l) => l.team_id));
+  const missing = teamIds.filter((id) => !haveLineup.has(id));
+  if (missing.length) {
+    await Promise.all(missing.map((id) => ensureLineup(leagueId, id, week).catch(() => null)));
+  }
 
   const rosterMap = await rosterWithPoints(leagueId, teamIds, season, week);
-  const { data: lineups } = await db.from("lineups").select("id, team_id").eq("league_id", leagueId).eq("week", week);
+  const { data: lineups } = missing.length
+    ? await db.from("lineups").select("id, team_id").eq("league_id", leagueId).eq("week", week)
+    : { data: existingLineups };
   const lineupIds = (lineups ?? []).map((l) => l.id);
   const { data: slotRows } = lineupIds.length
     ? await db.from("lineup_slots").select("lineup_id, slot_type, player_id").in("lineup_id", lineupIds)
