@@ -3,17 +3,16 @@ import {
   Outlet,
   Link,
   createRootRouteWithContext,
-  useRouter,
   HeadContent,
   Scripts,
 } from "@tanstack/react-router";
-import { useEffect, type ReactNode } from "react";
+import { type ReactNode } from "react";
 
 import appCss from "../styles.css?url";
 import { Toaster } from "@/components/ui/sonner";
 import { AuthProvider } from "@/lib/auth";
 import { MedianNative } from "@/components/median-native";
-import { reportLovableError } from "../lib/lovable-error-reporting";
+import { AppError } from "@/components/app-error";
 
 function NotFoundComponent() {
   return (
