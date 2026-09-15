@@ -202,8 +202,9 @@ export function ChatRoomView({
       setAtBottom(true);
       atBottomRef.current = true;
       requestAnimationFrame(() => scrollToBottom());
-
+      if (textRef.current) textRef.current.style.height = "";
       textRef.current?.focus();
+
     }
   };
 
