@@ -50,6 +50,7 @@ import { RecapPanel } from "@/components/league/recap-panel";
 import { AwardsPanel } from "@/components/league/awards-panel";
 import { PageHeader } from "@/components/league/page-header";
 import { Button } from "@/components/ui/button";
+import { ConfirmButton } from "@/components/league/confirm-button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -474,13 +475,13 @@ function NewsPanel() {
                 <Button size="sm" variant="ghost" onClick={() => edit(post)}>
                   Edit
                 </Button>
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  onClick={() => run(() => remove({ data: { id: post.id } }), "Post deleted.")}
+                <ConfirmButton
+                  title="Delete this post?"
+                  description="The post will be removed from your league feed."
+                  onConfirm={() => run(() => remove({ data: { id: post.id } }), "Post deleted.")}
                 >
                   <Trash2 className="h-3.5 w-3.5" />
-                </Button>
+                </ConfirmButton>
               </div>
             </div>
           </div>
@@ -561,13 +562,13 @@ function RulesPanel() {
               <Button size="sm" variant="ghost" onClick={() => edit(rule)}>
                 Edit
               </Button>
-              <Button
-                size="sm"
-                variant="ghost"
-                onClick={() => run(() => remove({ data: { id: rule.id } }), "Rule deleted.")}
+              <ConfirmButton
+                title="Delete this rule?"
+                description="It will be removed from your league rules."
+                onConfirm={() => run(() => remove({ data: { id: rule.id } }), "Rule deleted.")}
               >
                 <Trash2 className="h-3.5 w-3.5" />
-              </Button>
+              </ConfirmButton>
             </div>
           </div>
         ))}
@@ -786,13 +787,13 @@ function RankingsPanel() {
                 <Button size="sm" variant="ghost" onClick={() => startEdit(week.id)}>
                   Edit
                 </Button>
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  onClick={() => run(() => removeWeek({ data: { id: week.id } }), "Week deleted")}
+                <ConfirmButton
+                  title="Delete this week?"
+                  description="The rankings for this week will be removed."
+                  onConfirm={() => run(() => removeWeek({ data: { id: week.id } }), "Week deleted")}
                 >
                   <Trash2 className="h-3.5 w-3.5" />
-                </Button>
+                </ConfirmButton>
               </div>
             </div>
           ))
@@ -916,13 +917,13 @@ function HistoryPanel() {
                 >
                   Edit
                 </Button>
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  onClick={() => run(() => remove({ data: { id: entry.id } }), "Entry deleted")}
+                <ConfirmButton
+                  title="Delete this entry?"
+                  description="It will be removed from league history."
+                  onConfirm={() => run(() => remove({ data: { id: entry.id } }), "Entry deleted")}
                 >
                   <Trash2 className="h-3.5 w-3.5" />
-                </Button>
+                </ConfirmButton>
               </div>
             </div>
           ))
