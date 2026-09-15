@@ -119,10 +119,30 @@ export function ChatRoomView({
     return (playerSearch.data?.players ?? []).slice(0, 5);
   }, [mentionQuery, playerSearch.data]);
 
-  // Keep the newest message in view unless the user scrolled up to read history.
-  useEffect(() => {
-    if (atBottom) bottomRef.current?.scrollIntoView({ block: "end" });
-  }, [chat.messages.length, atBottom]);
+  const atBottomRef = useRef(true);
+  const countRef = useRef(0);
+  const didInitialScroll = useRef(false);
+
+  const scrollToBottom = (smooth = false) => {
+    const el = scrollRef.current;
+    if (!el) return;
+    el.scrollTo({ top: el.scrollHeight, behavior: smooth ? "smooth" : "auto" });
+  };
+
+  // Jump to the newest message only when the list actually grows and the
+  // reader is already parked at the bottom.
+  useLayoutEffect(() => {
+    const count = chat.messages.length;
+    const grew = count > countRef.current;
+    countRef.current = count;
+    if (anchorRef.current) return;
+    if (!didInitialScroll.current && count > 0) {
+      didInitialScroll.current = true;
+      scrollToBottom();
+      return;
+    }
+    if (grew && atBottomRef.current) scrollToBottom();
+  }, [chat.messages.length]);
 
   // Hold the reading position when older messages load in above.
   useLayoutEffect(() => {
@@ -136,12 +156,19 @@ export function ChatRoomView({
   const onScroll = () => {
     const el = scrollRef.current;
     if (!el) return;
-    setAtBottom(el.scrollHeight - el.scrollTop - el.clientHeight < 80);
+    const bottom = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
+    atBottomRef.current = bottom;
+    setAtBottom((prev) => (prev === bottom ? prev : bottom));
     if (el.scrollTop < 60 && chat.hasMore && !chat.loadingOlder) {
       anchorRef.current = { height: el.scrollHeight, top: el.scrollTop };
       void chat.loadOlder();
     }
   };
+
+  const onMediaLoad = () => {
+    if (atBottomRef.current) scrollToBottom();
+  };
+
 
   const onTextChange = (value: string) => {
     setText(value);
