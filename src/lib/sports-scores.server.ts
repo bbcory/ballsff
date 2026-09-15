@@ -39,6 +39,7 @@ export interface SportGame {
   gameDate: string;
   startTime: string | null;
   status: "pre" | "in" | "post";
+  seasonType: string;
   statusDetail: string;
   period: number;
   periodLabel: string;
@@ -85,6 +86,7 @@ function toGame(r: Row): SportGame {
     gameDate: r["game_date"] as string,
     startTime: (r["start_time"] as string | null) ?? null,
     status: ((r["status"] as string) ?? "pre") as "pre" | "in" | "post",
+    seasonType: (r["season_type"] as string) ?? "",
     statusDetail: (r["status_detail"] as string) ?? "",
     period: (r["period"] as number) ?? 0,
     periodLabel: (r["period_label"] as string) ?? "",
@@ -149,6 +151,7 @@ interface EspnCompetitor {
 interface EspnEvent {
   id?: string;
   date?: string;
+  season?: { slug?: string; type?: number };
   status?: {
     period?: number;
     displayClock?: string;
@@ -196,6 +199,16 @@ function localDateKey(iso: string | undefined, fallback: string) {
   return parts;
 }
 
+/** "preseason" | "postseason" | "" (regular season) straight off the feed. */
+function seasonType(ev: EspnEvent) {
+  const slug = (ev.season?.slug ?? "").toLowerCase();
+  if (slug.includes("pre")) return "preseason";
+  if (slug.includes("post")) return "postseason";
+  if (ev.season?.type === 1) return "preseason";
+  if (ev.season?.type === 3) return "postseason";
+  return "";
+}
+
 function eventRows(sport: SportKey, events: EspnEvent[], fallbackDate: string) {
   return events.flatMap((ev) => {
     const comp = ev.competitions?.[0];
@@ -224,6 +237,7 @@ function eventRows(sport: SportKey, events: EspnEvent[], fallbackDate: string) {
         game_date: localDateKey(ev.date, fallbackDate),
         start_time: ev.date ?? null,
         status: state,
+        season_type: seasonType(ev),
         status_detail: status?.type?.shortDetail ?? "",
         period: status?.period ?? 0,
         period_label: "",

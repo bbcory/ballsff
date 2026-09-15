@@ -152,7 +152,7 @@ function ScoreboardPage() {
             {pages.map((page, i) => (
               <div key={i} className="grid w-full shrink-0 snap-start content-start gap-2">
                 {page.map((game) => (
-                  <ScoreBox key={game.externalId} game={game} />
+                  <ScoreBox key={game.externalId} game={game} date={day} />
                 ))}
               </div>
             ))}

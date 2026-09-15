@@ -1,0 +1,1 @@
+ALTER TABLE public.sport_games ADD COLUMN IF NOT EXISTS season_type TEXT NOT NULL DEFAULT '';

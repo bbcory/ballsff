@@ -17,6 +17,7 @@ export interface ScoreBoxGame {
   externalId: string;
   startTime: string | null;
   status: "pre" | "in" | "post";
+  seasonType?: string;
   statusDetail: string;
   period: number;
   periodLabel: string;
@@ -75,7 +76,7 @@ function Side({ team, game, winning }: { team: ScoreBoxTeam; game: ScoreBoxGame;
 }
 
 /** Compact box score. Four of these fill a page of the scoreboard. */
-export function ScoreBox({ game }: { game: ScoreBoxGame }) {
+export function ScoreBox({ game, date }: { game: ScoreBoxGame; date?: string | undefined }) {
   const live = game.status === "in";
   const done = game.status === "post";
   const status = live
@@ -96,7 +97,7 @@ export function ScoreBox({ game }: { game: ScoreBoxGame }) {
     <Link
       to="/live/$gameId"
       params={{ gameId: game.externalId }}
-      search={{ sport: game.sport }}
+      search={{ sport: game.sport, date: date ?? undefined }}
       className={`relative flex flex-col justify-between overflow-hidden rounded-2xl border p-2.5 pl-3 transition-colors ${
         live
           ? "border-destructive/40 bg-surface-2 shadow-[0_0_0_1px_hsl(var(--destructive)/0.12)]"
@@ -121,6 +122,16 @@ export function ScoreBox({ game }: { game: ScoreBoxGame }) {
           {status}
         </span>
         <span className="flex items-center gap-1">
+          {game.seasonType === "preseason" && (
+            <span className="rounded-full bg-muted px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-muted-foreground">
+              Preseason
+            </span>
+          )}
+          {game.seasonType === "postseason" && (
+            <span className="rounded-full bg-primary/15 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-primary">
+              Playoffs
+            </span>
+          )}
           {game.isRedZone && (
             <span className="rounded-full bg-destructive/15 px-1.5 py-0.5 text-[9px] font-semibold uppercase text-destructive">
               RZ

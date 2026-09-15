@@ -12,8 +12,12 @@ import { useAuth } from "@/lib/auth";
 import { LiveShell } from "@/components/live/live-shell";
 
 export const Route = createFileRoute("/live/$gameId")({
-  validateSearch: (search: { sport?: string }) => ({
+  validateSearch: (search: { sport?: string; date?: string }) => ({
     sport: isSportKey(search["sport"]) ? (search["sport"] as SportKey) : ("nfl" as SportKey),
+    date:
+      typeof search["date"] === "string" && /^\d{4}-\d{2}-\d{2}$/.test(search["date"])
+        ? (search["date"] as string)
+        : undefined,
   }),
   head: () => ({
     meta: [
@@ -53,7 +57,7 @@ function Team({
 
 function GameCenterPage() {
   const { gameId } = Route.useParams();
-  const { sport } = Route.useSearch();
+  const { sport, date } = Route.useSearch();
   const { data } = useQuery(scoreGameQuery(sport, gameId));
   const { user } = useAuth();
   const queryClient = useQueryClient();
@@ -78,8 +82,23 @@ function GameCenterPage() {
   return (
     <LiveShell
       title={game ? `${game.away.code} @ ${game.home.code}` : "Game"}
-      subtitle={game ? [statusLine, game.broadcast].filter(Boolean).join(" · ") : undefined}
+      subtitle={
+        game
+          ? [
+              game.seasonType === "preseason"
+                ? "Preseason"
+                : game.seasonType === "postseason"
+                  ? "Playoffs"
+                  : "",
+              statusLine,
+              game.broadcast,
+            ]
+              .filter(Boolean)
+              .join(" · ")
+          : undefined
+      }
       back
+      backSearch={{ sport, date }}
     >
       {!game ? (
         <p className="rounded-xl border border-border bg-surface-2 p-4 text-sm text-muted-foreground">
