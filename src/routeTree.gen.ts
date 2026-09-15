@@ -55,6 +55,7 @@ import { Route as ApiPublicHooksBackfillHistoryRouteImport } from './routes/api/
 import { Route as ApiPublicHooksProcessWaiversRouteImport } from './routes/api/public/hooks/process-waivers'
 import { Route as ApiPublicHooksRefreshDvpRouteImport } from './routes/api/public/hooks/refresh-dvp'
 import { Route as ApiPublicHooksRefreshLiveRouteImport } from './routes/api/public/hooks/refresh-live'
+import { Route as ApiPublicHooksRefreshOddsWeatherRouteImport } from './routes/api/public/hooks/refresh-odds-weather'
 
 const LeagueRouteRoute = LeagueRouteRouteImport.update({
   id: '/_league',
@@ -289,6 +290,12 @@ const ApiPublicHooksRefreshLiveRoute =
     path: '/api/public/hooks/refresh-live',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicHooksRefreshOddsWeatherRoute =
+  ApiPublicHooksRefreshOddsWeatherRouteImport.update({
+    id: '/api/public/hooks/refresh-odds-weather',
+    path: '/api/public/hooks/refresh-odds-weather',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof LeagueIndexRoute
@@ -336,6 +343,7 @@ export interface FileRoutesByFullPath {
   '/api/public/hooks/process-waivers': typeof ApiPublicHooksProcessWaiversRoute
   '/api/public/hooks/refresh-dvp': typeof ApiPublicHooksRefreshDvpRoute
   '/api/public/hooks/refresh-live': typeof ApiPublicHooksRefreshLiveRoute
+  '/api/public/hooks/refresh-odds-weather': typeof ApiPublicHooksRefreshOddsWeatherRoute
 }
 export interface FileRoutesByTo {
   '/login': typeof LoginRoute
@@ -382,6 +390,7 @@ export interface FileRoutesByTo {
   '/api/public/hooks/process-waivers': typeof ApiPublicHooksProcessWaiversRoute
   '/api/public/hooks/refresh-dvp': typeof ApiPublicHooksRefreshDvpRoute
   '/api/public/hooks/refresh-live': typeof ApiPublicHooksRefreshLiveRoute
+  '/api/public/hooks/refresh-odds-weather': typeof ApiPublicHooksRefreshOddsWeatherRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -431,6 +440,7 @@ export interface FileRoutesById {
   '/api/public/hooks/process-waivers': typeof ApiPublicHooksProcessWaiversRoute
   '/api/public/hooks/refresh-dvp': typeof ApiPublicHooksRefreshDvpRoute
   '/api/public/hooks/refresh-live': typeof ApiPublicHooksRefreshLiveRoute
+  '/api/public/hooks/refresh-odds-weather': typeof ApiPublicHooksRefreshOddsWeatherRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -480,6 +490,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/process-waivers'
     | '/api/public/hooks/refresh-dvp'
     | '/api/public/hooks/refresh-live'
+    | '/api/public/hooks/refresh-odds-weather'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/login'
@@ -526,6 +537,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/process-waivers'
     | '/api/public/hooks/refresh-dvp'
     | '/api/public/hooks/refresh-live'
+    | '/api/public/hooks/refresh-odds-weather'
   id:
     | '__root__'
     | '/_league'
@@ -574,6 +586,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/process-waivers'
     | '/api/public/hooks/refresh-dvp'
     | '/api/public/hooks/refresh-live'
+    | '/api/public/hooks/refresh-odds-weather'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -588,6 +601,7 @@ export interface RootRouteChildren {
   ApiPublicHooksProcessWaiversRoute: typeof ApiPublicHooksProcessWaiversRoute
   ApiPublicHooksRefreshDvpRoute: typeof ApiPublicHooksRefreshDvpRoute
   ApiPublicHooksRefreshLiveRoute: typeof ApiPublicHooksRefreshLiveRoute
+  ApiPublicHooksRefreshOddsWeatherRoute: typeof ApiPublicHooksRefreshOddsWeatherRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -914,6 +928,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicHooksRefreshLiveRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/hooks/refresh-odds-weather': {
+      id: '/api/public/hooks/refresh-odds-weather'
+      path: '/api/public/hooks/refresh-odds-weather'
+      fullPath: '/api/public/hooks/refresh-odds-weather'
+      preLoaderRoute: typeof ApiPublicHooksRefreshOddsWeatherRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -1029,6 +1050,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicHooksProcessWaiversRoute: ApiPublicHooksProcessWaiversRoute,
   ApiPublicHooksRefreshDvpRoute: ApiPublicHooksRefreshDvpRoute,
   ApiPublicHooksRefreshLiveRoute: ApiPublicHooksRefreshLiveRoute,
+  ApiPublicHooksRefreshOddsWeatherRoute: ApiPublicHooksRefreshOddsWeatherRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
