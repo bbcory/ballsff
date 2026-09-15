@@ -234,6 +234,20 @@ function RosterPage() {
 
         {teamWeek.isLoading && <p className="text-sm text-muted-foreground">Loading your roster…</p>}
 
+        <LineupAlerts
+          slots={(data?.slots ?? []).map((s) => {
+            const pid = draft[s.slotId] ?? null;
+            return { slot: s.slot, player: pid ? playerById.get(pid) ?? null : null };
+          })}
+          bench={(data?.slots ?? [])
+            .filter((s) => s.slot === "BN")
+            .flatMap((s) => {
+              const pid = draft[s.slotId] ?? null;
+              const p = pid ? playerById.get(pid) ?? null : null;
+              return p ? [p] : [];
+            })}
+        />
+
         <div className="space-y-5">
           {groups.map((group) => group.slots.length > 0 && (
             <section key={group.title} className="border-t-4 border-surface-2 pt-3 first:border-t-0 first:pt-0">
