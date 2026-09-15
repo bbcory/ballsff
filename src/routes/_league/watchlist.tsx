@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
-import { Eye, Handshake, Star } from "lucide-react";
+import { Handshake, Star } from "lucide-react";
 import { toast } from "sonner";
 
 import { PageHeader } from "@/components/league/page-header";
@@ -77,7 +77,7 @@ function WatchlistPage() {
 
   return (
     <div className="space-y-5 pb-24">
-      <PageHeader title="Watchlist" subtitle="Players you're tracking and who's available" icon={Eye} />
+      <PageHeader eyebrow="League" title="Watchlist" description="Players you're tracking, plus everyone your league has made available in a trade." />
 
       <section className="space-y-2">
         <h2 className="flex items-center gap-2 px-1 text-sm font-semibold text-foreground">

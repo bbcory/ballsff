@@ -72,6 +72,7 @@ const SECTIONS: NavSection[] = [
     items: [
       { to: "/trades", label: "Trades", icon: ArrowLeftRight, hint: "Propose and review" },
       { to: "/trade-calc", label: "Trade Calc", icon: Calculator, hint: "Is it fair?" },
+      { to: "/watchlist", label: "Watchlist", icon: Star, hint: "Tracked players and the trade block" },
     ],
   },
   {
