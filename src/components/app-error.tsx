@@ -45,6 +45,23 @@ export function AppError({
   }, [error, boundary]);
 
   const authProblem = looksLikeAuthProblem(error);
+  // Brand-new accounts have no league yet: send them to the create/join hub
+  // instead of stranding them on an error screen.
+  const needsLeague = errorText(error).toLowerCase().includes("join or create a league");
+
+  useEffect(() => {
+    if (!needsLeague) return;
+    if (window.location.pathname === "/leagues") return;
+    window.location.replace("/leagues");
+  }, [needsLeague]);
+
+  if (needsLeague) {
+    return (
+      <div className="flex min-h-[70vh] items-center justify-center px-4">
+        <p className="text-sm text-muted-foreground">Taking you to your leagues…</p>
+      </div>
+    );
+  }
 
   const resetSession = async () => {
     setBusy(true);
