@@ -562,6 +562,87 @@ export type Database = {
         }
         Relationships: []
       }
+      game_odds: {
+        Row: {
+          away_team: string
+          fetched_at: string
+          home_team: string
+          implied_away: number | null
+          implied_home: number | null
+          kickoff: string | null
+          season: number
+          source: string
+          spread_home: number | null
+          total: number | null
+          week: number
+        }
+        Insert: {
+          away_team?: string
+          fetched_at?: string
+          home_team: string
+          implied_away?: number | null
+          implied_home?: number | null
+          kickoff?: string | null
+          season: number
+          source?: string
+          spread_home?: number | null
+          total?: number | null
+          week: number
+        }
+        Update: {
+          away_team?: string
+          fetched_at?: string
+          home_team?: string
+          implied_away?: number | null
+          implied_home?: number | null
+          kickoff?: string | null
+          season?: number
+          source?: string
+          spread_home?: number | null
+          total?: number | null
+          week?: number
+        }
+        Relationships: []
+      }
+      game_weather: {
+        Row: {
+          fetched_at: string
+          home_team: string
+          is_dome: boolean
+          kickoff: string | null
+          precip_pct: number | null
+          season: number
+          source: string
+          temp_f: number | null
+          week: number
+          wind_mph: number | null
+        }
+        Insert: {
+          fetched_at?: string
+          home_team: string
+          is_dome?: boolean
+          kickoff?: string | null
+          precip_pct?: number | null
+          season: number
+          source?: string
+          temp_f?: number | null
+          week: number
+          wind_mph?: number | null
+        }
+        Update: {
+          fetched_at?: string
+          home_team?: string
+          is_dome?: boolean
+          kickoff?: string | null
+          precip_pct?: number | null
+          season?: number
+          source?: string
+          temp_f?: number | null
+          week?: number
+          wind_mph?: number | null
+        }
+        Relationships: []
+      }
       history_entries: {
         Row: {
           body: string
@@ -640,6 +721,7 @@ export type Database = {
           draft_json: Json
           league_id: string
           lock_lineups_at: string
+          projection_source: string
           roster_slots_json: Json
           schedule_json: Json
           scoring_json: Json
@@ -654,6 +736,7 @@ export type Database = {
           draft_json?: Json
           league_id: string
           lock_lineups_at?: string
+          projection_source?: string
           roster_slots_json?: Json
           schedule_json?: Json
           scoring_json?: Json
@@ -668,6 +751,7 @@ export type Database = {
           draft_json?: Json
           league_id?: string
           lock_lineups_at?: string
+          projection_source?: string
           roster_slots_json?: Json
           schedule_json?: Json
           scoring_json?: Json
@@ -1717,6 +1801,59 @@ export type Database = {
           },
         ]
       }
+      player_projections_app: {
+        Row: {
+          confidence: string
+          contributions: Json
+          model_version: string
+          opponent: string
+          player_id: string
+          points_ppr: number
+          position: string
+          season: number
+          stats_json: Json
+          team: string
+          updated_at: string
+          week: number
+        }
+        Insert: {
+          confidence?: string
+          contributions?: Json
+          model_version?: string
+          opponent?: string
+          player_id: string
+          points_ppr?: number
+          position?: string
+          season: number
+          stats_json?: Json
+          team?: string
+          updated_at?: string
+          week: number
+        }
+        Update: {
+          confidence?: string
+          contributions?: Json
+          model_version?: string
+          opponent?: string
+          player_id?: string
+          points_ppr?: number
+          position?: string
+          season?: number
+          stats_json?: Json
+          team?: string
+          updated_at?: string
+          week?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "player_projections_app_player_id_fkey"
+            columns: ["player_id"]
+            isOneToOne: false
+            referencedRelation: "nfl_players"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       player_ranking_snapshots: {
         Row: {
           created_at: string
@@ -1820,6 +1957,80 @@ export type Database = {
         Relationships: [
           {
             foreignKeyName: "player_stats_player_id_fkey"
+            columns: ["player_id"]
+            isOneToOne: false
+            referencedRelation: "nfl_players"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      player_usage_weekly: {
+        Row: {
+          air_yards: number
+          carries: number
+          opponent: string
+          pass_attempts: number
+          played: boolean
+          player_id: string
+          points_ppr: number
+          position: string
+          rz_carries: number
+          rz_targets: number
+          season: number
+          snap_share: number
+          snaps: number
+          stats_json: Json
+          targets: number
+          team: string
+          team_snaps: number
+          updated_at: string
+          week: number
+        }
+        Insert: {
+          air_yards?: number
+          carries?: number
+          opponent?: string
+          pass_attempts?: number
+          played?: boolean
+          player_id: string
+          points_ppr?: number
+          position?: string
+          rz_carries?: number
+          rz_targets?: number
+          season: number
+          snap_share?: number
+          snaps?: number
+          stats_json?: Json
+          targets?: number
+          team?: string
+          team_snaps?: number
+          updated_at?: string
+          week: number
+        }
+        Update: {
+          air_yards?: number
+          carries?: number
+          opponent?: string
+          pass_attempts?: number
+          played?: boolean
+          player_id?: string
+          points_ppr?: number
+          position?: string
+          rz_carries?: number
+          rz_targets?: number
+          season?: number
+          snap_share?: number
+          snaps?: number
+          stats_json?: Json
+          targets?: number
+          team?: string
+          team_snaps?: number
+          updated_at?: string
+          week?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "player_usage_weekly_player_id_fkey"
             columns: ["player_id"]
             isOneToOne: false
             referencedRelation: "nfl_players"
@@ -1992,6 +2203,24 @@ export type Database = {
           user_id?: string
           username?: string
           username_key?: string
+        }
+        Relationships: []
+      }
+      projection_model_config: {
+        Row: {
+          key: string
+          updated_at: string
+          value: Json
+        }
+        Insert: {
+          key: string
+          updated_at?: string
+          value?: Json
+        }
+        Update: {
+          key?: string
+          updated_at?: string
+          value?: Json
         }
         Relationships: []
       }
