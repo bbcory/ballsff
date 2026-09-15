@@ -2906,6 +2906,7 @@ export type Database = {
           period: number
           period_label: string
           possession: string
+          season_type: string
           situation: string
           sport: string
           spread: string
@@ -2939,6 +2940,7 @@ export type Database = {
           period?: number
           period_label?: string
           possession?: string
+          season_type?: string
           situation?: string
           sport: string
           spread?: string
@@ -2972,6 +2974,7 @@ export type Database = {
           period?: number
           period_label?: string
           possession?: string
+          season_type?: string
           situation?: string
           sport?: string
           spread?: string
