@@ -51,6 +51,8 @@ import { Route as LeaguePlayersPlayerIdRouteImport } from './routes/_league/play
 import { Route as LeagueRostersIndexRouteImport } from './routes/_league/rosters/index'
 import { Route as LeagueRostersTeamIdRouteImport } from './routes/_league/rosters/$teamId'
 import { Route as LeagueScoresIndexRouteImport } from './routes/_league/scores.index'
+import { Route as LeagueSettingsIndexRouteImport } from './routes/_league/settings.index'
+import { Route as LeagueSettingsNotificationsRouteImport } from './routes/_league/settings.notifications'
 import { Route as LeagueMatchupsWeekHomeRouteImport } from './routes/_league/matchups_.$week.$home'
 import { Route as LeagueScoresWeekHomeRouteImport } from './routes/_league/scores.$week.$home'
 import { Route as ApiPublicHooksBackfillHistoryRouteImport } from './routes/api/public/hooks/backfill-history'
@@ -269,6 +271,17 @@ const LeagueScoresIndexRoute = LeagueScoresIndexRouteImport.update({
   path: '/',
   getParentRoute: () => LeagueScoresRoute,
 } as any)
+const LeagueSettingsIndexRoute = LeagueSettingsIndexRouteImport.update({
+  id: '/settings/',
+  path: '/settings/',
+  getParentRoute: () => LeagueRouteRoute,
+} as any)
+const LeagueSettingsNotificationsRoute =
+  LeagueSettingsNotificationsRouteImport.update({
+    id: '/settings/notifications',
+    path: '/settings/notifications',
+    getParentRoute: () => LeagueRouteRoute,
+  } as any)
 const LeagueMatchupsWeekHomeRoute = LeagueMatchupsWeekHomeRouteImport.update({
   id: '/matchups_/$week/$home',
   path: '/matchups/$week/$home',
@@ -356,8 +369,10 @@ export interface FileRoutesByFullPath {
   '/chat/$threadId': typeof LeagueChatThreadIdRoute
   '/players/$playerId': typeof LeaguePlayersPlayerIdRoute
   '/rosters/$teamId': typeof LeagueRostersTeamIdRoute
+  '/settings/notifications': typeof LeagueSettingsNotificationsRoute
   '/rosters/': typeof LeagueRostersIndexRoute
   '/scores/': typeof LeagueScoresIndexRoute
+  '/settings/': typeof LeagueSettingsIndexRoute
   '/matchups/$week/$home': typeof LeagueMatchupsWeekHomeRoute
   '/scores/$week/$home': typeof LeagueScoresWeekHomeRoute
   '/api/public/hooks/backfill-history': typeof ApiPublicHooksBackfillHistoryRoute
@@ -406,8 +421,10 @@ export interface FileRoutesByTo {
   '/chat/$threadId': typeof LeagueChatThreadIdRoute
   '/players/$playerId': typeof LeaguePlayersPlayerIdRoute
   '/rosters/$teamId': typeof LeagueRostersTeamIdRoute
+  '/settings/notifications': typeof LeagueSettingsNotificationsRoute
   '/rosters': typeof LeagueRostersIndexRoute
   '/scores': typeof LeagueScoresIndexRoute
+  '/settings': typeof LeagueSettingsIndexRoute
   '/matchups/$week/$home': typeof LeagueMatchupsWeekHomeRoute
   '/scores/$week/$home': typeof LeagueScoresWeekHomeRoute
   '/api/public/hooks/backfill-history': typeof ApiPublicHooksBackfillHistoryRoute
@@ -459,8 +476,10 @@ export interface FileRoutesById {
   '/_league/chat_/$threadId': typeof LeagueChatThreadIdRoute
   '/_league/players/$playerId': typeof LeaguePlayersPlayerIdRoute
   '/_league/rosters/$teamId': typeof LeagueRostersTeamIdRoute
+  '/_league/settings/notifications': typeof LeagueSettingsNotificationsRoute
   '/_league/rosters/': typeof LeagueRostersIndexRoute
   '/_league/scores/': typeof LeagueScoresIndexRoute
+  '/_league/settings/': typeof LeagueSettingsIndexRoute
   '/_league/matchups_/$week/$home': typeof LeagueMatchupsWeekHomeRoute
   '/_league/scores/$week/$home': typeof LeagueScoresWeekHomeRoute
   '/api/public/hooks/backfill-history': typeof ApiPublicHooksBackfillHistoryRoute
@@ -512,8 +531,10 @@ export interface FileRouteTypes {
     | '/chat/$threadId'
     | '/players/$playerId'
     | '/rosters/$teamId'
+    | '/settings/notifications'
     | '/rosters/'
     | '/scores/'
+    | '/settings/'
     | '/matchups/$week/$home'
     | '/scores/$week/$home'
     | '/api/public/hooks/backfill-history'
@@ -562,8 +583,10 @@ export interface FileRouteTypes {
     | '/chat/$threadId'
     | '/players/$playerId'
     | '/rosters/$teamId'
+    | '/settings/notifications'
     | '/rosters'
     | '/scores'
+    | '/settings'
     | '/matchups/$week/$home'
     | '/scores/$week/$home'
     | '/api/public/hooks/backfill-history'
@@ -614,8 +637,10 @@ export interface FileRouteTypes {
     | '/_league/chat_/$threadId'
     | '/_league/players/$playerId'
     | '/_league/rosters/$teamId'
+    | '/_league/settings/notifications'
     | '/_league/rosters/'
     | '/_league/scores/'
+    | '/_league/settings/'
     | '/_league/matchups_/$week/$home'
     | '/_league/scores/$week/$home'
     | '/api/public/hooks/backfill-history'
@@ -938,6 +963,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LeagueScoresIndexRouteImport
       parentRoute: typeof LeagueScoresRoute
     }
+    '/_league/settings/': {
+      id: '/_league/settings/'
+      path: '/settings'
+      fullPath: '/settings/'
+      preLoaderRoute: typeof LeagueSettingsIndexRouteImport
+      parentRoute: typeof LeagueRouteRoute
+    }
+    '/_league/settings/notifications': {
+      id: '/_league/settings/notifications'
+      path: '/settings/notifications'
+      fullPath: '/settings/notifications'
+      preLoaderRoute: typeof LeagueSettingsNotificationsRouteImport
+      parentRoute: typeof LeagueRouteRoute
+    }
     '/_league/matchups_/$week/$home': {
       id: '/_league/matchups_/$week/$home'
       path: '/matchups/$week/$home'
@@ -1056,7 +1095,9 @@ interface LeagueRouteRouteChildren {
   LeagueIndexRoute: typeof LeagueIndexRoute
   LeagueChatThreadIdRoute: typeof LeagueChatThreadIdRoute
   LeagueRostersTeamIdRoute: typeof LeagueRostersTeamIdRoute
+  LeagueSettingsNotificationsRoute: typeof LeagueSettingsNotificationsRoute
   LeagueRostersIndexRoute: typeof LeagueRostersIndexRoute
+  LeagueSettingsIndexRoute: typeof LeagueSettingsIndexRoute
   LeagueMatchupsWeekHomeRoute: typeof LeagueMatchupsWeekHomeRoute
 }
 
@@ -1093,7 +1134,9 @@ const LeagueRouteRouteChildren: LeagueRouteRouteChildren = {
   LeagueIndexRoute: LeagueIndexRoute,
   LeagueChatThreadIdRoute: LeagueChatThreadIdRoute,
   LeagueRostersTeamIdRoute: LeagueRostersTeamIdRoute,
+  LeagueSettingsNotificationsRoute: LeagueSettingsNotificationsRoute,
   LeagueRostersIndexRoute: LeagueRostersIndexRoute,
+  LeagueSettingsIndexRoute: LeagueSettingsIndexRoute,
   LeagueMatchupsWeekHomeRoute: LeagueMatchupsWeekHomeRoute,
 }
 
