@@ -15,6 +15,7 @@ import { useActiveLeague } from "@/lib/active-league";
 import { SectionCard } from "@/components/league/section-card";
 import { ActivityFeed } from "@/components/league/activity-feed";
 import { RecapCard } from "@/components/league/recap-card";
+import { TradeAlertCard } from "@/components/league/trade-alert-card";
 import {
   EngineHero,
   EngineMyTeam,
@@ -59,6 +60,8 @@ function Dashboard() {
       <EngineHero />
 
       <RecapCard />
+
+      <TradeAlertCard />
 
       <EngineLeaguePulse />
 
