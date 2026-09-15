@@ -10,6 +10,7 @@ import { useAuth } from "@/lib/auth";
 import { useActiveLeague } from "@/lib/active-league";
 import { deleteMyAccount, soleCommishLeagues } from "@/lib/account.functions";
 import { PageHeader } from "@/components/league/page-header";
+import { PushToggle } from "@/components/league/push-toggle";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
@@ -142,6 +143,16 @@ function ProfilePage() {
         <Button className="h-11 w-full" disabled={busy} onClick={() => void saveProfile()}>
           Save
         </Button>
+      </section>
+
+      <section className="panel mt-4 space-y-3 p-4">
+        <h2 className="text-sm font-bold uppercase tracking-widest text-muted-foreground">
+          Notifications
+        </h2>
+        <p className="text-xs text-muted-foreground">
+          Get an alert on this device for trades, waiver results and league chat.
+        </p>
+        <PushToggle />
       </section>
 
       <section className="panel mt-4 space-y-3 p-4">
