@@ -12,7 +12,6 @@ export const getRouter = () => {
         staleTime: 30_000,
         retry: 1,
         refetchOnWindowFocus: false,
-        refetchOnMount: "always",
         placeholderData: (prev: unknown) => prev,
       },
     },
