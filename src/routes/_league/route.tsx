@@ -47,6 +47,7 @@ import { ChatTabBadge } from "@/components/chat/chat-tab-badge";
 import { PlayerSheetProvider } from "@/lib/player-sheet";
 import { ActiveLeagueProvider, useActiveLeague } from "@/lib/active-league";
 import { LeagueSwitcher } from "@/components/league/league-switcher";
+import { AppError } from "@/components/app-error";
 
 export const Route = createFileRoute("/_league")({
   // Never block paint on league data: warm it in the background instead.
