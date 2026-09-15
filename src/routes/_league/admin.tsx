@@ -10,6 +10,7 @@ import { adminLeagueDetail, adminLeagues, adminUpdateLeague } from "@/lib/engine
 import { formulasPublishedQuery } from "@/lib/site-settings";
 import { setFormulasPublished } from "@/lib/site-settings.functions";
 import { CheckInsPanel } from "@/components/league/check-ins-panel";
+import { ProjectionEnginePanel } from "@/components/league/projection-engine-panel";
 import { PageHeader } from "@/components/league/page-header";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -86,6 +87,8 @@ function AdminPage() {
       </div>
 
       {error && <p className="text-sm text-red-400">{error.message}</p>}
+
+      <ProjectionEnginePanel />
 
       <OwnerTools />
 
