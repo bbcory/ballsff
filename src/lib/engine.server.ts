@@ -663,7 +663,16 @@ export async function advanceDraft(leagueId: string) {
       const { generateSchedule } = await import("./lineup.server");
       await generateSchedule(leagueId).catch(() => null);
     }
+    // Seat every drafted player so teams open with a full lineup, not an empty one.
+    {
+      const { data: teams } = await db.from("teams_v2").select("id").eq("league_id", leagueId);
+      const { seatNewPlayers } = await import("./lineup.server");
+      const ids = (teams ?? []).map((t) => t.id as string);
+      await seatNewPlayers(leagueId, ids, undefined, { startersFirst: true }).catch(() => null);
+
+    }
     return null;
+
   }
 
 
