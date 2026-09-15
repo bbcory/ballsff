@@ -79,7 +79,9 @@ function LeaguesPage() {
 
   return (
     <div className="mx-auto max-w-lg space-y-4">
-      <PageHeader title="Your leagues" description="Create your own league, or join one with an invite code." />
+      <PageHeader title="Your leagues" description="Join the open league, start your own, or use an invite code." />
+
+      <FeaturedLeagueCard onJoined={finish} />
 
       {leagues.length > 0 && (
         <div className="panel divide-y divide-border">
