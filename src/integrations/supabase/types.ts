@@ -2618,6 +2618,7 @@ export type Database = {
           dues_status: string
           espn_team_id: number | null
           id: string
+          league_id: string | null
           name: string
           owner_name: string
           sort_order: number
@@ -2628,6 +2629,7 @@ export type Database = {
           dues_status?: string
           espn_team_id?: number | null
           id?: string
+          league_id?: string | null
           name: string
           owner_name?: string
           sort_order?: number
@@ -2638,11 +2640,20 @@ export type Database = {
           dues_status?: string
           espn_team_id?: number | null
           id?: string
+          league_id?: string | null
           name?: string
           owner_name?: string
           sort_order?: number
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "teams_league_id_fkey"
+            columns: ["league_id"]
+            isOneToOne: false
+            referencedRelation: "leagues"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       teams_v2: {
         Row: {
@@ -2764,6 +2775,7 @@ export type Database = {
         Row: {
           created_at: string
           id: string
+          league_id: string | null
           note: string
           proposed_by: string
           resolved_at: string | null
@@ -2774,6 +2786,7 @@ export type Database = {
         Insert: {
           created_at?: string
           id?: string
+          league_id?: string | null
           note?: string
           proposed_by?: string
           resolved_at?: string | null
@@ -2784,6 +2797,7 @@ export type Database = {
         Update: {
           created_at?: string
           id?: string
+          league_id?: string | null
           note?: string
           proposed_by?: string
           resolved_at?: string | null
@@ -2792,6 +2806,13 @@ export type Database = {
           team_b_id?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "trades_league_id_fkey"
+            columns: ["league_id"]
+            isOneToOne: false
+            referencedRelation: "leagues"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "trades_team_a_id_fkey"
             columns: ["team_a_id"]
