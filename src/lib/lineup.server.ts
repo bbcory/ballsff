@@ -427,44 +427,103 @@ export async function saveLineup(
   return { ok: true, moved };
 }
 
-/** Round-robin schedule for the whole regular season. Commissioner action. */
+/** Randomised, balanced round-robin schedule for the whole regular season. */
 export async function generateSchedule(leagueId: string) {
   const db = await admin();
   const weeks = await leagueWeeks(leagueId);
   const { data: teams } = await db.from("teams_v2").select("id, draft_slot").eq("league_id", leagueId).order("draft_slot");
   const list = (teams ?? []).map((t) => t.id);
   if (list.length < 2) throw new Error("Add teams before making a schedule.");
-  if (list.length % 2 === 1) list.push("BYE");
+
+  const rows = buildSchedule(list, weeks).map((g) => ({
+    league_id: leagueId,
+    week: g.week,
+    home_team_id: g.home,
+    away_team_id: g.away,
+  }));
 
   await db.from("schedule_matchups").delete().eq("league_id", leagueId);
+  for (let i = 0; i < rows.length; i += 400) await db.from("schedule_matchups").insert(rows.slice(i, i + 400));
+  return { weeks, games: rows.length };
+}
 
-  const n = list.length;
-  const rotation = [...list];
-  const rows: { league_id: string; week: number; home_team_id: string; away_team_id: string }[] = [];
+type Pairing = { a: string; b: string };
 
-  for (let week = 1; week <= weeks; week++) {
+function shuffle<T>(arr: T[]): T[] {
+  const out = [...arr];
+  for (let i = out.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [out[i], out[j]] = [out[j]!, out[i]!];
+  }
+  return out;
+}
+
+/**
+ * Build `weeks` weeks of matchups for the given teams.
+ * Teams are shuffled first, the circle-method rounds are shuffled each cycle,
+ * and back-to-back rematches are avoided, so no exact repeating order appears.
+ * Home/away is balanced per team.
+ */
+export function buildSchedule(teamIds: string[], weeks: number): { week: number; home: string; away: string }[] {
+  const teams = shuffle(teamIds);
+  if (teams.length % 2 === 1) teams.push("BYE");
+  const n = teams.length;
+
+  // Circle method: n - 1 distinct rounds covering every pairing once.
+  const rounds: Pairing[][] = [];
+  const rotation = [...teams];
+  for (let r = 0; r < n - 1; r++) {
+    const round: Pairing[] = [];
     for (let i = 0; i < n / 2; i++) {
       const a = rotation[i]!;
       const b = rotation[n - 1 - i]!;
-      if (a === "BYE" || b === "BYE") continue;
-      const homeFirst = (week + i) % 2 === 0;
-      rows.push({
-        league_id: leagueId,
-        week,
-        home_team_id: homeFirst ? a : b,
-        away_team_id: homeFirst ? b : a,
-      });
+      if (a !== "BYE" && b !== "BYE") round.push({ a, b });
     }
-    // rotate all but the first entry
+    rounds.push(round);
     const fixed = rotation[0]!;
     const rest = rotation.slice(1);
     rest.unshift(rest.pop()!);
     rotation.splice(0, rotation.length, fixed, ...rest);
   }
 
-  for (let i = 0; i < rows.length; i += 400) await db.from("schedule_matchups").insert(rows.slice(i, i + 400));
-  return { weeks, games: rows.length };
+  // Lay rounds out across the season: reshuffled every cycle, never repeating
+  // an opponent in consecutive weeks while an alternative exists.
+  const order: Pairing[][] = [];
+  let pool: Pairing[][] = [];
+  let lastKeys = new Set<string>();
+  const key = (p: Pairing) => [p.a, p.b].sort().join("|");
+
+  while (order.length < weeks) {
+    if (pool.length === 0) pool = shuffle(rounds);
+    let idx = pool.findIndex((round) => round.every((p) => !lastKeys.has(key(p))));
+    if (idx === -1) idx = 0;
+    const picked = pool.splice(idx, 1)[0]!;
+    order.push(picked);
+    lastKeys = new Set(picked.map(key));
+  }
+
+  // Assign home/away so every team sits close to an even split.
+  const homeCount = new Map<string, number>();
+  const bump = (id: string) => homeCount.set(id, (homeCount.get(id) ?? 0) + 1);
+  const games: { week: number; home: string; away: string }[] = [];
+
+  order.forEach((round, i) => {
+    for (const p of round) {
+      const ha = homeCount.get(p.a) ?? 0;
+      const hb = homeCount.get(p.b) ?? 0;
+      let aHome: boolean;
+      if (ha !== hb) aHome = ha < hb;
+      else aHome = Math.random() < 0.5;
+      const home = aHome ? p.a : p.b;
+      const away = aHome ? p.b : p.a;
+      bump(home);
+      games.push({ week: i + 1, home, away });
+    }
+  });
+
+  return games;
 }
+
 
 /** Every matchup for a week with live totals from starters only. */
 export async function getScoreboard(leagueId: string, week: number) {
