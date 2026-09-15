@@ -692,6 +692,43 @@ export const rosterAddDrop = createServerFn({ method: "POST" })
     return result;
   });
 
+/** Commissioner records a trade between two teams and applies it right away. */
+export const commishExecuteLeagueTrade = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator(
+    (d: {
+      leagueId: string;
+      fromTeamId: string;
+      toTeamId: string;
+      sendPlayerIds: string[];
+      receivePlayerIds: string[];
+      note?: string;
+    }) => d,
+  )
+  .handler(async ({ data, context }) => {
+    const role = await assertMember(data.leagueId, context.userId).catch(() => "");
+    const isCommish = role === "commissioner" || role === "co_commissioner";
+    if (!isCommish) await assertSiteAdmin(context.supabase, context.userId);
+    const result = await (await tx()).commishExecuteTrade({
+      leagueId: data.leagueId,
+      userId: context.userId,
+      from: { teamId: data.fromTeamId, playerIds: data.sendPlayerIds },
+      to: { teamId: data.toTeamId, playerIds: data.receivePlayerIds },
+      note: data.note ?? "Commissioner-processed trade",
+    });
+    const n = await import("./notify.server");
+    await n
+      .notifyTradeResolved({
+        leagueId: data.leagueId,
+        fromTeamId: data.fromTeamId,
+        toTeamId: data.toTeamId,
+        actorId: context.userId,
+        action: "approve",
+      })
+      .catch(() => null);
+    return result;
+  });
+
 /** Commissioner (or site admin) hands a player to any team in the league. */
 export const commishMovePlayer = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
