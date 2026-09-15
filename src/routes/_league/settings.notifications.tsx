@@ -1,0 +1,330 @@
+import { useEffect, useState } from "react";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { useServerFn } from "@tanstack/react-start";
+import { ChevronLeft, Moon, Send, Smartphone, Trash2 } from "lucide-react";
+import { toast } from "sonner";
+
+import { PageHeader } from "@/components/league/page-header";
+import { PushToggle } from "@/components/league/push-toggle";
+import { Button } from "@/components/ui/button";
+import { Switch } from "@/components/ui/switch";
+import {
+  getNotifyPrefs,
+  myPushDevices,
+  removePushDevice,
+  saveNotifyPrefs,
+  sendTestPush,
+  type NotifyKey,
+  type NotifyPrefs,
+} from "@/lib/notify.functions";
+
+export const Route = createFileRoute("/_league/settings/notifications")({
+  head: () => ({
+    meta: [
+      { title: "Notifications — BB Fantasy" },
+      {
+        name: "description",
+        content: "Choose which fantasy football alerts reach your phone and when.",
+      },
+      { property: "og:title", content: "Notification settings — BB Fantasy" },
+      {
+        property: "og:description",
+        content: "Trade, waiver, draft and chat alerts, on your terms.",
+      },
+    ],
+  }),
+  component: NotificationSettingsPage,
+});
+
+const GROUPS: { title: string; items: { key: NotifyKey; label: string; hint: string }[] }[] = [
+  {
+    title: "Chat",
+    items: [
+      { key: "chat_all", label: "Every league message", hint: "Can be noisy on busy days." },
+      { key: "chat_mentions", label: "When someone @s me", hint: "Only messages that tag you." },
+      { key: "direct_messages", label: "Direct messages", hint: "One-on-one conversations." },
+    ],
+  },
+  {
+    title: "Trades",
+    items: [
+      {
+        key: "trades",
+        label: "Trade offers and results",
+        hint: "Offers sent to you, plus accepted, rejected or vetoed trades.",
+      },
+    ],
+  },
+  {
+    title: "Waivers",
+    items: [
+      { key: "waivers", label: "Claim results", hint: "Whether you won or missed a player." },
+    ],
+  },
+  {
+    title: "Players",
+    items: [
+      { key: "player_news", label: "Injury and status news", hint: "For players on your roster." },
+      {
+        key: "roster_moves",
+        label: "Watched players added or dropped",
+        hint: "Anyone on your watchlist changing teams.",
+      },
+    ],
+  },
+  {
+    title: "Draft",
+    items: [
+      { key: "draft", label: "Draft clock", hint: "When you're on the clock and one pick away." },
+    ],
+  },
+  {
+    title: "Matchups",
+    items: [
+      {
+        key: "lineup_reminders",
+        label: "Lineup reminders",
+        hint: "Before kickoff if a starter is out, on bye or missing.",
+      },
+      { key: "matchup_results", label: "Final scores", hint: "When your matchup is finished." },
+    ],
+  },
+  {
+    title: "League",
+    items: [
+      {
+        key: "league_announcements",
+        label: "Commissioner announcements",
+        hint: "League-wide news and rule changes.",
+      },
+    ],
+  },
+];
+
+const HOURS = Array.from({ length: 24 }, (_, i) => i);
+
+function hourLabel(h: number) {
+  const suffix = h < 12 ? "AM" : "PM";
+  const hour = h % 12 === 0 ? 12 : h % 12;
+  return `${hour}:00 ${suffix}`;
+}
+
+function NotificationSettingsPage() {
+  const load = useServerFn(getNotifyPrefs);
+  const save = useServerFn(saveNotifyPrefs);
+  const loadDevices = useServerFn(myPushDevices);
+  const dropDevice = useServerFn(removePushDevice);
+  const test = useServerFn(sendTestPush);
+
+  const [prefs, setPrefs] = useState<NotifyPrefs | null>(null);
+  const [devices, setDevices] = useState<{ id: string; platform: string; updated_at: string }[]>([]);
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    let alive = true;
+    void load({})
+      .then((r) => {
+        if (alive) setPrefs(r.prefs);
+      })
+      .catch(() => {});
+    void loadDevices({})
+      .then((r) => {
+        if (alive) setDevices(r.devices);
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [load, loadDevices]);
+
+  async function persist(next: NotifyPrefs) {
+    setPrefs(next);
+    setSaving(true);
+    try {
+      await save({
+        data: { ...next, timezone_offset_minutes: -new Date().getTimezoneOffset() },
+      });
+    } catch {
+      toast.error("Couldn't save that setting.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  function set<K extends keyof NotifyPrefs>(key: K, value: NotifyPrefs[K]) {
+    if (!prefs) return;
+    void persist({ ...prefs, [key]: value });
+  }
+
+  async function removeDevice(id: string) {
+    try {
+      await dropDevice({ data: { id } });
+      setDevices((prev) => prev.filter((d) => d.id !== id));
+      toast.success("Device removed.");
+    } catch {
+      toast.error("Couldn't remove that device.");
+    }
+  }
+
+  async function runTest() {
+    try {
+      const res = await test({});
+      toast[res.sent > 0 ? "success" : "info"](
+        res.sent > 0
+          ? "Test alert sent to your devices."
+          : "No device is set up for alerts yet — turn them on above.",
+      );
+    } catch {
+      toast.error("Couldn't send a test alert.");
+    }
+  }
+
+  return (
+    <div className="pb-6">
+      <Link
+        to="/settings"
+        className="mb-2 inline-flex min-h-[44px] items-center gap-1 text-sm text-muted-foreground"
+      >
+        <ChevronLeft className="h-4 w-4" /> Settings
+      </Link>
+      <PageHeader
+        eyebrow="Settings"
+        title="Notifications"
+        description="Pick exactly what you want to hear about."
+      />
+
+      <section className="panel space-y-3 p-4">
+        <h2 className="text-sm font-bold uppercase tracking-widest text-muted-foreground">
+          This device
+        </h2>
+        <PushToggle />
+        <div className="flex items-center justify-between gap-3 rounded-lg border border-border bg-surface-2 p-3">
+          <div>
+            <p className="text-sm font-semibold">All notifications</p>
+            <p className="text-[11px] text-muted-foreground">
+              Master switch — turn this off and nothing gets sent.
+            </p>
+          </div>
+          <Switch
+            checked={prefs?.push_enabled ?? true}
+            disabled={!prefs}
+            onCheckedChange={(v) => set("push_enabled", v)}
+          />
+        </div>
+        <Button variant="outline" className="h-11 w-full" onClick={() => void runTest()}>
+          <Send className="mr-2 h-4 w-4" /> Send a test alert
+        </Button>
+      </section>
+
+      {GROUPS.map((group) => (
+        <section key={group.title} className="panel mt-4 space-y-1 p-4">
+          <h2 className="mb-2 text-sm font-bold uppercase tracking-widest text-muted-foreground">
+            {group.title}
+          </h2>
+          {group.items.map((item) => (
+            <div
+              key={item.key}
+              className="flex min-h-[52px] items-center justify-between gap-3 border-b border-border/60 py-2 last:border-0"
+            >
+              <div className="min-w-0">
+                <p className="text-sm font-semibold">{item.label}</p>
+                <p className="text-[11px] text-muted-foreground">{item.hint}</p>
+              </div>
+              <Switch
+                checked={prefs ? prefs[item.key] : false}
+                disabled={!prefs || !(prefs.push_enabled ?? true)}
+                onCheckedChange={(v) => set(item.key, v)}
+              />
+            </div>
+          ))}
+        </section>
+      ))}
+
+      <section className="panel mt-4 space-y-3 p-4">
+        <h2 className="flex items-center gap-1.5 text-sm font-bold uppercase tracking-widest text-muted-foreground">
+          <Moon className="h-4 w-4 text-primary" /> Quiet hours
+        </h2>
+        <div className="flex items-center justify-between gap-3">
+          <p className="text-[11px] text-muted-foreground">
+            Hold alerts overnight. They still show up in the app.
+          </p>
+          <Switch
+            checked={prefs?.quiet_hours_enabled ?? false}
+            disabled={!prefs}
+            onCheckedChange={(v) => set("quiet_hours_enabled", v)}
+          />
+        </div>
+        {prefs?.quiet_hours_enabled && (
+          <div className="flex items-center gap-2">
+            <label className="flex-1 space-y-1">
+              <span className="text-[11px] uppercase text-muted-foreground">From</span>
+              <select
+                className="h-11 w-full rounded-lg border border-border bg-surface-2 px-2 text-sm"
+                value={prefs.quiet_start}
+                onChange={(e) => set("quiet_start", Number(e.target.value))}
+              >
+                {HOURS.map((h) => (
+                  <option key={h} value={h}>
+                    {hourLabel(h)}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="flex-1 space-y-1">
+              <span className="text-[11px] uppercase text-muted-foreground">Until</span>
+              <select
+                className="h-11 w-full rounded-lg border border-border bg-surface-2 px-2 text-sm"
+                value={prefs.quiet_end}
+                onChange={(e) => set("quiet_end", Number(e.target.value))}
+              >
+                {HOURS.map((h) => (
+                  <option key={h} value={h}>
+                    {hourLabel(h)}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+        )}
+      </section>
+
+      <section className="panel mt-4 space-y-2 p-4">
+        <h2 className="flex items-center gap-1.5 text-sm font-bold uppercase tracking-widest text-muted-foreground">
+          <Smartphone className="h-4 w-4 text-primary" /> Your devices
+        </h2>
+        {devices.length === 0 ? (
+          <p className="text-[11px] text-muted-foreground">
+            No devices set up for alerts yet.
+          </p>
+        ) : (
+          devices.map((d) => (
+            <div
+              key={d.id}
+              className="flex min-h-[48px] items-center justify-between gap-3 rounded-lg border border-border bg-surface-2 px-3"
+            >
+              <div>
+                <p className="text-sm font-semibold capitalize">{d.platform}</p>
+                <p className="text-[11px] text-muted-foreground">
+                  Added {new Date(d.updated_at).toLocaleDateString()}
+                </p>
+              </div>
+              <Button
+                variant="ghost"
+                size="icon"
+                className="h-11 w-11 text-destructive"
+                aria-label="Remove device"
+                onClick={() => void removeDevice(d.id)}
+              >
+                <Trash2 className="h-4 w-4" />
+              </Button>
+            </div>
+          ))
+        )}
+      </section>
+
+      <p className="mt-4 text-center text-[11px] text-muted-foreground">
+        {saving ? "Saving…" : "Changes save automatically."}
+      </p>
+    </div>
+  );
+}
