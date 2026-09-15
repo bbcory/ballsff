@@ -61,10 +61,19 @@ export function RedZoneTag({ player }: { player: PlayerRow }) {
 }
 
 /** Game context + stat line, stacked, truncating before it can push the row. */
-export function LivePlayerMeta({ player, align = "left" }: { player: PlayerRow; align?: "left" | "right" }) {
+export function LivePlayerMeta({
+  player,
+  align = "left",
+  interactive = true,
+}: {
+  player: PlayerRow;
+  align?: "left" | "right";
+  /** Off inside the lineup editor, where the whole row is a move target. */
+  interactive?: boolean;
+}) {
   const justify = align === "right" ? "justify-end" : "";
   const [open, setOpen] = useState(false);
-  const tappable = player.gameStatus === "in" || player.gameStatus === "post";
+  const tappable = interactive && (player.gameStatus === "in" || player.gameStatus === "post");
 
   const openSheet = (e: React.MouseEvent | React.KeyboardEvent) => {
     e.stopPropagation();
