@@ -734,3 +734,70 @@ export const setPlayerTradeBlock = createServerFn({ method: "POST" })
       onBlock: data.onBlock,
     });
   });
+
+/** The one league new sign-ups may join without an invite code (early-access only). */
+const FEATURED_FALLBACK_LEAGUE_ID = "f1d20746-4f04-4f58-b75b-8d45d309b832";
+
+async function featuredLeagueId() {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { data } = await supabaseAdmin
+    .from("site_settings")
+    .select("value")
+    .eq("key", "featured_league_id")
+    .maybeSingle();
+  const value = (data?.value ?? {}) as { leagueId?: string | null; enabled?: boolean };
+  if (value.enabled === false) return null;
+  return value.leagueId ?? FEATURED_FALLBACK_LEAGUE_ID;
+}
+
+/** Details for the open league offered to brand-new users. */
+export const featuredLeague = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const leagueId = await featuredLeagueId();
+    if (!leagueId) return { league: null };
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: league } = await supabaseAdmin
+      .from("leagues")
+      .select("id, name, season_year, status")
+      .eq("id", leagueId)
+      .maybeSingle();
+    if (!league) return { league: null };
+    const [{ data: membership }, { data: teams }] = await Promise.all([
+      supabaseAdmin
+        .from("league_members")
+        .select("id")
+        .eq("league_id", leagueId)
+        .eq("user_id", context.userId)
+        .eq("status", "active")
+        .maybeSingle(),
+      supabaseAdmin.from("teams_v2").select("owner_user_id").eq("league_id", leagueId),
+    ]);
+    return {
+      league: {
+        id: league.id,
+        name: league.name,
+        season: league.season_year,
+        status: league.status,
+        isMember: Boolean(membership),
+        openTeams: (teams ?? []).filter((t) => !t.owner_user_id).length,
+      },
+    };
+  });
+
+/** Join the featured league without needing its invite code. */
+export const joinFeaturedLeague = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const leagueId = await featuredLeagueId();
+    if (!leagueId) throw new Error("That league isn't open to join right now.");
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: league } = await supabaseAdmin
+      .from("leagues")
+      .select("invite_code")
+      .eq("id", leagueId)
+      .maybeSingle();
+    if (!league?.invite_code) throw new Error("That league isn't open to join right now.");
+    const e = await engine();
+    return e.joinLeagueByCode(context.userId, league.invite_code);
+  });

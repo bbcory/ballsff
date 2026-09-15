@@ -4,9 +4,9 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Plus, LogIn, Users, Shield, Settings2, Copy } from "lucide-react";
 
-import { myLeaguesQuery, teamOwnersQuery } from "@/lib/engine-queries";
+import { featuredLeagueQuery, myLeaguesQuery, teamOwnersQuery } from "@/lib/engine-queries";
 import { useActiveLeague } from "@/lib/active-league";
-import { assignTeamOwner, claimTeam, createLeague, joinLeague } from "@/lib/engine.functions";
+import { assignTeamOwner, claimTeam, createLeague, joinFeaturedLeague, joinLeague } from "@/lib/engine.functions";
 import { DEFAULT_SETTINGS, scoringLabel, starterCount, type LeagueSettings } from "@/lib/league-settings";
 import { LeagueSettingsForm } from "@/components/league/settings-form";
 import { PageHeader } from "@/components/league/page-header";
@@ -79,7 +79,9 @@ function LeaguesPage() {
 
   return (
     <div className="mx-auto max-w-lg space-y-4">
-      <PageHeader title="Your leagues" description="Create your own league, or join one with an invite code." />
+      <PageHeader title="Your leagues" description="Join the open league, start your own, or use an invite code." />
+
+      <FeaturedLeagueCard onJoined={finish} />
 
       {leagues.length > 0 && (
         <div className="panel divide-y divide-border">
@@ -183,6 +185,48 @@ function LeaguesPage() {
     </div>
   );
 }
+
+/** Early-access invite: join the house league in one tap, no code needed. */
+function FeaturedLeagueCard({ onJoined }: { onJoined: (leagueId: string) => Promise<void> }) {
+  const { data } = useQuery(featuredLeagueQuery);
+  const join = useServerFn(joinFeaturedLeague);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+
+  const league = data?.league;
+  if (!league || league.isMember) return null;
+
+  async function go() {
+    setBusy(true);
+    setErr("");
+    try {
+      const res = await join({});
+      await onJoined(res.leagueId);
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : "Could not join that league.");
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="panel space-y-3 border-primary/40 p-4">
+      <div className="flex items-center gap-2">
+        <Users className="h-4 w-4 text-primary" />
+        <h2 className="text-sm font-bold uppercase tracking-wide">Join {league.name}</h2>
+      </div>
+      <p className="text-[11px] text-muted-foreground">
+        The house league is open while we get started — no invite code needed.{" "}
+        {league.openTeams > 0 ? `${league.openTeams} open team${league.openTeams === 1 ? "" : "s"} left.` : "Teams are full, but you can still follow along."}
+      </p>
+      {err && <p className="text-sm text-red-400">{err}</p>}
+      <Button className="h-11 w-full" disabled={busy} onClick={() => void go()}>
+        {busy ? "Joining…" : `Join ${league.name}`}
+      </Button>
+    </div>
+  );
+}
+
+
 
 /** Claim an open team, or (as commissioner) hand teams out to members. */
 function TeamsPanel() {
