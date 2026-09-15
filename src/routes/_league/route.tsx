@@ -19,6 +19,8 @@ import {
   Wallet,
   Shield,
   Medal,
+  Trophy,
+
   Star,
   Swords,
   Radio,
