@@ -667,7 +667,9 @@ export async function advanceDraft(leagueId: string) {
     {
       const { data: teams } = await db.from("teams_v2").select("id").eq("league_id", leagueId);
       const { seatNewPlayers } = await import("./lineup.server");
-      await seatNewPlayers(leagueId, (teams ?? []).map((t) => t.id as string)).catch(() => null);
+      const ids = (teams ?? []).map((t) => t.id as string);
+      await seatNewPlayers(leagueId, ids, undefined, { startersFirst: true }).catch(() => null);
+
     }
     return null;
 
