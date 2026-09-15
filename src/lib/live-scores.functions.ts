@@ -112,7 +112,7 @@ export const toggleGameFollow = createServerFn({ method: "POST" })
       await supabase
         .from("game_follows")
         .upsert(
-          { user_id: userId, sport: "nfl", external_game_id: data.gameId, team_code: null },
+          { user_id: userId, sport: "nfl", external_game_id: data.gameId, team_code: "" },
           { onConflict: "user_id,sport,external_game_id,team_code" },
         );
     } else {
