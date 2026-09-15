@@ -654,8 +654,18 @@ export async function advanceDraft(leagueId: string) {
       .update({ status: "complete", completed_at: new Date().toISOString(), pick_expires_at: null })
       .eq("id", draft.id);
     await db.from("leagues").update({ status: "in_season" }).eq("id", leagueId);
+    // Draft is done — lay out the regular-season schedule if there isn't one yet.
+    const { count: existing } = await db
+      .from("schedule_matchups")
+      .select("id", { count: "exact", head: true })
+      .eq("league_id", leagueId);
+    if (!existing) {
+      const { generateSchedule } = await import("./lineup.server");
+      await generateSchedule(leagueId).catch(() => null);
+    }
     return null;
   }
+
 
   await db
     .from("drafts")
