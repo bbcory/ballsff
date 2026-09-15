@@ -276,9 +276,6 @@ async function assertTradesOpen(leagueId: string) {
   if (!w.open) throw new Error(`The trade deadline passed in Week ${w.deadlineWeek}.`);
 }
 
-  teamId: string;
-  playerIds: string[];
-}
 
 async function assertOwnsAll(leagueId: string, teamId: string, playerIds: string[]) {
   if (playerIds.length === 0) return;
