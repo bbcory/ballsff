@@ -290,18 +290,19 @@ async function writeGrain(
 
   const isProj = table === "player_projections";
 
-  // What we already have for this week, so we only write rows that changed.
-  // Re-writing thousands of identical rows every refresh was the single
-  // heaviest thing hitting the database.
+  // Fingerprint of what we already have for this week, so we only write rows
+  // that actually changed. Re-writing thousands of identical rows on every
+  // refresh was the single heaviest thing hitting the database.
+  const pointsColumn = isProj ? "proj_ppr" : "pts_ppr";
   const existing = new Map<string, string>();
   const { data: current } = await db
     .from(table)
-    .select("player_id, stats_json")
+    .select(`player_id, ${pointsColumn}`)
     .eq("season", season)
     .eq("week", week)
     .eq("season_type", "regular");
-  for (const r of current ?? []) {
-    existing.set(r.player_id, JSON.stringify(r.stats_json ?? {}));
+  for (const r of (current ?? []) as Array<Record<string, unknown>>) {
+    existing.set(String(r["player_id"]), fingerprint(Number(r[pointsColumn] ?? 0)));
   }
 
   const now = new Date().toISOString();
@@ -309,7 +310,7 @@ async function writeGrain(
     const ourId = idMap.get(extId);
     if (!ourId) return [];
     const s = raw[extId] ?? {};
-    if (existing.get(ourId) === JSON.stringify(s)) return [];
+    if (existing.has(ourId) && existing.get(ourId) === fingerprint(s["pts_ppr"] ?? 0)) return [];
     const base = {
       player_id: ourId,
       season,
