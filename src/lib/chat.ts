@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { supabase } from "@/integrations/supabase/client";
+import { notifyChatSent } from "@/lib/notify.functions";
 
 export const CHAT_PAGE_SIZE = 30;
 export const QUICK_REACTIONS = ["🔥", "😂", "💀", "👍", "😭", "🏈"];
