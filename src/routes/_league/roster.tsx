@@ -60,7 +60,14 @@ function RosterPage() {
   const qc = useQueryClient();
   const bundle = useQuery(leagueBundleQuery(activeLeagueId));
   const info = useQuery(weekInfoQuery(activeLeagueId));
-  const teamId = bundle.data?.myTeamId ?? null;
+  const role = bundle.data?.role ?? null;
+  const isCommish = role === "commissioner" || role === "co_commissioner";
+  const leagueTeams = bundle.data?.teams ?? [];
+  const myTeamId = bundle.data?.myTeamId ?? null;
+  const [pickedTeamId, setPickedTeamId] = useState<string | null>(null);
+  const [override, setOverride] = useState(false);
+  const teamId = pickedTeamId ?? myTeamId ?? (isCommish ? leagueTeams[0]?.id ?? null : null);
+  const editingOther = Boolean(teamId && teamId !== myTeamId);
   const [week, setWeek] = useState<number | null>(null);
 
   useEffect(() => {
@@ -91,6 +98,7 @@ function RosterPage() {
           leagueId: activeLeagueId!,
           teamId: teamId!,
           week: week!,
+          override: isCommish && override,
           assignments: Object.entries(draft).map(([slotId, playerId]) => ({ slotId, playerId })),
         },
       }),
@@ -123,6 +131,7 @@ function RosterPage() {
   const selectedPlayer = selectedPlayerId ? playerById.get(selectedPlayerId) : null;
 
   function playerLocked(player: PlayerRow | null | undefined) {
+    if (isCommish && override) return false;
     return Boolean(player && (player.gameStatus === "in" || player.gameStatus === "post"));
   }
 
@@ -174,6 +183,33 @@ function RosterPage() {
           </label>
         }
       >
+        {isCommish && leagueTeams.length > 0 ? (
+          <div className="mb-3 space-y-2 rounded-lg border border-border bg-surface-2/60 p-2">
+            <label className="block text-[10px] font-bold uppercase text-muted-foreground" htmlFor="commish-team">
+              Commissioner tools
+            </label>
+            <select
+              id="commish-team"
+              value={teamId ?? ""}
+              onChange={(e) => setPickedTeamId(e.target.value)}
+              className="min-h-10 w-full rounded-lg border border-border bg-surface-1 px-3 text-sm"
+            >
+              {leagueTeams.map((t) => (
+                <option key={t.id} value={t.id}>
+                  {t.name}
+                  {t.id === myTeamId ? " (you)" : ""}
+                </option>
+              ))}
+            </select>
+            <label className="flex items-center gap-2 text-xs">
+              <input type="checkbox" checked={override} onChange={(e) => setOverride(e.target.checked)} className="h-4 w-4" />
+              <span>Override locks (edits after kickoff are recorded in league activity)</span>
+            </label>
+          </div>
+        ) : null}
+        {editingOther ? (
+          <p className="mb-2 text-[11px] font-semibold text-primary">You are editing another team as commissioner.</p>
+        ) : null}
         <LiveStatusBar
           live={data?.live}
           stale={data?.liveStale}

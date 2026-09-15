@@ -7,8 +7,8 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
-import { playerDetailQuery } from "@/lib/engine-queries";
-import { placeWaiverClaim, rosterAddDrop } from "@/lib/engine.functions";
+import { leagueBundleQuery, playerDetailQuery } from "@/lib/engine-queries";
+import { commishMovePlayer, placeWaiverClaim, rosterAddDrop } from "@/lib/engine.functions";
 import { gradeLabel, gradeTone } from "@/lib/grade-tone";
 import { MatchupGradeChip } from "./matchup-grade-chip";
 
@@ -38,7 +38,12 @@ export function PlayerCardSheet({
   const qc = useQueryClient();
   const [bid, setBid] = useState("0");
   const detail = useQuery(playerDetailQuery(open ? leagueId : null, open ? playerId : null));
+  const bundle = useQuery(leagueBundleQuery(open ? leagueId : null));
   const d = detail.data;
+  const role = bundle.data?.role ?? null;
+  const isCommish = role === "commissioner" || role === "co_commissioner";
+  const leagueTeams = bundle.data?.teams ?? [];
+  const [moveTeamId, setMoveTeamId] = useState("");
 
   const refresh = () => {
     qc.invalidateQueries({ queryKey: ["engine"] });
@@ -71,6 +76,17 @@ export function PlayerCardSheet({
       rosterAddDrop({ data: { leagueId: leagueId!, teamId: d!.owner!.id, dropPlayerId: playerId! } }),
     onSuccess: () => {
       toast.success(`${d?.player.name} dropped.`);
+      refresh();
+      onOpenChange(false);
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+
+  const forceMove = useMutation({
+    mutationFn: () =>
+      commishMovePlayer({ data: { leagueId: leagueId!, playerId: playerId!, toTeamId: moveTeamId } }),
+    onSuccess: () => {
+      toast.success("Player moved.");
       refresh();
       onOpenChange(false);
     },
@@ -232,6 +248,32 @@ export function PlayerCardSheet({
                   {d.rosterFull ? "Roster full — drop someone" : "Add player"}
                 </Button>
               )}
+              {isCommish && leagueTeams.length > 0 ? (
+                <div className="rounded-lg border border-border bg-surface-2/60 p-2">
+                  <p className="mb-1 text-[10px] font-bold uppercase text-muted-foreground">Commissioner move</p>
+                  <div className="flex gap-2">
+                    <select
+                      value={moveTeamId}
+                      onChange={(e) => setMoveTeamId(e.target.value)}
+                      aria-label="Move player to team"
+                      className="min-h-10 flex-1 rounded-lg border border-border bg-surface-1 px-2 text-sm"
+                    >
+                      <option value="">Choose team…</option>
+                      {leagueTeams.map((t) => (
+                        <option key={t.id} value={t.id}>{t.name}</option>
+                      ))}
+                    </select>
+                    <Button
+                      variant="secondary"
+                      disabled={!moveTeamId || forceMove.isPending}
+                      onClick={() => forceMove.mutate()}
+                    >
+                      Move
+                    </Button>
+                  </div>
+                  <p className="mt-1 text-[10px] text-muted-foreground">Recorded in league activity.</p>
+                </div>
+              ) : null}
               {d.waiverUntil && d.availability === "waivers" ? (
                 <p className="text-center text-[11px] text-muted-foreground">
                   Clears {new Date(d.waiverUntil).toLocaleString()}
