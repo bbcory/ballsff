@@ -448,14 +448,117 @@ export async function respondToTrade(opts: {
 
   // accept
   if (!mine(trade.to_team_id) && !opts.isCommish) throw new Error("Only the receiving team can accept.");
+  await assertTradesOpen(opts.leagueId);
   const settings = await getLeagueSettings(opts.leagueId);
   if (settings.trades.review === "none") {
     await executeTrade(opts.leagueId, trade.id, opts.userId);
     return { status: "executed" as const };
   }
-  await db.from("league_trades").update({ status: "in_review" }).eq("id", trade.id);
-  return { status: "in_review" as const };
+  const hours = Math.max(1, Math.floor(settings.trades.review_hours ?? 24));
+  const reviewUntil = new Date(Date.now() + hours * 3_600_000).toISOString();
+  await db.from("league_trades").update({ status: "in_review", review_until: reviewUntil }).eq("id", trade.id);
+  await log({
+    leagueId: opts.leagueId,
+    kind: "trade_review",
+    teamId: trade.from_team_id,
+    otherTeamId: trade.to_team_id,
+    summary: `Trade accepted and under review until ${new Date(reviewUntil).toLocaleString()}`,
+    detail: { tradeId: trade.id, reviewUntil, review: settings.trades.review },
+    userId: opts.userId,
+  });
+  return { status: "in_review" as const, reviewUntil };
 }
+
+/** A league member votes to veto a trade that is in review. */
+export async function voteOnTrade(opts: {
+  leagueId: string;
+  tradeId: string;
+  userId: string;
+  vote: "veto" | "allow";
+}) {
+  const db = await admin();
+  const settings = await getLeagueSettings(opts.leagueId);
+  if (settings.trades.review !== "league_vote") throw new Error("This league does not vote on trades.");
+
+  const { data: trade } = await db
+    .from("league_trades")
+    .select("id, league_id, status, from_team_id, to_team_id")
+    .eq("id", opts.tradeId)
+    .maybeSingle();
+  if (!trade || trade.league_id !== opts.leagueId) throw new Error("That trade does not exist.");
+  if (trade.status !== "in_review") throw new Error("That trade is not open for voting.");
+
+  await db.from("league_trade_votes").upsert(
+    { league_id: opts.leagueId, trade_id: opts.tradeId, user_id: opts.userId, vote: opts.vote },
+    { onConflict: "trade_id,user_id" },
+  );
+
+  const { count } = await db
+    .from("league_trade_votes")
+    .select("id", { count: "exact", head: true })
+    .eq("trade_id", opts.tradeId)
+    .eq("vote", "veto");
+  const vetoes = count ?? 0;
+  const needed = Math.max(1, Math.floor(settings.trades.votes_to_veto ?? 4));
+
+  if (vetoes >= needed) {
+    await db
+      .from("league_trades")
+      .update({ status: "vetoed", resolved_at: new Date().toISOString() })
+      .eq("id", opts.tradeId);
+    await log({
+      leagueId: opts.leagueId,
+      kind: "trade_veto",
+      teamId: trade.from_team_id,
+      otherTeamId: trade.to_team_id,
+      summary: `League vote overturned a trade (${vetoes} of ${needed} vetoes)`,
+      detail: { tradeId: opts.tradeId, vetoes, needed },
+      userId: opts.userId,
+    });
+    return { status: "vetoed" as const, vetoes, needed };
+  }
+  return { status: "in_review" as const, vetoes, needed };
+}
+
+/**
+ * Executes any trade whose review window has run out without enough vetoes.
+ * Run from the scheduled job and whenever the trades screen loads.
+ */
+export async function settleDueTrades(leagueId: string) {
+  const db = await admin();
+  const settings = await getLeagueSettings(leagueId);
+  if (settings.trades.review === "none") return { settled: 0 };
+  const { data: due } = await db
+    .from("league_trades")
+    .select("id")
+    .eq("league_id", leagueId)
+    .eq("status", "in_review")
+    .not("review_until", "is", null)
+    .lte("review_until", new Date().toISOString());
+
+  let settled = 0;
+  for (const t of due ?? []) {
+    if (settings.trades.review === "league_vote") {
+      const { count } = await db
+        .from("league_trade_votes")
+        .select("id", { count: "exact", head: true })
+        .eq("trade_id", t.id)
+        .eq("vote", "veto");
+      if ((count ?? 0) >= Math.max(1, Math.floor(settings.trades.votes_to_veto ?? 4))) {
+        await db.from("league_trades").update({ status: "vetoed", resolved_at: new Date().toISOString() }).eq("id", t.id);
+        continue;
+      }
+      await executeTrade(leagueId, t.id, "system");
+      settled++;
+      continue;
+    }
+    if (settings.trades.review === "commissioner") continue; // waits on a person
+    await executeTrade(leagueId, t.id, "system");
+    settled++;
+  }
+  return { settled };
+}
+
 
 /** Trades plus their items for one league, newest first. */
 export async function listTrades(leagueId: string) {
