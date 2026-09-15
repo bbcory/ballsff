@@ -184,15 +184,15 @@
 
 /* --- Native WebView shell (Median) --- */
 :root {
-  --safe-top: var(--safe-top);
-  --safe-bottom: var(--safe-bottom);
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
 }
 
 /* Android immersive/overlay mode often reports no insets, so keep a floor
    under the status bar and the gesture pill. */
 html.median-android {
-  --safe-top: max(var(--safe-top), 24px);
-  --safe-bottom: max(var(--safe-bottom), 12px);
+  --safe-top: max(env(safe-area-inset-top, 0px), 24px);
+  --safe-bottom: max(env(safe-area-inset-bottom, 0px), 12px);
 }
 
 html {
