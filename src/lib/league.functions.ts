@@ -282,7 +282,7 @@ export const saveRankingWeek = createServerFn({ method: "POST" })
     }) => data,
   )
   .handler(async ({ data }) => {
-    await requireCommissioner();
+    const { leagueId } = await requireLeagueCommish();
     const supabase = await db();
     let weekId = data.id;
     if (weekId) {
@@ -696,7 +696,7 @@ export const savePositionalEdition = createServerFn({ method: "POST" })
     }) => data,
   )
   .handler(async ({ data }) => {
-    await requireCommissioner();
+    const { leagueId } = await requireLeagueCommish();
     const supabase = await db();
     const label = data.label.trim().slice(0, 80) || "Position rankings";
     let editionId = data.id;
@@ -745,6 +745,7 @@ export const setPositionalPublished = createServerFn({ method: "POST" })
     await supabase
       .from("positional_ranking_editions")
       .update({ is_published: false })
+      .eq("league_id", leagueId)
       .neq("id", data.id);
     if (data.published) {
       const { error } = await supabase
