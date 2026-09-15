@@ -207,6 +207,7 @@ export async function processWaivers(leagueId: string) {
             .from("waiver_claims")
             .update({ status: "lost", result_note: "Another team had the better claim.", processed_at: nowIso })
             .eq("id", claim.id);
+          outcomes.push({ teamId: claim.team_id, playerId: claim.player_id, won: false });
           continue;
         }
         try {
