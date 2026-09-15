@@ -239,7 +239,7 @@ async function rosterWithPoints(leagueId: string, teamIds: string[], season: num
       opponent: game ? `${game.isHome ? "vs" : "@"} ${game.opponent}` : "BYE",
       matchupGrade: game ? grades.grade(game.opponent, p.position, game.isHome) : null,
       matchupDetail: game ? grades.detail(game.opponent, p.position, game.isHome) : null,
-      projectionSource: feedPoints > 0 ? "feed" : fallback.source,
+      projectionSource: appPoints > 0 ? "app" : feedPoints > 0 ? "feed" : fallback.source,
       projectionUpdatedAt: feedProjection?.updatedAt ?? null,
       statLine: formatStatLine(statLine.get(p.id), p.position),
       stats: (statLine.get(p.id) ?? {}) as Record<string, number>,
