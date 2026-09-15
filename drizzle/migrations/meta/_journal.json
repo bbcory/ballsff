@@ -211,6 +211,13 @@
       "when": 1789490868996,
       "tag": "0029_trade_news_alerts",
       "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "7",
+      "when": 1789495644356,
+      "tag": "0030_live_scores_hub",
+      "breakpoints": true
     }
   ]
 }

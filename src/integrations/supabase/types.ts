@@ -603,6 +603,57 @@ export type Database = {
         }
         Relationships: []
       }
+      game_alert_log: {
+        Row: {
+          created_at: string
+          external_game_id: string
+          id: string
+          kind: string
+          ref: string
+        }
+        Insert: {
+          created_at?: string
+          external_game_id: string
+          id?: string
+          kind: string
+          ref?: string
+        }
+        Update: {
+          created_at?: string
+          external_game_id?: string
+          id?: string
+          kind?: string
+          ref?: string
+        }
+        Relationships: []
+      }
+      game_follows: {
+        Row: {
+          created_at: string
+          external_game_id: string | null
+          id: string
+          sport: string
+          team_code: string | null
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          external_game_id?: string | null
+          id?: string
+          sport?: string
+          team_code?: string | null
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          external_game_id?: string | null
+          id?: string
+          sport?: string
+          team_code?: string | null
+          user_id?: string
+        }
+        Relationships: []
+      }
       game_odds: {
         Row: {
           away_team: string
@@ -642,6 +693,69 @@ export type Database = {
           spread_home?: number | null
           total?: number | null
           week?: number
+        }
+        Relationships: []
+      }
+      game_plays: {
+        Row: {
+          away_score: number
+          clock: string
+          created_at: string
+          drive_id: string | null
+          external_game_id: string
+          home_score: number
+          id: string
+          is_scoring: boolean
+          is_turnover: boolean
+          period: number
+          play_type: string
+          season: number
+          sequence: number
+          sport: string
+          team: string
+          text: string
+          wallclock: string | null
+          week: number | null
+        }
+        Insert: {
+          away_score?: number
+          clock?: string
+          created_at?: string
+          drive_id?: string | null
+          external_game_id: string
+          home_score?: number
+          id?: string
+          is_scoring?: boolean
+          is_turnover?: boolean
+          period?: number
+          play_type?: string
+          season: number
+          sequence: number
+          sport?: string
+          team?: string
+          text?: string
+          wallclock?: string | null
+          week?: number | null
+        }
+        Update: {
+          away_score?: number
+          clock?: string
+          created_at?: string
+          drive_id?: string | null
+          external_game_id?: string
+          home_score?: number
+          id?: string
+          is_scoring?: boolean
+          is_turnover?: boolean
+          period?: number
+          play_type?: string
+          season?: number
+          sequence?: number
+          sport?: string
+          team?: string
+          text?: string
+          wallclock?: string | null
+          week?: number | null
         }
         Relationships: []
       }
