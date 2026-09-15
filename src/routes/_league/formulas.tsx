@@ -84,16 +84,25 @@ function FormulasPage() {
 
       <SectionCard title="Projections" icon={LineChart}>
         <p className="text-sm text-muted-foreground">
-          Projected stat lines come from a cached public NFL data feed. Those raw stats are then run
-          through <strong>your league's scoring</strong> — the same function that scores real games —
-          so a projection in a 1.5-point-per-catch league is not the same number as in a half-point
-          league.
+          We build our own projected stat line for every player each week, then run it through{" "}
+          <strong>your league's scoring</strong> — the same math that scores real games — so a
+          projection in a 1.5-point-per-catch league is not the same number as in a half-point league.
         </p>
+        <div className="mt-3 rounded-lg border border-border bg-surface-2 p-3">
+          <Row label="Starting point" value="typical production for the player's role" />
+          <Row label="Recent usage" value="snaps, targets, carries, red-zone work, air yards" />
+          <Row label="Blend" value="small sample leans on the baseline, big sample on the player" />
+          <Row label="Opponent" value="what that defense gives up to the position" />
+          <Row label="Game script" value="betting total and spread for the game" />
+          <Row label="Conditions" value="wind, rain, cold; domes are neutral" />
+          <Row label="Availability" value="injury tag, bye week, inactive" />
+        </div>
         <ul className="mt-3 space-y-2 text-sm text-muted-foreground">
-          <li>• Weekly projections drive live matchup projections and lineup decisions.</li>
-          <li>• Rest-of-season projections are the sum of remaining weeks and drive value.</li>
-          <li>• Rows with no real projected stats are ignored instead of counted as a zero week.</li>
-          <li>• Live in-game projections blend points already scored with the remaining share of the game.</li>
+          <li>• Every projection carries a confidence level based on how much real usage we have.</li>
+          <li>• If an input is missing, that step is skipped rather than guessed.</li>
+          <li>• Rest-of-season value is the weekly projection carried across the weeks that remain.</li>
+          <li>• Live projections blend points already scored with the share of game clock left.</li>
+          <li>• A league can opt back to the cached public feed instead; ours is the default.</li>
         </ul>
       </SectionCard>
 
