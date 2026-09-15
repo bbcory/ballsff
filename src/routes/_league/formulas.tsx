@@ -62,10 +62,6 @@ function FormulasPage() {
         description="Every score, projection, grade and value on this site comes from the math below. Nothing is hidden."
       />
 
-      <div className="panel border-amber-500/40 bg-amber-500/5 p-4 text-sm text-muted-foreground">
-        Draft — the projection engine is being rebuilt in the next pass, and this page will be
-        rewritten to match the new math when it lands.
-      </div>
 
       <SectionCard title="Weekly scoring" icon={Sigma}>
         <p className="text-sm text-muted-foreground">
