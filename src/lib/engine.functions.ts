@@ -333,6 +333,32 @@ export const transferCommissioner = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
+/** Permanently delete a league and everything in it. Commissioner only. */
+export const deleteLeague = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { leagueId: string; confirmName: string }) => d)
+  .handler(async ({ data, context }) => {
+    const role = await assertMember(data.leagueId, context.userId);
+    if (role !== "commissioner") throw new Error("Only the commissioner can delete the league.");
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: league } = await supabaseAdmin
+      .from("leagues")
+      .select("id, name")
+      .eq("id", data.leagueId)
+      .maybeSingle();
+    if (!league) throw new Error("That league no longer exists.");
+    if ((data.confirmName ?? "").trim().toLowerCase() !== league.name.trim().toLowerCase()) {
+      throw new Error("Type the league name exactly to delete it.");
+    }
+    await supabaseAdmin
+      .from("user_preferences")
+      .update({ last_active_league_id: null })
+      .eq("last_active_league_id", data.leagueId);
+    const { error } = await supabaseAdmin.from("leagues").delete().eq("id", data.leagueId);
+    if (error) throw new Error("Couldn't delete the league. Try again.");
+    return { ok: true };
+  });
+
 export const setActiveLeague = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: { leagueId: string }) => d)
