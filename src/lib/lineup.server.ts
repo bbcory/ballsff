@@ -675,8 +675,14 @@ export async function getStandings(leagueId: string) {
     }
   }
 
-  const settings = await getLeagueSettings(leagueId);
-  const tiebreaker = settings.schedule.tiebreaker ?? "points_for";
+  const { data: settingsRow } = await db
+    .from("league_settings")
+    .select("schedule_json")
+    .eq("league_id", leagueId)
+    .maybeSingle();
+  const sched = (settingsRow?.schedule_json ?? {}) as { tiebreaker?: "points_for" | "head_to_head" | "points_against" };
+  const tiebreaker = sched.tiebreaker ?? "points_for";
+
   const winPct = (r: { wins: number; losses: number; ties: number }) => {
     const played = r.wins + r.losses + r.ties;
     return played === 0 ? 0 : (r.wins + r.ties * 0.5) / played;
