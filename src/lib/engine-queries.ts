@@ -1,5 +1,6 @@
 import { queryOptions } from "@tanstack/react-query";
 import { featuredLeague, leagueWatchlist, leaguePlayoffs, leagueProjectedBracket, draftState, myDraftQueue, leagueBundle, leagueTrades, leagueTransactions, leagueSchedule, leagueSettings, leagueStandings, leagueWeekInfo, listMyLeagues, leagueWaivers, playerDetail, playerPool, teamOwners, teamRoster, teamWeek, weekScoreboard } from "./engine.functions";
+import { getTradeNews } from "./trade.functions";
 import { leagueRecap, leagueRecapList } from "./recap.functions";
 
 export const featuredLeagueQuery = queryOptions({
@@ -194,4 +195,12 @@ export const leagueRecapListQuery = (leagueId: string | null) =>
     queryFn: () => leagueRecapList({ data: { leagueId: leagueId! } }),
     enabled: Boolean(leagueId),
     staleTime: 5 * 60_000,
+  });
+
+export const tradeNewsQuery = (leagueId: string | null, limit = 3) =>
+  queryOptions({
+    queryKey: ["engine", "trade-news", leagueId, limit],
+    queryFn: () => getTradeNews({ data: { leagueId: leagueId!, limit } }),
+    enabled: Boolean(leagueId),
+    staleTime: 60_000,
   });

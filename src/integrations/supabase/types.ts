@@ -3046,6 +3046,50 @@ export type Database = {
           },
         ]
       }
+      trade_news: {
+        Row: {
+          created_at: string
+          favors: string | null
+          headline: string
+          id: string
+          league_id: string
+          payload: Json
+          summary: string
+          trade_id: string | null
+          verdict: string
+        }
+        Insert: {
+          created_at?: string
+          favors?: string | null
+          headline: string
+          id?: string
+          league_id: string
+          payload?: Json
+          summary: string
+          trade_id?: string | null
+          verdict: string
+        }
+        Update: {
+          created_at?: string
+          favors?: string | null
+          headline?: string
+          id?: string
+          league_id?: string
+          payload?: Json
+          summary?: string
+          trade_id?: string | null
+          verdict?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "trade_news_league_id_fkey"
+            columns: ["league_id"]
+            isOneToOne: false
+            referencedRelation: "leagues"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       trades: {
         Row: {
           created_at: string

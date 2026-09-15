@@ -204,6 +204,13 @@
       "when": 1789485778828,
       "tag": "0028_perf_indexes_stats_projections_players",
       "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "7",
+      "when": 1789490868996,
+      "tag": "0029_trade_news_alerts",
+      "breakpoints": true
     }
   ]
 }
