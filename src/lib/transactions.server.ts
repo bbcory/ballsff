@@ -110,6 +110,15 @@ export async function addDropPlayer(opts: {
   const db = await admin();
   const team = await teamInLeague(opts.leagueId, opts.teamId);
   const names = await playersByIds([opts.addPlayerId, opts.dropPlayerId].filter(Boolean) as string[]);
+  const { week } = await currentWeek();
+
+  if (opts.addPlayerId && !opts.byCommish) {
+    const left = await acquisitionsLeft(opts.leagueId, opts.teamId, week);
+    if (left !== null && left <= 0) {
+      throw new Error("You have used all of your adds for this week.");
+    }
+  }
+
 
   if (opts.dropPlayerId) {
     const { error } = await db
