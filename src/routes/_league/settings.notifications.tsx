@@ -99,6 +99,16 @@ const GROUPS: { title: string; items: { key: NotifyKey; label: string; hint: str
       },
     ],
   },
+  {
+    title: "Live scores",
+    items: [
+      {
+        key: "game_alerts",
+        label: "Followed game alerts",
+        hint: "Kickoff, every score, close finishes and finals for games you follow.",
+      },
+    ],
+  },
 ];
 
 const HOURS = Array.from({ length: 24 }, (_, i) => i);
