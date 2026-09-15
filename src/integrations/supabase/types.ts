@@ -708,6 +708,7 @@ export type Database = {
           is_scoring: boolean
           is_turnover: boolean
           period: number
+          period_label: string
           play_type: string
           season: number
           sequence: number
@@ -728,6 +729,7 @@ export type Database = {
           is_scoring?: boolean
           is_turnover?: boolean
           period?: number
+          period_label?: string
           play_type?: string
           season: number
           sequence: number
@@ -748,6 +750,7 @@ export type Database = {
           is_scoring?: boolean
           is_turnover?: boolean
           period?: number
+          period_label?: string
           play_type?: string
           season?: number
           sequence?: number
@@ -2874,6 +2877,108 @@ export type Database = {
           key?: string
           updated_at?: string
           value?: Json
+        }
+        Relationships: []
+      }
+      sport_games: {
+        Row: {
+          away_code: string
+          away_color: string
+          away_logo: string
+          away_name: string
+          away_rank: number | null
+          away_record: string
+          away_score: number
+          broadcast: string
+          clock: string
+          external_id: string
+          game_date: string
+          home_code: string
+          home_color: string
+          home_logo: string
+          home_name: string
+          home_rank: number | null
+          home_record: string
+          home_score: number
+          id: string
+          is_red_zone: boolean
+          over_under: string
+          period: number
+          period_label: string
+          possession: string
+          situation: string
+          sport: string
+          spread: string
+          start_time: string | null
+          status: string
+          status_detail: string
+          updated_at: string
+        }
+        Insert: {
+          away_code?: string
+          away_color?: string
+          away_logo?: string
+          away_name?: string
+          away_rank?: number | null
+          away_record?: string
+          away_score?: number
+          broadcast?: string
+          clock?: string
+          external_id: string
+          game_date: string
+          home_code?: string
+          home_color?: string
+          home_logo?: string
+          home_name?: string
+          home_rank?: number | null
+          home_record?: string
+          home_score?: number
+          id?: string
+          is_red_zone?: boolean
+          over_under?: string
+          period?: number
+          period_label?: string
+          possession?: string
+          situation?: string
+          sport: string
+          spread?: string
+          start_time?: string | null
+          status?: string
+          status_detail?: string
+          updated_at?: string
+        }
+        Update: {
+          away_code?: string
+          away_color?: string
+          away_logo?: string
+          away_name?: string
+          away_rank?: number | null
+          away_record?: string
+          away_score?: number
+          broadcast?: string
+          clock?: string
+          external_id?: string
+          game_date?: string
+          home_code?: string
+          home_color?: string
+          home_logo?: string
+          home_name?: string
+          home_rank?: number | null
+          home_record?: string
+          home_score?: number
+          id?: string
+          is_red_zone?: boolean
+          over_under?: string
+          period?: number
+          period_label?: string
+          possession?: string
+          situation?: string
+          sport?: string
+          spread?: string
+          start_time?: string | null
+          status?: string
+          status_detail?: string
+          updated_at?: string
         }
         Relationships: []
       }
