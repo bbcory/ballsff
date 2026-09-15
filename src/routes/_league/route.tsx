@@ -47,6 +47,7 @@ import { ChatTabBadge } from "@/components/chat/chat-tab-badge";
 import { PlayerSheetProvider } from "@/lib/player-sheet";
 import { ActiveLeagueProvider, useActiveLeague } from "@/lib/active-league";
 import { LeagueSwitcher } from "@/components/league/league-switcher";
+import { AppError } from "@/components/app-error";
 
 export const Route = createFileRoute("/_league")({
   // Never block paint on league data: warm it in the background instead.
@@ -54,6 +55,11 @@ export const Route = createFileRoute("/_league")({
     void context.queryClient.prefetchQuery(leagueQuery);
   },
   component: LeagueLayout,
+  errorComponent: ({ error, reset }) => (
+    <div className="flex min-h-screen items-center justify-center bg-background px-4">
+      <AppError error={error} reset={reset} boundary="league_layout" />
+    </div>
+  ),
 });
 
 type NavLink = { to: string; label: string; icon: typeof Users; hint?: string };
