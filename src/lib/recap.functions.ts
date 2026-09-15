@@ -16,7 +16,7 @@ async function assertMember(leagueId: string, userId: string) {
 
 export const leagueRecap = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { leagueId: string; season?: number; week?: number }) => d)
+  .inputValidator((d: { leagueId: string; season?: number | undefined; week?: number | undefined }) => d)
   .handler(async ({ data, context }) => {
     await assertMember(data.leagueId, context.userId);
     const r = await import("./recap.server");

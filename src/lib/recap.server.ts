@@ -250,7 +250,7 @@ export async function generateRecap(leagueId: string, season: number, week: numb
   await db
     .from("auto_recaps")
     .upsert(
-      { league_id: leagueId, season, week, headline, summary, data: data as unknown as Record<string, unknown>, generated_at: new Date().toISOString() },
+      { league_id: leagueId, season, week, headline, summary, data: JSON.parse(JSON.stringify(data)), generated_at: new Date().toISOString() },
       { onConflict: "league_id,season,week" },
     );
 
@@ -258,7 +258,7 @@ export async function generateRecap(leagueId: string, season: number, week: numb
 }
 
 /** Read the latest recap, writing it on first request after the week rolls over. */
-export async function getRecap(leagueId: string, opts?: { season?: number; week?: number }) {
+export async function getRecap(leagueId: string, opts?: { season?: number | undefined; week?: number | undefined }) {
   const db = await admin();
   const now = await currentWeek();
   const season = opts?.season ?? now.season;
