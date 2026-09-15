@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowDown, CornerUpLeft, ImagePlus, Send, Sticker, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
@@ -119,10 +119,30 @@ export function ChatRoomView({
     return (playerSearch.data?.players ?? []).slice(0, 5);
   }, [mentionQuery, playerSearch.data]);
 
-  // Keep the newest message in view unless the user scrolled up to read history.
-  useEffect(() => {
-    if (atBottom) bottomRef.current?.scrollIntoView({ block: "end" });
-  }, [chat.messages.length, atBottom]);
+  const atBottomRef = useRef(true);
+  const countRef = useRef(0);
+  const didInitialScroll = useRef(false);
+
+  const scrollToBottom = (smooth = false) => {
+    const el = scrollRef.current;
+    if (!el) return;
+    el.scrollTo({ top: el.scrollHeight, behavior: smooth ? "smooth" : "auto" });
+  };
+
+  // Jump to the newest message only when the list actually grows and the
+  // reader is already parked at the bottom.
+  useLayoutEffect(() => {
+    const count = chat.messages.length;
+    const grew = count > countRef.current;
+    countRef.current = count;
+    if (anchorRef.current) return;
+    if (!didInitialScroll.current && count > 0) {
+      didInitialScroll.current = true;
+      scrollToBottom();
+      return;
+    }
+    if (grew && atBottomRef.current) scrollToBottom();
+  }, [chat.messages.length]);
 
   // Hold the reading position when older messages load in above.
   useLayoutEffect(() => {
@@ -136,12 +156,19 @@ export function ChatRoomView({
   const onScroll = () => {
     const el = scrollRef.current;
     if (!el) return;
-    setAtBottom(el.scrollHeight - el.scrollTop - el.clientHeight < 80);
+    const bottom = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
+    atBottomRef.current = bottom;
+    setAtBottom((prev) => (prev === bottom ? prev : bottom));
     if (el.scrollTop < 60 && chat.hasMore && !chat.loadingOlder) {
       anchorRef.current = { height: el.scrollHeight, top: el.scrollTop };
       void chat.loadOlder();
     }
   };
+
+  const onMediaLoad = () => {
+    if (atBottomRef.current) scrollToBottom();
+  };
+
 
   const onTextChange = (value: string) => {
     setText(value);
@@ -173,7 +200,11 @@ export function ChatRoomView({
       setAttachment(null);
       setMentionIds([]);
       setAtBottom(true);
+      atBottomRef.current = true;
+      requestAnimationFrame(() => scrollToBottom());
+      if (textRef.current) textRef.current.style.height = "";
       textRef.current?.focus();
+
     }
   };
 
@@ -205,7 +236,7 @@ export function ChatRoomView({
   const canSend = Boolean(text.trim() || attachment);
 
   return (
-    <div className="flex h-[calc(100dvh-10.5rem)] flex-col">
+    <div className="relative flex h-[calc(100dvh-10.5rem)] min-h-0 flex-col">
       {header}
 
       <div
@@ -283,6 +314,7 @@ export function ChatRoomView({
                           src={imageUrls[m.imagePath]}
                           alt="Shared by a league member"
                           loading="lazy"
+                          onLoad={onMediaLoad}
                           onClick={(e) => {
                             e.stopPropagation();
                             setViewer(imageUrls[m.imagePath!] ?? null);
@@ -295,9 +327,11 @@ export function ChatRoomView({
                           src={m.attachment.url}
                           alt="GIF"
                           loading="lazy"
+                          onLoad={onMediaLoad}
                           className="mb-1 max-h-64 rounded-xl bg-surface-2"
                         />
                       )}
+
                       {m.attachment?.type === "player" && <PlayerCard card={m.attachment} />}
                       {m.body && <Body text={m.body} highlight={mentionsMe} />}
                       <span className="mt-0.5 block text-[10px] opacity-60">
@@ -392,13 +426,15 @@ export function ChatRoomView({
           type="button"
           onClick={() => {
             setAtBottom(true);
-            bottomRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
+            atBottomRef.current = true;
+            scrollToBottom(true);
           }}
-          className="mx-auto -mt-10 mb-2 flex h-9 items-center gap-1.5 rounded-full border border-border bg-surface-2 px-3 text-[11px] font-semibold uppercase text-foreground shadow-lg"
+          className="pointer-events-auto absolute bottom-24 left-1/2 z-10 flex h-9 -translate-x-1/2 items-center gap-1.5 rounded-full border border-border bg-surface-2 px-3 text-[11px] font-semibold uppercase text-foreground shadow-lg"
         >
           <ArrowDown className="h-3.5 w-3.5" /> Newest
         </button>
       )}
+
 
       {mentionQuery !== null && (mentionMembers.length > 0 || mentionPlayers.length > 0) && (
         <div className="mb-2 max-h-56 overflow-y-auto rounded-2xl border border-border bg-surface-1 p-1">
@@ -512,11 +548,21 @@ export function ChatRoomView({
             ref={textRef}
             value={text}
             rows={1}
-            onChange={(e) => onTextChange(e.target.value)}
-            onFocus={() => setAtBottom(true)}
+            onChange={(e) => {
+              onTextChange(e.target.value);
+              const el = e.currentTarget;
+              el.style.height = "auto";
+              el.style.height = `${Math.min(el.scrollHeight, 128)}px`;
+            }}
+            onFocus={() => {
+              setAtBottom(true);
+              atBottomRef.current = true;
+              window.setTimeout(() => scrollToBottom(), 250);
+            }}
             placeholder="Message…"
-            className="max-h-32 min-h-11 flex-1 resize-none rounded-xl border border-border bg-surface-2 px-3 py-2.5 text-[15px] outline-none"
+            className="max-h-32 min-h-11 flex-1 resize-none rounded-xl border border-border bg-surface-2 px-3 py-2.5 text-[15px] leading-snug outline-none"
           />
+
           <Button
             size="icon"
             className="h-11 w-11 shrink-0"
