@@ -35,7 +35,8 @@ async function log(entry: {
   otherTeamId?: string | null;
   summary: string;
   detail?: Record<string, string | number | boolean | null>;
-  userId: string;
+  userId: string | null;
+
 }) {
   const db = await admin();
   await db.from("league_transactions").insert({
