@@ -169,6 +169,13 @@
       "when": 1789441531303,
       "tag": "0023_scope_legacy_teams_and_trades_to_league",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1789442277533,
+      "tag": "0024_playoffs_and_trade_review",
+      "breakpoints": true
     }
   ]
 }
