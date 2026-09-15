@@ -281,6 +281,8 @@ export async function proposeTrade(opts: {
   if (opts.from.playerIds.length === 0 && opts.to.playerIds.length === 0) {
     throw new Error("Add at least one player to the trade.");
   }
+  await assertTradesOpen(opts.leagueId);
+
   await teamInLeague(opts.leagueId, opts.from.teamId);
   await teamInLeague(opts.leagueId, opts.to.teamId);
   await assertOwnsAll(opts.leagueId, opts.from.teamId, opts.from.playerIds);
