@@ -113,6 +113,7 @@ function LeaguesPage() {
       )}
 
       <TeamsPanel />
+      <DangerZone />
       
 
       {error && <p className="text-sm text-red-400">{error}</p>}
