@@ -87,7 +87,7 @@ function LoginPage() {
   };
 
   return (
-    <div className="flex min-h-screen flex-col bg-background px-5 pt-[max(2rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))]">
+    <div className="flex min-h-screen flex-col bg-background px-5 pt-[max(2rem,var(--safe-top))] pb-[max(1.5rem,var(--safe-bottom))]">
       <div className="mx-auto flex w-full max-w-sm flex-1 flex-col justify-center">
         <div className="flex flex-col items-center text-center">
           <span className="flex h-14 w-14 items-center justify-center rounded-2xl border border-border bg-surface-2">

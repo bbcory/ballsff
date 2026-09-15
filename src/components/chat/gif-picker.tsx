@@ -39,7 +39,7 @@ export function GifPicker({
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent
         side="bottom"
-        className="h-[70vh] bg-background pb-[max(1rem,env(safe-area-inset-bottom))]"
+        className="h-[70vh] bg-background pb-[max(1rem,var(--safe-bottom))]"
       >
         <SheetHeader>
           <SheetTitle className="uppercase tracking-tight">GIFs</SheetTitle>

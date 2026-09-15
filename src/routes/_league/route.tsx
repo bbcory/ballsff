@@ -205,7 +205,7 @@ function LeagueLayout() {
     <NoLeagueGate />
     <PlayerSheetProvider>
     <div className="flex h-[100dvh] flex-col overflow-hidden bg-background">
-      <header className="shrink-0 border-b border-border bg-background pt-[env(safe-area-inset-top)]">
+      <header className="shrink-0 border-b border-border bg-background pt-[var(--safe-top)]">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-2.5">
           <Link to="/" className="flex items-center gap-2.5">
             <span className="flex h-8 w-8 items-center justify-center rounded-xl border border-border bg-surface-2">
@@ -237,7 +237,7 @@ function LeagueLayout() {
       <Sheet open={sheetOpen} onOpenChange={setSheetOpen}>
         <SheetContent
           side="right"
-          className="w-[85vw] max-w-sm overflow-y-auto bg-background pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))]"
+          className="w-[85vw] max-w-sm overflow-y-auto bg-background pt-[max(1rem,var(--safe-top))] pb-[max(1.5rem,var(--safe-bottom))]"
         >
           <SheetHeader>
             <SheetTitle className="uppercase tracking-tight">League</SheetTitle>
@@ -284,7 +284,7 @@ function LeagueLayout() {
         </SheetContent>
       </Sheet>
 
-      <nav className="shrink-0 border-t border-border bg-background pb-[env(safe-area-inset-bottom)]">
+      <nav className="shrink-0 border-t border-border bg-background pb-[var(--safe-bottom)]">
         <ul className="mx-auto flex max-w-md items-stretch">
           {TABS.map((tab) => (
             <li key={tab.to} className="flex-1">

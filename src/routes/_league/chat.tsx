@@ -108,7 +108,7 @@ function ChatPage() {
       <Sheet open={dmOpen} onOpenChange={setDmOpen}>
         <SheetContent
           side="bottom"
-          className="max-h-[75vh] overflow-y-auto bg-background pb-[max(1.5rem,env(safe-area-inset-bottom))]"
+          className="max-h-[75vh] overflow-y-auto bg-background pb-[max(1.5rem,var(--safe-bottom))]"
         >
           <SheetHeader>
             <SheetTitle className="uppercase tracking-tight">Direct messages</SheetTitle>

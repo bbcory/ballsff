@@ -44,7 +44,7 @@ export function MatchupGradeChip({
       </span>
 
       <Sheet open={open} onOpenChange={setOpen}>
-        <SheetContent side="bottom" className="max-h-[82vh] overflow-y-auto rounded-t-2xl px-4 pb-[calc(env(safe-area-inset-bottom)+1rem)]">
+        <SheetContent side="bottom" className="max-h-[82vh] overflow-y-auto rounded-t-2xl px-4 pb-[calc(var(--safe-bottom)+1rem)]">
           <SheetHeader className="pr-8 text-left">
             <SheetTitle>{detail.opponent} vs {detail.position}</SheetTitle>
             <p className="text-xs text-muted-foreground">Position-specific matchup difficulty</p>
