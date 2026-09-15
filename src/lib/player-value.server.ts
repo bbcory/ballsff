@@ -51,6 +51,24 @@ async function allProjections(season: number, fromWeek: number): Promise<ProjRow
   return out;
 }
 
+/** Same shape, but from our own projection engine. */
+async function allAppProjections(season: number, fromWeek: number): Promise<ProjRow[]> {
+  const supabase = await db();
+  const out: ProjRow[] = [];
+  for (let page = 0; page < 20; page += 1) {
+    const { data } = await supabase
+      .from("player_projections_app")
+      .select("player_id, week, stats_json")
+      .eq("season", season)
+      .gte("week", fromWeek)
+      .range(page * 1000, page * 1000 + 999);
+    const rows = (data ?? []) as ProjRow[];
+    out.push(...rows);
+    if (rows.length < 1000) break;
+  }
+  return out;
+}
+
 export interface PlayerValueInputs {
   /** Rest-of-season projected points in league scoring, by player id. */
   ros: Map<string, number>;
