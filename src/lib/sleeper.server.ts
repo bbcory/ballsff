@@ -269,6 +269,11 @@ export async function syncWeekProjections(season: number, week: number) {
   return { synced: await writeGrain(db, raw, season, week, "player_projections"), error: null };
 }
 
+/** Cheap change check: PPR points to two decimals. */
+function fingerprint(points: number) {
+  return (Math.round((Number(points) || 0) * 100) / 100).toFixed(2);
+}
+
 async function writeGrain(
   db: Awaited<ReturnType<typeof admin>>,
   raw: StatMap,
@@ -288,12 +293,29 @@ async function writeGrain(
     for (const r of data ?? []) idMap.set(r.external_id, r.id);
   }
 
-  const now = new Date().toISOString();
   const isProj = table === "player_projections";
+
+  // Fingerprint of what we already have for this week, so we only write rows
+  // that actually changed. Re-writing thousands of identical rows on every
+  // refresh was the single heaviest thing hitting the database.
+  const pointsColumn = isProj ? "proj_ppr" : "pts_ppr";
+  const existing = new Map<string, string>();
+  const { data: current } = (await db
+    .from(table)
+    .select(`player_id, ${pointsColumn}`)
+    .eq("season", season)
+    .eq("week", week)
+    .eq("season_type", "regular")) as unknown as { data: Array<Record<string, unknown>> | null };
+  for (const r of current ?? []) {
+    existing.set(String(r["player_id"]), fingerprint(Number(r[pointsColumn] ?? 0)));
+  }
+
+  const now = new Date().toISOString();
   const rows = ids.flatMap((extId) => {
     const ourId = idMap.get(extId);
     if (!ourId) return [];
     const s = raw[extId] ?? {};
+    if (existing.has(ourId) && existing.get(ourId) === fingerprint(s["pts_ppr"] ?? 0)) return [];
     const base = {
       player_id: ourId,
       season,
