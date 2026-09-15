@@ -47,6 +47,25 @@ async function log(entry: {
   });
 }
 
+/** Records that a commissioner changed someone's lineup after the lock. */
+export async function logLineupOverride(opts: {
+  leagueId: string;
+  teamId: string;
+  teamName: string;
+  week: number;
+  userId: string;
+  moved: number;
+}) {
+  await log({
+    leagueId: opts.leagueId,
+    kind: "commish_lineup",
+    teamId: opts.teamId,
+    summary: `Commissioner edited ${opts.teamName}'s Week ${opts.week} lineup`,
+    detail: { week: opts.week, moved: opts.moved },
+    userId: opts.userId,
+  });
+}
+
 async function rosterLimit(leagueId: string) {
   const settings = await getLeagueSettings(leagueId);
   return settings.slots.reduce((sum, s) => sum + s.count, 0);

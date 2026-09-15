@@ -353,12 +353,15 @@ export async function saveLineup(
   teamId: string,
   week: number,
   assignments: { slotId: string; playerId: string | null }[],
+  opts: { override?: boolean; userId?: string } = {},
 ) {
   const db = await admin();
   const { lineupId } = await ensureLineup(leagueId, teamId, week);
 
   const { data: lineup } = await db.from("lineups").select("status").eq("id", lineupId).maybeSingle();
-  if (lineup?.status === "locked" || lineup?.status === "final") throw new Error("This week's lineup is locked.");
+  if (!opts.override && (lineup?.status === "locked" || lineup?.status === "final")) {
+    throw new Error("This week's lineup is locked.");
+  }
 
   const [{ data: slotRows }, { data: spots }, { season }] = await Promise.all([
     db.from("lineup_slots").select("id, slot_type, player_id").eq("lineup_id", lineupId),
@@ -388,18 +391,35 @@ export async function saveLineup(
 
   const oldSlotByPlayer = new Map((slotRows ?? []).filter((r) => r.player_id).map((r) => [r.player_id as string, r.id]));
   const newSlotByPlayer = new Map(assignments.filter((a) => a.playerId).map((a) => [a.playerId as string, a.slotId]));
+  let moved = 0;
   for (const [playerId, oldSlot] of oldSlotByPlayer) {
     if (newSlotByPlayer.get(playerId) === oldSlot) continue;
+    moved += 1;
     const team = playerInfo.get(playerId)?.nfl_team ?? "";
     const game = games.get(team);
-    if (game && game.status !== "pre") throw new Error("Players cannot move after their NFL game starts.");
+    if (!opts.override && game && game.status !== "pre") {
+      throw new Error("Players cannot move after their NFL game starts.");
+    }
   }
 
   for (const a of assignments) {
     await db.from("lineup_slots").update({ player_id: a.playerId }).eq("id", a.slotId).eq("lineup_id", lineupId);
   }
   await db.from("lineups").update({ updated_at: new Date().toISOString() }).eq("id", lineupId);
-  return { ok: true };
+
+  if (opts.override && opts.userId && moved > 0) {
+    const { data: team } = await db.from("teams_v2").select("name").eq("id", teamId).maybeSingle();
+    const { logLineupOverride } = await import("./transactions.server");
+    await logLineupOverride({
+      leagueId,
+      teamId,
+      teamName: team?.name ?? "a team",
+      week,
+      userId: opts.userId,
+      moved,
+    }).catch(() => null);
+  }
+  return { ok: true, moved };
 }
 
 /** Round-robin schedule for the whole regular season. Commissioner action. */
