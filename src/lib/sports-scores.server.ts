@@ -314,8 +314,11 @@ export async function syncPlays(sport: SportKey, externalId: string) {
   }
   for (const p of json.plays ?? []) flat.push({ play: p, driveId: null, driveTeam: "" });
 
-  const rows = flat.flatMap(({ play: p, driveId, driveTeam }) => {
-    const sequence = Number(p.sequenceNumber ?? p.id ?? NaN);
+  // Football feeds carry a global sequence number; the other leagues list
+  // plays in order, so their position in the list is the order.
+  const useIndex = !json.drives;
+  const rows = flat.flatMap(({ play: p, driveId, driveTeam }, index) => {
+    const sequence = useIndex ? index + 1 : Number(p.sequenceNumber ?? p.id ?? NaN);
     if (!Number.isFinite(sequence)) return [];
     const teamId = p.team?.id ?? p.start?.team?.id ?? "";
     const text = p.text ?? p.shortText ?? "";
@@ -347,7 +350,7 @@ export async function syncPlays(sport: SportKey, externalId: string) {
   const db = await admin();
   const { error } = await db
     .from("game_plays")
-    .upsert(rows, { onConflict: "sport,external_game_id,sequence", ignoreDuplicates: true });
+    .upsert(rows, { onConflict: "sport,external_game_id,sequence" });
   if (error) {
     console.error("[scores] play write failed", error.message);
     return { ok: false, plays: 0 };
