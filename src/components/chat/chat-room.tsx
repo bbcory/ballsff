@@ -425,13 +425,15 @@ export function ChatRoomView({
           type="button"
           onClick={() => {
             setAtBottom(true);
-            bottomRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
+            atBottomRef.current = true;
+            scrollToBottom(true);
           }}
-          className="mx-auto -mt-10 mb-2 flex h-9 items-center gap-1.5 rounded-full border border-border bg-surface-2 px-3 text-[11px] font-semibold uppercase text-foreground shadow-lg"
+          className="pointer-events-auto absolute bottom-24 left-1/2 z-10 flex h-9 -translate-x-1/2 items-center gap-1.5 rounded-full border border-border bg-surface-2 px-3 text-[11px] font-semibold uppercase text-foreground shadow-lg"
         >
           <ArrowDown className="h-3.5 w-3.5" /> Newest
         </button>
       )}
+
 
       {mentionQuery !== null && (mentionMembers.length > 0 || mentionPlayers.length > 0) && (
         <div className="mb-2 max-h-56 overflow-y-auto rounded-2xl border border-border bg-surface-1 p-1">
