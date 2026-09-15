@@ -3,12 +3,27 @@ import { createRouter } from "@tanstack/react-router";
 import { routeTree } from "./routeTree.gen";
 
 export const getRouter = () => {
-  const queryClient = new QueryClient();
+  const queryClient = new QueryClient({
+    defaultOptions: {
+      queries: {
+        // Keep screens we've already visited in memory so switching tabs paints
+        // instantly from cache and refreshes quietly behind it.
+        gcTime: 30 * 60_000,
+        staleTime: 30_000,
+        retry: 1,
+        refetchOnWindowFocus: false,
+        refetchOnMount: "always",
+        placeholderData: (prev: unknown) => prev,
+      },
+    },
+  });
 
   const router = createRouter({
     routeTree,
     context: { queryClient },
     scrollRestoration: true,
+    defaultPreload: "intent",
+    defaultPreloadDelay: 30,
     defaultPreloadStaleTime: 0,
   });
 
