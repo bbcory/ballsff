@@ -82,8 +82,23 @@ function GameCenterPage() {
   return (
     <LiveShell
       title={game ? `${game.away.code} @ ${game.home.code}` : "Game"}
-      subtitle={game ? [statusLine, game.broadcast].filter(Boolean).join(" · ") : undefined}
+      subtitle={
+        game
+          ? [
+              game.seasonType === "preseason"
+                ? "Preseason"
+                : game.seasonType === "postseason"
+                  ? "Playoffs"
+                  : "",
+              statusLine,
+              game.broadcast,
+            ]
+              .filter(Boolean)
+              .join(" · ")
+          : undefined
+      }
       back
+      backSearch={{ sport, date }}
     >
       {!game ? (
         <p className="rounded-xl border border-border bg-surface-2 p-4 text-sm text-muted-foreground">
