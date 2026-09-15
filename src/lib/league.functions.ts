@@ -2,9 +2,12 @@ import { createServerFn } from "@tanstack/react-start";
 import {
   requireMember,
   requireCommissioner,
+  requireLeague,
+  requireLeagueCommish,
   db,
 } from "./session.server";
 import { applyTrade } from "./league.server";
+
 import type {
   Team,
   RosterPlayer,
