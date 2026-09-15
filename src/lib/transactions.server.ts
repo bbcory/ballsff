@@ -187,6 +187,12 @@ export async function addDropPlayer(opts: {
       .eq("player_id", opts.addPlayerId);
   }
 
+  if (opts.addPlayerId) {
+    const { seatNewPlayers } = await import("./lineup.server");
+    await seatNewPlayers(opts.leagueId, [opts.teamId]);
+  }
+
+
   const added = opts.addPlayerId ? names.get(opts.addPlayerId)?.name : null;
   const dropped = opts.dropPlayerId ? names.get(opts.dropPlayerId)?.name : null;
   const summary = [added ? `added ${added}` : null, dropped ? `dropped ${dropped}` : null]
@@ -238,6 +244,12 @@ export async function forceMovePlayer(opts: {
       acquisition: "commissioner",
     });
   }
+
+  {
+    const { seatNewPlayers } = await import("./lineup.server");
+    await seatNewPlayers(opts.leagueId, [opts.toTeamId, existing?.team_id ?? ""].filter(Boolean));
+  }
+
 
   await log({
     leagueId: opts.leagueId,
@@ -431,6 +443,13 @@ async function executeTrade(leagueId: string, tradeId: string, userId: string | 
       .eq("player_id", item.player_id);
     await db.from("lineup_slots").update({ player_id: null }).eq("league_id", leagueId).eq("player_id", item.player_id);
   }
+
+  // Seat the arriving players on each team's bench so they show up right away.
+  {
+    const { seatNewPlayers } = await import("./lineup.server");
+    await seatNewPlayers(leagueId, (items ?? []).flatMap((i) => [i.to_team_id, i.from_team_id]));
+  }
+
 
   const { data: trade } = await db
     .from("league_trades")

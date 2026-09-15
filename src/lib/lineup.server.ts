@@ -385,6 +385,48 @@ function round(n: number) {
   return Math.round(n * 100) / 100;
 }
 
+/**
+ * Put any rostered player who has no lineup seat onto an open bench spot.
+ * Called after trades, adds and commissioner moves so new arrivals show up in
+ * the team's lineup instead of floating outside it.
+ */
+export async function seatNewPlayers(leagueId: string, teamIds: string[], week?: number) {
+  const db = await admin();
+  const { week: current } = await currentWeek();
+  const wk = week ?? current;
+
+  for (const teamId of [...new Set(teamIds)].filter(Boolean)) {
+    try {
+      const { lineupId } = await ensureLineup(leagueId, teamId, wk);
+      const [{ data: spots }, { data: slotRows }] = await Promise.all([
+        db.from("roster_spots").select("player_id").eq("league_id", leagueId).eq("team_id", teamId),
+        db.from("lineup_slots").select("id, slot_type, player_id").eq("lineup_id", lineupId),
+      ]);
+      const seated = new Set((slotRows ?? []).map((s) => s.player_id).filter(Boolean) as string[]);
+      const waiting = (spots ?? []).map((s) => s.player_id as string).filter((id) => id && !seated.has(id));
+      if (waiting.length === 0) continue;
+
+      const { data: players } = await db.from("nfl_players").select("id, position").in("id", waiting);
+      const positionOf = new Map((players ?? []).map((p) => [p.id as string, (p.position as string) ?? ""]));
+      const open = (slotRows ?? []).filter((s) => !s.player_id && s.slot_type !== "IR");
+
+      for (const playerId of waiting) {
+        // Bench first; fall back to an empty starting spot the player can fill.
+        const bench = open.findIndex((s) => s.slot_type === "BN");
+        const legal =
+          bench >= 0 ? bench : open.findIndex((s) => slotAccepts(s.slot_type, positionOf.get(playerId) ?? ""));
+        if (legal < 0) continue;
+        const slot = open.splice(legal, 1)[0]!;
+        await db.from("lineup_slots").update({ player_id: playerId }).eq("id", slot.id);
+      }
+
+    } catch {
+      // A lineup that cannot be opened should never block the transaction.
+    }
+  }
+}
+
+
 /** Save a full lineup. Rejects illegal slots and duplicate players in plain English. */
 export async function saveLineup(
   leagueId: string,

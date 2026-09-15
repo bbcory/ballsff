@@ -232,6 +232,13 @@
       "when": 1789497460200,
       "tag": "0032_multi_sport_scoreboard",
       "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1789499073359,
+      "tag": "0033_sport_month_sync",
+      "breakpoints": true
     }
   ]
 }

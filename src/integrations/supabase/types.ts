@@ -2982,6 +2982,27 @@ export type Database = {
         }
         Relationships: []
       }
+      sport_month_sync: {
+        Row: {
+          games: number
+          month: string
+          sport: string
+          synced_at: string
+        }
+        Insert: {
+          games?: number
+          month: string
+          sport: string
+          synced_at?: string
+        }
+        Update: {
+          games?: number
+          month?: string
+          sport?: string
+          synced_at?: string
+        }
+        Relationships: []
+      }
       team_badges: {
         Row: {
           badge_slug: string
