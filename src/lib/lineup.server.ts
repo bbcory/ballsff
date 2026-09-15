@@ -390,7 +390,12 @@ function round(n: number) {
  * Called after trades, adds and commissioner moves so new arrivals show up in
  * the team's lineup instead of floating outside it.
  */
-export async function seatNewPlayers(leagueId: string, teamIds: string[], week?: number) {
+export async function seatNewPlayers(
+  leagueId: string,
+  teamIds: string[],
+  week?: number,
+  opts?: { startersFirst?: boolean },
+) {
   const db = await admin();
   const { week: current } = await currentWeek();
   const wk = week ?? current;
@@ -411,14 +416,16 @@ export async function seatNewPlayers(leagueId: string, teamIds: string[], week?:
       const open = (slotRows ?? []).filter((s) => !s.player_id && s.slot_type !== "IR");
 
       for (const playerId of waiting) {
-        // Bench first; fall back to an empty starting spot the player can fill.
+        const pos = positionOf.get(playerId) ?? "";
         const bench = open.findIndex((s) => s.slot_type === "BN");
-        const legal =
-          bench >= 0 ? bench : open.findIndex((s) => slotAccepts(s.slot_type, positionOf.get(playerId) ?? ""));
+        const starter = open.findIndex((s) => s.slot_type !== "BN" && slotAccepts(s.slot_type, pos));
+        // After a draft, fill the starting spots first; otherwise arrivals land on the bench.
+        const legal = opts?.startersFirst ? (starter >= 0 ? starter : bench) : bench >= 0 ? bench : starter;
         if (legal < 0) continue;
         const slot = open.splice(legal, 1)[0]!;
         await db.from("lineup_slots").update({ player_id: playerId }).eq("id", slot.id);
       }
+
 
     } catch {
       // A lineup that cannot be opened should never block the transaction.
