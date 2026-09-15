@@ -125,14 +125,14 @@ export const setTeamDues = createServerFn({ method: "POST" })
 export const saveNewsPost = createServerFn({ method: "POST" })
   .inputValidator((data: { id?: string; title: string; body: string; pinned: boolean }) => data)
   .handler(async ({ data }) => {
-    await requireCommissioner();
+    const { leagueId } = await requireLeagueCommish();
     const title = data.title.trim().slice(0, 140);
     if (!title) throw new Error("Give the post a title.");
     const supabase = await db();
     const row = { title, body: data.body.trim().slice(0, 5000), pinned: data.pinned };
     const { error } = data.id
-      ? await supabase.from("news_posts").update(row).eq("id", data.id)
-      : await supabase.from("news_posts").insert(row);
+      ? await supabase.from("news_posts").update(row).eq("id", data.id).eq("league_id", leagueId)
+      : await supabase.from("news_posts").insert({ ...row, league_id: leagueId });
     if (error) throw new Error(error.message);
     return { ok: true };
   });
@@ -140,23 +140,23 @@ export const saveNewsPost = createServerFn({ method: "POST" })
 export const deleteNewsPost = createServerFn({ method: "POST" })
   .inputValidator((data: { id: string }) => data)
   .handler(async ({ data }) => {
-    await requireCommissioner();
+    const { leagueId } = await requireLeagueCommish();
     const supabase = await db();
-    await supabase.from("news_posts").delete().eq("id", data.id);
+    await supabase.from("news_posts").delete().eq("id", data.id).eq("league_id", leagueId);
     return { ok: true };
   });
 
 export const saveRuleSection = createServerFn({ method: "POST" })
   .inputValidator((data: { id?: string; title: string; body: string; sort_order: number }) => data)
   .handler(async ({ data }) => {
-    await requireCommissioner();
+    const { leagueId } = await requireLeagueCommish();
     const title = data.title.trim().slice(0, 140);
     if (!title) throw new Error("Give the rule a title.");
     const supabase = await db();
     const row = { title, body: data.body.trim().slice(0, 8000), sort_order: data.sort_order };
     const { error } = data.id
-      ? await supabase.from("rules_sections").update(row).eq("id", data.id)
-      : await supabase.from("rules_sections").insert(row);
+      ? await supabase.from("rules_sections").update(row).eq("id", data.id).eq("league_id", leagueId)
+      : await supabase.from("rules_sections").insert({ ...row, league_id: leagueId });
     if (error) throw new Error(error.message);
     return { ok: true };
   });
@@ -164,11 +164,12 @@ export const saveRuleSection = createServerFn({ method: "POST" })
 export const deleteRuleSection = createServerFn({ method: "POST" })
   .inputValidator((data: { id: string }) => data)
   .handler(async ({ data }) => {
-    await requireCommissioner();
+    const { leagueId } = await requireLeagueCommish();
     const supabase = await db();
-    await supabase.from("rules_sections").delete().eq("id", data.id);
+    await supabase.from("rules_sections").delete().eq("id", data.id).eq("league_id", leagueId);
     return { ok: true };
   });
+
 
 
 export const getPlayerRankings = createServerFn({ method: "GET" }).handler(async () => {
