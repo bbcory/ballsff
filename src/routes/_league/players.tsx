@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { RefreshCw, Search, Star } from "lucide-react";
+import { Plus, RefreshCw, Search, Star } from "lucide-react";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 
@@ -10,7 +10,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useActiveLeague } from "@/lib/active-league";
 import { leagueBundleQuery, leagueWatchlistQuery, playerPoolQuery } from "@/lib/engine-queries";
-import { refreshPlayerFeed, toggleWatchPlayer } from "@/lib/engine.functions";
+import { refreshPlayerFeed, rosterAddDrop, toggleWatchPlayer } from "@/lib/engine.functions";
+import { setPendingAdd } from "@/lib/pending-add";
 import { useOpenPlayer } from "@/lib/player-sheet";
 
 export const Route = createFileRoute("/_league/players")({
@@ -33,7 +34,7 @@ function PlayersPage() {
   const { activeLeagueId, isCommish } = useActiveLeague();
   const [filter, setFilter] = useState("ALL");
   const [query, setQuery] = useState("");
-  const [avail, setAvail] = useState<"all" | "free" | "rostered">("all");
+  const [avail, setAvail] = useState<"all" | "free" | "rostered">("free");
   const openPlayer = useOpenPlayer();
   const watchData = useQuery(leagueWatchlistQuery(activeLeagueId));
   const watchQc = useQueryClient();
@@ -57,6 +58,35 @@ function PlayersPage() {
     mutationFn: () => refreshPlayerFeed({ data: { leagueId: activeLeagueId! } }),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["engine", "pool"] }),
   });
+
+  const navigate = useNavigate();
+  const addFn = useServerFn(rosterAddDrop);
+  const [addingId, setAddingId] = useState<string | null>(null);
+  const myTeamId = bundle.data?.myTeamId ?? null;
+
+  async function addPlayer(playerId: string, playerName: string) {
+    if (!activeLeagueId || !myTeamId) {
+      toast.error("You do not own a team in this league yet.");
+      return;
+    }
+    setAddingId(playerId);
+    try {
+      await addFn({ data: { leagueId: activeLeagueId, teamId: myTeamId, addPlayerId: playerId } });
+      toast.success(`${playerName} added to your team.`);
+      await qc.invalidateQueries({ queryKey: ["engine"] });
+    } catch (e) {
+      const message = e instanceof Error ? e.message : "Could not add that player.";
+      if (/roster is full/i.test(message)) {
+        setPendingAdd({ leagueId: activeLeagueId, playerId, playerName });
+        toast.message(`Your roster is full — drop someone to add ${playerName}.`);
+        void navigate({ to: "/roster" });
+        return;
+      }
+      toast.error(message);
+    } finally {
+      setAddingId(null);
+    }
+  }
 
   const teamNames = useMemo(() => {
     const map = new Map<string, string>();
@@ -103,8 +133,8 @@ function PlayersPage() {
         </div>
         <div className="flex gap-1.5">
           {([
-            ["all", "All"],
             ["free", "Free agents"],
+            ["all", "All"],
             ["rostered", "Rostered"],
           ] as const).map(([key, label]) => (
             <button
@@ -150,6 +180,17 @@ function PlayersPage() {
                 </div>
                 <span className={`shrink-0 text-[11px] ${owner ? "text-muted-foreground" : "font-semibold text-success"}`}>{owner ?? "Free agent"}</span>
               </button>
+              {!owner && (
+                <button
+                  type="button"
+                  aria-label={`Add ${p.name} to my team`}
+                  onClick={() => addPlayer(p.id, p.name)}
+                  disabled={addingId === p.id}
+                  className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-success disabled:opacity-40"
+                >
+                  <Plus className="h-5 w-5" />
+                </button>
+              )}
               <button
                 type="button"
                 aria-label={watchedIds.has(p.id) ? `Remove ${p.name} from watchlist` : `Add ${p.name} to watchlist`}
