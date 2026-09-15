@@ -32,11 +32,18 @@ async function playerRows(ids: string[]) {
   return data ?? [];
 }
 
+/** Rest-of-season points in this league's scoring, for the given players only. */
 async function valuesFor(leagueId: string, ids: string[]) {
   if (ids.length === 0) return new Map<string, number>();
   try {
-    const values = await restOfSeasonValues(leagueId, ids);
-    return values;
+    const settings = await getLeagueSettings(leagueId);
+    const { ros } = await loadPlayerValues(settings);
+    const out = new Map<string, number>();
+    for (const id of ids) {
+      const v = ros.get(id);
+      if (v !== undefined) out.set(id, Math.round(v * 10) / 10);
+    }
+    return out;
   } catch {
     return new Map<string, number>();
   }
