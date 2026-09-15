@@ -188,6 +188,8 @@ export async function processWaivers(leagueId: string) {
   const teamById = new Map((teams ?? []).map((t) => [t.id, t]));
 
   let awarded = 0;
+  // Collected so owners can be told how their claims went once everything settles.
+  const outcomes: { teamId: string; playerId: string; won: boolean }[] = [];
   for (const playerId of targets) {
     const claims = claimable.filter((c) => c.player_id === playerId);
     if (claims.length) {
