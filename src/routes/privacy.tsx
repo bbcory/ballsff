@@ -154,8 +154,8 @@ export function LegalShell({
   children: React.ReactNode;
 }) {
   return (
-    <div className="min-h-screen bg-background pb-[max(2rem,env(safe-area-inset-bottom))]">
-      <header className="sticky top-0 z-10 border-b border-border bg-background pt-[env(safe-area-inset-top)]">
+    <div className="min-h-screen bg-background pb-[max(2rem,var(--safe-bottom))]">
+      <header className="sticky top-0 z-10 border-b border-border bg-background pt-[var(--safe-top)]">
         <div className="mx-auto flex max-w-2xl items-center justify-between px-4 py-3">
           <span className="text-sm font-extrabold uppercase tracking-tight">{APP_NAME}</span>
           <Link to="/" className="text-xs font-semibold text-primary">

@@ -23,7 +23,7 @@ export function PlayerQuickView({
 }) {
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent side="bottom" className="max-h-[82dvh] overflow-y-auto rounded-t-2xl border-border bg-background px-4 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
+      <SheetContent side="bottom" className="max-h-[82dvh] overflow-y-auto rounded-t-2xl border-border bg-background px-4 pb-[max(1.25rem,var(--safe-bottom))]">
         {player && (
           <>
             <SheetHeader className="text-left">

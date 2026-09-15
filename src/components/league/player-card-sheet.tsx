@@ -101,7 +101,7 @@ export function PlayerCardSheet({
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent side="bottom" className="max-h-[88vh] overflow-y-auto rounded-t-2xl px-4 pb-[calc(env(safe-area-inset-bottom)+1rem)]">
+      <SheetContent side="bottom" className="max-h-[88vh] overflow-y-auto rounded-t-2xl px-4 pb-[calc(var(--safe-bottom)+1rem)]">
         {!d ? (
           <div className="py-10 text-center text-sm text-muted-foreground">
             {detail.isError ? "Could not load that player." : "Loading player…"}
