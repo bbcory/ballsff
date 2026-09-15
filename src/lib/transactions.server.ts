@@ -187,6 +187,12 @@ export async function addDropPlayer(opts: {
       .eq("player_id", opts.addPlayerId);
   }
 
+  if (opts.addPlayerId) {
+    const { seatNewPlayers } = await import("./lineup.server");
+    await seatNewPlayers(opts.leagueId, [opts.teamId]);
+  }
+
+
   const added = opts.addPlayerId ? names.get(opts.addPlayerId)?.name : null;
   const dropped = opts.dropPlayerId ? names.get(opts.dropPlayerId)?.name : null;
   const summary = [added ? `added ${added}` : null, dropped ? `dropped ${dropped}` : null]
