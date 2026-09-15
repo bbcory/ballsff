@@ -18,6 +18,7 @@ export function WorldToggle() {
       </Link>
       <Link
         to="/live"
+        search={{ sport: "nfl" as const, date: undefined }}
         className={`${base} ${scores ? "bg-primary text-primary-foreground" : "text-muted-foreground"}`}
       >
         Scores

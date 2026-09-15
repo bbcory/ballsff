@@ -26,6 +26,7 @@ export function LiveShell({
           {back && (
             <Link
               to="/live"
+              search={{ sport: "nfl" as const, date: undefined }}
               aria-label="Back to scores"
               className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-border bg-surface-2 text-muted-foreground"
             >
