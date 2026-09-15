@@ -1,0 +1,290 @@
+/**
+ * Our own projection model (pure math, no I/O).
+ *
+ * For every player-week we project a STAT LINE, not a point total, so each
+ * league can score it with its own rules. The line is built in five stages:
+ *
+ *   1. prior      — a position archetype scaled to a preseason expectation
+ *   2. observed    — recency-weighted per-game rates from games actually played
+ *   3. blend       — shrinkage between the two, by how much we have observed
+ *   4. context     — matchup, implied team total, game script, weather
+ *   5. availability— injury and bye handling
+ *
+ * Every stage records what it added or removed so the app can explain a number.
+ */
+
+import { DEFAULT_SCORING } from "./league-settings";
+import { scoreStatLine, type StatLine } from "./scoring";
+
+export const PROJECTION_MODEL_VERSION = "proj-v1.0";
+
+export type Confidence = "low" | "medium" | "high";
+
+/** How strongly the preseason prior holds on. Games observed beat it slowly. */
+const PRIOR_STRENGTH = 3.5;
+/** Recency half-life, in games, for observed rates. */
+const RECENCY_HALF_LIFE = 3;
+/** League-average implied team total; game totals are compared against it. */
+const NEUTRAL_IMPLIED_TOTAL = 22.5;
+
+const PASS_KEYS = ["pass_att", "pass_cmp", "pass_yd", "pass_td", "pass_int"];
+const RUSH_KEYS = ["rush_att", "rush_yd", "rush_td"];
+const REC_KEYS = ["rec_tgt", "rec", "rec_yd", "rec_td"];
+const KICK_KEYS = ["fgm_0_19", "fgm_20_29", "fgm_30_39", "fgm_40_49", "fgm_50_59", "fgm_60p", "fgmiss", "xpm"];
+const DEF_KEYS = ["sack", "int", "fum_rec", "def_td", "safe"];
+const TD_KEYS = new Set(["pass_td", "rush_td", "rec_td", "def_td"]);
+
+/** Per-game archetype for each position, later rescaled to the prior. */
+const ARCHETYPES: Record<string, StatLine> = {
+  QB: { pass_att: 33, pass_cmp: 21, pass_yd: 235, pass_td: 1.5, pass_int: 0.7, rush_att: 4, rush_yd: 18, rush_td: 0.2 },
+  RB: { rush_att: 13, rush_yd: 55, rush_td: 0.4, rec_tgt: 3.3, rec: 2.6, rec_yd: 20, rec_td: 0.12 },
+  WR: { rec_tgt: 6.5, rec: 4.2, rec_yd: 52, rec_td: 0.33, rush_att: 0.2, rush_yd: 1.2 },
+  TE: { rec_tgt: 5, rec: 3.5, rec_yd: 38, rec_td: 0.28 },
+  K: { fgm_20_29: 0.4, fgm_30_39: 0.5, fgm_40_49: 0.4, fgm_50_59: 0.2, fgmiss: 0.2, xpm: 2.2 },
+  DEF: { sack: 2.3, int: 0.8, fum_rec: 0.6, def_td: 0.12, safe: 0.03, pts_allow: 21 },
+};
+
+export function neutralPoints(stats: StatLine, position: string) {
+  return scoreStatLine(stats, position, DEFAULT_SCORING);
+}
+
+function clamp(value: number, low: number, high: number) {
+  return Math.min(high, Math.max(low, value));
+}
+
+function round2(value: number) {
+  return Math.round(value * 100) / 100;
+}
+
+function scaleLine(line: StatLine, keys: string[], factor: number): StatLine {
+  const out: StatLine = { ...line };
+  for (const key of keys) {
+    const value = out[key];
+    if (typeof value === "number") out[key] = value * factor;
+  }
+  return out;
+}
+
+function multiplyLine(line: StatLine, factor: number, skip: string[] = []): StatLine {
+  const out: StatLine = {};
+  for (const [key, value] of Object.entries(line)) {
+    out[key] = skip.includes(key) ? value : value * factor;
+  }
+  return out;
+}
+
+/** Archetype for a position, rescaled so it scores `points` in neutral PPR. */
+export function priorLine(position: string, points: number): StatLine {
+  const base = ARCHETYPES[position] ?? ARCHETYPES["WR"]!;
+  const line: StatLine = { ...base };
+  if (position === "DEF") {
+    const baseScore = neutralPoints(line, position);
+    const counting = neutralPoints({ ...line, pts_allow: undefined as unknown as number }, position);
+    const floor = baseScore - counting;
+    const target = Math.max(0.5, points - floor);
+    const factor = counting > 0 ? clamp(target / counting, 0.3, 3) : 1;
+    return { ...scaleLine(line, DEF_KEYS, factor), pts_allow: line["pts_allow"] ?? 21 };
+  }
+  const baseScore = neutralPoints(line, position);
+  if (baseScore <= 0) return line;
+  const factor = clamp(points / baseScore, 0.15, 3);
+  return multiplyLine(line, factor);
+}
+
+export interface ObservedWeek {
+  week: number;
+  stats: StatLine;
+}
+
+/**
+ * Recency-weighted per-game rates from games the player actually played.
+ * Half-life of three games: last week counts roughly twice as much as three
+ * weeks ago, so a changed role shows up fast without one spike taking over.
+ */
+export function observedLine(weeks: ObservedWeek[], throughWeek: number): { line: StatLine; games: number } {
+  if (weeks.length === 0) return { line: {}, games: 0 };
+  const totals: StatLine = {};
+  let weightSum = 0;
+  for (const w of weeks) {
+    const age = Math.max(0, throughWeek - w.week);
+    const weight = Math.pow(0.5, age / RECENCY_HALF_LIFE);
+    weightSum += weight;
+    for (const [key, value] of Object.entries(w.stats)) {
+      if (typeof value !== "number" || !Number.isFinite(value)) continue;
+      totals[key] = (totals[key] ?? 0) + value * weight;
+    }
+  }
+  if (weightSum <= 0) return { line: {}, games: 0 };
+  const line: StatLine = {};
+  for (const [key, value] of Object.entries(totals)) line[key] = value / weightSum;
+  return { line, games: weeks.length };
+}
+
+/** Shrinkage blend: observed earns its weight as games pile up. */
+export function blendLines(prior: StatLine, observed: StatLine, games: number): StatLine {
+  const w = games / (games + PRIOR_STRENGTH);
+  const keys = new Set([...Object.keys(prior), ...Object.keys(observed)]);
+  const out: StatLine = {};
+  for (const key of keys) {
+    const p = prior[key] ?? 0;
+    const o = observed[key] ?? 0;
+    out[key] = p * (1 - w) + o * w;
+  }
+  return out;
+}
+
+export interface GameContext {
+  /** Opponent-adjusted points allowed to this position, relative to average. 1 = neutral. */
+  matchupRatio: number | null;
+  /** Implied points for this player's team from the betting total and spread. */
+  impliedTotal: number | null;
+  /** This team's spread. Negative means favoured. */
+  spread: number | null;
+  windMph: number | null;
+  precipPct: number | null;
+  dome: boolean;
+  /** No game this week (bye or unscheduled). */
+  bye: boolean;
+  injuryStatus: string;
+}
+
+export interface Contribution {
+  label: string;
+  points: number;
+}
+
+export interface ProjectionResult {
+  stats: StatLine;
+  points: number;
+  confidence: Confidence;
+  contributions: {
+    base: number;
+    matchup: number;
+    gameScript: number;
+    weather: number;
+    availability: number;
+    total: number;
+    priorWeight: number;
+    games: number;
+    notes: string[];
+  };
+}
+
+const OUT_STATUSES = new Set(["OUT", "IR", "PUP", "SUSP", "NA", "DNR", "DOUBTFUL", "COV"]);
+
+export function availabilityMultiplier(status: string): number {
+  const s = (status ?? "").toUpperCase().trim();
+  if (!s || s === "ACTIVE" || s === "HEALTHY") return 1;
+  if (OUT_STATUSES.has(s)) return 0;
+  if (s === "QUESTIONABLE") return 0.85;
+  return 0.95;
+}
+
+export interface ProjectInput {
+  position: string;
+  priorPoints: number;
+  observed: ObservedWeek[];
+  throughWeek: number;
+  context: GameContext;
+}
+
+/** Full model for one player-week. Returns a stat line plus the reasoning. */
+export function projectPlayerWeek(input: ProjectInput): ProjectionResult {
+  const { position, context } = input;
+  const notes: string[] = [];
+
+  const prior = priorLine(position, Math.max(0, input.priorPoints));
+  const { line: observed, games } = observedLine(input.observed, input.throughWeek);
+  const blended = games > 0 ? blendLines(prior, observed, games) : prior;
+  const basePoints = neutralPoints(blended, position);
+  const priorWeight = 1 - games / (games + PRIOR_STRENGTH);
+
+  // Stage 1: opponent strength for this position.
+  let line = blended;
+  if (context.matchupRatio && Number.isFinite(context.matchupRatio)) {
+    const mult = clamp(1 + 0.4 * (context.matchupRatio - 1), 0.82, 1.18);
+    line = multiplyLine(line, mult, ["pts_allow"]);
+    if (mult > 1.03) notes.push("Favourable matchup for the position");
+    if (mult < 0.97) notes.push("Tough matchup for the position");
+  }
+  const afterMatchup = neutralPoints(line, position);
+
+  // Stage 2: how many points this offence is expected to score, and how the
+  // spread pushes them toward running or throwing.
+  if (context.impliedTotal && Number.isFinite(context.impliedTotal)) {
+    const ratio = context.impliedTotal / NEUTRAL_IMPLIED_TOTAL;
+    const tdMult = clamp(1 + 0.8 * (ratio - 1), 0.8, 1.25);
+    const volMult = clamp(1 + 0.25 * (ratio - 1), 0.92, 1.1);
+    line = multiplyLine(line, volMult, ["pts_allow", ...TD_KEYS]);
+    const withTd: StatLine = { ...line };
+    for (const key of TD_KEYS) if (typeof withTd[key] === "number") withTd[key] = withTd[key]! * tdMult;
+    line = withTd;
+    if (context.impliedTotal >= 26) notes.push(`High-scoring spot (${context.impliedTotal.toFixed(1)} implied)`);
+    if (context.impliedTotal <= 18.5) notes.push(`Low team total (${context.impliedTotal.toFixed(1)} implied)`);
+  }
+  if (context.spread !== null && Number.isFinite(context.spread)) {
+    const favoured = -context.spread;
+    const rushMult = clamp(1 + 0.02 * favoured, 0.9, 1.15);
+    const passMult = clamp(1 - 0.012 * favoured, 0.88, 1.12);
+    line = scaleLine(line, RUSH_KEYS, rushMult);
+    line = scaleLine(line, PASS_KEYS, passMult);
+    line = scaleLine(line, REC_KEYS, passMult);
+    if (favoured >= 7) notes.push("Heavy favourite, script leans run");
+    if (favoured <= -7) notes.push("Underdog, script leans pass");
+  }
+  const afterScript = neutralPoints(line, position);
+
+  // Stage 3: weather. Domes are neutral; wind hurts throwing and kicking most.
+  if (!context.dome) {
+    const wind = context.windMph ?? 0;
+    if (wind > 12) {
+      const passMult = Math.max(0.86, 1 - 0.012 * (wind - 12));
+      const kickMult = Math.max(0.85, 1 - 0.015 * (wind - 12));
+      line = scaleLine(line, PASS_KEYS, passMult);
+      line = scaleLine(line, REC_KEYS, passMult);
+      line = scaleLine(line, KICK_KEYS, kickMult);
+      notes.push(`Wind ${Math.round(wind)} mph`);
+    }
+    const precip = context.precipPct ?? 0;
+    if (precip >= 50) {
+      line = scaleLine(line, PASS_KEYS, 0.97);
+      line = scaleLine(line, REC_KEYS, 0.97);
+      line = scaleLine(line, RUSH_KEYS, 1.02);
+      notes.push("Rain or snow in the forecast");
+    }
+  }
+  const afterWeather = neutralPoints(line, position);
+
+  // Stage 4: can he even play?
+  const avail = context.bye ? 0 : availabilityMultiplier(context.injuryStatus);
+  if (context.bye) notes.push("On bye");
+  else if (avail === 0) notes.push("Not expected to play");
+  else if (avail < 1) notes.push("Injury tag applied");
+  if (avail !== 1) line = multiplyLine(line, avail);
+  const finalPoints = avail === 0 ? 0 : neutralPoints(line, position);
+
+  const hasOdds = context.impliedTotal !== null || context.spread !== null;
+  const confidence: Confidence = games >= 4 && hasOdds ? "high" : games >= 2 ? "medium" : "low";
+
+  const stats: StatLine = {};
+  for (const [key, value] of Object.entries(line)) {
+    if (typeof value === "number" && Number.isFinite(value) && value !== 0) stats[key] = round2(value);
+  }
+
+  return {
+    stats,
+    points: round2(Math.max(0, finalPoints)),
+    confidence,
+    contributions: {
+      base: round2(basePoints),
+      matchup: round2(afterMatchup - basePoints),
+      gameScript: round2(afterScript - afterMatchup),
+      weather: round2(afterWeather - afterScript),
+      availability: round2(finalPoints - afterWeather),
+      total: round2(Math.max(0, finalPoints)),
+      priorWeight: round2(priorWeight),
+      games,
+      notes,
+    },
+  };
+}
