@@ -60,13 +60,15 @@ export interface ScoringRules {
   def_fum_rec: number;
   def_td: number;
   def_safety: number;
+  def_block_kick: number;
   def_pa_0: number;
   def_pa_1_6: number;
   def_pa_7_13: number;
-  def_pa_14_20: number;
-  def_pa_21_27: number;
+  def_pa_14_17: number;
+  def_pa_18_27: number;
   def_pa_28_34: number;
-  def_pa_35_plus: number;
+  def_pa_35_45: number;
+  def_pa_46_plus: number;
 }
 
 const BASE_SCORING: Omit<ScoringRules, "preset" | "rec"> = {
