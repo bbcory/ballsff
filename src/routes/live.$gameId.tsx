@@ -170,9 +170,11 @@ function GameCenterPage() {
                           .filter(Boolean)
                           .join(" · ")}
                       </span>
-                      <span className="tabular-nums">
-                        {play.awayScore}-{play.homeScore}
-                      </span>
+                      {(play.awayScore > 0 || play.homeScore > 0) && (
+                        <span className="tabular-nums">
+                          {play.awayScore}-{play.homeScore}
+                        </span>
+                      )}
                     </div>
                     <p className="text-[13px] leading-snug">{play.text}</p>
                   </li>
