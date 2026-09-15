@@ -1,9 +1,9 @@
 import { queryOptions } from "@tanstack/react-query";
 
-import { getScoreboard, getScoreGame } from "./sports-scores.functions";
+import { getScoreboard, getScoreGame, getGameDays } from "./sports-scores.functions";
 import type { SportKey } from "./sports-config";
 
-/** One league's slate for one day. Fast while anything is live. */
+/** One league's slate for one day. Empty date = let the server pick the best day. */
 export const scoreboardQuery = (sport: SportKey, date: string) =>
   queryOptions({
     queryKey: ["scoreboard", sport, date],
@@ -12,6 +12,15 @@ export const scoreboardQuery = (sport: SportKey, date: string) =>
     refetchInterval: (query) => (query.state.data?.live ? 10_000 : 60_000),
     placeholderData: (prev: Awaited<ReturnType<typeof getScoreboard>> | undefined) => prev,
   });
+
+/** Days with games in one month, for the calendar picker. */
+export const gameDaysQuery = (sport: SportKey, month: string) =>
+  queryOptions({
+    queryKey: ["game-days", sport, month],
+    queryFn: () => getGameDays({ data: { sport, month } }),
+    staleTime: 10 * 60_000,
+  });
+
 
 /** One game plus its running play feed. */
 export const scoreGameQuery = (sport: SportKey, gameId: string) =>
