@@ -50,3 +50,17 @@ Constraints kept: mobile-first at 360-430px, no horizontal overflow, dark theme 
 - New public server functions: available game dates for a sport/year, and "resolve best date" used when a sport is opened with no date in the URL.
 - Date resolution runs server-side so the first paint already has the right day.
 - Components touched: `live.index.tsx`, `score-box.tsx`, `live-shell.tsx`, `live.$gameId.tsx`, `sports-config.ts`, sports scores server/query layers, plus a new calendar sheet component.
+
+## 5. The Griffin / Jaidan trade
+
+What the database actually shows right now:
+
+- Trey McBride and Khalil Shakir are on **2 g!rls 1 kupp** (marked as acquired by trade).
+- Garrett Wilson and Harold Fannin are on **Baby back Gibbs** (marked as acquired by trade).
+
+So none of the four players were deleted — every one is still on a roster, and the trade is logged as executed. Two things to sort out:
+
+- Confirm which of those two teams is Griffin's and which is Jaidan's. If Griffin is "2 g!rls 1 kupp", the swap went the wrong direction and needs reversing.
+- Neither pair is in any starting lineup for this week, so they only appear in the bench/available section. Part of this fix is making traded-in players land in the receiving team's lineup view clearly (and flagging them as new arrivals) instead of quietly sitting outside the lineup.
+
+Also spotted while looking: the "featured league" fallback ID in the code is off by one character from the real Big Balls league, so that join path points at a league that doesn't exist. Fixing that too.
