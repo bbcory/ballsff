@@ -1,28 +1,46 @@
-# Finish push notifications
+# Finish push notifications + settings
 
-## What's done
-- Firebase project created and linked via the connector (project `bb-sports-5b32d`, web push included).
-- Browser SDK, background message handler (`public/firebase-messaging-sw.js`), token registration flow (`src/lib/push.ts` + server functions), `push_device_tokens` table, and a Profile push toggle all exist.
+## Already done
+Firebase project `bb-sports-5b32d` is created and now linked through the secure connector, including web push. The app already has the messaging worker, token registration, a `push_device_tokens` table, and a push toggle on Profile.
 
-## Plan
+## 1. Turn the credentials on
+Restart the app so it picks up the newly linked Firebase values, then confirm the push toggle reports "ready" instead of "not configured". Inside the Lovable preview the browser blocks permission prompts, so the real check is opening the app in its own tab and accepting notifications — a device row should appear.
 
-### 1. Get the connector credentials flowing into the app
-- The four public web-push variables (`VITE_LOVABLE_CONNECTOR_FIREBASE_MESSAGING_*`) are synced by the connector but not yet present in the app environment. Restart the dev server so Vite picks them up, and confirm the Profile push toggle reports "configured" instead of "not configured".
+## 2. Notification events (the standard fantasy set)
+Send an alert when:
+- Someone posts in league chat, plus a stronger alert for direct messages and @mentions
+- A trade is proposed to you, and when your trade is accepted, rejected, or vetoed
+- A waiver claim of yours is awarded or lost
+- Your player's injury/news status changes (out, questionable, etc.)
+- A player on your roster or watchlist is dropped/added by someone else
+- Your draft pick is coming up (on the clock, and one pick away)
+- Weekly lineup reminder before the first game, if you have an empty slot, a bye-week starter, or an inactive starter
+- Final score posted for your matchup
+- Commissioner announcements
 
-### 2. Test token registration
-- In the preview (which runs in an iframe) the browser blocks the permission prompt by design — confirm the app shows the "open in a new tab" message.
-- Register a real token by opening the app in its own tab / published URL, accepting notifications, and confirming a row lands in `push_device_tokens`.
+Each sends only to relevant users, never to the person who caused it, and respects the per-user settings below.
 
-### 3. Wire automatic alerts (the unfinished part)
-- Add server-side triggers so a notification is sent when:
-  - Someone replies in a chat/DM you're in (mentions and DMs highlighted)
-  - A trade proposal targets your team
-  - A trade you proposed is accepted/rejected/vetoed
-  - A waiver claim of yours is awarded or denied
-- Sends go through the Firebase gateway from server code using the linked connection; respect each user's push-enabled flag and skip self-notifications.
+## 3. Notification settings screen
+A dedicated screen where each of the categories above can be switched on or off individually, with:
+- A master on/off for push
+- Per-category toggles grouped as Chat, Trades, Waivers, Players, Draft, Matchups, League
+- Quiet hours (no pushes between chosen times, still shown in-app)
+- Device list showing where push is registered, with the ability to remove a device
+Defaults: everything on except the chattiest one (general league chat), which defaults to mentions-only.
 
-### 4. Report what only you can do (no code)
-- True phone push on iOS/Android is configured in Median with the same Firebase project: upload your APNs key to the Firebase console and add the Firebase iOS/Android config files in Median, then rebuild the native apps. I'll give exact click-by-click steps when we get there.
+## 4. Full user settings screen
+A proper Settings hub reachable from Profile, covering:
+- Account: display name, email, password change, sign out, delete account request
+- Profile: avatar, team name/logo for the active league
+- Notifications: links to the screen above
+- Preferences: default league, theme, score-format details, remember-me
+- Legal: privacy, terms, support links, app version
 
-## Not in scope
-- No PWA work, no service worker beyond the existing Firebase messaging worker.
+## 5. What only you can do afterwards
+Real phone alerts on iOS/Android are finished in Median: upload your Apple push key to Firebase, add the Firebase config files to Median, rebuild the apps. I'll give exact steps once the in-app side is live.
+
+## Technical notes
+- New tables: `notification_preferences` (per user, per category, quiet hours) and reuse of `push_device_tokens`.
+- Sends go through the Firebase connector gateway from server code only; a shared `sendPush(userIds, payload)` helper fans out, filters by preference, and prunes dead tokens.
+- Event hooks live in the existing chat, trade, waiver, draft, and scoring server modules — no new polling loops.
+- No PWA, no extra service worker beyond the existing Firebase messaging one.
