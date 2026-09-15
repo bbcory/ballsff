@@ -173,7 +173,11 @@ for (const [position, list] of marketByPosition) {
 const marketSurplus = (id: string, position: string) => {
   const entry = market.get(id);
   if (!entry) return null;
-  return Math.max(0, entry.value - (marketReplacement[position] ?? 0));
+  const raw = Math.max(0, entry.value - (marketReplacement[position] ?? 0));
+  // Keep the market column on the same quarterback scale as league value.
+  return position === "QB"
+    ? raw * qbTradeMultiplier(entry.positionRank ?? qbRankOf(id), superflex)
+    : raw;
 };
 
 let leagueSum = 0;
