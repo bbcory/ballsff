@@ -10,7 +10,7 @@ import { LiveShell } from "@/components/live/live-shell";
 import { ScoreBox } from "@/components/live/score-box";
 
 export const Route = createFileRoute("/live/")({
-  validateSearch: (search: Record<string, unknown>) => ({
+  validateSearch: (search: { sport?: string; date?: string }) => ({
     sport: isSportKey(search["sport"]) ? (search["sport"] as SportKey) : ("nfl" as SportKey),
     date:
       typeof search["date"] === "string" && /^\d{4}-\d{2}-\d{2}$/.test(search["date"])
@@ -38,7 +38,7 @@ const PAGE_SIZE = 4;
 
 function ScoreboardPage() {
   const { sport, date } = Route.useSearch();
-  const navigate = useNavigate({ from: "/live" });
+  const navigate = useNavigate({ from: "/live/" });
   const today = dateKey(new Date());
   const day = date ?? today;
 
@@ -55,10 +55,7 @@ function ScoreboardPage() {
   const days = useMemo(() => [-2, -1, 0, 1, 2].map((d) => shiftDate(today, d)), [today]);
 
   const set = (next: { sport?: SportKey; date?: string }) =>
-    void navigate({
-      search: (prev) => ({ ...prev, ...next }),
-      replace: true,
-    });
+    void navigate({ search: { sport, date: day, ...next }, replace: true });
 
   const liveCount = games.filter((g) => g.status === "in").length;
 

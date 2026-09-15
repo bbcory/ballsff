@@ -12,7 +12,7 @@ import { useAuth } from "@/lib/auth";
 import { LiveShell } from "@/components/live/live-shell";
 
 export const Route = createFileRoute("/live/$gameId")({
-  validateSearch: (search: Record<string, unknown>) => ({
+  validateSearch: (search: { sport?: string }) => ({
     sport: isSportKey(search["sport"]) ? (search["sport"] as SportKey) : ("nfl" as SportKey),
   }),
   head: () => ({

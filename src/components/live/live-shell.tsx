@@ -12,7 +12,7 @@ export function LiveShell({
   children,
 }: {
   title: string;
-  subtitle?: string;
+  subtitle?: string | undefined;
   back?: boolean;
   children: ReactNode;
 }) {
