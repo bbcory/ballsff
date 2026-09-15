@@ -34,7 +34,7 @@ async function send(externalGameId: string, teams: string[], title: string, body
   const result = await notify(users, "game_alerts", {
     title,
     body,
-    data: { path: `/live/${externalGameId}` },
+    path: `/live/${externalGameId}`,
   });
   return result.sent ?? 0;
 }
