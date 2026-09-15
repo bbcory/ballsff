@@ -96,6 +96,26 @@ async function assertFreeAgent(leagueId: string, playerId: string) {
   if (data) throw new Error("That player is already on a roster in this league.");
 }
 
+/**
+ * Adds a team has left this week, or null when the league sets no limit.
+ * Waiver awards count the same as free-agent adds, like ESPN and Yahoo.
+ */
+export async function acquisitionsLeft(leagueId: string, teamId: string, week: number) {
+  const settings = await getLeagueSettings(leagueId);
+  const max = settings.waivers.max_acquisitions_per_week;
+  if (!max || max <= 0) return null;
+  const db = await admin();
+  const { count } = await db
+    .from("league_transactions")
+    .select("id", { count: "exact", head: true })
+    .eq("league_id", leagueId)
+    .eq("team_id", teamId)
+    .in("kind", ["add", "add_drop"])
+    .eq("detail->>week", String(week));
+  return Math.max(0, max - (count ?? 0));
+}
+
+
 /** Drop a player, then add a free agent. Either half can be skipped. */
 export async function addDropPlayer(opts: {
   leagueId: string;
