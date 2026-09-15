@@ -218,6 +218,13 @@
       "when": 1789495644356,
       "tag": "0030_live_scores_hub",
       "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1789495713796,
+      "tag": "0031_game_alert_preference",
+      "breakpoints": true
     }
   ]
 }

@@ -1931,6 +1931,7 @@ export type Database = {
           chat_mentions: boolean
           direct_messages: boolean
           draft: boolean
+          game_alerts: boolean
           league_announcements: boolean
           lineup_reminders: boolean
           matchup_results: boolean
@@ -1951,6 +1952,7 @@ export type Database = {
           chat_mentions?: boolean
           direct_messages?: boolean
           draft?: boolean
+          game_alerts?: boolean
           league_announcements?: boolean
           lineup_reminders?: boolean
           matchup_results?: boolean
@@ -1971,6 +1973,7 @@ export type Database = {
           chat_mentions?: boolean
           direct_messages?: boolean
           draft?: boolean
+          game_alerts?: boolean
           league_announcements?: boolean
           lineup_reminders?: boolean
           matchup_results?: boolean
