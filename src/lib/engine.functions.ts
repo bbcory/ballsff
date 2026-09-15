@@ -845,7 +845,7 @@ export const setPlayerTradeBlock = createServerFn({ method: "POST" })
   });
 
 /** The one league new sign-ups may join without an invite code (early-access only). */
-const FEATURED_FALLBACK_LEAGUE_ID = "f1d20746-4f04-4f58-b75b-8d45d309b832";
+const FEATURED_FALLBACK_LEAGUE_ID = "f1d20746-4f05-4f58-b75b-8d45d309b832";
 
 async function featuredLeagueId() {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
