@@ -477,6 +477,14 @@ export const leaguePlayoffs = createServerFn({ method: "POST" })
     return p.getPlayoffs(data.leagueId);
   });
 
+export const leagueProjectedBracket = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { leagueId: string }) => d)
+  .handler(async ({ data, context }) => {
+    await assertMember(data.leagueId, context.userId);
+    return (await playoffs()).getProjectedBracket(data.leagueId);
+  });
+
 export const rebuildPlayoffBracket = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: { leagueId: string; reseed?: boolean }) => d)
