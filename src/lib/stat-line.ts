@@ -59,9 +59,10 @@ export function statParts(stats: RawStats, position: string): StatPart[] {
   } else if (pos === "DEF" || pos === "DST" || pos === "D/ST") {
     if (stats["pts_allow"] !== undefined) parts.push({ label: "pts allow", value: String(Math.round(n(stats, "pts_allow"))) });
     push(parts, n(stats, "sack"), "sack");
-    const takeaways = n(stats, "int") + n(stats, "def_int") + n(stats, "fum_rec");
-    push(parts, takeaways, "TO");
-    push(parts, n(stats, "def_td") + n(stats, "def_st_td") + n(stats, "st_td"), "TD");
+    const picks = stats["def_int"] !== undefined ? n(stats, "def_int") : n(stats, "int");
+    push(parts, picks + n(stats, "fum_rec"), "TO");
+    const tds = stats["def_st_td"] !== undefined ? n(stats, "def_st_td") : n(stats, "def_td") + n(stats, "st_td");
+    push(parts, tds, "TD");
   } else {
     push(parts, n(stats, "rec"), "rec");
     push(parts, n(stats, "rec_yd"), "rec yds");
