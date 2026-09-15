@@ -9,6 +9,7 @@ import {
   blendBoardOrder,
   fixedStarters,
   marketFlag,
+  qbTradeMultiplier,
   replacementLevels,
   rosterCapacity,
   scoreTeamRooms,
