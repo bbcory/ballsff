@@ -46,6 +46,8 @@ import { Route as LeagueTradesRouteImport } from './routes/_league/trades'
 import { Route as LeagueTrophyRoomRouteImport } from './routes/_league/trophy-room'
 import { Route as LeagueWaiversRouteImport } from './routes/_league/waivers'
 import { Route as LeagueWatchlistRouteImport } from './routes/_league/watchlist'
+import { Route as LiveIndexRouteImport } from './routes/live.index'
+import { Route as LiveGameIdRouteImport } from './routes/live.$gameId'
 import { Route as SupportDeleteAccountRouteImport } from './routes/support_.delete-account'
 import { Route as LeagueChatThreadIdRouteImport } from './routes/_league/chat_.$threadId'
 import { Route as LeaguePlayersPlayerIdRouteImport } from './routes/_league/players.$playerId'
@@ -247,6 +249,16 @@ const LeagueWatchlistRoute = LeagueWatchlistRouteImport.update({
   path: '/watchlist',
   getParentRoute: () => LeagueRouteRoute,
 } as any)
+const LiveIndexRoute = LiveIndexRouteImport.update({
+  id: '/live/',
+  path: '/live/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LiveGameIdRoute = LiveGameIdRouteImport.update({
+  id: '/live/$gameId',
+  path: '/live/$gameId',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const SupportDeleteAccountRoute = SupportDeleteAccountRouteImport.update({
   id: '/support_/delete-account',
   path: '/support/delete-account',
@@ -372,7 +384,9 @@ export interface FileRoutesByFullPath {
   '/trophy-room': typeof LeagueTrophyRoomRoute
   '/waivers': typeof LeagueWaiversRoute
   '/watchlist': typeof LeagueWatchlistRoute
+  '/live/$gameId': typeof LiveGameIdRoute
   '/support/delete-account': typeof SupportDeleteAccountRoute
+  '/live/': typeof LiveIndexRoute
   '/chat/$threadId': typeof LeagueChatThreadIdRoute
   '/players/$playerId': typeof LeaguePlayersPlayerIdRoute
   '/rosters/$teamId': typeof LeagueRostersTeamIdRoute
@@ -424,8 +438,10 @@ export interface FileRoutesByTo {
   '/trophy-room': typeof LeagueTrophyRoomRoute
   '/waivers': typeof LeagueWaiversRoute
   '/watchlist': typeof LeagueWatchlistRoute
+  '/live/$gameId': typeof LiveGameIdRoute
   '/support/delete-account': typeof SupportDeleteAccountRoute
   '/': typeof LeagueIndexRoute
+  '/live': typeof LiveIndexRoute
   '/chat/$threadId': typeof LeagueChatThreadIdRoute
   '/players/$playerId': typeof LeaguePlayersPlayerIdRoute
   '/rosters/$teamId': typeof LeagueRostersTeamIdRoute
@@ -480,8 +496,10 @@ export interface FileRoutesById {
   '/_league/trophy-room': typeof LeagueTrophyRoomRoute
   '/_league/waivers': typeof LeagueWaiversRoute
   '/_league/watchlist': typeof LeagueWatchlistRoute
+  '/live/$gameId': typeof LiveGameIdRoute
   '/support_/delete-account': typeof SupportDeleteAccountRoute
   '/_league/': typeof LeagueIndexRoute
+  '/live/': typeof LiveIndexRoute
   '/_league/chat_/$threadId': typeof LeagueChatThreadIdRoute
   '/_league/players/$playerId': typeof LeaguePlayersPlayerIdRoute
   '/_league/rosters/$teamId': typeof LeagueRostersTeamIdRoute
@@ -537,7 +555,9 @@ export interface FileRouteTypes {
     | '/trophy-room'
     | '/waivers'
     | '/watchlist'
+    | '/live/$gameId'
     | '/support/delete-account'
+    | '/live/'
     | '/chat/$threadId'
     | '/players/$playerId'
     | '/rosters/$teamId'
@@ -589,8 +609,10 @@ export interface FileRouteTypes {
     | '/trophy-room'
     | '/waivers'
     | '/watchlist'
+    | '/live/$gameId'
     | '/support/delete-account'
     | '/'
+    | '/live'
     | '/chat/$threadId'
     | '/players/$playerId'
     | '/rosters/$teamId'
@@ -644,8 +666,10 @@ export interface FileRouteTypes {
     | '/_league/trophy-room'
     | '/_league/waivers'
     | '/_league/watchlist'
+    | '/live/$gameId'
     | '/support_/delete-account'
     | '/_league/'
+    | '/live/'
     | '/_league/chat_/$threadId'
     | '/_league/players/$playerId'
     | '/_league/rosters/$teamId'
@@ -670,7 +694,9 @@ export interface RootRouteChildren {
   SupportRoute: typeof SupportRoute
   TermsRoute: typeof TermsRoute
   UnlockRoute: typeof UnlockRoute
+  LiveGameIdRoute: typeof LiveGameIdRoute
   SupportDeleteAccountRoute: typeof SupportDeleteAccountRoute
+  LiveIndexRoute: typeof LiveIndexRoute
   ApiPublicHooksBackfillHistoryRoute: typeof ApiPublicHooksBackfillHistoryRoute
   ApiPublicHooksProcessWaiversRoute: typeof ApiPublicHooksProcessWaiversRoute
   ApiPublicHooksRebuildProjectionsRoute: typeof ApiPublicHooksRebuildProjectionsRoute
@@ -940,6 +966,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LeagueWatchlistRouteImport
       parentRoute: typeof LeagueRouteRoute
     }
+    '/live/': {
+      id: '/live/'
+      path: '/live'
+      fullPath: '/live/'
+      preLoaderRoute: typeof LiveIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/live/$gameId': {
+      id: '/live/$gameId'
+      path: '/live/$gameId'
+      fullPath: '/live/$gameId'
+      preLoaderRoute: typeof LiveGameIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/support_/delete-account': {
       id: '/support_/delete-account'
       path: '/support/delete-account'
@@ -1172,7 +1212,9 @@ const rootRouteChildren: RootRouteChildren = {
   SupportRoute: SupportRoute,
   TermsRoute: TermsRoute,
   UnlockRoute: UnlockRoute,
+  LiveGameIdRoute: LiveGameIdRoute,
   SupportDeleteAccountRoute: SupportDeleteAccountRoute,
+  LiveIndexRoute: LiveIndexRoute,
   ApiPublicHooksBackfillHistoryRoute: ApiPublicHooksBackfillHistoryRoute,
   ApiPublicHooksProcessWaiversRoute: ApiPublicHooksProcessWaiversRoute,
   ApiPublicHooksRebuildProjectionsRoute: ApiPublicHooksRebuildProjectionsRoute,
