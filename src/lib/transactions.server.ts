@@ -408,6 +408,21 @@ async function executeTrade(leagueId: string, tradeId: string, userId: string | 
     .select("player_id, from_team_id, to_team_id")
     .eq("trade_id", tradeId);
 
+  /* Grade the deal while the pre-trade rosters are still intact. */
+  const sides = [...new Set((items ?? []).map((i) => i.from_team_id))];
+  if (sides.length > 0) {
+    const [teamA, teamB] = [sides[0]!, sides[1] ?? sides[0]!];
+    const { publishTradeNews } = await import("./trade-news.server");
+    await publishTradeNews({
+      leagueId,
+      tradeId,
+      teamAId: teamA,
+      teamBId: teamB,
+      sendA: (items ?? []).filter((i) => i.from_team_id === teamA).map((i) => i.player_id),
+      sendB: (items ?? []).filter((i) => i.from_team_id === teamB).map((i) => i.player_id),
+    });
+  }
+
   for (const item of items ?? []) {
     await db
       .from("roster_spots")
