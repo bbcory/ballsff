@@ -112,6 +112,14 @@ export const leaguePlayoffsQuery = (leagueId: string | null) =>
     staleTime: 60_000,
   });
 
+export const projectedBracketQuery = (leagueId: string | null) =>
+  queryOptions({
+    queryKey: ["engine", "projected-bracket", leagueId],
+    queryFn: () => leagueProjectedBracket({ data: { leagueId: leagueId! } }),
+    enabled: Boolean(leagueId),
+    staleTime: 60_000,
+  });
+
 export const leagueTradesQuery = (leagueId: string | null) =>
   queryOptions({
     queryKey: ["engine", "trades", leagueId],
