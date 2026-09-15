@@ -24,8 +24,8 @@ import {
 import { Button } from "@/components/ui/button";
 import { useOpenPlayer } from "@/lib/player-sheet";
 import { useActiveLeague } from "@/lib/active-league";
-import { leagueBundleQuery, teamWeekQuery, weekInfoQuery } from "@/lib/engine-queries";
-import { rosterAddDrop, saveTeamLineup } from "@/lib/engine.functions";
+import { leagueBundleQuery, leagueWatchlistQuery, teamWeekQuery, weekInfoQuery } from "@/lib/engine-queries";
+import { rosterAddDrop, saveTeamLineup, setPlayerTradeBlock } from "@/lib/engine.functions";
 import type { PlayerRow } from "@/lib/lineup.server";
 
 export const Route = createFileRoute("/_league/roster")({
@@ -79,6 +79,22 @@ function RosterPage() {
   const [draft, setDraft] = useState<Record<string, string | null>>({});
   const [selectedSlotId, setSelectedSlotId] = useState<string | null>(null);
   const [dropPlayer, setDropPlayer] = useState<PlayerRow | null>(null);
+  const watch = useQuery(leagueWatchlistQuery(activeLeagueId));
+  const blockToggle = useServerFn(setPlayerTradeBlock);
+  const blockedIds = useMemo(
+    () => new Set((watch.data?.tradeBlock ?? []).filter((b) => b.teamId === teamId).map((b) => b.playerId)),
+    [watch.data, teamId],
+  );
+  async function toggleBlock(playerId: string, onBlock: boolean) {
+    if (!activeLeagueId) return;
+    try {
+      await blockToggle({ data: { leagueId: activeLeagueId, playerId, onBlock } });
+      await qc.invalidateQueries({ queryKey: ["engine", "watchlist", activeLeagueId] });
+      toast.success(onBlock ? "Listed on the trade block." : "Removed from the trade block.");
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Could not update the trade block.");
+    }
+  }
 
   useEffect(() => {
     if (!teamWeek.data) return;
@@ -269,7 +285,7 @@ function RosterPage() {
                         <span className="min-w-12 text-right"><span className="block text-sm font-bold tabular-nums">{player?.points.toFixed(1) ?? "—"}</span><span className="flex items-center justify-end gap-1 text-[10px] text-muted-foreground">P {player?.liveProjected.toFixed(1) ?? "—"}{player?.matchupDetail && <MatchupGradeChip detail={player.matchupDetail} interactive={false} />}</span>{eligible && <Check className="ml-auto mt-1 h-3.5 w-3.5 text-primary" />}</span>
 
                       </button>
-                      {player && <div className="mt-1 flex justify-end gap-1"><Button variant="ghost" size="sm" onClick={() => openPlayer(player.id)}>Details</Button><Button variant="ghost" size="sm" className="text-destructive" disabled={locked} onClick={() => setDropPlayer(player)}>Drop</Button></div>}
+                      {player && <div className="mt-1 flex justify-end gap-1"><Button variant="ghost" size="sm" onClick={() => openPlayer(player.id)}>Details</Button><Button variant="ghost" size="sm" className={blockedIds.has(player.id) ? "text-primary" : ""} onClick={() => toggleBlock(player.id, !blockedIds.has(player.id))}>{blockedIds.has(player.id) ? "On block" : "Trade block"}</Button><Button variant="ghost" size="sm" className="text-destructive" disabled={locked} onClick={() => setDropPlayer(player)}>Drop</Button></div>}
                     </li>
                   );
                 })}
