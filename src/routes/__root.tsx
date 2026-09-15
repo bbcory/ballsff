@@ -94,7 +94,9 @@ function RootComponent() {
       <AuthProvider>
         <MedianNative />
         <Outlet />
-        <Toaster position="top-center" />
+        {/* Offset below the notch/status bar so native-app toasts are never
+            clipped by the top of the screen (Median full-screen WebView). */}
+        <Toaster position="top-center" offset={{ top: "calc(var(--safe-top, 0px) + 12px)" }} />
       </AuthProvider>
     </QueryClientProvider>
   );
