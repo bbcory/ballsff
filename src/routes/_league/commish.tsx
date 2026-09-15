@@ -140,6 +140,9 @@ function CommishConsole() {
           <DuesPanel />
         </TabsContent>
         <TabsContent value="trades">
+          <div className="mb-5">
+            <CommishTradePanel />
+          </div>
           <TradeReviewPanel />
         </TabsContent>
         <TabsContent value="rankings">
