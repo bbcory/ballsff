@@ -169,6 +169,9 @@ export const DEFAULT_SCHEDULE: ScheduleRules = {
   tiebreaker: "points_for",
 };
 
+/** Which projection numbers a league shows. "feed" keeps the old behaviour. */
+export type ProjectionSource = "app" | "feed";
+
 export interface LeagueSettings {
   teamCount: number;
   slots: SlotDef[];
@@ -179,6 +182,7 @@ export interface LeagueSettings {
   schedule: ScheduleRules;
   lockLineupsAt: "nfl_game_start" | "first_kickoff" | "weekly_time";
   weekLockTime: string | null;
+  projectionSource: ProjectionSource;
 }
 
 export const DEFAULT_SETTINGS: LeagueSettings = {
@@ -191,6 +195,7 @@ export const DEFAULT_SETTINGS: LeagueSettings = {
   schedule: DEFAULT_SCHEDULE,
   lockLineupsAt: "nfl_game_start",
   weekLockTime: null,
+  projectionSource: "app",
 };
 
 /** Fill any gaps in stored JSON so old leagues keep working. */
@@ -204,6 +209,7 @@ export function normalizeSettings(row: {
   schedule_json?: unknown;
   lock_lineups_at?: string | null;
   week_lock_time?: string | null;
+  projection_source?: string | null;
 } | null): LeagueSettings {
   const slots = Array.isArray(row?.roster_slots_json) ? (row!.roster_slots_json as SlotDef[]) : DEFAULT_SLOTS;
   const scoring = { ...DEFAULT_SCORING, ...(typeof row?.scoring_json === "object" ? row!.scoring_json : {}) } as ScoringRules;
@@ -217,6 +223,7 @@ export function normalizeSettings(row: {
     schedule: { ...DEFAULT_SCHEDULE, ...(typeof row?.schedule_json === "object" ? row!.schedule_json : {}) },
     lockLineupsAt: (row?.lock_lineups_at as LeagueSettings["lockLineupsAt"]) ?? "nfl_game_start",
     weekLockTime: row?.week_lock_time ?? null,
+    projectionSource: row?.projection_source === "feed" ? "feed" : "app",
   };
 }
 
@@ -232,6 +239,7 @@ export function settingsToRow(s: LeagueSettings) {
     schedule_json: json(s.schedule),
     lock_lineups_at: s.lockLineupsAt,
     week_lock_time: s.weekLockTime,
+    projection_source: s.projectionSource,
   };
 }
 

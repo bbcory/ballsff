@@ -51,6 +51,24 @@ async function allProjections(season: number, fromWeek: number): Promise<ProjRow
   return out;
 }
 
+/** Same shape, but from our own projection engine. */
+async function allAppProjections(season: number, fromWeek: number): Promise<ProjRow[]> {
+  const supabase = await db();
+  const out: ProjRow[] = [];
+  for (let page = 0; page < 20; page += 1) {
+    const { data } = await supabase
+      .from("player_projections_app")
+      .select("player_id, week, stats_json")
+      .eq("season", season)
+      .gte("week", fromWeek)
+      .range(page * 1000, page * 1000 + 999);
+    const rows = (data ?? []) as ProjRow[];
+    out.push(...rows);
+    if (rows.length < 1000) break;
+  }
+  return out;
+}
+
 export interface PlayerValueInputs {
   /** Rest-of-season projected points in league scoring, by player id. */
   ros: Map<string, number>;
@@ -90,7 +108,11 @@ export async function loadPlayerValues(
   }
   const positionById = new Map(players.map((p) => [p.id, normalizeGroup(p.position)] as const));
 
-  const projections = await allProjections(context.season, context.week);
+  // Leagues on our engine value players off our own projections; anyone still
+  // on the feed keeps the old numbers, and an empty engine falls back quietly.
+  const appRows =
+    settings.projectionSource === "app" ? await allAppProjections(context.season, context.week).catch(() => []) : [];
+  const projections = appRows.length ? appRows : await allProjections(context.season, context.week);
   const weekly = new Map<string, { total: number; weeks: number }>();
   for (const row of projections) {
     const position = positionById.get(row.player_id);

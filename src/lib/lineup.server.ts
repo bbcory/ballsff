@@ -108,7 +108,7 @@ export interface PlayerRow {
   opponent: string;
   matchupGrade: number | null;
   matchupDetail: MatchupGradeDetail | null;
-  projectionSource: "feed" | "recent_form" | "baseline";
+  projectionSource: "app" | "feed" | "recent_form" | "baseline";
   projectionUpdatedAt: string | null;
   /** Live NFL game context for the row: score, red zone and kickoff. */
   statLine: string;
@@ -163,6 +163,10 @@ async function rosterWithPoints(leagueId: string, teamIds: string[], season: num
 
 
   const ids = (spots ?? []).map((s) => s.player_id);
+  // Our own projection engine, unless this league opted back to the feed.
+  const { appProjections, leagueUsesAppProjections } = await import("./projection.server");
+  const useApp = await leagueUsesAppProjections(leagueId).catch(() => false);
+  const appProj = useApp && ids.length ? await appProjections(season, week, scoring, ids).catch(() => new Map()) : new Map();
   const [{ data: stats }, { data: projs }, { data: priorStats }, { data: allPlayers }] = await Promise.all([
     ids.length
       ? db.from("player_stats").select("player_id, stats_json").eq("season", season).eq("week", week).in("player_id", ids)
@@ -203,7 +207,8 @@ async function rosterWithPoints(leagueId: string, teamIds: string[], season: num
     const feedProjection = projLine.get(p.id);
     const feedPoints = scoreStatLine(feedProjection?.stats, p.position, scoring);
     const fallback = projectionFallback(p.position, priorByPlayer.get(p.id) ?? []);
-    const projected = feedPoints > 0 ? feedPoints : fallback.points;
+    const appPoints = appProj.get(p.id)?.points ?? 0;
+    const projected = appPoints > 0 ? appPoints : feedPoints > 0 ? feedPoints : fallback.points;
     const game = games.get(p.nfl_team) ?? null;
     const status: PlayerRow["gameStatus"] = game ? game.status : "bye";
     // A game we cannot currently see (stale feed) is treated as finished, so a
@@ -234,7 +239,7 @@ async function rosterWithPoints(leagueId: string, teamIds: string[], season: num
       opponent: game ? `${game.isHome ? "vs" : "@"} ${game.opponent}` : "BYE",
       matchupGrade: game ? grades.grade(game.opponent, p.position, game.isHome) : null,
       matchupDetail: game ? grades.detail(game.opponent, p.position, game.isHome) : null,
-      projectionSource: feedPoints > 0 ? "feed" : fallback.source,
+      projectionSource: appPoints > 0 ? "app" : feedPoints > 0 ? "feed" : fallback.source,
       projectionUpdatedAt: feedProjection?.updatedAt ?? null,
       statLine: formatStatLine(statLine.get(p.id), p.position),
       stats: (statLine.get(p.id) ?? {}) as Record<string, number>,
