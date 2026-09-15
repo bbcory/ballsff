@@ -28,7 +28,7 @@ export const Route = createFileRoute("/_league/archive")({
       { name: "twitter:card", content: "summary_large_image" },
     ],
   }),
-  loader: ({ context }) => context.queryClient.ensureQueryData(rankingSnapshotsQuery),
+  ssr: false,
   errorComponent: ({ error }) => <div role="alert" className="panel p-5 text-sm">{error.message}</div>,
   notFoundComponent: () => <div className="panel p-5 text-sm">Nothing archived yet.</div>,
   component: ArchivePage,
