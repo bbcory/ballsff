@@ -207,7 +207,8 @@ async function rosterWithPoints(leagueId: string, teamIds: string[], season: num
     const feedProjection = projLine.get(p.id);
     const feedPoints = scoreStatLine(feedProjection?.stats, p.position, scoring);
     const fallback = projectionFallback(p.position, priorByPlayer.get(p.id) ?? []);
-    const projected = feedPoints > 0 ? feedPoints : fallback.points;
+    const appPoints = appProj.get(p.id)?.points ?? 0;
+    const projected = appPoints > 0 ? appPoints : feedPoints > 0 ? feedPoints : fallback.points;
     const game = games.get(p.nfl_team) ?? null;
     const status: PlayerRow["gameStatus"] = game ? game.status : "bye";
     // A game we cannot currently see (stale feed) is treated as finished, so a
