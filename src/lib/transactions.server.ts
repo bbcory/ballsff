@@ -177,7 +177,7 @@ export async function addDropPlayer(opts: {
     kind: opts.addPlayerId && opts.dropPlayerId ? "add_drop" : opts.addPlayerId ? "add" : "drop",
     teamId: opts.teamId,
     summary: `${team.name} ${summary}${opts.byCommish ? " (commissioner)" : ""}`,
-    detail: { addPlayerId: opts.addPlayerId ?? null, dropPlayerId: opts.dropPlayerId ?? null },
+    detail: { addPlayerId: opts.addPlayerId ?? null, dropPlayerId: opts.dropPlayerId ?? null, week },
     userId: opts.userId,
   });
 
