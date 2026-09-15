@@ -58,8 +58,15 @@ function ScoreboardPage() {
   const days = data?.days?.length ? data.days : day ? [day] : [];
   const liveCount = games.filter((g) => g.status === "in").length;
 
-  const go = (next: { sport?: SportKey; date?: string }) =>
-    void navigate({ search: { sport, ...(next.sport ? {} : { date: day }), ...next }, replace: true });
+  const go = (next: { sport?: SportKey; date?: string | undefined; resetDate?: boolean }) =>
+    void navigate({
+      search: {
+        sport: next.sport ?? sport,
+        date: next.resetDate ? undefined : (next.date ?? day),
+      },
+      replace: true,
+    });
+
 
   const subtitle =
     liveCount > 0
