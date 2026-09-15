@@ -16,8 +16,17 @@ function clean(input: { sport?: string; date?: string }) {
 export const getScoreboard = createServerFn({ method: "GET" })
   .inputValidator((input: { sport?: string; date?: string }) => clean(input ?? {}))
   .handler(async ({ data }) => {
-    const { listGames, syncScoreboard } = await import("@/lib/sports-scores.server");
-    const date = data.date || new Date().toISOString().slice(0, 10);
+    const { listGames, syncScoreboard, resolveBestDate, gameDaysAround } = await import(
+      "@/lib/sports-scores.server"
+    );
+
+    let seasonOver = false;
+    let date = data.date;
+    if (!date) {
+      const best = await resolveBestDate(data.sport);
+      date = best.date;
+      seasonOver = best.seasonOver;
+    }
 
     let games = await listGames(data.sport, date);
     const newest = games.reduce((max, g) => Math.max(max, new Date(g.updatedAt).getTime()), 0);
@@ -27,8 +36,34 @@ export const getScoreboard = createServerFn({ method: "GET" })
       await syncScoreboard(data.sport, date).catch(() => null);
       games = await listGames(data.sport, date);
     }
-    return { sport: data.sport, date, live: games.some((g) => g.status === "in"), games };
+
+    const days = await gameDaysAround(data.sport, date).catch(() => [date]);
+    return {
+      sport: data.sport,
+      date,
+      seasonOver,
+      days,
+      live: games.some((g) => g.status === "in"),
+      games,
+    };
   });
+
+/** Every day this league plays in a given month, for the calendar picker. */
+export const getGameDays = createServerFn({ method: "GET" })
+  .inputValidator((input: { sport?: string; month?: string }) => ({
+    sport: clean(input ?? {}).sport,
+    month: /^\d{4}-\d{2}$/.test(input?.month ?? "") ? input!.month! : new Date().toISOString().slice(0, 7),
+  }))
+  .handler(async ({ data }) => {
+    const { ensureMonths, listGameDays } = await import("@/lib/sports-scores.server");
+    await ensureMonths(data.sport, [data.month]).catch(() => null);
+    const year = Number(data.month.slice(0, 4));
+    const mon = Number(data.month.slice(5, 7));
+    const last = new Date(year, mon, 0).getDate();
+    const days = await listGameDays(data.sport, `${data.month}-01`, `${data.month}-${String(last).padStart(2, "0")}`);
+    return { sport: data.sport, month: data.month, days };
+  });
+
 
 export const getScoreGame = createServerFn({ method: "GET" })
   .inputValidator((input: { sport?: string; gameId: string }) => ({
