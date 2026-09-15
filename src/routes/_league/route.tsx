@@ -102,6 +102,7 @@ const SECTIONS: NavSection[] = [
   {
     label: "League",
     items: [
+      { to: "/live", label: "Live Scores", icon: Radio, hint: "Every NFL game, play by play" },
       { to: "/recap", label: "Weekly Recap", icon: Newspaper, hint: "Posted every Tuesday at midnight" },
       { to: "/waivers", label: "Waivers", icon: Repeat, hint: "Claims and players on waivers" },
       { to: "/trophy-room", label: "Trophy Room", icon: Medal, hint: "Badges and weekly awards" },

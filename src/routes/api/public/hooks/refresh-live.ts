@@ -15,6 +15,8 @@ export const Route = createFileRoute("/api/public/hooks/refresh-live")({
         const { currentWeek } = await import("@/lib/lineup.server");
         const { syncGames, anyGameLive } = await import("@/lib/nfl-live.server");
         const { syncWeekStats, syncWeekProjections } = await import("@/lib/sleeper.server");
+        const { syncLivePlays } = await import("@/lib/live-scores.server");
+        const { dispatchGameAlerts } = await import("@/lib/live-alerts.server");
 
         const body = (await request.json().catch(() => ({}))) as { week?: number; passes?: number };
         const state = await currentWeek();
@@ -29,6 +31,9 @@ export const Route = createFileRoute("/api/public/hooks/refresh-live")({
           }));
           const live = await anyGameLive(state.season, week).catch(() => false);
           if (live || i === 0) {
+            // Play-by-play and followed-game alerts ride along with the score pull.
+            await syncLivePlays(state.season, week).catch(() => null);
+            await dispatchGameAlerts(state.season, week).catch(() => null);
             await Promise.all([
               syncWeekStats(state.season, week).catch(() => null),
               syncWeekProjections(state.season, week).catch(() => null),
