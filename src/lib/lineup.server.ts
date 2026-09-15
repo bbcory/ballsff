@@ -403,14 +403,23 @@ export async function seatNewPlayers(leagueId: string, teamIds: string[], week?:
         db.from("lineup_slots").select("id, slot_type, player_id").eq("lineup_id", lineupId),
       ]);
       const seated = new Set((slotRows ?? []).map((s) => s.player_id).filter(Boolean) as string[]);
-      const open = (slotRows ?? []).filter((s) => !s.player_id && s.slot_type === "BN");
       const waiting = (spots ?? []).map((s) => s.player_id as string).filter((id) => id && !seated.has(id));
+      if (waiting.length === 0) continue;
+
+      const { data: players } = await db.from("nfl_players").select("id, position").in("id", waiting);
+      const positionOf = new Map((players ?? []).map((p) => [p.id as string, (p.position as string) ?? ""]));
+      const open = (slotRows ?? []).filter((s) => !s.player_id && s.slot_type !== "IR");
 
       for (const playerId of waiting) {
-        const slot = open.shift();
-        if (!slot) break;
+        // Bench first; fall back to an empty starting spot the player can fill.
+        const bench = open.findIndex((s) => s.slot_type === "BN");
+        const legal =
+          bench >= 0 ? bench : open.findIndex((s) => slotAccepts(s.slot_type, positionOf.get(playerId) ?? ""));
+        if (legal < 0) continue;
+        const slot = open.splice(legal, 1)[0]!;
         await db.from("lineup_slots").update({ player_id: playerId }).eq("id", slot.id);
       }
+
     } catch {
       // A lineup that cannot be opened should never block the transaction.
     }
