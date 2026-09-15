@@ -169,6 +169,9 @@ export const DEFAULT_SCHEDULE: ScheduleRules = {
   tiebreaker: "points_for",
 };
 
+/** Which projection numbers a league shows. "feed" keeps the old behaviour. */
+export type ProjectionSource = "app" | "feed";
+
 export interface LeagueSettings {
   teamCount: number;
   slots: SlotDef[];
@@ -179,6 +182,7 @@ export interface LeagueSettings {
   schedule: ScheduleRules;
   lockLineupsAt: "nfl_game_start" | "first_kickoff" | "weekly_time";
   weekLockTime: string | null;
+  projectionSource: ProjectionSource;
 }
 
 export const DEFAULT_SETTINGS: LeagueSettings = {
@@ -191,6 +195,7 @@ export const DEFAULT_SETTINGS: LeagueSettings = {
   schedule: DEFAULT_SCHEDULE,
   lockLineupsAt: "nfl_game_start",
   weekLockTime: null,
+  projectionSource: "app",
 };
 
 /** Fill any gaps in stored JSON so old leagues keep working. */
