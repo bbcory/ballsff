@@ -639,7 +639,7 @@ export const rosterAddDrop = createServerFn({ method: "POST" })
     await assertTeamOwner(data.leagueId, data.teamId, context.userId, role);
     const isCommish = role === "commissioner" || role === "co_commissioner";
     const owned = await myTeamIds(data.leagueId, context.userId);
-    return (await tx()).addDropPlayer({
+    const result = await (await tx()).addDropPlayer({
       leagueId: data.leagueId,
       teamId: data.teamId,
       userId: context.userId,
@@ -647,6 +647,23 @@ export const rosterAddDrop = createServerFn({ method: "POST" })
       dropPlayerId: data.dropPlayerId ?? null,
       byCommish: isCommish && !owned.includes(data.teamId),
     });
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: team } = await supabaseAdmin
+      .from("teams_v2")
+      .select("name")
+      .eq("id", data.teamId)
+      .maybeSingle();
+    const n = await import("./notify.server");
+    await n
+      .notifyRosterMove({
+        leagueId: data.leagueId,
+        actorId: context.userId,
+        teamName: team?.name ?? "A team",
+        addedPlayerId: data.addPlayerId ?? null,
+        droppedPlayerId: data.dropPlayerId ?? null,
+      })
+      .catch(() => null);
+    return result;
   });
 
 /** Commissioner (or site admin) hands a player to any team in the league. */
