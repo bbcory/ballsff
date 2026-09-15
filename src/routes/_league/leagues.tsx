@@ -6,7 +6,8 @@ import { Plus, LogIn, Users, Shield, Settings2, Copy } from "lucide-react";
 
 import { featuredLeagueQuery, myLeaguesQuery, teamOwnersQuery } from "@/lib/engine-queries";
 import { useActiveLeague } from "@/lib/active-league";
-import { assignTeamOwner, claimTeam, createLeague, joinFeaturedLeague, joinLeague } from "@/lib/engine.functions";
+import { assignTeamOwner, claimTeam, createLeague, deleteLeague, joinFeaturedLeague, joinLeague, transferCommissioner } from "@/lib/engine.functions";
+import { useAuth } from "@/lib/auth";
 import { DEFAULT_SETTINGS, scoringLabel, starterCount, type LeagueSettings } from "@/lib/league-settings";
 import { LeagueSettingsForm } from "@/components/league/settings-form";
 import { PageHeader } from "@/components/league/page-header";
@@ -113,6 +114,7 @@ function LeaguesPage() {
       )}
 
       <TeamsPanel />
+      <DangerZone />
       
 
       {error && <p className="text-sm text-red-400">{error}</p>}
@@ -300,6 +302,153 @@ function TeamsPanel() {
       <p className="text-[11px] text-muted-foreground">
         {isCommish ? "Pick an owner for each team. Everyone can hold one team per league." : "Open teams are yours to claim."}
       </p>
+    </div>
+  );
+}
+
+/** Commissioner-only: hand the league over, or delete it for good. */
+function DangerZone() {
+  const { activeLeagueId, activeLeague, isCommish } = useActiveLeague();
+  const queryClient = useQueryClient();
+  const navigate = useNavigate();
+  const owners = useQuery(teamOwnersQuery(activeLeagueId));
+  const { user } = useAuth();
+  const remove = useServerFn(deleteLeague);
+  const handOver = useServerFn(transferCommissioner);
+
+  const [step, setStep] = useState<0 | 1 | 2>(0);
+  const [confirmName, setConfirmName] = useState("");
+  const [newOwner, setNewOwner] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+
+  if (!activeLeagueId || !isCommish) return null;
+  const leagueName = activeLeague?.name ?? "this league";
+  const others = (owners.data?.members ?? []).filter((m) => m.userId !== user?.id);
+
+  function reset() {
+    setStep(0);
+    setConfirmName("");
+    setNewOwner("");
+    setErr("");
+  }
+
+  async function doTransfer() {
+    if (!newOwner) {
+      setErr("Pick who should run the league.");
+      return;
+    }
+    setBusy(true);
+    setErr("");
+    try {
+      await handOver({ data: { leagueId: activeLeagueId!, userId: newOwner } });
+      await queryClient.invalidateQueries({ queryKey: ["engine"] });
+      reset();
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : "That didn't work.");
+    }
+    setBusy(false);
+  }
+
+  async function doDelete() {
+    setBusy(true);
+    setErr("");
+    try {
+      await remove({ data: { leagueId: activeLeagueId!, confirmName } });
+      window.localStorage.removeItem("bb-active-league");
+      await queryClient.invalidateQueries();
+      reset();
+      void navigate({ to: "/leagues" });
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : "Couldn't delete the league.");
+    }
+    setBusy(false);
+  }
+
+  return (
+    <div className="panel space-y-3 border-destructive/40 p-4">
+      <div className="flex items-center gap-2">
+        <Shield className="h-4 w-4 text-destructive" />
+        <h2 className="text-sm font-bold uppercase tracking-wide text-destructive">Delete this league</h2>
+      </div>
+      <p className="text-[11px] text-muted-foreground">
+        Deleting {leagueName} wipes its teams, rosters, draft, scores, trades and chat for everyone. It can't be
+        undone.
+      </p>
+      {err && <p className="text-sm text-red-400">{err}</p>}
+
+      {step === 0 && (
+        <Button
+          variant="outline"
+          className="h-11 w-full border-destructive/50 text-destructive"
+          onClick={() => setStep(1)}
+        >
+          Delete league
+        </Button>
+      )}
+
+      {step === 1 && (
+        <div className="space-y-2">
+          <p className="text-sm font-semibold">Are you sure you want to delete {leagueName}?</p>
+          <div className="flex gap-2">
+            <Button variant="outline" className="h-11 flex-1" onClick={reset}>
+              Cancel
+            </Button>
+            <Button variant="destructive" className="h-11 flex-1" onClick={() => setStep(2)}>
+              Yes, continue
+            </Button>
+          </div>
+        </div>
+      )}
+
+      {step === 2 && (
+        <div className="space-y-3">
+          <p className="text-sm font-semibold">Would you rather hand the league to someone else?</p>
+          <p className="text-[11px] text-muted-foreground">
+            Everyone keeps their teams and history, and they take over as commissioner.
+          </p>
+          <div className="flex gap-2">
+            <select
+              value={newOwner}
+              onChange={(e) => setNewOwner(e.target.value)}
+              className="h-11 min-w-0 flex-1 rounded-md bg-surface-2 px-2 text-sm"
+            >
+              <option value="">Choose a member</option>
+              {others.map((m) => (
+                <option key={m.userId} value={m.userId}>
+                  {m.name}
+                </option>
+              ))}
+            </select>
+            <Button variant="outline" className="h-11" disabled={busy} onClick={() => void doTransfer()}>
+              Transfer
+            </Button>
+          </div>
+
+          <div className="space-y-2 border-t border-border pt-3">
+            <p className="text-sm font-semibold text-destructive">No, delete it forever</p>
+            <Input
+              value={confirmName}
+              onChange={(e) => setConfirmName(e.target.value)}
+              placeholder={`Type ${leagueName} to confirm`}
+              className="h-11 bg-surface-2"
+            />
+            <div className="flex gap-2">
+              <Button variant="outline" className="h-11 flex-1" onClick={reset}>
+                Keep league
+              </Button>
+              <Button
+                variant="destructive"
+                className="h-11 flex-1"
+                disabled={busy || confirmName.trim().toLowerCase() !== leagueName.trim().toLowerCase()}
+                onClick={() => void doDelete()}
+              >
+                Delete forever
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
