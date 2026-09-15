@@ -336,12 +336,13 @@ export const proposeTrade = createServerFn({ method: "POST" })
     }) => data,
   )
   .handler(async ({ data }) => {
-    await requireMember();
+    const { leagueId } = await requireLeague();
     if (data.items.length === 0) throw new Error("Add at least one asset to the trade.");
     const supabase = await db();
     const { data: trade, error } = await supabase
       .from("trades")
       .insert({
+        league_id: leagueId,
         team_a_id: data.team_a_id,
         team_b_id: data.team_b_id,
         proposed_by: data.proposed_by,
