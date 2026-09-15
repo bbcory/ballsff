@@ -63,9 +63,9 @@ function RankBoardPage() {
           <span className="flex h-11 w-11 items-center justify-center rounded-xl border border-border bg-surface-2">
             <Shield className="h-5 w-5 text-primary" />
           </span>
-          <h1 className="mt-4 text-xl font-extrabold">Commissioner only</h1>
+          <h1 className="mt-4 text-xl font-extrabold">Site admin only</h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            Only the commissioner can edit the league ranking board.
+            This master ranking board belongs to the platform owner.
           </p>
         </div>
       </div>

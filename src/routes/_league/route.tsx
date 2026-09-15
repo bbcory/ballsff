@@ -90,13 +90,12 @@ const SECTIONS: NavSection[] = [
       { to: "/rules", label: "Rules", icon: ScrollText, hint: "The rulebook" },
       { to: "/leagues", label: "Leagues", icon: Plus, hint: "Create or join a league" },
       { to: "/league-settings", label: "Settings", icon: Settings2, hint: "Roster, scoring, draft, waivers, trades" },
-      { to: "/formulas", label: "How numbers work", icon: Sigma, hint: "Scoring, projections, value, grades" },
     ],
   },
   {
-    label: "Admin",
+    label: "Commissioner only",
     items: [
-      { to: "/commish", label: "Admin Settings", icon: Wallet, hint: "Rankings, dues, news, recaps" },
+      { to: "/commish", label: "Commissioner Settings", icon: Wallet, hint: "Rankings, dues, news, recaps" },
     ],
   },
 ];

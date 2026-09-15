@@ -5,6 +5,7 @@ import { useMemo, useState } from "react";
 import { Archive as ArchiveIcon, Trash2 } from "lucide-react";
 
 import { useCommish } from "@/lib/commish";
+import { useAuth } from "@/lib/auth";
 import { useLeague, useLeagueActions } from "@/lib/league-hooks";
 import { rankingSnapshotsQuery } from "@/lib/league-queries";
 import { deleteRankingSnapshot, getRankingSnapshot } from "@/lib/league.functions";
@@ -34,7 +35,19 @@ export const Route = createFileRoute("/_league/archive")({
 });
 
 function ArchivePage() {
+  const { isSiteAdmin } = useAuth();
   const [tab, setTab] = useState<"power" | "players">("power");
+
+  if (!isSiteAdmin) {
+    return (
+      <div className="mx-auto max-w-sm pt-10">
+        <div className="panel p-6">
+          <h1 className="text-xl font-extrabold">Site admin only</h1>
+          <p className="mt-1 text-sm text-muted-foreground">This archive belongs to the platform owner.</p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <>

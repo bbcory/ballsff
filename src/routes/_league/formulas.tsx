@@ -1,6 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { Calculator, Gauge, LineChart, ShieldQuestion, Sigma, Swords } from "lucide-react";
 
+import { useAuth } from "@/lib/auth";
+import { useFormulasPublished } from "@/lib/site-settings";
 import { PageHeader } from "@/components/league/page-header";
 import { SectionCard } from "@/components/league/section-card";
 
@@ -35,6 +37,23 @@ function Row({ label, value }: { label: string; value: string }) {
 }
 
 function FormulasPage() {
+  const { ready, isSiteAdmin } = useAuth();
+  const published = useFormulasPublished();
+
+  if (!ready) return null;
+  if (!isSiteAdmin && !published) {
+    return (
+      <div className="mx-auto max-w-sm pt-10">
+        <div className="panel p-6">
+          <h1 className="text-xl font-extrabold">Not published yet</h1>
+          <p className="mt-1 text-sm text-muted-foreground">
+            The formula breakdown is still being worked on. It will open up once it is finished.
+          </p>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <>
       <PageHeader
@@ -42,6 +61,11 @@ function FormulasPage() {
         title="How the numbers work"
         description="Every score, projection, grade and value on this site comes from the math below. Nothing is hidden."
       />
+
+      <div className="panel border-amber-500/40 bg-amber-500/5 p-4 text-sm text-muted-foreground">
+        Draft — the projection engine is being rebuilt in the next pass, and this page will be
+        rewritten to match the new math when it lands.
+      </div>
 
       <SectionCard title="Weekly scoring" icon={Sigma}>
         <p className="text-sm text-muted-foreground">
