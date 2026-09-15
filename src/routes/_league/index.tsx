@@ -20,6 +20,7 @@ import {
 } from "@/components/league/home/engine-panels";
 
 import { Button } from "@/components/ui/button";
+import { ConfirmButton } from "@/components/league/confirm-button";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 
