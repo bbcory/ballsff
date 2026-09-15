@@ -22,6 +22,7 @@ export interface ScoreBoxGame {
   clock: string;
   possession: string;
   isRedZone: boolean;
+  situation: string;
   spread: string;
   overUnder: string;
   home: ScoreBoxTeam;
