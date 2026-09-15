@@ -183,6 +183,13 @@
       "when": 1789443199324,
       "tag": "0025_watchlist_and_trade_block",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1789467618691,
+      "tag": "0026_notification_preferences",
+      "breakpoints": true
     }
   ]
 }

@@ -1770,6 +1770,69 @@ export type Database = {
         }
         Relationships: []
       }
+      notification_preferences: {
+        Row: {
+          chat_all: boolean
+          chat_mentions: boolean
+          direct_messages: boolean
+          draft: boolean
+          league_announcements: boolean
+          lineup_reminders: boolean
+          matchup_results: boolean
+          player_news: boolean
+          push_enabled: boolean
+          quiet_end: number
+          quiet_hours_enabled: boolean
+          quiet_start: number
+          roster_moves: boolean
+          timezone_offset_minutes: number
+          trades: boolean
+          updated_at: string
+          user_id: string
+          waivers: boolean
+        }
+        Insert: {
+          chat_all?: boolean
+          chat_mentions?: boolean
+          direct_messages?: boolean
+          draft?: boolean
+          league_announcements?: boolean
+          lineup_reminders?: boolean
+          matchup_results?: boolean
+          player_news?: boolean
+          push_enabled?: boolean
+          quiet_end?: number
+          quiet_hours_enabled?: boolean
+          quiet_start?: number
+          roster_moves?: boolean
+          timezone_offset_minutes?: number
+          trades?: boolean
+          updated_at?: string
+          user_id: string
+          waivers?: boolean
+        }
+        Update: {
+          chat_all?: boolean
+          chat_mentions?: boolean
+          direct_messages?: boolean
+          draft?: boolean
+          league_announcements?: boolean
+          lineup_reminders?: boolean
+          matchup_results?: boolean
+          player_news?: boolean
+          push_enabled?: boolean
+          quiet_end?: number
+          quiet_hours_enabled?: boolean
+          quiet_start?: number
+          roster_moves?: boolean
+          timezone_offset_minutes?: number
+          trades?: boolean
+          updated_at?: string
+          user_id?: string
+          waivers?: boolean
+        }
+        Relationships: []
+      }
       player_news: {
         Row: {
           fetched_at: string

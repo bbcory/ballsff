@@ -578,13 +578,23 @@ export const proposeLeagueTrade = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const role = await assertMember(data.leagueId, context.userId);
     await assertTeamOwner(data.leagueId, data.fromTeamId, context.userId, role);
-    return (await tx()).proposeTrade({
+    const result = await (await tx()).proposeTrade({
       leagueId: data.leagueId,
       userId: context.userId,
       from: { teamId: data.fromTeamId, playerIds: data.sendPlayerIds },
       to: { teamId: data.toTeamId, playerIds: data.receivePlayerIds },
       note: data.note ?? "",
     });
+    const n = await import("./notify.server");
+    await n
+      .notifyTradeProposed({
+        leagueId: data.leagueId,
+        fromTeamId: data.fromTeamId,
+        toTeamId: data.toTeamId,
+        proposerId: context.userId,
+      })
+      .catch(() => null);
+    return result;
   });
 
 export const respondLeagueTrade = createServerFn({ method: "POST" })
@@ -592,7 +602,7 @@ export const respondLeagueTrade = createServerFn({ method: "POST" })
   .inputValidator((d: { leagueId: string; tradeId: string; action: "accept" | "reject" | "cancel" | "approve" | "veto" }) => d)
   .handler(async ({ data, context }) => {
     const role = await assertMember(data.leagueId, context.userId);
-    return (await tx()).respondToTrade({
+    const result = await (await tx()).respondToTrade({
       leagueId: data.leagueId,
       tradeId: data.tradeId,
       userId: context.userId,
@@ -600,6 +610,25 @@ export const respondLeagueTrade = createServerFn({ method: "POST" })
       isCommish: role === "commissioner" || role === "co_commissioner",
       myTeamIds: await myTeamIds(data.leagueId, context.userId),
     });
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: trade } = await supabaseAdmin
+      .from("league_trades")
+      .select("from_team_id, to_team_id")
+      .eq("id", data.tradeId)
+      .maybeSingle();
+    if (trade) {
+      const n = await import("./notify.server");
+      await n
+        .notifyTradeResolved({
+          leagueId: data.leagueId,
+          fromTeamId: trade.from_team_id,
+          toTeamId: trade.to_team_id,
+          actorId: context.userId,
+          action: data.action,
+        })
+        .catch(() => null);
+    }
+    return result;
   });
 
 export const rosterAddDrop = createServerFn({ method: "POST" })
@@ -610,7 +639,7 @@ export const rosterAddDrop = createServerFn({ method: "POST" })
     await assertTeamOwner(data.leagueId, data.teamId, context.userId, role);
     const isCommish = role === "commissioner" || role === "co_commissioner";
     const owned = await myTeamIds(data.leagueId, context.userId);
-    return (await tx()).addDropPlayer({
+    const result = await (await tx()).addDropPlayer({
       leagueId: data.leagueId,
       teamId: data.teamId,
       userId: context.userId,
@@ -618,6 +647,23 @@ export const rosterAddDrop = createServerFn({ method: "POST" })
       dropPlayerId: data.dropPlayerId ?? null,
       byCommish: isCommish && !owned.includes(data.teamId),
     });
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: team } = await supabaseAdmin
+      .from("teams_v2")
+      .select("name")
+      .eq("id", data.teamId)
+      .maybeSingle();
+    const n = await import("./notify.server");
+    await n
+      .notifyRosterMove({
+        leagueId: data.leagueId,
+        actorId: context.userId,
+        teamName: team?.name ?? "A team",
+        addedPlayerId: data.addPlayerId ?? null,
+        droppedPlayerId: data.dropPlayerId ?? null,
+      })
+      .catch(() => null);
+    return result;
   });
 
 /** Commissioner (or site admin) hands a player to any team in the league. */

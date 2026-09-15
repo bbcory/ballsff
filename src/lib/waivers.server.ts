@@ -188,6 +188,8 @@ export async function processWaivers(leagueId: string) {
   const teamById = new Map((teams ?? []).map((t) => [t.id, t]));
 
   let awarded = 0;
+  // Collected so owners can be told how their claims went once everything settles.
+  const outcomes: { teamId: string; playerId: string; won: boolean }[] = [];
   for (const playerId of targets) {
     const claims = claimable.filter((c) => c.player_id === playerId);
     if (claims.length) {
@@ -205,6 +207,7 @@ export async function processWaivers(leagueId: string) {
             .from("waiver_claims")
             .update({ status: "lost", result_note: "Another team had the better claim.", processed_at: nowIso })
             .eq("id", claim.id);
+          outcomes.push({ teamId: claim.team_id, playerId: claim.player_id, won: false });
           continue;
         }
         try {
@@ -218,6 +221,7 @@ export async function processWaivers(leagueId: string) {
           });
           winnerId = claim.team_id;
           awarded += 1;
+          outcomes.push({ teamId: claim.team_id, playerId: claim.player_id, won: true });
           await db
             .from("waiver_claims")
             .update({ status: "won", result_note: "Claim awarded.", processed_at: nowIso })
@@ -260,5 +264,26 @@ export async function processWaivers(leagueId: string) {
   }
 
   await db.from("league_settings").update({ waivers_processed_at: nowIso }).eq("league_id", leagueId);
+
+  if (outcomes.length) {
+    try {
+      const { data: players } = await db
+        .from("nfl_players")
+        .select("id, full_name")
+        .in("id", [...new Set(outcomes.map((o) => o.playerId))]);
+      const nameOf = new Map((players ?? []).map((p) => [p.id, p.full_name]));
+      const { notifyWaiverResults } = await import("./notify.server");
+      await notifyWaiverResults(
+        outcomes.map((o) => ({
+          teamId: o.teamId,
+          playerName: nameOf.get(o.playerId) ?? "that player",
+          won: o.won,
+        })),
+      );
+    } catch {
+      // Notifications are best-effort; waivers still processed.
+    }
+  }
+
   return { processed: targets.length, awarded };
 }
