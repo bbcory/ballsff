@@ -163,6 +163,10 @@ async function rosterWithPoints(leagueId: string, teamIds: string[], season: num
 
 
   const ids = (spots ?? []).map((s) => s.player_id);
+  // Our own projection engine, unless this league opted back to the feed.
+  const { appProjections, leagueUsesAppProjections } = await import("./projection.server");
+  const useApp = await leagueUsesAppProjections(leagueId).catch(() => false);
+  const appProj = useApp && ids.length ? await appProjections(season, week, scoring, ids).catch(() => new Map()) : new Map();
   const [{ data: stats }, { data: projs }, { data: priorStats }, { data: allPlayers }] = await Promise.all([
     ids.length
       ? db.from("player_stats").select("player_id, stats_json").eq("season", season).eq("week", week).in("player_id", ids)
