@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
 import {
-  Sigma,
   createFileRoute,
   Link,
   Outlet,
@@ -8,6 +7,7 @@ import {
   useRouterState,
 } from "@tanstack/react-router";
 import {
+  Sigma,
   LayoutDashboard,
   Users,
   TrendingUp,
