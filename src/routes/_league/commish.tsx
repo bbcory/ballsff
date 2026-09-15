@@ -17,6 +17,7 @@ import {
   Newspaper,
   Plus,
   ScrollText,
+  Sigma,
   Trash2,
   TrendingUp,
   UserCheck,
@@ -27,6 +28,7 @@ import {
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 
+import { useAuth } from "@/lib/auth";
 import { useCommish, setCommishUnlocked } from "@/lib/commish";
 import { checkInsQuery } from "@/lib/league-queries";
 import { useLeague, useLeagueActions } from "@/lib/league-hooks";
@@ -58,12 +60,12 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 export const Route = createFileRoute("/_league/commish")({
   head: () => ({
     meta: [
-      { title: "Commissioner Tools — BB Fantasy" },
+      { title: "Admin Settings — BB Fantasy" },
       {
         name: "description",
-        content: "Commissioner-only controls: dues tracking, trade review, power rankings, news and the rulebook.",
+        content: "Admin-only controls: dues tracking, trade review, power rankings, news and the rulebook.",
       },
-      { property: "og:title", content: "Commissioner Tools — BB Fantasy" },
+      { property: "og:title", content: "Admin Settings — BB Fantasy" },
       { property: "og:description", content: "Run the league from one place." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
@@ -81,9 +83,9 @@ function CommishPage() {
           <span className="flex h-11 w-11 items-center justify-center rounded-xl border border-border bg-surface-2">
             <Shield className="h-5 w-5 text-primary" />
           </span>
-          <h1 className="mt-4 text-xl font-extrabold">Commissioner only</h1>
+          <h1 className="mt-4 text-xl font-extrabold">Admins only</h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            These tools belong to the league commissioner. If that's you, sign in with your
+            These settings belong to the league commissioner. If that's you, sign in with your
             commissioner account — there is no PIN to share anymore.
           </p>
         </div>
@@ -96,24 +98,34 @@ function CommishPage() {
 /* ---------------- Console ---------------- */
 
 function CommishConsole() {
+  const { isSiteAdmin } = useAuth();
   return (
     <>
       <PageHeader
-        eyebrow="Commissioner"
-        title="Commissioner Tools"
+        eyebrow="Admin"
+        title="Admin Settings"
         description="Everything that only you can change: dues, trades, rankings, news and the rulebook."
         action={
           <div className="flex items-center gap-2">
             <Button size="sm" variant="outline" asChild>
-              <Link to="/rank-board">
-                <ListOrdered className="mr-1.5 h-3.5 w-3.5" /> Player board
+              <Link to="/formulas">
+                <Sigma className="mr-1.5 h-3.5 w-3.5" /> Formulas
               </Link>
             </Button>
-            <Button size="sm" variant="outline" asChild>
-              <Link to="/archive">
-                <Archive className="mr-1.5 h-3.5 w-3.5" /> Archive
-              </Link>
-            </Button>
+            {isSiteAdmin && (
+              <>
+                <Button size="sm" variant="outline" asChild>
+                  <Link to="/rank-board">
+                    <ListOrdered className="mr-1.5 h-3.5 w-3.5" /> Player board
+                  </Link>
+                </Button>
+                <Button size="sm" variant="outline" asChild>
+                  <Link to="/archive">
+                    <Archive className="mr-1.5 h-3.5 w-3.5" /> Archive
+                  </Link>
+                </Button>
+              </>
+            )}
             <Button size="sm" variant="outline" onClick={() => setCommishUnlocked(false)}>
               <LogOut className="mr-1.5 h-3.5 w-3.5" /> Lock
             </Button>
@@ -148,9 +160,11 @@ function CommishConsole() {
           <TabsTrigger value="awards" className="gap-1.5">
             <Medal className="h-3.5 w-3.5" /> Awards
           </TabsTrigger>
-          <TabsTrigger value="checkins" className="gap-1.5">
-            <UserCheck className="h-3.5 w-3.5" /> Check-ins
-          </TabsTrigger>
+          {isSiteAdmin && (
+            <TabsTrigger value="checkins" className="gap-1.5">
+              <UserCheck className="h-3.5 w-3.5" /> Check-ins
+            </TabsTrigger>
+          )}
           <TabsTrigger value="more" className="gap-1.5">
             <Layers className="h-3.5 w-3.5" /> Editors
           </TabsTrigger>
@@ -180,9 +194,11 @@ function CommishConsole() {
         <TabsContent value="awards">
           <AwardsPanel />
         </TabsContent>
-        <TabsContent value="checkins">
-          <CheckInsPanel />
-        </TabsContent>
+        {isSiteAdmin && (
+          <TabsContent value="checkins">
+            <CheckInsPanel />
+          </TabsContent>
+        )}
         <TabsContent value="more">
           <EditorLinks />
         </TabsContent>

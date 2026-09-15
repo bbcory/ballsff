@@ -22,6 +22,7 @@ import { Route as LeagueChatRouteImport } from './routes/_league/chat'
 import { Route as LeagueCommishRouteImport } from './routes/_league/commish'
 import { Route as LeagueDraftRouteImport } from './routes/_league/draft'
 import { Route as LeagueDraftOrderRouteImport } from './routes/_league/draft-order'
+import { Route as LeagueFormulasRouteImport } from './routes/_league/formulas'
 import { Route as LeagueHistoryRouteImport } from './routes/_league/history'
 import { Route as LeagueLeagueSettingsRouteImport } from './routes/_league/league-settings'
 import { Route as LeagueLeaguesRouteImport } from './routes/_league/leagues'
@@ -116,6 +117,11 @@ const LeagueDraftRoute = LeagueDraftRouteImport.update({
 const LeagueDraftOrderRoute = LeagueDraftOrderRouteImport.update({
   id: '/draft-order',
   path: '/draft-order',
+  getParentRoute: () => LeagueRouteRoute,
+} as any)
+const LeagueFormulasRoute = LeagueFormulasRouteImport.update({
+  id: '/formulas',
+  path: '/formulas',
   getParentRoute: () => LeagueRouteRoute,
 } as any)
 const LeagueHistoryRoute = LeagueHistoryRouteImport.update({
@@ -290,6 +296,7 @@ export interface FileRoutesByFullPath {
   '/commish': typeof LeagueCommishRoute
   '/draft': typeof LeagueDraftRoute
   '/draft-order': typeof LeagueDraftOrderRoute
+  '/formulas': typeof LeagueFormulasRoute
   '/history': typeof LeagueHistoryRoute
   '/league-settings': typeof LeagueLeagueSettingsRoute
   '/leagues': typeof LeagueLeaguesRoute
@@ -334,6 +341,7 @@ export interface FileRoutesByTo {
   '/commish': typeof LeagueCommishRoute
   '/draft': typeof LeagueDraftRoute
   '/draft-order': typeof LeagueDraftOrderRoute
+  '/formulas': typeof LeagueFormulasRoute
   '/history': typeof LeagueHistoryRoute
   '/league-settings': typeof LeagueLeagueSettingsRoute
   '/leagues': typeof LeagueLeaguesRoute
@@ -380,6 +388,7 @@ export interface FileRoutesById {
   '/_league/commish': typeof LeagueCommishRoute
   '/_league/draft': typeof LeagueDraftRoute
   '/_league/draft-order': typeof LeagueDraftOrderRoute
+  '/_league/formulas': typeof LeagueFormulasRoute
   '/_league/history': typeof LeagueHistoryRoute
   '/_league/league-settings': typeof LeagueLeagueSettingsRoute
   '/_league/leagues': typeof LeagueLeaguesRoute
@@ -428,6 +437,7 @@ export interface FileRouteTypes {
     | '/commish'
     | '/draft'
     | '/draft-order'
+    | '/formulas'
     | '/history'
     | '/league-settings'
     | '/leagues'
@@ -472,6 +482,7 @@ export interface FileRouteTypes {
     | '/commish'
     | '/draft'
     | '/draft-order'
+    | '/formulas'
     | '/history'
     | '/league-settings'
     | '/leagues'
@@ -517,6 +528,7 @@ export interface FileRouteTypes {
     | '/_league/commish'
     | '/_league/draft'
     | '/_league/draft-order'
+    | '/_league/formulas'
     | '/_league/history'
     | '/_league/league-settings'
     | '/_league/leagues'
@@ -655,6 +667,13 @@ declare module '@tanstack/react-router' {
       path: '/draft-order'
       fullPath: '/draft-order'
       preLoaderRoute: typeof LeagueDraftOrderRouteImport
+      parentRoute: typeof LeagueRouteRoute
+    }
+    '/_league/formulas': {
+      id: '/_league/formulas'
+      path: '/formulas'
+      fullPath: '/formulas'
+      preLoaderRoute: typeof LeagueFormulasRouteImport
       parentRoute: typeof LeagueRouteRoute
     }
     '/_league/history': {
@@ -910,6 +929,7 @@ interface LeagueRouteRouteChildren {
   LeagueCommishRoute: typeof LeagueCommishRoute
   LeagueDraftRoute: typeof LeagueDraftRoute
   LeagueDraftOrderRoute: typeof LeagueDraftOrderRoute
+  LeagueFormulasRoute: typeof LeagueFormulasRoute
   LeagueHistoryRoute: typeof LeagueHistoryRoute
   LeagueLeagueSettingsRoute: typeof LeagueLeagueSettingsRoute
   LeagueLeaguesRoute: typeof LeagueLeaguesRoute
@@ -944,6 +964,7 @@ const LeagueRouteRouteChildren: LeagueRouteRouteChildren = {
   LeagueCommishRoute: LeagueCommishRoute,
   LeagueDraftRoute: LeagueDraftRoute,
   LeagueDraftOrderRoute: LeagueDraftOrderRoute,
+  LeagueFormulasRoute: LeagueFormulasRoute,
   LeagueHistoryRoute: LeagueHistoryRoute,
   LeagueLeagueSettingsRoute: LeagueLeagueSettingsRoute,
   LeagueLeaguesRoute: LeagueLeaguesRoute,
