@@ -40,7 +40,7 @@ export function pushConfigured() {
 
 /** Call from a click handler: browsers require a user gesture for permission. */
 export async function enablePush(): Promise<PushResult> {
-  if (!pushConfigured()) return { status: "not-configured" };
+  if (!pushConfigured() || !vapidKey) return { status: "not-configured" };
   if (!("Notification" in window) || !(await isSupported())) {
     return { status: "unsupported" };
   }
