@@ -2083,6 +2083,48 @@ export type Database = {
           },
         ]
       }
+      player_watchlist: {
+        Row: {
+          created_at: string
+          id: string
+          league_id: string
+          note: string | null
+          player_id: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          league_id: string
+          note?: string | null
+          player_id: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          league_id?: string
+          note?: string | null
+          player_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "player_watchlist_league_id_fkey"
+            columns: ["league_id"]
+            isOneToOne: false
+            referencedRelation: "leagues"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "player_watchlist_player_id_fkey"
+            columns: ["player_id"]
+            isOneToOne: false
+            referencedRelation: "nfl_players"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       playoff_seeds: {
         Row: {
           bracket: string
@@ -2432,6 +2474,7 @@ export type Database = {
           league_id: string
           player_id: string
           team_id: string
+          trade_block: boolean
         }
         Insert: {
           acquired_at?: string
@@ -2440,6 +2483,7 @@ export type Database = {
           league_id: string
           player_id: string
           team_id: string
+          trade_block?: boolean
         }
         Update: {
           acquired_at?: string
@@ -2448,6 +2492,7 @@ export type Database = {
           league_id?: string
           player_id?: string
           team_id?: string
+          trade_block?: boolean
         }
         Relationships: [
           {

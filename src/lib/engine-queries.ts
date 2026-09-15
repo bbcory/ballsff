@@ -1,5 +1,5 @@
 import { queryOptions } from "@tanstack/react-query";
-import { leaguePlayoffs, leagueProjectedBracket, draftState, myDraftQueue, leagueBundle, leagueTrades, leagueTransactions, leagueSchedule, leagueSettings, leagueStandings, leagueWeekInfo, listMyLeagues, leagueWaivers, playerDetail, playerPool, teamOwners, teamRoster, teamWeek, weekScoreboard } from "./engine.functions";
+import { leagueWatchlist, leaguePlayoffs, leagueProjectedBracket, draftState, myDraftQueue, leagueBundle, leagueTrades, leagueTransactions, leagueSchedule, leagueSettings, leagueStandings, leagueWeekInfo, listMyLeagues, leagueWaivers, playerDetail, playerPool, teamOwners, teamRoster, teamWeek, weekScoreboard } from "./engine.functions";
 
 export const teamOwnersQuery = (leagueId: string | null) =>
   queryOptions({
@@ -163,4 +163,12 @@ export const myDraftQueueQuery = (leagueId: string | null) =>
     queryFn: () => myDraftQueue({ data: { leagueId: leagueId! } }),
     enabled: Boolean(leagueId),
     staleTime: 10_000,
+  });
+
+export const leagueWatchlistQuery = (leagueId: string | null) =>
+  queryOptions({
+    queryKey: ["engine", "watchlist", leagueId],
+    queryFn: () => leagueWatchlist({ data: { leagueId: leagueId! } }),
+    enabled: Boolean(leagueId),
+    staleTime: 20_000,
   });

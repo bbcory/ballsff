@@ -630,3 +630,49 @@ export const processWaiversNow = createServerFn({ method: "POST" })
     if (!isCommish) await assertSiteAdmin(context.supabase, context.userId);
     return (await wv()).processWaivers(data.leagueId);
   });
+
+/* ---------- Watchlist + trade block ---------- */
+
+async function watch() {
+  return await import("./watchlist.server");
+}
+
+export const leagueWatchlist = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { leagueId: string }) => d)
+  .handler(async ({ data, context }) => {
+    await assertMember(data.leagueId, context.userId);
+    const w = await watch();
+    const [watchlist, tradeBlock] = await Promise.all([
+      w.listWatchlist(data.leagueId, context.userId),
+      w.listTradeBlock(data.leagueId),
+    ]);
+    return { watchlist, tradeBlock };
+  });
+
+export const toggleWatchPlayer = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { leagueId: string; playerId: string; note?: string | null }) => d)
+  .handler(async ({ data, context }) => {
+    await assertMember(data.leagueId, context.userId);
+    return (await watch()).toggleWatch({
+      leagueId: data.leagueId,
+      userId: context.userId,
+      playerId: data.playerId,
+      note: data.note ?? null,
+    });
+  });
+
+export const setPlayerTradeBlock = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { leagueId: string; playerId: string; onBlock: boolean }) => d)
+  .handler(async ({ data, context }) => {
+    const role = await assertMember(data.leagueId, context.userId);
+    return (await watch()).setTradeBlock({
+      leagueId: data.leagueId,
+      playerId: data.playerId,
+      userId: context.userId,
+      isCommish: role === "commissioner" || role === "co_commissioner",
+      onBlock: data.onBlock,
+    });
+  });
