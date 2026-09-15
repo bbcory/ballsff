@@ -43,6 +43,7 @@ import { useAuth } from "@/lib/auth";
 import { useFormulasPublished } from "@/lib/site-settings";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { OnlinePill } from "@/components/league/online-pill";
+import { WorldToggle } from "@/components/live/world-toggle";
 import { ChatTabBadge } from "@/components/chat/chat-tab-badge";
 import { PlayerSheetProvider } from "@/lib/player-sheet";
 import { ActiveLeagueProvider, useActiveLeague } from "@/lib/active-league";
@@ -213,7 +214,11 @@ function LeagueLayout() {
     <PlayerSheetProvider>
     <div className="flex h-[100dvh] flex-col overflow-hidden bg-background">
       <header className="shrink-0 border-b border-border bg-background pt-[var(--safe-top)]">
+        <div className="mx-auto flex max-w-6xl items-center justify-center px-4 pt-2">
+          <WorldToggle />
+        </div>
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-2.5">
+
           <Link to="/" className="flex items-center gap-2.5">
             <span className="flex h-8 w-8 items-center justify-center rounded-xl border border-border bg-surface-2">
               <Shield className="h-4 w-4 text-primary" />

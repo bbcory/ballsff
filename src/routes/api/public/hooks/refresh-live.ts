@@ -39,7 +39,9 @@ export const Route = createFileRoute("/api/public/hooks/refresh-live")({
               syncWeekProjections(state.season, week).catch(() => null),
             ]);
           }
-          results.push({ pass: i + 1, games, live });
+          // Every league in the Live Scores area rides along with the same job.
+          const scores = await collectAllSports(today, SPORT_KEYS).catch(() => null);
+          results.push({ pass: i + 1, games, live, scores });
           if (!live) break;
           if (i < passes - 1) await new Promise((r) => setTimeout(r, 15_000));
         }
