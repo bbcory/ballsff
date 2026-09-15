@@ -313,6 +313,7 @@ export function ChatRoomView({
                           src={imageUrls[m.imagePath]}
                           alt="Shared by a league member"
                           loading="lazy"
+                          onLoad={onMediaLoad}
                           onClick={(e) => {
                             e.stopPropagation();
                             setViewer(imageUrls[m.imagePath!] ?? null);
@@ -325,9 +326,11 @@ export function ChatRoomView({
                           src={m.attachment.url}
                           alt="GIF"
                           loading="lazy"
+                          onLoad={onMediaLoad}
                           className="mb-1 max-h-64 rounded-xl bg-surface-2"
                         />
                       )}
+
                       {m.attachment?.type === "player" && <PlayerCard card={m.attachment} />}
                       {m.body && <Body text={m.body} highlight={mentionsMe} />}
                       <span className="mt-0.5 block text-[10px] opacity-60">
