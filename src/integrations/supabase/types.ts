@@ -2045,6 +2045,7 @@ export type Database = {
           intro: string
           is_published: boolean
           label: string
+          league_id: string | null
           season: number
           updated_at: string
         }
@@ -2054,6 +2055,7 @@ export type Database = {
           intro?: string
           is_published?: boolean
           label?: string
+          league_id?: string | null
           season: number
           updated_at?: string
         }
@@ -2063,10 +2065,19 @@ export type Database = {
           intro?: string
           is_published?: boolean
           label?: string
+          league_id?: string | null
           season?: number
           updated_at?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "positional_ranking_editions_league_id_fkey"
+            columns: ["league_id"]
+            isOneToOne: false
+            referencedRelation: "leagues"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       positional_ranking_entries: {
         Row: {
@@ -2157,6 +2168,7 @@ export type Database = {
           created_at: string
           id: string
           intro: string
+          league_id: string | null
           season: number
           week: number
         }
@@ -2164,6 +2176,7 @@ export type Database = {
           created_at?: string
           id?: string
           intro?: string
+          league_id?: string | null
           season: number
           week: number
         }
@@ -2171,10 +2184,19 @@ export type Database = {
           created_at?: string
           id?: string
           intro?: string
+          league_id?: string | null
           season?: number
           week?: number
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "power_ranking_weeks_league_id_fkey"
+            columns: ["league_id"]
+            isOneToOne: false
+            referencedRelation: "leagues"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       profiles: {
         Row: {
