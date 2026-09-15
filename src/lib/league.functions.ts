@@ -406,7 +406,7 @@ export const saveWeeklyRecap = createServerFn({ method: "POST" })
     }) => data,
   )
   .handler(async ({ data }) => {
-    await requireCommissioner();
+    const { leagueId } = await requireLeagueCommish();
     const supabase = await db();
     const row = {
       season: data.season,
@@ -425,8 +425,8 @@ export const saveWeeklyRecap = createServerFn({ method: "POST" })
         })),
     };
     const { error } = data.id
-      ? await supabase.from("weekly_recaps").update(row).eq("id", data.id)
-      : await supabase.from("weekly_recaps").insert(row);
+      ? await supabase.from("weekly_recaps").update(row).eq("id", data.id).eq("league_id", leagueId)
+      : await supabase.from("weekly_recaps").insert({ ...row, league_id: leagueId });
     if (error) throw new Error(error.message);
     return { ok: true };
   });
@@ -434,9 +434,9 @@ export const saveWeeklyRecap = createServerFn({ method: "POST" })
 export const deleteWeeklyRecap = createServerFn({ method: "POST" })
   .inputValidator((data: { id: string }) => data)
   .handler(async ({ data }) => {
-    await requireCommissioner();
+    const { leagueId } = await requireLeagueCommish();
     const supabase = await db();
-    await supabase.from("weekly_recaps").delete().eq("id", data.id);
+    await supabase.from("weekly_recaps").delete().eq("id", data.id).eq("league_id", leagueId);
     return { ok: true };
   });
 
@@ -453,7 +453,7 @@ export const saveHistoryEntry = createServerFn({ method: "POST" })
     }) => data,
   )
   .handler(async ({ data }) => {
-    await requireCommissioner();
+    const { leagueId } = await requireLeagueCommish();
     const supabase = await db();
     const row = {
       title: data.title,
@@ -462,8 +462,8 @@ export const saveHistoryEntry = createServerFn({ method: "POST" })
       body: data.body,
     };
     const { error } = data.id
-      ? await supabase.from("history_entries").update(row).eq("id", data.id)
-      : await supabase.from("history_entries").insert(row);
+      ? await supabase.from("history_entries").update(row).eq("id", data.id).eq("league_id", leagueId)
+      : await supabase.from("history_entries").insert({ ...row, league_id: leagueId });
     if (error) throw new Error(error.message);
     return { ok: true };
   });
@@ -471,18 +471,20 @@ export const saveHistoryEntry = createServerFn({ method: "POST" })
 export const deleteHistoryEntry = createServerFn({ method: "POST" })
   .inputValidator((data: { id: string }) => data)
   .handler(async ({ data }) => {
-    await requireCommissioner();
+    const { leagueId } = await requireLeagueCommish();
     const supabase = await db();
-    await supabase.from("history_entries").delete().eq("id", data.id);
+    await supabase.from("history_entries").delete().eq("id", data.id).eq("league_id", leagueId);
     return { ok: true };
   });
 
 export const addAnnouncement = createServerFn({ method: "POST" })
   .inputValidator((data: { body: string }) => data)
   .handler(async ({ data }) => {
-    await requireCommissioner();
+    const { leagueId } = await requireLeagueCommish();
     const supabase = await db();
-    const { error } = await supabase.from("announcements").insert({ body: data.body });
+    const { error } = await supabase
+      .from("announcements")
+      .insert({ body: data.body, league_id: leagueId });
     if (error) throw new Error(error.message);
     return { ok: true };
   });
@@ -490,9 +492,9 @@ export const addAnnouncement = createServerFn({ method: "POST" })
 export const deleteAnnouncement = createServerFn({ method: "POST" })
   .inputValidator((data: { id: string }) => data)
   .handler(async ({ data }) => {
-    await requireCommissioner();
+    const { leagueId } = await requireLeagueCommish();
     const supabase = await db();
-    await supabase.from("announcements").delete().eq("id", data.id);
+    await supabase.from("announcements").delete().eq("id", data.id).eq("league_id", leagueId);
     return { ok: true };
   });
 
