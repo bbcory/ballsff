@@ -69,8 +69,10 @@ export const getLeagueData = createServerFn({ method: "GET" }).handler(async () 
     supabase
       .from("weekly_recaps")
       .select("*")
+      .eq("league_id", leagueId)
       .order("season", { ascending: false })
       .order("week", { ascending: false }),
+
     supabase
       .from("positional_ranking_editions")
       .select("*")
