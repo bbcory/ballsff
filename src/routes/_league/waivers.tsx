@@ -12,9 +12,9 @@ import { useOpenPlayer } from "@/lib/player-sheet";
 export const Route = createFileRoute("/_league/waivers")({
   head: () => ({
     meta: [
-      { title: "Waivers — BB Fantasy" },
+      { title: "Waivers — BB Sports" },
       { name: "description", content: "See who is on waivers in your league, track pending claims and their results." },
-      { property: "og:title", content: "Waivers — BB Fantasy" },
+      { property: "og:title", content: "Waivers — BB Sports" },
       { property: "og:description", content: "Players on waivers and pending claims for your fantasy league." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },

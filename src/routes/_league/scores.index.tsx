@@ -11,9 +11,9 @@ import { leagueBundleQuery } from "@/lib/engine-queries";
 export const Route = createFileRoute("/_league/scores/")({
   head: () => ({
     meta: [
-      { title: "Scoreboard — BB Fantasy" },
+      { title: "Scoreboard — BB Sports" },
       { name: "description", content: "Live weekly scores and standings for your fantasy football league." },
-      { property: "og:title", content: "Scoreboard — BB Fantasy" },
+      { property: "og:title", content: "Scoreboard — BB Sports" },
       { property: "og:description", content: "Live weekly scores and standings for your fantasy football league." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },

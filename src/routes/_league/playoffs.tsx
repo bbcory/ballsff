@@ -14,12 +14,12 @@ import { Button } from "@/components/ui/button";
 export const Route = createFileRoute("/_league/playoffs")({
   head: () => ({
     meta: [
-      { title: "Playoff Bracket — BB Fantasy" },
+      { title: "Playoff Bracket — BB Sports" },
       {
         name: "description",
         content: "Seeds, matchups and round-by-round results for your fantasy football playoffs.",
       },
-      { property: "og:title", content: "Playoff Bracket — BB Fantasy" },
+      { property: "og:title", content: "Playoff Bracket — BB Sports" },
       { property: "og:description", content: "Follow the bracket from seeding to the championship." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },

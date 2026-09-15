@@ -12,9 +12,9 @@ import { Button } from "@/components/ui/button";
 export const Route = createFileRoute("/_league/rosters/$teamId")({
   head: () => ({
     meta: [
-      { title: "Team Roster — BB Fantasy" },
+      { title: "Team Roster — BB Sports" },
       { name: "description", content: "Full current roster for this league team." },
-      { property: "og:title", content: "Team Roster — BB Fantasy" },
+      { property: "og:title", content: "Team Roster — BB Sports" },
       { property: "og:description", content: "Full current roster for this league team." },
     ],
   }),

@@ -12,9 +12,9 @@ import { buildSchedule } from "@/lib/engine.functions";
 export const Route = createFileRoute("/_league/schedule")({
   head: () => ({
     meta: [
-      { title: "Schedule — BB Fantasy" },
+      { title: "Schedule — BB Sports" },
       { name: "description", content: "Full regular-season fantasy football schedule for every team in the league." },
-      { property: "og:title", content: "Schedule — BB Fantasy" },
+      { property: "og:title", content: "Schedule — BB Sports" },
       { property: "og:description", content: "Full regular-season fantasy football schedule for every team in the league." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },

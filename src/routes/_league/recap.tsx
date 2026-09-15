@@ -10,9 +10,9 @@ import { leagueRecapListQuery, leagueRecapQuery } from "@/lib/engine-queries";
 export const Route = createFileRoute("/_league/recap")({
   head: () => ({
     meta: [
-      { title: "Weekly Recap — BB Fantasy" },
+      { title: "Weekly Recap — BB Sports" },
       { name: "description", content: "Every matchup, awards, standings and the week ahead, written up each Tuesday." },
-      { property: "og:title", content: "Weekly Recap — BB Fantasy" },
+      { property: "og:title", content: "Weekly Recap — BB Sports" },
       { property: "og:description", content: "Matchup recaps, awards, standings and next week's games." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },

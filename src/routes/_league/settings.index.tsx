@@ -20,13 +20,13 @@ import { useActiveLeague } from "@/lib/active-league";
 export const Route = createFileRoute("/_league/settings/")({
   head: () => ({
     meta: [
-      { title: "Settings — BB Fantasy" },
+      { title: "Settings — BB Sports" },
       {
         name: "description",
-        content: "Account, team, notifications and league preferences for BB Fantasy.",
+        content: "Account, team, notifications and league preferences for BB Sports.",
       },
-      { property: "og:title", content: "Settings — BB Fantasy" },
-      { property: "og:description", content: "Manage your BB Fantasy account and alerts." },
+      { property: "og:title", content: "Settings — BB Sports" },
+      { property: "og:description", content: "Manage your BB Sports account and alerts." },
     ],
   }),
   component: SettingsPage,

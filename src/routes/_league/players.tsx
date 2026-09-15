@@ -17,9 +17,9 @@ import { useOpenPlayer } from "@/lib/player-sheet";
 export const Route = createFileRoute("/_league/players")({
   head: () => ({
     meta: [
-      { title: "Players — BB Fantasy" },
+      { title: "Players — BB Sports" },
       { name: "description", content: "Search every NFL player, see who is rostered in your league, and check injuries and ranks." },
-      { property: "og:title", content: "Players — BB Fantasy" },
+      { property: "og:title", content: "Players — BB Sports" },
       { property: "og:description", content: "Search every NFL player and see who is available in your league." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },

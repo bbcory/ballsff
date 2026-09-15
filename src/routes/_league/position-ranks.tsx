@@ -29,13 +29,13 @@ import { Input } from "@/components/ui/input";
 export const Route = createFileRoute("/_league/position-ranks")({
   head: () => ({
     meta: [
-      { title: "Position Rankings — BB Fantasy" },
+      { title: "Position Rankings — BB Sports" },
       {
         name: "description",
         content:
           "Team-by-team position group rankings: who has the best quarterbacks, running backs, receivers, tight ends and bench in the league.",
       },
-      { property: "og:title", content: "Position Rankings — BB Fantasy" },
+      { property: "og:title", content: "Position Rankings — BB Sports" },
       {
         property: "og:description",
         content: "Ranking every roster by position group, from QB room to bench depth.",

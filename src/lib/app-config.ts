@@ -3,7 +3,7 @@
  * pages. Change these values here and every page updates.
  */
 export const APP_CONFIG = {
-  appName: "BB Fantasy",
+  appName: "BB Sports",
   legalName: "Cory Rines",
   supportEmail: "cory.rines@outlook.com",
   websiteUrl: "https://ballsff.com",

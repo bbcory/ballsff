@@ -13,9 +13,9 @@ import { autopickNow, claimTeam, makeDraftPick, setDraftStatus, startLeagueDraft
 export const Route = createFileRoute("/_league/draft")({
   head: () => ({
     meta: [
-      { title: "Draft Room — BB Fantasy" },
+      { title: "Draft Room — BB Sports" },
       { name: "description", content: "Live snake draft room: clock, queue, autopick and the full board for your league." },
-      { property: "og:title", content: "Draft Room — BB Fantasy" },
+      { property: "og:title", content: "Draft Room — BB Sports" },
       { property: "og:description", content: "Run your league's live snake draft right here." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },

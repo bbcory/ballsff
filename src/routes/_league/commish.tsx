@@ -55,12 +55,12 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 export const Route = createFileRoute("/_league/commish")({
   head: () => ({
     meta: [
-      { title: "Commissioner Settings — BB Fantasy" },
+      { title: "Commissioner Settings — BB Sports" },
       {
         name: "description",
         content: "Commissioner-only controls: dues tracking, trade review, power rankings, news and the rulebook.",
       },
-      { property: "og:title", content: "Commissioner Settings — BB Fantasy" },
+      { property: "og:title", content: "Commissioner Settings — BB Sports" },
       { property: "og:description", content: "Run the league from one place." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },

@@ -9,13 +9,13 @@ import { SectionCard } from "@/components/league/section-card";
 export const Route = createFileRoute("/_league/formulas")({
   head: () => ({
     meta: [
-      { title: "How the Numbers Work — BB Fantasy" },
+      { title: "How the Numbers Work — BB Sports" },
       {
         name: "description",
         content:
-          "The published math behind BB Fantasy: scoring, projections, player value, position room strength, matchup grades and the trade calculator.",
+          "The published math behind BB Sports: scoring, projections, player value, position room strength, matchup grades and the trade calculator.",
       },
-      { property: "og:title", content: "How the Numbers Work — BB Fantasy" },
+      { property: "og:title", content: "How the Numbers Work — BB Sports" },
       {
         property: "og:description",
         content: "Every formula this league runs on, written out in plain language.",

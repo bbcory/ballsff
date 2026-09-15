@@ -13,9 +13,9 @@ import { ChatRoomView } from "@/components/chat/chat-room";
 export const Route = createFileRoute("/_league/chat_/$threadId")({
   head: () => ({
     meta: [
-      { title: "Direct Message — BB Fantasy" },
+      { title: "Direct Message — BB Sports" },
       { name: "description", content: "A private one-on-one conversation with a league mate." },
-      { property: "og:title", content: "Direct Message — BB Fantasy" },
+      { property: "og:title", content: "Direct Message — BB Sports" },
       { property: "og:description", content: "Private league messaging." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },

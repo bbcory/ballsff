@@ -17,9 +17,9 @@ import { Input } from "@/components/ui/input";
 export const Route = createFileRoute("/_league/leagues")({
   head: () => ({
     meta: [
-      { title: "Your Leagues — BB Fantasy" },
+      { title: "Your Leagues — BB Sports" },
       { name: "description", content: "Create a league or join one with an invite code." },
-      { property: "og:title", content: "Your Leagues — BB Fantasy" },
+      { property: "og:title", content: "Your Leagues — BB Sports" },
       { property: "og:description", content: "Create a league or join one with an invite code." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },

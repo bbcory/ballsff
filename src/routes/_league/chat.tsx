@@ -16,9 +16,9 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sh
 export const Route = createFileRoute("/_league/chat")({
   head: () => ({
     meta: [
-      { title: "League Chat — BB Fantasy" },
+      { title: "League Chat — BB Sports" },
       { name: "description", content: "Talk trash with your league, react, reply and send GIFs." },
-      { property: "og:title", content: "League Chat — BB Fantasy" },
+      { property: "og:title", content: "League Chat — BB Sports" },
       { property: "og:description", content: "The league group chat and direct messages." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
