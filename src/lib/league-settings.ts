@@ -223,6 +223,7 @@ export function normalizeSettings(row: {
     schedule: { ...DEFAULT_SCHEDULE, ...(typeof row?.schedule_json === "object" ? row!.schedule_json : {}) },
     lockLineupsAt: (row?.lock_lineups_at as LeagueSettings["lockLineupsAt"]) ?? "nfl_game_start",
     weekLockTime: row?.week_lock_time ?? null,
+    projectionSource: row?.projection_source === "feed" ? "feed" : "app",
   };
 }
 
