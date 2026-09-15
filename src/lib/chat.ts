@@ -285,6 +285,24 @@ export function useChatRoom(room: ChatRoom | null, me: ChatIdentity | null) {
       }
 
       const saved = toMessage(data as Row);
+      // Fire-and-forget: alert whoever should hear about this message.
+      void notifyChatSent({
+        data:
+          room.kind === "league"
+            ? {
+                kind: "league",
+                leagueId: room.leagueId,
+                body: text,
+                mentions: input.mentions ?? [],
+                authorName: me.displayName,
+              }
+            : {
+                kind: "dm",
+                threadId: room.threadId,
+                body: text,
+                authorName: me.displayName,
+              },
+      }).catch(() => {});
       setMessages((prev) => {
         const withoutTemp = prev.filter((m) => m.id !== tempId);
         return withoutTemp.some((m) => m.id === saved.id) ? withoutTemp : [...withoutTemp, saved];
