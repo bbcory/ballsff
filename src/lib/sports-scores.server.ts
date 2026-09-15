@@ -196,17 +196,8 @@ function localDateKey(iso: string | undefined, fallback: string) {
   return parts;
 }
 
-/** Pull one league's scoreboard for a day and store it. */
-export async function syncScoreboard(sport: SportKey, date: string) {
-  const cfg = sportConfig(sport);
-  const compact = date.replaceAll("-", "");
-  const extra = sport === "ncaaf" ? "&groups=80&limit=200" : "";
-  const json = await getJson<{ events?: EspnEvent[] }>(
-    `${BASE}/${cfg.path}/scoreboard?dates=${compact}${extra}`,
-  );
-  if (!json) return { ok: false, games: 0 };
-
-  const rows = (json.events ?? []).flatMap((ev) => {
+function eventRows(sport: SportKey, events: EspnEvent[], fallbackDate: string) {
+  return events.flatMap((ev) => {
     const comp = ev.competitions?.[0];
     if (!ev.id || !comp) return [];
     const status = ev.status ?? comp.status;
@@ -230,7 +221,7 @@ export async function syncScoreboard(sport: SportKey, date: string) {
       {
         sport,
         external_id: ev.id,
-        game_date: localDateKey(ev.date, date),
+        game_date: localDateKey(ev.date, fallbackDate),
         start_time: ev.date ?? null,
         status: state,
         status_detail: status?.type?.shortDetail ?? "",
@@ -249,16 +240,160 @@ export async function syncScoreboard(sport: SportKey, date: string) {
       },
     ];
   });
+}
 
-  if (rows.length === 0) return { ok: true, games: 0 };
+function scoreboardUrl(sport: SportKey, dates: string) {
+  const cfg = sportConfig(sport);
+  const extra = sport === "ncaaf" ? "&groups=80&limit=300" : "&limit=1000";
+  return `${BASE}/${cfg.path}/scoreboard?dates=${dates}${extra}`;
+}
+
+async function writeGames(rows: ReturnType<typeof eventRows>) {
+  if (rows.length === 0) return 0;
   const db = await admin();
   const { error } = await db.from("sport_games").upsert(rows, { onConflict: "sport,external_id" });
   if (error) {
     console.error("[scores] write failed", error.message);
-    return { ok: false, games: 0 };
+    return 0;
   }
-  return { ok: true, games: rows.length };
+  return rows.length;
 }
+
+/** Pull one league's scoreboard for a day and store it. */
+export async function syncScoreboard(sport: SportKey, date: string) {
+  const json = await getJson<{ events?: EspnEvent[] }>(scoreboardUrl(sport, date.replaceAll("-", "")));
+  if (!json) return { ok: false, games: 0 };
+  const rows = eventRows(sport, json.events ?? [], date);
+  if (rows.length === 0) return { ok: true, games: 0 };
+  return { ok: true, games: await writeGames(rows) };
+}
+
+/* -------------------------------------------------- schedule / date index */
+
+function monthBounds(month: string) {
+  const [y, m] = month.split("-").map(Number);
+  const year = y ?? new Date().getFullYear();
+  const mon = m ?? 1;
+  const last = new Date(year, mon, 0).getDate();
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return { from: `${year}${pad(mon)}01`, to: `${year}${pad(mon)}${pad(last)}` };
+}
+
+function monthKey(date: string) {
+  return date.slice(0, 7);
+}
+
+function shiftMonth(month: string, delta: number) {
+  const [y, m] = month.split("-").map(Number);
+  const d = new Date((y ?? 2026), (m ?? 1) - 1 + delta, 1);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+}
+
+/** Pull a whole month of one league's schedule so we know which days have games. */
+export async function syncMonth(sport: SportKey, month: string) {
+  const { from, to } = monthBounds(month);
+  const json = await getJson<{ events?: EspnEvent[] }>(scoreboardUrl(sport, `${from}-${to}`));
+  if (!json) return { ok: false, games: 0 };
+  const rows = eventRows(sport, json.events ?? [], `${month}-01`);
+  const written = await writeGames(rows);
+  const db = await admin();
+  await db
+    .from("sport_month_sync")
+    .upsert({ sport, month, games: rows.length, synced_at: new Date().toISOString() }, { onConflict: "sport,month" });
+  return { ok: true, games: written };
+}
+
+const MONTH_FRESH_CURRENT_MS = 6 * 60 * 60 * 1000;
+const MONTH_FRESH_OTHER_MS = 7 * 24 * 60 * 60 * 1000;
+
+/** Make sure we have the schedule for these months cached. */
+export async function ensureMonths(sport: SportKey, months: string[]) {
+  const db = await admin();
+  const wanted = [...new Set(months)];
+  const { data } = await db.from("sport_month_sync").select("month, synced_at").eq("sport", sport).in("month", wanted);
+  const seen = new Map((data ?? []).map((r) => [r.month as string, new Date(r.synced_at as string).getTime()]));
+  const thisMonth = monthKey(new Date().toISOString().slice(0, 10));
+  for (const month of wanted) {
+    const at = seen.get(month) ?? 0;
+    const limit = month === thisMonth ? MONTH_FRESH_CURRENT_MS : MONTH_FRESH_OTHER_MS;
+    if (Date.now() - at < limit) continue;
+    await syncMonth(sport, month).catch(() => null);
+  }
+}
+
+/** Every calendar day this league has a game on, inside a range. */
+export async function listGameDays(sport: SportKey, from: string, to: string): Promise<string[]> {
+  const db = await publicDb();
+  const { data } = await db
+    .from("sport_games")
+    .select("game_date")
+    .eq("sport", sport)
+    .gte("game_date", from)
+    .lte("game_date", to)
+    .order("game_date");
+  return [...new Set((data ?? []).map((r) => r.game_date as string))];
+}
+
+/**
+ * The day this league should open on: today when it plays today, otherwise the
+ * next day with games, otherwise the last day it played (season over).
+ */
+export async function resolveBestDate(sport: SportKey): Promise<{ date: string; seasonOver: boolean }> {
+  const today = new Date().toISOString().slice(0, 10);
+  const month = monthKey(today);
+  await ensureMonths(sport, [month, shiftMonth(month, 1)]);
+
+  const db = await publicDb();
+  const { data: upcoming } = await db
+    .from("sport_games")
+    .select("game_date")
+    .eq("sport", sport)
+    .gte("game_date", today)
+    .order("game_date")
+    .limit(1);
+  if (upcoming?.[0]) return { date: upcoming[0].game_date as string, seasonOver: false };
+
+  // Nothing ahead in what we have cached — look a couple of months out before
+  // declaring the season finished (offseason leagues sit idle for months).
+  for (const ahead of [2, 3, 4, 5, 6]) {
+    const next = shiftMonth(month, ahead);
+    await ensureMonths(sport, [next]);
+    const { data } = await db
+      .from("sport_games")
+      .select("game_date")
+      .eq("sport", sport)
+      .gte("game_date", today)
+      .order("game_date")
+      .limit(1);
+    if (data?.[0]) return { date: data[0].game_date as string, seasonOver: false };
+  }
+
+  const { data: last } = await db
+    .from("sport_games")
+    .select("game_date")
+    .eq("sport", sport)
+    .lt("game_date", today)
+    .order("game_date", { ascending: false })
+    .limit(1);
+  if (last?.[0]) return { date: last[0].game_date as string, seasonOver: true };
+  return { date: today, seasonOver: false };
+}
+
+/** A short strip of real game days around the selected one. */
+export async function gameDaysAround(sport: SportKey, date: string, back = 2, forward = 4) {
+  const month = monthKey(date);
+  await ensureMonths(sport, [shiftMonth(month, -1), month, shiftMonth(month, 1)]);
+  const from = `${shiftMonth(month, -1)}-01`;
+  const toMonth = shiftMonth(month, 1);
+  const to = `${toMonth}-${String(new Date(Number(toMonth.slice(0, 4)), Number(toMonth.slice(5, 7)), 0).getDate())}`;
+  const days = await listGameDays(sport, from, to);
+  if (days.length === 0) return [date];
+  const withSelected = days.includes(date) ? days : [...days, date].sort();
+  const index = withSelected.indexOf(date);
+  const start = Math.max(0, index - back);
+  return withSelected.slice(start, start + back + forward + 1);
+}
+
 
 /* ------------------------------------------------------------- play feed */
 
