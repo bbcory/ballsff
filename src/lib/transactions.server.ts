@@ -345,6 +345,62 @@ export async function proposeTrade(opts: {
   return { tradeId: trade.id };
 }
 
+/**
+ * Commissioner records a trade that was already agreed on and pushes it
+ * through immediately — no offer, no review window, no deadline check.
+ */
+export async function commishExecuteTrade(opts: {
+  leagueId: string;
+  userId: string;
+  from: TradeSide;
+  to: TradeSide;
+  note: string;
+}) {
+  const db = await admin();
+  if (opts.from.teamId === opts.to.teamId) throw new Error("Pick two different teams.");
+  if (opts.from.playerIds.length === 0 && opts.to.playerIds.length === 0) {
+    throw new Error("Add at least one player to the trade.");
+  }
+  await teamInLeague(opts.leagueId, opts.from.teamId);
+  await teamInLeague(opts.leagueId, opts.to.teamId);
+  await assertOwnsAll(opts.leagueId, opts.from.teamId, opts.from.playerIds);
+  await assertOwnsAll(opts.leagueId, opts.to.teamId, opts.to.playerIds);
+
+  const { data: trade, error } = await db
+    .from("league_trades")
+    .insert({
+      league_id: opts.leagueId,
+      from_team_id: opts.from.teamId,
+      to_team_id: opts.to.teamId,
+      note: opts.note,
+      proposed_by: opts.userId,
+      status: "pending",
+    })
+    .select("id")
+    .single();
+  if (error || !trade) throw new Error("Could not save that trade.");
+
+  await db.from("league_trade_items").insert([
+    ...opts.from.playerIds.map((playerId) => ({
+      trade_id: trade.id,
+      league_id: opts.leagueId,
+      player_id: playerId,
+      from_team_id: opts.from.teamId,
+      to_team_id: opts.to.teamId,
+    })),
+    ...opts.to.playerIds.map((playerId) => ({
+      trade_id: trade.id,
+      league_id: opts.leagueId,
+      player_id: playerId,
+      from_team_id: opts.to.teamId,
+      to_team_id: opts.from.teamId,
+    })),
+  ]);
+
+  await executeTrade(opts.leagueId, trade.id, opts.userId);
+  return { tradeId: trade.id, status: "executed" as const };
+}
+
 async function executeTrade(leagueId: string, tradeId: string, userId: string | null) {
   const db = await admin();
   const { data: items } = await db
