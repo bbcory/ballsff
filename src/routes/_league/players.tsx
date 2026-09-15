@@ -136,7 +136,7 @@ function PlayersPage() {
             const owner = p.ownedByTeamId ? teamNames.get(p.ownedByTeamId) : null;
             return (
               <div key={p.id} className="flex items-center">
-              <button type="button" onClick={() => openPlayer(p.id)} className={`flex w-full items-center gap-3 px-3 py-2.5 text-left ${owner ? "" : "border-l-2 border-l-success/50 bg-success/[0.05]"}`}>
+              <button type="button" onClick={() => openPlayer(p.id)} className={`flex min-w-0 flex-1 items-center gap-3 px-3 py-2.5 text-left ${owner ? "" : "border-l-2 border-l-success/50 bg-success/[0.05]"}`}>
                 <span className="num w-6 text-right text-xs text-muted-foreground">{i + 1}</span>
                 <span className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full border border-border bg-surface-2">
                   {p.headshot ? <img src={p.headshot} alt="" loading="lazy" className="h-full w-full object-cover" /> : <span className="text-[10px]">{p.position}</span>}
