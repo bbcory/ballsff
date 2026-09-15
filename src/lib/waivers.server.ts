@@ -264,5 +264,26 @@ export async function processWaivers(leagueId: string) {
   }
 
   await db.from("league_settings").update({ waivers_processed_at: nowIso }).eq("league_id", leagueId);
+
+  if (outcomes.length) {
+    try {
+      const { data: players } = await db
+        .from("nfl_players")
+        .select("id, full_name")
+        .in("id", [...new Set(outcomes.map((o) => o.playerId))]);
+      const nameOf = new Map((players ?? []).map((p) => [p.id, p.full_name]));
+      const { notifyWaiverResults } = await import("./notify.server");
+      await notifyWaiverResults(
+        outcomes.map((o) => ({
+          teamId: o.teamId,
+          playerName: nameOf.get(o.playerId) ?? "that player",
+          won: o.won,
+        })),
+      );
+    } catch {
+      // Notifications are best-effort; waivers still processed.
+    }
+  }
+
   return { processed: targets.length, awarded };
 }
