@@ -39,6 +39,7 @@ export interface SportGame {
   gameDate: string;
   startTime: string | null;
   status: "pre" | "in" | "post";
+  seasonType: string;
   statusDetail: string;
   period: number;
   periodLabel: string;
@@ -85,6 +86,7 @@ function toGame(r: Row): SportGame {
     gameDate: r["game_date"] as string,
     startTime: (r["start_time"] as string | null) ?? null,
     status: ((r["status"] as string) ?? "pre") as "pre" | "in" | "post",
+    seasonType: (r["season_type"] as string) ?? "",
     statusDetail: (r["status_detail"] as string) ?? "",
     period: (r["period"] as number) ?? 0,
     periodLabel: (r["period_label"] as string) ?? "",
@@ -149,6 +151,7 @@ interface EspnCompetitor {
 interface EspnEvent {
   id?: string;
   date?: string;
+  season?: { slug?: string; type?: number };
   status?: {
     period?: number;
     displayClock?: string;
