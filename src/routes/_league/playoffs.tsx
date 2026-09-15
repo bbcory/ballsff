@@ -33,6 +33,7 @@ function PlayoffsPage() {
   const qc = useQueryClient();
   const bundle = useQuery(leagueBundleQuery(leagueId));
   const playoffs = useQuery(leaguePlayoffsQuery(leagueId));
+  const projected = useQuery(projectedBracketQuery(leagueId));
   const rebuild = useServerFn(rebuildPlayoffBracket);
   const [busy, setBusy] = useState(false);
 
