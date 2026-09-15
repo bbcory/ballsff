@@ -138,6 +138,10 @@
 
   html {
     color-scheme: dark;
+    /* Paint the root surface the same color as the header so the iPhone
+       notch/status-bar area never shows a different shade during first
+       paint or scroll bounce (Median WebView). */
+    background-color: var(--color-background);
   }
 
   body {
