@@ -212,7 +212,7 @@ export async function publishTradeNews(opts: {
       summary: story.summary,
       verdict: story.verdict,
       favors: story.favors,
-      payload: { sides: story.sides, week: story.week } as unknown as Record<string, unknown>,
+      payload: { sides: story.sides, week: story.week } as unknown as never,
     });
     await db.from("news_posts").insert({
       league_id: opts.leagueId,
