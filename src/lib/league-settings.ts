@@ -93,13 +93,15 @@ const BASE_SCORING: Omit<ScoringRules, "preset" | "rec"> = {
   def_fum_rec: 2,
   def_td: 6,
   def_safety: 2,
+  def_block_kick: 2,
   def_pa_0: 5,
   def_pa_1_6: 4,
   def_pa_7_13: 3,
-  def_pa_14_20: 1,
-  def_pa_21_27: 0,
+  def_pa_14_17: 1,
+  def_pa_18_27: 0,
   def_pa_28_34: -1,
-  def_pa_35_plus: -4,
+  def_pa_35_45: -3,
+  def_pa_46_plus: -5,
 };
 
 export function presetScoring(preset: "standard" | "half_ppr" | "ppr"): ScoringRules {
