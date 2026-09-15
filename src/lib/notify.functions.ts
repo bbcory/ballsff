@@ -55,13 +55,14 @@ export const getNotifyPrefs = createServerFn({ method: "GET" })
       .eq("user_id", context.userId)
       .maybeSingle();
     if (!data) return { prefs: DEFAULTS };
-    const prefs = { ...DEFAULTS } as NotifyPrefs;
-    for (const key of Object.keys(DEFAULTS) as (keyof NotifyPrefs)[]) {
+    const merged: Record<string, unknown> = { ...DEFAULTS };
+    for (const key of Object.keys(DEFAULTS)) {
       const value = (data as Record<string, unknown>)[key];
       if (typeof value === "boolean" || typeof value === "number") {
-        (prefs as Record<string, unknown>)[key] = value;
+        merged[key] = value;
       }
     }
+    const prefs = merged as unknown as NotifyPrefs;
     return { prefs };
   });
 
