@@ -300,13 +300,13 @@ async function writeGrain(
   // refresh was the single heaviest thing hitting the database.
   const pointsColumn = isProj ? "proj_ppr" : "pts_ppr";
   const existing = new Map<string, string>();
-  const { data: current } = await db
+  const { data: current } = (await db
     .from(table)
     .select(`player_id, ${pointsColumn}`)
     .eq("season", season)
     .eq("week", week)
-    .eq("season_type", "regular");
-  for (const r of (current ?? []) as Array<Record<string, unknown>>) {
+    .eq("season_type", "regular")) as unknown as { data: Array<Record<string, unknown>> | null };
+  for (const r of current ?? []) {
     existing.set(String(r["player_id"]), fingerprint(Number(r[pointsColumn] ?? 0)));
   }
 
