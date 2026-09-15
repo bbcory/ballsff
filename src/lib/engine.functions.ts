@@ -141,6 +141,41 @@ export const draftState = createServerFn({ method: "POST" })
     return { ...state, board, now: new Date().toISOString() };
   });
 
+export const myDraftQueue = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { leagueId: string }) => d)
+  .handler(async ({ data, context }) => {
+    await assertMember(data.leagueId, context.userId);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: team } = await supabaseAdmin
+      .from("teams_v2")
+      .select("id")
+      .eq("league_id", data.leagueId)
+      .eq("owner_user_id", context.userId)
+      .maybeSingle();
+    if (!team) return { teamId: null as string | null, playerIds: [] as string[] };
+    const e = await engine();
+    return { teamId: team.id, playerIds: await e.getDraftQueue(data.leagueId, team.id) };
+  });
+
+export const saveDraftQueue = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { leagueId: string; playerIds: string[] }) => d)
+  .handler(async ({ data, context }) => {
+    await assertMember(data.leagueId, context.userId);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: team } = await supabaseAdmin
+      .from("teams_v2")
+      .select("id")
+      .eq("league_id", data.leagueId)
+      .eq("owner_user_id", context.userId)
+      .maybeSingle();
+    if (!team) throw new Error("Claim a team before building a queue.");
+    const e = await engine();
+    await e.setDraftQueue(data.leagueId, team.id, data.playerIds);
+    return { ok: true };
+  });
+
 export const startLeagueDraft = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: { leagueId: string; rounds: number; secondsPerPick: number }) => d)

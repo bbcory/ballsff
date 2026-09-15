@@ -35,16 +35,17 @@ export const getLeagueData = createServerFn({ method: "GET" }).handler(async () 
   const supabase = await db();
   const [teams, players, picks, weeks, entries, trades, items, history, announcements, news, rules] =
     await Promise.all([
-      supabase.from("teams").select("*").order("sort_order"),
+      supabase.from("teams").select("*").eq("league_id", leagueId).order("sort_order"),
       supabase.from("roster_players").select("*").order("sort_order"),
       supabase.from("draft_picks").select("*").order("year").order("round"),
       supabase
         .from("power_ranking_weeks")
         .select("*")
+        .eq("league_id", leagueId)
         .order("season", { ascending: false })
         .order("week", { ascending: false }),
       supabase.from("power_ranking_entries").select("*").order("rank"),
-      supabase.from("trades").select("*").order("created_at", { ascending: false }),
+      supabase.from("trades").select("*").eq("league_id", leagueId).order("created_at", { ascending: false }),
       supabase.from("trade_items").select("*"),
       supabase
         .from("history_entries")
@@ -77,6 +78,7 @@ export const getLeagueData = createServerFn({ method: "GET" }).handler(async () 
     supabase
       .from("positional_ranking_editions")
       .select("*")
+      .eq("league_id", leagueId)
       .order("created_at", { ascending: false }),
     supabase.from("positional_ranking_entries").select("*").order("rank"),
   ]);
@@ -280,7 +282,7 @@ export const saveRankingWeek = createServerFn({ method: "POST" })
     }) => data,
   )
   .handler(async ({ data }) => {
-    await requireCommissioner();
+    const { leagueId } = await requireLeagueCommish();
     const supabase = await db();
     let weekId = data.id;
     if (weekId) {
@@ -293,7 +295,7 @@ export const saveRankingWeek = createServerFn({ method: "POST" })
     } else {
       const { data: created, error } = await supabase
         .from("power_ranking_weeks")
-        .insert({ season: data.season, week: data.week, intro: data.intro })
+        .insert({ season: data.season, week: data.week, intro: data.intro, league_id: leagueId })
         .select("id")
         .single();
       if (error) throw new Error(error.message);
@@ -334,12 +336,13 @@ export const proposeTrade = createServerFn({ method: "POST" })
     }) => data,
   )
   .handler(async ({ data }) => {
-    await requireMember();
+    const { leagueId } = await requireLeague();
     if (data.items.length === 0) throw new Error("Add at least one asset to the trade.");
     const supabase = await db();
     const { data: trade, error } = await supabase
       .from("trades")
       .insert({
+        league_id: leagueId,
         team_a_id: data.team_a_id,
         team_b_id: data.team_b_id,
         proposed_by: data.proposed_by,
@@ -694,7 +697,7 @@ export const savePositionalEdition = createServerFn({ method: "POST" })
     }) => data,
   )
   .handler(async ({ data }) => {
-    await requireCommissioner();
+    const { leagueId } = await requireLeagueCommish();
     const supabase = await db();
     const label = data.label.trim().slice(0, 80) || "Position rankings";
     let editionId = data.id;
@@ -718,6 +721,7 @@ export const savePositionalEdition = createServerFn({ method: "POST" })
           label,
           intro: data.intro.trim().slice(0, 1000),
           is_published: data.isPublished ?? false,
+          league_id: leagueId,
         })
         .select("id")
         .single();
@@ -737,11 +741,12 @@ export const savePositionalEdition = createServerFn({ method: "POST" })
 export const setPositionalPublished = createServerFn({ method: "POST" })
   .inputValidator((data: { id: string; published: boolean }) => data)
   .handler(async ({ data }) => {
-    await requireCommissioner();
+    const { leagueId } = await requireLeagueCommish();
     const supabase = await db();
     await supabase
       .from("positional_ranking_editions")
       .update({ is_published: false })
+      .eq("league_id", leagueId)
       .neq("id", data.id);
     if (data.published) {
       const { error } = await supabase
