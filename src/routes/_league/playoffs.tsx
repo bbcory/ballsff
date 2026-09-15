@@ -109,6 +109,56 @@ function PlayoffsPage() {
         </section>
       )}
 
+      {(projected.data?.rounds.length ?? 0) > 0 && (
+        <section className="panel mb-6 p-4">
+          <h2 className="mb-1 text-xs font-bold uppercase tracking-widest text-muted-foreground">
+            Projected bracket
+          </h2>
+          <p className="mb-3 text-[11px] text-muted-foreground">
+            If the season ended today — current standings, higher seed advancing.
+          </p>
+          <div className="space-y-4">
+            {projected.data!.rounds.map((r) => (
+              <div key={r.round}>
+                <p className="mb-1.5 text-[11px] font-bold uppercase tracking-wide text-muted-foreground">
+                  {r.label}
+                  {r.week ? ` · Week ${r.week}` : ""}
+                </p>
+                <ul className="space-y-1.5">
+                  {r.games.map((g, i) => (
+                    <li key={i} className="rounded-lg bg-surface-2 px-3 py-2 text-sm">
+                      {g.bye ? (
+                        <span className="flex items-center gap-2">
+                          <span className="num w-5 shrink-0 text-xs font-bold text-primary">{g.home?.seed}</span>
+                          <span className="min-w-0 flex-1 truncate">{g.home?.name}</span>
+                          <span className="shrink-0 text-[11px] uppercase text-muted-foreground">Bye</span>
+                        </span>
+                      ) : (
+                        <span className="flex items-center gap-2">
+                          <span className="num w-5 shrink-0 text-xs text-muted-foreground">{g.away?.seed}</span>
+                          <span className="min-w-0 flex-1 truncate">{g.away?.name}</span>
+                          <span className="shrink-0 text-[11px] text-muted-foreground">at</span>
+                          <span className="min-w-0 flex-1 truncate text-right font-semibold">{g.home?.name}</span>
+                          <span className="num w-5 shrink-0 text-right text-xs font-bold text-primary">
+                            {g.home?.seed}
+                          </span>
+                        </span>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
+          </div>
+          {projected.data?.champion && (
+            <p className="mt-3 text-xs text-muted-foreground">
+              Projected champion: <span className="font-bold text-foreground">{projected.data.champion.name}</span>
+            </p>
+          )}
+        </section>
+      )}
+
+
       {rounds.length === 0 ? (
         <p className="panel px-5 py-12 text-center text-sm text-muted-foreground">
           The bracket appears once the regular season ends.
