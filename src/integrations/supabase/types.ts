@@ -19,18 +19,29 @@ export type Database = {
           body: string
           created_at: string
           id: string
+          league_id: string | null
         }
         Insert: {
           body: string
           created_at?: string
           id?: string
+          league_id?: string | null
         }
         Update: {
           body?: string
           created_at?: string
           id?: string
+          league_id?: string | null
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "announcements_league_id_fkey"
+            columns: ["league_id"]
+            isOneToOne: false
+            referencedRelation: "leagues"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       badge_definitions: {
         Row: {
@@ -557,6 +568,7 @@ export type Database = {
           category: string
           created_at: string
           id: string
+          league_id: string | null
           season_year: number | null
           title: string
         }
@@ -565,6 +577,7 @@ export type Database = {
           category?: string
           created_at?: string
           id?: string
+          league_id?: string | null
           season_year?: number | null
           title: string
         }
@@ -573,10 +586,19 @@ export type Database = {
           category?: string
           created_at?: string
           id?: string
+          league_id?: string | null
           season_year?: number | null
           title?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "history_entries_league_id_fkey"
+            columns: ["league_id"]
+            isOneToOne: false
+            referencedRelation: "leagues"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       league_members: {
         Row: {
@@ -1319,6 +1341,7 @@ export type Database = {
           body: string
           created_at: string
           id: string
+          league_id: string | null
           pinned: boolean
           title: string
         }
@@ -1326,6 +1349,7 @@ export type Database = {
           body?: string
           created_at?: string
           id?: string
+          league_id?: string | null
           pinned?: boolean
           title: string
         }
@@ -1333,10 +1357,19 @@ export type Database = {
           body?: string
           created_at?: string
           id?: string
+          league_id?: string | null
           pinned?: boolean
           title?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "news_posts_league_id_fkey"
+            columns: ["league_id"]
+            isOneToOne: false
+            referencedRelation: "leagues"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       nfl_dvp: {
         Row: {
@@ -2104,6 +2137,7 @@ export type Database = {
           body: string
           created_at: string
           id: string
+          league_id: string | null
           sort_order: number
           title: string
         }
@@ -2111,6 +2145,7 @@ export type Database = {
           body?: string
           created_at?: string
           id?: string
+          league_id?: string | null
           sort_order?: number
           title: string
         }
@@ -2118,10 +2153,19 @@ export type Database = {
           body?: string
           created_at?: string
           id?: string
+          league_id?: string | null
           sort_order?: number
           title?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "rules_sections_league_id_fkey"
+            columns: ["league_id"]
+            isOneToOne: false
+            referencedRelation: "leagues"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       schedule_matchups: {
         Row: {
@@ -2662,6 +2706,7 @@ export type Database = {
           created_at: string
           headline: string
           id: string
+          league_id: string | null
           matchup_away: string
           matchup_home: string
           matchup_note: string
@@ -2674,6 +2719,7 @@ export type Database = {
           created_at?: string
           headline?: string
           id?: string
+          league_id?: string | null
           matchup_away?: string
           matchup_home?: string
           matchup_note?: string
@@ -2686,13 +2732,22 @@ export type Database = {
           created_at?: string
           headline?: string
           id?: string
+          league_id?: string | null
           matchup_away?: string
           matchup_home?: string
           matchup_note?: string
           season?: number
           week?: number
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "weekly_recaps_league_id_fkey"
+            columns: ["league_id"]
+            isOneToOne: false
+            referencedRelation: "leagues"
+            referencedColumns: ["id"]
+          },
+        ]
       }
     }
     Views: {
