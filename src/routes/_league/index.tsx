@@ -11,6 +11,7 @@ import { useOpenPlayer } from "@/lib/player-sheet";
 import { addAnnouncement, deleteAnnouncement } from "@/lib/league.functions";
 import { Movement } from "@/components/league/movement";
 import { SectionCard } from "@/components/league/section-card";
+import { ActivityFeed } from "@/components/league/activity-feed";
 import {
   EngineHero,
   EngineMyTeam,
@@ -58,6 +59,8 @@ function Dashboard() {
       <PositionRankingsPanel />
 
       <EngineMyTeam />
+
+      <ActivityFeed />
 
       {data.news.length > 0 && (
         <SectionCard title="League news" icon={Newspaper} collapsible defaultOpen={false} weight="quiet">
