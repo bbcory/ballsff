@@ -221,6 +221,7 @@ export async function processWaivers(leagueId: string) {
           });
           winnerId = claim.team_id;
           awarded += 1;
+          outcomes.push({ teamId: claim.team_id, playerId: claim.player_id, won: true });
           await db
             .from("waiver_claims")
             .update({ status: "won", result_note: "Claim awarded.", processed_at: nowIso })
