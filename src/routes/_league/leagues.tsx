@@ -4,9 +4,9 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Plus, LogIn, Users, Shield, Settings2, Copy } from "lucide-react";
 
-import { myLeaguesQuery, teamOwnersQuery } from "@/lib/engine-queries";
+import { featuredLeagueQuery, myLeaguesQuery, teamOwnersQuery } from "@/lib/engine-queries";
 import { useActiveLeague } from "@/lib/active-league";
-import { assignTeamOwner, claimTeam, createLeague, joinLeague } from "@/lib/engine.functions";
+import { assignTeamOwner, claimTeam, createLeague, joinFeaturedLeague, joinLeague } from "@/lib/engine.functions";
 import { DEFAULT_SETTINGS, scoringLabel, starterCount, type LeagueSettings } from "@/lib/league-settings";
 import { LeagueSettingsForm } from "@/components/league/settings-form";
 import { PageHeader } from "@/components/league/page-header";
