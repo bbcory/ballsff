@@ -269,6 +269,11 @@ export async function syncWeekProjections(season: number, week: number) {
   return { synced: await writeGrain(db, raw, season, week, "player_projections"), error: null };
 }
 
+/** Cheap change check: PPR points to two decimals. */
+function fingerprint(points: number) {
+  return (Math.round((Number(points) || 0) * 100) / 100).toFixed(2);
+}
+
 async function writeGrain(
   db: Awaited<ReturnType<typeof admin>>,
   raw: StatMap,
