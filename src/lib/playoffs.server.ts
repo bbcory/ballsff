@@ -1,0 +1,287 @@
+/**
+ * Playoffs: seeding, bracket building and round-by-round advancement.
+ * Seeds are snapshotted once the regular season ends so later roster moves
+ * can never rewrite history. Bracket games live in schedule_matchups with
+ * is_playoff = true and a round_name.
+ */
+import { currentWeek, getStandings, leagueWeeks, snapshotWeekScores } from "./lineup.server";
+
+async function admin() {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  return supabaseAdmin;
+}
+
+export interface PlayoffConfig {
+  teams: number;
+  weeks: number[];
+}
+
+export async function playoffConfig(leagueId: string): Promise<PlayoffConfig> {
+  const db = await admin();
+  const { data } = await db.from("league_settings").select("schedule_json").eq("league_id", leagueId).maybeSingle();
+  const sched = (data?.schedule_json ?? {}) as { playoff_teams?: number; playoff_weeks?: number[] };
+  const regular = await leagueWeeks(leagueId);
+  const weeks =
+    Array.isArray(sched.playoff_weeks) && sched.playoff_weeks.length > 0
+      ? [...sched.playoff_weeks].sort((a, b) => a - b)
+      : [regular + 1, regular + 2, regular + 3];
+  return { teams: Math.max(2, Math.floor(sched.playoff_teams ?? 6)), weeks };
+}
+
+/** How many playoff rounds a field of N teams needs (rounded up to a power of two). */
+export function roundsFor(teams: number) {
+  return Math.max(1, Math.ceil(Math.log2(Math.max(2, teams))));
+}
+
+export function roundLabel(round: number, totalRounds: number) {
+  const left = totalRounds - round;
+  if (left === 0) return "Championship";
+  if (left === 1) return "Semifinal";
+  if (left === 2) return "Quarterfinal";
+  return `Round ${round + 1}`;
+}
+
+/**
+ * Snapshot the final regular-season order into playoff_seeds.
+ * Safe to call more than once: existing seeds are kept unless force is set.
+ */
+export async function seedPlayoffs(leagueId: string, opts?: { force?: boolean }) {
+  const db = await admin();
+  const { season } = await currentWeek();
+  const { teams: fieldSize } = await playoffConfig(leagueId);
+
+  const { data: existing } = await db
+    .from("playoff_seeds")
+    .select("id")
+    .eq("league_id", leagueId)
+    .eq("season", season)
+    .limit(1);
+  if ((existing ?? []).length > 0 && !opts?.force) return { seeded: 0, alreadySeeded: true as const };
+  if (opts?.force) await db.from("playoff_seeds").delete().eq("league_id", leagueId).eq("season", season);
+
+  const { standings } = await getStandings(leagueId);
+  const rows = standings.slice(0, fieldSize).map((t, i) => ({
+    league_id: leagueId,
+    season,
+    team_id: t.id,
+    seed: i + 1,
+    bracket: "championship",
+  }));
+  const consolation = standings.slice(fieldSize).map((t, i) => ({
+    league_id: leagueId,
+    season,
+    team_id: t.id,
+    seed: fieldSize + i + 1,
+    bracket: "consolation",
+  }));
+  if (rows.length === 0) throw new Error("No standings to seed from yet.");
+  await db.from("playoff_seeds").insert([...rows, ...consolation]);
+  return { seeded: rows.length, alreadySeeded: false as const };
+}
+
+async function seedsFor(leagueId: string, season: number) {
+  const db = await admin();
+  const { data } = await db
+    .from("playoff_seeds")
+    .select("team_id, seed, bracket")
+    .eq("league_id", leagueId)
+    .eq("season", season)
+    .order("seed");
+  return data ?? [];
+}
+
+async function weekWinner(leagueId: string, week: number, homeId: string, awayId: string) {
+  const db = await admin();
+  const { data } = await db
+    .from("team_week_scores")
+    .select("team_id, actual")
+    .eq("league_id", leagueId)
+    .eq("week", week)
+    .in("team_id", [homeId, awayId]);
+  const get = (id: string) => Number((data ?? []).find((r) => r.team_id === id)?.actual ?? 0);
+  const h = get(homeId);
+  const a = get(awayId);
+  if (h === 0 && a === 0) return null;
+  if (h === a) return homeId; // higher seed is always the home side
+  return h > a ? homeId : awayId;
+}
+
+async function writeRound(
+  leagueId: string,
+  week: number,
+  round: number,
+  totalRounds: number,
+  pairs: { home: string; away: string; homeSeed: number; awaySeed: number }[],
+) {
+  const db = await admin();
+  await db.from("schedule_matchups").delete().eq("league_id", leagueId).eq("week", week);
+  if (pairs.length === 0) return;
+  await db.from("schedule_matchups").insert(
+    pairs.map((p) => ({
+      league_id: leagueId,
+      week,
+      home_team_id: p.home,
+      away_team_id: p.away,
+      is_playoff: true,
+      round_name: roundLabel(round, totalRounds),
+      home_seed: p.homeSeed,
+      away_seed: p.awaySeed,
+    })),
+  );
+}
+
+/**
+ * Build (or rebuild) the bracket up to the current week. Round one comes from
+ * the seeds; later rounds come from the winners of the week before.
+ */
+export async function buildPlayoffBracket(leagueId: string) {
+  const db = await admin();
+  const { season, week: nowWeek } = await currentWeek();
+  const cfg = await playoffConfig(leagueId);
+  const seeds = (await seedsFor(leagueId, season)).filter((s) => s.bracket === "championship");
+  if (seeds.length < 2) return { rounds: 0, champion: null as string | null };
+
+  const totalRounds = roundsFor(seeds.length);
+  const bracketSize = 2 ** totalRounds;
+  const seedOf = new Map(seeds.map((s) => [s.team_id, s.seed]));
+
+  // Byes: the top seeds sit out round one when the field is not a power of two.
+  const byes = bracketSize - seeds.length;
+  let alive: (string | null)[] = [];
+  const bySeed = [...seeds].sort((a, b) => a.seed - b.seed).map((s) => s.team_id);
+  for (let i = 0; i < bracketSize; i++) {
+    const seedNo = i + 1;
+    alive.push(seedNo <= seeds.length ? bySeed[seedNo - 1]! : null);
+  }
+  // Standard bracket pairing: 1 v N, 2 v N-1 ...
+  let slots: (string | null)[] = [];
+  for (let i = 0; i < bracketSize / 2; i++) {
+    slots.push(alive[i]!);
+    slots.push(alive[bracketSize - 1 - i]!);
+  }
+
+  let champion: string | null = null;
+
+  for (let round = 0; round < totalRounds; round++) {
+    const week = cfg.weeks[round];
+    if (!week) break;
+
+    const pairs: { home: string; away: string; homeSeed: number; awaySeed: number }[] = [];
+    const advanced: (string | null)[] = [];
+
+    for (let i = 0; i < slots.length; i += 2) {
+      const a = slots[i] ?? null;
+      const b = slots[i + 1] ?? null;
+      if (a && !b) {
+        advanced.push(a); // bye
+        continue;
+      }
+      if (!a && b) {
+        advanced.push(b);
+        continue;
+      }
+      if (!a || !b) {
+        advanced.push(null);
+        continue;
+      }
+      const sa = seedOf.get(a) ?? 99;
+      const sb = seedOf.get(b) ?? 99;
+      const home = sa <= sb ? a : b;
+      const away = home === a ? b : a;
+      pairs.push({ home, away, homeSeed: seedOf.get(home) ?? 0, awaySeed: seedOf.get(away) ?? 0 });
+
+      if (week < nowWeek) {
+        await snapshotWeekScores(leagueId, week).catch(() => null);
+        advanced.push(await weekWinner(leagueId, week, home, away));
+      } else {
+        advanced.push(null);
+      }
+    }
+
+    await writeRound(leagueId, week, round, totalRounds, pairs);
+
+    if (advanced.some((t) => t === null) && round < totalRounds - 1) {
+      slots = advanced;
+      break; // later rounds cannot be filled until this one finishes
+    }
+    if (round === totalRounds - 1) champion = advanced[0] ?? null;
+    slots = advanced;
+  }
+
+  if (champion) await db.from("leagues").update({ status: "complete" }).eq("id", leagueId);
+  void byes;
+  return { rounds: totalRounds, champion };
+}
+
+/** Bracket for the UI: every playoff game with team names and seeds. */
+export async function getPlayoffs(leagueId: string) {
+  const db = await admin();
+  const { season, week: nowWeek } = await currentWeek();
+  const cfg = await playoffConfig(leagueId);
+  const [{ data: games }, { data: teams }, seeds] = await Promise.all([
+    db
+      .from("schedule_matchups")
+      .select("id, week, home_team_id, away_team_id, round_name, home_seed, away_seed")
+      .eq("league_id", leagueId)
+      .eq("is_playoff", true)
+      .order("week"),
+    db.from("teams_v2").select("id, name, abbr, logo_url").eq("league_id", leagueId),
+    seedsFor(leagueId, season),
+  ]);
+
+  const teamById = new Map((teams ?? []).map((t) => [t.id, t]));
+  const weeksPlayed = (games ?? []).map((g) => g.week).filter((w) => w < nowWeek);
+  const { data: scores } = weeksPlayed.length
+    ? await db.from("team_week_scores").select("team_id, week, actual").eq("league_id", leagueId).in("week", weeksPlayed)
+    : { data: [] };
+  const score = (teamId: string, week: number) =>
+    Number((scores ?? []).find((s) => s.team_id === teamId && s.week === week)?.actual ?? 0);
+
+  return {
+    season,
+    week: nowWeek,
+    playoffWeeks: cfg.weeks,
+    fieldSize: cfg.teams,
+    seeded: seeds.length > 0,
+    seeds: seeds.map((s) => ({
+      seed: s.seed,
+      bracket: s.bracket,
+      teamId: s.team_id,
+      name: teamById.get(s.team_id)?.name ?? "Team",
+      logo: teamById.get(s.team_id)?.logo_url ?? null,
+    })),
+    games: (games ?? []).map((g) => ({
+      id: g.id,
+      week: g.week,
+      round: g.round_name ?? "Playoffs",
+      home: {
+        id: g.home_team_id,
+        seed: g.home_seed,
+        name: teamById.get(g.home_team_id)?.name ?? "Team",
+        logo: teamById.get(g.home_team_id)?.logo_url ?? null,
+        points: score(g.home_team_id, g.week),
+      },
+      away: {
+        id: g.away_team_id,
+        seed: g.away_seed,
+        name: teamById.get(g.away_team_id)?.name ?? "Team",
+        logo: teamById.get(g.away_team_id)?.logo_url ?? null,
+        points: score(g.away_team_id, g.week),
+      },
+      final: g.week < nowWeek,
+    })),
+  };
+}
+
+/**
+ * Called by the scheduled job: once the regular season is over, seed the
+ * bracket and keep it moving as each playoff week finishes.
+ */
+export async function maintainPlayoffs(leagueId: string) {
+  const { week: nowWeek } = await currentWeek();
+  const regular = await leagueWeeks(leagueId);
+  if (nowWeek <= regular) return { skipped: true as const };
+  await seedPlayoffs(leagueId).catch(() => null);
+  const res = await buildPlayoffBracket(leagueId);
+  return { skipped: false as const, ...res };
+}

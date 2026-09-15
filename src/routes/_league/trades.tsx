@@ -13,7 +13,7 @@ import {
   leagueTradesQuery,
   leagueTransactionsQuery,
 } from "@/lib/engine-queries";
-import { proposeLeagueTrade, respondLeagueTrade } from "@/lib/engine.functions";
+import { proposeLeagueTrade, respondLeagueTrade, voteLeagueTrade } from "@/lib/engine.functions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -76,6 +76,7 @@ function TradesPage() {
 
   const propose = useServerFn(proposeLeagueTrade);
   const respond = useServerFn(respondLeagueTrade);
+  const vote = useServerFn(voteLeagueTrade);
 
   const teams = useMemo(() => bundle.data?.teams ?? [], [bundle.data]);
   const rows = useMemo(() => rosters.data?.rows ?? [], [rosters.data]);
@@ -157,6 +158,26 @@ function TradesPage() {
     }
   }
 
+  const tradeWindow = trades.data?.window ?? null;
+
+  async function castVote(tradeId: string, choice: "veto" | "allow") {
+    if (!leagueId) return;
+    setBusy(true);
+    try {
+      const res = await vote({ data: { leagueId, tradeId, vote: choice } });
+      toast.success(
+        res.status === "vetoed"
+          ? "Trade overturned by league vote."
+          : `Vote counted — ${res.vetoes} of ${res.needed} vetoes.`,
+      );
+      await refresh();
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "That did not work.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   const all = trades.data?.trades ?? [];
   const live = all.filter((t) => t.status === "pending" || t.status === "in_review");
   const done = all.filter((t) => t.status !== "pending" && t.status !== "in_review");
@@ -178,6 +199,19 @@ function TradesPage() {
         description="Offer players to another team. Once both sides agree, rosters move automatically."
         action={<div className="flex gap-2"><Button size="sm" variant="outline" asChild><Link to="/trade-calc">Calculator</Link></Button>{myTeamId ? <Button size="sm" onClick={() => setOpen((v) => !v)}><Plus className="mr-1.5 h-3.5 w-3.5" /> {open ? "Close" : "Offer"}</Button> : null}</div>}
       />
+
+      {tradeWindow && (
+        <p className="mb-4 rounded-xl border border-border bg-surface-2 px-4 py-3 text-xs text-muted-foreground">
+          {tradeWindow.deadlineWeek
+            ? tradeWindow.open
+              ? `Trading is open through Week ${tradeWindow.deadlineWeek}.`
+              : `The trade deadline passed in Week ${tradeWindow.deadlineWeek}.`
+            : "No trade deadline in this league."}
+          {tradeWindow.review === "commissioner" && " Accepted trades wait for commissioner approval."}
+          {tradeWindow.review === "league_vote" &&
+            ` Accepted trades sit in review for ${tradeWindow.reviewHours}h — ${tradeWindow.votesToVeto} vetoes overturn one.`}
+        </p>
+      )}
 
       {open && myTeamId && (
         <section className="panel mb-6 p-5">
@@ -292,6 +326,16 @@ function TradesPage() {
                         Cancel offer
                       </Button>
                     )}
+                    {t.status === "in_review" && tradeWindow?.review === "league_vote" && !iSent && !iReceived && (
+                      <>
+                        <Button size="sm" variant="outline" disabled={busy} onClick={() => castVote(t.id, "veto")}>
+                          Vote to veto
+                        </Button>
+                        <Button size="sm" variant="ghost" disabled={busy} onClick={() => castVote(t.id, "allow")}>
+                          Allow
+                        </Button>
+                      </>
+                    )}
                     {isCommish && (
                       <>
                         <Button size="sm" variant="outline" disabled={busy} onClick={() => act(t.id, "approve")}>
@@ -355,6 +399,7 @@ interface TradeRow {
   status: string;
   note: string;
   createdAt: string;
+  reviewUntil?: string | null;
   items: { id: string; playerId: string; toTeamId: string; name: string; position: string; nflTeam: string }[];
 }
 
@@ -379,7 +424,9 @@ function TradeCard({
           <StatusPill status={trade.status} />
         </div>
         <span className="text-[11px] uppercase tracking-widest text-muted-foreground">
-          {new Date(trade.createdAt).toLocaleDateString()}
+          {trade.status === "in_review" && trade.reviewUntil
+            ? `Review ends ${new Date(trade.reviewUntil).toLocaleString([], { month: "short", day: "numeric", hour: "numeric" })}`
+            : new Date(trade.createdAt).toLocaleDateString()}
         </span>
       </div>
       <div className="grid gap-3 sm:grid-cols-2">

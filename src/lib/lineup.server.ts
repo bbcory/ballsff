@@ -646,6 +646,10 @@ export async function getStandings(leagueId: string) {
   const scoreKey = (teamId: string, week: number) => `${teamId}:${week}`;
   const scoreMap = new Map((scores ?? []).map((s) => [scoreKey(s.team_id, s.week), Number(s.actual)]));
 
+  // Head-to-head record, used when the league's tiebreaker asks for it.
+  const h2h = new Map<string, number>();
+  const h2hKey = (a: string, b: string) => `${a}>${b}`;
+
   for (const g of games ?? []) {
     const h = rows.get(g.home_team_id);
     const a = rows.get(g.away_team_id);
@@ -660,23 +664,51 @@ export async function getStandings(leagueId: string) {
     if (hs > as) {
       h.wins++;
       a.losses++;
+      h2h.set(h2hKey(g.home_team_id, g.away_team_id), (h2h.get(h2hKey(g.home_team_id, g.away_team_id)) ?? 0) + 1);
     } else if (as > hs) {
       a.wins++;
       h.losses++;
+      h2h.set(h2hKey(g.away_team_id, g.home_team_id), (h2h.get(h2hKey(g.away_team_id, g.home_team_id)) ?? 0) + 1);
     } else {
       h.ties++;
       a.ties++;
     }
   }
 
-  return {
-    season,
-    week: nowWeek,
-    standings: [...rows.values()]
-      .map((r) => ({ ...r, pointsFor: round(r.pointsFor), pointsAgainst: round(r.pointsAgainst) }))
-      .sort((x, y) => y.wins - x.wins || y.pointsFor - x.pointsFor),
+  const { data: settingsRow } = await db
+    .from("league_settings")
+    .select("schedule_json")
+    .eq("league_id", leagueId)
+    .maybeSingle();
+  const sched = (settingsRow?.schedule_json ?? {}) as { tiebreaker?: "points_for" | "head_to_head" | "points_against" };
+  const tiebreaker = sched.tiebreaker ?? "points_for";
+
+  const winPct = (r: { wins: number; losses: number; ties: number }) => {
+    const played = r.wins + r.losses + r.ties;
+    return played === 0 ? 0 : (r.wins + r.ties * 0.5) / played;
   };
+
+  const standings = [...rows.values()]
+    .map((r) => ({ ...r, pointsFor: round(r.pointsFor), pointsAgainst: round(r.pointsAgainst) }))
+    .sort((x, y) => {
+      const byRecord = winPct(y) - winPct(x);
+      if (Math.abs(byRecord) > 1e-9) return byRecord;
+      if (tiebreaker === "head_to_head") {
+        const xy = h2h.get(h2hKey(x.id, y.id)) ?? 0;
+        const yx = h2h.get(h2hKey(y.id, x.id)) ?? 0;
+        if (xy !== yx) return yx - xy;
+      }
+      if (tiebreaker === "points_against") {
+        if (x.pointsAgainst !== y.pointsAgainst) return x.pointsAgainst - y.pointsAgainst;
+      }
+      if (y.pointsFor !== x.pointsFor) return y.pointsFor - x.pointsFor;
+      return x.name.localeCompare(y.name);
+    })
+    .map((r, i) => ({ ...r, seed: i + 1 }));
+
+  return { season, week: nowWeek, tiebreaker, standings };
 }
+
 
 /** Store the week's totals so standings keep working after the week rolls over. */
 export async function snapshotWeekScores(leagueId: string, week: number) {

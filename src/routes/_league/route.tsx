@@ -19,6 +19,8 @@ import {
   Wallet,
   Shield,
   Medal,
+  Trophy,
+
   Star,
   Swords,
   Radio,
@@ -81,7 +83,14 @@ const SECTIONS: NavSection[] = [
       { to: "/live-draft", label: "Live Mock", icon: Radio, hint: "Mock with the group" },
     ],
   },
-  { label: "Season", items: [{ to: "/schedule", label: "Schedule", icon: CalendarDays, hint: "Every week, every opponent" }] },
+  {
+    label: "Season",
+    items: [
+      { to: "/schedule", label: "Schedule", icon: CalendarDays, hint: "Every week, every opponent" },
+      { to: "/playoffs", label: "Playoffs", icon: Trophy, hint: "Seeds and the bracket" },
+    ],
+  },
+
   {
     label: "League",
     items: [

@@ -442,8 +442,52 @@ export const leagueTrades = createServerFn({ method: "POST" })
   .inputValidator((d: { leagueId: string }) => d)
   .handler(async ({ data, context }) => {
     await assertMember(data.leagueId, context.userId);
-    return (await tx()).listTrades(data.leagueId);
+    const t = await tx();
+    await t.settleDueTrades(data.leagueId).catch(() => null);
+    const [trades, window] = await Promise.all([t.listTrades(data.leagueId), t.tradeWindow(data.leagueId)]);
+    return { ...trades, window };
   });
+
+export const voteLeagueTrade = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { leagueId: string; tradeId: string; vote: "veto" | "allow" }) => d)
+  .handler(async ({ data, context }) => {
+    await assertMember(data.leagueId, context.userId);
+    return (await tx()).voteOnTrade({
+      leagueId: data.leagueId,
+      tradeId: data.tradeId,
+      userId: context.userId,
+      vote: data.vote,
+    });
+  });
+
+/* ---------- Playoffs ---------- */
+
+async function playoffs() {
+  return await import("./playoffs.server");
+}
+
+export const leaguePlayoffs = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { leagueId: string }) => d)
+  .handler(async ({ data, context }) => {
+    await assertMember(data.leagueId, context.userId);
+    const p = await playoffs();
+    await p.maintainPlayoffs(data.leagueId).catch(() => null);
+    return p.getPlayoffs(data.leagueId);
+  });
+
+export const rebuildPlayoffBracket = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { leagueId: string; reseed?: boolean }) => d)
+  .handler(async ({ data, context }) => {
+    const role = await assertMember(data.leagueId, context.userId);
+    if (role !== "commissioner" && role !== "co_commissioner") throw new Error("Commissioner only.");
+    const p = await playoffs();
+    await p.seedPlayoffs(data.leagueId, { force: data.reseed === true });
+    return p.buildPlayoffBracket(data.leagueId);
+  });
+
 
 export const leagueTransactions = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])

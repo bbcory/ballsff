@@ -835,6 +835,48 @@ export type Database = {
           },
         ]
       }
+      league_trade_votes: {
+        Row: {
+          created_at: string
+          id: string
+          league_id: string
+          trade_id: string
+          user_id: string
+          vote: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          league_id: string
+          trade_id: string
+          user_id: string
+          vote?: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          league_id?: string
+          trade_id?: string
+          user_id?: string
+          vote?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "league_trade_votes_league_id_fkey"
+            columns: ["league_id"]
+            isOneToOne: false
+            referencedRelation: "leagues"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "league_trade_votes_trade_id_fkey"
+            columns: ["trade_id"]
+            isOneToOne: false
+            referencedRelation: "league_trades"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       league_trades: {
         Row: {
           created_at: string
@@ -845,6 +887,7 @@ export type Database = {
           proposed_by: string | null
           resolved_at: string | null
           resolved_by: string | null
+          review_until: string | null
           status: string
           to_team_id: string
         }
@@ -857,6 +900,7 @@ export type Database = {
           proposed_by?: string | null
           resolved_at?: string | null
           resolved_by?: string | null
+          review_until?: string | null
           status?: string
           to_team_id: string
         }
@@ -869,6 +913,7 @@ export type Database = {
           proposed_by?: string | null
           resolved_at?: string | null
           resolved_by?: string | null
+          review_until?: string | null
           status?: string
           to_team_id?: string
         }
@@ -2038,6 +2083,51 @@ export type Database = {
           },
         ]
       }
+      playoff_seeds: {
+        Row: {
+          bracket: string
+          created_at: string
+          id: string
+          league_id: string
+          season: number
+          seed: number
+          team_id: string
+        }
+        Insert: {
+          bracket?: string
+          created_at?: string
+          id?: string
+          league_id: string
+          season: number
+          seed: number
+          team_id: string
+        }
+        Update: {
+          bracket?: string
+          created_at?: string
+          id?: string
+          league_id?: string
+          season?: number
+          seed?: number
+          team_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "playoff_seeds_league_id_fkey"
+            columns: ["league_id"]
+            isOneToOne: false
+            referencedRelation: "leagues"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "playoff_seeds_team_id_fkey"
+            columns: ["team_id"]
+            isOneToOne: false
+            referencedRelation: "teams_v2"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       positional_ranking_editions: {
         Row: {
           created_at: string
@@ -2420,27 +2510,36 @@ export type Database = {
       }
       schedule_matchups: {
         Row: {
+          away_seed: number | null
           away_team_id: string
+          home_seed: number | null
           home_team_id: string
           id: string
           is_playoff: boolean
           league_id: string
+          round_name: string | null
           week: number
         }
         Insert: {
+          away_seed?: number | null
           away_team_id: string
+          home_seed?: number | null
           home_team_id: string
           id?: string
           is_playoff?: boolean
           league_id: string
+          round_name?: string | null
           week: number
         }
         Update: {
+          away_seed?: number | null
           away_team_id?: string
+          home_seed?: number | null
           home_team_id?: string
           id?: string
           is_playoff?: boolean
           league_id?: string
+          round_name?: string | null
           week?: number
         }
         Relationships: [

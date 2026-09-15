@@ -4,11 +4,13 @@
  * so the league can see exactly what happened and when.
  */
 import { getLeagueSettings } from "./engine.server";
+import { currentWeek } from "./lineup.server";
 
 async function admin() {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   return supabaseAdmin;
 }
+
 
 export interface PlayerLite {
   id: string;
@@ -33,7 +35,8 @@ async function log(entry: {
   otherTeamId?: string | null;
   summary: string;
   detail?: Record<string, string | number | boolean | null>;
-  userId: string;
+  userId: string | null;
+
 }) {
   const db = await admin();
   await db.from("league_transactions").insert({
@@ -94,6 +97,26 @@ async function assertFreeAgent(leagueId: string, playerId: string) {
   if (data) throw new Error("That player is already on a roster in this league.");
 }
 
+/**
+ * Adds a team has left this week, or null when the league sets no limit.
+ * Waiver awards count the same as free-agent adds, like ESPN and Yahoo.
+ */
+export async function acquisitionsLeft(leagueId: string, teamId: string, week: number) {
+  const settings = await getLeagueSettings(leagueId);
+  const max = settings.waivers.max_acquisitions_per_week;
+  if (!max || max <= 0) return null;
+  const db = await admin();
+  const { count } = await db
+    .from("league_transactions")
+    .select("id", { count: "exact", head: true })
+    .eq("league_id", leagueId)
+    .eq("team_id", teamId)
+    .in("kind", ["add", "add_drop"])
+    .eq("detail->>week", String(week));
+  return Math.max(0, max - (count ?? 0));
+}
+
+
 /** Drop a player, then add a free agent. Either half can be skipped. */
 export async function addDropPlayer(opts: {
   leagueId: string;
@@ -108,6 +131,15 @@ export async function addDropPlayer(opts: {
   const db = await admin();
   const team = await teamInLeague(opts.leagueId, opts.teamId);
   const names = await playersByIds([opts.addPlayerId, opts.dropPlayerId].filter(Boolean) as string[]);
+  const { week } = await currentWeek();
+
+  if (opts.addPlayerId && !opts.byCommish) {
+    const left = await acquisitionsLeft(opts.leagueId, opts.teamId, week);
+    if (left !== null && left <= 0) {
+      throw new Error("You have used all of your adds for this week.");
+    }
+  }
+
 
   if (opts.dropPlayerId) {
     const { error } = await db
@@ -166,7 +198,7 @@ export async function addDropPlayer(opts: {
     kind: opts.addPlayerId && opts.dropPlayerId ? "add_drop" : opts.addPlayerId ? "add" : "drop",
     teamId: opts.teamId,
     summary: `${team.name} ${summary}${opts.byCommish ? " (commissioner)" : ""}`,
-    detail: { addPlayerId: opts.addPlayerId ?? null, dropPlayerId: opts.dropPlayerId ?? null },
+    detail: { addPlayerId: opts.addPlayerId ?? null, dropPlayerId: opts.dropPlayerId ?? null, week },
     userId: opts.userId,
   });
 
@@ -225,6 +257,27 @@ export interface TradeSide {
   playerIds: string[];
 }
 
+/** Trades stop at the league's deadline week. */
+export async function tradeWindow(leagueId: string) {
+  const settings = await getLeagueSettings(leagueId);
+  const { week } = await currentWeek();
+  const deadline = Math.floor(settings.trades.deadline_week ?? 0);
+  return {
+    week,
+    deadlineWeek: deadline > 0 ? deadline : null,
+    open: deadline <= 0 || week <= deadline,
+    review: settings.trades.review,
+    reviewHours: settings.trades.review_hours,
+    votesToVeto: settings.trades.votes_to_veto,
+  };
+}
+
+async function assertTradesOpen(leagueId: string) {
+  const w = await tradeWindow(leagueId);
+  if (!w.open) throw new Error(`The trade deadline passed in Week ${w.deadlineWeek}.`);
+}
+
+
 async function assertOwnsAll(leagueId: string, teamId: string, playerIds: string[]) {
   if (playerIds.length === 0) return;
   const db = await admin();
@@ -250,6 +303,8 @@ export async function proposeTrade(opts: {
   if (opts.from.playerIds.length === 0 && opts.to.playerIds.length === 0) {
     throw new Error("Add at least one player to the trade.");
   }
+  await assertTradesOpen(opts.leagueId);
+
   await teamInLeague(opts.leagueId, opts.from.teamId);
   await teamInLeague(opts.leagueId, opts.to.teamId);
   await assertOwnsAll(opts.leagueId, opts.from.teamId, opts.from.playerIds);
@@ -290,7 +345,7 @@ export async function proposeTrade(opts: {
   return { tradeId: trade.id };
 }
 
-async function executeTrade(leagueId: string, tradeId: string, userId: string) {
+async function executeTrade(leagueId: string, tradeId: string, userId: string | null) {
   const db = await admin();
   const { data: items } = await db
     .from("league_trade_items")
@@ -394,21 +449,124 @@ export async function respondToTrade(opts: {
 
   // accept
   if (!mine(trade.to_team_id) && !opts.isCommish) throw new Error("Only the receiving team can accept.");
+  await assertTradesOpen(opts.leagueId);
   const settings = await getLeagueSettings(opts.leagueId);
   if (settings.trades.review === "none") {
     await executeTrade(opts.leagueId, trade.id, opts.userId);
     return { status: "executed" as const };
   }
-  await db.from("league_trades").update({ status: "in_review" }).eq("id", trade.id);
-  return { status: "in_review" as const };
+  const hours = Math.max(1, Math.floor(settings.trades.review_hours ?? 24));
+  const reviewUntil = new Date(Date.now() + hours * 3_600_000).toISOString();
+  await db.from("league_trades").update({ status: "in_review", review_until: reviewUntil }).eq("id", trade.id);
+  await log({
+    leagueId: opts.leagueId,
+    kind: "trade_review",
+    teamId: trade.from_team_id,
+    otherTeamId: trade.to_team_id,
+    summary: `Trade accepted and under review until ${new Date(reviewUntil).toLocaleString()}`,
+    detail: { tradeId: trade.id, reviewUntil, review: settings.trades.review },
+    userId: opts.userId,
+  });
+  return { status: "in_review" as const, reviewUntil };
 }
+
+/** A league member votes to veto a trade that is in review. */
+export async function voteOnTrade(opts: {
+  leagueId: string;
+  tradeId: string;
+  userId: string;
+  vote: "veto" | "allow";
+}) {
+  const db = await admin();
+  const settings = await getLeagueSettings(opts.leagueId);
+  if (settings.trades.review !== "league_vote") throw new Error("This league does not vote on trades.");
+
+  const { data: trade } = await db
+    .from("league_trades")
+    .select("id, league_id, status, from_team_id, to_team_id")
+    .eq("id", opts.tradeId)
+    .maybeSingle();
+  if (!trade || trade.league_id !== opts.leagueId) throw new Error("That trade does not exist.");
+  if (trade.status !== "in_review") throw new Error("That trade is not open for voting.");
+
+  await db.from("league_trade_votes").upsert(
+    { league_id: opts.leagueId, trade_id: opts.tradeId, user_id: opts.userId, vote: opts.vote },
+    { onConflict: "trade_id,user_id" },
+  );
+
+  const { count } = await db
+    .from("league_trade_votes")
+    .select("id", { count: "exact", head: true })
+    .eq("trade_id", opts.tradeId)
+    .eq("vote", "veto");
+  const vetoes = count ?? 0;
+  const needed = Math.max(1, Math.floor(settings.trades.votes_to_veto ?? 4));
+
+  if (vetoes >= needed) {
+    await db
+      .from("league_trades")
+      .update({ status: "vetoed", resolved_at: new Date().toISOString() })
+      .eq("id", opts.tradeId);
+    await log({
+      leagueId: opts.leagueId,
+      kind: "trade_veto",
+      teamId: trade.from_team_id,
+      otherTeamId: trade.to_team_id,
+      summary: `League vote overturned a trade (${vetoes} of ${needed} vetoes)`,
+      detail: { tradeId: opts.tradeId, vetoes, needed },
+      userId: opts.userId,
+    });
+    return { status: "vetoed" as const, vetoes, needed };
+  }
+  return { status: "in_review" as const, vetoes, needed };
+}
+
+/**
+ * Executes any trade whose review window has run out without enough vetoes.
+ * Run from the scheduled job and whenever the trades screen loads.
+ */
+export async function settleDueTrades(leagueId: string) {
+  const db = await admin();
+  const settings = await getLeagueSettings(leagueId);
+  if (settings.trades.review === "none") return { settled: 0 };
+  const { data: due } = await db
+    .from("league_trades")
+    .select("id")
+    .eq("league_id", leagueId)
+    .eq("status", "in_review")
+    .not("review_until", "is", null)
+    .lte("review_until", new Date().toISOString());
+
+  let settled = 0;
+  for (const t of due ?? []) {
+    if (settings.trades.review === "league_vote") {
+      const { count } = await db
+        .from("league_trade_votes")
+        .select("id", { count: "exact", head: true })
+        .eq("trade_id", t.id)
+        .eq("vote", "veto");
+      if ((count ?? 0) >= Math.max(1, Math.floor(settings.trades.votes_to_veto ?? 4))) {
+        await db.from("league_trades").update({ status: "vetoed", resolved_at: new Date().toISOString() }).eq("id", t.id);
+        continue;
+      }
+      await executeTrade(leagueId, t.id, null);
+      settled++;
+      continue;
+    }
+    if (settings.trades.review === "commissioner") continue; // waits on a person
+    await executeTrade(leagueId, t.id, null);
+    settled++;
+  }
+  return { settled };
+}
+
 
 /** Trades plus their items for one league, newest first. */
 export async function listTrades(leagueId: string) {
   const db = await admin();
   const { data: trades } = await db
     .from("league_trades")
-    .select("id, from_team_id, to_team_id, status, note, created_at, resolved_at")
+    .select("id, from_team_id, to_team_id, status, note, created_at, resolved_at, review_until")
     .eq("league_id", leagueId)
     .order("created_at", { ascending: false });
 
@@ -429,6 +587,7 @@ export async function listTrades(leagueId: string) {
       note: t.note,
       createdAt: t.created_at,
       resolvedAt: t.resolved_at,
+      reviewUntil: t.review_until,
       items: (items ?? [])
         .filter((i) => i.trade_id === t.id)
         .map((i) => ({
