@@ -130,7 +130,10 @@ for (const row of rosterRows) {
     name: p.full_name,
     position: group,
     ros,
-    vor: Math.max(0, round1(ros - (levels[group] ?? 0))),
+    vor: round1(
+      Math.max(0, ros - (levels[group] ?? 0)) *
+        (group === "QB" ? qbTradeMultiplier(qbRankOf(p.id), superflex) : 1),
+    ),
     boardRank: boardRankByPlayer.get(p.id) ?? 0,
   });
   byTeam.set(row.team_id, list);
