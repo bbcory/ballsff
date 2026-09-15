@@ -9,6 +9,7 @@ import {
   blendBoardOrder,
   fixedStarters,
   marketFlag,
+  qbTradeMultiplier,
   replacementLevels,
   rosterCapacity,
   scoreTeamRooms,
@@ -102,6 +103,19 @@ const boardRankByPlayer = new Map(boardRows.map((r) => [r.player_id, r.position_
 
 const levels = replacementLevels(values.pool, settings.slots, settings.teamCount);
 
+/* Quarterback value is shaped toward the board in one-QB leagues. */
+const superflex = settings.slots.some((s) => s.slot === "SUPERFLEX" && s.count > 0);
+const qbFallbackRank = new Map<string, number>();
+rosterRows
+  .filter((r) => r.nfl_players && normalizeGroup(r.nfl_players.position) === "QB")
+  .map((r) => ({
+    id: r.nfl_players!.id,
+    ros: blended.get(r.nfl_players!.id) ?? values.ros.get(r.nfl_players!.id) ?? 0,
+  }))
+  .sort((x, y) => y.ros - x.ros)
+  .forEach((p, i) => qbFallbackRank.set(p.id, i + 1));
+const qbRankOf = (id: string) => boardRankByPlayer.get(id) || qbFallbackRank.get(id) || 99;
+
 /* Every rostered player, valued. */
 const byTeam = new Map<string, ValuedPlayer[]>();
 const meta = new Map<string, RosterRow["nfl_players"]>();
@@ -117,7 +131,10 @@ for (const row of rosterRows) {
     name: p.full_name,
     position: group,
     ros,
-    vor: Math.max(0, round1(ros - (levels[group] ?? 0))),
+    vor: round1(
+      Math.max(0, ros - (levels[group] ?? 0)) *
+        (group === "QB" ? qbTradeMultiplier(qbRankOf(p.id), superflex) : 1),
+    ),
     boardRank: boardRankByPlayer.get(p.id) ?? 0,
   });
   byTeam.set(row.team_id, list);
@@ -156,7 +173,11 @@ for (const [position, list] of marketByPosition) {
 const marketSurplus = (id: string, position: string) => {
   const entry = market.get(id);
   if (!entry) return null;
-  return Math.max(0, entry.value - (marketReplacement[position] ?? 0));
+  const raw = Math.max(0, entry.value - (marketReplacement[position] ?? 0));
+  // Keep the market column on the same quarterback scale as league value.
+  return position === "QB"
+    ? raw * qbTradeMultiplier(entry.positionRank ?? qbRankOf(id), superflex)
+    : raw;
 };
 
 let leagueSum = 0;

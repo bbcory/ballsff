@@ -134,6 +134,29 @@ export function blendBoardOrder(
   return out;
 }
 
+/**
+ * Trade-market shape for quarterbacks in a one-QB league.
+ *
+ * Raw points above replacement overstates quarterbacks: they score far more
+ * gross points than anyone else, but only one starts, so the surplus does not
+ * translate into what a league will actually pay. This curve pulls QB value
+ * back toward where the position sits on the overall board — the top handful
+ * keep a small premium, value falls off sharply after about QB15, and again
+ * after QB25, where a quarterback is essentially a waiver-wire body.
+ *
+ * Superflex leagues skip the curve entirely; there the raw surplus is honest.
+ */
+export function qbTradeMultiplier(positionRank: number, superflex: boolean): number {
+  if (superflex) return 1;
+  const rank = positionRank > 0 ? positionRank : 99;
+  if (rank <= 5) return 0.7;
+  if (rank <= 10) return 0.55;
+  if (rank <= 15) return 0.45;
+  if (rank <= 20) return 0.24;
+  if (rank <= 25) return 0.16;
+  return 0.06;
+}
+
 /** Diminishing insurance credit for bench bodies behind the starters. */
 const INSURANCE_WEIGHTS = [0.22, 0.11, 0.05, 0.02];
 function insuranceWeight(index: number): number {
