@@ -218,14 +218,17 @@ function AnnouncementsPanel({ isCommish }: { isCommish: boolean }) {
                   {new Date(a.created_at).toLocaleDateString()}
                 </span>
                 {isCommish && (
-                  <button
-                    className="flex h-11 w-11 items-center justify-center text-muted-foreground transition-colors hover:text-destructive"
-                    onClick={() => run(() => remove({ data: { id: a.id } }), "Announcement removed")}
-                    aria-label="Delete announcement"
+                  <ConfirmButton
+                    variant="ghost"
+                    className="h-11 w-11 text-muted-foreground hover:text-destructive"
+                    title="Delete this announcement?"
+                    description="It will disappear from the league feed."
+                    onConfirm={() => run(() => remove({ data: { id: a.id } }), "Announcement removed")}
                   >
                     <Trash2 className="h-3.5 w-3.5" />
-                  </button>
+                  </ConfirmButton>
                 )}
+
               </div>
             </li>
           ))}
