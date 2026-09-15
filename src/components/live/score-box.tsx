@@ -45,7 +45,7 @@ function Side({ team, game, winning }: { team: ScoreBoxTeam; game: ScoreBoxGame;
         style={team.color ? { backgroundColor: `${team.color}22` } : undefined}
       >
         {team.logo ? (
-          <img src={team.logo} alt="" loading="lazy" className="h-5.5 w-5.5 h-[22px] w-[22px] object-contain" />
+          <img src={team.logo} alt="" loading="lazy" className="h-[22px] w-[22px] object-contain" />
         ) : (
           <span className="h-4 w-4 rounded-full bg-surface-2" />
         )}
