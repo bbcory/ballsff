@@ -9,6 +9,7 @@ import { MatchupGradeChip } from "@/components/league/matchup-grade-chip";
 import { LivePlayerMeta, liveRowTone } from "@/components/league/live-player-meta";
 import { SectionCard } from "@/components/league/section-card";
 import { LiveStatusBar } from "@/components/league/live-status-bar";
+import { LineupAlerts } from "@/components/league/lineup-alerts";
 
 import {
   AlertDialog,
@@ -233,6 +234,20 @@ function RosterPage() {
         </div>
 
         {teamWeek.isLoading && <p className="text-sm text-muted-foreground">Loading your roster…</p>}
+
+        <LineupAlerts
+          slots={(data?.slots ?? []).map((s) => {
+            const pid = draft[s.slotId] ?? null;
+            return { slot: s.slot, player: pid ? playerById.get(pid) ?? null : null };
+          })}
+          bench={(data?.slots ?? [])
+            .filter((s) => s.slot === "BN")
+            .flatMap((s) => {
+              const pid = draft[s.slotId] ?? null;
+              const p = pid ? playerById.get(pid) ?? null : null;
+              return p ? [p] : [];
+            })}
+        />
 
         <div className="space-y-5">
           {groups.map((group) => group.slots.length > 0 && (

@@ -274,6 +274,75 @@ export async function getPlayoffs(leagueId: string) {
 }
 
 /**
+ * "If the season ended today" bracket. Built from the live standings rather
+ * than the snapshotted seeds, with higher seeds projected to win each round.
+ */
+export async function getProjectedBracket(leagueId: string) {
+  const cfg = await playoffConfig(leagueId);
+  const { standings, week } = await getStandings(leagueId);
+  const field = standings.slice(0, cfg.teams);
+  if (field.length < 2) return { week, fieldSize: cfg.teams, weeks: cfg.weeks, rounds: [], champion: null };
+
+  const totalRounds = roundsFor(field.length);
+  const bracketSize = 2 ** totalRounds;
+  type Entry = { teamId: string; seed: number; name: string; logo: string | null } | null;
+  const bySeed: Entry[] = [];
+  for (let i = 0; i < bracketSize; i++) {
+    const t = field[i];
+    bySeed.push(t ? { teamId: t.id, seed: i + 1, name: t.name, logo: t.logo_url ?? null } : null);
+  }
+  let slots: Entry[] = [];
+  for (let i = 0; i < bracketSize / 2; i++) {
+    slots.push(bySeed[i] ?? null);
+    slots.push(bySeed[bracketSize - 1 - i] ?? null);
+  }
+
+  const rounds: {
+    round: number;
+    label: string;
+    week: number | null;
+    games: { home: Entry; away: Entry; bye: boolean }[];
+  }[] = [];
+
+  for (let round = 0; round < totalRounds; round++) {
+    const games: { home: Entry; away: Entry; bye: boolean }[] = [];
+    const next: Entry[] = [];
+    for (let i = 0; i < slots.length; i += 2) {
+      const a = slots[i] ?? null;
+      const b = slots[i + 1] ?? null;
+      if (a && !b) {
+        games.push({ home: a, away: null, bye: true });
+        next.push(a);
+        continue;
+      }
+      if (!a && b) {
+        games.push({ home: b, away: null, bye: true });
+        next.push(b);
+        continue;
+      }
+      if (!a || !b) {
+        next.push(null);
+        continue;
+      }
+      const home = a.seed <= b.seed ? a : b;
+      const away = home === a ? b : a;
+      games.push({ home, away, bye: false });
+      next.push(home); // chalk: the better seed is projected through
+    }
+    rounds.push({ round, label: roundLabel(round, totalRounds), week: cfg.weeks[round] ?? null, games });
+    slots = next;
+  }
+
+  return {
+    week,
+    fieldSize: cfg.teams,
+    weeks: cfg.weeks,
+    rounds,
+    champion: slots[0] ?? null,
+  };
+}
+
+/**
  * Called by the scheduled job: once the regular season is over, seed the
  * bracket and keep it moving as each playoff week finishes.
  */
@@ -285,3 +354,4 @@ export async function maintainPlayoffs(leagueId: string) {
   const res = await buildPlayoffBracket(leagueId);
   return { skipped: false as const, ...res };
 }
+
