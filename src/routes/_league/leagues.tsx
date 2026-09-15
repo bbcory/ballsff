@@ -6,7 +6,8 @@ import { Plus, LogIn, Users, Shield, Settings2, Copy } from "lucide-react";
 
 import { featuredLeagueQuery, myLeaguesQuery, teamOwnersQuery } from "@/lib/engine-queries";
 import { useActiveLeague } from "@/lib/active-league";
-import { assignTeamOwner, claimTeam, createLeague, joinFeaturedLeague, joinLeague } from "@/lib/engine.functions";
+import { assignTeamOwner, claimTeam, createLeague, deleteLeague, joinFeaturedLeague, joinLeague, transferCommissioner } from "@/lib/engine.functions";
+import { useAuth } from "@/lib/auth";
 import { DEFAULT_SETTINGS, scoringLabel, starterCount, type LeagueSettings } from "@/lib/league-settings";
 import { LeagueSettingsForm } from "@/components/league/settings-form";
 import { PageHeader } from "@/components/league/page-header";
@@ -311,6 +312,7 @@ function DangerZone() {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const owners = useQuery(teamOwnersQuery(activeLeagueId));
+  const { user } = useAuth();
   const remove = useServerFn(deleteLeague);
   const handOver = useServerFn(transferCommissioner);
 
@@ -322,7 +324,7 @@ function DangerZone() {
 
   if (!activeLeagueId || !isCommish) return null;
   const leagueName = activeLeague?.name ?? "this league";
-  const others = (owners.data?.members ?? []).filter((m) => m.userId !== owners.data?.meUserId);
+  const others = (owners.data?.members ?? []).filter((m) => m.userId !== user?.id);
 
   function reset() {
     setStep(0);
