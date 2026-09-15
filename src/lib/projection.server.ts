@@ -1,0 +1,345 @@
+/**
+ * Server side of our projection engine: gather inputs, run the model, cache the
+ * results, and resolve which numbers a given league should see.
+ *
+ * Leagues on `projection_source = "app"` get our engine. Leagues on "feed" keep
+ * the older cached-feed behaviour untouched.
+ */
+
+import { GRADE_POSITIONS, getGradeTable } from "./matchup-grade.server";
+import { canonicalTeamCode } from "./nfl-team-codes";
+import { oddsByTeam } from "./odds.server";
+import { weatherByTeam } from "./weather.server";
+import {
+  PROJECTION_MODEL_VERSION,
+  projectPlayerWeek,
+  type ObservedWeek,
+  type ProjectionResult,
+} from "./projection-model";
+import { DEFAULT_SCORING, type ScoringRules } from "./league-settings";
+import { scoreStatLine, type StatLine } from "./scoring";
+
+async function admin() {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  return supabaseAdmin;
+}
+
+const LOOKBACK_WEEKS = 6;
+
+/** Opponent for every team in a week, from the cached NFL schedule. */
+async function scheduleFor(season: number, week: number) {
+  const db = await admin();
+  const { data } = await db.from("nfl_games").select("home_team, away_team").eq("season", season).eq("week", week);
+  const opponents = new Map<string, { opponent: string; home: boolean }>();
+  for (const game of data ?? []) {
+    opponents.set(game.home_team, { opponent: game.away_team, home: true });
+    opponents.set(game.away_team, { opponent: game.home_team, home: false });
+  }
+  return opponents;
+}
+
+async function priorPointsByPlayer(season: number, week: number) {
+  const db = await admin();
+  const prior = new Map<string, number>();
+  for (let page = 0; page < 20; page += 1) {
+    const { data } = await db
+      .from("player_projections")
+      .select("player_id, proj_ppr")
+      .eq("season", season)
+      .eq("week", week)
+      .range(page * 1000, page * 1000 + 999);
+    const batch = data ?? [];
+    for (const row of batch) {
+      const points = Number(row.proj_ppr ?? 0);
+      if (points > 0) prior.set(row.player_id, points);
+    }
+    if (batch.length < 1000) break;
+  }
+  return prior;
+}
+
+async function observedByPlayer(season: number, week: number) {
+  const db = await admin();
+  const from = Math.max(1, week - LOOKBACK_WEEKS);
+  const observed = new Map<string, ObservedWeek[]>();
+  for (let page = 0; page < 30; page += 1) {
+    const { data } = await db
+      .from("player_usage_weekly")
+      .select("player_id, week, stats_json, played")
+      .eq("season", season)
+      .gte("week", from)
+      .lt("week", week)
+      .range(page * 1000, page * 1000 + 999);
+    const batch = data ?? [];
+    for (const row of batch) {
+      if (!row.played) continue;
+      const list = observed.get(row.player_id) ?? [];
+      list.push({ week: row.week, stats: (row.stats_json ?? {}) as StatLine });
+      observed.set(row.player_id, list);
+    }
+    if (batch.length < 1000) break;
+  }
+  return observed;
+}
+
+export interface RebuildResult {
+  season: number;
+  week: number;
+  players: number;
+  modelVersion: string;
+}
+
+/**
+ * Recompute and cache our projections for every fantasy-relevant player in a week.
+ */
+export async function rebuildProjections(season: number, week: number): Promise<RebuildResult> {
+  const db = await admin();
+  const [schedule, odds, weather, grades, prior, observed] = await Promise.all([
+    scheduleFor(season, week),
+    oddsByTeam(season, week),
+    weatherByTeam(season, week),
+    getGradeTable(season, DEFAULT_SCORING, week),
+    priorPointsByPlayer(season, week),
+    observedByPlayer(season, week),
+  ]);
+
+  // League-average points allowed per position, so a matchup can be compared.
+  const averageAllowed = new Map<string, number>();
+  for (const position of GRADE_POSITIONS) {
+    const values: number[] = [];
+    for (const team of schedule.keys()) {
+      const allowed = grades.allowed(team, position);
+      if (typeof allowed === "number" && allowed > 0) values.push(allowed);
+    }
+    if (values.length) averageAllowed.set(position, values.reduce((a, b) => a + b, 0) / values.length);
+  }
+
+  const players: Array<{ id: string; position: string; nfl_team: string; injury_status: string; proj_ppr: number }> = [];
+  for (let page = 0; page < 20; page += 1) {
+    const { data } = await db
+      .from("nfl_players")
+      .select("id, position, nfl_team, injury_status, proj_ppr")
+      .eq("is_fantasy", true)
+      .eq("is_active", true)
+      .range(page * 1000, page * 1000 + 999);
+    const batch = data ?? [];
+    for (const row of batch) {
+      players.push({
+        id: row.id,
+        position: (row.position ?? "").toUpperCase(),
+        nfl_team: canonicalTeamCode(row.nfl_team ?? "") ?? "",
+        injury_status: row.injury_status ?? "",
+        proj_ppr: Number(row.proj_ppr ?? 0),
+      });
+    }
+    if (batch.length < 1000) break;
+  }
+
+  const now = new Date().toISOString();
+  const rows: Array<Record<string, unknown>> = [];
+
+  for (const player of players) {
+    if (!GRADE_POSITIONS.includes(player.position as (typeof GRADE_POSITIONS)[number])) continue;
+    const game = player.nfl_team ? schedule.get(player.nfl_team) : undefined;
+    const opponent = game?.opponent ?? "";
+
+    const allowed = opponent ? grades.allowed(opponent, player.position) : null;
+    const average = averageAllowed.get(player.position) ?? null;
+    const matchupRatio = allowed && average ? allowed / average : null;
+
+    const teamOdds = player.nfl_team ? odds.get(player.nfl_team) : undefined;
+    const teamWeather = player.nfl_team ? weather.get(player.nfl_team) : undefined;
+
+    // Season-long value is stored per player; turn it into a per-game prior when
+    // there is no cached weekly number to lean on.
+    const seasonPrior = player.proj_ppr > 40 ? player.proj_ppr / 17 : player.proj_ppr;
+    const priorPoints = prior.get(player.id) ?? seasonPrior;
+
+    const result = projectPlayerWeek({
+      position: player.position,
+      priorPoints,
+      observed: observed.get(player.id) ?? [],
+      throughWeek: week - 1,
+      context: {
+        matchupRatio,
+        impliedTotal: teamOdds?.implied ?? null,
+        spread: teamOdds?.spread ?? null,
+        windMph: teamWeather?.windMph ?? null,
+        precipPct: teamWeather?.precipPct ?? null,
+        dome: teamWeather?.dome ?? false,
+        bye: !game,
+        injuryStatus: player.injury_status,
+      },
+    });
+
+    rows.push({
+      player_id: player.id,
+      season,
+      week,
+      position: player.position,
+      team: player.nfl_team,
+      opponent,
+      stats_json: result.stats as never,
+      points_ppr: result.points,
+      confidence: result.confidence,
+      model_version: PROJECTION_MODEL_VERSION,
+      contributions: result.contributions as never,
+      updated_at: now,
+    });
+  }
+
+  for (let i = 0; i < rows.length; i += 500) {
+    await db
+      .from("player_projections_app")
+      .upsert(rows.slice(i, i + 500) as never, { onConflict: "player_id,season,week" });
+  }
+
+  return { season, week, players: rows.length, modelVersion: PROJECTION_MODEL_VERSION };
+}
+
+export interface AppProjection {
+  playerId: string;
+  stats: StatLine;
+  position: string;
+  opponent: string;
+  confidence: ProjectionResult["confidence"];
+  contributions: ProjectionResult["contributions"] | null;
+  /** Points under the requesting league's own scoring rules. */
+  points: number;
+}
+
+/**
+ * Our projections for a week, already scored with the league's rules.
+ * Returns an empty map when the engine has nothing cached yet, so callers can
+ * fall back to the feed without any special casing.
+ */
+export async function appProjections(
+  season: number,
+  week: number,
+  scoring: ScoringRules = DEFAULT_SCORING,
+  playerIds?: string[],
+): Promise<Map<string, AppProjection>> {
+  const db = await admin();
+  const map = new Map<string, AppProjection>();
+  const ids = playerIds && playerIds.length ? playerIds : null;
+
+  for (let page = 0; page < 20; page += 1) {
+    let query = db
+      .from("player_projections_app")
+      .select("player_id, position, opponent, stats_json, confidence, contributions")
+      .eq("season", season)
+      .eq("week", week);
+    if (ids) query = query.in("player_id", ids);
+    const { data } = await query.range(page * 1000, page * 1000 + 999);
+    const batch = data ?? [];
+    for (const row of batch) {
+      const stats = (row.stats_json ?? {}) as StatLine;
+      map.set(row.player_id, {
+        playerId: row.player_id,
+        stats,
+        position: row.position,
+        opponent: row.opponent,
+        confidence: (row.confidence as ProjectionResult["confidence"]) ?? "low",
+        contributions: (row.contributions as ProjectionResult["contributions"] | null) ?? null,
+        points: Math.round(scoreStatLine(stats, row.position, scoring) * 100) / 100,
+      });
+    }
+    if (batch.length < 1000 || ids) break;
+  }
+  return map;
+}
+
+/** Does this league use our engine? */
+export async function leagueUsesAppProjections(leagueId: string | null): Promise<boolean> {
+  if (!leagueId) return true;
+  const db = await admin();
+  const { data } = await db.from("league_settings").select("projection_source").eq("league_id", leagueId).maybeSingle();
+  return (data?.projection_source ?? "app") !== "feed";
+}
+
+export interface ModelHealth {
+  season: number;
+  week: number;
+  modelVersion: string;
+  projectedPlayers: number;
+  withOdds: number;
+  withWeather: number;
+  usageWeeks: number;
+  lastBuiltAt: string | null;
+}
+
+/** Owner-facing snapshot of what the engine currently has to work with. */
+export async function projectionHealth(season: number, week: number): Promise<ModelHealth> {
+  const db = await admin();
+  const [projected, odds, weather, usage, latest] = await Promise.all([
+    db.from("player_projections_app").select("player_id", { count: "exact", head: true }).eq("season", season).eq("week", week),
+    db.from("game_odds").select("home_team", { count: "exact", head: true }).eq("season", season).eq("week", week),
+    db.from("game_weather").select("home_team", { count: "exact", head: true }).eq("season", season).eq("week", week),
+    db.from("player_usage_weekly").select("player_id", { count: "exact", head: true }).eq("season", season),
+    db
+      .from("player_projections_app")
+      .select("updated_at")
+      .eq("season", season)
+      .eq("week", week)
+      .order("updated_at", { ascending: false })
+      .limit(1)
+      .maybeSingle(),
+  ]);
+
+  return {
+    season,
+    week,
+    modelVersion: PROJECTION_MODEL_VERSION,
+    projectedPlayers: projected.count ?? 0,
+    withOdds: odds.count ?? 0,
+    withWeather: weather.count ?? 0,
+    usageWeeks: usage.count ?? 0,
+    lastBuiltAt: latest.data?.updated_at ?? null,
+  };
+}
+
+/**
+ * Backtest: compare our projection with what actually happened, for a week that
+ * has already been played. Mean absolute error, in neutral PPR points.
+ */
+export async function backtestWeek(season: number, week: number) {
+  const db = await admin();
+  const [{ data: projections }, { data: actuals }] = await Promise.all([
+    db.from("player_projections_app").select("player_id, position, points_ppr").eq("season", season).eq("week", week),
+    db.from("player_stats").select("player_id, pts_ppr").eq("season", season).eq("week", week).eq("season_type", "regular"),
+  ]);
+
+  const actual = new Map<string, number>();
+  for (const row of actuals ?? []) actual.set(row.player_id, Number(row.pts_ppr ?? 0));
+
+  const byPosition = new Map<string, { n: number; absError: number; bias: number }>();
+  let n = 0;
+  let absError = 0;
+  for (const row of projections ?? []) {
+    const real = actual.get(row.player_id);
+    if (real === undefined) continue;
+    const projected = Number(row.points_ppr ?? 0);
+    if (projected <= 0 && real <= 0) continue;
+    const error = projected - real;
+    n += 1;
+    absError += Math.abs(error);
+    const bucket = byPosition.get(row.position) ?? { n: 0, absError: 0, bias: 0 };
+    bucket.n += 1;
+    bucket.absError += Math.abs(error);
+    bucket.bias += error;
+    byPosition.set(row.position, bucket);
+  }
+
+  return {
+    season,
+    week,
+    sample: n,
+    meanAbsoluteError: n ? Math.round((absError / n) * 100) / 100 : null,
+    byPosition: [...byPosition.entries()].map(([position, b]) => ({
+      position,
+      sample: b.n,
+      meanAbsoluteError: Math.round((b.absError / b.n) * 100) / 100,
+      bias: Math.round((b.bias / b.n) * 100) / 100,
+    })),
+  };
+}
