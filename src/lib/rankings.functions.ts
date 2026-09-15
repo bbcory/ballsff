@@ -14,7 +14,7 @@ import {
 } from "./player-value";
 import { loadPlayerValues, marketPositionRanks, refreshMarketValues } from "./player-value.server";
 import { compositeFromSurplus } from "./positional-composite";
-import { db, requireCommissioner, requireMember } from "./session.server";
+import { db, requireCommissioner, requireMember, requireSiteAdmin } from "./session.server";
 
 
 export interface BoardPlayer {
@@ -169,7 +169,7 @@ export const searchRankablePlayers = createServerFn({ method: "POST" })
 export const saveRankingBoard = createServerFn({ method: "POST" })
   .inputValidator((d: { players: { player_id: string; note?: string }[] }) => d)
   .handler(async ({ data }) => {
-    await requireCommissioner();
+    await requireSiteAdmin();
     const supabase = await db();
 
     const ordered = (data.players ?? []).filter((p) => p.player_id);
@@ -237,7 +237,7 @@ export const saveRankingBoard = createServerFn({ method: "POST" })
 
 /** Wipe the custom board so everything falls back to projections again. */
 export const resetRankingBoard = createServerFn({ method: "POST" }).handler(async () => {
-  await requireCommissioner();
+  await requireSiteAdmin();
   const supabase = await db();
   await supabase.from("ranking_board_entries").delete().gte("overall_rank", 0);
   return { ok: true };

@@ -95,3 +95,10 @@ export async function requireCommissioner(): Promise<Role> {
   await requireLeagueCommish();
   return "commissioner";
 }
+
+/** Caller must be the platform owner (site admin role). */
+export async function requireSiteAdmin(): Promise<string> {
+  const userId = await currentUserId();
+  if (!(await isSiteAdmin(userId))) throw new Error("Site admin only.");
+  return userId;
+}

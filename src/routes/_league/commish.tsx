@@ -2,7 +2,6 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
 import {
-  Archive,
   ArrowLeftRight,
 
   BookOpen,
@@ -17,10 +16,8 @@ import {
   Newspaper,
   Plus,
   ScrollText,
-  Sigma,
   Trash2,
   TrendingUp,
-  UserCheck,
   Users,
   Wallet,
   X,
@@ -28,9 +25,7 @@ import {
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 
-import { useAuth } from "@/lib/auth";
 import { useCommish, setCommishUnlocked } from "@/lib/commish";
-import { checkInsQuery } from "@/lib/league-queries";
 import { useLeague, useLeagueActions } from "@/lib/league-hooks";
 import {
   deleteHistoryEntry,
@@ -43,7 +38,6 @@ import {
   saveRankingWeek,
   saveRuleSection,
   setTeamDues,
-  clearCheckIns,
 } from "@/lib/league.functions";
 
 import { DUES_LABELS, type DuesStatus, type NewsPost, type RuleSection } from "@/lib/league-types";
@@ -60,12 +54,12 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 export const Route = createFileRoute("/_league/commish")({
   head: () => ({
     meta: [
-      { title: "Admin Settings — BB Fantasy" },
+      { title: "Commissioner Settings — BB Fantasy" },
       {
         name: "description",
-        content: "Admin-only controls: dues tracking, trade review, power rankings, news and the rulebook.",
+        content: "Commissioner-only controls: dues tracking, trade review, power rankings, news and the rulebook.",
       },
-      { property: "og:title", content: "Admin Settings — BB Fantasy" },
+      { property: "og:title", content: "Commissioner Settings — BB Fantasy" },
       { property: "og:description", content: "Run the league from one place." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
@@ -83,7 +77,7 @@ function CommishPage() {
           <span className="flex h-11 w-11 items-center justify-center rounded-xl border border-border bg-surface-2">
             <Shield className="h-5 w-5 text-primary" />
           </span>
-          <h1 className="mt-4 text-xl font-extrabold">Admins only</h1>
+          <h1 className="mt-4 text-xl font-extrabold">Commissioner only</h1>
           <p className="mt-1 text-sm text-muted-foreground">
             These settings belong to the league commissioner. If that's you, sign in with your
             commissioner account — there is no PIN to share anymore.
@@ -98,40 +92,17 @@ function CommishPage() {
 /* ---------------- Console ---------------- */
 
 function CommishConsole() {
-  const { isSiteAdmin } = useAuth();
   return (
     <>
       <PageHeader
-        eyebrow="Admin"
-        title="Admin Settings"
-        description="Everything that only you can change: dues, trades, rankings, news and the rulebook."
+        eyebrow="Commissioner"
+        title="Commissioner Settings"
+        description="Everything the commissioner of this league controls: dues, trades, rankings, news and the rulebook."
         action={
-          <div className="flex items-center gap-2">
-            <Button size="sm" variant="outline" asChild>
-              <Link to="/formulas">
-                <Sigma className="mr-1.5 h-3.5 w-3.5" /> Formulas
-              </Link>
-            </Button>
-            {isSiteAdmin && (
-              <>
-                <Button size="sm" variant="outline" asChild>
-                  <Link to="/rank-board">
-                    <ListOrdered className="mr-1.5 h-3.5 w-3.5" /> Player board
-                  </Link>
-                </Button>
-                <Button size="sm" variant="outline" asChild>
-                  <Link to="/archive">
-                    <Archive className="mr-1.5 h-3.5 w-3.5" /> Archive
-                  </Link>
-                </Button>
-              </>
-            )}
-            <Button size="sm" variant="outline" onClick={() => setCommishUnlocked(false)}>
-              <LogOut className="mr-1.5 h-3.5 w-3.5" /> Lock
-            </Button>
-          </div>
+          <Button size="sm" variant="outline" onClick={() => setCommishUnlocked(false)}>
+            <LogOut className="mr-1.5 h-3.5 w-3.5" /> Lock
+          </Button>
         }
-
       />
 
       <Tabs defaultValue="dues">
@@ -160,11 +131,6 @@ function CommishConsole() {
           <TabsTrigger value="awards" className="gap-1.5">
             <Medal className="h-3.5 w-3.5" /> Awards
           </TabsTrigger>
-          {isSiteAdmin && (
-            <TabsTrigger value="checkins" className="gap-1.5">
-              <UserCheck className="h-3.5 w-3.5" /> Check-ins
-            </TabsTrigger>
-          )}
           <TabsTrigger value="more" className="gap-1.5">
             <Layers className="h-3.5 w-3.5" /> Editors
           </TabsTrigger>
@@ -194,76 +160,11 @@ function CommishConsole() {
         <TabsContent value="awards">
           <AwardsPanel />
         </TabsContent>
-        {isSiteAdmin && (
-          <TabsContent value="checkins">
-            <CheckInsPanel />
-          </TabsContent>
-        )}
         <TabsContent value="more">
           <EditorLinks />
         </TabsContent>
       </Tabs>
     </>
-  );
-}
-
-/* ---------------- Check-ins ---------------- */
-
-function CheckInsPanel() {
-  const queryClient = useQueryClient();
-  const { data: checkIns = [], isLoading } = useQuery(checkInsQuery);
-  const clear = useServerFn(clearCheckIns);
-
-  const uniqueVisitors = new Set(checkIns.map((c) => c.display_name.toLowerCase())).size;
-
-  return (
-    <section className="panel p-5">
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 className="text-lg font-bold uppercase tracking-tight">Check-ins</h2>
-          <p className="text-xs text-muted-foreground">
-            {isLoading
-              ? "Loading…"
-              : `${checkIns.length} visit${checkIns.length === 1 ? "" : "s"} · ${uniqueVisitors} people`}
-          </p>
-        </div>
-        {checkIns.length > 0 && (
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={async () => {
-              await clear({});
-              await queryClient.invalidateQueries({ queryKey: ["check-ins"] });
-            }}
-          >
-            <Trash2 className="mr-1.5 h-3.5 w-3.5" /> Clear log
-          </Button>
-        )}
-      </div>
-
-      {!isLoading && checkIns.length === 0 ? (
-        <p className="text-sm text-muted-foreground">Nobody has checked in yet.</p>
-      ) : (
-        <ul className="divide-y divide-border">
-          {checkIns.map((c) => (
-            <li key={c.id} className="flex items-center gap-3 py-2.5">
-              <span className="min-w-0 flex-1 truncate font-semibold">{c.display_name || "—"}</span>
-              <span className="min-w-0 flex-1 truncate text-sm text-muted-foreground">
-                {c.team_name || "No team picked"}
-              </span>
-              <span className="num shrink-0 text-[11px] uppercase tracking-widest text-muted-foreground">
-                {new Date(c.created_at).toLocaleString([], {
-                  month: "short",
-                  day: "numeric",
-                  hour: "numeric",
-                  minute: "2-digit",
-                })}
-              </span>
-            </li>
-          ))}
-        </ul>
-      )}
-    </section>
   );
 }
 
@@ -598,7 +499,6 @@ function RulesPanel() {
 const EDITORS = [
   { to: "/rankings", label: "Power rankings creator", icon: TrendingUp, blurb: "Build and publish a new week." },
   { to: "/rosters", label: "Rosters", icon: Users, blurb: "Rename teams, owners and edit players." },
-  { to: "/players", label: "Player rankings import", icon: ListOrdered, blurb: "Paste in a ranking list." },
 ] as const;
 
 function EditorLinks() {

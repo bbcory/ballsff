@@ -180,7 +180,7 @@ function ProfilePage() {
           to="/commish"
           className="panel mt-4 flex items-center gap-2 p-4 text-sm font-semibold"
         >
-          <ShieldCheck className="h-4 w-4 text-primary" /> Admin Settings
+          <ShieldCheck className="h-4 w-4 text-primary" /> Commissioner Settings
         </Link>
       )}
 

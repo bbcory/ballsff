@@ -5,6 +5,7 @@ import { useMemo, useState } from "react";
 import { Archive as ArchiveIcon, Trash2 } from "lucide-react";
 
 import { useCommish } from "@/lib/commish";
+import { useAuth } from "@/lib/auth";
 import { useLeague, useLeagueActions } from "@/lib/league-hooks";
 import { rankingSnapshotsQuery } from "@/lib/league-queries";
 import { deleteRankingSnapshot, getRankingSnapshot } from "@/lib/league.functions";
@@ -27,14 +28,26 @@ export const Route = createFileRoute("/_league/archive")({
       { name: "twitter:card", content: "summary_large_image" },
     ],
   }),
-  loader: ({ context }) => context.queryClient.ensureQueryData(rankingSnapshotsQuery),
+  ssr: false,
   errorComponent: ({ error }) => <div role="alert" className="panel p-5 text-sm">{error.message}</div>,
   notFoundComponent: () => <div className="panel p-5 text-sm">Nothing archived yet.</div>,
   component: ArchivePage,
 });
 
 function ArchivePage() {
+  const { isSiteAdmin } = useAuth();
   const [tab, setTab] = useState<"power" | "players">("power");
+
+  if (!isSiteAdmin) {
+    return (
+      <div className="mx-auto max-w-sm pt-10">
+        <div className="panel p-6">
+          <h1 className="text-xl font-extrabold">Site admin only</h1>
+          <p className="mt-1 text-sm text-muted-foreground">This archive belongs to the platform owner.</p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <>
