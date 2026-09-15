@@ -30,7 +30,7 @@ import type {
 } from "./league-types";
 
 export const getLeagueData = createServerFn({ method: "GET" }).handler(async () => {
-  const role = await requireMember();
+  const { role, leagueId } = await requireLeague();
   const supabase = await db();
   const [teams, players, picks, weeks, entries, trades, items, history, announcements, news, rules] =
     await Promise.all([
@@ -45,15 +45,25 @@ export const getLeagueData = createServerFn({ method: "GET" }).handler(async () 
       supabase.from("power_ranking_entries").select("*").order("rank"),
       supabase.from("trades").select("*").order("created_at", { ascending: false }),
       supabase.from("trade_items").select("*"),
-      supabase.from("history_entries").select("*").order("created_at", { ascending: false }),
-      supabase.from("announcements").select("*").order("created_at", { ascending: false }),
+      supabase
+        .from("history_entries")
+        .select("*")
+        .eq("league_id", leagueId)
+        .order("created_at", { ascending: false }),
+      supabase
+        .from("announcements")
+        .select("*")
+        .eq("league_id", leagueId)
+        .order("created_at", { ascending: false }),
       supabase
         .from("news_posts")
         .select("*")
+        .eq("league_id", leagueId)
         .order("pinned", { ascending: false })
         .order("created_at", { ascending: false }),
-      supabase.from("rules_sections").select("*").order("sort_order"),
+      supabase.from("rules_sections").select("*").eq("league_id", leagueId).order("sort_order"),
     ]);
+
 
   const [recaps, posEditions, posEntries] = await Promise.all([
     supabase
