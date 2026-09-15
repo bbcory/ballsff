@@ -33,6 +33,19 @@ function PlayersPage() {
   const [query, setQuery] = useState("");
   const [avail, setAvail] = useState<"all" | "free" | "rostered">("all");
   const openPlayer = useOpenPlayer();
+  const watchData = useQuery(leagueWatchlistQuery(activeLeagueId));
+  const watchQc = useQueryClient();
+  const watchFn = useServerFn(toggleWatchPlayer);
+  const watchedIds = new Set((watchData.data?.watchlist ?? []).map((w) => w.playerId));
+  async function toggleWatch(playerId: string) {
+    if (!activeLeagueId) return;
+    try {
+      await watchFn({ data: { leagueId: activeLeagueId, playerId } });
+      await watchQc.invalidateQueries({ queryKey: ["engine", "watchlist", activeLeagueId] });
+    } catch {
+      toast.error("Could not update your watchlist.");
+    }
+  }
 
   const bundle = useQuery(leagueBundleQuery(activeLeagueId));
   const pool = useQuery(playerPoolQuery(activeLeagueId, filter, query));
@@ -120,7 +133,8 @@ function PlayersPage() {
           {players.map((p, i) => {
             const owner = p.ownedByTeamId ? teamNames.get(p.ownedByTeamId) : null;
             return (
-              <button key={p.id} type="button" onClick={() => openPlayer(p.id)} className={`flex w-full items-center gap-3 px-3 py-2.5 text-left ${owner ? "" : "border-l-2 border-l-success/50 bg-success/[0.05]"}`}>
+              <div key={p.id} className="flex items-center">
+              <button type="button" onClick={() => openPlayer(p.id)} className={`flex w-full items-center gap-3 px-3 py-2.5 text-left ${owner ? "" : "border-l-2 border-l-success/50 bg-success/[0.05]"}`}>
                 <span className="num w-6 text-right text-xs text-muted-foreground">{i + 1}</span>
                 <span className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full border border-border bg-surface-2">
                   {p.headshot ? <img src={p.headshot} alt="" loading="lazy" className="h-full w-full object-cover" /> : <span className="text-[10px]">{p.position}</span>}
@@ -134,6 +148,15 @@ function PlayersPage() {
                 </div>
                 <span className={`shrink-0 text-[11px] ${owner ? "text-muted-foreground" : "font-semibold text-success"}`}>{owner ?? "Free agent"}</span>
               </button>
+              <button
+                type="button"
+                aria-label={watchedIds.has(p.id) ? `Remove ${p.name} from watchlist` : `Add ${p.name} to watchlist`}
+                onClick={() => toggleWatch(p.id)}
+                className="flex h-11 w-11 shrink-0 items-center justify-center"
+              >
+                <Star className={`h-4 w-4 ${watchedIds.has(p.id) ? "fill-primary text-primary" : "text-muted-foreground"}`} />
+              </button>
+              </div>
             );
           })}
         </div>
