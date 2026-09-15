@@ -44,6 +44,7 @@ import { Route as LeagueTradeCalcRouteImport } from './routes/_league/trade-calc
 import { Route as LeagueTradesRouteImport } from './routes/_league/trades'
 import { Route as LeagueTrophyRoomRouteImport } from './routes/_league/trophy-room'
 import { Route as LeagueWaiversRouteImport } from './routes/_league/waivers'
+import { Route as LeagueWatchlistRouteImport } from './routes/_league/watchlist'
 import { Route as SupportDeleteAccountRouteImport } from './routes/support_.delete-account'
 import { Route as LeagueChatThreadIdRouteImport } from './routes/_league/chat_.$threadId'
 import { Route as LeaguePlayersPlayerIdRouteImport } from './routes/_league/players.$playerId'
@@ -233,6 +234,11 @@ const LeagueWaiversRoute = LeagueWaiversRouteImport.update({
   path: '/waivers',
   getParentRoute: () => LeagueRouteRoute,
 } as any)
+const LeagueWatchlistRoute = LeagueWatchlistRouteImport.update({
+  id: '/watchlist',
+  path: '/watchlist',
+  getParentRoute: () => LeagueRouteRoute,
+} as any)
 const SupportDeleteAccountRoute = SupportDeleteAccountRouteImport.update({
   id: '/support_/delete-account',
   path: '/support/delete-account',
@@ -345,6 +351,7 @@ export interface FileRoutesByFullPath {
   '/trades': typeof LeagueTradesRoute
   '/trophy-room': typeof LeagueTrophyRoomRoute
   '/waivers': typeof LeagueWaiversRoute
+  '/watchlist': typeof LeagueWatchlistRoute
   '/support/delete-account': typeof SupportDeleteAccountRoute
   '/chat/$threadId': typeof LeagueChatThreadIdRoute
   '/players/$playerId': typeof LeaguePlayersPlayerIdRoute
@@ -393,6 +400,7 @@ export interface FileRoutesByTo {
   '/trades': typeof LeagueTradesRoute
   '/trophy-room': typeof LeagueTrophyRoomRoute
   '/waivers': typeof LeagueWaiversRoute
+  '/watchlist': typeof LeagueWatchlistRoute
   '/support/delete-account': typeof SupportDeleteAccountRoute
   '/': typeof LeagueIndexRoute
   '/chat/$threadId': typeof LeagueChatThreadIdRoute
@@ -445,6 +453,7 @@ export interface FileRoutesById {
   '/_league/trades': typeof LeagueTradesRoute
   '/_league/trophy-room': typeof LeagueTrophyRoomRoute
   '/_league/waivers': typeof LeagueWaiversRoute
+  '/_league/watchlist': typeof LeagueWatchlistRoute
   '/support_/delete-account': typeof SupportDeleteAccountRoute
   '/_league/': typeof LeagueIndexRoute
   '/_league/chat_/$threadId': typeof LeagueChatThreadIdRoute
@@ -498,6 +507,7 @@ export interface FileRouteTypes {
     | '/trades'
     | '/trophy-room'
     | '/waivers'
+    | '/watchlist'
     | '/support/delete-account'
     | '/chat/$threadId'
     | '/players/$playerId'
@@ -546,6 +556,7 @@ export interface FileRouteTypes {
     | '/trades'
     | '/trophy-room'
     | '/waivers'
+    | '/watchlist'
     | '/support/delete-account'
     | '/'
     | '/chat/$threadId'
@@ -597,6 +608,7 @@ export interface FileRouteTypes {
     | '/_league/trades'
     | '/_league/trophy-room'
     | '/_league/waivers'
+    | '/_league/watchlist'
     | '/support_/delete-account'
     | '/_league/'
     | '/_league/chat_/$threadId'
@@ -877,6 +889,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LeagueWaiversRouteImport
       parentRoute: typeof LeagueRouteRoute
     }
+    '/_league/watchlist': {
+      id: '/_league/watchlist'
+      path: '/watchlist'
+      fullPath: '/watchlist'
+      preLoaderRoute: typeof LeagueWatchlistRouteImport
+      parentRoute: typeof LeagueRouteRoute
+    }
     '/support_/delete-account': {
       id: '/support_/delete-account'
       path: '/support/delete-account'
@@ -1033,6 +1052,7 @@ interface LeagueRouteRouteChildren {
   LeagueTradesRoute: typeof LeagueTradesRoute
   LeagueTrophyRoomRoute: typeof LeagueTrophyRoomRoute
   LeagueWaiversRoute: typeof LeagueWaiversRoute
+  LeagueWatchlistRoute: typeof LeagueWatchlistRoute
   LeagueIndexRoute: typeof LeagueIndexRoute
   LeagueChatThreadIdRoute: typeof LeagueChatThreadIdRoute
   LeagueRostersTeamIdRoute: typeof LeagueRostersTeamIdRoute
@@ -1069,6 +1089,7 @@ const LeagueRouteRouteChildren: LeagueRouteRouteChildren = {
   LeagueTradesRoute: LeagueTradesRoute,
   LeagueTrophyRoomRoute: LeagueTrophyRoomRoute,
   LeagueWaiversRoute: LeagueWaiversRoute,
+  LeagueWatchlistRoute: LeagueWatchlistRoute,
   LeagueIndexRoute: LeagueIndexRoute,
   LeagueChatThreadIdRoute: LeagueChatThreadIdRoute,
   LeagueRostersTeamIdRoute: LeagueRostersTeamIdRoute,
