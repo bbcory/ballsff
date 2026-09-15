@@ -344,7 +344,7 @@ export async function proposeTrade(opts: {
   return { tradeId: trade.id };
 }
 
-async function executeTrade(leagueId: string, tradeId: string, userId: string) {
+async function executeTrade(leagueId: string, tradeId: string, userId: string | null) {
   const db = await admin();
   const { data: items } = await db
     .from("league_trade_items")
@@ -548,12 +548,12 @@ export async function settleDueTrades(leagueId: string) {
         await db.from("league_trades").update({ status: "vetoed", resolved_at: new Date().toISOString() }).eq("id", t.id);
         continue;
       }
-      await executeTrade(leagueId, t.id, "system");
+      await executeTrade(leagueId, t.id, null);
       settled++;
       continue;
     }
     if (settings.trades.review === "commissioner") continue; // waits on a person
-    await executeTrade(leagueId, t.id, "system");
+    await executeTrade(leagueId, t.id, null);
     settled++;
   }
   return { settled };
