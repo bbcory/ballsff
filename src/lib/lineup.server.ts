@@ -108,7 +108,7 @@ export interface PlayerRow {
   opponent: string;
   matchupGrade: number | null;
   matchupDetail: MatchupGradeDetail | null;
-  projectionSource: "feed" | "recent_form" | "baseline";
+  projectionSource: "app" | "feed" | "recent_form" | "baseline";
   projectionUpdatedAt: string | null;
   /** Live NFL game context for the row: score, red zone and kickoff. */
   statLine: string;
