@@ -547,11 +547,21 @@ export function ChatRoomView({
             ref={textRef}
             value={text}
             rows={1}
-            onChange={(e) => onTextChange(e.target.value)}
-            onFocus={() => setAtBottom(true)}
+            onChange={(e) => {
+              onTextChange(e.target.value);
+              const el = e.currentTarget;
+              el.style.height = "auto";
+              el.style.height = `${Math.min(el.scrollHeight, 128)}px`;
+            }}
+            onFocus={() => {
+              setAtBottom(true);
+              atBottomRef.current = true;
+              window.setTimeout(() => scrollToBottom(), 250);
+            }}
             placeholder="Message…"
-            className="max-h-32 min-h-11 flex-1 resize-none rounded-xl border border-border bg-surface-2 px-3 py-2.5 text-[15px] outline-none"
+            className="max-h-32 min-h-11 flex-1 resize-none rounded-xl border border-border bg-surface-2 px-3 py-2.5 text-[15px] leading-snug outline-none"
           />
+
           <Button
             size="icon"
             className="h-11 w-11 shrink-0"
