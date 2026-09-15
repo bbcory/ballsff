@@ -53,7 +53,8 @@ export function GifPicker({
         <div className="mt-3 h-[calc(70vh-9rem)] overflow-y-auto">
           {!configured ? (
             <p className="p-4 text-sm text-muted-foreground">
-              GIF search needs a free Tenor key before it can turn on. Ask for it to be added and
+              GIF search needs a free GIPHY key before it can turn on. Ask for it to be added and
+
               this opens right up.
             </p>
           ) : loading && results.length === 0 ? (
