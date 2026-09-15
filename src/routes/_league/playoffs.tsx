@@ -7,7 +7,7 @@ import { toast } from "sonner";
 
 import { PageHeader } from "@/components/league/page-header";
 import { useActiveLeague } from "@/lib/active-league";
-import { leagueBundleQuery, leaguePlayoffsQuery } from "@/lib/engine-queries";
+import { leagueBundleQuery, leaguePlayoffsQuery, projectedBracketQuery } from "@/lib/engine-queries";
 import { rebuildPlayoffBracket } from "@/lib/engine.functions";
 import { Button } from "@/components/ui/button";
 
