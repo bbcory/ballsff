@@ -5,7 +5,16 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sh
 import { gradeLabel, gradeTone } from "@/lib/grade-tone";
 import type { MatchupGradeDetail } from "@/lib/matchup-grade.server";
 
-export function MatchupGradeChip({ detail, compact = true }: { detail: MatchupGradeDetail; compact?: boolean }) {
+export function MatchupGradeChip({
+  detail,
+  compact = true,
+  interactive = true,
+}: {
+  detail: MatchupGradeDetail;
+  compact?: boolean;
+  /** Off inside the lineup editor, where the whole row is a move target. */
+  interactive?: boolean;
+}) {
   const [open, setOpen] = useState(false);
   const trendUp = detail.recentScore > detail.seasonScore + 0.25;
   const trendDown = detail.recentScore < detail.seasonScore - 0.25;
@@ -13,21 +22,23 @@ export function MatchupGradeChip({ detail, compact = true }: { detail: MatchupGr
   return (
     <>
       <span
-        role="button"
-        tabIndex={0}
-        aria-label={`Open ${detail.position} matchup grade details`}
+        role={interactive ? "button" : undefined}
+        tabIndex={interactive ? 0 : undefined}
+        aria-label={interactive ? `Open ${detail.position} matchup grade details` : undefined}
         onClick={(event) => {
+          if (!interactive) return;
           event.preventDefault();
           event.stopPropagation();
           setOpen(true);
         }}
         onKeyDown={(event) => {
+          if (!interactive) return;
           if (event.key !== "Enter" && event.key !== " ") return;
           event.preventDefault();
           event.stopPropagation();
           setOpen(true);
         }}
-        className={`inline-flex cursor-pointer items-center justify-center rounded border font-bold tabular-nums ${compact ? "min-w-5 px-1 text-[10px]" : "min-w-9 px-2 py-1 text-sm"} ${gradeTone(detail.grade)}`}
+        className={`inline-flex items-center justify-center rounded border font-bold tabular-nums ${interactive ? "cursor-pointer" : ""} ${compact ? "min-w-5 px-1 text-[10px]" : "min-w-9 px-2 py-1 text-sm"} ${gradeTone(detail.grade)}`}
       >
         {detail.grade}
       </span>
