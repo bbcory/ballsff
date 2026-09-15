@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import {
   requireMember,
   requireCommissioner,
+  requireSiteAdmin,
   requireLeague,
   requireLeagueCommish,
   db,
@@ -629,14 +630,14 @@ export const getRankingSnapshot = createServerFn({ method: "POST" })
 export const deleteRankingSnapshot = createServerFn({ method: "POST" })
   .inputValidator((data: { id: string }) => data)
   .handler(async ({ data }) => {
-    await requireCommissioner();
+    await requireSiteAdmin();
     const supabase = await db();
     await supabase.from("player_ranking_snapshots").delete().eq("id", data.id);
     return { ok: true };
   });
 
 export const clearPlayerRankings = createServerFn({ method: "POST" }).handler(async () => {
-  await requireCommissioner();
+  await requireSiteAdmin();
   const supabase = await db();
   await supabase.from("player_rankings").delete().neq("rank", -1);
   return { ok: true };
@@ -662,7 +663,7 @@ export const recordCheckIn = createServerFn({ method: "POST" })
   });
 
 export const listCheckIns = createServerFn({ method: "GET" }).handler(async () => {
-  await requireCommissioner();
+  await requireSiteAdmin();
   const supabase = await db();
   const { data } = await supabase
     .from("check_ins")
@@ -673,7 +674,7 @@ export const listCheckIns = createServerFn({ method: "GET" }).handler(async () =
 });
 
 export const clearCheckIns = createServerFn({ method: "POST" }).handler(async () => {
-  await requireCommissioner();
+  await requireSiteAdmin();
   const supabase = await db();
   await supabase.from("check_ins").delete().neq("display_name", "\u0000");
   return { ok: true };

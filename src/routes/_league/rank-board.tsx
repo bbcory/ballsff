@@ -22,7 +22,7 @@ import {
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 
-import { useCommish } from "@/lib/commish";
+import { useAuth } from "@/lib/auth";
 import { PageHeader } from "@/components/league/page-header";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -55,7 +55,7 @@ const TABS = ["ALL", "QB", "RB", "WR", "TE", "K", "DEF"] as const;
 type Tab = (typeof TABS)[number];
 
 function RankBoardPage() {
-  const allowed = useCommish();
+  const { isSiteAdmin: allowed } = useAuth();
   if (!allowed) {
     return (
       <div className="mx-auto max-w-sm pt-10">
