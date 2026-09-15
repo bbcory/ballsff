@@ -4,11 +4,13 @@
  * so the league can see exactly what happened and when.
  */
 import { getLeagueSettings } from "./engine.server";
+import { currentWeek } from "./lineup.server";
 
 async function admin() {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   return supabaseAdmin;
 }
+
 
 export interface PlayerLite {
   id: string;
