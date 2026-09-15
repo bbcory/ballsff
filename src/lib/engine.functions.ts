@@ -275,6 +275,64 @@ export const assignTeamOwner = createServerFn({ method: "POST" })
     return e.setTeamOwner(data.leagueId, data.teamId, data.userId);
   });
 
+/** Leave a league: releases your team to open teams and removes your membership. */
+export const leaveLeague = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { leagueId: string }) => d)
+  .handler(async ({ data, context }) => {
+    const role = await assertMember(data.leagueId, context.userId);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    if (role !== "member") {
+      const { count } = await supabaseAdmin
+        .from("league_members")
+        .select("id", { count: "exact", head: true })
+        .eq("league_id", data.leagueId)
+        .eq("status", "active")
+        .neq("role", "member")
+        .neq("user_id", context.userId);
+      if (!count) {
+        throw new Error("You're the only commissioner — hand the league to someone else before leaving.");
+      }
+    }
+    await supabaseAdmin
+      .from("teams_v2")
+      .update({ owner_user_id: null })
+      .eq("league_id", data.leagueId)
+      .eq("owner_user_id", context.userId);
+    await supabaseAdmin
+      .from("league_members")
+      .delete()
+      .eq("league_id", data.leagueId)
+      .eq("user_id", context.userId);
+    return { ok: true };
+  });
+
+/** Hand the league to another member: they become commissioner, you become a member. */
+export const transferCommissioner = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { leagueId: string; userId: string }) => d)
+  .handler(async ({ data, context }) => {
+    const role = await assertMember(data.leagueId, context.userId);
+    if (role !== "commissioner") throw new Error("Only the commissioner can hand over the league.");
+    if (data.userId === context.userId) throw new Error("Pick someone else.");
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: target } = await supabaseAdmin
+      .from("league_members")
+      .select("id")
+      .eq("league_id", data.leagueId)
+      .eq("user_id", data.userId)
+      .eq("status", "active")
+      .maybeSingle();
+    if (!target) throw new Error("That person is not in this league.");
+    await supabaseAdmin.from("league_members").update({ role: "commissioner" }).eq("id", target.id);
+    await supabaseAdmin
+      .from("league_members")
+      .update({ role: "member" })
+      .eq("league_id", data.leagueId)
+      .eq("user_id", context.userId);
+    return { ok: true };
+  });
+
 export const setActiveLeague = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: { leagueId: string }) => d)
