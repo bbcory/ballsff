@@ -14,6 +14,7 @@ import { DraftHub } from "@/components/league/home/draft-hub";
 import { useActiveLeague } from "@/lib/active-league";
 import { SectionCard } from "@/components/league/section-card";
 import { ActivityFeed } from "@/components/league/activity-feed";
+import { RecapCard } from "@/components/league/recap-card";
 import {
   EngineHero,
   EngineMyTeam,
@@ -56,6 +57,8 @@ function Dashboard() {
   return (
     <>
       <EngineHero />
+
+      <RecapCard />
 
       <EngineLeaguePulse />
 
