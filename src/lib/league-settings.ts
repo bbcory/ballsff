@@ -239,6 +239,7 @@ export function settingsToRow(s: LeagueSettings) {
     schedule_json: json(s.schedule),
     lock_lineups_at: s.lockLineupsAt,
     week_lock_time: s.weekLockTime,
+    projection_source: s.projectionSource,
   };
 }
 
