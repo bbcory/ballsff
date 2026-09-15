@@ -45,29 +45,39 @@ export function scoreStatLine(stats: StatLine | null | undefined, position: stri
   pts += n(st, "fgmiss") * s.fg_miss;
   pts += n(st, "xpm") * s.xp;
 
-  // Team defense
-  pts += n(st, "sack") * s.def_sack;
-  pts += (n(st, "int") + n(st, "def_int")) * s.def_int;
-  pts += n(st, "fum_rec") * s.def_fum_rec;
-  pts += (n(st, "def_td") + n(st, "def_st_td") + n(st, "st_td")) * s.def_td;
-  pts += n(st, "safe") * s.def_safety;
+  // Team defense / special teams.
+  // The feed sometimes carries the same event under more than one key
+  // (int/def_int, def_td/def_st_td/st_td). Take one value per event so a
+  // defense is never paid twice for the same play.
+  if (position === "DEF") {
+    pts += n(st, "sack") * s.def_sack;
+    pts += (st["def_int"] !== undefined ? n(st, "def_int") : n(st, "int")) * s.def_int;
+    pts += n(st, "fum_rec") * s.def_fum_rec;
+    const tds =
+      st["def_st_td"] !== undefined ? n(st, "def_st_td") : n(st, "def_td") + n(st, "st_td");
+    pts += tds * s.def_td;
+    pts += n(st, "safe") * s.def_safety;
+    pts += n(st, "blk_kick") * (s.def_block_kick ?? 0);
 
-  if (position === "DEF" && st["pts_allow"] !== undefined) {
-    const pa = n(st, "pts_allow");
-    pts +=
-      pa === 0
-        ? s.def_pa_0
-        : pa <= 6
-          ? s.def_pa_1_6
-          : pa <= 13
-            ? s.def_pa_7_13
-            : pa <= 20
-              ? s.def_pa_14_20
-              : pa <= 27
-                ? s.def_pa_21_27
-                : pa <= 34
-                  ? s.def_pa_28_34
-                  : s.def_pa_35_plus;
+    if (st["pts_allow"] !== undefined) {
+      const pa = n(st, "pts_allow");
+      pts +=
+        pa === 0
+          ? s.def_pa_0
+          : pa <= 6
+            ? s.def_pa_1_6
+            : pa <= 13
+              ? s.def_pa_7_13
+              : pa <= 17
+                ? s.def_pa_14_17
+                : pa <= 27
+                  ? s.def_pa_18_27
+                  : pa <= 34
+                    ? s.def_pa_28_34
+                    : pa <= 45
+                      ? s.def_pa_35_45
+                      : s.def_pa_46_plus;
+    }
   }
 
   return Math.round(pts * 100) / 100;
