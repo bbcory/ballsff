@@ -96,24 +96,34 @@ function CommishPage() {
 /* ---------------- Console ---------------- */
 
 function CommishConsole() {
+  const { isSiteAdmin } = useAuth();
   return (
     <>
       <PageHeader
-        eyebrow="Commissioner"
-        title="Commissioner Tools"
+        eyebrow="Admin"
+        title="Admin Settings"
         description="Everything that only you can change: dues, trades, rankings, news and the rulebook."
         action={
           <div className="flex items-center gap-2">
             <Button size="sm" variant="outline" asChild>
-              <Link to="/rank-board">
-                <ListOrdered className="mr-1.5 h-3.5 w-3.5" /> Player board
+              <Link to="/formulas">
+                <Sigma className="mr-1.5 h-3.5 w-3.5" /> Formulas
               </Link>
             </Button>
-            <Button size="sm" variant="outline" asChild>
-              <Link to="/archive">
-                <Archive className="mr-1.5 h-3.5 w-3.5" /> Archive
-              </Link>
-            </Button>
+            {isSiteAdmin && (
+              <>
+                <Button size="sm" variant="outline" asChild>
+                  <Link to="/rank-board">
+                    <ListOrdered className="mr-1.5 h-3.5 w-3.5" /> Player board
+                  </Link>
+                </Button>
+                <Button size="sm" variant="outline" asChild>
+                  <Link to="/archive">
+                    <Archive className="mr-1.5 h-3.5 w-3.5" /> Archive
+                  </Link>
+                </Button>
+              </>
+            )}
             <Button size="sm" variant="outline" onClick={() => setCommishUnlocked(false)}>
               <LogOut className="mr-1.5 h-3.5 w-3.5" /> Lock
             </Button>
