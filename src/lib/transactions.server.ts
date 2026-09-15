@@ -566,7 +566,7 @@ export async function listTrades(leagueId: string) {
   const db = await admin();
   const { data: trades } = await db
     .from("league_trades")
-    .select("id, from_team_id, to_team_id, status, note, created_at, resolved_at")
+    .select("id, from_team_id, to_team_id, status, note, created_at, resolved_at, review_until")
     .eq("league_id", leagueId)
     .order("created_at", { ascending: false });
 
@@ -587,6 +587,7 @@ export async function listTrades(leagueId: string) {
       note: t.note,
       createdAt: t.created_at,
       resolvedAt: t.resolved_at,
+      reviewUntil: t.review_until,
       items: (items ?? [])
         .filter((i) => i.trade_id === t.id)
         .map((i) => ({
