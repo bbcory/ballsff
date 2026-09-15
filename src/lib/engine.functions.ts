@@ -317,12 +317,17 @@ export const teamWeek = createServerFn({ method: "POST" })
 
 export const saveTeamLineup = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { leagueId: string; teamId: string; week: number; assignments: { slotId: string; playerId: string | null }[] }) => d)
+  .inputValidator((d: { leagueId: string; teamId: string; week: number; override?: boolean; assignments: { slotId: string; playerId: string | null }[] }) => d)
   .handler(async ({ data, context }) => {
     const role = await assertMember(data.leagueId, context.userId);
     await assertTeamOwner(data.leagueId, data.teamId, context.userId, role);
+    const isCommish = role === "commissioner" || role === "co_commissioner";
+    if (data.override && !isCommish) throw new Error("Commissioner only.");
     const l = await lineups();
-    return l.saveLineup(data.leagueId, data.teamId, data.week, data.assignments);
+    return l.saveLineup(data.leagueId, data.teamId, data.week, data.assignments, {
+      override: Boolean(data.override),
+      userId: context.userId,
+    });
   });
 
 export const weekScoreboard = createServerFn({ method: "POST" })
