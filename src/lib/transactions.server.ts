@@ -256,6 +256,30 @@ export interface TradeSide {
   playerIds: string[];
 }
 
+/** Trades stop at the league's deadline week. */
+export async function tradeWindow(leagueId: string) {
+  const settings = await getLeagueSettings(leagueId);
+  const { week } = await currentWeek();
+  const deadline = Math.floor(settings.trades.deadline_week ?? 0);
+  return {
+    week,
+    deadlineWeek: deadline > 0 ? deadline : null,
+    open: deadline <= 0 || week <= deadline,
+    review: settings.trades.review,
+    reviewHours: settings.trades.review_hours,
+    votesToVeto: settings.trades.votes_to_veto,
+  };
+}
+
+async function assertTradesOpen(leagueId: string) {
+  const w = await tradeWindow(leagueId);
+  if (!w.open) throw new Error(`The trade deadline passed in Week ${w.deadlineWeek}.`);
+}
+
+  teamId: string;
+  playerIds: string[];
+}
+
 async function assertOwnsAll(leagueId: string, teamId: string, playerIds: string[]) {
   if (playerIds.length === 0) return;
   const db = await admin();
