@@ -35,16 +35,17 @@ export const getLeagueData = createServerFn({ method: "GET" }).handler(async () 
   const supabase = await db();
   const [teams, players, picks, weeks, entries, trades, items, history, announcements, news, rules] =
     await Promise.all([
-      supabase.from("teams").select("*").order("sort_order"),
+      supabase.from("teams").select("*").eq("league_id", leagueId).order("sort_order"),
       supabase.from("roster_players").select("*").order("sort_order"),
       supabase.from("draft_picks").select("*").order("year").order("round"),
       supabase
         .from("power_ranking_weeks")
         .select("*")
+        .eq("league_id", leagueId)
         .order("season", { ascending: false })
         .order("week", { ascending: false }),
       supabase.from("power_ranking_entries").select("*").order("rank"),
-      supabase.from("trades").select("*").order("created_at", { ascending: false }),
+      supabase.from("trades").select("*").eq("league_id", leagueId).order("created_at", { ascending: false }),
       supabase.from("trade_items").select("*"),
       supabase
         .from("history_entries")
@@ -77,6 +78,7 @@ export const getLeagueData = createServerFn({ method: "GET" }).handler(async () 
     supabase
       .from("positional_ranking_editions")
       .select("*")
+      .eq("league_id", leagueId)
       .order("created_at", { ascending: false }),
     supabase.from("positional_ranking_entries").select("*").order("rank"),
   ]);
@@ -293,7 +295,7 @@ export const saveRankingWeek = createServerFn({ method: "POST" })
     } else {
       const { data: created, error } = await supabase
         .from("power_ranking_weeks")
-        .insert({ season: data.season, week: data.week, intro: data.intro })
+        .insert({ season: data.season, week: data.week, intro: data.intro, league_id: leagueId })
         .select("id")
         .single();
       if (error) throw new Error(error.message);
@@ -718,6 +720,7 @@ export const savePositionalEdition = createServerFn({ method: "POST" })
           label,
           intro: data.intro.trim().slice(0, 1000),
           is_published: data.isPublished ?? false,
+          league_id: leagueId,
         })
         .select("id")
         .single();
