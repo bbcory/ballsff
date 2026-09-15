@@ -740,7 +740,7 @@ export const savePositionalEdition = createServerFn({ method: "POST" })
 export const setPositionalPublished = createServerFn({ method: "POST" })
   .inputValidator((data: { id: string; published: boolean }) => data)
   .handler(async ({ data }) => {
-    await requireCommissioner();
+    const { leagueId } = await requireLeagueCommish();
     const supabase = await db();
     await supabase
       .from("positional_ranking_editions")
