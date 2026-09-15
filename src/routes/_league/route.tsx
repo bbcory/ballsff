@@ -54,6 +54,11 @@ export const Route = createFileRoute("/_league")({
     void context.queryClient.prefetchQuery(leagueQuery);
   },
   component: LeagueLayout,
+  errorComponent: ({ error, reset }) => (
+    <div className="flex min-h-screen items-center justify-center bg-background px-4">
+      <AppError error={error} reset={reset} boundary="league_layout" />
+    </div>
+  ),
 });
 
 type NavLink = { to: string; label: string; icon: typeof Users; hint?: string };
