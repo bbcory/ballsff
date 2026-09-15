@@ -187,7 +187,7 @@ export function DraftHub() {
               <Button onClick={() => start.mutate()} disabled={start.isPending}>
                 {start.isPending ? "Setting the board…" : "Start snake draft"}
               </Button>
-              <Button variant="outline" asChild><Link to="/settings">League settings</Link></Button>
+              <Button variant="outline" asChild><Link to="/league-settings">League settings</Link></Button>
             </div>
           </div>
         ) : (
