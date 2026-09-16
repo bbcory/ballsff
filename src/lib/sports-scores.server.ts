@@ -645,7 +645,7 @@ async function syncFastPlays(sport: SportKey, externalId: string) {
     .eq("external_id", externalId)
     .maybeSingle();
   const feedId = row?.feed_id as string | null | undefined;
-  if (!feedId) return false;
+  if (!feedId) { console.log("[dbg] no feed id", externalId); return false; }
 
   const plays = await fetchFastPlays(
     sport,
@@ -653,7 +653,7 @@ async function syncFastPlays(sport: SportKey, externalId: string) {
     (row?.home_code as string) ?? "",
     (row?.away_code as string) ?? "",
   ).catch(() => null);
-  if (!plays || plays.length === 0) return false;
+  if (!plays || plays.length === 0) { console.log("[dbg] no plays", externalId); return false; }
 
   const season = new Date().getFullYear();
   const rows = plays.map((p) => ({
@@ -700,7 +700,8 @@ async function syncFastPlays(sport: SportKey, externalId: string) {
 
 /** Collect the play-by-play for a single game. Idempotent by feed sequence. */
 export async function syncPlays(sport: SportKey, externalId: string) {
-  if (await syncFastPlays(sport, externalId).catch(() => false)) return { ok: true, plays: 1 };
+  if (await syncFastPlays(sport, externalId).catch((e) => { console.log("[dbg] threw", externalId, String(e)); return false; })) { console.log("[dbg] fast ok", externalId); return { ok: true, plays: 1 }; }
+  if (sport === "mlb") console.log("[dbg] espn fallback", externalId);
   const cfg = sportConfig(sport);
   const json = await getJsonAny<{
     plays?: EspnPlay[];
