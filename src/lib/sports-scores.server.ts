@@ -677,6 +677,7 @@ async function syncFastPlays(sport: SportKey, externalId: string) {
     athlete_id: p.athleteId,
     athlete_name: p.athleteName,
     athlete_role: p.athleteRole,
+    source: "league",
   }));
   const { error } = await db
     .from("game_plays")
@@ -687,29 +688,48 @@ async function syncFastPlays(sport: SportKey, externalId: string) {
     return false;
   }
   // The general feed lists this sport pitch by pitch, so any row it left behind
-  // would read as a second, jumbled copy of the same game.
-  const keep = new Set(rows.map((r) => r.sequence));
-  const { data: existing } = await db
+  // would read as a second, jumbled copy of the same game. Only those rows are
+  // removed — never rows this feed wrote, so two overlapping refreshes can
+  // never delete each other's plays.
+  await db
     .from("game_plays")
-    .select("sequence")
+    .delete()
     .eq("sport", sport)
-    .eq("external_game_id", externalId);
-  const stale = (existing ?? []).map((r) => r.sequence as number).filter((n) => !keep.has(n));
-  for (let i = 0; i < stale.length; i += 100) {
-    await db
-      .from("game_plays")
-      .delete()
-      .eq("sport", sport)
-      .eq("external_game_id", externalId)
-      .in("sequence", stale.slice(i, i + 100));
-  }
+    .eq("external_game_id", externalId)
+    .neq("source", "league");
   return true;
 }
 
-/** Collect the play-by-play for a single game. Idempotent by feed sequence. */
+/** Guard against the same game being pulled many times a second. */
+const lastPlaySync = new Map<string, number>();
+const inFlightPlaySync = new Map<string, Promise<{ ok: boolean; plays: number }>>();
+const PLAY_SYNC_MIN_MS = 2_000;
+
+
+/**
+ * Collect the play-by-play for a single game. Idempotent by feed sequence.
+ *
+ * Many screens can watch the same game at once, so repeat calls within a
+ * couple of seconds share one pull instead of racing each other.
+ */
 export async function syncPlays(sport: SportKey, externalId: string) {
+  const key = `${sport}:${externalId}`;
+  const pending = inFlightPlaySync.get(key);
+  if (pending) return pending;
+  const last = lastPlaySync.get(key) ?? 0;
+  if (Date.now() - last < PLAY_SYNC_MIN_MS) return { ok: true, plays: 0 };
+  const run = runPlaySync(sport, externalId).finally(() => {
+    lastPlaySync.set(key, Date.now());
+    inFlightPlaySync.delete(key);
+  });
+  inFlightPlaySync.set(key, run);
+  return run;
+}
+
+async function runPlaySync(sport: SportKey, externalId: string) {
   const { hasFastPlays } = await import("./fast-live.server");
   if (hasFastPlays(sport)) {
+
     // This league's own feed is the only source we mix into its games: the
     // general feed lists the same game at a different level of detail, so
     // falling back mid-game would double up the feed.
