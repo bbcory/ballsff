@@ -123,6 +123,8 @@ export async function listGames(sport: SportKey, date: string): Promise<SportGam
     .sort((a, b) => {
       const byState = ORDER[a.status] - ORDER[b.status];
       if (byState !== 0) return byState;
+      // Finished games read best newest-first; everything else by start time.
+      if (a.status === "post") return (b.startTime ?? "").localeCompare(a.startTime ?? "");
       return (a.startTime ?? "").localeCompare(b.startTime ?? "");
     });
 }
