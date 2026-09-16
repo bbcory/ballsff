@@ -273,7 +273,7 @@ function ProfilePage() {
       <section className="panel space-y-4 p-4">
         <div className="flex items-center gap-4">
           <button type="button" className="relative" onClick={() => fileRef.current?.click()}>
-            <UserAvatar name={displayName || profile?.username || "You"} path={profile?.avatar_path} size={76} />
+            <UserAvatar name={displayName || profile?.username || "You"} path={profile?.avatar_path ?? null} size={76} />
             <span className="absolute -bottom-1 -right-1 flex h-7 w-7 items-center justify-center rounded-full border border-border bg-surface-2 text-primary">
               <Camera className="h-4 w-4" />
             </span>

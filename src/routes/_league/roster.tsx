@@ -240,7 +240,7 @@ function RosterPage() {
 
       {editableTeam && (
         <div className="panel flex items-center gap-3 p-3">
-          <TeamLogo name={editableTeam.name} path={editableTeam.logo_url} size={48} />
+          <TeamLogo name={editableTeam.name} path={editableTeam.logo_url ?? null} size={48} />
           <span className="min-w-0 flex-1">
             <span className="block truncate text-sm font-bold">{editableTeam.name}</span>
             <span className="block truncate text-[11px] text-muted-foreground">

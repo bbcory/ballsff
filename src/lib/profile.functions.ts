@@ -27,23 +27,33 @@ export const updateMyProfile = createServerFn({ method: "POST" })
       .maybeSingle();
     if (!current) throw new Error("We couldn't find your profile.");
 
-    const patch: Record<string, unknown> = {};
+    type ProfilePatch = {
+      display_name?: string;
+      bio?: string | null;
+      favorite_nfl_team?: string | null;
+      location?: string | null;
+      avatar_path?: string | null;
+      username?: string;
+      username_key?: string;
+      username_changed_at?: string;
+    };
+    const patch: ProfilePatch = {};
 
     if (data.displayName !== undefined) {
       const name = data.displayName.trim().slice(0, 40);
       if (name.length < 2) throw new Error("Display name needs at least 2 characters.");
-      patch.display_name = name;
+      patch["display_name"] = name;
     }
-    if (data.bio !== undefined) patch.bio = data.bio.trim().slice(0, 160) || null;
-    if (data.favoriteNflTeam !== undefined) patch.favorite_nfl_team = data.favoriteNflTeam || null;
-    if (data.location !== undefined) patch.location = (data.location ?? "").trim().slice(0, 60) || null;
-    if (data.avatarPath !== undefined) patch.avatar_path = data.avatarPath;
+    if (data.bio !== undefined) patch["bio"] = data.bio.trim().slice(0, 160) || null;
+    if (data.favoriteNflTeam !== undefined) patch["favorite_nfl_team"] = data.favoriteNflTeam || null;
+    if (data.location !== undefined) patch["location"] = (data.location ?? "").trim().slice(0, 60) || null;
+    if (data.avatarPath !== undefined) patch["avatar_path"] = data.avatarPath;
 
     if (data.username !== undefined) {
       const key = normalizeUsername(data.username);
-      if (key !== current.username_key) {
+      if (key !== current["username_key"]) {
         if (key.length < 3) throw new Error("Usernames need at least 3 characters.");
-        const last = current.username_changed_at ? new Date(current.username_changed_at) : null;
+        const last = current["username_changed_at"] ? new Date(current["username_changed_at"]) : null;
         if (last) {
           const days = (Date.now() - last.getTime()) / 86_400_000;
           if (days < USERNAME_COOLDOWN_DAYS) {
@@ -59,9 +69,9 @@ export const updateMyProfile = createServerFn({ method: "POST" })
           .maybeSingle();
         if (taken && taken.user_id !== userId) throw new Error("That username is already taken.");
 
-        patch.username = data.username.trim();
-        patch.username_key = key;
-        patch.username_changed_at = new Date().toISOString();
+        patch["username"] = data.username.trim();
+        patch["username_key"] = key;
+        patch["username_changed_at"] = new Date().toISOString();
 
         const { error: authErr } = await supabaseAdmin.auth.admin.updateUserById(userId, {
           email: `${key}@${USERNAME_DOMAIN}`,
@@ -108,24 +118,25 @@ export const updateMyTeam = createServerFn({ method: "POST" })
         .eq("user_id", context.userId)
         .eq("status", "active")
         .maybeSingle();
-      if (!role || !["commissioner", "co_commissioner"].includes(role.role)) {
+      if (!role || !["commissioner", "co_commissioner"].includes(role["role"])) {
         throw new Error("You can only edit your own team.");
       }
     }
 
-    const patch: Record<string, unknown> = {};
+    type TeamPatch = { name?: string; abbr?: string; slogan?: string | null; logo_url?: string | null };
+    const patch: TeamPatch = {};
     if (data.name !== undefined) {
       const name = data.name.trim().slice(0, 40);
       if (name.length < 2) throw new Error("Give your team a name.");
-      patch.name = name;
+      patch["name"] = name;
     }
     if (data.abbr !== undefined) {
       const abbr = data.abbr.trim().toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 4);
       if (abbr.length < 2) throw new Error("Abbreviation needs 2-4 letters.");
-      patch.abbr = abbr;
+      patch["abbr"] = abbr;
     }
-    if (data.slogan !== undefined) patch.slogan = (data.slogan ?? "").trim().slice(0, 80) || null;
-    if (data.logoPath !== undefined) patch.logo_url = data.logoPath;
+    if (data.slogan !== undefined) patch["slogan"] = (data.slogan ?? "").trim().slice(0, 80) || null;
+    if (data.logoPath !== undefined) patch["logo_url"] = data.logoPath;
 
     if (Object.keys(patch).length === 0) return { ok: true as const };
 
