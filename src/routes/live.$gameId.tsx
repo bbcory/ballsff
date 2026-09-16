@@ -322,58 +322,39 @@ function GameCenterPage() {
             </>
           )}
 
-          {latest && (
-            <section className="mt-3 rounded-2xl border border-primary/40 bg-primary/5 p-3">
-              <p className="mb-1 text-[10px] font-semibold uppercase tracking-wide text-primary">Latest play</p>
-              <p className="text-sm leading-snug">{latest.text}</p>
-              <p className="mt-1 text-[10px] uppercase tracking-wide text-muted-foreground">
-                {[latest.team, periodText(sport, latest.period, latest.periodLabel), latest.clock]
-                  .filter(Boolean)
-                  .join(" · ")}
-              </p>
-            </section>
-          )}
-
           {game.status !== "pre" && (
-          <section className="mt-3">
-            <h2 className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-              Play by play
-            </h2>
-            {plays.length === 0 ? (
-              <p className="rounded-xl border border-border bg-surface-2 p-4 text-sm text-muted-foreground">
-                No plays yet.
-              </p>
-            ) : (
-              <ol className="space-y-1.5">
-                {plays.slice(1).map((play) => (
-                  <li
-                    key={play.sequence}
-                    className={`rounded-xl border p-2.5 ${
-                      play.isScoring
-                        ? "border-primary/40 bg-primary/5"
-                        : play.isTurnover
-                          ? "border-destructive/40 bg-destructive/5"
-                          : "border-border/70 bg-surface-2/60"
-                    }`}
-                  >
-                    <div className="mb-0.5 flex items-center justify-between gap-2 text-[10px] uppercase tracking-wide text-muted-foreground">
-                      <span className="truncate">
-                        {[play.team, periodText(sport, play.period, play.periodLabel), play.clock]
-                          .filter(Boolean)
-                          .join(" · ")}
-                      </span>
-                      {(play.awayScore > 0 || play.homeScore > 0) && (
-                        <span className="tabular-nums">
-                          {play.awayScore}-{play.homeScore}
-                        </span>
-                      )}
-                    </div>
-                    <p className="text-[13px] leading-snug">{play.text}</p>
-                  </li>
-                ))}
-              </ol>
-            )}
-          </section>
+            <section className="mt-3">
+              <div className="mb-2 flex items-center justify-between">
+                <h2 className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                  Play by play
+                </h2>
+                {live && (
+                  <span className="flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wide text-destructive">
+                    <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-destructive" />
+                    Live
+                  </span>
+                )}
+              </div>
+              {plays.length === 0 ? (
+                <p className="rounded-xl border border-border bg-surface-2 p-4 text-sm text-muted-foreground">
+                  No plays yet.
+                </p>
+              ) : (
+                <ol className="space-y-1.5">
+                  {plays.map((play) => (
+                    <PlayRow
+                      key={play.sequence}
+                      sport={sport}
+                      play={play}
+                      home={game.home.code}
+                      away={game.away.code}
+                      logoFor={logoFor}
+                      latest={latest?.sequence === play.sequence}
+                    />
+                  ))}
+                </ol>
+              )}
+            </section>
           )}
         </>
       )}
