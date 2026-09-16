@@ -414,6 +414,7 @@ function GameCenterPage() {
             </section>
           )}
 
+          {game.status !== "pre" && <PredictionPanel sport={sport} gameId={gameId} />}
         </>
       )}
     </LiveShell>
