@@ -826,25 +826,46 @@ async function pooled<T>(items: T[], size: number, run: (item: T) => Promise<unk
  * Live pass: refresh every league's board in parallel and pull play-by-play
  * only for games actually in progress. Finished games are left alone, which is
  * what keeps a pass inside its time budget.
+ *
+ * `liveOnly` passes skip the full schedule read and only touch the fast
+ * score/play sources, which is what lets the collector repeat every couple of
+ * seconds while games are running.
  */
-export async function collectLiveSports(dates: string[], sports: SportKey[]) {
+export async function collectLiveSports(dates: string[], sports: SportKey[], liveOnly = false) {
+  const { hasFastScores } = await import("./fast-live.server");
   return Promise.all(
     sports.map(async (sport) => {
-      const synced = await Promise.all(
-        dates.map((d) => syncScoreboard(sport, d).catch(() => ({ ok: false, games: 0 }))),
-      );
-      const wrote = synced.reduce((n, s) => n + (s?.games ?? 0), 0);
-      const feedOk = synced.some((s) => s?.ok);
+      let wrote = 0;
+      let feedOk = false;
+      if (liveOnly && hasFastScores(sport)) {
+        const patched = await Promise.all(dates.map((d) => overlayFastLive(sport, d).catch(() => 0)));
+        wrote = patched.reduce((n, x) => n + x, 0);
+        feedOk = true;
+      } else {
+        const synced = await Promise.all(
+          dates.map((d) => syncScoreboard(sport, d).catch(() => ({ ok: false, games: 0 }))),
+        );
+        wrote = synced.reduce((n, s) => n + (s?.games ?? 0), 0);
+        feedOk = synced.some((s) => s?.ok);
+      }
+
       const db = await admin();
       const { data } = await db
         .from("sport_games")
-        .select("external_id")
+        .select("external_id, game_date")
         .eq("sport", sport)
         .in("game_date", dates)
         .eq("status", "in");
-      const ids = (data ?? []).map((r) => r.external_id as string).slice(0, 20);
+      const rows = (data ?? []).slice(0, 20);
+      const ids = rows.map((r) => r.external_id as string);
       await pooled(ids, 8, (id) => syncPlays(sport, id));
-      return { sport, live: ids.length, wrote, feedOk };
+      return {
+        sport,
+        live: ids.length,
+        wrote,
+        feedOk,
+        liveDates: [...new Set(rows.map((r) => r.game_date as string))],
+      };
     }),
   );
 }
