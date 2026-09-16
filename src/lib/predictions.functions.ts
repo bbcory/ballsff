@@ -87,7 +87,7 @@ export const getMyAccuracy = createServerFn({ method: "GET" })
   });
 
 export const getPredictionLeaderboard = createServerFn({ method: "GET" })
-  .inputValidator((input: { sport?: string } | undefined) => ({
+  .inputValidator((input: { sport?: string | undefined } | undefined) => ({
     sport: input?.sport && isSportKey(input.sport) ? (input.sport as SportKey) : null,
   }))
   .handler(async ({ data }) => {
