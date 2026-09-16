@@ -184,3 +184,20 @@ export const getGameBoxScore = createServerFn({ method: "GET" })
     const box = await getBoxScore(data.sport, data.gameId).catch(() => null);
     return box ?? { linescore: null, teamStats: null, tables: [] };
   });
+
+/** The live "what's happening now" panel for one game. Public. */
+export const getLiveSituation = createServerFn({ method: "GET" })
+  .inputValidator((input: { sport?: string; gameId?: string; status?: string }) => ({
+    sport: (isSportKey(input?.sport) ? input.sport : "nfl") as SportKey,
+    gameId: String(input?.gameId ?? ""),
+    status: (["pre", "in", "post"].includes(String(input?.status)) ? input!.status : "in") as
+      | "pre"
+      | "in"
+      | "post",
+  }))
+  .handler(async ({ data }) => {
+    if (!data.gameId) return { card: null };
+    const { buildSituation } = await import("@/lib/live-situation.server");
+    const card = await buildSituation(data.sport, data.gameId, data.status);
+    return { card };
+  });
