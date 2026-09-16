@@ -324,10 +324,21 @@ function GameCenterPage() {
 
           {game.status !== "pre" && (
             <section className="mt-3">
-              <div className="mb-2 flex items-center justify-between">
-                <h2 className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-                  Play by play
-                </h2>
+              <div className="mb-2 flex items-center justify-between gap-2">
+                <div className="flex rounded-xl border border-border bg-surface-2 p-0.5">
+                  {(["feed", "box"] as const).map((t) => (
+                    <button
+                      key={t}
+                      type="button"
+                      onClick={() => setTab(t)}
+                      className={`h-8 rounded-lg px-3 text-[11px] font-semibold uppercase tracking-wide ${
+                        tab === t ? "bg-primary/15 text-primary" : "text-muted-foreground"
+                      }`}
+                    >
+                      {t === "feed" ? "Play by play" : "Box score"}
+                    </button>
+                  ))}
+                </div>
                 {live && (
                   <span className="flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wide text-destructive">
                     <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-destructive" />
@@ -335,7 +346,9 @@ function GameCenterPage() {
                   </span>
                 )}
               </div>
-              {plays.length === 0 ? (
+              {tab === "box" ? (
+                <BoxScore sport={sport} gameId={gameId} live={live} />
+              ) : plays.length === 0 ? (
                 <p className="rounded-xl border border-border bg-surface-2 p-4 text-sm text-muted-foreground">
                   No plays yet.
                 </p>
