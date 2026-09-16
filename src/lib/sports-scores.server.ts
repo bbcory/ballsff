@@ -706,10 +706,30 @@ const inFlightPlaySync = new Map<string, Promise<{ ok: boolean; plays: number }>
 const PLAY_SYNC_MIN_MS = 2_000;
 
 
-/** Collect the play-by-play for a single game. Idempotent by feed sequence. */
+/**
+ * Collect the play-by-play for a single game. Idempotent by feed sequence.
+ *
+ * Many screens can watch the same game at once, so repeat calls within a
+ * couple of seconds share one pull instead of racing each other.
+ */
 export async function syncPlays(sport: SportKey, externalId: string) {
+  const key = `${sport}:${externalId}`;
+  const pending = inFlightPlaySync.get(key);
+  if (pending) return pending;
+  const last = lastPlaySync.get(key) ?? 0;
+  if (Date.now() - last < PLAY_SYNC_MIN_MS) return { ok: true, plays: 0 };
+  const run = runPlaySync(sport, externalId).finally(() => {
+    lastPlaySync.set(key, Date.now());
+    inFlightPlaySync.delete(key);
+  });
+  inFlightPlaySync.set(key, run);
+  return run;
+}
+
+async function runPlaySync(sport: SportKey, externalId: string) {
   const { hasFastPlays } = await import("./fast-live.server");
   if (hasFastPlays(sport)) {
+
     // This league's own feed is the only source we mix into its games: the
     // general feed lists the same game at a different level of detail, so
     // falling back mid-game would double up the feed.
