@@ -70,9 +70,6 @@ function Side({
         tabIndex={-1}
         aria-label={`${team.name || team.code} profile`}
         onClick={openTeam}
-        className="flex min-w-0 flex-1 items-center gap-2"
-      >
-      <span
         className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md"
         style={team.color ? { backgroundColor: `${team.color}22` } : undefined}
       >
@@ -93,7 +90,6 @@ function Side({
         </span>
         {favorite && <Star className="h-2.5 w-2.5 shrink-0 fill-primary text-primary" />}
         {hasBall && <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-primary" aria-label="has possession" />}
-      </span>
       </span>
       <span className="shrink-0 text-right text-[10px] leading-none text-muted-foreground">
         {pre ? team.record || "" : ""}
