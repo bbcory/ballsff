@@ -580,6 +580,50 @@ async function finalSummary(sport: SportKey, externalId: string): Promise<FinalS
   };
 }
 
+/** ESPN has no MLB leaders, so pull the decisions and top bat from Stats API. */
+async function mlbFinalLeaders(gamePk: string): Promise<PlayerChip[]> {
+  const json = await getJson<{
+    liveData?: {
+      decisions?: { winner?: MlbPerson; loser?: MlbPerson; save?: MlbPerson };
+      boxscore?: {
+        teams?: Record<
+          string,
+          { players?: Record<string, { person?: MlbPerson; stats?: Record<string, Record<string, unknown>> }> }
+        >;
+      };
+    };
+  }>(`https://statsapi.mlb.com/api/v1.1/game/${encodeURIComponent(gamePk)}/feed/live`, 8_000);
+  if (!json?.liveData) return [];
+
+  const out: PlayerChip[] = [];
+  const d = json.liveData.decisions;
+  for (const [label, person] of [["Win", d?.winner], ["Loss", d?.loser], ["Save", d?.save]] as const) {
+    const c = chip(person?.id, person?.fullName, label, "", person?.id ? MLB_HEADSHOT(person.id) : "");
+    if (c) out.push(c);
+  }
+
+  const bats: PlayerChip[] = [];
+  for (const side of Object.values(json.liveData.boxscore?.teams ?? {})) {
+    for (const rec of Object.values(side.players ?? {})) {
+      const b = (rec.stats?.["batting"] ?? {}) as Record<string, unknown>;
+      const hits = Number(b["hits"] ?? 0);
+      const rbi = Number(b["rbi"] ?? 0);
+      const hr = Number(b["homeRuns"] ?? 0);
+      if (hits + rbi + hr === 0) continue;
+      const c = chip(
+        rec.person?.id,
+        rec.person?.fullName,
+        [`${hits}-${b["atBats"] ?? 0}`, rbi ? `${rbi} RBI` : "", hr ? `${hr} HR` : ""].filter(Boolean).join(", "),
+        "",
+        rec.person?.id ? MLB_HEADSHOT(rec.person.id) : "",
+      );
+      if (c) bats.push(Object.assign(c, { score: hr * 3 + rbi * 2 + hits } as never));
+    }
+  }
+  bats.sort((a, b) => ((b as never as { score: number }).score ?? 0) - ((a as never as { score: number }).score ?? 0));
+  return [...out, ...bats.slice(0, 3)];
+}
+
 /* ------------------------------------------------------------------ entry */
 
 /** The live situation card for one game, or null when nothing is available. */
@@ -596,7 +640,12 @@ export async function buildSituation(
       const { topPlays } = await import("./play-highlights");
       const plays = await listGamePlays(sport, externalId, 120).catch(() => []);
       const best = topPlays(sport, plays)[0];
-      return { ...summary, moment: best?.text ?? "" };
+      let leaders = summary.leaders;
+      if (!leaders.length && sport === "mlb") {
+        const id = await feedId(sport, externalId);
+        if (id) leaders = await mlbFinalLeaders(id);
+      }
+      return { ...summary, leaders, moment: best?.text ?? "" };
     }
     if (status !== "in") return null;
 
