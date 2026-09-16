@@ -1,10 +1,12 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { RefreshCw, Star } from "lucide-react";
 
 import { APP_NAME } from "@/lib/app-config";
 import { isSportKey, periodText, sportHasClock, type SportKey } from "@/lib/sports-config";
+import { topPlays } from "@/lib/play-highlights";
+
 import { scoreGameQuery } from "@/lib/sports-scores-queries";
 import { getScoreGame } from "@/lib/sports-scores.functions";
 import { useGameFeedRealtime } from "@/lib/live-realtime";
