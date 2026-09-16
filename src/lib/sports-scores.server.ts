@@ -265,10 +265,33 @@ function eventRows(sport: SportKey, events: EspnEvent[], fallbackDate: string) {
   });
 }
 
-function scoreboardUrl(sport: SportKey, dates: string) {
+function scoreboardUrl(sport: SportKey, dates: string, group?: string) {
   const cfg = sportConfig(sport);
-  const extra = sport === "ncaaf" ? "&groups=80&limit=1000" : "&limit=1000";
+  const extra = group ? `&groups=${group}&limit=1000` : "&limit=1000";
   return `${BASE}/${cfg.path}/scoreboard?dates=${dates}${extra}`;
+}
+
+/**
+ * Every event for one league on one date string. College is capped at 25 games
+ * per request upstream, so it is swept conference by conference and merged.
+ */
+async function fetchEvents(sport: SportKey, dates: string): Promise<EspnEvent[] | null> {
+  if (sport !== "ncaaf") {
+    const json = await getJson<{ events?: EspnEvent[] }>(scoreboardUrl(sport, dates));
+    return json ? (json.events ?? []) : null;
+  }
+
+  const pages = await Promise.all(
+    NCAAF_GROUPS.map((group) =>
+      getJson<{ events?: EspnEvent[] }>(scoreboardUrl(sport, dates, group)).catch(() => null),
+    ),
+  );
+  if (pages.every((p) => p === null)) return null;
+  const byId = new Map<string, EspnEvent>();
+  for (const page of pages) {
+    for (const ev of page?.events ?? []) if (ev.id) byId.set(ev.id, ev);
+  }
+  return [...byId.values()];
 }
 
 async function writeGames(rows: ReturnType<typeof eventRows>) {
