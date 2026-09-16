@@ -25,21 +25,25 @@ import { cn } from "@/lib/utils";
 function Shell({
   title,
   note,
+  right,
   children,
 }: {
   title: string;
   note?: string | undefined;
+  right?: React.ReactNode;
   children: React.ReactNode;
 }) {
   return (
-    <section className="rounded-xl border border-border bg-card px-2.5 py-2">
-      <header className="mb-1.5 flex items-baseline gap-2">
-        <h2 className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+    <section className="rounded-xl border border-border bg-card px-2.5 py-1.5">
+      {/* The header doubles as a stat line so it never costs a row of its own. */}
+      <header className="flex min-h-5 items-center gap-1.5">
+        <h2 className="shrink-0 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
           {title}
         </h2>
         {note ? <span className="truncate text-[11px] text-muted-foreground">{note}</span> : null}
+        {right ? <div className="ml-auto flex shrink-0 items-center gap-1">{right}</div> : null}
       </header>
-      {children}
+      <div className="mt-1">{children}</div>
     </section>
   );
 }
@@ -172,14 +176,17 @@ function StrikeZone({ pitches }: { pitches: PitchEvent[] }) {
 function Mlb({ card }: { card: MlbSituation }) {
   const note = [card.half, `${card.outs} out${card.outs === 1 ? "" : "s"}`].filter(Boolean).join(" · ");
   return (
-    <Shell title="At the plate" note={note}>
+    <Shell
+      title="At bat"
+      note={note}
+      right={
+        <span className="rounded bg-muted px-1.5 text-[12px] font-semibold tabular-nums leading-5 text-foreground">
+          {card.balls}-{card.strikes}
+        </span>
+      }
+    >
       <div className="flex items-start gap-2.5">
-        <div className="flex shrink-0 flex-col items-center gap-1">
-          <BaseDiamond bases={card.bases} />
-          <span className="rounded bg-muted px-1.5 text-[12px] font-semibold tabular-nums leading-tight text-foreground">
-            {card.balls}-{card.strikes}
-          </span>
-        </div>
+        <BaseDiamond bases={card.bases} />
 
         <div className="min-w-0 flex-1 space-y-1">
           {card.batter ? <Chip player={card.batter} label="AB" /> : null}
@@ -222,26 +229,29 @@ function Mlb({ card }: { card: MlbSituation }) {
 
 function Football({ card }: { card: FootballSituation }) {
   return (
-    <Shell title="Drive" note={card.possession ? `${card.possession} ball` : undefined}>
-      <div className="flex flex-wrap items-center gap-1.5">
-        {card.downDistance ? (
-          <span className="rounded bg-muted px-1.5 py-0.5 text-[12px] font-semibold leading-tight text-foreground">
-            {card.downDistance}
+    <Shell
+      title="Drive"
+      note={[card.possession ? `${card.possession} ball` : "", card.ballSpot].filter(Boolean).join(" · ")}
+      right={
+        <>
+          {card.isRedZone ? (
+            <span className="rounded bg-destructive px-1.5 text-[10px] font-bold uppercase leading-5 text-destructive-foreground">
+              RZ
+            </span>
+          ) : null}
+          {card.downDistance ? (
+            <span className="rounded bg-muted px-1.5 text-[12px] font-semibold leading-5 text-foreground">
+              {card.downDistance}
+            </span>
+          ) : null}
+          <span className="text-[11px] tabular-nums text-muted-foreground">
+            TO {card.timeouts.away ?? "-"}/{card.timeouts.home ?? "-"}
           </span>
-        ) : null}
-        {card.ballSpot ? <span className="text-[11px] text-muted-foreground">{card.ballSpot}</span> : null}
-        {card.isRedZone ? (
-          <span className="rounded bg-destructive px-1.5 py-0.5 text-[10px] font-bold uppercase leading-tight text-destructive-foreground">
-            Red zone
-          </span>
-        ) : null}
-        <span className="ml-auto text-[11px] tabular-nums text-muted-foreground">
-          TO {card.timeouts.away ?? "-"}/{card.timeouts.home ?? "-"}
-        </span>
-      </div>
-
+        </>
+      }
+    >
       {card.ballPct !== null ? (
-        <div className="relative mt-1.5 h-2 rounded-full bg-muted">
+        <div className="relative h-2 rounded-full bg-muted">
           <span className="absolute inset-y-0 left-0 w-[8%] rounded-l-full bg-border" />
           <span className="absolute inset-y-0 right-0 w-[8%] rounded-r-full bg-border" />
           {card.firstDownPct !== null ? (
@@ -255,7 +265,7 @@ function Football({ card }: { card: FootballSituation }) {
       ) : null}
 
       {card.driveSummary || card.driveStart ? (
-        <p className="mt-1.5 truncate text-[11px] text-muted-foreground">
+        <p className="mt-1 truncate text-[11px] text-muted-foreground">
           {[card.driveSummary, card.driveStart].filter(Boolean).join(" · from ")}
         </p>
       ) : null}
@@ -265,7 +275,7 @@ function Football({ card }: { card: FootballSituation }) {
       ) : null}
 
       {card.leaders.length ? (
-        <div className="mt-1.5 grid gap-x-3 gap-y-1 sm:grid-cols-2">
+        <div className="mt-1.5 grid grid-cols-2 gap-x-3 gap-y-0.5 max-[380px]:grid-cols-1">
           {card.leaders.map((p) => (
             <Chip key={p.id + p.sub} player={p} />
           ))}
@@ -279,7 +289,19 @@ function Football({ card }: { card: FootballSituation }) {
 
 function Basketball({ card }: { card: BasketballSituation }) {
   return (
-    <Shell title="Momentum" note={card.run || undefined}>
+    <Shell
+      title="Momentum"
+      note={card.run || undefined}
+      right={
+        <>
+          {card.bonus.away ? <Badge>A bonus</Badge> : null}
+          {card.bonus.home ? <Badge>H bonus</Badge> : null}
+          <span className="text-[11px] tabular-nums text-muted-foreground">
+            TO {card.timeouts.away ?? "-"}/{card.timeouts.home ?? "-"}
+          </span>
+        </>
+      }
+    >
       <LineTable
         labels={card.periods.labels}
         rows={[
@@ -288,19 +310,12 @@ function Basketball({ card }: { card: BasketballSituation }) {
         ]}
       />
 
-      <div className="mt-1.5 flex flex-wrap gap-1">
-        {card.bonus.away ? <Badge>Away bonus</Badge> : null}
-        {card.bonus.home ? <Badge>Home bonus</Badge> : null}
-        <Badge>
-          TO {card.timeouts.away ?? "-"}/{card.timeouts.home ?? "-"}
-        </Badge>
-        <Badge>
-          Fouls {card.fouls.away ?? "-"}/{card.fouls.home ?? "-"}
-        </Badge>
-      </div>
+      <p className="mt-0.5 text-[11px] tabular-nums text-muted-foreground">
+        Team fouls {card.fouls.away ?? "-"}/{card.fouls.home ?? "-"}
+      </p>
 
       {card.hot.length ? (
-        <div className="mt-1.5 grid gap-x-3 gap-y-1 sm:grid-cols-2">
+        <div className="mt-1.5 grid grid-cols-2 gap-x-3 gap-y-0.5 max-[380px]:grid-cols-1">
           {card.hot.map((p) => (
             <Chip key={p.id} player={p} />
           ))}
@@ -322,7 +337,7 @@ function Hockey({ card }: { card: HockeySituation }) {
   return (
     <Shell title="On the ice" note={card.strength}>
       {card.goalies.length ? (
-        <div className="grid gap-x-3 gap-y-1 sm:grid-cols-2">
+        <div className="grid grid-cols-2 gap-x-3 gap-y-0.5 max-[380px]:grid-cols-1">
           {card.goalies.map((g) => (
             <Chip key={g.id} player={g} />
           ))}
@@ -338,7 +353,7 @@ function Hockey({ card }: { card: HockeySituation }) {
               { code: "Home", values: card.shots.home },
             ]}
           />
-          <p className="mt-0.5 text-[10px] uppercase tracking-wide text-muted-foreground">Shots by period</p>
+          <p className="text-[10px] uppercase tracking-wide text-muted-foreground">Shots by period</p>
         </div>
       ) : null}
 
@@ -374,7 +389,7 @@ function Final({ card }: { card: FinalSummary }) {
         </p>
       ) : null}
       {card.leaders.length ? (
-        <div className="mt-1.5 grid gap-x-3 gap-y-1 sm:grid-cols-2">
+        <div className="mt-1.5 grid grid-cols-2 gap-x-3 gap-y-0.5 max-[380px]:grid-cols-1">
           {card.leaders.map((p, i) => (
             <Chip key={`${p.id}-${i}`} player={p} />
           ))}

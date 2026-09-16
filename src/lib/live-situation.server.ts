@@ -53,7 +53,7 @@ function chip(
   return { id: String(id ?? ""), name, detail, sub, headshot };
 }
 
-const ESPN_HOSTS = ["https://site.api.espn.com", "https://site.web.api.espn.com"];
+const ESPN_HOSTS = ["https://site.web.api.espn.com", "https://site.api.espn.com"];
 
 async function espnSummary<T>(sport: SportKey, externalId: string): Promise<T | null> {
   const path = sportConfig(sport).path;
@@ -430,7 +430,7 @@ interface NhlGoalie {
 }
 
 async function hockeySituation(gameId: string): Promise<HockeySituation | null> {
-  const [box, landing] = await Promise.all([
+  const [box, landing, rail] = await Promise.all([
     getJson<{
       playerByGameStats?: { homeTeam?: { goalies?: NhlGoalie[] }; awayTeam?: { goalies?: NhlGoalie[] } };
       homeTeam?: { abbrev?: string };
@@ -443,13 +443,23 @@ async function hockeySituation(gameId: string): Promise<HockeySituation | null> 
     }>(`https://api-web.nhle.com/v1/gamecenter/${encodeURIComponent(gameId)}/boxscore`, 7_000),
     getJson<{
       summary?: {
-        shotsByPeriod?: Array<{ periodDescriptor?: { number?: number }; away?: number; home?: number }>;
         penalties?: Array<{
           periodDescriptor?: { number?: number };
-          penalties?: Array<{ timeInPeriod?: string; committedByPlayer?: string; teamAbbrev?: { default?: string }; descKey?: string; duration?: number }>;
+          penalties?: Array<{
+            timeInPeriod?: string;
+            committedByPlayer?: string | { firstName?: { default?: string }; lastName?: { default?: string } };
+            teamAbbrev?: { default?: string };
+            descKey?: string;
+            duration?: number;
+          }>;
         }>;
       };
     }>(`https://api-web.nhle.com/v1/gamecenter/${encodeURIComponent(gameId)}/landing`, 7_000),
+    // Shots by period only live on the right rail, not the landing payload.
+    getJson<{ shotsByPeriod?: Array<{ periodDescriptor?: { number?: number }; away?: number; home?: number }> }>(
+      `https://api-web.nhle.com/v1/gamecenter/${encodeURIComponent(gameId)}/right-rail`,
+      7_000,
+    ),
   ]);
   if (!box) return null;
 
@@ -479,14 +489,22 @@ async function hockeySituation(gameId: string): Promise<HockeySituation | null> 
     : "Even strength";
 
   const lastPeriod = landing?.summary?.penalties?.slice(-1)[0];
-  const penalties = (lastPeriod?.penalties ?? []).slice(-3).map((p) => ({
-    team: p.teamAbbrev?.default ?? "",
-    text: [p.committedByPlayer, (p.descKey ?? "").replace(/-/g, " "), p.duration ? `${p.duration} min` : "", p.timeInPeriod]
-      .filter(Boolean)
-      .join(" · "),
-  }));
+  const penalties = (lastPeriod?.penalties ?? []).slice(-3).map((p) => {
+    const who =
+      typeof p.committedByPlayer === "string"
+        ? p.committedByPlayer
+        : [p.committedByPlayer?.firstName?.default, p.committedByPlayer?.lastName?.default]
+            .filter(Boolean)
+            .join(" ");
+    return {
+      team: p.teamAbbrev?.default ?? "",
+      text: [who, (p.descKey ?? "").replace(/-/g, " "), p.duration ? `${p.duration} min` : "", p.timeInPeriod]
+        .filter(Boolean)
+        .join(" · "),
+    };
+  });
 
-  const shots = landing?.summary?.shotsByPeriod ?? [];
+  const shots = rail?.shotsByPeriod ?? [];
   return {
     kind: "hockey",
     strength,
@@ -562,6 +580,50 @@ async function finalSummary(sport: SportKey, externalId: string): Promise<FinalS
   };
 }
 
+/** ESPN has no MLB leaders, so pull the decisions and top bat from Stats API. */
+async function mlbFinalLeaders(gamePk: string): Promise<PlayerChip[]> {
+  const json = await getJson<{
+    liveData?: {
+      decisions?: { winner?: MlbPerson; loser?: MlbPerson; save?: MlbPerson };
+      boxscore?: {
+        teams?: Record<
+          string,
+          { players?: Record<string, { person?: MlbPerson; stats?: Record<string, Record<string, unknown>> }> }
+        >;
+      };
+    };
+  }>(`https://statsapi.mlb.com/api/v1.1/game/${encodeURIComponent(gamePk)}/feed/live`, 8_000);
+  if (!json?.liveData) return [];
+
+  const out: PlayerChip[] = [];
+  const d = json.liveData.decisions;
+  for (const [label, person] of [["Win", d?.winner], ["Loss", d?.loser], ["Save", d?.save]] as const) {
+    const c = chip(person?.id, person?.fullName, label, "", person?.id ? MLB_HEADSHOT(person.id) : "");
+    if (c) out.push(c);
+  }
+
+  const bats: PlayerChip[] = [];
+  for (const side of Object.values(json.liveData.boxscore?.teams ?? {})) {
+    for (const rec of Object.values(side.players ?? {})) {
+      const b = (rec.stats?.["batting"] ?? {}) as Record<string, unknown>;
+      const hits = Number(b["hits"] ?? 0);
+      const rbi = Number(b["rbi"] ?? 0);
+      const hr = Number(b["homeRuns"] ?? 0);
+      if (hits + rbi + hr === 0) continue;
+      const c = chip(
+        rec.person?.id,
+        rec.person?.fullName,
+        [`${hits}-${b["atBats"] ?? 0}`, rbi ? `${rbi} RBI` : "", hr ? `${hr} HR` : ""].filter(Boolean).join(", "),
+        "",
+        rec.person?.id ? MLB_HEADSHOT(rec.person.id) : "",
+      );
+      if (c) bats.push(Object.assign(c, { score: hr * 3 + rbi * 2 + hits } as never));
+    }
+  }
+  bats.sort((a, b) => ((b as never as { score: number }).score ?? 0) - ((a as never as { score: number }).score ?? 0));
+  return [...out, ...bats.slice(0, 3)];
+}
+
 /* ------------------------------------------------------------------ entry */
 
 /** The live situation card for one game, or null when nothing is available. */
@@ -578,7 +640,12 @@ export async function buildSituation(
       const { topPlays } = await import("./play-highlights");
       const plays = await listGamePlays(sport, externalId, 120).catch(() => []);
       const best = topPlays(sport, plays)[0];
-      return { ...summary, moment: best?.text ?? "" };
+      let leaders = summary.leaders;
+      if (!leaders.length && sport === "mlb") {
+        const id = await feedId(sport, externalId);
+        if (id) leaders = await mlbFinalLeaders(id);
+      }
+      return { ...summary, leaders, moment: best?.text ?? "" };
     }
     if (status !== "in") return null;
 
