@@ -1,46 +1,61 @@
-# Make the live feed closer to real time
+# Make the live feed actually fast (better sources, not just faster polling)
 
-Today the board lands roughly 20-30 seconds behind real life. That delay is the sum of three waits stacked on top of each other:
+You're right: ESPN is the bottleneck. Apps like Real don't feel instant because they poll harder — they feel instant because they pull from each league's own live feed (or a paid real-time provider), which is seconds ahead of ESPN.
 
-1. The sports data source itself is a few seconds behind the broadcast (nothing we can do there).
-2. Our collector pulls new data every ~5 seconds, and each pull does all five leagues plus three dates before it saves.
-3. Your screen asks for the saved data every 6-8 seconds.
+Current delay is the sum of:
+1. ESPN's own lag behind the broadcast — usually 15-25 seconds. This is the bulk of it.
+2. Our collector pulling every ~5 seconds.
+3. Your screen asking for saved data every 6-8 seconds.
 
-Worst case those add up to ~20s+. The plan below cuts our own two layers down to a couple of seconds so the only delay left is the source's.
+Fixing 2 and 3 alone only buys a few seconds. Fixing 1 is the real win.
 
-## What changes
+## Part A: Better sources per league
 
-### 1. Cheaper, faster collector passes
-- First pass each minute covers everything (all leagues, yesterday/today/tomorrow) as it does now.
-- Every pass after that only re-pulls the leagues and dates that actually have a game in progress. Idle leagues and the neighbouring days are skipped.
-- Because each pass is much lighter, the gap between passes drops from 5 seconds to about 2.
-- Result: new scores and plays reach our database within a few seconds instead of up to 10.
+Three of the five leagues publish their own live feeds, free and public, and they are the same feeds the league's official app uses — typically 3-8 seconds behind the broadcast instead of 20-30.
 
-### 2. The open screen updates the instant data lands
-- Score changes and new plays already push straight to the screen the moment they save. The scoreboard push currently triggers a re-fetch round trip; it will apply the new score directly instead, so it paints immediately.
-- Polling stays as a safety net but tightens: about 4 seconds on the scoreboard, 3 seconds inside a game.
+| League | New primary source | Typical lag | Fallback |
+|---|---|---|---|
+| MLB | League's official stats feed (pitch-by-pitch) | ~3-5s | ESPN |
+| NHL | League's official live feed | ~3-6s | ESPN |
+| NBA | League's official live scoreboard + play-by-play | ~4-8s | ESPN |
+| NFL | No free official feed exists — stays ESPN | ~15-25s | mirrors (already in place) |
+| College football | No free official feed — stays ESPN | ~15-25s | conference sweep (already in place) |
 
-### 3. Priority refresh for the game you're watching
-- When a game page is open, that single game (score plus play-by-play) gets its own quick pull every few seconds, independent of the league-wide collector.
-- This is the biggest win for play-by-play, which is the part that feels most behind.
+Approach: each league gets an adapter that normalises its feed into the shape we already store, so nothing downstream changes. If a league feed fails or returns nothing, we fall straight back to ESPN, exactly like the mirror fallback we already have. No data model change, no visual change — the same board, just fresher.
 
-### 4. Guardrails so nothing breaks
-- Background tabs stay paused (no polling when the app isn't in front).
-- The failed-host cooldown and mirror fallback stay exactly as they are.
-- Per-pass time budget stays inside the scheduled job's window, so a slow source can't cause a timeout.
-- If a pass takes too long, the next one is skipped rather than piling up.
+For NFL and college football, a genuinely faster feed means a paid provider (SportsDataIO, Sportradar) — roughly $50-500/month depending on tier. I'd leave both on ESPN for now and you can decide later whether NFL speed is worth a subscription. Everything else in this plan still improves them.
+
+## Part B: Tighten our own two layers
+
+### Cheaper, faster collector passes
+- First pass each minute covers everything; later passes only re-pull leagues and dates with a game in progress.
+- Because each pass is lighter, the gap drops from 5 seconds to about 2.
+
+### The open screen updates the instant data lands
+- Score changes already push to the screen; the scoreboard push will apply the new score directly rather than triggering a round trip, so it paints immediately.
+- Polling stays as a safety net, tightened to ~4s on the scoreboard and ~3s inside a game.
+
+### Priority refresh for the game you're watching
+- When a game page is open, that one game (score plus play-by-play) gets its own quick pull every few seconds, independent of the league-wide collector.
+
+### Guardrails
+- Background tabs stay paused; failed-host cooldown and mirror fallback stay as-is.
+- Per-pass time budget stays inside the scheduled job's window; a slow pass is skipped rather than piling up.
 
 ## Expected result
 
-Roughly 3-8 seconds behind live instead of 20-30, with the remainder being the data source's own lag.
+- MLB, NHL, NBA: roughly 4-8 seconds behind live, down from 20-30.
+- NFL, college football: roughly 15-20 seconds, limited by the source itself.
 
 ## Technical notes
 
-- `src/routes/api/public/hooks/refresh-scores.ts`: after pass 1, narrow `dates`/`SPORT_KEYS` to leagues reporting `live > 0`; inter-pass wait 5000ms to 2000ms; keep the 42s overall guard and early exit when nothing is live.
-- `src/lib/sports-scores.server.ts`: allow `collectLiveSports` to take a per-sport date subset; skip writes when nothing changed (already partly done) to keep passes light.
-- `src/lib/live-realtime.ts`: `useScoreboardRealtime` applies the changed row into the cached scoreboard via `setQueryData` instead of `invalidateQueries`.
-- `src/lib/sports-scores-queries.ts`: live `refetchInterval` 8000 to 4000 (scoreboard) and 6000 to 3000 (game); idle intervals unchanged.
-- `src/routes/live.$gameId.tsx`: while `status === "in"`, call the existing force-refresh path scoped to that one game on a ~4s timer, deduped so a slow call doesn't overlap.
-- No schema changes, no new provider, no PWA/service worker.
+- New `src/lib/feeds/` adapters: `mlb.ts` (statsapi.mlb.com schedule + live/feed diffPatch), `nhl.ts` (api-web.nhle.com score + play-by-play), `nba.ts` (cdn.nba.com liveData scoreboard + playbyplay). Each exports the same `fetchEvents`/`fetchPlays` contract `sports-scores.server.ts` already consumes, mapping ids, statuses, periods and scoring flags into our existing `sport_games` / `game_plays` shapes.
+- Cross-source id mapping: store the league-feed game id alongside `external_id` (ESPN id) so a fallback mid-game doesn't duplicate rows; match on date plus team abbreviations when the league id is unknown.
+- `sports-scores.server.ts`: source selection per sport with ESPN as fallback on null/empty; keep `HOST_FAILED` cooldown behaviour for the new hosts too.
+- `refresh-scores.ts`: after pass 1 narrow dates/sports to live ones; inter-pass wait 5000ms to 2000ms; keep the 42s guard.
+- `live-realtime.ts`: `useScoreboardRealtime` applies the changed row via `setQueryData` instead of `invalidateQueries`.
+- `sports-scores-queries.ts`: live intervals 8000 to 4000 (scoreboard), 6000 to 3000 (game).
+- `live.$gameId.tsx`: while status is in-progress, a deduped ~4s force refresh scoped to that game.
+- No schema rewrite (one nullable id column), no PWA, no video, no betting.
 
-Note: the scheduled collector runs against the published app, so this only takes effect after the next publish.
+Note: the scheduled collector runs against the published app, so this takes effect after the next publish.
