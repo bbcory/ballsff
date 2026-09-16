@@ -466,7 +466,7 @@ export interface LeaderboardRow {
 }
 
 export async function getLeaderboard(sport: string | null, limit = 50): Promise<LeaderboardRow[]> {
-  const db = await publicDb();
+  const db = await admin();
   let q = db.from("game_predictions").select("user_id, result").neq("result", "pending").neq("result", "push");
   if (sport) q = q.eq("sport", sport);
   const { data } = await q.limit(20000);
@@ -481,8 +481,13 @@ export async function getLeaderboard(sport: string | null, limit = 50): Promise<
 
   const ids = Array.from(by.keys());
   if (!ids.length) return [];
-  const { data: profiles } = await db.from("profiles").select("id, display_name").in("id", ids);
-  const names = new Map((profiles ?? []).map((p) => [p.id as string, (p.display_name as string) ?? "Member"]));
+  const { data: profiles } = await db.from("profiles").select("user_id, display_name, username").in("user_id", ids);
+  const names = new Map(
+    (profiles ?? []).map((p) => [
+      p.user_id as string,
+      ((p.display_name as string) || (p.username as string) || "Member") as string,
+    ]),
+  );
 
   return ids
     .map((id) => {
