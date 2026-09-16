@@ -678,6 +678,7 @@ async function syncFastPlays(sport: SportKey, externalId: string) {
     athlete_name: p.athleteName,
     athlete_role: p.athleteRole,
   }));
+  console.log("[scores] fast plays", sport, externalId, feedId, rows.length);
   const { error } = await db.from("game_plays").upsert(rows, { onConflict: "sport,external_game_id,sequence" });
   if (error) {
     console.error("[scores] fast play write failed", error.message);
