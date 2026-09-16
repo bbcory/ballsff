@@ -10,4 +10,4 @@
 
 ## Live Scores
 - [x] Phase 1: fast score collector, fixed month schedule loads (CFB/NHL), standings, favourites, league order, free-scroll board, pregame game center
-- [ ] Phase 2: pregame predictions (winner, spread, total, player props), grading, accuracy in profile, public leaderboard
+- [x] Phase 2: pregame predictions (winner, spread, total, team totals, player props), auto-grading, accuracy on profile, public leaderboard
