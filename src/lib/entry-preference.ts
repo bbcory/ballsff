@@ -17,3 +17,17 @@ export function clearEntryDefault() {
   if (typeof window === "undefined") return;
   window.localStorage.removeItem(ENTRY_DEFAULT_KEY);
 }
+
+/** Session marker: lives for one app launch, so the chooser shows once per open. */
+const LAUNCH_ASKED_KEY = "bb-entry-asked";
+
+/**
+ * True the first time the app is opened in this session when the user has not
+ * pinned a default start screen. Marks the launch as handled.
+ */
+export function shouldAskOnLaunch(): boolean {
+  if (typeof window === "undefined") return false;
+  if (window.sessionStorage.getItem(LAUNCH_ASKED_KEY) === "1") return false;
+  window.sessionStorage.setItem(LAUNCH_ASKED_KEY, "1");
+  return getEntryDefault() === "choose";
+}
