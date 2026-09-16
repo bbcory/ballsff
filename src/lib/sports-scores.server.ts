@@ -378,7 +378,7 @@ export async function ensureMonths(sport: SportKey, months: string[]) {
   const wanted = [...new Set(months)];
   const { data } = await db.from("sport_month_sync").select("month, synced_at").eq("sport", sport).in("month", wanted);
   const seen = new Map((data ?? []).map((r) => [r.month as string, new Date(r.synced_at as string).getTime()]));
-  const thisMonth = monthKey(new Date().toISOString().slice(0, 10));
+  const thisMonth = monthKey(easternDayKey());
   for (const month of wanted) {
     const at = seen.get(month) ?? 0;
     const limit = month === thisMonth ? MONTH_FRESH_CURRENT_MS : MONTH_FRESH_OTHER_MS;
