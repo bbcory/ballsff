@@ -1,0 +1,277 @@
+/**
+ * Faster-than-ESPN live sources.
+ *
+ * Each league that publishes its own public live feed gets an adapter here.
+ * Those feeds are the ones the league's own app reads, so they land a handful
+ * of seconds after the broadcast instead of the 15-25 seconds the general
+ * sports feed takes. Everything is normalised into the exact shapes the score
+ * collector already stores, and any failure simply returns null so the caller
+ * falls back to the existing feed.
+ */
+
+import type { SportKey } from "./sports-config";
+
+export interface FastGame {
+  feedId: string;
+  homeCode: string;
+  awayCode: string;
+  homeName: string;
+  awayName: string;
+  homeScore: number;
+  awayScore: number;
+  status: "pre" | "in" | "post";
+  statusDetail: string;
+  period: number;
+  periodLabel: string;
+  clock: string;
+}
+
+export interface FastPlay {
+  sequence: number;
+  period: number;
+  periodLabel: string;
+  clock: string;
+  team: string;
+  playType: string;
+  text: string;
+  isScoring: boolean;
+  isTurnover: boolean;
+  homeScore: number;
+  awayScore: number;
+  athleteId: string | null;
+  athleteName: string | null;
+  athleteRole: string | null;
+}
+
+/** Leagues with a faster first-party score feed. */
+export function hasFastScores(sport: SportKey) {
+  return sport === "mlb" || sport === "nhl" || sport === "nba";
+}
+
+/** Leagues whose first-party feed also carries readable play text. */
+export function hasFastPlays(sport: SportKey) {
+  return sport === "mlb";
+}
+
+async function getJson<T>(url: string, timeoutMs = 6_000): Promise<T | null> {
+  try {
+    const res = await fetch(url, {
+      signal: AbortSignal.timeout(timeoutMs),
+      headers: {
+        accept: "application/json",
+        "user-agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 Chrome/124 Safari/537.36",
+      },
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return (await res.json()) as T;
+  } catch (err) {
+    console.error("[fast-live] failed", url, err instanceof Error ? err.message : err);
+    return null;
+  }
+}
+
+/* ------------------------------------------------------------------- mlb */
+
+interface MlbGame {
+  gamePk?: number;
+  status?: { abstractGameState?: string; detailedState?: string };
+  teams?: {
+    home?: { score?: number; team?: { abbreviation?: string; teamName?: string } };
+    away?: { score?: number; team?: { abbreviation?: string; teamName?: string } };
+  };
+  linescore?: {
+    currentInning?: number;
+    currentInningOrdinal?: string;
+    inningState?: string;
+    outs?: number;
+  };
+}
+
+function mlbGames(json: { dates?: Array<{ games?: MlbGame[] }> }): FastGame[] {
+  const out: FastGame[] = [];
+  for (const day of json.dates ?? []) {
+    for (const g of day.games ?? []) {
+      if (!g.gamePk) continue;
+      const abstract = g.status?.abstractGameState ?? "";
+      const status = abstract === "Live" ? "in" : abstract === "Final" ? "post" : "pre";
+      const ls = g.linescore;
+      const half = (ls?.inningState ?? "").slice(0, 3);
+      const label = ls?.currentInningOrdinal ? `${half} ${ls.currentInningOrdinal}` : "";
+      out.push({
+        feedId: String(g.gamePk),
+        homeCode: g.teams?.home?.team?.abbreviation ?? "",
+        awayCode: g.teams?.away?.team?.abbreviation ?? "",
+        homeName: g.teams?.home?.team?.teamName ?? "",
+        awayName: g.teams?.away?.team?.teamName ?? "",
+        homeScore: g.teams?.home?.score ?? 0,
+        awayScore: g.teams?.away?.score ?? 0,
+        status,
+        statusDetail: status === "in" ? label || "In Progress" : (g.status?.detailedState ?? ""),
+        period: ls?.currentInning ?? 0,
+        periodLabel: status === "in" ? label : "",
+        clock: "",
+      });
+    }
+  }
+  return out;
+}
+
+const MLB_SCORING = /(homer|home run|singles|doubles|triples|scores|grand slam|sacrifice fly)/i;
+
+interface MlbPlay {
+  result?: { event?: string; description?: string; awayScore?: number; homeScore?: number };
+  about?: { atBatIndex?: number; halfInning?: string; inning?: number; isScoringPlay?: boolean };
+  matchup?: { batter?: { id?: number; fullName?: string }; pitcher?: { id?: number; fullName?: string } };
+}
+
+function mlbPlays(json: { allPlays?: MlbPlay[] }, homeCode: string, awayCode: string): FastPlay[] {
+  return (json.allPlays ?? []).flatMap((p) => {
+    const text = p.result?.description ?? "";
+    const index = p.about?.atBatIndex;
+    if (!text || index == null) return [];
+    const top = (p.about?.halfInning ?? "") === "top";
+    const inning = p.about?.inning ?? 0;
+    return [
+      {
+        sequence: index + 1,
+        period: inning,
+        periodLabel: inning ? `${top ? "Top" : "Bot"} ${inning}` : "",
+        clock: "",
+        team: top ? awayCode : homeCode,
+        playType: p.result?.event ?? "",
+        text,
+        isScoring: Boolean(p.about?.isScoringPlay) || MLB_SCORING.test(text),
+        isTurnover: false,
+        homeScore: p.result?.homeScore ?? 0,
+        awayScore: p.result?.awayScore ?? 0,
+        athleteId: p.matchup?.batter?.id ? `mlbam:${p.matchup.batter.id}` : null,
+        athleteName: p.matchup?.batter?.fullName ?? null,
+        athleteRole: "batter",
+      },
+    ];
+  });
+}
+
+/* ------------------------------------------------------------------- nhl */
+
+interface NhlGame {
+  id?: number;
+  gameState?: string;
+  period?: number;
+  periodDescriptor?: { number?: number; periodType?: string };
+  clock?: { timeRemaining?: string; inIntermission?: boolean };
+  homeTeam?: { abbrev?: string; commonName?: { default?: string }; score?: number };
+  awayTeam?: { abbrev?: string; commonName?: { default?: string }; score?: number };
+}
+
+function nhlGames(json: { games?: NhlGame[] }): FastGame[] {
+  return (json.games ?? []).flatMap((g) => {
+    if (!g.id) return [];
+    const state = g.gameState ?? "";
+    const status = state === "LIVE" || state === "CRIT" ? "in" : state === "FINAL" || state === "OFF" ? "post" : "pre";
+    const period = g.periodDescriptor?.number ?? g.period ?? 0;
+    const type = g.periodDescriptor?.periodType ?? "REG";
+    const label = period ? (type === "OT" ? "OT" : type === "SO" ? "SO" : `P${period}`) : "";
+    const clock = g.clock?.inIntermission ? "INT" : (g.clock?.timeRemaining ?? "");
+    return [
+      {
+        feedId: String(g.id),
+        homeCode: g.homeTeam?.abbrev ?? "",
+        awayCode: g.awayTeam?.abbrev ?? "",
+        homeName: g.homeTeam?.commonName?.default ?? "",
+        awayName: g.awayTeam?.commonName?.default ?? "",
+        homeScore: g.homeTeam?.score ?? 0,
+        awayScore: g.awayTeam?.score ?? 0,
+        status: status as FastGame["status"],
+        statusDetail: status === "in" ? [label, clock].filter(Boolean).join(" ") : status === "post" ? "Final" : "",
+        period,
+        periodLabel: label,
+        clock,
+      },
+    ];
+  });
+}
+
+/* ------------------------------------------------------------------- nba */
+
+interface NbaGame {
+  gameId?: string;
+  gameStatus?: number;
+  gameStatusText?: string;
+  period?: number;
+  gameClock?: string;
+  homeTeam?: { teamTricode?: string; teamName?: string; score?: number };
+  awayTeam?: { teamTricode?: string; teamName?: string; score?: number };
+}
+
+/** "PT08M14.00S" -> "8:14" */
+function nbaClock(raw: string | undefined) {
+  const m = /PT(\d+)M([\d.]+)S/.exec(raw ?? "");
+  if (!m) return "";
+  return `${Number(m[1])}:${String(Math.floor(Number(m[2]))).padStart(2, "0")}`;
+}
+
+function nbaGames(json: { scoreboard?: { games?: NbaGame[] } }): FastGame[] {
+  return (json.scoreboard?.games ?? []).flatMap((g) => {
+    if (!g.gameId) return [];
+    const status = g.gameStatus === 2 ? "in" : g.gameStatus === 3 ? "post" : "pre";
+    const period = g.period ?? 0;
+    const label = period ? (period > 4 ? `OT${period - 4}` : `Q${period}`) : "";
+    return [
+      {
+        feedId: g.gameId,
+        homeCode: g.homeTeam?.teamTricode ?? "",
+        awayCode: g.awayTeam?.teamTricode ?? "",
+        homeName: g.homeTeam?.teamName ?? "",
+        awayName: g.awayTeam?.teamName ?? "",
+        homeScore: g.homeTeam?.score ?? 0,
+        awayScore: g.awayTeam?.score ?? 0,
+        status: status as FastGame["status"],
+        statusDetail: g.gameStatusText?.trim() ?? "",
+        period,
+        periodLabel: label,
+        clock: nbaClock(g.gameClock),
+      },
+    ];
+  });
+}
+
+/* ------------------------------------------------------------------ entry */
+
+/** One league's live state for one Eastern day, or null when unavailable. */
+export async function fetchFastGames(sport: SportKey, date: string): Promise<FastGame[] | null> {
+  if (sport === "mlb") {
+    const json = await getJson<{ dates?: Array<{ games?: MlbGame[] }> }>(
+      `https://statsapi.mlb.com/api/v1/schedule?sportId=1&date=${date}&hydrate=linescore,team`,
+    );
+    return json ? mlbGames(json) : null;
+  }
+  if (sport === "nhl") {
+    const json = await getJson<{ games?: NhlGame[] }>(`https://api-web.nhle.com/v1/score/${date}`);
+    return json ? nhlGames(json) : null;
+  }
+  if (sport === "nba") {
+    // The league's own live board only covers the current slate, so it is only
+    // useful for today; other days stay on the general feed.
+    const json = await getJson<{ scoreboard?: { games?: NbaGame[] } }>(
+      "https://cdn.nba.com/static/json/liveData/scoreboard/todaysScoreboard_00.json",
+    );
+    return json ? nbaGames(json) : null;
+  }
+  return null;
+}
+
+/** One game's play feed from the league's own source, or null. */
+export async function fetchFastPlays(
+  sport: SportKey,
+  feedId: string,
+  homeCode: string,
+  awayCode: string,
+): Promise<FastPlay[] | null> {
+  if (sport !== "mlb") return null;
+  const json = await getJson<{ allPlays?: MlbPlay[] }>(
+    `https://statsapi.mlb.com/api/v1/game/${encodeURIComponent(feedId)}/playByPlay`,
+    8_000,
+  );
+  return json ? mlbPlays(json, homeCode, awayCode) : null;
+}

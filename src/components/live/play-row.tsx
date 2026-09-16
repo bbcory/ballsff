@@ -28,6 +28,11 @@ const HEADSHOT_PATH: Record<SportKey, string> = {
 };
 
 function headshotUrl(sport: SportKey, athleteId: string) {
+  // Ids from a league's own feed are tagged with their source, since their
+  // photo library is not the same one the general feed uses.
+  if (athleteId.startsWith("mlbam:")) {
+    return `https://midfield.mlbstatic.com/v1/people/${athleteId.slice(6)}/spots/120`;
+  }
   return `https://a.espncdn.com/i/headshots/${HEADSHOT_PATH[sport]}/${athleteId}.png`;
 }
 

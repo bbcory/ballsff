@@ -2949,6 +2949,7 @@ export type Database = {
           broadcast: string
           clock: string
           external_id: string
+          feed_id: string | null
           game_date: string
           home_code: string
           home_color: string
@@ -2983,6 +2984,7 @@ export type Database = {
           broadcast?: string
           clock?: string
           external_id: string
+          feed_id?: string | null
           game_date: string
           home_code?: string
           home_color?: string
@@ -3017,6 +3019,7 @@ export type Database = {
           broadcast?: string
           clock?: string
           external_id?: string
+          feed_id?: string | null
           game_date?: string
           home_code?: string
           home_color?: string

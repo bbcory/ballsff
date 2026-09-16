@@ -351,13 +351,83 @@ async function writeGames(rows: ReturnType<typeof eventRows>) {
   return rows.length;
 }
 
+function normKey(value: string | null | undefined) {
+  return (value ?? "").toLowerCase().replace(/[^a-z]/g, "");
+}
+
+/**
+ * Patch the live fields of a day's games with the league's own feed.
+ *
+ * The general sports feed stays the source of the schedule, logos, records and
+ * betting lines; this only overwrites score/clock/state, which the league's own
+ * source reports seconds after it happens instead of half a minute later.
+ */
+export async function overlayFastLive(sport: SportKey, date: string) {
+  const { hasFastScores, fetchFastGames } = await import("./fast-live.server");
+  if (!hasFastScores(sport)) return 0;
+  const fast = await fetchFastGames(sport, date).catch(() => null);
+  if (!fast || fast.length === 0) return 0;
+
+  const db = await admin();
+  const { data } = await db
+    .from("sport_games")
+    .select("external_id, home_code, away_code, home_name, away_name")
+    .eq("sport", sport)
+    .eq("game_date", date);
+  const stored = data ?? [];
+  if (stored.length === 0) return 0;
+
+  // Team codes mostly agree across sources; nicknames cover the handful that
+  // do not (CWS vs CHW and friends).
+  const byKey = new Map<string, string>();
+  for (const r of stored) {
+    const id = r.external_id as string;
+    byKey.set(`c:${normKey(r.away_code as string)}|${normKey(r.home_code as string)}`, id);
+    const names = `n:${normKey(r.away_name as string)}|${normKey(r.home_name as string)}`;
+    if (!byKey.has(names)) byKey.set(names, id);
+  }
+
+  const now = new Date().toISOString();
+  const patches = fast.flatMap((g) => {
+    const id =
+      byKey.get(`c:${normKey(g.awayCode)}|${normKey(g.homeCode)}`) ??
+      byKey.get(`n:${normKey(g.awayName)}|${normKey(g.homeName)}`);
+    if (!id) return [];
+    return [
+      {
+        sport,
+        external_id: id,
+        game_date: date,
+        feed_id: g.feedId,
+        status: g.status,
+        status_detail: g.statusDetail,
+        period: g.period,
+        period_label: g.periodLabel,
+        clock: g.clock,
+        home_score: g.homeScore,
+        away_score: g.awayScore,
+        updated_at: now,
+      },
+    ];
+  });
+  if (patches.length === 0) return 0;
+  const { error } = await db.from("sport_games").upsert(patches, { onConflict: "sport,external_id" });
+  if (error) {
+    console.error("[scores] overlay failed", error.message);
+    return 0;
+  }
+  return patches.length;
+}
+
 /** Pull one league's scoreboard for a day and store it. */
 export async function syncScoreboard(sport: SportKey, date: string) {
   const events = await fetchEvents(sport, date.replaceAll("-", ""));
   if (!events) return { ok: false, games: 0 };
   const rows = eventRows(sport, events, date);
   if (rows.length === 0) return { ok: true, games: 0 };
-  return { ok: true, games: await writeGames(rows) };
+  const written = await writeGames(rows);
+  await overlayFastLive(sport, date).catch(() => 0);
+  return { ok: true, games: written };
 }
 
 /* -------------------------------------------------- schedule / date index */
@@ -559,8 +629,93 @@ function leadAthlete(p: EspnPlay) {
   };
 }
 
+/**
+ * Play-by-play straight from the league's own feed, when it publishes readable
+ * play text. Returns false when that path is unavailable so the caller falls
+ * back to the general feed.
+ */
+async function syncFastPlays(sport: SportKey, externalId: string) {
+  const { hasFastPlays, fetchFastPlays } = await import("./fast-live.server");
+  if (!hasFastPlays(sport)) return false;
+  const db = await admin();
+  const { data: row } = await db
+    .from("sport_games")
+    .select("feed_id, home_code, away_code")
+    .eq("sport", sport)
+    .eq("external_id", externalId)
+    .maybeSingle();
+  const feedId = row?.feed_id as string | null | undefined;
+  if (!feedId) return false;
+
+  const plays = await fetchFastPlays(
+    sport,
+    feedId,
+    (row?.home_code as string) ?? "",
+    (row?.away_code as string) ?? "",
+  ).catch(() => null);
+  if (!plays || plays.length === 0) return false;
+
+  const season = new Date().getFullYear();
+  const rows = plays.map((p) => ({
+    sport,
+    external_game_id: externalId,
+    season,
+    week: null,
+    sequence: p.sequence,
+    period: p.period,
+    period_label: p.periodLabel,
+    clock: p.clock,
+    team: p.team,
+    play_type: p.playType,
+    text: p.text,
+    is_scoring: p.isScoring,
+    is_turnover: p.isTurnover,
+    home_score: p.homeScore,
+    away_score: p.awayScore,
+    drive_id: null,
+    wallclock: null,
+    athlete_id: p.athleteId,
+    athlete_name: p.athleteName,
+    athlete_role: p.athleteRole,
+  }));
+  const { error } = await db
+    .from("game_plays")
+    .upsert(rows, { onConflict: "sport,external_game_id,sequence" })
+    .select("sequence");
+  if (error) {
+    console.error("[scores] fast play write failed", error.message);
+    return false;
+  }
+  // The general feed lists this sport pitch by pitch, so any row it left behind
+  // would read as a second, jumbled copy of the same game.
+  const keep = new Set(rows.map((r) => r.sequence));
+  const { data: existing } = await db
+    .from("game_plays")
+    .select("sequence")
+    .eq("sport", sport)
+    .eq("external_game_id", externalId);
+  const stale = (existing ?? []).map((r) => r.sequence as number).filter((n) => !keep.has(n));
+  for (let i = 0; i < stale.length; i += 100) {
+    await db
+      .from("game_plays")
+      .delete()
+      .eq("sport", sport)
+      .eq("external_game_id", externalId)
+      .in("sequence", stale.slice(i, i + 100));
+  }
+  return true;
+}
+
 /** Collect the play-by-play for a single game. Idempotent by feed sequence. */
 export async function syncPlays(sport: SportKey, externalId: string) {
+  const { hasFastPlays } = await import("./fast-live.server");
+  if (hasFastPlays(sport)) {
+    // This league's own feed is the only source we mix into its games: the
+    // general feed lists the same game at a different level of detail, so
+    // falling back mid-game would double up the feed.
+    const ok = await syncFastPlays(sport, externalId).catch(() => false);
+    return { ok, plays: ok ? 1 : 0 };
+  }
   const cfg = sportConfig(sport);
   const json = await getJsonAny<{
     plays?: EspnPlay[];
@@ -698,25 +853,46 @@ async function pooled<T>(items: T[], size: number, run: (item: T) => Promise<unk
  * Live pass: refresh every league's board in parallel and pull play-by-play
  * only for games actually in progress. Finished games are left alone, which is
  * what keeps a pass inside its time budget.
+ *
+ * `liveOnly` passes skip the full schedule read and only touch the fast
+ * score/play sources, which is what lets the collector repeat every couple of
+ * seconds while games are running.
  */
-export async function collectLiveSports(dates: string[], sports: SportKey[]) {
+export async function collectLiveSports(dates: string[], sports: SportKey[], liveOnly = false) {
+  const { hasFastScores } = await import("./fast-live.server");
   return Promise.all(
     sports.map(async (sport) => {
-      const synced = await Promise.all(
-        dates.map((d) => syncScoreboard(sport, d).catch(() => ({ ok: false, games: 0 }))),
-      );
-      const wrote = synced.reduce((n, s) => n + (s?.games ?? 0), 0);
-      const feedOk = synced.some((s) => s?.ok);
+      let wrote = 0;
+      let feedOk = false;
+      if (liveOnly && hasFastScores(sport)) {
+        const patched = await Promise.all(dates.map((d) => overlayFastLive(sport, d).catch(() => 0)));
+        wrote = patched.reduce((n, x) => n + x, 0);
+        feedOk = true;
+      } else {
+        const synced = await Promise.all(
+          dates.map((d) => syncScoreboard(sport, d).catch(() => ({ ok: false, games: 0 }))),
+        );
+        wrote = synced.reduce((n, s) => n + (s?.games ?? 0), 0);
+        feedOk = synced.some((s) => s?.ok);
+      }
+
       const db = await admin();
       const { data } = await db
         .from("sport_games")
-        .select("external_id")
+        .select("external_id, game_date")
         .eq("sport", sport)
         .in("game_date", dates)
         .eq("status", "in");
-      const ids = (data ?? []).map((r) => r.external_id as string).slice(0, 20);
+      const rows = (data ?? []).slice(0, 20);
+      const ids = rows.map((r) => r.external_id as string);
       await pooled(ids, 8, (id) => syncPlays(sport, id));
-      return { sport, live: ids.length, wrote, feedOk };
+      return {
+        sport,
+        live: ids.length,
+        wrote,
+        feedOk,
+        liveDates: [...new Set(rows.map((r) => r.game_date as string))],
+      };
     }),
   );
 }

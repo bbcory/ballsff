@@ -53,8 +53,11 @@ export function useGameFeedRealtime(sport: SportKey, gameId: string | undefined,
       .on(
         "postgres_changes",
         { event: "UPDATE", schema: "public", table: "sport_games", filter: `external_id=eq.${gameId}` },
-        () => {
-          void queryClient.invalidateQueries({ queryKey: key });
+        (payload) => {
+          const row = payload.new as Record<string, unknown>;
+          queryClient.setQueryData(key, (prev: { game: Record<string, unknown> } | undefined) =>
+            prev?.game ? { ...prev, game: mergeGame(prev.game, row) } : prev,
+          );
         },
       )
       .subscribe();
@@ -64,7 +67,27 @@ export function useGameFeedRealtime(sport: SportKey, gameId: string | undefined,
   }, [sport, gameId, enabled, queryClient]);
 }
 
-/** Score changes anywhere in the slate refresh the board. */
+/** Copy the live fields of a database row onto the game the screen is showing. */
+function mergeGame(game: Record<string, unknown>, row: Record<string, unknown>) {
+  const home = game["home"] as Record<string, unknown> | undefined;
+  const away = game["away"] as Record<string, unknown> | undefined;
+  return {
+    ...game,
+    status: (row["status"] as string) ?? game["status"],
+    statusDetail: (row["status_detail"] as string) ?? "",
+    period: (row["period"] as number) ?? 0,
+    periodLabel: (row["period_label"] as string) ?? "",
+    clock: (row["clock"] as string) ?? "",
+    situation: (row["situation"] as string) ?? "",
+    possession: (row["possession"] as string) ?? "",
+    isRedZone: Boolean(row["is_red_zone"]),
+    updatedAt: (row["updated_at"] as string) ?? game["updatedAt"],
+    home: { ...home, score: (row["home_score"] as number) ?? 0 },
+    away: { ...away, score: (row["away_score"] as number) ?? 0 },
+  };
+}
+
+/** Score changes anywhere in the slate update the board in place. */
 export function useScoreboardRealtime(sport: SportKey, date: string, enabled: boolean) {
   const queryClient = useQueryClient();
   useEffect(() => {
@@ -74,8 +97,25 @@ export function useScoreboardRealtime(sport: SportKey, date: string, enabled: bo
       .on(
         "postgres_changes",
         { event: "UPDATE", schema: "public", table: "sport_games", filter: `sport=eq.${sport}` },
-        () => {
-          void queryClient.invalidateQueries({ queryKey: ["scoreboard", sport, date] });
+        (payload) => {
+          const row = payload.new as Record<string, unknown>;
+          if ((row["game_date"] as string) !== date) return;
+          const id = row["external_id"] as string;
+          let seen = false;
+          queryClient.setQueryData(
+            ["scoreboard", sport, date],
+            (prev: { games?: Array<Record<string, unknown>> } | undefined) => {
+              if (!prev?.games) return prev;
+              const games = prev.games.map((g) => {
+                if (g["externalId"] !== id) return g;
+                seen = true;
+                return mergeGame(g, row);
+              });
+              return seen ? { ...prev, games, live: games.some((g) => g["status"] === "in") } : prev;
+            },
+          );
+          // A game we have not seen yet means the slate itself changed.
+          if (!seen) void queryClient.invalidateQueries({ queryKey: ["scoreboard", sport, date] });
         },
       )
       .subscribe();
