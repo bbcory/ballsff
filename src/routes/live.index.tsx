@@ -1,31 +1,35 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { useQuery } from "@tanstack/react-query";
-import { CalendarDays } from "lucide-react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { CalendarDays, ChevronLeft, ChevronRight, ListOrdered } from "lucide-react";
 
 import { APP_NAME } from "@/lib/app-config";
 import { SPORTS, dayLabel, isSportKey, type SportKey } from "@/lib/sports-config";
-import { scoreboardQuery } from "@/lib/sports-scores-queries";
+import { scoreboardQuery, sportPrefsQuery, standingsQuery } from "@/lib/sports-scores-queries";
+import { saveSportPrefs, toggleFavoriteTeam } from "@/lib/sports-scores.functions";
 import { useScoreboardRealtime } from "@/lib/live-realtime";
+import { useAuth } from "@/lib/auth";
 import { LiveShell } from "@/components/live/live-shell";
 import { ScoreBox } from "@/components/live/score-box";
+import { StandingsTable } from "@/components/live/standings-table";
 import { DateCalendar } from "@/components/live/date-calendar";
 
 export const Route = createFileRoute("/live/")({
-  validateSearch: (search: { sport?: string; date?: string }) => ({
+  validateSearch: (search: { sport?: string; date?: string; tab?: string }) => ({
     sport: isSportKey(search["sport"]) ? (search["sport"] as SportKey) : ("nfl" as SportKey),
     date:
       typeof search["date"] === "string" && /^\d{4}-\d{2}-\d{2}$/.test(search["date"])
         ? (search["date"] as string)
         : undefined,
+    tab: search["tab"] === "standings" ? ("standings" as const) : ("scores" as const),
   }),
   head: () => ({
     meta: [
-      { title: `Live Scores — NFL, CFB, NBA, MLB, NHL | ${APP_NAME}` },
+      { title: `Live Scores & Standings — NFL, CFB, NBA, MLB, NHL | ${APP_NAME}` },
       {
         name: "description",
         content:
-          "Live scores for NFL, college football, NBA, MLB and NHL with records, spreads and a play-by-play feed that updates as it happens.",
+          "Live scores and standings for NFL, college football, NBA, MLB and NHL with records, lines and a play-by-play feed that updates as it happens.",
       },
       { property: "og:title", content: `Live Scores | ${APP_NAME}` },
       { property: "og:description", content: "Every game, every league, play by play." },
@@ -39,17 +43,52 @@ export const Route = createFileRoute("/live/")({
 const PAGE_SIZE = 4;
 
 function ScoreboardPage() {
-  const { sport, date } = Route.useSearch();
+  const { sport, date, tab } = Route.useSearch();
   const navigate = useNavigate({ from: "/live/" });
+  const queryClient = useQueryClient();
+  const { user } = useAuth();
   const [calendarOpen, setCalendarOpen] = useState(false);
+  const [ordering, setOrdering] = useState(false);
+
+  const prefs = useQuery({ ...sportPrefsQuery, enabled: Boolean(user) });
+  const favorites = useMemo(
+    () => (prefs.data?.favorites?.[sport] ?? []) as string[],
+    [prefs.data, sport],
+  );
+
+  const leagues = useMemo(() => {
+    const saved = (prefs.data?.order ?? []).filter(isSportKey);
+    const rest = SPORTS.filter((s) => !saved.includes(s.key));
+    return [...saved.map((k) => SPORTS.find((s) => s.key === k)!).filter(Boolean), ...rest];
+  }, [prefs.data]);
 
   // No date in the URL means "let the server pick the right day for this league".
   const { data, isLoading } = useQuery(scoreboardQuery(sport, date ?? ""));
   const day = data?.date ?? date ?? "";
-  useScoreboardRealtime(sport, day, Boolean(data?.live));
+  useScoreboardRealtime(sport, day, true);
 
-  const games = data?.games ?? [];
-  const pages = useMemo(() => {
+  // Warm the other leagues so switching is instant.
+  useEffect(() => {
+    for (const s of SPORTS) {
+      if (s.key === sport) continue;
+      void queryClient.prefetchQuery(scoreboardQuery(s.key, ""));
+    }
+  }, [sport, queryClient]);
+
+  const standings = useQuery({ ...standingsQuery(sport), enabled: tab === "standings" });
+
+  const games = useMemo(() => {
+    const list = data?.games ?? [];
+    if (favorites.length === 0) return list;
+    // A starred team's game jumps to the front of that league's board.
+    return [...list].sort((a, b) => {
+      const fa = favorites.includes(a.home.code) || favorites.includes(a.away.code) ? 0 : 1;
+      const fb = favorites.includes(b.home.code) || favorites.includes(b.away.code) ? 0 : 1;
+      return fa - fb;
+    });
+  }, [data, favorites]);
+
+  const columns = useMemo(() => {
     const out: (typeof games)[] = [];
     for (let i = 0; i < games.length; i += PAGE_SIZE) out.push(games.slice(i, i + PAGE_SIZE));
     return out;
@@ -58,15 +97,35 @@ function ScoreboardPage() {
   const days = data?.days?.length ? data.days : day ? [day] : [];
   const liveCount = games.filter((g) => g.status === "in").length;
 
-  const go = (next: { sport?: SportKey; date?: string | undefined; resetDate?: boolean }) =>
+  const go = (next: { sport?: SportKey; date?: string | undefined; resetDate?: boolean; tab?: "scores" | "standings" }) =>
     void navigate({
       search: {
         sport: next.sport ?? sport,
-        date: next.resetDate ? undefined : (next.date ?? day),
+        date: next.resetDate || next.sport ? undefined : (next.date ?? day),
+        tab: next.tab ?? tab,
       },
       replace: true,
     });
 
+  const moveSport = async (key: SportKey, delta: number) => {
+    const order = leagues.map((s) => s.key);
+    const from = order.indexOf(key);
+    const to = from + delta;
+    if (from < 0 || to < 0 || to >= order.length) return;
+    const next = [...order];
+    const [moved] = next.splice(from, 1);
+    next.splice(to, 0, moved!);
+    queryClient.setQueryData(["sport-prefs"], (prev: { order: string[]; favorites: Record<string, string[]> } | undefined) => ({
+      order: next,
+      favorites: prev?.favorites ?? {},
+    }));
+    await saveSportPrefs({ data: { order: next } }).catch(() => null);
+  };
+
+  const starTeam = async (code: string) => {
+    const res = await toggleFavoriteTeam({ data: { sport, code } }).catch(() => null);
+    if (res) queryClient.setQueryData(["sport-prefs"], { order: prefs.data?.order ?? [], favorites: res.favorites });
+  };
 
   const subtitle =
     liveCount > 0
@@ -80,87 +139,157 @@ function ScoreboardPage() {
   return (
     <LiveShell title="Scores" subtitle={subtitle}>
       {/* Leagues */}
-      <div className="-mx-4 mb-2 overflow-x-auto px-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-        <div className="flex w-max gap-1.5">
-          {SPORTS.map((s) => (
-            <button
-              key={s.key}
-              type="button"
-              onClick={() => go({ sport: s.key, date: undefined })}
-              className={`h-9 rounded-full px-4 text-[11px] font-semibold uppercase tracking-wide transition-colors ${
-                s.key === sport
-                  ? "bg-primary text-primary-foreground shadow-[0_2px_10px_hsl(var(--primary)/0.35)]"
-                  : "border border-border bg-surface-2 text-muted-foreground"
-              }`}
-            >
-              <span className="flex items-center gap-1.5">
-                {s.label}
-                {s.key === sport && liveCount > 0 && (
-                  <span className="rounded-full bg-primary-foreground/20 px-1.5 text-[9px] tabular-nums">
-                    {liveCount}
-                  </span>
-                )}
-              </span>
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {/* Days + calendar */}
-      <div className="mb-3 flex items-center gap-2">
-        <div className="-ml-1 flex-1 overflow-x-auto pl-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+      <div className="-mx-4 mb-2 flex items-center gap-2 px-4">
+        <div className="flex-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           <div className="flex w-max gap-1.5">
-            {days.map((d) => (
-              <button
-                key={d}
-                type="button"
-                onClick={() => go({ date: d })}
-                className={`h-8 whitespace-nowrap rounded-lg px-2.5 text-[11px] font-semibold uppercase tracking-wide transition-colors ${
-                  d === day
-                    ? "bg-surface-2 text-foreground ring-1 ring-primary/50"
-                    : "text-muted-foreground active:bg-surface-2/60"
-                }`}
-              >
-                {dayLabel(d)}
-              </button>
-            ))}
-          </div>
-        </div>
-        <button
-          type="button"
-          aria-label="Pick a date"
-          onClick={() => setCalendarOpen(true)}
-          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-border bg-surface-2 text-muted-foreground"
-        >
-          <CalendarDays className="h-4 w-4" />
-        </button>
-      </div>
-
-      {isLoading && !data ? (
-        <div className="grid gap-2">
-          {[0, 1, 2, 3].map((i) => (
-            <div key={i} className="h-[96px] animate-pulse rounded-2xl border border-border/60 bg-surface-2/50" />
-          ))}
-        </div>
-      ) : games.length === 0 ? (
-        <p className="rounded-xl border border-border bg-surface-2 p-4 text-sm text-muted-foreground">
-          Nothing on the schedule for this day.
-        </p>
-      ) : (
-        <>
-          <div className="-mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-            {pages.map((page, i) => (
-              <div key={i} className="grid w-full shrink-0 snap-start content-start gap-2">
-                {page.map((game) => (
-                  <ScoreBox key={game.externalId} game={game} date={day} />
-                ))}
+            {leagues.map((s) => (
+              <div key={s.key} className="flex items-center">
+                {ordering && (
+                  <button
+                    type="button"
+                    aria-label={`Move ${s.label} left`}
+                    onClick={() => void moveSport(s.key, -1)}
+                    className="flex h-9 w-6 items-center justify-center text-muted-foreground"
+                  >
+                    <ChevronLeft className="h-3.5 w-3.5" />
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => go({ sport: s.key })}
+                  className={`h-9 rounded-full px-4 text-[11px] font-semibold uppercase tracking-wide transition-colors ${
+                    s.key === sport
+                      ? "bg-primary text-primary-foreground shadow-[0_2px_10px_hsl(var(--primary)/0.35)]"
+                      : "border border-border bg-surface-2 text-muted-foreground"
+                  }`}
+                >
+                  <span className="flex items-center gap-1.5">
+                    {s.label}
+                    {s.key === sport && liveCount > 0 && (
+                      <span className="rounded-full bg-primary-foreground/20 px-1.5 text-[9px] tabular-nums">
+                        {liveCount}
+                      </span>
+                    )}
+                  </span>
+                </button>
+                {ordering && (
+                  <button
+                    type="button"
+                    aria-label={`Move ${s.label} right`}
+                    onClick={() => void moveSport(s.key, 1)}
+                    className="flex h-9 w-6 items-center justify-center text-muted-foreground"
+                  >
+                    <ChevronRight className="h-3.5 w-3.5" />
+                  </button>
+                )}
               </div>
             ))}
           </div>
-          {pages.length > 1 && (
-            <p className="mt-2 text-center text-[10px] uppercase tracking-wide text-muted-foreground">
-              Slide for more games
+        </div>
+        {user && (
+          <button
+            type="button"
+            aria-label="Reorder leagues"
+            onClick={() => setOrdering((v) => !v)}
+            className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border ${
+              ordering ? "border-primary/50 bg-primary/10 text-primary" : "border-border bg-surface-2 text-muted-foreground"
+            }`}
+          >
+            <ListOrdered className="h-4 w-4" />
+          </button>
+        )}
+      </div>
+
+      {/* Scores / Standings */}
+      <div className="mb-3 flex gap-1 rounded-xl border border-border bg-surface-2/60 p-1">
+        {(["scores", "standings"] as const).map((t) => (
+          <button
+            key={t}
+            type="button"
+            onClick={() => go({ tab: t })}
+            className={`h-8 flex-1 rounded-lg text-[11px] font-semibold uppercase tracking-wide ${
+              tab === t ? "bg-primary text-primary-foreground" : "text-muted-foreground"
+            }`}
+          >
+            {t === "scores" ? "Scores" : "Standings"}
+          </button>
+        ))}
+      </div>
+
+      {tab === "standings" ? (
+        standings.isLoading ? (
+          <div className="space-y-2">
+            {[0, 1, 2].map((i) => (
+              <div key={i} className="h-28 animate-pulse rounded-xl border border-border/60 bg-surface-2/50" />
+            ))}
+          </div>
+        ) : (
+          <StandingsTable
+            sport={sport}
+            groups={standings.data?.groups ?? []}
+            ranked={standings.data?.ranked ?? []}
+            favorites={favorites}
+            onToggleFavorite={user ? (code) => void starTeam(code) : undefined}
+          />
+        )
+      ) : (
+        <>
+          {/* Days + calendar */}
+          <div className="mb-3 flex items-center gap-2">
+            <div className="-ml-1 flex-1 overflow-x-auto pl-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+              <div className="flex w-max gap-1.5">
+                {days.map((d) => (
+                  <button
+                    key={d}
+                    type="button"
+                    onClick={() => go({ date: d })}
+                    className={`h-8 whitespace-nowrap rounded-lg px-2.5 text-[11px] font-semibold uppercase tracking-wide transition-colors ${
+                      d === day
+                        ? "bg-surface-2 text-foreground ring-1 ring-primary/50"
+                        : "text-muted-foreground active:bg-surface-2/60"
+                    }`}
+                  >
+                    {dayLabel(d)}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <button
+              type="button"
+              aria-label="Pick a date"
+              onClick={() => setCalendarOpen(true)}
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-border bg-surface-2 text-muted-foreground"
+            >
+              <CalendarDays className="h-4 w-4" />
+            </button>
+          </div>
+
+          {isLoading && !data ? (
+            <div className="grid gap-2">
+              {[0, 1, 2, 3].map((i) => (
+                <div key={i} className="h-[78px] animate-pulse rounded-xl border border-border/60 bg-surface-2/50" />
+              ))}
+            </div>
+          ) : games.length === 0 ? (
+            <p className="rounded-xl border border-border bg-surface-2 p-4 text-sm text-muted-foreground">
+              Nothing on the schedule for this day.
             </p>
+          ) : (
+            <div className="-mx-4 flex gap-3 overflow-x-auto px-4 pb-1 [scrollbar-width:none] [-webkit-overflow-scrolling:touch] [&::-webkit-scrollbar]:hidden">
+              {columns.map((column, i) => (
+                <div key={i} className="grid w-[92%] shrink-0 content-start gap-2 sm:w-[48%]">
+                  {column.map((game) => (
+                    <ScoreBox
+                      key={game.externalId}
+                      game={game}
+                      date={day}
+                      favorite={favorites.includes(game.home.code) || favorites.includes(game.away.code)}
+                      favoriteCodes={favorites}
+                    />
+                  ))}
+                </div>
+              ))}
+            </div>
           )}
         </>
       )}
@@ -179,4 +308,3 @@ function ScoreboardPage() {
     </LiveShell>
   );
 }
-
