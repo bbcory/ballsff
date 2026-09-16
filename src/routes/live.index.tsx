@@ -4,7 +4,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { CalendarDays, ChevronLeft, ChevronRight, ListOrdered, RefreshCw } from "lucide-react";
 
 import { APP_NAME } from "@/lib/app-config";
-import { SPORTS, dayLabel, isSportKey, type SportKey } from "@/lib/sports-config";
+import { SPORTS, dayLabel, isSportKey, sportHasTeamProfiles, type SportKey } from "@/lib/sports-config";
 import { scoreboardQuery, sportPrefsQuery, standingsQuery } from "@/lib/sports-scores-queries";
 import { getScoreboard, saveSportPrefs, toggleFavoriteTeam } from "@/lib/sports-scores.functions";
 import { useScoreboardRealtime } from "@/lib/live-realtime";
@@ -13,6 +13,7 @@ import { LiveShell } from "@/components/live/live-shell";
 import { ScoreBox } from "@/components/live/score-box";
 import { StandingsTable } from "@/components/live/standings-table";
 import { DateCalendar } from "@/components/live/date-calendar";
+import { LiveBoardExtras, QuietGameCards } from "@/components/live/live-extras";
 
 export const Route = createFileRoute("/live/")({
   validateSearch: (search: { sport?: string; date?: string; tab?: string }) => ({
@@ -25,11 +26,11 @@ export const Route = createFileRoute("/live/")({
   }),
   head: () => ({
     meta: [
-      { title: `Live Scores & Standings — NFL, CFB, NBA, MLB, NHL | ${APP_NAME}` },
+      { title: `Live Scores & Standings — NFL, CFB, NBA, MLB, NHL, UFC | ${APP_NAME}` },
       {
         name: "description",
         content:
-          "Live scores and standings for NFL, college football, NBA, MLB and NHL with records, lines and a play-by-play feed that updates as it happens.",
+          "Live scores and standings for NFL, college football, NBA, MLB, NHL and UFC with records, lines and a play-by-play feed that updates as it happens.",
       },
       { property: "og:title", content: `Live Scores | ${APP_NAME}` },
       { property: "og:description", content: "Every game, every league, play by play." },
@@ -230,25 +231,36 @@ function ScoreboardPage() {
           <button
             key={t}
             type="button"
+            disabled={t === "standings" && !sportHasTeamProfiles(sport)}
             onClick={() => go({ tab: t })}
             className={`h-8 flex-1 rounded-lg text-[11px] font-semibold uppercase tracking-wide ${
-              tab === t ? "bg-primary text-primary-foreground" : "text-muted-foreground"
+              tab === t ? "bg-primary text-primary-foreground" : "text-muted-foreground disabled:opacity-40"
             }`}
           >
             {t === "scores" ? "Scores" : "Standings"}
           </button>
         ))}
-        <Link
-          to="/live/stats/$sport"
-          params={{ sport }}
-          className="flex h-8 flex-1 items-center justify-center rounded-lg text-[11px] font-semibold uppercase tracking-wide text-muted-foreground"
-        >
-          Stats
-        </Link>
+        {sportHasTeamProfiles(sport) ? (
+          <Link
+            to="/live/stats/$sport"
+            params={{ sport }}
+            className="flex h-8 flex-1 items-center justify-center rounded-lg text-[11px] font-semibold uppercase tracking-wide text-muted-foreground"
+          >
+            Stats
+          </Link>
+        ) : (
+          <span className="flex h-8 flex-1 items-center justify-center rounded-lg text-[11px] font-semibold uppercase tracking-wide text-muted-foreground opacity-40">
+            Stats
+          </span>
+        )}
       </div>
 
       {tab === "standings" ? (
-        standings.isLoading ? (
+        !sportHasTeamProfiles(sport) ? (
+          <p className="rounded-xl border border-border bg-surface-2 p-4 text-sm text-muted-foreground">
+            UFC is a fight-card feed, so standings are not part of this sport.
+          </p>
+        ) : standings.isLoading ? (
           <div className="space-y-2">
             {[0, 1, 2].map((i) => (
               <div key={i} className="h-28 animate-pulse rounded-xl border border-border/60 bg-surface-2/50" />
@@ -330,27 +342,33 @@ function ScoreboardPage() {
               ))}
             </div>
           ) : games.length === 0 ? (
-            <p className="rounded-xl border border-border bg-surface-2 p-4 text-sm text-muted-foreground">
-              {sport === "ncaaf" && top25Only
-                ? "No ranked teams are playing on this day. Switch to All games to see the full slate."
-                : "Nothing on the schedule for this day."}
-            </p>
+            <>
+              <p className="rounded-xl border border-border bg-surface-2 p-4 text-sm text-muted-foreground">
+                {sport === "ncaaf" && top25Only
+                  ? "No ranked teams are playing on this day. Switch to All games to see the full slate."
+                  : "Nothing on the schedule for this day."}
+              </p>
+              <QuietGameCards sport={sport} />
+            </>
           ) : (
-            <div className="-mx-4 flex gap-3 overflow-x-auto px-4 pb-1 [scrollbar-width:none] [-webkit-overflow-scrolling:touch] [&::-webkit-scrollbar]:hidden">
-              {columns.map((column, i) => (
-                <div key={i} className="grid w-[92%] shrink-0 content-start gap-2 sm:w-[48%]">
-                  {column.map((game) => (
-                    <ScoreBox
-                      key={game.externalId}
-                      game={game}
-                      date={day}
-                      favorite={favorites.includes(game.home.code) || favorites.includes(game.away.code)}
-                      favoriteCodes={favorites}
-                    />
-                  ))}
-                </div>
-              ))}
-            </div>
+            <>
+              <div className="-mx-4 flex gap-3 overflow-x-auto px-4 pb-1 [scrollbar-width:none] [-webkit-overflow-scrolling:touch] [&::-webkit-scrollbar]:hidden">
+                {columns.map((column, i) => (
+                  <div key={i} className="grid w-[92%] shrink-0 content-start gap-2 sm:w-[48%]">
+                    {column.map((game) => (
+                      <ScoreBox
+                        key={game.externalId}
+                        game={game}
+                        date={day}
+                        favorite={favorites.includes(game.home.code) || favorites.includes(game.away.code)}
+                        favoriteCodes={favorites}
+                      />
+                    ))}
+                  </div>
+                ))}
+              </div>
+              <LiveBoardExtras sport={sport} date={day} games={games} />
+            </>
           )}
         </>
       )}
