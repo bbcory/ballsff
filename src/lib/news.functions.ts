@@ -1,0 +1,56 @@
+import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+
+/** Latest breaking NFL headlines and injury notes (refreshes itself when stale). */
+export const breakingNews = createServerFn({ method: "GET" })
+  .inputValidator((input: { limit?: number } | undefined) =>
+    z.object({ limit: z.number().int().min(1).max(50).optional() }).parse(input ?? {}),
+  )
+  .handler(async ({ data }) => {
+    const { latestNews } = await import("./news.server");
+    return { items: await latestNews(data.limit ?? 15) };
+  });
+
+/** Headlines mentioning one player, plus whether this user follows them. */
+export const playerNewsFeed = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: { playerId: string }) =>
+    z.object({ playerId: z.string().uuid() }).parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    const { newsForPlayer } = await import("./news.server");
+    const [items, { data: follow }] = await Promise.all([
+      newsForPlayer(data.playerId),
+      context.supabase
+        .from("player_news_follows")
+        .select("id")
+        .eq("user_id", context.userId)
+        .eq("player_id", data.playerId)
+        .maybeSingle(),
+    ]);
+    return { items, following: Boolean(follow) };
+  });
+
+/** Turn alerts for one player on or off. */
+export const togglePlayerNewsFollow = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: { playerId: string; follow: boolean }) =>
+    z.object({ playerId: z.string().uuid(), follow: z.boolean() }).parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    if (data.follow) {
+      const { error } = await context.supabase
+        .from("player_news_follows")
+        .upsert({ user_id: context.userId, player_id: data.playerId }, { onConflict: "user_id,player_id" });
+      if (error) throw new Error(error.message);
+    } else {
+      const { error } = await context.supabase
+        .from("player_news_follows")
+        .delete()
+        .eq("user_id", context.userId)
+        .eq("player_id", data.playerId);
+      if (error) throw new Error(error.message);
+    }
+    return { following: data.follow };
+  });
