@@ -15,24 +15,32 @@ export const Route = createFileRoute("/api/public/hooks/refresh-scores")({
         const { SPORT_KEYS, easternDayKey } = await import("@/lib/sports-config");
 
         const body = (await request.json().catch(() => ({}))) as { passes?: number };
-        const passes = Math.min(10, Math.max(1, body.passes ?? 8));
+        const passes = Math.min(30, Math.max(1, body.passes ?? 24));
         // Yesterday covers late games still running past midnight ET, tomorrow
         // keeps the next slate's start times fresh.
-        const dates = [easternDayKey(new Date(), -1), easternDayKey(), easternDayKey(new Date(), 1)];
+        const allDates = [easternDayKey(new Date(), -1), easternDayKey(), easternDayKey(new Date(), 1)];
 
         const started = Date.now();
         const results: Array<unknown> = [];
+        let dates = allDates;
+        let sports = SPORT_KEYS;
         for (let i = 0; i < passes; i += 1) {
-          const pass = await collectLiveSports(dates, SPORT_KEYS).catch((err) => {
+          // Pass one covers everything; the rest only revisit the leagues and
+          // days that actually have a game running, which is what keeps each
+          // repeat cheap enough to run every couple of seconds.
+          const pass = await collectLiveSports(dates, sports, i > 0).catch((err) => {
             console.error("[scores] pass failed", err);
             return null;
           });
           results.push(pass);
-          const live = (pass ?? []).some((p) => p.live > 0);
+          const live = (pass ?? []).filter((p) => p.live > 0);
           // Stop early when nothing is in progress, and never overrun the
           // caller's timeout window.
-          if (!live || Date.now() - started > 42_000) break;
-          if (i < passes - 1) await new Promise((r) => setTimeout(r, 5_000));
+          if (live.length === 0 || Date.now() - started > 46_000) break;
+          sports = live.map((p) => p.sport);
+          const liveDates = [...new Set(live.flatMap((p) => p.liveDates))];
+          if (liveDates.length > 0) dates = liveDates;
+          if (i < passes - 1) await new Promise((r) => setTimeout(r, 1_500));
         }
 
         const { gradePredictions } = await import("@/lib/predictions.server");
