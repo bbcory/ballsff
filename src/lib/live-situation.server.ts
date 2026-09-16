@@ -9,93 +9,18 @@
 
 import { sportConfig, type SportKey } from "./sports-config";
 
-/* ----------------------------------------------------------------- types */
+export type * from "./live-situation-types";
 
-export interface PlayerChip {
-  id: string;
-  name: string;
-  detail: string;
-  sub: string;
-  headshot: string;
-}
-
-export interface PitchEvent {
-  index: number;
-  result: string;
-  kind: "ball" | "strike" | "in-play" | "other";
-  pitch: string;
-  velocity: string;
-  /** 0-100 left-to-right and bottom-to-top inside the strike-zone box. */
-  x: number | null;
-  y: number | null;
-}
-
-export interface MlbSituation {
-  kind: "mlb";
-  half: string;
-  outs: number;
-  balls: number;
-  strikes: number;
-  batter: PlayerChip | null;
-  pitcher: PlayerChip | null;
-  onDeck: PlayerChip | null;
-  inHole: PlayerChip | null;
-  bases: { first: PlayerChip | null; second: PlayerChip | null; third: PlayerChip | null };
-  pitches: PitchEvent[];
-  splits: Array<{ label: string; value: string; sub: string }>;
-}
-
-export interface FootballSituation {
-  kind: "football";
-  possession: string;
-  downDistance: string;
-  ballSpot: string;
-  isRedZone: boolean;
-  /** 0-100 from the away end zone to the home end zone. */
-  ballPct: number | null;
-  firstDownPct: number | null;
-  driveSummary: string;
-  driveStart: string;
-  timeouts: { home: number | null; away: number | null };
-  lastPlay: string;
-  leaders: PlayerChip[];
-}
-
-export interface BasketballSituation {
-  kind: "basketball";
-  run: string;
-  periods: { labels: string[]; home: string[]; away: string[] };
-  bonus: { home: boolean; away: boolean };
-  fouls: { home: number | null; away: number | null };
-  timeouts: { home: number | null; away: number | null };
-  hot: PlayerChip[];
-  foulTrouble: PlayerChip[];
-}
-
-export interface HockeySituation {
-  kind: "hockey";
-  strength: string;
-  penalties: Array<{ team: string; text: string }>;
-  goalies: PlayerChip[];
-  shots: { labels: string[]; home: string[]; away: string[] };
-  emptyNet: string;
-}
-
-export interface FinalSummary {
-  kind: "final";
-  periods: { labels: string[]; home: string[]; away: string[] };
-  homeCode: string;
-  awayCode: string;
-  leaders: PlayerChip[];
-  moment: string;
-}
-
-export type SituationCard =
-  | MlbSituation
-  | FootballSituation
-  | BasketballSituation
-  | HockeySituation
-  | FinalSummary;
+import type {
+  BasketballSituation,
+  FinalSummary,
+  FootballSituation,
+  HockeySituation,
+  MlbSituation,
+  PitchEvent,
+  PlayerChip,
+  SituationCard,
+} from "./live-situation-types";
 
 /* ------------------------------------------------------------- utilities */
 

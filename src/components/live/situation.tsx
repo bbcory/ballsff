@@ -13,7 +13,7 @@ import type {
   PitchEvent,
   PlayerChip,
   SituationCard,
-} from "@/lib/live-situation.server";
+} from "@/lib/live-situation-types";
 import { cn } from "@/lib/utils";
 
 /* ------------------------------------------------------------ small parts */
