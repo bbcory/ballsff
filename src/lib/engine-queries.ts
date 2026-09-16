@@ -1,5 +1,6 @@
 import { queryOptions } from "@tanstack/react-query";
-import { featuredLeague, leagueWatchlist, leaguePlayoffs, leagueProjectedBracket, draftState, myDraftQueue, leagueBundle, leagueTrades, leagueTransactions, leagueSchedule, leagueSettings, leagueStandings, leagueWeekInfo, listMyLeagues, leagueWaivers, playerDetail, playerPool, teamOwners, teamRoster, teamWeek, weekScoreboard } from "./engine.functions";
+import { featuredLeague, leagueWatchlist, leaguePlayoffs, leagueProjectedBracket, draftRecap, draftState, myDraftQueue, leagueBundle, leagueTrades, leagueTransactions, leagueSchedule, leagueSettings, leagueStandings, leagueWeekInfo, listMyLeagues, leagueWaivers, playerDetail, playerPool, teamOwners, teamRoster, teamWeek, weekScoreboard } from "./engine.functions";
+
 import { getTradeNews } from "./trade.functions";
 import { leagueRecap, leagueRecapList } from "./recap.functions";
 
@@ -47,6 +48,16 @@ export const draftStateQuery = (leagueId: string | null) =>
     refetchInterval: 3000,
     staleTime: 0,
   });
+
+export const draftRecapQuery = (leagueId: string | null) =>
+  queryOptions({
+    queryKey: ["engine", "draft-recap", leagueId],
+    queryFn: () => draftRecap({ data: { leagueId: leagueId! } }),
+    enabled: Boolean(leagueId),
+    staleTime: 5 * 60_000,
+  });
+
+
 
 export const leagueRostersQuery = (leagueId: string | null) =>
   queryOptions({
