@@ -41,6 +41,8 @@ function TeamProfilePage() {
   const sport: SportKey = isSportKey(params.sport) ? params.sport : "nfl";
   const teamId = params.teamId;
 
+  const teamCode = teamId;
+
   const page = useQuery(teamPageQuery(sport, teamId));
   const profile = page.data?.profile ?? null;
   const deep = page.data?.deep ?? false;
