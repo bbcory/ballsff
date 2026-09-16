@@ -699,7 +699,14 @@ async function syncFastPlays(sport: SportKey, externalId: string) {
 
 /** Collect the play-by-play for a single game. Idempotent by feed sequence. */
 export async function syncPlays(sport: SportKey, externalId: string) {
-  if (await syncFastPlays(sport, externalId).catch(() => false)) return { ok: true, plays: 1 };
+  const { hasFastPlays } = await import("./fast-live.server");
+  if (hasFastPlays(sport)) {
+    // This league's own feed is the only source we mix into its games: the
+    // general feed lists the same game at a different level of detail, so
+    // falling back mid-game would double up the feed.
+    const ok = await syncFastPlays(sport, externalId).catch(() => false);
+    return { ok, plays: ok ? 1 : 0 };
+  }
   const cfg = sportConfig(sport);
   const json = await getJsonAny<{
     plays?: EspnPlay[];
