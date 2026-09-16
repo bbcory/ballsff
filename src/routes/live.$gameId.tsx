@@ -357,27 +357,48 @@ function GameCenterPage() {
               </div>
               {tab === "box" ? (
                 <BoxScore sport={sport} gameId={gameId} live={live} />
-              ) : plays.length === 0 ? (
-                <p className="rounded-xl border border-border bg-surface-2 p-4 text-sm text-muted-foreground">
-                  No plays yet.
-                </p>
               ) : (
-                <ol className="space-y-1.5">
-                  {plays.map((play) => (
-                    <PlayRow
-                      key={play.sequence}
-                      sport={sport}
-                      play={play}
-                      home={game.home.code}
-                      away={game.away.code}
-                      logoFor={logoFor}
-                      latest={latest?.sequence === play.sequence}
-                    />
-                  ))}
-                </ol>
+                <>
+                  {game.status === "post" && plays.length > 0 && highlights.length > 0 && (
+                    <div className="mb-2 flex rounded-xl border border-border bg-surface-2 p-0.5">
+                      {(["top", "all"] as const).map((v) => (
+                        <button
+                          key={v}
+                          type="button"
+                          onClick={() => setFeedView(v)}
+                          className={`h-7 rounded-lg px-3 text-[11px] font-semibold uppercase tracking-wide ${
+                            feedView === v ? "bg-primary/15 text-primary" : "text-muted-foreground"
+                          }`}
+                        >
+                          {v === "top" ? "Top plays" : "Every play"}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                  {shownPlays.length === 0 ? (
+                    <p className="rounded-xl border border-border bg-surface-2 p-4 text-sm text-muted-foreground">
+                      {game.status === "post" ? "No plays were recorded for this game." : "No plays yet."}
+                    </p>
+                  ) : (
+                    <ol className="space-y-1.5">
+                      {shownPlays.map((play) => (
+                        <PlayRow
+                          key={play.sequence}
+                          sport={sport}
+                          play={play}
+                          home={game.home.code}
+                          away={game.away.code}
+                          logoFor={logoFor}
+                          latest={latest?.sequence === play.sequence}
+                        />
+                      ))}
+                    </ol>
+                  )}
+                </>
               )}
             </section>
           )}
+
         </>
       )}
     </LiveShell>
