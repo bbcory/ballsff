@@ -332,9 +332,35 @@ function shiftMonth(month: string, delta: number) {
  * `YYYYMM`, which is what every league answers with a full month for.
  */
 export async function syncMonth(sport: SportKey, month: string) {
-  const json = await getJson<{ events?: EspnEvent[] }>(scoreboardUrl(sport, month.replace("-", "")));
-  if (!json) return { ok: false, games: 0 };
-  const rows = eventRows(sport, json.events ?? [], `${month}-01`);
+  let events: EspnEvent[] | null;
+  if (sport === "ncaaf") {
+    // A month request only ever answers with the first weekend for college, so
+    // the month index is built day by day instead.
+    const year = Number(month.slice(0, 4));
+    const mon = Number(month.slice(5, 7));
+    const lastDay = new Date(year, mon, 0).getDate();
+    const days = Array.from({ length: lastDay }, (_, i) => `${month}-${String(i + 1).padStart(2, "0")}`);
+    const collected: EspnEvent[] = [];
+    let anyOk = false;
+    for (let i = 0; i < days.length; i += 8) {
+      const batch = await Promise.all(
+        days.slice(i, i + 8).map((d) =>
+          getJson<{ events?: EspnEvent[] }>(scoreboardUrl(sport, d.replaceAll("-", ""), "80")).catch(() => null),
+        ),
+      );
+      for (const page of batch) {
+        if (!page) continue;
+        anyOk = true;
+        collected.push(...(page.events ?? []));
+      }
+    }
+    events = anyOk ? collected : null;
+  } else {
+    const json = await getJson<{ events?: EspnEvent[] }>(scoreboardUrl(sport, month.replace("-", "")));
+    events = json ? (json.events ?? []) : null;
+  }
+  if (!events) return { ok: false, games: 0 };
+  const rows = eventRows(sport, events, `${month}-01`);
   const written = await writeGames(rows);
   const db = await admin();
   await db
