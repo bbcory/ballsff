@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Pause, Play, Search, Timer, Zap } from "lucide-react";
 
@@ -41,6 +41,14 @@ function DraftPage() {
   const myTeamId = bundle.data?.myTeamId ?? null;
   const onClock = draft?.current_team_id ?? null;
   const myTurn = Boolean(myTeamId && onClock === myTeamId);
+
+  // The moment the last pick is in, everyone lands on the recap.
+  const navigate = useNavigate();
+  useEffect(() => {
+    if (draft?.status === "complete") void navigate({ to: "/draft-recap", replace: true });
+  }, [draft?.status, navigate]);
+
+
 
   const invalidate = () => {
     void qc.invalidateQueries({ queryKey: ["engine"] });

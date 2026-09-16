@@ -87,6 +87,8 @@ const SECTIONS: NavSection[] = [
     label: "Draft",
     items: [
       { to: "/draft", label: "League Draft", icon: Radio, hint: "Your league's live draft room" },
+      { to: "/draft-recap", label: "Draft Recap", icon: Medal, hint: "Your class, plus grades for every team" },
+
       { to: "/draft-order", label: "Draft Setup", icon: ListOrdered, hint: "Order and snake board" },
       { to: "/mock-draft", label: "Solo Mock", icon: Swords, hint: "Draft against the AI" },
       { to: "/live-draft", label: "Live Mock", icon: Radio, hint: "Mock with the group" },
