@@ -918,7 +918,7 @@ export interface GamePreview {
 /** Everything worth showing on a game that has not started yet. */
 export async function getGamePreview(sport: SportKey, externalId: string): Promise<GamePreview> {
   const cfg = sportConfig(sport);
-  const json = await getJson<{
+  const json = await getJsonAny<{
     gameInfo?: { venue?: { fullName?: string; address?: { city?: string; state?: string } } };
     header?: { competitions?: Array<{ broadcasts?: Array<{ media?: { shortName?: string } }> }> };
     pickcenter?: Array<{ details?: string; overUnder?: number; provider?: { name?: string } }>;
