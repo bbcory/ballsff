@@ -18,7 +18,7 @@ import { cn } from "@/lib/utils";
 
 /* ------------------------------------------------------------ small parts */
 
-function Shell({ title, note, children }: { title: string; note?: string; children: React.ReactNode }) {
+function Shell({ title, note, children }: { title: string; note?: string | undefined; children: React.ReactNode }) {
   return (
     <section className="rounded-2xl border border-border bg-card p-3">
       <header className="mb-2.5 flex items-baseline justify-between gap-2">
