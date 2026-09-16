@@ -9,7 +9,7 @@ import { useAuth } from "@/lib/auth";
 import { sportPrefsQuery } from "@/lib/sports-scores-queries";
 import { toggleFavoriteTeam } from "@/lib/sports-scores.functions";
 import { getNotifyPrefs, saveNotifyPrefs, type NotifyPrefs } from "@/lib/notify.functions";
-import { isSportKey, type SportKey } from "@/lib/sports-config";
+import { isSportKey, sportHasTeamProfiles, type SportKey } from "@/lib/sports-config";
 import { teamPageQuery, teamRosterQuery, playerStatsQuery } from "@/lib/sports-teams-queries";
 import { LiveShell } from "@/components/live/live-shell";
 import { StatTable } from "@/components/live/stat-table";
@@ -48,6 +48,7 @@ function TeamProfilePage() {
 
   const teamCode = teamId;
 
+  const hasTeamProfiles = sportHasTeamProfiles(sport);
   const page = useQuery(teamPageQuery(sport, teamId));
   const profile = page.data?.profile ?? null;
   const deep = page.data?.deep ?? false;
@@ -70,7 +71,11 @@ function TeamProfilePage() {
       back
       backSearch={{ sport, date }}
     >
-      {page.isLoading ? (
+      {!hasTeamProfiles ? (
+        <p className="rounded-xl border border-border bg-surface-2 p-4 text-sm text-muted-foreground">
+          UFC fighters do not have team profile pages yet. Head back to the fight card for live results.
+        </p>
+      ) : page.isLoading ? (
         <p className="rounded-xl border border-border bg-surface-2 p-4 text-sm text-muted-foreground">Loading…</p>
       ) : !profile ? (
         <p className="rounded-xl border border-border bg-surface-2 p-4 text-sm text-muted-foreground">
@@ -230,7 +235,7 @@ function TeamProfilePage() {
                 </p>
               ) : (
                 <>
-                  {stats.data && !stats.data.isCurrentSeason && (
+                  {stats.data && "isCurrentSeason" in stats.data && !stats.data.isCurrentSeason && (
                     <p className="text-[11px] text-muted-foreground">
                       Showing {stats.data.seasonLabel || stats.data.season} — this season's numbers appear once games
                       are played.

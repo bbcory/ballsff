@@ -227,14 +227,20 @@ export async function publishTradeNews(opts: {
   }
 }
 
-export async function listTradeNews(leagueId: string, limit = 3): Promise<TradeNewsStory[]> {
+export type TradeNewsMode = "promoted" | "archive" | "all";
+
+export async function listTradeNews(leagueId: string, limit = 3, mode: TradeNewsMode = "all"): Promise<TradeNewsStory[]> {
   const db = await admin();
-  const { data } = await db
+  let query = db
     .from("trade_news")
     .select("id, trade_id, headline, summary, verdict, favors, payload, created_at")
-    .eq("league_id", leagueId)
-    .order("created_at", { ascending: false })
-    .limit(limit);
+    .eq("league_id", leagueId);
+
+  const cutoff = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+  if (mode === "promoted") query = query.gte("created_at", cutoff);
+  if (mode === "archive") query = query.lt("created_at", cutoff);
+
+  const { data } = await query.order("created_at", { ascending: false }).limit(limit);
 
   return (data ?? []).map((row) => {
     const payload = (row.payload ?? {}) as { sides?: TradeNewsSide[]; week?: number };

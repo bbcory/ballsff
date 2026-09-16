@@ -42,7 +42,7 @@ function StartPage() {
 
   const open = (dest: "fantasy" | "live") => {
     if (defaultPick === dest) setEntryDefault(dest);
-    if (dest === "live") void navigate({ to: "/live", replace: true });
+    if (dest === "live") void navigate({ to: "/live", search: { sport: "nfl", date: undefined, tab: "scores" }, replace: true });
     else void navigate({ to: "/", replace: true });
   };
 
