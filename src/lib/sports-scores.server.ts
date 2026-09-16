@@ -388,15 +388,26 @@ export async function syncMonth(sport: SportKey, month: string) {
     const days = Array.from({ length: lastDay }, (_, i) => `${month}-${String(i + 1).padStart(2, "0")}`);
     const collected: EspnEvent[] = [];
     let anyOk = false;
+    const busyDays: string[] = [];
     for (let i = 0; i < days.length; i += 8) {
       const batch = await Promise.all(
-        days.slice(i, i + 8).map((d) => fetchScoreboard(sport, d.replaceAll("-", ""), "80").catch(() => null)),
+        days.slice(i, i + 8).map(async (d) => ({
+          day: d,
+          page: await fetchScoreboard(sport, d.replaceAll("-", ""), "80").catch(() => null),
+        })),
       );
-      for (const page of batch) {
+      for (const { day, page } of batch) {
         if (!page) continue;
         anyOk = true;
-        collected.push(...page);
+        // A full 25 means the feed truncated the day, so that Saturday has to
+        // be swept conference by conference to get the rest of the slate.
+        if (page.length >= 25) busyDays.push(day);
+        else collected.push(...page);
       }
+    }
+    for (const day of busyDays) {
+      const full = await fetchEvents(sport, day.replaceAll("-", "")).catch(() => null);
+      collected.push(...(full ?? []));
     }
     events = anyOk ? collected : null;
   } else {
