@@ -480,9 +480,30 @@ interface EspnPlay {
   wallclock?: string;
   team?: { id?: string; abbreviation?: string };
   start?: { team?: { id?: string } };
+  participants?: Array<{ type?: string; athlete?: { id?: string; displayName?: string; shortName?: string } }>;
+  athletesInvolved?: Array<{ id?: string; displayName?: string; shortName?: string; position?: string }>;
 }
 
 const TURNOVER = /(intercept|fumble.*(recovered|lost)|turnover on downs|steals|caught stealing)/i;
+
+/** Roles that describe who a play belongs to, best first. */
+const LEAD_ROLES = ["scorer", "rusher", "passer", "receiver", "shooter", "batter", "pitcher"];
+
+function leadAthlete(p: EspnPlay) {
+  const involved = p.athletesInvolved?.[0];
+  if (involved?.id) {
+    return { id: involved.id, name: involved.displayName ?? involved.shortName ?? "", role: involved.position ?? "" };
+  }
+  const parts = p.participants ?? [];
+  const best =
+    LEAD_ROLES.map((role) => parts.find((x) => (x.type ?? "").toLowerCase() === role)).find(Boolean) ?? parts[0];
+  if (!best?.athlete?.id) return null;
+  return {
+    id: best.athlete.id,
+    name: best.athlete.displayName ?? best.athlete.shortName ?? "",
+    role: best.type ?? "",
+  };
+}
 
 /** Collect the play-by-play for a single game. Idempotent by feed sequence. */
 export async function syncPlays(sport: SportKey, externalId: string) {
