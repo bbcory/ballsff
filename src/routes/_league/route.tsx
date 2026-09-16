@@ -49,7 +49,7 @@ import { PlayerSheetProvider } from "@/lib/player-sheet";
 import { ActiveLeagueProvider, useActiveLeague } from "@/lib/active-league";
 import { LeagueSwitcher } from "@/components/league/league-switcher";
 import { AppError } from "@/components/app-error";
-import { shouldAskOnLaunch } from "@/lib/entry-preference";
+import { launchNeedsChooser, markLaunchAsked } from "@/lib/entry-preference";
 
 export const Route = createFileRoute("/_league")({
   // Never block paint on league data: warm it in the background instead.
@@ -214,17 +214,21 @@ function LeagueLayout() {
   }, [ready, user, navigate]);
 
   // First open of the app in this session: ask where to start, unless the user
-  // pinned a default. Deep links into other screens are never hijacked.
+  // pinned a default. Deep links into other screens are never hijacked. The
+  // chooser check happens before paint so "/" never flashes behind the redirect.
+  const pendingChooser = !!ready && !!user && pathname === "/" && launchNeedsChooser();
+
   useEffect(() => {
-    if (!ready || !user || pathname !== "/") return;
-    if (shouldAskOnLaunch()) void navigate({ to: "/start", replace: true });
-  }, [ready, user, pathname, navigate]);
+    if (!pendingChooser) return;
+    markLaunchAsked();
+    void navigate({ to: "/start", replace: true });
+  }, [pendingChooser, navigate]);
 
   useEffect(() => {
     setSheetOpen(false);
   }, [pathname]);
 
-  if (!ready || !user) return <Splash />;
+  if (!ready || !user || pendingChooser) return <Splash />;
 
   return (
     <ActiveLeagueProvider>
