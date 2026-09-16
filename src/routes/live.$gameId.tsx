@@ -13,6 +13,7 @@ import { toggleGameFollow } from "@/lib/live-scores.functions";
 import { useAuth } from "@/lib/auth";
 import { LiveShell } from "@/components/live/live-shell";
 import { PlayRow } from "@/components/live/play-row";
+import { BoxScore } from "@/components/live/box-score";
 import { PredictionPanel } from "@/components/live/prediction-panel";
 
 export const Route = createFileRoute("/live/$gameId")({
@@ -76,6 +77,7 @@ function GameCenterPage() {
   const following = (follows.data?.games ?? []).includes(gameId);
   const latest = plays[0];
   const [refreshing, setRefreshing] = useState(false);
+  const [tab, setTab] = useState<"feed" | "box">("feed");
 
   const liveStatus = !game
     ? ""
