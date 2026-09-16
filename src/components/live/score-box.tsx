@@ -91,7 +91,6 @@ function Side({
         {favorite && <Star className="h-2.5 w-2.5 shrink-0 fill-primary text-primary" />}
         {hasBall && <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-primary" aria-label="has possession" />}
       </span>
-      </span>
       <span className="shrink-0 text-right text-[10px] leading-none text-muted-foreground">
         {pre ? team.record || "" : ""}
       </span>
