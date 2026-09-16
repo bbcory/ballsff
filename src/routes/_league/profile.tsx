@@ -145,6 +145,8 @@ function ProfilePage() {
         </Button>
       </section>
 
+      <PredictionRecordCard />
+
       <section className="panel mt-4 space-y-3 p-4">
         <h2 className="text-sm font-bold uppercase tracking-widest text-muted-foreground">
           Notifications
