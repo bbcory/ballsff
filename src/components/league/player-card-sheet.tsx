@@ -11,6 +11,9 @@ import { leagueBundleQuery, playerDetailQuery } from "@/lib/engine-queries";
 import { commishMovePlayer, placeWaiverClaim, rosterAddDrop } from "@/lib/engine.functions";
 import { gradeLabel, gradeTone } from "@/lib/grade-tone";
 import { MatchupGradeChip } from "./matchup-grade-chip";
+import { Bell, BellRing } from "lucide-react";
+import { playerNewsQuery } from "@/lib/news-queries";
+import { togglePlayerNewsFollow } from "@/lib/news.functions";
 
 
 function statusChip(status: string, period: number, clock: string, opponent: string) {
@@ -289,24 +292,11 @@ export function PlayerCardSheet({
               </TabsList>
 
               <TabsContent value="news" className="space-y-2 pt-3">
-                {d.news.length === 0 ? (
-                  <p className="text-sm text-muted-foreground">No recent headlines for this player.</p>
-                ) : (
-                  d.news.map((item) => (
-                    <a
-                      key={item.headline}
-                      href={item.link || undefined}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="block rounded-lg border bg-card p-3"
-                    >
-                      <p className="text-sm font-medium">{item.headline}</p>
-                      {item.summary ? (
-                        <p className="mt-1 line-clamp-3 text-xs text-muted-foreground">{item.summary}</p>
-                      ) : null}
-                    </a>
-                  ))
-                )}
+                <PlayerNewsTab
+                  playerId={playerId}
+                  playerName={d.player.name}
+                  fallback={d.news}
+                />
               </TabsContent>
 
               <TabsContent value="log" className="pt-3">
@@ -352,5 +342,107 @@ export function PlayerCardSheet({
         )}
       </SheetContent>
     </Sheet>
+  );
+}
+
+function timeAgo(iso: string) {
+  const diff = Date.now() - new Date(iso).getTime();
+  if (!Number.isFinite(diff)) return "";
+  const mins = Math.round(diff / 60_000);
+  if (mins < 1) return "just now";
+  if (mins < 60) return `${mins}m ago`;
+  const hours = Math.round(mins / 60);
+  if (hours < 24) return `${hours}h ago`;
+  return `${Math.round(hours / 24)}d ago`;
+}
+
+/** Live headlines for one player, plus the alert switch for that player. */
+function PlayerNewsTab({
+  playerId,
+  playerName,
+  fallback,
+}: {
+  playerId: string | null;
+  playerName: string;
+  fallback: { headline: string; summary: string; link: string }[];
+}) {
+  const qc = useQueryClient();
+  const feed = useQuery(playerNewsQuery(playerId));
+  const following = feed.data?.following ?? false;
+
+  const toggle = useMutation({
+    mutationFn: () =>
+      togglePlayerNewsFollow({ data: { playerId: playerId!, follow: !following } }),
+    onSuccess: (res) => {
+      qc.invalidateQueries({ queryKey: ["news", "player", playerId] });
+      toast.success(
+        res.following
+          ? `You'll get alerts for ${playerName}.`
+          : `Alerts off for ${playerName}.`,
+      );
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+
+  const items = feed.data?.items ?? [];
+
+  return (
+    <>
+      <Button
+        variant={following ? "default" : "outline"}
+        className="h-11 w-full"
+        disabled={!playerId || toggle.isPending}
+        onClick={() => toggle.mutate()}
+      >
+        {following ? (
+          <>
+            <BellRing className="mr-2 h-4 w-4" /> Alerts on for this player
+          </>
+        ) : (
+          <>
+            <Bell className="mr-2 h-4 w-4" /> Notify me about this player
+          </>
+        )}
+      </Button>
+
+      {items.length === 0 && fallback.length === 0 ? (
+        <p className="text-sm text-muted-foreground">
+          {feed.isLoading ? "Checking the wires…" : "No recent headlines for this player."}
+        </p>
+      ) : (
+        (items.length > 0 ? items : fallback.map((f, i) => ({
+          id: `fallback-${i}`,
+          headline: f.headline,
+          summary: f.summary,
+          url: f.link,
+          severity: "news",
+          publishedAt: "",
+          source: "espn",
+        }))).map((item) => (
+          <a
+            key={item.id}
+            href={item.url || undefined}
+            target="_blank"
+            rel="noreferrer"
+            className="block rounded-lg border bg-card p-3"
+          >
+            <div className="mb-1 flex items-center gap-2">
+              {item.severity === "injury" ? (
+                <Badge variant="destructive" className="text-[10px]">Injury</Badge>
+              ) : null}
+              {item.publishedAt ? (
+                <span className="text-[10px] uppercase text-muted-foreground">
+                  {timeAgo(item.publishedAt)}
+                </span>
+              ) : null}
+            </div>
+            <p className="text-sm font-medium">{item.headline}</p>
+            {item.summary ? (
+              <p className="mt-1 line-clamp-3 text-xs text-muted-foreground">{item.summary}</p>
+            ) : null}
+          </a>
+        ))
+      )}
+    </>
   );
 }

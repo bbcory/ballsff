@@ -1,0 +1,367 @@
+/**
+ * Near-instant NFL news and injury feed.
+ *
+ * Three public sources are polled together, whichever breaks first wins:
+ *  - ESPN league-wide injury report (fastest for official designation changes)
+ *  - ESPN headline feed
+ *  - Google News search RSS (picks up beat-reporter posts within a minute)
+ *
+ * Everything is matched to our own players, stored once in `news_items`, and
+ * anyone following (or rostering) that player gets a push.
+ */
+
+const INJURY_FEED = "https://site.api.espn.com/apis/site/v2/sports/football/nfl/injuries";
+const HEADLINE_FEED = "https://site.api.espn.com/apis/site/v2/sports/football/nfl/news?limit=50";
+const GOOGLE_FEED =
+  "https://news.google.com/rss/search?q=NFL+(injury+OR+injured+OR+out+OR+questionable+OR+doubtful+OR+activated+OR+%22ruled+out%22)+when:1d&hl=en-US&gl=US&ceid=US:en";
+
+/** How stale the feed may be before a read triggers a refresh. */
+const FRESH_MS = 45_000;
+
+async function admin() {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  return supabaseAdmin;
+}
+
+export interface IncomingItem {
+  source: string;
+  externalId: string;
+  headline: string;
+  summary: string;
+  url: string;
+  severity: "injury" | "news";
+  publishedAt: string;
+  playerIds: string[];
+}
+
+/* ---------- player name matching ---------- */
+
+interface NameIndex {
+  builtAt: number;
+  byName: Map<string, string>;
+  lastNames: Map<string, string[]>;
+}
+
+let nameIndex: NameIndex | null = null;
+
+function normalize(value: string) {
+  return value
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z\s]/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+async function getNameIndex(): Promise<NameIndex> {
+  if (nameIndex && Date.now() - nameIndex.builtAt < 10 * 60_000) return nameIndex;
+  const db = await admin();
+  const byName = new Map<string, string>();
+  const lastNames = new Map<string, string[]>();
+  let from = 0;
+  for (;;) {
+    const { data } = await db
+      .from("nfl_players")
+      .select("id, full_name")
+      .eq("is_active", true)
+      .eq("is_fantasy", true)
+      .range(from, from + 999);
+    const rows = data ?? [];
+    for (const row of rows) {
+      const name = normalize(row.full_name);
+      if (!name) continue;
+      if (!byName.has(name)) byName.set(name, row.id);
+      const last = name.split(" ").slice(-1)[0] ?? "";
+      if (last.length > 3) {
+        const list = lastNames.get(last) ?? [];
+        list.push(row.id);
+        lastNames.set(last, list);
+      }
+    }
+    if (rows.length < 1000) break;
+    from += 1000;
+  }
+  nameIndex = { builtAt: Date.now(), byName, lastNames };
+  return nameIndex;
+}
+
+/** Players named in a headline. Full-name matches only, to avoid false alarms. */
+async function matchPlayers(text: string): Promise<string[]> {
+  const index = await getNameIndex();
+  const haystack = ` ${normalize(text)} `;
+  const hits: string[] = [];
+  for (const [name, id] of index.byName) {
+    if (name.includes(" ") && haystack.includes(` ${name} `)) hits.push(id);
+  }
+  return [...new Set(hits)].slice(0, 6);
+}
+
+/* ---------- sources ---------- */
+
+interface EspnInjuryGroup {
+  injuries?: {
+    athlete?: { id?: string; displayName?: string };
+    status?: string;
+    date?: string;
+    type?: { description?: string };
+    details?: { type?: string; detail?: string; returnDate?: string };
+    longComment?: string;
+    shortComment?: string;
+  }[];
+}
+
+async function fetchJson<T>(url: string): Promise<T | null> {
+  try {
+    const res = await fetch(url, { headers: { accept: "application/json" } });
+    if (!res.ok) return null;
+    return (await res.json()) as T;
+  } catch {
+    return null;
+  }
+}
+
+async function injuryItems(): Promise<IncomingItem[]> {
+  const data = await fetchJson<{ injuries?: EspnInjuryGroup[] }>(INJURY_FEED);
+  if (!data?.injuries) return [];
+  const out: IncomingItem[] = [];
+  for (const group of data.injuries) {
+    for (const row of group.injuries ?? []) {
+      const name = row.athlete?.displayName?.trim();
+      const status = (row.status ?? row.type?.description ?? "").trim();
+      if (!name || !status) continue;
+      const when = row.date ?? new Date().toISOString();
+      const detail = (row.shortComment ?? row.longComment ?? row.details?.detail ?? "").trim();
+      const ids = await matchPlayers(name);
+      out.push({
+        source: "espn_injury",
+        externalId: `${row.athlete?.id ?? name}:${status}:${when.slice(0, 16)}`,
+        headline: `${name} — ${status}${row.details?.type ? ` (${row.details.type})` : ""}`,
+        summary: detail,
+        url: "",
+        severity: "injury",
+        publishedAt: when,
+        playerIds: ids,
+      });
+    }
+  }
+  return out;
+}
+
+async function headlineItems(): Promise<IncomingItem[]> {
+  const data = await fetchJson<{
+    articles?: {
+      id?: number;
+      headline?: string;
+      description?: string;
+      published?: string;
+      links?: { web?: { href?: string } };
+    }[];
+  }>(HEADLINE_FEED);
+  const out: IncomingItem[] = [];
+  for (const article of data?.articles ?? []) {
+    const headline = (article.headline ?? "").trim();
+    if (!headline) continue;
+    const ids = await matchPlayers(`${headline} ${article.description ?? ""}`);
+    if (ids.length === 0) continue;
+    out.push({
+      source: "espn_news",
+      externalId: String(article.id ?? headline),
+      headline,
+      summary: (article.description ?? "").trim(),
+      url: article.links?.web?.href ?? "",
+      severity: /injur|out |questionable|doubtful|ruled out|IR\b/i.test(headline) ? "injury" : "news",
+      publishedAt: article.published ?? new Date().toISOString(),
+      playerIds: ids,
+    });
+  }
+  return out;
+}
+
+function decodeEntities(value: string) {
+  return value
+    .replace(/&amp;/g, "&")
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/<[^>]+>/g, "")
+    .trim();
+}
+
+async function googleItems(): Promise<IncomingItem[]> {
+  let xml = "";
+  try {
+    const res = await fetch(GOOGLE_FEED, { headers: { accept: "application/rss+xml" } });
+    if (!res.ok) return [];
+    xml = await res.text();
+  } catch {
+    return [];
+  }
+  const out: IncomingItem[] = [];
+  const blocks = xml.split("<item>").slice(1, 41);
+  for (const block of blocks) {
+    const title = decodeEntities(/<title>([\s\S]*?)<\/title>/.exec(block)?.[1] ?? "");
+    const link = decodeEntities(/<link>([\s\S]*?)<\/link>/.exec(block)?.[1] ?? "");
+    const guid = decodeEntities(/<guid[^>]*>([\s\S]*?)<\/guid>/.exec(block)?.[1] ?? link);
+    const pub = decodeEntities(/<pubDate>([\s\S]*?)<\/pubDate>/.exec(block)?.[1] ?? "");
+    const sourceName = decodeEntities(/<source[^>]*>([\s\S]*?)<\/source>/.exec(block)?.[1] ?? "");
+    if (!title) continue;
+    const ids = await matchPlayers(title);
+    if (ids.length === 0) continue;
+    const when = pub ? new Date(pub) : new Date();
+    out.push({
+      source: "google_news",
+      externalId: guid || title,
+      headline: title.replace(/\s-\s[^-]*$/, "").trim(),
+      summary: sourceName,
+      url: link,
+      severity: /injur|out|questionable|doubtful|ruled out|IR\b|surgery|carted/i.test(title)
+        ? "injury"
+        : "news",
+      publishedAt: (Number.isNaN(when.getTime()) ? new Date() : when).toISOString(),
+      playerIds: ids,
+    });
+  }
+  return out;
+}
+
+/* ---------- storage + dispatch ---------- */
+
+async function recipientsFor(playerIds: string[]) {
+  const db = await admin();
+  const [{ data: follows }, { data: spots }] = await Promise.all([
+    db.from("player_news_follows").select("user_id").in("player_id", playerIds),
+    db.from("roster_spots").select("teams_v2(owner_user_id)").in("player_id", playerIds),
+  ]);
+  const ids = new Set<string>();
+  for (const row of follows ?? []) if (row.user_id) ids.add(row.user_id);
+  for (const row of spots ?? []) {
+    const team = row.teams_v2 as { owner_user_id: string | null } | null;
+    if (team?.owner_user_id) ids.add(team.owner_user_id);
+  }
+  return [...ids];
+}
+
+/** Fetch every source, store what is new, and push the fresh player news out. */
+export async function refreshNews() {
+  const db = await admin();
+  const groups = await Promise.all([injuryItems(), headlineItems(), googleItems()]);
+  const items = groups.flat().filter((item) => item.playerIds.length > 0);
+
+  let stored = 0;
+  const fresh: { headline: string; summary: string; playerIds: string[]; severity: string }[] = [];
+  const cutoff = Date.now() - 6 * 60 * 60_000;
+
+  for (const item of items) {
+    const { data, error } = await db
+      .from("news_items")
+      .upsert(
+        {
+          source: item.source,
+          external_id: item.externalId.slice(0, 300),
+          headline: item.headline.slice(0, 300),
+          summary: item.summary.slice(0, 800),
+          url: item.url.slice(0, 1000),
+          severity: item.severity,
+          player_ids: item.playerIds,
+          published_at: item.publishedAt,
+        },
+        { onConflict: "source,external_id", ignoreDuplicates: true },
+      )
+      .select("id, notified, published_at")
+      .maybeSingle();
+    if (error || !data) continue;
+    stored += 1;
+    if (!data.notified && new Date(item.publishedAt).getTime() > cutoff) {
+      fresh.push({
+        headline: item.headline,
+        summary: item.summary,
+        playerIds: item.playerIds,
+        severity: item.severity,
+      });
+      await db.from("news_items").update({ notified: true }).eq("id", data.id);
+    }
+  }
+
+  await db.from("news_sync_state").upsert({ id: true, fetched_at: new Date().toISOString() });
+
+  if (fresh.length > 0) {
+    const { notify } = await import("./notify.server");
+    for (const item of fresh.slice(0, 25)) {
+      const users = await recipientsFor(item.playerIds);
+      if (users.length === 0) continue;
+      await notify(users, "player_news", {
+        title: item.severity === "injury" ? "Injury update" : "Player news",
+        body: item.headline.slice(0, 150),
+        path: "/players",
+      });
+    }
+  }
+
+  return { checked: items.length, stored, alerted: fresh.length };
+}
+
+/** Refresh only when the feed has gone stale, so reads stay cheap and current. */
+export async function ensureFreshNews() {
+  const db = await admin();
+  const { data } = await db.from("news_sync_state").select("fetched_at").eq("id", true).maybeSingle();
+  const last = data?.fetched_at ? new Date(data.fetched_at).getTime() : 0;
+  if (Date.now() - last < FRESH_MS) return;
+  await refreshNews().catch(() => null);
+}
+
+export interface FeedRow {
+  id: string;
+  headline: string;
+  summary: string;
+  url: string;
+  severity: string;
+  publishedAt: string;
+  source: string;
+}
+
+function toRow(r: {
+  id: string;
+  headline: string;
+  summary: string;
+  url: string;
+  severity: string;
+  published_at: string;
+  source: string;
+}): FeedRow {
+  return {
+    id: r.id,
+    headline: r.headline,
+    summary: r.summary,
+    url: r.url,
+    severity: r.severity,
+    publishedAt: r.published_at,
+    source: r.source,
+  };
+}
+
+/** Latest league-wide headlines. */
+export async function latestNews(limit = 20): Promise<FeedRow[]> {
+  await ensureFreshNews();
+  const db = await admin();
+  const { data } = await db
+    .from("news_items")
+    .select("id, headline, summary, url, severity, published_at, source")
+    .order("published_at", { ascending: false })
+    .limit(limit);
+  return (data ?? []).map(toRow);
+}
+
+/** Latest headlines that mention one player. */
+export async function newsForPlayer(playerId: string, limit = 10): Promise<FeedRow[]> {
+  await ensureFreshNews();
+  const db = await admin();
+  const { data } = await db
+    .from("news_items")
+    .select("id, headline, summary, url, severity, published_at, source")
+    .contains("player_ids", [playerId])
+    .order("published_at", { ascending: false })
+    .limit(limit);
+  return (data ?? []).map(toRow);
+}

@@ -1683,6 +1683,48 @@ export type Database = {
         }
         Relationships: []
       }
+      news_items: {
+        Row: {
+          created_at: string
+          external_id: string
+          headline: string
+          id: string
+          notified: boolean
+          player_ids: string[]
+          published_at: string
+          severity: string
+          source: string
+          summary: string
+          url: string
+        }
+        Insert: {
+          created_at?: string
+          external_id: string
+          headline: string
+          id?: string
+          notified?: boolean
+          player_ids?: string[]
+          published_at?: string
+          severity?: string
+          source: string
+          summary?: string
+          url?: string
+        }
+        Update: {
+          created_at?: string
+          external_id?: string
+          headline?: string
+          id?: string
+          notified?: boolean
+          player_ids?: string[]
+          published_at?: string
+          severity?: string
+          source?: string
+          summary?: string
+          url?: string
+        }
+        Relationships: []
+      }
       news_posts: {
         Row: {
           body: string
@@ -1717,6 +1759,21 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      news_sync_state: {
+        Row: {
+          fetched_at: string
+          id: boolean
+        }
+        Insert: {
+          fetched_at?: string
+          id?: boolean
+        }
+        Update: {
+          fetched_at?: string
+          id?: boolean
+        }
+        Relationships: []
       }
       nfl_dvp: {
         Row: {
@@ -2078,6 +2135,35 @@ export type Database = {
             foreignKeyName: "player_news_player_id_fkey"
             columns: ["player_id"]
             isOneToOne: true
+            referencedRelation: "nfl_players"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      player_news_follows: {
+        Row: {
+          created_at: string
+          id: string
+          player_id: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          player_id: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          player_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "player_news_follows_player_id_fkey"
+            columns: ["player_id"]
+            isOneToOne: false
             referencedRelation: "nfl_players"
             referencedColumns: ["id"]
           },
