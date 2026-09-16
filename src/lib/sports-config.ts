@@ -28,6 +28,25 @@ export function periodText(sport: SportKey, period: number, label: string) {
   return sport === "mlb" ? `Inn ${period}` : `${cfg.periodLabel}${period}`;
 }
 
+/** Sports that have no running clock — the period/inning state is the status. */
+export function sportHasClock(sport: SportKey) {
+  return sport !== "mlb";
+}
+
+/**
+ * The US Eastern calendar day. Every game is grouped by this day, so "today"
+ * has to be measured the same way or evening slates look like yesterday.
+ */
+export function easternDayKey(at: Date = new Date(), offsetDays = 0) {
+  const d = new Date(at.getTime() + offsetDays * 86_400_000);
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "America/New_York",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(d);
+}
+
 /** Local YYYY-MM-DD for a date. */
 export function dateKey(d: Date) {
   const y = d.getFullYear();
