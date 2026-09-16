@@ -101,8 +101,8 @@ export async function listMarkets(sport: SportKey, externalId: string): Promise<
     {
       kind: "winner",
       propKey: "",
-      title: "Who wins?",
-      subtitle: "Moneyline",
+      title: sport === "ufc" ? "Who wins the fight?" : "Who wins?",
+      subtitle: sport === "ufc" ? "Fight winner" : "Moneyline",
       line: null,
       options: [
         { value: "away", label: `${game.away.code || game.away.name}` },
@@ -110,6 +110,10 @@ export async function listMarkets(sport: SportKey, externalId: string): Promise<
       ],
     },
   ];
+
+  // ESPN's public UFC summary endpoint is not reliable for fight-level stats,
+  // so only offer the market we can grade cleanly from winner flags/scores.
+  if (sport === "ufc") return { game, locked, markets };
 
   const spread = parseSpread(game.spread);
   if (spread) {

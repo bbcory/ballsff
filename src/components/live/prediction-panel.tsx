@@ -7,7 +7,7 @@ import { toast } from "sonner";
 import { useAuth } from "@/lib/auth";
 import { myPicksQuery, predictionMarketsQuery } from "@/lib/predictions-queries";
 import { removePrediction, submitPrediction } from "@/lib/predictions.functions";
-import type { SportKey } from "@/lib/sports-config";
+import { startEventLabel, type SportKey } from "@/lib/sports-config";
 
 /**
  * Pregame picks for one game: winner, spread, total, team totals and player
@@ -80,7 +80,9 @@ export function PredictionPanel({ sport, gameId }: { sport: SportKey; gameId: st
         </p>
       )}
       {user && locked && (
-        <p className="mb-2 text-[11px] text-muted-foreground">Picks locked at kickoff.</p>
+        <p className="mb-2 text-[11px] text-muted-foreground">
+          Picks locked at {startEventLabel(sport).toLowerCase()}.
+        </p>
       )}
 
       <div className="space-y-2.5">
