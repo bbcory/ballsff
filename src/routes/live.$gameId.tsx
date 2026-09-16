@@ -85,6 +85,10 @@ function GameCenterPage() {
   const latest = plays[0];
   const [refreshing, setRefreshing] = useState(false);
   const [tab, setTab] = useState<"feed" | "box">("feed");
+  const [feedView, setFeedView] = useState<"top" | "all">("top");
+  const highlights = useMemo(() => topPlays(sport, plays), [sport, plays]);
+  const shownPlays = game?.status === "post" && feedView === "top" && highlights.length > 0 ? highlights : plays;
+
 
   const liveStatus = !game
     ? ""
