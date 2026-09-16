@@ -683,6 +683,15 @@ async function syncFastPlays(sport: SportKey, externalId: string) {
     console.error("[scores] fast play write failed", error.message);
     return false;
   }
+  // The general feed lists this sport pitch by pitch, so any leftover rows past
+  // the league feed's last entry would read as a second, jumbled copy.
+  const last = Math.max(...rows.map((r) => r.sequence));
+  await db
+    .from("game_plays")
+    .delete()
+    .eq("sport", sport)
+    .eq("external_game_id", externalId)
+    .gt("sequence", last);
   return true;
 }
 
