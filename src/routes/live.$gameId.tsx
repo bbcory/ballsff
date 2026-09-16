@@ -42,13 +42,20 @@ export const Route = createFileRoute("/live/$gameId")({
 
 function Team({
   team,
-  align,
+  sport,
+  date,
 }: {
   team: { code: string; name: string; logo: string; record: string; score: number };
-  align: "left" | "right";
+  sport: SportKey;
+  date?: string | undefined;
 }) {
   return (
-    <div className={`flex flex-1 flex-col items-center gap-1 ${align === "left" ? "" : ""}`}>
+    <Link
+      to="/live/team/$sport/$teamId"
+      params={{ sport, teamId: team.code }}
+      search={{ date }}
+      className="flex flex-1 flex-col items-center gap-1"
+    >
       {team.logo ? (
         <img src={team.logo} alt="" className="h-10 w-10 object-contain" />
       ) : (
@@ -56,7 +63,7 @@ function Team({
       )}
       <span className="font-display text-sm uppercase">{team.code}</span>
       <span className="text-[10px] text-muted-foreground">{team.record}</span>
-    </div>
+    </Link>
   );
 }
 
