@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { Star } from "lucide-react";
 
-import { periodText, type SportKey } from "@/lib/sports-config";
+import { periodText, sportHasClock, type SportKey } from "@/lib/sports-config";
 
 export interface ScoreBoxTeam {
   code: string;
@@ -125,11 +125,11 @@ export function ScoreBox({
     return undefined;
   }, [game.home.score, game.away.score, game.status]);
 
-  const status = live
+  // Baseball has no clock, so its inning state (e.g. "Top 6th") is the status.
+  const liveStatus = sportHasClock(game.sport)
     ? `${periodText(game.sport, game.period, game.periodLabel)} ${game.clock}`.trim()
-    : done
-      ? "Final"
-      : timeLabel(game.startTime);
+    : game.statusDetail || periodText(game.sport, game.period, game.periodLabel);
+  const status = live ? liveStatus : done ? "Final" : timeLabel(game.startTime);
 
   const homeWin = game.home.score >= game.away.score;
   const accent = (homeWin ? game.home.color : game.away.color) || "";
