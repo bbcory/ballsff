@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { RefreshCw, Star } from "lucide-react";
 
@@ -42,13 +42,20 @@ export const Route = createFileRoute("/live/$gameId")({
 
 function Team({
   team,
-  align,
+  sport,
+  date,
 }: {
   team: { code: string; name: string; logo: string; record: string; score: number };
-  align: "left" | "right";
+  sport: SportKey;
+  date?: string | undefined;
 }) {
   return (
-    <div className={`flex flex-1 flex-col items-center gap-1 ${align === "left" ? "" : ""}`}>
+    <Link
+      to="/live/team/$sport/$teamId"
+      params={{ sport, teamId: team.code }}
+      search={{ date }}
+      className="flex flex-1 flex-col items-center gap-1"
+    >
       {team.logo ? (
         <img src={team.logo} alt="" className="h-10 w-10 object-contain" />
       ) : (
@@ -56,7 +63,7 @@ function Team({
       )}
       <span className="font-display text-sm uppercase">{team.code}</span>
       <span className="text-[10px] text-muted-foreground">{team.record}</span>
-    </div>
+    </Link>
   );
 }
 
@@ -139,7 +146,7 @@ function GameCenterPage() {
         <>
           <section className="rounded-2xl border border-border bg-surface-2 p-4">
             <div className="flex items-center gap-3">
-              <Team team={game.away} align="left" />
+              <Team team={game.away} sport={sport} date={date} />
               <div className="flex flex-col items-center gap-1">
                 <div className="flex items-baseline gap-3 tabular-nums">
                   <span className="text-3xl font-semibold">{game.status === "pre" ? "–" : game.away.score}</span>
@@ -151,7 +158,7 @@ function GameCenterPage() {
                   {statusLine}
                 </span>
               </div>
-              <Team team={game.home} align="right" />
+              <Team team={game.home} sport={sport} date={date} />
             </div>
 
             {(game.situation || game.spread) && (

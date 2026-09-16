@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { CalendarDays, ChevronLeft, ChevronRight, ListOrdered, RefreshCw } from "lucide-react";
 
@@ -238,6 +238,13 @@ function ScoreboardPage() {
             {t === "scores" ? "Scores" : "Standings"}
           </button>
         ))}
+        <Link
+          to="/live/stats/$sport"
+          params={{ sport }}
+          className="flex h-8 flex-1 items-center justify-center rounded-lg text-[11px] font-semibold uppercase tracking-wide text-muted-foreground"
+        >
+          Stats
+        </Link>
       </div>
 
       {tab === "standings" ? (

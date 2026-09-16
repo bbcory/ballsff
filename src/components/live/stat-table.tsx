@@ -1,0 +1,210 @@
+import { useMemo, useState } from "react";
+import { Link } from "@tanstack/react-router";
+import { ArrowDown, ArrowUp } from "lucide-react";
+
+import type { SportKey } from "@/lib/sports-config";
+
+export interface StatCategory {
+  name: string;
+  label: string;
+  columns: string[];
+  columnNames: string[];
+}
+
+export interface StatRow {
+  id: string;
+  name: string;
+  detail: string;
+  logo: string;
+  teamCode: string;
+  values: Record<string, string[]>;
+}
+
+function numberOf(value: string | undefined) {
+  if (!value || value === "-" || value === "--") return Number.NEGATIVE_INFINITY;
+  const cleaned = value.replace(/,/g, "").replace(/[^0-9.\-]/g, "");
+  const n = Number(cleaned);
+  return Number.isFinite(n) ? n : Number.NEGATIVE_INFINITY;
+}
+
+/**
+ * A sortable statistics table. Sorting and filtering run on data already in
+ * the browser, so tapping a column reorders instantly.
+ */
+export function StatTable({
+  sport,
+  categories,
+  rows,
+  linkTeams = false,
+  perGameOf,
+  emptyText = "No statistics yet.",
+}: {
+  sport: SportKey;
+  categories: StatCategory[];
+  rows: StatRow[];
+  linkTeams?: boolean;
+  perGameOf?: string;
+  emptyText?: string;
+}) {
+  const usable = useMemo(
+    () => categories.filter((c) => c.columns.length > 0 && rows.some((r) => (r.values[c.name] ?? []).length > 0)),
+    [categories, rows],
+  );
+  // "General" is mostly games-played filler, so lead with a real category.
+  const initial = usable.find((c) => c.name !== "general") ?? usable[0];
+  const [category, setCategory] = useState(initial?.name ?? "");
+  const active = usable.find((c) => c.name === category) ?? usable[0];
+  const [sortIndex, setSortIndex] = useState(0);
+  const [desc, setDesc] = useState(true);
+  const [perGame, setPerGame] = useState(false);
+  const [query, setQuery] = useState("");
+
+  const gamesIndex = useMemo(() => {
+    if (!perGameOf) return -1;
+    const general = categories.find((c) => c.name === perGameOf);
+    return general ? general.columnNames.findIndex((n) => n.toLowerCase().includes("gamesplayed")) : -1;
+  }, [categories, perGameOf]);
+
+  const shown = useMemo(() => {
+    if (!active) return [];
+    const q = query.trim().toLowerCase();
+    const list = rows.filter((r) => {
+      if ((r.values[active.name] ?? []).length === 0) return false;
+      if (!q) return true;
+      return r.name.toLowerCase().includes(q) || r.teamCode.toLowerCase().includes(q);
+    });
+    const games = (r: StatRow) => {
+      if (!perGame || !perGameOf || gamesIndex < 0) return 1;
+      const g = numberOf((r.values[perGameOf] ?? [])[gamesIndex]);
+      return g > 0 ? g : 1;
+    };
+    const valueAt = (r: StatRow, i: number) => numberOf((r.values[active.name] ?? [])[i]) / games(r);
+    return [...list].sort((a, b) => {
+      const diff = valueAt(b, sortIndex) - valueAt(a, sortIndex);
+      return desc ? diff : -diff;
+    });
+  }, [active, rows, query, sortIndex, desc, perGame, perGameOf, gamesIndex]);
+
+  if (usable.length === 0 || rows.length === 0) {
+    return (
+      <p className="rounded-xl border border-border bg-surface-2 p-4 text-sm text-muted-foreground">{emptyText}</p>
+    );
+  }
+
+  const display = (r: StatRow, i: number) => {
+    const raw = (r.values[active!.name] ?? [])[i] ?? "-";
+    if (!perGame || !perGameOf || gamesIndex < 0) return raw;
+    const g = numberOf((r.values[perGameOf] ?? [])[gamesIndex]);
+    const v = numberOf(raw);
+    if (g <= 0 || v === Number.NEGATIVE_INFINITY) return raw;
+    return (v / g).toFixed(1);
+  };
+
+  return (
+    <div className="space-y-2">
+      <div className="-mx-1 flex gap-1 overflow-x-auto px-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        {usable.map((c) => (
+          <button
+            key={c.name}
+            type="button"
+            onClick={() => {
+              setCategory(c.name);
+              setSortIndex(0);
+              setDesc(true);
+            }}
+            className={`h-8 shrink-0 whitespace-nowrap rounded-lg px-3 text-[11px] font-semibold uppercase tracking-wide ${
+              active?.name === c.name ? "bg-primary text-primary-foreground" : "bg-surface-2 text-muted-foreground"
+            }`}
+          >
+            {c.label}
+          </button>
+        ))}
+      </div>
+
+      <div className="flex items-center gap-2">
+        <input
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder="Search"
+          className="h-9 min-w-0 flex-1 rounded-lg border border-border bg-surface-2 px-3 text-[13px] outline-none placeholder:text-muted-foreground"
+        />
+        {perGameOf && gamesIndex >= 0 && (
+          <button
+            type="button"
+            onClick={() => setPerGame((v) => !v)}
+            className={`h-9 shrink-0 rounded-lg border px-3 text-[11px] font-semibold uppercase tracking-wide ${
+              perGame ? "border-primary/50 bg-primary/10 text-primary" : "border-border bg-surface-2 text-muted-foreground"
+            }`}
+          >
+            {perGame ? "Per game" : "Totals"}
+          </button>
+        )}
+      </div>
+
+      <div className="overflow-hidden rounded-2xl border border-border bg-surface-2">
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-max text-[12px] tabular-nums">
+            <thead>
+              <tr className="text-[10px] uppercase tracking-wide text-muted-foreground">
+                <th className="sticky left-0 z-10 bg-surface-2 px-3 py-2 text-left font-semibold">Name</th>
+                {active?.columns.map((c, i) => (
+                  <th key={`${c}-${i}`} className="px-2 py-2 text-right font-semibold">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (sortIndex === i) setDesc((v) => !v);
+                        else {
+                          setSortIndex(i);
+                          setDesc(true);
+                        }
+                      }}
+                      className={`inline-flex items-center gap-0.5 ${sortIndex === i ? "text-primary" : ""}`}
+                    >
+                      {c}
+                      {sortIndex === i &&
+                        (desc ? <ArrowDown className="h-2.5 w-2.5" /> : <ArrowUp className="h-2.5 w-2.5" />)}
+                    </button>
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {shown.map((r, rowIndex) => (
+                <tr key={`${r.id}-${rowIndex}`} className="border-t border-border/60">
+                  <td className="sticky left-0 z-10 bg-surface-2 px-3 py-1.5">
+                    <span className="flex items-center gap-1.5">
+                      <span className="w-4 shrink-0 text-[10px] text-muted-foreground">{rowIndex + 1}</span>
+                      {r.logo && <img src={r.logo} alt="" loading="lazy" className="h-4 w-4 shrink-0 object-contain" />}
+                      {linkTeams && r.teamCode ? (
+                        <Link
+                          to="/live/team/$sport/$teamId"
+                          params={{ sport, teamId: r.teamCode }}
+                          search={{ date: undefined }}
+                          className="whitespace-nowrap text-primary"
+                        >
+                          {r.name}
+                        </Link>
+                      ) : (
+                        <span className="whitespace-nowrap">{r.name}</span>
+                      )}
+                      {(r.detail || r.teamCode) && !linkTeams && (
+                        <span className="text-[10px] uppercase text-muted-foreground">
+                          {[r.teamCode, r.detail].filter(Boolean).join(" · ")}
+                        </span>
+                      )}
+                    </span>
+                  </td>
+                  {active?.columns.map((_, i) => (
+                    <td key={i} className="px-2 py-1.5 text-right">
+                      {display(r, i)}
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  );
+}

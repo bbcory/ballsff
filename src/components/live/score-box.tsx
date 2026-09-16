@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Link } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
 import { Star } from "lucide-react";
 
 import { periodText, sportHasClock, type SportKey } from "@/lib/sports-config";
@@ -54,8 +54,24 @@ function Side({
 }) {
   const pre = game.status === "pre";
   const hasBall = game.status === "in" && Boolean(team.code) && game.possession === team.code;
+  const navigate = useNavigate();
+  // The whole card already links to the game, so the team opens its profile
+  // from a tap handler rather than a nested link.
+  const openTeam = (e: React.MouseEvent) => {
+    if (!team.code) return;
+    e.preventDefault();
+    e.stopPropagation();
+    void navigate({ to: "/live/team/$sport/$teamId", params: { sport: game.sport, teamId: team.code }, search: { date: undefined } });
+  };
   return (
     <div className="flex items-center gap-2">
+      <span
+        role="link"
+        tabIndex={-1}
+        aria-label={`${team.name || team.code} profile`}
+        onClick={openTeam}
+        className="flex min-w-0 flex-1 items-center gap-2"
+      >
       <span
         className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md"
         style={team.color ? { backgroundColor: `${team.color}22` } : undefined}
@@ -77,6 +93,7 @@ function Side({
         </span>
         {favorite && <Star className="h-2.5 w-2.5 shrink-0 fill-primary text-primary" />}
         {hasBall && <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-primary" aria-label="has possession" />}
+      </span>
       </span>
       <span className="shrink-0 text-right text-[10px] leading-none text-muted-foreground">
         {pre ? team.record || "" : ""}

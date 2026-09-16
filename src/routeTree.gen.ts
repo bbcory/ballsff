@@ -57,6 +57,7 @@ import { Route as LeagueRostersTeamIdRouteImport } from './routes/_league/roster
 import { Route as LeagueScoresIndexRouteImport } from './routes/_league/scores.index'
 import { Route as LeagueSettingsIndexRouteImport } from './routes/_league/settings.index'
 import { Route as LeagueSettingsNotificationsRouteImport } from './routes/_league/settings.notifications'
+import { Route as LiveStatsSportRouteImport } from './routes/live.stats.$sport'
 import { Route as LeagueMatchupsWeekHomeRouteImport } from './routes/_league/matchups_.$week.$home'
 import { Route as LeagueScoresWeekHomeRouteImport } from './routes/_league/scores.$week.$home'
 import { Route as ApiPublicHooksBackfillHistoryRouteImport } from './routes/api/public/hooks/backfill-history'
@@ -67,6 +68,7 @@ import { Route as ApiPublicHooksRefreshLiveRouteImport } from './routes/api/publ
 import { Route as ApiPublicHooksRefreshOddsWeatherRouteImport } from './routes/api/public/hooks/refresh-odds-weather'
 import { Route as ApiPublicHooksRefreshScoresRouteImport } from './routes/api/public/hooks/refresh-scores'
 import { Route as ApiPublicHooksRefreshStandingsRouteImport } from './routes/api/public/hooks/refresh-standings'
+import { Route as LiveTeamSportTeamIdRouteImport } from './routes/live.team.$sport.$teamId'
 
 const LeagueRouteRoute = LeagueRouteRouteImport.update({
   id: '/_league',
@@ -308,6 +310,11 @@ const LeagueSettingsNotificationsRoute =
     path: '/settings/notifications',
     getParentRoute: () => LeagueRouteRoute,
   } as any)
+const LiveStatsSportRoute = LiveStatsSportRouteImport.update({
+  id: '/live/stats/$sport',
+  path: '/live/stats/$sport',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const LeagueMatchupsWeekHomeRoute = LeagueMatchupsWeekHomeRouteImport.update({
   id: '/matchups_/$week/$home',
   path: '/matchups/$week/$home',
@@ -366,6 +373,11 @@ const ApiPublicHooksRefreshStandingsRoute =
     path: '/api/public/hooks/refresh-standings',
     getParentRoute: () => rootRouteImport,
   } as any)
+const LiveTeamSportTeamIdRoute = LiveTeamSportTeamIdRouteImport.update({
+  id: '/live/team/$sport/$teamId',
+  path: '/live/team/$sport/$teamId',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof LeagueIndexRoute
@@ -412,6 +424,7 @@ export interface FileRoutesByFullPath {
   '/players/$playerId': typeof LeaguePlayersPlayerIdRoute
   '/rosters/$teamId': typeof LeagueRostersTeamIdRoute
   '/settings/notifications': typeof LeagueSettingsNotificationsRoute
+  '/live/stats/$sport': typeof LiveStatsSportRoute
   '/rosters/': typeof LeagueRostersIndexRoute
   '/scores/': typeof LeagueScoresIndexRoute
   '/settings/': typeof LeagueSettingsIndexRoute
@@ -425,6 +438,7 @@ export interface FileRoutesByFullPath {
   '/api/public/hooks/refresh-odds-weather': typeof ApiPublicHooksRefreshOddsWeatherRoute
   '/api/public/hooks/refresh-scores': typeof ApiPublicHooksRefreshScoresRoute
   '/api/public/hooks/refresh-standings': typeof ApiPublicHooksRefreshStandingsRoute
+  '/live/team/$sport/$teamId': typeof LiveTeamSportTeamIdRoute
 }
 export interface FileRoutesByTo {
   '/login': typeof LoginRoute
@@ -470,6 +484,7 @@ export interface FileRoutesByTo {
   '/players/$playerId': typeof LeaguePlayersPlayerIdRoute
   '/rosters/$teamId': typeof LeagueRostersTeamIdRoute
   '/settings/notifications': typeof LeagueSettingsNotificationsRoute
+  '/live/stats/$sport': typeof LiveStatsSportRoute
   '/rosters': typeof LeagueRostersIndexRoute
   '/scores': typeof LeagueScoresIndexRoute
   '/settings': typeof LeagueSettingsIndexRoute
@@ -483,6 +498,7 @@ export interface FileRoutesByTo {
   '/api/public/hooks/refresh-odds-weather': typeof ApiPublicHooksRefreshOddsWeatherRoute
   '/api/public/hooks/refresh-scores': typeof ApiPublicHooksRefreshScoresRoute
   '/api/public/hooks/refresh-standings': typeof ApiPublicHooksRefreshStandingsRoute
+  '/live/team/$sport/$teamId': typeof LiveTeamSportTeamIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -531,6 +547,7 @@ export interface FileRoutesById {
   '/_league/players/$playerId': typeof LeaguePlayersPlayerIdRoute
   '/_league/rosters/$teamId': typeof LeagueRostersTeamIdRoute
   '/_league/settings/notifications': typeof LeagueSettingsNotificationsRoute
+  '/live/stats/$sport': typeof LiveStatsSportRoute
   '/_league/rosters/': typeof LeagueRostersIndexRoute
   '/_league/scores/': typeof LeagueScoresIndexRoute
   '/_league/settings/': typeof LeagueSettingsIndexRoute
@@ -544,6 +561,7 @@ export interface FileRoutesById {
   '/api/public/hooks/refresh-odds-weather': typeof ApiPublicHooksRefreshOddsWeatherRoute
   '/api/public/hooks/refresh-scores': typeof ApiPublicHooksRefreshScoresRoute
   '/api/public/hooks/refresh-standings': typeof ApiPublicHooksRefreshStandingsRoute
+  '/live/team/$sport/$teamId': typeof LiveTeamSportTeamIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -592,6 +610,7 @@ export interface FileRouteTypes {
     | '/players/$playerId'
     | '/rosters/$teamId'
     | '/settings/notifications'
+    | '/live/stats/$sport'
     | '/rosters/'
     | '/scores/'
     | '/settings/'
@@ -605,6 +624,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/refresh-odds-weather'
     | '/api/public/hooks/refresh-scores'
     | '/api/public/hooks/refresh-standings'
+    | '/live/team/$sport/$teamId'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/login'
@@ -650,6 +670,7 @@ export interface FileRouteTypes {
     | '/players/$playerId'
     | '/rosters/$teamId'
     | '/settings/notifications'
+    | '/live/stats/$sport'
     | '/rosters'
     | '/scores'
     | '/settings'
@@ -663,6 +684,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/refresh-odds-weather'
     | '/api/public/hooks/refresh-scores'
     | '/api/public/hooks/refresh-standings'
+    | '/live/team/$sport/$teamId'
   id:
     | '__root__'
     | '/_league'
@@ -710,6 +732,7 @@ export interface FileRouteTypes {
     | '/_league/players/$playerId'
     | '/_league/rosters/$teamId'
     | '/_league/settings/notifications'
+    | '/live/stats/$sport'
     | '/_league/rosters/'
     | '/_league/scores/'
     | '/_league/settings/'
@@ -723,6 +746,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/refresh-odds-weather'
     | '/api/public/hooks/refresh-scores'
     | '/api/public/hooks/refresh-standings'
+    | '/live/team/$sport/$teamId'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -736,6 +760,7 @@ export interface RootRouteChildren {
   LiveLeaderboardRoute: typeof LiveLeaderboardRoute
   SupportDeleteAccountRoute: typeof SupportDeleteAccountRoute
   LiveIndexRoute: typeof LiveIndexRoute
+  LiveStatsSportRoute: typeof LiveStatsSportRoute
   ApiPublicHooksBackfillHistoryRoute: typeof ApiPublicHooksBackfillHistoryRoute
   ApiPublicHooksProcessWaiversRoute: typeof ApiPublicHooksProcessWaiversRoute
   ApiPublicHooksRebuildProjectionsRoute: typeof ApiPublicHooksRebuildProjectionsRoute
@@ -744,6 +769,7 @@ export interface RootRouteChildren {
   ApiPublicHooksRefreshOddsWeatherRoute: typeof ApiPublicHooksRefreshOddsWeatherRoute
   ApiPublicHooksRefreshScoresRoute: typeof ApiPublicHooksRefreshScoresRoute
   ApiPublicHooksRefreshStandingsRoute: typeof ApiPublicHooksRefreshStandingsRoute
+  LiveTeamSportTeamIdRoute: typeof LiveTeamSportTeamIdRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -1084,6 +1110,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LeagueSettingsNotificationsRouteImport
       parentRoute: typeof LeagueRouteRoute
     }
+    '/live/stats/$sport': {
+      id: '/live/stats/$sport'
+      path: '/live/stats/$sport'
+      fullPath: '/live/stats/$sport'
+      preLoaderRoute: typeof LiveStatsSportRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/_league/matchups_/$week/$home': {
       id: '/_league/matchups_/$week/$home'
       path: '/matchups/$week/$home'
@@ -1152,6 +1185,13 @@ declare module '@tanstack/react-router' {
       path: '/api/public/hooks/refresh-standings'
       fullPath: '/api/public/hooks/refresh-standings'
       preLoaderRoute: typeof ApiPublicHooksRefreshStandingsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/live/team/$sport/$teamId': {
+      id: '/live/team/$sport/$teamId'
+      path: '/live/team/$sport/$teamId'
+      fullPath: '/live/team/$sport/$teamId'
+      preLoaderRoute: typeof LiveTeamSportTeamIdRouteImport
       parentRoute: typeof rootRouteImport
     }
   }
@@ -1278,6 +1318,7 @@ const rootRouteChildren: RootRouteChildren = {
   LiveLeaderboardRoute: LiveLeaderboardRoute,
   SupportDeleteAccountRoute: SupportDeleteAccountRoute,
   LiveIndexRoute: LiveIndexRoute,
+  LiveStatsSportRoute: LiveStatsSportRoute,
   ApiPublicHooksBackfillHistoryRoute: ApiPublicHooksBackfillHistoryRoute,
   ApiPublicHooksProcessWaiversRoute: ApiPublicHooksProcessWaiversRoute,
   ApiPublicHooksRebuildProjectionsRoute: ApiPublicHooksRebuildProjectionsRoute,
@@ -1286,6 +1327,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicHooksRefreshOddsWeatherRoute: ApiPublicHooksRefreshOddsWeatherRoute,
   ApiPublicHooksRefreshScoresRoute: ApiPublicHooksRefreshScoresRoute,
   ApiPublicHooksRefreshStandingsRoute: ApiPublicHooksRefreshStandingsRoute,
+  LiveTeamSportTeamIdRoute: LiveTeamSportTeamIdRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
