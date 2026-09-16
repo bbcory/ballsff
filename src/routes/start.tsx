@@ -1,0 +1,153 @@
+import { useEffect, useState } from "react";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { BarChart3, Radio, Shield, Sparkles, Trophy } from "lucide-react";
+
+import { APP_NAME } from "@/lib/app-config";
+import { clearEntryDefault, getEntryDefault, setEntryDefault, type EntryDestination } from "@/lib/entry-preference";
+import { useAuth } from "@/lib/auth";
+import { Button } from "@/components/ui/button";
+
+export const Route = createFileRoute("/start")({
+  head: () => ({
+    meta: [
+      { title: `Choose Your Start — ${APP_NAME}` },
+      { name: "description", content: "Choose whether BB Sports opens in fantasy or live scores." },
+      { property: "og:title", content: `Choose Your Start — ${APP_NAME}` },
+      { property: "og:description", content: "Start in your fantasy league or jump straight into live scores." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
+    ],
+  }),
+  component: StartPage,
+});
+
+function StartPage() {
+  const { ready, user } = useAuth();
+  const navigate = useNavigate();
+  const [defaultPick, setDefaultPick] = useState<EntryDestination>("choose");
+
+  useEffect(() => {
+    setDefaultPick(getEntryDefault());
+  }, []);
+
+  useEffect(() => {
+    if (ready && !user) void navigate({ to: "/login", replace: true });
+  }, [ready, user, navigate]);
+
+  const saveDefault = (dest: EntryDestination) => {
+    setDefaultPick(dest);
+    if (dest === "choose") clearEntryDefault();
+    else setEntryDefault(dest);
+  };
+
+  const open = (dest: "fantasy" | "live") => {
+    if (defaultPick === dest) setEntryDefault(dest);
+    if (dest === "live") void navigate({ to: "/live", replace: true });
+    else void navigate({ to: "/", replace: true });
+  };
+
+  if (!ready || !user) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-background px-5">
+        <span className="font-display text-xl uppercase">{APP_NAME}</span>
+      </div>
+    );
+  }
+
+  return (
+    <main className="min-h-[100dvh] bg-background px-5 pb-[max(2rem,var(--safe-bottom))] pt-[max(2rem,var(--safe-top))]">
+      <div className="mx-auto flex min-h-[calc(100dvh-4rem)] max-w-md flex-col justify-center">
+        <div className="mb-6 text-center">
+          <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl border border-border bg-surface-2 shadow-[var(--shadow-glow)]">
+            <Shield className="h-7 w-7 text-primary" />
+          </span>
+          <p className="mt-4 text-[11px] font-semibold uppercase tracking-[0.22em] text-primary">Welcome back</p>
+          <h1 className="mt-1 text-3xl font-extrabold uppercase tracking-tight">Where do you want to start?</h1>
+        </div>
+
+        <div className="grid gap-3">
+          <ChoiceCard
+            icon={Trophy}
+            title="Fantasy"
+            kicker="Your league room"
+            bullets={["Matchups, lineup, waivers", "Trade grades and league news", "Draft recap and team profile"]}
+            checked={defaultPick === "fantasy"}
+            onCheck={() => saveDefault(defaultPick === "fantasy" ? "choose" : "fantasy")}
+            onOpen={() => open("fantasy")}
+          />
+          <ChoiceCard
+            icon={Radio}
+            title="Live scores"
+            kicker="Every sport board"
+            bullets={["Fast scores and play feeds", "Favorites, alerts and box scores", "Daily picks and mini challenges"]}
+            checked={defaultPick === "live"}
+            onCheck={() => saveDefault(defaultPick === "live" ? "choose" : "live")}
+            onOpen={() => open("live")}
+          />
+        </div>
+
+        {defaultPick !== "choose" && (
+          <p className="mt-3 rounded-xl border border-primary/30 bg-primary/10 px-3 py-2 text-center text-[11px] text-primary">
+            Set as default is on for {defaultPick === "live" ? "Live scores" : "Fantasy"}.
+          </p>
+        )}
+
+        <Button variant="ghost" className="mt-4 h-10" onClick={() => saveDefault("choose")}>
+          Ask me each time
+        </Button>
+      </div>
+    </main>
+  );
+}
+
+function ChoiceCard({
+  icon: Icon,
+  title,
+  kicker,
+  bullets,
+  checked,
+  onCheck,
+  onOpen,
+}: {
+  icon: typeof Trophy;
+  title: string;
+  kicker: string;
+  bullets: string[];
+  checked: boolean;
+  onCheck: () => void;
+  onOpen: () => void;
+}) {
+  return (
+    <section className="panel overflow-hidden p-4">
+      <div className="flex items-start gap-3">
+        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-border bg-surface-2">
+          <Icon className="h-5 w-5 text-primary" />
+        </span>
+        <div className="min-w-0 flex-1">
+          <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">{kicker}</p>
+          <h2 className="text-2xl uppercase leading-none">{title}</h2>
+        </div>
+        <button
+          type="button"
+          onClick={onCheck}
+          className={`flex h-9 shrink-0 items-center gap-1.5 rounded-full border px-2 text-[10px] font-semibold uppercase tracking-wide ${
+            checked ? "border-primary/50 bg-primary/15 text-primary" : "border-border bg-surface-2 text-muted-foreground"
+          }`}
+        >
+          <Sparkles className="h-3 w-3" />
+          Set default
+        </button>
+      </div>
+      <div className="mt-3 grid gap-1.5">
+        {bullets.map((b) => (
+          <p key={b} className="flex items-center gap-2 text-[12px] text-muted-foreground">
+            <BarChart3 className="h-3.5 w-3.5 text-primary" /> {b}
+          </p>
+        ))}
+      </div>
+      <Button className="mt-4 h-11 w-full" onClick={onOpen}>
+        Open {title}
+      </Button>
+    </section>
+  );
+}

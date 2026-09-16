@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as LeagueRouteRouteImport } from './routes/_league/route'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as PrivacyRouteImport } from './routes/privacy'
+import { Route as StartRouteImport } from './routes/start'
 import { Route as SupportRouteImport } from './routes/support'
 import { Route as TermsRouteImport } from './routes/terms'
 import { Route as UnlockRouteImport } from './routes/unlock'
@@ -83,6 +84,11 @@ const LoginRoute = LoginRouteImport.update({
 const PrivacyRoute = PrivacyRouteImport.update({
   id: '/privacy',
   path: '/privacy',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const StartRoute = StartRouteImport.update({
+  id: '/start',
+  path: '/start',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SupportRoute = SupportRouteImport.update({
@@ -389,6 +395,7 @@ export interface FileRoutesByFullPath {
   '/': typeof LeagueIndexRoute
   '/login': typeof LoginRoute
   '/privacy': typeof PrivacyRoute
+  '/start': typeof StartRoute
   '/support': typeof SupportRoute
   '/terms': typeof TermsRoute
   '/unlock': typeof UnlockRoute
@@ -450,6 +457,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/login': typeof LoginRoute
   '/privacy': typeof PrivacyRoute
+  '/start': typeof StartRoute
   '/support': typeof SupportRoute
   '/terms': typeof TermsRoute
   '/unlock': typeof UnlockRoute
@@ -513,6 +521,7 @@ export interface FileRoutesById {
   '/_league': typeof LeagueRouteRouteWithChildren
   '/login': typeof LoginRoute
   '/privacy': typeof PrivacyRoute
+  '/start': typeof StartRoute
   '/support': typeof SupportRoute
   '/terms': typeof TermsRoute
   '/unlock': typeof UnlockRoute
@@ -578,6 +587,7 @@ export interface FileRouteTypes {
     | '/'
     | '/login'
     | '/privacy'
+    | '/start'
     | '/support'
     | '/terms'
     | '/unlock'
@@ -639,6 +649,7 @@ export interface FileRouteTypes {
   to:
     | '/login'
     | '/privacy'
+    | '/start'
     | '/support'
     | '/terms'
     | '/unlock'
@@ -701,6 +712,7 @@ export interface FileRouteTypes {
     | '/_league'
     | '/login'
     | '/privacy'
+    | '/start'
     | '/support'
     | '/terms'
     | '/unlock'
@@ -765,6 +777,7 @@ export interface RootRouteChildren {
   LeagueRouteRoute: typeof LeagueRouteRouteWithChildren
   LoginRoute: typeof LoginRoute
   PrivacyRoute: typeof PrivacyRoute
+  StartRoute: typeof StartRoute
   SupportRoute: typeof SupportRoute
   TermsRoute: typeof TermsRoute
   UnlockRoute: typeof UnlockRoute
@@ -805,6 +818,13 @@ declare module '@tanstack/react-router' {
       path: '/privacy'
       fullPath: '/privacy'
       preLoaderRoute: typeof PrivacyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/start': {
+      id: '/start'
+      path: '/start'
+      fullPath: '/start'
+      preLoaderRoute: typeof StartRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/support': {
@@ -1332,6 +1352,7 @@ const rootRouteChildren: RootRouteChildren = {
   LeagueRouteRoute: LeagueRouteRouteWithChildren,
   LoginRoute: LoginRoute,
   PrivacyRoute: PrivacyRoute,
+  StartRoute: StartRoute,
   SupportRoute: SupportRoute,
   TermsRoute: TermsRoute,
   UnlockRoute: UnlockRoute,

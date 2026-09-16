@@ -142,8 +142,10 @@ export async function getSportGameRow(sport: SportKey, externalId: string): Prom
 /* ------------------------------------------------------------------ feed */
 
 interface EspnCompetitor {
+  id?: string;
   homeAway?: string;
   score?: string;
+  winner?: boolean;
   curatedRank?: { current?: number };
   records?: Array<{ type?: string; summary?: string }>;
   team?: {
@@ -152,6 +154,13 @@ interface EspnCompetitor {
     displayName?: string;
     logo?: string;
     color?: string;
+  };
+  athlete?: {
+    id?: string;
+    shortName?: string;
+    displayName?: string;
+    fullName?: string;
+    flag?: { href?: string; alt?: string };
   };
 }
 
@@ -165,16 +174,23 @@ interface EspnEvent {
     type?: { state?: string; shortDetail?: string; detail?: string };
   };
   competitions?: Array<{
+    id?: string;
     competitors?: EspnCompetitor[];
     odds?: Array<{ details?: string; overUnder?: number }>;
     broadcasts?: Array<{ names?: string[] }>;
+    broadcast?: string;
+    date?: string;
+    startDate?: string;
+    details?: unknown[];
+    type?: { abbreviation?: string; text?: string; name?: string };
+    venue?: { fullName?: string; address?: { city?: string; state?: string; country?: string } };
     situation?: {
       downDistanceText?: string;
       isRedZone?: boolean;
       possession?: string;
       lastPlay?: { text?: string };
     };
-    status?: { period?: number; displayClock?: string; type?: { state?: string; shortDetail?: string } };
+    status?: { period?: number; displayClock?: string; type?: { state?: string; shortDetail?: string; detail?: string } };
   }>;
 }
 
@@ -251,6 +267,8 @@ function seasonType(ev: EspnEvent) {
 
 function eventRows(sport: SportKey, events: EspnEvent[], fallbackDate: string) {
   return events.flatMap((ev) => {
+    if (sport === "ufc") return ufcEventRows(ev, fallbackDate);
+
     const comp = ev.competitions?.[0];
     if (!ev.id || !comp) return [];
     const status = ev.status ?? comp.status;
@@ -296,6 +314,61 @@ function eventRows(sport: SportKey, events: EspnEvent[], fallbackDate: string) {
   });
 }
 
+function fighterName(c: EspnCompetitor) {
+  return c.athlete?.shortName ?? c.athlete?.displayName ?? c.athlete?.fullName ?? "Fighter";
+}
+
+function fighterRecord(c: EspnCompetitor) {
+  return c.records?.find((r) => r.type === "total")?.summary ?? c.records?.[0]?.summary ?? "";
+}
+
+function ufcEventRows(ev: EspnEvent, fallbackDate: string) {
+  return (ev.competitions ?? []).flatMap((comp, index) => {
+    const fighters = comp.competitors ?? [];
+    if (fighters.length < 2) return [];
+    const status = comp.status ?? ev.status;
+    const state = status?.type?.state === "in" ? "in" : status?.type?.state === "post" ? "post" : "pre";
+    const away = fighters[0]!;
+    const home = fighters[1]!;
+    const fightTime = comp.startDate ?? comp.date ?? ev.date ?? null;
+    const weight = comp.type?.abbreviation ?? comp.type?.text ?? comp.type?.name ?? "UFC";
+    const venue = [comp.venue?.fullName, comp.venue?.address?.city].filter(Boolean).join(" · ");
+    const detail = status?.type?.shortDetail ?? status?.type?.detail ?? "";
+    const pack = (c: EspnCompetitor, p: "home" | "away") => ({
+      [`${p}_code`]: fighterName(c),
+      [`${p}_name`]: c.athlete?.displayName ?? c.athlete?.fullName ?? fighterName(c),
+      [`${p}_logo`]: c.athlete?.flag?.href ?? "",
+      [`${p}_color`]: c.winner ? "#22c55e" : "",
+      [`${p}_record`]: fighterRecord(c),
+      [`${p}_rank`]: null,
+      [`${p}_score`]: state === "pre" ? 0 : c.winner ? 1 : 0,
+    });
+    return [
+      {
+        sport: "ufc" as SportKey,
+        external_id: comp.id ?? `${ev.id ?? "ufc"}-${index}`,
+        game_date: localDateKey(fightTime ?? undefined, fallbackDate),
+        start_time: fightTime,
+        status: state,
+        season_type: "",
+        status_detail: detail,
+        period: status?.period ?? 0,
+        period_label: status?.period ? `R${status.period}` : "",
+        clock: status?.displayClock ?? "",
+        situation: [weight, detail, venue].filter(Boolean).join(" · "),
+        possession: "",
+        is_red_zone: false,
+        ...pack(home, "home"),
+        ...pack(away, "away"),
+        spread: weight,
+        over_under: "",
+        broadcast: comp.broadcasts?.[0]?.names?.[0] ?? comp.broadcast ?? "",
+        updated_at: new Date().toISOString(),
+      },
+    ];
+  });
+}
+
 /** The league slug the public site's own page data uses. */
 const CDN_SLUG: Record<SportKey, string> = {
   nfl: "nfl",
@@ -303,6 +376,7 @@ const CDN_SLUG: Record<SportKey, string> = {
   nba: "nba",
   mlb: "mlb",
   nhl: "nhl",
+  ufc: "mma/ufc",
 };
 
 /**
@@ -315,6 +389,10 @@ async function fetchScoreboard(sport: SportKey, dates: string, group?: string): 
   const query = `dates=${dates}&limit=1000${group ? `&groups=${group}` : ""}`;
   const api = await getJsonAny<{ events?: EspnEvent[] }>(mirrors(`${cfg.path}/scoreboard`, query));
   if (api) return api.events ?? [];
+
+  // UFC is reliably available through the public web scoreboard. The ESPN core
+  // page fallback is team-sport shaped and is not useful for fight cards.
+  if (sport === "ufc") return null;
 
   const page = await getJson<{ content?: { sbData?: { events?: EspnEvent[] } } }>(
     `https://cdn.espn.com/core/${CDN_SLUG[sport]}/scoreboard?xhr=1&${query}`,
@@ -700,6 +778,82 @@ async function syncFastPlays(sport: SportKey, externalId: string) {
   return true;
 }
 
+async function syncUfcFightNotes(externalId: string) {
+  const db = await admin();
+  const { data: row } = await db
+    .from("sport_games")
+    .select("game_date, away_name, home_name, away_record, home_record, status, status_detail, period, clock, spread, broadcast")
+    .eq("sport", "ufc")
+    .eq("external_id", externalId)
+    .maybeSingle();
+  if (!row) return { ok: false, plays: 0 };
+
+  const date = (row.game_date as string) || easternDayKey();
+  const events = await fetchScoreboard("ufc", date.replaceAll("-", "")).catch(() => null);
+  const comp = events?.flatMap((e) => e.competitions ?? []).find((c) => c.id === externalId);
+  const details = comp?.details ?? [];
+  const fighters = comp?.competitors ?? [];
+  const winner = fighters.find((f) => f.winner);
+  const method = Array.isArray(details)
+    ? details
+        .map((d: unknown) => {
+          if (typeof d === "string") return d;
+          if (!d || typeof d !== "object") return "";
+          const rec = d as Record<string, unknown>;
+          return String(rec["displayValue"] ?? rec["text"] ?? rec["type"] ?? "");
+        })
+        .filter(Boolean)
+        .join(" · ")
+    : "";
+  const lines = [
+    {
+      sequence: 1,
+      text: `${row.away_name as string} vs ${row.home_name as string}${row.spread ? ` · ${row.spread as string}` : ""}`,
+      type: "Fight card",
+      athlete: null as EspnCompetitor | null,
+    },
+    winner
+      ? {
+          sequence: 2,
+          text: `${fighterName(winner)} wins${method ? ` · ${method}` : row.status_detail ? ` · ${row.status_detail as string}` : ""}`,
+          type: "Result",
+          athlete: winner,
+        }
+      : null,
+  ].filter(Boolean) as Array<{ sequence: number; text: string; type: string; athlete: EspnCompetitor | null }>;
+
+  const rows = lines.map((line) => ({
+    sport: "ufc",
+    external_game_id: externalId,
+    season: new Date(date).getFullYear() || new Date().getFullYear(),
+    week: null,
+    sequence: line.sequence,
+    period: (row.period as number) ?? 0,
+    period_label: row.period ? `R${row.period as number}` : "",
+    clock: (row.clock as string) ?? "",
+    team: line.athlete ? fighterName(line.athlete) : "",
+    play_type: line.type,
+    text: line.text,
+    is_scoring: line.type === "Result",
+    is_turnover: false,
+    home_score: 0,
+    away_score: 0,
+    drive_id: null,
+    wallclock: null,
+    athlete_id: line.athlete?.athlete?.id ?? line.athlete?.id ?? null,
+    athlete_name: line.athlete ? fighterName(line.athlete) : null,
+    athlete_role: line.type,
+    source: "espn",
+  }));
+  if (rows.length === 0) return { ok: true, plays: 0 };
+  const { error } = await db.from("game_plays").upsert(rows, { onConflict: "sport,external_game_id,sequence" });
+  if (error) {
+    console.error("[scores] ufc note write failed", error.message);
+    return { ok: false, plays: 0 };
+  }
+  return { ok: true, plays: rows.length };
+}
+
 /** Guard against the same game being pulled many times a second. */
 const lastPlaySync = new Map<string, number>();
 const inFlightPlaySync = new Map<string, Promise<{ ok: boolean; plays: number }>>();
@@ -727,6 +881,7 @@ export async function syncPlays(sport: SportKey, externalId: string) {
 }
 
 async function runPlaySync(sport: SportKey, externalId: string) {
+  if (sport === "ufc") return syncUfcFightNotes(externalId);
   const { hasFastPlays } = await import("./fast-live.server");
   if (hasFastPlays(sport)) {
 
@@ -1003,6 +1158,7 @@ async function collegeRanks(): Promise<Map<string, number>> {
 
 /** Pull and store one league's standings. Run nightly, or on demand when stale. */
 export async function syncStandings(sport: SportKey) {
+  if (sport === "ufc") return { ok: true, rows: 0 };
   const cfg = sportConfig(sport);
   const json = await getJsonAny<StandingsNode & { season?: { year?: number } }>([
     `https://site.api.espn.com/apis/v2/sports/${cfg.path}/standings?level=3`,
@@ -1063,6 +1219,7 @@ export async function syncStandings(sport: SportKey) {
 const STANDINGS_FRESH_MS = 6 * 60 * 60 * 1000;
 
 export async function listStandings(sport: SportKey) {
+  if (sport === "ufc") return { groups: [], ranked: [] };
   const db = await publicDb();
   const read = async () => {
     const { data } = await db
@@ -1139,6 +1296,7 @@ export interface GamePreview {
 
 /** Everything worth showing on a game that has not started yet. */
 export async function getGamePreview(sport: SportKey, externalId: string): Promise<GamePreview> {
+  if (sport === "ufc") return getUfcPreview(externalId);
   const cfg = sportConfig(sport);
   const json = await getJsonAny<{
     gameInfo?: { venue?: { fullName?: string; address?: { city?: string; state?: string } } };
@@ -1208,6 +1366,30 @@ export async function getGamePreview(sport: SportKey, externalId: string): Promi
   };
 }
 
+async function getUfcPreview(externalId: string): Promise<GamePreview> {
+  const events = await fetchScoreboard("ufc", easternDayKey().replaceAll("-", "")).catch(() => null);
+  const fights = events?.flatMap((e) => e.competitions ?? []) ?? [];
+  const comp = fights.find((c) => c.id === externalId);
+  const venue = comp?.venue;
+  const fighters = comp?.competitors ?? [];
+  return {
+    venue: venue?.fullName ?? "",
+    location: [venue?.address?.city, venue?.address?.state ?? venue?.address?.country].filter(Boolean).join(", "),
+    broadcast: comp?.broadcasts?.[0]?.names?.[0] ?? comp?.broadcast ?? "",
+    odds: comp?.type?.abbreviation ?? comp?.type?.text ?? "",
+    headlines: [],
+    leaders: fighters.map((f) => ({
+      team: "",
+      label: fighterRecord(f) ? "Record" : "Fighter",
+      player: f.athlete?.displayName ?? f.athlete?.fullName ?? fighterName(f),
+      detail: fighterRecord(f),
+    })),
+    probables: [],
+    lastMeetings: [],
+    teamForm: [],
+  };
+}
+
 export type BoxScoreTable = {
   team: string;
   title: string;
@@ -1231,6 +1413,7 @@ export type BoxScore = {
  * receiving / batting, pitching), so that order is kept as-is.
  */
 export async function getBoxScore(sport: SportKey, externalId: string): Promise<BoxScore> {
+  if (sport === "ufc") return { linescore: null, teamStats: null, tables: [] };
   const cfg = sportConfig(sport);
   const json = await getJsonAny<{
     boxscore?: {

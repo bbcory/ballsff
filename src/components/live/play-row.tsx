@@ -19,7 +19,7 @@ export interface LivePlay {
   athleteRole?: string;
 }
 
-const HEADSHOT_PATH: Record<SportKey, string> = {
+const HEADSHOT_PATH: Partial<Record<SportKey, string>> = {
   nfl: "nfl/players/full",
   ncaaf: "college-football/players/full",
   nba: "nba/players/full",
@@ -33,7 +33,9 @@ function headshotUrl(sport: SportKey, athleteId: string) {
   if (athleteId.startsWith("mlbam:")) {
     return `https://midfield.mlbstatic.com/v1/people/${athleteId.slice(6)}/spots/120`;
   }
-  return `https://a.espncdn.com/i/headshots/${HEADSHOT_PATH[sport]}/${athleteId}.png`;
+  const path = HEADSHOT_PATH[sport];
+  if (!path) return "";
+  return `https://a.espncdn.com/i/headshots/${path}/${athleteId}.png`;
 }
 
 function Face({

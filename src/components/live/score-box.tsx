@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { Star } from "lucide-react";
 
-import { periodText, sportHasClock, type SportKey } from "@/lib/sports-config";
+import { periodText, sportHasClock, sportHasTeamProfiles, startEventLabel, type SportKey } from "@/lib/sports-config";
 
 export interface ScoreBoxTeam {
   code: string;
@@ -53,12 +53,15 @@ function Side({
   bumped: boolean;
 }) {
   const pre = game.status === "pre";
+  const ufc = game.sport === "ufc";
+  const hasProfiles = sportHasTeamProfiles(game.sport);
   const hasBall = game.status === "in" && Boolean(team.code) && game.possession === team.code;
   const navigate = useNavigate();
   // The whole card already links to the game, so the team opens its profile
-  // from a tap handler rather than a nested link.
+  // from a tap handler rather than a nested link. UFC fighters do not have team
+  // profile pages in this app, so they remain plain labels.
   const openTeam = (e: React.MouseEvent) => {
-    if (!team.code) return;
+    if (!team.code || !hasProfiles) return;
     e.preventDefault();
     e.stopPropagation();
     void navigate({ to: "/live/team/$sport/$teamId", params: { sport: game.sport, teamId: team.code }, search: { date: undefined } });
@@ -66,9 +69,9 @@ function Side({
   return (
     <div className="flex items-center gap-2">
       <span
-        role="link"
+        role={hasProfiles ? "link" : undefined}
         tabIndex={-1}
-        aria-label={`${team.name || team.code} profile`}
+        aria-label={hasProfiles ? `${team.name || team.code} profile` : undefined}
         onClick={openTeam}
         className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md"
         style={team.color ? { backgroundColor: `${team.color}22` } : undefined}
@@ -100,7 +103,7 @@ function Side({
             bumped ? "text-primary" : winning ? "text-foreground" : "text-muted-foreground"
           }`}
         >
-          {team.score}
+          {ufc ? (winning ? "W" : "") : team.score}
         </span>
       )}
     </div>
@@ -139,10 +142,11 @@ export function ScoreBox({
   }, [game.home.score, game.away.score, game.status]);
 
   // Baseball has no clock, so its inning state (e.g. "Top 6th") is the status.
+  const startLabel = startEventLabel(game.sport);
   const liveStatus = sportHasClock(game.sport)
     ? `${periodText(game.sport, game.period, game.periodLabel)} ${game.clock}`.trim()
     : game.statusDetail || periodText(game.sport, game.period, game.periodLabel);
-  const status = live ? liveStatus : done ? "Final" : timeLabel(game.startTime);
+  const status = live ? liveStatus : done ? "Final" : `${startLabel} ${timeLabel(game.startTime)}`;
 
   const homeWin = game.home.score >= game.away.score;
   const accent = (homeWin ? game.home.color : game.away.color) || "";

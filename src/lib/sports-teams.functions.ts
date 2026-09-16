@@ -1,6 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 
-import { isSportKey, type SportKey } from "@/lib/sports-config";
+import { isSportKey, sportHasTeamProfiles, type SportKey } from "@/lib/sports-config";
 
 /** Public team profile and statistics endpoints. All work signed out. */
 
@@ -20,6 +20,8 @@ export const getTeamPage = createServerFn({ method: "GET" })
   .handler(async ({ data }) => {
     const { getTeamProfile, getTeamSchedule, getTeamNews, getTeamInjuries, sportHasDeepTeamStats } =
       await import("@/lib/sports-teams.server");
+
+    if (!sportHasTeamProfiles(data.sport)) return { profile: null, schedule: [], news: [], injuries: [], deep: false };
 
     const profile = await getTeamProfile(data.sport, data.teamId);
     if (!profile) return { profile: null, schedule: [], news: [], injuries: [], deep: false };
@@ -45,6 +47,7 @@ export const getTeamRosterList = createServerFn({ method: "GET" })
     teamId: cleanId(input?.teamId),
   }))
   .handler(async ({ data }) => {
+    if (!sportHasTeamProfiles(data.sport)) return { groups: [] };
     const { getTeamRoster } = await import("@/lib/sports-teams.server");
     return { groups: await getTeamRoster(data.sport, data.teamId).catch(() => []) };
   });
@@ -58,6 +61,7 @@ export const getPlayerStatTable = createServerFn({ method: "GET" })
     limit: Math.min(Math.max(Number(input?.limit ?? 50) || 50, 10), 100),
   }))
   .handler(async ({ data }) => {
+    if (data.sport === "ufc") return { season: new Date().getFullYear(), seasonLabel: "UFC", categories: [], rows: [], pages: 1 };
     const { getPlayerStats } = await import("@/lib/sports-teams.server");
     return getPlayerStats({
       sport: data.sport,
@@ -74,6 +78,7 @@ export const getTeamStatTable = createServerFn({ method: "GET" })
     season: Number.isFinite(input?.season) ? Number(input?.season) : undefined,
   }))
   .handler(async ({ data }) => {
+    if (!sportHasTeamProfiles(data.sport)) return { season: new Date().getFullYear(), seasonLabel: "UFC", categories: [], rows: [], pages: 1 };
     const { getLeagueTeamStats } = await import("@/lib/sports-teams.server");
     return getLeagueTeamStats(data.sport, data.season);
   });

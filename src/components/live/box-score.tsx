@@ -22,7 +22,9 @@ export function BoxScore({ sport, gameId, live }: { sport: SportKey; gameId: str
   if (!linescore && !teamStats && tables.length === 0) {
     return (
       <p className="rounded-xl border border-border bg-surface-2 p-4 text-sm text-muted-foreground">
-        No box score yet for this game.
+        {sport === "ufc"
+          ? "Basic UFC fight card and results are available here; detailed public round stats are not reliably published yet."
+          : "No box score yet for this game."}
       </p>
     );
   }

@@ -633,6 +633,7 @@ export async function buildSituation(
   status: "pre" | "in" | "post",
 ): Promise<SituationCard | null> {
   try {
+    if (sport === "ufc") return null;
     if (status === "post") {
       const summary = await finalSummary(sport, externalId);
       if (!summary) return null;
