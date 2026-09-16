@@ -678,7 +678,7 @@ async function syncFastPlays(sport: SportKey, externalId: string) {
     athlete_name: p.athleteName,
     athlete_role: p.athleteRole,
   }));
-  const { error, data: wrote } = await db
+  const { error } = await db
     .from("game_plays")
     .upsert(rows, { onConflict: "sport,external_game_id,sequence" })
     .select("sequence");
@@ -689,13 +689,12 @@ async function syncFastPlays(sport: SportKey, externalId: string) {
   // The general feed lists this sport pitch by pitch, so any leftover rows past
   // the league feed's last entry would read as a second, jumbled copy.
   const last = Math.max(...rows.map((r) => r.sequence));
-  const { error: delError, count } = await db
+  await db
     .from("game_plays")
-    .delete({ count: "exact" })
+    .delete()
     .eq("sport", sport)
     .eq("external_game_id", externalId)
     .gt("sequence", last);
-  console.log("[scores] fast plays", externalId, "in", rows.length, "wrote", wrote?.length, "pruned", count, delError?.message);
   return true;
 }
 
