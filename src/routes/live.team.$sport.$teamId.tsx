@@ -331,3 +331,72 @@ function TeamProfilePage() {
     </LiveShell>
   );
 }
+
+/** Star this team so their games float to the top, with an alerts nudge. */
+function FavoriteButton({ sport, code, name }: { sport: SportKey; code: string; name: string }) {
+  const { user } = useAuth();
+  const queryClient = useQueryClient();
+  const prefs = useQuery({ ...sportPrefsQuery, enabled: Boolean(user) });
+  const [busy, setBusy] = useState(false);
+  const [askAlerts, setAskAlerts] = useState(false);
+
+  if (!user) return null;
+  const starred = (prefs.data?.favorites?.[sport] ?? []).includes(code);
+
+  const toggle = async () => {
+    if (busy) return;
+    setBusy(true);
+    const res = await toggleFavoriteTeam({ data: { sport, code } }).catch(() => null);
+    setBusy(false);
+    if (!res) {
+      toast.error("Could not update favourites. Try again.");
+      return;
+    }
+    queryClient.setQueryData(["sport-prefs"], { order: prefs.data?.order ?? [], favorites: res.favorites });
+    const nowStarred = (res.favorites[sport] ?? []).includes(code);
+    if (nowStarred) {
+      const current = await getNotifyPrefs().catch(() => null);
+      if (current && (!current.prefs.game_alerts || !current.prefs.push_enabled)) setAskAlerts(true);
+      else toast.success(`${name} added to favourites`);
+    } else {
+      setAskAlerts(false);
+    }
+  };
+
+  const enableAlerts = async () => {
+    const current = await getNotifyPrefs().catch(() => null);
+    if (!current) return;
+    const next: NotifyPrefs = { ...current.prefs, game_alerts: true, push_enabled: true };
+    const ok = await saveNotifyPrefs({ data: next })
+      .then(() => true)
+      .catch(() => false);
+    setAskAlerts(false);
+    toast[ok ? "success" : "error"](ok ? "Game alerts turned on" : "Could not turn alerts on");
+  };
+
+  return (
+    <div className="flex shrink-0 flex-col items-end gap-1">
+      <button
+        type="button"
+        onClick={() => void toggle()}
+        disabled={busy}
+        aria-pressed={starred}
+        aria-label={starred ? `Remove ${name} from favourites` : `Add ${name} to favourites`}
+        className={`flex h-11 w-11 items-center justify-center rounded-full border ${
+          starred ? "border-primary/60 bg-primary/15" : "border-border bg-surface-2/70"
+        }`}
+      >
+        <Star className={`h-5 w-5 ${starred ? "fill-primary text-primary" : "text-muted-foreground"}`} />
+      </button>
+      {askAlerts && (
+        <button
+          type="button"
+          onClick={() => void enableAlerts()}
+          className="flex items-center gap-1 rounded-full bg-primary px-2.5 py-1 text-[11px] font-semibold text-primary-foreground"
+        >
+          <Bell className="h-3 w-3" /> Get game alerts
+        </button>
+      )}
+    </div>
+  );
+}
