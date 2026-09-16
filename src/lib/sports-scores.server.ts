@@ -568,6 +568,9 @@ export async function syncPlays(sport: SportKey, externalId: string) {
         away_score: p.awayScore ?? 0,
         drive_id: driveId,
         wallclock: p.wallclock ?? null,
+        athlete_id: athlete?.id ?? null,
+        athlete_name: athlete?.name ?? null,
+        athlete_role: athlete?.role ?? null,
       },
     ];
   });
