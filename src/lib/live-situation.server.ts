@@ -53,7 +53,7 @@ function chip(
   return { id: String(id ?? ""), name, detail, sub, headshot };
 }
 
-const ESPN_HOSTS = ["https://site.api.espn.com", "https://site.web.api.espn.com"];
+const ESPN_HOSTS = ["https://site.web.api.espn.com", "https://site.api.espn.com"];
 
 async function espnSummary<T>(sport: SportKey, externalId: string): Promise<T | null> {
   const path = sportConfig(sport).path;
@@ -430,7 +430,7 @@ interface NhlGoalie {
 }
 
 async function hockeySituation(gameId: string): Promise<HockeySituation | null> {
-  const [box, landing] = await Promise.all([
+  const [box, landing, rail] = await Promise.all([
     getJson<{
       playerByGameStats?: { homeTeam?: { goalies?: NhlGoalie[] }; awayTeam?: { goalies?: NhlGoalie[] } };
       homeTeam?: { abbrev?: string };
@@ -443,13 +443,23 @@ async function hockeySituation(gameId: string): Promise<HockeySituation | null> 
     }>(`https://api-web.nhle.com/v1/gamecenter/${encodeURIComponent(gameId)}/boxscore`, 7_000),
     getJson<{
       summary?: {
-        shotsByPeriod?: Array<{ periodDescriptor?: { number?: number }; away?: number; home?: number }>;
         penalties?: Array<{
           periodDescriptor?: { number?: number };
-          penalties?: Array<{ timeInPeriod?: string; committedByPlayer?: string; teamAbbrev?: { default?: string }; descKey?: string; duration?: number }>;
+          penalties?: Array<{
+            timeInPeriod?: string;
+            committedByPlayer?: string | { firstName?: { default?: string }; lastName?: { default?: string } };
+            teamAbbrev?: { default?: string };
+            descKey?: string;
+            duration?: number;
+          }>;
         }>;
       };
     }>(`https://api-web.nhle.com/v1/gamecenter/${encodeURIComponent(gameId)}/landing`, 7_000),
+    // Shots by period only live on the right rail, not the landing payload.
+    getJson<{ shotsByPeriod?: Array<{ periodDescriptor?: { number?: number }; away?: number; home?: number }> }>(
+      `https://api-web.nhle.com/v1/gamecenter/${encodeURIComponent(gameId)}/right-rail`,
+      7_000,
+    ),
   ]);
   if (!box) return null;
 
@@ -479,14 +489,22 @@ async function hockeySituation(gameId: string): Promise<HockeySituation | null> 
     : "Even strength";
 
   const lastPeriod = landing?.summary?.penalties?.slice(-1)[0];
-  const penalties = (lastPeriod?.penalties ?? []).slice(-3).map((p) => ({
-    team: p.teamAbbrev?.default ?? "",
-    text: [p.committedByPlayer, (p.descKey ?? "").replace(/-/g, " "), p.duration ? `${p.duration} min` : "", p.timeInPeriod]
-      .filter(Boolean)
-      .join(" · "),
-  }));
+  const penalties = (lastPeriod?.penalties ?? []).slice(-3).map((p) => {
+    const who =
+      typeof p.committedByPlayer === "string"
+        ? p.committedByPlayer
+        : [p.committedByPlayer?.firstName?.default, p.committedByPlayer?.lastName?.default]
+            .filter(Boolean)
+            .join(" ");
+    return {
+      team: p.teamAbbrev?.default ?? "",
+      text: [who, (p.descKey ?? "").replace(/-/g, " "), p.duration ? `${p.duration} min` : "", p.timeInPeriod]
+        .filter(Boolean)
+        .join(" · "),
+    };
+  });
 
-  const shots = landing?.summary?.shotsByPeriod ?? [];
+  const shots = rail?.shotsByPeriod ?? [];
   return {
     kind: "hockey",
     strength,
