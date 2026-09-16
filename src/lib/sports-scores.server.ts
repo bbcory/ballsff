@@ -645,7 +645,7 @@ async function syncFastPlays(sport: SportKey, externalId: string) {
     .eq("external_id", externalId)
     .maybeSingle();
   const feedId = row?.feed_id as string | null | undefined;
-  if (!feedId) { console.error("[dbg] nofeed", externalId); return false; }
+  if (!feedId) return false;
 
   const plays = await fetchFastPlays(
     sport,
@@ -653,7 +653,7 @@ async function syncFastPlays(sport: SportKey, externalId: string) {
     (row?.home_code as string) ?? "",
     (row?.away_code as string) ?? "",
   ).catch(() => null);
-  if (!plays || plays.length === 0) { console.error("[dbg] noplays", externalId, plays?.length); return false; }
+  if (!plays || plays.length === 0) return false;
 
   const season = new Date().getFullYear();
   const rows = plays.map((p) => ({
@@ -682,19 +682,27 @@ async function syncFastPlays(sport: SportKey, externalId: string) {
     .from("game_plays")
     .upsert(rows, { onConflict: "sport,external_game_id,sequence" })
     .select("sequence");
-  console.error("[dbg] wrote", externalId, rows.length, error?.message);
   if (error) {
     console.error("[scores] fast play write failed", error.message);
     return false;
   }
   // The general feed lists this sport pitch by pitch, so any row it left behind
   // would read as a second, jumbled copy of the same game.
-  await db
+  const keep = new Set(rows.map((r) => r.sequence));
+  const { data: existing } = await db
     .from("game_plays")
-    .delete()
+    .select("sequence")
     .eq("sport", sport)
-    .eq("external_game_id", externalId)
-    .not("sequence", "in", `(${rows.map((r) => r.sequence).join(",")})`);
+    .eq("external_game_id", externalId);
+  const stale = (existing ?? []).map((r) => r.sequence as number).filter((n) => !keep.has(n));
+  for (let i = 0; i < stale.length; i += 100) {
+    await db
+      .from("game_plays")
+      .delete()
+      .eq("sport", sport)
+      .eq("external_game_id", externalId)
+      .in("sequence", stale.slice(i, i + 100));
+  }
   return true;
 }
 
