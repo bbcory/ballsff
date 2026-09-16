@@ -769,9 +769,9 @@ function flattenStandings(node: StandingsNode, parent: string, out: Array<{ grou
 }
 
 async function collegeRanks(): Promise<Map<string, number>> {
-  const json = await getJson<{
+  const json = await getJsonAny<{
     rankings?: Array<{ type?: string; ranks?: Array<{ current?: number; team?: { abbreviation?: string } }> }>;
-  }>(`${BASE}/football/college-football/rankings`);
+  }>(mirrors("football/college-football/rankings", ""));
   const map = new Map<string, number>();
   const poll = json?.rankings?.find((r) => r.type === "ap") ?? json?.rankings?.[0];
   for (const r of poll?.ranks ?? []) {
