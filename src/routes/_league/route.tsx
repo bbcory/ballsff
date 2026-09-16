@@ -218,8 +218,8 @@ function LeagueLayout() {
 
   return (
     <ActiveLeagueProvider>
-    <LeagueGate>
     <PlayerSheetProvider>
+
     <div className="flex h-[100dvh] flex-col overflow-hidden bg-background">
       <header className="shrink-0 border-b border-border bg-background pt-[var(--safe-top)]">
         <div className="mx-auto flex max-w-6xl items-center justify-center px-4 pt-2">
