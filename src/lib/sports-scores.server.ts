@@ -351,13 +351,83 @@ async function writeGames(rows: ReturnType<typeof eventRows>) {
   return rows.length;
 }
 
+function normKey(value: string | null | undefined) {
+  return (value ?? "").toLowerCase().replace(/[^a-z]/g, "");
+}
+
+/**
+ * Patch the live fields of a day's games with the league's own feed.
+ *
+ * The general sports feed stays the source of the schedule, logos, records and
+ * betting lines; this only overwrites score/clock/state, which the league's own
+ * source reports seconds after it happens instead of half a minute later.
+ */
+export async function overlayFastLive(sport: SportKey, date: string) {
+  const { hasFastScores, fetchFastGames } = await import("./fast-live.server");
+  if (!hasFastScores(sport)) return 0;
+  const fast = await fetchFastGames(sport, date).catch(() => null);
+  if (!fast || fast.length === 0) return 0;
+
+  const db = await admin();
+  const { data } = await db
+    .from("sport_games")
+    .select("external_id, home_code, away_code, home_name, away_name")
+    .eq("sport", sport)
+    .eq("game_date", date);
+  const stored = data ?? [];
+  if (stored.length === 0) return 0;
+
+  // Team codes mostly agree across sources; nicknames cover the handful that
+  // do not (CWS vs CHW and friends).
+  const byKey = new Map<string, string>();
+  for (const r of stored) {
+    const id = r.external_id as string;
+    byKey.set(`c:${normKey(r.away_code as string)}|${normKey(r.home_code as string)}`, id);
+    const names = `n:${normKey(r.away_name as string)}|${normKey(r.home_name as string)}`;
+    if (!byKey.has(names)) byKey.set(names, id);
+  }
+
+  const now = new Date().toISOString();
+  const patches = fast.flatMap((g) => {
+    const id =
+      byKey.get(`c:${normKey(g.awayCode)}|${normKey(g.homeCode)}`) ??
+      byKey.get(`n:${normKey(g.awayName)}|${normKey(g.homeName)}`);
+    if (!id) return [];
+    return [
+      {
+        sport,
+        external_id: id,
+        game_date: date,
+        feed_id: g.feedId,
+        status: g.status,
+        status_detail: g.statusDetail,
+        period: g.period,
+        period_label: g.periodLabel,
+        clock: g.clock,
+        home_score: g.homeScore,
+        away_score: g.awayScore,
+        updated_at: now,
+      },
+    ];
+  });
+  if (patches.length === 0) return 0;
+  const { error } = await db.from("sport_games").upsert(patches, { onConflict: "sport,external_id" });
+  if (error) {
+    console.error("[scores] overlay failed", error.message);
+    return 0;
+  }
+  return patches.length;
+}
+
 /** Pull one league's scoreboard for a day and store it. */
 export async function syncScoreboard(sport: SportKey, date: string) {
   const events = await fetchEvents(sport, date.replaceAll("-", ""));
   if (!events) return { ok: false, games: 0 };
   const rows = eventRows(sport, events, date);
   if (rows.length === 0) return { ok: true, games: 0 };
-  return { ok: true, games: await writeGames(rows) };
+  const written = await writeGames(rows);
+  await overlayFastLive(sport, date).catch(() => 0);
+  return { ok: true, games: written };
 }
 
 /* -------------------------------------------------- schedule / date index */
