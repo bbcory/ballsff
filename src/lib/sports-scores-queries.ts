@@ -53,8 +53,8 @@ export const scoreGameQuery = (sport: SportKey, gameId: string) =>
   queryOptions({
     queryKey: ["score-game", sport, gameId],
     queryFn: () => getScoreGame({ data: { sport, gameId } }),
-    staleTime: 2_000,
-    refetchInterval: (query) => (query.state.data?.game?.status === "in" ? 6_000 : 45_000),
+    staleTime: 1_000,
+    refetchInterval: (query) => (query.state.data?.game?.status === "in" ? 3_000 : 45_000),
     refetchIntervalInBackground: false,
     refetchOnWindowFocus: "always",
     refetchOnMount: "always",
