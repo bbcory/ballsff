@@ -817,10 +817,13 @@ async function runPlaySync(sport: SportKey, externalId: string) {
   });
 
   if (rows.length === 0) return { ok: true, plays: 0 };
+  // Some college feeds repeat a sequence number inside one pull; a batch that
+  // carries the same key twice is rejected outright, so keep the last copy.
+  const unique = Array.from(new Map(rows.map((r) => [r.sequence, r])).values());
   const db = await admin();
   const { error } = await db
     .from("game_plays")
-    .upsert(rows, { onConflict: "sport,external_game_id,sequence" });
+    .upsert(unique, { onConflict: "sport,external_game_id,sequence" });
   if (error) {
     console.error("[scores] play write failed", error.message);
     return { ok: false, plays: 0 };

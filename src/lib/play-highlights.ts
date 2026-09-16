@@ -10,10 +10,10 @@ export interface HighlightablePlay {
 /** The moments worth keeping once a game is finished, per league. */
 const PATTERNS: Record<string, RegExp> = {
   mlb: /(home run|grand slam|homers|triple|double play|ejected|bases-clearing|walk-?off)/i,
-  nba: /(dunk|3-pt|three point|block|steal|alley)/i,
-  nhl: /(goal|penalty shot|fight|shootout)/i,
+  nba: /(dunk|3-pt|three point|blocks|steal|alley|and-one|buzzer)/i,
+  nhl: /(goal|penalty shot|fight|shootout|power play|save.*breakaway)/i,
   nfl: /(touchdown|field goal|sack|intercept|fumble|safety|two-point|4th down)/i,
-  cfb: /(touchdown|field goal|sack|intercept|fumble|safety|two-point|4th down)/i,
+  ncaaf: /(touchdown|field goal|sack|intercept|fumble|safety|two-point|4th down)/i,
 };
 
 /** True when a play is a keeper for the post-game highlight list. */
