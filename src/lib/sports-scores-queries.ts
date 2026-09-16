@@ -6,6 +6,7 @@ import {
   getGameDays,
   getStandings,
   getSportPrefs,
+  getGameBoxScore,
 } from "./sports-scores.functions";
 import type { SportKey } from "./sports-config";
 
@@ -60,4 +61,15 @@ export const scoreGameQuery = (sport: SportKey, gameId: string) =>
     refetchOnMount: "always",
     refetchOnReconnect: "always",
     placeholderData: (prev: Awaited<ReturnType<typeof getScoreGame>> | undefined) => prev,
+  });
+
+/** Live box score for one game. Refreshes quickly while the game is running. */
+export const boxScoreQuery = (sport: SportKey, gameId: string, live: boolean) =>
+  queryOptions({
+    queryKey: ["box-score", sport, gameId],
+    queryFn: () => getGameBoxScore({ data: { sport, gameId } }),
+    staleTime: live ? 4_000 : 60_000,
+    refetchInterval: live ? 8_000 : false,
+    refetchIntervalInBackground: false,
+    placeholderData: (prev: Awaited<ReturnType<typeof getGameBoxScore>> | undefined) => prev,
   });
