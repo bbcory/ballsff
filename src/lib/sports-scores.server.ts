@@ -6,9 +6,15 @@
  * our database, never the upstream feed.
  */
 
-import { sportConfig, type SportKey } from "./sports-config";
+import { easternDayKey, sportConfig, type SportKey } from "./sports-config";
 
 const BASE = "https://site.api.espn.com/apis/site/v2/sports";
+
+/**
+ * The upstream college feed answers at most 25 games per request, so a whole
+ * Saturday only arrives when we ask conference by conference.
+ */
+const NCAAF_GROUPS = ["80", "1", "4", "5", "8", "9", "12", "15", "17", "18", "37", "151"];
 
 async function admin() {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
