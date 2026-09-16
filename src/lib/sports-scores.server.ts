@@ -935,7 +935,7 @@ export async function getGamePreview(sport: SportKey, externalId: string): Promi
     }>;
     lastFiveGames?: Array<{ team?: { abbreviation?: string }; events?: Array<{ gameResult?: string; score?: string }> }>;
     seasonseries?: Array<{ events?: Array<{ date?: string; shortName?: string; statusType?: { shortDetail?: string } }> }>;
-  }>(`${BASE}/${cfg.path}/summary?event=${encodeURIComponent(externalId)}`);
+  }>(mirrors(`${cfg.path}/summary`, `event=${encodeURIComponent(externalId)}`));
 
   const venue = json?.gameInfo?.venue;
   const odds = json?.pickcenter?.[0];
