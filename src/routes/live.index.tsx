@@ -138,6 +138,19 @@ function ScoreboardPage() {
     if (res) queryClient.setQueryData(["sport-prefs"], { order: prefs.data?.order ?? [], favorites: res.favorites });
   };
 
+  const refreshNow = async () => {
+    if (refreshing) return;
+    setRefreshing(true);
+    try {
+      const fresh = await getScoreboard({ data: { sport, date: keyDate, force: true } });
+      queryClient.setQueryData(["scoreboard", sport, keyDate], fresh);
+    } catch {
+      await queryClient.invalidateQueries({ queryKey: ["scoreboard", sport, keyDate] });
+    } finally {
+      setTimeout(() => setRefreshing(false), 700);
+    }
+  };
+
   const subtitle =
     liveCount > 0
       ? `${liveCount} game${liveCount === 1 ? "" : "s"} live now`
