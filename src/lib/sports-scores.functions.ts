@@ -123,9 +123,12 @@ export const saveSportPrefs = createServerFn({ method: "POST" })
     favorites: input.favorites ?? undefined,
   }))
   .handler(async ({ data, context }) => {
-    const patch: Record<string, unknown> = { user_id: context.userId, updated_at: new Date().toISOString() };
-    if (data.order.length > 0) patch["sport_order"] = data.order;
-    if (data.favorites) patch["favorite_teams"] = data.favorites;
+    const patch = {
+      user_id: context.userId,
+      updated_at: new Date().toISOString(),
+      ...(data.order.length > 0 ? { sport_order: data.order } : {}),
+      ...(data.favorites ? { favorite_teams: data.favorites } : {}),
+    };
     const { error } = await context.supabase.from("user_sport_prefs").upsert(patch, { onConflict: "user_id" });
     if (error) throw new Error(error.message);
     return { ok: true };
