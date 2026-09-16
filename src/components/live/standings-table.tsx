@@ -66,6 +66,7 @@ export function StandingsTable({
       <Link
         to="/live/team/$sport/$teamId"
         params={{ sport, teamId: t.code }}
+        search={{ date: undefined }}
         className="flex min-w-0 flex-1 items-center gap-2"
       >
         {t.logo ? (
@@ -108,6 +109,7 @@ export function StandingsTable({
                 <Link
                   to="/live/team/$sport/$teamId"
                   params={{ sport, teamId: t.code }}
+        search={{ date: undefined }}
                   className="flex min-w-0 flex-1 items-center gap-2"
                 >
                   {t.logo ? (

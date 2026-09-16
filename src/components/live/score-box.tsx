@@ -61,7 +61,7 @@ function Side({
     if (!team.code) return;
     e.preventDefault();
     e.stopPropagation();
-    void navigate({ to: "/live/team/$sport/$teamId", params: { sport: game.sport, teamId: team.code } });
+    void navigate({ to: "/live/team/$sport/$teamId", params: { sport: game.sport, teamId: team.code }, search: { date: undefined } });
   };
   return (
     <div className="flex items-center gap-2">

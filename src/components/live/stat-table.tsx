@@ -177,6 +177,7 @@ export function StatTable({
                         <Link
                           to="/live/team/$sport/$teamId"
                           params={{ sport, teamId: r.teamCode }}
+                          search={{ date: undefined }}
                           className="whitespace-nowrap text-primary"
                         >
                           {r.name}
