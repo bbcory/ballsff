@@ -552,7 +552,7 @@ function leadAthlete(p: EspnPlay) {
 /** Collect the play-by-play for a single game. Idempotent by feed sequence. */
 export async function syncPlays(sport: SportKey, externalId: string) {
   const cfg = sportConfig(sport);
-  const json = await getJson<{
+  const json = await getJsonAny<{
     plays?: EspnPlay[];
     drives?: { previous?: Array<{ id?: string; team?: { abbreviation?: string }; plays?: EspnPlay[] }>; current?: { id?: string; team?: { abbreviation?: string }; plays?: EspnPlay[] } };
     header?: {
