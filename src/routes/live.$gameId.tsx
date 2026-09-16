@@ -1,15 +1,18 @@
+import { useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Star } from "lucide-react";
+import { RefreshCw, Star } from "lucide-react";
 
 import { APP_NAME } from "@/lib/app-config";
-import { isSportKey, periodText, type SportKey } from "@/lib/sports-config";
+import { isSportKey, periodText, sportHasClock, type SportKey } from "@/lib/sports-config";
 import { scoreGameQuery } from "@/lib/sports-scores-queries";
+import { getScoreGame } from "@/lib/sports-scores.functions";
 import { useGameFeedRealtime } from "@/lib/live-realtime";
 import { myFollowsQuery } from "@/lib/live-scores-queries";
 import { toggleGameFollow } from "@/lib/live-scores.functions";
 import { useAuth } from "@/lib/auth";
 import { LiveShell } from "@/components/live/live-shell";
+import { PlayRow } from "@/components/live/play-row";
 import { PredictionPanel } from "@/components/live/prediction-panel";
 
 export const Route = createFileRoute("/live/$gameId")({
