@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Link } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
 import { Star } from "lucide-react";
 
 import { periodText, sportHasClock, type SportKey } from "@/lib/sports-config";
