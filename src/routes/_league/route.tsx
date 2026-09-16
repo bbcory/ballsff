@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import {
   createFileRoute,
   Link,
@@ -218,7 +218,7 @@ function LeagueLayout() {
 
   return (
     <ActiveLeagueProvider>
-    <NoLeagueGate />
+    <LeagueGate>
     <PlayerSheetProvider>
     <div className="flex h-[100dvh] flex-col overflow-hidden bg-background">
       <header className="shrink-0 border-b border-border bg-background pt-[var(--safe-top)]">
@@ -250,7 +250,10 @@ function LeagueLayout() {
 
       <main className="flex-1 overflow-y-auto overscroll-contain">
         <div className="mx-auto max-w-6xl px-4 pt-4 pb-8">
-          <Outlet />
+          <LeagueGate>
+            <Outlet />
+          </LeagueGate>
+
         </div>
       </main>
 
