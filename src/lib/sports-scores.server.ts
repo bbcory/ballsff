@@ -648,7 +648,11 @@ async function pooled<T>(items: T[], size: number, run: (item: T) => Promise<unk
 export async function collectLiveSports(dates: string[], sports: SportKey[]) {
   return Promise.all(
     sports.map(async (sport) => {
-      await Promise.all(dates.map((d) => syncScoreboard(sport, d).catch(() => null)));
+      const synced = await Promise.all(
+        dates.map((d) => syncScoreboard(sport, d).catch(() => ({ ok: false, games: 0 }))),
+      );
+      const wrote = synced.reduce((n, s) => n + (s?.games ?? 0), 0);
+      const feedOk = synced.some((s) => s?.ok);
       const db = await admin();
       const { data } = await db
         .from("sport_games")
