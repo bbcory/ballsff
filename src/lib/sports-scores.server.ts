@@ -629,8 +629,66 @@ function leadAthlete(p: EspnPlay) {
   };
 }
 
+/**
+ * Play-by-play straight from the league's own feed, when it publishes readable
+ * play text. Returns false when that path is unavailable so the caller falls
+ * back to the general feed.
+ */
+async function syncFastPlays(sport: SportKey, externalId: string) {
+  const { hasFastPlays, fetchFastPlays } = await import("./fast-live.server");
+  if (!hasFastPlays(sport)) return false;
+  const db = await admin();
+  const { data: row } = await db
+    .from("sport_games")
+    .select("feed_id, home_code, away_code")
+    .eq("sport", sport)
+    .eq("external_id", externalId)
+    .maybeSingle();
+  const feedId = row?.feed_id as string | null | undefined;
+  if (!feedId) return false;
+
+  const plays = await fetchFastPlays(
+    sport,
+    feedId,
+    (row?.home_code as string) ?? "",
+    (row?.away_code as string) ?? "",
+  ).catch(() => null);
+  if (!plays || plays.length === 0) return false;
+
+  const season = new Date().getFullYear();
+  const rows = plays.map((p) => ({
+    sport,
+    external_game_id: externalId,
+    season,
+    week: null,
+    sequence: p.sequence,
+    period: p.period,
+    period_label: p.periodLabel,
+    clock: p.clock,
+    team: p.team,
+    play_type: p.playType,
+    text: p.text,
+    is_scoring: p.isScoring,
+    is_turnover: p.isTurnover,
+    home_score: p.homeScore,
+    away_score: p.awayScore,
+    drive_id: null,
+    wallclock: null,
+    athlete_id: p.athleteId,
+    athlete_name: p.athleteName,
+    athlete_role: p.athleteRole,
+  }));
+  const { error } = await db.from("game_plays").upsert(rows, { onConflict: "sport,external_game_id,sequence" });
+  if (error) {
+    console.error("[scores] fast play write failed", error.message);
+    return false;
+  }
+  return true;
+}
+
 /** Collect the play-by-play for a single game. Idempotent by feed sequence. */
 export async function syncPlays(sport: SportKey, externalId: string) {
+  if (await syncFastPlays(sport, externalId).catch(() => false)) return { ok: true, plays: 1 };
   const cfg = sportConfig(sport);
   const json = await getJsonAny<{
     plays?: EspnPlay[];
