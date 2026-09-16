@@ -4,7 +4,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { RefreshCw, Star } from "lucide-react";
 
 import { APP_NAME } from "@/lib/app-config";
-import { isSportKey, periodText, sportHasClock, type SportKey } from "@/lib/sports-config";
+import { isSportKey, periodText, sportHasClock, sportHasTeamProfiles, startEventLabel, type SportKey } from "@/lib/sports-config";
 import { topPlays } from "@/lib/play-highlights";
 
 import { scoreGameQuery, liveSituationQuery } from "@/lib/sports-scores-queries";
@@ -52,13 +52,8 @@ function Team({
   sport: SportKey;
   date?: string | undefined;
 }) {
-  return (
-    <Link
-      to="/live/team/$sport/$teamId"
-      params={{ sport, teamId: team.code }}
-      search={{ date }}
-      className="flex flex-1 flex-col items-center gap-1"
-    >
+  const body = (
+    <>
       {team.logo ? (
         <img src={team.logo} alt="" className="h-10 w-10 object-contain" />
       ) : (
@@ -66,6 +61,13 @@ function Team({
       )}
       <span className="font-display text-sm uppercase">{team.code}</span>
       <span className="text-[10px] text-muted-foreground">{team.record}</span>
+    </>
+  );
+  const className = "flex flex-1 flex-col items-center gap-1 text-center";
+  if (!sportHasTeamProfiles(sport)) return <div className={className}>{body}</div>;
+  return (
+    <Link to="/live/team/$sport/$teamId" params={{ sport, teamId: team.code }} search={{ date }} className={className}>
+      {body}
     </Link>
   );
 }
@@ -100,6 +102,8 @@ function GameCenterPage() {
       ? `${periodText(sport, game.period, game.periodLabel)} ${game.clock}`.trim()
       : game.statusDetail || periodText(sport, game.period, game.periodLabel);
 
+  const startLabel = startEventLabel(sport);
+  const ufc = sport === "ufc";
   const statusLine = !game
     ? ""
     : live
@@ -127,7 +131,7 @@ function GameCenterPage() {
 
   return (
     <LiveShell
-      title={game ? `${game.away.code} @ ${game.home.code}` : "Game"}
+      title={game ? `${game.away.code} ${ufc ? "vs" : "@"} ${game.home.code}` : ufc ? "Fight" : "Game"}
       subtitle={
         game
           ? [
@@ -157,9 +161,9 @@ function GameCenterPage() {
               <Team team={game.away} sport={sport} date={date} />
               <div className="flex flex-col items-center gap-1">
                 <div className="flex items-baseline gap-3 tabular-nums">
-                  <span className="text-3xl font-semibold">{game.status === "pre" ? "–" : game.away.score}</span>
-                  <span className="text-xs text-muted-foreground">@</span>
-                  <span className="text-3xl font-semibold">{game.status === "pre" ? "–" : game.home.score}</span>
+                  <span className="text-3xl font-semibold">{game.status === "pre" ? "–" : ufc ? (game.away.score > 0 ? "W" : "") : game.away.score}</span>
+                  <span className="text-xs text-muted-foreground">{ufc ? "vs" : "@"}</span>
+                  <span className="text-3xl font-semibold">{game.status === "pre" ? "–" : ufc ? (game.home.score > 0 ? "W" : "") : game.home.score}</span>
                 </div>
                 <span className="flex items-center gap-1 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
                   {live && <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-destructive" />}
@@ -215,7 +219,7 @@ function GameCenterPage() {
             </div>
           ) : null}
 
-          {/* Before kickoff picks lead; once the ball is live the feed comes first. */}
+          {/* Before the event starts, picks lead; once live, the feed comes first. */}
           {game.status === "pre" && <PredictionPanel sport={sport} gameId={gameId} />}
 
           {game.status === "pre" && preview && (
@@ -224,10 +228,10 @@ function GameCenterPage() {
                 <section className="mt-3 grid grid-cols-2 gap-2">
                   {[
                     { label: "Venue", value: [preview.venue, preview.location].filter(Boolean).join(" · ") },
-                    { label: "Line", value: preview.odds },
+                    { label: ufc ? "Class" : "Line", value: preview.odds },
                     { label: "TV", value: preview.broadcast },
                     {
-                      label: "Kickoff",
+                      label: startLabel,
                       value: game.startTime
                         ? new Date(game.startTime).toLocaleString(undefined, {
                             weekday: "short",
@@ -392,7 +396,11 @@ function GameCenterPage() {
                   )}
                   {shownPlays.length === 0 ? (
                     <p className="rounded-xl border border-border bg-surface-2 p-4 text-sm text-muted-foreground">
-                      {game.status === "post" ? "No plays were recorded for this game." : "No plays yet."}
+                      {ufc
+                        ? "Detailed round-by-round UFC feeds are not available from the public source yet. Fight card and result notes will appear when published."
+                        : game.status === "post"
+                          ? "No plays were recorded for this game."
+                          : "No plays yet."}
                     </p>
                   ) : (
                     <ol className="space-y-1.5">
