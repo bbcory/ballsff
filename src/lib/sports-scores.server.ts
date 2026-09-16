@@ -180,17 +180,49 @@ interface EspnEvent {
 }
 
 async function getJson<T>(url: string, timeoutMs = 7_000): Promise<T | null> {
+  const host = new URL(url).host;
+  if (!hostUsable(host)) return null;
   try {
     const res = await fetch(url, {
       signal: AbortSignal.timeout(timeoutMs),
       headers: { accept: "application/json", "user-agent": "Mozilla/5.0 (compatible; BBFantasy/1.0)" },
     });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    return (await res.json()) as T;
+    const json = (await res.json()) as T;
+    delete HOST_FAILED[host];
+    return json;
   } catch (err) {
+    HOST_FAILED[host] = Date.now();
     console.error("[scores] feed failed", url, err instanceof Error ? err.message : err);
     return null;
   }
+}
+
+/**
+ * Some networks can reach one public feed host but not another, so every read
+ * walks a list of mirrors and a host that just failed is skipped for a while.
+ */
+const HOST_FAILED: Record<string, number> = {};
+
+function hostUsable(host: string) {
+  const at = HOST_FAILED[host];
+  return !at || Date.now() - at > 90_000;
+}
+
+/** The same path on each mirror, tried in order until one answers. */
+function mirrors(path: string, query: string) {
+  return [
+    `https://site.api.espn.com/apis/site/v2/sports/${path}?${query}`,
+    `https://site.web.api.espn.com/apis/site/v2/sports/${path}?${query}`,
+  ];
+}
+
+async function getJsonAny<T>(urls: string[], timeoutMs = 7_000): Promise<T | null> {
+  for (const url of urls) {
+    const json = await getJson<T>(url, timeoutMs);
+    if (json) return json;
+  }
+  return null;
 }
 
 function localDateKey(iso: string | undefined, fallback: string) {
