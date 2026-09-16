@@ -1,6 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { normalizeUsername } from "./account.functions";
+import { normalizeUsername, USERNAME_DOMAIN } from "./account.functions";
 
 const USERNAME_COOLDOWN_DAYS = 30;
 
@@ -64,7 +64,7 @@ export const updateMyProfile = createServerFn({ method: "POST" })
         patch.username_changed_at = new Date().toISOString();
 
         const { error: authErr } = await supabaseAdmin.auth.admin.updateUserById(userId, {
-          email: `${key}@ballsff.local`,
+          email: `${key}@${USERNAME_DOMAIN}`,
           email_confirm: true,
         });
         if (authErr) throw new Error("That username is already taken.");
