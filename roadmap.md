@@ -1,13 +1,7 @@
 # Roadmap
-- [x] Add standalone matchup grades and projection fallback/provenance
-- [x] Build shared player identity/status rows and rich mirrored matchup
-- [x] Replace roster dropdowns with locked tap-to-swap editing
-- [x] Replace duplicate Home scoreboard with League Pulse
-- [x] Consolidate duplicate routes, labels, and contextual links
-- [x] Remove legacy ESPN ownership controls from Profile
-- [x] Verify build, behavior, and 360/402/430px layouts
-- [x] Rebuild matchup grades with completed-game, position-specific difficulty and evidence
 
-## Live Scores
-- [x] Phase 1: fast score collector, fixed month schedule loads (CFB/NHL), standings, favourites, league order, free-scroll board, pregame game center
-- [x] Phase 2: pregame predictions (winner, spread, total, team totals, player props), auto-grading, accuracy on profile, public leaderboard
+- Complete sport-specific live-score polish: start wording, UFC schedule/results fallback, UFC-safe screens.
+- Add livelier Live content: Daily 5 local picks, trending, news/cards, mini challenges, quiet-slate cards.
+- Add signed-in start chooser with optional device default while keeping existing Fantasy/Scores switching.
+- Split trade alerts into 24-hour promoted stories and archived recent trades on Home and Trades.
+- Run final mobile/spice verification and fix any build/runtime errors.

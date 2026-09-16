@@ -17,6 +17,7 @@ import { proposeLeagueTrade, respondLeagueTrade, voteLeagueTrade } from "@/lib/e
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
+import { TradeNewsArchive } from "@/components/league/trade-news-archive";
 import {
   Select,
   SelectContent,
@@ -353,6 +354,10 @@ function TradesPage() {
           </div>
         )}
       </section>
+
+      <div className="mb-6">
+        <TradeNewsArchive mode="all" limit={6} />
+      </div>
 
       <section className="mb-6">
         <h2 className="mb-3 text-sm font-bold uppercase tracking-widest text-muted-foreground">

@@ -63,7 +63,11 @@ function ScoreboardPage() {
   const leagues = useMemo(() => {
     const saved = (prefs.data?.order ?? []).filter(isSportKey);
     const rest = SPORTS.filter((s) => !saved.includes(s.key));
-    return [...saved.map((k) => SPORTS.find((s) => s.key === k)!).filter(Boolean), ...rest];
+    const ordered = saved.flatMap((k) => {
+      const found = SPORTS.find((s) => s.key === k);
+      return found ? [found] : [];
+    });
+    return [...ordered, ...rest];
   }, [prefs.data]);
 
   // No date in the URL means "let the server pick the right day for this league".

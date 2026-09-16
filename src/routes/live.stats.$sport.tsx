@@ -4,7 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 
 import { APP_NAME } from "@/lib/app-config";
-import { isSportKey, SPORTS, type SportKey } from "@/lib/sports-config";
+import { isSportKey, SPORTS, sportHasTeamProfiles, type SportKey } from "@/lib/sports-config";
 import { playerStatsQuery, teamStatsQuery } from "@/lib/sports-teams-queries";
 import { LiveShell } from "@/components/live/live-shell";
 import { StatTable } from "@/components/live/stat-table";
@@ -34,8 +34,9 @@ function StatsHubPage() {
   const [mode, setMode] = useState<"players" | "teams">("players");
   const [page, setPage] = useState(1);
 
-  const players = useQuery(playerStatsQuery(sport, { page, enabled: mode === "players" }));
-  const teams = useQuery(teamStatsQuery(sport, undefined, mode === "teams"));
+  const hasTeamStats = sportHasTeamProfiles(sport);
+  const players = useQuery(playerStatsQuery(sport, { page, enabled: hasTeamStats && mode === "players" }));
+  const teams = useQuery(teamStatsQuery(sport, undefined, hasTeamStats && mode === "teams"));
   const table = mode === "players" ? players.data : teams.data;
 
   return (
@@ -56,8 +57,9 @@ function StatsHubPage() {
         ))}
       </div>
 
-      <div className="mt-2 flex rounded-xl border border-border bg-surface-2 p-0.5">
-        {(["players", "teams"] as const).map((m) => (
+      {hasTeamStats ? (
+        <div className="mt-2 flex rounded-xl border border-border bg-surface-2 p-0.5">
+          {(["players", "teams"] as const).map((m) => (
           <button
             key={m}
             type="button"
@@ -68,11 +70,16 @@ function StatsHubPage() {
           >
             {m}
           </button>
-        ))}
-      </div>
+          ))}
+        </div>
+      ) : (
+        <p className="mt-2 rounded-xl border border-border bg-surface-2 p-4 text-sm text-muted-foreground">
+          UFC is tracked as fight cards and results here. Full fighter stat tables are not reliably available from the free public feed yet.
+        </p>
+      )}
 
       <div className="mt-3">
-        {!table && (players.isLoading || teams.isLoading) ? (
+        {!hasTeamStats ? null : !table && (players.isLoading || teams.isLoading) ? (
           <p className="rounded-xl border border-border bg-surface-2 p-4 text-sm text-muted-foreground">
             Loading statistics…
           </p>

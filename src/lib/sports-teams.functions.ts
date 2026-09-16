@@ -61,7 +61,7 @@ export const getPlayerStatTable = createServerFn({ method: "GET" })
     limit: Math.min(Math.max(Number(input?.limit ?? 50) || 50, 10), 100),
   }))
   .handler(async ({ data }) => {
-    if (data.sport === "ufc") return { season: new Date().getFullYear(), seasonLabel: "UFC", categories: [], rows: [], pages: 1 };
+    if (data.sport === "ufc") return { season: new Date().getFullYear(), seasonLabel: "UFC", isCurrentSeason: true, categories: [], rows: [], pages: 1 };
     const { getPlayerStats } = await import("@/lib/sports-teams.server");
     return getPlayerStats({
       sport: data.sport,
@@ -78,7 +78,7 @@ export const getTeamStatTable = createServerFn({ method: "GET" })
     season: Number.isFinite(input?.season) ? Number(input?.season) : undefined,
   }))
   .handler(async ({ data }) => {
-    if (!sportHasTeamProfiles(data.sport)) return { season: new Date().getFullYear(), seasonLabel: "UFC", categories: [], rows: [], pages: 1 };
+    if (!sportHasTeamProfiles(data.sport)) return { season: new Date().getFullYear(), seasonLabel: "UFC", isCurrentSeason: true, categories: [], rows: [], pages: 1 };
     const { getLeagueTeamStats } = await import("@/lib/sports-teams.server");
     return getLeagueTeamStats(data.sport, data.season);
   });

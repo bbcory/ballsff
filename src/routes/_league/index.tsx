@@ -16,6 +16,7 @@ import { SectionCard } from "@/components/league/section-card";
 import { ActivityFeed } from "@/components/league/activity-feed";
 import { RecapCard } from "@/components/league/recap-card";
 import { TradeAlertCard } from "@/components/league/trade-alert-card";
+import { TradeNewsArchive } from "@/components/league/trade-news-archive";
 import {
   EngineHero,
   EngineMyTeam,
@@ -61,7 +62,7 @@ function Dashboard() {
 
       <RecapCard />
 
-      <TradeAlertCard />
+      <TradeAlertCard mode="promoted" />
 
       <EngineLeaguePulse />
 
@@ -74,6 +75,8 @@ function Dashboard() {
       <EngineMyTeam />
 
       <ActivityFeed />
+
+      <TradeNewsArchive mode="archive" limit={5} />
 
       {data.news.length > 0 && (
         <SectionCard title="League news" icon={Newspaper} collapsible defaultOpen={false} weight="quiet">

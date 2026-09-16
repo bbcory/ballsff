@@ -208,10 +208,10 @@ export const leagueRecapListQuery = (leagueId: string | null) =>
     staleTime: 5 * 60_000,
   });
 
-export const tradeNewsQuery = (leagueId: string | null, limit = 3) =>
+export const tradeNewsQuery = (leagueId: string | null, limit = 3, mode: "promoted" | "archive" | "all" = "all") =>
   queryOptions({
-    queryKey: ["engine", "trade-news", leagueId, limit],
-    queryFn: () => getTradeNews({ data: { leagueId: leagueId!, limit } }),
+    queryKey: ["engine", "trade-news", leagueId, limit, mode],
+    queryFn: () => getTradeNews({ data: { leagueId: leagueId!, limit, mode } }),
     enabled: Boolean(leagueId),
     staleTime: 60_000,
   });

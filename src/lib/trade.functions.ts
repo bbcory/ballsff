@@ -42,7 +42,7 @@ export const gradeTrade = createServerFn({ method: "POST" })
 /** Recent auto-generated trade alerts for this league's news feed. */
 export const getTradeNews = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { leagueId: string; limit?: number }) => d)
+  .inputValidator((d: { leagueId: string; limit?: number; mode?: "promoted" | "archive" | "all" }) => d)
   .handler(async ({ data, context }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: membership } = await supabaseAdmin
@@ -55,5 +55,5 @@ export const getTradeNews = createServerFn({ method: "POST" })
     if (!membership) throw new Error("You are not in this league.");
 
     const { listTradeNews } = await import("./trade-news.server");
-    return { rows: await listTradeNews(data.leagueId, data.limit ?? 3) };
+    return { rows: await listTradeNews(data.leagueId, data.limit ?? 3, data.mode ?? "all") };
   });

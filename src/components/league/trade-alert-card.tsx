@@ -59,9 +59,9 @@ function PlayerChip({ p, onOpen }: { p: NewsPlayer; onOpen: (id: string) => void
 }
 
 /** Auto-generated "Trade Alert" story with a letter grade for each side. */
-export function TradeAlertCard({ limit = 2 }: { limit?: number }) {
+export function TradeAlertCard({ limit = 2, mode = "promoted" }: { limit?: number; mode?: "promoted" | "archive" | "all" }) {
   const { activeLeagueId } = useActiveLeague();
-  const { data } = useQuery(tradeNewsQuery(activeLeagueId, limit));
+  const { data } = useQuery(tradeNewsQuery(activeLeagueId, limit, mode));
   const openPlayer = useOpenPlayer();
   const [openId, setOpenId] = useState<string | null>(null);
 
@@ -80,7 +80,7 @@ export function TradeAlertCard({ limit = 2 }: { limit?: number }) {
           >
             <div className="flex items-center gap-2 border-b border-primary/25 bg-primary/10 px-3 py-2">
               <Zap className="h-3.5 w-3.5 text-primary" />
-              <span className="text-[11px] font-bold uppercase tracking-[0.2em] text-primary">Trade Alert</span>
+              <span className="text-[11px] font-bold uppercase tracking-[0.2em] text-primary">{mode === "promoted" ? "Trade Alert" : "Trade Story"}</span>
               <span className="ml-auto rounded-full border border-border/60 bg-surface-2 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
                 {story.verdict}
               </span>

@@ -49,7 +49,7 @@ function LoginPage() {
 
   const openPreferredStart = () => {
     const pref = getEntryDefault();
-    if (pref === "live") void navigate({ to: "/live", replace: true });
+    if (pref === "live") void navigate({ to: "/live", search: { sport: "nfl", date: undefined, tab: "scores" }, replace: true });
     else if (pref === "fantasy") void navigate({ to: "/", replace: true });
     else void navigate({ to: "/start", replace: true });
   };
