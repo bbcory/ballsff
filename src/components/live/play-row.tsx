@@ -122,7 +122,7 @@ export function PlayRow({
           <p className="mt-0.5 text-[13px] leading-snug text-foreground">{play.text}</p>
           <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[10px] uppercase tracking-wide text-muted-foreground">
             {when && <span>{when}</span>}
-            {play.team && <span>{play.team}</span>}
+            {play.team && play.athleteName && <span>{play.team}</span>}
             {play.isScoring && (
               <span className="rounded-full bg-primary/20 px-1.5 py-0.5 font-semibold text-primary">Score</span>
             )}
