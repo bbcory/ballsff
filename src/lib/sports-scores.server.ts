@@ -8,7 +8,6 @@
 
 import { easternDayKey, sportConfig, type SportKey } from "./sports-config";
 
-const BASE = "https://site.api.espn.com/apis/site/v2/sports";
 
 /**
  * The upstream college feed answers at most 25 games per request, so a whole
@@ -180,17 +179,49 @@ interface EspnEvent {
 }
 
 async function getJson<T>(url: string, timeoutMs = 7_000): Promise<T | null> {
+  const host = new URL(url).host;
+  if (!hostUsable(host)) return null;
   try {
     const res = await fetch(url, {
       signal: AbortSignal.timeout(timeoutMs),
       headers: { accept: "application/json", "user-agent": "Mozilla/5.0 (compatible; BBFantasy/1.0)" },
     });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    return (await res.json()) as T;
+    const json = (await res.json()) as T;
+    delete HOST_FAILED[host];
+    return json;
   } catch (err) {
+    HOST_FAILED[host] = Date.now();
     console.error("[scores] feed failed", url, err instanceof Error ? err.message : err);
     return null;
   }
+}
+
+/**
+ * Some networks can reach one public feed host but not another, so every read
+ * walks a list of mirrors and a host that just failed is skipped for a while.
+ */
+const HOST_FAILED: Record<string, number> = {};
+
+function hostUsable(host: string) {
+  const at = HOST_FAILED[host];
+  return !at || Date.now() - at > 90_000;
+}
+
+/** The same path on each mirror, tried in order until one answers. */
+function mirrors(path: string, query: string) {
+  return [
+    `https://site.api.espn.com/apis/site/v2/sports/${path}?${query}`,
+    `https://site.web.api.espn.com/apis/site/v2/sports/${path}?${query}`,
+  ];
+}
+
+async function getJsonAny<T>(urls: string[], timeoutMs = 7_000): Promise<T | null> {
+  for (const url of urls) {
+    const json = await getJson<T>(url, timeoutMs);
+    if (json) return json;
+  }
+  return null;
 }
 
 function localDateKey(iso: string | undefined, fallback: string) {
@@ -265,10 +296,30 @@ function eventRows(sport: SportKey, events: EspnEvent[], fallbackDate: string) {
   });
 }
 
-function scoreboardUrl(sport: SportKey, dates: string, group?: string) {
+/** The league slug the public site's own page data uses. */
+const CDN_SLUG: Record<SportKey, string> = {
+  nfl: "nfl",
+  ncaaf: "college-football",
+  nba: "nba",
+  mlb: "mlb",
+  nhl: "nhl",
+};
+
+/**
+ * One league's scoreboard for one date string, from whichever public mirror
+ * answers. The site pages carry the same data as the API, which keeps scores
+ * flowing even when the API host is unreachable from our servers.
+ */
+async function fetchScoreboard(sport: SportKey, dates: string, group?: string): Promise<EspnEvent[] | null> {
   const cfg = sportConfig(sport);
-  const extra = group ? `&groups=${group}&limit=1000` : "&limit=1000";
-  return `${BASE}/${cfg.path}/scoreboard?dates=${dates}${extra}`;
+  const query = `dates=${dates}&limit=1000${group ? `&groups=${group}` : ""}`;
+  const api = await getJsonAny<{ events?: EspnEvent[] }>(mirrors(`${cfg.path}/scoreboard`, query));
+  if (api) return api.events ?? [];
+
+  const page = await getJson<{ content?: { sbData?: { events?: EspnEvent[] } } }>(
+    `https://cdn.espn.com/core/${CDN_SLUG[sport]}/scoreboard?xhr=1&${query}`,
+  );
+  return page ? (page.content?.sbData?.events ?? []) : null;
 }
 
 /**
@@ -276,20 +327,15 @@ function scoreboardUrl(sport: SportKey, dates: string, group?: string) {
  * per request upstream, so it is swept conference by conference and merged.
  */
 async function fetchEvents(sport: SportKey, dates: string): Promise<EspnEvent[] | null> {
-  if (sport !== "ncaaf") {
-    const json = await getJson<{ events?: EspnEvent[] }>(scoreboardUrl(sport, dates));
-    return json ? (json.events ?? []) : null;
-  }
+  if (sport !== "ncaaf") return fetchScoreboard(sport, dates);
 
   const pages = await Promise.all(
-    NCAAF_GROUPS.map((group) =>
-      getJson<{ events?: EspnEvent[] }>(scoreboardUrl(sport, dates, group)).catch(() => null),
-    ),
+    NCAAF_GROUPS.map((group) => fetchScoreboard(sport, dates, group).catch(() => null)),
   );
   if (pages.every((p) => p === null)) return null;
   const byId = new Map<string, EspnEvent>();
   for (const page of pages) {
-    for (const ev of page?.events ?? []) if (ev.id) byId.set(ev.id, ev);
+    for (const ev of page ?? []) if (ev.id) byId.set(ev.id, ev);
   }
   return [...byId.values()];
 }
@@ -344,20 +390,17 @@ export async function syncMonth(sport: SportKey, month: string) {
     let anyOk = false;
     for (let i = 0; i < days.length; i += 8) {
       const batch = await Promise.all(
-        days.slice(i, i + 8).map((d) =>
-          getJson<{ events?: EspnEvent[] }>(scoreboardUrl(sport, d.replaceAll("-", ""), "80")).catch(() => null),
-        ),
+        days.slice(i, i + 8).map((d) => fetchScoreboard(sport, d.replaceAll("-", ""), "80").catch(() => null)),
       );
       for (const page of batch) {
         if (!page) continue;
         anyOk = true;
-        collected.push(...(page.events ?? []));
+        collected.push(...page);
       }
     }
     events = anyOk ? collected : null;
   } else {
-    const json = await getJson<{ events?: EspnEvent[] }>(scoreboardUrl(sport, month.replace("-", "")));
-    events = json ? (json.events ?? []) : null;
+    events = await fetchScoreboard(sport, month.replace("-", ""));
   }
   if (!events) return { ok: false, games: 0 };
   const rows = eventRows(sport, events, `${month}-01`);
@@ -508,7 +551,7 @@ function leadAthlete(p: EspnPlay) {
 /** Collect the play-by-play for a single game. Idempotent by feed sequence. */
 export async function syncPlays(sport: SportKey, externalId: string) {
   const cfg = sportConfig(sport);
-  const json = await getJson<{
+  const json = await getJsonAny<{
     plays?: EspnPlay[];
     drives?: { previous?: Array<{ id?: string; team?: { abbreviation?: string }; plays?: EspnPlay[] }>; current?: { id?: string; team?: { abbreviation?: string }; plays?: EspnPlay[] } };
     header?: {
@@ -516,7 +559,7 @@ export async function syncPlays(sport: SportKey, externalId: string) {
       week?: number;
       competitions?: Array<{ competitors?: Array<{ id?: string; team?: { abbreviation?: string } }> }>;
     };
-  }>(`${BASE}/${cfg.path}/summary?event=${encodeURIComponent(externalId)}`);
+  }>(mirrors(`${cfg.path}/summary`, `event=${encodeURIComponent(externalId)}`));
   if (!json) return { ok: false, plays: 0 };
 
   const teamById = new Map<string, string>();
@@ -725,9 +768,9 @@ function flattenStandings(node: StandingsNode, parent: string, out: Array<{ grou
 }
 
 async function collegeRanks(): Promise<Map<string, number>> {
-  const json = await getJson<{
+  const json = await getJsonAny<{
     rankings?: Array<{ type?: string; ranks?: Array<{ current?: number; team?: { abbreviation?: string } }> }>;
-  }>(`${BASE}/football/college-football/rankings`);
+  }>(mirrors("football/college-football/rankings", ""));
   const map = new Map<string, number>();
   const poll = json?.rankings?.find((r) => r.type === "ap") ?? json?.rankings?.[0];
   for (const r of poll?.ranks ?? []) {
@@ -739,9 +782,10 @@ async function collegeRanks(): Promise<Map<string, number>> {
 /** Pull and store one league's standings. Run nightly, or on demand when stale. */
 export async function syncStandings(sport: SportKey) {
   const cfg = sportConfig(sport);
-  const json = await getJson<StandingsNode & { season?: { year?: number } }>(
+  const json = await getJsonAny<StandingsNode & { season?: { year?: number } }>([
     `https://site.api.espn.com/apis/v2/sports/${cfg.path}/standings?level=3`,
-  );
+    `https://site.web.api.espn.com/apis/v2/sports/${cfg.path}/standings?level=3`,
+  ]);
   if (!json) return { ok: false, rows: 0 };
 
   const season = json.season?.year ?? new Date().getFullYear();
@@ -874,7 +918,7 @@ export interface GamePreview {
 /** Everything worth showing on a game that has not started yet. */
 export async function getGamePreview(sport: SportKey, externalId: string): Promise<GamePreview> {
   const cfg = sportConfig(sport);
-  const json = await getJson<{
+  const json = await getJsonAny<{
     gameInfo?: { venue?: { fullName?: string; address?: { city?: string; state?: string } } };
     header?: { competitions?: Array<{ broadcasts?: Array<{ media?: { shortName?: string } }> }> };
     pickcenter?: Array<{ details?: string; overUnder?: number; provider?: { name?: string } }>;
@@ -891,7 +935,7 @@ export async function getGamePreview(sport: SportKey, externalId: string): Promi
     }>;
     lastFiveGames?: Array<{ team?: { abbreviation?: string }; events?: Array<{ gameResult?: string; score?: string }> }>;
     seasonseries?: Array<{ events?: Array<{ date?: string; shortName?: string; statusType?: { shortDetail?: string } }> }>;
-  }>(`${BASE}/${cfg.path}/summary?event=${encodeURIComponent(externalId)}`);
+  }>(mirrors(`${cfg.path}/summary`, `event=${encodeURIComponent(externalId)}`));
 
   const venue = json?.gameInfo?.venue;
   const odds = json?.pickcenter?.[0];
