@@ -215,7 +215,8 @@ function GameCenterPage() {
             </div>
           ) : null}
 
-          <PredictionPanel sport={sport} gameId={gameId} />
+          {/* Before kickoff picks lead; once the ball is live the feed comes first. */}
+          {game.status === "pre" && <PredictionPanel sport={sport} gameId={gameId} />}
 
           {game.status === "pre" && preview && (
             <>
