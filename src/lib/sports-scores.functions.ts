@@ -77,9 +77,10 @@ export const getGameDays = createServerFn({ method: "GET" })
 
 
 export const getScoreGame = createServerFn({ method: "GET" })
-  .inputValidator((input: { sport?: string; gameId: string }) => ({
+  .inputValidator((input: { sport?: string; gameId: string; force?: boolean }) => ({
     sport: clean(input).sport,
     gameId: String(input.gameId).slice(0, 40),
+    force: Boolean(input?.force),
   }))
   .handler(async ({ data }) => {
     const { getSportGameRow, listGamePlays, syncPlays, syncScoreboard, getGamePreview } = await import(
@@ -89,7 +90,7 @@ export const getScoreGame = createServerFn({ method: "GET" })
     let game = await getSportGameRow(data.sport, data.gameId);
     if (game && game.status !== "post") {
       const age = Date.now() - new Date(game.updatedAt).getTime();
-      if (age > (game.status === "in" ? STALE_LIVE_MS : STALE_IDLE_MS)) {
+      if (data.force || age > (game.status === "in" ? STALE_LIVE_MS : STALE_IDLE_MS)) {
         await syncScoreboard(data.sport, game.gameDate).catch(() => null);
         game = await getSportGameRow(data.sport, data.gameId);
       }
