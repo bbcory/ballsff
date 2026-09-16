@@ -160,23 +160,36 @@ function GameCenterPage() {
               </p>
             )}
 
-            {user && (
+            <div className="mt-3 flex gap-2">
+              {user && (
+                <button
+                  type="button"
+                  onClick={async () => {
+                    await toggleGameFollow({ data: { gameId, follow: !following } });
+                    await queryClient.invalidateQueries({ queryKey: ["live-follows"] });
+                  }}
+                  className={`flex h-9 flex-1 items-center justify-center gap-1.5 rounded-xl border text-[11px] font-semibold uppercase tracking-wide ${
+                    following
+                      ? "border-primary/50 bg-primary/10 text-primary"
+                      : "border-border bg-background text-muted-foreground"
+                  }`}
+                >
+                  <Star className={`h-3.5 w-3.5 ${following ? "fill-current" : ""}`} />
+                  {following ? "Following" : "Follow game"}
+                </button>
+              )}
               <button
                 type="button"
-                onClick={async () => {
-                  await toggleGameFollow({ data: { gameId, follow: !following } });
-                  await queryClient.invalidateQueries({ queryKey: ["live-follows"] });
-                }}
-                className={`mt-3 flex h-9 w-full items-center justify-center gap-1.5 rounded-xl border text-[11px] font-semibold uppercase tracking-wide ${
-                  following
-                    ? "border-primary/50 bg-primary/10 text-primary"
-                    : "border-border bg-background text-muted-foreground"
+                onClick={() => void refreshNow()}
+                aria-label="Refresh this game"
+                className={`flex h-9 items-center justify-center gap-1.5 rounded-xl border border-border bg-background px-3 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground ${
+                  user ? "" : "flex-1"
                 }`}
               >
-                <Star className={`h-3.5 w-3.5 ${following ? "fill-current" : ""}`} />
-                {following ? "Following" : "Follow game"}
+                <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? "animate-spin" : ""}`} />
+                {user ? "" : "Refresh"}
               </button>
-            )}
+            </div>
           </section>
 
           <PredictionPanel sport={sport} gameId={gameId} />
