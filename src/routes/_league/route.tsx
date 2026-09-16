@@ -49,6 +49,7 @@ import { PlayerSheetProvider } from "@/lib/player-sheet";
 import { ActiveLeagueProvider, useActiveLeague } from "@/lib/active-league";
 import { LeagueSwitcher } from "@/components/league/league-switcher";
 import { AppError } from "@/components/app-error";
+import { shouldAskOnLaunch } from "@/lib/entry-preference";
 
 export const Route = createFileRoute("/_league")({
   // Never block paint on league data: warm it in the background instead.
@@ -211,6 +212,13 @@ function LeagueLayout() {
   useEffect(() => {
     if (ready && !user) void navigate({ to: "/login", replace: true });
   }, [ready, user, navigate]);
+
+  // First open of the app in this session: ask where to start, unless the user
+  // pinned a default. Deep links into other screens are never hijacked.
+  useEffect(() => {
+    if (!ready || !user || pathname !== "/") return;
+    if (shouldAskOnLaunch()) void navigate({ to: "/start", replace: true });
+  }, [ready, user, pathname, navigate]);
 
   useEffect(() => {
     setSheetOpen(false);
