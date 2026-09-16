@@ -548,6 +548,7 @@ export async function syncPlays(sport: SportKey, externalId: string) {
     const teamId = p.team?.id ?? p.start?.team?.id ?? "";
     const text = p.text ?? p.shortText ?? "";
     if (!text) return [];
+    const athlete = leadAthlete(p);
     return [
       {
         sport,
