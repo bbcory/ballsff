@@ -70,9 +70,6 @@ function Side({
         tabIndex={-1}
         aria-label={`${team.name || team.code} profile`}
         onClick={openTeam}
-        className="flex min-w-0 flex-1 items-center gap-2"
-      >
-      <span
         className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md"
         style={team.color ? { backgroundColor: `${team.color}22` } : undefined}
       >
