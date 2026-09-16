@@ -286,7 +286,35 @@ function ScoreboardPage() {
             >
               <CalendarDays className="h-4 w-4" />
             </button>
+            <button
+              type="button"
+              aria-label="Refresh scores"
+              onClick={() => void refreshNow()}
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-border bg-surface-2 text-muted-foreground"
+            >
+              <RefreshCw className={`h-4 w-4 ${refreshing ? "animate-spin text-primary" : ""}`} />
+            </button>
           </div>
+
+          {sport === "ncaaf" && (
+            <div className="mb-3 flex gap-1 rounded-xl border border-border bg-surface-2/60 p-1">
+              {[
+                { key: false, label: "All games" },
+                { key: true, label: "Top 25 only" },
+              ].map((opt) => (
+                <button
+                  key={String(opt.key)}
+                  type="button"
+                  onClick={() => setTop25Only(opt.key)}
+                  className={`h-8 flex-1 rounded-lg text-[11px] font-semibold uppercase tracking-wide ${
+                    top25Only === opt.key ? "bg-primary text-primary-foreground" : "text-muted-foreground"
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+          )}
 
           {isLoading && !data ? (
             <div className="grid gap-2">
@@ -296,7 +324,9 @@ function ScoreboardPage() {
             </div>
           ) : games.length === 0 ? (
             <p className="rounded-xl border border-border bg-surface-2 p-4 text-sm text-muted-foreground">
-              Nothing on the schedule for this day.
+              {sport === "ncaaf" && top25Only
+                ? "No ranked teams are playing on this day. Switch to All games to see the full slate."
+                : "Nothing on the schedule for this day."}
             </p>
           ) : (
             <div className="-mx-4 flex gap-3 overflow-x-auto px-4 pb-1 [scrollbar-width:none] [-webkit-overflow-scrolling:touch] [&::-webkit-scrollbar]:hidden">
