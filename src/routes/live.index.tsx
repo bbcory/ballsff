@@ -83,15 +83,21 @@ function ScoreboardPage() {
   const standings = useQuery({ ...standingsQuery(sport), enabled: tab === "standings" });
 
   const games = useMemo(() => {
-    const list = data?.games ?? [];
-    if (favorites.length === 0) return list;
-    // A starred team's game jumps to the front of that league's board.
-    return [...list].sort((a, b) => {
-      const fa = favorites.includes(a.home.code) || favorites.includes(a.away.code) ? 0 : 1;
-      const fb = favorites.includes(b.home.code) || favorites.includes(b.away.code) ? 0 : 1;
-      return fa - fb;
-    });
-  }, [data, favorites]);
+    let list = data?.games ?? [];
+    if (sport === "ncaaf" && top25Only) {
+      list = list.filter((g) => g.home.rank != null || g.away.rank != null);
+    }
+    const isFav = (g: (typeof list)[number]) =>
+      favorites.includes(g.home.code) || favorites.includes(g.away.code);
+    // Live first (favourites leading), then a favourite that just finished,
+    // then upcoming, then the rest of the finals.
+    const bucket = (g: (typeof list)[number]) => {
+      if (g.status === "in") return isFav(g) ? 0 : 1;
+      if (g.status === "post") return isFav(g) ? 2 : 5;
+      return isFav(g) ? 3 : 4;
+    };
+    return [...list].sort((a, b) => bucket(a) - bucket(b));
+  }, [data, favorites, sport, top25Only]);
 
   const columns = useMemo(() => {
     const out: (typeof games)[] = [];
