@@ -15,7 +15,10 @@ function clean(input: { sport?: string; date?: string }) {
 }
 
 export const getScoreboard = createServerFn({ method: "GET" })
-  .inputValidator((input: { sport?: string; date?: string }) => clean(input ?? {}))
+  .inputValidator((input: { sport?: string; date?: string; force?: boolean }) => ({
+    ...clean(input ?? {}),
+    force: Boolean(input?.force),
+  }))
   .handler(async ({ data }) => {
     const { listGames, syncScoreboard, resolveBestDate, gameDaysAround } = await import(
       "@/lib/sports-scores.server"
@@ -32,8 +35,15 @@ export const getScoreboard = createServerFn({ method: "GET" })
     let games = await listGames(data.sport, date);
     const newest = games.reduce((max, g) => Math.max(max, new Date(g.updatedAt).getTime()), 0);
     const live = games.some((g) => g.status === "in");
-    const limit = live ? STALE_LIVE_MS : STALE_IDLE_MS;
-    if (games.length === 0 || Date.now() - newest > limit) {
+    // A game that is about to start deserves live-grade freshness too.
+    const soon = games.some(
+      (g) =>
+        g.status === "pre" &&
+        g.startTime !== null &&
+        new Date(g.startTime).getTime() - Date.now() < 20 * 60_000,
+    );
+    const limit = live || soon ? STALE_LIVE_MS : STALE_IDLE_MS;
+    if (data.force || games.length === 0 || Date.now() - newest > limit) {
       await syncScoreboard(data.sport, date).catch(() => null);
       games = await listGames(data.sport, date);
     }
