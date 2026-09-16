@@ -179,9 +179,10 @@ interface EspnEvent {
   }>;
 }
 
-async function getJson<T>(url: string): Promise<T | null> {
+async function getJson<T>(url: string, timeoutMs = 7_000): Promise<T | null> {
   try {
     const res = await fetch(url, {
+      signal: AbortSignal.timeout(timeoutMs),
       headers: { accept: "application/json", "user-agent": "Mozilla/5.0 (compatible; BBFantasy/1.0)" },
     });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
