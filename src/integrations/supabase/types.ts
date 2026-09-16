@@ -715,6 +715,7 @@ export type Database = {
           play_type: string
           season: number
           sequence: number
+          source: string
           sport: string
           team: string
           text: string
@@ -739,6 +740,7 @@ export type Database = {
           play_type?: string
           season: number
           sequence: number
+          source?: string
           sport?: string
           team?: string
           text?: string
@@ -763,6 +765,7 @@ export type Database = {
           play_type?: string
           season?: number
           sequence?: number
+          source?: string
           sport?: string
           team?: string
           text?: string
