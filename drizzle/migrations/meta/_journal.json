@@ -253,6 +253,13 @@
       "when": 1789516601595,
       "tag": "0035_sport_standings_and_user_sport_prefs",
       "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1789517311124,
+      "tag": "0036_game_predictions",
+      "breakpoints": true
     }
   ]
 }
