@@ -7,6 +7,7 @@ import {
   getStandings,
   getSportPrefs,
   getGameBoxScore,
+  getLiveSituation,
 } from "./sports-scores.functions";
 import type { SportKey } from "./sports-config";
 
@@ -72,4 +73,16 @@ export const boxScoreQuery = (sport: SportKey, gameId: string, live: boolean) =>
     refetchInterval: live ? 8_000 : false,
     refetchIntervalInBackground: false,
     placeholderData: (prev: Awaited<ReturnType<typeof getGameBoxScore>> | undefined) => prev,
+  });
+
+/** The live situation panel for one game. Polls while the game is running. */
+export const liveSituationQuery = (sport: SportKey, gameId: string, status: "pre" | "in" | "post") =>
+  queryOptions({
+    queryKey: ["live-situation", sport, gameId, status],
+    queryFn: () => getLiveSituation({ data: { sport, gameId, status } }),
+    enabled: status !== "pre" && gameId.length > 0,
+    staleTime: status === "in" ? 2_000 : 5 * 60_000,
+    refetchInterval: status === "in" ? 5_000 : false,
+    refetchIntervalInBackground: false,
+    placeholderData: (prev: Awaited<ReturnType<typeof getLiveSituation>> | undefined) => prev,
   });

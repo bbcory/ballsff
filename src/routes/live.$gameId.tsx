@@ -7,7 +7,8 @@ import { APP_NAME } from "@/lib/app-config";
 import { isSportKey, periodText, sportHasClock, type SportKey } from "@/lib/sports-config";
 import { topPlays } from "@/lib/play-highlights";
 
-import { scoreGameQuery } from "@/lib/sports-scores-queries";
+import { scoreGameQuery, liveSituationQuery } from "@/lib/sports-scores-queries";
+import { SituationPanel } from "@/components/live/situation";
 import { getScoreGame } from "@/lib/sports-scores.functions";
 import { useGameFeedRealtime } from "@/lib/live-realtime";
 import { myFollowsQuery } from "@/lib/live-scores-queries";
@@ -81,6 +82,7 @@ function GameCenterPage() {
   const preview = data?.preview ?? null;
   const plays = data?.plays ?? [];
   const live = game?.status === "in";
+  const situation = useQuery(liveSituationQuery(sport, gameId, game?.status ?? "pre"));
   useGameFeedRealtime(sport, gameId, Boolean(game) && game?.status !== "post");
 
   const following = (follows.data?.games ?? []).includes(gameId);
@@ -206,6 +208,12 @@ function GameCenterPage() {
               </button>
             </div>
           </section>
+
+          {situation.data?.card ? (
+            <div className="mt-3">
+              <SituationPanel card={situation.data.card} />
+            </div>
+          ) : null}
 
           <PredictionPanel sport={sport} gameId={gameId} />
 
