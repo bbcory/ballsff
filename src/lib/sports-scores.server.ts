@@ -560,7 +560,7 @@ export async function syncPlays(sport: SportKey, externalId: string) {
       week?: number;
       competitions?: Array<{ competitors?: Array<{ id?: string; team?: { abbreviation?: string } }> }>;
     };
-  }>(`${BASE}/${cfg.path}/summary?event=${encodeURIComponent(externalId)}`);
+  }>(mirrors(`${cfg.path}/summary`, `event=${encodeURIComponent(externalId)}`));
   if (!json) return { ok: false, plays: 0 };
 
   const teamById = new Map<string, string>();
