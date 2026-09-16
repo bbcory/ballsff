@@ -1,7 +1,11 @@
 /**
  * The "what's happening right now" panel that sits under the scoreboard on a
  * live game screen, plus the summary version shown once a game is final.
- * Every league gets its own body; the shell and the small pieces are shared.
+ *
+ * Density is the point: everything is packed into a couple of rows so the top
+ * live plays are still on screen underneath it. Nothing here is shrunk below a
+ * readable size — the savings come from tighter rows, inline chips and shared
+ * lines instead of stacked blocks.
  */
 
 import type {
@@ -18,12 +22,22 @@ import { cn } from "@/lib/utils";
 
 /* ------------------------------------------------------------ small parts */
 
-function Shell({ title, note, children }: { title: string; note?: string | undefined; children: React.ReactNode }) {
+function Shell({
+  title,
+  note,
+  children,
+}: {
+  title: string;
+  note?: string | undefined;
+  children: React.ReactNode;
+}) {
   return (
-    <section className="rounded-2xl border border-border bg-card p-3">
-      <header className="mb-2.5 flex items-baseline justify-between gap-2">
-        <h2 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{title}</h2>
-        {note ? <span className="truncate text-xs text-muted-foreground">{note}</span> : null}
+    <section className="rounded-xl border border-border bg-card px-2.5 py-2">
+      <header className="mb-1.5 flex items-baseline gap-2">
+        <h2 className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+          {title}
+        </h2>
+        {note ? <span className="truncate text-[11px] text-muted-foreground">{note}</span> : null}
       </header>
       {children}
     </section>
@@ -39,15 +53,11 @@ function initials(name: string) {
     .toUpperCase();
 }
 
-function Chip({ player, label, compact }: { player: PlayerChip; label?: string; compact?: boolean }) {
+/** One player on a single line: face, name, and their line of stats. */
+function Chip({ player, label }: { player: PlayerChip; label?: string }) {
   return (
-    <div className="flex min-w-0 items-center gap-2">
-      <div
-        className={cn(
-          "flex shrink-0 items-center justify-center overflow-hidden rounded-full bg-muted text-[10px] font-semibold text-muted-foreground",
-          compact ? "size-7" : "size-9",
-        )}
-      >
+    <div className="flex min-w-0 items-center gap-1.5">
+      <div className="flex size-6 shrink-0 items-center justify-center overflow-hidden rounded-full bg-muted text-[9px] font-semibold text-muted-foreground">
         {player.headshot ? (
           <img
             src={player.headshot}
@@ -62,35 +72,33 @@ function Chip({ player, label, compact }: { player: PlayerChip; label?: string; 
           initials(player.name)
         )}
       </div>
-      <div className="min-w-0">
-        {label ? <p className="text-[10px] uppercase tracking-wide text-muted-foreground">{label}</p> : null}
-        <p className="truncate text-sm font-medium text-foreground">{player.name}</p>
+      <p className="min-w-0 truncate text-[12px] leading-tight">
+        {label ? <span className="mr-1 text-[10px] uppercase text-muted-foreground">{label}</span> : null}
+        <span className="font-medium text-foreground">{player.name}</span>
         {player.detail || player.sub ? (
-          <p className="truncate text-xs text-muted-foreground">
-            {[player.detail, player.sub].filter(Boolean).join(" · ")}
-          </p>
+          <span className="text-muted-foreground"> · {[player.detail, player.sub].filter(Boolean).join(" · ")}</span>
         ) : null}
-      </div>
+      </p>
     </div>
   );
 }
 
-function LineTable({
-  labels,
-  rows,
-}: {
-  labels: string[];
-  rows: Array<{ code: string; values: string[] }>;
-}) {
+function Badge({ children }: { children: React.ReactNode }) {
+  return (
+    <span className="rounded bg-muted px-1.5 py-0.5 text-[11px] leading-tight text-foreground">{children}</span>
+  );
+}
+
+function LineTable({ labels, rows }: { labels: string[]; rows: Array<{ code: string; values: string[] }> }) {
   if (!labels.length) return null;
   return (
-    <div className="-mx-1 overflow-x-auto">
-      <table className="w-full min-w-max text-center text-xs">
+    <div className="-mx-0.5 overflow-x-auto">
+      <table className="w-full min-w-max text-center text-[11px] leading-tight">
         <thead>
           <tr className="text-muted-foreground">
-            <th className="px-2 py-1 text-left font-medium">Team</th>
+            <th className="px-1.5 py-0.5 text-left font-medium" />
             {labels.map((l) => (
-              <th key={l} className="px-2 py-1 font-medium">
+              <th key={l} className="px-1.5 py-0.5 font-medium">
                 {l}
               </th>
             ))}
@@ -98,10 +106,10 @@ function LineTable({
         </thead>
         <tbody>
           {rows.map((r) => (
-            <tr key={r.code} className="border-t border-border/60">
-              <td className="px-2 py-1 text-left font-semibold text-foreground">{r.code}</td>
+            <tr key={r.code}>
+              <td className="px-1.5 py-0.5 text-left font-semibold text-foreground">{r.code}</td>
               {labels.map((l, i) => (
-                <td key={l} className="px-2 py-1 tabular-nums text-foreground">
+                <td key={l} className="px-1.5 py-0.5 tabular-nums text-foreground">
                   {r.values[i] ?? "-"}
                 </td>
               ))}
@@ -119,18 +127,18 @@ function BaseDiamond({ bases }: { bases: MlbSituation["bases"] }) {
   const base = (on: boolean, className: string) => (
     <span
       className={cn(
-        "absolute size-4 rotate-45 rounded-[3px] border",
+        "absolute size-3 rotate-45 rounded-[2px] border",
         on ? "border-primary bg-primary" : "border-border bg-muted",
         className,
       )}
     />
   );
   return (
-    <div className="relative size-16 shrink-0">
+    <div className="relative size-11 shrink-0">
       {base(Boolean(bases.second), "left-1/2 top-0 -translate-x-1/2")}
       {base(Boolean(bases.third), "left-0 top-1/2 -translate-y-1/2")}
       {base(Boolean(bases.first), "right-0 top-1/2 -translate-y-1/2")}
-      {base(false, "bottom-0 left-1/2 -translate-x-1/2 opacity-60")}
+      {base(false, "bottom-0 left-1/2 -translate-x-1/2 opacity-50")}
     </div>
   );
 }
@@ -139,22 +147,22 @@ function StrikeZone({ pitches }: { pitches: PitchEvent[] }) {
   const plotted = pitches.filter((p) => p.x !== null && p.y !== null).slice(0, 12);
   if (!plotted.length) return null;
   return (
-    <div className="relative h-28 w-24 shrink-0 rounded-md border border-border/60 bg-muted/30">
+    <div className="relative h-[72px] w-16 shrink-0 rounded border border-border/60 bg-muted/30">
       <div className="absolute inset-x-[18%] inset-y-[22%] rounded-sm border border-dashed border-border" />
       {plotted.map((p, i) => (
         <span
           key={`${p.index}-${i}`}
-          title={p.result}
+          title={`${p.result}${p.velocity ? ` · ${p.velocity}` : ""}`}
           style={{ left: `${p.x}%`, bottom: `${p.y}%` }}
           className={cn(
-            "absolute size-3.5 -translate-x-1/2 translate-y-1/2 rounded-full border border-background text-[8px] font-bold leading-[13px] text-background",
+            "absolute size-3 -translate-x-1/2 translate-y-1/2 rounded-full border border-background text-center text-[7px] font-bold leading-[11px] text-background",
             p.kind === "strike" && "bg-destructive",
             p.kind === "ball" && "bg-primary",
             p.kind === "in-play" && "bg-foreground",
             p.kind === "other" && "bg-muted-foreground",
           )}
         >
-          <span className="block text-center">{p.index}</span>
+          {p.index}
         </span>
       ))}
     </div>
@@ -162,56 +170,48 @@ function StrikeZone({ pitches }: { pitches: PitchEvent[] }) {
 }
 
 function Mlb({ card }: { card: MlbSituation }) {
+  const note = [card.half, `${card.outs} out${card.outs === 1 ? "" : "s"}`].filter(Boolean).join(" · ");
   return (
-    <Shell title="At the plate" note={card.half}>
-      <div className="flex items-start gap-3">
-        <BaseDiamond bases={card.bases} />
-        <div className="min-w-0 flex-1 space-y-2">
-          <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-            <span className="rounded-md bg-muted px-2 py-0.5 font-semibold tabular-nums text-foreground">
-              {card.balls}-{card.strikes}
-            </span>
-            <span>
-              {card.outs} out{card.outs === 1 ? "" : "s"}
-            </span>
-          </div>
-          {card.batter ? <Chip player={card.batter} label="Batting" compact /> : null}
-          {card.pitcher ? <Chip player={card.pitcher} label="Pitching" compact /> : null}
+    <Shell title="At the plate" note={note}>
+      <div className="flex items-start gap-2.5">
+        <div className="flex shrink-0 flex-col items-center gap-1">
+          <BaseDiamond bases={card.bases} />
+          <span className="rounded bg-muted px-1.5 text-[12px] font-semibold tabular-nums leading-tight text-foreground">
+            {card.balls}-{card.strikes}
+          </span>
         </div>
+
+        <div className="min-w-0 flex-1 space-y-1">
+          {card.batter ? <Chip player={card.batter} label="AB" /> : null}
+          {card.pitcher ? <Chip player={card.pitcher} label="P" /> : null}
+          {card.splits.length ? (
+            <p className="truncate text-[11px] text-muted-foreground">
+              {card.splits.map((s) => `${s.label} ${s.value}`).join(" · ")}
+            </p>
+          ) : null}
+          {card.onDeck || card.inHole ? (
+            <p className="truncate text-[11px] text-muted-foreground">
+              {[card.onDeck ? `On deck ${card.onDeck.name}` : "", card.inHole ? `In hole ${card.inHole.name}` : ""]
+                .filter(Boolean)
+                .join(" · ")}
+            </p>
+          ) : null}
+        </div>
+
+        {card.pitches.length ? <StrikeZone pitches={card.pitches} /> : null}
       </div>
 
-      {card.splits.length ? (
-        <div className="mt-3 grid grid-cols-3 gap-2">
-          {card.splits.map((s) => (
-            <div key={s.label} className="rounded-lg bg-muted/50 px-2 py-1.5 text-center">
-              <p className="text-[10px] uppercase tracking-wide text-muted-foreground">{s.label}</p>
-              <p className="text-sm font-semibold tabular-nums text-foreground">{s.value}</p>
-            </div>
-          ))}
-        </div>
-      ) : null}
-
       {card.pitches.length ? (
-        <div className="mt-3 flex items-start gap-3">
-          <StrikeZone pitches={card.pitches} />
-          <ul className="min-w-0 flex-1 space-y-1">
-            {card.pitches.slice(0, 6).map((p, i) => (
-              <li key={`${p.index}-${i}`} className="flex items-baseline gap-2 text-xs">
-                <span className="w-4 shrink-0 tabular-nums text-muted-foreground">{p.index}</span>
-                <span className="truncate text-foreground">{p.result}</span>
-                <span className="ml-auto shrink-0 text-muted-foreground">
-                  {[p.pitch, p.velocity].filter(Boolean).join(" ")}
-                </span>
-              </li>
-            ))}
-          </ul>
-        </div>
-      ) : null}
-
-      {card.onDeck || card.inHole ? (
-        <div className="mt-3 grid grid-cols-2 gap-3 border-t border-border/60 pt-3">
-          {card.onDeck ? <Chip player={card.onDeck} label="On deck" compact /> : <span />}
-          {card.inHole ? <Chip player={card.inHole} label="In the hole" compact /> : null}
+        <div className="-mx-0.5 mt-1.5 flex gap-1 overflow-x-auto pb-0.5">
+          {card.pitches.slice(0, 8).map((p, i) => (
+            <span
+              key={`${p.index}-${i}`}
+              className="shrink-0 rounded bg-muted px-1.5 py-0.5 text-[11px] leading-tight text-foreground"
+            >
+              <span className="text-muted-foreground">{p.index}</span> {p.result}
+              {p.velocity ? <span className="text-muted-foreground"> {p.velocity}</span> : null}
+            </span>
+          ))}
         </div>
       ) : null}
     </Shell>
@@ -222,65 +222,52 @@ function Mlb({ card }: { card: MlbSituation }) {
 
 function Football({ card }: { card: FootballSituation }) {
   return (
-    <Shell title="Current drive" note={card.possession ? `${card.possession} ball` : undefined}>
-      <div className="flex flex-wrap items-center gap-2">
+    <Shell title="Drive" note={card.possession ? `${card.possession} ball` : undefined}>
+      <div className="flex flex-wrap items-center gap-1.5">
         {card.downDistance ? (
-          <span className="rounded-md bg-muted px-2 py-0.5 text-sm font-semibold text-foreground">
+          <span className="rounded bg-muted px-1.5 py-0.5 text-[12px] font-semibold leading-tight text-foreground">
             {card.downDistance}
           </span>
         ) : null}
-        {card.ballSpot ? <span className="text-xs text-muted-foreground">{card.ballSpot}</span> : null}
+        {card.ballSpot ? <span className="text-[11px] text-muted-foreground">{card.ballSpot}</span> : null}
         {card.isRedZone ? (
-          <span className="rounded-md bg-destructive px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-destructive-foreground">
+          <span className="rounded bg-destructive px-1.5 py-0.5 text-[10px] font-bold uppercase leading-tight text-destructive-foreground">
             Red zone
           </span>
         ) : null}
+        <span className="ml-auto text-[11px] tabular-nums text-muted-foreground">
+          TO {card.timeouts.away ?? "-"}/{card.timeouts.home ?? "-"}
+        </span>
       </div>
 
       {card.ballPct !== null ? (
-        <div className="relative mt-3 h-3 rounded-full bg-muted">
+        <div className="relative mt-1.5 h-2 rounded-full bg-muted">
           <span className="absolute inset-y-0 left-0 w-[8%] rounded-l-full bg-border" />
           <span className="absolute inset-y-0 right-0 w-[8%] rounded-r-full bg-border" />
           {card.firstDownPct !== null ? (
-            <span
-              className="absolute inset-y-0 w-0.5 bg-chart-2"
-              style={{ left: `${card.firstDownPct}%` }}
-            />
+            <span className="absolute inset-y-0 w-0.5 bg-chart-2" style={{ left: `${card.firstDownPct}%` }} />
           ) : null}
           <span
-            className="absolute top-1/2 size-3 -translate-x-1/2 -translate-y-1/2 rounded-full bg-primary"
+            className="absolute top-1/2 size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-primary"
             style={{ left: `${card.ballPct}%` }}
           />
         </div>
       ) : null}
 
-      <dl className="mt-3 grid grid-cols-2 gap-2 text-xs">
-        {card.driveSummary ? (
-          <div>
-            <dt className="text-muted-foreground">Drive</dt>
-            <dd className="text-foreground">{card.driveSummary}</dd>
-          </div>
-        ) : null}
-        {card.driveStart ? (
-          <div>
-            <dt className="text-muted-foreground">Started</dt>
-            <dd className="truncate text-foreground">{card.driveStart}</dd>
-          </div>
-        ) : null}
-        <div>
-          <dt className="text-muted-foreground">Timeouts</dt>
-          <dd className="tabular-nums text-foreground">
-            Away {card.timeouts.away ?? "-"} · Home {card.timeouts.home ?? "-"}
-          </dd>
-        </div>
-      </dl>
+      {card.driveSummary || card.driveStart ? (
+        <p className="mt-1.5 truncate text-[11px] text-muted-foreground">
+          {[card.driveSummary, card.driveStart].filter(Boolean).join(" · from ")}
+        </p>
+      ) : null}
 
-      {card.lastPlay ? <p className="mt-3 text-xs text-muted-foreground">{card.lastPlay}</p> : null}
+      {card.lastPlay ? (
+        <p className="mt-1 line-clamp-2 text-[11px] text-foreground/90">{card.lastPlay}</p>
+      ) : null}
 
       {card.leaders.length ? (
-        <div className="mt-3 space-y-2 border-t border-border/60 pt-3">
+        <div className="mt-1.5 grid gap-x-3 gap-y-1 sm:grid-cols-2">
           {card.leaders.map((p) => (
-            <Chip key={p.id + p.sub} player={p} compact />
+            <Chip key={p.id + p.sub} player={p} />
           ))}
         </div>
       ) : null}
@@ -301,36 +288,32 @@ function Basketball({ card }: { card: BasketballSituation }) {
         ]}
       />
 
-      <div className="mt-3 flex flex-wrap gap-2 text-xs">
-        {card.bonus.away ? <Badge>Away in bonus</Badge> : null}
-        {card.bonus.home ? <Badge>Home in bonus</Badge> : null}
+      <div className="mt-1.5 flex flex-wrap gap-1">
+        {card.bonus.away ? <Badge>Away bonus</Badge> : null}
+        {card.bonus.home ? <Badge>Home bonus</Badge> : null}
         <Badge>
-          Timeouts {card.timeouts.away ?? "-"} / {card.timeouts.home ?? "-"}
+          TO {card.timeouts.away ?? "-"}/{card.timeouts.home ?? "-"}
         </Badge>
         <Badge>
-          Fouls {card.fouls.away ?? "-"} / {card.fouls.home ?? "-"}
+          Fouls {card.fouls.away ?? "-"}/{card.fouls.home ?? "-"}
         </Badge>
       </div>
 
       {card.hot.length ? (
-        <div className="mt-3 space-y-2 border-t border-border/60 pt-3">
+        <div className="mt-1.5 grid gap-x-3 gap-y-1 sm:grid-cols-2">
           {card.hot.map((p) => (
-            <Chip key={p.id} player={p} compact />
+            <Chip key={p.id} player={p} />
           ))}
         </div>
       ) : null}
 
       {card.foulTrouble.length ? (
-        <p className="mt-3 text-xs text-muted-foreground">
+        <p className="mt-1 truncate text-[11px] text-muted-foreground">
           Foul trouble: {card.foulTrouble.map((p) => `${p.name} (${p.detail})`).join(", ")}
         </p>
       ) : null}
     </Shell>
   );
-}
-
-function Badge({ children }: { children: React.ReactNode }) {
-  return <span className="rounded-md bg-muted px-2 py-0.5 text-foreground">{children}</span>;
 }
 
 /* ----------------------------------------------------------------- hockey */
@@ -339,16 +322,15 @@ function Hockey({ card }: { card: HockeySituation }) {
   return (
     <Shell title="On the ice" note={card.strength}>
       {card.goalies.length ? (
-        <div className="space-y-2">
+        <div className="grid gap-x-3 gap-y-1 sm:grid-cols-2">
           {card.goalies.map((g) => (
-            <Chip key={g.id} player={g} label="In net" compact />
+            <Chip key={g.id} player={g} />
           ))}
         </div>
       ) : null}
 
       {card.shots.labels.length ? (
-        <div className="mt-3">
-          <p className="mb-1 text-[10px] uppercase tracking-wide text-muted-foreground">Shots by period</p>
+        <div className="mt-1.5">
           <LineTable
             labels={card.shots.labels}
             rows={[
@@ -356,15 +338,16 @@ function Hockey({ card }: { card: HockeySituation }) {
               { code: "Home", values: card.shots.home },
             ]}
           />
+          <p className="mt-0.5 text-[10px] uppercase tracking-wide text-muted-foreground">Shots by period</p>
         </div>
       ) : null}
 
       {card.penalties.length ? (
-        <ul className="mt-3 space-y-1 border-t border-border/60 pt-3 text-xs">
+        <ul className="mt-1.5 space-y-0.5 text-[11px]">
           {card.penalties.map((p, i) => (
-            <li key={i} className="flex gap-2">
-              <span className="shrink-0 font-semibold text-foreground">{p.team}</span>
-              <span className="truncate text-muted-foreground">{p.text}</span>
+            <li key={i} className="truncate">
+              <span className="font-semibold text-foreground">{p.team}</span>{" "}
+              <span className="text-muted-foreground">{p.text}</span>
             </li>
           ))}
         </ul>
@@ -386,12 +369,14 @@ function Final({ card }: { card: FinalSummary }) {
         ]}
       />
       {card.moment ? (
-        <p className="mt-3 rounded-lg bg-muted/50 px-3 py-2 text-xs text-foreground">{card.moment}</p>
+        <p className="mt-1.5 line-clamp-2 rounded bg-muted/50 px-2 py-1 text-[11px] text-foreground">
+          {card.moment}
+        </p>
       ) : null}
       {card.leaders.length ? (
-        <div className="mt-3 grid gap-2 border-t border-border/60 pt-3 sm:grid-cols-2">
+        <div className="mt-1.5 grid gap-x-3 gap-y-1 sm:grid-cols-2">
           {card.leaders.map((p, i) => (
-            <Chip key={`${p.id}-${i}`} player={p} compact />
+            <Chip key={`${p.id}-${i}`} player={p} />
           ))}
         </div>
       ) : null}

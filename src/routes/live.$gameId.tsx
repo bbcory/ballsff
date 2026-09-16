@@ -210,7 +210,7 @@ function GameCenterPage() {
           </section>
 
           {situation.data?.card ? (
-            <div className="mt-3">
+            <div className="mt-2">
               <SituationPanel card={situation.data.card} />
             </div>
           ) : null}
