@@ -67,6 +67,7 @@ import { Route as ApiPublicHooksProcessWaiversRouteImport } from './routes/api/p
 import { Route as ApiPublicHooksRebuildProjectionsRouteImport } from './routes/api/public/hooks/rebuild-projections'
 import { Route as ApiPublicHooksRefreshDvpRouteImport } from './routes/api/public/hooks/refresh-dvp'
 import { Route as ApiPublicHooksRefreshLiveRouteImport } from './routes/api/public/hooks/refresh-live'
+import { Route as ApiPublicHooksRefreshNewsRouteImport } from './routes/api/public/hooks/refresh-news'
 import { Route as ApiPublicHooksRefreshOddsWeatherRouteImport } from './routes/api/public/hooks/refresh-odds-weather'
 import { Route as ApiPublicHooksRefreshScoresRouteImport } from './routes/api/public/hooks/refresh-scores'
 import { Route as ApiPublicHooksRefreshStandingsRouteImport } from './routes/api/public/hooks/refresh-standings'
@@ -367,6 +368,12 @@ const ApiPublicHooksRefreshLiveRoute =
     path: '/api/public/hooks/refresh-live',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicHooksRefreshNewsRoute =
+  ApiPublicHooksRefreshNewsRouteImport.update({
+    id: '/api/public/hooks/refresh-news',
+    path: '/api/public/hooks/refresh-news',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicHooksRefreshOddsWeatherRoute =
   ApiPublicHooksRefreshOddsWeatherRouteImport.update({
     id: '/api/public/hooks/refresh-odds-weather',
@@ -449,6 +456,7 @@ export interface FileRoutesByFullPath {
   '/api/public/hooks/rebuild-projections': typeof ApiPublicHooksRebuildProjectionsRoute
   '/api/public/hooks/refresh-dvp': typeof ApiPublicHooksRefreshDvpRoute
   '/api/public/hooks/refresh-live': typeof ApiPublicHooksRefreshLiveRoute
+  '/api/public/hooks/refresh-news': typeof ApiPublicHooksRefreshNewsRoute
   '/api/public/hooks/refresh-odds-weather': typeof ApiPublicHooksRefreshOddsWeatherRoute
   '/api/public/hooks/refresh-scores': typeof ApiPublicHooksRefreshScoresRoute
   '/api/public/hooks/refresh-standings': typeof ApiPublicHooksRefreshStandingsRoute
@@ -511,6 +519,7 @@ export interface FileRoutesByTo {
   '/api/public/hooks/rebuild-projections': typeof ApiPublicHooksRebuildProjectionsRoute
   '/api/public/hooks/refresh-dvp': typeof ApiPublicHooksRefreshDvpRoute
   '/api/public/hooks/refresh-live': typeof ApiPublicHooksRefreshLiveRoute
+  '/api/public/hooks/refresh-news': typeof ApiPublicHooksRefreshNewsRoute
   '/api/public/hooks/refresh-odds-weather': typeof ApiPublicHooksRefreshOddsWeatherRoute
   '/api/public/hooks/refresh-scores': typeof ApiPublicHooksRefreshScoresRoute
   '/api/public/hooks/refresh-standings': typeof ApiPublicHooksRefreshStandingsRoute
@@ -576,6 +585,7 @@ export interface FileRoutesById {
   '/api/public/hooks/rebuild-projections': typeof ApiPublicHooksRebuildProjectionsRoute
   '/api/public/hooks/refresh-dvp': typeof ApiPublicHooksRefreshDvpRoute
   '/api/public/hooks/refresh-live': typeof ApiPublicHooksRefreshLiveRoute
+  '/api/public/hooks/refresh-news': typeof ApiPublicHooksRefreshNewsRoute
   '/api/public/hooks/refresh-odds-weather': typeof ApiPublicHooksRefreshOddsWeatherRoute
   '/api/public/hooks/refresh-scores': typeof ApiPublicHooksRefreshScoresRoute
   '/api/public/hooks/refresh-standings': typeof ApiPublicHooksRefreshStandingsRoute
@@ -641,6 +651,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/rebuild-projections'
     | '/api/public/hooks/refresh-dvp'
     | '/api/public/hooks/refresh-live'
+    | '/api/public/hooks/refresh-news'
     | '/api/public/hooks/refresh-odds-weather'
     | '/api/public/hooks/refresh-scores'
     | '/api/public/hooks/refresh-standings'
@@ -703,6 +714,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/rebuild-projections'
     | '/api/public/hooks/refresh-dvp'
     | '/api/public/hooks/refresh-live'
+    | '/api/public/hooks/refresh-news'
     | '/api/public/hooks/refresh-odds-weather'
     | '/api/public/hooks/refresh-scores'
     | '/api/public/hooks/refresh-standings'
@@ -767,6 +779,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/rebuild-projections'
     | '/api/public/hooks/refresh-dvp'
     | '/api/public/hooks/refresh-live'
+    | '/api/public/hooks/refresh-news'
     | '/api/public/hooks/refresh-odds-weather'
     | '/api/public/hooks/refresh-scores'
     | '/api/public/hooks/refresh-standings'
@@ -791,6 +804,7 @@ export interface RootRouteChildren {
   ApiPublicHooksRebuildProjectionsRoute: typeof ApiPublicHooksRebuildProjectionsRoute
   ApiPublicHooksRefreshDvpRoute: typeof ApiPublicHooksRefreshDvpRoute
   ApiPublicHooksRefreshLiveRoute: typeof ApiPublicHooksRefreshLiveRoute
+  ApiPublicHooksRefreshNewsRoute: typeof ApiPublicHooksRefreshNewsRoute
   ApiPublicHooksRefreshOddsWeatherRoute: typeof ApiPublicHooksRefreshOddsWeatherRoute
   ApiPublicHooksRefreshScoresRoute: typeof ApiPublicHooksRefreshScoresRoute
   ApiPublicHooksRefreshStandingsRoute: typeof ApiPublicHooksRefreshStandingsRoute
@@ -1205,6 +1219,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicHooksRefreshLiveRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/hooks/refresh-news': {
+      id: '/api/public/hooks/refresh-news'
+      path: '/api/public/hooks/refresh-news'
+      fullPath: '/api/public/hooks/refresh-news'
+      preLoaderRoute: typeof ApiPublicHooksRefreshNewsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/hooks/refresh-odds-weather': {
       id: '/api/public/hooks/refresh-odds-weather'
       path: '/api/public/hooks/refresh-odds-weather'
@@ -1366,6 +1387,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicHooksRebuildProjectionsRoute: ApiPublicHooksRebuildProjectionsRoute,
   ApiPublicHooksRefreshDvpRoute: ApiPublicHooksRefreshDvpRoute,
   ApiPublicHooksRefreshLiveRoute: ApiPublicHooksRefreshLiveRoute,
+  ApiPublicHooksRefreshNewsRoute: ApiPublicHooksRefreshNewsRoute,
   ApiPublicHooksRefreshOddsWeatherRoute: ApiPublicHooksRefreshOddsWeatherRoute,
   ApiPublicHooksRefreshScoresRoute: ApiPublicHooksRefreshScoresRoute,
   ApiPublicHooksRefreshStandingsRoute: ApiPublicHooksRefreshStandingsRoute,
