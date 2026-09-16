@@ -1,9 +1,14 @@
 import { useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useQuery } from "@tanstack/react-query";
-import { ExternalLink } from "lucide-react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { Bell, ExternalLink, Star } from "lucide-react";
+import { toast } from "sonner";
 
 import { APP_NAME } from "@/lib/app-config";
+import { useAuth } from "@/lib/auth";
+import { sportPrefsQuery } from "@/lib/sports-scores-queries";
+import { toggleFavoriteTeam } from "@/lib/sports-scores.functions";
+import { getNotifyPrefs, saveNotifyPrefs, type NotifyPrefs } from "@/lib/notify.functions";
 import { isSportKey, type SportKey } from "@/lib/sports-config";
 import { teamPageQuery, teamRosterQuery, playerStatsQuery } from "@/lib/sports-teams-queries";
 import { LiveShell } from "@/components/live/live-shell";
