@@ -14,9 +14,9 @@ export const scoreboardQuery = (sport: SportKey, date: string) =>
   queryOptions({
     queryKey: ["scoreboard", sport, date],
     queryFn: () => getScoreboard({ data: { sport, date } }),
-    staleTime: 4_000,
+    staleTime: 2_000,
     gcTime: 10 * 60_000,
-    refetchInterval: (query) => (query.state.data?.live ? 8_000 : 45_000),
+    refetchInterval: (query) => (query.state.data?.live ? 4_000 : 45_000),
     refetchIntervalInBackground: false,
     refetchOnWindowFocus: "always",
     refetchOnMount: "always",
