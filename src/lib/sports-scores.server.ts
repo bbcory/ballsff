@@ -776,6 +776,82 @@ async function syncFastPlays(sport: SportKey, externalId: string) {
   return true;
 }
 
+async function syncUfcFightNotes(externalId: string) {
+  const db = await admin();
+  const { data: row } = await db
+    .from("sport_games")
+    .select("game_date, away_name, home_name, away_record, home_record, status, status_detail, period, clock, spread, broadcast")
+    .eq("sport", "ufc")
+    .eq("external_id", externalId)
+    .maybeSingle();
+  if (!row) return { ok: false, plays: 0 };
+
+  const date = (row.game_date as string) || easternDayKey();
+  const events = await fetchScoreboard("ufc", date.replaceAll("-", "")).catch(() => null);
+  const comp = events?.flatMap((e) => e.competitions ?? []).find((c) => c.id === externalId);
+  const details = comp?.details ?? [];
+  const fighters = comp?.competitors ?? [];
+  const winner = fighters.find((f) => f.winner);
+  const method = Array.isArray(details)
+    ? details
+        .map((d: unknown) => {
+          if (typeof d === "string") return d;
+          if (!d || typeof d !== "object") return "";
+          const rec = d as Record<string, unknown>;
+          return String(rec["displayValue"] ?? rec["text"] ?? rec["type"] ?? "");
+        })
+        .filter(Boolean)
+        .join(" · ")
+    : "";
+  const lines = [
+    {
+      sequence: 1,
+      text: `${row.away_name as string} vs ${row.home_name as string}${row.spread ? ` · ${row.spread as string}` : ""}`,
+      type: "Fight card",
+      athlete: null as EspnCompetitor | null,
+    },
+    winner
+      ? {
+          sequence: 2,
+          text: `${fighterName(winner)} wins${method ? ` · ${method}` : row.status_detail ? ` · ${row.status_detail as string}` : ""}`,
+          type: "Result",
+          athlete: winner,
+        }
+      : null,
+  ].filter(Boolean) as Array<{ sequence: number; text: string; type: string; athlete: EspnCompetitor | null }>;
+
+  const rows = lines.map((line) => ({
+    sport: "ufc",
+    external_game_id: externalId,
+    season: new Date(date).getFullYear() || new Date().getFullYear(),
+    week: null,
+    sequence: line.sequence,
+    period: (row.period as number) ?? 0,
+    period_label: row.period ? `R${row.period as number}` : "",
+    clock: (row.clock as string) ?? "",
+    team: line.athlete ? fighterName(line.athlete) : "",
+    play_type: line.type,
+    text: line.text,
+    is_scoring: line.type === "Result",
+    is_turnover: false,
+    home_score: 0,
+    away_score: 0,
+    drive_id: null,
+    wallclock: null,
+    athlete_id: line.athlete?.athlete?.id ?? line.athlete?.id ?? null,
+    athlete_name: line.athlete ? fighterName(line.athlete) : null,
+    athlete_role: line.type,
+    source: "espn",
+  }));
+  if (rows.length === 0) return { ok: true, plays: 0 };
+  const { error } = await db.from("game_plays").upsert(rows, { onConflict: "sport,external_game_id,sequence" });
+  if (error) {
+    console.error("[scores] ufc note write failed", error.message);
+    return { ok: false, plays: 0 };
+  }
+  return { ok: true, plays: rows.length };
+}
+
 /** Guard against the same game being pulled many times a second. */
 const lastPlaySync = new Map<string, number>();
 const inFlightPlaySync = new Map<string, Promise<{ ok: boolean; plays: number }>>();
@@ -803,6 +879,7 @@ export async function syncPlays(sport: SportKey, externalId: string) {
 }
 
 async function runPlaySync(sport: SportKey, externalId: string) {
+  if (sport === "ufc") return syncUfcFightNotes(externalId);
   const { hasFastPlays } = await import("./fast-live.server");
   if (hasFastPlays(sport)) {
 
