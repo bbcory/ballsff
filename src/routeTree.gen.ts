@@ -48,6 +48,7 @@ import { Route as LeagueWaiversRouteImport } from './routes/_league/waivers'
 import { Route as LeagueWatchlistRouteImport } from './routes/_league/watchlist'
 import { Route as LiveIndexRouteImport } from './routes/live.index'
 import { Route as LiveGameIdRouteImport } from './routes/live.$gameId'
+import { Route as LiveLeaderboardRouteImport } from './routes/live.leaderboard'
 import { Route as SupportDeleteAccountRouteImport } from './routes/support_.delete-account'
 import { Route as LeagueChatThreadIdRouteImport } from './routes/_league/chat_.$threadId'
 import { Route as LeaguePlayersPlayerIdRouteImport } from './routes/_league/players.$playerId'
@@ -261,6 +262,11 @@ const LiveGameIdRoute = LiveGameIdRouteImport.update({
   path: '/live/$gameId',
   getParentRoute: () => rootRouteImport,
 } as any)
+const LiveLeaderboardRoute = LiveLeaderboardRouteImport.update({
+  id: '/live/leaderboard',
+  path: '/live/leaderboard',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const SupportDeleteAccountRoute = SupportDeleteAccountRouteImport.update({
   id: '/support_/delete-account',
   path: '/support/delete-account',
@@ -399,6 +405,7 @@ export interface FileRoutesByFullPath {
   '/waivers': typeof LeagueWaiversRoute
   '/watchlist': typeof LeagueWatchlistRoute
   '/live/$gameId': typeof LiveGameIdRoute
+  '/live/leaderboard': typeof LiveLeaderboardRoute
   '/support/delete-account': typeof SupportDeleteAccountRoute
   '/live/': typeof LiveIndexRoute
   '/chat/$threadId': typeof LeagueChatThreadIdRoute
@@ -455,6 +462,7 @@ export interface FileRoutesByTo {
   '/waivers': typeof LeagueWaiversRoute
   '/watchlist': typeof LeagueWatchlistRoute
   '/live/$gameId': typeof LiveGameIdRoute
+  '/live/leaderboard': typeof LiveLeaderboardRoute
   '/support/delete-account': typeof SupportDeleteAccountRoute
   '/': typeof LeagueIndexRoute
   '/live': typeof LiveIndexRoute
@@ -515,6 +523,7 @@ export interface FileRoutesById {
   '/_league/waivers': typeof LeagueWaiversRoute
   '/_league/watchlist': typeof LeagueWatchlistRoute
   '/live/$gameId': typeof LiveGameIdRoute
+  '/live/leaderboard': typeof LiveLeaderboardRoute
   '/support_/delete-account': typeof SupportDeleteAccountRoute
   '/_league/': typeof LeagueIndexRoute
   '/live/': typeof LiveIndexRoute
@@ -576,6 +585,7 @@ export interface FileRouteTypes {
     | '/waivers'
     | '/watchlist'
     | '/live/$gameId'
+    | '/live/leaderboard'
     | '/support/delete-account'
     | '/live/'
     | '/chat/$threadId'
@@ -632,6 +642,7 @@ export interface FileRouteTypes {
     | '/waivers'
     | '/watchlist'
     | '/live/$gameId'
+    | '/live/leaderboard'
     | '/support/delete-account'
     | '/'
     | '/live'
@@ -691,6 +702,7 @@ export interface FileRouteTypes {
     | '/_league/waivers'
     | '/_league/watchlist'
     | '/live/$gameId'
+    | '/live/leaderboard'
     | '/support_/delete-account'
     | '/_league/'
     | '/live/'
@@ -721,6 +733,7 @@ export interface RootRouteChildren {
   TermsRoute: typeof TermsRoute
   UnlockRoute: typeof UnlockRoute
   LiveGameIdRoute: typeof LiveGameIdRoute
+  LiveLeaderboardRoute: typeof LiveLeaderboardRoute
   SupportDeleteAccountRoute: typeof SupportDeleteAccountRoute
   LiveIndexRoute: typeof LiveIndexRoute
   ApiPublicHooksBackfillHistoryRoute: typeof ApiPublicHooksBackfillHistoryRoute
@@ -1008,6 +1021,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LiveGameIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/live/leaderboard': {
+      id: '/live/leaderboard'
+      path: '/live/leaderboard'
+      fullPath: '/live/leaderboard'
+      preLoaderRoute: typeof LiveLeaderboardRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/support_/delete-account': {
       id: '/support_/delete-account'
       path: '/support/delete-account'
@@ -1255,6 +1275,7 @@ const rootRouteChildren: RootRouteChildren = {
   TermsRoute: TermsRoute,
   UnlockRoute: UnlockRoute,
   LiveGameIdRoute: LiveGameIdRoute,
+  LiveLeaderboardRoute: LiveLeaderboardRoute,
   SupportDeleteAccountRoute: SupportDeleteAccountRoute,
   LiveIndexRoute: LiveIndexRoute,
   ApiPublicHooksBackfillHistoryRoute: ApiPublicHooksBackfillHistoryRoute,

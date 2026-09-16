@@ -762,6 +762,54 @@ export type Database = {
         }
         Relationships: []
       }
+      game_predictions: {
+        Row: {
+          created_at: string
+          external_game_id: string
+          game_date: string
+          graded_at: string | null
+          id: string
+          kind: string
+          label: string
+          line: number | null
+          prop_key: string
+          result: string
+          selection: string
+          sport: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          external_game_id: string
+          game_date: string
+          graded_at?: string | null
+          id?: string
+          kind: string
+          label?: string
+          line?: number | null
+          prop_key?: string
+          result?: string
+          selection: string
+          sport: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          external_game_id?: string
+          game_date?: string
+          graded_at?: string | null
+          id?: string
+          kind?: string
+          label?: string
+          line?: number | null
+          prop_key?: string
+          result?: string
+          selection?: string
+          sport?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       game_weather: {
         Row: {
           fetched_at: string

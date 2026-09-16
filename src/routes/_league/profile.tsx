@@ -11,6 +11,7 @@ import { useActiveLeague } from "@/lib/active-league";
 import { deleteMyAccount, soleCommishLeagues } from "@/lib/account.functions";
 import { PageHeader } from "@/components/league/page-header";
 import { PushToggle } from "@/components/league/push-toggle";
+import { PredictionRecordCard } from "@/components/league/prediction-record-card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
@@ -144,6 +145,8 @@ function ProfilePage() {
           Save
         </Button>
       </section>
+
+      <PredictionRecordCard />
 
       <section className="panel mt-4 space-y-3 p-4">
         <h2 className="text-sm font-bold uppercase tracking-widest text-muted-foreground">

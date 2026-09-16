@@ -10,6 +10,7 @@ import { myFollowsQuery } from "@/lib/live-scores-queries";
 import { toggleGameFollow } from "@/lib/live-scores.functions";
 import { useAuth } from "@/lib/auth";
 import { LiveShell } from "@/components/live/live-shell";
+import { PredictionPanel } from "@/components/live/prediction-panel";
 
 export const Route = createFileRoute("/live/$gameId")({
   validateSearch: (search: { sport?: string; date?: string }) => ({
@@ -150,6 +151,8 @@ function GameCenterPage() {
               </button>
             )}
           </section>
+
+          <PredictionPanel sport={sport} gameId={gameId} />
 
           {game.status === "pre" && preview && (
             <>

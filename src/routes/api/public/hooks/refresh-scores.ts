@@ -38,7 +38,10 @@ export const Route = createFileRoute("/api/public/hooks/refresh-scores")({
           if (i < passes - 1) await new Promise((r) => setTimeout(r, 10_000));
         }
 
-        return new Response(JSON.stringify({ ok: true, dates, results }), {
+        const { gradePredictions } = await import("@/lib/predictions.server");
+        const graded = await gradePredictions(20).catch(() => ({ graded: 0 }));
+
+        return new Response(JSON.stringify({ ok: true, dates, graded, results }), {
           headers: { "Content-Type": "application/json" },
         });
       },
