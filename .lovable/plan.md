@@ -69,3 +69,14 @@ Make live scores visibly update while users are watching, correct MLB date/statu
 - Verify live/upcoming/final ordering, including the chosen “live, then favorite final” behavior.
 - Test the CFB Top 25 filter and reset behavior.
 - Check phone widths from 360–430px for no overlap or horizontal page scrolling, then run build and runtime checks.
+
+## 6. Fix the college football schedule (added)
+
+Confirmed cause: the provider returns at most 25 college games per request, and for a whole month it only returns that first weekend. Stored college data therefore has only Sept 3–5, then jumps to Oct 1–3 and early November, which is why the app claims the next game is October 3 while games are being played this week.
+
+- Stop building the college schedule from month-wide requests.
+- Load college football by season week (and by individual day when a specific date is opened), which the provider serves correctly.
+- Page through results so a full Saturday slate is stored instead of only the first 25 games.
+- Backfill the current season week range so existing gaps are filled, and keep upcoming weeks refreshed on the normal cadence.
+- Verify the date strip, calendar, “next game day” selection, and Top 25 filter all show this week's real college games.
+- Apply the same page-through safeguard to any other sport that can exceed one page on a busy day.
