@@ -7,3 +7,7 @@
 - [x] Remove legacy ESPN ownership controls from Profile
 - [x] Verify build, behavior, and 360/402/430px layouts
 - [x] Rebuild matchup grades with completed-game, position-specific difficulty and evidence
+
+## Live Scores
+- [x] Phase 1: fast score collector, fixed month schedule loads (CFB/NHL), standings, favourites, league order, free-scroll board, pregame game center
+- [ ] Phase 2: pregame predictions (winner, spread, total, player props), grading, accuracy in profile, public leaderboard

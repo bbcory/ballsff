@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { isSportKey, type SportKey } from "@/lib/sports-config";
 
 /** Public Live Scores endpoints. Everything here works signed out. */
@@ -71,7 +72,7 @@ export const getScoreGame = createServerFn({ method: "GET" })
     gameId: String(input.gameId).slice(0, 40),
   }))
   .handler(async ({ data }) => {
-    const { getSportGameRow, listGamePlays, syncPlays, syncScoreboard } = await import(
+    const { getSportGameRow, listGamePlays, syncPlays, syncScoreboard, getGamePreview } = await import(
       "@/lib/sports-scores.server"
     );
 
@@ -85,5 +86,78 @@ export const getScoreGame = createServerFn({ method: "GET" })
     }
     if (game && game.status !== "pre") await syncPlays(data.sport, data.gameId).catch(() => null);
     const plays = game ? await listGamePlays(data.sport, data.gameId, 100) : [];
-    return { game, plays };
+    // A game that has not started still deserves a screen worth looking at.
+    const preview =
+      game && game.status === "pre" ? await getGamePreview(data.sport, data.gameId).catch(() => null) : null;
+    return { game, plays, preview };
+  });
+
+/** One league's standings table. Public. */
+export const getStandings = createServerFn({ method: "GET" })
+  .inputValidator((input: { sport?: string }) => clean(input ?? {}))
+  .handler(async ({ data }) => {
+    const { listStandings } = await import("@/lib/sports-scores.server");
+    const { groups, ranked } = await listStandings(data.sport);
+    return { sport: data.sport, groups, ranked };
+  });
+
+/** A signed-in user's favourite teams and league order. */
+export const getSportPrefs = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { data } = await context.supabase
+      .from("user_sport_prefs")
+      .select("sport_order, favorite_teams")
+      .eq("user_id", context.userId)
+      .maybeSingle();
+    return {
+      order: (data?.sport_order as string[] | null) ?? [],
+      favorites: (data?.favorite_teams as Record<string, string[]> | null) ?? {},
+    };
+  });
+
+export const saveSportPrefs = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: { order?: string[]; favorites?: Record<string, string[]> }) => ({
+    order: (input.order ?? []).filter(isSportKey).slice(0, 10),
+    favorites: input.favorites ?? undefined,
+  }))
+  .handler(async ({ data, context }) => {
+    const patch = {
+      user_id: context.userId,
+      updated_at: new Date().toISOString(),
+      ...(data.order.length > 0 ? { sport_order: data.order } : {}),
+      ...(data.favorites ? { favorite_teams: data.favorites } : {}),
+    };
+    const { error } = await context.supabase.from("user_sport_prefs").upsert(patch, { onConflict: "user_id" });
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });
+
+/** Star / unstar a team inside one league. */
+export const toggleFavoriteTeam = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: { sport?: string; code: string }) => ({
+    sport: clean(input ?? {}).sport,
+    code: String(input.code).slice(0, 12),
+  }))
+  .handler(async ({ data, context }) => {
+    const { data: row } = await context.supabase
+      .from("user_sport_prefs")
+      .select("favorite_teams")
+      .eq("user_id", context.userId)
+      .maybeSingle();
+    const favorites = { ...((row?.favorite_teams as Record<string, string[]> | null) ?? {}) };
+    const current = favorites[data.sport] ?? [];
+    favorites[data.sport] = current.includes(data.code)
+      ? current.filter((c) => c !== data.code)
+      : [...current, data.code].slice(0, 20);
+    const { error } = await context.supabase
+      .from("user_sport_prefs")
+      .upsert(
+        { user_id: context.userId, favorite_teams: favorites, updated_at: new Date().toISOString() },
+        { onConflict: "user_id" },
+      );
+    if (error) throw new Error(error.message);
+    return { favorites };
   });

@@ -64,6 +64,8 @@ import { Route as ApiPublicHooksRebuildProjectionsRouteImport } from './routes/a
 import { Route as ApiPublicHooksRefreshDvpRouteImport } from './routes/api/public/hooks/refresh-dvp'
 import { Route as ApiPublicHooksRefreshLiveRouteImport } from './routes/api/public/hooks/refresh-live'
 import { Route as ApiPublicHooksRefreshOddsWeatherRouteImport } from './routes/api/public/hooks/refresh-odds-weather'
+import { Route as ApiPublicHooksRefreshScoresRouteImport } from './routes/api/public/hooks/refresh-scores'
+import { Route as ApiPublicHooksRefreshStandingsRouteImport } from './routes/api/public/hooks/refresh-standings'
 
 const LeagueRouteRoute = LeagueRouteRouteImport.update({
   id: '/_league',
@@ -346,6 +348,18 @@ const ApiPublicHooksRefreshOddsWeatherRoute =
     path: '/api/public/hooks/refresh-odds-weather',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicHooksRefreshScoresRoute =
+  ApiPublicHooksRefreshScoresRouteImport.update({
+    id: '/api/public/hooks/refresh-scores',
+    path: '/api/public/hooks/refresh-scores',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiPublicHooksRefreshStandingsRoute =
+  ApiPublicHooksRefreshStandingsRouteImport.update({
+    id: '/api/public/hooks/refresh-standings',
+    path: '/api/public/hooks/refresh-standings',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof LeagueIndexRoute
@@ -402,6 +416,8 @@ export interface FileRoutesByFullPath {
   '/api/public/hooks/refresh-dvp': typeof ApiPublicHooksRefreshDvpRoute
   '/api/public/hooks/refresh-live': typeof ApiPublicHooksRefreshLiveRoute
   '/api/public/hooks/refresh-odds-weather': typeof ApiPublicHooksRefreshOddsWeatherRoute
+  '/api/public/hooks/refresh-scores': typeof ApiPublicHooksRefreshScoresRoute
+  '/api/public/hooks/refresh-standings': typeof ApiPublicHooksRefreshStandingsRoute
 }
 export interface FileRoutesByTo {
   '/login': typeof LoginRoute
@@ -457,6 +473,8 @@ export interface FileRoutesByTo {
   '/api/public/hooks/refresh-dvp': typeof ApiPublicHooksRefreshDvpRoute
   '/api/public/hooks/refresh-live': typeof ApiPublicHooksRefreshLiveRoute
   '/api/public/hooks/refresh-odds-weather': typeof ApiPublicHooksRefreshOddsWeatherRoute
+  '/api/public/hooks/refresh-scores': typeof ApiPublicHooksRefreshScoresRoute
+  '/api/public/hooks/refresh-standings': typeof ApiPublicHooksRefreshStandingsRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -515,6 +533,8 @@ export interface FileRoutesById {
   '/api/public/hooks/refresh-dvp': typeof ApiPublicHooksRefreshDvpRoute
   '/api/public/hooks/refresh-live': typeof ApiPublicHooksRefreshLiveRoute
   '/api/public/hooks/refresh-odds-weather': typeof ApiPublicHooksRefreshOddsWeatherRoute
+  '/api/public/hooks/refresh-scores': typeof ApiPublicHooksRefreshScoresRoute
+  '/api/public/hooks/refresh-standings': typeof ApiPublicHooksRefreshStandingsRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -573,6 +593,8 @@ export interface FileRouteTypes {
     | '/api/public/hooks/refresh-dvp'
     | '/api/public/hooks/refresh-live'
     | '/api/public/hooks/refresh-odds-weather'
+    | '/api/public/hooks/refresh-scores'
+    | '/api/public/hooks/refresh-standings'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/login'
@@ -628,6 +650,8 @@ export interface FileRouteTypes {
     | '/api/public/hooks/refresh-dvp'
     | '/api/public/hooks/refresh-live'
     | '/api/public/hooks/refresh-odds-weather'
+    | '/api/public/hooks/refresh-scores'
+    | '/api/public/hooks/refresh-standings'
   id:
     | '__root__'
     | '/_league'
@@ -685,6 +709,8 @@ export interface FileRouteTypes {
     | '/api/public/hooks/refresh-dvp'
     | '/api/public/hooks/refresh-live'
     | '/api/public/hooks/refresh-odds-weather'
+    | '/api/public/hooks/refresh-scores'
+    | '/api/public/hooks/refresh-standings'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -703,6 +729,8 @@ export interface RootRouteChildren {
   ApiPublicHooksRefreshDvpRoute: typeof ApiPublicHooksRefreshDvpRoute
   ApiPublicHooksRefreshLiveRoute: typeof ApiPublicHooksRefreshLiveRoute
   ApiPublicHooksRefreshOddsWeatherRoute: typeof ApiPublicHooksRefreshOddsWeatherRoute
+  ApiPublicHooksRefreshScoresRoute: typeof ApiPublicHooksRefreshScoresRoute
+  ApiPublicHooksRefreshStandingsRoute: typeof ApiPublicHooksRefreshStandingsRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -1092,6 +1120,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicHooksRefreshOddsWeatherRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/hooks/refresh-scores': {
+      id: '/api/public/hooks/refresh-scores'
+      path: '/api/public/hooks/refresh-scores'
+      fullPath: '/api/public/hooks/refresh-scores'
+      preLoaderRoute: typeof ApiPublicHooksRefreshScoresRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/hooks/refresh-standings': {
+      id: '/api/public/hooks/refresh-standings'
+      path: '/api/public/hooks/refresh-standings'
+      fullPath: '/api/public/hooks/refresh-standings'
+      preLoaderRoute: typeof ApiPublicHooksRefreshStandingsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -1221,6 +1263,8 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicHooksRefreshDvpRoute: ApiPublicHooksRefreshDvpRoute,
   ApiPublicHooksRefreshLiveRoute: ApiPublicHooksRefreshLiveRoute,
   ApiPublicHooksRefreshOddsWeatherRoute: ApiPublicHooksRefreshOddsWeatherRoute,
+  ApiPublicHooksRefreshScoresRoute: ApiPublicHooksRefreshScoresRoute,
+  ApiPublicHooksRefreshStandingsRoute: ApiPublicHooksRefreshStandingsRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

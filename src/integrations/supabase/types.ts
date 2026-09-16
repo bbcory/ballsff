@@ -3006,6 +3006,87 @@ export type Database = {
         }
         Relationships: []
       }
+      sport_standings: {
+        Row: {
+          away_record: string
+          conference_record: string
+          differential: string
+          games_back: string
+          group_name: string
+          home_record: string
+          id: string
+          losses: number
+          ot_losses: number
+          parent_group: string
+          points_against: number
+          points_for: number
+          position: number
+          rank: number | null
+          season: number
+          sport: string
+          streak: string
+          team_code: string
+          team_logo: string
+          team_name: string
+          ties: number
+          updated_at: string
+          win_pct: number
+          wins: number
+        }
+        Insert: {
+          away_record?: string
+          conference_record?: string
+          differential?: string
+          games_back?: string
+          group_name?: string
+          home_record?: string
+          id?: string
+          losses?: number
+          ot_losses?: number
+          parent_group?: string
+          points_against?: number
+          points_for?: number
+          position?: number
+          rank?: number | null
+          season: number
+          sport: string
+          streak?: string
+          team_code: string
+          team_logo?: string
+          team_name?: string
+          ties?: number
+          updated_at?: string
+          win_pct?: number
+          wins?: number
+        }
+        Update: {
+          away_record?: string
+          conference_record?: string
+          differential?: string
+          games_back?: string
+          group_name?: string
+          home_record?: string
+          id?: string
+          losses?: number
+          ot_losses?: number
+          parent_group?: string
+          points_against?: number
+          points_for?: number
+          position?: number
+          rank?: number | null
+          season?: number
+          sport?: string
+          streak?: string
+          team_code?: string
+          team_logo?: string
+          team_name?: string
+          ties?: number
+          updated_at?: string
+          win_pct?: number
+          wins?: number
+        }
+        Relationships: []
+      }
       team_badges: {
         Row: {
           badge_slug: string
@@ -3440,6 +3521,27 @@ export type Database = {
           created_at?: string
           id?: string
           role?: Database["public"]["Enums"]["app_role"]
+          user_id?: string
+        }
+        Relationships: []
+      }
+      user_sport_prefs: {
+        Row: {
+          favorite_teams: Json
+          sport_order: string[]
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          favorite_teams?: Json
+          sport_order?: string[]
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          favorite_teams?: Json
+          sport_order?: string[]
+          updated_at?: string
           user_id?: string
         }
         Relationships: []

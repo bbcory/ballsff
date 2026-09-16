@@ -1,4 +1,6 @@
+import { useEffect, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
+import { Star } from "lucide-react";
 
 import { periodText, type SportKey } from "@/lib/sports-config";
 
@@ -27,6 +29,7 @@ export interface ScoreBoxGame {
   situation: string;
   spread: string;
   overUnder: string;
+  broadcast?: string;
   home: ScoreBoxTeam;
   away: ScoreBoxTeam;
 }
@@ -36,49 +39,92 @@ function timeLabel(iso: string | null) {
   return new Date(iso).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
 }
 
-function Side({ team, game, winning }: { team: ScoreBoxTeam; game: ScoreBoxGame; winning: boolean }) {
+function Side({
+  team,
+  game,
+  winning,
+  favorite,
+  bumped,
+}: {
+  team: ScoreBoxTeam;
+  game: ScoreBoxGame;
+  winning: boolean;
+  favorite: boolean;
+  bumped: boolean;
+}) {
   const pre = game.status === "pre";
   const hasBall = game.status === "in" && Boolean(team.code) && game.possession === team.code;
   return (
     <div className="flex items-center gap-2">
       <span
-        className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg"
+        className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md"
         style={team.color ? { backgroundColor: `${team.color}22` } : undefined}
       >
         {team.logo ? (
-          <img src={team.logo} alt="" loading="lazy" className="h-[22px] w-[22px] object-contain" />
+          <img src={team.logo} alt="" loading="lazy" className="h-5 w-5 object-contain" />
         ) : (
-          <span className="h-4 w-4 rounded-full bg-surface-2" />
+          <span className="h-3.5 w-3.5 rounded-full bg-surface-2" />
         )}
       </span>
       <span className="flex min-w-0 flex-1 items-center gap-1">
         {team.rank != null && <span className="text-[9px] font-semibold text-muted-foreground">{team.rank}</span>}
         <span
-          className={`truncate font-display text-sm uppercase leading-none tracking-wide ${
+          className={`truncate font-display text-[13px] uppercase leading-none tracking-wide ${
             pre || winning ? "text-foreground" : "text-muted-foreground"
           }`}
         >
           {team.code || team.name}
         </span>
+        {favorite && <Star className="h-2.5 w-2.5 shrink-0 fill-primary text-primary" />}
         {hasBall && <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-primary" aria-label="has possession" />}
       </span>
-      <span
-        className={`shrink-0 tabular-nums ${
-          pre
-            ? "text-[11px] text-muted-foreground"
-            : `text-lg font-semibold leading-none ${winning ? "text-foreground" : "text-muted-foreground"}`
-        }`}
-      >
-        {pre ? team.record || "—" : team.score}
+      <span className="shrink-0 text-right text-[10px] leading-none text-muted-foreground">
+        {pre ? team.record || "" : ""}
       </span>
+      {!pre && (
+        <span
+          className={`w-8 shrink-0 text-right text-base font-semibold leading-none tabular-nums transition-colors ${
+            bumped ? "text-primary" : winning ? "text-foreground" : "text-muted-foreground"
+          }`}
+        >
+          {team.score}
+        </span>
+      )}
     </div>
   );
 }
 
-/** Compact box score. Four of these fill a page of the scoreboard. */
-export function ScoreBox({ game, date }: { game: ScoreBoxGame; date?: string | undefined }) {
+/** Compact box score. Updates in place as the score changes. */
+export function ScoreBox({
+  game,
+  date,
+  favorite = false,
+  favoriteCodes = [],
+}: {
+  game: ScoreBoxGame;
+  date?: string | undefined;
+  favorite?: boolean;
+  favoriteCodes?: string[];
+}) {
   const live = game.status === "in";
   const done = game.status === "post";
+
+  // Flash the box for a couple of seconds whenever a score moves.
+  const prev = useRef(`${game.home.score}-${game.away.score}`);
+  const [bumped, setBumped] = useState(false);
+  useEffect(() => {
+    const now = `${game.home.score}-${game.away.score}`;
+    if (prev.current !== now) {
+      prev.current = now;
+      if (game.status !== "pre") {
+        setBumped(true);
+        const t = setTimeout(() => setBumped(false), 2500);
+        return () => clearTimeout(t);
+      }
+    }
+    return undefined;
+  }, [game.home.score, game.away.score, game.status]);
+
   const status = live
     ? `${periodText(game.sport, game.period, game.periodLabel)} ${game.clock}`.trim()
     : done
@@ -89,7 +135,11 @@ export function ScoreBox({ game, date }: { game: ScoreBoxGame; date?: string | u
   const accent = (homeWin ? game.home.color : game.away.color) || "";
   const footer = live && game.situation
     ? game.situation
-    : [game.spread, game.overUnder ? `O/U ${game.overUnder}` : "", !live && !done ? game.statusDetail : ""]
+    : [
+        game.spread,
+        game.overUnder ? `O/U ${game.overUnder}` : "",
+        !live && !done ? game.broadcast ?? "" : "",
+      ]
         .filter(Boolean)
         .join(" · ");
 
@@ -98,13 +148,13 @@ export function ScoreBox({ game, date }: { game: ScoreBoxGame; date?: string | u
       to="/live/$gameId"
       params={{ gameId: game.externalId }}
       search={{ sport: game.sport, date: date ?? undefined }}
-      className={`relative flex flex-col justify-between overflow-hidden rounded-2xl border p-2.5 pl-3 transition-colors ${
+      className={`relative flex flex-col justify-between overflow-hidden rounded-xl border p-2 pl-2.5 transition-all ${
         live
-          ? "border-destructive/40 bg-surface-2 shadow-[0_0_0_1px_hsl(var(--destructive)/0.12)]"
+          ? "border-destructive/40 bg-surface-2"
           : done
             ? "border-border/60 bg-surface-2/50"
             : "border-border/70 bg-surface-2/80"
-      } active:bg-surface-2`}
+      } ${bumped ? "ring-2 ring-primary/60" : ""} active:bg-surface-2`}
     >
       <span
         aria-hidden
@@ -112,7 +162,7 @@ export function ScoreBox({ game, date }: { game: ScoreBoxGame; date?: string | u
         style={{ backgroundColor: accent || "transparent", opacity: done ? 0.45 : 1 }}
       />
 
-      <div className="mb-1.5 flex items-center justify-between gap-2">
+      <div className="mb-1 flex items-center justify-between gap-2">
         <span
           className={`flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wide ${
             live ? "text-destructive" : "text-muted-foreground"
@@ -122,9 +172,10 @@ export function ScoreBox({ game, date }: { game: ScoreBoxGame; date?: string | u
           {status}
         </span>
         <span className="flex items-center gap-1">
+          {favorite && <Star className="h-3 w-3 fill-primary text-primary" />}
           {game.seasonType === "preseason" && (
             <span className="rounded-full bg-muted px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-muted-foreground">
-              Preseason
+              Pre
             </span>
           )}
           {game.seasonType === "postseason" && (
@@ -137,21 +188,28 @@ export function ScoreBox({ game, date }: { game: ScoreBoxGame; date?: string | u
               RZ
             </span>
           )}
-          {live && (
-            <span className="rounded-full bg-destructive/15 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-destructive">
-              Live
-            </span>
-          )}
         </span>
       </div>
 
-      <div className="space-y-1.5">
-        <Side team={game.away} game={game} winning={!homeWin} />
-        <Side team={game.home} game={game} winning={homeWin} />
+      <div className="space-y-1">
+        <Side
+          team={game.away}
+          game={game}
+          winning={!homeWin}
+          bumped={bumped}
+          favorite={favoriteCodes.includes(game.away.code)}
+        />
+        <Side
+          team={game.home}
+          game={game}
+          winning={homeWin}
+          bumped={bumped}
+          favorite={favoriteCodes.includes(game.home.code)}
+        />
       </div>
 
       {footer && (
-        <p className="mt-1.5 truncate border-t border-border/50 pt-1.5 text-[10px] text-muted-foreground">{footer}</p>
+        <p className="mt-1 truncate border-t border-border/50 pt-1 text-[10px] text-muted-foreground">{footer}</p>
       )}
     </Link>
   );

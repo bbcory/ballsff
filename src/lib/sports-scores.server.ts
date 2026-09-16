@@ -258,7 +258,7 @@ function eventRows(sport: SportKey, events: EspnEvent[], fallbackDate: string) {
 
 function scoreboardUrl(sport: SportKey, dates: string) {
   const cfg = sportConfig(sport);
-  const extra = sport === "ncaaf" ? "&groups=80&limit=300" : "&limit=1000";
+  const extra = sport === "ncaaf" ? "&groups=80&limit=1000" : "&limit=1000";
   return `${BASE}/${cfg.path}/scoreboard?dates=${dates}${extra}`;
 }
 
@@ -284,15 +284,6 @@ export async function syncScoreboard(sport: SportKey, date: string) {
 
 /* -------------------------------------------------- schedule / date index */
 
-function monthBounds(month: string) {
-  const [y, m] = month.split("-").map(Number);
-  const year = y ?? new Date().getFullYear();
-  const mon = m ?? 1;
-  const last = new Date(year, mon, 0).getDate();
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return { from: `${year}${pad(mon)}01`, to: `${year}${pad(mon)}${pad(last)}` };
-}
-
 function monthKey(date: string) {
   return date.slice(0, 7);
 }
@@ -303,10 +294,13 @@ function shiftMonth(month: string, delta: number) {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
 }
 
-/** Pull a whole month of one league's schedule so we know which days have games. */
+/**
+ * Pull a whole month of one league's schedule so we know which days have games.
+ * The feed rejects `from-to` ranges on these endpoints but accepts a bare
+ * `YYYYMM`, which is what every league answers with a full month for.
+ */
 export async function syncMonth(sport: SportKey, month: string) {
-  const { from, to } = monthBounds(month);
-  const json = await getJson<{ events?: EspnEvent[] }>(scoreboardUrl(sport, `${from}-${to}`));
+  const json = await getJson<{ events?: EspnEvent[] }>(scoreboardUrl(sport, month.replace("-", "")));
   if (!json) return { ok: false, games: 0 };
   const rows = eventRows(sport, json.events ?? [], `${month}-01`);
   const written = await writeGames(rows);
@@ -545,24 +539,300 @@ export async function listGamePlays(sport: SportKey, externalId: string, limit =
   }));
 }
 
-/** Collect scoreboard + plays for every league that has something happening. */
-export async function collectAllSports(date: string, sports: SportKey[]) {
-  const out: Array<{ sport: SportKey; games: number; live: number }> = [];
-  for (const sport of sports) {
-    await syncScoreboard(sport, date).catch(() => null);
-    const db = await admin();
-    const { data } = await db
-      .from("sport_games")
-      .select("external_id, status")
-      .eq("sport", sport)
-      .eq("game_date", date)
-      .in("status", ["in", "post"]);
-    let live = 0;
-    for (const g of data ?? []) {
-      if (g.status === "in") live += 1;
-      await syncPlays(sport, g.external_id as string).catch(() => null);
-    }
-    out.push({ sport, games: (data ?? []).length, live });
-  }
+/**
+ * Live pass: refresh every league's board in parallel and pull play-by-play
+ * only for games actually in progress. Finished games are left alone, which is
+ * what keeps a pass inside its time budget.
+ */
+export async function collectLiveSports(dates: string[], sports: SportKey[]) {
+  return Promise.all(
+    sports.map(async (sport) => {
+      await Promise.all(dates.map((d) => syncScoreboard(sport, d).catch(() => null)));
+      const db = await admin();
+      const { data } = await db
+        .from("sport_games")
+        .select("external_id")
+        .eq("sport", sport)
+        .in("game_date", dates)
+        .eq("status", "in");
+      const ids = (data ?? []).map((r) => r.external_id as string).slice(0, 16);
+      await Promise.all(ids.map((id) => syncPlays(sport, id).catch(() => null)));
+      return { sport, live: ids.length };
+    }),
+  );
+}
+
+/* -------------------------------------------------------------- standings */
+
+interface StandingsEntry {
+  team?: { abbreviation?: string; displayName?: string; shortDisplayName?: string; logos?: Array<{ href?: string }> };
+  stats?: Array<{ name?: string; value?: number; displayValue?: string; summary?: string }>;
+}
+
+interface StandingsNode {
+  name?: string;
+  standings?: { entries?: StandingsEntry[] };
+  children?: StandingsNode[];
+}
+
+export interface StandingsRow {
+  sport: SportKey;
+  group: string;
+  parentGroup: string;
+  code: string;
+  name: string;
+  logo: string;
+  wins: number;
+  losses: number;
+  ties: number;
+  otLosses: number;
+  winPct: number;
+  gamesBack: string;
+  streak: string;
+  pointsFor: number;
+  pointsAgainst: number;
+  differential: string;
+  conferenceRecord: string;
+  rank: number | null;
+  position: number;
+}
+
+function statOf(entry: StandingsEntry, name: string) {
+  return entry.stats?.find((s) => s.name === name);
+}
+
+function num(entry: StandingsEntry, name: string) {
+  const s = statOf(entry, name);
+  return typeof s?.value === "number" ? s.value : Number(s?.displayValue ?? 0) || 0;
+}
+
+function text(entry: StandingsEntry, name: string) {
+  const s = statOf(entry, name);
+  return s?.displayValue ?? s?.summary ?? "";
+}
+
+/** Walk the nested conference/division tree down to the leaves that hold teams. */
+function flattenStandings(node: StandingsNode, parent: string, out: Array<{ group: string; parent: string; entries: StandingsEntry[] }>) {
+  const entries = node.standings?.entries ?? [];
+  if (entries.length > 0) out.push({ group: node.name ?? "", parent, entries });
+  for (const child of node.children ?? []) flattenStandings(child, node.name ?? parent, out);
   return out;
+}
+
+async function collegeRanks(): Promise<Map<string, number>> {
+  const json = await getJson<{
+    rankings?: Array<{ type?: string; ranks?: Array<{ current?: number; team?: { abbreviation?: string } }> }>;
+  }>(`${BASE}/football/college-football/rankings`);
+  const map = new Map<string, number>();
+  const poll = json?.rankings?.find((r) => r.type === "ap") ?? json?.rankings?.[0];
+  for (const r of poll?.ranks ?? []) {
+    if (r.team?.abbreviation && r.current) map.set(r.team.abbreviation, r.current);
+  }
+  return map;
+}
+
+/** Pull and store one league's standings. Run nightly, or on demand when stale. */
+export async function syncStandings(sport: SportKey) {
+  const cfg = sportConfig(sport);
+  const json = await getJson<StandingsNode & { season?: { year?: number } }>(
+    `https://site.api.espn.com/apis/v2/sports/${cfg.path}/standings?level=3`,
+  );
+  if (!json) return { ok: false, rows: 0 };
+
+  const season = json.season?.year ?? new Date().getFullYear();
+  const ranks = sport === "ncaaf" ? await collegeRanks().catch(() => new Map<string, number>()) : new Map<string, number>();
+  const groups = flattenStandings(json, "", []);
+
+  const rows = groups.flatMap((g) =>
+    g.entries.map((entry, index) => {
+      const code = entry.team?.abbreviation ?? entry.team?.shortDisplayName ?? "";
+      const wins = num(entry, "wins");
+      const losses = num(entry, "losses");
+      const ties = num(entry, "ties");
+      const otl = num(entry, "otLosses");
+      const played = wins + losses + ties + otl;
+      return {
+        sport,
+        season,
+        group_name: g.group,
+        parent_group: g.parent,
+        team_code: code,
+        team_name: entry.team?.displayName ?? entry.team?.shortDisplayName ?? code,
+        team_logo: entry.team?.logos?.[0]?.href ?? "",
+        wins,
+        losses,
+        ties,
+        ot_losses: otl,
+        win_pct: num(entry, "winPercent") || (played ? wins / played : 0),
+        games_back: text(entry, "gamesBehind"),
+        streak: text(entry, "streak"),
+        points_for: num(entry, "pointsFor"),
+        points_against: num(entry, "pointsAgainst"),
+        differential: text(entry, "pointDifferential") || text(entry, "differential"),
+        conference_record: text(entry, "vsConf") || text(entry, "leagueWinPercent"),
+        home_record: text(entry, "Home") || text(entry, "home"),
+        away_record: text(entry, "Road") || text(entry, "road"),
+        rank: ranks.get(code) ?? null,
+        position: index + 1,
+        updated_at: new Date().toISOString(),
+      };
+    }),
+  ).filter((r) => r.team_code);
+
+  if (rows.length === 0) return { ok: true, rows: 0 };
+  const db = await admin();
+  const { error } = await db.from("sport_standings").upsert(rows, { onConflict: "sport,season,group_name,team_code" });
+  if (error) {
+    console.error("[scores] standings write failed", error.message);
+    return { ok: false, rows: 0 };
+  }
+  return { ok: true, rows: rows.length };
+}
+
+const STANDINGS_FRESH_MS = 6 * 60 * 60 * 1000;
+
+export async function listStandings(sport: SportKey) {
+  const db = await publicDb();
+  const read = async () => {
+    const { data } = await db
+      .from("sport_standings")
+      .select("*")
+      .eq("sport", sport)
+      .order("group_name")
+      .order("position");
+    return data ?? [];
+  };
+
+  let data = await read();
+  const newest = data.reduce((max, r) => Math.max(max, new Date(r.updated_at as string).getTime()), 0);
+  if (data.length === 0 || Date.now() - newest > STANDINGS_FRESH_MS) {
+    await syncStandings(sport).catch(() => null);
+    data = await read();
+  }
+
+  const byGroup = new Map<string, { group: string; parent: string; teams: StandingsRow[] }>();
+  for (const r of data) {
+    const group = (r.group_name as string) ?? "";
+    if (!byGroup.has(group)) byGroup.set(group, { group, parent: (r.parent_group as string) ?? "", teams: [] });
+    byGroup.get(group)!.teams.push({
+      sport,
+      group,
+      parentGroup: (r.parent_group as string) ?? "",
+      code: r.team_code as string,
+      name: (r.team_name as string) ?? "",
+      logo: (r.team_logo as string) ?? "",
+      wins: (r.wins as number) ?? 0,
+      losses: (r.losses as number) ?? 0,
+      ties: (r.ties as number) ?? 0,
+      otLosses: (r.ot_losses as number) ?? 0,
+      winPct: Number(r.win_pct ?? 0),
+      gamesBack: (r.games_back as string) ?? "",
+      streak: (r.streak as string) ?? "",
+      pointsFor: Number(r.points_for ?? 0),
+      pointsAgainst: Number(r.points_against ?? 0),
+      differential: (r.differential as string) ?? "",
+      conferenceRecord: (r.conference_record as string) ?? "",
+      rank: (r.rank as number | null) ?? null,
+      position: (r.position as number) ?? 0,
+    });
+  }
+
+  const groups = [...byGroup.values()].sort((a, b) => a.group.localeCompare(b.group));
+  const ranked = data
+    .filter((r) => r.rank != null)
+    .map((r) => ({
+      code: r.team_code as string,
+      name: (r.team_name as string) ?? "",
+      logo: (r.team_logo as string) ?? "",
+      rank: r.rank as number,
+      record: `${r.wins ?? 0}-${r.losses ?? 0}`,
+    }))
+    .sort((a, b) => a.rank - b.rank);
+
+  return { groups, ranked };
+}
+
+/* ----------------------------------------------------------- game preview */
+
+export interface GamePreview {
+  venue: string;
+  location: string;
+  broadcast: string;
+  odds: string;
+  headlines: string[];
+  leaders: Array<{ team: string; label: string; player: string; detail: string }>;
+  probables: Array<{ team: string; label: string; player: string; detail: string }>;
+  lastMeetings: Array<{ date: string; text: string }>;
+  teamForm: Array<{ team: string; results: string[] }>;
+}
+
+/** Everything worth showing on a game that has not started yet. */
+export async function getGamePreview(sport: SportKey, externalId: string): Promise<GamePreview> {
+  const cfg = sportConfig(sport);
+  const json = await getJson<{
+    gameInfo?: { venue?: { fullName?: string; address?: { city?: string; state?: string } } };
+    header?: { competitions?: Array<{ broadcasts?: Array<{ media?: { shortName?: string } }> }> };
+    pickcenter?: Array<{ details?: string; overUnder?: number; provider?: { name?: string } }>;
+    news?: { articles?: Array<{ headline?: string }> };
+    leaders?: Array<{
+      team?: { abbreviation?: string };
+      leaders?: Array<{ displayName?: string; leaders?: Array<{ displayValue?: string; athlete?: { shortName?: string } }> }>;
+    }>;
+    probables?: Array<{
+      team?: { abbreviation?: string };
+      displayName?: string;
+      athlete?: { shortName?: string; displayName?: string };
+      statistics?: Array<{ displayValue?: string; abbreviation?: string }>;
+    }>;
+    lastFiveGames?: Array<{ team?: { abbreviation?: string }; events?: Array<{ gameResult?: string; score?: string }> }>;
+    seasonseries?: Array<{ events?: Array<{ date?: string; shortName?: string; statusType?: { shortDetail?: string } }> }>;
+  }>(`${BASE}/${cfg.path}/summary?event=${encodeURIComponent(externalId)}`);
+
+  const venue = json?.gameInfo?.venue;
+  const odds = json?.pickcenter?.[0];
+
+  return {
+    venue: venue?.fullName ?? "",
+    location: [venue?.address?.city, venue?.address?.state].filter(Boolean).join(", "),
+    broadcast: json?.header?.competitions?.[0]?.broadcasts?.[0]?.media?.shortName ?? "",
+    odds: [odds?.details, odds?.overUnder != null ? `O/U ${odds.overUnder}` : ""].filter(Boolean).join(" · "),
+    headlines: (json?.news?.articles ?? []).map((a) => a.headline ?? "").filter(Boolean).slice(0, 4),
+    leaders: (json?.leaders ?? []).flatMap((t) =>
+      (t.leaders ?? []).slice(0, 3).flatMap((cat) => {
+        const top = cat.leaders?.[0];
+        if (!top?.athlete?.shortName) return [];
+        return [
+          {
+            team: t.team?.abbreviation ?? "",
+            label: cat.displayName ?? "",
+            player: top.athlete.shortName,
+            detail: top.displayValue ?? "",
+          },
+        ];
+      }),
+    ),
+    probables: (json?.probables ?? []).flatMap((p) => {
+      const player = p.athlete?.shortName ?? p.athlete?.displayName ?? "";
+      if (!player) return [];
+      return [
+        {
+          team: p.team?.abbreviation ?? "",
+          label: p.displayName ?? "Probable",
+          player,
+          detail: (p.statistics ?? [])
+            .slice(0, 3)
+            .map((s) => `${s.displayValue ?? ""} ${s.abbreviation ?? ""}`.trim())
+            .join(" · "),
+        },
+      ];
+    }),
+    lastMeetings: (json?.seasonseries?.[0]?.events ?? []).slice(0, 3).map((e) => ({
+      date: e.date ? new Date(e.date).toLocaleDateString(undefined, { month: "short", day: "numeric" }) : "",
+      text: [e.shortName, e.statusType?.shortDetail].filter(Boolean).join(" · "),
+    })),
+    teamForm: (json?.lastFiveGames ?? []).map((t) => ({
+      team: t.team?.abbreviation ?? "",
+      results: (t.events ?? []).slice(0, 5).map((e) => (e.gameResult ?? "").toUpperCase()).filter(Boolean),
+    })),
+  };
 }

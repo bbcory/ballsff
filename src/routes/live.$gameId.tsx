@@ -64,6 +64,7 @@ function GameCenterPage() {
   const follows = useQuery({ ...myFollowsQuery, enabled: Boolean(user) });
 
   const game = data?.game ?? null;
+  const preview = data?.preview ?? null;
   const plays = data?.plays ?? [];
   const live = game?.status === "in";
   useGameFeedRealtime(sport, gameId, Boolean(game) && game?.status !== "post");
@@ -150,6 +151,134 @@ function GameCenterPage() {
             )}
           </section>
 
+          {game.status === "pre" && preview && (
+            <>
+              {(preview.venue || preview.odds || preview.broadcast) && (
+                <section className="mt-3 grid grid-cols-2 gap-2">
+                  {[
+                    { label: "Venue", value: [preview.venue, preview.location].filter(Boolean).join(" · ") },
+                    { label: "Line", value: preview.odds },
+                    { label: "TV", value: preview.broadcast },
+                    {
+                      label: "Kickoff",
+                      value: game.startTime
+                        ? new Date(game.startTime).toLocaleString(undefined, {
+                            weekday: "short",
+                            hour: "numeric",
+                            minute: "2-digit",
+                          })
+                        : "",
+                    },
+                  ]
+                    .filter((x) => x.value)
+                    .map((x) => (
+                      <div key={x.label} className="rounded-xl border border-border bg-surface-2/70 p-2.5">
+                        <p className="text-[10px] uppercase tracking-wide text-muted-foreground">{x.label}</p>
+                        <p className="mt-0.5 text-[13px] leading-snug">{x.value}</p>
+                      </div>
+                    ))}
+                </section>
+              )}
+
+              {preview.probables.length > 0 && (
+                <section className="mt-3 rounded-2xl border border-border bg-surface-2/70 p-3">
+                  <h2 className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                    Probable starters
+                  </h2>
+                  <ul className="space-y-1.5">
+                    {preview.probables.map((p, i) => (
+                      <li key={`${p.player}-${i}`} className="flex items-center justify-between gap-2 text-[13px]">
+                        <span className="truncate">
+                          <span className="mr-1.5 text-[10px] uppercase text-muted-foreground">{p.team}</span>
+                          {p.player}
+                        </span>
+                        <span className="shrink-0 text-[11px] text-muted-foreground">{p.detail || p.label}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              )}
+
+              {preview.teamForm.some((t) => t.results.length > 0) && (
+                <section className="mt-3 rounded-2xl border border-border bg-surface-2/70 p-3">
+                  <h2 className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                    Recent form
+                  </h2>
+                  <ul className="space-y-1.5">
+                    {preview.teamForm.map((t) => (
+                      <li key={t.team} className="flex items-center gap-2">
+                        <span className="w-10 shrink-0 text-[11px] uppercase text-muted-foreground">{t.team}</span>
+                        <span className="flex gap-1">
+                          {t.results.map((r, i) => (
+                            <span
+                              key={i}
+                              className={`flex h-5 w-5 items-center justify-center rounded text-[10px] font-semibold ${
+                                r.startsWith("W")
+                                  ? "bg-primary/15 text-primary"
+                                  : r.startsWith("L")
+                                    ? "bg-destructive/15 text-destructive"
+                                    : "bg-muted text-muted-foreground"
+                              }`}
+                            >
+                              {r.slice(0, 1)}
+                            </span>
+                          ))}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              )}
+
+              {preview.leaders.length > 0 && (
+                <section className="mt-3 rounded-2xl border border-border bg-surface-2/70 p-3">
+                  <h2 className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                    Players to watch
+                  </h2>
+                  <ul className="space-y-1.5">
+                    {preview.leaders.slice(0, 6).map((l, i) => (
+                      <li key={`${l.player}-${i}`} className="flex items-center justify-between gap-2 text-[13px]">
+                        <span className="truncate">
+                          <span className="mr-1.5 text-[10px] uppercase text-muted-foreground">{l.team}</span>
+                          {l.player}
+                        </span>
+                        <span className="shrink-0 text-[11px] text-muted-foreground">{l.detail}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              )}
+
+              {preview.lastMeetings.length > 0 && (
+                <section className="mt-3 rounded-2xl border border-border bg-surface-2/70 p-3">
+                  <h2 className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                    Season series
+                  </h2>
+                  <ul className="space-y-1 text-[12px] text-muted-foreground">
+                    {preview.lastMeetings.map((m, i) => (
+                      <li key={i} className="truncate">
+                        {[m.date, m.text].filter(Boolean).join(" — ")}
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              )}
+
+              {preview.headlines.length > 0 && (
+                <section className="mt-3 rounded-2xl border border-border bg-surface-2/70 p-3">
+                  <h2 className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                    Around the game
+                  </h2>
+                  <ul className="space-y-1 text-[12px] leading-snug">
+                    {preview.headlines.map((h, i) => (
+                      <li key={i}>{h}</li>
+                    ))}
+                  </ul>
+                </section>
+              )}
+            </>
+          )}
+
           {latest && (
             <section className="mt-3 rounded-2xl border border-primary/40 bg-primary/5 p-3">
               <p className="mb-1 text-[10px] font-semibold uppercase tracking-wide text-primary">Latest play</p>
@@ -162,13 +291,14 @@ function GameCenterPage() {
             </section>
           )}
 
+          {game.status !== "pre" && (
           <section className="mt-3">
             <h2 className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
               Play by play
             </h2>
             {plays.length === 0 ? (
               <p className="rounded-xl border border-border bg-surface-2 p-4 text-sm text-muted-foreground">
-                {game.status === "pre" ? "Plays appear once the game kicks off." : "No plays yet."}
+                No plays yet.
               </p>
             ) : (
               <ol className="space-y-1.5">
@@ -201,6 +331,7 @@ function GameCenterPage() {
               </ol>
             )}
           </section>
+          )}
         </>
       )}
     </LiveShell>
