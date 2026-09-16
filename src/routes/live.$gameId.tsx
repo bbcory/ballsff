@@ -64,6 +64,7 @@ function GameCenterPage() {
   const follows = useQuery({ ...myFollowsQuery, enabled: Boolean(user) });
 
   const game = data?.game ?? null;
+  const preview = data?.preview ?? null;
   const plays = data?.plays ?? [];
   const live = game?.status === "in";
   useGameFeedRealtime(sport, gameId, Boolean(game) && game?.status !== "post");
@@ -330,6 +331,7 @@ function GameCenterPage() {
               </ol>
             )}
           </section>
+          )}
         </>
       )}
     </LiveShell>
