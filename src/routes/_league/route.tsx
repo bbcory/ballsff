@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import {
   createFileRoute,
   Link,
@@ -140,18 +140,26 @@ function Splash() {
   );
 }
 
-/** Sends brand-new users (no league memberships yet) to the create/join hub. */
-function NoLeagueGate() {
+/**
+ * Sends brand-new users (no league memberships yet) to the create/join hub and,
+ * until they get there, keeps league-only screens from mounting at all — those
+ * screens fetch league data that throws "Join or create a league first."
+ */
+function LeagueGate({ children }: { children: ReactNode }) {
   const { leagues, loading } = useActiveLeague();
   const navigate = useNavigate();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
+  const needsLeague = !loading && leagues.length === 0;
+  const allowed = pathname === "/leagues" || pathname === "/profile" || pathname.startsWith("/live");
+
   useEffect(() => {
-    if (!loading && leagues.length === 0 && pathname !== "/leagues") {
-      void navigate({ to: "/leagues", replace: true });
-    }
-  }, [loading, leagues.length, pathname, navigate]);
-  return null;
+    if (needsLeague && !allowed) void navigate({ to: "/leagues", replace: true });
+  }, [needsLeague, allowed, navigate]);
+
+  if (needsLeague && !allowed) return <Splash />;
+  return <>{children}</>;
 }
+
 
 /** Shows which league and team you're in, right at the top of the menu. */
 function MenuContext() {
@@ -210,8 +218,8 @@ function LeagueLayout() {
 
   return (
     <ActiveLeagueProvider>
-    <NoLeagueGate />
     <PlayerSheetProvider>
+
     <div className="flex h-[100dvh] flex-col overflow-hidden bg-background">
       <header className="shrink-0 border-b border-border bg-background pt-[var(--safe-top)]">
         <div className="mx-auto flex max-w-6xl items-center justify-center px-4 pt-2">
@@ -242,7 +250,10 @@ function LeagueLayout() {
 
       <main className="flex-1 overflow-y-auto overscroll-contain">
         <div className="mx-auto max-w-6xl px-4 pt-4 pb-8">
-          <Outlet />
+          <LeagueGate>
+            <Outlet />
+          </LeagueGate>
+
         </div>
       </main>
 
