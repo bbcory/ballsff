@@ -2616,30 +2616,45 @@ export type Database = {
       }
       profiles: {
         Row: {
+          avatar_path: string | null
+          bio: string | null
           created_at: string
           display_name: string
           espn_team_id: number | null
+          favorite_nfl_team: string | null
+          location: string | null
           updated_at: string
           user_id: string
           username: string
+          username_changed_at: string | null
           username_key: string
         }
         Insert: {
+          avatar_path?: string | null
+          bio?: string | null
           created_at?: string
           display_name?: string
           espn_team_id?: number | null
+          favorite_nfl_team?: string | null
+          location?: string | null
           updated_at?: string
           user_id: string
           username: string
+          username_changed_at?: string | null
           username_key: string
         }
         Update: {
+          avatar_path?: string | null
+          bio?: string | null
           created_at?: string
           display_name?: string
           espn_team_id?: number | null
+          favorite_nfl_team?: string | null
+          location?: string | null
           updated_at?: string
           user_id?: string
           username?: string
+          username_changed_at?: string | null
           username_key?: string
         }
         Relationships: []
@@ -3331,6 +3346,7 @@ export type Database = {
           logo_url: string | null
           name: string
           owner_user_id: string | null
+          slogan: string | null
           waiver_priority: number
         }
         Insert: {
@@ -3343,6 +3359,7 @@ export type Database = {
           logo_url?: string | null
           name: string
           owner_user_id?: string | null
+          slogan?: string | null
           waiver_priority?: number
         }
         Update: {
@@ -3355,6 +3372,7 @@ export type Database = {
           logo_url?: string | null
           name?: string
           owner_user_id?: string | null
+          slogan?: string | null
           waiver_priority?: number
         }
         Relationships: [
