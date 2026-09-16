@@ -141,6 +141,16 @@ export const draftState = createServerFn({ method: "POST" })
     return { ...state, board, now: new Date().toISOString() };
   });
 
+export const draftRecap = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { leagueId: string }) => d)
+  .handler(async ({ data, context }) => {
+    await assertMember(data.leagueId, context.userId);
+    const { buildDraftRecap } = await import("./draft-recap.server");
+    return buildDraftRecap(data.leagueId, context.userId);
+  });
+
+
 export const myDraftQueue = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: { leagueId: string }) => d)
