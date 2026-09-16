@@ -50,7 +50,9 @@ export function StatTable({
     () => categories.filter((c) => c.columns.length > 0 && rows.some((r) => (r.values[c.name] ?? []).length > 0)),
     [categories, rows],
   );
-  const [category, setCategory] = useState(usable[0]?.name ?? "");
+  // "General" is mostly games-played filler, so lead with a real category.
+  const initial = usable.find((c) => c.name !== "general") ?? usable[0];
+  const [category, setCategory] = useState(initial?.name ?? "");
   const active = usable.find((c) => c.name === category) ?? usable[0];
   const [sortIndex, setSortIndex] = useState(0);
   const [desc, setDesc] = useState(true);

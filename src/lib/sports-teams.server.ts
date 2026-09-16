@@ -338,7 +338,8 @@ export async function getTeamInjuries(sport: SportKey, teamId: string, teamCode:
     (t) => t.id === teamId || (t.displayName ?? "").toUpperCase().includes(teamCode.toUpperCase()),
   );
   return (team?.injuries ?? []).flatMap((i) =>
-    i.athlete?.displayName
+    // "Active" rows are routine status notes, not an injury worth listing.
+    i.athlete?.displayName && (i.status ?? "").toLowerCase() !== "active"
       ? [
           {
             player: i.athlete.displayName,
