@@ -5,6 +5,7 @@ export const SPORTS = [
   { key: "nba", label: "NBA", path: "basketball/nba", periodLabel: "Q", periods: 4 },
   { key: "mlb", label: "MLB", path: "baseball/mlb", periodLabel: "Inn", periods: 9 },
   { key: "nhl", label: "NHL", path: "hockey/nhl", periodLabel: "P", periods: 3 },
+  { key: "ufc", label: "UFC", path: "mma/ufc", periodLabel: "R", periods: 5 },
 ] as const;
 
 export type SportKey = (typeof SPORTS)[number]["key"];
@@ -24,6 +25,7 @@ export function periodText(sport: SportKey, period: number, label: string) {
   if (label) return label;
   const cfg = sportConfig(sport);
   if (!period) return "";
+  if (sport === "ufc") return `R${period}`;
   if (period > cfg.periods) return sport === "mlb" ? `Inn ${period}` : "OT";
   return sport === "mlb" ? `Inn ${period}` : `${cfg.periodLabel}${period}`;
 }
@@ -31,6 +33,20 @@ export function periodText(sport: SportKey, period: number, label: string) {
 /** Sports that have no running clock — the period/inning state is the status. */
 export function sportHasClock(sport: SportKey) {
   return sport !== "mlb";
+}
+
+/** The right sport-specific word for when an event begins. */
+export function startEventLabel(sport: SportKey) {
+  if (sport === "nba") return "Tip-off";
+  if (sport === "mlb") return "First pitch";
+  if (sport === "nhl") return "Puck drop";
+  if (sport === "ufc") return "Fight time";
+  return "Kickoff";
+}
+
+/** UFC entries are fights, not home/away team pages. */
+export function sportHasTeamProfiles(sport: SportKey) {
+  return sport !== "ufc";
 }
 
 /**
