@@ -297,10 +297,30 @@ function eventRows(sport: SportKey, events: EspnEvent[], fallbackDate: string) {
   });
 }
 
-function scoreboardUrl(sport: SportKey, dates: string, group?: string) {
+/** The league slug the public site's own page data uses. */
+const CDN_SLUG: Record<SportKey, string> = {
+  nfl: "nfl",
+  ncaaf: "college-football",
+  nba: "nba",
+  mlb: "mlb",
+  nhl: "nhl",
+};
+
+/**
+ * One league's scoreboard for one date string, from whichever public mirror
+ * answers. The site pages carry the same data as the API, which keeps scores
+ * flowing even when the API host is unreachable from our servers.
+ */
+async function fetchScoreboard(sport: SportKey, dates: string, group?: string): Promise<EspnEvent[] | null> {
   const cfg = sportConfig(sport);
-  const extra = group ? `&groups=${group}&limit=1000` : "&limit=1000";
-  return `${BASE}/${cfg.path}/scoreboard?dates=${dates}${extra}`;
+  const query = `dates=${dates}&limit=1000${group ? `&groups=${group}` : ""}`;
+  const api = await getJsonAny<{ events?: EspnEvent[] }>(mirrors(`${cfg.path}/scoreboard`, query));
+  if (api) return api.events ?? [];
+
+  const page = await getJson<{ content?: { sbData?: { events?: EspnEvent[] } } }>(
+    `https://cdn.espn.com/core/${CDN_SLUG[sport]}/scoreboard?xhr=1&${query}`,
+  );
+  return page ? (page.content?.sbData?.events ?? []) : null;
 }
 
 /**
@@ -308,20 +328,15 @@ function scoreboardUrl(sport: SportKey, dates: string, group?: string) {
  * per request upstream, so it is swept conference by conference and merged.
  */
 async function fetchEvents(sport: SportKey, dates: string): Promise<EspnEvent[] | null> {
-  if (sport !== "ncaaf") {
-    const json = await getJson<{ events?: EspnEvent[] }>(scoreboardUrl(sport, dates));
-    return json ? (json.events ?? []) : null;
-  }
+  if (sport !== "ncaaf") return fetchScoreboard(sport, dates);
 
   const pages = await Promise.all(
-    NCAAF_GROUPS.map((group) =>
-      getJson<{ events?: EspnEvent[] }>(scoreboardUrl(sport, dates, group)).catch(() => null),
-    ),
+    NCAAF_GROUPS.map((group) => fetchScoreboard(sport, dates, group).catch(() => null)),
   );
   if (pages.every((p) => p === null)) return null;
   const byId = new Map<string, EspnEvent>();
   for (const page of pages) {
-    for (const ev of page?.events ?? []) if (ev.id) byId.set(ev.id, ev);
+    for (const ev of page ?? []) if (ev.id) byId.set(ev.id, ev);
   }
   return [...byId.values()];
 }
