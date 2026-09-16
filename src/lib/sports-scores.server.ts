@@ -180,6 +180,7 @@ interface EspnEvent {
     broadcast?: string;
     date?: string;
     startDate?: string;
+    details?: unknown[];
     type?: { abbreviation?: string; text?: string; name?: string };
     venue?: { fullName?: string; address?: { city?: string; state?: string; country?: string } };
     situation?: {
