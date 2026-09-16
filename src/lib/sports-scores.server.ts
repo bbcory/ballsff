@@ -662,7 +662,7 @@ export async function collectLiveSports(dates: string[], sports: SportKey[]) {
         .eq("status", "in");
       const ids = (data ?? []).map((r) => r.external_id as string).slice(0, 20);
       await pooled(ids, 8, (id) => syncPlays(sport, id));
-      return { sport, live: ids.length };
+      return { sport, live: ids.length, wrote, feedOk };
     }),
   );
 }
