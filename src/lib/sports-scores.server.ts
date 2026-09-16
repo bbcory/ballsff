@@ -645,7 +645,7 @@ async function syncFastPlays(sport: SportKey, externalId: string) {
     .eq("external_id", externalId)
     .maybeSingle();
   const feedId = row?.feed_id as string | null | undefined;
-  if (!feedId) { console.log("[dbg] nofeed", externalId); return false; }
+  if (!feedId) { console.error("[dbg] nofeed", externalId); return false; }
 
   const plays = await fetchFastPlays(
     sport,
@@ -653,7 +653,7 @@ async function syncFastPlays(sport: SportKey, externalId: string) {
     (row?.home_code as string) ?? "",
     (row?.away_code as string) ?? "",
   ).catch(() => null);
-  if (!plays || plays.length === 0) { console.log("[dbg] noplays", externalId, plays?.length); return false; }
+  if (!plays || plays.length === 0) { console.error("[dbg] noplays", externalId, plays?.length); return false; }
 
   const season = new Date().getFullYear();
   const rows = plays.map((p) => ({
@@ -682,7 +682,7 @@ async function syncFastPlays(sport: SportKey, externalId: string) {
     .from("game_plays")
     .upsert(rows, { onConflict: "sport,external_game_id,sequence" })
     .select("sequence");
-  console.log("[dbg] wrote", externalId, rows.length, error?.message);
+  console.error("[dbg] wrote", externalId, rows.length, error?.message);
   if (error) {
     console.error("[scores] fast play write failed", error.message);
     return false;
