@@ -391,20 +391,17 @@ export async function syncMonth(sport: SportKey, month: string) {
     let anyOk = false;
     for (let i = 0; i < days.length; i += 8) {
       const batch = await Promise.all(
-        days.slice(i, i + 8).map((d) =>
-          getJson<{ events?: EspnEvent[] }>(scoreboardUrl(sport, d.replaceAll("-", ""), "80")).catch(() => null),
-        ),
+        days.slice(i, i + 8).map((d) => fetchScoreboard(sport, d.replaceAll("-", ""), "80").catch(() => null)),
       );
       for (const page of batch) {
         if (!page) continue;
         anyOk = true;
-        collected.push(...(page.events ?? []));
+        collected.push(...page);
       }
     }
     events = anyOk ? collected : null;
   } else {
-    const json = await getJson<{ events?: EspnEvent[] }>(scoreboardUrl(sport, month.replace("-", "")));
-    events = json ? (json.events ?? []) : null;
+    events = await fetchScoreboard(sport, month.replace("-", ""));
   }
   if (!events) return { ok: false, games: 0 };
   const rows = eventRows(sport, events, `${month}-01`);
