@@ -14,9 +14,13 @@ export const scoreboardQuery = (sport: SportKey, date: string) =>
   queryOptions({
     queryKey: ["scoreboard", sport, date],
     queryFn: () => getScoreboard({ data: { sport, date } }),
-    staleTime: 6_000,
+    staleTime: 4_000,
     gcTime: 10 * 60_000,
-    refetchInterval: (query) => (query.state.data?.live ? 10_000 : 60_000),
+    refetchInterval: (query) => (query.state.data?.live ? 8_000 : 45_000),
+    refetchIntervalInBackground: false,
+    refetchOnWindowFocus: "always",
+    refetchOnMount: "always",
+    refetchOnReconnect: "always",
     placeholderData: (prev: Awaited<ReturnType<typeof getScoreboard>> | undefined) => prev,
   });
 
@@ -49,7 +53,11 @@ export const scoreGameQuery = (sport: SportKey, gameId: string) =>
   queryOptions({
     queryKey: ["score-game", sport, gameId],
     queryFn: () => getScoreGame({ data: { sport, gameId } }),
-    staleTime: 3_000,
-    refetchInterval: (query) => (query.state.data?.game?.status === "in" ? 6_000 : 60_000),
+    staleTime: 2_000,
+    refetchInterval: (query) => (query.state.data?.game?.status === "in" ? 6_000 : 45_000),
+    refetchIntervalInBackground: false,
+    refetchOnWindowFocus: "always",
+    refetchOnMount: "always",
+    refetchOnReconnect: "always",
     placeholderData: (prev: Awaited<ReturnType<typeof getScoreGame>> | undefined) => prev,
   });

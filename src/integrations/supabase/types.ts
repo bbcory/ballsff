@@ -698,6 +698,9 @@ export type Database = {
       }
       game_plays: {
         Row: {
+          athlete_id: string | null
+          athlete_name: string | null
+          athlete_role: string | null
           away_score: number
           clock: string
           created_at: string
@@ -719,6 +722,9 @@ export type Database = {
           week: number | null
         }
         Insert: {
+          athlete_id?: string | null
+          athlete_name?: string | null
+          athlete_role?: string | null
           away_score?: number
           clock?: string
           created_at?: string
@@ -740,6 +746,9 @@ export type Database = {
           week?: number | null
         }
         Update: {
+          athlete_id?: string | null
+          athlete_name?: string | null
+          athlete_role?: string | null
           away_score?: number
           clock?: string
           created_at?: string

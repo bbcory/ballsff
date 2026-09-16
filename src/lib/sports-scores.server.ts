@@ -6,9 +6,15 @@
  * our database, never the upstream feed.
  */
 
-import { sportConfig, type SportKey } from "./sports-config";
+import { easternDayKey, sportConfig, type SportKey } from "./sports-config";
 
 const BASE = "https://site.api.espn.com/apis/site/v2/sports";
+
+/**
+ * The upstream college feed answers at most 25 games per request, so a whole
+ * Saturday only arrives when we ask conference by conference.
+ */
+const NCAAF_GROUPS = ["80", "1", "4", "5", "8", "9", "12", "15", "17", "18", "37", "151"];
 
 async function admin() {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -117,6 +123,8 @@ export async function listGames(sport: SportKey, date: string): Promise<SportGam
     .sort((a, b) => {
       const byState = ORDER[a.status] - ORDER[b.status];
       if (byState !== 0) return byState;
+      // Finished games read best newest-first; everything else by start time.
+      if (a.status === "post") return (b.startTime ?? "").localeCompare(a.startTime ?? "");
       return (a.startTime ?? "").localeCompare(b.startTime ?? "");
     });
 }
@@ -171,9 +179,10 @@ interface EspnEvent {
   }>;
 }
 
-async function getJson<T>(url: string): Promise<T | null> {
+async function getJson<T>(url: string, timeoutMs = 7_000): Promise<T | null> {
   try {
     const res = await fetch(url, {
+      signal: AbortSignal.timeout(timeoutMs),
       headers: { accept: "application/json", "user-agent": "Mozilla/5.0 (compatible; BBFantasy/1.0)" },
     });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -256,10 +265,33 @@ function eventRows(sport: SportKey, events: EspnEvent[], fallbackDate: string) {
   });
 }
 
-function scoreboardUrl(sport: SportKey, dates: string) {
+function scoreboardUrl(sport: SportKey, dates: string, group?: string) {
   const cfg = sportConfig(sport);
-  const extra = sport === "ncaaf" ? "&groups=80&limit=1000" : "&limit=1000";
+  const extra = group ? `&groups=${group}&limit=1000` : "&limit=1000";
   return `${BASE}/${cfg.path}/scoreboard?dates=${dates}${extra}`;
+}
+
+/**
+ * Every event for one league on one date string. College is capped at 25 games
+ * per request upstream, so it is swept conference by conference and merged.
+ */
+async function fetchEvents(sport: SportKey, dates: string): Promise<EspnEvent[] | null> {
+  if (sport !== "ncaaf") {
+    const json = await getJson<{ events?: EspnEvent[] }>(scoreboardUrl(sport, dates));
+    return json ? (json.events ?? []) : null;
+  }
+
+  const pages = await Promise.all(
+    NCAAF_GROUPS.map((group) =>
+      getJson<{ events?: EspnEvent[] }>(scoreboardUrl(sport, dates, group)).catch(() => null),
+    ),
+  );
+  if (pages.every((p) => p === null)) return null;
+  const byId = new Map<string, EspnEvent>();
+  for (const page of pages) {
+    for (const ev of page?.events ?? []) if (ev.id) byId.set(ev.id, ev);
+  }
+  return [...byId.values()];
 }
 
 async function writeGames(rows: ReturnType<typeof eventRows>) {
@@ -275,9 +307,9 @@ async function writeGames(rows: ReturnType<typeof eventRows>) {
 
 /** Pull one league's scoreboard for a day and store it. */
 export async function syncScoreboard(sport: SportKey, date: string) {
-  const json = await getJson<{ events?: EspnEvent[] }>(scoreboardUrl(sport, date.replaceAll("-", "")));
-  if (!json) return { ok: false, games: 0 };
-  const rows = eventRows(sport, json.events ?? [], date);
+  const events = await fetchEvents(sport, date.replaceAll("-", ""));
+  if (!events) return { ok: false, games: 0 };
+  const rows = eventRows(sport, events, date);
   if (rows.length === 0) return { ok: true, games: 0 };
   return { ok: true, games: await writeGames(rows) };
 }
@@ -300,9 +332,35 @@ function shiftMonth(month: string, delta: number) {
  * `YYYYMM`, which is what every league answers with a full month for.
  */
 export async function syncMonth(sport: SportKey, month: string) {
-  const json = await getJson<{ events?: EspnEvent[] }>(scoreboardUrl(sport, month.replace("-", "")));
-  if (!json) return { ok: false, games: 0 };
-  const rows = eventRows(sport, json.events ?? [], `${month}-01`);
+  let events: EspnEvent[] | null;
+  if (sport === "ncaaf") {
+    // A month request only ever answers with the first weekend for college, so
+    // the month index is built day by day instead.
+    const year = Number(month.slice(0, 4));
+    const mon = Number(month.slice(5, 7));
+    const lastDay = new Date(year, mon, 0).getDate();
+    const days = Array.from({ length: lastDay }, (_, i) => `${month}-${String(i + 1).padStart(2, "0")}`);
+    const collected: EspnEvent[] = [];
+    let anyOk = false;
+    for (let i = 0; i < days.length; i += 8) {
+      const batch = await Promise.all(
+        days.slice(i, i + 8).map((d) =>
+          getJson<{ events?: EspnEvent[] }>(scoreboardUrl(sport, d.replaceAll("-", ""), "80")).catch(() => null),
+        ),
+      );
+      for (const page of batch) {
+        if (!page) continue;
+        anyOk = true;
+        collected.push(...(page.events ?? []));
+      }
+    }
+    events = anyOk ? collected : null;
+  } else {
+    const json = await getJson<{ events?: EspnEvent[] }>(scoreboardUrl(sport, month.replace("-", "")));
+    events = json ? (json.events ?? []) : null;
+  }
+  if (!events) return { ok: false, games: 0 };
+  const rows = eventRows(sport, events, `${month}-01`);
   const written = await writeGames(rows);
   const db = await admin();
   await db
@@ -320,7 +378,7 @@ export async function ensureMonths(sport: SportKey, months: string[]) {
   const wanted = [...new Set(months)];
   const { data } = await db.from("sport_month_sync").select("month, synced_at").eq("sport", sport).in("month", wanted);
   const seen = new Map((data ?? []).map((r) => [r.month as string, new Date(r.synced_at as string).getTime()]));
-  const thisMonth = monthKey(new Date().toISOString().slice(0, 10));
+  const thisMonth = monthKey(easternDayKey());
   for (const month of wanted) {
     const at = seen.get(month) ?? 0;
     const limit = month === thisMonth ? MONTH_FRESH_CURRENT_MS : MONTH_FRESH_OTHER_MS;
@@ -347,9 +405,12 @@ export async function listGameDays(sport: SportKey, from: string, to: string): P
  * next day with games, otherwise the last day it played (season over).
  */
 export async function resolveBestDate(sport: SportKey): Promise<{ date: string; seasonOver: boolean }> {
-  const today = new Date().toISOString().slice(0, 10);
+  const today = easternDayKey();
   const month = monthKey(today);
   await ensureMonths(sport, [month, shiftMonth(month, 1)]);
+  // Today's own slate is the one users expect first, so make sure it is stored
+  // before deciding this league has nothing on today.
+  await syncScoreboard(sport, today).catch(() => null);
 
   const db = await publicDb();
   const { data: upcoming } = await db
@@ -419,9 +480,30 @@ interface EspnPlay {
   wallclock?: string;
   team?: { id?: string; abbreviation?: string };
   start?: { team?: { id?: string } };
+  participants?: Array<{ type?: string; athlete?: { id?: string; displayName?: string; shortName?: string } }>;
+  athletesInvolved?: Array<{ id?: string; displayName?: string; shortName?: string; position?: string }>;
 }
 
 const TURNOVER = /(intercept|fumble.*(recovered|lost)|turnover on downs|steals|caught stealing)/i;
+
+/** Roles that describe who a play belongs to, best first. */
+const LEAD_ROLES = ["scorer", "rusher", "passer", "receiver", "shooter", "batter", "pitcher"];
+
+function leadAthlete(p: EspnPlay) {
+  const involved = p.athletesInvolved?.[0];
+  if (involved?.id) {
+    return { id: involved.id, name: involved.displayName ?? involved.shortName ?? "", role: involved.position ?? "" };
+  }
+  const parts = p.participants ?? [];
+  const best =
+    LEAD_ROLES.map((role) => parts.find((x) => (x.type ?? "").toLowerCase() === role)).find(Boolean) ?? parts[0];
+  if (!best?.athlete?.id) return null;
+  return {
+    id: best.athlete.id,
+    name: best.athlete.displayName ?? best.athlete.shortName ?? "",
+    role: best.type ?? "",
+  };
+}
 
 /** Collect the play-by-play for a single game. Idempotent by feed sequence. */
 export async function syncPlays(sport: SportKey, externalId: string) {
@@ -466,6 +548,7 @@ export async function syncPlays(sport: SportKey, externalId: string) {
     const teamId = p.team?.id ?? p.start?.team?.id ?? "";
     const text = p.text ?? p.shortText ?? "";
     if (!text) return [];
+    const athlete = leadAthlete(p);
     return [
       {
         sport,
@@ -485,6 +568,9 @@ export async function syncPlays(sport: SportKey, externalId: string) {
         away_score: p.awayScore ?? 0,
         drive_id: driveId,
         wallclock: p.wallclock ?? null,
+        athlete_id: athlete?.id ?? null,
+        athlete_name: athlete?.name ?? null,
+        athlete_role: athlete?.role ?? null,
       },
     ];
   });
@@ -513,13 +599,18 @@ export interface FeedPlayRow {
   isTurnover: boolean;
   homeScore: number;
   awayScore: number;
+  athleteId: string;
+  athleteName: string;
+  athleteRole: string;
 }
 
 export async function listGamePlays(sport: SportKey, externalId: string, limit = 80): Promise<FeedPlayRow[]> {
   const db = await publicDb();
   const { data } = await db
     .from("game_plays")
-    .select("sequence, period, period_label, clock, team, play_type, text, is_scoring, is_turnover, home_score, away_score")
+    .select(
+      "sequence, period, period_label, clock, team, play_type, text, is_scoring, is_turnover, home_score, away_score, athlete_id, athlete_name, athlete_role",
+    )
     .eq("sport", sport)
     .eq("external_game_id", externalId)
     .order("sequence", { ascending: false })
@@ -536,7 +627,17 @@ export async function listGamePlays(sport: SportKey, externalId: string, limit =
     isTurnover: Boolean(p.is_turnover),
     homeScore: (p.home_score as number) ?? 0,
     awayScore: (p.away_score as number) ?? 0,
+    athleteId: (p.athlete_id as string | null) ?? "",
+    athleteName: (p.athlete_name as string | null) ?? "",
+    athleteRole: (p.athlete_role as string | null) ?? "",
   }));
+}
+
+/** Run promises with a cap so one slow upstream call cannot stall a pass. */
+async function pooled<T>(items: T[], size: number, run: (item: T) => Promise<unknown>) {
+  for (let i = 0; i < items.length; i += size) {
+    await Promise.all(items.slice(i, i + size).map((item) => run(item).catch(() => null)));
+  }
 }
 
 /**
@@ -547,7 +648,11 @@ export async function listGamePlays(sport: SportKey, externalId: string, limit =
 export async function collectLiveSports(dates: string[], sports: SportKey[]) {
   return Promise.all(
     sports.map(async (sport) => {
-      await Promise.all(dates.map((d) => syncScoreboard(sport, d).catch(() => null)));
+      const synced = await Promise.all(
+        dates.map((d) => syncScoreboard(sport, d).catch(() => ({ ok: false, games: 0 }))),
+      );
+      const wrote = synced.reduce((n, s) => n + (s?.games ?? 0), 0);
+      const feedOk = synced.some((s) => s?.ok);
       const db = await admin();
       const { data } = await db
         .from("sport_games")
@@ -555,9 +660,9 @@ export async function collectLiveSports(dates: string[], sports: SportKey[]) {
         .eq("sport", sport)
         .in("game_date", dates)
         .eq("status", "in");
-      const ids = (data ?? []).map((r) => r.external_id as string).slice(0, 16);
-      await Promise.all(ids.map((id) => syncPlays(sport, id).catch(() => null)));
-      return { sport, live: ids.length };
+      const ids = (data ?? []).map((r) => r.external_id as string).slice(0, 20);
+      await pooled(ids, 8, (id) => syncPlays(sport, id));
+      return { sport, live: ids.length, wrote, feedOk };
     }),
   );
 }

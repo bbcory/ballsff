@@ -1,15 +1,18 @@
+import { useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Star } from "lucide-react";
+import { RefreshCw, Star } from "lucide-react";
 
 import { APP_NAME } from "@/lib/app-config";
-import { isSportKey, periodText, type SportKey } from "@/lib/sports-config";
+import { isSportKey, periodText, sportHasClock, type SportKey } from "@/lib/sports-config";
 import { scoreGameQuery } from "@/lib/sports-scores-queries";
+import { getScoreGame } from "@/lib/sports-scores.functions";
 import { useGameFeedRealtime } from "@/lib/live-realtime";
 import { myFollowsQuery } from "@/lib/live-scores-queries";
 import { toggleGameFollow } from "@/lib/live-scores.functions";
 import { useAuth } from "@/lib/auth";
 import { LiveShell } from "@/components/live/live-shell";
+import { PlayRow } from "@/components/live/play-row";
 import { PredictionPanel } from "@/components/live/prediction-panel";
 
 export const Route = createFileRoute("/live/$gameId")({
@@ -72,14 +75,38 @@ function GameCenterPage() {
 
   const following = (follows.data?.games ?? []).includes(gameId);
   const latest = plays[0];
+  const [refreshing, setRefreshing] = useState(false);
+
+  const liveStatus = !game
+    ? ""
+    : sportHasClock(sport)
+      ? `${periodText(sport, game.period, game.periodLabel)} ${game.clock}`.trim()
+      : game.statusDetail || periodText(sport, game.period, game.periodLabel);
 
   const statusLine = !game
     ? ""
     : live
-      ? `${periodText(sport, game.period, game.periodLabel)} ${game.clock}`.trim()
+      ? liveStatus
       : game.status === "post"
         ? "Final"
         : game.statusDetail || "Scheduled";
+
+  const logoFor = (code: string) =>
+    code && game ? (code === game.home.code ? game.home.logo : code === game.away.code ? game.away.logo : "") : "";
+
+  const refreshNow = async () => {
+    if (refreshing) return;
+    setRefreshing(true);
+    try {
+      const fresh = await getScoreGame({ data: { sport, gameId, force: true } });
+      queryClient.setQueryData(["score-game", sport, gameId], fresh);
+    } catch {
+      await queryClient.invalidateQueries({ queryKey: ["score-game", sport, gameId] });
+    } finally {
+      setTimeout(() => setRefreshing(false), 600);
+    }
+  };
+
 
   return (
     <LiveShell
@@ -133,23 +160,36 @@ function GameCenterPage() {
               </p>
             )}
 
-            {user && (
+            <div className="mt-3 flex gap-2">
+              {user && (
+                <button
+                  type="button"
+                  onClick={async () => {
+                    await toggleGameFollow({ data: { gameId, follow: !following } });
+                    await queryClient.invalidateQueries({ queryKey: ["live-follows"] });
+                  }}
+                  className={`flex h-9 flex-1 items-center justify-center gap-1.5 rounded-xl border text-[11px] font-semibold uppercase tracking-wide ${
+                    following
+                      ? "border-primary/50 bg-primary/10 text-primary"
+                      : "border-border bg-background text-muted-foreground"
+                  }`}
+                >
+                  <Star className={`h-3.5 w-3.5 ${following ? "fill-current" : ""}`} />
+                  {following ? "Following" : "Follow game"}
+                </button>
+              )}
               <button
                 type="button"
-                onClick={async () => {
-                  await toggleGameFollow({ data: { gameId, follow: !following } });
-                  await queryClient.invalidateQueries({ queryKey: ["live-follows"] });
-                }}
-                className={`mt-3 flex h-9 w-full items-center justify-center gap-1.5 rounded-xl border text-[11px] font-semibold uppercase tracking-wide ${
-                  following
-                    ? "border-primary/50 bg-primary/10 text-primary"
-                    : "border-border bg-background text-muted-foreground"
+                onClick={() => void refreshNow()}
+                aria-label="Refresh this game"
+                className={`flex h-9 items-center justify-center gap-1.5 rounded-xl border border-border bg-background px-3 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground ${
+                  user ? "" : "flex-1"
                 }`}
               >
-                <Star className={`h-3.5 w-3.5 ${following ? "fill-current" : ""}`} />
-                {following ? "Following" : "Follow game"}
+                <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? "animate-spin" : ""}`} />
+                {user ? "" : "Refresh"}
               </button>
-            )}
+            </div>
           </section>
 
           <PredictionPanel sport={sport} gameId={gameId} />
@@ -282,58 +322,39 @@ function GameCenterPage() {
             </>
           )}
 
-          {latest && (
-            <section className="mt-3 rounded-2xl border border-primary/40 bg-primary/5 p-3">
-              <p className="mb-1 text-[10px] font-semibold uppercase tracking-wide text-primary">Latest play</p>
-              <p className="text-sm leading-snug">{latest.text}</p>
-              <p className="mt-1 text-[10px] uppercase tracking-wide text-muted-foreground">
-                {[latest.team, periodText(sport, latest.period, latest.periodLabel), latest.clock]
-                  .filter(Boolean)
-                  .join(" · ")}
-              </p>
-            </section>
-          )}
-
           {game.status !== "pre" && (
-          <section className="mt-3">
-            <h2 className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-              Play by play
-            </h2>
-            {plays.length === 0 ? (
-              <p className="rounded-xl border border-border bg-surface-2 p-4 text-sm text-muted-foreground">
-                No plays yet.
-              </p>
-            ) : (
-              <ol className="space-y-1.5">
-                {plays.slice(1).map((play) => (
-                  <li
-                    key={play.sequence}
-                    className={`rounded-xl border p-2.5 ${
-                      play.isScoring
-                        ? "border-primary/40 bg-primary/5"
-                        : play.isTurnover
-                          ? "border-destructive/40 bg-destructive/5"
-                          : "border-border/70 bg-surface-2/60"
-                    }`}
-                  >
-                    <div className="mb-0.5 flex items-center justify-between gap-2 text-[10px] uppercase tracking-wide text-muted-foreground">
-                      <span className="truncate">
-                        {[play.team, periodText(sport, play.period, play.periodLabel), play.clock]
-                          .filter(Boolean)
-                          .join(" · ")}
-                      </span>
-                      {(play.awayScore > 0 || play.homeScore > 0) && (
-                        <span className="tabular-nums">
-                          {play.awayScore}-{play.homeScore}
-                        </span>
-                      )}
-                    </div>
-                    <p className="text-[13px] leading-snug">{play.text}</p>
-                  </li>
-                ))}
-              </ol>
-            )}
-          </section>
+            <section className="mt-3">
+              <div className="mb-2 flex items-center justify-between">
+                <h2 className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                  Play by play
+                </h2>
+                {live && (
+                  <span className="flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wide text-destructive">
+                    <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-destructive" />
+                    Live
+                  </span>
+                )}
+              </div>
+              {plays.length === 0 ? (
+                <p className="rounded-xl border border-border bg-surface-2 p-4 text-sm text-muted-foreground">
+                  No plays yet.
+                </p>
+              ) : (
+                <ol className="space-y-1.5">
+                  {plays.map((play) => (
+                    <PlayRow
+                      key={play.sequence}
+                      sport={sport}
+                      play={play}
+                      home={game.home.code}
+                      away={game.away.code}
+                      logoFor={logoFor}
+                      latest={latest?.sequence === play.sequence}
+                    />
+                  ))}
+                </ol>
+              )}
+            </section>
           )}
         </>
       )}

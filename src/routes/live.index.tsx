@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useState } from "react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { CalendarDays, ChevronLeft, ChevronRight, ListOrdered } from "lucide-react";
+import { CalendarDays, ChevronLeft, ChevronRight, ListOrdered, RefreshCw } from "lucide-react";
 
 import { APP_NAME } from "@/lib/app-config";
 import { SPORTS, dayLabel, isSportKey, type SportKey } from "@/lib/sports-config";
 import { scoreboardQuery, sportPrefsQuery, standingsQuery } from "@/lib/sports-scores-queries";
-import { saveSportPrefs, toggleFavoriteTeam } from "@/lib/sports-scores.functions";
+import { getScoreboard, saveSportPrefs, toggleFavoriteTeam } from "@/lib/sports-scores.functions";
 import { useScoreboardRealtime } from "@/lib/live-realtime";
 import { useAuth } from "@/lib/auth";
 import { LiveShell } from "@/components/live/live-shell";
@@ -49,6 +49,9 @@ function ScoreboardPage() {
   const { user } = useAuth();
   const [calendarOpen, setCalendarOpen] = useState(false);
   const [ordering, setOrdering] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
+  // Deliberately not saved: the Top 25 filter resets on every visit.
+  const [top25Only, setTop25Only] = useState(false);
 
   const prefs = useQuery({ ...sportPrefsQuery, enabled: Boolean(user) });
   const favorites = useMemo(
@@ -63,9 +66,11 @@ function ScoreboardPage() {
   }, [prefs.data]);
 
   // No date in the URL means "let the server pick the right day for this league".
-  const { data, isLoading } = useQuery(scoreboardQuery(sport, date ?? ""));
+  const keyDate = date ?? "";
+  const { data, isLoading } = useQuery(scoreboardQuery(sport, keyDate));
   const day = data?.date ?? date ?? "";
-  useScoreboardRealtime(sport, day, true);
+  // The cache entry is keyed by the requested date, not the resolved one.
+  useScoreboardRealtime(sport, keyDate, true);
 
   // Warm the other leagues so switching is instant.
   useEffect(() => {
@@ -78,15 +83,21 @@ function ScoreboardPage() {
   const standings = useQuery({ ...standingsQuery(sport), enabled: tab === "standings" });
 
   const games = useMemo(() => {
-    const list = data?.games ?? [];
-    if (favorites.length === 0) return list;
-    // A starred team's game jumps to the front of that league's board.
-    return [...list].sort((a, b) => {
-      const fa = favorites.includes(a.home.code) || favorites.includes(a.away.code) ? 0 : 1;
-      const fb = favorites.includes(b.home.code) || favorites.includes(b.away.code) ? 0 : 1;
-      return fa - fb;
-    });
-  }, [data, favorites]);
+    let list = data?.games ?? [];
+    if (sport === "ncaaf" && top25Only) {
+      list = list.filter((g) => g.home.rank != null || g.away.rank != null);
+    }
+    const isFav = (g: (typeof list)[number]) =>
+      favorites.includes(g.home.code) || favorites.includes(g.away.code);
+    // Live first (favourites leading), then a favourite that just finished,
+    // then upcoming, then the rest of the finals.
+    const bucket = (g: (typeof list)[number]) => {
+      if (g.status === "in") return isFav(g) ? 0 : 1;
+      if (g.status === "post") return isFav(g) ? 2 : 5;
+      return isFav(g) ? 3 : 4;
+    };
+    return [...list].sort((a, b) => bucket(a) - bucket(b));
+  }, [data, favorites, sport, top25Only]);
 
   const columns = useMemo(() => {
     const out: (typeof games)[] = [];
@@ -125,6 +136,19 @@ function ScoreboardPage() {
   const starTeam = async (code: string) => {
     const res = await toggleFavoriteTeam({ data: { sport, code } }).catch(() => null);
     if (res) queryClient.setQueryData(["sport-prefs"], { order: prefs.data?.order ?? [], favorites: res.favorites });
+  };
+
+  const refreshNow = async () => {
+    if (refreshing) return;
+    setRefreshing(true);
+    try {
+      const fresh = await getScoreboard({ data: { sport, date: keyDate, force: true } });
+      queryClient.setQueryData(["scoreboard", sport, keyDate], fresh);
+    } catch {
+      await queryClient.invalidateQueries({ queryKey: ["scoreboard", sport, keyDate] });
+    } finally {
+      setTimeout(() => setRefreshing(false), 700);
+    }
   };
 
   const subtitle =
@@ -262,7 +286,35 @@ function ScoreboardPage() {
             >
               <CalendarDays className="h-4 w-4" />
             </button>
+            <button
+              type="button"
+              aria-label="Refresh scores"
+              onClick={() => void refreshNow()}
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-border bg-surface-2 text-muted-foreground"
+            >
+              <RefreshCw className={`h-4 w-4 ${refreshing ? "animate-spin text-primary" : ""}`} />
+            </button>
           </div>
+
+          {sport === "ncaaf" && (
+            <div className="mb-3 flex gap-1 rounded-xl border border-border bg-surface-2/60 p-1">
+              {[
+                { key: false, label: "All games" },
+                { key: true, label: "Top 25 only" },
+              ].map((opt) => (
+                <button
+                  key={String(opt.key)}
+                  type="button"
+                  onClick={() => setTop25Only(opt.key)}
+                  className={`h-8 flex-1 rounded-lg text-[11px] font-semibold uppercase tracking-wide ${
+                    top25Only === opt.key ? "bg-primary text-primary-foreground" : "text-muted-foreground"
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+          )}
 
           {isLoading && !data ? (
             <div className="grid gap-2">
@@ -272,7 +324,9 @@ function ScoreboardPage() {
             </div>
           ) : games.length === 0 ? (
             <p className="rounded-xl border border-border bg-surface-2 p-4 text-sm text-muted-foreground">
-              Nothing on the schedule for this day.
+              {sport === "ncaaf" && top25Only
+                ? "No ranked teams are playing on this day. Switch to All games to see the full slate."
+                : "Nothing on the schedule for this day."}
             </p>
           ) : (
             <div className="-mx-4 flex gap-3 overflow-x-auto px-4 pb-1 [scrollbar-width:none] [-webkit-overflow-scrolling:touch] [&::-webkit-scrollbar]:hidden">

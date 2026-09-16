@@ -14,33 +14,41 @@ export function useGameFeedRealtime(sport: SportKey, gameId: string | undefined,
   useEffect(() => {
     if (!gameId || !enabled) return;
     const key = ["score-game", sport, gameId];
+    const applyPlay = (row: Record<string, unknown>) => {
+      queryClient.setQueryData(key, (prev: { game: unknown; plays: Array<{ sequence: number }> } | undefined) => {
+        if (!prev) return prev;
+        const sequence = Number(row["sequence"]);
+        const play = {
+          sequence,
+          period: (row["period"] as number) ?? 0,
+          periodLabel: (row["period_label"] as string) ?? "",
+          clock: (row["clock"] as string) ?? "",
+          team: (row["team"] as string) ?? "",
+          playType: (row["play_type"] as string) ?? "",
+          text: (row["text"] as string) ?? "",
+          isScoring: Boolean(row["is_scoring"]),
+          isTurnover: Boolean(row["is_turnover"]),
+          homeScore: (row["home_score"] as number) ?? 0,
+          awayScore: (row["away_score"] as number) ?? 0,
+          athleteId: (row["athlete_id"] as string | null) ?? "",
+          athleteName: (row["athlete_name"] as string | null) ?? "",
+          athleteRole: (row["athlete_role"] as string | null) ?? "",
+        };
+        const rest = prev.plays.filter((p) => p.sequence !== sequence);
+        return { ...prev, plays: [play, ...rest].sort((a, b) => b.sequence - a.sequence) };
+      });
+    };
     const channel = supabase
       .channel(`score-game-${sport}-${gameId}`)
       .on(
         "postgres_changes",
         { event: "INSERT", schema: "public", table: "game_plays", filter: `external_game_id=eq.${gameId}` },
-        (payload) => {
-          const row = payload.new as Record<string, unknown>;
-          queryClient.setQueryData(key, (prev: { game: unknown; plays: Array<{ sequence: number }> } | undefined) => {
-            if (!prev) return prev;
-            const sequence = Number(row["sequence"]);
-            if (prev.plays.some((p) => p.sequence === sequence)) return prev;
-            const play = {
-              sequence,
-              period: (row["period"] as number) ?? 0,
-              periodLabel: (row["period_label"] as string) ?? "",
-              clock: (row["clock"] as string) ?? "",
-              team: (row["team"] as string) ?? "",
-              playType: (row["play_type"] as string) ?? "",
-              text: (row["text"] as string) ?? "",
-              isScoring: Boolean(row["is_scoring"]),
-              isTurnover: Boolean(row["is_turnover"]),
-              homeScore: (row["home_score"] as number) ?? 0,
-              awayScore: (row["away_score"] as number) ?? 0,
-            };
-            return { ...prev, plays: [play, ...prev.plays].sort((a, b) => b.sequence - a.sequence) };
-          });
-        },
+        (payload) => applyPlay(payload.new as Record<string, unknown>),
+      )
+      .on(
+        "postgres_changes",
+        { event: "UPDATE", schema: "public", table: "game_plays", filter: `external_game_id=eq.${gameId}` },
+        (payload) => applyPlay(payload.new as Record<string, unknown>),
       )
       .on(
         "postgres_changes",
