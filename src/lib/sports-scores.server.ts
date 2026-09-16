@@ -1192,3 +1192,156 @@ export async function getGamePreview(sport: SportKey, externalId: string): Promi
     })),
   };
 }
+
+export type BoxScoreTable = {
+  team: string;
+  title: string;
+  columns: string[];
+  rows: Array<{ name: string; detail: string; values: string[] }>;
+  totals: string[];
+};
+
+export type BoxScore = {
+  linescore: {
+    periods: string[];
+    rows: Array<{ team: string; logo: string; values: string[]; total: string }>;
+  } | null;
+  teamStats: { columns: string[]; rows: Array<{ label: string; values: string[] }> } | null;
+  tables: BoxScoreTable[];
+};
+
+/**
+ * The full statistical view of a game. The feeds already group and order
+ * players the way every scoreboard app shows them (passing, rushing,
+ * receiving / batting, pitching), so that order is kept as-is.
+ */
+export async function getBoxScore(sport: SportKey, externalId: string): Promise<BoxScore> {
+  const cfg = sportConfig(sport);
+  const json = await getJsonAny<{
+    boxscore?: {
+      teams?: Array<{
+        team?: { abbreviation?: string; logo?: string };
+        statistics?: Array<{ name?: string; label?: string; displayValue?: string }>;
+      }>;
+      players?: Array<{
+        team?: { abbreviation?: string };
+        statistics?: Array<{
+          name?: string;
+          text?: string;
+          keys?: string[];
+          labels?: string[];
+          athletes?: Array<{
+            athlete?: { shortName?: string; displayName?: string; jersey?: string; position?: { abbreviation?: string } };
+            starter?: boolean;
+            stats?: string[];
+          }>;
+          totals?: string[];
+        }>;
+      }>;
+    };
+    header?: {
+      competitions?: Array<{
+        competitors?: Array<{
+          homeAway?: string;
+          score?: string;
+          team?: { abbreviation?: string; logo?: string };
+          linescores?: Array<{ value?: number; displayValue?: string }>;
+        }>;
+      }>;
+    };
+  }>(mirrors(`${cfg.path}/summary`, `event=${encodeURIComponent(externalId)}`));
+
+  if (!json) return { linescore: null, teamStats: null, tables: [] };
+
+  // Away first, then home — the order every box score is printed in.
+  const competitors = [...(json.header?.competitions?.[0]?.competitors ?? [])].sort((a, b) =>
+    a.homeAway === "away" ? -1 : b.homeAway === "away" ? 1 : 0,
+  );
+
+  const maxPeriods = competitors.reduce((m, c) => Math.max(m, c.linescores?.length ?? 0), 0);
+  const periodLabel = (i: number) => {
+    if (sport === "mlb") return String(i + 1);
+    if (i < sportConfig(sport).periods) return `${cfg.periodLabel}${i + 1}`;
+    return maxPeriods - sportConfig(sport).periods > 1 ? `OT${i + 1 - sportConfig(sport).periods}` : "OT";
+  };
+
+  const linescore =
+    maxPeriods > 0
+      ? {
+          periods: Array.from({ length: maxPeriods }, (_, i) => periodLabel(i)),
+          rows: competitors.map((c) => ({
+            team: c.team?.abbreviation ?? "",
+            logo: c.team?.logo ?? "",
+            values: Array.from(
+              { length: maxPeriods },
+              (_, i) => c.linescores?.[i]?.displayValue ?? String(c.linescores?.[i]?.value ?? ""),
+            ),
+            total: c.score ?? "",
+          })),
+        }
+      : null;
+
+  const teams = json.boxscore?.teams ?? [];
+  const ordered = competitors.length
+    ? competitors.flatMap((c) => {
+        const match = teams.find((t) => t.team?.abbreviation === c.team?.abbreviation);
+        return match ? [match] : [];
+      })
+    : teams;
+  const useTeams = ordered.length === teams.length ? ordered : teams;
+
+  const labels: string[] = [];
+  for (const t of useTeams) for (const s of t.statistics ?? []) {
+    const label = s.label ?? s.name ?? "";
+    if (label && !labels.includes(label)) labels.push(label);
+  }
+  const teamStats = labels.length
+    ? {
+        columns: useTeams.map((t) => t.team?.abbreviation ?? ""),
+        rows: labels.map((label) => ({
+          label,
+          values: useTeams.map(
+            (t) => (t.statistics ?? []).find((s) => (s.label ?? s.name) === label)?.displayValue ?? "—",
+          ),
+        })),
+      }
+    : null;
+
+  const playerGroups = json.boxscore?.players ?? [];
+  const orderedGroups = competitors.length
+    ? competitors.flatMap((c) => playerGroups.filter((g) => g.team?.abbreviation === c.team?.abbreviation))
+    : playerGroups;
+  const groups = orderedGroups.length === playerGroups.length ? orderedGroups : playerGroups;
+
+  const tables: BoxScoreTable[] = [];
+  for (const group of groups) {
+    const team = group.team?.abbreviation ?? "";
+    for (const block of group.statistics ?? []) {
+      const columns = block.labels ?? block.keys ?? [];
+      const rows = (block.athletes ?? []).flatMap((a) => {
+        const name = a.athlete?.shortName ?? a.athlete?.displayName ?? "";
+        if (!name) return [];
+        const values = a.stats ?? [];
+        // Players with no recorded line in this category add nothing.
+        if (values.every((v) => !v || v === "0" || v === "--")) return [];
+        return [
+          {
+            name,
+            detail: [a.athlete?.position?.abbreviation, a.starter ? "ST" : ""].filter(Boolean).join(" "),
+            values,
+          },
+        ];
+      });
+      if (rows.length === 0) continue;
+      tables.push({
+        team,
+        title: block.text ?? block.name ?? "",
+        columns,
+        rows,
+        totals: block.totals ?? [],
+      });
+    }
+  }
+
+  return { linescore, teamStats, tables };
+}
