@@ -15,7 +15,7 @@ export const Route = createFileRoute("/api/public/hooks/refresh-scores")({
         const { SPORT_KEYS, easternDayKey } = await import("@/lib/sports-config");
 
         const body = (await request.json().catch(() => ({}))) as { passes?: number };
-        const passes = Math.min(5, Math.max(1, body.passes ?? 4));
+        const passes = Math.min(10, Math.max(1, body.passes ?? 8));
         // Yesterday covers late games still running past midnight ET, tomorrow
         // keeps the next slate's start times fresh.
         const dates = [easternDayKey(new Date(), -1), easternDayKey(), easternDayKey(new Date(), 1)];
@@ -31,8 +31,8 @@ export const Route = createFileRoute("/api/public/hooks/refresh-scores")({
           const live = (pass ?? []).some((p) => p.live > 0);
           // Stop early when nothing is in progress, and never overrun the
           // caller's timeout window.
-          if (!live || Date.now() - started > 38_000) break;
-          if (i < passes - 1) await new Promise((r) => setTimeout(r, 9_000));
+          if (!live || Date.now() - started > 42_000) break;
+          if (i < passes - 1) await new Promise((r) => setTimeout(r, 5_000));
         }
 
         const { gradePredictions } = await import("@/lib/predictions.server");
