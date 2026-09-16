@@ -783,9 +783,10 @@ async function collegeRanks(): Promise<Map<string, number>> {
 /** Pull and store one league's standings. Run nightly, or on demand when stale. */
 export async function syncStandings(sport: SportKey) {
   const cfg = sportConfig(sport);
-  const json = await getJson<StandingsNode & { season?: { year?: number } }>(
+  const json = await getJsonAny<StandingsNode & { season?: { year?: number } }>([
     `https://site.api.espn.com/apis/v2/sports/${cfg.path}/standings?level=3`,
-  );
+    `https://site.web.api.espn.com/apis/v2/sports/${cfg.path}/standings?level=3`,
+  ]);
   if (!json) return { ok: false, rows: 0 };
 
   const season = json.season?.year ?? new Date().getFullYear();
