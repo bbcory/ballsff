@@ -22,6 +22,7 @@ import { Route as LeagueChatRouteImport } from './routes/_league/chat'
 import { Route as LeagueCommishRouteImport } from './routes/_league/commish'
 import { Route as LeagueDraftRouteImport } from './routes/_league/draft'
 import { Route as LeagueDraftOrderRouteImport } from './routes/_league/draft-order'
+import { Route as LeagueDraftRecapRouteImport } from './routes/_league/draft-recap'
 import { Route as LeagueFormulasRouteImport } from './routes/_league/formulas'
 import { Route as LeagueHistoryRouteImport } from './routes/_league/history'
 import { Route as LeagueLeagueSettingsRouteImport } from './routes/_league/league-settings'
@@ -132,6 +133,11 @@ const LeagueDraftRoute = LeagueDraftRouteImport.update({
 const LeagueDraftOrderRoute = LeagueDraftOrderRouteImport.update({
   id: '/draft-order',
   path: '/draft-order',
+  getParentRoute: () => LeagueRouteRoute,
+} as any)
+const LeagueDraftRecapRoute = LeagueDraftRecapRouteImport.update({
+  id: '/draft-recap',
+  path: '/draft-recap',
   getParentRoute: () => LeagueRouteRoute,
 } as any)
 const LeagueFormulasRoute = LeagueFormulasRouteImport.update({
@@ -392,6 +398,7 @@ export interface FileRoutesByFullPath {
   '/commish': typeof LeagueCommishRoute
   '/draft': typeof LeagueDraftRoute
   '/draft-order': typeof LeagueDraftOrderRoute
+  '/draft-recap': typeof LeagueDraftRecapRoute
   '/formulas': typeof LeagueFormulasRoute
   '/history': typeof LeagueHistoryRoute
   '/league-settings': typeof LeagueLeagueSettingsRoute
@@ -452,6 +459,7 @@ export interface FileRoutesByTo {
   '/commish': typeof LeagueCommishRoute
   '/draft': typeof LeagueDraftRoute
   '/draft-order': typeof LeagueDraftOrderRoute
+  '/draft-recap': typeof LeagueDraftRecapRoute
   '/formulas': typeof LeagueFormulasRoute
   '/history': typeof LeagueHistoryRoute
   '/league-settings': typeof LeagueLeagueSettingsRoute
@@ -514,6 +522,7 @@ export interface FileRoutesById {
   '/_league/commish': typeof LeagueCommishRoute
   '/_league/draft': typeof LeagueDraftRoute
   '/_league/draft-order': typeof LeagueDraftOrderRoute
+  '/_league/draft-recap': typeof LeagueDraftRecapRoute
   '/_league/formulas': typeof LeagueFormulasRoute
   '/_league/history': typeof LeagueHistoryRoute
   '/_league/league-settings': typeof LeagueLeagueSettingsRoute
@@ -578,6 +587,7 @@ export interface FileRouteTypes {
     | '/commish'
     | '/draft'
     | '/draft-order'
+    | '/draft-recap'
     | '/formulas'
     | '/history'
     | '/league-settings'
@@ -638,6 +648,7 @@ export interface FileRouteTypes {
     | '/commish'
     | '/draft'
     | '/draft-order'
+    | '/draft-recap'
     | '/formulas'
     | '/history'
     | '/league-settings'
@@ -699,6 +710,7 @@ export interface FileRouteTypes {
     | '/_league/commish'
     | '/_league/draft'
     | '/_league/draft-order'
+    | '/_league/draft-recap'
     | '/_league/formulas'
     | '/_league/history'
     | '/_league/league-settings'
@@ -863,6 +875,13 @@ declare module '@tanstack/react-router' {
       path: '/draft-order'
       fullPath: '/draft-order'
       preLoaderRoute: typeof LeagueDraftOrderRouteImport
+      parentRoute: typeof LeagueRouteRoute
+    }
+    '/_league/draft-recap': {
+      id: '/_league/draft-recap'
+      path: '/draft-recap'
+      fullPath: '/draft-recap'
+      preLoaderRoute: typeof LeagueDraftRecapRouteImport
       parentRoute: typeof LeagueRouteRoute
     }
     '/_league/formulas': {
@@ -1230,6 +1249,7 @@ interface LeagueRouteRouteChildren {
   LeagueCommishRoute: typeof LeagueCommishRoute
   LeagueDraftRoute: typeof LeagueDraftRoute
   LeagueDraftOrderRoute: typeof LeagueDraftOrderRoute
+  LeagueDraftRecapRoute: typeof LeagueDraftRecapRoute
   LeagueFormulasRoute: typeof LeagueFormulasRoute
   LeagueHistoryRoute: typeof LeagueHistoryRoute
   LeagueLeagueSettingsRoute: typeof LeagueLeagueSettingsRoute
@@ -1270,6 +1290,7 @@ const LeagueRouteRouteChildren: LeagueRouteRouteChildren = {
   LeagueCommishRoute: LeagueCommishRoute,
   LeagueDraftRoute: LeagueDraftRoute,
   LeagueDraftOrderRoute: LeagueDraftOrderRoute,
+  LeagueDraftRecapRoute: LeagueDraftRecapRoute,
   LeagueFormulasRoute: LeagueFormulasRoute,
   LeagueHistoryRoute: LeagueHistoryRoute,
   LeagueLeagueSettingsRoute: LeagueLeagueSettingsRoute,
