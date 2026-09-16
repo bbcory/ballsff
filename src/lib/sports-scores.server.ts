@@ -734,8 +734,20 @@ async function runPlaySync(sport: SportKey, externalId: string) {
     // general feed lists the same game at a different level of detail, so
     // falling back mid-game would double up the feed.
     const ok = await syncFastPlays(sport, externalId).catch(() => false);
-    return { ok, plays: ok ? 1 : 0 };
+    if (ok) return { ok, plays: 1 };
+    // Older games were never matched to that feed, so nothing would ever be
+    // stored for them. The general feed is safe here precisely because the
+    // league feed wrote nothing that could be doubled up.
+    const db = await admin();
+    const { count } = await db
+      .from("game_plays")
+      .select("id", { count: "exact", head: true })
+      .eq("sport", sport)
+      .eq("external_game_id", externalId)
+      .eq("source", "league");
+    if ((count ?? 0) > 0) return { ok: false, plays: 0 };
   }
+
   const cfg = sportConfig(sport);
   const json = await getJsonAny<{
     plays?: EspnPlay[];

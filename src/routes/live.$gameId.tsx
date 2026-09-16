@@ -1,10 +1,12 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { RefreshCw, Star } from "lucide-react";
 
 import { APP_NAME } from "@/lib/app-config";
 import { isSportKey, periodText, sportHasClock, type SportKey } from "@/lib/sports-config";
+import { topPlays } from "@/lib/play-highlights";
+
 import { scoreGameQuery } from "@/lib/sports-scores-queries";
 import { getScoreGame } from "@/lib/sports-scores.functions";
 import { useGameFeedRealtime } from "@/lib/live-realtime";
@@ -85,6 +87,10 @@ function GameCenterPage() {
   const latest = plays[0];
   const [refreshing, setRefreshing] = useState(false);
   const [tab, setTab] = useState<"feed" | "box">("feed");
+  const [feedView, setFeedView] = useState<"top" | "all">("top");
+  const highlights = useMemo(() => topPlays(sport, plays), [sport, plays]);
+  const shownPlays = game?.status === "post" && feedView === "top" && highlights.length > 0 ? highlights : plays;
+
 
   const liveStatus = !game
     ? ""
@@ -357,27 +363,48 @@ function GameCenterPage() {
               </div>
               {tab === "box" ? (
                 <BoxScore sport={sport} gameId={gameId} live={live} />
-              ) : plays.length === 0 ? (
-                <p className="rounded-xl border border-border bg-surface-2 p-4 text-sm text-muted-foreground">
-                  No plays yet.
-                </p>
               ) : (
-                <ol className="space-y-1.5">
-                  {plays.map((play) => (
-                    <PlayRow
-                      key={play.sequence}
-                      sport={sport}
-                      play={play}
-                      home={game.home.code}
-                      away={game.away.code}
-                      logoFor={logoFor}
-                      latest={latest?.sequence === play.sequence}
-                    />
-                  ))}
-                </ol>
+                <>
+                  {game.status === "post" && plays.length > 0 && highlights.length > 0 && (
+                    <div className="mb-2 flex rounded-xl border border-border bg-surface-2 p-0.5">
+                      {(["top", "all"] as const).map((v) => (
+                        <button
+                          key={v}
+                          type="button"
+                          onClick={() => setFeedView(v)}
+                          className={`h-7 rounded-lg px-3 text-[11px] font-semibold uppercase tracking-wide ${
+                            feedView === v ? "bg-primary/15 text-primary" : "text-muted-foreground"
+                          }`}
+                        >
+                          {v === "top" ? "Top plays" : "Every play"}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                  {shownPlays.length === 0 ? (
+                    <p className="rounded-xl border border-border bg-surface-2 p-4 text-sm text-muted-foreground">
+                      {game.status === "post" ? "No plays were recorded for this game." : "No plays yet."}
+                    </p>
+                  ) : (
+                    <ol className="space-y-1.5">
+                      {shownPlays.map((play) => (
+                        <PlayRow
+                          key={play.sequence}
+                          sport={sport}
+                          play={play}
+                          home={game.home.code}
+                          away={game.away.code}
+                          logoFor={logoFor}
+                          latest={latest?.sequence === play.sequence}
+                        />
+                      ))}
+                    </ol>
+                  )}
+                </>
               )}
             </section>
           )}
+
         </>
       )}
     </LiveShell>
