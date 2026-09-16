@@ -76,7 +76,7 @@ function TeamProfilePage() {
             style={profile.color ? { backgroundColor: `${profile.color}1f` } : undefined}
           >
             {profile.logo && <img src={profile.logo} alt="" className="h-16 w-16 shrink-0 object-contain" />}
-            <div className="min-w-0">
+            <div className="min-w-0 flex-1">
               <h2 className="truncate font-display text-xl uppercase leading-tight">{profile.name}</h2>
               <p className="mt-0.5 text-[13px] text-muted-foreground">
                 {[profile.record, profile.streak].filter(Boolean).join(" · ") || "Season starting soon"}
@@ -85,7 +85,9 @@ function TeamProfilePage() {
                 <p className="text-[11px] text-muted-foreground">{profile.standingSummary}</p>
               )}
             </div>
+            <FavoriteButton sport={sport} code={teamCode} name={profile.name} />
           </section>
+
 
           <div className="-mx-1 mt-3 flex gap-1 overflow-x-auto px-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             {tabs.map((t) => (
