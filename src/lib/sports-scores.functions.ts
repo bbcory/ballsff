@@ -172,3 +172,15 @@ export const toggleFavoriteTeam = createServerFn({ method: "POST" })
     if (error) throw new Error(error.message);
     return { favorites };
   });
+
+/** Full live box score for one game. Public. */
+export const getGameBoxScore = createServerFn({ method: "GET" })
+  .inputValidator((input: { sport?: string; gameId: string }) => ({
+    sport: clean(input).sport,
+    gameId: String(input.gameId).slice(0, 40),
+  }))
+  .handler(async ({ data }) => {
+    const { getBoxScore } = await import("@/lib/sports-scores.server");
+    const box = await getBoxScore(data.sport, data.gameId).catch(() => null);
+    return box ?? { linescore: null, teamStats: null, tables: [] };
+  });
