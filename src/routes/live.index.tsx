@@ -49,6 +49,9 @@ function ScoreboardPage() {
   const { user } = useAuth();
   const [calendarOpen, setCalendarOpen] = useState(false);
   const [ordering, setOrdering] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
+  // Deliberately not saved: the Top 25 filter resets on every visit.
+  const [top25Only, setTop25Only] = useState(false);
 
   const prefs = useQuery({ ...sportPrefsQuery, enabled: Boolean(user) });
   const favorites = useMemo(
@@ -63,9 +66,11 @@ function ScoreboardPage() {
   }, [prefs.data]);
 
   // No date in the URL means "let the server pick the right day for this league".
-  const { data, isLoading } = useQuery(scoreboardQuery(sport, date ?? ""));
+  const keyDate = date ?? "";
+  const { data, isLoading } = useQuery(scoreboardQuery(sport, keyDate));
   const day = data?.date ?? date ?? "";
-  useScoreboardRealtime(sport, day, true);
+  // The cache entry is keyed by the requested date, not the resolved one.
+  useScoreboardRealtime(sport, keyDate, true);
 
   // Warm the other leagues so switching is instant.
   useEffect(() => {
