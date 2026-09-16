@@ -75,14 +75,38 @@ function GameCenterPage() {
 
   const following = (follows.data?.games ?? []).includes(gameId);
   const latest = plays[0];
+  const [refreshing, setRefreshing] = useState(false);
+
+  const liveStatus = !game
+    ? ""
+    : sportHasClock(sport)
+      ? `${periodText(sport, game.period, game.periodLabel)} ${game.clock}`.trim()
+      : game.statusDetail || periodText(sport, game.period, game.periodLabel);
 
   const statusLine = !game
     ? ""
     : live
-      ? `${periodText(sport, game.period, game.periodLabel)} ${game.clock}`.trim()
+      ? liveStatus
       : game.status === "post"
         ? "Final"
         : game.statusDetail || "Scheduled";
+
+  const logoFor = (code: string) =>
+    code && game ? (code === game.home.code ? game.home.logo : code === game.away.code ? game.away.logo : "") : "";
+
+  const refreshNow = async () => {
+    if (refreshing) return;
+    setRefreshing(true);
+    try {
+      const fresh = await getScoreGame({ data: { sport, gameId, force: true } });
+      queryClient.setQueryData(["score-game", sport, gameId], fresh);
+    } catch {
+      await queryClient.invalidateQueries({ queryKey: ["score-game", sport, gameId] });
+    } finally {
+      setTimeout(() => setRefreshing(false), 600);
+    }
+  };
+
 
   return (
     <LiveShell
