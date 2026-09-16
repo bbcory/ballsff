@@ -8,7 +8,6 @@
 
 import { easternDayKey, sportConfig, type SportKey } from "./sports-config";
 
-const BASE = "https://site.api.espn.com/apis/site/v2/sports";
 
 /**
  * The upstream college feed answers at most 25 games per request, so a whole
