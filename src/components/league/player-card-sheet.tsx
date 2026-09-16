@@ -289,24 +289,11 @@ export function PlayerCardSheet({
               </TabsList>
 
               <TabsContent value="news" className="space-y-2 pt-3">
-                {d.news.length === 0 ? (
-                  <p className="text-sm text-muted-foreground">No recent headlines for this player.</p>
-                ) : (
-                  d.news.map((item) => (
-                    <a
-                      key={item.headline}
-                      href={item.link || undefined}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="block rounded-lg border bg-card p-3"
-                    >
-                      <p className="text-sm font-medium">{item.headline}</p>
-                      {item.summary ? (
-                        <p className="mt-1 line-clamp-3 text-xs text-muted-foreground">{item.summary}</p>
-                      ) : null}
-                    </a>
-                  ))
-                )}
+                <PlayerNewsTab
+                  playerId={playerId}
+                  playerName={d.player.name}
+                  fallback={d.news}
+                />
               </TabsContent>
 
               <TabsContent value="log" className="pt-3">
