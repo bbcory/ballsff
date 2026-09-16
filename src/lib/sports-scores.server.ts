@@ -174,6 +174,7 @@ interface EspnEvent {
     type?: { state?: string; shortDetail?: string; detail?: string };
   };
   competitions?: Array<{
+    id?: string;
     competitors?: EspnCompetitor[];
     odds?: Array<{ details?: string; overUnder?: number }>;
     broadcasts?: Array<{ names?: string[] }>;
@@ -189,7 +190,7 @@ interface EspnEvent {
       possession?: string;
       lastPlay?: { text?: string };
     };
-    status?: { period?: number; displayClock?: string; type?: { state?: string; shortDetail?: string } };
+    status?: { period?: number; displayClock?: string; type?: { state?: string; shortDetail?: string; detail?: string } };
   }>;
 }
 
