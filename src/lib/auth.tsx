@@ -18,6 +18,12 @@ export type Profile = {
   username: string;
   display_name: string;
   espn_team_id: number | null;
+  avatar_path: string | null;
+  bio: string | null;
+  favorite_nfl_team: string | null;
+  location: string | null;
+  username_changed_at: string | null;
+  created_at: string | null;
 };
 
 type AuthValue = {
@@ -58,7 +64,7 @@ async function loadProfile(userId: string) {
   const [{ data: profile }, { data: roles }] = await Promise.all([
     supabase
       .from("profiles")
-      .select("user_id, username, display_name, espn_team_id")
+      .select("user_id, username, display_name, espn_team_id, avatar_path, bio, favorite_nfl_team, location, username_changed_at, created_at")
       .eq("user_id", userId)
       .maybeSingle(),
     supabase.from("user_roles").select("role").eq("user_id", userId),
