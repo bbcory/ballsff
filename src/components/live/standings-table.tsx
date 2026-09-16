@@ -105,12 +105,18 @@ export function StandingsTable({
             {ranked.slice(0, 25).map((t) => (
               <li key={t.code} className="flex items-center gap-2 border-t border-border/50 px-2.5 py-1.5">
                 <span className="w-5 shrink-0 text-[11px] font-semibold tabular-nums text-primary">{t.rank}</span>
-                {t.logo ? (
-                  <img src={t.logo} alt="" loading="lazy" className="h-5 w-5 shrink-0 object-contain" />
-                ) : (
-                  <span className="h-5 w-5 shrink-0 rounded-full bg-surface-2" />
-                )}
-                <span className="min-w-0 flex-1 truncate text-[13px]">{t.name || t.code}</span>
+                <Link
+                  to="/live/team/$sport/$teamId"
+                  params={{ sport, teamId: t.code }}
+                  className="flex min-w-0 flex-1 items-center gap-2"
+                >
+                  {t.logo ? (
+                    <img src={t.logo} alt="" loading="lazy" className="h-5 w-5 shrink-0 object-contain" />
+                  ) : (
+                    <span className="h-5 w-5 shrink-0 rounded-full bg-surface-2" />
+                  )}
+                  <span className="min-w-0 flex-1 truncate text-[13px]">{t.name || t.code}</span>
+                </Link>
                 <span className="shrink-0 text-[12px] tabular-nums text-muted-foreground">{t.record}</span>
               </li>
             ))}
