@@ -599,13 +599,18 @@ export interface FeedPlayRow {
   isTurnover: boolean;
   homeScore: number;
   awayScore: number;
+  athleteId: string;
+  athleteName: string;
+  athleteRole: string;
 }
 
 export async function listGamePlays(sport: SportKey, externalId: string, limit = 80): Promise<FeedPlayRow[]> {
   const db = await publicDb();
   const { data } = await db
     .from("game_plays")
-    .select("sequence, period, period_label, clock, team, play_type, text, is_scoring, is_turnover, home_score, away_score")
+    .select(
+      "sequence, period, period_label, clock, team, play_type, text, is_scoring, is_turnover, home_score, away_score, athlete_id, athlete_name, athlete_role",
+    )
     .eq("sport", sport)
     .eq("external_game_id", externalId)
     .order("sequence", { ascending: false })
@@ -622,7 +627,17 @@ export async function listGamePlays(sport: SportKey, externalId: string, limit =
     isTurnover: Boolean(p.is_turnover),
     homeScore: (p.home_score as number) ?? 0,
     awayScore: (p.away_score as number) ?? 0,
+    athleteId: (p.athlete_id as string | null) ?? "",
+    athleteName: (p.athlete_name as string | null) ?? "",
+    athleteRole: (p.athlete_role as string | null) ?? "",
   }));
+}
+
+/** Run promises with a cap so one slow upstream call cannot stall a pass. */
+async function pooled<T>(items: T[], size: number, run: (item: T) => Promise<unknown>) {
+  for (let i = 0; i < items.length; i += size) {
+    await Promise.all(items.slice(i, i + size).map((item) => run(item).catch(() => null)));
+  }
 }
 
 /**
@@ -641,8 +656,8 @@ export async function collectLiveSports(dates: string[], sports: SportKey[]) {
         .eq("sport", sport)
         .in("game_date", dates)
         .eq("status", "in");
-      const ids = (data ?? []).map((r) => r.external_id as string).slice(0, 16);
-      await Promise.all(ids.map((id) => syncPlays(sport, id).catch(() => null)));
+      const ids = (data ?? []).map((r) => r.external_id as string).slice(0, 20);
+      await pooled(ids, 8, (id) => syncPlays(sport, id));
       return { sport, live: ids.length };
     }),
   );
