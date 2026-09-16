@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useState } from "react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { CalendarDays, ChevronLeft, ChevronRight, ListOrdered } from "lucide-react";
+import { CalendarDays, ChevronLeft, ChevronRight, ListOrdered, RefreshCw } from "lucide-react";
 
 import { APP_NAME } from "@/lib/app-config";
 import { SPORTS, dayLabel, isSportKey, type SportKey } from "@/lib/sports-config";
 import { scoreboardQuery, sportPrefsQuery, standingsQuery } from "@/lib/sports-scores-queries";
-import { saveSportPrefs, toggleFavoriteTeam } from "@/lib/sports-scores.functions";
+import { getScoreboard, saveSportPrefs, toggleFavoriteTeam } from "@/lib/sports-scores.functions";
 import { useScoreboardRealtime } from "@/lib/live-realtime";
 import { useAuth } from "@/lib/auth";
 import { LiveShell } from "@/components/live/live-shell";
