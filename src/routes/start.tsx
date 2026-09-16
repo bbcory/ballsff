@@ -3,7 +3,7 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { BarChart3, Radio, Shield, Sparkles, Trophy } from "lucide-react";
 
 import { APP_NAME } from "@/lib/app-config";
-import { getEntryDefault, setEntryDefault, type EntryDestination } from "@/lib/entry-preference";
+import { clearEntryDefault, getEntryDefault, setEntryDefault, type EntryDestination } from "@/lib/entry-preference";
 import { useAuth } from "@/lib/auth";
 import { Button } from "@/components/ui/button";
 
@@ -34,9 +34,16 @@ function StartPage() {
     if (ready && !user) void navigate({ to: "/login", replace: true });
   }, [ready, user, navigate]);
 
+  const saveDefault = (dest: EntryDestination) => {
+    setDefaultPick(dest);
+    if (dest === "choose") clearEntryDefault();
+    else setEntryDefault(dest);
+  };
+
   const open = (dest: "fantasy" | "live") => {
     if (defaultPick === dest) setEntryDefault(dest);
-    void navigate({ to: dest === "live" ? "/live" : "/", replace: true });
+    if (dest === "live") void navigate({ to: "/live", replace: true });
+    else void navigate({ to: "/", replace: true });
   };
 
   if (!ready || !user) {
@@ -65,7 +72,7 @@ function StartPage() {
             kicker="Your league room"
             bullets={["Matchups, lineup, waivers", "Trade grades and league news", "Draft recap and team profile"]}
             checked={defaultPick === "fantasy"}
-            onCheck={() => setDefaultPick(defaultPick === "fantasy" ? "choose" : "fantasy")}
+            onCheck={() => saveDefault(defaultPick === "fantasy" ? "choose" : "fantasy")}
             onOpen={() => open("fantasy")}
           />
           <ChoiceCard
@@ -74,7 +81,7 @@ function StartPage() {
             kicker="Every sport board"
             bullets={["Fast scores and play feeds", "Favorites, alerts and box scores", "Daily picks and mini challenges"]}
             checked={defaultPick === "live"}
-            onCheck={() => setDefaultPick(defaultPick === "live" ? "choose" : "live")}
+            onCheck={() => saveDefault(defaultPick === "live" ? "choose" : "live")}
             onOpen={() => open("live")}
           />
         </div>
@@ -85,7 +92,7 @@ function StartPage() {
           </p>
         )}
 
-        <Button variant="ghost" className="mt-4 h-10" onClick={() => setDefaultPick("choose")}>
+        <Button variant="ghost" className="mt-4 h-10" onClick={() => saveDefault("choose")}>
           Ask me each time
         </Button>
       </div>

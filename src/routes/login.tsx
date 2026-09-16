@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { rememberedUsername, useAuth } from "@/lib/auth";
+import { getEntryDefault } from "@/lib/entry-preference";
 import {
   DEMO_PASSWORD,
   DEMO_USERNAME,
@@ -46,9 +47,16 @@ function LoginPage() {
   const createAccount = useServerFn(registerAccount);
   const seedDemo = useServerFn(ensureDemoAccount);
 
+  const openPreferredStart = () => {
+    const pref = getEntryDefault();
+    if (pref === "live") void navigate({ to: "/live", replace: true });
+    else if (pref === "fantasy") void navigate({ to: "/", replace: true });
+    else void navigate({ to: "/start", replace: true });
+  };
+
   useEffect(() => {
-    if (ready && user) void navigate({ to: "/", replace: true });
-  }, [ready, user, navigate]);
+    if (ready && user) openPreferredStart();
+  }, [ready, user]);
 
   useEffect(() => {
     const last = rememberedUsername();
@@ -79,7 +87,7 @@ function LoginPage() {
       await signIn(username, password, remember);
       await refresh();
       toast.success(mode === "signup" ? "Account created" : "Welcome back");
-      void navigate({ to: "/", replace: true });
+      openPreferredStart();
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Something went wrong.");
     }
