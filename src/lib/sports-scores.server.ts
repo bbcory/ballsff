@@ -307,9 +307,9 @@ async function writeGames(rows: ReturnType<typeof eventRows>) {
 
 /** Pull one league's scoreboard for a day and store it. */
 export async function syncScoreboard(sport: SportKey, date: string) {
-  const json = await getJson<{ events?: EspnEvent[] }>(scoreboardUrl(sport, date.replaceAll("-", "")));
-  if (!json) return { ok: false, games: 0 };
-  const rows = eventRows(sport, json.events ?? [], date);
+  const events = await fetchEvents(sport, date.replaceAll("-", ""));
+  if (!events) return { ok: false, games: 0 };
+  const rows = eventRows(sport, events, date);
   if (rows.length === 0) return { ok: true, games: 0 };
   return { ok: true, games: await writeGames(rows) };
 }
