@@ -405,9 +405,12 @@ export async function listGameDays(sport: SportKey, from: string, to: string): P
  * next day with games, otherwise the last day it played (season over).
  */
 export async function resolveBestDate(sport: SportKey): Promise<{ date: string; seasonOver: boolean }> {
-  const today = new Date().toISOString().slice(0, 10);
+  const today = easternDayKey();
   const month = monthKey(today);
   await ensureMonths(sport, [month, shiftMonth(month, 1)]);
+  // Today's own slate is the one users expect first, so make sure it is stored
+  // before deciding this league has nothing on today.
+  await syncScoreboard(sport, today).catch(() => null);
 
   const db = await publicDb();
   const { data: upcoming } = await db
