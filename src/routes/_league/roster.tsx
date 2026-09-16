@@ -2,13 +2,15 @@ import { useEffect, useMemo, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { Check, ChevronDown, LockKeyhole, Plus, UserSquare2 } from "lucide-react";
+import { Check, ChevronDown, LockKeyhole, Pencil, Plus, UserSquare2 } from "lucide-react";
 import { toast } from "sonner";
 
 import { PlayerAvatar } from "@/components/league/player-avatar";
 import { MatchupGradeChip } from "@/components/league/matchup-grade-chip";
 import { LivePlayerMeta, liveRowTone } from "@/components/league/live-player-meta";
 import { SectionCard } from "@/components/league/section-card";
+import { TeamLogo } from "@/components/league/identity";
+import { TeamEditDialog, type EditableTeam } from "@/components/league/team-edit-sheet";
 import { LiveStatusBar } from "@/components/league/live-status-bar";
 import { LineupAlerts } from "@/components/league/lineup-alerts";
 
@@ -72,6 +74,9 @@ function RosterPage() {
   const teamId = pickedTeamId ?? myTeamId ?? (isCommish ? leagueTeams[0]?.id ?? null : null);
   const editingOther = Boolean(teamId && teamId !== myTeamId);
   const [week, setWeek] = useState<number | null>(null);
+  const [teamEditOpen, setTeamEditOpen] = useState(false);
+  const editableTeam = (leagueTeams.find((t) => t.id === teamId) ?? null) as EditableTeam | null;
+  const canEditTeam = Boolean(editableTeam && (teamId === myTeamId || isCommish));
 
   useEffect(() => {
     if (info.data && week === null) setWeek(info.data.week);
@@ -221,6 +226,32 @@ function RosterPage() {
           >
             Cancel
           </Button>
+        </div>
+      )}
+
+      {editableTeam && activeLeagueId && (
+        <TeamEditDialog
+          leagueId={activeLeagueId}
+          team={editableTeam}
+          open={teamEditOpen}
+          onOpenChange={setTeamEditOpen}
+        />
+      )}
+
+      {editableTeam && (
+        <div className="panel flex items-center gap-3 p-3">
+          <TeamLogo name={editableTeam.name} path={editableTeam.logo_url} size={48} />
+          <span className="min-w-0 flex-1">
+            <span className="block truncate text-sm font-bold">{editableTeam.name}</span>
+            <span className="block truncate text-[11px] text-muted-foreground">
+              {editableTeam.slogan || "Add a logo and a slogan to make it yours."}
+            </span>
+          </span>
+          {canEditTeam && (
+            <Button size="sm" variant="outline" className="h-9" onClick={() => setTeamEditOpen(true)}>
+              <Pencil className="mr-1.5 h-4 w-4" /> Edit
+            </Button>
+          )}
         </div>
       )}
 
