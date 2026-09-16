@@ -1,0 +1,146 @@
+import { createServerFn } from "@tanstack/react-start";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { normalizeUsername, USERNAME_DOMAIN } from "./account.functions";
+
+const USERNAME_COOLDOWN_DAYS = 30;
+
+export type ProfileUpdate = {
+  displayName?: string;
+  username?: string;
+  bio?: string;
+  favoriteNflTeam?: string | null;
+  location?: string | null;
+  avatarPath?: string | null;
+};
+
+export const updateMyProfile = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: ProfileUpdate) => d)
+  .handler(async ({ data, context }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const userId = context.userId;
+
+    const { data: current } = await supabaseAdmin
+      .from("profiles")
+      .select("username, username_key, username_changed_at")
+      .eq("user_id", userId)
+      .maybeSingle();
+    if (!current) throw new Error("We couldn't find your profile.");
+
+    type ProfilePatch = {
+      display_name?: string;
+      bio?: string | null;
+      favorite_nfl_team?: string | null;
+      location?: string | null;
+      avatar_path?: string | null;
+      username?: string;
+      username_key?: string;
+      username_changed_at?: string;
+    };
+    const patch: ProfilePatch = {};
+
+    if (data.displayName !== undefined) {
+      const name = data.displayName.trim().slice(0, 40);
+      if (name.length < 2) throw new Error("Display name needs at least 2 characters.");
+      patch["display_name"] = name;
+    }
+    if (data.bio !== undefined) patch["bio"] = data.bio.trim().slice(0, 160) || null;
+    if (data.favoriteNflTeam !== undefined) patch["favorite_nfl_team"] = data.favoriteNflTeam || null;
+    if (data.location !== undefined) patch["location"] = (data.location ?? "").trim().slice(0, 60) || null;
+    if (data.avatarPath !== undefined) patch["avatar_path"] = data.avatarPath;
+
+    if (data.username !== undefined) {
+      const key = normalizeUsername(data.username);
+      if (key !== current["username_key"]) {
+        if (key.length < 3) throw new Error("Usernames need at least 3 characters.");
+        const last = current["username_changed_at"] ? new Date(current["username_changed_at"]) : null;
+        if (last) {
+          const days = (Date.now() - last.getTime()) / 86_400_000;
+          if (days < USERNAME_COOLDOWN_DAYS) {
+            throw new Error(
+              `You can change your username again in ${Math.ceil(USERNAME_COOLDOWN_DAYS - days)} days.`,
+            );
+          }
+        }
+        const { data: taken } = await supabaseAdmin
+          .from("profiles")
+          .select("user_id")
+          .eq("username_key", key)
+          .maybeSingle();
+        if (taken && taken.user_id !== userId) throw new Error("That username is already taken.");
+
+        patch["username"] = data.username.trim();
+        patch["username_key"] = key;
+        patch["username_changed_at"] = new Date().toISOString();
+
+        const { error: authErr } = await supabaseAdmin.auth.admin.updateUserById(userId, {
+          email: `${key}@${USERNAME_DOMAIN}`,
+          email_confirm: true,
+        });
+        if (authErr) throw new Error("That username is already taken.");
+      }
+    }
+
+    if (Object.keys(patch).length === 0) return { ok: true as const };
+
+    const { error } = await supabaseAdmin.from("profiles").update(patch).eq("user_id", userId);
+    if (error) throw new Error("Couldn't save your profile.");
+    return { ok: true as const };
+  });
+
+export type TeamUpdate = {
+  leagueId: string;
+  teamId: string;
+  name?: string;
+  abbr?: string;
+  slogan?: string | null;
+  logoPath?: string | null;
+};
+
+export const updateMyTeam = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: TeamUpdate) => d)
+  .handler(async ({ data, context }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+
+    const { data: team } = await supabaseAdmin
+      .from("teams_v2")
+      .select("id, league_id, owner_user_id")
+      .eq("id", data.teamId)
+      .maybeSingle();
+    if (!team || team.league_id !== data.leagueId) throw new Error("Team not found.");
+
+    if (team.owner_user_id !== context.userId) {
+      const { data: role } = await supabaseAdmin
+        .from("league_members")
+        .select("role")
+        .eq("league_id", data.leagueId)
+        .eq("user_id", context.userId)
+        .eq("status", "active")
+        .maybeSingle();
+      if (!role || !["commissioner", "co_commissioner"].includes(role["role"])) {
+        throw new Error("You can only edit your own team.");
+      }
+    }
+
+    type TeamPatch = { name?: string; abbr?: string; slogan?: string | null; logo_url?: string | null };
+    const patch: TeamPatch = {};
+    if (data.name !== undefined) {
+      const name = data.name.trim().slice(0, 40);
+      if (name.length < 2) throw new Error("Give your team a name.");
+      patch["name"] = name;
+    }
+    if (data.abbr !== undefined) {
+      const abbr = data.abbr.trim().toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 4);
+      if (abbr.length < 2) throw new Error("Abbreviation needs 2-4 letters.");
+      patch["abbr"] = abbr;
+    }
+    if (data.slogan !== undefined) patch["slogan"] = (data.slogan ?? "").trim().slice(0, 80) || null;
+    if (data.logoPath !== undefined) patch["logo_url"] = data.logoPath;
+
+    if (Object.keys(patch).length === 0) return { ok: true as const };
+
+    const { error } = await supabaseAdmin.from("teams_v2").update(patch).eq("id", data.teamId);
+    if (error) throw new Error("Couldn't save the team.");
+    return { ok: true as const };
+  });

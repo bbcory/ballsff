@@ -1,40 +1,142 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { AlertTriangle, LogOut, ShieldCheck, Trash2, Users } from "lucide-react";
+import {
+  AlertTriangle,
+  Camera,
+  Eye,
+  EyeOff,
+  LogOut,
+  Pencil,
+  ShieldCheck,
+  Trash2,
+  Trophy,
+  Users,
+} from "lucide-react";
 import { toast } from "sonner";
 
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/lib/auth";
 import { useActiveLeague } from "@/lib/active-league";
-import { deleteMyAccount, soleCommishLeagues } from "@/lib/account.functions";
+import { leagueBundleQuery } from "@/lib/engine-queries";
+import { deleteMyAccount, soleCommishLeagues, usernameToEmail } from "@/lib/account.functions";
+import { updateMyProfile } from "@/lib/profile.functions";
+import { AVATAR_BUCKET, forgetImage, shrinkImage } from "@/lib/images";
+import { UserAvatar } from "@/components/league/identity";
+import { TeamEditDialog } from "@/components/league/team-edit-sheet";
 import { PageHeader } from "@/components/league/page-header";
 import { PushToggle } from "@/components/league/push-toggle";
 import { PredictionRecordCard } from "@/components/league/prediction-record-card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 
 export const Route = createFileRoute("/_league/profile")({
   head: () => ({
     meta: [
       { title: "Profile — BB Sports" },
-      { name: "description", content: "Your BB Sports account, team and password." },
+      { name: "description", content: "Your BB Sports account, picture, team and password." },
       { property: "og:title", content: "Profile — BB Sports" },
       { property: "og:description", content: "Manage your BB Sports account." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
     ],
   }),
   component: ProfilePage,
 });
 
+const NFL_TEAMS = [
+  "Cardinals", "Falcons", "Ravens", "Bills", "Panthers", "Bears", "Bengals", "Browns",
+  "Cowboys", "Broncos", "Lions", "Packers", "Texans", "Colts", "Jaguars", "Chiefs",
+  "Raiders", "Chargers", "Rams", "Dolphins", "Vikings", "Patriots", "Saints", "Giants",
+  "Jets", "Eagles", "Steelers", "49ers", "Seahawks", "Buccaneers", "Titans", "Commanders",
+];
+
+function passwordScore(pw: string) {
+  let score = 0;
+  if (pw.length >= 8) score++;
+  if (pw.length >= 12) score++;
+  if (/[A-Z]/.test(pw) && /[a-z]/.test(pw)) score++;
+  if (/\d/.test(pw)) score++;
+  if (/[^A-Za-z0-9]/.test(pw)) score++;
+  return Math.min(score, 4);
+}
+
+function Secret({
+  value,
+  onChange,
+  placeholder,
+  autoComplete,
+}: {
+  value: string;
+  onChange: (v: string) => void;
+  placeholder: string;
+  autoComplete: string;
+}) {
+  const [show, setShow] = useState(false);
+  return (
+    <div className="relative">
+      <Input
+        type={show ? "text" : "password"}
+        value={value}
+        autoComplete={autoComplete}
+        placeholder={placeholder}
+        className="pr-11"
+        onChange={(e) => onChange(e.target.value)}
+      />
+      <button
+        type="button"
+        aria-label={show ? "Hide password" : "Show password"}
+        onClick={() => setShow((s) => !s)}
+        className="absolute right-0 top-0 flex h-full w-11 items-center justify-center text-muted-foreground"
+      >
+        {show ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+      </button>
+    </div>
+  );
+}
+
 function ProfilePage() {
+  const { user, profile, isCommish, refresh, signOut } = useAuth();
+  const { activeLeague, activeLeagueId } = useActiveLeague();
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const saveProfileFn = useServerFn(updateMyProfile);
+  const checkSole = useServerFn(soleCommishLeagues);
+  const runDelete = useServerFn(deleteMyAccount);
+  const fileRef = useRef<HTMLInputElement>(null);
+
+  const bundle = useQuery(leagueBundleQuery(activeLeagueId));
+  const myTeam = useMemo(() => {
+    const teams = bundle.data?.teams ?? [];
+    return teams.find((t) => t.id === bundle.data?.myTeamId) ?? null;
+  }, [bundle.data]);
+  const [teamOpen, setTeamOpen] = useState(false);
+
+  const [displayName, setDisplayName] = useState("");
+  const [username, setUsername] = useState("");
+  const [bio, setBio] = useState("");
+  const [favTeam, setFavTeam] = useState("");
+  const [location, setLocation] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  const [currentPassword, setCurrentPassword] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+
   const [confirming, setConfirming] = useState(false);
   const [confirmText, setConfirmText] = useState("");
   const [delBusy, setDelBusy] = useState(false);
   const [soleLeagues, setSoleLeagues] = useState<string[]>([]);
-  const checkSole = useServerFn(soleCommishLeagues);
-  const runDelete = useServerFn(deleteMyAccount);
-  const nav = useNavigate();
+
+  useEffect(() => {
+    setDisplayName(profile?.display_name ?? "");
+    setUsername(profile?.username ?? "");
+    setBio(profile?.bio ?? "");
+    setFavTeam(profile?.favorite_nfl_team ?? "");
+    setLocation(profile?.location ?? "");
+  }, [profile]);
 
   useEffect(() => {
     let alive = true;
@@ -48,59 +150,82 @@ function ProfilePage() {
     };
   }, [checkSole]);
 
-  async function handleDelete() {
-    setDelBusy(true);
+  const memberSince = profile?.created_at
+    ? new Date(profile.created_at).toLocaleDateString(undefined, { month: "long", year: "numeric" })
+    : null;
+
+  async function uploadAvatar(file: File) {
+    if (!user) return;
+    setBusy(true);
     try {
-      await runDelete({});
-      await supabase.auth.signOut();
-      toast.success("Your account has been deleted.");
-      nav({ to: "/login" });
-    } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Couldn't delete the account.");
+      const blob = await shrinkImage(file, 512);
+      const path = `${user.id}/avatar-${Date.now()}.jpg`;
+      const { error } = await supabase.storage
+        .from(AVATAR_BUCKET)
+        .upload(path, blob, { contentType: "image/jpeg", upsert: true });
+      if (error) throw new Error(error.message);
+      forgetImage(AVATAR_BUCKET, path);
+      await saveProfileFn({ data: { avatarPath: path } });
+      await refresh();
+      toast.success("Picture updated");
+    } catch {
+      toast.error("That photo didn't upload.");
     } finally {
-      setDelBusy(false);
+      setBusy(false);
     }
   }
 
-  const { user, profile, isCommish, refresh, signOut } = useAuth();
-  const { activeLeague } = useActiveLeague();
-  const navigate = useNavigate();
-  const queryClient = useQueryClient();
-
-  const [displayName, setDisplayName] = useState("");
-  const [currentPassword, setCurrentPassword] = useState("");
-  const [newPassword, setNewPassword] = useState("");
-  const [busy, setBusy] = useState(false);
-
-  useEffect(() => {
-    setDisplayName(profile?.display_name ?? "");
-  }, [profile]);
-
-  const saveProfile = async () => {
-    if (!user) return;
+  async function removeAvatar() {
     setBusy(true);
-    const { error } = await supabase
-      .from("profiles")
-      .update({ display_name: displayName.trim() })
-      .eq("user_id", user.id);
-    setBusy(false);
-    if (error) {
-      toast.error("Couldn't save that.");
+    try {
+      await saveProfileFn({ data: { avatarPath: null } });
+      await refresh();
+      toast.success("Picture removed");
+    } catch {
+      toast.error("Couldn't remove that.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function saveProfile() {
+    setBusy(true);
+    try {
+      await saveProfileFn({
+        data: { displayName, username, bio, favoriteNflTeam: favTeam || null, location },
+      });
+      await refresh();
+      toast.success("Saved");
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Couldn't save that.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function changePassword() {
+    if (!profile) return;
+    if (newPassword.length < 8) {
+      toast.error("Use at least 8 characters.");
       return;
     }
-    await refresh();
-    toast.success("Saved");
-  };
-
-  const changePassword = async () => {
-    if (newPassword.length < 6) {
-      toast.error("Pick a password with at least 6 characters.");
+    if (newPassword !== confirmPassword) {
+      toast.error("The two new passwords don't match.");
       return;
     }
     setBusy(true);
+    const check = await supabase.auth.signInWithPassword({
+      email: usernameToEmail(profile.username),
+      password: currentPassword,
+    });
+    if (check.error) {
+      setBusy(false);
+      toast.error("That current password isn't right.");
+      return;
+    }
     const { error } = await supabase.auth.updateUser({
       password: newPassword,
-      ...(currentPassword ? { current_password: currentPassword } : {}),
+      current_password: currentPassword,
     } as Parameters<typeof supabase.auth.updateUser>[0]);
     setBusy(false);
     if (error) {
@@ -109,41 +234,168 @@ function ProfilePage() {
     }
     setCurrentPassword("");
     setNewPassword("");
+    setConfirmPassword("");
     toast.success("Password updated");
-  };
+  }
 
-  const handleSignOut = async () => {
+  async function handleSignOut() {
     await queryClient.cancelQueries();
     queryClient.clear();
     await signOut();
     void navigate({ to: "/login", replace: true });
-  };
+  }
+
+  async function handleDelete() {
+    setDelBusy(true);
+    try {
+      await runDelete({});
+      await supabase.auth.signOut();
+      toast.success("Your account has been deleted.");
+      void navigate({ to: "/login" });
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Couldn't delete the account.");
+    } finally {
+      setDelBusy(false);
+    }
+  }
+
+  const score = passwordScore(newPassword);
+  const strengthLabel = ["Too short", "Weak", "Okay", "Strong", "Very strong"][score];
 
   return (
     <div>
       <PageHeader
         eyebrow="Account"
         title="Profile"
-        description={profile ? `Signed in as ${profile.username}` : "Your account"}
+        description={profile ? `@${profile.username}` : "Your account"}
       />
 
-      <section className="panel space-y-3 p-4">
-        <h2 className="text-sm font-bold uppercase tracking-widest text-muted-foreground">You</h2>
+      <section className="panel space-y-4 p-4">
+        <div className="flex items-center gap-4">
+          <button type="button" className="relative" onClick={() => fileRef.current?.click()}>
+            <UserAvatar name={displayName || profile?.username || "You"} path={profile?.avatar_path ?? null} size={76} />
+            <span className="absolute -bottom-1 -right-1 flex h-7 w-7 items-center justify-center rounded-full border border-border bg-surface-2 text-primary">
+              <Camera className="h-4 w-4" />
+            </span>
+          </button>
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-lg font-semibold">{displayName || profile?.username}</p>
+            <p className="text-xs text-muted-foreground">
+              {memberSince ? `Member since ${memberSince}` : "Welcome in"}
+            </p>
+            {profile?.avatar_path && (
+              <Button
+                variant="link"
+                className="h-auto p-0 text-xs text-destructive"
+                disabled={busy}
+                onClick={() => void removeAvatar()}
+              >
+                Remove photo
+              </Button>
+            )}
+          </div>
+          <input
+            ref={fileRef}
+            type="file"
+            accept="image/*"
+            className="hidden"
+            onChange={(e) => {
+              const f = e.target.files?.[0];
+              e.target.value = "";
+              if (f) void uploadAvatar(f);
+            }}
+          />
+        </div>
+
         <label className="block space-y-1.5">
           <span className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">
             Display name
           </span>
-          <Input value={displayName} onChange={(e) => setDisplayName(e.target.value)} />
+          <Input value={displayName} maxLength={40} onChange={(e) => setDisplayName(e.target.value)} />
         </label>
-        <div className="rounded-lg border border-border bg-surface-2 p-3">
-          <p className="flex items-center gap-1.5 text-xs font-semibold uppercase text-muted-foreground"><Users className="h-4 w-4 text-primary" /> Current team</p>
-          <p className="mt-1 font-semibold">{activeLeague?.myTeamName ?? "No team claimed"}</p>
-          <p className="mt-1 text-xs text-muted-foreground">{activeLeague?.name ?? "Choose a league"}. Team ownership is managed from Leagues.</p>
-          <Button variant="link" className="mt-1 h-auto p-0" asChild><Link to="/leagues">Manage leagues and teams</Link></Button>
+
+        <label className="block space-y-1.5">
+          <span className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">
+            Username
+          </span>
+          <Input value={username} maxLength={24} onChange={(e) => setUsername(e.target.value)} />
+          <span className="block text-[11px] text-muted-foreground">
+            This is how you sign in. You can change it once every 30 days.
+          </span>
+        </label>
+
+        <label className="block space-y-1.5">
+          <span className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">
+            Bio
+          </span>
+          <Textarea
+            value={bio}
+            maxLength={160}
+            rows={3}
+            placeholder="Two-time champ. Never drafting a kicker early again."
+            onChange={(e) => setBio(e.target.value)}
+          />
+          <span className="block text-right text-[11px] text-muted-foreground">{bio.length}/160</span>
+        </label>
+
+        <div className="grid grid-cols-2 gap-3">
+          <label className="block space-y-1.5">
+            <span className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">
+              Favorite team
+            </span>
+            <select
+              value={favTeam}
+              onChange={(e) => setFavTeam(e.target.value)}
+              className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
+            >
+              <option value="">None</option>
+              {NFL_TEAMS.map((t) => (
+                <option key={t} value={t}>
+                  {t}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="block space-y-1.5">
+            <span className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">
+              Location
+            </span>
+            <Input value={location} maxLength={60} placeholder="City, State" onChange={(e) => setLocation(e.target.value)} />
+          </label>
         </div>
+
         <Button className="h-11 w-full" disabled={busy} onClick={() => void saveProfile()}>
-          Save
+          Save profile
         </Button>
+      </section>
+
+      <section className="panel mt-4 space-y-3 p-4">
+        <h2 className="text-sm font-bold uppercase tracking-widest text-muted-foreground">Your team</h2>
+        <div className="rounded-lg border border-border bg-surface-2 p-3">
+          <p className="flex items-center gap-1.5 text-xs font-semibold uppercase text-muted-foreground">
+            <Users className="h-4 w-4 text-primary" /> {activeLeague?.name ?? "No league yet"}
+          </p>
+          <p className="mt-1 font-semibold">{myTeam?.name ?? activeLeague?.myTeamName ?? "No team claimed"}</p>
+          {myTeam?.slogan && <p className="text-xs text-muted-foreground">“{myTeam.slogan}”</p>}
+          <div className="mt-2 flex gap-2">
+            {myTeam && activeLeagueId && (
+              <Button variant="outline" size="sm" onClick={() => setTeamOpen(true)}>
+                <Pencil className="mr-1.5 h-4 w-4" /> Edit team
+              </Button>
+            )}
+            <Button variant="ghost" size="sm" asChild>
+              <Link to="/leagues">Manage leagues</Link>
+            </Button>
+          </div>
+        </div>
+        {myTeam && activeLeagueId && (
+          <TeamEditDialog
+            leagueId={activeLeagueId}
+            team={myTeam}
+            open={teamOpen}
+            onOpenChange={setTeamOpen}
+          />
+        )}
       </section>
 
       <PredictionRecordCard />
@@ -161,41 +413,59 @@ function ProfilePage() {
         </Button>
       </section>
 
-      <section className="panel mt-4 p-4">
-        <Button variant="outline" className="h-11 w-full" asChild>
-          <Link to="/settings">All settings</Link>
-        </Button>
-      </section>
-
       <section className="panel mt-4 space-y-3 p-4">
         <h2 className="text-sm font-bold uppercase tracking-widest text-muted-foreground">
-          Password
+          Password &amp; security
         </h2>
-        <Input
-          type="password"
+        <Secret
           value={currentPassword}
-          autoComplete="current-password"
+          onChange={setCurrentPassword}
           placeholder="Current password"
-          onChange={(e) => setCurrentPassword(e.target.value)}
+          autoComplete="current-password"
         />
-        <Input
-          type="password"
+        <Secret
           value={newPassword}
-          autoComplete="new-password"
+          onChange={setNewPassword}
           placeholder="New password"
-          onChange={(e) => setNewPassword(e.target.value)}
+          autoComplete="new-password"
+        />
+        {newPassword.length > 0 && (
+          <div className="space-y-1">
+            <div className="flex gap-1">
+              {[0, 1, 2, 3].map((i) => (
+                <span
+                  key={i}
+                  className={`h-1.5 flex-1 rounded-full ${i < score ? "bg-primary" : "bg-border"}`}
+                />
+              ))}
+            </div>
+            <p className="text-[11px] text-muted-foreground">{strengthLabel}</p>
+          </div>
+        )}
+        <Secret
+          value={confirmPassword}
+          onChange={setConfirmPassword}
+          placeholder="Confirm new password"
+          autoComplete="new-password"
         />
         <Button
           variant="outline"
           className="h-11 w-full"
-          disabled={busy}
+          disabled={busy || !currentPassword || !newPassword}
           onClick={() => void changePassword()}
         >
           Update password
         </Button>
         <p className="text-xs text-muted-foreground">
-          Forgot it? The commissioner can set a new one for you.
+          We check your current password before anything changes. Forgot it? The commissioner can set
+          a new one for you.
         </p>
+      </section>
+
+      <section className="panel mt-4 p-4">
+        <Button variant="outline" className="h-11 w-full" asChild>
+          <Link to="/settings">All settings</Link>
+        </Button>
       </section>
 
       {isCommish && (
@@ -207,11 +477,11 @@ function ProfilePage() {
         </Link>
       )}
 
-      <Button
-        variant="outline"
-        className="mt-4 h-11 w-full"
-        onClick={() => void handleSignOut()}
-      >
+      <Link to="/trophy-room" className="panel mt-4 flex items-center gap-2 p-4 text-sm font-semibold">
+        <Trophy className="h-4 w-4 text-primary" /> Trophy room
+      </Link>
+
+      <Button variant="outline" className="mt-4 h-11 w-full" onClick={() => void handleSignOut()}>
         <LogOut className="mr-2 h-4 w-4" /> Sign out
       </Button>
 
@@ -280,7 +550,6 @@ function ProfilePage() {
           </Link>
         </p>
       </section>
-
 
       <p className="mt-6 text-center text-[11px] text-muted-foreground">
         <Link to="/privacy" className="underline">

@@ -2,7 +2,7 @@ import { useState } from "react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { Plus, LogIn, Users, Shield, Settings2, Copy } from "lucide-react";
+import { Plus, LogIn, Users, Shield, Settings2, Copy, Pencil } from "lucide-react";
 
 import { featuredLeagueQuery, myLeaguesQuery, teamOwnersQuery } from "@/lib/engine-queries";
 import { useActiveLeague } from "@/lib/active-league";
@@ -11,6 +11,8 @@ import { useAuth } from "@/lib/auth";
 import { DEFAULT_SETTINGS, scoringLabel, starterCount, type LeagueSettings } from "@/lib/league-settings";
 import { LeagueSettingsForm } from "@/components/league/settings-form";
 import { PageHeader } from "@/components/league/page-header";
+import { TeamLogo } from "@/components/league/identity";
+import { TeamEditDialog, type EditableTeam } from "@/components/league/team-edit-sheet";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
@@ -233,6 +235,8 @@ function FeaturedLeagueCard({ onJoined }: { onJoined: (leagueId: string) => Prom
 /** Claim an open team, or (as commissioner) hand teams out to members. */
 function TeamsPanel() {
   const { activeLeagueId, activeLeague, isCommish } = useActiveLeague();
+  const { user } = useAuth();
+  const [editTeam, setEditTeam] = useState<EditableTeam | null>(null);
   const queryClient = useQueryClient();
   const owners = useQuery(teamOwnersQuery(activeLeagueId));
   const claim = useServerFn(claimTeam);
@@ -269,10 +273,24 @@ function TeamsPanel() {
       <div className="divide-y divide-border">
         {teams.map((t) => (
           <div key={t.id} className="flex items-center gap-2 py-2.5">
+            <TeamLogo name={t.name} path={t.logo_url} size={34} />
             <span className="min-w-0 flex-1">
               <span className="block truncate text-sm font-semibold">{t.name}</span>
-              <span className="block text-[11px] text-muted-foreground">{t.ownerName ?? "Open team"}</span>
+              <span className="block truncate text-[11px] text-muted-foreground">
+                {t.slogan ? `${t.ownerName ?? "Open team"} · ${t.slogan}` : (t.ownerName ?? "Open team")}
+              </span>
             </span>
+            {(isCommish || (user && t.ownerId === user.id)) && (
+              <Button
+                size="sm"
+                variant="ghost"
+                className="h-9 px-2"
+                aria-label={`Edit ${t.name}`}
+                onClick={() => setEditTeam({ id: t.id, name: t.name, abbr: t.abbr ?? "", slogan: t.slogan, logo_url: t.logo_url })}
+              >
+                <Pencil className="h-4 w-4" />
+              </Button>
+            )}
             {isCommish ? (
               <select
                 value={t.ownerId ?? ""}
@@ -299,6 +317,14 @@ function TeamsPanel() {
           </div>
         ))}
       </div>
+      {editTeam && activeLeagueId && (
+        <TeamEditDialog
+          leagueId={activeLeagueId}
+          team={editTeam}
+          open={Boolean(editTeam)}
+          onOpenChange={(o) => !o && setEditTeam(null)}
+        />
+      )}
       <p className="text-[11px] text-muted-foreground">
         {isCommish ? "Pick an owner for each team. Everyone can hold one team per league." : "Open teams are yours to claim."}
       </p>

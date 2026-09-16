@@ -281,6 +281,20 @@
       "when": 1789522276511,
       "tag": "0039_add_source_to_game_plays",
       "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "7",
+      "when": 1789587324422,
+      "tag": "0040_profile_and_team_identity",
+      "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1789587359723,
+      "tag": "0041_avatar_team_logo_storage_policies",
+      "breakpoints": true
     }
   ]
 }
