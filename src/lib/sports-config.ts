@@ -65,7 +65,7 @@ export function shiftDate(key: string, days: number) {
 export function dayLabel(key: string) {
   const [y, m, d] = key.split("-").map(Number);
   const dt = new Date(y ?? 2026, (m ?? 1) - 1, d ?? 1);
-  const today = dateKey(new Date());
+  const today = easternDayKey();
   if (key === today) return "Today";
   if (key === shiftDate(today, -1)) return "Yest";
   if (key === shiftDate(today, 1)) return "Tmrw";
