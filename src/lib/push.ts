@@ -178,7 +178,7 @@ async function callNativeMessaging(
 ): Promise<unknown | null> {
   // Prefer the supported package bridge. It owns callback IDs internally and
   // avoids collisions with other native calls during app startup.
-  const packageCall = (() => {
+  const packageCall: Promise<unknown> = (() => {
     switch (action) {
       case "checkPermission":
         return native.packageBridge.firebaseMessaging.checkPermission();
