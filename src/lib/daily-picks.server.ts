@@ -147,6 +147,7 @@ export async function listCandidates(sport: SportKey, date: string): Promise<Can
       matchup: matchupOf(game),
       locked: started(game),
       averageScore: null,
+      rank: null,
       headshot: headshotFor(sport, athleteId),
     });
   };
