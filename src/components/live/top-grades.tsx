@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
 import { bbTier, bbTone } from "@/lib/bb-score";
 import { topGradesQuery } from "@/lib/bb-score-queries";
 import type { SportKey } from "@/lib/sports-config";
