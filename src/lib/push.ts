@@ -174,7 +174,7 @@ export function rememberNativePushRegistration() {
 async function callNativeMessaging(
   native: NativeMedian,
   action: MessagingAction,
-  timeoutMs = 10000,
+  timeoutMs = 5000,
 ): Promise<unknown | null> {
   // Prefer the supported package bridge. It owns callback IDs internally and
   // avoids collisions with other native calls during app startup.
@@ -190,40 +190,10 @@ async function callNativeMessaging(
         return native.packageBridge.firebaseMessaging.getToken();
     }
   })();
-  const packageResult = await nativeTry(packageCall, Math.min(timeoutMs, 5000));
-  if (packageResult !== null) return packageResult;
-
-  // Older installed builds expose only the injected callback API. Use it as a
-  // fallback after the package call, never concurrently with it.
-  const injectedMethod = native.injectedMessaging?.[action];
-  if (typeof injectedMethod === "function") {
-    return nativeTry(
-      new Promise<unknown>((resolve, reject) => {
-        let settled = false;
-        const finish = (result: unknown) => {
-          if (settled) return;
-          settled = true;
-          resolve(result);
-        };
-        try {
-          const returned = injectedMethod.call(native.injectedMessaging, { callback: finish });
-          // Newer Median builds return a Promise even through window.median;
-          // older builds invoke the supplied callback. Support both without
-          // waiting for a callback that will never arrive.
-          if (isPromiseLike(returned)) {
-            void Promise.resolve(returned).then(finish, reject);
-          } else if (returned !== undefined) {
-            finish(returned);
-          }
-        } catch (error) {
-          reject(error);
-        }
-      }),
-      timeoutMs,
-    );
-  }
-
-  return null;
+  // median-js-bridge is authoritative when available. Calling the injected
+  // alias after this times out sends the same native command twice and can
+  // overwrite callback state in older installed builds.
+  return nativeTry(packageCall, timeoutMs);
 }
 
 async function enableForegroundNotifications(native: NativeMedian) {
@@ -256,7 +226,11 @@ async function readNativeToken(
 
   // iOS can report registration success before APNs/FCM has finished handing
   // the token back to the WebView. Give that handoff several chances.
-  for (const delay of [0, 700, 1600]) {
+  // If register itself never answered, make one direct token check and stop.
+  // Repeating a command unsupported by the installed build only extends the
+  // spinner and leaves several native callbacks waiting.
+  const delays = registrationResult == null ? [0] : [0, 700, 1600];
+  for (const delay of delays) {
     if (delay) await wait(delay);
     const token = tokenFrom(await callNativeMessaging(native, "getToken", 3000));
     if (token) return token;
@@ -271,14 +245,14 @@ async function enableNativePush(): Promise<PushResult | null> {
 
     // Ask for permission, but keep going when the build stays silent: some
     // builds answer register()/getToken() even though this step is missing.
-    const permission = (await callNativeMessaging(native, "requestPermission", 6000)) as
+    const permission = (await callNativeMessaging(native, "requestPermission", 5000)) as
       | { granted?: boolean; status?: string }
       | null;
     if (permission && permission.granted === false && permission.status !== "provisional") {
       return { status: "denied" };
     }
 
-    const registration = await callNativeMessaging(native, "register", 8000);
+    const registration = await callNativeMessaging(native, "register", 5000);
     const token = await readNativeToken(native, registration);
 
     if (!token) {
