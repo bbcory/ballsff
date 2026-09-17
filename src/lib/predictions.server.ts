@@ -203,6 +203,36 @@ export async function listMarkets(sport: SportKey, externalId: string): Promise<
     }
   }
 
+  // BB Score over/unders: our own grade for a performance, lined off the
+  // player's recent BB Score history so it never depends on a sportsbook.
+  const { hasBBScore } = await import("./bb-score");
+  if (hasBBScore(sport)) {
+    const { listAthleteGrades } = await import("./bb-score.server");
+    const seen = new Set<string>();
+    for (const teamBlock of summary?.leaders ?? []) {
+      const code = teamBlock.team?.abbreviation ?? "";
+      const top = teamBlock.leaders?.[0]?.leaders?.[0]?.athlete;
+      if (!top?.id || seen.has(top.id)) continue;
+      seen.add(top.id);
+      const history = await listAthleteGrades(top.id, 5);
+      const scores = history.map((h) => h.score).filter((n) => Number.isFinite(n));
+      if (scores.length < 2) continue;
+      const line = Math.round((scores.reduce((a, b) => a + b, 0) / scores.length) * 2) / 2;
+      const player = top.shortName ?? top.displayName ?? "";
+      markets.push({
+        kind: "prop",
+        propKey: `bb:${top.id}`,
+        title: `${player} BB Score`,
+        subtitle: `${code} · last ${scores.length} average ${line}`,
+        line,
+        options: [
+          { value: "over", label: `Over ${line}` },
+          { value: "under", label: `Under ${line}` },
+        ],
+      });
+    }
+  }
+
   return { game, locked, markets };
 }
 
@@ -379,6 +409,12 @@ export async function gradePredictions(limitGames = 40) {
         if (propKey.startsWith("teamtotal:")) {
           const side = propKey.split(":")[1];
           result = overUnderResult(side === "home" ? home : away, line, selection);
+        } else if (propKey.startsWith("bb:")) {
+          const athleteId = propKey.slice(3);
+          const { listGameGrades } = await import("./bb-score.server");
+          const grades = await listGameGrades(sport, externalId);
+          const grade = grades.find((g) => g.athleteId === athleteId);
+          if (grade) result = overUnderResult(grade.score, line, selection);
         } else if (propKey.startsWith("player:")) {
           const [, athleteId, statKey] = propKey.split(":");
           const meta = PROP_STATS[statKey ?? ""];
