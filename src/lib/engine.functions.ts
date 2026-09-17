@@ -965,5 +965,31 @@ export const setGameOfWeek = createServerFn({ method: "POST" })
       },
       { onConflict: "league_id,week" },
     );
+    const { data: matchup } = await supabaseAdmin
+      .from("schedule_matchups")
+      .select("away_team_id")
+      .eq("league_id", data.leagueId)
+      .eq("week", data.week)
+      .eq("home_team_id", data.homeTeamId)
+      .maybeSingle();
+    let awayTeamName: string | null = null;
+    if (matchup?.away_team_id) {
+      const { data: away } = await supabaseAdmin
+        .from("teams_v2")
+        .select("name")
+        .eq("id", matchup.away_team_id as string)
+        .maybeSingle();
+      awayTeamName = (away?.name as string) ?? null;
+    }
+    const n = await import("./notify.server");
+    await n
+      .notifyGameOfWeek({
+        leagueId: data.leagueId,
+        week: data.week,
+        homeTeamId: data.homeTeamId,
+        awayTeamName,
+        actorId: context.userId,
+      })
+      .catch(() => null);
     return { homeTeamId: data.homeTeamId };
   });
