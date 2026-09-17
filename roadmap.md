@@ -6,3 +6,4 @@
 - [ ] Notification test: web push keys via Firebase connection + test button
 - [ ] Explain native (Median) push steps for the phone build
 - [ ] Add bell, settings and account links to the Scores side header
+- [ ] Diagnose native push registration and fix top-safe-area pop-ups
