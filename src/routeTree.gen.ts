@@ -62,6 +62,7 @@ import { Route as LeagueRostersTeamIdRouteImport } from './routes/_league/roster
 import { Route as LeagueScoresIndexRouteImport } from './routes/_league/scores.index'
 import { Route as LeagueSettingsIndexRouteImport } from './routes/_league/settings.index'
 import { Route as LeagueSettingsNotificationsRouteImport } from './routes/_league/settings.notifications'
+import { Route as LiveSettingsIndexRouteImport } from './routes/live.settings.index'
 import { Route as LiveSettingsNotificationsRouteImport } from './routes/live.settings.notifications'
 import { Route as LiveStatsSportRouteImport } from './routes/live.stats.$sport'
 import { Route as LeagueMatchupsWeekHomeRouteImport } from './routes/_league/matchups_.$week.$home'
@@ -343,6 +344,11 @@ const LeagueSettingsNotificationsRoute =
     path: '/settings/notifications',
     getParentRoute: () => LeagueRouteRoute,
   } as any)
+const LiveSettingsIndexRoute = LiveSettingsIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => LiveSettingsRoute,
+} as any)
 const LiveSettingsNotificationsRoute =
   LiveSettingsNotificationsRouteImport.update({
     id: '/notifications',
@@ -484,6 +490,7 @@ export interface FileRoutesByFullPath {
   '/rosters/': typeof LeagueRostersIndexRoute
   '/scores/': typeof LeagueScoresIndexRoute
   '/settings/': typeof LeagueSettingsIndexRoute
+  '/live/settings/': typeof LiveSettingsIndexRoute
   '/matchups/$week/$home': typeof LeagueMatchupsWeekHomeRoute
   '/scores/$week/$home': typeof LeagueScoresWeekHomeRoute
   '/api/public/hooks/backfill-history': typeof ApiPublicHooksBackfillHistoryRoute
@@ -539,7 +546,6 @@ export interface FileRoutesByTo {
   '/live/$gameId': typeof LiveGameIdRoute
   '/live/grades': typeof LiveGradesRoute
   '/live/leaderboard': typeof LiveLeaderboardRoute
-  '/live/settings': typeof LiveSettingsRouteWithChildren
   '/support/delete-account': typeof SupportDeleteAccountRoute
   '/': typeof LeagueIndexRoute
   '/live': typeof LiveIndexRoute
@@ -552,6 +558,7 @@ export interface FileRoutesByTo {
   '/rosters': typeof LeagueRostersIndexRoute
   '/scores': typeof LeagueScoresIndexRoute
   '/settings': typeof LeagueSettingsIndexRoute
+  '/live/settings': typeof LiveSettingsIndexRoute
   '/matchups/$week/$home': typeof LeagueMatchupsWeekHomeRoute
   '/scores/$week/$home': typeof LeagueScoresWeekHomeRoute
   '/api/public/hooks/backfill-history': typeof ApiPublicHooksBackfillHistoryRoute
@@ -623,6 +630,7 @@ export interface FileRoutesById {
   '/_league/rosters/': typeof LeagueRostersIndexRoute
   '/_league/scores/': typeof LeagueScoresIndexRoute
   '/_league/settings/': typeof LeagueSettingsIndexRoute
+  '/live/settings/': typeof LiveSettingsIndexRoute
   '/_league/matchups_/$week/$home': typeof LeagueMatchupsWeekHomeRoute
   '/_league/scores/$week/$home': typeof LeagueScoresWeekHomeRoute
   '/api/public/hooks/backfill-history': typeof ApiPublicHooksBackfillHistoryRoute
@@ -694,6 +702,7 @@ export interface FileRouteTypes {
     | '/rosters/'
     | '/scores/'
     | '/settings/'
+    | '/live/settings/'
     | '/matchups/$week/$home'
     | '/scores/$week/$home'
     | '/api/public/hooks/backfill-history'
@@ -749,7 +758,6 @@ export interface FileRouteTypes {
     | '/live/$gameId'
     | '/live/grades'
     | '/live/leaderboard'
-    | '/live/settings'
     | '/support/delete-account'
     | '/'
     | '/live'
@@ -762,6 +770,7 @@ export interface FileRouteTypes {
     | '/rosters'
     | '/scores'
     | '/settings'
+    | '/live/settings'
     | '/matchups/$week/$home'
     | '/scores/$week/$home'
     | '/api/public/hooks/backfill-history'
@@ -832,6 +841,7 @@ export interface FileRouteTypes {
     | '/_league/rosters/'
     | '/_league/scores/'
     | '/_league/settings/'
+    | '/live/settings/'
     | '/_league/matchups_/$week/$home'
     | '/_league/scores/$week/$home'
     | '/api/public/hooks/backfill-history'
@@ -1248,6 +1258,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LeagueSettingsNotificationsRouteImport
       parentRoute: typeof LeagueRouteRoute
     }
+    '/live/settings/': {
+      id: '/live/settings/'
+      path: '/'
+      fullPath: '/live/settings/'
+      preLoaderRoute: typeof LiveSettingsIndexRouteImport
+      parentRoute: typeof LiveSettingsRoute
+    }
     '/live/settings/notifications': {
       id: '/live/settings/notifications'
       path: '/notifications'
@@ -1472,10 +1489,12 @@ const LeagueRouteRouteWithChildren = LeagueRouteRoute._addFileChildren(
 
 interface LiveSettingsRouteChildren {
   LiveSettingsNotificationsRoute: typeof LiveSettingsNotificationsRoute
+  LiveSettingsIndexRoute: typeof LiveSettingsIndexRoute
 }
 
 const LiveSettingsRouteChildren: LiveSettingsRouteChildren = {
   LiveSettingsNotificationsRoute: LiveSettingsNotificationsRoute,
+  LiveSettingsIndexRoute: LiveSettingsIndexRoute,
 }
 
 const LiveSettingsRouteWithChildren = LiveSettingsRoute._addFileChildren(
