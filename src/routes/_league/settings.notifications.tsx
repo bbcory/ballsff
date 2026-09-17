@@ -9,6 +9,7 @@ import { sportsFollowsQuery } from "@/lib/sports-players-queries";
 import { removeSportsFollow } from "@/lib/sports-follows.functions";
 
 import { PageHeader } from "@/components/league/page-header";
+import { PushDebugPanel } from "@/components/league/push-debug";
 import { PushToggle } from "@/components/league/push-toggle";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
