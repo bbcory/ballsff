@@ -254,6 +254,86 @@ export type Database = {
         }
         Relationships: []
       }
+      daily_pick_entries: {
+        Row: {
+          created_at: string
+          game_date: string
+          id: string
+          scored_at: string | null
+          sport: string
+          total_score: number
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          game_date: string
+          id?: string
+          scored_at?: string | null
+          sport: string
+          total_score?: number
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          game_date?: string
+          id?: string
+          scored_at?: string | null
+          sport?: string
+          total_score?: number
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      daily_pick_selections: {
+        Row: {
+          athlete_id: string
+          athlete_name: string
+          bb_score: number | null
+          created_at: string
+          entry_id: string
+          external_game_id: string
+          id: string
+          position: string
+          start_time: string | null
+          team_code: string
+        }
+        Insert: {
+          athlete_id: string
+          athlete_name?: string
+          bb_score?: number | null
+          created_at?: string
+          entry_id: string
+          external_game_id?: string
+          id?: string
+          position?: string
+          start_time?: string | null
+          team_code?: string
+        }
+        Update: {
+          athlete_id?: string
+          athlete_name?: string
+          bb_score?: number | null
+          created_at?: string
+          entry_id?: string
+          external_game_id?: string
+          id?: string
+          position?: string
+          start_time?: string | null
+          team_code?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "daily_pick_selections_entry_id_fkey"
+            columns: ["entry_id"]
+            isOneToOne: false
+            referencedRelation: "daily_pick_entries"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       dm_messages: {
         Row: {
           attachment: Json | null
@@ -1484,6 +1564,45 @@ export type Database = {
         }
         Relationships: []
       }
+      mini_game_picks: {
+        Row: {
+          created_at: string
+          game_date: string
+          graded_at: string | null
+          id: string
+          label: string
+          question_key: string
+          result: string
+          selection: string
+          sport: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          game_date: string
+          graded_at?: string | null
+          id?: string
+          label?: string
+          question_key: string
+          result?: string
+          selection: string
+          sport: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          game_date?: string
+          graded_at?: string | null
+          id?: string
+          label?: string
+          question_key?: string
+          result?: string
+          selection?: string
+          sport?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       mock_drafts: {
         Row: {
           created_at: string
@@ -2108,6 +2227,63 @@ export type Database = {
           updated_at?: string
           user_id?: string
           waivers?: boolean
+        }
+        Relationships: []
+      }
+      player_game_scores: {
+        Row: {
+          athlete_id: string
+          athlete_name: string
+          bb_score: number
+          components: Json
+          external_game_id: string
+          game_date: string
+          headline: string
+          id: string
+          impact: number
+          is_final: boolean
+          position: string
+          role: string
+          sport: string
+          stat_line: Json
+          team_code: string
+          updated_at: string
+        }
+        Insert: {
+          athlete_id: string
+          athlete_name?: string
+          bb_score?: number
+          components?: Json
+          external_game_id: string
+          game_date: string
+          headline?: string
+          id?: string
+          impact?: number
+          is_final?: boolean
+          position?: string
+          role?: string
+          sport: string
+          stat_line?: Json
+          team_code?: string
+          updated_at?: string
+        }
+        Update: {
+          athlete_id?: string
+          athlete_name?: string
+          bb_score?: number
+          components?: Json
+          external_game_id?: string
+          game_date?: string
+          headline?: string
+          id?: string
+          impact?: number
+          is_final?: boolean
+          position?: string
+          role?: string
+          sport?: string
+          stat_line?: Json
+          team_code?: string
+          updated_at?: string
         }
         Relationships: []
       }

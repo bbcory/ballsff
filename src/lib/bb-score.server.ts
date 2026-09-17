@@ -1,0 +1,434 @@
+/**
+ * BB Score harvesting.
+ *
+ * Pulls the public box score for a game, normalises every player's line into
+ * our own stat keys, runs it through the private grading module and stores the
+ * result. Screens only ever read the stored grades.
+ */
+
+import { computeBBScore, hasBBScore, type BBSport, type BBStats } from "./bb-score";
+import { sportConfig, type SportKey } from "./sports-config";
+import { getSportGameRow } from "./sports-scores.server";
+
+const BASE = "https://site.api.espn.com/apis/site/v2/sports";
+
+async function admin() {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  return supabaseAdmin;
+}
+
+interface SummaryAthlete {
+  athlete?: { id?: string; displayName?: string; shortName?: string; position?: { abbreviation?: string } };
+  starter?: boolean;
+  stats?: string[];
+}
+interface SummaryBlock {
+  name?: string;
+  text?: string;
+  keys?: string[];
+  labels?: string[];
+  athletes?: SummaryAthlete[];
+}
+interface SummaryTeam {
+  team?: { abbreviation?: string };
+  statistics?: SummaryBlock[];
+}
+interface Summary {
+  boxscore?: { players?: SummaryTeam[] };
+}
+
+async function getSummary(sport: SportKey, externalId: string): Promise<Summary | null> {
+  try {
+    const res = await fetch(
+      `${BASE}/${sportConfig(sport).path}/summary?event=${encodeURIComponent(externalId)}`,
+      { headers: { accept: "application/json" } },
+    );
+    if (!res.ok) return null;
+    return (await res.json()) as Summary;
+  } catch {
+    return null;
+  }
+}
+
+function toNumber(raw: string | undefined): number {
+  const n = Number(String(raw ?? "").replace(/[^0-9.-]/g, ""));
+  return Number.isFinite(n) ? n : 0;
+}
+
+/** "12-20" or "12/20" → [12, 20]. Innings "6.2" → 6.667. */
+function pair(raw: string | undefined): [number, number] {
+  const parts = String(raw ?? "").split(/[-/]/);
+  return [toNumber(parts[0]), toNumber(parts[1])];
+}
+
+function innings(raw: string | undefined): number {
+  const [full, outs] = String(raw ?? "0").split(".");
+  return toNumber(full) + toNumber(outs) / 3;
+}
+
+/* ------------------------------------------------------- per-sport mapping */
+
+function footballStats(block: SummaryBlock, stats: string[]): BBStats {
+  const out: BBStats = {};
+  const keys = block.keys ?? [];
+  const group = (block.name ?? block.text ?? "").toLowerCase();
+  const at = (key: string) => stats[keys.indexOf(key)];
+  const has = (key: string) => keys.includes(key);
+
+  if (group.includes("passing") || has("passingYards")) {
+    const [cmp, att] = pair(at("completions/passingAttempts"));
+    out["pass_cmp"] = cmp;
+    out["pass_att"] = att;
+    out["pass_yd"] = toNumber(at("passingYards"));
+    out["pass_td"] = toNumber(at("passingTouchdowns"));
+    out["pass_int"] = toNumber(at("interceptions"));
+    out["pass_sacked"] = pair(at("sacks-sackYardsLost"))[0];
+  }
+  if (group.includes("rushing") || has("rushingYards")) {
+    out["rush_att"] = toNumber(at("rushingAttempts"));
+    out["rush_yd"] = toNumber(at("rushingYards"));
+    out["rush_td"] = toNumber(at("rushingTouchdowns"));
+  }
+  if (group.includes("receiving") || has("receivingYards")) {
+    out["rec"] = toNumber(at("receptions"));
+    out["rec_yd"] = toNumber(at("receivingYards"));
+    out["rec_td"] = toNumber(at("receivingTouchdowns"));
+  }
+  if (group.includes("fumbles")) {
+    out["fum_lost"] = toNumber(at("fumblesLost"));
+    out["fum_rec"] = toNumber(at("fumblesRecovered"));
+  }
+  if (group.includes("defensive")) {
+    out["tackles"] = toNumber(at("totalTackles"));
+    out["sacks"] = toNumber(at("sacks"));
+    out["tfl"] = toNumber(at("tacklesForLoss"));
+    out["pass_def"] = toNumber(at("passesDefended"));
+    out["def_td"] = toNumber(at("defensiveTouchdowns"));
+  }
+  if (group.includes("interceptions")) {
+    out["def_int"] = toNumber(at("interceptions"));
+    out["def_td"] = (out["def_td"] ?? 0) + toNumber(at("interceptionTouchdowns"));
+  }
+  if (group.includes("kicking")) {
+    const [fgm, fga] = pair(at("fieldGoalsMade/fieldGoalAttempts"));
+    out["fgm"] = fgm;
+    out["fg_miss"] = Math.max(0, fga - fgm);
+    out["xpm"] = pair(at("extraPointsMade/extraPointAttempts"))[0];
+  }
+  if (group.includes("returns")) {
+    out["kick_ret_td"] = toNumber(at("kickReturnTouchdowns")) + toNumber(at("puntReturnTouchdowns"));
+  }
+  return out;
+}
+
+function basketballStats(block: SummaryBlock, stats: string[]): BBStats {
+  const keys = block.keys ?? [];
+  const at = (key: string) => stats[keys.indexOf(key)];
+  const [fgm, fga] = pair(at("fieldGoalsMade-fieldGoalsAttempted"));
+  const [ftm, fta] = pair(at("freeThrowsMade-freeThrowsAttempted"));
+  const [fg3m] = pair(at("threePointFieldGoalsMade-threePointFieldGoalsAttempted"));
+  return {
+    pts: toNumber(at("points")),
+    reb: toNumber(at("rebounds")),
+    ast: toNumber(at("assists")),
+    stl: toNumber(at("steals")),
+    blk: toNumber(at("blocks")),
+    tov: toNumber(at("turnovers")),
+    pf: toNumber(at("fouls")),
+    plus_minus: toNumber(at("plusMinus")),
+    fgm,
+    fga,
+    ftm,
+    fta,
+    fg3m,
+    minutes: toNumber(at("minutes")),
+  };
+}
+
+function baseballStats(block: SummaryBlock, stats: string[]): BBStats {
+  const keys = block.keys ?? [];
+  const at = (key: string) => stats[keys.indexOf(key)];
+  if (keys.includes("earnedRuns")) {
+    return {
+      ip: innings(at("fullInnings.partInnings")),
+      k: toNumber(at("strikeouts")),
+      er: toNumber(at("earnedRuns")),
+      bb_allowed: toNumber(at("walks")),
+      h_allowed: toNumber(at("hits")),
+    };
+  }
+  const hits = toNumber(at("hits"));
+  const hr = toNumber(at("homeRuns"));
+  return {
+    ab: toNumber(at("atBats")),
+    h: hits,
+    hr,
+    extra_bases: hr * 3,
+    rbi: toNumber(at("RBIs")),
+    r: toNumber(at("runs")),
+    bb: toNumber(at("walks")),
+    so: toNumber(at("strikeouts")),
+  };
+}
+
+function hockeyStats(block: SummaryBlock, stats: string[]): BBStats {
+  const keys = block.keys ?? [];
+  const at = (key: string) => stats[keys.indexOf(key)];
+  if (keys.includes("saves") || keys.includes("shotsAgainst")) {
+    const saves = toNumber(at("saves"));
+    const against = toNumber(at("goalsAgainst"));
+    const shots = toNumber(at("shotsAgainst")) || saves + against;
+    return {
+      saves,
+      goals_against: against,
+      shots_against: shots,
+      shutout: shots >= 15 && against === 0 ? 1 : 0,
+    };
+  }
+  return {
+    g: toNumber(at("goals")),
+    a: toNumber(at("assists")),
+    sog: toNumber(at("shotsTotal")),
+    plus_minus: toNumber(at("plusMinus")),
+    blk: toNumber(at("blockedShots")),
+    hits: toNumber(at("hits")),
+    pim: toNumber(at("penaltyMinutes")),
+  };
+}
+
+/** Exported for verification/debug tooling. */
+export function mapBlock(sport: BBSport, block: SummaryBlock, stats: string[]): BBStats {
+  if (sport === "nba") return basketballStats(block, stats);
+  if (sport === "mlb") return baseballStats(block, stats);
+  if (sport === "nhl") return hockeyStats(block, stats);
+  return footballStats(block, stats);
+}
+
+function merge(into: BBStats, from: BBStats) {
+  for (const [key, value] of Object.entries(from)) {
+    if (!value) continue;
+    into[key] = (into[key] ?? 0) + value;
+  }
+}
+
+function headlineFor(sport: BBSport, stats: BBStats): string {
+  const bits: string[] = [];
+  const push = (n: number, label: string) => {
+    if (n) bits.push(`${Math.round(n * 10) / 10} ${label}`);
+  };
+  if (sport === "nba") {
+    push(stats["pts"] ?? 0, "pts");
+    push(stats["reb"] ?? 0, "reb");
+    push(stats["ast"] ?? 0, "ast");
+  } else if (sport === "mlb") {
+    if (stats["ip"]) {
+      push(stats["ip"], "IP");
+      push(stats["k"] ?? 0, "K");
+      push(stats["er"] ?? 0, "ER");
+    } else {
+      bits.push(`${stats["h"] ?? 0}-${stats["ab"] ?? 0}`);
+      push(stats["hr"] ?? 0, "HR");
+      push(stats["rbi"] ?? 0, "RBI");
+    }
+  } else if (sport === "nhl") {
+    if (stats["saves"]) {
+      push(stats["saves"], "saves");
+      push(stats["goals_against"] ?? 0, "GA");
+    } else {
+      push(stats["g"] ?? 0, "G");
+      push(stats["a"] ?? 0, "A");
+      push(stats["sog"] ?? 0, "SOG");
+    }
+  } else {
+    if (stats["pass_yd"]) bits.push(`${stats["pass_yd"]} pass yd`);
+    if (stats["pass_td"]) bits.push(`${stats["pass_td"]} pass TD`);
+    if (stats["rush_yd"]) bits.push(`${stats["rush_yd"]} rush yd`);
+    if (stats["rec"]) bits.push(`${stats["rec"]} rec, ${stats["rec_yd"] ?? 0} yd`);
+    const tds = (stats["rush_td"] ?? 0) + (stats["rec_td"] ?? 0);
+    if (tds) bits.push(`${tds} TD`);
+    if (stats["tackles"]) bits.push(`${stats["tackles"]} tkl`);
+    if (stats["sacks"]) bits.push(`${stats["sacks"]} sack`);
+  }
+  return bits.slice(0, 3).join(" · ");
+}
+
+/* --------------------------------------------------------------- harvesting */
+
+export interface GradeRow {
+  athleteId: string;
+  name: string;
+  team: string;
+  position: string;
+  score: number;
+  headline: string;
+  isFinal: boolean;
+}
+
+/** Read one game's box score, grade every player and store the results. */
+export async function harvestGame(sport: SportKey, externalId: string): Promise<{ graded: number }> {
+  if (!hasBBScore(sport)) return { graded: 0 };
+  const game = await getSportGameRow(sport, externalId);
+  if (!game || game.status === "pre") return { graded: 0 };
+
+  const summary = await getSummary(sport, externalId);
+  const teams = summary?.boxscore?.players ?? [];
+  if (!teams.length) return { graded: 0 };
+
+  const rows: Array<{
+    sport: string;
+    external_game_id: string;
+    game_date: string;
+    athlete_id: string;
+    athlete_name: string;
+    team_code: string;
+    position: string;
+    role: string;
+    impact: number;
+    bb_score: number;
+    stat_line: BBStats;
+    components: Record<string, number>;
+    headline: string;
+    is_final: boolean;
+    updated_at: string;
+  }> = [];
+  for (const team of teams) {
+    const code = team.team?.abbreviation ?? "";
+    const isHome = code === game.home.code;
+    const teamScore = isHome ? game.home.score : game.away.score;
+    const oppScore = isHome ? game.away.score : game.home.score;
+    const final = game.status === "post";
+    const ctx = {
+      won: final ? teamScore > oppScore : null,
+      margin: teamScore - oppScore,
+    };
+
+    const byAthlete = new Map<string, { athlete: SummaryAthlete; stats: BBStats }>();
+    for (const block of team.statistics ?? []) {
+      for (const a of block.athletes ?? []) {
+        const id = a.athlete?.id;
+        if (!id) continue;
+        const mapped = mapBlock(sport, block, a.stats ?? []);
+        let entry = byAthlete.get(id);
+        if (!entry) {
+          entry = { athlete: a, stats: {} };
+          byAthlete.set(id, entry);
+        }
+        merge(entry.stats, mapped);
+      }
+    }
+
+    for (const [id, entry] of byAthlete) {
+      const result = computeBBScore(sport as BBSport, entry.stats, ctx);
+      if (result.impact <= 0 && result.score <= 0) continue;
+      rows.push({
+        sport,
+        external_game_id: externalId,
+        game_date: game.gameDate,
+        athlete_id: id,
+        athlete_name: entry.athlete.athlete?.shortName ?? entry.athlete.athlete?.displayName ?? "",
+        team_code: code,
+        position: entry.athlete.athlete?.position?.abbreviation ?? "",
+        role: entry.athlete.starter ? "starter" : "",
+        impact: result.impact,
+        bb_score: result.score,
+        stat_line: entry.stats,
+        components: result.components,
+        headline: headlineFor(sport as BBSport, entry.stats),
+        is_final: final,
+        updated_at: new Date().toISOString(),
+      });
+    }
+  }
+
+  if (!rows.length) return { graded: 0 };
+  const db = await admin();
+  const { error } = await db
+    .from("player_game_scores")
+    .upsert(rows, { onConflict: "sport,external_game_id,athlete_id" });
+  if (error) throw error;
+  return { graded: rows.length };
+}
+
+/** Grade every live/finished game on a slate. Used by the refresh hook. */
+export async function harvestSlate(sport: SportKey, date: string, limit = 12) {
+  if (!hasBBScore(sport)) return { games: 0, graded: 0 };
+  const db = await admin();
+  const { data } = await db
+    .from("sport_games")
+    .select("external_id, status")
+    .eq("sport", sport)
+    .eq("game_date", date)
+    .in("status", ["in", "post"])
+    .limit(limit);
+
+  let graded = 0;
+  for (const row of data ?? []) {
+    try {
+      const res = await harvestGame(sport, row.external_id as string);
+      graded += res.graded;
+    } catch {
+      // A single bad feed should never stop the slate.
+    }
+  }
+  return { games: data?.length ?? 0, graded };
+}
+
+/* ------------------------------------------------------------------- reads */
+
+export async function listGameGrades(sport: SportKey, externalId: string): Promise<GradeRow[]> {
+  if (!hasBBScore(sport)) return [];
+  const db = await admin();
+  const { data } = await db
+    .from("player_game_scores")
+    .select("athlete_id, athlete_name, team_code, position, bb_score, headline, is_final")
+    .eq("sport", sport)
+    .eq("external_game_id", externalId)
+    .order("bb_score", { ascending: false })
+    .limit(60);
+  return (data ?? []).map(toGradeRow);
+}
+
+export async function listTopGrades(sport: SportKey, date: string, limit = 10): Promise<GradeRow[]> {
+  if (!hasBBScore(sport)) return [];
+  const db = await admin();
+  const { data } = await db
+    .from("player_game_scores")
+    .select("athlete_id, athlete_name, team_code, position, bb_score, headline, is_final")
+    .eq("sport", sport)
+    .eq("game_date", date)
+    .order("bb_score", { ascending: false })
+    .limit(limit);
+  return (data ?? []).map(toGradeRow);
+}
+
+function toGradeRow(r: Record<string, unknown>): GradeRow {
+  return {
+    athleteId: String(r["athlete_id"] ?? ""),
+    name: String(r["athlete_name"] ?? ""),
+    team: String(r["team_code"] ?? ""),
+    position: String(r["position"] ?? ""),
+    score: Number(r["bb_score"] ?? 0),
+    headline: String(r["headline"] ?? ""),
+    isFinal: Boolean(r["is_final"]),
+  };
+}
+
+/** Recent grades for one athlete, newest first. */
+export async function listAthleteGrades(athleteId: string, limit = 10) {
+  const db = await admin();
+  const { data } = await db
+    .from("player_game_scores")
+    .select("sport, game_date, bb_score, headline, is_final")
+    .eq("athlete_id", athleteId)
+    .order("game_date", { ascending: false })
+    .limit(limit);
+  const rows = (data ?? []).map((r) => ({
+    sport: String(r["sport"]),
+    date: String(r["game_date"]),
+    score: Number(r["bb_score"] ?? 0),
+    headline: String(r["headline"] ?? ""),
+    isFinal: Boolean(r["is_final"]),
+  }));
+  const avg = rows.length ? Math.round((rows.reduce((a, r) => a + r.score, 0) / rows.length) * 10) / 10 : 0;
+  return { rows, average: avg };
+}
