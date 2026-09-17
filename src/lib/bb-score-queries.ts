@@ -1,6 +1,6 @@
 import { queryOptions } from "@tanstack/react-query";
 
-import { getAthleteGrades, getGameGrades, getTopGrades } from "./bb-score.functions";
+import { getAthleteGrades, getDailyGrades, getGameGrades, getTopGrades } from "./bb-score.functions";
 import type { SportKey } from "./sports-config";
 
 /** BB Scores for one game. Refreshes while the game is live. */
