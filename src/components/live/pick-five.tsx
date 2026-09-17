@@ -225,7 +225,12 @@ export function PickFive({ sport, date }: { sport: SportKey; date: string }) {
                           {candidate.headshot ? <img src={candidate.headshot} alt="" loading="lazy" className="h-full w-full object-cover" /> : null}
                         </div>
                         <span className="min-w-0 flex-1">
-                          <span className="block truncate text-[13px] font-semibold">{candidate.name}</span>
+                          <span className="flex items-center gap-1.5">
+                            {candidate.rank != null ? (
+                              <span className="shrink-0 rounded bg-muted px-1 text-[9px] font-bold text-muted-foreground">#{candidate.rank}</span>
+                            ) : null}
+                            <span className="min-w-0 truncate text-[13px] font-semibold">{candidate.name}</span>
+                          </span>
                           <span className="block truncate text-[10px] uppercase text-muted-foreground">{candidate.team} {candidate.position ? `· ${candidate.position}` : ""} · {candidate.matchup}</span>
                           <span className="flex items-center gap-1 text-[10px] text-muted-foreground">
                             {candidate.locked ? <><Lock className="h-3 w-3" /> Locked</> : `${startEventLabel(sport)} ${niceStart(candidate.startTime)}`}
