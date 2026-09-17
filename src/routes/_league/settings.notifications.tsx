@@ -1,8 +1,12 @@
 import { useEffect, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { ChevronLeft, Moon, Send, Smartphone, Trash2 } from "lucide-react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { ChevronLeft, Moon, Send, Smartphone, Star, Trash2 } from "lucide-react";
 import { toast } from "sonner";
+
+import { sportsFollowsQuery } from "@/lib/sports-players-queries";
+import { removeSportsFollow } from "@/lib/sports-follows.functions";
 
 import { PageHeader } from "@/components/league/page-header";
 import { PushToggle } from "@/components/league/push-toggle";
@@ -359,9 +363,72 @@ function NotificationSettingsPage() {
         )}
       </section>
 
+      <FollowingSection />
+
       <p className="mt-4 text-center text-[11px] text-muted-foreground">
         {saving ? "Saving…" : "Changes save automatically."}
       </p>
     </div>
+  );
+}
+
+/** Teams and players followed from the Scores side, with quick unfollow. */
+function FollowingSection() {
+  const client = useQueryClient();
+  const follows = useQuery(sportsFollowsQuery(true));
+  const rows = follows.data?.follows ?? [];
+
+  const drop = useMutation({
+    mutationFn: (f: { kind: "player" | "team"; sport: string; refId: string }) =>
+      removeSportsFollow({ data: f }),
+    onSuccess: () => void client.invalidateQueries({ queryKey: ["sports-follows"] }),
+    onError: (e: Error) => toast.error(e.message),
+  });
+
+  return (
+    <section className="panel mt-4 space-y-2 p-4">
+      <h2 className="flex items-center gap-1.5 text-sm font-bold uppercase tracking-widest text-muted-foreground">
+        <Star className="h-4 w-4 text-primary" /> Following in Scores
+      </h2>
+      {rows.length === 0 ? (
+        <p className="text-[11px] text-muted-foreground">
+          Follow a team or player from Scores to get their alerts here.
+        </p>
+      ) : (
+        rows.map((f) => (
+          <div
+            key={`${f.kind}-${f.sport}-${f.refId}`}
+            className="flex min-h-[48px] items-center justify-between gap-3 rounded-lg border border-border bg-surface-2 px-3 py-2"
+          >
+            <Link
+              to={f.kind === "team" ? "/live/team/$sport/$teamId" : "/live/player/$sport/$playerId"}
+              params={
+                f.kind === "team"
+                  ? ({ sport: f.sport, teamId: f.refId } as never)
+                  : ({ sport: f.sport, playerId: f.refId } as never)
+              }
+              search={{ date: undefined } as never}
+              className="min-w-0 flex-1"
+            >
+              <p className="truncate text-sm font-semibold">{f.name}</p>
+              <p className="text-[11px] uppercase text-muted-foreground">
+                {[f.sport, f.kind, Object.entries(f.alerts).filter(([, v]) => v).map(([k]) => k).join(", ")]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </p>
+            </Link>
+            <Button
+              variant="ghost"
+              size="icon"
+              className="h-11 w-11 text-destructive"
+              aria-label={`Unfollow ${f.name}`}
+              onClick={() => drop.mutate({ kind: f.kind, sport: f.sport, refId: f.refId })}
+            >
+              <Trash2 className="h-4 w-4" />
+            </Button>
+          </div>
+        ))
+      )}
+    </section>
   );
 }

@@ -195,7 +195,7 @@ export async function syncGamePlays(externalId: string, opts: { force?: boolean 
   };
   try {
     const res = await fetch(`${SUMMARY}?event=${encodeURIComponent(externalId)}`, {
-      headers: { accept: "application/json", "user-agent": "Mozilla/5.0 (compatible; BBFantasy/1.0)" },
+      headers: { accept: "application/json", "user-agent": "curl/8.5.0" },
     });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     json = await res.json();

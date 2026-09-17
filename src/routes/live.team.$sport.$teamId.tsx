@@ -13,6 +13,7 @@ import { isSportKey, sportHasTeamProfiles, type SportKey } from "@/lib/sports-co
 import { teamPageQuery, teamRosterQuery, playerStatsQuery } from "@/lib/sports-teams-queries";
 import { LiveShell } from "@/components/live/live-shell";
 import { StatTable } from "@/components/live/stat-table";
+import { FollowButton } from "@/components/live/follow-button";
 
 export const Route = createFileRoute("/live/team/$sport/$teamId")({
   validateSearch: (search: { date?: string }) => ({
@@ -78,9 +79,16 @@ function TeamProfilePage() {
       ) : page.isLoading ? (
         <p className="rounded-xl border border-border bg-surface-2 p-4 text-sm text-muted-foreground">Loading…</p>
       ) : !profile ? (
-        <p className="rounded-xl border border-border bg-surface-2 p-4 text-sm text-muted-foreground">
-          We could not load this team right now. Pull back and try again in a moment.
-        </p>
+        <div className="rounded-xl border border-border bg-surface-2 p-4 text-sm text-muted-foreground">
+          <p>We could not load this team right now.</p>
+          <button
+            type="button"
+            onClick={() => void page.refetch()}
+            className="mt-2 rounded-md border border-border px-3 py-1.5 text-[12px] font-semibold uppercase tracking-wide text-primary"
+          >
+            Try again
+          </button>
+        </div>
       ) : (
         <>
           <section
@@ -97,7 +105,17 @@ function TeamProfilePage() {
                 <p className="text-[11px] text-muted-foreground">{profile.standingSummary}</p>
               )}
             </div>
-            <FavoriteButton sport={sport} code={teamCode} name={profile.name} />
+            <div className="flex shrink-0 items-center gap-1.5">
+              <FollowButton
+                kind="team"
+                sport={sport}
+                refId={profile.code || teamCode}
+                name={profile.name}
+                teamCode={profile.code || teamCode}
+                logo={profile.logo}
+              />
+              <FavoriteButton sport={sport} code={teamCode} name={profile.name} />
+            </div>
           </section>
 
 
@@ -201,26 +219,33 @@ function TeamProfilePage() {
                     </h3>
                     <ul>
                       {g.players.map((p) => (
-                        <li key={p.id} className="flex items-center gap-2.5 border-t border-border/50 px-3 py-2">
-                          <span className="w-6 shrink-0 text-right text-[11px] tabular-nums text-muted-foreground">
-                            {p.jersey}
-                          </span>
-                          {p.headshot ? (
-                            <img src={p.headshot} alt="" loading="lazy" className="h-7 w-7 shrink-0 rounded-full object-cover" />
-                          ) : (
-                            <span className="h-7 w-7 shrink-0 rounded-full bg-surface-2" />
-                          )}
-                          <span className="min-w-0 flex-1">
-                            <span className="block truncate text-[13px]">{p.name}</span>
-                            <span className="block truncate text-[10px] text-muted-foreground">
-                              {[p.position, p.height, p.weight, p.age ? `${p.age} yrs` : ""].filter(Boolean).join(" · ")}
+                        <li key={p.id} className="border-t border-border/50">
+                          <Link
+                            to="/live/player/$sport/$playerId"
+                            params={{ sport, playerId: p.id }}
+                            search={{ date }}
+                            className="flex items-center gap-2.5 px-3 py-2"
+                          >
+                            <span className="w-6 shrink-0 text-right text-[11px] tabular-nums text-muted-foreground">
+                              {p.jersey}
                             </span>
-                          </span>
-                          {p.injury && (
-                            <span className="shrink-0 text-[10px] font-semibold uppercase text-destructive">
-                              {p.injury.slice(0, 3)}
+                            {p.headshot ? (
+                              <img src={p.headshot} alt="" loading="lazy" className="h-7 w-7 shrink-0 rounded-full object-cover" />
+                            ) : (
+                              <span className="h-7 w-7 shrink-0 rounded-full bg-surface-2" />
+                            )}
+                            <span className="min-w-0 flex-1">
+                              <span className="block truncate text-[13px]">{p.name}</span>
+                              <span className="block truncate text-[10px] text-muted-foreground">
+                                {[p.position, p.height, p.weight, p.age ? `${p.age} yrs` : ""].filter(Boolean).join(" · ")}
+                              </span>
                             </span>
-                          )}
+                            {p.injury && (
+                              <span className="shrink-0 text-[10px] font-semibold uppercase text-destructive">
+                                {p.injury.slice(0, 3)}
+                              </span>
+                            )}
+                          </Link>
                         </li>
                       ))}
                     </ul>

@@ -330,6 +330,13 @@
       "when": 1789652673639,
       "tag": "0046_walkthrough_v1_seen",
       "breakpoints": true
+    },
+    {
+      "idx": 47,
+      "version": "7",
+      "when": 1789665918074,
+      "tag": "0047_sports_follows",
+      "breakpoints": true
     }
   ]
 }

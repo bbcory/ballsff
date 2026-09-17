@@ -6,6 +6,7 @@
  * client caches them, so a straight read keeps the data honest and current.
  */
 import { sportConfig, type SportKey } from "./sports-config";
+import { espnJson } from "./espn-http.server";
 
 const HOST_FAILED: Record<string, number> = {};
 
@@ -15,24 +16,13 @@ async function getJson<T>(url: string, timeoutMs = 9_000): Promise<T | null> {
   const requestKey = new URL(url).pathname + new URL(url).search;
   const failedAt = HOST_FAILED[requestKey];
   if (failedAt && Date.now() - failedAt < 60_000) return null;
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
-  try {
-    const res = await fetch(url, {
-      signal: controller.signal,
-      headers: { accept: "application/json", "user-agent": "Mozilla/5.0" },
-    });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const json = (await res.json()) as T;
+  const json = await espnJson<T>(url, { timeoutMs });
+  if (json) {
     delete HOST_FAILED[requestKey];
     return json;
-  } catch (err) {
-    HOST_FAILED[requestKey] = Date.now();
-    console.error("[teams] feed failed", url, err instanceof Error ? err.message : err);
-    return null;
-  } finally {
-    clearTimeout(timer);
   }
+  HOST_FAILED[requestKey] = Date.now();
+  return null;
 }
 
 async function getJsonAny<T>(urls: string[]): Promise<T | null> {

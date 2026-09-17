@@ -101,7 +101,7 @@ async function fetchRoster(sport: SportKey, team: string): Promise<RosterAthlete
   for (const url of urls) {
     try {
       const res = await fetch(url, {
-        headers: { accept: "application/json", "user-agent": "Mozilla/5.0 (compatible; BBFantasy/1.0)" },
+        headers: { accept: "application/json", "user-agent": "curl/8.5.0" },
         signal: AbortSignal.timeout(7_000),
       });
       if (!res.ok) continue;
