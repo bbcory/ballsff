@@ -67,7 +67,7 @@ export const saveMyPicks = createServerFn({ method: "POST" })
 
 export const getPickBoard = createServerFn({ method: "GET" })
   .inputValidator(
-    (input: { sport?: string | null; date?: string; range?: string } | undefined) => ({
+    (input: { sport?: string | null | undefined; date?: string; range?: string } | undefined) => ({
       sport: input?.sport && isSportKey(input.sport) ? (input.sport as SportKey) : null,
       date: dateOf(input),
       range: (["day", "week", "season"].includes(String(input?.range))

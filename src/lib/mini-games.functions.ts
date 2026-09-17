@@ -50,7 +50,7 @@ export const saveMiniGamePick = createServerFn({ method: "POST" })
   });
 
 export const getMiniGameBoard = createServerFn({ method: "GET" })
-  .inputValidator((input: { sport?: string | null } | undefined) => ({
+  .inputValidator((input: { sport?: string | null | undefined } | undefined) => ({
     sport: input?.sport && isSportKey(input.sport) ? (input.sport as SportKey) : null,
   }))
   .handler(async ({ data }) => {
