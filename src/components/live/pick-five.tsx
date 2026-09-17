@@ -46,15 +46,23 @@ export function PickFive({ sport, date }: { sport: SportKey; date: string }) {
     [entry.data],
   );
   const rows = candidates.data?.candidates ?? [];
+  const positions = useMemo(() => {
+    const seen = new Map<string, number>();
+    for (const row of rows) {
+      const pos = (row.position ?? "").toUpperCase();
+      if (!pos) continue;
+      seen.set(pos, (seen.get(pos) ?? 0) + 1);
+    }
+    return [...seen.entries()].sort((a, b) => b[1] - a[1]).map(([pos]) => pos);
+  }, [rows]);
   const visibleRows = useMemo(() => {
     const term = search.trim().toLowerCase();
-    const matching = term
-      ? rows.filter((candidate) =>
-          `${candidate.name} ${candidate.team} ${candidate.position}`.toLowerCase().includes(term),
-        )
-      : rows;
-    return matching;
-  }, [rows, search]);
+    return rows.filter((candidate) => {
+      if (position !== "ALL" && (candidate.position ?? "").toUpperCase() !== position) return false;
+      if (!term) return true;
+      return `${candidate.name} ${candidate.team} ${candidate.position}`.toLowerCase().includes(term);
+    });
+  }, [rows, search, position]);
   const total = entry.data?.entry.total ?? 0;
   const selected = [...picked.values()];
 
