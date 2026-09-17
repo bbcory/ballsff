@@ -43,6 +43,7 @@ function LoginPage() {
   const [busy, setBusy] = useState(false);
   const [remember, setRemember] = useState(true);
   const [showPassword, setShowPassword] = useState(false);
+  const [acceptedTerms, setAcceptedTerms] = useState(false);
 
   const createAccount = useServerFn(registerAccount);
   const seedDemo = useServerFn(ensureDemoAccount);
