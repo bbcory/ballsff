@@ -30,7 +30,7 @@ async function teamFollowers(sport: string, teams: string[], kind: AlertKind) {
     .eq("sport", sport)
     .in("ref_id", teams);
   return (data ?? [])
-    .filter((row) => (row.alerts as Record<string, boolean> | null)?.[kind] !== false)
+    .filter((row) => (row.alerts as Record<string, boolean> | null)?.[kind as string] !== false)
     .map((row) => row.user_id as string);
 }
 
@@ -45,7 +45,7 @@ async function playerFollowers(sport: string, playerIds: string[]) {
     .eq("sport", sport)
     .in("ref_id", playerIds);
   return (data ?? [])
-    .filter((row) => (row.alerts as Record<string, boolean> | null)?.scoring !== false)
+    .filter((row) => (row.alerts as Record<string, boolean> | null)?.['scoring'] !== false)
     .map((row) => row.user_id as string);
 }
 

@@ -248,7 +248,7 @@ async function recipientsFor(playerIds: string[], headline = "") {
   for (const row of sportFollows ?? []) {
     const name = String(row.display_name ?? "").toLowerCase();
     if (!name || name.length < 4 || !text.includes(name)) continue;
-    if ((row.alerts as Record<string, boolean> | null)?.news === false) continue;
+    if ((row.alerts as Record<string, boolean> | null)?.['news'] === false) continue;
     if (row.user_id) ids.add(row.user_id as string);
   }
   return [...ids];
