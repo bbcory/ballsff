@@ -28,6 +28,8 @@ export interface Candidate {
   matchup: string;
   locked: boolean;
   averageScore: number | null;
+  /** Fantasy board rank (1 = best). Null when we have no ranking for them. */
+  rank: number | null;
   headshot: string;
 }
 
