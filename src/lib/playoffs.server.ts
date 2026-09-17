@@ -347,11 +347,36 @@ export async function getProjectedBracket(leagueId: string) {
  * bracket and keep it moving as each playoff week finishes.
  */
 export async function maintainPlayoffs(leagueId: string) {
-  const { week: nowWeek } = await currentWeek();
+  const { week: nowWeek, season } = await currentWeek();
   const regular = await leagueWeeks(leagueId);
   if (nowWeek <= regular) return { skipped: true as const };
   await seedPlayoffs(leagueId).catch(() => null);
   const res = await buildPlayoffBracket(leagueId);
+
+  try {
+    const n = await import("./notify.server");
+    const seeds = await seedsFor(leagueId, season);
+    await n
+      .notifyPlayoffSeeding({
+        leagueId,
+        seeds: seeds
+          .filter((s) => s.bracket === "championship")
+          .map((s) => ({ teamId: s.team_id as string, seed: s.seed as number })),
+        missed: seeds
+          .filter((s) => s.bracket !== "championship")
+          .map((s) => s.team_id as string),
+      })
+      .catch(() => null);
+
+    // Only crown someone once the final playoff week is actually behind us.
+    const lastWeek = res.weeks[res.weeks.length - 1] ?? null;
+    if (res.champion && lastWeek && nowWeek > lastWeek) {
+      await n.notifyChampion({ leagueId, teamId: res.champion.teamId }).catch(() => null);
+    }
+  } catch {
+    // Alerts never block the bracket.
+  }
+
   return { skipped: false as const, ...res };
 }
 
