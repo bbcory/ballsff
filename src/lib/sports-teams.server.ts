@@ -10,8 +10,10 @@ import { sportConfig, type SportKey } from "./sports-config";
 const HOST_FAILED: Record<string, number> = {};
 
 async function getJson<T>(url: string, timeoutMs = 9_000): Promise<T | null> {
-  const host = new URL(url).host;
-  const failedAt = HOST_FAILED[host];
+  // Quarantine one failing endpoint, not an entire provider host. A bad sort
+  // key must never suppress the remaining stat categories sharing that host.
+  const requestKey = new URL(url).pathname + new URL(url).search;
+  const failedAt = HOST_FAILED[requestKey];
   if (failedAt && Date.now() - failedAt < 60_000) return null;
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
@@ -22,10 +24,10 @@ async function getJson<T>(url: string, timeoutMs = 9_000): Promise<T | null> {
     });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const json = (await res.json()) as T;
-    delete HOST_FAILED[host];
+    delete HOST_FAILED[requestKey];
     return json;
   } catch (err) {
-    HOST_FAILED[host] = Date.now();
+    HOST_FAILED[requestKey] = Date.now();
     console.error("[teams] feed failed", url, err instanceof Error ? err.message : err);
     return null;
   } finally {
@@ -440,7 +442,7 @@ const CATEGORY_SORTS: Partial<Record<SportKey, Record<string, string>>> = {
     rushing: "rushing.rushingYards:desc",
     receiving: "receiving.receivingYards:desc",
     defensive: "defensive.totalTackles:desc",
-    defensiveinterceptions: "defensiveinterceptions.interceptions:desc",
+    defensiveinterceptions: "defensiveInterceptions.interceptions:desc",
     scoring: "scoring.totalPoints:desc",
     returning: "returning.kickReturnYards:desc",
     kicking: "kicking.fieldGoalsMade:desc",
@@ -452,7 +454,7 @@ const CATEGORY_SORTS: Partial<Record<SportKey, Record<string, string>>> = {
     rushing: "rushing.rushingYards:desc",
     receiving: "receiving.receivingYards:desc",
     defensive: "defensive.totalTackles:desc",
-    defensiveinterceptions: "defensiveinterceptions.interceptions:desc",
+    defensiveinterceptions: "defensiveInterceptions.interceptions:desc",
     scoring: "scoring.totalPoints:desc",
     returning: "returning.kickReturnYards:desc",
     kicking: "kicking.fieldGoalsMade:desc",
