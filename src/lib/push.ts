@@ -71,6 +71,15 @@ function wait(ms: number) {
   return new Promise<void>((resolve) => window.setTimeout(resolve, ms));
 }
 
+function isPromiseLike(value: unknown): value is PromiseLike<unknown> {
+  return Boolean(
+    value &&
+      (typeof value === "object" || typeof value === "function") &&
+      "then" in value &&
+      typeof (value as { then?: unknown }).then === "function",
+  );
+}
+
 type MedianPackage = typeof import("median-js-bridge").default;
 
 type InjectedFirebaseMessaging = {
