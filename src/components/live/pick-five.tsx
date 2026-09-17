@@ -29,7 +29,6 @@ export function PickFive({ sport, date }: { sport: SportKey; date: string }) {
   const entry = useQuery(myPickEntryQuery(sport, date, Boolean(user)));
   const [busy, setBusy] = useState<string | null>(null);
   const [search, setSearch] = useState("");
-  const [showAll, setShowAll] = useState(false);
 
   const picked = useMemo(
     () => new Map((entry.data?.entry.selections ?? []).map((s) => [s.athleteId, s])),
@@ -43,8 +42,8 @@ export function PickFive({ sport, date }: { sport: SportKey; date: string }) {
           `${candidate.name} ${candidate.team} ${candidate.position}`.toLowerCase().includes(term),
         )
       : rows;
-    return showAll || term ? matching : matching.slice(0, 12);
-  }, [rows, search, showAll]);
+    return term ? matching.slice(0, 24) : matching.slice(0, 12);
+  }, [rows, search]);
   const total = entry.data?.entry.total ?? 0;
 
   const toggle = async (candidate: (typeof rows)[number]) => {
@@ -63,6 +62,25 @@ export function PickFive({ sport, date }: { sport: SportKey; date: string }) {
       : [...current, candidate];
 
     setBusy(candidate.athleteId);
+    const queryKey = ["my-pick-entry", sport, date];
+    const previous = entry.data;
+    queryClient.setQueryData(queryKey, {
+      entry: {
+        date,
+        sport,
+        total,
+        scoredAt: entry.data?.entry.scoredAt ?? null,
+        selections: next.map((pick) => ({
+          athleteId: pick.athleteId,
+          name: pick.name,
+          team: pick.team,
+          position: pick.position,
+          gameId: pick.gameId,
+          startTime: pick.startTime,
+          score: pick.score ?? null,
+        })),
+      },
+    });
     try {
       const res = await saveMyPicks({
         data: {
@@ -78,11 +96,13 @@ export function PickFive({ sport, date }: { sport: SportKey; date: string }) {
         },
       });
       if (!res.ok) {
+        queryClient.setQueryData(queryKey, previous);
         toast.error(res.message ?? "Couldn't save that player.");
       } else {
-        queryClient.setQueryData(["my-pick-entry", sport, date], { entry: res.entry });
+        queryClient.setQueryData(queryKey, { entry: res.entry });
       }
     } catch {
+      queryClient.setQueryData(queryKey, previous);
       toast.error("Couldn't save that player.");
     } finally {
       setBusy(null);
@@ -186,13 +206,9 @@ export function PickFive({ sport, date }: { sport: SportKey; date: string }) {
           })}
           </div>
           {!search && rows.length > 12 && (
-            <button
-              type="button"
-              onClick={() => setShowAll((value) => !value)}
-              className="mt-2 min-h-9 w-full text-center text-[11px] font-semibold text-primary"
-            >
-              {showAll ? "Show fewer players" : `View all ${rows.length} players`}
-            </button>
+            <p className="mt-2 text-center text-[11px] text-muted-foreground">
+              Showing top options · Search all {rows.length} players
+            </p>
           )}
           {search && visibleRows.length === 0 && (
             <p className="py-3 text-center text-sm text-muted-foreground">No players match that search.</p>
