@@ -53,6 +53,7 @@ import { Route as LiveIndexRouteImport } from './routes/live.index'
 import { Route as LiveGameIdRouteImport } from './routes/live.$gameId'
 import { Route as LiveGradesRouteImport } from './routes/live.grades'
 import { Route as LiveLeaderboardRouteImport } from './routes/live.leaderboard'
+import { Route as LiveSettingsRouteImport } from './routes/live.settings'
 import { Route as SupportDeleteAccountRouteImport } from './routes/support_.delete-account'
 import { Route as LeagueChatThreadIdRouteImport } from './routes/_league/chat_.$threadId'
 import { Route as LeaguePlayersPlayerIdRouteImport } from './routes/_league/players.$playerId'
@@ -61,6 +62,7 @@ import { Route as LeagueRostersTeamIdRouteImport } from './routes/_league/roster
 import { Route as LeagueScoresIndexRouteImport } from './routes/_league/scores.index'
 import { Route as LeagueSettingsIndexRouteImport } from './routes/_league/settings.index'
 import { Route as LeagueSettingsNotificationsRouteImport } from './routes/_league/settings.notifications'
+import { Route as LiveSettingsNotificationsRouteImport } from './routes/live.settings.notifications'
 import { Route as LiveStatsSportRouteImport } from './routes/live.stats.$sport'
 import { Route as LeagueMatchupsWeekHomeRouteImport } from './routes/_league/matchups_.$week.$home'
 import { Route as LeagueScoresWeekHomeRouteImport } from './routes/_league/scores.$week.$home'
@@ -295,6 +297,11 @@ const LiveLeaderboardRoute = LiveLeaderboardRouteImport.update({
   path: '/live/leaderboard',
   getParentRoute: () => rootRouteImport,
 } as any)
+const LiveSettingsRoute = LiveSettingsRouteImport.update({
+  id: '/live/settings',
+  path: '/live/settings',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const SupportDeleteAccountRoute = SupportDeleteAccountRouteImport.update({
   id: '/support_/delete-account',
   path: '/support/delete-account',
@@ -335,6 +342,12 @@ const LeagueSettingsNotificationsRoute =
     id: '/settings/notifications',
     path: '/settings/notifications',
     getParentRoute: () => LeagueRouteRoute,
+  } as any)
+const LiveSettingsNotificationsRoute =
+  LiveSettingsNotificationsRouteImport.update({
+    id: '/notifications',
+    path: '/notifications',
+    getParentRoute: () => LiveSettingsRoute,
   } as any)
 const LiveStatsSportRoute = LiveStatsSportRouteImport.update({
   id: '/live/stats/$sport',
@@ -459,12 +472,14 @@ export interface FileRoutesByFullPath {
   '/live/$gameId': typeof LiveGameIdRoute
   '/live/grades': typeof LiveGradesRoute
   '/live/leaderboard': typeof LiveLeaderboardRoute
+  '/live/settings': typeof LiveSettingsRouteWithChildren
   '/support/delete-account': typeof SupportDeleteAccountRoute
   '/live/': typeof LiveIndexRoute
   '/chat/$threadId': typeof LeagueChatThreadIdRoute
   '/players/$playerId': typeof LeaguePlayersPlayerIdRoute
   '/rosters/$teamId': typeof LeagueRostersTeamIdRoute
   '/settings/notifications': typeof LeagueSettingsNotificationsRoute
+  '/live/settings/notifications': typeof LiveSettingsNotificationsRoute
   '/live/stats/$sport': typeof LiveStatsSportRoute
   '/rosters/': typeof LeagueRostersIndexRoute
   '/scores/': typeof LeagueScoresIndexRoute
@@ -524,6 +539,7 @@ export interface FileRoutesByTo {
   '/live/$gameId': typeof LiveGameIdRoute
   '/live/grades': typeof LiveGradesRoute
   '/live/leaderboard': typeof LiveLeaderboardRoute
+  '/live/settings': typeof LiveSettingsRouteWithChildren
   '/support/delete-account': typeof SupportDeleteAccountRoute
   '/': typeof LeagueIndexRoute
   '/live': typeof LiveIndexRoute
@@ -531,6 +547,7 @@ export interface FileRoutesByTo {
   '/players/$playerId': typeof LeaguePlayersPlayerIdRoute
   '/rosters/$teamId': typeof LeagueRostersTeamIdRoute
   '/settings/notifications': typeof LeagueSettingsNotificationsRoute
+  '/live/settings/notifications': typeof LiveSettingsNotificationsRoute
   '/live/stats/$sport': typeof LiveStatsSportRoute
   '/rosters': typeof LeagueRostersIndexRoute
   '/scores': typeof LeagueScoresIndexRoute
@@ -593,6 +610,7 @@ export interface FileRoutesById {
   '/live/$gameId': typeof LiveGameIdRoute
   '/live/grades': typeof LiveGradesRoute
   '/live/leaderboard': typeof LiveLeaderboardRoute
+  '/live/settings': typeof LiveSettingsRouteWithChildren
   '/support_/delete-account': typeof SupportDeleteAccountRoute
   '/_league/': typeof LeagueIndexRoute
   '/live/': typeof LiveIndexRoute
@@ -600,6 +618,7 @@ export interface FileRoutesById {
   '/_league/players/$playerId': typeof LeaguePlayersPlayerIdRoute
   '/_league/rosters/$teamId': typeof LeagueRostersTeamIdRoute
   '/_league/settings/notifications': typeof LeagueSettingsNotificationsRoute
+  '/live/settings/notifications': typeof LiveSettingsNotificationsRoute
   '/live/stats/$sport': typeof LiveStatsSportRoute
   '/_league/rosters/': typeof LeagueRostersIndexRoute
   '/_league/scores/': typeof LeagueScoresIndexRoute
@@ -663,12 +682,14 @@ export interface FileRouteTypes {
     | '/live/$gameId'
     | '/live/grades'
     | '/live/leaderboard'
+    | '/live/settings'
     | '/support/delete-account'
     | '/live/'
     | '/chat/$threadId'
     | '/players/$playerId'
     | '/rosters/$teamId'
     | '/settings/notifications'
+    | '/live/settings/notifications'
     | '/live/stats/$sport'
     | '/rosters/'
     | '/scores/'
@@ -728,6 +749,7 @@ export interface FileRouteTypes {
     | '/live/$gameId'
     | '/live/grades'
     | '/live/leaderboard'
+    | '/live/settings'
     | '/support/delete-account'
     | '/'
     | '/live'
@@ -735,6 +757,7 @@ export interface FileRouteTypes {
     | '/players/$playerId'
     | '/rosters/$teamId'
     | '/settings/notifications'
+    | '/live/settings/notifications'
     | '/live/stats/$sport'
     | '/rosters'
     | '/scores'
@@ -796,6 +819,7 @@ export interface FileRouteTypes {
     | '/live/$gameId'
     | '/live/grades'
     | '/live/leaderboard'
+    | '/live/settings'
     | '/support_/delete-account'
     | '/_league/'
     | '/live/'
@@ -803,6 +827,7 @@ export interface FileRouteTypes {
     | '/_league/players/$playerId'
     | '/_league/rosters/$teamId'
     | '/_league/settings/notifications'
+    | '/live/settings/notifications'
     | '/live/stats/$sport'
     | '/_league/rosters/'
     | '/_league/scores/'
@@ -833,6 +858,7 @@ export interface RootRouteChildren {
   LiveGameIdRoute: typeof LiveGameIdRoute
   LiveGradesRoute: typeof LiveGradesRoute
   LiveLeaderboardRoute: typeof LiveLeaderboardRoute
+  LiveSettingsRoute: typeof LiveSettingsRouteWithChildren
   SupportDeleteAccountRoute: typeof SupportDeleteAccountRoute
   LiveIndexRoute: typeof LiveIndexRoute
   LiveStatsSportRoute: typeof LiveStatsSportRoute
@@ -1159,6 +1185,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LiveLeaderboardRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/live/settings': {
+      id: '/live/settings'
+      path: '/live/settings'
+      fullPath: '/live/settings'
+      preLoaderRoute: typeof LiveSettingsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/support_/delete-account': {
       id: '/support_/delete-account'
       path: '/support/delete-account'
@@ -1214,6 +1247,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/settings/notifications'
       preLoaderRoute: typeof LeagueSettingsNotificationsRouteImport
       parentRoute: typeof LeagueRouteRoute
+    }
+    '/live/settings/notifications': {
+      id: '/live/settings/notifications'
+      path: '/notifications'
+      fullPath: '/live/settings/notifications'
+      preLoaderRoute: typeof LiveSettingsNotificationsRouteImport
+      parentRoute: typeof LiveSettingsRoute
     }
     '/live/stats/$sport': {
       id: '/live/stats/$sport'
@@ -1430,6 +1470,18 @@ const LeagueRouteRouteWithChildren = LeagueRouteRoute._addFileChildren(
   LeagueRouteRouteChildren,
 )
 
+interface LiveSettingsRouteChildren {
+  LiveSettingsNotificationsRoute: typeof LiveSettingsNotificationsRoute
+}
+
+const LiveSettingsRouteChildren: LiveSettingsRouteChildren = {
+  LiveSettingsNotificationsRoute: LiveSettingsNotificationsRoute,
+}
+
+const LiveSettingsRouteWithChildren = LiveSettingsRoute._addFileChildren(
+  LiveSettingsRouteChildren,
+)
+
 const rootRouteChildren: RootRouteChildren = {
   LeagueRouteRoute: LeagueRouteRouteWithChildren,
   LoginRoute: LoginRoute,
@@ -1441,6 +1493,7 @@ const rootRouteChildren: RootRouteChildren = {
   LiveGameIdRoute: LiveGameIdRoute,
   LiveGradesRoute: LiveGradesRoute,
   LiveLeaderboardRoute: LiveLeaderboardRoute,
+  LiveSettingsRoute: LiveSettingsRouteWithChildren,
   SupportDeleteAccountRoute: SupportDeleteAccountRoute,
   LiveIndexRoute: LiveIndexRoute,
   LiveStatsSportRoute: LiveStatsSportRoute,
