@@ -73,15 +73,31 @@ function LoginPage() {
 
   const submit = async () => {
     if (!username.trim() || !password) return;
+    if (mode === "signup") {
+      const problem = usernameProblem(username);
+      if (problem) {
+        toast.error(problem);
+        return;
+      }
+      if (password.length < 8) {
+        toast.error("Password must be at least 8 characters.");
+        return;
+      }
+      if (!acceptedTerms) {
+        toast.error("Please accept the Terms and Privacy Policy.");
+        return;
+      }
+    }
     setBusy(true);
     try {
       if (mode === "signup") {
         await createAccount({
           data: {
-            username: username.trim(),
+            username: tidyUsername(username),
             password,
-            displayName: displayName.trim() || username.trim(),
+            displayName: displayName.trim() || tidyUsername(username),
             espnTeamId: null,
+            acceptedTerms: true,
           },
         });
       }
