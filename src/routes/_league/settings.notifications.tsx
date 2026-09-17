@@ -9,6 +9,7 @@ import { sportsFollowsQuery } from "@/lib/sports-players-queries";
 import { removeSportsFollow } from "@/lib/sports-follows.functions";
 
 import { PageHeader } from "@/components/league/page-header";
+import { PushDebugPanel } from "@/components/league/push-debug";
 import { PushToggle } from "@/components/league/push-toggle";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
@@ -241,6 +242,7 @@ export function NotificationSettingsPage({ scoresMode = false }: { scoresMode?: 
           Phone permission alone is not registration. This section will confirm when the app has
           connected this phone to your account.
         </p>
+        <PushDebugPanel />
         <div className="flex items-center justify-between gap-3 rounded-lg border border-border bg-surface-2 p-3">
           <div>
             <p className="text-sm font-semibold">All notifications</p>
