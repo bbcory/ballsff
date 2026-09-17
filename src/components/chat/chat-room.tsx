@@ -370,6 +370,41 @@ export function ChatRoomView({
                       </button>
                     )}
 
+                    {openActions === m.id && !mine && (
+                      <div className="mt-1 flex items-center gap-2 rounded-full border border-border bg-surface-2 px-2 py-1 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setReportTarget({
+                              messageId: m.id,
+                              userId: m.userId,
+                              displayName: m.displayName,
+                              body: m.body,
+                              leagueId,
+                              kind: room?.kind === "dm" ? "dm" : "chat",
+                            });
+                            setOpenActions(null);
+                          }}
+                          className="flex items-center gap-1"
+                        >
+                          <Flag className="h-3.5 w-3.5" /> Report
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            blocking.block.mutate(m.userId, {
+                              onSuccess: () => toast.success(`${m.displayName} blocked.`),
+                              onError: () => toast.error("Couldn't block that person."),
+                            });
+                            setOpenActions(null);
+                          }}
+                          className="flex items-center gap-1"
+                        >
+                          <Ban className="h-3.5 w-3.5" /> Block
+                        </button>
+                      </div>
+                    )}
+
                     {openActions === m.id && (
                       <div className="mt-1 flex items-center gap-1 rounded-full border border-border bg-surface-2 px-1.5 py-1">
                         {QUICK_REACTIONS.map((emoji) => (
