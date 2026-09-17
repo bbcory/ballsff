@@ -19,6 +19,7 @@ import { Route as UnlockRouteImport } from './routes/unlock'
 import { Route as LeagueIndexRouteImport } from './routes/_league/index'
 import { Route as LeagueAdminRouteImport } from './routes/_league/admin'
 import { Route as LeagueArchiveRouteImport } from './routes/_league/archive'
+import { Route as LeagueBbScoreRouteImport } from './routes/_league/bb-score'
 import { Route as LeagueChatRouteImport } from './routes/_league/chat'
 import { Route as LeagueCommishRouteImport } from './routes/_league/commish'
 import { Route as LeagueDraftRouteImport } from './routes/_league/draft'
@@ -120,6 +121,11 @@ const LeagueAdminRoute = LeagueAdminRouteImport.update({
 const LeagueArchiveRoute = LeagueArchiveRouteImport.update({
   id: '/archive',
   path: '/archive',
+  getParentRoute: () => LeagueRouteRoute,
+} as any)
+const LeagueBbScoreRoute = LeagueBbScoreRouteImport.update({
+  id: '/bb-score',
+  path: '/bb-score',
   getParentRoute: () => LeagueRouteRoute,
 } as any)
 const LeagueChatRoute = LeagueChatRouteImport.update({
@@ -408,6 +414,7 @@ export interface FileRoutesByFullPath {
   '/unlock': typeof UnlockRoute
   '/admin': typeof LeagueAdminRoute
   '/archive': typeof LeagueArchiveRoute
+  '/bb-score': typeof LeagueBbScoreRoute
   '/chat': typeof LeagueChatRoute
   '/commish': typeof LeagueCommishRoute
   '/draft': typeof LeagueDraftRoute
@@ -471,6 +478,7 @@ export interface FileRoutesByTo {
   '/unlock': typeof UnlockRoute
   '/admin': typeof LeagueAdminRoute
   '/archive': typeof LeagueArchiveRoute
+  '/bb-score': typeof LeagueBbScoreRoute
   '/chat': typeof LeagueChatRoute
   '/commish': typeof LeagueCommishRoute
   '/draft': typeof LeagueDraftRoute
@@ -536,6 +544,7 @@ export interface FileRoutesById {
   '/unlock': typeof UnlockRoute
   '/_league/admin': typeof LeagueAdminRoute
   '/_league/archive': typeof LeagueArchiveRoute
+  '/_league/bb-score': typeof LeagueBbScoreRoute
   '/_league/chat': typeof LeagueChatRoute
   '/_league/commish': typeof LeagueCommishRoute
   '/_league/draft': typeof LeagueDraftRoute
@@ -603,6 +612,7 @@ export interface FileRouteTypes {
     | '/unlock'
     | '/admin'
     | '/archive'
+    | '/bb-score'
     | '/chat'
     | '/commish'
     | '/draft'
@@ -666,6 +676,7 @@ export interface FileRouteTypes {
     | '/unlock'
     | '/admin'
     | '/archive'
+    | '/bb-score'
     | '/chat'
     | '/commish'
     | '/draft'
@@ -730,6 +741,7 @@ export interface FileRouteTypes {
     | '/unlock'
     | '/_league/admin'
     | '/_league/archive'
+    | '/_league/bb-score'
     | '/_league/chat'
     | '/_league/commish'
     | '/_league/draft'
@@ -881,6 +893,13 @@ declare module '@tanstack/react-router' {
       path: '/archive'
       fullPath: '/archive'
       preLoaderRoute: typeof LeagueArchiveRouteImport
+      parentRoute: typeof LeagueRouteRoute
+    }
+    '/_league/bb-score': {
+      id: '/_league/bb-score'
+      path: '/bb-score'
+      fullPath: '/bb-score'
+      preLoaderRoute: typeof LeagueBbScoreRouteImport
       parentRoute: typeof LeagueRouteRoute
     }
     '/_league/chat': {
@@ -1286,6 +1305,7 @@ const LeagueScoresRouteWithChildren = LeagueScoresRoute._addFileChildren(
 interface LeagueRouteRouteChildren {
   LeagueAdminRoute: typeof LeagueAdminRoute
   LeagueArchiveRoute: typeof LeagueArchiveRoute
+  LeagueBbScoreRoute: typeof LeagueBbScoreRoute
   LeagueChatRoute: typeof LeagueChatRoute
   LeagueCommishRoute: typeof LeagueCommishRoute
   LeagueDraftRoute: typeof LeagueDraftRoute
@@ -1327,6 +1347,7 @@ interface LeagueRouteRouteChildren {
 const LeagueRouteRouteChildren: LeagueRouteRouteChildren = {
   LeagueAdminRoute: LeagueAdminRoute,
   LeagueArchiveRoute: LeagueArchiveRoute,
+  LeagueBbScoreRoute: LeagueBbScoreRoute,
   LeagueChatRoute: LeagueChatRoute,
   LeagueCommishRoute: LeagueCommishRoute,
   LeagueDraftRoute: LeagueDraftRoute,
