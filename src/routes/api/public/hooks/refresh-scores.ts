@@ -62,9 +62,16 @@ export const Route = createFileRoute("/api/public/hooks/refresh-scores")({
           }
         }
 
-        return new Response(JSON.stringify({ ok: true, dates, ms: Date.now() - started, graded, scoring, results }), {
-          headers: { "Content-Type": "application/json" },
-        });
+        // Fantasy owners get one nudge per problem, per week, before kickoff.
+        const { sweepLineupAlerts } = await import("@/lib/lineup-alerts.server");
+        const lineups = await sweepLineupAlerts().catch(() => null);
+        const { sweepTradeExpiry } = await import("@/lib/trade-alerts.server");
+        const tradesExpiring = await sweepTradeExpiry().catch(() => null);
+
+        return new Response(
+          JSON.stringify({ ok: true, dates, ms: Date.now() - started, graded, scoring, lineups, tradesExpiring, results }),
+          { headers: { "Content-Type": "application/json" } },
+        );
       },
     },
   },
