@@ -51,7 +51,7 @@ import { ActiveLeagueProvider, useActiveLeague } from "@/lib/active-league";
 import { LeagueSwitcher } from "@/components/league/league-switcher";
 import { AppError } from "@/components/app-error";
 import { launchNeedsChooser, markLaunchAsked } from "@/lib/entry-preference";
-import { Walkthrough } from "@/components/league/walkthrough";
+import { Walkthrough, OPEN_MENU_EVENT } from "@/components/league/walkthrough";
 
 export const Route = createFileRoute("/_league")({
   // Never block paint on league data: warm it in the background instead.
@@ -229,6 +229,18 @@ function LeagueLayout() {
   useEffect(() => {
     setSheetOpen(false);
   }, [pathname]);
+
+  // The walkthrough drives the League menu open/closed while touring.
+  useEffect(() => {
+    const openMenu = () => setSheetOpen(true);
+    const closeMenu = () => setSheetOpen(false);
+    window.addEventListener(OPEN_MENU_EVENT, openMenu);
+    window.addEventListener("bb:close-league-menu", closeMenu);
+    return () => {
+      window.removeEventListener(OPEN_MENU_EVENT, openMenu);
+      window.removeEventListener("bb:close-league-menu", closeMenu);
+    };
+  }, []);
 
   if (!ready || !user || pendingChooser) return <Splash />;
 
