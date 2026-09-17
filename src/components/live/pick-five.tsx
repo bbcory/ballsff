@@ -40,6 +40,7 @@ export function PickFive({ sport, date }: { sport: SportKey; date: string }) {
   const [busy, setBusy] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const [pickerOpen, setPickerOpen] = useState(false);
+  const [position, setPosition] = useState("ALL");
 
   const picked = useMemo(
     () => new Map((entry.data?.entry.selections ?? []).map((s) => [s.athleteId, s])),
