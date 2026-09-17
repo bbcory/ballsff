@@ -3,6 +3,7 @@ import { Link, useNavigate } from "@tanstack/react-router";
 import { Star } from "lucide-react";
 
 import { periodText, sportHasClock, sportHasTeamProfiles, startEventLabel, type SportKey } from "@/lib/sports-config";
+import { GameViewers } from "@/components/live/game-viewers";
 
 export interface ScoreBoxTeam {
   code: string;

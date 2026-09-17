@@ -172,6 +172,7 @@ function GameCenterPage() {
                   {live && <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-destructive" />}
                   {statusLine}
                 </span>
+                <GameViewers gameId={gameId} size="md" />
               </div>
               <Team team={game.home} sport={sport} date={date} />
             </div>
