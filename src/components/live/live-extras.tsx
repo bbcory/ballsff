@@ -54,7 +54,7 @@ export function LiveBoardExtras({ sport, date, games }: { sport: SportKey; date:
   }, [games]);
 
   return (
-    <div className="mt-4 grid w-full min-w-0 max-w-full gap-3">
+    <div className="mt-4 grid w-[calc(100vw-2rem)] min-w-0 max-w-full gap-3 sm:w-full">
       {graded && <PickFive sport={sport} date={date} />}
       {graded && <TopGrades sport={sport} date={date} />}
 
