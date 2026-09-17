@@ -29,6 +29,8 @@ Per-sport impact inputs:
 
 Plus a small **team-result modifier** (a win nudges up, a blowout loss nudges down) so stat-padding in a loss doesn't grade as elite.
 
+**The formula stays private.** Nothing in the public app explains the weights, curve, or inputs — users see only the number and a plain-English tier word ("Elite night", "Quiet"). A full owner-only BB Score page lives in Admin Settings with every weight, the curve anchors, benchmark examples per sport, and a short script you can use to explain it to someone without giving the recipe away. It is gated to the site owner, same as the other admin-only pages.
+
 Scores update live while a game is in progress and finalize when it goes final.
 
 ## 2. Pick 5, rebuilt
