@@ -1,9 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
-import { Sparkles } from "lucide-react";
-
 import { bbTier, bbTone } from "@/lib/bb-score";
 import { topGradesQuery } from "@/lib/bb-score-queries";
 import type { SportKey } from "@/lib/sports-config";
+import { FeedSection } from "@/components/live/live-feed-ui";
 
 /** The day's best graded performances. */
 export function TopGrades({ sport, date }: { sport: SportKey; date: string }) {
@@ -12,18 +11,12 @@ export function TopGrades({ sport, date }: { sport: SportKey; date: string }) {
   if (rows.length === 0) return null;
 
   return (
-    <section className="panel p-4">
-      <div className="mb-2 flex items-center justify-between gap-2">
-        <p className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.18em] text-primary">
-          <Sparkles className="h-3.5 w-3.5" /> Top BB Scores
-        </p>
-        <span className="text-[10px] uppercase tracking-wide text-muted-foreground">Today</span>
-      </div>
-      <div className="space-y-1.5">
+    <FeedSection title="Top BB Scores" action={<span className="text-muted-foreground">Today</span>}>
+      <div className="grid grid-cols-2 border-y border-border/60">
         {rows.map((row) => (
           <div
             key={row.athleteId}
-            className="flex items-center justify-between gap-3 rounded-lg bg-surface-2 px-3 py-2"
+            className="flex min-w-0 items-center justify-between gap-2 border-b border-border/50 px-2 py-1.5 odd:border-r"
           >
             <span className="min-w-0 flex-1">
               <span className="block truncate text-sm font-semibold">{row.name}</span>
@@ -33,7 +26,7 @@ export function TopGrades({ sport, date }: { sport: SportKey; date: string }) {
             </span>
             <span className="shrink-0 text-right">
               <span
-                className={`inline-block rounded-md border px-1.5 py-0.5 text-sm font-bold tabular-nums ${bbTone(row.score)}`}
+                className={`inline-block rounded border px-1 py-0.5 text-[12px] font-bold tabular-nums ${bbTone(row.score)}`}
               >
                 {row.score}
               </span>
@@ -42,6 +35,6 @@ export function TopGrades({ sport, date }: { sport: SportKey; date: string }) {
           </div>
         ))}
       </div>
-    </section>
+    </FeedSection>
   );
 }

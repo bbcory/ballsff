@@ -61,7 +61,7 @@ export function StandingsTable({
   const shown = showPicker ? groups.filter((g) => g.group === (picked || names[0])) : groups;
 
   const Row = ({ t, index }: { t: StandingsTeam; index: number }) => (
-    <li className="flex items-center gap-2 border-t border-border/50 px-2.5 py-1.5 first:border-t-0">
+    <li className="flex min-h-8 items-center gap-1.5 border-t border-border/50 px-2 py-1 first:border-t-0">
       <span className="w-4 shrink-0 text-[10px] tabular-nums text-muted-foreground">{index + 1}</span>
       <Link
         to="/live/team/$sport/$teamId"
@@ -88,17 +88,17 @@ export function StandingsTable({
           />
         </button>
       )}
-      <span className="w-16 shrink-0 text-right text-[12px] tabular-nums">{recordOf(sport, t)}</span>
-      <span className="w-10 shrink-0 text-right text-[11px] tabular-nums text-muted-foreground">
+      <span className="w-14 shrink-0 text-right text-[11px] tabular-nums">{recordOf(sport, t)}</span>
+      <span className="w-8 shrink-0 text-right text-[10px] tabular-nums text-muted-foreground">
         {t.gamesBack && t.gamesBack !== "-" ? t.gamesBack : t.streak || ""}
       </span>
     </li>
   );
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-2">
       {sport === "ncaaf" && ranked.length > 0 && (
-        <section className="rounded-xl border border-border bg-surface-2/70">
+        <section className="rounded-md border border-border bg-surface-2/50">
           <h3 className="px-2.5 py-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
             Top 25
           </h3>
@@ -141,7 +141,7 @@ export function StandingsTable({
       )}
 
       {shown.map((g) => (
-        <section key={g.group} className="rounded-xl border border-border bg-surface-2/70">
+        <section key={g.group} className="rounded-md border border-border bg-surface-2/50">
           <h3 className="flex items-center justify-between px-2.5 py-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
             <span className="truncate">{g.group}</span>
             <span className="shrink-0 text-[10px] normal-case">{sport === "nhl" ? "W-L-OTL" : "W-L"}</span>

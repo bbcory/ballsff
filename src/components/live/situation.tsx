@@ -34,7 +34,7 @@ function Shell({
   children: React.ReactNode;
 }) {
   return (
-    <section className="rounded-xl border border-border bg-card px-2.5 py-1.5">
+    <section className="border-y border-border/60 bg-card/50 px-2 py-1.5">
       {/* The header doubles as a stat line so it never costs a row of its own. */}
       <header className="flex min-h-5 items-center gap-1.5">
         <h2 className="shrink-0 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">

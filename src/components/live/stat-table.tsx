@@ -120,7 +120,7 @@ export function StatTable({
 
   return (
     <div className="space-y-2">
-      <div className="-mx-1 flex gap-1 overflow-x-auto px-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+      <div className="flex gap-1 overflow-x-auto border-y border-border/60 p-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {usable.map((c) => (
           <button
             key={c.name}
@@ -130,7 +130,7 @@ export function StatTable({
               setSortIndex(0);
               setDesc(true);
             }}
-            className={`h-8 shrink-0 whitespace-nowrap rounded-lg px-3 text-[11px] font-semibold uppercase tracking-wide ${
+            className={`h-7 shrink-0 whitespace-nowrap rounded-md px-2.5 text-[10px] font-semibold uppercase ${
               active?.name === c.name ? "bg-primary text-primary-foreground" : "bg-surface-2 text-muted-foreground"
             }`}
           >
@@ -159,7 +159,7 @@ export function StatTable({
         )}
       </div>
 
-      <div className="overflow-hidden rounded-2xl border border-border bg-surface-2">
+      <div className="overflow-hidden rounded-md border border-border bg-surface-2">
         <div className="overflow-x-auto">
           <table className="w-full min-w-max text-[12px] tabular-nums">
             <thead>

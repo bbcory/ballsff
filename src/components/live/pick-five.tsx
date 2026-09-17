@@ -1,10 +1,19 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { Check, Gamepad2, Lock, Search } from "lucide-react";
+import { Check, Lock, Search, UserRoundPlus } from "lucide-react";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 
 import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { FeedSection } from "@/components/live/live-feed-ui";
 import { bbTone } from "@/lib/bb-score";
 import { myPickEntryQuery, pickCandidatesQuery } from "@/lib/daily-picks-queries";
 import { saveMyPicks } from "@/lib/daily-picks.functions";
@@ -29,6 +38,7 @@ export function PickFive({ sport, date }: { sport: SportKey; date: string }) {
   const entry = useQuery(myPickEntryQuery(sport, date, Boolean(user)));
   const [busy, setBusy] = useState<string | null>(null);
   const [search, setSearch] = useState("");
+  const [pickerOpen, setPickerOpen] = useState(false);
 
   const picked = useMemo(
     () => new Map((entry.data?.entry.selections ?? []).map((s) => [s.athleteId, s])),
@@ -42,9 +52,10 @@ export function PickFive({ sport, date }: { sport: SportKey; date: string }) {
           `${candidate.name} ${candidate.team} ${candidate.position}`.toLowerCase().includes(term),
         )
       : rows;
-    return term ? matching.slice(0, 24) : matching.slice(0, 12);
+    return matching;
   }, [rows, search]);
   const total = entry.data?.entry.total ?? 0;
+  const selected = [...picked.values()];
 
   const toggle = async (candidate: (typeof rows)[number]) => {
     if (!user) {
@@ -110,125 +121,104 @@ export function PickFive({ sport, date }: { sport: SportKey; date: string }) {
   };
 
   return (
-    <section className="panel w-full min-w-0 max-w-full overflow-hidden p-4">
-      <div className="mb-3 flex items-start justify-between gap-2">
-        <div>
-          <p className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.18em] text-primary">
-            <Gamepad2 className="h-3.5 w-3.5" /> Pick Five
-          </p>
-          <h2 className="mt-0.5 text-xl uppercase leading-none">Who goes off today?</h2>
-          <p className="mt-1 text-[11px] leading-snug text-muted-foreground">
-            Pick five players from today’s games. Their BB Scores add up for your total.
-          </p>
-        </div>
-        <Link to="/live/leaderboard" className="text-[11px] font-semibold text-primary">
-          Leaderboard
-        </Link>
-      </div>
-
-      {candidates.isLoading ? (
-        <div className="grid grid-cols-2 gap-2" aria-label="Loading players">
-          {[0, 1, 2, 3].map((item) => (
-            <div key={item} className="h-[72px] animate-pulse rounded-lg border border-border/60 bg-surface-2/50" />
-          ))}
-        </div>
-      ) : rows.length === 0 ? (
-        <p className="rounded-xl border border-border bg-surface-2 px-3 py-3 text-sm text-muted-foreground">
-          No players are available on this slate yet.
-        </p>
-      ) : (
-        <>
-          {rows.length > 12 && (
-            <label className="relative mb-2 block">
-              <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
-              <Input
-                value={search}
-                onChange={(event) => setSearch(event.target.value)}
-                placeholder="Search players or teams"
-                className="h-9 pl-8 text-sm"
-              />
-            </label>
-          )}
-          <div className="grid grid-cols-2 gap-2">
-          {visibleRows.map((candidate) => {
-            const mine = picked.get(candidate.athleteId);
-            const isPicked = Boolean(mine);
+    <FeedSection
+      title="Who goes off today?"
+      action={<Link to="/live/leaderboard">Leaderboard</Link>}
+    >
+      <div className="flex items-center gap-2 border-y border-border/60 bg-surface-2/35 px-2 py-2">
+        <div className="grid min-w-0 flex-1 grid-cols-5 gap-1">
+          {Array.from({ length: LIMIT }, (_, index) => {
+            const pick = selected[index];
+            const candidate = pick ? rows.find((row) => row.athleteId === pick.athleteId) : undefined;
             return (
-              <button
-                key={candidate.athleteId}
-                type="button"
-                disabled={busy !== null || (candidate.locked && !isPicked)}
-                onClick={() => toggle(candidate)}
-                className={`min-h-[76px] min-w-0 rounded-lg border p-2 text-left disabled:opacity-60 ${
-                  isPicked ? "border-primary/60 bg-primary/10" : "border-border bg-surface-2/70"
-                }`}
-              >
-                <div className="mb-1.5 flex items-center gap-2">
-                  <img
-                    src={candidate.headshot}
-                    alt=""
-                    loading="lazy"
-                    className="h-8 w-8 rounded-full bg-surface-2 object-cover"
-                    onError={(event) => {
-                      event.currentTarget.style.visibility = "hidden";
-                    }}
-                  />
-                  <span className="min-w-0 flex-1 truncate text-[13px] font-semibold">{candidate.name}</span>
-                  {isPicked && <Check className="h-3.5 w-3.5 shrink-0 text-primary" />}
-                </div>
-                <p className="truncate text-[10px] uppercase tracking-wide text-muted-foreground">
-                  {candidate.team} {candidate.position ? `· ${candidate.position}` : ""} · {candidate.matchup}
-                </p>
-                <p className="mt-0.5 flex items-center gap-1 truncate text-[11px] text-muted-foreground">
-                  {candidate.locked ? (
-                    <>
-                      <Lock className="h-3 w-3" /> Locked
-                    </>
+              <div key={pick?.athleteId ?? `empty-${index}`} className="min-w-0 text-center">
+                <div className={`mx-auto flex h-9 w-9 items-center justify-center overflow-hidden rounded-full border ${pick ? "border-primary/50 bg-primary/10" : "border-border bg-muted/50"}`}>
+                  {candidate?.headshot ? (
+                    <img src={candidate.headshot} alt="" className="h-full w-full object-cover" />
+                  ) : pick ? (
+                    <span className="text-[9px] font-semibold">{pick.name.split(" ").map((word) => word[0]).slice(0, 2).join("")}</span>
                   ) : (
-                    <>
-                      {startEventLabel(sport)} {niceStart(candidate.startTime)}
-                    </>
+                    <UserRoundPlus className="h-3.5 w-3.5 text-muted-foreground" />
                   )}
-                </p>
-                {mine?.score != null ? (
-                  <span
-                    className={`mt-1 inline-block rounded-md border px-1.5 py-0.5 text-[11px] font-bold tabular-nums ${bbTone(mine.score)}`}
-                  >
-                    {mine.score}
-                  </span>
-                ) : candidate.averageScore != null ? (
-                  <span className="mt-1 block text-[10px] text-muted-foreground">
-                    avg {candidate.averageScore}
-                  </span>
-                ) : null}
-              </button>
+                </div>
+                <p className="mt-1 truncate text-[9px] font-semibold">{pick?.name.split(" ").at(-1) ?? "Empty"}</p>
+                {pick?.score != null ? <span className={`text-[9px] font-bold ${bbTone(pick.score)}`}>{pick.score}</span> : null}
+              </div>
             );
           })}
-          </div>
-          {!search && rows.length > 12 && (
-            <p className="mt-2 text-center text-[11px] text-muted-foreground">
-              Showing top options · Search all {rows.length} players
-            </p>
-          )}
-          {search && visibleRows.length === 0 && (
-            <p className="py-3 text-center text-sm text-muted-foreground">No players match that search.</p>
-          )}
-        </>
-      )}
+        </div>
+        <Button size="sm" onClick={() => setPickerOpen(true)} disabled={candidates.isLoading || rows.length === 0}>
+          {picked.size ? "Edit" : "Pick"}
+        </Button>
+      </div>
+      <p className="mt-1.5 px-0.5 text-[11px] text-muted-foreground">
+        Choose five players. Their final BB Scores combine for your daily total
+        {total ? ` · ${total} points so far` : ""}.
+      </p>
 
-      {user ? (
-        <p className="mt-2 text-[11px] text-muted-foreground">
-          {picked.size}/{LIMIT} selected{busy ? " · Saving…" : ""}{total ? ` · Today’s score ${total}` : ""}. Each
-          player locks when their game starts.
+      {!user ? (
+        <p className="mt-1 text-[11px] text-muted-foreground">
+          <Link to="/login" className="font-semibold text-primary">Sign in</Link> to make your five.
         </p>
-      ) : (
-        <p className="mt-2 text-[11px] text-muted-foreground">
-          <Link to="/login" className="font-semibold text-primary">
-            Sign in
-          </Link>{" "}
-          to make your picks and get on the board.
-        </p>
-      )}
-    </section>
+      ) : rows.length === 0 && !candidates.isLoading ? (
+        <p className="mt-1 text-[11px] text-muted-foreground">No players are available on this slate yet.</p>
+      ) : null}
+
+      <Dialog open={pickerOpen} onOpenChange={setPickerOpen}>
+        <DialogContent className="top-auto bottom-0 max-h-[88dvh] w-full max-w-none translate-y-0 overflow-hidden rounded-t-xl border-x-0 border-b-0 p-0 sm:left-1/2 sm:top-1/2 sm:max-w-lg sm:-translate-y-1/2 sm:rounded-lg sm:border">
+          <DialogHeader className="border-b border-border px-4 pb-3 pt-4 text-left">
+            <DialogTitle>Pick your five</DialogTitle>
+            <DialogDescription>
+              {picked.size}/{LIMIT} selected · each player locks when their game starts
+            </DialogDescription>
+          </DialogHeader>
+          <div className="px-3 pt-2">
+            <label className="relative block">
+              <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+              <Input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search players or teams" className="h-9 pl-8 text-sm" />
+            </label>
+          </div>
+          <div className="min-h-0 overflow-y-auto overscroll-contain px-3 pb-[max(1rem,var(--safe-bottom))]">
+            {visibleRows.length === 0 ? (
+              <p className="py-6 text-center text-sm text-muted-foreground">No players match that search.</p>
+            ) : (
+              <ul className="mt-2 divide-y divide-border/60 border-y border-border/60">
+                {visibleRows.map((candidate) => {
+                  const mine = picked.get(candidate.athleteId);
+                  const isPicked = Boolean(mine);
+                  return (
+                    <li key={candidate.athleteId}>
+                      <button
+                        type="button"
+                        disabled={busy !== null || (candidate.locked && !isPicked)}
+                        onClick={() => void toggle(candidate)}
+                        className={`flex min-h-14 w-full items-center gap-2 px-1 py-2 text-left disabled:opacity-50 ${isPicked ? "bg-primary/10" : ""}`}
+                      >
+                        <div className="h-9 w-9 shrink-0 overflow-hidden rounded-full bg-muted">
+                          {candidate.headshot ? <img src={candidate.headshot} alt="" loading="lazy" className="h-full w-full object-cover" /> : null}
+                        </div>
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate text-[13px] font-semibold">{candidate.name}</span>
+                          <span className="block truncate text-[10px] uppercase text-muted-foreground">{candidate.team} {candidate.position ? `· ${candidate.position}` : ""} · {candidate.matchup}</span>
+                          <span className="flex items-center gap-1 text-[10px] text-muted-foreground">
+                            {candidate.locked ? <><Lock className="h-3 w-3" /> Locked</> : `${startEventLabel(sport)} ${niceStart(candidate.startTime)}`}
+                          </span>
+                        </span>
+                        <span className="shrink-0 text-right">
+                          {mine?.score != null ? <span className={`block text-[12px] font-bold ${bbTone(mine.score)}`}>{mine.score}</span> : candidate.averageScore != null ? <span className="block text-[10px] text-muted-foreground">avg {candidate.averageScore}</span> : null}
+                          <span className={`mt-1 flex h-6 w-6 items-center justify-center rounded-full border ${isPicked ? "border-primary bg-primary text-primary-foreground" : "border-border"}`}>
+                            {isPicked ? <Check className="h-3.5 w-3.5" /> : null}
+                          </span>
+                        </span>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </div>
+        </DialogContent>
+      </Dialog>
+    </FeedSection>
   );
 }

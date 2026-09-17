@@ -55,13 +55,13 @@ function LeaderboardPage() {
 
   return (
     <LiveShell title="Leaderboards" subtitle="Daily Five scores, game calls and mini games">
-      <div className="mb-3 flex rounded-xl border border-border bg-surface-2 p-0.5">
+      <div className="mb-2 flex border-y border-border bg-surface-2/40 p-0.5">
         {tracks.map((t) => (
           <button
             key={t.key}
             type="button"
             onClick={() => setTrack(t.key)}
-            className={`h-8 flex-1 rounded-lg text-[11px] font-semibold uppercase tracking-wide ${
+            className={`h-7 flex-1 rounded-md text-[10px] font-semibold uppercase ${
               track === t.key ? "bg-primary/15 text-primary" : "text-muted-foreground"
             }`}
           >
@@ -70,7 +70,7 @@ function LeaderboardPage() {
         ))}
       </div>
 
-      <div className="-mx-4 mb-3 flex gap-2 overflow-x-auto px-4 pb-1">
+      <div className="mb-2 flex gap-1 overflow-x-auto pb-1">
         {[null, ...SPORT_KEYS].map((key) => {
           const active = sport === key;
           return (
@@ -78,7 +78,7 @@ function LeaderboardPage() {
               key={key ?? "all"}
               type="button"
               onClick={() => setSport(key)}
-              className={`h-8 shrink-0 rounded-full border px-3 text-[12px] font-semibold uppercase tracking-wide ${
+              className={`h-7 shrink-0 rounded-md border px-2.5 text-[10px] font-semibold uppercase ${
                 active ? "border-primary/60 bg-primary/10 text-primary" : "border-border bg-surface-2 text-muted-foreground"
               }`}
             >
@@ -90,7 +90,7 @@ function LeaderboardPage() {
 
       {track === "pick5" && (
         <>
-          <div className="mb-3 flex rounded-xl border border-border bg-surface-2 p-0.5">
+          <div className="mb-2 flex border-y border-border bg-surface-2/40 p-0.5">
             {(["day", "week", "season"] as const).map((r) => (
               <button
                 key={r}
@@ -113,7 +113,7 @@ function LeaderboardPage() {
               {pickRows.map((r, i) => (
                 <li
                   key={r.userId}
-                  className="flex items-center gap-3 border-b border-border bg-surface-2 px-3 py-2.5 last:border-0"
+                  className="flex items-center gap-2 border-b border-border bg-surface-2/50 px-2 py-2 last:border-0"
                 >
                   <span className="w-5 shrink-0 text-center text-[12px] font-semibold tabular-nums text-muted-foreground">
                     {i + 1}
@@ -133,7 +133,7 @@ function LeaderboardPage() {
       {track === "props" && (
         <>
           {user && (
-            <section className="mb-3 rounded-2xl border border-border bg-surface-2 p-3">
+            <section className="mb-2 border-y border-border bg-surface-2/40 px-2 py-2">
               <p className="text-[11px] uppercase tracking-wide text-muted-foreground">Your accuracy</p>
               <div className="mt-1 flex items-baseline gap-2">
                 <span className="text-2xl font-semibold tabular-nums">{myScope?.pct ?? 0}%</span>
@@ -153,7 +153,7 @@ function LeaderboardPage() {
               {rows.map((r, i) => (
                 <li
                   key={r.userId}
-                  className="flex items-center gap-3 border-b border-border bg-surface-2 px-3 py-2.5 last:border-0"
+                  className="flex items-center gap-2 border-b border-border bg-surface-2/50 px-2 py-2 last:border-0"
                 >
                   <span className="w-5 shrink-0 text-center text-[12px] font-semibold tabular-nums text-muted-foreground">
                     {i + 1}
@@ -181,7 +181,7 @@ function LeaderboardPage() {
               {miniRows.map((r, i) => (
                 <li
                   key={r.userId}
-                  className="flex items-center gap-3 border-b border-border bg-surface-2 px-3 py-2.5 last:border-0"
+                  className="flex items-center gap-2 border-b border-border bg-surface-2/50 px-2 py-2 last:border-0"
                 >
                   <span className="w-5 shrink-0 text-center text-[12px] font-semibold tabular-nums text-muted-foreground">
                     {i + 1}

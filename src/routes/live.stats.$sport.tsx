@@ -41,14 +41,14 @@ function StatsHubPage() {
 
   return (
     <LiveShell title="Stats" subtitle={table?.seasonLabel || undefined} back backSearch={{ sport }}>
-      <div className="-mx-1 flex gap-1 overflow-x-auto px-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+      <div className="flex gap-1 overflow-x-auto border-y border-border/60 p-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {SPORTS.map((s) => (
           <Link
             key={s.key}
             to="/live/stats/$sport"
             params={{ sport: s.key }}
             onClick={() => setPage(1)}
-            className={`flex h-8 shrink-0 items-center rounded-lg px-3 text-[11px] font-semibold uppercase tracking-wide ${
+            className={`flex h-7 shrink-0 items-center rounded-md px-2.5 text-[10px] font-semibold uppercase ${
               s.key === sport ? "bg-primary text-primary-foreground" : "bg-surface-2 text-muted-foreground"
             }`}
           >
@@ -58,13 +58,13 @@ function StatsHubPage() {
       </div>
 
       {hasTeamStats ? (
-        <div className="mt-2 flex rounded-xl border border-border bg-surface-2 p-0.5">
+        <div className="mt-2 flex border-y border-border bg-surface-2/40 p-0.5">
           {(["players", "teams"] as const).map((m) => (
           <button
             key={m}
             type="button"
             onClick={() => setMode(m)}
-            className={`h-8 flex-1 rounded-lg text-[11px] font-semibold uppercase tracking-wide ${
+            className={`h-7 flex-1 rounded-md text-[10px] font-semibold uppercase ${
               mode === m ? "bg-primary/15 text-primary" : "text-muted-foreground"
             }`}
           >
