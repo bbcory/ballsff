@@ -48,7 +48,7 @@ export function PickFive({ sport, date }: { sport: SportKey; date: string }) {
 
   const toggle = async (candidate: (typeof rows)[number]) => {
     if (!user) {
-      toast.info("Sign in to choose your Daily Five.");
+      toast.info("Sign in to make your Pick Five.");
       return;
     }
     const current = [...picked.values()];
@@ -110,15 +110,15 @@ export function PickFive({ sport, date }: { sport: SportKey; date: string }) {
   };
 
   return (
-    <section className="panel overflow-hidden p-4">
+    <section className="panel w-full min-w-0 max-w-full overflow-hidden p-4">
       <div className="mb-3 flex items-start justify-between gap-2">
         <div>
           <p className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.18em] text-primary">
-            <Gamepad2 className="h-3.5 w-3.5" /> Daily Five
+            <Gamepad2 className="h-3.5 w-3.5" /> Pick Five
           </p>
-          <h2 className="mt-0.5 text-xl uppercase leading-none">Build today’s lineup</h2>
+          <h2 className="mt-0.5 text-xl uppercase leading-none">Who goes off today?</h2>
           <p className="mt-1 text-[11px] leading-snug text-muted-foreground">
-            Choose five players. Your score is their combined BB Score.
+            Pick five players from today’s games. Their BB Scores add up for your total.
           </p>
         </div>
         <Link to="/live/leaderboard" className="text-[11px] font-semibold text-primary">
@@ -134,7 +134,7 @@ export function PickFive({ sport, date }: { sport: SportKey; date: string }) {
         </div>
       ) : rows.length === 0 ? (
         <p className="rounded-xl border border-border bg-surface-2 px-3 py-3 text-sm text-muted-foreground">
-          The player pool is not ready for this slate yet. Refresh the scores or choose the next game day.
+          No players are available on this slate yet.
         </p>
       ) : (
         <>

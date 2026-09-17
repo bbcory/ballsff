@@ -42,7 +42,7 @@ export function LiveShell({
         </div>
       </header>
 
-      <main className="mx-auto w-full max-w-3xl flex-1 px-4 pb-[max(2rem,var(--safe-bottom))] pt-3">
+      <main className="mx-auto box-border w-full min-w-0 max-w-full flex-1 overflow-x-hidden px-4 pb-[max(2rem,var(--safe-bottom))] pt-3 sm:max-w-3xl">
         {children}
       </main>
     </div>
