@@ -426,6 +426,13 @@ function hasAnyNumbers(rows: StatRow[]) {
   );
 }
 
+function hasCompetitiveNumbers(table: StatTable) {
+  const competitive = table.categories.filter((category) => category.name !== "general");
+  return competitive.length === 0
+    ? hasAnyNumbers(table.rows)
+    : competitive.some((category) => table.rows.some((row) => hasMeaningfulValues(row.values[category.name])));
+}
+
 function hasMeaningfulValues(values: string[] | undefined) {
   return (values ?? []).some((value) => {
     const normalized = value.trim().toLowerCase();
@@ -549,24 +556,25 @@ export async function getPlayerStats(opts: {
 
   const first = await fetchAthleteStats(opts.sport, build(opts.season, opts.sort));
   if (!first) return empty;
+  let base = first;
   // Preseason: the current year has no production yet, so fall back a season.
-  if (!opts.season && first.rows.length > 0 && !hasAnyNumbers(first.rows)) {
+  if (!opts.season && first.rows.length > 0 && !hasCompetitiveNumbers(first)) {
     const prior = await fetchAthleteStats(opts.sport, build(first.season - 1, opts.sort));
-    if (prior && hasAnyNumbers(prior.rows)) return prior;
+    if (prior && hasCompetitiveNumbers(prior)) base = prior;
   }
 
   const sorts = CATEGORY_SORTS[opts.sport] ?? {};
   const categoryTables = await Promise.all(
-    first.categories.map(async (category) => {
+    base.categories.map(async (category) => {
       const sort = sorts[category.name];
-      if (!sort || sort === opts.sort) return first;
-      return (await fetchAthleteStats(opts.sport, build(first.season, sort))) ?? first;
+      if (!sort || sort === opts.sort) return base;
+      return (await fetchAthleteStats(opts.sport, build(base.season, sort))) ?? base;
     }),
   );
 
   const merged = new Map<string, StatRow & { teamId?: string }>();
-  first.categories.forEach((category, index) => {
-    const table = categoryTables[index] ?? first;
+  base.categories.forEach((category, index) => {
+    const table = categoryTables[index] ?? base;
     for (const row of table.rows as Array<StatRow & { teamId?: string }>) {
       if (opts.teamId && row.teamId !== opts.teamId) continue;
       const values = row.values[category.name];
@@ -578,9 +586,9 @@ export async function getPlayerStats(opts: {
   });
 
   return {
-    ...first,
+    ...base,
     rows: [...merged.values()],
-    page: opts.teamId ? 1 : first.page,
+    page: opts.teamId ? 1 : base.page,
     pages: opts.teamId ? 1 : Math.max(...categoryTables.map((table) => table.pages), 1),
   };
 }
