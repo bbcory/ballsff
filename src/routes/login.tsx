@@ -139,10 +139,14 @@ function LoginPage() {
               autoCapitalize="none"
               autoCorrect="off"
               autoComplete="username"
+              maxLength={mode === "signup" ? USERNAME_MAX : 64}
               onChange={(e) => setUsername(e.target.value)}
               placeholder="Username"
             />
           </Field>
+          {mode === "signup" && (
+            <p className="-mt-1 text-[11px] text-muted-foreground">{USERNAME_RULE}</p>
+          )}
 
           {mode === "signup" && (
             <>
