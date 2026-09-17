@@ -359,6 +359,8 @@ function NotificationSettingsPage() {
         )}
       </section>
 
+      <FollowingSection />
+
       <p className="mt-4 text-center text-[11px] text-muted-foreground">
         {saving ? "Saving…" : "Changes save automatically."}
       </p>

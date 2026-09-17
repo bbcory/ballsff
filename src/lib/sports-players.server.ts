@@ -1,0 +1,237 @@
+/**
+ * Player profiles for the public Scores area.
+ *
+ * Same shape as team profiles: bio, season line, game log, upcoming game and
+ * recent stories, read straight from the public sports feeds for every sport
+ * we cover. Nothing is stored; the client caches the result.
+ */
+import { sportConfig, type SportKey } from "./sports-config";
+import { espnJsonAny } from "./espn-http.server";
+
+function athleteUrls(sport: SportKey, playerId: string, suffix = "") {
+  const cfg = sportConfig(sport);
+  const path = `sports/${cfg.path}/athletes/${encodeURIComponent(playerId)}${suffix}`;
+  return [
+    `https://site.web.api.espn.com/apis/common/v3/${path}`,
+    `https://site.api.espn.com/apis/common/v3/${path}`,
+  ];
+}
+
+export type PlayerProfile = {
+  id: string;
+  name: string;
+  firstName: string;
+  jersey: string;
+  position: string;
+  headshot: string;
+  height: string;
+  weight: string;
+  age: string;
+  experience: string;
+  college: string;
+  birthPlace: string;
+  draft: string;
+  status: string;
+  team: { id: string; code: string; name: string; logo: string; color: string } | null;
+};
+
+export type PlayerStatLine = { labels: string[]; values: string[]; title: string };
+
+export type PlayerGameRow = {
+  gameId: string;
+  date: string;
+  week: string;
+  homeAway: string;
+  opponent: string;
+  opponentLogo: string;
+  result: string;
+  score: string;
+  values: string[];
+};
+
+export type PlayerGameLog = { labels: string[]; rows: PlayerGameRow[] };
+
+export type PlayerNewsRow = { headline: string; description: string; link: string; published: string };
+
+export type PlayerNextGame = { id: string; name: string; date: string } | null;
+
+export type PlayerPage = {
+  profile: PlayerProfile;
+  season: PlayerStatLine | null;
+  gameLog: PlayerGameLog;
+  news: PlayerNewsRow[];
+  nextGame: PlayerNextGame;
+};
+
+type RawAthlete = {
+  id?: string;
+  displayName?: string;
+  firstName?: string;
+  jersey?: string;
+  position?: { abbreviation?: string; displayName?: string };
+  headshot?: { href?: string };
+  displayHeight?: string;
+  displayWeight?: string;
+  age?: number;
+  displayExperience?: string;
+  college?: { name?: string };
+  displayBirthPlace?: string;
+  displayDraft?: { text?: string };
+  status?: { name?: string; type?: string };
+  injuries?: Array<{ status?: string }>;
+  team?: {
+    id?: string;
+    abbreviation?: string;
+    displayName?: string;
+    color?: string;
+    logos?: Array<{ href?: string; rel?: string[] }>;
+  };
+};
+
+function toProfile(a: RawAthlete): PlayerProfile {
+  const team = a.team;
+  const logo = team?.logos?.find((l) => (l.rel ?? []).includes("default"))?.href ?? team?.logos?.[0]?.href ?? "";
+  const injury = a.injuries?.[0]?.status ?? "";
+  return {
+    id: a.id ?? "",
+    name: a.displayName ?? "",
+    firstName: a.firstName ?? "",
+    jersey: a.jersey ?? "",
+    position: a.position?.abbreviation ?? a.position?.displayName ?? "",
+    headshot: a.headshot?.href ?? "",
+    height: a.displayHeight ?? "",
+    weight: a.displayWeight ?? "",
+    age: a.age != null ? String(a.age) : "",
+    experience: a.displayExperience ?? "",
+    college: a.college?.name ?? "",
+    birthPlace: a.displayBirthPlace ?? "",
+    draft: a.displayDraft?.text ?? "",
+    status: injury || (a.status?.name && a.status.name.toLowerCase() !== "active" ? a.status.name : ""),
+    team: team?.id
+      ? {
+          id: team.id,
+          code: team.abbreviation ?? "",
+          name: team.displayName ?? "",
+          logo,
+          color: team.color ? `#${team.color}` : "",
+        }
+      : null,
+  };
+}
+
+type Overview = {
+  statistics?: { displayName?: string; labels?: string[]; splits?: Array<{ displayName?: string; stats?: string[] }> };
+  news?: Array<{
+    headline?: string;
+    description?: string;
+    published?: string;
+    lastModified?: string;
+    links?: { web?: { href?: string } };
+  }>;
+  nextGame?: { league?: { events?: Array<{ id?: string; shortName?: string; name?: string; date?: string }> } };
+};
+
+type GameLogFeed = {
+  labels?: string[];
+  events?: Record<
+    string,
+    {
+      id?: string;
+      week?: number;
+      atVs?: string;
+      gameDate?: string;
+      score?: string;
+      gameResult?: string;
+      opponent?: { abbreviation?: string; displayName?: string; logo?: string; logos?: Array<{ href?: string }> };
+    }
+  >;
+  seasonTypes?: Array<{
+    displayName?: string;
+    categories?: Array<{ events?: Array<{ eventId?: string; stats?: string[] }> }>;
+  }>;
+};
+
+/** Everything the player screen shows, for any sport we cover. */
+export async function getPlayerPage(sport: SportKey, playerId: string): Promise<PlayerPage | null> {
+  const base = await espnJsonAny<{ athlete?: RawAthlete }>(athleteUrls(sport, playerId));
+  const athlete = base?.athlete;
+  if (!athlete?.displayName) return null;
+
+  const [overview, log] = await Promise.all([
+    espnJsonAny<Overview>(athleteUrls(sport, playerId, "/overview")).catch(() => null),
+    espnJsonAny<GameLogFeed>(athleteUrls(sport, playerId, "/gamelog")).catch(() => null),
+  ]);
+
+  const split = overview?.statistics?.splits?.[0];
+  const season: PlayerStatLine | null =
+    split?.stats && (overview?.statistics?.labels ?? []).length > 0
+      ? {
+          title: overview?.statistics?.displayName ?? "This season",
+          labels: overview?.statistics?.labels ?? [],
+          values: split.stats,
+        }
+      : null;
+
+  const statsByEvent = new Map<string, string[]>();
+  for (const type of log?.seasonTypes ?? []) {
+    for (const category of type.categories ?? []) {
+      for (const event of category.events ?? []) {
+        if (event.eventId && event.stats) statsByEvent.set(event.eventId, event.stats);
+      }
+    }
+  }
+
+  const rows: PlayerGameRow[] = Object.values(log?.events ?? {})
+    .flatMap((e) => {
+      if (!e.id) return [];
+      return [
+        {
+          gameId: e.id,
+          date: e.gameDate ?? "",
+          week: e.week != null ? `Wk ${e.week}` : "",
+          homeAway: e.atVs ?? "",
+          opponent: e.opponent?.abbreviation ?? e.opponent?.displayName ?? "",
+          opponentLogo: e.opponent?.logo ?? e.opponent?.logos?.[0]?.href ?? "",
+          result: e.gameResult ?? "",
+          score: e.score ?? "",
+          values: statsByEvent.get(e.id) ?? [],
+        },
+      ];
+    })
+    .sort((a, b) => (b.date ?? "").localeCompare(a.date ?? ""))
+    .slice(0, 20);
+
+  const needle = athlete.displayName.toLowerCase();
+  const lastName = needle.split(" ").slice(-1)[0] ?? needle;
+  const news: PlayerNewsRow[] = (overview?.news ?? [])
+    .flatMap((n) =>
+      n.headline
+        ? [
+            {
+              headline: n.headline,
+              description: n.description ?? "",
+              link: n.links?.web?.href ?? "",
+              published: n.published ?? n.lastModified ?? "",
+            },
+          ]
+        : [],
+    )
+    .sort((a, b) => {
+      const mentions = (row: PlayerNewsRow) =>
+        `${row.headline} ${row.description}`.toLowerCase().includes(lastName) ? 0 : 1;
+      return mentions(a) - mentions(b) || b.published.localeCompare(a.published);
+    })
+    .slice(0, 10);
+
+  const next = overview?.nextGame?.league?.events?.[0];
+
+  return {
+    profile: toProfile(athlete),
+    season,
+    gameLog: { labels: log?.labels ?? [], rows },
+    news,
+    nextGame: next?.id
+      ? { id: next.id, name: next.shortName ?? next.name ?? "", date: next.date ?? "" }
+      : null,
+  };
+}

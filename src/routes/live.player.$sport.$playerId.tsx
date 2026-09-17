@@ -1,0 +1,296 @@
+import { useState } from "react";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { useQuery } from "@tanstack/react-query";
+import { ExternalLink } from "lucide-react";
+
+import { APP_NAME } from "@/lib/app-config";
+import { isSportKey, type SportKey } from "@/lib/sports-config";
+import { playerPageQuery } from "@/lib/sports-players-queries";
+import { LiveShell } from "@/components/live/live-shell";
+import { FollowButton } from "@/components/live/follow-button";
+
+export const Route = createFileRoute("/live/player/$sport/$playerId")({
+  validateSearch: (search: { date?: string }) => ({
+    date:
+      typeof search["date"] === "string" && /^\d{4}-\d{2}-\d{2}$/.test(search["date"])
+        ? (search["date"] as string)
+        : undefined,
+  }),
+  head: () => ({
+    meta: [
+      { title: `Player Profile | ${APP_NAME}` },
+      {
+        name: "description",
+        content: "Bio, season numbers, game log, upcoming game and news for the player.",
+      },
+      { property: "og:title", content: `Player Profile | ${APP_NAME}` },
+      { property: "og:description", content: "Season numbers, game log and news for the player." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
+    ],
+  }),
+  component: PlayerProfilePage,
+});
+
+const TABS = ["overview", "gamelog", "news"] as const;
+type Tab = (typeof TABS)[number];
+
+function PlayerProfilePage() {
+  const params = Route.useParams();
+  const { date } = Route.useSearch();
+  const sport: SportKey = isSportKey(params.sport) ? params.sport : "nfl";
+  const playerId = params.playerId;
+
+  const query = useQuery(playerPageQuery(sport, playerId));
+  const page = query.data?.page ?? null;
+  const profile = page?.profile ?? null;
+  const [tab, setTab] = useState<Tab>("overview");
+
+  return (
+    <LiveShell
+      title={profile?.name ?? "Player"}
+      subtitle={
+        [profile?.position, profile?.team?.name].filter(Boolean).join(" · ") || undefined
+      }
+      back
+      backSearch={{ sport, date }}
+    >
+      {query.isLoading ? (
+        <p className="rounded-xl border border-border bg-surface-2 p-4 text-sm text-muted-foreground">Loading…</p>
+      ) : !profile ? (
+        <div className="rounded-xl border border-border bg-surface-2 p-4 text-sm text-muted-foreground">
+          <p>We could not load this player right now.</p>
+          <button
+            type="button"
+            onClick={() => void query.refetch()}
+            className="mt-2 rounded-md border border-border px-3 py-1.5 text-[12px] font-semibold uppercase tracking-wide text-primary"
+          >
+            Try again
+          </button>
+        </div>
+      ) : (
+        <>
+          <section
+            className="flex items-center gap-3 border-b border-border/70 px-2 py-2.5"
+            style={profile.team?.color ? { backgroundColor: `${profile.team.color}1f` } : undefined}
+          >
+            {profile.headshot ? (
+              <img src={profile.headshot} alt="" className="h-14 w-14 shrink-0 rounded-full object-cover" />
+            ) : (
+              <span className="h-14 w-14 shrink-0 rounded-full bg-surface-2" />
+            )}
+            <div className="min-w-0 flex-1">
+              <h2 className="truncate font-display text-lg uppercase leading-tight">{profile.name}</h2>
+              <p className="mt-0.5 text-[13px] text-muted-foreground">
+                {[profile.jersey ? `#${profile.jersey}` : "", profile.position].filter(Boolean).join(" · ")}
+              </p>
+              {profile.team && (
+                <Link
+                  to="/live/team/$sport/$teamId"
+                  params={{ sport, teamId: profile.team.code || profile.team.id }}
+                  search={{ date }}
+                  className="mt-0.5 flex items-center gap-1.5 text-[12px] text-primary"
+                >
+                  {profile.team.logo && <img src={profile.team.logo} alt="" className="h-4 w-4 object-contain" />}
+                  {profile.team.name}
+                </Link>
+              )}
+              {profile.status && (
+                <p className="mt-0.5 text-[11px] font-semibold uppercase text-destructive">{profile.status}</p>
+              )}
+            </div>
+            <FollowButton
+              kind="player"
+              sport={sport}
+              refId={profile.id || playerId}
+              name={profile.name}
+              teamCode={profile.team?.code ?? ""}
+              logo={profile.headshot}
+            />
+          </section>
+
+          <nav className="flex gap-1 overflow-x-auto border-b border-border/60 py-1.5">
+            {TABS.map((t) => (
+              <button
+                key={t}
+                type="button"
+                onClick={() => setTab(t)}
+                className={`shrink-0 rounded-full px-3 py-1 text-[12px] font-semibold uppercase tracking-wide ${
+                  tab === t ? "bg-primary/15 text-primary" : "text-muted-foreground"
+                }`}
+              >
+                {t === "gamelog" ? "Game log" : t}
+              </button>
+            ))}
+          </nav>
+
+          {tab === "overview" && (
+            <>
+              <section className="grid grid-cols-2 border-y border-border/60">
+                {[
+                  { label: "Height", value: profile.height },
+                  { label: "Weight", value: profile.weight },
+                  { label: "Age", value: profile.age ? `${profile.age} yrs` : "" },
+                  { label: "Experience", value: profile.experience },
+                  { label: "College", value: profile.college },
+                  { label: "Born", value: profile.birthPlace },
+                  { label: "Draft", value: profile.draft },
+                ]
+                  .filter((x) => x.value)
+                  .map((x) => (
+                    <div key={x.label} className="border-b border-border/50 px-2 py-1.5 odd:border-r">
+                      <p className="text-[10px] uppercase tracking-wide text-muted-foreground">{x.label}</p>
+                      <p className="mt-0.5 truncate text-[13px]">{x.value}</p>
+                    </div>
+                  ))}
+              </section>
+
+              {page?.season && (
+                <section className="mt-2 overflow-hidden rounded-md border border-border bg-surface-2/50">
+                  <h3 className="px-3 py-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                    {page.season.title}
+                  </h3>
+                  <div className="overflow-x-auto">
+                    <table className="w-full min-w-max text-[12px] tabular-nums">
+                      <thead>
+                        <tr className="text-[10px] uppercase tracking-wide text-muted-foreground">
+                          {page.season.labels.map((l, i) => (
+                            <th key={`${l}-${i}`} className="px-2.5 py-1.5 text-right font-semibold">
+                              {l}
+                            </th>
+                          ))}
+                        </tr>
+                      </thead>
+                      <tbody>
+                        <tr className="border-t border-border/60">
+                          {page.season.values.map((v, i) => (
+                            <td key={i} className="px-2.5 py-1.5 text-right">
+                              {v || "–"}
+                            </td>
+                          ))}
+                        </tr>
+                      </tbody>
+                    </table>
+                  </div>
+                </section>
+              )}
+
+              {page?.nextGame && (
+                <section className="mt-2 border-y border-border/60 py-2">
+                  <h3 className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Next up</h3>
+                  <Link
+                    to="/live/$gameId"
+                    params={{ gameId: page.nextGame.id }}
+                    search={{ sport, date: undefined }}
+                    className="mt-1 block text-[14px] text-primary"
+                  >
+                    {page.nextGame.name}
+                  </Link>
+                  {page.nextGame.date && (
+                    <p className="text-[11px] text-muted-foreground">
+                      {new Date(page.nextGame.date).toLocaleString(undefined, {
+                        weekday: "short",
+                        month: "short",
+                        day: "numeric",
+                        hour: "numeric",
+                        minute: "2-digit",
+                      })}
+                    </p>
+                  )}
+                </section>
+              )}
+            </>
+          )}
+
+          {tab === "gamelog" && (
+            <section className="overflow-hidden rounded-md border border-border bg-surface-2/50">
+              {(page?.gameLog.rows.length ?? 0) === 0 ? (
+                <p className="p-4 text-sm text-muted-foreground">No games logged yet this season.</p>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full min-w-max text-[12px] tabular-nums">
+                    <thead>
+                      <tr className="text-[10px] uppercase tracking-wide text-muted-foreground">
+                        <th className="px-2.5 py-1.5 text-left font-semibold">Game</th>
+                        <th className="px-2.5 py-1.5 text-left font-semibold">Result</th>
+                        {(page?.gameLog.labels ?? []).map((l, i) => (
+                          <th key={`${l}-${i}`} className="px-2.5 py-1.5 text-right font-semibold">
+                            {l}
+                          </th>
+                        ))}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {page?.gameLog.rows.map((row) => (
+                        <tr key={row.gameId} className="border-t border-border/60">
+                          <td className="px-2.5 py-1.5">
+                            <Link
+                              to="/live/$gameId"
+                              params={{ gameId: row.gameId }}
+                              search={{ sport, date: undefined }}
+                              className="flex items-center gap-1.5 text-primary"
+                            >
+                              <span className="text-muted-foreground">{row.homeAway}</span>
+                              {row.opponentLogo && (
+                                <img src={row.opponentLogo} alt="" loading="lazy" className="h-4 w-4 object-contain" />
+                              )}
+                              {row.opponent}
+                            </Link>
+                          </td>
+                          <td
+                            className={`px-2.5 py-1.5 ${
+                              row.result === "W"
+                                ? "text-primary"
+                                : row.result === "L"
+                                  ? "text-destructive"
+                                  : "text-muted-foreground"
+                            }`}
+                          >
+                            {`${row.result} ${row.score}`.trim() || "–"}
+                          </td>
+                          {(page?.gameLog.labels ?? []).map((_, i) => (
+                            <td key={i} className="px-2.5 py-1.5 text-right">
+                              {row.values[i] || "–"}
+                            </td>
+                          ))}
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </section>
+          )}
+
+          {tab === "news" && (
+            <section className="space-y-2">
+              {(page?.news.length ?? 0) === 0 ? (
+                <p className="rounded-xl border border-border bg-surface-2 p-4 text-sm text-muted-foreground">
+                  No recent stories.
+                </p>
+              ) : (
+                page?.news.map((n, i) => (
+                  <a
+                    key={i}
+                    href={n.link}
+                    target="_blank"
+                    rel="noreferrer noopener"
+                    className="block rounded-md border border-border bg-surface-2/50 p-3"
+                  >
+                    <p className="flex items-start gap-1.5 text-[13px] font-semibold leading-snug">
+                      <span className="min-w-0 flex-1">{n.headline}</span>
+                      <ExternalLink className="mt-0.5 h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                    </p>
+                    {n.description && (
+                      <p className="mt-1 line-clamp-2 text-[12px] text-muted-foreground">{n.description}</p>
+                    )}
+                  </a>
+                ))
+              )}
+            </section>
+          )}
+        </>
+      )}
+    </LiveShell>
+  );
+}

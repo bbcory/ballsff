@@ -161,7 +161,7 @@ function ScoreboardPage() {
           : "No games scheduled";
 
   return (
-    <LiveShell title="Scores" subtitle={subtitle}>
+    <LiveShell title="Scores" subtitle={subtitle} controls>
       {/* Leagues */}
       <div className="mb-1.5 flex items-center gap-1.5">
         <div className="min-w-0 flex-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">

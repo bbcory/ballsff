@@ -202,6 +202,15 @@ export function StatTable({
                         >
                           {r.name}
                         </Link>
+                      ) : /^\d+$/.test(r.id) ? (
+                        <Link
+                          to="/live/player/$sport/$playerId"
+                          params={{ sport, playerId: r.id }}
+                          search={{ date: undefined }}
+                          className="whitespace-nowrap text-primary"
+                        >
+                          {r.name}
+                        </Link>
                       ) : (
                         <span className="whitespace-nowrap">{r.name}</span>
                       )}

@@ -3489,6 +3489,48 @@ export type Database = {
         }
         Relationships: []
       }
+      sports_follows: {
+        Row: {
+          alerts: Json
+          created_at: string
+          display_name: string
+          id: string
+          kind: string
+          logo: string
+          ref_id: string
+          sport: string
+          team_code: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          alerts?: Json
+          created_at?: string
+          display_name?: string
+          id?: string
+          kind: string
+          logo?: string
+          ref_id: string
+          sport: string
+          team_code?: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          alerts?: Json
+          created_at?: string
+          display_name?: string
+          id?: string
+          kind?: string
+          logo?: string
+          ref_id?: string
+          sport?: string
+          team_code?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       team_badges: {
         Row: {
           badge_slug: string

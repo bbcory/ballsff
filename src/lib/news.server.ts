@@ -228,17 +228,28 @@ async function googleItems(): Promise<IncomingItem[]> {
 
 /* ---------- storage + dispatch ---------- */
 
-async function recipientsFor(playerIds: string[]) {
+async function recipientsFor(playerIds: string[], headline = "") {
   const db = await admin();
-  const [{ data: follows }, { data: spots }] = await Promise.all([
+  const [{ data: follows }, { data: spots }, { data: sportFollows }] = await Promise.all([
     db.from("player_news_follows").select("user_id").in("player_id", playerIds),
     db.from("roster_spots").select("teams_v2(owner_user_id)").in("player_id", playerIds),
+    // Players followed from the Scores side are matched on the name in the headline.
+    headline
+      ? db.from("sports_follows").select("user_id, display_name, alerts").eq("kind", "player")
+      : Promise.resolve({ data: [] as Array<{ user_id: string; display_name: string; alerts: unknown }> }),
   ]);
   const ids = new Set<string>();
   for (const row of follows ?? []) if (row.user_id) ids.add(row.user_id);
   for (const row of spots ?? []) {
     const team = row.teams_v2 as { owner_user_id: string | null } | null;
     if (team?.owner_user_id) ids.add(team.owner_user_id);
+  }
+  const text = headline.toLowerCase();
+  for (const row of sportFollows ?? []) {
+    const name = String(row.display_name ?? "").toLowerCase();
+    if (!name || name.length < 4 || !text.includes(name)) continue;
+    if ((row.alerts as Record<string, boolean> | null)?.news === false) continue;
+    if (row.user_id) ids.add(row.user_id as string);
   }
   return [...ids];
 }
@@ -289,7 +300,7 @@ export async function refreshNews() {
   if (fresh.length > 0) {
     const { notify } = await import("./notify.server");
     for (const item of fresh.slice(0, 25)) {
-      const users = await recipientsFor(item.playerIds);
+      const users = await recipientsFor(item.playerIds, item.headline);
       if (users.length === 0) continue;
       await notify(users, "player_news", {
         title: item.severity === "injury" ? "Injury update" : "Player news",

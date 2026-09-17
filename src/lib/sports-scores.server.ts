@@ -200,7 +200,7 @@ async function getJson<T>(url: string, timeoutMs = 7_000): Promise<T | null> {
   try {
     const res = await fetch(url, {
       signal: AbortSignal.timeout(timeoutMs),
-      headers: { accept: "application/json", "user-agent": "Mozilla/5.0 (compatible; BBFantasy/1.0)" },
+      headers: { accept: "application/json", "user-agent": "curl/8.5.0" },
     });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const json = (await res.json()) as T;

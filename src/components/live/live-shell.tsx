@@ -1,8 +1,52 @@
 import type { ReactNode } from "react";
-import { useNavigate, useRouter } from "@tanstack/react-router";
-import { ArrowLeft } from "lucide-react";
+import { Link, useNavigate, useRouter } from "@tanstack/react-router";
+import { ArrowLeft, Bell, Settings, User } from "lucide-react";
 
+import { useAuth } from "@/lib/auth";
+import { UserAvatar } from "@/components/league/identity";
 import { WorldToggle } from "./world-toggle";
+
+/** Bell, settings and account shortcuts — shown on the Scores home. */
+function ShellControls() {
+  const { user, profile } = useAuth();
+
+  if (!user) {
+    return (
+      <Link
+        to="/login"
+        className="flex h-8 shrink-0 items-center rounded-md border border-border px-2.5 text-[11px] font-semibold uppercase tracking-wide text-primary"
+      >
+        Sign in
+      </Link>
+    );
+  }
+
+  return (
+    <div className="flex shrink-0 items-center gap-0.5">
+      <Link
+        to="/settings/notifications"
+        aria-label="Notifications"
+        className="flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground active:bg-surface-2"
+      >
+        <Bell className="h-4 w-4" />
+      </Link>
+      <Link
+        to="/settings"
+        aria-label="Settings"
+        className="flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground active:bg-surface-2"
+      >
+        <Settings className="h-4 w-4" />
+      </Link>
+      <Link to="/profile" aria-label="Your profile" className="flex h-8 w-8 items-center justify-center">
+        {profile ? (
+          <UserAvatar name={profile.display_name ?? profile.username ?? "You"} path={profile.avatar_path} size={26} />
+        ) : (
+          <User className="h-4 w-4 text-muted-foreground" />
+        )}
+      </Link>
+    </div>
+  );
+}
 
 /** Frame for the public Live Scores area. Works signed out. */
 export function LiveShell({
@@ -10,12 +54,14 @@ export function LiveShell({
   subtitle,
   back,
   backSearch,
+  controls = false,
   children,
 }: {
   title: string;
   subtitle?: string | undefined;
   back?: boolean;
   backSearch?: { sport: string; date?: string | undefined } | undefined;
+  controls?: boolean;
   children: ReactNode;
 }) {
   const router = useRouter();
@@ -56,6 +102,7 @@ export function LiveShell({
             <h1 className="truncate font-display text-[17px] uppercase leading-tight">{title}</h1>
             {subtitle && <p className="truncate text-[11px] text-muted-foreground">{subtitle}</p>}
           </div>
+          {controls && <ShellControls />}
         </div>
       </header>
 

@@ -86,7 +86,7 @@ async function fetchScoreboard(season: number, week: number) {
   for (const source of sources) {
     try {
       const res = await fetch(source.url, {
-        headers: { accept: "application/json", "user-agent": "Mozilla/5.0 (compatible; BBFantasy/1.0)" },
+        headers: { accept: "application/json", "user-agent": "curl/8.5.0" },
       });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const events = source.pick(await res.json());
