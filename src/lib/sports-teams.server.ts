@@ -471,7 +471,7 @@ const CATEGORY_SORTS: Partial<Record<SportKey, Record<string, string>>> = {
     fielding: "fielding.putouts:desc",
   },
   nhl: {
-    general: "general.games:desc",
+    general: "general.gamesPlayed:desc",
     offensive: "offensive.points:desc",
     defensive: "defensive.saves:desc",
     penalties: "penalties.penaltyMinutes:desc",
