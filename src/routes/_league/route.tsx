@@ -281,6 +281,9 @@ function LeagueLayout() {
         </div>
       </main>
 
+      <Walkthrough />
+
+
       <Sheet open={sheetOpen} onOpenChange={setSheetOpen}>
         <SheetContent
           side="right"
