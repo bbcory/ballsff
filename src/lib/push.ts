@@ -117,19 +117,9 @@ async function loadNativeMedian(): Promise<NativeMedian | null> {
     : null;
 }
 
-async function nativeCall<T>(promise: Promise<T>, label: string): Promise<T> {
-  return Promise.race([
-    promise,
-    new Promise<T>((_, reject) => {
-      window.setTimeout(() => reject(new Error(`${label} did not respond from the app build.`)), 8000);
-    }),
-  ]);
-}
-
 /**
- * Same as nativeCall, but a silent no-answer. Older app builds simply never
- * reply to a bridge call they were not built with, so one silent step must not
- * stop the rest of the attempt.
+ * Older app builds can stay silent for a bridge call they were not built with,
+ * so one unanswered step must not stop the rest of the registration attempt.
  */
 async function nativeTry<T>(promise: Promise<T>, timeoutMs = 6000): Promise<T | null> {
   try {
@@ -170,8 +160,16 @@ async function callNativeMessaging(
     );
   }
 
-  const method = native.packageBridge.firebaseMessaging[action];
-  return nativeTry(method(), timeoutMs);
+  switch (action) {
+    case "checkPermission":
+      return nativeTry(native.packageBridge.firebaseMessaging.checkPermission(), timeoutMs);
+    case "requestPermission":
+      return nativeTry(native.packageBridge.firebaseMessaging.requestPermission(), timeoutMs);
+    case "register":
+      return nativeTry(native.packageBridge.firebaseMessaging.register(), timeoutMs);
+    case "getToken":
+      return nativeTry(native.packageBridge.firebaseMessaging.getToken(), timeoutMs);
+  }
 }
 
 async function enableForegroundNotifications(native: NativeMedian) {
