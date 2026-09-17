@@ -9,3 +9,5 @@
 - [x] Prevent native notification registration from hanging indefinitely
 - [x] Keep in-app pop-ups below the native status bar/notch
 - [x] Add bell, settings and account links to the Scores side header
+- [x] Prevent first-time native push registration from colliding with background token refresh
+- [x] Keep bell and settings screens inside the Scores side

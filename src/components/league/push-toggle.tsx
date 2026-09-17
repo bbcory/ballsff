@@ -4,7 +4,7 @@ import { Bell, BellOff } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
-import { enablePush } from "@/lib/push";
+import { enablePush, rememberNativePushRegistration } from "@/lib/push";
 import { pushStatus, registerPushToken } from "@/lib/push.functions";
 
 function withDeadline<T>(promise: Promise<T>, ms: number, message: string): Promise<T> {
@@ -49,6 +49,9 @@ export function PushToggle({ onRegistered }: { onRegistered?: () => void } = {})
   async function handleEnable() {
     setBusy(true);
     setDiagnostic("Checking phone permission…");
+    const progressId = window.setTimeout(() => {
+      setDiagnostic("Waiting for the installed app to answer…");
+    }, 2500);
     try {
       const result = await withDeadline(
         enablePush(),
@@ -71,6 +74,7 @@ export function PushToggle({ onRegistered }: { onRegistered?: () => void } = {})
           throw new Error("The phone token was received, but it was not saved to your account.");
         }
         setEnabled(true);
+        rememberNativePushRegistration();
         setDiagnostic("This phone is registered and ready for alerts.");
         onRegistered?.();
         toast.success("Notifications are on for this device.");
@@ -108,6 +112,7 @@ export function PushToggle({ onRegistered }: { onRegistered?: () => void } = {})
       setDiagnostic(e instanceof Error ? e.message : "The phone could not be saved to your account.");
       toast.error(e instanceof Error ? e.message : "Couldn't turn on notifications.");
     } finally {
+      window.clearTimeout(progressId);
       setBusy(false);
     }
   }

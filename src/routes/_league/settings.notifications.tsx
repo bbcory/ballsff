@@ -140,7 +140,7 @@ function hourLabel(h: number) {
   return `${hour}:00 ${suffix}`;
 }
 
-function NotificationSettingsPage() {
+export function NotificationSettingsPage({ scoresMode = false }: { scoresMode?: boolean } = {}) {
   const load = useServerFn(getNotifyPrefs);
   const save = useServerFn(saveNotifyPrefs);
   const loadDevices = useServerFn(myPushDevices);
@@ -215,16 +215,18 @@ function NotificationSettingsPage() {
   return (
     <div className="pb-6">
       <Link
-        to="/settings"
+        to={scoresMode ? "/live/settings" : "/settings"}
         className="mb-2 inline-flex min-h-[44px] items-center gap-1 text-sm text-muted-foreground"
       >
         <ChevronLeft className="h-4 w-4" /> Settings
       </Link>
-      <PageHeader
-        eyebrow="Settings"
-        title="Notifications"
-        description="Pick exactly what you want to hear about."
-      />
+      {!scoresMode && (
+        <PageHeader
+          eyebrow="Settings"
+          title="Notifications"
+          description="Pick exactly what you want to hear about."
+        />
+      )}
 
       <section className="panel space-y-3 p-4">
         <h2 className="text-sm font-bold uppercase tracking-widest text-muted-foreground">

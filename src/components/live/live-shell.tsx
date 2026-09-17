@@ -24,14 +24,14 @@ function ShellControls() {
   return (
     <div className="flex shrink-0 items-center gap-0.5">
       <Link
-        to="/settings/notifications"
+        to="/live/settings/notifications"
         aria-label="Notifications"
         className="flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground active:bg-surface-2"
       >
         <Bell className="h-4 w-4" />
       </Link>
       <Link
-        to="/settings"
+        to="/live/settings"
         aria-label="Settings"
         className="flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground active:bg-surface-2"
       >
