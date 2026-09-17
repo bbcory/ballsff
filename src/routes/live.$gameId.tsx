@@ -18,6 +18,7 @@ import { LiveShell } from "@/components/live/live-shell";
 import { PlayRow } from "@/components/live/play-row";
 import { BoxScore } from "@/components/live/box-score";
 import { GameGrades } from "@/components/live/game-grades";
+import { BBScoreInfo } from "@/components/live/bb-score-info";
 import { hasBBScore } from "@/lib/bb-score";
 import { PredictionPanel } from "@/components/live/prediction-panel";
 
@@ -369,6 +370,7 @@ function GameCenterPage() {
                     </button>
                   ))}
                 </div>
+                {hasBBScore(sport) && tab === "grades" ? <BBScoreInfo /> : null}
                 {live && (
                   <span className="flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wide text-destructive">
                     <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-destructive" />

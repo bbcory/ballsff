@@ -14,6 +14,8 @@ import { ScoreBox } from "@/components/live/score-box";
 import { StandingsTable } from "@/components/live/standings-table";
 import { DateCalendar } from "@/components/live/date-calendar";
 import { LiveBoardExtras, QuietGameCards } from "@/components/live/live-extras";
+import { TopGrades } from "@/components/live/top-grades";
+import { hasBBScore } from "@/lib/bb-score";
 
 export const Route = createFileRoute("/live/")({
   validateSearch: (search: { sport?: string; date?: string; tab?: string }) => ({
@@ -331,6 +333,8 @@ function ScoreboardPage() {
               ))}
             </div>
           )}
+
+          {hasBBScore(sport) && day ? <TopGrades sport={sport} date={day} /> : null}
 
           {isLoading && !data ? (
             <div className="grid grid-cols-2 gap-1.5">

@@ -14,6 +14,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { FeedSection } from "@/components/live/live-feed-ui";
+import { BBScoreInfo } from "@/components/live/bb-score-info";
 import { bbTone } from "@/lib/bb-score";
 import { myPickEntryQuery, pickCandidatesQuery } from "@/lib/daily-picks-queries";
 import { saveMyPicks } from "@/lib/daily-picks.functions";
@@ -151,10 +152,13 @@ export function PickFive({ sport, date }: { sport: SportKey; date: string }) {
           {picked.size ? "Edit" : "Pick"}
         </Button>
       </div>
-      <p className="mt-1.5 px-0.5 text-[11px] text-muted-foreground">
-        Choose five players. Their final BB Scores combine for your daily total
-        {total ? ` · ${total} points so far` : ""}.
-      </p>
+      <div className="mt-1.5 flex items-center gap-0.5 px-0.5 text-[11px] text-muted-foreground">
+        <p className="min-w-0 flex-1">
+          Choose five players. Their final BB Scores combine for your daily total
+          {total ? ` · ${total} points so far` : ""}.
+        </p>
+        <BBScoreInfo className="shrink-0" />
+      </div>
 
       {!user ? (
         <p className="mt-1 text-[11px] text-muted-foreground">

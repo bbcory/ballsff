@@ -3,7 +3,6 @@ import { Radio, Trophy } from "lucide-react";
 
 import { MiniGamesCard } from "@/components/live/mini-games-card";
 import { PickFive } from "@/components/live/pick-five";
-import { TopGrades } from "@/components/live/top-grades";
 import { hasBBScore } from "@/lib/bb-score";
 import { sportConfig, startEventLabel, type SportKey } from "@/lib/sports-config";
 import { FeedSection } from "@/components/live/live-feed-ui";
@@ -57,7 +56,6 @@ export function LiveBoardExtras({ sport, date, games }: { sport: SportKey; date:
   return (
     <div className="mt-3 grid w-0 min-w-full max-w-full gap-3">
       {graded && <PickFive sport={sport} date={date} />}
-      {graded && <TopGrades sport={sport} date={date} />}
 
       <section className="grid gap-3 sm:grid-cols-2">
         <FeedSection title="Trending">
