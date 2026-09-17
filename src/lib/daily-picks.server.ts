@@ -244,10 +244,76 @@ export async function listCandidates(sport: SportKey, date: string): Promise<Can
     }
   }
 
-  return [...out.values()].sort((a, b) => {
-    if (a.locked !== b.locked) return a.locked ? 1 : -1;
-    return (b.averageScore ?? -1) - (a.averageScore ?? -1);
-  });
+  await applyFantasyRanks(sport, [...out.values()]);
+
+  return [...out.values()].sort(compareCandidates);
+}
+
+/** Best players first: ranked board order, then recent BB Score, locked last. */
+export function compareCandidates(a: Candidate, b: Candidate) {
+  if (a.locked !== b.locked) return a.locked ? 1 : -1;
+  if (a.rank != null || b.rank != null) {
+    if (a.rank == null) return 1;
+    if (b.rank == null) return -1;
+    if (a.rank !== b.rank) return a.rank - b.rank;
+  }
+  return (b.averageScore ?? -1) - (a.averageScore ?? -1);
+}
+
+function nameKey(name: string) {
+  const parts = name
+    .toLowerCase()
+    .replace(/[^a-z .]/g, "")
+    .replace(/\b(jr|sr|ii|iii|iv|v)\b\.?/g, "")
+    .split(/[ .]+/)
+    .filter(Boolean);
+  if (parts.length < 2) return parts.join("");
+  return `${parts[0]![0]}|${parts.at(-1)}`;
+}
+
+/**
+ * Football candidates get their order from the site ranking board (which
+ * covers defenses too), falling back to projected PPR rank.
+ */
+async function applyFantasyRanks(sport: SportKey, candidates: Candidate[]) {
+  if (sport !== "nfl" || !candidates.length) return;
+  try {
+    const { canonicalTeamCode } = await import("./nfl-team-codes");
+    const db = await admin();
+    const [players, board] = await Promise.all([
+      db
+        .from("nfl_players")
+        .select("id, full_name, nfl_team, position, ppr_rank")
+        .eq("is_active", true)
+        .not("ppr_rank", "is", null)
+        .order("ppr_rank", { ascending: true })
+        .limit(1200),
+      db.from("ranking_board_entries").select("player_id, overall_rank"),
+    ]);
+
+    const boardRank = new Map(
+      (board.data ?? []).map((r) => [String(r["player_id"]), Number(r["overall_rank"])]),
+    );
+    const byKey = new Map<string, number>();
+    for (const row of players.data ?? []) {
+      const rank = boardRank.get(String(row["id"])) ?? Number(row["ppr_rank"]);
+      if (!Number.isFinite(rank)) continue;
+      const team = canonicalTeamCode(String(row["nfl_team"] ?? ""));
+      const key = nameKey(String(row["full_name"] ?? ""));
+      for (const k of [`${team}|${key}`, key]) {
+        const existing = byKey.get(k);
+        if (existing == null || rank < existing) byKey.set(k, rank);
+      }
+    }
+
+    for (const candidate of candidates) {
+      const key = nameKey(candidate.name);
+      const team = canonicalTeamCode(candidate.team);
+      candidate.rank = byKey.get(`${team}|${key}`) ?? byKey.get(key) ?? null;
+    }
+  } catch {
+    // Ranks are ordering polish only; the pool stays usable without them.
+  }
 }
 
 /* ------------------------------------------------------------------ entries */
