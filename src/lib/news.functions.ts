@@ -8,8 +8,9 @@ export const breakingNews = createServerFn({ method: "GET" })
     z.object({ limit: z.number().int().min(1).max(50).optional() }).parse(input ?? {}),
   )
   .handler(async ({ data }) => {
-    const { latestNews } = await import("./news.server");
-    return { items: await latestNews(data.limit ?? 15) };
+    const { latestNews, lastSyncAt } = await import("./news.server");
+    const items = await latestNews(data.limit ?? 15);
+    return { items, checkedAt: await lastSyncAt() };
   });
 
 /** Headlines mentioning one player, plus whether this user follows them. */
