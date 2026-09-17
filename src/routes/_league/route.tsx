@@ -36,6 +36,7 @@ import {
   Repeat,
   LogOut,
   Newspaper,
+  Bell,
 } from "lucide-react";
 
 import { leagueQuery } from "@/lib/league-queries";
@@ -50,6 +51,7 @@ import { ActiveLeagueProvider, useActiveLeague } from "@/lib/active-league";
 import { LeagueSwitcher } from "@/components/league/league-switcher";
 import { AppError } from "@/components/app-error";
 import { launchNeedsChooser, markLaunchAsked } from "@/lib/entry-preference";
+import { Walkthrough } from "@/components/league/walkthrough";
 
 export const Route = createFileRoute("/_league")({
   // Never block paint on league data: warm it in the background instead.
@@ -250,6 +252,14 @@ function LeagueLayout() {
           <div className="flex items-center gap-2">
             <LeagueSwitcher />
             <OnlinePill />
+            <Link
+              to="/settings/notifications"
+              aria-label="Notification settings"
+              className="flex h-9 w-9 items-center justify-center rounded-full border border-border bg-surface-2 text-muted-foreground"
+              activeProps={{ className: "border-primary/50 text-primary" }}
+            >
+              <Bell className="h-4 w-4" />
+            </Link>
             <Link
               to="/profile"
               aria-label="Open profile"
