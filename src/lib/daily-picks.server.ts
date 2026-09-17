@@ -413,11 +413,15 @@ async function scoreEntry(entryId: string, sport: SportKey) {
 
   let total = 0;
   let allFinal = true;
+  let best: { athleteId: string; score: number } | null = null;
   for (const row of rows) {
     const grade = gradeOf.get(`${row["athlete_id"]}:${row["external_game_id"]}`);
     const score = grade ? Number(grade["bb_score"] ?? 0) : null;
     if (!grade || !grade["is_final"]) allFinal = false;
     total += score ?? 0;
+    if (score !== null && (!best || score > best.score)) {
+      best = { athleteId: String(row["athlete_id"]), score };
+    }
     await db.from("daily_pick_selections").update({ bb_score: score }).eq("id", row["id"] as string);
   }
 
@@ -429,6 +433,58 @@ async function scoreEntry(entryId: string, sport: SportKey) {
       updated_at: new Date().toISOString(),
     })
     .eq("id", entryId);
+
+  if (allFinal) await announceEntryResult(entryId, sport, total, best).catch(() => null);
+}
+
+/** Once everything a player picked is final, tell them how the day went. */
+async function announceEntryResult(
+  entryId: string,
+  sport: SportKey,
+  total: number,
+  best: { athleteId: string; score: number } | null,
+) {
+  const db = await admin();
+  const { data: entry } = await db
+    .from("daily_pick_entries")
+    .select("user_id, game_date")
+    .eq("id", entryId)
+    .maybeSingle();
+  if (!entry?.user_id) return;
+
+  const { data: slate } = await db
+    .from("daily_pick_entries")
+    .select("id, total_score")
+    .eq("sport", sport)
+    .eq("game_date", entry.game_date as string)
+    .order("total_score", { ascending: false })
+    .limit(500);
+  const rank = (slate ?? []).findIndex((r) => r.id === entryId) + 1;
+
+  let bestPlayer: { name: string; score: number } | null = null;
+  if (best) {
+    const { data: grade } = await db
+      .from("player_game_scores")
+      .select("athlete_name")
+      .eq("sport", sport)
+      .eq("athlete_id", best.athleteId)
+      .limit(1)
+      .maybeSingle();
+    if (grade?.athlete_name) {
+      bestPlayer = { name: grade.athlete_name as string, score: best.score };
+    }
+  }
+
+  const { notifyDailyPicksResult } = await import("./notify.server");
+  await notifyDailyPicksResult({
+    userId: entry.user_id as string,
+    sport,
+    date: entry.game_date as string,
+    total,
+    rank: rank > 0 ? rank : null,
+    entries: slate?.length ?? null,
+    bestPlayer,
+  });
 }
 
 /** Re-score every entry for a slate. Called after grades are harvested. */
