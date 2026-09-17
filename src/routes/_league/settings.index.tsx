@@ -60,7 +60,7 @@ function Row({
   );
 }
 
-function SettingsPage() {
+export function SettingsPage({ scoresMode = false }: { scoresMode?: boolean } = {}) {
   const { profile, isCommish, signOut } = useAuth();
   const { activeLeague } = useActiveLeague();
   const navigate = useNavigate();
@@ -75,11 +75,13 @@ function SettingsPage() {
 
   return (
     <div className="pb-6">
-      <PageHeader
-        eyebrow="You"
-        title="Settings"
-        description={profile ? `Signed in as ${profile.username}` : "Your account"}
-      />
+      {!scoresMode && (
+        <PageHeader
+          eyebrow="You"
+          title="Settings"
+          description={profile ? `Signed in as ${profile.username}` : "Your account"}
+        />
+      )}
 
       <section className="panel overflow-hidden p-0">
         <Row
@@ -89,7 +91,7 @@ function SettingsPage() {
           hint="Display name, password, delete account"
         />
         <Row
-          to="/settings/notifications"
+          to={scoresMode ? "/live/settings/notifications" : "/settings/notifications"}
           icon={<Bell className="h-5 w-5" />}
           title="Notifications"
           hint="Trades, waivers, chat, draft and quiet hours"

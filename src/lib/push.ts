@@ -148,6 +148,24 @@ async function nativeTry<T>(promise: Promise<T>, timeoutMs = 6000): Promise<T | 
 
 type MessagingAction = "checkPermission" | "requestPermission" | "register" | "getToken";
 
+const NATIVE_PUSH_REGISTERED_KEY = "bb_native_push_registered_v1";
+
+export function hasRegisteredNativePush() {
+  try {
+    return window.localStorage.getItem(NATIVE_PUSH_REGISTERED_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+export function rememberNativePushRegistration() {
+  try {
+    window.localStorage.setItem(NATIVE_PUSH_REGISTERED_KEY, "1");
+  } catch {
+    /* registration still works when storage is unavailable */
+  }
+}
+
 /**
  * Median has two supported bridge modes. The injected library answers through
  * callback objects, while median-js-bridge answers with promises. App Studio
@@ -158,6 +176,25 @@ async function callNativeMessaging(
   action: MessagingAction,
   timeoutMs = 10000,
 ): Promise<unknown | null> {
+  // Prefer the supported package bridge. It owns callback IDs internally and
+  // avoids collisions with other native calls during app startup.
+  const packageCall = (() => {
+    switch (action) {
+      case "checkPermission":
+        return native.packageBridge.firebaseMessaging.checkPermission();
+      case "requestPermission":
+        return native.packageBridge.firebaseMessaging.requestPermission();
+      case "register":
+        return native.packageBridge.firebaseMessaging.register();
+      case "getToken":
+        return native.packageBridge.firebaseMessaging.getToken();
+    }
+  })();
+  const packageResult = await nativeTry(packageCall, Math.min(timeoutMs, 5000));
+  if (packageResult !== null) return packageResult;
+
+  // Older installed builds expose only the injected callback API. Use it as a
+  // fallback after the package call, never concurrently with it.
   const injectedMethod = native.injectedMessaging?.[action];
   if (typeof injectedMethod === "function") {
     return nativeTry(
@@ -186,16 +223,7 @@ async function callNativeMessaging(
     );
   }
 
-  switch (action) {
-    case "checkPermission":
-      return nativeTry(native.packageBridge.firebaseMessaging.checkPermission(), timeoutMs);
-    case "requestPermission":
-      return nativeTry(native.packageBridge.firebaseMessaging.requestPermission(), timeoutMs);
-    case "register":
-      return nativeTry(native.packageBridge.firebaseMessaging.register(), timeoutMs);
-    case "getToken":
-      return nativeTry(native.packageBridge.firebaseMessaging.getToken(), timeoutMs);
-  }
+  return null;
 }
 
 async function enableForegroundNotifications(native: NativeMedian) {
@@ -228,9 +256,9 @@ async function readNativeToken(
 
   // iOS can report registration success before APNs/FCM has finished handing
   // the token back to the WebView. Give that handoff several chances.
-  for (const delay of [0, 500, 1200, 2500]) {
+  for (const delay of [0, 700, 1600]) {
     if (delay) await wait(delay);
-    const token = tokenFrom(await callNativeMessaging(native, "getToken", 4000));
+    const token = tokenFrom(await callNativeMessaging(native, "getToken", 3000));
     if (token) return token;
   }
   return null;

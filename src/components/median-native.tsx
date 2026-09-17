@@ -4,7 +4,7 @@ import { useServerFn } from "@tanstack/react-start";
 
 import { applyFullScreen, applyNormalScreen, initMedianNative, isNativeApp } from "@/lib/median-native";
 import { useAuth } from "@/lib/auth";
-import { syncNativePush } from "@/lib/push";
+import { hasRegisteredNativePush, syncNativePush } from "@/lib/push";
 import { registerPushToken } from "@/lib/push.functions";
 
 const FORM_SELECTOR =
@@ -46,7 +46,9 @@ export function MedianNative() {
   // Median owns native FCM/APNs registration. Refresh its token on app open
   // once permission has already been granted, since native tokens can rotate.
   useEffect(() => {
-    if (!user) return;
+    // Never compete with the first user-triggered permission request. Silent
+    // token refresh begins only after this installation has registered once.
+    if (!user || !hasRegisteredNativePush()) return;
     let cancelled = false;
     let retryId: number | undefined;
     const sync = async () => {
