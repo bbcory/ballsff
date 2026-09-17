@@ -238,7 +238,13 @@ export function EngineLeaguePulse() {
         <p className="text-sm text-muted-foreground">No games scheduled for this week yet.</p>
       ) : (
         <div className="grid gap-2 sm:grid-cols-2">
-          {closest && <PulseLink icon={Activity} label="Closest game" value={`${closest.away.name} ${fmt(closest.away.actual)} · ${closest.home.name} ${fmt(closest.home.actual)}`} week={closest.week} home={closest.home.id} />}
+          {featured && <PulseLink icon={Star} label="Game of the week" value={`${featured.away.name} ${fmt(featured.away.actual)} · ${featured.home.name} ${fmt(featured.home.actual)}`} week={featured.week} home={featured.home.id} />}
+          {!featured && canPick && (
+            <button type="button" onClick={() => setPicking(true)} className="rounded-lg border border-dashed border-border px-3 py-3 text-left">
+              <p className="flex items-center gap-1.5 text-[10px] font-bold uppercase text-muted-foreground"><Star className="h-3.5 w-3.5 text-primary" /> Game of the week</p>
+              <p className="mt-1 text-sm font-semibold text-primary">Pick this week's matchup</p>
+            </button>
+          )}
           {leader && <div className="rounded-lg border border-border bg-surface-2/60 px-3 py-3"><p className="text-[10px] font-bold uppercase text-muted-foreground">Weekly high score</p><p className="mt-1 truncate text-sm font-semibold">{leader.name}</p><p className="num text-lg font-bold text-primary">{fmt(leader.actual)}</p></div>}
           {mine && ((mine.home.id === myTeamId ? mine.home : mine.away).yetToPlay > 0) && <div className="rounded-lg border border-warning/40 bg-warning/10 px-3 py-3"><p className="flex items-center gap-1.5 text-[10px] font-bold uppercase text-warning"><AlertTriangle className="h-3.5 w-3.5" /> Your lineup</p><p className="mt-1 text-sm">{(mine.home.id === myTeamId ? mine.home : mine.away).yetToPlay} starter(s) still to play.</p></div>}
         </div>
