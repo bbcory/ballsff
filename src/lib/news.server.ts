@@ -16,7 +16,7 @@ const GOOGLE_FEED =
   "https://news.google.com/rss/search?q=NFL+(injury+OR+injured+OR+out+OR+questionable+OR+doubtful+OR+activated+OR+%22ruled+out%22)+when:1d&hl=en-US&gl=US&ceid=US:en";
 
 /** How stale the feed may be before a read triggers a refresh. */
-const FRESH_MS = 45_000;
+const FRESH_MS = 25_000;
 
 async function admin() {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -339,6 +339,13 @@ function toRow(r: {
     publishedAt: r.published_at,
     source: r.source,
   };
+}
+
+/** When the wire was last polled. */
+export async function lastSyncAt(): Promise<string | null> {
+  const db = await admin();
+  const { data } = await db.from("news_sync_state").select("fetched_at").eq("id", true).maybeSingle();
+  return data?.fetched_at ?? null;
 }
 
 /** Latest league-wide headlines. */
