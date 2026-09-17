@@ -213,6 +213,10 @@ export const setDraftStatus = createServerFn({ method: "POST" })
           data.status === "live" ? new Date(Date.now() + (draft?.seconds_per_pick ?? 90) * 1000).toISOString() : null,
       })
       .eq("league_id", data.leagueId);
+    if (data.status === "live") {
+      const n = await import("./notify.server");
+      await n.notifyDraftState({ leagueId: data.leagueId, state: "live" }).catch(() => null);
+    }
     return { ok: true };
   });
 
@@ -625,6 +629,7 @@ export const proposeLeagueTrade = createServerFn({ method: "POST" })
     await n
       .notifyTradeProposed({
         leagueId: data.leagueId,
+        tradeId: (result as { tradeId?: string } | null)?.tradeId ?? null,
         fromTeamId: data.fromTeamId,
         toTeamId: data.toTeamId,
         proposerId: context.userId,
@@ -657,6 +662,7 @@ export const respondLeagueTrade = createServerFn({ method: "POST" })
       await n
         .notifyTradeResolved({
           leagueId: data.leagueId,
+          tradeId: data.tradeId,
           fromTeamId: trade.from_team_id,
           toTeamId: trade.to_team_id,
           actorId: context.userId,
@@ -959,5 +965,31 @@ export const setGameOfWeek = createServerFn({ method: "POST" })
       },
       { onConflict: "league_id,week" },
     );
+    const { data: matchup } = await supabaseAdmin
+      .from("schedule_matchups")
+      .select("away_team_id")
+      .eq("league_id", data.leagueId)
+      .eq("week", data.week)
+      .eq("home_team_id", data.homeTeamId)
+      .maybeSingle();
+    let awayTeamName: string | null = null;
+    if (matchup?.away_team_id) {
+      const { data: away } = await supabaseAdmin
+        .from("teams_v2")
+        .select("name")
+        .eq("id", matchup.away_team_id as string)
+        .maybeSingle();
+      awayTeamName = (away?.name as string) ?? null;
+    }
+    const n = await import("./notify.server");
+    await n
+      .notifyGameOfWeek({
+        leagueId: data.leagueId,
+        week: data.week,
+        homeTeamId: data.homeTeamId,
+        awayTeamName,
+        actorId: context.userId,
+      })
+      .catch(() => null);
     return { homeTeamId: data.homeTeamId };
   });

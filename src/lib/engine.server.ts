@@ -190,6 +190,25 @@ export async function joinLeagueByCode(userId: string, inviteCode: string) {
     { user_id: userId, last_active_league_id: league.id, updated_at: new Date().toISOString() },
     { onConflict: "user_id" },
   );
+
+  try {
+    const { data: profile } = await db
+      .from("profiles")
+      .select("display_name")
+      .eq("user_id", userId)
+      .maybeSingle();
+    const n = await import("./notify.server");
+    await n
+      .notifyMemberJoined({
+        leagueId: league.id,
+        newUserId: userId,
+        newUserName: (profile?.display_name as string) || "A new manager",
+      })
+      .catch(() => null);
+  } catch {
+    // Joining never fails because of a notification.
+  }
+
   return { leagueId: league.id, leagueName: league.name, already: false };
 }
 
@@ -673,6 +692,8 @@ export async function advanceDraft(leagueId: string) {
       await seatNewPlayers(leagueId, ids, undefined, { startersFirst: true }).catch(() => null);
 
     }
+    const n = await import("./notify.server");
+    await n.notifyDraftState({ leagueId, state: "complete" }).catch(() => null);
     return null;
 
   }
@@ -688,7 +709,55 @@ export async function advanceDraft(leagueId: string) {
     })
     .eq("id", draft.id);
 
+  await announceDraftClock(leagueId, draft.id, draft.seconds_per_pick).catch(() => null);
+
   return next;
+}
+
+/** Ping whoever is on the clock, and give the next team a heads-up. */
+async function announceDraftClock(leagueId: string, draftId: string, secondsPerPick: number) {
+  const db = await admin();
+  const { data: upcoming } = await db
+    .from("draft_picks_v2")
+    .select("overall_pick, round, pick_in_round, team_id")
+    .eq("draft_id", draftId)
+    .is("player_id", null)
+    .order("overall_pick")
+    .limit(2);
+  if (!upcoming?.length) return;
+
+  const n = await import("./notify.server");
+  for (const [index, slot] of upcoming.entries()) {
+    const { data: queued } = await db
+      .from("draft_queues")
+      .select("player_id")
+      .eq("league_id", leagueId)
+      .eq("team_id", slot.team_id as string)
+      .order("rank")
+      .limit(1)
+      .maybeSingle();
+    let topQueuedName: string | null = null;
+    if (queued?.player_id) {
+      const { data: p } = await db
+        .from("nfl_players")
+        .select("full_name")
+        .eq("id", queued.player_id as string)
+        .maybeSingle();
+      topQueuedName = (p?.full_name as string) ?? null;
+    }
+    await n
+      .notifyDraftTurn({
+        leagueId,
+        teamId: slot.team_id as string,
+        onTheClock: index === 0,
+        round: slot.round as number,
+        pickInRound: slot.pick_in_round as number,
+        overallPick: slot.overall_pick as number,
+        secondsPerPick,
+        topQueuedName,
+      })
+      .catch(() => null);
+  }
 }
 
 /** Best available for a team, honouring the queue, needs and caps. */

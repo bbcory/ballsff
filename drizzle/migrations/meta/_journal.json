@@ -316,6 +316,13 @@
       "when": 1789640914990,
       "tag": "0044_game_of_week",
       "breakpoints": true
+    },
+    {
+      "idx": 45,
+      "version": "7",
+      "when": 1789652203023,
+      "tag": "0045_notification_expansion",
+      "breakpoints": true
     }
   ]
 }

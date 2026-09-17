@@ -2196,17 +2196,38 @@ export type Database = {
         }
         Relationships: []
       }
+      notification_log: {
+        Row: {
+          created_at: string
+          dedupe_key: string
+          id: string
+        }
+        Insert: {
+          created_at?: string
+          dedupe_key: string
+          id?: string
+        }
+        Update: {
+          created_at?: string
+          dedupe_key?: string
+          id?: string
+        }
+        Relationships: []
+      }
       notification_preferences: {
         Row: {
           chat_all: boolean
           chat_mentions: boolean
+          daily_picks: boolean
           direct_messages: boolean
           draft: boolean
+          draft_reminders: boolean
           game_alerts: boolean
           league_announcements: boolean
           lineup_reminders: boolean
           matchup_results: boolean
           player_news: boolean
+          playoffs: boolean
           push_enabled: boolean
           quiet_end: number
           quiet_hours_enabled: boolean
@@ -2217,17 +2238,21 @@ export type Database = {
           updated_at: string
           user_id: string
           waivers: boolean
+          weekly_recap: boolean
         }
         Insert: {
           chat_all?: boolean
           chat_mentions?: boolean
+          daily_picks?: boolean
           direct_messages?: boolean
           draft?: boolean
+          draft_reminders?: boolean
           game_alerts?: boolean
           league_announcements?: boolean
           lineup_reminders?: boolean
           matchup_results?: boolean
           player_news?: boolean
+          playoffs?: boolean
           push_enabled?: boolean
           quiet_end?: number
           quiet_hours_enabled?: boolean
@@ -2238,17 +2263,21 @@ export type Database = {
           updated_at?: string
           user_id: string
           waivers?: boolean
+          weekly_recap?: boolean
         }
         Update: {
           chat_all?: boolean
           chat_mentions?: boolean
+          daily_picks?: boolean
           direct_messages?: boolean
           draft?: boolean
+          draft_reminders?: boolean
           game_alerts?: boolean
           league_announcements?: boolean
           lineup_reminders?: boolean
           matchup_results?: boolean
           player_news?: boolean
+          playoffs?: boolean
           push_enabled?: boolean
           quiet_end?: number
           quiet_hours_enabled?: boolean
@@ -2259,6 +2288,7 @@ export type Database = {
           updated_at?: string
           user_id?: string
           waivers?: boolean
+          weekly_recap?: boolean
         }
         Relationships: []
       }

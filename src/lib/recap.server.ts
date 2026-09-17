@@ -254,6 +254,32 @@ export async function generateRecap(leagueId: string, season: number, week: numb
       { onConflict: "league_id,season,week" },
     );
 
+  // Tell each owner how their week finished, then post the recap itself.
+  try {
+    const n = await import("./notify.server");
+    for (const g of board.games) {
+      for (const side of [g.home, g.away] as const) {
+        const other = side.id === g.home.id ? g.away : g.home;
+        await n
+          .notifyMatchupResult({
+            leagueId,
+            teamId: side.id,
+            week,
+            won: side.actual > other.actual,
+            tie: side.actual === other.actual,
+            myScore: side.actual,
+            theirScore: other.actual,
+            opponentName: other.name,
+            topPlayer: topStarter(side.id),
+          })
+          .catch(() => null);
+      }
+    }
+    await n.notifyRecapPosted({ leagueId, week, headline }).catch(() => null);
+  } catch {
+    // Alerts never block the recap being written.
+  }
+
   return { headline, summary, data, generatedAt: new Date().toISOString() };
 }
 

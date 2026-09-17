@@ -2,6 +2,9 @@
  * Preference-aware push notifications.
  * Server-only: every send checks the recipient's notification_preferences row
  * (defaults apply when there is no row) and their quiet hours.
+ *
+ * Copy rule for every message below: the title names who/what in a few words,
+ * the body adds the one detail that makes someone act. No raw IDs, no essays.
  */
 import { sendPushToUsers, type PushMessage } from "./push.server";
 
@@ -14,8 +17,12 @@ export type NotifyCategory =
   | "player_news"
   | "roster_moves"
   | "draft"
+  | "draft_reminders"
   | "lineup_reminders"
   | "matchup_results"
+  | "weekly_recap"
+  | "playoffs"
+  | "daily_picks"
   | "league_announcements"
   | "game_alerts";
 
@@ -28,8 +35,12 @@ export const NOTIFY_DEFAULTS: Record<NotifyCategory, boolean> = {
   player_news: true,
   roster_moves: true,
   draft: true,
+  draft_reminders: true,
   lineup_reminders: true,
   matchup_results: true,
+  weekly_recap: true,
+  playoffs: true,
+  daily_picks: true,
   league_announcements: true,
   game_alerts: true,
 };
@@ -52,21 +63,25 @@ function inQuietHours(row: PrefRow) {
   return start < end ? hour >= start && hour < end : hour >= start || hour < end;
 }
 
+async function admin() {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  return supabaseAdmin;
+}
+
 /** Filter a recipient list down to users who want this kind of alert right now. */
 async function allowedRecipients(userIds: string[], category: NotifyCategory) {
   const unique = [...new Set(userIds)].filter(Boolean);
   if (unique.length === 0) return [];
-  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-  const { data } = await supabaseAdmin
-    .from("notification_preferences")
-    .select("*")
-    .in("user_id", unique);
+  const db = await admin();
+  const { data } = await db.from("notification_preferences").select("*").in("user_id", unique);
   const byUser = new Map((data ?? []).map((r) => [r.user_id, r as unknown as PrefRow]));
   return unique.filter((id) => {
     const row = byUser.get(id);
     if (!row) return NOTIFY_DEFAULTS[category];
     if (!row.push_enabled) return false;
-    if (!row[category]) return false;
+    const value = row[category];
+    if (value === false) return false;
+    if (value === undefined && !NOTIFY_DEFAULTS[category]) return false;
     return !inQuietHours(row);
   });
 }
@@ -82,11 +97,21 @@ export async function notify(
   return sendPushToUsers(recipients, message);
 }
 
+/**
+ * Repeating events (draft clock, lineup nudges, recaps, finals) call this first
+ * so nobody gets the same alert twice. Returns false when it already went out.
+ */
+export async function once(key: string) {
+  const db = await admin();
+  const { error } = await db.from("notification_log").insert({ dedupe_key: key.slice(0, 300) });
+  return !error;
+}
+
 /* ---------- Recipient helpers ---------- */
 
 async function leagueMemberIds(leagueId: string, exclude?: string) {
-  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-  const { data } = await supabaseAdmin
+  const db = await admin();
+  const { data } = await db
     .from("league_members")
     .select("user_id")
     .eq("league_id", leagueId)
@@ -95,8 +120,8 @@ async function leagueMemberIds(leagueId: string, exclude?: string) {
 }
 
 async function teamOwner(teamId: string) {
-  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-  const { data } = await supabaseAdmin
+  const db = await admin();
+  const { data } = await db
     .from("teams_v2")
     .select("owner_user_id, name")
     .eq("id", teamId)
@@ -105,16 +130,33 @@ async function teamOwner(teamId: string) {
 }
 
 async function leagueName(leagueId: string) {
-  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-  const { data } = await supabaseAdmin
-    .from("leagues")
-    .select("name")
-    .eq("id", leagueId)
-    .maybeSingle();
+  const db = await admin();
+  const { data } = await db.from("leagues").select("name").eq("id", leagueId).maybeSingle();
   return data?.name ?? "Your league";
 }
 
-/* ---------- Event helpers ---------- */
+async function playerNames(ids: string[]) {
+  const clean = [...new Set(ids.filter(Boolean))];
+  if (clean.length === 0) return new Map<string, string>();
+  const db = await admin();
+  const { data } = await db.from("nfl_players").select("id, full_name").in("id", clean);
+  return new Map((data ?? []).map((p) => [p.id as string, p.full_name as string]));
+}
+
+/** "Bijan Robinson, CeeDee Lamb and 2 more" — readable on a lock screen. */
+function nameList(names: string[], max = 3) {
+  const shown = names.slice(0, max);
+  const extra = names.length - shown.length;
+  const joined =
+    shown.length <= 1
+      ? (shown[0] ?? "")
+      : `${shown.slice(0, -1).join(", ")} and ${shown[shown.length - 1]}`;
+  return extra > 0 ? `${joined} +${extra} more` : joined;
+}
+
+const r1 = (n: number) => Math.round(n * 10) / 10;
+
+/* ---------- Chat ---------- */
 
 /** A new league chat message: everyone who opted into all chat, plus anyone mentioned. */
 export async function notifyLeagueChat(opts: {
@@ -125,6 +167,7 @@ export async function notifyLeagueChat(opts: {
   mentions: string[];
 }) {
   const preview = opts.body.slice(0, 120) || "Sent an attachment";
+  const league = await leagueName(opts.leagueId);
   const mentioned = opts.mentions.filter((id) => id !== opts.authorId);
   const others = (await leagueMemberIds(opts.leagueId, opts.authorId)).filter(
     (id) => !mentioned.includes(id),
@@ -132,14 +175,14 @@ export async function notifyLeagueChat(opts: {
   await Promise.all([
     mentioned.length
       ? notify(mentioned, "chat_mentions", {
-          title: `${opts.authorName} mentioned you`,
+          title: `${opts.authorName} mentioned you in ${league}`,
           body: preview,
           path: "/chat",
         })
       : null,
     others.length
       ? notify(others, "chat_all", {
-          title: `${opts.authorName} in ${await leagueName(opts.leagueId)}`,
+          title: `${opts.authorName} in ${league}`,
           body: preview,
           path: "/chat",
         })
@@ -154,8 +197,8 @@ export async function notifyDirectMessage(opts: {
   authorName: string;
   body: string;
 }) {
-  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-  const { data } = await supabaseAdmin
+  const db = await admin();
+  const { data } = await db
     .from("dm_threads")
     .select("user_low, user_high")
     .eq("id", opts.threadId)
@@ -164,24 +207,53 @@ export async function notifyDirectMessage(opts: {
   const recipient = [data.user_low, data.user_high].find((id) => id && id !== opts.authorId);
   if (!recipient) return;
   await notify([recipient], "direct_messages", {
-    title: opts.authorName,
+    title: `${opts.authorName} messaged you`,
     body: opts.body.slice(0, 120) || "Sent an attachment",
     path: `/chat/${opts.threadId}`,
   });
 }
 
+/* ---------- Trades ---------- */
+
+/** What each side is sending in a trade, by name. */
+async function tradeSides(tradeId: string) {
+  const db = await admin();
+  const { data: items } = await db
+    .from("league_trade_items")
+    .select("player_id, from_team_id, to_team_id")
+    .eq("trade_id", tradeId);
+  const names = await playerNames((items ?? []).map((i) => i.player_id as string));
+  const byFromTeam = new Map<string, string[]>();
+  for (const item of items ?? []) {
+    const list = byFromTeam.get(item.from_team_id as string) ?? [];
+    list.push(names.get(item.player_id as string) ?? "a player");
+    byFromTeam.set(item.from_team_id as string, list);
+  }
+  return byFromTeam;
+}
+
 /** A trade offer landed on someone's desk. */
 export async function notifyTradeProposed(opts: {
   leagueId: string;
+  tradeId?: string | null;
   fromTeamId: string;
   toTeamId: string;
   proposerId: string;
 }) {
   const [from, to] = await Promise.all([teamOwner(opts.fromTeamId), teamOwner(opts.toTeamId)]);
   if (!to.userId || to.userId === opts.proposerId) return;
+  let detail = `${from.name} wants to make a deal — open it to see the pieces.`;
+  if (opts.tradeId) {
+    const sides = await tradeSides(opts.tradeId).catch(() => null);
+    const incoming = sides?.get(opts.fromTeamId) ?? [];
+    const outgoing = sides?.get(opts.toTeamId) ?? [];
+    if (incoming.length || outgoing.length) {
+      detail = `You get ${nameList(incoming) || "nothing"} for ${nameList(outgoing) || "nothing"}.`;
+    }
+  }
   await notify([to.userId], "trades", {
-    title: "New trade offer",
-    body: `${from.name} sent you a trade proposal.`,
+    title: `Trade offer from ${from.name}`,
+    body: detail,
     path: "/trades",
   });
 }
@@ -189,58 +261,102 @@ export async function notifyTradeProposed(opts: {
 /** A trade was answered — tell both sides, and the league when it goes through. */
 export async function notifyTradeResolved(opts: {
   leagueId: string;
+  tradeId?: string | null;
   fromTeamId: string;
   toTeamId: string;
   actorId: string;
   action: "accept" | "reject" | "cancel" | "approve" | "veto";
 }) {
   const [from, to] = await Promise.all([teamOwner(opts.fromTeamId), teamOwner(opts.toTeamId)]);
+  const actorName = opts.actorId === from.userId ? from.name : opts.actorId === to.userId ? to.name : "The commissioner";
   const parties = [from.userId, to.userId].filter(
     (id): id is string => Boolean(id) && id !== opts.actorId,
   );
-  const wording: Record<typeof opts.action, string> = {
-    accept: "Your trade was accepted.",
-    reject: "Your trade was rejected.",
-    cancel: "A trade you were part of was cancelled.",
-    approve: "A trade was approved by the commissioner.",
-    veto: "A trade was vetoed by the commissioner.",
+
+  let pieces = "";
+  if (opts.tradeId) {
+    const sides = await tradeSides(opts.tradeId).catch(() => null);
+    const a = nameList(sides?.get(opts.fromTeamId) ?? []);
+    const b = nameList(sides?.get(opts.toTeamId) ?? []);
+    if (a || b) pieces = ` ${from.name} sends ${a || "nothing"}; ${to.name} sends ${b || "nothing"}.`;
+  }
+
+  const titles: Record<typeof opts.action, string> = {
+    accept: `${actorName} accepted your trade`,
+    reject: `${actorName} turned down your trade`,
+    cancel: "A trade was called off",
+    approve: "Trade approved",
+    veto: "Trade vetoed",
   };
+  const bodies: Record<typeof opts.action, string> = {
+    accept: `The deal is done.${pieces}`,
+    reject: `No deal this time — you can send a new offer.${pieces}`,
+    cancel: `${actorName} pulled the offer back.${pieces}`,
+    approve: `The commissioner pushed it through.${pieces}`,
+    veto: `The commissioner blocked it — rosters are unchanged.${pieces}`,
+  };
+
   if (parties.length) {
     await notify(parties, "trades", {
-      title: "Trade update",
-      body: wording[opts.action],
+      title: titles[opts.action],
+      body: bodies[opts.action].trim(),
       path: "/trades",
     });
   }
+
   if (opts.action === "accept" || opts.action === "approve") {
     const league = await leagueMemberIds(opts.leagueId);
     const rest = league.filter((id) => !parties.includes(id) && id !== opts.actorId);
     if (rest.length) {
       await notify(rest, "trades", {
-        title: "Trade completed",
-        body: `${from.name} and ${to.name} completed a trade.`,
+        title: `Trade: ${from.name} ↔ ${to.name}`,
+        body: pieces.trim() || `${from.name} and ${to.name} completed a trade.`,
         path: "/trades",
       });
     }
   }
 }
 
-/** Waiver results: winners and losers both get told. */
+/** Offers sitting unanswered as the clock runs out. */
+export async function notifyTradeExpiring(opts: {
+  leagueId: string;
+  tradeId: string;
+  fromTeamId: string;
+  toTeamId: string;
+  hoursLeft: number;
+}) {
+  if (!(await once(`trade-expiring:${opts.tradeId}`))) return;
+  const [from, to] = await Promise.all([teamOwner(opts.fromTeamId), teamOwner(opts.toTeamId)]);
+  if (!to.userId) return;
+  await notify([to.userId], "trades", {
+    title: `Trade from ${from.name} expires soon`,
+    body: `About ${Math.max(1, Math.round(opts.hoursLeft))}h left to accept or reject it.`,
+    path: "/trades",
+  });
+}
+
+/* ---------- Waivers ---------- */
+
+/** Waiver results: winners and losers both get told, with the detail that matters. */
 export async function notifyWaiverResults(
-  results: { teamId: string; playerName: string; won: boolean }[],
+  results: { teamId: string; playerName: string; won: boolean; bid?: number | null; droppedName?: string | null }[],
 ) {
   for (const r of results) {
     const owner = await teamOwner(r.teamId);
     if (!owner.userId) continue;
+    const cost = typeof r.bid === "number" && r.bid > 0 ? ` for $${r.bid}` : "";
+    const dropped = r.droppedName ? ` ${r.droppedName} was dropped.` : "";
     await notify([owner.userId], "waivers", {
-      title: r.won ? "Waiver claim won" : "Waiver claim missed",
+      title: r.won ? `Waiver won: ${r.playerName}` : `Waiver missed: ${r.playerName}`,
       body: r.won
-        ? `You picked up ${r.playerName}.`
-        : `Someone else got ${r.playerName}.`,
+        ? `${r.playerName} is on your roster${cost}.${dropped}`
+        : `Another team had the better claim on ${r.playerName}.`,
       path: "/waivers",
     });
   }
 }
+
+/* ---------- Roster moves ---------- */
 
 /** Someone added or dropped a player — matters to people watching that player. */
 export async function notifyRosterMove(opts: {
@@ -254,73 +370,192 @@ export async function notifyRosterMove(opts: {
     (id): id is string => Boolean(id),
   );
   if (playerIds.length === 0) return;
-  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-  const [{ data: watchers }, { data: players }] = await Promise.all([
-    supabaseAdmin
+  const db = await admin();
+  const [{ data: watchers }, names, league] = await Promise.all([
+    db
       .from("player_watchlist")
       .select("user_id, player_id")
       .eq("league_id", opts.leagueId)
       .in("player_id", playerIds),
-    supabaseAdmin.from("nfl_players").select("id, full_name").in("id", playerIds),
+    playerNames(playerIds),
+    leagueName(opts.leagueId),
   ]);
-  const nameOf = new Map((players ?? []).map((p) => [p.id, p.full_name]));
   const targets = (watchers ?? []).filter((w) => w.user_id !== opts.actorId);
   for (const w of targets) {
-    const name = nameOf.get(w.player_id) ?? "A player you follow";
+    const name = names.get(w.player_id) ?? "A player you follow";
     const added = w.player_id === opts.addedPlayerId;
     await notify([w.user_id], "roster_moves", {
-      title: added ? "Watched player rostered" : "Watched player dropped",
+      title: added ? `${name} was picked up` : `${name} was dropped`,
       body: added
-        ? `${opts.teamName} added ${name}.`
-        : `${opts.teamName} dropped ${name} — they're available.`,
-      path: "/players",
+        ? `${opts.teamName} added him in ${league} — he's off your watchlist board.`
+        : `He's a free agent in ${league}. Add him before someone else does.`,
+      path: added ? "/watchlist" : "/players",
     });
   }
 }
 
+/* ---------- Draft ---------- */
+
 /** Draft clock: you're up, or you're next. */
 export async function notifyDraftTurn(opts: {
+  leagueId: string;
   teamId: string;
   onTheClock: boolean;
-  pickLabel: string;
+  round: number;
+  pickInRound: number;
+  overallPick: number;
+  secondsPerPick?: number;
+  topQueuedName?: string | null;
 }) {
+  if (!(await once(`draft-turn:${opts.leagueId}:${opts.overallPick}:${opts.onTheClock ? "now" : "next"}`))) {
+    return;
+  }
   const owner = await teamOwner(opts.teamId);
   if (!owner.userId) return;
+  const where = `Round ${opts.round}, Pick ${opts.pickInRound}`;
+  const clock = opts.secondsPerPick ? `${Math.round(opts.secondsPerPick / 60) || 1} min on the clock` : "";
+  const queued = opts.topQueuedName ? `${opts.topQueuedName} is top of your queue` : "";
+  const detail = [clock, queued].filter(Boolean).join(" · ");
   await notify([owner.userId], "draft", {
-    title: opts.onTheClock ? "You're on the clock" : "You're up next",
+    title: opts.onTheClock ? `You're on the clock — ${where}` : `You're up next — ${where}`,
     body: opts.onTheClock
-      ? `Make your pick — ${opts.pickLabel}.`
-      : `Get ready — ${opts.pickLabel} is next.`,
-    path: "/draft",
+      ? detail || "Make your pick now."
+      : queued || "Get your queue set before it's your turn.",
+    path: "/live-draft",
   });
 }
+
+/** The draft opened, or it just finished and the recap is ready. */
+export async function notifyDraftState(opts: {
+  leagueId: string;
+  state: "live" | "complete";
+  totalPicks?: number;
+}) {
+  if (!(await once(`draft-state:${opts.leagueId}:${opts.state}`))) return;
+  const [ids, league] = await Promise.all([
+    leagueMemberIds(opts.leagueId),
+    leagueName(opts.leagueId),
+  ]);
+  if (!ids.length) return;
+  await notify(ids, "draft_reminders", {
+    title: opts.state === "live" ? `${league} draft is live` : `${league} draft is complete`,
+    body:
+      opts.state === "live"
+        ? "Jump in now — picks are running on the clock."
+        : "Your full roster and draft grade are ready to look at.",
+    path: opts.state === "live" ? "/live-draft" : "/draft-recap",
+  });
+}
+
+/* ---------- Matchups ---------- */
 
 /** Weekly lineup nudge for a specific owner. */
 export async function notifyLineupIssue(opts: {
   userId: string;
+  week: number;
   problem: string;
+  dedupeKey?: string;
 }) {
+  if (opts.dedupeKey && !(await once(opts.dedupeKey))) return;
   await notify([opts.userId], "lineup_reminders", {
-    title: "Check your lineup",
+    title: `Fix your Week ${opts.week} lineup`,
     body: opts.problem,
-    path: "/roster",
+    path: "/lineup",
   });
 }
 
 /** Final score posted for a matchup. */
 export async function notifyMatchupResult(opts: {
+  leagueId: string;
   teamId: string;
+  week: number;
   won: boolean;
-  score: string;
+  tie?: boolean;
+  myScore: number;
+  theirScore: number;
+  opponentName: string;
+  topPlayer?: { name: string; points: number } | null;
 }) {
+  if (!(await once(`matchup-final:${opts.leagueId}:${opts.week}:${opts.teamId}`))) return;
   const owner = await teamOwner(opts.teamId);
   if (!owner.userId) return;
+  const line = `${r1(opts.myScore)} – ${r1(opts.theirScore)}`;
+  const title = opts.tie
+    ? `Week ${opts.week} ended in a tie, ${line}`
+    : opts.won
+      ? `You won ${line}`
+      : `You lost ${line}`;
+  const top = opts.topPlayer
+    ? ` ${opts.topPlayer.name} led you with ${r1(opts.topPlayer.points)}.`
+    : "";
   await notify([owner.userId], "matchup_results", {
-    title: opts.won ? "You won this week" : "Final score",
-    body: opts.score,
+    title,
+    body: `Week ${opts.week} vs ${opts.opponentName}.${top}`.trim(),
     path: "/scores",
   });
 }
+
+/** The weekly recap just got written. */
+export async function notifyRecapPosted(opts: {
+  leagueId: string;
+  week: number;
+  headline: string;
+}) {
+  if (!(await once(`recap:${opts.leagueId}:${opts.week}`))) return;
+  const ids = await leagueMemberIds(opts.leagueId);
+  if (!ids.length) return;
+  await notify(ids, "weekly_recap", {
+    title: `Week ${opts.week} recap is up`,
+    body: opts.headline.slice(0, 140),
+    path: "/recap",
+  });
+}
+
+/* ---------- Playoffs ---------- */
+
+export async function notifyPlayoffSeeding(opts: {
+  leagueId: string;
+  seeds: { teamId: string; seed: number }[];
+  missed: string[];
+}) {
+  if (!(await once(`playoff-seeds:${opts.leagueId}`))) return;
+  const league = await leagueName(opts.leagueId);
+  for (const s of opts.seeds) {
+    const owner = await teamOwner(s.teamId);
+    if (!owner.userId) continue;
+    await notify([owner.userId], "playoffs", {
+      title: `You're in the ${league} playoffs`,
+      body: `${owner.name} locked the ${s.seed} seed. Bracket is set — check your first matchup.`,
+      path: "/playoffs",
+    });
+  }
+  for (const teamId of opts.missed) {
+    const owner = await teamOwner(teamId);
+    if (!owner.userId) continue;
+    await notify([owner.userId], "playoffs", {
+      title: "Season's over for you",
+      body: `${owner.name} missed the ${league} playoffs. Draft picks and keepers are next.`,
+      path: "/playoffs",
+    });
+  }
+}
+
+export async function notifyChampion(opts: { leagueId: string; teamId: string; score?: string }) {
+  if (!(await once(`champion:${opts.leagueId}:${opts.teamId}`))) return;
+  const [owner, league, ids] = await Promise.all([
+    teamOwner(opts.teamId),
+    leagueName(opts.leagueId),
+    leagueMemberIds(opts.leagueId),
+  ]);
+  if (!ids.length) return;
+  await notify(ids, "playoffs", {
+    title: `${owner.name} wins ${league}`,
+    body: opts.score ? `Final: ${opts.score}. Trophy room updated.` : "Trophy room updated.",
+    path: "/trophy-room",
+  });
+}
+
+/* ---------- League ---------- */
 
 /** Commissioner announcement to the whole league. */
 export async function notifyAnnouncement(opts: {
@@ -331,8 +566,92 @@ export async function notifyAnnouncement(opts: {
   const ids = await leagueMemberIds(opts.leagueId, opts.authorId);
   if (ids.length === 0) return;
   await notify(ids, "league_announcements", {
-    title: `${await leagueName(opts.leagueId)} announcement`,
+    title: `${await leagueName(opts.leagueId)} — commissioner update`,
     body: opts.body.slice(0, 140),
     path: "/",
+  });
+}
+
+/** The spotlighted matchup for the week. */
+export async function notifyGameOfWeek(opts: {
+  leagueId: string;
+  week: number;
+  homeTeamId: string;
+  awayTeamName?: string | null;
+  actorId: string;
+}) {
+  if (!(await once(`gow:${opts.leagueId}:${opts.week}:${opts.homeTeamId}`))) return;
+  const [home, ids] = await Promise.all([
+    teamOwner(opts.homeTeamId),
+    leagueMemberIds(opts.leagueId, opts.actorId),
+  ]);
+  if (!ids.length) return;
+  await notify(ids, "league_announcements", {
+    title: `Game of the Week — Week ${opts.week}`,
+    body: opts.awayTeamName
+      ? `${opts.awayTeamName} at ${home.name} is the one to watch.`
+      : `${home.name} is in the spotlight this week.`,
+    path: "/",
+  });
+}
+
+/** Someone new joined the league. */
+export async function notifyMemberJoined(opts: {
+  leagueId: string;
+  newUserId: string;
+  newUserName: string;
+}) {
+  const [ids, league] = await Promise.all([
+    leagueMemberIds(opts.leagueId, opts.newUserId),
+    leagueName(opts.leagueId),
+  ]);
+  if (!ids.length) return;
+  await notify(ids, "league_announcements", {
+    title: `${opts.newUserName} joined ${league}`,
+    body: "Say hello in league chat.",
+    path: "/chat",
+  });
+}
+
+/* ---------- Daily Five ---------- */
+
+/** How your five picks finished for the day. */
+export async function notifyDailyPicksResult(opts: {
+  userId: string;
+  sport: string;
+  date: string;
+  total: number;
+  rank?: number | null;
+  entries?: number | null;
+  bestPlayer?: { name: string; score: number } | null;
+}) {
+  if (!(await once(`daily-picks:${opts.userId}:${opts.sport}:${opts.date}`))) return;
+  const place =
+    opts.rank && opts.entries ? `#${opts.rank} of ${opts.entries} today` : "Results are in";
+  const best = opts.bestPlayer
+    ? ` ${opts.bestPlayer.name} led you with a ${Math.round(opts.bestPlayer.score)} BB Score.`
+    : "";
+  await notify([opts.userId], "daily_picks", {
+    title: `${opts.sport.toUpperCase()} Daily Five: ${Math.round(opts.total)} points`,
+    body: `${place}.${best}`,
+    path: "/live/leaderboard",
+  });
+}
+
+/** Your picks are about to lock for the day. */
+export async function notifyDailyPicksLock(opts: {
+  userId: string;
+  sport: string;
+  date: string;
+  filled: number;
+}) {
+  if (!(await once(`daily-picks-lock:${opts.userId}:${opts.sport}:${opts.date}`))) return;
+  await notify([opts.userId], "daily_picks", {
+    title: `${opts.sport.toUpperCase()} picks lock soon`,
+    body:
+      opts.filled === 0
+        ? "You haven't picked anyone yet — grab five players before the first game."
+        : `You've only got ${opts.filled} of 5 in. Finish your lineup before first tip.`,
+    path: "/live",
   });
 }
