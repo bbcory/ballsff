@@ -42,7 +42,11 @@ export const unregisterPushToken = createServerFn({ method: "POST" })
 /** Whether the server has what it needs to actually send pushes. */
 export const pushStatus = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .handler(async () => {
+  .handler(async ({ context }) => {
     const { pushSendConfigured } = await import("./push.server");
-    return { configured: pushSendConfigured() };
+    const { count } = await context.supabase
+      .from("push_device_tokens")
+      .select("id", { count: "exact", head: true })
+      .eq("user_id", context.userId);
+    return { configured: pushSendConfigured(), deviceCount: count ?? 0 };
   });

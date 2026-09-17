@@ -195,6 +195,14 @@ html.median-android {
   --safe-bottom: max(env(safe-area-inset-bottom, 0px), 12px);
 }
 
+/* Median may report a zero CSS safe-area while drawing edge-to-edge. Keep
+   temporary app messages below the native clock/notch in that case. */
+html.median-native [data-sonner-toaster][data-y-position="top"] {
+  --offset-top: max(calc(var(--safe-top) + 12px), 4rem) !important;
+  --mobile-offset-top: max(calc(var(--safe-top) + 12px), 4rem) !important;
+  top: max(calc(var(--safe-top) + 12px), 4rem) !important;
+}
+
 html {
   -webkit-text-size-adjust: 100%;
   overscroll-behavior-y: none;
