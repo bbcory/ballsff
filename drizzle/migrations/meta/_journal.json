@@ -309,6 +309,13 @@
       "when": 1789603941220,
       "tag": "0043_bb_score_and_daily_picks",
       "breakpoints": true
+    },
+    {
+      "idx": 44,
+      "version": "7",
+      "when": 1789640914990,
+      "tag": "0044_game_of_week",
+      "breakpoints": true
     }
   ]
 }

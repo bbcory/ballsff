@@ -776,6 +776,38 @@ export type Database = {
         }
         Relationships: []
       }
+      game_of_week: {
+        Row: {
+          home_team_id: string
+          league_id: string
+          set_by: string | null
+          updated_at: string
+          week: number
+        }
+        Insert: {
+          home_team_id: string
+          league_id: string
+          set_by?: string | null
+          updated_at?: string
+          week: number
+        }
+        Update: {
+          home_team_id?: string
+          league_id?: string
+          set_by?: string | null
+          updated_at?: string
+          week?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "game_of_week_league_id_fkey"
+            columns: ["league_id"]
+            isOneToOne: false
+            referencedRelation: "leagues"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       game_plays: {
         Row: {
           athlete_id: string | null
