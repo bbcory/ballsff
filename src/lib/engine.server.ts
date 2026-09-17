@@ -195,7 +195,7 @@ export async function joinLeagueByCode(userId: string, inviteCode: string) {
     const { data: profile } = await db
       .from("profiles")
       .select("display_name")
-      .eq("id", userId)
+      .eq("user_id", userId)
       .maybeSingle();
     const n = await import("./notify.server");
     await n

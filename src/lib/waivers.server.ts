@@ -189,7 +189,7 @@ export async function processWaivers(leagueId: string) {
 
   let awarded = 0;
   // Collected so owners can be told how their claims went once everything settles.
-  const outcomes: { teamId: string; playerId: string; won: boolean }[] = [];
+  const outcomes: { teamId: string; playerId: string; won: boolean; bid?: number | null; dropPlayerId?: string | null }[] = [];
   for (const playerId of targets) {
     const claims = claimable.filter((c) => c.player_id === playerId);
     if (claims.length) {
@@ -221,7 +221,7 @@ export async function processWaivers(leagueId: string) {
           });
           winnerId = claim.team_id;
           awarded += 1;
-          outcomes.push({ teamId: claim.team_id, playerId: claim.player_id, won: true });
+          outcomes.push({ teamId: claim.team_id, playerId: claim.player_id, won: true, bid: settings.waivers.type === "faab" ? Number(claim.bid ?? 0) : null, dropPlayerId: claim.drop_player_id ?? null });
           await db
             .from("waiver_claims")
             .update({ status: "won", result_note: "Claim awarded.", processed_at: nowIso })
@@ -270,7 +270,12 @@ export async function processWaivers(leagueId: string) {
       const { data: players } = await db
         .from("nfl_players")
         .select("id, full_name")
-        .in("id", [...new Set(outcomes.map((o) => o.playerId))]);
+        .in("id", [
+          ...new Set([
+            ...outcomes.map((o) => o.playerId),
+            ...outcomes.map((o) => o.dropPlayerId).filter((id): id is string => Boolean(id)),
+          ]),
+        ]);
       const nameOf = new Map((players ?? []).map((p) => [p.id, p.full_name]));
       const { notifyWaiverResults } = await import("./notify.server");
       await notifyWaiverResults(
@@ -278,6 +283,8 @@ export async function processWaivers(leagueId: string) {
           teamId: o.teamId,
           playerName: nameOf.get(o.playerId) ?? "that player",
           won: o.won,
+          bid: o.bid ?? null,
+          droppedName: o.dropPlayerId ? nameOf.get(o.dropPlayerId) ?? null : null,
         })),
       );
     } catch {
