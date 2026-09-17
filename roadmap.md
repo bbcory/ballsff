@@ -6,5 +6,6 @@
 - [x] Notification test: native Firebase registration + test button
 - [x] Wire Median's native Firebase token into phone delivery
 - [x] Support both injected and package-based Median Firebase bridge replies
+- [x] Prevent native notification registration from hanging indefinitely
 - [x] Keep in-app pop-ups below the native status bar/notch
 - [x] Add bell, settings and account links to the Scores side header

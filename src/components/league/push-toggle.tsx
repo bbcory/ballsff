@@ -7,6 +7,22 @@ import { Button } from "@/components/ui/button";
 import { enablePush } from "@/lib/push";
 import { pushStatus, registerPushToken } from "@/lib/push.functions";
 
+function withDeadline<T>(promise: Promise<T>, ms: number, message: string): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timeout = window.setTimeout(() => reject(new Error(message)), ms);
+    promise.then(
+      (value) => {
+        window.clearTimeout(timeout);
+        resolve(value);
+      },
+      (error) => {
+        window.clearTimeout(timeout);
+        reject(error);
+      },
+    );
+  });
+}
+
 /**
  * "Enable notifications" button for Profile. Handles every non-happy path with
  * plain-language copy instead of throwing.
@@ -34,11 +50,23 @@ export function PushToggle({ onRegistered }: { onRegistered?: () => void } = {})
     setBusy(true);
     setDiagnostic("Checking phone permission…");
     try {
-      const result = await enablePush();
+      const result = await withDeadline(
+        enablePush(),
+        30000,
+        "Phone registration timed out. Fully close and reopen the app, then try again.",
+      );
       if (result.status === "registered") {
         setDiagnostic("Saving this phone…");
-        await register({ data: { token: result.token, platform: result.platform } });
-        const saved = await checkStatus({});
+        await withDeadline(
+          register({ data: { token: result.token, platform: result.platform } }),
+          12000,
+          "The phone token was created, but saving it timed out. Check your connection and try again.",
+        );
+        const saved = await withDeadline(
+          checkStatus({}),
+          10000,
+          "The phone was saved, but the confirmation check timed out. Reopen this screen to verify it.",
+        );
         if (saved.deviceCount < 1) {
           throw new Error("The phone token was received, but it was not saved to your account.");
         }
