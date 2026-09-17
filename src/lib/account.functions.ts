@@ -78,10 +78,11 @@ export const registerAccount = createServerFn({ method: "POST" })
 
     const profile = await supabaseAdmin.from("profiles").insert({
       user_id: userId,
-      username: data.username.trim(),
+      username: name,
       username_key: key,
-      display_name: (data.displayName ?? data.username).trim(),
+      display_name: (data.displayName ?? name).trim(),
       espn_team_id: data.espnTeamId ?? null,
+      terms_accepted_at: new Date().toISOString(),
     });
     if (profile.error) {
       await supabaseAdmin.auth.admin.deleteUser(userId);
