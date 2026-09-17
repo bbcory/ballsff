@@ -89,17 +89,28 @@ function canRecordScore(sport: SportKey, position: string | undefined) {
 }
 
 async function fetchRoster(sport: SportKey, team: string): Promise<RosterAthlete[]> {
-  try {
-    const res = await fetch(
-      `${BASE}/${sportConfig(sport).path}/teams/${encodeURIComponent(team)}/roster`,
-      { headers: { accept: "application/json" }, signal: AbortSignal.timeout(7_000) },
-    );
-    if (!res.ok) return [];
-    const json = (await res.json()) as { athletes?: unknown };
-    return rosterAthletes(json.athletes);
-  } catch {
-    return [];
+  const path = `${sportConfig(sport).path}/teams/${encodeURIComponent(team)}/roster`;
+  // The main site host intermittently rejects server-side roster requests with
+  // a 403. The web mirror serves the same payload and is the dependable source.
+  const urls = [
+    `https://site.web.api.espn.com/apis/site/v2/sports/${path}`,
+    `${BASE}/${path}`,
+  ];
+  for (const url of urls) {
+    try {
+      const res = await fetch(url, {
+        headers: { accept: "application/json", "user-agent": "Mozilla/5.0 (compatible; BBFantasy/1.0)" },
+        signal: AbortSignal.timeout(7_000),
+      });
+      if (!res.ok) continue;
+      const json = (await res.json()) as { athletes?: unknown };
+      const athletes = rosterAthletes(json.athletes);
+      if (athletes.length) return athletes;
+    } catch {
+      // Try the other public mirror before giving up on this team.
+    }
   }
+  return [];
 }
 
 /** Players worth picking today: feed leaders plus our own recent top graders. */

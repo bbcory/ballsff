@@ -41,8 +41,6 @@ export const Route = createFileRoute("/live/")({
   component: ScoreboardPage,
 });
 
-const PAGE_SIZE = 4;
-
 function ScoreboardPage() {
   const { sport, date, tab } = Route.useSearch();
   const navigate = useNavigate({ from: "/live/" });
@@ -102,12 +100,6 @@ function ScoreboardPage() {
       return (a.startTime ?? "").localeCompare(b.startTime ?? "");
     });
   }, [data, favorites, sport, top25Only]);
-
-  const columns = useMemo(() => {
-    const out: (typeof games)[] = [];
-    for (let i = 0; i < games.length; i += PAGE_SIZE) out.push(games.slice(i, i + PAGE_SIZE));
-    return out;
-  }, [games]);
 
   const days = data?.days?.length ? data.days : day ? [day] : [];
   const liveCount = games.filter((g) => g.status === "in").length;
@@ -355,20 +347,16 @@ function ScoreboardPage() {
             </>
           ) : (
             <>
-               <div className="-mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-1 [scrollbar-width:none] [touch-action:pan-x] [-webkit-overflow-scrolling:touch] [&::-webkit-scrollbar]:hidden">
-                 {columns.map((column) => (
-                   <div key={column.map((game) => game.externalId).join("-")} className="grid w-[92%] shrink-0 snap-start content-start gap-2 sm:w-[48%]">
-                    {column.map((game) => (
-                      <ScoreBox
-                        key={game.externalId}
-                        game={game}
-                        date={day}
-                        favorite={favorites.includes(game.home.code) || favorites.includes(game.away.code)}
-                        favoriteCodes={favorites}
-                      />
-                    ))}
-                  </div>
-                ))}
+               <div className="grid gap-2 sm:grid-cols-2">
+                 {games.map((game) => (
+                   <ScoreBox
+                     key={game.externalId}
+                     game={game}
+                     date={day}
+                     favorite={favorites.includes(game.home.code) || favorites.includes(game.away.code)}
+                     favoriteCodes={favorites}
+                   />
+                 ))}
               </div>
               <LiveBoardExtras sport={sport} date={day} games={games} />
             </>
