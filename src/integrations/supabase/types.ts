@@ -3886,18 +3886,21 @@ export type Database = {
           theme: string | null
           updated_at: string
           user_id: string
+          walkthrough_v1_seen: boolean
         }
         Insert: {
           last_active_league_id?: string | null
           theme?: string | null
           updated_at?: string
           user_id: string
+          walkthrough_v1_seen?: boolean
         }
         Update: {
           last_active_league_id?: string | null
           theme?: string | null
           updated_at?: string
           user_id?: string
+          walkthrough_v1_seen?: boolean
         }
         Relationships: [
           {
