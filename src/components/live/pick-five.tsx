@@ -190,6 +190,20 @@ export function PickFive({ sport, date }: { sport: SportKey; date: string }) {
               <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
               <Input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search players or teams" className="h-9 pl-8 text-sm" />
             </label>
+            {positions.length > 1 ? (
+              <div className="-mx-3 mt-2 flex gap-1 overflow-x-auto px-3 pb-1">
+                {["ALL", ...positions].map((pos) => (
+                  <button
+                    key={pos}
+                    type="button"
+                    onClick={() => setPosition(pos)}
+                    className={`shrink-0 rounded-full border px-2.5 py-1 text-[11px] font-semibold uppercase ${position === pos ? "border-primary bg-primary text-primary-foreground" : "border-border text-muted-foreground"}`}
+                  >
+                    {pos === "ALL" ? "All" : pos}
+                  </button>
+                ))}
+              </div>
+            ) : null}
           </div>
           <div className="min-h-0 overflow-y-auto overscroll-contain px-3 pb-[max(1rem,var(--safe-bottom))]">
             {visibleRows.length === 0 ? (
