@@ -94,6 +94,24 @@ function PrivacyPage() {
         </li>
       </ul>
       <p>We do not share your information with advertisers or data brokers.</p>
+      <p>
+        Public scores, schedules, standings and player news shown in the Scores section come from
+        public sports feeds, including ESPN's public endpoints. Nothing about you is sent to them.
+        If you turn on notifications, the notification service on your phone (Apple or Google)
+        receives a device token so alerts can reach you.
+      </p>
+
+      <h2>Safety, blocking and reporting</h2>
+      <p>
+        You can block any member from a chat message, which hides everything they post from you,
+        and you can report a message with a reason. Reports are stored with the message text and
+        are visible to your commissioner and to us so they can be reviewed and acted on, including
+        removing content or an account. You can review your blocks in Safety &amp; Privacy.
+      </p>
+      <p>
+        In Safety &amp; Privacy you can also hide your profile details from people outside your
+        leagues and keep your name off public pick leaderboards.
+      </p>
 
       <h2>How long we keep it</h2>
       <p>
