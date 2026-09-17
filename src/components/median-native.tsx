@@ -48,18 +48,25 @@ export function MedianNative() {
   useEffect(() => {
     if (!user) return;
     let cancelled = false;
-    void initMedianNative()
-      .then(async (native) => {
-        if (!native || cancelled) return;
+    let retryId: number | undefined;
+    const sync = async () => {
+      try {
+        await initMedianNative();
+        if (cancelled) return;
         const result = await syncNativePush();
         if (cancelled || result?.status !== "registered") return;
         await registerToken({
           data: { token: result.token, platform: result.platform },
         });
-      })
-      .catch(() => null);
+      } catch (error) {
+        console.error("Native notification registration failed", error);
+        if (!cancelled) retryId = window.setTimeout(() => void sync(), 5000);
+      }
+    };
+    void sync();
     return () => {
       cancelled = true;
+      if (retryId) window.clearTimeout(retryId);
     };
   }, [user, registerToken]);
 

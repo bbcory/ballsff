@@ -14,6 +14,7 @@ import { pushStatus, registerPushToken } from "@/lib/push.functions";
 export function PushToggle({ onRegistered }: { onRegistered?: () => void } = {}) {
   const [busy, setBusy] = useState(false);
   const [enabled, setEnabled] = useState(false);
+  const [diagnostic, setDiagnostic] = useState<string | null>(null);
   const register = useServerFn(registerPushToken);
   const checkStatus = useServerFn(pushStatus);
 
@@ -31,11 +32,18 @@ export function PushToggle({ onRegistered }: { onRegistered?: () => void } = {})
 
   async function handleEnable() {
     setBusy(true);
+    setDiagnostic("Checking phone permission…");
     try {
       const result = await enablePush();
       if (result.status === "registered") {
+        setDiagnostic("Saving this phone…");
         await register({ data: { token: result.token, platform: result.platform } });
+        const saved = await checkStatus({});
+        if (saved.deviceCount < 1) {
+          throw new Error("The phone token was received, but it was not saved to your account.");
+        }
         setEnabled(true);
+        setDiagnostic("This phone is registered and ready for alerts.");
         onRegistered?.();
         toast.success("Notifications are on for this device.");
         return;
@@ -45,9 +53,23 @@ export function PushToggle({ onRegistered }: { onRegistered?: () => void } = {})
       } else if (result.status === "denied") {
         toast.error("Notifications are blocked — allow them in your browser/site settings, then try again.");
       } else if (result.status === "unsupported") {
+        setDiagnostic("This app build does not support phone notifications.");
         toast.error("This device or browser doesn't support push notifications.");
+      } else if (result.status === "native-token-unavailable") {
+        setDiagnostic(
+          "Phone permission is on, but the app build did not return a notification token. Check that Firebase Messaging is enabled in Median and both phone setup files are included in this build.",
+        );
+        toast.error("Permission is on, but this app build could not register the phone.");
+      } else if (result.status === "registration-failed") {
+        setDiagnostic(
+          result.detail
+            ? `Phone registration failed: ${result.detail}`
+            : "Phone registration failed before a device token was created.",
+        );
+        toast.error("Phone registration failed. See the status below the button.");
       } else {
         const server = await checkStatus({}).catch(() => ({ configured: false }));
+        setDiagnostic("This app view cannot register a phone for native alerts.");
         toast.info(
           server.configured
             ? "Push isn't set up in this app view yet — try from the published app."
@@ -55,6 +77,7 @@ export function PushToggle({ onRegistered }: { onRegistered?: () => void } = {})
         );
       }
     } catch (e) {
+      setDiagnostic(e instanceof Error ? e.message : "The phone could not be saved to your account.");
       toast.error(e instanceof Error ? e.message : "Couldn't turn on notifications.");
     } finally {
       setBusy(false);
@@ -62,21 +85,35 @@ export function PushToggle({ onRegistered }: { onRegistered?: () => void } = {})
   }
 
   return (
-    <Button
-      variant="outline"
-      className="h-11 w-full"
-      disabled={busy}
-      onClick={() => void handleEnable()}
-    >
-      {enabled ? (
-        <>
-          <Bell className="mr-2 h-4 w-4 text-primary" /> Recheck notifications
-        </>
-      ) : (
-        <>
-          <BellOff className="mr-2 h-4 w-4" /> Enable notifications
-        </>
-      )}
-    </Button>
+    <div className="space-y-2">
+      <Button
+        variant="outline"
+        className="h-11 w-full"
+        disabled={busy}
+        onClick={() => void handleEnable()}
+      >
+        {enabled ? (
+          <>
+            <Bell className="mr-2 h-4 w-4 text-primary" /> {busy ? "Checking…" : "Recheck notifications"}
+          </>
+        ) : (
+          <>
+            <BellOff className="mr-2 h-4 w-4" /> {busy ? "Registering phone…" : "Enable notifications"}
+          </>
+        )}
+      </Button>
+      {diagnostic ? (
+        <p
+          className={`rounded-lg border px-3 py-2 text-[11px] leading-relaxed ${
+            enabled
+              ? "border-primary/30 bg-primary/10 text-foreground"
+              : "border-border bg-surface-2 text-muted-foreground"
+          }`}
+          role="status"
+        >
+          {diagnostic}
+        </p>
+      ) : null}
+    </div>
   );
 }
