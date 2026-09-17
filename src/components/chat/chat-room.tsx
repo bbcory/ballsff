@@ -87,6 +87,8 @@ export function ChatRoomView({
   header: ReactNode;
 }) {
   const chat = useChatRoom(room, me);
+  const blocking = useBlockedUsers(Boolean(me));
+  const [reportTarget, setReportTarget] = useState<ReportTarget | null>(null);
   const imageUrls = useChatImages(chat.messages.map((m) => m.imagePath));
   const [text, setText] = useState("");
   const [replyTo, setReplyTo] = useState<ChatMessage | null>(null);
