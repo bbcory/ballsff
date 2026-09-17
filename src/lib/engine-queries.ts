@@ -1,5 +1,5 @@
 import { queryOptions } from "@tanstack/react-query";
-import { featuredLeague, leagueWatchlist, leaguePlayoffs, leagueProjectedBracket, draftRecap, draftState, myDraftQueue, leagueBundle, leagueTrades, leagueTransactions, leagueSchedule, leagueSettings, leagueStandings, leagueWeekInfo, listMyLeagues, leagueWaivers, playerDetail, playerPool, teamOwners, teamRoster, teamWeek, weekScoreboard } from "./engine.functions";
+import { getGameOfWeek, featuredLeague, leagueWatchlist, leaguePlayoffs, leagueProjectedBracket, draftRecap, draftState, myDraftQueue, leagueBundle, leagueTrades, leagueTransactions, leagueSchedule, leagueSettings, leagueStandings, leagueWeekInfo, listMyLeagues, leagueWaivers, playerDetail, playerPool, teamOwners, teamRoster, teamWeek, weekScoreboard } from "./engine.functions";
 
 import { getTradeNews } from "./trade.functions";
 import { leagueRecap, leagueRecapList } from "./recap.functions";
@@ -213,5 +213,13 @@ export const tradeNewsQuery = (leagueId: string | null, limit = 3, mode: "promot
     queryKey: ["engine", "trade-news", leagueId, limit, mode],
     queryFn: () => getTradeNews({ data: { leagueId: leagueId!, limit, mode } }),
     enabled: Boolean(leagueId),
+    staleTime: 60_000,
+  });
+
+export const gameOfWeekQuery = (leagueId: string | null, week: number | null) =>
+  queryOptions({
+    queryKey: ["engine", "game-of-week", leagueId, week],
+    queryFn: () => getGameOfWeek({ data: { leagueId: leagueId!, week: week! } }),
+    enabled: Boolean(leagueId && week),
     staleTime: 60_000,
   });
