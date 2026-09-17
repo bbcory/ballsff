@@ -1,8 +1,9 @@
 import { useQuery } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
 import { bbTier, bbTone } from "@/lib/bb-score";
 import { topGradesQuery } from "@/lib/bb-score-queries";
 import type { SportKey } from "@/lib/sports-config";
-import { FeedSection } from "@/components/live/live-feed-ui";
+import { FeedSection, ViewAllLabel } from "@/components/live/live-feed-ui";
 import { BBScoreInfo } from "@/components/live/bb-score-info";
 
 /** The day's best graded performances. */
@@ -13,7 +14,11 @@ export function TopGrades({ sport, date }: { sport: SportKey; date: string }) {
   return (
     <FeedSection
       title={<span className="flex items-center gap-0.5">Today&apos;s Top 5 BB Scores <BBScoreInfo /></span>}
-      action={<span className="text-muted-foreground">Live</span>}
+      action={
+        <Link to="/live/grades" search={{ sport, date } as never}>
+          <ViewAllLabel>See all</ViewAllLabel>
+        </Link>
+      }
     >
       {rows.length === 0 ? (
         <p className="border-y border-border/60 py-2.5 text-[12px] text-muted-foreground">
