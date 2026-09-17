@@ -1,6 +1,11 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { normalizeUsername, USERNAME_DOMAIN } from "./account.functions";
+import {
+  normalizeUsername,
+  tidyUsername,
+  usernameProblem,
+  USERNAME_DOMAIN,
+} from "./account.functions";
 
 const USERNAME_COOLDOWN_DAYS = 30;
 
@@ -11,7 +16,40 @@ export type ProfileUpdate = {
   favoriteNflTeam?: string | null;
   location?: string | null;
   avatarPath?: string | null;
+  hideProfileDetails?: boolean;
+  hidePublicPicks?: boolean;
 };
+
+/** Tells the app whether this account still has to pick a valid username. */
+export const myAccountState = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data } = await supabaseAdmin
+      .from("profiles")
+      .select("username, username_locked, terms_accepted_at, hide_profile_details, hide_public_picks")
+      .eq("user_id", context.userId)
+      .maybeSingle();
+    return {
+      username: (data?.["username"] as string | null) ?? "",
+      mustRename: Boolean(data?.["username_locked"]),
+      termsAcceptedAt: (data?.["terms_accepted_at"] as string | null) ?? null,
+      hideProfileDetails: Boolean(data?.["hide_profile_details"]),
+      hidePublicPicks: Boolean(data?.["hide_public_picks"]),
+    };
+  });
+
+/** Records that the signed-in member accepted the current terms. */
+export const acceptTerms = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    await supabaseAdmin
+      .from("profiles")
+      .update({ terms_accepted_at: new Date().toISOString() })
+      .eq("user_id", context.userId);
+    return { ok: true as const };
+  });
 
 export const updateMyProfile = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
