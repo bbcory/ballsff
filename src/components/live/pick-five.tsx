@@ -110,7 +110,7 @@ export function PickFive({ sport, date }: { sport: SportKey; date: string }) {
   };
 
   return (
-    <section className="panel overflow-hidden p-4">
+    <section className="panel w-full min-w-0 max-w-full overflow-hidden p-4">
       <div className="mb-3 flex items-start justify-between gap-2">
         <div>
           <p className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.18em] text-primary">
