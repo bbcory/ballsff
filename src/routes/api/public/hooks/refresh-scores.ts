@@ -46,7 +46,23 @@ export const Route = createFileRoute("/api/public/hooks/refresh-scores")({
         const { gradePredictions } = await import("@/lib/predictions.server");
         const graded = await gradePredictions(20).catch(() => ({ graded: 0 }));
 
-        return new Response(JSON.stringify({ ok: true, dates, ms: Date.now() - started, graded, results }), {
+        // BB Scores, Pick 5 totals and mini game results all follow the games.
+        const { harvestSlate } = await import("@/lib/bb-score.server");
+        const { scoreSlate } = await import("@/lib/daily-picks.server");
+        const { gradeDay } = await import("@/lib/mini-games.server");
+        const { hasBBScore } = await import("@/lib/bb-score");
+        const scoring: Array<unknown> = [];
+        for (const sport of SPORT_KEYS.filter(hasBBScore)) {
+          for (const day of allDates) {
+            const harvest = await harvestSlate(sport, day).catch(() => ({ games: 0, graded: 0 }));
+            if (harvest.graded === 0) continue;
+            await scoreSlate(sport, day).catch(() => null);
+            await gradeDay(sport, day).catch(() => null);
+            scoring.push({ sport, day, ...harvest });
+          }
+        }
+
+        return new Response(JSON.stringify({ ok: true, dates, ms: Date.now() - started, graded, scoring, results }), {
           headers: { "Content-Type": "application/json" },
         });
       },
