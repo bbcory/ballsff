@@ -190,6 +190,25 @@ export async function joinLeagueByCode(userId: string, inviteCode: string) {
     { user_id: userId, last_active_league_id: league.id, updated_at: new Date().toISOString() },
     { onConflict: "user_id" },
   );
+
+  try {
+    const { data: profile } = await db
+      .from("profiles")
+      .select("display_name")
+      .eq("id", userId)
+      .maybeSingle();
+    const n = await import("./notify.server");
+    await n
+      .notifyMemberJoined({
+        leagueId: league.id,
+        newUserId: userId,
+        newUserName: (profile?.display_name as string) || "A new manager",
+      })
+      .catch(() => null);
+  } catch {
+    // Joining never fails because of a notification.
+  }
+
   return { leagueId: league.id, leagueName: league.name, already: false };
 }
 
