@@ -3,6 +3,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import {
   Bell,
   ChevronRight,
+  Compass,
   FileText,
   LifeBuoy,
   LogOut,
@@ -16,6 +17,7 @@ import { PageHeader } from "@/components/league/page-header";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/lib/auth";
 import { useActiveLeague } from "@/lib/active-league";
+import { replayWalkthrough } from "@/components/league/walkthrough";
 
 export const Route = createFileRoute("/_league/settings/")({
   head: () => ({
@@ -118,6 +120,20 @@ function SettingsPage() {
       )}
 
       <section className="panel mt-4 overflow-hidden p-0">
+        <button
+          type="button"
+          onClick={replayWalkthrough}
+          className="flex min-h-[60px] w-full items-center gap-3 border-b border-border/60 px-4 py-3 text-left"
+        >
+          <span className="text-primary">
+            <Compass className="h-5 w-5" />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block text-sm font-semibold">How this works</span>
+            <span className="block text-[11px] text-muted-foreground">Replay the quick tour</span>
+          </span>
+          <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
+        </button>
         <Row
           to="/support"
           icon={<LifeBuoy className="h-5 w-5" />}
