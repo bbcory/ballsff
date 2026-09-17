@@ -53,6 +53,9 @@ function tokenFrom(result: unknown): string | null {
     const token = (result as { token?: unknown }).token;
     return typeof token === "string" && token.trim() ? token.trim() : null;
   }
+  if (result && typeof result === "object" && "data" in result) {
+    return tokenFrom((result as { data?: unknown }).data);
+  }
   return null;
 }
 
@@ -66,6 +69,15 @@ function errorDetail(error: unknown) {
 
 function wait(ms: number) {
   return new Promise<void>((resolve) => window.setTimeout(resolve, ms));
+}
+
+function isPromiseLike(value: unknown): value is PromiseLike<unknown> {
+  return Boolean(
+    value &&
+      (typeof value === "object" || typeof value === "function") &&
+      "then" in value &&
+      typeof (value as { then?: unknown }).then === "function",
+  );
 }
 
 type MedianPackage = typeof import("median-js-bridge").default;
@@ -150,8 +162,22 @@ async function callNativeMessaging(
   if (typeof injectedMethod === "function") {
     return nativeTry(
       new Promise<unknown>((resolve, reject) => {
+        let settled = false;
+        const finish = (result: unknown) => {
+          if (settled) return;
+          settled = true;
+          resolve(result);
+        };
         try {
-          injectedMethod.call(native.injectedMessaging, { callback: resolve });
+          const returned = injectedMethod.call(native.injectedMessaging, { callback: finish });
+          // Newer Median builds return a Promise even through window.median;
+          // older builds invoke the supplied callback. Support both without
+          // waiting for a callback that will never arrive.
+          if (isPromiseLike(returned)) {
+            void Promise.resolve(returned).then(finish, reject);
+          } else if (returned !== undefined) {
+            finish(returned);
+          }
         } catch (error) {
           reject(error);
         }
@@ -196,9 +222,9 @@ async function readNativeToken(
 
   // iOS can report registration success before APNs/FCM has finished handing
   // the token back to the WebView. Give that handoff several chances.
-  for (const delay of [0, 500, 1000, 1800, 3000, 5000]) {
+  for (const delay of [0, 500, 1200, 2500]) {
     if (delay) await wait(delay);
-    const token = tokenFrom(await callNativeMessaging(native, "getToken"));
+    const token = tokenFrom(await callNativeMessaging(native, "getToken", 4000));
     if (token) return token;
   }
   return null;
@@ -211,14 +237,14 @@ async function enableNativePush(): Promise<PushResult | null> {
 
     // Ask for permission, but keep going when the build stays silent: some
     // builds answer register()/getToken() even though this step is missing.
-    const permission = (await callNativeMessaging(native, "requestPermission")) as
+    const permission = (await callNativeMessaging(native, "requestPermission", 6000)) as
       | { granted?: boolean; status?: string }
       | null;
     if (permission && permission.granted === false && permission.status !== "provisional") {
       return { status: "denied" };
     }
 
-    const registration = await callNativeMessaging(native, "register", 12000);
+    const registration = await callNativeMessaging(native, "register", 8000);
     const token = await readNativeToken(native, registration);
 
     if (!token) {
