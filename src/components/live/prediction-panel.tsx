@@ -60,7 +60,7 @@ export function PredictionPanel({ sport, gameId }: { sport: SportKey; gameId: st
   };
 
   return (
-    <section className="mt-3 rounded-2xl border border-border bg-surface-2/70 p-3">
+    <section className="mt-3 border-t border-border/70 pt-2">
       <div className="mb-2 flex items-center justify-between gap-2">
         <h2 className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
           <Trophy className="h-3.5 w-3.5" />
@@ -85,19 +85,19 @@ export function PredictionPanel({ sport, gameId }: { sport: SportKey; gameId: st
         </p>
       )}
 
-      <div className="space-y-2.5">
+      <div className="divide-y divide-border/60 border-y border-border/60">
         {rows.map((m) => {
           const key = `${m.kind}|${m.propKey}`;
           const pick = mine.get(key);
           return (
-            <div key={key}>
+            <div key={key} className="py-2">
               <div className="flex items-baseline justify-between gap-2">
                 <p className="truncate text-[13px] font-medium">{m.title}</p>
                 <span className="shrink-0 text-[10px] uppercase tracking-wide text-muted-foreground">
                   {pick && pick.result !== "pending" ? pick.result : m.subtitle}
                 </span>
               </div>
-              <div className="mt-1 grid grid-cols-2 gap-2">
+              <div className="mt-1 grid grid-cols-2 gap-1.5">
                 {m.options.map((o) => {
                   const selected = pick?.selection === o.value;
                   const graded = selected && pick && pick.result !== "pending";
@@ -116,7 +116,7 @@ export function PredictionPanel({ sport, gameId }: { sport: SportKey; gameId: st
                       type="button"
                       disabled={!user || locked || busy !== null}
                       onClick={() => void choose(m, o)}
-                      className={`flex h-10 items-center justify-center gap-1.5 rounded-xl border px-2 text-[12px] font-semibold disabled:opacity-60 ${tone}`}
+                      className={`flex h-9 items-center justify-center gap-1.5 rounded-md border px-2 text-[12px] font-semibold disabled:opacity-60 ${tone}`}
                     >
                       {selected && <Check className="h-3.5 w-3.5" />}
                       <span className="truncate">{o.label}</span>

@@ -161,7 +161,7 @@ function ScoreboardPage() {
   return (
     <LiveShell title="Scores" subtitle={subtitle}>
       {/* Leagues */}
-      <div className="-mx-4 mb-2 flex items-center gap-2 px-4">
+      <div className="mb-1.5 flex items-center gap-1.5">
         <div className="min-w-0 flex-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           <div className="flex w-max gap-1.5">
             {leagues.map((s) => (
@@ -179,9 +179,9 @@ function ScoreboardPage() {
                 <button
                   type="button"
                   onClick={() => go({ sport: s.key })}
-                  className={`h-9 rounded-full px-4 text-[11px] font-semibold uppercase tracking-wide transition-colors ${
+                  className={`h-8 rounded-md px-3 text-[11px] font-semibold uppercase transition-colors ${
                     s.key === sport
-                      ? "bg-primary text-primary-foreground shadow-[0_2px_10px_hsl(var(--primary)/0.35)]"
+                      ? "bg-primary text-primary-foreground"
                       : "border border-border bg-surface-2 text-muted-foreground"
                   }`}
                 >
@@ -213,7 +213,7 @@ function ScoreboardPage() {
             type="button"
             aria-label="Reorder leagues"
             onClick={() => setOrdering((v) => !v)}
-            className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border ${
+            className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-md border ${
               ordering ? "border-primary/50 bg-primary/10 text-primary" : "border-border bg-surface-2 text-muted-foreground"
             }`}
           >
@@ -223,14 +223,14 @@ function ScoreboardPage() {
       </div>
 
       {/* Scores / Standings */}
-      <div className="mb-3 flex gap-1 rounded-xl border border-border bg-surface-2/60 p-1">
+      <div className="mb-2 flex gap-1 border-y border-border bg-surface-2/40 p-0.5">
         {(["scores", "standings"] as const).map((t) => (
           <button
             key={t}
             type="button"
             disabled={t === "standings" && !sportHasTeamProfiles(sport)}
             onClick={() => go({ tab: t })}
-            className={`h-8 flex-1 rounded-lg text-[11px] font-semibold uppercase tracking-wide ${
+            className={`h-7 flex-1 rounded-md text-[11px] font-semibold uppercase ${
               tab === t ? "bg-primary text-primary-foreground" : "text-muted-foreground disabled:opacity-40"
             }`}
           >
@@ -241,12 +241,12 @@ function ScoreboardPage() {
           <Link
             to="/live/stats/$sport"
             params={{ sport }}
-            className="flex h-8 flex-1 items-center justify-center rounded-lg text-[11px] font-semibold uppercase tracking-wide text-muted-foreground"
+            className="flex h-7 flex-1 items-center justify-center rounded-md text-[11px] font-semibold uppercase text-muted-foreground"
           >
             Stats
           </Link>
         ) : (
-          <span className="flex h-8 flex-1 items-center justify-center rounded-lg text-[11px] font-semibold uppercase tracking-wide text-muted-foreground opacity-40">
+          <span className="flex h-7 flex-1 items-center justify-center rounded-md text-[11px] font-semibold uppercase text-muted-foreground opacity-40">
             Stats
           </span>
         )}
@@ -275,15 +275,15 @@ function ScoreboardPage() {
       ) : (
         <>
           {/* Days + calendar */}
-          <div className="mb-3 flex items-center gap-2">
-            <div className="-ml-1 min-w-0 flex-1 overflow-x-auto pl-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          <div className="mb-2 flex items-center gap-1.5">
+            <div className="min-w-0 flex-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
               <div className="flex w-max gap-1.5">
                 {days.map((d) => (
                   <button
                     key={d}
                     type="button"
                     onClick={() => go({ date: d })}
-                    className={`h-8 whitespace-nowrap rounded-lg px-2.5 text-[11px] font-semibold uppercase tracking-wide transition-colors ${
+                    className={`h-7 whitespace-nowrap rounded-md px-2 text-[10px] font-semibold uppercase transition-colors ${
                       d === day
                         ? "bg-surface-2 text-foreground ring-1 ring-primary/50"
                         : "text-muted-foreground active:bg-surface-2/60"
@@ -298,7 +298,7 @@ function ScoreboardPage() {
               type="button"
               aria-label="Pick a date"
               onClick={() => setCalendarOpen(true)}
-              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-border bg-surface-2 text-muted-foreground"
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-border bg-surface-2 text-muted-foreground"
             >
               <CalendarDays className="h-4 w-4" />
             </button>
@@ -306,7 +306,7 @@ function ScoreboardPage() {
               type="button"
               aria-label="Refresh scores"
               onClick={() => void refreshNow()}
-              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-border bg-surface-2 text-muted-foreground"
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-border bg-surface-2 text-muted-foreground"
             >
               <RefreshCw className={`h-4 w-4 ${refreshing ? "animate-spin text-primary" : ""}`} />
             </button>
@@ -349,7 +349,7 @@ function ScoreboardPage() {
             </>
           ) : (
             <>
-               <div className="grid gap-2 sm:grid-cols-2">
+               <div className="grid gap-1.5 sm:grid-cols-2">
                  {games.map((game) => (
                    <ScoreBox
                      key={game.externalId}
