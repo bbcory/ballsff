@@ -3,6 +3,7 @@ import { Link, useNavigate } from "@tanstack/react-router";
 import { Star } from "lucide-react";
 
 import { periodText, sportHasClock, sportHasTeamProfiles, startEventLabel, type SportKey } from "@/lib/sports-config";
+import { GameViewers } from "@/components/live/game-viewers";
 
 export interface ScoreBoxTeam {
   code: string;
@@ -189,6 +190,7 @@ export function ScoreBox({
           {status}
         </span>
         <span className="flex shrink-0 flex-wrap items-center justify-end gap-0.5">
+          <GameViewers gameId={game.externalId} />
           {favorite && <Star className="h-3 w-3 fill-primary text-primary" />}
           {game.seasonType === "preseason" && (
             <span className="rounded-full bg-muted px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-muted-foreground">
