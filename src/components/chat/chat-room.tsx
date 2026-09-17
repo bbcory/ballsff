@@ -1,6 +1,6 @@
 import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowDown, CornerUpLeft, ImagePlus, Send, Sticker, Trash2, X } from "lucide-react";
+import { ArrowDown, Ban, CornerUpLeft, Flag, ImagePlus, Send, Sticker, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 
 import { supabase } from "@/integrations/supabase/client";
@@ -17,6 +17,8 @@ import {
 } from "@/lib/chat";
 import { playerPoolQuery } from "@/lib/engine-queries";
 import { GifPicker } from "@/components/chat/gif-picker";
+import { ReportDialog, type ReportTarget } from "@/components/chat/report-dialog";
+import { useBlockedUsers } from "@/lib/moderation";
 import { Button } from "@/components/ui/button";
 
 const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
@@ -85,6 +87,8 @@ export function ChatRoomView({
   header: ReactNode;
 }) {
   const chat = useChatRoom(room, me);
+  const blocking = useBlockedUsers(Boolean(me));
+  const [reportTarget, setReportTarget] = useState<ReportTarget | null>(null);
   const imageUrls = useChatImages(chat.messages.map((m) => m.imagePath));
   const [text, setText] = useState("");
   const [replyTo, setReplyTo] = useState<ChatMessage | null>(null);
@@ -228,9 +232,15 @@ export function ChatRoomView({
     await doSend(path);
   };
 
+  // Blocked people disappear from the room for you, not for anyone else.
+  const visibleMessages = useMemo(
+    () => chat.messages.filter((m) => !blocking.isBlocked(m.userId)),
+    [chat.messages, blocking],
+  );
+
   const byId = useMemo(
-    () => new Map(chat.messages.map((m) => [m.id, m])),
-    [chat.messages],
+    () => new Map(visibleMessages.map((m) => [m.id, m])),
+    [visibleMessages],
   );
 
   const canSend = Boolean(text.trim() || attachment);
@@ -249,15 +259,15 @@ export function ChatRoomView({
             Loading older messages…
           </p>
         )}
-        {!chat.loading && chat.messages.length === 0 && (
+        {!chat.loading && visibleMessages.length === 0 && (
           <p className="mt-6 rounded-xl border border-border bg-surface-1 p-4 text-center text-sm text-muted-foreground">
             Nothing here yet. Say something.
           </p>
         )}
 
         <div className="space-y-1 pb-2">
-          {chat.messages.map((m, i) => {
-            const prev = chat.messages[i - 1];
+          {visibleMessages.map((m, i) => {
+            const prev = visibleMessages[i - 1];
             const mine = m.userId === me?.userId;
             const newDay =
               !prev || new Date(prev.createdAt).toDateString() !== new Date(m.createdAt).toDateString();
@@ -368,6 +378,41 @@ export function ChatRoomView({
                       >
                         Tap to retry
                       </button>
+                    )}
+
+                    {openActions === m.id && !mine && (
+                      <div className="mt-1 flex items-center gap-2 rounded-full border border-border bg-surface-2 px-2 py-1 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setReportTarget({
+                              messageId: m.id,
+                              userId: m.userId,
+                              displayName: m.displayName,
+                              body: m.body,
+                              leagueId,
+                              kind: room?.kind === "dm" ? "dm" : "chat",
+                            });
+                            setOpenActions(null);
+                          }}
+                          className="flex items-center gap-1"
+                        >
+                          <Flag className="h-3.5 w-3.5" /> Report
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            blocking.block.mutate(m.userId, {
+                              onSuccess: () => toast.success(`${m.displayName} blocked.`),
+                              onError: () => toast.error("Couldn't block that person."),
+                            });
+                            setOpenActions(null);
+                          }}
+                          className="flex items-center gap-1"
+                        >
+                          <Ban className="h-3.5 w-3.5" /> Block
+                        </button>
+                      </div>
                     )}
 
                     {openActions === m.id && (
@@ -593,7 +638,13 @@ export function ChatRoomView({
           <img src={viewer} alt="" className="max-h-full max-w-full rounded-xl" />
         </button>
       )}
-      
+      <ReportDialog
+        target={reportTarget}
+        onClose={() => setReportTarget(null)}
+        onBlock={(userId) => blocking.block.mutate(userId)}
+      />
+
+
     </div>
   );
 }

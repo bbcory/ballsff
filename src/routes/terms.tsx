@@ -70,6 +70,23 @@ function TermsPage() {
         close accounts that break these rules.
       </p>
 
+      <h2>Zero tolerance for abusive content</h2>
+      <p>
+        There is no tolerance for objectionable content or abusive members. Harassment, hate
+        speech, threats, sexual content and spam are not allowed anywhere in the app.
+      </p>
+      <ul>
+        <li>Tap and hold any chat message to report it with a reason, or block the sender.</li>
+        <li>Blocking hides everything that person posts from you immediately.</li>
+        <li>
+          Reports go to your commissioner and to us. We review every report and act within 24
+          hours, removing the content and suspending or deleting the account when warranted.
+        </li>
+        <li>
+          Anything urgent can go straight to <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>.
+        </li>
+      </ul>
+
       <h2>Commissioners</h2>
       <p>
         Each league's commissioner can edit that league's settings, rosters, scores, transactions

@@ -11,3 +11,6 @@
 - [x] Add bell, settings and account links to the Scores side header
 - [x] Prevent first-time native push registration from colliding with background token refresh
 - [x] Keep bell and settings screens inside the Scores side
+
+- [x] Security audit + app store readiness (locked down public tables, chat scoped to league members, leaked-password protection, 4-12 character usernames with forced rename, signup terms agreement, report/block in chat, Safety & Privacy screen, store-ready Privacy/Terms)
+- [ ] Swipe left/right between that day's games on the live game screen (Real-style)

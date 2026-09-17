@@ -5,11 +5,34 @@ export const USERNAME_DOMAIN = "ballsff.local";
 export const DEMO_USERNAME = "demo";
 export const DEMO_PASSWORD = "ballsdemo2026";
 
+export const USERNAME_MIN = 4;
+export const USERNAME_MAX = 12;
+export const USERNAME_RULE = "4-12 characters, letters and numbers, single spaces allowed.";
+
 export function normalizeUsername(raw: string) {
   return raw
     .trim()
     .toLowerCase()
     .replace(/[^a-z0-9._-]/g, "");
+}
+
+/** Cleans up spacing so "  Big   Balls " becomes "Big Balls". */
+export function tidyUsername(raw: string) {
+  return (raw ?? "").replace(/\s+/g, " ").trim();
+}
+
+/** Returns an error message, or null when the name is allowed. */
+export function usernameProblem(raw: string): string | null {
+  const name = tidyUsername(raw);
+  if (name.length < USERNAME_MIN) return `Usernames need at least ${USERNAME_MIN} characters.`;
+  if (name.length > USERNAME_MAX) return `Usernames can be at most ${USERNAME_MAX} characters.`;
+  if (!/^[A-Za-z0-9]+( [A-Za-z0-9]+)*$/.test(name)) {
+    return "Usernames can only use letters, numbers and single spaces.";
+  }
+  if (normalizeUsername(name).length < USERNAME_MIN) {
+    return `Usernames need at least ${USERNAME_MIN} letters or numbers.`;
+  }
+  return null;
 }
 
 export function usernameToEmail(raw: string) {
@@ -21,14 +44,18 @@ type RegisterInput = {
   password: string;
   displayName?: string;
   espnTeamId?: number | null;
+  acceptedTerms?: boolean;
 };
 
 export const registerAccount = createServerFn({ method: "POST" })
   .inputValidator((data: RegisterInput) => data)
   .handler(async ({ data }) => {
-    const key = normalizeUsername(data.username);
-    if (key.length < 3) throw new Error("Username must be at least 3 characters.");
-    if ((data.password ?? "").length < 6) throw new Error("Password must be at least 6 characters.");
+    const name = tidyUsername(data.username);
+    const problem = usernameProblem(name);
+    if (problem) throw new Error(problem);
+    const key = normalizeUsername(name);
+    if ((data.password ?? "").length < 8) throw new Error("Password must be at least 8 characters.");
+    if (!data.acceptedTerms) throw new Error("Please accept the Terms and Privacy Policy.");
 
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
@@ -51,10 +78,11 @@ export const registerAccount = createServerFn({ method: "POST" })
 
     const profile = await supabaseAdmin.from("profiles").insert({
       user_id: userId,
-      username: data.username.trim(),
+      username: name,
       username_key: key,
-      display_name: (data.displayName ?? data.username).trim(),
+      display_name: (data.displayName ?? name).trim(),
       espn_team_id: data.espnTeamId ?? null,
+      terms_accepted_at: new Date().toISOString(),
     });
     if (profile.error) {
       await supabaseAdmin.auth.admin.deleteUser(userId);

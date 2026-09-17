@@ -1,6 +1,11 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { normalizeUsername, USERNAME_DOMAIN } from "./account.functions";
+import {
+  normalizeUsername,
+  tidyUsername,
+  usernameProblem,
+  USERNAME_DOMAIN,
+} from "./account.functions";
 
 const USERNAME_COOLDOWN_DAYS = 30;
 
@@ -11,7 +16,40 @@ export type ProfileUpdate = {
   favoriteNflTeam?: string | null;
   location?: string | null;
   avatarPath?: string | null;
+  hideProfileDetails?: boolean;
+  hidePublicPicks?: boolean;
 };
+
+/** Tells the app whether this account still has to pick a valid username. */
+export const myAccountState = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data } = await supabaseAdmin
+      .from("profiles")
+      .select("username, username_locked, terms_accepted_at, hide_profile_details, hide_public_picks")
+      .eq("user_id", context.userId)
+      .maybeSingle();
+    return {
+      username: (data?.["username"] as string | null) ?? "",
+      mustRename: Boolean(data?.["username_locked"]),
+      termsAcceptedAt: (data?.["terms_accepted_at"] as string | null) ?? null,
+      hideProfileDetails: Boolean(data?.["hide_profile_details"]),
+      hidePublicPicks: Boolean(data?.["hide_public_picks"]),
+    };
+  });
+
+/** Records that the signed-in member accepted the current terms. */
+export const acceptTerms = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    await supabaseAdmin
+      .from("profiles")
+      .update({ terms_accepted_at: new Date().toISOString() })
+      .eq("user_id", context.userId);
+    return { ok: true as const };
+  });
 
 export const updateMyProfile = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -22,7 +60,7 @@ export const updateMyProfile = createServerFn({ method: "POST" })
 
     const { data: current } = await supabaseAdmin
       .from("profiles")
-      .select("username, username_key, username_changed_at")
+      .select("username, username_key, username_changed_at, username_locked")
       .eq("user_id", userId)
       .maybeSingle();
     if (!current) throw new Error("We couldn't find your profile.");
@@ -36,6 +74,9 @@ export const updateMyProfile = createServerFn({ method: "POST" })
       username?: string;
       username_key?: string;
       username_changed_at?: string;
+      username_locked?: boolean;
+      hide_profile_details?: boolean;
+      hide_public_picks?: boolean;
     };
     const patch: ProfilePatch = {};
 
@@ -48,13 +89,23 @@ export const updateMyProfile = createServerFn({ method: "POST" })
     if (data.favoriteNflTeam !== undefined) patch["favorite_nfl_team"] = data.favoriteNflTeam || null;
     if (data.location !== undefined) patch["location"] = (data.location ?? "").trim().slice(0, 60) || null;
     if (data.avatarPath !== undefined) patch["avatar_path"] = data.avatarPath;
+    if (data.hideProfileDetails !== undefined) patch["hide_profile_details"] = data.hideProfileDetails;
+    if (data.hidePublicPicks !== undefined) patch["hide_public_picks"] = data.hidePublicPicks;
 
     if (data.username !== undefined) {
-      const key = normalizeUsername(data.username);
-      if (key !== current["username_key"]) {
-        if (key.length < 3) throw new Error("Usernames need at least 3 characters.");
-        const last = current["username_changed_at"] ? new Date(current["username_changed_at"]) : null;
-        if (last) {
+      const name = tidyUsername(data.username);
+      const key = normalizeUsername(name);
+      const mustRename = Boolean(current["username_locked"]);
+      if (key !== current["username_key"] || name !== (current["username"] ?? "") || mustRename) {
+        const problem = usernameProblem(name);
+        if (problem) throw new Error(problem);
+
+        // Someone forced to pick a new name isn't held to the change cooldown.
+        const last =
+          !mustRename && current["username_changed_at"]
+            ? new Date(current["username_changed_at"])
+            : null;
+        if (last && key !== current["username_key"]) {
           const days = (Date.now() - last.getTime()) / 86_400_000;
           if (days < USERNAME_COOLDOWN_DAYS) {
             throw new Error(
@@ -69,15 +120,18 @@ export const updateMyProfile = createServerFn({ method: "POST" })
           .maybeSingle();
         if (taken && taken.user_id !== userId) throw new Error("That username is already taken.");
 
-        patch["username"] = data.username.trim();
+        patch["username"] = name;
         patch["username_key"] = key;
         patch["username_changed_at"] = new Date().toISOString();
+        patch["username_locked"] = false;
 
-        const { error: authErr } = await supabaseAdmin.auth.admin.updateUserById(userId, {
-          email: `${key}@${USERNAME_DOMAIN}`,
-          email_confirm: true,
-        });
-        if (authErr) throw new Error("That username is already taken.");
+        if (key !== current["username_key"]) {
+          const { error: authErr } = await supabaseAdmin.auth.admin.updateUserById(userId, {
+            email: `${key}@${USERNAME_DOMAIN}`,
+            email_confirm: true,
+          });
+          if (authErr) throw new Error("That username is already taken.");
+        }
       }
     }
 

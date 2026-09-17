@@ -13,6 +13,10 @@ import {
   DEMO_USERNAME,
   ensureDemoAccount,
   registerAccount,
+  tidyUsername,
+  usernameProblem,
+  USERNAME_MAX,
+  USERNAME_RULE,
 } from "@/lib/account.functions";
 
 export const Route = createFileRoute("/login")({
@@ -43,6 +47,7 @@ function LoginPage() {
   const [busy, setBusy] = useState(false);
   const [remember, setRemember] = useState(true);
   const [showPassword, setShowPassword] = useState(false);
+  const [acceptedTerms, setAcceptedTerms] = useState(false);
 
   const createAccount = useServerFn(registerAccount);
   const seedDemo = useServerFn(ensureDemoAccount);
@@ -72,15 +77,31 @@ function LoginPage() {
 
   const submit = async () => {
     if (!username.trim() || !password) return;
+    if (mode === "signup") {
+      const problem = usernameProblem(username);
+      if (problem) {
+        toast.error(problem);
+        return;
+      }
+      if (password.length < 8) {
+        toast.error("Password must be at least 8 characters.");
+        return;
+      }
+      if (!acceptedTerms) {
+        toast.error("Please accept the Terms and Privacy Policy.");
+        return;
+      }
+    }
     setBusy(true);
     try {
       if (mode === "signup") {
         await createAccount({
           data: {
-            username: username.trim(),
+            username: tidyUsername(username),
             password,
-            displayName: displayName.trim() || username.trim(),
+            displayName: displayName.trim() || tidyUsername(username),
             espnTeamId: null,
+            acceptedTerms: true,
           },
         });
       }
@@ -118,10 +139,14 @@ function LoginPage() {
               autoCapitalize="none"
               autoCorrect="off"
               autoComplete="username"
+              maxLength={mode === "signup" ? USERNAME_MAX : 64}
               onChange={(e) => setUsername(e.target.value)}
               placeholder="Username"
             />
           </Field>
+          {mode === "signup" && (
+            <p className="-mt-1 text-[11px] text-muted-foreground">{USERNAME_RULE}</p>
+          )}
 
           {mode === "signup" && (
             <>
@@ -168,6 +193,29 @@ function LoginPage() {
             />
             <span>Keep me signed in</span>
           </label>
+
+          {mode === "signup" && (
+            <label className="flex items-start gap-2.5 py-1 text-sm">
+              <input
+                type="checkbox"
+                checked={acceptedTerms}
+                onChange={(e) => setAcceptedTerms(e.target.checked)}
+                className="mt-0.5 h-5 w-5 shrink-0 rounded border-border bg-surface-2 accent-[hsl(var(--primary))]"
+              />
+              <span className="text-[13px] leading-snug text-muted-foreground">
+                I'm 13 or older and I accept the{" "}
+                <Link to="/terms" className="underline text-foreground">
+                  Terms
+                </Link>{" "}
+                and{" "}
+                <Link to="/privacy" className="underline text-foreground">
+                  Privacy Policy
+                </Link>
+                . No harassment, hate or explicit content in chat.
+              </span>
+            </label>
+          )}
+
 
           <Button className="h-11 w-full" disabled={busy} onClick={() => void submit()}>
             {busy ? "One sec…" : mode === "signup" ? "Create account" : "Sign in"}
