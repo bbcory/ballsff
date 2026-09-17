@@ -638,7 +638,13 @@ export function ChatRoomView({
           <img src={viewer} alt="" className="max-h-full max-w-full rounded-xl" />
         </button>
       )}
-      
+      <ReportDialog
+        target={reportTarget}
+        onClose={() => setReportTarget(null)}
+        onBlock={(userId) => blocking.block.mutate(userId)}
+      />
+
+
     </div>
   );
 }
