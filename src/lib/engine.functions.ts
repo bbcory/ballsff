@@ -625,6 +625,7 @@ export const proposeLeagueTrade = createServerFn({ method: "POST" })
     await n
       .notifyTradeProposed({
         leagueId: data.leagueId,
+        tradeId: (result as { tradeId?: string } | null)?.tradeId ?? null,
         fromTeamId: data.fromTeamId,
         toTeamId: data.toTeamId,
         proposerId: context.userId,
@@ -657,6 +658,7 @@ export const respondLeagueTrade = createServerFn({ method: "POST" })
       await n
         .notifyTradeResolved({
           leagueId: data.leagueId,
+          tradeId: data.tradeId,
           fromTeamId: trade.from_team_id,
           toTeamId: trade.to_team_id,
           actorId: context.userId,
