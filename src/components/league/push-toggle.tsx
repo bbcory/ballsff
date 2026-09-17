@@ -1,29 +1,42 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { Bell, BellOff } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
-import { enablePush, pushConfigured } from "@/lib/push";
+import { enablePush } from "@/lib/push";
 import { pushStatus, registerPushToken } from "@/lib/push.functions";
 
 /**
  * "Enable notifications" button for Profile. Handles every non-happy path with
  * plain-language copy instead of throwing.
  */
-export function PushToggle() {
+export function PushToggle({ onRegistered }: { onRegistered?: () => void } = {}) {
   const [busy, setBusy] = useState(false);
   const [enabled, setEnabled] = useState(false);
   const register = useServerFn(registerPushToken);
   const checkStatus = useServerFn(pushStatus);
+
+  useEffect(() => {
+    let active = true;
+    void checkStatus({})
+      .then((status) => {
+        if (active) setEnabled(status.deviceCount > 0);
+      })
+      .catch(() => null);
+    return () => {
+      active = false;
+    };
+  }, [checkStatus]);
 
   async function handleEnable() {
     setBusy(true);
     try {
       const result = await enablePush();
       if (result.status === "registered") {
-        await register({ data: { token: result.token } });
+        await register({ data: { token: result.token, platform: result.platform } });
         setEnabled(true);
+        onRegistered?.();
         toast.success("Notifications are on for this device.");
         return;
       }
@@ -48,21 +61,16 @@ export function PushToggle() {
     }
   }
 
-  if (!pushConfigured() && !enabled) {
-    // Hidden until the Firebase connection is linked — no dead button for members.
-    return null;
-  }
-
   return (
     <Button
       variant="outline"
       className="h-11 w-full"
-      disabled={busy || enabled}
+      disabled={busy}
       onClick={() => void handleEnable()}
     >
       {enabled ? (
         <>
-          <Bell className="mr-2 h-4 w-4 text-primary" /> Notifications on
+          <Bell className="mr-2 h-4 w-4 text-primary" /> Recheck notifications
         </>
       ) : (
         <>

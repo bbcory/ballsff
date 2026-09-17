@@ -199,7 +199,9 @@ function NotificationSettingsPage() {
       toast[res.sent > 0 ? "success" : "info"](
         res.sent > 0
           ? "Test alert sent to your devices."
-          : "No device is set up for alerts yet — turn them on above.",
+          : res.configured
+            ? "No active phone is registered yet. Tap Recheck notifications, then send the test again."
+            : "Notification sending is not connected right now.",
       );
     } catch {
       toast.error("Couldn't send a test alert.");
@@ -224,7 +226,11 @@ function NotificationSettingsPage() {
         <h2 className="text-sm font-bold uppercase tracking-widest text-muted-foreground">
           This device
         </h2>
-        <PushToggle />
+        <PushToggle
+          onRegistered={() => {
+            void loadDevices({}).then((r) => setDevices(r.devices));
+          }}
+        />
         <div className="flex items-center justify-between gap-3 rounded-lg border border-border bg-surface-2 p-3">
           <div>
             <p className="text-sm font-semibold">All notifications</p>
