@@ -1,9 +1,10 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { Gamepad2, Lock, Star } from "lucide-react";
+import { Check, Gamepad2, Lock, Search } from "lucide-react";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 
+import { Input } from "@/components/ui/input";
 import { bbTone } from "@/lib/bb-score";
 import { myPickEntryQuery, pickCandidatesQuery } from "@/lib/daily-picks-queries";
 import { saveMyPicks } from "@/lib/daily-picks.functions";
@@ -27,16 +28,30 @@ export function PickFive({ sport, date }: { sport: SportKey; date: string }) {
   const candidates = useQuery(pickCandidatesQuery(sport, date));
   const entry = useQuery(myPickEntryQuery(sport, date, Boolean(user)));
   const [busy, setBusy] = useState<string | null>(null);
+  const [search, setSearch] = useState("");
+  const [showAll, setShowAll] = useState(false);
 
   const picked = useMemo(
     () => new Map((entry.data?.entry.selections ?? []).map((s) => [s.athleteId, s])),
     [entry.data],
   );
   const rows = candidates.data?.candidates ?? [];
+  const visibleRows = useMemo(() => {
+    const term = search.trim().toLowerCase();
+    const matching = term
+      ? rows.filter((candidate) =>
+          `${candidate.name} ${candidate.team} ${candidate.position}`.toLowerCase().includes(term),
+        )
+      : rows;
+    return showAll || term ? matching : matching.slice(0, 12);
+  }, [rows, search, showAll]);
   const total = entry.data?.entry.total ?? 0;
 
   const toggle = async (candidate: (typeof rows)[number]) => {
-    if (!user) return;
+    if (!user) {
+      toast.info("Sign in to choose your Daily Five.");
+      return;
+    }
     const current = [...picked.values()];
     const exists = picked.has(candidate.athleteId);
     if (!exists && current.length >= LIMIT) {
@@ -62,10 +77,13 @@ export function PickFive({ sport, date }: { sport: SportKey; date: string }) {
           })),
         },
       });
-      if (!res.ok) toast.error(res.message ?? "Couldn't save that pick.");
-      await queryClient.invalidateQueries({ queryKey: ["my-pick-entry", sport, date] });
+      if (!res.ok) {
+        toast.error(res.message ?? "Couldn't save that player.");
+      } else {
+        queryClient.setQueryData(["my-pick-entry", sport, date], { entry: res.entry });
+      }
     } catch {
-      toast.error("Couldn't save that pick.");
+      toast.error("Couldn't save that player.");
     } finally {
       setBusy(null);
     }
@@ -76,22 +94,43 @@ export function PickFive({ sport, date }: { sport: SportKey; date: string }) {
       <div className="mb-3 flex items-start justify-between gap-2">
         <div>
           <p className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.18em] text-primary">
-            <Gamepad2 className="h-3.5 w-3.5" /> Pick 5
+            <Gamepad2 className="h-3.5 w-3.5" /> Daily Five
           </p>
-          <h2 className="mt-0.5 text-xl uppercase leading-none">Five who go off</h2>
+          <h2 className="mt-0.5 text-xl uppercase leading-none">Build today’s lineup</h2>
+          <p className="mt-1 text-[11px] leading-snug text-muted-foreground">
+            Choose five players. Your score is their combined BB Score.
+          </p>
         </div>
         <Link to="/live/leaderboard" className="text-[11px] font-semibold text-primary">
           Leaderboard
         </Link>
       </div>
 
-      {rows.length === 0 ? (
+      {candidates.isLoading ? (
+        <div className="grid grid-cols-2 gap-2" aria-label="Loading players">
+          {[0, 1, 2, 3].map((item) => (
+            <div key={item} className="h-[72px] animate-pulse rounded-lg border border-border/60 bg-surface-2/50" />
+          ))}
+        </div>
+      ) : rows.length === 0 ? (
         <p className="rounded-xl border border-border bg-surface-2 px-3 py-3 text-sm text-muted-foreground">
-          No players to pick on this day. Try the calendar for the next slate.
+          The player pool is not ready for this slate yet. Refresh the scores or choose the next game day.
         </p>
       ) : (
-        <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-          {rows.slice(0, 30).map((candidate) => {
+        <>
+          {rows.length > 12 && (
+            <label className="relative mb-2 block">
+              <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+              <Input
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+                placeholder="Search players or teams"
+                className="h-9 pl-8 text-sm"
+              />
+            </label>
+          )}
+          <div className="grid grid-cols-2 gap-2">
+          {visibleRows.map((candidate) => {
             const mine = picked.get(candidate.athleteId);
             const isPicked = Boolean(mine);
             return (
@@ -100,7 +139,7 @@ export function PickFive({ sport, date }: { sport: SportKey; date: string }) {
                 type="button"
                 disabled={busy !== null || (candidate.locked && !isPicked)}
                 onClick={() => toggle(candidate)}
-                className={`min-h-[94px] w-[140px] shrink-0 rounded-xl border p-2 text-left disabled:opacity-60 ${
+                className={`min-h-[76px] min-w-0 rounded-lg border p-2 text-left disabled:opacity-60 ${
                   isPicked ? "border-primary/60 bg-primary/10" : "border-border bg-surface-2/70"
                 }`}
               >
@@ -115,7 +154,7 @@ export function PickFive({ sport, date }: { sport: SportKey; date: string }) {
                     }}
                   />
                   <span className="min-w-0 flex-1 truncate text-[13px] font-semibold">{candidate.name}</span>
-                  {isPicked && <Star className="h-3.5 w-3.5 shrink-0 fill-primary text-primary" />}
+                  {isPicked && <Check className="h-3.5 w-3.5 shrink-0 text-primary" />}
                 </div>
                 <p className="truncate text-[10px] uppercase tracking-wide text-muted-foreground">
                   {candidate.team} {candidate.position ? `· ${candidate.position}` : ""} · {candidate.matchup}
@@ -145,13 +184,26 @@ export function PickFive({ sport, date }: { sport: SportKey; date: string }) {
               </button>
             );
           })}
-        </div>
+          </div>
+          {!search && rows.length > 12 && (
+            <button
+              type="button"
+              onClick={() => setShowAll((value) => !value)}
+              className="mt-2 min-h-9 w-full text-center text-[11px] font-semibold text-primary"
+            >
+              {showAll ? "Show fewer players" : `View all ${rows.length} players`}
+            </button>
+          )}
+          {search && visibleRows.length === 0 && (
+            <p className="py-3 text-center text-sm text-muted-foreground">No players match that search.</p>
+          )}
+        </>
       )}
 
       {user ? (
         <p className="mt-2 text-[11px] text-muted-foreground">
-          {picked.size}/{LIMIT} locked in{total ? ` · today's score ${total}` : ""}. Picks lock at each
-          player's start time.
+          {picked.size}/{LIMIT} selected{busy ? " · Saving…" : ""}{total ? ` · Today’s score ${total}` : ""}. Each
+          player locks when their game starts.
         </p>
       ) : (
         <p className="mt-2 text-[11px] text-muted-foreground">

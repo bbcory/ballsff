@@ -94,14 +94,13 @@ function ScoreboardPage() {
     }
     const isFav = (g: (typeof list)[number]) =>
       favorites.includes(g.home.code) || favorites.includes(g.away.code);
-    // Live first (favourites leading), then a favourite that just finished,
-    // then upcoming, then the rest of the finals.
-    const bucket = (g: (typeof list)[number]) => {
-      if (g.status === "in") return isFav(g) ? 0 : 1;
-      if (g.status === "post") return isFav(g) ? 2 : 5;
-      return isFav(g) ? 3 : 4;
-    };
-    return [...list].sort((a, b) => bucket(a) - bucket(b));
+    // Keep each game's position stable as it moves from upcoming to live to
+    // final. Reordering on every status update made the mobile page jump.
+    return [...list].sort((a, b) => {
+      const favoriteOrder = Number(isFav(b)) - Number(isFav(a));
+      if (favoriteOrder !== 0) return favoriteOrder;
+      return (a.startTime ?? "").localeCompare(b.startTime ?? "");
+    });
   }, [data, favorites, sport, top25Only]);
 
   const columns = useMemo(() => {
@@ -342,7 +341,7 @@ function ScoreboardPage() {
           {isLoading && !data ? (
             <div className="grid gap-2">
               {[0, 1, 2, 3].map((i) => (
-                <div key={i} className="h-[78px] animate-pulse rounded-xl border border-border/60 bg-surface-2/50" />
+                 <div key={i} className="h-[96px] animate-pulse rounded-xl border border-border/60 bg-surface-2/50" />
               ))}
             </div>
           ) : games.length === 0 ? (
@@ -356,9 +355,9 @@ function ScoreboardPage() {
             </>
           ) : (
             <>
-              <div className="-mx-4 flex gap-3 overflow-x-auto px-4 pb-1 [scrollbar-width:none] [-webkit-overflow-scrolling:touch] [&::-webkit-scrollbar]:hidden">
-                {columns.map((column, i) => (
-                  <div key={i} className="grid w-[92%] shrink-0 content-start gap-2 sm:w-[48%]">
+               <div className="-mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-1 [scrollbar-width:none] [touch-action:pan-x] [-webkit-overflow-scrolling:touch] [&::-webkit-scrollbar]:hidden">
+                 {columns.map((column) => (
+                   <div key={column.map((game) => game.externalId).join("-")} className="grid w-[92%] shrink-0 snap-start content-start gap-2 sm:w-[48%]">
                     {column.map((game) => (
                       <ScoreBox
                         key={game.externalId}
