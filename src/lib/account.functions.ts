@@ -44,14 +44,18 @@ type RegisterInput = {
   password: string;
   displayName?: string;
   espnTeamId?: number | null;
+  acceptedTerms?: boolean;
 };
 
 export const registerAccount = createServerFn({ method: "POST" })
   .inputValidator((data: RegisterInput) => data)
   .handler(async ({ data }) => {
-    const key = normalizeUsername(data.username);
-    if (key.length < 3) throw new Error("Username must be at least 3 characters.");
-    if ((data.password ?? "").length < 6) throw new Error("Password must be at least 6 characters.");
+    const name = tidyUsername(data.username);
+    const problem = usernameProblem(name);
+    if (problem) throw new Error(problem);
+    const key = normalizeUsername(name);
+    if ((data.password ?? "").length < 8) throw new Error("Password must be at least 8 characters.");
+    if (!data.acceptedTerms) throw new Error("Please accept the Terms and Privacy Policy.");
 
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
