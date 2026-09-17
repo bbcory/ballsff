@@ -13,6 +13,10 @@ import {
   DEMO_USERNAME,
   ensureDemoAccount,
   registerAccount,
+  tidyUsername,
+  usernameProblem,
+  USERNAME_MAX,
+  USERNAME_RULE,
 } from "@/lib/account.functions";
 
 export const Route = createFileRoute("/login")({
