@@ -48,13 +48,13 @@ function LeaderboardPage() {
   const miniRows = mini.data?.rows ?? [];
 
   const tracks: Array<{ key: Track; label: string }> = [
-    { key: "pick5", label: "Pick 5" },
+    { key: "pick5", label: "Daily Five" },
     { key: "props", label: "Game picks" },
     { key: "mini", label: "Mini games" },
   ];
 
   return (
-    <LiveShell title="Leaderboards" subtitle="Pick 5 totals, game calls and mini games">
+    <LiveShell title="Leaderboards" subtitle="Daily Five scores, game calls and mini games">
       <div className="mb-3 flex rounded-xl border border-border bg-surface-2 p-0.5">
         {tracks.map((t) => (
           <button

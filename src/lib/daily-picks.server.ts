@@ -66,6 +66,42 @@ interface LeaderAthlete {
   athlete?: { id?: string; shortName?: string; displayName?: string; position?: { abbreviation?: string } };
 }
 
+interface RosterAthlete {
+  id?: string;
+  shortName?: string;
+  displayName?: string;
+  fullName?: string;
+  position?: { abbreviation?: string };
+  status?: { type?: string };
+}
+
+function rosterAthletes(input: unknown): RosterAthlete[] {
+  if (!Array.isArray(input)) return [];
+  return input.flatMap((row) => {
+    const item = row as RosterAthlete & { items?: RosterAthlete[] };
+    return Array.isArray(item.items) ? item.items : [item];
+  });
+}
+
+function canRecordScore(sport: SportKey, position: string | undefined) {
+  if (sport !== "nfl" && sport !== "ncaaf") return true;
+  return !["C", "G", "OG", "OL", "OT", "LS", "P"].includes((position ?? "").toUpperCase());
+}
+
+async function fetchRoster(sport: SportKey, team: string): Promise<RosterAthlete[]> {
+  try {
+    const res = await fetch(
+      `${BASE}/${sportConfig(sport).path}/teams/${encodeURIComponent(team)}/roster`,
+      { headers: { accept: "application/json" }, signal: AbortSignal.timeout(7_000) },
+    );
+    if (!res.ok) return [];
+    const json = (await res.json()) as { athletes?: unknown };
+    return rosterAthletes(json.athletes);
+  } catch {
+    return [];
+  }
+}
+
 /** Players worth picking today: feed leaders plus our own recent top graders. */
 export async function listCandidates(sport: SportKey, date: string): Promise<Candidate[]> {
   if (!hasBBScore(sport)) return [];
@@ -172,6 +208,28 @@ export async function listCandidates(sport: SportKey, date: string): Promise<Can
     if (t?.n) candidate.averageScore = Math.round((t.sum / t.n) * 10) / 10;
   }
 
+
+  // 3. Scoreboard leaders are intentionally small and can disappear entirely
+  // between seasons. Fill the pool from the participating teams' current
+  // rosters so every scheduled player remains selectable.
+  const rosters = await Promise.all(
+    [...byTeam.entries()].map(async ([team, game]) => ({ team, game, athletes: await fetchRoster(sport, team) })),
+  );
+  for (const { team, game, athletes } of rosters) {
+    for (const athlete of athletes) {
+      const status = athlete.status?.type?.toLowerCase() ?? "";
+      if (status === "inactive") continue;
+      if (!canRecordScore(sport, athlete.position?.abbreviation)) continue;
+      add(
+        String(athlete.id ?? ""),
+        athlete.shortName ?? athlete.displayName ?? athlete.fullName ?? "",
+        team,
+        athlete.position?.abbreviation ?? "",
+        game,
+      );
+    }
+  }
+
   return [...out.values()].sort((a, b) => {
     if (a.locked !== b.locked) return a.locked ? 1 : -1;
     return (b.averageScore ?? -1) - (a.averageScore ?? -1);
@@ -241,9 +299,8 @@ export async function savePicks(
     };
   }
 
-  const games = await listGames(sport, date);
+  const [games, current] = await Promise.all([listGames(sport, date), getEntry(userId, sport, date)]);
   const gameById = new Map(games.map((g) => [g.externalId, g]));
-  const current = await getEntry(userId, sport, date);
   const lockedNow = new Set(
     current.selections.filter((s) => {
       const game = gameById.get(s.gameId);
@@ -278,9 +335,19 @@ export async function savePicks(
     .single();
   if (error || !entry) throw error;
 
-  await db.from("daily_pick_selections").delete().eq("entry_id", entry.id);
-  if (unique.size) {
-    const rows = [...unique.values()].map((p) => ({
+  const currentIds = new Set(current.selections.map((selection) => selection.athleteId));
+  const removed = current.selections.filter((selection) => !unique.has(selection.athleteId));
+  const added = [...unique.values()].filter((pick) => !currentIds.has(pick.athleteId));
+  if (removed.length) {
+    const { error: deleteError } = await db
+      .from("daily_pick_selections")
+      .delete()
+      .eq("entry_id", entry.id)
+      .in("athlete_id", removed.map((selection) => selection.athleteId));
+    if (deleteError) throw deleteError;
+  }
+  if (added.length) {
+    const rows = added.map((p) => ({
       entry_id: entry.id,
       athlete_id: p.athleteId,
       athlete_name: p.name,
@@ -293,8 +360,21 @@ export async function savePicks(
     if (insertError) throw insertError;
   }
 
-  await scoreEntry(entry.id, sport);
-  return { ok: true, entry: await getEntry(userId, sport, date) };
+  const scoreByAthlete = new Map(current.selections.map((selection) => [selection.athleteId, selection.score]));
+  return {
+    ok: true,
+    entry: {
+      date,
+      sport,
+      total: current.total,
+      scoredAt: current.scoredAt,
+      selections: [...unique.values()].map((pick) => ({
+        ...pick,
+        startTime: gameById.get(pick.gameId)?.startTime ?? null,
+        score: scoreByAthlete.get(pick.athleteId) ?? null,
+      })),
+    },
+  };
 }
 
 /* ------------------------------------------------------------------ scoring */
