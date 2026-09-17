@@ -3,7 +3,7 @@ import { Link } from "@tanstack/react-router";
 import { bbTier, bbTone } from "@/lib/bb-score";
 import { topGradesQuery } from "@/lib/bb-score-queries";
 import type { SportKey } from "@/lib/sports-config";
-import { FeedSection } from "@/components/live/live-feed-ui";
+import { FeedSection, ViewAllLabel } from "@/components/live/live-feed-ui";
 import { BBScoreInfo } from "@/components/live/bb-score-info";
 
 /** The day's best graded performances. */
