@@ -120,6 +120,24 @@ export type Database = {
         }
         Relationships: []
       }
+      blocked_users: {
+        Row: {
+          blocked_user_id: string
+          created_at: string
+          user_id: string
+        }
+        Insert: {
+          blocked_user_id: string
+          created_at?: string
+          user_id: string
+        }
+        Update: {
+          blocked_user_id?: string
+          created_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       chat_messages: {
         Row: {
           attachment: Json | null
@@ -251,6 +269,54 @@ export type Database = {
           espn_team_id?: number | null
           id?: string
           team_name?: string
+        }
+        Relationships: []
+      }
+      content_reports: {
+        Row: {
+          body_snapshot: string | null
+          created_at: string
+          id: string
+          league_id: string | null
+          message_id: string | null
+          message_kind: string
+          note: string | null
+          reason: string
+          reported_user_id: string | null
+          reporter_id: string
+          resolved_at: string | null
+          resolved_by: string | null
+          status: string
+        }
+        Insert: {
+          body_snapshot?: string | null
+          created_at?: string
+          id?: string
+          league_id?: string | null
+          message_id?: string | null
+          message_kind?: string
+          note?: string | null
+          reason: string
+          reported_user_id?: string | null
+          reporter_id: string
+          resolved_at?: string | null
+          resolved_by?: string | null
+          status?: string
+        }
+        Update: {
+          body_snapshot?: string | null
+          created_at?: string
+          id?: string
+          league_id?: string | null
+          message_id?: string | null
+          message_kind?: string
+          note?: string | null
+          reason?: string
+          reported_user_id?: string | null
+          reporter_id?: string
+          resolved_at?: string | null
+          resolved_by?: string | null
+          status?: string
         }
         Relationships: []
       }
@@ -2946,12 +3012,16 @@ export type Database = {
           display_name: string
           espn_team_id: number | null
           favorite_nfl_team: string | null
+          hide_profile_details: boolean
+          hide_public_picks: boolean
           location: string | null
+          terms_accepted_at: string | null
           updated_at: string
           user_id: string
           username: string
           username_changed_at: string | null
           username_key: string
+          username_locked: boolean
         }
         Insert: {
           avatar_path?: string | null
@@ -2960,12 +3030,16 @@ export type Database = {
           display_name?: string
           espn_team_id?: number | null
           favorite_nfl_team?: string | null
+          hide_profile_details?: boolean
+          hide_public_picks?: boolean
           location?: string | null
+          terms_accepted_at?: string | null
           updated_at?: string
           user_id: string
           username: string
           username_changed_at?: string | null
           username_key: string
+          username_locked?: boolean
         }
         Update: {
           avatar_path?: string | null
@@ -2974,12 +3048,16 @@ export type Database = {
           display_name?: string
           espn_team_id?: number | null
           favorite_nfl_team?: string | null
+          hide_profile_details?: boolean
+          hide_public_picks?: boolean
           location?: string | null
+          terms_accepted_at?: string | null
           updated_at?: string
           user_id?: string
           username?: string
           username_changed_at?: string | null
           username_key?: string
+          username_locked?: boolean
         }
         Relationships: []
       }

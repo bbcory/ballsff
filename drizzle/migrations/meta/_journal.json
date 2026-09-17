@@ -337,6 +337,13 @@
       "when": 1789665918074,
       "tag": "0047_sports_follows",
       "breakpoints": true
+    },
+    {
+      "idx": 48,
+      "version": "7",
+      "when": 1789688510640,
+      "tag": "0048_security_hardening_and_store_readiness",
+      "breakpoints": true
     }
   ]
 }
