@@ -1,6 +1,4 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { Gauge } from "lucide-react";
-
 import { PageHeader } from "@/components/league/page-header";
 import { SectionCard } from "@/components/league/section-card";
 import { useAuth } from "@/lib/auth";
@@ -44,7 +42,7 @@ function BBScoreInternals() {
 
   return (
     <>
-      <PageHeader eyebrow="Private" title="BB Score internals" icon={Gauge} />
+      <PageHeader eyebrow="Private" title="BB Score internals" description="Owner-only reference for the grading model." />
 
       <SectionCard title="What people see">
         <p className="text-sm text-muted-foreground">
