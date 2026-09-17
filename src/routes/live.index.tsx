@@ -333,9 +333,9 @@ function ScoreboardPage() {
           )}
 
           {isLoading && !data ? (
-            <div className="grid gap-2">
+            <div className="grid grid-cols-2 gap-1.5">
               {[0, 1, 2, 3].map((i) => (
-                 <div key={i} className="h-[96px] animate-pulse rounded-xl border border-border/60 bg-surface-2/50" />
+                 <div key={i} className="h-[104px] animate-pulse rounded-md border border-border/60 bg-surface-2/50" />
               ))}
             </div>
           ) : games.length === 0 ? (
@@ -349,7 +349,7 @@ function ScoreboardPage() {
             </>
           ) : (
             <>
-               <div className="grid gap-1.5 sm:grid-cols-2">
+               <div className="grid grid-cols-2 gap-1.5">
                  {games.map((game) => (
                    <ScoreBox
                      key={game.externalId}

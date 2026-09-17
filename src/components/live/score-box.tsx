@@ -67,7 +67,7 @@ function Side({
     void navigate({ to: "/live/team/$sport/$teamId", params: { sport: game.sport, teamId: team.code }, search: { date: undefined } });
   };
   return (
-    <div className="flex min-h-6 items-center gap-1.5">
+    <div className="flex min-h-6 min-w-0 items-center gap-1">
       <span
         role={hasProfiles ? "link" : undefined}
         tabIndex={-1}
@@ -82,10 +82,10 @@ function Side({
           <span className="h-3.5 w-3.5 rounded-full bg-surface-2" />
         )}
       </span>
-      <span className="flex min-w-0 flex-1 items-center gap-1">
+      <span className="flex min-w-0 flex-1 items-center gap-0.5">
         {team.rank != null && <span className="text-[9px] font-semibold text-muted-foreground">{team.rank}</span>}
         <span
-          className={`truncate text-[12px] font-semibold uppercase leading-none ${
+          className={`truncate text-[11px] font-semibold uppercase leading-none ${
             pre || winning ? "text-foreground" : "text-muted-foreground"
           }`}
         >
@@ -94,12 +94,12 @@ function Side({
         {favorite && <Star className="h-2.5 w-2.5 shrink-0 fill-primary text-primary" />}
         {hasBall && <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-primary" aria-label="has possession" />}
       </span>
-      <span className="shrink-0 text-right text-[10px] leading-none text-muted-foreground">
+      <span className="shrink-0 text-right text-[9px] leading-none text-muted-foreground">
         {pre ? team.record || "" : ""}
       </span>
       {!pre && (
         <span
-          className={`w-7 shrink-0 text-right text-[15px] font-semibold leading-none tabular-nums transition-colors ${
+          className={`w-6 shrink-0 text-right text-[14px] font-semibold leading-none tabular-nums transition-colors ${
             bumped ? "text-primary" : winning ? "text-foreground" : "text-muted-foreground"
           }`}
         >
@@ -165,7 +165,7 @@ export function ScoreBox({
       to="/live/$gameId"
       params={{ gameId: game.externalId }}
       search={{ sport: game.sport, date: date ?? undefined }}
-      className={`relative flex min-h-[72px] flex-col justify-between overflow-hidden rounded-md border px-2 py-1.5 pl-2.5 transition-colors ${
+      className={`relative flex min-h-[96px] min-w-0 flex-col justify-between overflow-hidden rounded-md border px-2 py-1.5 pl-2.5 transition-colors ${
         live
           ? "border-destructive/40 bg-surface-2"
           : done
@@ -179,16 +179,16 @@ export function ScoreBox({
         style={{ backgroundColor: accent || "transparent", opacity: done ? 0.45 : 1 }}
       />
 
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex min-w-0 flex-wrap items-start justify-between gap-x-1 gap-y-0.5">
         <span
-          className={`flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wide ${
+          className={`min-w-0 flex-1 text-[9px] font-semibold uppercase leading-tight ${
             live ? "text-destructive" : "text-muted-foreground"
           }`}
         >
-          {live && <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-destructive" />}
+          {live && <span className="mr-1 inline-block h-1.5 w-1.5 animate-pulse rounded-full bg-destructive" />}
           {status}
         </span>
-        <span className="flex items-center gap-1">
+        <span className="flex shrink-0 flex-wrap items-center justify-end gap-0.5">
           {favorite && <Star className="h-3 w-3 fill-primary text-primary" />}
           {game.seasonType === "preseason" && (
             <span className="rounded-full bg-muted px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-muted-foreground">
@@ -208,7 +208,7 @@ export function ScoreBox({
         </span>
       </div>
 
-      <div className="space-y-0.5">
+      <div className="my-1 space-y-0.5">
         <Side
           team={game.away}
           game={game}
@@ -226,7 +226,7 @@ export function ScoreBox({
       </div>
 
       {footer && (
-        <p className="mt-0.5 truncate border-t border-border/50 pt-0.5 text-[9px] text-muted-foreground">{footer}</p>
+        <p className="mt-0.5 border-t border-border/50 pt-1 text-[9px] leading-tight text-muted-foreground">{footer}</p>
       )}
     </Link>
   );
