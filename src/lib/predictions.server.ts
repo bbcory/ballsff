@@ -215,9 +215,9 @@ export async function listMarkets(sport: SportKey, externalId: string): Promise<
       if (!top?.id || seen.has(top.id)) continue;
       seen.add(top.id);
       const history = await listAthleteGrades(top.id, 5);
-      const scores = history.map((h) => h.score).filter((n) => Number.isFinite(n));
+      const scores = history.rows.map((h) => h.score).filter((n: number) => Number.isFinite(n));
       if (scores.length < 2) continue;
-      const line = Math.round((scores.reduce((a, b) => a + b, 0) / scores.length) * 2) / 2;
+      const line = Math.round((scores.reduce((a: number, b: number) => a + b, 0) / scores.length) * 2) / 2;
       const player = top.shortName ?? top.displayName ?? "";
       markets.push({
         kind: "prop",
