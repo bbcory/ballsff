@@ -249,6 +249,30 @@ export function EngineLeaguePulse() {
           {mine && ((mine.home.id === myTeamId ? mine.home : mine.away).yetToPlay > 0) && <div className="rounded-lg border border-warning/40 bg-warning/10 px-3 py-3"><p className="flex items-center gap-1.5 text-[10px] font-bold uppercase text-warning"><AlertTriangle className="h-3.5 w-3.5" /> Your lineup</p><p className="mt-1 text-sm">{(mine.home.id === myTeamId ? mine.home : mine.away).yetToPlay} starter(s) still to play.</p></div>}
         </div>
       )}
+      {canPick && games.length > 0 && !picking && featured && (
+        <button type="button" onClick={() => setPicking(true)} className="mt-2 text-[11px] font-semibold uppercase tracking-widest text-muted-foreground">
+          Change game of the week
+        </button>
+      )}
+      {canPick && picking && (
+        <div className="mt-2 space-y-1.5">
+          {games.map((g) => (
+            <button
+              key={g.home.id}
+              type="button"
+              disabled={save.isPending}
+              onClick={() => save.mutate(g.home.id)}
+              className={`w-full rounded-lg border px-3 py-2 text-left text-sm ${g.home.id === gotw.data?.homeTeamId ? "border-primary bg-primary/10" : "border-border bg-surface-2/60"}`}
+            >
+              {g.away.name} at {g.home.name}
+            </button>
+          ))}
+          <div className="flex gap-3 pt-1 text-[11px] font-semibold uppercase tracking-widest">
+            <button type="button" onClick={() => setPicking(false)} className="text-muted-foreground">Cancel</button>
+            {featured && <button type="button" onClick={() => save.mutate(null)} className="text-destructive">Clear</button>}
+          </div>
+        </div>
+      )}
     </SectionCard>
   );
 }
