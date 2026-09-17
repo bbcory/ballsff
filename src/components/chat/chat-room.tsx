@@ -228,9 +228,15 @@ export function ChatRoomView({
     await doSend(path);
   };
 
+  // Blocked people disappear from the room for you, not for anyone else.
+  const visibleMessages = useMemo(
+    () => chat.messages.filter((m) => !blocking.isBlocked(m.userId)),
+    [chat.messages, blocking],
+  );
+
   const byId = useMemo(
-    () => new Map(chat.messages.map((m) => [m.id, m])),
-    [chat.messages],
+    () => new Map(visibleMessages.map((m) => [m.id, m])),
+    [visibleMessages],
   );
 
   const canSend = Boolean(text.trim() || attachment);
@@ -249,15 +255,15 @@ export function ChatRoomView({
             Loading older messages…
           </p>
         )}
-        {!chat.loading && chat.messages.length === 0 && (
+        {!chat.loading && visibleMessages.length === 0 && (
           <p className="mt-6 rounded-xl border border-border bg-surface-1 p-4 text-center text-sm text-muted-foreground">
             Nothing here yet. Say something.
           </p>
         )}
 
         <div className="space-y-1 pb-2">
-          {chat.messages.map((m, i) => {
-            const prev = chat.messages[i - 1];
+          {visibleMessages.map((m, i) => {
+            const prev = visibleMessages[i - 1];
             const mine = m.userId === me?.userId;
             const newDay =
               !prev || new Date(prev.createdAt).toDateString() !== new Date(m.createdAt).toDateString();
