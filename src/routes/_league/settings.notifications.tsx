@@ -76,6 +76,11 @@ const GROUPS: { title: string; items: { key: NotifyKey; label: string; hint: str
     title: "Draft",
     items: [
       { key: "draft", label: "Draft clock", hint: "When you're on the clock and one pick away." },
+      {
+        key: "draft_reminders",
+        label: "Draft starting and finished",
+        hint: "When the room opens and when your grade is ready.",
+      },
     ],
   },
   {
@@ -86,7 +91,9 @@ const GROUPS: { title: string; items: { key: NotifyKey; label: string; hint: str
         label: "Lineup reminders",
         hint: "Before kickoff if a starter is out, on bye or missing.",
       },
-      { key: "matchup_results", label: "Final scores", hint: "When your matchup is finished." },
+      { key: "matchup_results", label: "Final scores", hint: "Your result once the week is done." },
+      { key: "weekly_recap", label: "Weekly recap", hint: "When the new recap is posted." },
+      { key: "playoffs", label: "Playoffs", hint: "Clinching, elimination, bracket and the title." },
     ],
   },
   {
@@ -95,7 +102,17 @@ const GROUPS: { title: string; items: { key: NotifyKey; label: string; hint: str
       {
         key: "league_announcements",
         label: "Commissioner announcements",
-        hint: "League-wide news and rule changes.",
+        hint: "League-wide news, rule changes and Game of the Week.",
+      },
+    ],
+  },
+  {
+    title: "Daily Five",
+    items: [
+      {
+        key: "daily_picks",
+        label: "Picks lock and results",
+        hint: "A nudge before first game, then how your five finished.",
       },
     ],
   },
