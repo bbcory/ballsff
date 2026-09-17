@@ -26,7 +26,16 @@ const firebaseConfig = {
 
 export type PushResult =
   | { status: "registered"; token: string; platform: string }
-  | { status: "not-configured" | "unsupported" | "open-in-new-tab" | "denied" };
+  | {
+      status:
+        | "not-configured"
+        | "unsupported"
+        | "open-in-new-tab"
+        | "denied"
+        | "native-token-unavailable"
+        | "registration-failed";
+      detail?: string;
+    };
 
 export function pushConfigured() {
   return Boolean(
@@ -36,6 +45,44 @@ export function pushConfigured() {
       vapidKey &&
       firebaseConfig.messagingSenderId,
   );
+}
+
+function tokenFrom(result: unknown): string | null {
+  if (typeof result === "string" && result.trim()) return result.trim();
+  if (result && typeof result === "object" && "token" in result) {
+    const token = (result as { token?: unknown }).token;
+    return typeof token === "string" && token.trim() ? token.trim() : null;
+  }
+  return null;
+}
+
+function errorDetail(error: unknown) {
+  if (error instanceof Error && error.message) return error.message.slice(0, 180);
+  if (error && typeof error === "object" && "error" in error) {
+    return String((error as { error: unknown }).error).slice(0, 180);
+  }
+  return undefined;
+}
+
+function wait(ms: number) {
+  return new Promise<void>((resolve) => window.setTimeout(resolve, ms));
+}
+
+async function readNativeToken(
+  Median: typeof import("median-js-bridge").default,
+  registrationResult?: unknown,
+) {
+  const registeredToken = tokenFrom(registrationResult);
+  if (registeredToken) return registeredToken;
+
+  // iOS can report registration success before APNs/FCM has finished handing
+  // the token back to the WebView. Give that handoff a few short chances.
+  for (const delay of [0, 400, 900, 1600]) {
+    if (delay) await wait(delay);
+    const token = tokenFrom(await Median.firebaseMessaging.getToken());
+    if (token) return token;
+  }
+  return null;
 }
 
 async function enableNativePush(): Promise<PushResult | null> {
@@ -48,19 +95,19 @@ async function enableNativePush(): Promise<PushResult | null> {
       return { status: "denied" };
     }
 
-    await Median.firebaseMessaging.register();
-    const registration = await Median.firebaseMessaging.getToken();
-    if (!registration.token) return { status: "unsupported" };
+    const registration = await Median.firebaseMessaging.register();
+    const token = await readNativeToken(Median, registration);
+    if (!token) return { status: "native-token-unavailable" };
 
     await Median.firebaseMessaging.setForegroundNotificationsEnabled(true).catch(() => null);
     const platform = await Median.getPlatform().catch(() => "native");
     return {
       status: "registered",
-      token: registration.token,
+      token,
       platform: platform === "web" ? "native" : platform,
     };
-  } catch {
-    return { status: "unsupported" };
+  } catch (error) {
+    return { status: "registration-failed", detail: errorDetail(error) };
   }
 }
 
@@ -73,14 +120,15 @@ export async function syncNativePush(): Promise<PushResult | null> {
     if (!permission.granted && permission.status !== "provisional") return null;
 
     const current = await Median.firebaseMessaging.getToken();
-    const registration = current.token ? current : await Median.firebaseMessaging.register();
-    if (!registration.token) return null;
+    const registration = tokenFrom(current) ? current : await Median.firebaseMessaging.register();
+    const token = await readNativeToken(Median, registration);
+    if (!token) return null;
 
     await Median.firebaseMessaging.setForegroundNotificationsEnabled(true).catch(() => null);
     const platform = await Median.getPlatform().catch(() => "native");
     return {
       status: "registered",
-      token: registration.token,
+      token,
       platform: platform === "web" ? "native" : platform,
     };
   } catch {

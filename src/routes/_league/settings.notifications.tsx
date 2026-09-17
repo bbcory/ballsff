@@ -231,6 +231,10 @@ function NotificationSettingsPage() {
             void loadDevices({}).then((r) => setDevices(r.devices));
           }}
         />
+        <p className="text-[11px] leading-relaxed text-muted-foreground">
+          Phone permission alone is not registration. This section will confirm when the app has
+          connected this phone to your account.
+        </p>
         <div className="flex items-center justify-between gap-3 rounded-lg border border-border bg-surface-2 p-3">
           <div>
             <p className="text-sm font-semibold">All notifications</p>
