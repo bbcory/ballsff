@@ -160,7 +160,7 @@ function ScoreboardPage() {
     <LiveShell title="Scores" subtitle={subtitle}>
       {/* Leagues */}
       <div className="-mx-4 mb-2 flex items-center gap-2 px-4">
-        <div className="flex-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        <div className="min-w-0 flex-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           <div className="flex w-max gap-1.5">
             {leagues.map((s) => (
               <div key={s.key} className="flex items-center">
@@ -274,7 +274,7 @@ function ScoreboardPage() {
         <>
           {/* Days + calendar */}
           <div className="mb-3 flex items-center gap-2">
-            <div className="-ml-1 flex-1 overflow-x-auto pl-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+            <div className="-ml-1 min-w-0 flex-1 overflow-x-auto pl-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
               <div className="flex w-max gap-1.5">
                 {days.map((d) => (
                   <button
