@@ -107,7 +107,7 @@ function SafetyPage() {
 
   return (
     <div className="space-y-4 pb-6">
-      <PageHeader title="Safety & Privacy" subtitle="Blocking, reporting and what others see" />
+      <PageHeader title="Safety & Privacy" description="Blocking, reporting and what others see" />
 
       <section className="rounded-2xl border border-border bg-surface-1 p-4">
         <h2 className="flex items-center gap-2 text-sm font-bold uppercase tracking-wide">
