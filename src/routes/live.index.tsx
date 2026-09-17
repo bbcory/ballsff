@@ -92,11 +92,13 @@ function ScoreboardPage() {
     }
     const isFav = (g: (typeof list)[number]) =>
       favorites.includes(g.home.code) || favorites.includes(g.away.code);
-    // Keep each game's position stable as it moves from upcoming to live to
-    // final. Reordering on every status update made the mobile page jump.
+    // Favorites first, then live games, then upcoming by start time, finals last.
+    const statusOrder = (s: string) => (s === "in" ? 0 : s === "pre" ? 1 : 2);
     return [...list].sort((a, b) => {
       const favoriteOrder = Number(isFav(b)) - Number(isFav(a));
       if (favoriteOrder !== 0) return favoriteOrder;
+      const so = statusOrder(a.status) - statusOrder(b.status);
+      if (so !== 0) return so;
       return (a.startTime ?? "").localeCompare(b.startTime ?? "");
     });
   }, [data, favorites, sport, top25Only]);

@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { Link } from "@tanstack/react-router";
+import { useNavigate, useRouter } from "@tanstack/react-router";
 import { ArrowLeft } from "lucide-react";
 
 import { WorldToggle } from "./world-toggle";
@@ -18,6 +18,23 @@ export function LiveShell({
   backSearch?: { sport: string; date?: string | undefined } | undefined;
   children: ReactNode;
 }) {
+  const router = useRouter();
+  const navigate = useNavigate();
+
+  const goBack = () => {
+    // Step back through history when we can (e.g. game → team → scores),
+    // otherwise land on the live scores home for this sport.
+    const idx = (router.state.location.state as { __TSR_index?: number }).__TSR_index ?? 0;
+    if (idx > 0) {
+      router.history.back();
+      return;
+    }
+    void navigate({
+      to: "/live",
+      search: { sport: backSearch?.sport ?? "nfl", date: backSearch?.date, tab: "scores" } as never,
+    });
+  };
+
   return (
     <div className="flex min-h-[100dvh] flex-col bg-background">
       <header className="sticky top-0 z-20 shrink-0 border-b border-border bg-background pt-[var(--safe-top)]">
@@ -26,14 +43,14 @@ export function LiveShell({
         </div>
         <div className="mx-auto flex max-w-3xl items-center gap-3 px-4 py-2">
           {back && (
-            <Link
-              to="/live"
-              search={{ sport: backSearch?.sport ?? "nfl", date: backSearch?.date, tab: "scores" } as never}
-              aria-label="Back to scores"
+            <button
+              type="button"
+              onClick={goBack}
+              aria-label="Back"
               className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-border bg-surface-2 text-muted-foreground"
             >
               <ArrowLeft className="h-4 w-4" />
-            </Link>
+            </button>
           )}
           <div className="min-w-0 flex-1">
             <h1 className="truncate font-display text-lg uppercase leading-tight">{title}</h1>
