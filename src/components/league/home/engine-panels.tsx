@@ -202,13 +202,24 @@ function Shell({ children }: { children: React.ReactNode }) {
 
 /** Every game this week in your league. */
 export function EngineLeaguePulse() {
-  const { bundle, week, board } = useHomeData();
+  const { activeLeagueId, bundle, week, board } = useHomeData();
+  const queryClient = useQueryClient();
   const myTeamId = bundle.data?.myTeamId ?? null;
+  const role = bundle.data?.role ?? null;
+  const canPick = role === "commissioner" || role === "co_commissioner";
   const games = board.data?.games ?? [];
+  const gotw = useQuery(gameOfWeekQuery(activeLeagueId, week));
+  const [picking, setPicking] = useState(false);
+  const save = useMutation({
+    mutationFn: (homeTeamId: string | null) => setGameOfWeek({ data: { leagueId: activeLeagueId!, week: week!, homeTeamId } }),
+    onSuccess: () => {
+      setPicking(false);
+      queryClient.invalidateQueries({ queryKey: ["engine", "game-of-week", activeLeagueId, week] });
+    },
+  });
   if (!bundle.data?.league) return null;
   const mine = games.find((g) => g.home.id === myTeamId || g.away.id === myTeamId);
-  const others = games.filter((g) => g !== mine);
-  const closest = [...others].sort((a, b) => Math.abs(a.home.actual - a.away.actual) - Math.abs(b.home.actual - b.away.actual))[0];
+  const featured = games.find((g) => g.home.id === gotw.data?.homeTeamId) ?? null;
   const leaders = games.flatMap((g) => [g.home, g.away]).sort((a, b) => b.actual - a.actual);
   const leader = leaders[0];
 
