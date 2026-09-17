@@ -83,6 +83,11 @@ function rosterAthletes(input: unknown): RosterAthlete[] {
   });
 }
 
+function canRecordScore(sport: SportKey, position: string | undefined) {
+  if (sport !== "nfl" && sport !== "ncaaf") return true;
+  return !["C", "G", "OG", "OL", "OT", "LS", "P"].includes((position ?? "").toUpperCase());
+}
+
 async function fetchRoster(sport: SportKey, team: string): Promise<RosterAthlete[]> {
   try {
     const res = await fetch(
@@ -214,6 +219,7 @@ export async function listCandidates(sport: SportKey, date: string): Promise<Can
     for (const athlete of athletes) {
       const status = athlete.status?.type?.toLowerCase() ?? "";
       if (status === "inactive") continue;
+      if (!canRecordScore(sport, athlete.position?.abbreviation)) continue;
       add(
         String(athlete.id ?? ""),
         athlete.shortName ?? athlete.displayName ?? athlete.fullName ?? "",
