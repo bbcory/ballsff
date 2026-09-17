@@ -234,11 +234,23 @@ async function enableNativePush(): Promise<PushResult | null> {
     const native = await loadNativeMedian();
     if (!native) return null;
 
-    // Ask for permission, but keep going when the build stays silent: some
-    // builds answer register()/getToken() even though this step is missing.
-    const permission = (await callNativeMessaging(native, "requestPermission", 5000)) as
+    // Returning users often already have a token. Read it before opening or
+    // waiting on a permission dialog so re-registering is effectively instant.
+    const existingToken = tokenFrom(await callNativeMessaging(native, "getToken", 3000));
+    if (existingToken) {
+      await enableForegroundNotifications(native);
+      const platform = await nativePlatform(native);
+      return { status: "registered", token: existingToken, platform };
+    }
+
+    const currentPermission = (await callNativeMessaging(native, "checkPermission", 3000)) as
       | { granted?: boolean; status?: string }
       | null;
+    const permission = currentPermission?.granted
+      ? currentPermission
+      : ((await callNativeMessaging(native, "requestPermission", 5000)) as
+          | { granted?: boolean; status?: string }
+          | null);
     if (permission && permission.granted === false && permission.status !== "provisional") {
       return { status: "denied" };
     }
