@@ -213,6 +213,10 @@ export const setDraftStatus = createServerFn({ method: "POST" })
           data.status === "live" ? new Date(Date.now() + (draft?.seconds_per_pick ?? 90) * 1000).toISOString() : null,
       })
       .eq("league_id", data.leagueId);
+    if (data.status === "live") {
+      const n = await import("./notify.server");
+      await n.notifyDraftState({ leagueId: data.leagueId, state: "live" }).catch(() => null);
+    }
     return { ok: true };
   });
 
