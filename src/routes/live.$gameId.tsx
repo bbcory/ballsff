@@ -21,6 +21,8 @@ import { GameGrades } from "@/components/live/game-grades";
 import { BBScoreInfo } from "@/components/live/bb-score-info";
 import { hasBBScore } from "@/lib/bb-score";
 import { PredictionPanel } from "@/components/live/prediction-panel";
+import { GameViewers } from "@/components/live/game-viewers";
+import { useWatchGame } from "@/lib/game-presence";
 
 export const Route = createFileRoute("/live/$gameId")({
   validateSearch: (search: { sport?: string; date?: string }) => ({
@@ -89,6 +91,7 @@ function GameCenterPage() {
   const live = game?.status === "in";
   const situation = useQuery(liveSituationQuery(sport, gameId, game?.status ?? "pre"));
   useGameFeedRealtime(sport, gameId, Boolean(game) && game?.status !== "post");
+  useWatchGame(gameId, sport);
 
   const following = (follows.data?.games ?? []).includes(gameId);
   const latest = plays[0];
