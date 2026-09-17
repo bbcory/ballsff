@@ -1,7 +1,7 @@
 import { Link } from "@tanstack/react-router";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { Activity, AlertTriangle, ArrowRight, Crown, Radio, Trophy } from "lucide-react";
+import { Activity, AlertTriangle, ArrowRight, Crown, Radio, Star, Trophy } from "lucide-react";
 
 import { Movement } from "@/components/league/movement";
 import { SectionCard } from "@/components/league/section-card";
@@ -12,11 +12,13 @@ import { useActiveLeague } from "@/lib/active-league";
 import {
   leagueBundleQuery,
   leagueRostersQuery as leagueRosterQuery,
+  gameOfWeekQuery,
   scoreboardQuery,
   standingsQuery,
   weekInfoQuery,
 } from "@/lib/engine-queries";
 import { autoTeamRanksQuery } from "@/lib/rankings-queries";
+import { setGameOfWeek } from "@/lib/engine.functions";
 
 function fmt(n: number) {
   return n.toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
