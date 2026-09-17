@@ -208,9 +208,15 @@ async function enableForegroundNotifications(native: NativeMedian) {
     }
     return;
   }
-  await native.packageBridge.firebaseMessaging
-    .setForegroundNotificationsEnabled(true)
-    .catch(() => null);
+  await nativeTry(
+    native.packageBridge.firebaseMessaging.setForegroundNotificationsEnabled(true),
+    3000,
+  );
+}
+
+async function nativePlatform(native: NativeMedian) {
+  const platform = await nativeTry(native.packageBridge.getPlatform(), 3000);
+  return typeof platform === "string" && platform !== "web" ? platform : "native";
 }
 
 async function readNativeToken(
@@ -257,11 +263,11 @@ async function enableNativePush(): Promise<PushResult | null> {
     }
 
     await enableForegroundNotifications(native);
-    const platform = await native.packageBridge.getPlatform().catch(() => "native");
+    const platform = await nativePlatform(native);
     return {
       status: "registered",
       token,
-      platform: platform === "web" ? "native" : platform,
+      platform,
     };
   } catch (error) {
     const detail = errorDetail(error);
@@ -291,11 +297,11 @@ export async function syncNativePush(): Promise<PushResult | null> {
     if (!token) return null;
 
     await enableForegroundNotifications(native);
-    const platform = await native.packageBridge.getPlatform().catch(() => "native");
+    const platform = await nativePlatform(native);
     return {
       status: "registered",
       token,
-      platform: platform === "web" ? "native" : platform,
+      platform,
     };
   } catch {
     return null;
