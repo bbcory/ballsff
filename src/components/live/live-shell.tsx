@@ -37,29 +37,29 @@ export function LiveShell({
 
   return (
     <div className="flex min-h-[100dvh] flex-col bg-background">
-      <header className="sticky top-0 z-20 shrink-0 border-b border-border bg-background pt-[var(--safe-top)]">
-        <div className="mx-auto flex max-w-3xl items-center justify-center px-4 pt-2">
+      <header className="sticky top-0 z-20 shrink-0 border-b border-border/70 bg-background/95 pt-[var(--safe-top)] backdrop-blur-md">
+        <div className="mx-auto flex max-w-3xl items-center justify-center px-3 pt-1.5">
           <WorldToggle />
         </div>
-        <div className="mx-auto flex max-w-3xl items-center gap-3 px-4 py-2">
+        <div className="mx-auto flex max-w-3xl items-center gap-2 px-3 py-1.5">
           {back && (
             <button
               type="button"
               onClick={goBack}
               aria-label="Back"
-              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-border bg-surface-2 text-muted-foreground"
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-muted-foreground active:bg-surface-2"
             >
               <ArrowLeft className="h-4 w-4" />
             </button>
           )}
           <div className="min-w-0 flex-1">
-            <h1 className="truncate font-display text-lg uppercase leading-tight">{title}</h1>
+            <h1 className="truncate font-display text-[17px] uppercase leading-tight">{title}</h1>
             {subtitle && <p className="truncate text-[11px] text-muted-foreground">{subtitle}</p>}
           </div>
         </div>
       </header>
 
-      <main className="mx-auto box-border w-full min-w-0 max-w-full flex-1 overflow-x-hidden px-4 pb-[max(2rem,var(--safe-bottom))] pt-3 sm:max-w-3xl">
+      <main className="mx-auto box-border w-full min-w-0 max-w-full flex-1 overflow-x-hidden px-3 pb-[max(2rem,var(--safe-bottom))] pt-2 sm:max-w-3xl">
         {children}
       </main>
     </div>

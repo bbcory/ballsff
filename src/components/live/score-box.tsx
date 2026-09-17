@@ -67,17 +67,17 @@ function Side({
     void navigate({ to: "/live/team/$sport/$teamId", params: { sport: game.sport, teamId: team.code }, search: { date: undefined } });
   };
   return (
-    <div className="flex items-center gap-2">
+    <div className="flex min-h-6 items-center gap-1.5">
       <span
         role={hasProfiles ? "link" : undefined}
         tabIndex={-1}
         aria-label={hasProfiles ? `${team.name || team.code} profile` : undefined}
         onClick={openTeam}
-        className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md"
+        className="flex h-5 w-5 shrink-0 items-center justify-center rounded-sm"
         style={team.color ? { backgroundColor: `${team.color}22` } : undefined}
       >
         {team.logo ? (
-          <img src={team.logo} alt="" loading="lazy" className="h-5 w-5 object-contain" />
+          <img src={team.logo} alt="" loading="lazy" className="h-4.5 w-4.5 object-contain" />
         ) : (
           <span className="h-3.5 w-3.5 rounded-full bg-surface-2" />
         )}
@@ -85,7 +85,7 @@ function Side({
       <span className="flex min-w-0 flex-1 items-center gap-1">
         {team.rank != null && <span className="text-[9px] font-semibold text-muted-foreground">{team.rank}</span>}
         <span
-          className={`truncate font-display text-[13px] uppercase leading-none tracking-wide ${
+          className={`truncate text-[12px] font-semibold uppercase leading-none ${
             pre || winning ? "text-foreground" : "text-muted-foreground"
           }`}
         >
@@ -99,7 +99,7 @@ function Side({
       </span>
       {!pre && (
         <span
-          className={`w-8 shrink-0 text-right text-base font-semibold leading-none tabular-nums transition-colors ${
+          className={`w-7 shrink-0 text-right text-[15px] font-semibold leading-none tabular-nums transition-colors ${
             bumped ? "text-primary" : winning ? "text-foreground" : "text-muted-foreground"
           }`}
         >
@@ -165,7 +165,7 @@ export function ScoreBox({
       to="/live/$gameId"
       params={{ gameId: game.externalId }}
       search={{ sport: game.sport, date: date ?? undefined }}
-      className={`relative flex flex-col justify-between overflow-hidden rounded-xl border p-2 pl-2.5 transition-all ${
+      className={`relative flex min-h-[72px] flex-col justify-between overflow-hidden rounded-md border px-2 py-1.5 pl-2.5 transition-colors ${
         live
           ? "border-destructive/40 bg-surface-2"
           : done
@@ -179,7 +179,7 @@ export function ScoreBox({
         style={{ backgroundColor: accent || "transparent", opacity: done ? 0.45 : 1 }}
       />
 
-      <div className="mb-1 flex items-center justify-between gap-2">
+      <div className="flex items-center justify-between gap-2">
         <span
           className={`flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wide ${
             live ? "text-destructive" : "text-muted-foreground"
@@ -208,7 +208,7 @@ export function ScoreBox({
         </span>
       </div>
 
-      <div className="space-y-1">
+      <div className="space-y-0.5">
         <Side
           team={game.away}
           game={game}
@@ -226,7 +226,7 @@ export function ScoreBox({
       </div>
 
       {footer && (
-        <p className="mt-1 truncate border-t border-border/50 pt-1 text-[10px] text-muted-foreground">{footer}</p>
+        <p className="mt-0.5 truncate border-t border-border/50 pt-0.5 text-[9px] text-muted-foreground">{footer}</p>
       )}
     </Link>
   );

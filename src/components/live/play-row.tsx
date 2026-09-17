@@ -58,7 +58,7 @@ function Face({
     .toUpperCase();
 
   return (
-    <span className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full border border-border/70 bg-surface-2 text-[10px] font-bold text-muted-foreground">
+    <span className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-full border border-border/70 bg-surface-2 text-[9px] font-bold text-muted-foreground">
       {src ? (
         <img
           src={src}
@@ -68,7 +68,7 @@ function Face({
           loading="lazy"
           decoding="async"
           onError={() => setFailed(true)}
-          className="h-9 w-9 object-cover"
+          className="h-8 w-8 object-cover"
         />
       ) : (
         initials || "•"
@@ -107,8 +107,8 @@ export function PlayRow({
       : "border-border/70 bg-surface-2/60";
 
   return (
-    <li className={`rounded-xl border p-2.5 ${tone} ${latest ? "ring-1 ring-primary/50" : ""}`}>
-      <div className="flex gap-2.5">
+    <li className={`border-b px-1 py-2 last:border-b-0 ${tone} ${latest ? "ring-1 ring-inset ring-primary/50" : ""}`}>
+      <div className="flex gap-2">
         <Face sport={sport} play={play} teamLogo={logoFor(play.team)} />
         <div className="min-w-0 flex-1">
           <div className="flex items-center justify-between gap-2">
@@ -126,7 +126,7 @@ export function PlayRow({
               {away} {play.awayScore} · {home} {play.homeScore}
             </span>
           </div>
-          <p className="mt-0.5 text-[13px] leading-snug text-foreground">{play.text}</p>
+          <p className="mt-0.5 text-[12px] leading-snug text-foreground">{play.text}</p>
           <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[10px] uppercase tracking-wide text-muted-foreground">
             {when && <span>{when}</span>}
             {play.team && play.athleteName && <span>{play.team}</span>}

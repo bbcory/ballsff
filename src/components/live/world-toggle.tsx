@@ -6,10 +6,10 @@ export function WorldToggle() {
   const scores = pathname.startsWith("/live");
 
   const base =
-    "flex h-7 items-center rounded-full px-3 text-[11px] font-semibold uppercase tracking-wide transition-colors";
+    "flex h-6 items-center rounded-md px-2.5 text-[10px] font-semibold uppercase transition-colors";
 
   return (
-    <div className="flex items-center gap-0.5 rounded-full border border-border bg-surface-2 p-0.5">
+    <div className="flex items-center gap-0.5 rounded-md border border-border/70 bg-surface-2 p-0.5">
       <Link
         to="/"
         className={`${base} ${scores ? "text-muted-foreground" : "bg-primary text-primary-foreground"}`}
