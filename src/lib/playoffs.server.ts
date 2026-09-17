@@ -368,10 +368,9 @@ export async function maintainPlayoffs(leagueId: string) {
       })
       .catch(() => null);
 
-    // Only crown someone once the final playoff week is actually behind us.
-    const lastWeek = res.weeks[res.weeks.length - 1] ?? null;
-    if (res.champion && lastWeek && nowWeek > lastWeek) {
-      await n.notifyChampion({ leagueId, teamId: res.champion.teamId }).catch(() => null);
+    // The final round only resolves once its games are scored.
+    if (res.champion) {
+      await n.notifyChampion({ leagueId, teamId: res.champion }).catch(() => null);
     }
   } catch {
     // Alerts never block the bracket.
