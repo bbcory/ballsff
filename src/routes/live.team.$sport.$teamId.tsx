@@ -84,12 +84,12 @@ function TeamProfilePage() {
       ) : (
         <>
           <section
-            className="flex items-center gap-4 rounded-2xl border border-border p-4"
+            className="flex items-center gap-3 border-b border-border/70 px-2 py-2.5"
             style={profile.color ? { backgroundColor: `${profile.color}1f` } : undefined}
           >
-            {profile.logo && <img src={profile.logo} alt="" className="h-16 w-16 shrink-0 object-contain" />}
+            {profile.logo && <img src={profile.logo} alt="" className="h-12 w-12 shrink-0 object-contain" />}
             <div className="min-w-0 flex-1">
-              <h2 className="truncate font-display text-xl uppercase leading-tight">{profile.name}</h2>
+              <h2 className="truncate font-display text-lg uppercase leading-tight">{profile.name}</h2>
               <p className="mt-0.5 text-[13px] text-muted-foreground">
                 {[profile.record, profile.streak].filter(Boolean).join(" · ") || "Season starting soon"}
               </p>
@@ -101,13 +101,13 @@ function TeamProfilePage() {
           </section>
 
 
-          <div className="-mx-1 mt-3 flex gap-1 overflow-x-auto px-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          <div className="mt-2 flex gap-1 overflow-x-auto border-y border-border/60 p-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             {tabs.map((t) => (
               <button
                 key={t}
                 type="button"
                 onClick={() => setTab(t)}
-                className={`h-8 shrink-0 rounded-lg px-3 text-[11px] font-semibold uppercase tracking-wide ${
+                className={`h-7 shrink-0 rounded-md px-2.5 text-[10px] font-semibold uppercase ${
                   tab === t ? "bg-primary text-primary-foreground" : "bg-surface-2 text-muted-foreground"
                 }`}
               >
@@ -116,10 +116,10 @@ function TeamProfilePage() {
             ))}
           </div>
 
-          <div className="mt-3 space-y-3">
+          <div className="mt-2 space-y-2">
             {tab === "overview" && (
               <>
-                <section className="grid grid-cols-2 gap-2">
+                <section className="grid grid-cols-2 border-y border-border/60">
                   {[
                     { label: "Record", value: profile.record },
                     { label: "Home", value: profile.homeRecord },
@@ -130,7 +130,7 @@ function TeamProfilePage() {
                   ]
                     .filter((x) => x.value)
                     .map((x) => (
-                      <div key={x.label} className="rounded-xl border border-border bg-surface-2/70 p-2.5">
+                      <div key={x.label} className="border-b border-border/50 px-2 py-1.5 odd:border-r">
                         <p className="text-[10px] uppercase tracking-wide text-muted-foreground">{x.label}</p>
                         <p className="mt-0.5 text-[15px] tabular-nums">{x.value}</p>
                       </div>
@@ -138,7 +138,7 @@ function TeamProfilePage() {
                 </section>
 
                 {profile.nextGame && (
-                  <section className="rounded-2xl border border-border bg-surface-2/70 p-3">
+                  <section className="border-y border-border/60 py-2">
                     <h3 className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Next up</h3>
                     <Link
                       to="/live/$gameId"
@@ -163,7 +163,7 @@ function TeamProfilePage() {
                 )}
 
                 {(page.data?.injuries.length ?? 0) > 0 && (
-                  <section className="rounded-2xl border border-border bg-surface-2/70 p-3">
+                  <section className="border-y border-border/60 py-2">
                     <h3 className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
                       Injury report
                     </h3>
@@ -195,7 +195,7 @@ function TeamProfilePage() {
                 </p>
               ) : (
                 roster.data?.groups.map((g) => (
-                  <section key={g.group} className="overflow-hidden rounded-2xl border border-border bg-surface-2/70">
+                  <section key={g.group} className="overflow-hidden rounded-md border border-border bg-surface-2/50">
                     <h3 className="px-3 py-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
                       {g.group}
                     </h3>
@@ -259,7 +259,7 @@ function TeamProfilePage() {
               ))}
 
             {tab === "schedule" && (
-              <section className="overflow-hidden rounded-2xl border border-border bg-surface-2/70">
+              <section className="overflow-hidden rounded-md border border-border bg-surface-2/50">
                 {(page.data?.schedule.length ?? 0) === 0 ? (
                   <p className="p-4 text-sm text-muted-foreground">The schedule is not out yet.</p>
                 ) : (
@@ -316,7 +316,7 @@ function TeamProfilePage() {
                       href={n.link || "#"}
                       target="_blank"
                       rel="noreferrer noopener"
-                      className="block rounded-2xl border border-border bg-surface-2/70 p-3"
+                      className="block border-b border-border/60 px-1 py-2 last:border-b-0"
                     >
                       <p className="flex items-start gap-1.5 text-[13px] font-medium leading-snug">
                         <span className="min-w-0">{n.headline}</span>

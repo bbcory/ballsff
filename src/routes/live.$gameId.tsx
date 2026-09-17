@@ -158,14 +158,14 @@ function GameCenterPage() {
         </p>
       ) : (
         <>
-          <section className="rounded-2xl border border-border bg-surface-2 p-4">
-            <div className="flex items-center gap-3">
+          <section className="border-b border-border/70 bg-surface-2/45 px-2 py-2.5">
+            <div className="flex items-center gap-2">
               <Team team={game.away} sport={sport} date={date} />
               <div className="flex flex-col items-center gap-1">
                 <div className="flex items-baseline gap-3 tabular-nums">
-                  <span className="text-3xl font-semibold">{game.status === "pre" ? "–" : ufc ? (game.away.score > 0 ? "W" : "") : game.away.score}</span>
+                  <span className="text-2xl font-semibold">{game.status === "pre" ? "–" : ufc ? (game.away.score > 0 ? "W" : "") : game.away.score}</span>
                   <span className="text-xs text-muted-foreground">{ufc ? "vs" : "@"}</span>
-                  <span className="text-3xl font-semibold">{game.status === "pre" ? "–" : ufc ? (game.home.score > 0 ? "W" : "") : game.home.score}</span>
+                  <span className="text-2xl font-semibold">{game.status === "pre" ? "–" : ufc ? (game.home.score > 0 ? "W" : "") : game.home.score}</span>
                 </div>
                 <span className="flex items-center gap-1 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
                   {live && <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-destructive" />}
@@ -176,14 +176,14 @@ function GameCenterPage() {
             </div>
 
             {(game.situation || game.spread) && (
-              <p className="mt-3 truncate border-t border-border/60 pt-2 text-center text-[11px] text-muted-foreground">
+                <p className="mt-2 truncate border-t border-border/60 pt-1.5 text-center text-[10px] text-muted-foreground">
                 {live && game.situation
                   ? game.situation
                   : [game.spread, game.overUnder ? `O/U ${game.overUnder}` : ""].filter(Boolean).join(" · ")}
               </p>
             )}
 
-            <div className="mt-3 flex gap-2">
+            <div className="mt-2 flex gap-1.5">
               {user && (
                 <button
                   type="button"
@@ -191,7 +191,7 @@ function GameCenterPage() {
                     await toggleGameFollow({ data: { gameId, follow: !following } });
                     await queryClient.invalidateQueries({ queryKey: ["live-follows"] });
                   }}
-                  className={`flex h-9 flex-1 items-center justify-center gap-1.5 rounded-xl border text-[11px] font-semibold uppercase tracking-wide ${
+                  className={`flex h-8 flex-1 items-center justify-center gap-1.5 rounded-md border text-[10px] font-semibold uppercase ${
                     following
                       ? "border-primary/50 bg-primary/10 text-primary"
                       : "border-border bg-background text-muted-foreground"
@@ -205,7 +205,7 @@ function GameCenterPage() {
                 type="button"
                 onClick={() => void refreshNow()}
                 aria-label="Refresh this game"
-                className={`flex h-9 items-center justify-center gap-1.5 rounded-xl border border-border bg-background px-3 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground ${
+                className={`flex h-8 items-center justify-center gap-1.5 rounded-md border border-border bg-background px-3 text-[10px] font-semibold uppercase text-muted-foreground ${
                   user ? "" : "flex-1"
                 }`}
               >
@@ -216,7 +216,7 @@ function GameCenterPage() {
           </section>
 
           {situation.data?.card ? (
-            <div className="mt-2">
+            <div className="mt-1.5">
               <SituationPanel card={situation.data.card} />
             </div>
           ) : null}
@@ -227,7 +227,7 @@ function GameCenterPage() {
           {game.status === "pre" && preview && (
             <>
               {(preview.venue || preview.odds || preview.broadcast) && (
-                <section className="mt-3 grid grid-cols-2 gap-2">
+                <section className="mt-2 grid grid-cols-2 border-y border-border/60">
                   {[
                     { label: "Venue", value: [preview.venue, preview.location].filter(Boolean).join(" · ") },
                     { label: ufc ? "Class" : "Line", value: preview.odds },
@@ -245,7 +245,7 @@ function GameCenterPage() {
                   ]
                     .filter((x) => x.value)
                     .map((x) => (
-                      <div key={x.label} className="rounded-xl border border-border bg-surface-2/70 p-2.5">
+                      <div key={x.label} className="border-b border-border/50 px-2 py-1.5 odd:border-r">
                         <p className="text-[10px] uppercase tracking-wide text-muted-foreground">{x.label}</p>
                         <p className="mt-0.5 text-[13px] leading-snug">{x.value}</p>
                       </div>
@@ -254,7 +254,7 @@ function GameCenterPage() {
               )}
 
               {preview.probables.length > 0 && (
-                <section className="mt-3 rounded-2xl border border-border bg-surface-2/70 p-3">
+                <section className="mt-2 border-t border-border/70 pt-2">
                   <h2 className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
                     Probable starters
                   </h2>
@@ -273,7 +273,7 @@ function GameCenterPage() {
               )}
 
               {preview.teamForm.some((t) => t.results.length > 0) && (
-                <section className="mt-3 rounded-2xl border border-border bg-surface-2/70 p-3">
+                <section className="mt-2 border-t border-border/70 pt-2">
                   <h2 className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
                     Recent form
                   </h2>
@@ -304,7 +304,7 @@ function GameCenterPage() {
               )}
 
               {preview.leaders.length > 0 && (
-                <section className="mt-3 rounded-2xl border border-border bg-surface-2/70 p-3">
+                <section className="mt-2 border-t border-border/70 pt-2">
                   <h2 className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
                     Players to watch
                   </h2>
@@ -323,7 +323,7 @@ function GameCenterPage() {
               )}
 
               {preview.lastMeetings.length > 0 && (
-                <section className="mt-3 rounded-2xl border border-border bg-surface-2/70 p-3">
+                <section className="mt-2 border-t border-border/70 pt-2">
                   <h2 className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
                     Season series
                   </h2>
@@ -338,7 +338,7 @@ function GameCenterPage() {
               )}
 
               {preview.headlines.length > 0 && (
-                <section className="mt-3 rounded-2xl border border-border bg-surface-2/70 p-3">
+                <section className="mt-2 border-t border-border/70 pt-2">
                   <h2 className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
                     Around the game
                   </h2>
@@ -353,15 +353,15 @@ function GameCenterPage() {
           )}
 
           {game.status !== "pre" && (
-            <section className="mt-3">
+            <section className="mt-2">
               <div className="mb-2 flex items-center justify-between gap-2">
-                <div className="flex rounded-xl border border-border bg-surface-2 p-0.5">
+                <div className="flex rounded-md border border-border bg-surface-2 p-0.5">
                   {(hasBBScore(sport) ? (["feed", "box", "grades"] as const) : (["feed", "box"] as const)).map((t) => (
                     <button
                       key={t}
                       type="button"
                       onClick={() => setTab(t)}
-                      className={`h-8 rounded-lg px-3 text-[11px] font-semibold uppercase tracking-wide ${
+                      className={`h-7 rounded px-2.5 text-[10px] font-semibold uppercase ${
                         tab === t ? "bg-primary/15 text-primary" : "text-muted-foreground"
                       }`}
                     >
@@ -407,7 +407,7 @@ function GameCenterPage() {
                           : "No plays yet."}
                     </p>
                   ) : (
-                    <ol className="space-y-1.5">
+                    <ol className="overflow-hidden border-y border-border/60">
                       {shownPlays.map((play) => (
                         <PlayRow
                           key={play.sequence}
