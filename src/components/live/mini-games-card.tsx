@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { Activity, Check, Lock } from "lucide-react";
+import { Check, Lock } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 

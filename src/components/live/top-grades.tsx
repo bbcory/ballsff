@@ -1,6 +1,4 @@
 import { useQuery } from "@tanstack/react-query";
-import { Sparkles } from "lucide-react";
-
 import { bbTier, bbTone } from "@/lib/bb-score";
 import { topGradesQuery } from "@/lib/bb-score-queries";
 import type { SportKey } from "@/lib/sports-config";
