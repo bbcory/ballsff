@@ -1,8 +1,12 @@
 import { useEffect, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { ChevronLeft, Moon, Send, Smartphone, Trash2 } from "lucide-react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { ChevronLeft, Moon, Send, Smartphone, Star, Trash2 } from "lucide-react";
 import { toast } from "sonner";
+
+import { sportsFollowsQuery } from "@/lib/sports-players-queries";
+import { removeSportsFollow } from "@/lib/sports-follows.functions";
 
 import { PageHeader } from "@/components/league/page-header";
 import { PushToggle } from "@/components/league/push-toggle";
