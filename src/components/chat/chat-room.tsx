@@ -1,6 +1,6 @@
 import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowDown, CornerUpLeft, ImagePlus, Send, Sticker, Trash2, X } from "lucide-react";
+import { ArrowDown, Ban, CornerUpLeft, Flag, ImagePlus, Send, Sticker, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 
 import { supabase } from "@/integrations/supabase/client";
@@ -17,6 +17,8 @@ import {
 } from "@/lib/chat";
 import { playerPoolQuery } from "@/lib/engine-queries";
 import { GifPicker } from "@/components/chat/gif-picker";
+import { ReportDialog, type ReportTarget } from "@/components/chat/report-dialog";
+import { useBlockedUsers } from "@/lib/moderation";
 import { Button } from "@/components/ui/button";
 
 const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
