@@ -52,6 +52,7 @@ import { LeagueSwitcher } from "@/components/league/league-switcher";
 import { AppError } from "@/components/app-error";
 import { launchNeedsChooser, markLaunchAsked } from "@/lib/entry-preference";
 import { Walkthrough, OPEN_MENU_EVENT } from "@/components/league/walkthrough";
+import { UsernameGate } from "@/components/league/username-gate";
 
 export const Route = createFileRoute("/_league")({
   // Never block paint on league data: warm it in the background instead.
@@ -294,6 +295,7 @@ function LeagueLayout() {
       </main>
 
       <Walkthrough />
+      <UsernameGate />
 
 
       <Sheet open={sheetOpen} onOpenChange={setSheetOpen}>
