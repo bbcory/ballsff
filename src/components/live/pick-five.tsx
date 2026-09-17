@@ -40,21 +40,30 @@ export function PickFive({ sport, date }: { sport: SportKey; date: string }) {
   const [busy, setBusy] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const [pickerOpen, setPickerOpen] = useState(false);
+  const [position, setPosition] = useState("ALL");
 
   const picked = useMemo(
     () => new Map((entry.data?.entry.selections ?? []).map((s) => [s.athleteId, s])),
     [entry.data],
   );
   const rows = candidates.data?.candidates ?? [];
+  const positions = useMemo(() => {
+    const seen = new Map<string, number>();
+    for (const row of rows) {
+      const pos = (row.position ?? "").toUpperCase();
+      if (!pos) continue;
+      seen.set(pos, (seen.get(pos) ?? 0) + 1);
+    }
+    return [...seen.entries()].sort((a, b) => b[1] - a[1]).map(([pos]) => pos);
+  }, [rows]);
   const visibleRows = useMemo(() => {
     const term = search.trim().toLowerCase();
-    const matching = term
-      ? rows.filter((candidate) =>
-          `${candidate.name} ${candidate.team} ${candidate.position}`.toLowerCase().includes(term),
-        )
-      : rows;
-    return matching;
-  }, [rows, search]);
+    return rows.filter((candidate) => {
+      if (position !== "ALL" && (candidate.position ?? "").toUpperCase() !== position) return false;
+      if (!term) return true;
+      return `${candidate.name} ${candidate.team} ${candidate.position}`.toLowerCase().includes(term);
+    });
+  }, [rows, search, position]);
   const total = entry.data?.entry.total ?? 0;
   const selected = [...picked.values()];
 
@@ -181,6 +190,20 @@ export function PickFive({ sport, date }: { sport: SportKey; date: string }) {
               <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
               <Input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search players or teams" className="h-9 pl-8 text-sm" />
             </label>
+            {positions.length > 1 ? (
+              <div className="-mx-3 mt-2 flex gap-1 overflow-x-auto px-3 pb-1">
+                {["ALL", ...positions].map((pos) => (
+                  <button
+                    key={pos}
+                    type="button"
+                    onClick={() => setPosition(pos)}
+                    className={`shrink-0 rounded-full border px-2.5 py-1 text-[11px] font-semibold uppercase ${position === pos ? "border-primary bg-primary text-primary-foreground" : "border-border text-muted-foreground"}`}
+                  >
+                    {pos === "ALL" ? "All" : pos}
+                  </button>
+                ))}
+              </div>
+            ) : null}
           </div>
           <div className="min-h-0 overflow-y-auto overscroll-contain px-3 pb-[max(1rem,var(--safe-bottom))]">
             {visibleRows.length === 0 ? (
@@ -202,7 +225,12 @@ export function PickFive({ sport, date }: { sport: SportKey; date: string }) {
                           {candidate.headshot ? <img src={candidate.headshot} alt="" loading="lazy" className="h-full w-full object-cover" /> : null}
                         </div>
                         <span className="min-w-0 flex-1">
-                          <span className="block truncate text-[13px] font-semibold">{candidate.name}</span>
+                          <span className="flex items-center gap-1.5">
+                            {candidate.rank != null ? (
+                              <span className="shrink-0 rounded bg-muted px-1 text-[9px] font-bold text-muted-foreground">#{candidate.rank}</span>
+                            ) : null}
+                            <span className="min-w-0 truncate text-[13px] font-semibold">{candidate.name}</span>
+                          </span>
                           <span className="block truncate text-[10px] uppercase text-muted-foreground">{candidate.team} {candidate.position ? `· ${candidate.position}` : ""} · {candidate.matchup}</span>
                           <span className="flex items-center gap-1 text-[10px] text-muted-foreground">
                             {candidate.locked ? <><Lock className="h-3 w-3" /> Locked</> : `${startEventLabel(sport)} ${niceStart(candidate.startTime)}`}
