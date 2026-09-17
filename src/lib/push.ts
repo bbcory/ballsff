@@ -107,7 +107,10 @@ async function enableNativePush(): Promise<PushResult | null> {
       platform: platform === "web" ? "native" : platform,
     };
   } catch (error) {
-    return { status: "registration-failed", detail: errorDetail(error) };
+    const detail = errorDetail(error);
+    return detail
+      ? { status: "registration-failed", detail }
+      : { status: "registration-failed" };
   }
 }
 
