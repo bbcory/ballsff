@@ -1,5 +1,7 @@
 import { Link } from "@tanstack/react-router";
 
+import { GameViewers } from "@/components/live/game-viewers";
+
 export interface GameCardGame {
   externalId: string;
   home: string;
@@ -79,6 +81,7 @@ export function GameCard({ game, followed }: { game: GameCardGame; followed?: bo
             Red zone
           </span>
         )}
+        </span>
       </div>
       <div className="space-y-1">
         <TeamRow
