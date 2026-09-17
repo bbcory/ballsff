@@ -401,6 +401,33 @@ export async function listTopGrades(sport: SportKey, date: string, limit = 10): 
   return (data ?? []).map(toGradeRow);
 }
 
+export interface DailyGradeRow extends GradeRow {
+  gameId: string;
+  role: string;
+}
+
+/** Every graded performance on a slate, for the full daily board. */
+export async function listDailyGrades(sport: SportKey, date: string) {
+  if (!hasBBScore(sport)) return { rows: [] as DailyGradeRow[], positions: [] as string[] };
+  const db = await admin();
+  const { data } = await db
+    .from("player_game_scores")
+    .select(
+      "athlete_id, athlete_name, team_code, position, role, bb_score, headline, is_final, external_game_id",
+    )
+    .eq("sport", sport)
+    .eq("game_date", date)
+    .order("bb_score", { ascending: false })
+    .limit(1000);
+  const rows: DailyGradeRow[] = (data ?? []).map((r) => ({
+    ...toGradeRow(r as Record<string, unknown>),
+    gameId: String((r as Record<string, unknown>)["external_game_id"] ?? ""),
+    role: String((r as Record<string, unknown>)["role"] ?? ""),
+  }));
+  const positions = [...new Set(rows.map((r) => r.position).filter(Boolean))].sort();
+  return { rows, positions };
+}
+
 function toGradeRow(r: Record<string, unknown>): GradeRow {
   return {
     athleteId: String(r["athlete_id"] ?? ""),
