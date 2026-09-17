@@ -33,6 +33,17 @@ export const getTopGrades = createServerFn({ method: "GET" })
     return { grades: await listTopGrades(data.sport, data.date, 10) };
   });
 
+export const getDailyGrades = createServerFn({ method: "GET" })
+  .inputValidator((input: { sport?: string; date?: string } | undefined) => ({
+    sport: sportOf(input),
+    date: /^\d{4}-\d{2}-\d{2}$/.test(String(input?.date)) ? String(input!.date) : easternDayKey(),
+  }))
+  .handler(async ({ data }) => {
+    const { listDailyGrades } = await import("@/lib/bb-score.server");
+    const { rows, positions } = await listDailyGrades(data.sport, data.date);
+    return { rows, positions, date: data.date, sport: data.sport };
+  });
+
 export const getAthleteGrades = createServerFn({ method: "GET" })
   .inputValidator((input: { athleteId: string }) => ({
     athleteId: String(input.athleteId).slice(0, 40),
