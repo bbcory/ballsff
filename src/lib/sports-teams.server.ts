@@ -568,7 +568,7 @@ export async function getPlayerStats(opts: {
     for (const row of table.rows as Array<StatRow & { teamId?: string }>) {
       if (opts.teamId && row.teamId !== opts.teamId) continue;
       const values = row.values[category.name];
-      if (!hasMeaningfulValues(values)) continue;
+      if (!values || !hasMeaningfulValues(values)) continue;
       const current = merged.get(row.id);
       if (current) current.values[category.name] = values;
       else merged.set(row.id, { ...row, values: { [category.name]: values } });
