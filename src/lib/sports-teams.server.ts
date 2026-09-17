@@ -367,6 +367,7 @@ export type StatRow = {
   detail: string;
   logo: string;
   teamCode: string;
+  teamId?: string;
   values: Record<string, string[]>;
 };
 
@@ -392,6 +393,8 @@ type ByAthlete = {
       position?: { abbreviation?: string };
       teamShortName?: string;
       teamName?: string;
+      teamId?: string;
+      teamLogos?: Array<{ href?: string }>;
       headshot?: { href?: string };
       team?: { abbreviation?: string; logos?: Array<{ href?: string }> };
     };
@@ -421,6 +424,58 @@ function hasAnyNumbers(rows: StatRow[]) {
   );
 }
 
+function hasMeaningfulValues(values: string[] | undefined) {
+  return (values ?? []).some((value) => {
+    const normalized = value.trim().toLowerCase();
+    if (!normalized || normalized === "-" || normalized === "--" || normalized === "n/a") return false;
+    const numeric = Number(normalized.replace(/,/g, "").replace(/%$/, ""));
+    return Number.isFinite(numeric) ? numeric !== 0 : true;
+  });
+}
+
+const CATEGORY_SORTS: Partial<Record<SportKey, Record<string, string>>> = {
+  nfl: {
+    general: "general.gamesPlayed:desc",
+    passing: "passing.passingYards:desc",
+    rushing: "rushing.rushingYards:desc",
+    receiving: "receiving.receivingYards:desc",
+    defensive: "defensive.totalTackles:desc",
+    defensiveinterceptions: "defensiveinterceptions.interceptions:desc",
+    scoring: "scoring.totalPoints:desc",
+    returning: "returning.kickReturnYards:desc",
+    kicking: "kicking.fieldGoalsMade:desc",
+    punting: "punting.puntYards:desc",
+  },
+  ncaaf: {
+    general: "general.gamesPlayed:desc",
+    passing: "passing.passingYards:desc",
+    rushing: "rushing.rushingYards:desc",
+    receiving: "receiving.receivingYards:desc",
+    defensive: "defensive.totalTackles:desc",
+    defensiveinterceptions: "defensiveinterceptions.interceptions:desc",
+    scoring: "scoring.totalPoints:desc",
+    returning: "returning.kickReturnYards:desc",
+    kicking: "kicking.fieldGoalsMade:desc",
+    punting: "punting.puntYards:desc",
+  },
+  nba: {
+    general: "general.gamesPlayed:desc",
+    offensive: "offensive.avgPoints:desc",
+    defensive: "defensive.avgSteals:desc",
+  },
+  mlb: {
+    batting: "batting.homeRuns:desc",
+    pitching: "pitching.ERA:asc",
+    fielding: "fielding.putouts:desc",
+  },
+  nhl: {
+    general: "general.games:desc",
+    offensive: "offensive.points:desc",
+    defensive: "defensive.saves:desc",
+    penalties: "penalties.penaltyMinutes:desc",
+  },
+};
+
 async function fetchAthleteStats(
   sport: SportKey,
   query: string,
@@ -438,8 +493,9 @@ async function fetchAthleteStats(
         id: a.athlete?.id ?? name,
         name,
         detail: a.athlete?.position?.abbreviation ?? "",
-        logo: a.athlete?.team?.logos?.[0]?.href ?? a.athlete?.headshot?.href ?? "",
+        logo: a.athlete?.team?.logos?.[0]?.href ?? a.athlete?.teamLogos?.[0]?.href ?? a.athlete?.headshot?.href ?? "",
         teamCode: a.athlete?.team?.abbreviation ?? a.athlete?.teamShortName ?? "",
+        teamId: a.athlete?.teamId ?? "",
         values,
       },
     ];
@@ -480,22 +536,51 @@ export async function getPlayerStats(opts: {
     pages: 1,
   };
 
-  const build = (season?: number) => {
-    const parts = [`limit=${opts.limit ?? 50}`, `page=${opts.page ?? 1}`];
-    if (opts.teamId) parts.push(`team=${encodeURIComponent(opts.teamId)}`);
+  const build = (season?: number, sort?: string) => {
+    // ESPN currently ignores its team filter on this endpoint. Team pages use
+    // the athlete's teamId below and request a wider category pool instead.
+    const parts = [`limit=${opts.teamId ? 500 : (opts.limit ?? 50)}`, `page=${opts.teamId ? 1 : (opts.page ?? 1)}`];
     if (season) parts.push(`season=${season}`, "seasontype=2");
-    if (opts.sort) parts.push(`sort=${encodeURIComponent(opts.sort)}`);
+    if (sort) parts.push(`sort=${encodeURIComponent(sort)}`);
     return parts.join("&");
   };
 
-  const first = await fetchAthleteStats(opts.sport, build(opts.season));
+  const first = await fetchAthleteStats(opts.sport, build(opts.season, opts.sort));
   if (!first) return empty;
   // Preseason: the current year has no production yet, so fall back a season.
   if (!opts.season && first.rows.length > 0 && !hasAnyNumbers(first.rows)) {
-    const prior = await fetchAthleteStats(opts.sport, build(first.season - 1));
+    const prior = await fetchAthleteStats(opts.sport, build(first.season - 1, opts.sort));
     if (prior && hasAnyNumbers(prior.rows)) return prior;
   }
-  return first;
+
+  const sorts = CATEGORY_SORTS[opts.sport] ?? {};
+  const categoryTables = await Promise.all(
+    first.categories.map(async (category) => {
+      const sort = sorts[category.name];
+      if (!sort || sort === opts.sort) return first;
+      return (await fetchAthleteStats(opts.sport, build(first.season, sort))) ?? first;
+    }),
+  );
+
+  const merged = new Map<string, StatRow & { teamId?: string }>();
+  first.categories.forEach((category, index) => {
+    const table = categoryTables[index] ?? first;
+    for (const row of table.rows as Array<StatRow & { teamId?: string }>) {
+      if (opts.teamId && row.teamId !== opts.teamId) continue;
+      const values = row.values[category.name];
+      if (!hasMeaningfulValues(values)) continue;
+      const current = merged.get(row.id);
+      if (current) current.values[category.name] = values;
+      else merged.set(row.id, { ...row, values: { [category.name]: values } });
+    }
+  });
+
+  return {
+    ...first,
+    rows: [...merged.values()],
+    page: opts.teamId ? 1 : first.page,
+    pages: opts.teamId ? 1 : Math.max(...categoryTables.map((table) => table.pages), 1),
+  };
 }
 
 /** Team statistics for the whole league, sortable on the client. */

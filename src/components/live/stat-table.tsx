@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { ArrowDown, ArrowUp } from "lucide-react";
 
@@ -27,6 +27,15 @@ function numberOf(value: string | undefined) {
   return Number.isFinite(n) ? n : Number.NEGATIVE_INFINITY;
 }
 
+function hasMeaningfulValues(values: string[] | undefined) {
+  return (values ?? []).some((value) => {
+    const normalized = value.trim().toLowerCase();
+    if (!normalized || normalized === "-" || normalized === "--" || normalized === "n/a") return false;
+    const numeric = Number(normalized.replace(/,/g, "").replace(/%$/, ""));
+    return Number.isFinite(numeric) ? numeric !== 0 : true;
+  });
+}
+
 /**
  * A sortable statistics table. Sorting and filtering run on data already in
  * the browser, so tapping a column reorders instantly.
@@ -47,7 +56,7 @@ export function StatTable({
   emptyText?: string;
 }) {
   const usable = useMemo(
-    () => categories.filter((c) => c.columns.length > 0 && rows.some((r) => (r.values[c.name] ?? []).length > 0)),
+    () => categories.filter((c) => c.columns.length > 0 && rows.some((r) => hasMeaningfulValues(r.values[c.name]))),
     [categories, rows],
   );
   // "General" is mostly games-played filler, so lead with a real category.
@@ -59,6 +68,15 @@ export function StatTable({
   const [perGame, setPerGame] = useState(false);
   const [query, setQuery] = useState("");
 
+  useEffect(() => {
+    const next = usable.find((c) => c.name !== "general") ?? usable[0];
+    setCategory(next?.name ?? "");
+    setSortIndex(0);
+    setDesc(true);
+    setPerGame(false);
+    setQuery("");
+  }, [sport, linkTeams]);
+
   const gamesIndex = useMemo(() => {
     if (!perGameOf) return -1;
     const general = categories.find((c) => c.name === perGameOf);
@@ -69,7 +87,7 @@ export function StatTable({
     if (!active) return [];
     const q = query.trim().toLowerCase();
     const list = rows.filter((r) => {
-      if ((r.values[active.name] ?? []).length === 0) return false;
+      if (!hasMeaningfulValues(r.values[active.name])) return false;
       if (!q) return true;
       return r.name.toLowerCase().includes(q) || r.teamCode.toLowerCase().includes(q);
     });
