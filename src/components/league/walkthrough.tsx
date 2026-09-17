@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
+import { useNavigate, useRouterState } from "@tanstack/react-router";
 import {
   LayoutDashboard,
   MessageCircle,
@@ -14,6 +15,7 @@ import { useAuth } from "@/lib/auth";
 import { getWalkthroughSeen, markWalkthroughSeen } from "@/lib/walkthrough.functions";
 
 const REPLAY_EVENT = "bb:walkthrough-replay";
+export const OPEN_MENU_EVENT = "bb:open-league-menu";
 
 /** Play the tour again from anywhere inside the league shell. */
 export function replayWalkthrough() {
@@ -24,37 +26,47 @@ const STEPS = [
   {
     icon: LayoutDashboard,
     title: "Home",
+    to: "/",
     body: "Your week at a glance — matchup, league news, trades and what's live right now.",
   },
   {
     icon: Swords,
     title: "Scores",
+    to: "/scores",
     body: "Live matchup scoring for every team, updating as the games go.",
   },
   {
     icon: UserSquare2,
     title: "My Team",
+    to: "/roster",
     body: "Set your lineup here. Tap a starter, swap in a bench guy. Slots lock at kickoff.",
   },
   {
     icon: Search,
     title: "Players",
+    to: "/players",
     body: "Search anyone, add free agents, put in waiver claims and drop who you're done with.",
   },
   {
     icon: Menu,
     title: "League",
+    to: null, // opens the League menu instead of a tab
     body: "The menu: rosters, standings, schedule, playoffs, trades, rules and settings.",
   },
   {
     icon: MessageCircle,
     title: "Chat",
+    to: "/chat",
     body: "Talk trash with the league, or DM one owner. Turn alerts on in Settings.",
   },
 ] as const;
 
 export function Walkthrough() {
   const { user } = useAuth();
+  const navigate = useNavigate();
+  const pathname = useRouterState({ select: (s) => s.location.pathname });
+  const pathnameRef = useRef(pathname);
+  pathnameRef.current = pathname;
   const [open, setOpen] = useState(false);
   const [step, setStep] = useState(0);
   const check = useServerFn(getWalkthroughSeen);
@@ -86,8 +98,20 @@ export function Walkthrough() {
     return () => window.removeEventListener(REPLAY_EVENT, replay);
   }, []);
 
+  // Jump straight to the tab the current step is talking about.
+  useEffect(() => {
+    if (!open) return;
+    const target = STEPS[step]!.to;
+    if (target && pathnameRef.current !== target) {
+      void navigate({ to: target });
+    } else if (target === null) {
+      window.dispatchEvent(new Event(OPEN_MENU_EVENT));
+    }
+  }, [open, step, navigate]);
+
   const finish = useCallback(() => {
     setOpen(false);
+    window.dispatchEvent(new Event("bb:close-league-menu"));
     void markSeen({}).catch(() => null);
   }, [markSeen]);
 
@@ -98,7 +122,7 @@ export function Walkthrough() {
   const last = step === STEPS.length - 1;
 
   return (
-    <div className="fixed inset-0 z-[60] flex items-end justify-center bg-black/70 px-4 pb-[max(1.5rem,var(--safe-bottom))] pt-[max(1.5rem,var(--safe-top))]">
+    <div className="fixed inset-0 z-[60] flex items-end justify-center bg-background px-4 pb-[max(1.5rem,var(--safe-bottom))] pt-[max(1.5rem,var(--safe-top))]">
       <div className="w-full max-w-sm rounded-2xl border border-border bg-surface-1 p-5 shadow-xl">
         <div className="flex items-center gap-3">
           <span className="flex h-10 w-10 items-center justify-center rounded-xl border border-border bg-surface-2">
