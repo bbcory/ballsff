@@ -13,7 +13,11 @@ export function TopGrades({ sport, date }: { sport: SportKey; date: string }) {
   return (
     <FeedSection
       title={<span className="flex items-center gap-0.5">Today&apos;s Top 5 BB Scores <BBScoreInfo /></span>}
-      action={<span className="text-muted-foreground">Live</span>}
+      action={
+        <Link to="/live/grades" search={{ sport, date } as never}>
+          <ViewAllLabel>See all</ViewAllLabel>
+        </Link>
+      }
     >
       {rows.length === 0 ? (
         <p className="border-y border-border/60 py-2.5 text-[12px] text-muted-foreground">

@@ -51,6 +51,7 @@ import { Route as LeagueWaiversRouteImport } from './routes/_league/waivers'
 import { Route as LeagueWatchlistRouteImport } from './routes/_league/watchlist'
 import { Route as LiveIndexRouteImport } from './routes/live.index'
 import { Route as LiveGameIdRouteImport } from './routes/live.$gameId'
+import { Route as LiveGradesRouteImport } from './routes/live.grades'
 import { Route as LiveLeaderboardRouteImport } from './routes/live.leaderboard'
 import { Route as SupportDeleteAccountRouteImport } from './routes/support_.delete-account'
 import { Route as LeagueChatThreadIdRouteImport } from './routes/_league/chat_.$threadId'
@@ -283,6 +284,11 @@ const LiveGameIdRoute = LiveGameIdRouteImport.update({
   path: '/live/$gameId',
   getParentRoute: () => rootRouteImport,
 } as any)
+const LiveGradesRoute = LiveGradesRouteImport.update({
+  id: '/live/grades',
+  path: '/live/grades',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const LiveLeaderboardRoute = LiveLeaderboardRouteImport.update({
   id: '/live/leaderboard',
   path: '/live/leaderboard',
@@ -445,6 +451,7 @@ export interface FileRoutesByFullPath {
   '/waivers': typeof LeagueWaiversRoute
   '/watchlist': typeof LeagueWatchlistRoute
   '/live/$gameId': typeof LiveGameIdRoute
+  '/live/grades': typeof LiveGradesRoute
   '/live/leaderboard': typeof LiveLeaderboardRoute
   '/support/delete-account': typeof SupportDeleteAccountRoute
   '/live/': typeof LiveIndexRoute
@@ -508,6 +515,7 @@ export interface FileRoutesByTo {
   '/waivers': typeof LeagueWaiversRoute
   '/watchlist': typeof LeagueWatchlistRoute
   '/live/$gameId': typeof LiveGameIdRoute
+  '/live/grades': typeof LiveGradesRoute
   '/live/leaderboard': typeof LiveLeaderboardRoute
   '/support/delete-account': typeof SupportDeleteAccountRoute
   '/': typeof LeagueIndexRoute
@@ -575,6 +583,7 @@ export interface FileRoutesById {
   '/_league/waivers': typeof LeagueWaiversRoute
   '/_league/watchlist': typeof LeagueWatchlistRoute
   '/live/$gameId': typeof LiveGameIdRoute
+  '/live/grades': typeof LiveGradesRoute
   '/live/leaderboard': typeof LiveLeaderboardRoute
   '/support_/delete-account': typeof SupportDeleteAccountRoute
   '/_league/': typeof LeagueIndexRoute
@@ -643,6 +652,7 @@ export interface FileRouteTypes {
     | '/waivers'
     | '/watchlist'
     | '/live/$gameId'
+    | '/live/grades'
     | '/live/leaderboard'
     | '/support/delete-account'
     | '/live/'
@@ -706,6 +716,7 @@ export interface FileRouteTypes {
     | '/waivers'
     | '/watchlist'
     | '/live/$gameId'
+    | '/live/grades'
     | '/live/leaderboard'
     | '/support/delete-account'
     | '/'
@@ -772,6 +783,7 @@ export interface FileRouteTypes {
     | '/_league/waivers'
     | '/_league/watchlist'
     | '/live/$gameId'
+    | '/live/grades'
     | '/live/leaderboard'
     | '/support_/delete-account'
     | '/_league/'
@@ -807,6 +819,7 @@ export interface RootRouteChildren {
   TermsRoute: typeof TermsRoute
   UnlockRoute: typeof UnlockRoute
   LiveGameIdRoute: typeof LiveGameIdRoute
+  LiveGradesRoute: typeof LiveGradesRoute
   LiveLeaderboardRoute: typeof LiveLeaderboardRoute
   SupportDeleteAccountRoute: typeof SupportDeleteAccountRoute
   LiveIndexRoute: typeof LiveIndexRoute
@@ -1119,6 +1132,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LiveGameIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/live/grades': {
+      id: '/live/grades'
+      path: '/live/grades'
+      fullPath: '/live/grades'
+      preLoaderRoute: typeof LiveGradesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/live/leaderboard': {
       id: '/live/leaderboard'
       path: '/live/leaderboard'
@@ -1399,6 +1419,7 @@ const rootRouteChildren: RootRouteChildren = {
   TermsRoute: TermsRoute,
   UnlockRoute: UnlockRoute,
   LiveGameIdRoute: LiveGameIdRoute,
+  LiveGradesRoute: LiveGradesRoute,
   LiveLeaderboardRoute: LiveLeaderboardRoute,
   SupportDeleteAccountRoute: SupportDeleteAccountRoute,
   LiveIndexRoute: LiveIndexRoute,
