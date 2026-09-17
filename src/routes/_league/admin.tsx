@@ -2,7 +2,7 @@ import { useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { queryOptions, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { Archive, ChevronDown, ChevronUp, ListOrdered, Pencil, Shield, ShieldAlert, Sigma } from "lucide-react";
+import { Archive, ChevronDown, ChevronUp, ListOrdered, Pencil, Shield, ShieldAlert, Gauge, Sigma } from "lucide-react";
 import { toast } from "sonner";
 
 import { useAuth } from "@/lib/auth";
@@ -237,6 +237,7 @@ const OWNER_LINKS = [
   { to: "/rank-board", label: "Player ranking board", icon: ListOrdered, blurb: "Your master overall and positional order." },
   { to: "/archive", label: "Rankings archive", icon: Archive, blurb: "Saved boards and past power ranking weeks." },
   { to: "/formulas", label: "Formulas & trade logic", icon: Sigma, blurb: "How every number on the site is produced." },
+  { to: "/bb-score", label: "BB Score internals", icon: Gauge, blurb: "Private weights, curve anchors and the talking points." },
 ] as const;
 
 function OwnerTools() {

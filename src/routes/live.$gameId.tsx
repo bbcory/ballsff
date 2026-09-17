@@ -17,6 +17,8 @@ import { useAuth } from "@/lib/auth";
 import { LiveShell } from "@/components/live/live-shell";
 import { PlayRow } from "@/components/live/play-row";
 import { BoxScore } from "@/components/live/box-score";
+import { GameGrades } from "@/components/live/game-grades";
+import { hasBBScore } from "@/lib/bb-score";
 import { PredictionPanel } from "@/components/live/prediction-panel";
 
 export const Route = createFileRoute("/live/$gameId")({
@@ -90,7 +92,7 @@ function GameCenterPage() {
   const following = (follows.data?.games ?? []).includes(gameId);
   const latest = plays[0];
   const [refreshing, setRefreshing] = useState(false);
-  const [tab, setTab] = useState<"feed" | "box">("feed");
+  const [tab, setTab] = useState<"feed" | "box" | "grades">("feed");
   const [feedView, setFeedView] = useState<"top" | "all">("top");
   const highlights = useMemo(() => topPlays(sport, plays), [sport, plays]);
   const shownPlays = game?.status === "post" && feedView === "top" && highlights.length > 0 ? highlights : plays;
@@ -354,7 +356,7 @@ function GameCenterPage() {
             <section className="mt-3">
               <div className="mb-2 flex items-center justify-between gap-2">
                 <div className="flex rounded-xl border border-border bg-surface-2 p-0.5">
-                  {(["feed", "box"] as const).map((t) => (
+                  {(hasBBScore(sport) ? (["feed", "box", "grades"] as const) : (["feed", "box"] as const)).map((t) => (
                     <button
                       key={t}
                       type="button"
@@ -363,7 +365,7 @@ function GameCenterPage() {
                         tab === t ? "bg-primary/15 text-primary" : "text-muted-foreground"
                       }`}
                     >
-                      {t === "feed" ? "Play by play" : "Box score"}
+                      {t === "feed" ? "Play by play" : t === "box" ? "Box score" : "BB Scores"}
                     </button>
                   ))}
                 </div>
@@ -374,7 +376,9 @@ function GameCenterPage() {
                   </span>
                 )}
               </div>
-              {tab === "box" ? (
+              {tab === "grades" ? (
+                <GameGrades sport={sport} gameId={gameId} live={live} />
+              ) : tab === "box" ? (
                 <BoxScore sport={sport} gameId={gameId} live={live} />
               ) : (
                 <>
