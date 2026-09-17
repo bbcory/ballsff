@@ -1,7 +1,11 @@
 import { useEffect } from "react";
 import { useRouterState } from "@tanstack/react-router";
+import { useServerFn } from "@tanstack/react-start";
 
 import { applyFullScreen, applyNormalScreen, initMedianNative, isNativeApp } from "@/lib/median-native";
+import { useAuth } from "@/lib/auth";
+import { syncNativePush } from "@/lib/push";
+import { registerPushToken } from "@/lib/push.functions";
 
 const FORM_SELECTOR =
   'input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]), textarea, [contenteditable="true"]';
@@ -26,6 +30,8 @@ function syncScreenMode() {
  */
 export function MedianNative() {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
+  const { user } = useAuth();
+  const registerToken = useServerFn(registerPushToken);
 
   useEffect(() => {
     let cancelled = false;
@@ -36,6 +42,26 @@ export function MedianNative() {
       cancelled = true;
     };
   }, []);
+
+  // Median owns native FCM/APNs registration. Refresh its token on app open
+  // once permission has already been granted, since native tokens can rotate.
+  useEffect(() => {
+    if (!user) return;
+    let cancelled = false;
+    void initMedianNative()
+      .then(async (native) => {
+        if (!native || cancelled) return;
+        const result = await syncNativePush();
+        if (cancelled || result?.status !== "registered") return;
+        await registerToken({
+          data: { token: result.token, platform: result.platform },
+        });
+      })
+      .catch(() => null);
+    return () => {
+      cancelled = true;
+    };
+  }, [user, registerToken]);
 
   useEffect(() => {
     if (typeof window === "undefined") return;

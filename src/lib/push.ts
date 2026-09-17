@@ -64,6 +64,30 @@ async function enableNativePush(): Promise<PushResult | null> {
   }
 }
 
+/** Refresh an already-authorized native token without showing a permission prompt. */
+export async function syncNativePush(): Promise<PushResult | null> {
+  try {
+    const { default: Median } = await import("median-js-bridge");
+    if (!Median.isNativeApp()) return null;
+    const permission = await Median.firebaseMessaging.checkPermission();
+    if (!permission.granted && permission.status !== "provisional") return null;
+
+    const current = await Median.firebaseMessaging.getToken();
+    const registration = current.token ? current : await Median.firebaseMessaging.register();
+    if (!registration.token) return null;
+
+    await Median.firebaseMessaging.setForegroundNotificationsEnabled(true).catch(() => null);
+    const platform = await Median.getPlatform().catch(() => "native");
+    return {
+      status: "registered",
+      token: registration.token,
+      platform: platform === "web" ? "native" : platform,
+    };
+  } catch {
+    return null;
+  }
+}
+
 /** Call from a click handler: browsers require a user gesture for permission. */
 export async function enablePush(): Promise<PushResult> {
   const nativeResult = await enableNativePush();
