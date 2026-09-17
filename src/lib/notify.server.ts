@@ -267,12 +267,7 @@ export async function notifyTradeResolved(opts: {
   actorId: string;
   action: "accept" | "reject" | "cancel" | "approve" | "veto";
 }) {
-  const [from, to, actorTeam] = await Promise.all([
-    teamOwner(opts.fromTeamId),
-    teamOwner(opts.toTeamId),
-    Promise.resolve(null),
-  ]);
-  void actorTeam;
+  const [from, to] = await Promise.all([teamOwner(opts.fromTeamId), teamOwner(opts.toTeamId)]);
   const actorName = opts.actorId === from.userId ? from.name : opts.actorId === to.userId ? to.name : "The commissioner";
   const parties = [from.userId, to.userId].filter(
     (id): id is string => Boolean(id) && id !== opts.actorId,
