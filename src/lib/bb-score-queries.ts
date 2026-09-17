@@ -20,6 +20,15 @@ export const topGradesQuery = (sport: SportKey, date: string) =>
     staleTime: 60_000,
   });
 
+/** Every graded performance on a slate. */
+export const dailyGradesQuery = (sport: SportKey, date: string) =>
+  queryOptions({
+    queryKey: ["daily-grades", sport, date],
+    queryFn: () => getDailyGrades({ data: { sport, date } }),
+    staleTime: 30_000,
+    refetchInterval: 60_000,
+  });
+
 /** A player's recent grades. */
 export const athleteGradesQuery = (athleteId: string, enabled = true) =>
   queryOptions({
