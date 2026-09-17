@@ -242,6 +242,7 @@ export function NotificationSettingsPage({ scoresMode = false }: { scoresMode?: 
           Phone permission alone is not registration. This section will confirm when the app has
           connected this phone to your account.
         </p>
+        <PushDebugPanel />
         <div className="flex items-center justify-between gap-3 rounded-lg border border-border bg-surface-2 p-3">
           <div>
             <p className="text-sm font-semibold">All notifications</p>
