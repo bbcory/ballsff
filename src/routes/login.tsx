@@ -194,6 +194,29 @@ function LoginPage() {
             <span>Keep me signed in</span>
           </label>
 
+          {mode === "signup" && (
+            <label className="flex items-start gap-2.5 py-1 text-sm">
+              <input
+                type="checkbox"
+                checked={acceptedTerms}
+                onChange={(e) => setAcceptedTerms(e.target.checked)}
+                className="mt-0.5 h-5 w-5 shrink-0 rounded border-border bg-surface-2 accent-[hsl(var(--primary))]"
+              />
+              <span className="text-[13px] leading-snug text-muted-foreground">
+                I'm 13 or older and I accept the{" "}
+                <Link to="/terms" className="underline text-foreground">
+                  Terms
+                </Link>{" "}
+                and{" "}
+                <Link to="/privacy" className="underline text-foreground">
+                  Privacy Policy
+                </Link>
+                . No harassment, hate or explicit content in chat.
+              </span>
+            </label>
+          )}
+
+
           <Button className="h-11 w-full" disabled={busy} onClick={() => void submit()}>
             {busy ? "One sec…" : mode === "signup" ? "Create account" : "Sign in"}
           </Button>
