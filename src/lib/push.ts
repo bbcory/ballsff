@@ -167,8 +167,37 @@ async function callNativeMessaging(
   action: MessagingAction,
   timeoutMs = 5000,
 ): Promise<unknown | null> {
-  // Prefer the supported package bridge. It owns callback IDs internally and
-  // avoids collisions with other native calls during app startup.
+  // App Studio supports either its injected bridge or the NPM bridge mode.
+  // When the installed build injects firebaseMessaging, use that exact bridge:
+  // the NPM bridge's callbacks are intentionally disabled in injected mode.
+  const injectedMethod = native.injectedMessaging?.[action];
+  if (typeof injectedMethod === "function") {
+    return nativeTry(
+      new Promise<unknown>((resolve, reject) => {
+        let settled = false;
+        const finish = (result: unknown) => {
+          if (settled) return;
+          settled = true;
+          resolve(result);
+        };
+        try {
+          const returned = injectedMethod.call(native.injectedMessaging, { callback: finish });
+          // Some recent builds expose promise-returning methods on window.median,
+          // while older builds answer only through the callback object.
+          if (isPromiseLike(returned)) {
+            void Promise.resolve(returned).then(finish, reject);
+          } else if (returned !== undefined) {
+            finish(returned);
+          }
+        } catch (error) {
+          reject(error);
+        }
+      }),
+      timeoutMs,
+    );
+  }
+
+  // No injected plugin means App Studio is using the NPM integration mode.
   const packageCall: Promise<unknown> = (() => {
     switch (action) {
       case "checkPermission":
@@ -181,9 +210,6 @@ async function callNativeMessaging(
         return native.packageBridge.firebaseMessaging.getToken();
     }
   })();
-  // median-js-bridge is authoritative when available. Calling the injected
-  // alias after this times out sends the same native command twice and can
-  // overwrite callback state in older installed builds.
   return nativeTry(packageCall, timeoutMs);
 }
 
