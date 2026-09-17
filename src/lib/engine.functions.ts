@@ -920,3 +920,44 @@ export const joinFeaturedLeague = createServerFn({ method: "POST" })
     const e = await engine();
     return e.joinLeagueByCode(context.userId, league.invite_code);
   });
+
+/** The matchup the commissioner spotlights as game of the week. */
+export const getGameOfWeek = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { leagueId: string; week: number }) => d)
+  .handler(async ({ data, context }) => {
+    await assertMember(data.leagueId, context.userId);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: row } = await supabaseAdmin
+      .from("game_of_week")
+      .select("home_team_id, updated_at")
+      .eq("league_id", data.leagueId)
+      .eq("week", data.week)
+      .maybeSingle();
+    return { homeTeamId: row?.home_team_id ?? null, updatedAt: row?.updated_at ?? null };
+  });
+
+/** Commissioners pick (or clear) the spotlighted matchup for a week. */
+export const setGameOfWeek = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { leagueId: string; week: number; homeTeamId: string | null }) => d)
+  .handler(async ({ data, context }) => {
+    const role = await assertMember(data.leagueId, context.userId);
+    if (role !== "commissioner" && role !== "co_commissioner") throw new Error("Commissioner only.");
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    if (!data.homeTeamId) {
+      await supabaseAdmin.from("game_of_week").delete().eq("league_id", data.leagueId).eq("week", data.week);
+      return { homeTeamId: null };
+    }
+    await supabaseAdmin.from("game_of_week").upsert(
+      {
+        league_id: data.leagueId,
+        week: data.week,
+        home_team_id: data.homeTeamId,
+        set_by: context.userId,
+        updated_at: new Date().toISOString(),
+      },
+      { onConflict: "league_id,week" },
+    );
+    return { homeTeamId: data.homeTeamId };
+  });
