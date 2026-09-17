@@ -68,6 +68,34 @@ function wait(ms: number) {
   return new Promise<void>((resolve) => window.setTimeout(resolve, ms));
 }
 
+async function loadNativeMedian() {
+  const { default: Median } = await import("median-js-bridge");
+  if (Median.isNativeApp()) return Median;
+
+  // Median injects its phone bridge asynchronously on some cold launches.
+  // Wait for that signal rather than accidentally falling through to web push.
+  await new Promise<void>((resolve) => {
+    let settled = false;
+    const finish = () => {
+      if (settled) return;
+      settled = true;
+      resolve();
+    };
+    Median.onReady(finish);
+    window.setTimeout(finish, 3000);
+  });
+  return Median.isNativeApp() ? Median : null;
+}
+
+async function nativeCall<T>(promise: Promise<T>, label: string): Promise<T> {
+  return Promise.race([
+    promise,
+    new Promise<T>((_, reject) => {
+      window.setTimeout(() => reject(new Error(`${label} did not respond from the app build.`)), 8000);
+    }),
+  ]);
+}
+
 async function readNativeToken(
   Median: typeof import("median-js-bridge").default,
   registrationResult?: unknown,
@@ -79,7 +107,9 @@ async function readNativeToken(
   // the token back to the WebView. Give that handoff a few short chances.
   for (const delay of [0, 400, 900, 1600]) {
     if (delay) await wait(delay);
-    const token = tokenFrom(await Median.firebaseMessaging.getToken());
+    const token = tokenFrom(
+      await nativeCall(Median.firebaseMessaging.getToken(), "Notification token check"),
+    );
     if (token) return token;
   }
   return null;
@@ -87,15 +117,21 @@ async function readNativeToken(
 
 async function enableNativePush(): Promise<PushResult | null> {
   try {
-    const { default: Median } = await import("median-js-bridge");
-    if (!Median.isNativeApp()) return null;
+    const Median = await loadNativeMedian();
+    if (!Median) return null;
 
-    const permission = await Median.firebaseMessaging.requestPermission();
+    const permission = await nativeCall(
+      Median.firebaseMessaging.requestPermission(),
+      "Notification permission check",
+    );
     if (!permission.granted && permission.status !== "provisional") {
       return { status: "denied" };
     }
 
-    const registration = await Median.firebaseMessaging.register();
+    const registration = await nativeCall(
+      Median.firebaseMessaging.register(),
+      "Phone registration",
+    );
     const token = await readNativeToken(Median, registration);
     if (!token) return { status: "native-token-unavailable" };
 
@@ -117,13 +153,21 @@ async function enableNativePush(): Promise<PushResult | null> {
 /** Refresh an already-authorized native token without showing a permission prompt. */
 export async function syncNativePush(): Promise<PushResult | null> {
   try {
-    const { default: Median } = await import("median-js-bridge");
-    if (!Median.isNativeApp()) return null;
-    const permission = await Median.firebaseMessaging.checkPermission();
+    const Median = await loadNativeMedian();
+    if (!Median) return null;
+    const permission = await nativeCall(
+      Median.firebaseMessaging.checkPermission(),
+      "Notification permission check",
+    );
     if (!permission.granted && permission.status !== "provisional") return null;
 
-    const current = await Median.firebaseMessaging.getToken();
-    const registration = tokenFrom(current) ? current : await Median.firebaseMessaging.register();
+    const current = await nativeCall(
+      Median.firebaseMessaging.getToken(),
+      "Notification token check",
+    );
+    const registration = tokenFrom(current)
+      ? current
+      : await nativeCall(Median.firebaseMessaging.register(), "Phone registration");
     const token = await readNativeToken(Median, registration);
     if (!token) return null;
 
