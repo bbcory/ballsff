@@ -484,12 +484,14 @@ export const deleteHistoryEntry = createServerFn({ method: "POST" })
 export const addAnnouncement = createServerFn({ method: "POST" })
   .inputValidator((data: { body: string }) => data)
   .handler(async ({ data }) => {
-    const { leagueId } = await requireLeagueCommish();
+    const { leagueId, userId } = await requireLeagueCommish();
     const supabase = await db();
     const { error } = await supabase
       .from("announcements")
       .insert({ body: data.body, league_id: leagueId });
     if (error) throw new Error(error.message);
+    const n = await import("./notify.server");
+    await n.notifyAnnouncement({ leagueId, authorId: userId, body: data.body }).catch(() => null);
     return { ok: true };
   });
 
