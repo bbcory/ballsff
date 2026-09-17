@@ -77,7 +77,7 @@ export function PickFive({ sport, date }: { sport: SportKey; date: string }) {
           position: pick.position,
           gameId: pick.gameId,
           startTime: pick.startTime,
-          score: pick.score ?? null,
+          score: "score" in pick ? pick.score : null,
         })),
       },
     });
