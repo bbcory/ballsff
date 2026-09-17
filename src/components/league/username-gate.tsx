@@ -22,7 +22,7 @@ export function UsernameGate() {
   const [done, setDone] = useState(false);
 
   const state = useQuery({
-    queryKey: ["account-state", user?.userId ?? "anon"],
+    queryKey: ["account-state", user?.id ?? "anon"],
     enabled: Boolean(user),
     staleTime: 5 * 60_000,
     queryFn: () => load({}),
