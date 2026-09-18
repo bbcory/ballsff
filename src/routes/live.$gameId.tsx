@@ -122,7 +122,7 @@ function GameCenterPage() {
 
   // Shot chart: every shot the feed placed on the floor, newest first.
   const shots = useMemo<CourtShot[]>(() => {
-    if (sport !== "nba" && sport !== "ncaam" && sport !== "ncaaw") return [];
+    if (!["nba", "ncaam", "ncaaw"].includes(sport)) return [];
     return plays
       .filter((p) => p.shootingPlay && p.coordX != null && p.coordY != null)
       .slice(0, 60)

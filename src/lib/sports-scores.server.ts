@@ -707,7 +707,7 @@ function fieldPct(yardLine: number | undefined) {
 }
 
 /** The basketball leagues, which all share one court shape and feed shape. */
-const HOOPS = new Set<SportKey>(["nba", "ncaam", "ncaaw"]);
+const HOOPS = new Set<string>(["nba", "ncaam", "ncaaw"]);
 
 /**
  * Court location. The feed gives a spot in feet on a half court — across is
