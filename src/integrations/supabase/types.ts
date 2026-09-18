@@ -3107,6 +3107,7 @@ export type Database = {
           favorite_nfl_team: string | null
           hide_profile_details: boolean
           hide_public_picks: boolean
+          last_seen_at: string | null
           location: string | null
           terms_accepted_at: string | null
           updated_at: string
@@ -3125,6 +3126,7 @@ export type Database = {
           favorite_nfl_team?: string | null
           hide_profile_details?: boolean
           hide_public_picks?: boolean
+          last_seen_at?: string | null
           location?: string | null
           terms_accepted_at?: string | null
           updated_at?: string
@@ -3143,6 +3145,7 @@ export type Database = {
           favorite_nfl_team?: string | null
           hide_profile_details?: boolean
           hide_public_picks?: boolean
+          last_seen_at?: string | null
           location?: string | null
           terms_accepted_at?: string | null
           updated_at?: string
@@ -4093,6 +4096,42 @@ export type Database = {
           },
         ]
       }
+      user_activity_events: {
+        Row: {
+          created_at: string
+          id: number
+          kind: string
+          league_id: string | null
+          meta: Json
+          name: string
+          route: string | null
+          session_id: string | null
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: number
+          kind?: string
+          league_id?: string | null
+          meta?: Json
+          name: string
+          route?: string | null
+          session_id?: string | null
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: number
+          kind?: string
+          league_id?: string | null
+          meta?: Json
+          name?: string
+          route?: string | null
+          session_id?: string | null
+          user_id?: string
+        }
+        Relationships: []
+      }
       user_preferences: {
         Row: {
           last_active_league_id: string | null
@@ -4142,6 +4181,36 @@ export type Database = {
           created_at?: string
           id?: string
           role?: Database["public"]["Enums"]["app_role"]
+          user_id?: string
+        }
+        Relationships: []
+      }
+      user_sessions: {
+        Row: {
+          events: number
+          id: string
+          last_seen_at: string
+          platform: string
+          started_at: string
+          user_agent: string | null
+          user_id: string
+        }
+        Insert: {
+          events?: number
+          id: string
+          last_seen_at?: string
+          platform?: string
+          started_at?: string
+          user_agent?: string | null
+          user_id: string
+        }
+        Update: {
+          events?: number
+          id?: string
+          last_seen_at?: string
+          platform?: string
+          started_at?: string
+          user_agent?: string | null
           user_id?: string
         }
         Relationships: []
@@ -4351,6 +4420,7 @@ export type Database = {
           team_code: string
         }[]
       }
+      delete_old_activity: { Args: never; Returns: number }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]
