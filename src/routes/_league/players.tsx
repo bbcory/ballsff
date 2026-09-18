@@ -13,6 +13,7 @@ import { leagueBundleQuery, leagueWatchlistQuery, playerPoolQuery } from "@/lib/
 import { refreshPlayerFeed, rosterAddDrop, toggleWatchPlayer } from "@/lib/engine.functions";
 import { setPendingAdd } from "@/lib/pending-add";
 import { useOpenPlayer } from "@/lib/player-sheet";
+import { logAction } from "@/lib/activity";
 
 export const Route = createFileRoute("/_league/players")({
   head: () => ({
@@ -72,6 +73,7 @@ function PlayersPage() {
     setAddingId(playerId);
     try {
       await addFn({ data: { leagueId: activeLeagueId, teamId: myTeamId, addPlayerId: playerId } });
+      logAction("Player added", { player: playerName });
       toast.success(`${playerName} added to your team.`);
       await qc.invalidateQueries({ queryKey: ["engine"] });
     } catch (e) {
