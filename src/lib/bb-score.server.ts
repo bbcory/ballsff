@@ -338,7 +338,9 @@ export async function harvestGame(sport: SportKey, externalId: string): Promise<
         athlete_id: id,
         athlete_name: entry.athlete.athlete?.shortName ?? entry.athlete.athlete?.displayName ?? "",
         team_code: code,
-        position: entry.athlete.athlete?.position?.abbreviation ?? "",
+        position:
+          entry.athlete.athlete?.position?.abbreviation ||
+          (sport === "nfl" || sport === "ncaaf" ? footballPosition(entry.stats) : ""),
         role: entry.athlete.starter ? "starter" : "",
         impact: result.impact,
         bb_score: result.score,
