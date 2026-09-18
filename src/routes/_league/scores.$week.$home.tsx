@@ -10,6 +10,7 @@ import { useActiveLeague } from "@/lib/active-league";
 import { scoreboardQuery, teamWeekQuery } from "@/lib/engine-queries";
 import type { PlayerRow } from "@/lib/lineup.server";
 import { useOpenPlayer } from "@/lib/player-sheet";
+import { TeamLogo } from "@/components/league/identity";
 
 
 export const Route = createFileRoute("/_league/scores/$week/$home")({
@@ -55,7 +56,7 @@ function MatchupDetail() {
         live={board.data?.live}
         stale={board.data?.liveStale}
         syncedAt={board.data?.liveSyncedAt}
-        refreshing={board.isFetching || homeWeek.isFetching}
+        refreshing={board.isFetching || homeWeek.isFetching || awayWeek.isFetching}
         onRefresh={() => {
           board.refetch();
           homeWeek.refetch();
@@ -64,10 +65,13 @@ function MatchupDetail() {
       />
       <div className="panel mb-3 grid grid-cols-2 gap-2 px-3 py-3">
         {[awayWeek.data, homeWeek.data].map((side, i) => (
-          <div key={i} className={i === 1 ? "text-right" : ""}>
-            <p className="truncate text-sm font-medium">{side?.team?.name ?? "—"}</p>
+           <div key={i} className={`flex items-center gap-2 ${i === 1 ? "flex-row-reverse text-right" : ""}`}>
+             <TeamLogo name={side?.team?.name ?? "Team"} path={side?.team?.logo_url ?? null} size={40} />
+             <div className="min-w-0 flex-1">
+             <p className="truncate text-sm font-medium">{side?.team?.name ?? "—"}</p>
             <p className="font-display text-3xl tabular-nums">{(side?.actual ?? 0).toFixed(1)}</p>
             <p className="text-[11px] text-muted-foreground">{(side?.liveProjected ?? side?.projected ?? 0).toFixed(1)} live proj</p>
+             </div>
           </div>
         ))}
       </div>

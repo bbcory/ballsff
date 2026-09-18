@@ -1,4 +1,4 @@
-import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowDown, Ban, CornerUpLeft, Flag, ImagePlus, Send, Sticker, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
@@ -100,6 +100,7 @@ export function ChatRoomView({
   const [sending, setSending] = useState(false);
   const [viewer, setViewer] = useState<string | null>(null);
   const [atBottom, setAtBottom] = useState(true);
+  const [viewportHeight, setViewportHeight] = useState<number | null>(null);
 
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const bottomRef = useRef<HTMLDivElement | null>(null);
@@ -126,6 +127,19 @@ export function ChatRoomView({
   const atBottomRef = useRef(true);
   const countRef = useRef(0);
   const didInitialScroll = useRef(false);
+
+  useEffect(() => {
+    const viewport = window.visualViewport;
+    if (!viewport) return;
+    const update = () => setViewportHeight(viewport.height);
+    update();
+    viewport.addEventListener("resize", update);
+    viewport.addEventListener("scroll", update);
+    return () => {
+      viewport.removeEventListener("resize", update);
+      viewport.removeEventListener("scroll", update);
+    };
+  }, []);
 
   const scrollToBottom = (smooth = false) => {
     const el = scrollRef.current;
@@ -246,7 +260,10 @@ export function ChatRoomView({
   const canSend = Boolean(text.trim() || attachment);
 
   return (
-    <div className="relative flex h-[calc(100dvh-10.5rem)] min-h-0 flex-col">
+    <div
+      className="relative flex h-full min-h-0 flex-col"
+      style={viewportHeight ? { maxHeight: `calc(${viewportHeight}px - var(--league-header-height) - var(--league-nav-height))` } : undefined}
+    >
       {header}
 
       <div
@@ -533,7 +550,7 @@ export function ChatRoomView({
         </div>
       )}
 
-      <div className="sticky bottom-0 rounded-2xl border border-border bg-surface-1 p-2">
+      <div className="z-10 shrink-0 rounded-2xl border border-border bg-surface-1 p-2 shadow-lg">
         {replyTo && (
           <div className="mb-2 flex items-center gap-2 rounded-xl border-l-2 border-primary bg-surface-2 px-2.5 py-1.5">
             <span className="min-w-0 flex-1 truncate text-[12px] text-muted-foreground">

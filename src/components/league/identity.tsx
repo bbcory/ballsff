@@ -41,14 +41,15 @@ export function TeamLogo({ name, path, size = 36, className = "" }: AvatarProps)
   const isRemote = Boolean(path && /^https?:\/\//.test(path));
   const url = useStoredImage(TEAM_LOGO_BUCKET, isRemote ? null : path);
   const src = isRemote ? path : url;
+  const [failed, setFailed] = React.useState(false);
   const style = { width: size, height: size, fontSize: Math.max(10, Math.round(size * 0.32)) };
   return (
     <span
       style={style}
       className={`inline-flex shrink-0 items-center justify-center overflow-hidden rounded-xl border border-border bg-surface-2 font-bold uppercase text-muted-foreground ${className}`}
     >
-      {src ? (
-        <img src={src} alt={name} className="h-full w-full object-cover" loading="lazy" />
+      {src && !failed ? (
+        <img src={src} alt={name} className="h-full w-full object-cover" loading="lazy" onError={() => setFailed(true)} />
       ) : (
         initialsOf(name)
       )}

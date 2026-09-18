@@ -19,6 +19,15 @@ export type ProfileUpdate = {
   hideProfileDetails?: boolean;
   hidePublicPicks?: boolean;
   allowMessagesFrom?: "friends" | "anyone";
+  bannerPath?: string | null;
+  profileAccent?: "blue" | "green" | "gold" | "red" | "pink" | "ice";
+  displayDensity?: "compact" | "comfortable";
+  favoriteTeams?: Record<string, string>;
+  preferredSports?: string[];
+  featuredPlayers?: Array<{ sport: string; id: string; name: string; team?: string; headshot?: string }>;
+  socialVisibility?: "public" | "friends" | "private";
+  leaguesVisibility?: "public" | "friends" | "private";
+  activityVisibility?: "public" | "friends" | "private";
 };
 
 /** Tells the app whether this account still has to pick a valid username. */
@@ -28,7 +37,7 @@ export const myAccountState = createServerFn({ method: "GET" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data } = await supabaseAdmin
       .from("profiles")
-      .select("username, username_locked, terms_accepted_at, hide_profile_details, hide_public_picks, allow_messages_from")
+      .select("username, username_locked, terms_accepted_at, hide_profile_details, hide_public_picks, allow_messages_from, social_visibility, leagues_visibility, activity_visibility")
       .eq("user_id", context.userId)
       .maybeSingle();
     return {
@@ -38,6 +47,9 @@ export const myAccountState = createServerFn({ method: "GET" })
       hideProfileDetails: Boolean(data?.["hide_profile_details"]),
       hidePublicPicks: Boolean(data?.["hide_public_picks"]),
       allowMessagesFrom: ((data?.["allow_messages_from"] as string | null) ?? "friends") as "friends" | "anyone",
+      socialVisibility: ((data?.["social_visibility"] as string | null) ?? "friends") as "public" | "friends" | "private",
+      leaguesVisibility: ((data?.["leagues_visibility"] as string | null) ?? "friends") as "public" | "friends" | "private",
+      activityVisibility: ((data?.["activity_visibility"] as string | null) ?? "friends") as "public" | "friends" | "private",
     };
   });
 
@@ -80,6 +92,15 @@ export const updateMyProfile = createServerFn({ method: "POST" })
       hide_profile_details?: boolean;
       hide_public_picks?: boolean;
       allow_messages_from?: string;
+      banner_path?: string | null;
+      profile_accent?: string;
+      display_density?: string;
+      favorite_teams?: Record<string, string>;
+      preferred_sports?: string[];
+      featured_players?: Array<{ sport: string; id: string; name: string; team?: string; headshot?: string }>;
+      social_visibility?: string;
+      leagues_visibility?: string;
+      activity_visibility?: string;
     };
     const patch: ProfilePatch = {};
 
@@ -95,6 +116,15 @@ export const updateMyProfile = createServerFn({ method: "POST" })
     if (data.hideProfileDetails !== undefined) patch["hide_profile_details"] = data.hideProfileDetails;
     if (data.hidePublicPicks !== undefined) patch["hide_public_picks"] = data.hidePublicPicks;
     if (data.allowMessagesFrom !== undefined) patch["allow_messages_from"] = data.allowMessagesFrom;
+    if (data.bannerPath !== undefined) patch["banner_path"] = data.bannerPath;
+    if (data.profileAccent !== undefined) patch["profile_accent"] = data.profileAccent;
+    if (data.displayDensity !== undefined) patch["display_density"] = data.displayDensity;
+    if (data.favoriteTeams !== undefined) patch["favorite_teams"] = data.favoriteTeams;
+    if (data.preferredSports !== undefined) patch["preferred_sports"] = data.preferredSports.slice(0, 10);
+    if (data.featuredPlayers !== undefined) patch["featured_players"] = data.featuredPlayers.slice(0, 4);
+    if (data.socialVisibility !== undefined) patch["social_visibility"] = data.socialVisibility;
+    if (data.leaguesVisibility !== undefined) patch["leagues_visibility"] = data.leaguesVisibility;
+    if (data.activityVisibility !== undefined) patch["activity_visibility"] = data.activityVisibility;
 
     if (data.username !== undefined) {
       const name = tidyUsername(data.username);

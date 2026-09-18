@@ -18,16 +18,14 @@ export type Person = {
 
 export type FriendState = {
   friends: Person[];
-  incoming: Person[];
-  outgoing: Person[];
+  followers: Person[];
+  following: Person[];
   friendIds: Set<string>;
+  followerIds: Set<string>;
+  followingIds: Set<string>;
 };
 
-const EMPTY: FriendState = { friends: [], incoming: [], outgoing: [], friendIds: new Set() };
-
-function pair(a: string, b: string) {
-  return a < b ? { user_low: a, user_high: b } : { user_low: b, user_high: a };
-}
+const EMPTY: FriendState = { friends: [], followers: [], following: [], friendIds: new Set(), followerIds: new Set(), followingIds: new Set() };
 
 export async function loadPeople(ids: string[]): Promise<Map<string, Person>> {
   const map = new Map<string, Person>();
@@ -59,29 +57,21 @@ export function useFriends(userId: string | null) {
     staleTime: 15_000,
     queryFn: async (): Promise<FriendState> => {
       if (!userId) return EMPTY;
-      const { data } = await supabase
-        .from("friendships")
-        .select("user_low, user_high, status, requested_by");
+      const { data } = await supabase.from("user_follows").select("follower_id, followed_id");
       const rows = data ?? [];
-      const otherIds = rows.map((r) => (r.user_low === userId ? r.user_high : r.user_low));
+      const followerIds = new Set(rows.filter((r) => r.followed_id === userId).map((r) => r.follower_id));
+      const followingIds = new Set(rows.filter((r) => r.follower_id === userId).map((r) => r.followed_id));
+      const otherIds = Array.from(new Set([...followerIds, ...followingIds]));
       const people = await loadPeople(otherIds);
 
-      const friends: Person[] = [];
-      const incoming: Person[] = [];
-      const outgoing: Person[] = [];
-      for (const row of rows) {
-        const otherId = row.user_low === userId ? row.user_high : row.user_low;
-        const person = people.get(otherId);
-        if (!person) continue;
-        if (row.status === "accepted") friends.push(person);
-        else if (row.requested_by === userId) outgoing.push(person);
-        else incoming.push(person);
-      }
+      const friends = otherIds.filter((id) => followerIds.has(id) && followingIds.has(id)).flatMap((id) => people.get(id) ? [people.get(id)!] : []);
+      const followers = Array.from(followerIds).flatMap((id) => people.get(id) ? [people.get(id)!] : []);
+      const following = Array.from(followingIds).flatMap((id) => people.get(id) ? [people.get(id)!] : []);
       const byName = (a: Person, b: Person) => a.name.localeCompare(b.name);
       friends.sort(byName);
-      incoming.sort(byName);
-      outgoing.sort(byName);
-      return { friends, incoming, outgoing, friendIds: new Set(friends.map((f) => f.userId)) };
+      followers.sort(byName);
+      following.sort(byName);
+      return { friends, followers, following, friendIds: new Set(friends.map((f) => f.userId)), followerIds, followingIds };
     },
   });
 }
@@ -94,33 +84,21 @@ export function useRefreshFriends(userId: string | null) {
 }
 
 export async function sendFriendRequest(meId: string, otherId: string) {
-  const { error } = await supabase
-    .from("friendships")
-    .insert({ ...pair(meId, otherId), requested_by: meId, status: "pending" });
-  if (error) throw new Error(error.message.includes("duplicate") ? "You already have a request with them." : error.message);
+  const { error } = await supabase.from("user_follows").insert({ follower_id: meId, followed_id: otherId });
+  if (error) throw new Error(error.message.includes("duplicate") ? "You're already following them." : error.message);
 }
 
 export async function respondToRequest(meId: string, otherId: string, accept: boolean) {
-  const keys = pair(meId, otherId);
-  if (!accept) {
-    const { error } = await supabase
-      .from("friendships")
-      .delete()
-      .eq("user_low", keys.user_low)
-      .eq("user_high", keys.user_high);
-    if (error) throw new Error(error.message);
-    return;
-  }
-  const { error } = await supabase
-    .from("friendships")
-    .update({ status: "accepted", responded_at: new Date().toISOString() })
-    .eq("user_low", keys.user_low)
-    .eq("user_high", keys.user_high);
+  const query = accept
+    ? supabase.from("user_follows").insert({ follower_id: meId, followed_id: otherId })
+    : supabase.from("user_follows").delete().eq("follower_id", otherId).eq("followed_id", meId);
+  const { error } = await query;
   if (error) throw new Error(error.message);
 }
 
 export async function removeFriend(meId: string, otherId: string) {
-  await respondToRequest(meId, otherId, false);
+  const { error } = await supabase.from("user_follows").delete().eq("follower_id", meId).eq("followed_id", otherId);
+  if (error) throw new Error(error.message);
 }
 
 /** Username / display-name search across the whole site. */
