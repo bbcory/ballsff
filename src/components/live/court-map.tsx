@@ -40,7 +40,7 @@ export function CourtMap({
   const [team, setTeam] = useState<string>("");
   if (shots.length === 0) return null;
 
-  const shown = team ? shots.filter((s) => s.team === team) : shots;
+  const shown = (team ? shots.filter((s) => s.team === team) : shots).slice(0, 20);
   const tabs = [
     { code: "", label: "Both" },
     ...[awayCode, homeCode].filter((c): c is string => Boolean(c)).map((c) => ({ code: c, label: c })),
