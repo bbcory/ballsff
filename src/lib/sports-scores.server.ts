@@ -1001,6 +1001,15 @@ export interface FeedPlayRow {
   athleteId: string;
   athleteName: string;
   athleteRole: string;
+  /** Football only: "2nd & 7" and "DET 34". */
+  downDistance: string;
+  yardLine: string;
+  /** 0-100 across the field, away end zone to home end zone. */
+  startPct: number | null;
+  endPct: number | null;
+  /** Rink/court location, 0-100 each way, when the feed carries one. */
+  coordX: number | null;
+  coordY: number | null;
 }
 
 export async function listGamePlays(sport: SportKey, externalId: string, limit = 80): Promise<FeedPlayRow[]> {
@@ -1008,7 +1017,7 @@ export async function listGamePlays(sport: SportKey, externalId: string, limit =
   const { data } = await db
     .from("game_plays")
     .select(
-      "sequence, period, period_label, clock, team, play_type, text, is_scoring, is_turnover, home_score, away_score, athlete_id, athlete_name, athlete_role",
+      "sequence, period, period_label, clock, team, play_type, text, is_scoring, is_turnover, home_score, away_score, athlete_id, athlete_name, athlete_role, down_distance, yard_line, start_pct, end_pct, coord_x, coord_y",
     )
     .eq("sport", sport)
     .eq("external_game_id", externalId)
