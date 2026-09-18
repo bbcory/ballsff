@@ -18,9 +18,8 @@ async function admin() {
 
 async function getJson<T>(url: string): Promise<T | null> {
   try {
-    const res = await fetch(url, { headers: { accept: "application/json" } });
-    if (!res.ok) return null;
-    return (await res.json()) as T;
+    const { espnJson } = await import("./espn-http.server");
+    return await espnJson<T>(url);
   } catch {
     return null;
   }
