@@ -15,6 +15,7 @@ import { MedianNative } from "@/components/median-native";
 import { ActivityTracker } from "@/lib/activity";
 import { AppError } from "@/components/app-error";
 import { ProfileAppearance } from "@/components/profile-appearance";
+import { SwipeBackNavigator } from "@/components/swipe-back";
 
 function NotFoundComponent() {
   return (
@@ -96,6 +97,7 @@ function RootComponent() {
       <AuthProvider>
         <ProfileAppearance />
         <MedianNative />
+        <SwipeBackNavigator />
         <ActivityTracker />
         <Outlet />
         {/* Offset below the notch/status bar so native-app toasts are never
