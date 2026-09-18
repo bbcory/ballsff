@@ -537,12 +537,6 @@ async function collegeBasketballSituation(
 
   const homeRows = rowsFor(homeCode);
   const awayRows = rowsFor(awayCode);
-  const court = (rows: ReturnType<typeof rowsFor>): CourtPlayer[] =>
-    [...rows]
-      .filter((r) => r.played)
-      .sort((a, b) => Number(b.starter) - Number(a.starter) || b.pts - a.pts)
-      .slice(0, 5)
-      .map((r) => ({ id: r.id, name: r.name, pts: r.pts, fouls: r.fouls, trouble: r.fouls >= 4 }));
 
   const best = (rows: ReturnType<typeof rowsFor>, code: string): PlayerChip[] => {
     const top = [...rows].sort((a, b) => b.pts - a.pts)[0];
