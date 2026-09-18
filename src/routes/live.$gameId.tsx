@@ -222,7 +222,23 @@ function GameCenterPage() {
 
           {situation.data?.card ? (
             <div className="mt-1.5">
-              <SituationPanel card={situation.data.card} />
+              <SituationPanel
+                card={situation.data.card}
+                homeCode={game.home.code}
+                awayCode={game.away.code}
+                puck={puck}
+              />
+            </div>
+          ) : footballField ? (
+            <div className="mt-1.5 border-y border-border/60 bg-card/50 px-2 py-1.5">
+              <FootballField
+                ballPct={footballField.ballPct}
+                firstDownPct={footballField.firstDownPct}
+                homeCode={game.home.code}
+                awayCode={game.away.code}
+                possession={footballField.team}
+                label={footballField.label}
+              />
             </div>
           ) : null}
 
