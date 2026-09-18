@@ -9,6 +9,7 @@ import { topPlays } from "@/lib/play-highlights";
 
 import { scoreGameQuery, liveSituationQuery } from "@/lib/sports-scores-queries";
 import { SituationPanel } from "@/components/live/situation";
+import { FootballField } from "@/components/live/field-map";
 import { getScoreGame } from "@/lib/sports-scores.functions";
 import { useGameFeedRealtime } from "@/lib/live-realtime";
 import { myFollowsQuery } from "@/lib/live-scores-queries";
@@ -99,6 +100,23 @@ function GameCenterPage() {
   const [tab, setTab] = useState<"feed" | "box" | "grades">("feed");
   const [feedView, setFeedView] = useState<"top" | "all">("top");
   const highlights = useMemo(() => topPlays(sport, plays), [sport, plays]);
+
+  // Fallback field graphic, drawn from the newest play when the live situation
+  // feed has nothing for this game.
+  const footballField = useMemo(() => {
+    if (sport !== "nfl" && sport !== "ncaaf") return null;
+    const spot = plays.find((p) => p.endPct != null || p.startPct != null);
+    if (!spot) return null;
+    const ballPct = spot.endPct ?? spot.startPct ?? null;
+    if (ballPct == null) return null;
+    return { ballPct, firstDownPct: null, team: spot.team ?? "", label: spot.yardLine ?? "" };
+  }, [sport, plays]);
+
+  const puck = useMemo(() => {
+    if (sport !== "nhl") return undefined;
+    const spot = plays.find((p) => p.coordX != null && p.coordY != null);
+    return spot ? { x: spot.coordX ?? null, y: spot.coordY ?? null } : undefined;
+  }, [sport, plays]);
   const shownPlays = game?.status === "post" && feedView === "top" && highlights.length > 0 ? highlights : plays;
 
 
@@ -222,7 +240,24 @@ function GameCenterPage() {
 
           {situation.data?.card ? (
             <div className="mt-1.5">
-              <SituationPanel card={situation.data.card} />
+              <SituationPanel
+                card={situation.data.card}
+                homeCode={game.home.code}
+                awayCode={game.away.code}
+                puck={puck}
+                fallbackBallPct={footballField?.ballPct ?? null}
+              />
+            </div>
+          ) : footballField ? (
+            <div className="mt-1.5 border-y border-border/60 bg-card/50 px-2 py-1.5">
+              <FootballField
+                ballPct={footballField.ballPct}
+                firstDownPct={footballField.firstDownPct}
+                homeCode={game.home.code}
+                awayCode={game.away.code}
+                possession={footballField.team}
+                label={footballField.label}
+              />
             </div>
           ) : null}
 

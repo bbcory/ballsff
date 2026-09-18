@@ -18,6 +18,7 @@ import type {
   PlayerChip,
   SituationCard,
 } from "@/lib/live-situation-types";
+import { FootballField, RinkMap } from "@/components/live/field-map";
 import { cn } from "@/lib/utils";
 
 /* ------------------------------------------------------------ small parts */
@@ -227,7 +228,17 @@ function Mlb({ card }: { card: MlbSituation }) {
 
 /* --------------------------------------------------------------- football */
 
-function Football({ card }: { card: FootballSituation }) {
+function Football({
+  card,
+  homeCode,
+  awayCode,
+  fallbackBallPct,
+}: {
+  card: FootballSituation;
+  homeCode?: string | undefined;
+  awayCode?: string | undefined;
+  fallbackBallPct?: number | null | undefined;
+}) {
   return (
     <Shell
       title="Drive"
@@ -250,19 +261,14 @@ function Football({ card }: { card: FootballSituation }) {
         </>
       }
     >
-      {card.ballPct !== null ? (
-        <div className="relative h-2 rounded-full bg-muted">
-          <span className="absolute inset-y-0 left-0 w-[8%] rounded-l-full bg-border" />
-          <span className="absolute inset-y-0 right-0 w-[8%] rounded-r-full bg-border" />
-          {card.firstDownPct !== null ? (
-            <span className="absolute inset-y-0 w-0.5 bg-chart-2" style={{ left: `${card.firstDownPct}%` }} />
-          ) : null}
-          <span
-            className="absolute top-1/2 size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-primary"
-            style={{ left: `${card.ballPct}%` }}
-          />
-        </div>
-      ) : null}
+      <FootballField
+        ballPct={card.ballPct ?? fallbackBallPct ?? null}
+        firstDownPct={card.firstDownPct}
+        homeCode={homeCode ?? ""}
+        awayCode={awayCode ?? ""}
+        redZone={card.isRedZone}
+        label={card.ballSpot}
+      />
 
       {card.driveSummary || card.driveStart ? (
         <p className="mt-1 truncate text-[11px] text-muted-foreground">
@@ -333,9 +339,16 @@ function Basketball({ card }: { card: BasketballSituation }) {
 
 /* ----------------------------------------------------------------- hockey */
 
-function Hockey({ card }: { card: HockeySituation }) {
+function Hockey({
+  card,
+  puck,
+}: {
+  card: HockeySituation;
+  puck?: { x: number | null; y: number | null } | undefined;
+}) {
   return (
     <Shell title="On the ice" note={card.strength}>
+      {puck ? <RinkMap x={puck.x} y={puck.y} className="mb-1.5" /> : null}
       {card.goalies.length ? (
         <div className="grid grid-cols-2 gap-x-3 gap-y-0.5 max-[380px]:grid-cols-1">
           {card.goalies.map((g) => (
@@ -401,17 +414,31 @@ function Final({ card }: { card: FinalSummary }) {
 
 /* ------------------------------------------------------------- dispatcher */
 
-export function SituationPanel({ card }: { card: SituationCard | null | undefined }) {
+export function SituationPanel({
+  card,
+  homeCode,
+  awayCode,
+  puck,
+  fallbackBallPct,
+}: {
+  card: SituationCard | null | undefined;
+  fallbackBallPct?: number | null | undefined;
+  homeCode?: string | undefined;
+  awayCode?: string | undefined;
+  puck?: { x: number | null; y: number | null } | undefined;
+}) {
   if (!card) return null;
   switch (card.kind) {
     case "mlb":
       return <Mlb card={card} />;
     case "football":
-      return <Football card={card} />;
+      return (
+        <Football card={card} homeCode={homeCode} awayCode={awayCode} fallbackBallPct={fallbackBallPct} />
+      );
     case "basketball":
       return <Basketball card={card} />;
     case "hockey":
-      return <Hockey card={card} />;
+      return <Hockey card={card} puck={puck} />;
     case "final":
       return <Final card={card} />;
     default:

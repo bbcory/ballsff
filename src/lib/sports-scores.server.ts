@@ -681,12 +681,39 @@ interface EspnPlay {
   awayScore?: number;
   wallclock?: string;
   team?: { id?: string; abbreviation?: string };
-  start?: { team?: { id?: string } };
+  start?: {
+    team?: { id?: string };
+    down?: number;
+    distance?: number;
+    yardLine?: number;
+    downDistanceText?: string;
+    shortDownDistanceText?: string;
+    possessionText?: string;
+  };
+  end?: { yardLine?: number; possessionText?: string };
+  coordinate?: { x?: number; y?: number };
   participants?: Array<{ type?: string; athlete?: { id?: string; displayName?: string; shortName?: string } }>;
   athletesInvolved?: Array<{ id?: string; displayName?: string; shortName?: string; position?: string }>;
 }
 
 const TURNOVER = /(intercept|fumble.*(recovered|lost)|turnover on downs|steals|caught stealing)/i;
+
+/** Football ball spot as 0-100 across the field. */
+function fieldPct(yardLine: number | undefined) {
+  if (yardLine == null || !Number.isFinite(yardLine)) return null;
+  return Math.max(0, Math.min(100, yardLine));
+}
+
+/** Rink location, normalised to 0-100 left-to-right. Only hockey publishes one we trust. */
+function rinkX(sport: SportKey, x: number | undefined) {
+  if (sport !== "nhl" || x == null || !Number.isFinite(x)) return null;
+  return Math.max(0, Math.min(100, ((x + 100) / 200) * 100));
+}
+
+function rinkY(sport: SportKey, y: number | undefined) {
+  if (sport !== "nhl" || y == null || !Number.isFinite(y)) return null;
+  return Math.max(0, Math.min(100, ((42.5 - y) / 85) * 100));
+}
 
 /** Roles that describe who a play belongs to, best first. */
 const LEAD_ROLES = ["scorer", "rusher", "passer", "receiver", "shooter", "batter", "pitcher"];
@@ -967,6 +994,12 @@ async function runPlaySync(sport: SportKey, externalId: string) {
         athlete_id: athlete?.id ?? null,
         athlete_name: athlete?.name ?? null,
         athlete_role: athlete?.role ?? null,
+        down_distance: p.start?.downDistanceText ?? p.start?.shortDownDistanceText ?? null,
+        yard_line: p.start?.possessionText ?? null,
+        start_pct: fieldPct(p.start?.yardLine),
+        end_pct: fieldPct(p.end?.yardLine),
+        coord_x: rinkX(sport, p.coordinate?.x),
+        coord_y: rinkY(sport, p.coordinate?.y),
       },
     ];
   });
@@ -1001,6 +1034,15 @@ export interface FeedPlayRow {
   athleteId: string;
   athleteName: string;
   athleteRole: string;
+  /** Football only: "2nd & 7" and "DET 34". */
+  downDistance: string;
+  yardLine: string;
+  /** 0-100 across the field, away end zone to home end zone. */
+  startPct: number | null;
+  endPct: number | null;
+  /** Rink/court location, 0-100 each way, when the feed carries one. */
+  coordX: number | null;
+  coordY: number | null;
 }
 
 export async function listGamePlays(sport: SportKey, externalId: string, limit = 80): Promise<FeedPlayRow[]> {
@@ -1008,7 +1050,7 @@ export async function listGamePlays(sport: SportKey, externalId: string, limit =
   const { data } = await db
     .from("game_plays")
     .select(
-      "sequence, period, period_label, clock, team, play_type, text, is_scoring, is_turnover, home_score, away_score, athlete_id, athlete_name, athlete_role",
+      "sequence, period, period_label, clock, team, play_type, text, is_scoring, is_turnover, home_score, away_score, athlete_id, athlete_name, athlete_role, down_distance, yard_line, start_pct, end_pct, coord_x, coord_y",
     )
     .eq("sport", sport)
     .eq("external_game_id", externalId)
@@ -1029,6 +1071,12 @@ export async function listGamePlays(sport: SportKey, externalId: string, limit =
     athleteId: (p.athlete_id as string | null) ?? "",
     athleteName: (p.athlete_name as string | null) ?? "",
     athleteRole: (p.athlete_role as string | null) ?? "",
+    downDistance: (p.down_distance as string | null) ?? "",
+    yardLine: (p.yard_line as string | null) ?? "",
+    startPct: (p.start_pct as number | null) ?? null,
+    endPct: (p.end_pct as number | null) ?? null,
+    coordX: (p.coord_x as number | null) ?? null,
+    coordY: (p.coord_y as number | null) ?? null,
   }));
 }
 
