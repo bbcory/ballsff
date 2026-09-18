@@ -24,6 +24,7 @@ import { DateCalendar } from "@/components/live/date-calendar";
 import { LiveBoardExtras, QuietGameCards } from "@/components/live/live-extras";
 import { TopGrades } from "@/components/live/top-grades";
 import { hasBBScore } from "@/lib/bb-score";
+import { ScoresGameStats } from "@/components/live/scores-game-stats";
 
 export const Route = createFileRoute("/live/")({
   validateSearch: (search: { sport?: string; date?: string; tab?: string }) => ({
@@ -301,6 +302,7 @@ function ScoreboardPage() {
         )
       ) : (
         <>
+          <ScoresGameStats sport={sport} />
           {/* Days + calendar */}
           <div className="mb-2 flex items-center gap-1.5">
             <div className="min-w-0 flex-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">

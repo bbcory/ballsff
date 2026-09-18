@@ -251,7 +251,7 @@ function LeagueLayout() {
     <ActiveLeagueProvider>
     <PlayerSheetProvider>
 
-    <div className="flex h-[100dvh] flex-col overflow-hidden bg-background [--league-header-height:calc(var(--safe-top)+6.75rem)] [--league-nav-height:calc(var(--safe-bottom)+3.5rem)]">
+    <div data-accent={profile?.profile_accent ?? "blue"} data-density={profile?.display_density ?? "compact"} className="flex h-[100dvh] flex-col overflow-hidden bg-background [--league-header-height:calc(var(--safe-top)+6.75rem)] [--league-nav-height:calc(var(--safe-bottom)+3.5rem)]">
       <header className="shrink-0 border-b border-border bg-background pt-[var(--safe-top)]">
         <div className="mx-auto flex max-w-6xl items-center justify-center px-4 pt-2">
           <WorldToggle />
