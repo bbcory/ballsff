@@ -280,22 +280,6 @@ function GameCenterPage() {
             </div>
           ) : null}
 
-          {shots.length > 0 ? (
-            <section className="mt-1.5 border-y border-border/60 bg-card/50 px-2 py-2">
-              <h2 className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-                Shot chart
-              </h2>
-              <CourtMap
-                shots={shots}
-                homeCode={game.home.code}
-                awayCode={game.away.code}
-                caption={shots[0]?.label ?? ""}
-              />
-            </section>
-          ) : null}
-
-
-
           {/* Before the event starts, picks lead; once live, the feed comes first. */}
           {game.status === "pre" && <PredictionPanel sport={sport} gameId={gameId} />}
 
@@ -457,7 +441,38 @@ function GameCenterPage() {
               ) : tab === "box" ? (
                 <BoxScore sport={sport} gameId={gameId} live={live} />
               ) : (
-                <>
+                 <div className={shots.length > 0 ? "md:grid md:grid-cols-[18rem_minmax(0,1fr)] md:items-start md:gap-3" : ""}>
+                   {shots.length > 0 ? (
+                     <section className="mb-2 border-y border-border/60 bg-card/50 px-2 py-2 md:sticky md:top-2 md:mb-0 md:rounded-md md:border">
+                       <div className="grid grid-cols-[minmax(0,3fr)_minmax(7rem,2fr)] items-center gap-2 md:block">
+                         <div className="min-w-0">
+                           <h2 className="mb-1 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+                             Live shots
+                           </h2>
+                           <CourtMap
+                             shots={shots}
+                             homeCode={game.home.code}
+                             awayCode={game.away.code}
+                             caption={shots[0]?.label ?? ""}
+                           />
+                         </div>
+                         <div className="min-w-0 border-l border-border/60 pl-2 text-center md:mt-2 md:border-l-0 md:border-t md:pl-0 md:pt-2">
+                           <p className="text-[9px] font-semibold uppercase text-muted-foreground">{statusLine}</p>
+                           <div className="mt-1 flex items-center justify-center gap-2 tabular-nums">
+                             <span className="min-w-0 truncate text-[11px] font-semibold uppercase">{game.away.code}</span>
+                             <strong className="text-xl">{game.away.score}</strong>
+                             <span className="text-[10px] text-muted-foreground">–</span>
+                             <strong className="text-xl">{game.home.score}</strong>
+                             <span className="min-w-0 truncate text-[11px] font-semibold uppercase">{game.home.code}</span>
+                           </div>
+                           <p className="mt-1 line-clamp-3 text-[10px] leading-snug text-muted-foreground">
+                             {shots[0]?.label ?? "Waiting for the next shot"}
+                           </p>
+                         </div>
+                       </div>
+                     </section>
+                   ) : null}
+                   <div className="min-w-0">
                   {game.status === "post" && plays.length > 0 && highlights.length > 0 && (
                     <div className="mb-2 flex rounded-xl border border-border bg-surface-2 p-0.5">
                       {(["top", "all"] as const).map((v) => (
@@ -497,7 +512,8 @@ function GameCenterPage() {
                       ))}
                     </ol>
                   )}
-                </>
+                   </div>
+                 </div>
               )}
             </section>
           )}
