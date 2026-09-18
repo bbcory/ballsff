@@ -80,7 +80,7 @@ export function logAction(name: string, meta?: Meta) {
     name,
     route: typeof window === "undefined" ? null : window.location.pathname,
     leagueId: activeLeagueId(),
-    meta,
+    ...(meta ? { meta } : {}),
   });
 }
 
