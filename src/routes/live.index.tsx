@@ -340,22 +340,18 @@ function ScoreboardPage() {
           </div>
 
           {isCollege(sport) && (
-            <div className="mb-3 flex gap-1 rounded-xl border border-border bg-surface-2/60 p-1">
-              {[
-                { key: false, label: "All games" },
-                { key: true, label: "Top 25 only" },
-              ].map((opt) => (
-                <button
-                  key={String(opt.key)}
-                  type="button"
-                  onClick={() => setTop25Only(opt.key)}
-                  className={`h-8 flex-1 rounded-lg text-[11px] font-semibold uppercase tracking-wide ${
-                    top25Only === opt.key ? "bg-primary text-primary-foreground" : "text-muted-foreground"
-                  }`}
-                >
-                  {opt.label}
-                </button>
-              ))}
+            <div className="mb-2 flex justify-end">
+              <button
+                type="button"
+                onClick={() => setTop25Only(!top25Only)}
+                className={`h-6 rounded-full border px-2.5 text-[10px] font-semibold uppercase tracking-wide ${
+                  top25Only
+                    ? "border-primary/50 bg-primary/10 text-primary"
+                    : "border-border bg-surface-2 text-muted-foreground"
+                }`}
+              >
+                Top 25 only
+              </button>
             </div>
           )}
 
