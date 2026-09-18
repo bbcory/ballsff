@@ -334,8 +334,6 @@ function ScoreboardPage() {
             </div>
           )}
 
-          {hasBBScore(sport) && day ? <TopGrades sport={sport} date={day} /> : null}
-
           {isLoading && !data ? (
             <div className="grid grid-cols-2 gap-1.5">
               {[0, 1, 2, 3].map((i) => (
