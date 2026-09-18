@@ -1130,6 +1130,12 @@ export async function listGamePlays(sport: SportKey, externalId: string, limit =
     endPct: (p.end_pct as number | null) ?? null,
     coordX: (p.coord_x as number | null) ?? null,
     coordY: (p.coord_y as number | null) ?? null,
+    shootingPlay: Boolean(p.shooting_play),
+    shotMade: (p.shot_made as boolean | null) ?? null,
+    shotDistance: (p.shot_distance as number | null) ?? null,
+    scoreValue: (p.score_value as number | null) ?? null,
+    assistName: (p.assist_name as string | null) ?? "",
+
   }));
 }
 
