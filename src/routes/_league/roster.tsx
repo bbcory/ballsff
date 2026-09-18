@@ -10,6 +10,7 @@ import { MatchupGradeChip } from "@/components/league/matchup-grade-chip";
 import { LivePlayerMeta, liveRowTone } from "@/components/league/live-player-meta";
 import { SectionCard } from "@/components/league/section-card";
 import { TeamLogo } from "@/components/league/identity";
+import { logAction } from "@/lib/activity";
 import { TeamEditDialog, type EditableTeam } from "@/components/league/team-edit-sheet";
 import { LiveStatusBar } from "@/components/league/live-status-bar";
 import { LineupAlerts } from "@/components/league/lineup-alerts";
@@ -127,6 +128,7 @@ function RosterPage() {
         },
       }),
     onSuccess: () => {
+      logAction("Lineup saved", { week });
       toast.success("Lineup saved.");
       void qc.invalidateQueries({ queryKey: ["engine"] });
     },

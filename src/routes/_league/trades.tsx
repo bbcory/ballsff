@@ -18,6 +18,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
 import { TradeNewsArchive } from "@/components/league/trade-news-archive";
+import { logAction } from "@/lib/activity";
 import {
   Select,
   SelectContent,
@@ -126,6 +127,7 @@ function TradesPage() {
           note,
         },
       });
+      logAction("Trade proposed");
       toast.success("Offer sent");
       setSend([]);
       setReceive([]);
@@ -144,6 +146,7 @@ function TradesPage() {
     setBusy(true);
     try {
       const res = await respond({ data: { leagueId, tradeId, action } });
+      logAction(`Trade ${action}`);
       toast.success(
         res.status === "executed"
           ? "Trade completed — rosters updated"
@@ -166,6 +169,7 @@ function TradesPage() {
     setBusy(true);
     try {
       const res = await vote({ data: { leagueId, tradeId, vote: choice } });
+      logAction("Trade vote");
       toast.success(
         res.status === "vetoed"
           ? "Trade overturned by league vote."

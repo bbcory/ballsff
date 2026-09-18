@@ -1,0 +1,55 @@
+import { createServerFn } from "@tanstack/react-start";
+import { queryOptions } from "@tanstack/react-query";
+
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+
+async function assertOwner(userId: string, supabase: { rpc: (fn: string, args: unknown) => Promise<{ data: unknown }> }) {
+  const { data } = await supabase.rpc("has_role", { _user_id: userId, _role: "admin" });
+  if (!data) throw new Error("Site admin only.");
+}
+
+export const getAdminUsers = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: { search?: string; sort?: string }) => input)
+  .handler(async ({ data, context }) => {
+    await assertOwner(context.userId, context.supabase as never);
+    const { adminUserList } = await import("./admin-activity.server");
+    return adminUserList(data);
+  });
+
+export const getAdminUserActivity = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: { userId: string; kind?: string; before?: string | null }) => input)
+  .handler(async ({ data, context }) => {
+    await assertOwner(context.userId, context.supabase as never);
+    const { adminUserActivity } = await import("./admin-activity.server");
+    return adminUserActivity(data);
+  });
+
+export const getAdminSitePulse = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    await assertOwner(context.userId, context.supabase as never);
+    const { adminSitePulse } = await import("./admin-activity.server");
+    return adminSitePulse();
+  });
+
+export const adminUsersQuery = (search: string, sort: string) =>
+  queryOptions({
+    queryKey: ["admin", "people", search, sort],
+    queryFn: () => getAdminUsers({ data: { search, sort } }),
+    staleTime: 20_000,
+  });
+
+export const adminPulseQuery = queryOptions({
+  queryKey: ["admin", "pulse"],
+  queryFn: () => getAdminSitePulse(),
+  staleTime: 30_000,
+});
+
+export const adminUserActivityQuery = (userId: string, kind: string) =>
+  queryOptions({
+    queryKey: ["admin", "activity", userId, kind],
+    queryFn: () => getAdminUserActivity({ data: { userId, kind } }),
+    staleTime: 15_000,
+  });
