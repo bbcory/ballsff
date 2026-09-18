@@ -24,6 +24,13 @@ export interface LivePlay {
   endPct?: number | null;
   coordX?: number | null;
   coordY?: number | null;
+  /** Basketball only. */
+  shootingPlay?: boolean;
+  shotMade?: boolean | null;
+  shotDistance?: number | null;
+  scoreValue?: number | null;
+  assistName?: string;
+
 }
 
 const HEADSHOT_PATH: Partial<Record<SportKey, string>> = {
