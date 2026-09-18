@@ -10,6 +10,7 @@ import { adminLeagueDetail, adminLeagues, adminUpdateLeague } from "@/lib/engine
 import { formulasPublishedQuery } from "@/lib/site-settings";
 import { setFormulasPublished } from "@/lib/site-settings.functions";
 import { CheckInsPanel } from "@/components/league/check-ins-panel";
+import { EspnRosterSyncPanel } from "@/components/league/espn-roster-sync-panel";
 import { ProjectionEnginePanel } from "@/components/league/projection-engine-panel";
 import { PageHeader } from "@/components/league/page-header";
 import { Button } from "@/components/ui/button";
@@ -287,6 +288,8 @@ function OwnerTools() {
           {published ? "Unpublish" : "Publish"}
         </Button>
       </div>
+
+      <EspnRosterSyncPanel />
 
       <CheckInsPanel />
     </div>
