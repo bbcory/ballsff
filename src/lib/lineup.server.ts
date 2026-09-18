@@ -424,6 +424,13 @@ export async function seatNewPlayers(
         db.from("roster_spots").select("player_id").eq("league_id", leagueId).eq("team_id", teamId),
         db.from("lineup_slots").select("id, slot_type, player_id").eq("lineup_id", lineupId),
       ]);
+      // Anyone seated here who is no longer on this roster (traded away, dropped) frees the spot.
+      const onRoster = new Set((spots ?? []).map((s) => s.player_id as string));
+      const departed = (slotRows ?? []).filter((s) => s.player_id && !onRoster.has(s.player_id));
+      for (const row of departed) {
+        await db.from("lineup_slots").update({ player_id: null }).eq("id", row.id);
+        row.player_id = null;
+      }
       const seated = new Set((slotRows ?? []).map((s) => s.player_id).filter(Boolean) as string[]);
       const waiting = (spots ?? []).map((s) => s.player_id as string).filter((id) => id && !seated.has(id));
       if (waiting.length === 0) continue;
