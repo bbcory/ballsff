@@ -76,6 +76,7 @@ function RosterPage() {
   const editingOther = Boolean(teamId && teamId !== myTeamId);
   const [week, setWeek] = useState<number | null>(null);
   const [teamEditOpen, setTeamEditOpen] = useState(false);
+  const [selectedFreeId, setSelectedFreeId] = useState<string | null>(null);
   const editableTeam = (leagueTeams.find((t) => t.id === teamId) ?? null) as EditableTeam | null;
   const canEditTeam = Boolean(editableTeam && (teamId === myTeamId || isCommish));
 
@@ -108,6 +109,7 @@ function RosterPage() {
     if (!teamWeek.data) return;
     setDraft(Object.fromEntries(teamWeek.data.slots.map((s) => [s.slotId, s.player?.id ?? null])));
     setSelectedSlotId(null);
+    setSelectedFreeId(null);
   }, [teamWeek.data]);
 
   const roster = useMemo(() => {
@@ -185,11 +187,22 @@ function RosterPage() {
     return destination !== "IR" || irEligible(player.injury);
   }
 
+  // Players on the roster who hold no slot yet — trade arrivals and signings land here.
+  const assignedIds = new Set(Object.values(draft).filter(Boolean) as string[]);
+  const freeAgentsOnRoster = roster.filter((p) => !assignedIds.has(p.id));
+  const selectedFree = selectedFreeId ? playerById.get(selectedFreeId) ?? null : null;
+
   function chooseSlot(slotId: string) {
     const target = slotById.get(slotId);
     if (!target) return;
     const targetPlayerId = draft[slotId];
     const targetPlayer = targetPlayerId ? playerById.get(targetPlayerId) : null;
+    if (selectedFreeId) {
+      if (!canMove(selectedFree, target.slot) || playerLocked(targetPlayer)) return;
+      setDraft((current) => ({ ...current, [slotId]: selectedFreeId }));
+      setSelectedFreeId(null);
+      return;
+    }
     if (!selectedSlotId) {
       if (!targetPlayer || playerLocked(targetPlayer)) return;
       setSelectedSlotId(slotId);
@@ -202,6 +215,19 @@ function RosterPage() {
     if (!selectedSlot || !canMove(selectedPlayer, target.slot) || !canMove(targetPlayer, selectedSlot.slot)) return;
     setDraft((current) => ({ ...current, [selectedSlotId]: targetPlayerId ?? null, [slotId]: selectedPlayerId ?? null }));
     setSelectedSlotId(null);
+  }
+
+  function chooseFree(playerId: string) {
+    const player = playerById.get(playerId) ?? null;
+    if (!player || playerLocked(player)) return;
+    if (selectedSlotId && selectedSlot) {
+      if (!canMove(player, selectedSlot.slot) || playerLocked(selectedPlayer)) return;
+      setDraft((current) => ({ ...current, [selectedSlotId]: playerId }));
+      setSelectedSlotId(null);
+      setSelectedFreeId(null);
+      return;
+    }
+    setSelectedFreeId((current) => (current === playerId ? null : playerId));
   }
 
   const groups = [
@@ -345,7 +371,9 @@ function RosterPage() {
                   const playerId = draft[slot.slotId];
                   const player = playerId ? playerById.get(playerId) ?? null : null;
                   const selected = selectedSlotId === slot.slotId;
-                  const eligible = Boolean(selectedSlotId && selectedSlot && canMove(selectedPlayer, slot.slot) && canMove(player, selectedSlot.slot));
+                  const eligible = selectedFreeId
+                    ? Boolean(canMove(selectedFree, slot.slot) && !playerLocked(player))
+                    : Boolean(selectedSlotId && selectedSlot && canMove(selectedPlayer, slot.slot) && canMove(player, selectedSlot.slot));
                   const locked = playerLocked(player);
                   return (
                     <li key={slot.slotId}>
@@ -365,7 +393,50 @@ function RosterPage() {
           ))}
         </div>
 
-        {data?.unassigned?.length ? <section className="mt-5 border-t-4 border-surface-2 pt-3"><h2 className="text-sm font-bold uppercase">Unassigned</h2><p className="mt-1 text-xs text-destructive">These players need an open bench or eligible starter spot before saving.</p></section> : null}
+        {freeAgentsOnRoster.length > 0 && (
+          <section className="mt-5 border-t-4 border-surface-2 pt-3">
+            <div className="mb-2">
+              <h2 className="text-sm font-bold uppercase">Needs a spot</h2>
+              <p className="text-[11px] text-muted-foreground">
+                New arrivals from trades, waivers and signings. Tap a player, then tap the spot he should take.
+              </p>
+            </div>
+            <ul className="space-y-1.5">
+              {freeAgentsOnRoster.map((player) => {
+                const selected = selectedFreeId === player.id;
+                const locked = playerLocked(player);
+                return (
+                  <li key={player.id}>
+                    <button
+                      type="button"
+                      onClick={() => chooseFree(player.id)}
+                      disabled={locked && !selected}
+                      className={`grid min-h-16 w-full grid-cols-[2.25rem_2.5rem_minmax(0,1fr)_auto] items-center gap-2 rounded-lg border px-2 py-2 text-left transition-colors ${selected ? "border-primary bg-primary/10" : "border-primary/40 bg-primary/[0.05]"}`}
+                    >
+                      <span className="text-center text-[10px] font-bold uppercase text-muted-foreground">NEW</span>
+                      <PlayerAvatar playerId={player.id} headshot={player.headshot} name={player.name} position={player.position} proTeam={player.nflTeam} size={38} />
+                      <span className="min-w-0">
+                        <span className="flex items-center gap-1">
+                          <span className="truncate text-sm font-semibold">{player.name}</span>
+                          {locked && <LockKeyhole className="h-3 w-3 shrink-0 text-muted-foreground" />}
+                        </span>
+                        <span className="block truncate text-[11px] text-muted-foreground">{player.position} · {player.nflTeam || "FA"} · {player.opponent}</span>
+                      </span>
+                      <span className="min-w-12 text-right">
+                        <span className="block text-sm font-bold tabular-nums">{player.points.toFixed(1)}</span>
+                        <span className="block text-[10px] text-muted-foreground">P {player.liveProjected.toFixed(1)}</span>
+                      </span>
+                    </button>
+                    <div className="mt-1 flex justify-end gap-1">
+                      <Button variant="ghost" size="sm" onClick={() => openPlayer(player.id)}>Details</Button>
+                      <Button variant="ghost" size="sm" className="text-destructive" disabled={locked} onClick={() => setDropPlayer(player)}>Drop</Button>
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        )}
 
         <div className="mt-3 flex items-center justify-between gap-3">
           <Button variant="outline" size="sm" asChild><Link to="/players"><Plus className="mr-1.5 h-4 w-4" /> Add player</Link></Button>
