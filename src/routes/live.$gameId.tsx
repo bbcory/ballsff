@@ -280,6 +280,22 @@ function GameCenterPage() {
             </div>
           ) : null}
 
+          {shots.length > 0 ? (
+            <section className="mt-1.5 border-y border-border/60 bg-card/50 px-2 py-2">
+              <h2 className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                Shot chart
+              </h2>
+              <CourtMap
+                shots={shots}
+                homeCode={game.home.code}
+                awayCode={game.away.code}
+                caption={shots[0]?.label ?? ""}
+              />
+            </section>
+          ) : null}
+
+
+
           {/* Before the event starts, picks lead; once live, the feed comes first. */}
           {game.status === "pre" && <PredictionPanel sport={sport} gameId={gameId} />}
 
