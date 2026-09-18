@@ -149,7 +149,7 @@ async function scoreboard(path: string, query: string): Promise<FeedEvent[]> {
     `https://site.api.espn.com/apis/site/v2/sports/${path}/scoreboard?${query}`,
     `https://site.web.api.espn.com/apis/site/v2/sports/${path}/scoreboard?${query}`,
   ]).catch(() => null);
-  return json?.events ?? [];
+  return Array.isArray(json?.events) ? json.events : [];
 }
 
 /** Every postseason event for one league and season. */
