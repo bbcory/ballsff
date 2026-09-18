@@ -59,6 +59,7 @@ import { Route as LiveSettingsRouteImport } from './routes/live.settings'
 import { Route as SupportDeleteAccountRouteImport } from './routes/support_.delete-account'
 import { Route as LeagueAdminPeopleRouteImport } from './routes/_league/admin_.people'
 import { Route as LeagueChatThreadIdRouteImport } from './routes/_league/chat_.$threadId'
+import { Route as LeaguePeopleUserIdRouteImport } from './routes/_league/people.$userId'
 import { Route as LeaguePlayersPlayerIdRouteImport } from './routes/_league/players.$playerId'
 import { Route as LeagueRostersIndexRouteImport } from './routes/_league/rosters/index'
 import { Route as LeagueRostersTeamIdRouteImport } from './routes/_league/rosters/$teamId'
@@ -335,6 +336,11 @@ const LeagueChatThreadIdRoute = LeagueChatThreadIdRouteImport.update({
   path: '/chat/$threadId',
   getParentRoute: () => LeagueRouteRoute,
 } as any)
+const LeaguePeopleUserIdRoute = LeaguePeopleUserIdRouteImport.update({
+  id: '/people/$userId',
+  path: '/people/$userId',
+  getParentRoute: () => LeagueRouteRoute,
+} as any)
 const LeaguePlayersPlayerIdRoute = LeaguePlayersPlayerIdRouteImport.update({
   id: '/$playerId',
   path: '/$playerId',
@@ -529,6 +535,7 @@ export interface FileRoutesByFullPath {
   '/live/': typeof LiveIndexRoute
   '/admin/people': typeof LeagueAdminPeopleRoute
   '/chat/$threadId': typeof LeagueChatThreadIdRoute
+  '/people/$userId': typeof LeaguePeopleUserIdRoute
   '/players/$playerId': typeof LeaguePlayersPlayerIdRoute
   '/rosters/$teamId': typeof LeagueRostersTeamIdRoute
   '/settings/notifications': typeof LeagueSettingsNotificationsRoute
@@ -604,6 +611,7 @@ export interface FileRoutesByTo {
   '/live': typeof LiveIndexRoute
   '/admin/people': typeof LeagueAdminPeopleRoute
   '/chat/$threadId': typeof LeagueChatThreadIdRoute
+  '/people/$userId': typeof LeaguePeopleUserIdRoute
   '/players/$playerId': typeof LeaguePlayersPlayerIdRoute
   '/rosters/$teamId': typeof LeagueRostersTeamIdRoute
   '/settings/notifications': typeof LeagueSettingsNotificationsRoute
@@ -683,6 +691,7 @@ export interface FileRoutesById {
   '/live/': typeof LiveIndexRoute
   '/_league/admin_/people': typeof LeagueAdminPeopleRoute
   '/_league/chat_/$threadId': typeof LeagueChatThreadIdRoute
+  '/_league/people/$userId': typeof LeaguePeopleUserIdRoute
   '/_league/players/$playerId': typeof LeaguePlayersPlayerIdRoute
   '/_league/rosters/$teamId': typeof LeagueRostersTeamIdRoute
   '/_league/settings/notifications': typeof LeagueSettingsNotificationsRoute
@@ -762,6 +771,7 @@ export interface FileRouteTypes {
     | '/live/'
     | '/admin/people'
     | '/chat/$threadId'
+    | '/people/$userId'
     | '/players/$playerId'
     | '/rosters/$teamId'
     | '/settings/notifications'
@@ -837,6 +847,7 @@ export interface FileRouteTypes {
     | '/live'
     | '/admin/people'
     | '/chat/$threadId'
+    | '/people/$userId'
     | '/players/$playerId'
     | '/rosters/$teamId'
     | '/settings/notifications'
@@ -915,6 +926,7 @@ export interface FileRouteTypes {
     | '/live/'
     | '/_league/admin_/people'
     | '/_league/chat_/$threadId'
+    | '/_league/people/$userId'
     | '/_league/players/$playerId'
     | '/_league/rosters/$teamId'
     | '/_league/settings/notifications'
@@ -1326,6 +1338,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LeagueChatThreadIdRouteImport
       parentRoute: typeof LeagueRouteRoute
     }
+    '/_league/people/$userId': {
+      id: '/_league/people/$userId'
+      path: '/people/$userId'
+      fullPath: '/people/$userId'
+      preLoaderRoute: typeof LeaguePeopleUserIdRouteImport
+      parentRoute: typeof LeagueRouteRoute
+    }
     '/_league/players/$playerId': {
       id: '/_league/players/$playerId'
       path: '/$playerId'
@@ -1574,6 +1593,7 @@ interface LeagueRouteRouteChildren {
   LeagueIndexRoute: typeof LeagueIndexRoute
   LeagueAdminPeopleRoute: typeof LeagueAdminPeopleRoute
   LeagueChatThreadIdRoute: typeof LeagueChatThreadIdRoute
+  LeaguePeopleUserIdRoute: typeof LeaguePeopleUserIdRoute
   LeagueRostersTeamIdRoute: typeof LeagueRostersTeamIdRoute
   LeagueSettingsNotificationsRoute: typeof LeagueSettingsNotificationsRoute
   LeagueRostersIndexRoute: typeof LeagueRostersIndexRoute
@@ -1620,6 +1640,7 @@ const LeagueRouteRouteChildren: LeagueRouteRouteChildren = {
   LeagueIndexRoute: LeagueIndexRoute,
   LeagueAdminPeopleRoute: LeagueAdminPeopleRoute,
   LeagueChatThreadIdRoute: LeagueChatThreadIdRoute,
+  LeaguePeopleUserIdRoute: LeaguePeopleUserIdRoute,
   LeagueRostersTeamIdRoute: LeagueRostersTeamIdRoute,
   LeagueSettingsNotificationsRoute: LeagueSettingsNotificationsRoute,
   LeagueRostersIndexRoute: LeagueRostersIndexRoute,
