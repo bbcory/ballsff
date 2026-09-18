@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { MessagesSquare, Plus, Search, UserPlus, Users } from "lucide-react";
+import { Check, MessagesSquare, Plus, Search, UserPlus, Users } from "lucide-react";
 import { toast } from "sonner";
 
 import { useAuth } from "@/lib/auth";

@@ -11,6 +11,7 @@ export const getMemberProfile = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: { userId: string }) => ({ userId: String(input.userId).slice(0, 40) }))
   .handler(async ({ data, context }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: profile, error } = await context.supabase
       .from("profiles")
       .select("user_id, username, display_name, avatar_path, banner_path, bio, location, created_at, profile_accent, favorite_teams, featured_players, social_visibility, leagues_visibility, activity_visibility, last_seen_at")
@@ -25,7 +26,7 @@ export const getMemberProfile = createServerFn({ method: "GET" })
     const socialVisibility = (profile.social_visibility ?? "friends") as Visibility;
     const leaguesVisibility = (profile.leagues_visibility ?? "friends") as Visibility;
     const activityVisibility = (profile.activity_visibility ?? "friends") as Visibility;
-    const { data: follows } = await context.supabase
+    const { data: follows } = await supabaseAdmin
       .from("user_follows")
       .select("follower_id, followed_id")
       .or(`follower_id.eq.${data.userId},followed_id.eq.${data.userId}`);
@@ -35,12 +36,12 @@ export const getMemberProfile = createServerFn({ method: "GET" })
     const friendIds = followers.filter((id) => followingSet.has(id));
     const visibleIds = maySee(socialVisibility, self, friends) ? Array.from(new Set([...followers, ...following])) : [];
     const { data: people } = visibleIds.length
-      ? await context.supabase.from("profiles").select("user_id, username, display_name, avatar_path").in("user_id", visibleIds)
+      ? await supabaseAdmin.from("profiles").select("user_id, username, display_name, avatar_path").in("user_id", visibleIds)
       : { data: [] };
     const personById = new Map((people ?? []).map((row) => [row.user_id, row]));
     const mapPeople = (ids: string[]) => ids.flatMap((id) => personById.get(id) ? [personById.get(id)] : []);
     const { data: leagues } = maySee(leaguesVisibility, self, friends)
-      ? await context.supabase.from("league_members").select("league_id, role, leagues(name)").eq("user_id", data.userId).eq("status", "active")
+      ? await supabaseAdmin.from("league_members").select("league_id, role, leagues(name)").eq("user_id", data.userId).eq("status", "active")
       : { data: [] };
     const viewerFollows = (follows ?? []).some((row) => row.follower_id === context.userId && row.followed_id === data.userId);
     return {
