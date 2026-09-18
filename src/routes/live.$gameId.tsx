@@ -1,5 +1,5 @@
-import { useMemo, useState } from "react";
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { useEffect, useMemo, useState } from "react";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { RefreshCw, Star } from "lucide-react";
 
@@ -26,6 +26,8 @@ import { hasBBScore } from "@/lib/bb-score";
 import { PredictionPanel } from "@/components/live/prediction-panel";
 import { GameViewers } from "@/components/live/game-viewers";
 import { useWatchGame } from "@/lib/game-presence";
+import { GamePager } from "@/components/live/game-pager";
+import { useGameNeighbors } from "@/lib/scoreboard-order";
 
 export const Route = createFileRoute("/live/$gameId")({
   validateSearch: (search: { sport?: string; date?: string }) => ({
@@ -95,6 +97,20 @@ function GameCenterPage() {
   const situation = useQuery(liveSituationQuery(sport, gameId, game?.status ?? "pre"));
   useGameFeedRealtime(sport, gameId, Boolean(game) && game?.status !== "post");
   useWatchGame(gameId, sport);
+
+  // Swipe between the games of this slate, in scoreboard order.
+  const navigate = useNavigate();
+  const { index, total, prevId, nextId } = useGameNeighbors(sport, date, gameId);
+  const goToGame = (id: string | null) => {
+    if (!id) return;
+    void navigate({ to: "/live/$gameId", params: { gameId: id }, search: { sport, date }, replace: true });
+  };
+  useEffect(() => {
+    for (const id of [prevId, nextId]) {
+      if (id) void queryClient.prefetchQuery(scoreGameQuery(sport, id));
+    }
+  }, [prevId, nextId, sport, queryClient]);
+
 
   const following = (follows.data?.games ?? []).includes(gameId);
   const latest = plays[0];
@@ -193,6 +209,14 @@ function GameCenterPage() {
       back
       backSearch={{ sport, date }}
     >
+      <GamePager
+        index={index}
+        total={total}
+        hasPrev={Boolean(prevId)}
+        hasNext={Boolean(nextId)}
+        onPrev={() => goToGame(prevId)}
+        onNext={() => goToGame(nextId)}
+      >
       {!game ? (
         <p className="rounded-xl border border-border bg-surface-2 p-4 text-sm text-muted-foreground">
           Loading the game…
@@ -521,6 +545,7 @@ function GameCenterPage() {
           {game.status !== "pre" && <PredictionPanel sport={sport} gameId={gameId} />}
         </>
       )}
+      </GamePager>
     </LiveShell>
   );
 }
