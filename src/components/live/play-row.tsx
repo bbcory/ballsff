@@ -107,6 +107,10 @@ export function PlayRow({
     .filter(Boolean)
     .join(" · ");
 
+  // The feed writes the spot into the down text as well; the spot has its own
+  // chip, so it is trimmed here rather than repeated.
+  const down = (play.downDistance ?? "").replace(/\s+at\s+.*$/i, "").trim();
+
   const tone = play.isScoring
     ? "border-primary/50 bg-primary/10"
     : play.isTurnover
@@ -133,11 +137,9 @@ export function PlayRow({
               {away} {play.awayScore} · {home} {play.homeScore}
             </span>
           </div>
-          {play.downDistance || play.yardLine ? (
+          {down || play.yardLine ? (
             <div className="mt-0.5 flex flex-wrap items-center gap-1 text-[10px] font-semibold uppercase tracking-wide">
-              {play.downDistance ? (
-                <span className="rounded bg-foreground/10 px-1.5 py-0.5 text-foreground">{play.downDistance}</span>
-              ) : null}
+              {down ? <span className="rounded bg-foreground/10 px-1.5 py-0.5 text-foreground">{down}</span> : null}
               {play.yardLine ? (
                 <span className="rounded bg-surface-2 px-1.5 py-0.5 text-muted-foreground">at {play.yardLine}</span>
               ) : null}

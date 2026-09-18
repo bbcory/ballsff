@@ -232,10 +232,12 @@ function Football({
   card,
   homeCode,
   awayCode,
+  fallbackBallPct,
 }: {
   card: FootballSituation;
   homeCode?: string | undefined;
   awayCode?: string | undefined;
+  fallbackBallPct?: number | null | undefined;
 }) {
   return (
     <Shell
@@ -260,7 +262,7 @@ function Football({
       }
     >
       <FootballField
-        ballPct={card.ballPct}
+        ballPct={card.ballPct ?? fallbackBallPct ?? null}
         firstDownPct={card.firstDownPct}
         homeCode={homeCode ?? ""}
         awayCode={awayCode ?? ""}
@@ -417,8 +419,10 @@ export function SituationPanel({
   homeCode,
   awayCode,
   puck,
+  fallbackBallPct,
 }: {
   card: SituationCard | null | undefined;
+  fallbackBallPct?: number | null | undefined;
   homeCode?: string | undefined;
   awayCode?: string | undefined;
   puck?: { x: number | null; y: number | null } | undefined;
@@ -428,7 +432,9 @@ export function SituationPanel({
     case "mlb":
       return <Mlb card={card} />;
     case "football":
-      return <Football card={card} homeCode={homeCode} awayCode={awayCode} />;
+      return (
+        <Football card={card} homeCode={homeCode} awayCode={awayCode} fallbackBallPct={fallbackBallPct} />
+      );
     case "basketball":
       return <Basketball card={card} />;
     case "hockey":

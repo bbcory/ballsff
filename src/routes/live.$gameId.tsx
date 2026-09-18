@@ -245,6 +245,7 @@ function GameCenterPage() {
                 homeCode={game.home.code}
                 awayCode={game.away.code}
                 puck={puck}
+                fallbackBallPct={footballField?.ballPct ?? null}
               />
             </div>
           ) : footballField ? (
