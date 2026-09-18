@@ -79,6 +79,18 @@ function PeoplePage() {
     <div className="mx-auto max-w-2xl space-y-4 pb-10">
       <PageHeader title="People & activity" description="Who is using the app, when, and what they do." />
 
+      <div className="panel p-4">
+        <p className="flex items-center gap-2 text-sm font-semibold">
+          <UserPlus className="h-4 w-4 text-primary" /> Add someone to Big Balls
+        </p>
+        <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+          Search below and tap <span className="font-semibold text-foreground">Add to league</span> on their row. They
+          will be in the league the next time they open the app and can pick their team then. They need an account
+          first — if they haven't signed up yet, share the invite code from the Site admin league card instead.
+        </p>
+      </div>
+
+
       {pulse && (
         <div className="panel space-y-3 p-4">
           <div className="grid grid-cols-4 gap-2 text-center">
