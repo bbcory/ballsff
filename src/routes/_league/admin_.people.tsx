@@ -1,0 +1,180 @@
+import { useState } from "react";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { useQuery } from "@tanstack/react-query";
+import { ChevronRight, Search, Shield } from "lucide-react";
+
+import { useAuth } from "@/lib/auth";
+import { useLeaguePresence } from "@/lib/presence";
+import { adminPulseQuery, adminUsersQuery } from "@/lib/admin-activity.functions";
+import { PageHeader } from "@/components/league/page-header";
+import { UserAvatar } from "@/components/league/identity";
+import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
+
+export const Route = createFileRoute("/_league/admin_/people")({
+  head: () => ({
+    meta: [
+      { title: "People & activity — BB Sports" },
+      { name: "description", content: "Every account on the platform and what they have been doing." },
+      { property: "og:title", content: "People & activity — BB Sports" },
+      { property: "og:description", content: "Every account on the platform and what they have been doing." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
+    ],
+  }),
+  component: PeoplePage,
+});
+
+const SORTS = [
+  { key: "recent", label: "Recent" },
+  { key: "active", label: "Most active" },
+  { key: "new", label: "Newest" },
+] as const;
+
+function timeAgo(iso: string | null) {
+  if (!iso) return "never";
+  const mins = Math.floor((Date.now() - new Date(iso).getTime()) / 60000);
+  if (mins < 1) return "just now";
+  if (mins < 60) return `${mins}m ago`;
+  const hrs = Math.floor(mins / 60);
+  if (hrs < 24) return `${hrs}h ago`;
+  const days = Math.floor(hrs / 24);
+  if (days < 30) return `${days}d ago`;
+  return new Date(iso).toLocaleDateString([], { month: "short", day: "numeric", year: "2-digit" });
+}
+
+function PeoplePage() {
+  const { ready, isSiteAdmin } = useAuth();
+  const [search, setSearch] = useState("");
+  const [sort, setSort] = useState<string>("recent");
+  const { isOnline } = useLeaguePresence();
+
+  const { data, error, isLoading } = useQuery({
+    ...adminUsersQuery(search, sort),
+    enabled: ready && isSiteAdmin,
+  });
+  const { data: pulse } = useQuery({ ...adminPulseQuery, enabled: ready && isSiteAdmin });
+
+  if (!ready) return null;
+  if (!isSiteAdmin) {
+    return (
+      <div className="mx-auto max-w-sm pt-10">
+        <div className="panel p-6">
+          <Shield className="h-5 w-5 text-primary" />
+          <h1 className="mt-4 text-xl font-extrabold">Site admin only</h1>
+          <p className="mt-1 text-sm text-muted-foreground">This area belongs to the platform owner.</p>
+        </div>
+      </div>
+    );
+  }
+
+  const peak = Math.max(1, ...(pulse?.hours ?? [1]));
+
+  return (
+    <div className="mx-auto max-w-2xl space-y-4 pb-10">
+      <PageHeader title="People & activity" description="Who is using the app, when, and what they do." />
+
+      {pulse && (
+        <div className="panel space-y-3 p-4">
+          <div className="grid grid-cols-4 gap-2 text-center">
+            {[
+              { label: "Today", value: pulse.activeToday },
+              { label: "7 days", value: pulse.activeWeek },
+              { label: "New", value: pulse.newSignups },
+              { label: "Events", value: pulse.events7 },
+            ].map((s) => (
+              <div key={s.label} className="rounded-lg bg-surface-2 px-2 py-2">
+                <p className="num text-lg font-extrabold">{s.value}</p>
+                <p className="text-[10px] uppercase tracking-wide text-muted-foreground">{s.label}</p>
+              </div>
+            ))}
+          </div>
+
+          <div>
+            <p className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Busiest hours</p>
+            <div className="flex h-10 items-end gap-[2px]">
+              {pulse.hours.map((count, hour) => (
+                <span
+                  key={hour}
+                  title={`${hour}:00 — ${count}`}
+                  style={{ height: `${Math.max(4, (count / peak) * 100)}%` }}
+                  className="flex-1 rounded-sm bg-primary/60"
+                />
+              ))}
+            </div>
+          </div>
+
+          {pulse.topScreens.length > 0 && (
+            <div className="flex flex-wrap gap-1.5">
+              {pulse.topScreens.map((s) => (
+                <span key={s.name} className="rounded-full bg-surface-2 px-2 py-1 text-[11px] text-muted-foreground">
+                  {s.name} <span className="num font-semibold text-foreground">{s.count}</span>
+                </span>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      <div className="flex gap-2">
+        <div className="relative flex-1">
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+          <Input
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search people"
+            className="h-10 bg-surface-2 pl-9"
+          />
+        </div>
+      </div>
+      <div className="flex gap-1.5">
+        {SORTS.map((s) => (
+          <Button key={s.key} size="sm" variant={sort === s.key ? "default" : "outline"} onClick={() => setSort(s.key)}>
+            {s.label}
+          </Button>
+        ))}
+      </div>
+
+      {error && <p className="text-sm text-red-400">{error.message}</p>}
+
+      <div className="panel divide-y divide-border">
+        {isLoading && <p className="px-4 py-6 text-sm text-muted-foreground">Loading…</p>}
+        {(data?.users ?? []).map((u) => (
+          <Link
+            key={u.userId}
+            to="/admin/people/$userId"
+            params={{ userId: u.userId }}
+            className="flex items-center gap-3 px-3 py-2.5 hover:bg-surface-2"
+          >
+            <span className="relative">
+              <UserAvatar name={u.displayName} path={u.avatarPath} size={34} />
+              {isOnline(u.userId) && (
+                <span className="absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 border-background bg-emerald-500" />
+              )}
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-sm font-semibold">
+                {u.displayName}
+                {u.siteAdmin && <span className="ml-1.5 text-[10px] uppercase text-primary">owner</span>}
+              </span>
+              <span className="block truncate text-[11px] text-muted-foreground">
+                @{u.username} · {u.leagues[0] ?? "no league"}
+                {u.leagues.length > 1 ? ` +${u.leagues.length - 1}` : ""}
+              </span>
+            </span>
+            <span className="shrink-0 text-right">
+              <span className="block text-[11px] text-muted-foreground">{timeAgo(u.lastSeenAt)}</span>
+              <span className="num block text-[11px] text-muted-foreground">
+                {u.sessions7} visits · {u.events30} acts
+              </span>
+            </span>
+            <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
+          </Link>
+        ))}
+        {!isLoading && (data?.users ?? []).length === 0 && (
+          <p className="px-4 py-6 text-sm text-muted-foreground">Nobody matches that.</p>
+        )}
+      </div>
+    </div>
+  );
+}
