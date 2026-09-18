@@ -134,6 +134,15 @@ export function Walkthrough() {
 
         <p className="mt-3 text-sm text-muted-foreground">{current.body}</p>
 
+        <button
+          type="button"
+          onClick={visit}
+          className="mt-3 text-[12px] font-semibold uppercase tracking-wide text-primary"
+        >
+          Take me there
+        </button>
+
+
         <div className="mt-4 flex items-center gap-1.5">
           {STEPS.map((s, i) => (
             <span
