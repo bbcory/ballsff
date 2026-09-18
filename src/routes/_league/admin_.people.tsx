@@ -2,7 +2,8 @@ import { useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { ChevronRight, Search, Shield } from "lucide-react";
+import { ChevronRight, Search, Shield, UserPlus } from "lucide-react";
+import { toast } from "sonner";
 
 import { useAuth } from "@/lib/auth";
 import { useLeaguePresence } from "@/lib/presence";
@@ -77,6 +78,18 @@ function PeoplePage() {
   return (
     <div className="mx-auto max-w-2xl space-y-4 pb-10">
       <PageHeader title="People & activity" description="Who is using the app, when, and what they do." />
+
+      <div className="panel p-4">
+        <p className="flex items-center gap-2 text-sm font-semibold">
+          <UserPlus className="h-4 w-4 text-primary" /> Add someone to Big Balls
+        </p>
+        <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+          Search below and tap <span className="font-semibold text-foreground">Add to league</span> on their row. They
+          will be in the league the next time they open the app and can pick their team then. They need an account
+          first — if they haven't signed up yet, share the invite code from the Site admin league card instead.
+        </p>
+      </div>
+
 
       {pulse && (
         <div className="panel space-y-3 p-4">
@@ -181,13 +194,16 @@ function PeoplePage() {
                   setAdding(u.userId);
                   try {
                     await addToLeague({ data: { userId: u.userId } });
+                    toast.success(`${u.displayName} added to Big Balls`);
                     await queryClient.invalidateQueries({ queryKey: ["admin", "people"] });
+                  } catch (err) {
+                    toast.error(err instanceof Error ? err.message : "Could not add them.");
                   } finally {
                     setAdding(null);
                   }
                 }}
               >
-                Add
+                {adding === u.userId ? "Adding…" : "Add to league"}
               </Button>
             ) : <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />}
           </div>
