@@ -97,6 +97,7 @@ function RootComponent() {
       <AuthProvider>
         <ProfileAppearance />
         <MedianNative />
+        <SwipeBackNavigator />
         <ActivityTracker />
         <Outlet />
         {/* Offset below the notch/status bar so native-app toasts are never
