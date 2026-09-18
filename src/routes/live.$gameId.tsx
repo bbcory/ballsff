@@ -545,6 +545,7 @@ function GameCenterPage() {
           {game.status !== "pre" && <PredictionPanel sport={sport} gameId={gameId} />}
         </>
       )}
+      </GamePager>
     </LiveShell>
   );
 }
