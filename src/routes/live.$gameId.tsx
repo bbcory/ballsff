@@ -26,6 +26,8 @@ import { hasBBScore } from "@/lib/bb-score";
 import { PredictionPanel } from "@/components/live/prediction-panel";
 import { GameViewers } from "@/components/live/game-viewers";
 import { useWatchGame } from "@/lib/game-presence";
+import { GamePager } from "@/components/live/game-pager";
+import { useGameNeighbors } from "@/lib/scoreboard-order";
 
 export const Route = createFileRoute("/live/$gameId")({
   validateSearch: (search: { sport?: string; date?: string }) => ({
