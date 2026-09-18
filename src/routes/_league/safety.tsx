@@ -81,7 +81,11 @@ function SafetyPage() {
     },
   });
 
-  const setFlag = async (patch: { hideProfileDetails?: boolean; hidePublicPicks?: boolean }) => {
+  const setFlag = async (patch: {
+    hideProfileDetails?: boolean;
+    hidePublicPicks?: boolean;
+    allowMessagesFrom?: "friends" | "anyone";
+  }) => {
     setSaving(true);
     try {
       await saveProfile({ data: patch });
