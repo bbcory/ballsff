@@ -67,17 +67,17 @@ export function CourtMap({
         </div>
       ) : null}
 
-      {/* The court is 50ft across and 47ft deep, so the box keeps that shape. */}
-      <div className="relative aspect-[50/47] w-full overflow-hidden rounded-md border border-border/70 bg-[hsl(var(--chart-2)/0.12)]">
+      {/* 50ft across and the front 38ft of the floor, where shots come from. */}
+      <div className="relative aspect-[50/38] w-full overflow-hidden rounded-md border border-border/70 bg-[hsl(var(--chart-2)/0.12)]">
         {/* Backboard and rim at the top */}
-        <span className="absolute left-1/2 top-[2%] h-[2px] w-[12%] -translate-x-1/2 bg-foreground/50" />
-        <span className="absolute left-1/2 top-[4%] size-2.5 -translate-x-1/2 rounded-full border-2 border-destructive/70" />
+        <span className="absolute left-1/2 top-[2.5%] h-[2px] w-[12%] -translate-x-1/2 bg-foreground/50" />
+        <span className="absolute left-1/2 top-[5%] size-2.5 -translate-x-1/2 rounded-full border-2 border-destructive/70" />
         {/* Paint */}
-        <span className="absolute left-1/2 top-0 h-[40%] w-[32%] -translate-x-1/2 border border-foreground/25" />
+        <span className="absolute left-1/2 top-0 h-[49%] w-[32%] -translate-x-1/2 border border-foreground/25" />
         {/* Free throw circle */}
-        <span className="absolute left-1/2 top-[40%] size-[24%] -translate-x-1/2 -translate-y-1/2 rounded-full border border-foreground/25" />
+        <span className="absolute left-1/2 top-[49%] size-[24%] -translate-x-1/2 -translate-y-1/2 rounded-full border border-foreground/25" />
         {/* Three point arc */}
-        <span className="absolute left-1/2 top-[4%] h-[52%] w-[94%] -translate-x-1/2 rounded-b-full border-x border-b border-foreground/30" />
+        <span className="absolute left-1/2 top-[5%] h-[64%] w-[94%] -translate-x-1/2 rounded-b-full border-x border-b border-foreground/30" />
         {/* Half court line */}
         <span className="absolute inset-x-0 bottom-0 h-px bg-foreground/25" />
 
@@ -95,7 +95,7 @@ export function CourtMap({
                 fresh ? "opacity-100" : "opacity-40",
                 last && "size-2.5 animate-pulse shadow",
               )}
-              style={{ left: `${pct(s.x)}%`, top: `${pct(s.y)}%` }}
+              style={{ left: `${pct(s.x)}%`, top: `${pct((s.y * 47) / 38)}%` }}
             />
           );
         })}
