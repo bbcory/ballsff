@@ -698,6 +698,23 @@ interface EspnPlay {
 
 const TURNOVER = /(intercept|fumble.*(recovered|lost)|turnover on downs|steals|caught stealing)/i;
 
+/** Football ball spot as 0-100 across the field. */
+function fieldPct(yardLine: number | undefined) {
+  if (yardLine == null || !Number.isFinite(yardLine)) return null;
+  return Math.max(0, Math.min(100, yardLine));
+}
+
+/** Rink location, normalised to 0-100 left-to-right. Only hockey publishes one we trust. */
+function rinkX(sport: SportKey, x: number | undefined) {
+  if (sport !== "nhl" || x == null || !Number.isFinite(x)) return null;
+  return Math.max(0, Math.min(100, ((x + 100) / 200) * 100));
+}
+
+function rinkY(sport: SportKey, y: number | undefined) {
+  if (sport !== "nhl" || y == null || !Number.isFinite(y)) return null;
+  return Math.max(0, Math.min(100, ((42.5 - y) / 85) * 100));
+}
+
 /** Roles that describe who a play belongs to, best first. */
 const LEAD_ROLES = ["scorer", "rusher", "passer", "receiver", "shooter", "batter", "pitcher"];
 
