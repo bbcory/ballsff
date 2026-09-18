@@ -367,8 +367,16 @@ export async function getTeamWeek(leagueId: string, teamId: string, week: number
     }
     const seated = new Set(filled.map((s) => s.player?.id).filter(Boolean) as string[]);
     const waiting = roster.filter((p) => !seated.has(p.id)).sort((a, b) => a.rank - b.rank);
-    const openBench = filled.filter((s) => s.slot === "BN" && !s.player);
-    const pairs = waiting.slice(0, openBench.length).map((p, i) => ({ player: p, slot: openBench[i]! }));
+    // Bench first, then any legal open starting spot (an even trade can free a
+    // starter spot while the bench stays full — the arrival still needs a seat).
+    const open = filled.filter((s) => !s.player && s.slot !== "IR");
+    const pairs: { player: (typeof waiting)[number]; slot: (typeof open)[number] }[] = [];
+    for (const player of waiting) {
+      let idx = open.findIndex((s) => s.slot === "BN");
+      if (idx < 0) idx = open.findIndex((s) => slotAccepts(s.slot, player.position));
+      if (idx < 0) continue;
+      pairs.push({ player, slot: open.splice(idx, 1)[0]! });
+    }
     if (pairs.length) {
       await Promise.all(pairs.map((x) => db.from("lineup_slots").update({ player_id: x.player.id }).eq("id", x.slot.slotId)));
       for (const x of pairs) x.slot.player = x.player;
