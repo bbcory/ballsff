@@ -881,8 +881,12 @@ export type Database = {
           athlete_role: string | null
           away_score: number
           clock: string
+          coord_x: number | null
+          coord_y: number | null
           created_at: string
+          down_distance: string | null
           drive_id: string | null
+          end_pct: number | null
           external_game_id: string
           home_score: number
           id: string
@@ -895,10 +899,12 @@ export type Database = {
           sequence: number
           source: string
           sport: string
+          start_pct: number | null
           team: string
           text: string
           wallclock: string | null
           week: number | null
+          yard_line: string | null
         }
         Insert: {
           athlete_id?: string | null
@@ -906,8 +912,12 @@ export type Database = {
           athlete_role?: string | null
           away_score?: number
           clock?: string
+          coord_x?: number | null
+          coord_y?: number | null
           created_at?: string
+          down_distance?: string | null
           drive_id?: string | null
+          end_pct?: number | null
           external_game_id: string
           home_score?: number
           id?: string
@@ -920,10 +930,12 @@ export type Database = {
           sequence: number
           source?: string
           sport?: string
+          start_pct?: number | null
           team?: string
           text?: string
           wallclock?: string | null
           week?: number | null
+          yard_line?: string | null
         }
         Update: {
           athlete_id?: string | null
@@ -931,8 +943,12 @@ export type Database = {
           athlete_role?: string | null
           away_score?: number
           clock?: string
+          coord_x?: number | null
+          coord_y?: number | null
           created_at?: string
+          down_distance?: string | null
           drive_id?: string | null
+          end_pct?: number | null
           external_game_id?: string
           home_score?: number
           id?: string
@@ -945,10 +961,12 @@ export type Database = {
           sequence?: number
           source?: string
           sport?: string
+          start_pct?: number | null
           team?: string
           text?: string
           wallclock?: string | null
           week?: number | null
+          yard_line?: string | null
         }
         Relationships: []
       }

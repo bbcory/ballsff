@@ -344,6 +344,13 @@
       "when": 1789688510640,
       "tag": "0048_security_hardening_and_store_readiness",
       "breakpoints": true
+    },
+    {
+      "idx": 49,
+      "version": "7",
+      "when": 1789699531790,
+      "tag": "0049_play_field_position",
+      "breakpoints": true
     }
   ]
 }
