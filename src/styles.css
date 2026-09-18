@@ -214,6 +214,13 @@ body {
   -webkit-tap-highlight-color: transparent;
 }
 
+[data-accent="green"] { --primary: oklch(0.68 0.16 158); --ring: var(--primary); }
+[data-accent="gold"] { --primary: oklch(0.78 0.15 78); --ring: var(--primary); }
+[data-accent="red"] { --primary: oklch(0.64 0.21 24); --ring: var(--primary); }
+[data-accent="pink"] { --primary: oklch(0.69 0.18 350); --ring: var(--primary); }
+[data-accent="ice"] { --primary: oklch(0.74 0.12 205); --ring: var(--primary); }
+[data-density="comfortable"] main { --spacing: 0.27rem; }
+
 .legal-copy h2 {
   margin-top: 1.5rem;
   font-size: 0.95rem;

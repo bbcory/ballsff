@@ -24,6 +24,15 @@ export type Profile = {
   location: string | null;
   username_changed_at: string | null;
   created_at: string | null;
+  banner_path: string | null;
+  profile_accent: string;
+  display_density: string;
+  favorite_teams: Record<string, string>;
+  preferred_sports: string[];
+  featured_players: Array<{ sport: string; id: string; name: string; team?: string; headshot?: string }>;
+  social_visibility: "public" | "friends" | "private";
+  leagues_visibility: "public" | "friends" | "private";
+  activity_visibility: "public" | "friends" | "private";
 };
 
 type AuthValue = {
@@ -64,7 +73,7 @@ async function loadProfile(userId: string) {
   const [{ data: profile }, { data: roles }] = await Promise.all([
     supabase
       .from("profiles")
-      .select("user_id, username, display_name, espn_team_id, avatar_path, bio, favorite_nfl_team, location, username_changed_at, created_at")
+      .select("user_id, username, display_name, espn_team_id, avatar_path, bio, favorite_nfl_team, location, username_changed_at, created_at, banner_path, profile_accent, display_density, favorite_teams, preferred_sports, featured_players, social_visibility, leagues_visibility, activity_visibility")
       .eq("user_id", userId)
       .maybeSingle(),
     supabase.from("user_roles").select("role").eq("user_id", userId),

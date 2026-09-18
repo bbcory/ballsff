@@ -84,3 +84,4 @@ export function useStoredImage(bucket: string, path: string | null | undefined) 
 
 export const AVATAR_BUCKET = "avatars";
 export const TEAM_LOGO_BUCKET = "team-logos";
+export const PROFILE_BANNER_BUCKET = "profile-banners";

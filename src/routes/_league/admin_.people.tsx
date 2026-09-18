@@ -1,11 +1,12 @@
 import { useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
 import { ChevronRight, Search, Shield } from "lucide-react";
 
 import { useAuth } from "@/lib/auth";
 import { useLeaguePresence } from "@/lib/presence";
-import { adminPulseQuery, adminUsersQuery } from "@/lib/admin-activity.functions";
+import { addUserToBigBalls, adminPulseQuery, adminUsersQuery } from "@/lib/admin-activity.functions";
 import { PageHeader } from "@/components/league/page-header";
 import { UserAvatar } from "@/components/league/identity";
 import { Input } from "@/components/ui/input";
@@ -47,6 +48,9 @@ function PeoplePage() {
   const { ready, isSiteAdmin } = useAuth();
   const [search, setSearch] = useState("");
   const [sort, setSort] = useState<string>("recent");
+  const [adding, setAdding] = useState<string | null>(null);
+  const addToLeague = useServerFn(addUserToBigBalls);
+  const queryClient = useQueryClient();
   const { isOnline } = useLeaguePresence();
 
   const { data, error, isLoading } = useQuery({
@@ -140,12 +144,11 @@ function PeoplePage() {
       <div className="panel divide-y divide-border">
         {isLoading && <p className="px-4 py-6 text-sm text-muted-foreground">Loading…</p>}
         {(data?.users ?? []).map((u) => (
-          <Link
+          <div
             key={u.userId}
-            to="/admin/people/$userId"
-            params={{ userId: u.userId }}
             className="flex items-center gap-3 px-3 py-2.5 hover:bg-surface-2"
           >
+            <Link to="/admin/people/$userId" params={{ userId: u.userId }} className="contents">
             <span className="relative">
               <UserAvatar name={u.displayName} path={u.avatarPath} size={34} />
               {isOnline(u.userId) && (
@@ -168,8 +171,26 @@ function PeoplePage() {
                 {u.sessions7} visits · {u.events30} acts
               </span>
             </span>
-            <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
-          </Link>
+            </Link>
+            {!u.leagues.includes("Big Balls") ? (
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={adding === u.userId}
+                onClick={async () => {
+                  setAdding(u.userId);
+                  try {
+                    await addToLeague({ data: { userId: u.userId } });
+                    await queryClient.invalidateQueries({ queryKey: ["admin", "people"] });
+                  } finally {
+                    setAdding(null);
+                  }
+                }}
+              >
+                Add
+              </Button>
+            ) : <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />}
+          </div>
         ))}
         {!isLoading && (data?.users ?? []).length === 0 && (
           <p className="px-4 py-6 text-sm text-muted-foreground">Nobody matches that.</p>

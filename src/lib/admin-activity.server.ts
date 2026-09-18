@@ -237,3 +237,20 @@ export async function adminSitePulse() {
     topActions: top(actions),
   };
 }
+
+export async function adminAddUserToBigBalls(userId: string) {
+  const supabase = await db();
+  const { data: league, error: leagueError } = await supabase
+    .from("leagues")
+    .select("id")
+    .eq("name", "Big Balls")
+    .eq("is_test_league", false)
+    .maybeSingle();
+  if (leagueError || !league) throw new Error("Big Balls league was not found.");
+  const { error } = await supabase.from("league_members").upsert(
+    { league_id: league.id, user_id: userId, role: "member", status: "active" },
+    { onConflict: "league_id,user_id" },
+  );
+  if (error) throw new Error(error.message);
+  return { ok: true, leagueId: league.id };
+}

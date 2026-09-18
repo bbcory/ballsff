@@ -3164,17 +3164,26 @@ export type Database = {
       }
       profiles: {
         Row: {
+          activity_visibility: string
           allow_messages_from: string
           avatar_path: string | null
+          banner_path: string | null
           bio: string | null
           created_at: string
+          display_density: string
           display_name: string
           espn_team_id: number | null
           favorite_nfl_team: string | null
+          favorite_teams: Json
+          featured_players: Json
           hide_profile_details: boolean
           hide_public_picks: boolean
           last_seen_at: string | null
+          leagues_visibility: string
           location: string | null
+          preferred_sports: string[]
+          profile_accent: string
+          social_visibility: string
           terms_accepted_at: string | null
           updated_at: string
           user_id: string
@@ -3184,17 +3193,26 @@ export type Database = {
           username_locked: boolean
         }
         Insert: {
+          activity_visibility?: string
           allow_messages_from?: string
           avatar_path?: string | null
+          banner_path?: string | null
           bio?: string | null
           created_at?: string
+          display_density?: string
           display_name?: string
           espn_team_id?: number | null
           favorite_nfl_team?: string | null
+          favorite_teams?: Json
+          featured_players?: Json
           hide_profile_details?: boolean
           hide_public_picks?: boolean
           last_seen_at?: string | null
+          leagues_visibility?: string
           location?: string | null
+          preferred_sports?: string[]
+          profile_accent?: string
+          social_visibility?: string
           terms_accepted_at?: string | null
           updated_at?: string
           user_id: string
@@ -3204,17 +3222,26 @@ export type Database = {
           username_locked?: boolean
         }
         Update: {
+          activity_visibility?: string
           allow_messages_from?: string
           avatar_path?: string | null
+          banner_path?: string | null
           bio?: string | null
           created_at?: string
+          display_density?: string
           display_name?: string
           espn_team_id?: number | null
           favorite_nfl_team?: string | null
+          favorite_teams?: Json
+          featured_players?: Json
           hide_profile_details?: boolean
           hide_public_picks?: boolean
           last_seen_at?: string | null
+          leagues_visibility?: string
           location?: string | null
+          preferred_sports?: string[]
+          profile_accent?: string
+          social_visibility?: string
           terms_accepted_at?: string | null
           updated_at?: string
           user_id?: string
@@ -4197,6 +4224,24 @@ export type Database = {
           route?: string | null
           session_id?: string | null
           user_id?: string
+        }
+        Relationships: []
+      }
+      user_follows: {
+        Row: {
+          created_at: string
+          followed_id: string
+          follower_id: string
+        }
+        Insert: {
+          created_at?: string
+          followed_id: string
+          follower_id: string
+        }
+        Update: {
+          created_at?: string
+          followed_id?: string
+          follower_id?: string
         }
         Relationships: []
       }

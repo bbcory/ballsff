@@ -13,6 +13,7 @@ import {
   Trash2,
   Trophy,
   Users,
+  ImagePlus,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -22,7 +23,9 @@ import { useActiveLeague } from "@/lib/active-league";
 import { leagueBundleQuery } from "@/lib/engine-queries";
 import { deleteMyAccount, soleCommishLeagues, usernameToEmail } from "@/lib/account.functions";
 import { updateMyProfile } from "@/lib/profile.functions";
-import { AVATAR_BUCKET, forgetImage, shrinkImage } from "@/lib/images";
+import { getSportPrefs, saveSportPrefs } from "@/lib/sports-scores.functions";
+import { AVATAR_BUCKET, PROFILE_BANNER_BUCKET, forgetImage, shrinkImage, useStoredImage } from "@/lib/images";
+import { SPORTS } from "@/lib/sports-config";
 import { UserAvatar } from "@/components/league/identity";
 import { TeamEditDialog } from "@/components/league/team-edit-sheet";
 import { PageHeader } from "@/components/league/page-header";
@@ -45,13 +48,6 @@ export const Route = createFileRoute("/_league/profile")({
   }),
   component: ProfilePage,
 });
-
-const NFL_TEAMS = [
-  "Cardinals", "Falcons", "Ravens", "Bills", "Panthers", "Bears", "Bengals", "Browns",
-  "Cowboys", "Broncos", "Lions", "Packers", "Texans", "Colts", "Jaguars", "Chiefs",
-  "Raiders", "Chargers", "Rams", "Dolphins", "Vikings", "Patriots", "Saints", "Giants",
-  "Jets", "Eagles", "Steelers", "49ers", "Seahawks", "Buccaneers", "Titans", "Commanders",
-];
 
 function passwordScore(pw: string) {
   let score = 0;
@@ -103,9 +99,12 @@ function ProfilePage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const saveProfileFn = useServerFn(updateMyProfile);
+  const getSportPrefsFn = useServerFn(getSportPrefs);
+  const saveSportPrefsFn = useServerFn(saveSportPrefs);
   const checkSole = useServerFn(soleCommishLeagues);
   const runDelete = useServerFn(deleteMyAccount);
   const fileRef = useRef<HTMLInputElement>(null);
+  const bannerRef = useRef<HTMLInputElement>(null);
 
   const bundle = useQuery(leagueBundleQuery(activeLeagueId));
   const myTeam = useMemo(() => {
@@ -117,8 +116,14 @@ function ProfilePage() {
   const [displayName, setDisplayName] = useState("");
   const [username, setUsername] = useState("");
   const [bio, setBio] = useState("");
-  const [favTeam, setFavTeam] = useState("");
   const [location, setLocation] = useState("");
+  const [favoriteTeams, setFavoriteTeams] = useState<Record<string, string>>({});
+  const [preferredSports, setPreferredSports] = useState<string[]>(SPORTS.map((sport) => sport.key));
+  const [accent, setAccent] = useState<"blue" | "green" | "gold" | "red" | "pink" | "ice">("blue");
+  const [density, setDensity] = useState<"compact" | "comfortable">("compact");
+  const [socialVisibility, setSocialVisibility] = useState<"public" | "friends" | "private">("friends");
+  const [leaguesVisibility, setLeaguesVisibility] = useState<"public" | "friends" | "private">("friends");
+  const [activityVisibility, setActivityVisibility] = useState<"public" | "friends" | "private">("friends");
   const [busy, setBusy] = useState(false);
 
   const [currentPassword, setCurrentPassword] = useState("");
@@ -134,9 +139,30 @@ function ProfilePage() {
     setDisplayName(profile?.display_name ?? "");
     setUsername(profile?.username ?? "");
     setBio(profile?.bio ?? "");
-    setFavTeam(profile?.favorite_nfl_team ?? "");
     setLocation(profile?.location ?? "");
+    setFavoriteTeams(profile?.favorite_teams ?? {});
+    setAccent((profile?.profile_accent as typeof accent) ?? "blue");
+    setDensity(profile?.display_density === "comfortable" ? "comfortable" : "compact");
+    setSocialVisibility(profile?.social_visibility ?? "friends");
+    setLeaguesVisibility(profile?.leagues_visibility ?? "friends");
+    setActivityVisibility(profile?.activity_visibility ?? "friends");
   }, [profile]);
+
+  useEffect(() => {
+    let alive = true;
+    void getSportPrefsFn({})
+      .then((prefs) => {
+        if (!alive) return;
+        const synced = Object.fromEntries(
+          Object.entries(prefs.favorites).flatMap(([sport, teams]) => teams[0] ? [[sport, teams[0]]] : []),
+        );
+        setFavoriteTeams((current) => ({ ...synced, ...current }));
+        if (prefs.order.length > 0) setPreferredSports(prefs.order);
+      })
+      .catch(() => {});
+    return () => { alive = false; };
+  }, [getSportPrefsFn]);
+  const bannerUrl = useStoredImage(PROFILE_BANNER_BUCKET, profile?.banner_path);
 
   useEffect(() => {
     let alive = true;
@@ -188,11 +214,38 @@ function ProfilePage() {
     }
   }
 
+  async function uploadBanner(file: File) {
+    if (!user) return;
+    setBusy(true);
+    try {
+      const blob = await shrinkImage(file, 1400);
+      const path = `${user.id}/banner-${Date.now()}.jpg`;
+      const { error } = await supabase.storage.from(PROFILE_BANNER_BUCKET).upload(path, blob, { contentType: "image/jpeg", upsert: true });
+      if (error) throw new Error(error.message);
+      forgetImage(PROFILE_BANNER_BUCKET, path);
+      await saveProfileFn({ data: { bannerPath: path } });
+      await refresh();
+      toast.success("Banner updated");
+    } catch {
+      toast.error("That banner didn't upload.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function saveProfile() {
     setBusy(true);
     try {
       await saveProfileFn({
-        data: { displayName, username, bio, favoriteNflTeam: favTeam || null, location },
+        data: { displayName, username, bio, favoriteNflTeam: favoriteTeams["nfl"] || null, location, favoriteTeams, preferredSports, profileAccent: accent, displayDensity: density, socialVisibility, leaguesVisibility, activityVisibility },
+      });
+      await saveSportPrefsFn({
+        data: {
+          order: preferredSports,
+          favorites: Object.fromEntries(
+            Object.entries(favoriteTeams).map(([sport, team]) => [sport, team.trim() ? [team.trim()] : []]),
+          ),
+        },
       });
       await refresh();
       toast.success("Saved");
@@ -271,6 +324,10 @@ function ProfilePage() {
       />
 
       <section className="panel space-y-4 p-4">
+        <button type="button" onClick={() => bannerRef.current?.click()} className="relative -mx-4 -mt-4 h-28 w-[calc(100%+2rem)] overflow-hidden rounded-t-lg bg-surface-2">
+          {bannerUrl ? <img src={bannerUrl} alt="Profile banner" className="h-full w-full object-cover" /> : <span className="flex h-full items-center justify-center gap-2 text-xs text-muted-foreground"><ImagePlus className="h-4 w-4" /> Add profile banner</span>}
+        </button>
+        <input ref={bannerRef} type="file" accept="image/*" className="hidden" onChange={(e) => { const file = e.target.files?.[0]; e.target.value = ""; if (file) void uploadBanner(file); }} />
         <div className="flex items-center gap-4">
           <button type="button" className="relative" onClick={() => fileRef.current?.click()}>
             <UserAvatar name={displayName || profile?.username || "You"} path={profile?.avatar_path ?? null} size={76} />
@@ -339,24 +396,7 @@ function ProfilePage() {
         </label>
 
         <div className="grid grid-cols-2 gap-3">
-          <label className="block space-y-1.5">
-            <span className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">
-              Favorite team
-            </span>
-            <select
-              value={favTeam}
-              onChange={(e) => setFavTeam(e.target.value)}
-              className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
-            >
-              <option value="">None</option>
-              {NFL_TEAMS.map((t) => (
-                <option key={t} value={t}>
-                  {t}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="block space-y-1.5">
+          <label className="col-span-2 block space-y-1.5 sm:col-span-1">
             <span className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">
               Location
             </span>
@@ -364,9 +404,60 @@ function ProfilePage() {
           </label>
         </div>
 
+        <div className="space-y-2">
+          <p className="text-xs font-semibold uppercase text-muted-foreground">Favorite teams</p>
+          <div className="grid grid-cols-2 gap-2">
+            {SPORTS.filter((sport) => sport.key !== "ufc").map((sport) => (
+              <label key={sport.key} className="space-y-1"><span className="text-[10px] font-semibold uppercase text-muted-foreground">{sport.label}</span><Input value={favoriteTeams[sport.key] ?? ""} maxLength={40} placeholder="Team" onChange={(e) => setFavoriteTeams((current) => ({ ...current, [sport.key]: e.target.value }))} /></label>
+            ))}
+          </div>
+        </div>
+
+        <div className="space-y-2">
+          <p className="text-xs font-semibold uppercase text-muted-foreground">Scores sport order</p>
+          <p className="text-[11px] text-muted-foreground">Move your most-followed sports to the front.</p>
+          <div className="flex flex-wrap gap-1.5">
+            {preferredSports.map((key, index) => {
+              const sport = SPORTS.find((item) => item.key === key);
+              if (!sport) return null;
+              return (
+                <Button
+                  key={key}
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  className="h-8 px-2 text-xs"
+                  disabled={index === 0}
+                  onClick={() => setPreferredSports((current) => {
+                    const next = [...current];
+                    const previous = next[index - 1];
+                    if (!previous) return current;
+                    next[index - 1] = key;
+                    next[index] = previous;
+                    return next;
+                  })}
+                >
+                  {index + 1}. {sport.label}
+                </Button>
+              );
+            })}
+          </div>
+        </div>
+
+        <div className="grid grid-cols-2 gap-3">
+          <label className="space-y-1.5"><span className="text-xs font-semibold uppercase text-muted-foreground">App accent</span><select value={accent} onChange={(e) => setAccent(e.target.value as typeof accent)} className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm">{["blue", "green", "gold", "red", "pink", "ice"].map((color) => <option key={color} value={color}>{color[0]?.toUpperCase()}{color.slice(1)}</option>)}</select></label>
+          <label className="space-y-1.5"><span className="text-xs font-semibold uppercase text-muted-foreground">Spacing</span><select value={density} onChange={(e) => setDensity(e.target.value as typeof density)} className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm"><option value="compact">Compact</option><option value="comfortable">Comfortable</option></select></label>
+        </div>
+
         <Button className="h-11 w-full" disabled={busy} onClick={() => void saveProfile()}>
           Save profile
         </Button>
+      </section>
+
+      <section className="panel mt-4 space-y-3 p-4">
+        <h2 className="text-sm font-bold uppercase text-muted-foreground">Profile privacy</h2>
+        {([['Friends, followers & following', socialVisibility, setSocialVisibility], ['League memberships', leaguesVisibility, setLeaguesVisibility], ['Activity status', activityVisibility, setActivityVisibility]] as const).map(([label, value, setter]) => <label key={label} className="flex items-center justify-between gap-3"><span className="text-sm">{label}</span><select value={value} onChange={(e) => setter(e.target.value as "public" | "friends" | "private")} className="h-9 rounded-md border border-input bg-background px-2 text-xs"><option value="public">Public</option><option value="friends">Friends</option><option value="private">Private</option></select></label>)}
+        <Button variant="outline" className="w-full" onClick={() => void saveProfile()} disabled={busy}>Save privacy</Button>
       </section>
 
       <section className="panel mt-4 space-y-3 p-4">

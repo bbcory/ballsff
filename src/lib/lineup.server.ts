@@ -705,6 +705,34 @@ export async function getScoreboard(leagueId: string, week: number) {
   }
 
   const teamById = new Map((teams ?? []).map((t) => [t.id, t]));
+  const scoredGames = (games ?? []).flatMap((g) => {
+    const homeTeam = teamById.get(g.home_team_id);
+    const awayTeam = teamById.get(g.away_team_id);
+    const homeTotal = totals.get(g.home_team_id);
+    const awayTotal = totals.get(g.away_team_id);
+    if (!homeTeam || !awayTeam || !homeTotal || !awayTotal) return [];
+    return [{
+      id: g.id,
+      week: g.week,
+      isPlayoff: g.is_playoff,
+      home: {
+        id: homeTeam.id,
+        name: homeTeam.name,
+        abbr: homeTeam.abbr,
+        logo_url: homeTeam.logo_url,
+        owner_user_id: homeTeam.owner_user_id,
+        ...homeTotal,
+      },
+      away: {
+        id: awayTeam.id,
+        name: awayTeam.name,
+        abbr: awayTeam.abbr,
+        logo_url: awayTeam.logo_url,
+        owner_user_id: awayTeam.owner_user_id,
+        ...awayTotal,
+      },
+    }];
+  });
 
   return {
     week,
@@ -714,13 +742,7 @@ export async function getScoreboard(leagueId: string, week: number) {
     liveSyncedAt: live.lastSyncedAt,
     weeks: await leagueWeeks(leagueId),
     teams: teams ?? [],
-    games: (games ?? []).map((g) => ({
-      id: g.id,
-      week: g.week,
-      isPlayoff: g.is_playoff,
-      home: { ...teamById.get(g.home_team_id)!, ...totals.get(g.home_team_id)! },
-      away: { ...teamById.get(g.away_team_id)!, ...totals.get(g.away_team_id)! },
-    })),
+    games: scoredGames,
   };
 }
 

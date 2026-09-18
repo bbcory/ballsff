@@ -53,6 +53,7 @@ import { AppError } from "@/components/app-error";
 import { launchNeedsChooser, markLaunchAsked } from "@/lib/entry-preference";
 import { Walkthrough, OPEN_MENU_EVENT } from "@/components/league/walkthrough";
 import { UsernameGate } from "@/components/league/username-gate";
+import { UserAvatar } from "@/components/league/identity";
 
 export const Route = createFileRoute("/_league")({
   // Never block paint on league data: warm it in the background instead.
@@ -183,7 +184,7 @@ function MenuContext() {
 }
 
 function LeagueLayout() {
-  const { ready, user, isSiteAdmin, signOut } = useAuth();
+  const { ready, user, profile, isSiteAdmin, signOut } = useAuth();
   const navigate = useNavigate();
   const [sheetOpen, setSheetOpen] = useState(false);
   const pathname = useRouterState({ select: (s) => s.location.pathname });
@@ -250,7 +251,7 @@ function LeagueLayout() {
     <ActiveLeagueProvider>
     <PlayerSheetProvider>
 
-    <div className="flex h-[100dvh] flex-col overflow-hidden bg-background">
+    <div data-accent={profile?.profile_accent ?? "blue"} data-density={profile?.display_density ?? "compact"} className="flex h-[100dvh] flex-col overflow-hidden bg-background [--league-header-height:calc(var(--safe-top)+6.75rem)] [--league-nav-height:calc(var(--safe-bottom)+3.5rem)]">
       <header className="shrink-0 border-b border-border bg-background pt-[var(--safe-top)]">
         <div className="mx-auto flex max-w-6xl items-center justify-center px-4 pt-2">
           <WorldToggle />
@@ -280,14 +281,22 @@ function LeagueLayout() {
               className="flex h-9 w-9 items-center justify-center rounded-full border border-border bg-surface-2 text-muted-foreground"
               activeProps={{ className: "border-primary/50 text-primary" }}
             >
-              <UserIcon className="h-4 w-4" />
+              {profile ? <UserAvatar name={profile.display_name || profile.username} path={profile.avatar_path} size={28} /> : <UserIcon className="h-4 w-4" />}
+            </Link>
+            <Link
+              to="/settings"
+              aria-label="Settings"
+              className="flex h-9 w-9 items-center justify-center rounded-full border border-border bg-surface-2 text-muted-foreground"
+              activeProps={{ className: "border-primary/50 text-primary" }}
+            >
+              <Settings2 className="h-4 w-4" />
             </Link>
           </div>
         </div>
       </header>
 
-      <main className="flex-1 overflow-y-auto overscroll-contain">
-        <div className="mx-auto max-w-6xl px-4 pt-4 pb-8">
+      <main className={`min-h-0 flex-1 ${pathname.startsWith("/chat/") ? "overflow-hidden" : "overflow-y-auto overscroll-contain"}`}>
+        <div className={`mx-auto max-w-6xl px-4 pt-4 pb-8 ${pathname.startsWith("/chat/") ? "h-full min-h-0" : ""}`}>
           <LeagueGate>
             <Outlet />
           </LeagueGate>
