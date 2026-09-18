@@ -118,10 +118,17 @@ export async function previewEspnRosters(leagueId: string): Promise<RosterSyncPl
   ]);
 
   const byName = new Map<string, PoolPlayer[]>();
+  const push = (key: string, p: PoolPlayer) => {
+    if (!key) return;
+    const list = byName.get(key);
+    if (list) {
+      if (!list.includes(p)) list.push(p);
+    } else byName.set(key, [p]);
+  };
   for (const p of players) {
-    const list = byName.get(p.search_name);
-    if (list) list.push(p);
-    else byName.set(p.search_name, [p]);
+    const full = normalizeName(p.search_name ?? "");
+    push(full, p);
+    push(baseName(full), p);
   }
   const nameById = new Map(players.map((p) => [p.id, p]));
   const teamNames = new Map((ourTeams ?? []).map((t) => [t.id, t.name]));
