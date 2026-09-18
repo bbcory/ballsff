@@ -14,6 +14,7 @@ import { AuthProvider } from "@/lib/auth";
 import { MedianNative } from "@/components/median-native";
 import { ActivityTracker } from "@/lib/activity";
 import { AppError } from "@/components/app-error";
+import { ProfileAppearance } from "@/components/profile-appearance";
 
 function NotFoundComponent() {
   return (
@@ -93,6 +94,7 @@ function RootComponent() {
   return (
     <QueryClientProvider client={queryClient}>
       <AuthProvider>
+        <ProfileAppearance />
         <MedianNative />
         <ActivityTracker />
         <Outlet />
