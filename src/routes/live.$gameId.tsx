@@ -209,6 +209,14 @@ function GameCenterPage() {
       back
       backSearch={{ sport, date }}
     >
+      <GamePager
+        index={index}
+        total={total}
+        hasPrev={Boolean(prevId)}
+        hasNext={Boolean(nextId)}
+        onPrev={() => goToGame(prevId)}
+        onNext={() => goToGame(nextId)}
+      >
       {!game ? (
         <p className="rounded-xl border border-border bg-surface-2 p-4 text-sm text-muted-foreground">
           Loading the game…
