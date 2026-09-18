@@ -1044,6 +1044,8 @@ async function runPlaySync(sport: SportKey, externalId: string) {
         end_pct: fieldPct(p.end?.yardLine),
         coord_x: rinkX(sport, p.coordinate?.x),
         coord_y: rinkY(sport, p.coordinate?.y),
+        ...shotDetail(sport, p, text),
+
       },
     ];
   });
