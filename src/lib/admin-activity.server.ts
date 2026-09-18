@@ -29,7 +29,11 @@ async function maybeCleanup() {
   if (Date.now() - lastCleanup < 86_400_000) return;
   lastCleanup = Date.now();
   const supabase = await db();
-  await supabase.rpc("delete_old_activity" as never).catch(() => undefined);
+  try {
+    await supabase.rpc("delete_old_activity" as never);
+  } catch {
+    /* cleanup is best effort */
+  }
 }
 
 export async function adminUserList(opts: { search?: string; sort?: string }) {
@@ -115,7 +119,7 @@ export type ActivityRow = {
   name: string;
   route: string | null;
   createdAt: string;
-  meta: Record<string, unknown>;
+  meta: Record<string, string | number | boolean | null>;
 };
 
 export async function adminUserActivity(opts: { userId: string; kind?: string; before?: string | null }) {
@@ -182,7 +186,7 @@ export async function adminUserActivity(opts: { userId: string; kind?: string; b
       name: r.name,
       route: r.route,
       createdAt: r.created_at,
-      meta: (r.meta ?? {}) as Record<string, unknown>,
+      meta: (r.meta ?? {}) as Record<string, string | number | boolean | null>,
     })) as ActivityRow[],
     nextBefore: (rows ?? []).length === 100 ? (rows ?? [])[(rows ?? []).length - 1]!.created_at : null,
   };

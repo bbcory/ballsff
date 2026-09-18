@@ -9,7 +9,7 @@ import { useEffect } from "react";
 import { useRouterState } from "@tanstack/react-router";
 
 import { useAuth } from "./auth";
-import { recordActivity, type ActivityEventInput } from "./activity.functions";
+import { recordActivity, type ActivityEventInput, type Meta } from "./activity.functions";
 
 const SESSION_KEY = "bb-activity-session";
 const FLUSH_MS = 10_000;
@@ -74,7 +74,7 @@ function push(event: ActivityEventInput) {
 }
 
 /** Record a meaningful user action (lineup set, trade proposed, pick made…). */
-export function logAction(name: string, meta?: Record<string, unknown>) {
+export function logAction(name: string, meta?: Meta) {
   push({
     kind: "action",
     name,

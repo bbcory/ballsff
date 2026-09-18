@@ -1,5 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 
+export type Meta = Record<string, string | number | boolean | null>;
+
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
 export type ActivityEventInput = {
@@ -7,7 +9,7 @@ export type ActivityEventInput = {
   name: string;
   route?: string | null;
   leagueId?: string | null;
-  meta?: Record<string, unknown>;
+  meta?: Meta;
   at?: string;
 };
 
