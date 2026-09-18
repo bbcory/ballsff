@@ -2,7 +2,8 @@ import { useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { ChevronRight, Search, Shield } from "lucide-react";
+import { ChevronRight, Search, Shield, UserPlus } from "lucide-react";
+import { toast } from "sonner";
 
 import { useAuth } from "@/lib/auth";
 import { useLeaguePresence } from "@/lib/presence";
