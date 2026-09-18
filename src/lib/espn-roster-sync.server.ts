@@ -84,13 +84,31 @@ export async function previewEspnRosters(leagueId: string): Promise<RosterSyncPl
   const { map, unmatched: unmatchedTeams } = await mapEspnTeams(leagueId);
   if (map.size === 0) throw new Error("No teams could be matched to ESPN by name.");
 
-  const [{ data: pool }, { data: spots }, { data: ourTeams }] = await Promise.all([
-    db.from("nfl_players").select("id, search_name, position, nfl_team").eq("is_fantasy", true),
+  // The player pool is far bigger than one page, so read it in chunks —
+  // a single request silently caps out and most players look "unmatched".
+  async function loadPool(): Promise<PoolPlayer[]> {
+    const out: PoolPlayer[] = [];
+    const size = 1000;
+    for (let from = 0; ; from += size) {
+      const { data, error } = await db
+        .from("nfl_players")
+        .select("id, search_name, position, nfl_team")
+        .eq("is_fantasy", true)
+        .order("id", { ascending: true })
+        .range(from, from + size - 1);
+      if (error) throw new Error(error.message);
+      const page = (data ?? []) as PoolPlayer[];
+      out.push(...page);
+      if (page.length < size) return out;
+    }
+  }
+
+  const [players, { data: spots }, { data: ourTeams }] = await Promise.all([
+    loadPool(),
     db.from("roster_spots").select("id, team_id, player_id, nfl_players(full_name, position)").eq("league_id", leagueId),
     db.from("teams_v2").select("id, name").eq("league_id", leagueId),
   ]);
 
-  const players = (pool ?? []) as PoolPlayer[];
   const byName = new Map<string, PoolPlayer[]>();
   for (const p of players) {
     const list = byName.get(p.search_name);
