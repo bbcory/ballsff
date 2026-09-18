@@ -44,7 +44,12 @@ Make chat reliable in the native app, turn profiles into a polished identity and
 - Add an owner-only registered-user search to Site Admin, with an explicit “Add to Big Balls” action and duplicate/member checks.
 - Do not create accounts or expose this control to league commissioners or ordinary members.
 
-### 7. Repair fantasy matchup identity
+### 7. Add compact Scores game stats
+- Add a small personal stats summary for mini-games and predictions in Scores: entries, correct picks, accuracy, streak/best result, and recent outcomes where the data supports them.
+- Keep this as a reusable summary module with stable data contracts so the planned scored mini-games revamp can replace scoring details without rebuilding the screen.
+- Keep it secondary to live scores and avoid another large dashboard block.
+
+### 8. Repair fantasy matchup identity
 - Show both fantasy team logos in the matchup header using the team-logo storage path, with initials as the immediate fallback.
 - Separate initial loading from live refresh so a stalled team request cannot leave the matchup showing a permanent loading state.
 - Keep malformed or expired image links from producing a spinner or broken image.
@@ -65,5 +70,6 @@ Make chat reliable in the native app, turn profiles into a polished identity and
 - Test one-way follow, follow-back becoming friends, unfollow, messaging permissions, and migrated relationships.
 - Test avatar versus team logo edits across chat, headers, roster pages, and matchups.
 - Test both headers for identical control order and destinations.
+- Verify mini-game and prediction stats against recorded picks, empty states, and signed-out behavior.
 - Confirm Big Balls has no open-join prompt and only the site owner can add registered users.
 - Run focused type checks, security checks for new data rules, and browser checks on mobile and desktop.
