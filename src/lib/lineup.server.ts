@@ -718,8 +718,8 @@ export async function getScoreboard(leagueId: string, week: number) {
       id: g.id,
       week: g.week,
       isPlayoff: g.is_playoff,
-      home: { ...teamById.get(g.home_team_id)!, ...totals.get(g.home_team_id)! },
-      away: { ...teamById.get(g.away_team_id)!, ...totals.get(g.away_team_id)! },
+      home: { ...teamById.get(g.home_team_id), ...totals.get(g.home_team_id) },
+      away: { ...teamById.get(g.away_team_id), ...totals.get(g.away_team_id) },
     })),
   };
 }

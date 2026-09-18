@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { Check, MessagesSquare, Plus, Search, UserPlus, Users, X } from "lucide-react";
+import { MessagesSquare, Plus, Search, UserPlus, Users } from "lucide-react";
 import { toast } from "sonner";
 
 import { useAuth } from "@/lib/auth";
@@ -10,7 +10,6 @@ import { createGroupThread, useChatThreads, useLeagueRooms } from "@/lib/chat-th
 import {
   canMessage,
   removeFriend,
-  respondToRequest,
   searchPeople,
   sendFriendRequest,
   useFriends,
@@ -136,8 +135,7 @@ function FriendsTab({ threads }: { threads: ReturnType<typeof useChatThreads>["d
     () =>
       leagueMates
         .filter((m) => m.userId !== user?.id && !friendIds.has(m.userId))
-        .filter((m) => !(state?.outgoing ?? []).some((p) => p.userId === m.userId))
-        .filter((m) => !(state?.incoming ?? []).some((p) => p.userId === m.userId))
+        .filter((m) => !(state?.followingIds ?? new Set<string>()).has(m.userId))
         .slice(0, 6),
     [leagueMates, friendIds, state, user?.id],
   );
@@ -156,20 +154,10 @@ function FriendsTab({ threads }: { threads: ReturnType<typeof useChatThreads>["d
     if (!user) return;
     try {
       await sendFriendRequest(user.id, otherId);
-      toast.success("Friend request sent.");
+      toast.success("Following.");
       refreshFriends();
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Could not send that request.");
-    }
-  }
-
-  async function respond(otherId: string, accept: boolean) {
-    if (!user) return;
-    try {
-      await respondToRequest(user.id, otherId, accept);
-      refreshFriends();
-    } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Could not update that request.");
+      toast.error(e instanceof Error ? e.message : "Could not follow them.");
     }
   }
 
@@ -246,7 +234,7 @@ function FriendsTab({ threads }: { threads: ReturnType<typeof useChatThreads>["d
                   </Button>
                 ) : (
                   <Button size="sm" variant="outline" onClick={() => void add(person.userId)}>
-                    <UserPlus className="mr-1 h-3.5 w-3.5" /> Add
+                    <UserPlus className="mr-1 h-3.5 w-3.5" /> Follow
                   </Button>
                 )
               }
@@ -256,27 +244,6 @@ function FriendsTab({ threads }: { threads: ReturnType<typeof useChatThreads>["d
             <p className="px-4 py-5 text-sm text-muted-foreground">Nobody matched that name.</p>
           )}
         </div>
-      )}
-
-      {(state?.incoming ?? []).length > 0 && (
-        <Section title="Friend requests">
-          {(state?.incoming ?? []).map((person) => (
-            <PersonRow
-              key={person.userId}
-              person={person}
-              right={
-                <span className="flex gap-1.5">
-                  <Button size="sm" onClick={() => void respond(person.userId, true)}>
-                    <Check className="h-3.5 w-3.5" />
-                  </Button>
-                  <Button size="sm" variant="outline" onClick={() => void respond(person.userId, false)}>
-                    <X className="h-3.5 w-3.5" />
-                  </Button>
-                </span>
-              }
-            />
-          ))}
-        </Section>
       )}
 
       <Section
@@ -318,13 +285,13 @@ function FriendsTab({ threads }: { threads: ReturnType<typeof useChatThreads>["d
         )}
       </Section>
 
-      {(state?.outgoing ?? []).length > 0 && (
-        <Section title="Requests sent">
-          {(state?.outgoing ?? []).map((person) => (
+      {(state?.following ?? []).filter((person) => !friendIds.has(person.userId)).length > 0 && (
+        <Section title="Following">
+          {(state?.following ?? []).filter((person) => !friendIds.has(person.userId)).map((person) => (
             <PersonRow
               key={person.userId}
               person={person}
-              right={<span className="text-[11px] uppercase text-muted-foreground">Pending</span>}
+              right={<span className="text-[11px] uppercase text-muted-foreground">Following</span>}
             />
           ))}
         </Section>
@@ -344,7 +311,7 @@ function FriendsTab({ threads }: { threads: ReturnType<typeof useChatThreads>["d
               }}
               right={
                 <Button size="sm" variant="outline" onClick={() => void add(mate.userId)}>
-                  <UserPlus className="mr-1 h-3.5 w-3.5" /> Add
+                  <UserPlus className="mr-1 h-3.5 w-3.5" /> Follow
                 </Button>
               }
             />

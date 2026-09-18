@@ -48,7 +48,9 @@ export function ActiveLeagueProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (leagues.length === 0) return;
     const stored = typeof window === "undefined" ? null : window.localStorage.getItem(STORAGE_KEY);
-    const valid = stored && leagues.some((l) => l.id === stored) ? stored : (leagues.find((l) => !l.isTest) ?? leagues[0])!.id;
+    const fallback = leagues.find((l) => !l.isTest) ?? leagues[0];
+    if (!fallback) return;
+    const valid = stored && leagues.some((l) => l.id === stored) ? stored : fallback.id;
     setActiveId((current) => current ?? valid);
   }, [leagues]);
 
