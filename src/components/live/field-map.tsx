@@ -72,7 +72,7 @@ export function FootballField({
             className="absolute top-1/2 -translate-x-1/2 -translate-y-1/2 text-[8px] font-semibold tabular-nums text-foreground/35"
             style={{ left: `${toLeft(yard)}%` }}
           >
-            {yard === 50 ? 50 : yard === 20 ? 20 : 20}
+            {yard === 50 ? 50 : 20}
           </span>
         ))}
 
