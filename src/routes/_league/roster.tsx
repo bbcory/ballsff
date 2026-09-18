@@ -76,6 +76,7 @@ function RosterPage() {
   const editingOther = Boolean(teamId && teamId !== myTeamId);
   const [week, setWeek] = useState<number | null>(null);
   const [teamEditOpen, setTeamEditOpen] = useState(false);
+  const [selectedFreeId, setSelectedFreeId] = useState<string | null>(null);
   const editableTeam = (leagueTeams.find((t) => t.id === teamId) ?? null) as EditableTeam | null;
   const canEditTeam = Boolean(editableTeam && (teamId === myTeamId || isCommish));
 
