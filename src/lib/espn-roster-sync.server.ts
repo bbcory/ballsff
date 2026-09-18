@@ -32,6 +32,11 @@ function normalizeName(name: string) {
     .trim();
 }
 
+/** Same name without the Jr./Sr./III trailers the two sources disagree on. */
+function baseName(name: string) {
+  return normalizeName(name).replace(/\s+(jr|sr|ii|iii|iv|v)$/, "").trim();
+}
+
 function ourPosition(espnPosition: string) {
   if (espnPosition === "D/ST") return "DEF";
   return espnPosition;
@@ -50,12 +55,15 @@ function matchPlayer(pool: PoolPlayer[], byName: Map<string, PoolPlayer[]>, espn
     const hit = pool.find((p) => p.position === "DEF" && p.nfl_team === espn.proTeam);
     return hit ?? null;
   }
-  const candidates = byName.get(normalizeName(espn.name)) ?? [];
+  const candidates = byName.get(normalizeName(espn.name)) ?? byName.get(baseName(espn.name)) ?? [];
   if (candidates.length === 1) return candidates[0]!;
   const byPos = candidates.filter((c) => c.position === position);
   if (byPos.length === 1) return byPos[0]!;
   const byTeam = byPos.filter((c) => c.nfl_team === espn.proTeam);
   if (byTeam.length === 1) return byTeam[0]!;
+  // Last resort: same name, same pro team, whatever position each source lists.
+  const anyTeam = candidates.filter((c) => c.nfl_team === espn.proTeam);
+  if (anyTeam.length === 1) return anyTeam[0]!;
   return null;
 }
 
@@ -84,18 +92,43 @@ export async function previewEspnRosters(leagueId: string): Promise<RosterSyncPl
   const { map, unmatched: unmatchedTeams } = await mapEspnTeams(leagueId);
   if (map.size === 0) throw new Error("No teams could be matched to ESPN by name.");
 
-  const [{ data: pool }, { data: spots }, { data: ourTeams }] = await Promise.all([
-    db.from("nfl_players").select("id, search_name, position, nfl_team").eq("is_fantasy", true),
+  // The player pool is far bigger than one page, so read it in chunks —
+  // a single request silently caps out and most players look "unmatched".
+  async function loadPool(): Promise<PoolPlayer[]> {
+    const out: PoolPlayer[] = [];
+    const size = 1000;
+    for (let from = 0; ; from += size) {
+      const { data, error } = await db
+        .from("nfl_players")
+        .select("id, search_name, position, nfl_team")
+        .eq("is_fantasy", true)
+        .order("id", { ascending: true })
+        .range(from, from + size - 1);
+      if (error) throw new Error(error.message);
+      const page = (data ?? []) as PoolPlayer[];
+      out.push(...page);
+      if (page.length < size) return out;
+    }
+  }
+
+  const [players, { data: spots }, { data: ourTeams }] = await Promise.all([
+    loadPool(),
     db.from("roster_spots").select("id, team_id, player_id, nfl_players(full_name, position)").eq("league_id", leagueId),
     db.from("teams_v2").select("id, name").eq("league_id", leagueId),
   ]);
 
-  const players = (pool ?? []) as PoolPlayer[];
   const byName = new Map<string, PoolPlayer[]>();
+  const push = (key: string, p: PoolPlayer) => {
+    if (!key) return;
+    const list = byName.get(key);
+    if (list) {
+      if (!list.includes(p)) list.push(p);
+    } else byName.set(key, [p]);
+  };
   for (const p of players) {
-    const list = byName.get(p.search_name);
-    if (list) list.push(p);
-    else byName.set(p.search_name, [p]);
+    const full = normalizeName(p.search_name ?? "");
+    push(full, p);
+    push(baseName(full), p);
   }
   const nameById = new Map(players.map((p) => [p.id, p]));
   const teamNames = new Map((ourTeams ?? []).map((t) => [t.id, t.name]));
