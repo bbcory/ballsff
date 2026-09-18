@@ -2,6 +2,7 @@ import { queryOptions } from "@tanstack/react-query";
 
 import {
   getMyAccuracy,
+  getMyPickHistory,
   getMyPicks,
   getPredictionLeaderboard,
   getPredictionMarkets,
@@ -30,6 +31,15 @@ export const myAccuracyQuery = (enabled: boolean) =>
   queryOptions({
     queryKey: ["my-accuracy"],
     queryFn: () => getMyAccuracy(),
+    staleTime: 60_000,
+    enabled,
+  });
+
+/** The signed-in user's picks grouped under their games. */
+export const myPickHistoryQuery = (sport: SportKey | null, enabled: boolean) =>
+  queryOptions({
+    queryKey: ["my-pick-history", sport ?? "all"],
+    queryFn: () => getMyPickHistory({ data: { sport: sport ?? undefined } }),
     staleTime: 60_000,
     enabled,
   });

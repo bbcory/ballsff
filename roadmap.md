@@ -15,4 +15,4 @@
 - [x] Security audit + app store readiness (locked down public tables, chat scoped to league members, leaked-password protection, 4-12 character usernames with forced rename, signup terms agreement, report/block in chat, Safety & Privacy screen, store-ready Privacy/Terms)
 - [x] Rework live box scores into compact player stat rows with tap-to-switch teams
 - [ ] Swipe left/right between that day's games on the live game screen (Real-style)
-- [ ] Add game-by-game history for personal game picks
+- [x] Add game-by-game history for personal game picks
