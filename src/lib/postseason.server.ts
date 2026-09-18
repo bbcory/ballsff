@@ -58,26 +58,27 @@ function roundName(sport: SportKey, headline: string): string | null {
     if (h.includes("1st round") || h.includes("first round")) return "1st Round";
     return null;
   }
+  const conference = /(^|\s)(east|west|eastern|western)/i.test(headline);
   if (sport === "nba") {
     if (h.includes("play-in") || h.includes("play in")) return "Play-In";
-    if (h.includes("finals") && !h.includes("conf")) return "NBA Finals";
-    if (h.includes("conf") && h.includes("finals")) return "Conf. Finals";
     if (h.includes("semifinal")) return "Conf. Semifinals";
+    if (h.includes("final") && conference) return "Conf. Finals";
+    if (h.includes("final")) return "NBA Finals";
     if (h.includes("1st round") || h.includes("first round")) return "1st Round";
     return null;
   }
   if (sport === "nhl") {
-    if (h.includes("stanley cup final")) return "Stanley Cup Final";
-    if (h.includes("conf") && h.includes("final")) return "Conf. Finals";
+    if (h.includes("stanley cup")) return "Stanley Cup Final";
     if (h.includes("2nd round") || h.includes("second round")) return "2nd Round";
     if (h.includes("1st round") || h.includes("first round")) return "1st Round";
+    if (h.includes("final")) return "Conf. Finals";
     return null;
   }
   if (sport === "mlb") {
     if (h.includes("world series")) return "World Series";
-    if (h.includes("championship series")) return "Championship Series";
-    if (h.includes("division series")) return "Division Series";
-    if (h.includes("wild card")) return "Wild Card";
+    if (h.includes("championship series") || h.includes("alcs") || h.includes("nlcs")) return "Championship Series";
+    if (h.includes("division series") || h.includes("alds") || h.includes("nlds")) return "Division Series";
+    if (h.includes("wild card") || h.includes("alwc") || h.includes("nlwc")) return "Wild Card";
     return null;
   }
   return null;
@@ -85,6 +86,8 @@ function roundName(sport: SportKey, headline: string): string | null {
 
 /** "East Region", "AFC", "West" — whatever the headline carries. */
 function regionOf(headline: string): string {
+  if (/^(al[dcw]s|al wild card)/i.test(headline.trim())) return "American";
+  if (/^(nl[dcw]s|nl wild card)/i.test(headline.trim())) return "National";
   const m = /(east|west|south|midwest|afc|nfc|american|national|eastern|western)/i.exec(headline);
   if (!m) return "";
   const w = m[1]!.toLowerCase();
