@@ -129,7 +129,7 @@ export async function listLeaders(q: LeaderQuery) {
   // Position chips come from a light sample of the same window.
   let posQuery = db.from("player_game_scores").select("position").eq("sport", sport);
   if (from) posQuery = posQuery.gte("game_date", from);
-  const { data: posRows } = await posQuery.order("bb_score", { ascending: false }).limit(600);
+  const { data: posRows } = await posQuery.order("game_date", { ascending: false }).limit(2000);
   const positions = [...new Set((posRows ?? []).map((r) => String(r.position ?? "")).filter(Boolean))].sort();
 
   return { rows, positions, minGames };
