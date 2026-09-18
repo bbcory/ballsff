@@ -977,6 +977,12 @@ async function runPlaySync(sport: SportKey, externalId: string) {
         athlete_id: athlete?.id ?? null,
         athlete_name: athlete?.name ?? null,
         athlete_role: athlete?.role ?? null,
+        down_distance: p.start?.downDistanceText ?? p.start?.shortDownDistanceText ?? null,
+        yard_line: p.start?.possessionText ?? null,
+        start_pct: fieldPct(p.start?.yardLine),
+        end_pct: fieldPct(p.end?.yardLine),
+        coord_x: rinkX(sport, p.coordinate?.x),
+        coord_y: rinkY(sport, p.coordinate?.y),
       },
     ];
   });
