@@ -133,6 +133,16 @@ export function PlayRow({
               {away} {play.awayScore} · {home} {play.homeScore}
             </span>
           </div>
+          {play.downDistance || play.yardLine ? (
+            <div className="mt-0.5 flex flex-wrap items-center gap-1 text-[10px] font-semibold uppercase tracking-wide">
+              {play.downDistance ? (
+                <span className="rounded bg-foreground/10 px-1.5 py-0.5 text-foreground">{play.downDistance}</span>
+              ) : null}
+              {play.yardLine ? (
+                <span className="rounded bg-surface-2 px-1.5 py-0.5 text-muted-foreground">at {play.yardLine}</span>
+              ) : null}
+            </div>
+          ) : null}
           <p className="mt-0.5 text-[12px] leading-snug text-foreground">{play.text}</p>
           <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[10px] uppercase tracking-wide text-muted-foreground">
             {when && <span>{when}</span>}
