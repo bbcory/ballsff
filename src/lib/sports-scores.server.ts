@@ -681,7 +681,17 @@ interface EspnPlay {
   awayScore?: number;
   wallclock?: string;
   team?: { id?: string; abbreviation?: string };
-  start?: { team?: { id?: string } };
+  start?: {
+    team?: { id?: string };
+    down?: number;
+    distance?: number;
+    yardLine?: number;
+    downDistanceText?: string;
+    shortDownDistanceText?: string;
+    possessionText?: string;
+  };
+  end?: { yardLine?: number; possessionText?: string };
+  coordinate?: { x?: number; y?: number };
   participants?: Array<{ type?: string; athlete?: { id?: string; displayName?: string; shortName?: string } }>;
   athletesInvolved?: Array<{ id?: string; displayName?: string; shortName?: string; position?: string }>;
 }
