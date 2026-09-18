@@ -59,6 +59,12 @@ function PrivacyPage() {
           <strong>Device and diagnostics</strong> — basic device type, timestamps and error logs
           needed to find and fix bugs.
         </li>
+        <li>
+          <strong>In-app usage</strong> — while you are signed in we record which screens you open
+          and the actions you take in the app (for example setting a lineup or proposing a trade),
+          with the time they happened. Only the app owner can see this, it is used to understand how
+          the app is used and to improve it, and it is deleted automatically after 90 days.
+        </li>
       </ul>
 
       <h2>What we do not collect</h2>
