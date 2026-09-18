@@ -1,7 +1,8 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Bell, ExternalLink, Star } from "lucide-react";
+import { Bell, ExternalLink, Search, Star } from "lucide-react";
+
 import { toast } from "sonner";
 
 import { APP_NAME } from "@/lib/app-config";
@@ -14,6 +15,16 @@ import { teamPageQuery, teamRosterQuery, playerStatsQuery } from "@/lib/sports-t
 import { LiveShell } from "@/components/live/live-shell";
 import { StatTable } from "@/components/live/stat-table";
 import { FollowButton } from "@/components/live/follow-button";
+
+type RosterSort = "group" | "number" | "name" | "position";
+
+const ROSTER_SORTS: { key: RosterSort; label: string }[] = [
+  { key: "group", label: "By group" },
+  { key: "number", label: "Number" },
+  { key: "name", label: "Name" },
+  { key: "position", label: "Position" },
+];
+
 
 export const Route = createFileRoute("/live/team/$sport/$teamId")({
   validateSearch: (search: { date?: string }) => ({
@@ -58,6 +69,30 @@ function TeamProfilePage() {
   const tabs = TABS.filter((t) => deep || (t !== "roster" && t !== "stats"));
 
   const roster = useQuery(teamRosterQuery(sport, teamId, deep && tab === "roster"));
+  const [rosterTerm, setRosterTerm] = useState("");
+  const [rosterSort, setRosterSort] = useState<RosterSort>("group");
+  const rosterGroups = useMemo(() => {
+    const groups = roster.data?.groups ?? [];
+    const q = rosterTerm.trim().toLowerCase();
+    const filtered = groups
+      .map((g) => ({
+        group: g.group,
+        players: g.players.filter((p) =>
+          q ? `${p.name} ${p.position} ${p.jersey}`.toLowerCase().includes(q) : true,
+        ),
+      }))
+      .filter((g) => g.players.length > 0);
+    if (rosterSort === "group") return filtered;
+    const all = filtered.flatMap((g) => g.players);
+    const sorted = [...all];
+    if (rosterSort === "name") sorted.sort((a, b) => a.name.localeCompare(b.name));
+    if (rosterSort === "number")
+      sorted.sort((a, b) => (Number(a.jersey) || 999) - (Number(b.jersey) || 999));
+    if (rosterSort === "position")
+      sorted.sort((a, b) => a.position.localeCompare(b.position) || a.name.localeCompare(b.name));
+    return sorted.length ? [{ group: "All players", players: sorted }] : [];
+  }, [roster.data, rosterTerm, rosterSort]);
+
   const stats = useQuery(
     playerStatsQuery(sport, {
       ...(profile?.id ? { teamId: profile.id } : {}),
@@ -202,17 +237,50 @@ function TeamProfilePage() {
               </>
             )}
 
+            {tab === "roster" && (roster.data?.groups.length ?? 0) > 0 && (
+              <div className="space-y-1.5">
+                <label className="flex items-center gap-2 rounded-md border border-border bg-surface-2 px-2 py-1.5">
+                  <Search className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                  <input
+                    value={rosterTerm}
+                    onChange={(e) => setRosterTerm(e.target.value)}
+                    placeholder="Search the roster"
+                    className="w-full bg-transparent text-[13px] outline-none placeholder:text-muted-foreground"
+                  />
+                </label>
+                <div className="-mx-1 flex gap-1.5 overflow-x-auto px-1">
+                  {ROSTER_SORTS.map((s) => (
+                    <button
+                      key={s.key}
+                      type="button"
+                      onClick={() => setRosterSort(s.key)}
+                      className={`shrink-0 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${
+                        s.key === rosterSort
+                          ? "border-primary/60 bg-primary/15 text-primary"
+                          : "border-border bg-surface-2 text-muted-foreground"
+                      }`}
+                    >
+                      {s.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
             {tab === "roster" &&
               (roster.isLoading ? (
                 <p className="rounded-xl border border-border bg-surface-2 p-4 text-sm text-muted-foreground">
                   Loading the roster…
                 </p>
-              ) : (roster.data?.groups.length ?? 0) === 0 ? (
+              ) : rosterGroups.length === 0 ? (
                 <p className="rounded-xl border border-border bg-surface-2 p-4 text-sm text-muted-foreground">
-                  The roster is not published yet.
+                  {(roster.data?.groups.length ?? 0) === 0
+                    ? "The roster is not published yet."
+                    : "Nobody on the roster matches that search."}
                 </p>
               ) : (
-                roster.data?.groups.map((g) => (
+                rosterGroups.map((g) => (
+
                   <section key={g.group} className="overflow-hidden rounded-md border border-border bg-surface-2/50">
                     <h3 className="px-3 py-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
                       {g.group}
