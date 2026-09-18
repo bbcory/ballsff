@@ -715,8 +715,22 @@ export async function getScoreboard(leagueId: string, week: number) {
       id: g.id,
       week: g.week,
       isPlayoff: g.is_playoff,
-      home: { ...homeTeam, ...homeTotal },
-      away: { ...awayTeam, ...awayTotal },
+      home: {
+        id: homeTeam.id,
+        name: homeTeam.name,
+        abbr: homeTeam.abbr,
+        logo_url: homeTeam.logo_url,
+        owner_user_id: homeTeam.owner_user_id,
+        ...homeTotal,
+      },
+      away: {
+        id: awayTeam.id,
+        name: awayTeam.name,
+        abbr: awayTeam.abbr,
+        logo_url: awayTeam.logo_url,
+        owner_user_id: awayTeam.owner_user_id,
+        ...awayTotal,
+      },
     }];
   });
 

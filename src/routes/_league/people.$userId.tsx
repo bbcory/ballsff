@@ -42,7 +42,7 @@ function MemberProfilePage() {
     <div className="mx-auto max-w-xl space-y-4">
       <PageHeader title="Profile" description={`@${profile.username}`} />
       <section className="overflow-hidden rounded-lg border border-border bg-card">
-        <div className="h-28 bg-surface-2 bg-cover bg-center" style={banner ? { backgroundImage: `url(${banner})` } : undefined} />
+        <div className="h-28 overflow-hidden bg-surface-2">{banner ? <img src={banner} alt="" className="h-full w-full object-cover" /> : null}</div>
         <div className="px-4 pb-4">
           <div className="-mt-9 flex items-end gap-3">
             <UserAvatar name={profile.displayName} path={profile.avatarPath} size={76} className="border-4 border-card" />
