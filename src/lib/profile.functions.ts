@@ -18,6 +18,7 @@ export type ProfileUpdate = {
   avatarPath?: string | null;
   hideProfileDetails?: boolean;
   hidePublicPicks?: boolean;
+  allowMessagesFrom?: "friends" | "anyone";
 };
 
 /** Tells the app whether this account still has to pick a valid username. */
@@ -27,7 +28,7 @@ export const myAccountState = createServerFn({ method: "GET" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data } = await supabaseAdmin
       .from("profiles")
-      .select("username, username_locked, terms_accepted_at, hide_profile_details, hide_public_picks")
+      .select("username, username_locked, terms_accepted_at, hide_profile_details, hide_public_picks, allow_messages_from")
       .eq("user_id", context.userId)
       .maybeSingle();
     return {
@@ -36,6 +37,7 @@ export const myAccountState = createServerFn({ method: "GET" })
       termsAcceptedAt: (data?.["terms_accepted_at"] as string | null) ?? null,
       hideProfileDetails: Boolean(data?.["hide_profile_details"]),
       hidePublicPicks: Boolean(data?.["hide_public_picks"]),
+      allowMessagesFrom: ((data?.["allow_messages_from"] as string | null) ?? "friends") as "friends" | "anyone",
     };
   });
 
@@ -77,6 +79,7 @@ export const updateMyProfile = createServerFn({ method: "POST" })
       username_locked?: boolean;
       hide_profile_details?: boolean;
       hide_public_picks?: boolean;
+      allow_messages_from?: string;
     };
     const patch: ProfilePatch = {};
 
@@ -91,6 +94,7 @@ export const updateMyProfile = createServerFn({ method: "POST" })
     if (data.avatarPath !== undefined) patch["avatar_path"] = data.avatarPath;
     if (data.hideProfileDetails !== undefined) patch["hide_profile_details"] = data.hideProfileDetails;
     if (data.hidePublicPicks !== undefined) patch["hide_public_picks"] = data.hidePublicPicks;
+    if (data.allowMessagesFrom !== undefined) patch["allow_messages_from"] = data.allowMessagesFrom;
 
     if (data.username !== undefined) {
       const name = tidyUsername(data.username);
