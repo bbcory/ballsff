@@ -237,7 +237,7 @@ function ProfilePage() {
     setBusy(true);
     try {
       await saveProfileFn({
-        data: { displayName, username, bio, favoriteNflTeam: favoriteTeams.nfl || null, location, favoriteTeams, preferredSports, profileAccent: accent, displayDensity: density, socialVisibility, leaguesVisibility, activityVisibility },
+        data: { displayName, username, bio, favoriteNflTeam: favoriteTeams["nfl"] || null, location, favoriteTeams, preferredSports, profileAccent: accent, displayDensity: density, socialVisibility, leaguesVisibility, activityVisibility },
       });
       await saveSportPrefsFn({
         data: {
