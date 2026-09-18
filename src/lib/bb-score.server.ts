@@ -38,16 +38,12 @@ interface Summary {
 }
 
 async function getSummary(sport: SportKey, externalId: string): Promise<Summary | null> {
-  try {
-    const res = await fetch(
-      `${BASE}/${sportConfig(sport).path}/summary?event=${encodeURIComponent(externalId)}`,
-      { headers: { accept: "application/json" } },
-    );
-    if (!res.ok) return null;
-    return (await res.json()) as Summary;
-  } catch {
-    return null;
-  }
+  const { espnJsonAny } = await import("./espn-http.server");
+  const path = `${sportConfig(sport).path}/summary?event=${encodeURIComponent(externalId)}`;
+  return espnJsonAny<Summary>([
+    `https://site.web.api.espn.com/apis/site/v2/sports/${path}`,
+    `${BASE}/${path}`,
+  ]);
 }
 
 function toNumber(raw: string | undefined): number {
