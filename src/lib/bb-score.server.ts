@@ -200,6 +200,21 @@ export function mapBlock(sport: BBSport, block: SummaryBlock, stats: string[]): 
   return footballStats(block, stats);
 }
 
+/**
+ * Football box scores do not carry a position, so infer a position group from
+ * what the player actually did. Keeps filters usable for NFL and college.
+ */
+export function footballPosition(stats: BBStats): string {
+  const n = (key: string) => stats[key] ?? 0;
+  if (n("pass_att") >= 4) return "QB";
+  if (n("fgm") || n("xpm") || n("fg_miss")) return "K";
+  if (n("tackles") || n("sacks") || n("def_int") || n("pass_def") || n("tfl")) return "DEF";
+  if (n("rush_att") >= Math.max(1, n("rec"))) return "RB";
+  if (n("rec") || n("rec_yd")) return "WR";
+  if (n("kick_ret_td")) return "ST";
+  return "";
+}
+
 function merge(into: BBStats, from: BBStats) {
   for (const [key, value] of Object.entries(from)) {
     if (!value) continue;
