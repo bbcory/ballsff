@@ -15,7 +15,7 @@
  *      flat, so 100 is effectively unreachable.
  */
 
-export const BB_SPORTS = ["nfl", "ncaaf", "nba", "mlb", "nhl"] as const;
+export const BB_SPORTS = ["nfl", "ncaaf", "nba", "ncaam", "ncaaw", "mlb", "nhl"] as const;
 export type BBSport = (typeof BB_SPORTS)[number];
 
 export function hasBBScore(sport: string): sport is BBSport {
@@ -117,7 +117,7 @@ export const HOCKEY_WEIGHTS: WeightSet = {
 };
 
 export function weightsFor(sport: BBSport): WeightSet {
-  if (sport === "nba") return BASKETBALL_WEIGHTS;
+  if (sport === "nba" || sport === "ncaam" || sport === "ncaaw") return BASKETBALL_WEIGHTS;
   if (sport === "mlb") return BASEBALL_WEIGHTS;
   if (sport === "nhl") return HOCKEY_WEIGHTS;
   return FOOTBALL_WEIGHTS;
@@ -173,6 +173,37 @@ export const BB_CURVES: Record<BBSport, SportCurve> = {
       [115, 98],
     ],
     example: "Luka's 73-point night",
+  },
+  ncaam: {
+    // Shorter games and lower usage ceilings, so the ladder is compressed.
+    anchors: [
+      [0, 0],
+      [4, 18],
+      [8, 30],
+      [13, 41],
+      [19, 51],
+      [28, 63],
+      [38, 73],
+      [50, 83],
+      [66, 92],
+      [92, 98],
+    ],
+    example: "A 50-point night in a college game",
+  },
+  ncaaw: {
+    anchors: [
+      [0, 0],
+      [4, 18],
+      [8, 30],
+      [13, 41],
+      [19, 51],
+      [28, 63],
+      [38, 73],
+      [50, 83],
+      [66, 92],
+      [92, 98],
+    ],
+    example: "Caitlin Clark's 49-point night",
   },
   mlb: {
     anchors: [
@@ -251,7 +282,7 @@ function num(stats: BBStats, key: string): number {
 
 /** Efficiency adjustments: production without efficiency is worth less. */
 function efficiency(sport: BBSport, stats: BBStats): number {
-  if (sport === "nba") {
+  if (sport === "nba" || sport === "ncaam" || sport === "ncaaw") {
     const fga = num(stats, "fga");
     const fta = num(stats, "fta");
     const shots = fga + 0.44 * fta;
@@ -292,7 +323,7 @@ function resultModifier(sport: BBSport, ctx: BBContext): number {
   if (ctx.won == null) return 1;
   if (ctx.won) return 1.05;
   const margin = Math.abs(ctx.margin ?? 0);
-  const blowout = sport === "nba" ? 20 : sport === "nfl" || sport === "ncaaf" ? 17 : 5;
+  const blowout = sport === "nba" || sport === "ncaam" || sport === "ncaaw" ? 20 : sport === "nfl" || sport === "ncaaf" ? 17 : 5;
   return margin >= blowout ? 0.9 : 0.96;
 }
 

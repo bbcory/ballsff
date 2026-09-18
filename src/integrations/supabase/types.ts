@@ -2963,6 +2963,27 @@ export type Database = {
           },
         ]
       }
+      postseason_cache: {
+        Row: {
+          payload: Json
+          season: number
+          sport: string
+          updated_at: string
+        }
+        Insert: {
+          payload: Json
+          season: number
+          sport: string
+          updated_at?: string
+        }
+        Update: {
+          payload?: Json
+          season?: number
+          sport?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       power_ranking_entries: {
         Row: {
           id: string

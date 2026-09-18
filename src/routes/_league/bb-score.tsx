@@ -22,6 +22,8 @@ const SPORT_LABEL: Record<BBSport, string> = {
   nfl: "NFL",
   ncaaf: "College football",
   nba: "NBA",
+  ncaam: "Men's college basketball",
+  ncaaw: "Women's college basketball",
   mlb: "MLB",
   nhl: "NHL",
 };

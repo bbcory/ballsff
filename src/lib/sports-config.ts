@@ -3,6 +3,8 @@ export const SPORTS = [
   { key: "nfl", label: "NFL", path: "football/nfl", periodLabel: "Q", periods: 4 },
   { key: "ncaaf", label: "CFB", path: "football/college-football", periodLabel: "Q", periods: 4 },
   { key: "nba", label: "NBA", path: "basketball/nba", periodLabel: "Q", periods: 4 },
+  { key: "ncaam", label: "CBB", path: "basketball/mens-college-basketball", periodLabel: "H", periods: 2 },
+  { key: "ncaaw", label: "WCBB", path: "basketball/womens-college-basketball", periodLabel: "Q", periods: 4 },
   { key: "mlb", label: "MLB", path: "baseball/mlb", periodLabel: "Inn", periods: 9 },
   { key: "nhl", label: "NHL", path: "hockey/nhl", periodLabel: "P", periods: 3 },
   { key: "ufc", label: "UFC", path: "mma/ufc", periodLabel: "R", periods: 5 },
@@ -30,6 +32,16 @@ export function periodText(sport: SportKey, period: number, label: string) {
   return sport === "mlb" ? `Inn ${period}` : `${cfg.periodLabel}${period}`;
 }
 
+/** Men's college basketball plays halves; everything else here is quarters/periods. */
+export function isHoops(sport: SportKey) {
+  return sport === "nba" || sport === "ncaam" || sport === "ncaaw";
+}
+
+/** College sports use AP rankings and conference groupings. */
+export function isCollege(sport: SportKey) {
+  return sport === "ncaaf" || sport === "ncaam" || sport === "ncaaw";
+}
+
 /** Sports that have no running clock — the period/inning state is the status. */
 export function sportHasClock(sport: SportKey) {
   return sport !== "mlb";
@@ -37,7 +49,7 @@ export function sportHasClock(sport: SportKey) {
 
 /** The right sport-specific word for when an event begins. */
 export function startEventLabel(sport: SportKey) {
-  if (sport === "nba") return "Tip-off";
+  if (sport === "nba" || sport === "ncaam" || sport === "ncaaw") return "Tip-off";
   if (sport === "mlb") return "First pitch";
   if (sport === "nhl") return "Puck drop";
   if (sport === "ufc") return "Fight time";

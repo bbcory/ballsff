@@ -293,6 +293,30 @@ function Football({
 
 /* ------------------------------------------------------------- basketball */
 
+/** Slim "who's out there" row: five names with points and fouls. */
+function OnCourtRow({ code, players }: { code: string; players: BasketballSituation["onCourt"]["home"] }) {
+  if (!players.length) return null;
+  return (
+    <div className="flex min-w-0 items-center gap-1 overflow-x-auto">
+      <span className="shrink-0 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+        {code}
+      </span>
+      {players.map((p) => (
+        <span
+          key={p.id + p.name}
+          className={cn(
+            "shrink-0 rounded px-1.5 py-0.5 text-[11px] leading-tight",
+            p.trouble ? "bg-destructive/20 text-destructive" : "bg-muted text-foreground",
+          )}
+        >
+          {p.name} <span className="tabular-nums text-muted-foreground">{p.pts}p</span>
+          {p.fouls ? <span className="tabular-nums text-muted-foreground"> · {p.fouls}f</span> : null}
+        </span>
+      ))}
+    </div>
+  );
+}
+
 function Basketball({ card }: { card: BasketballSituation }) {
   return (
     <Shell
@@ -300,6 +324,11 @@ function Basketball({ card }: { card: BasketballSituation }) {
       note={card.run || undefined}
       right={
         <>
+          {card.clutch ? (
+            <span className="rounded bg-destructive px-1.5 text-[10px] font-bold uppercase leading-5 text-destructive-foreground">
+              Clutch
+            </span>
+          ) : null}
           {card.bonus.away ? <Badge>A bonus</Badge> : null}
           {card.bonus.home ? <Badge>H bonus</Badge> : null}
           <span className="text-[11px] tabular-nums text-muted-foreground">
@@ -319,6 +348,13 @@ function Basketball({ card }: { card: BasketballSituation }) {
       <p className="mt-0.5 text-[11px] tabular-nums text-muted-foreground">
         Team fouls {card.fouls.away ?? "-"}/{card.fouls.home ?? "-"}
       </p>
+
+      {card.onCourt.away.length || card.onCourt.home.length ? (
+        <div className="mt-1.5 space-y-0.5">
+          <OnCourtRow code={card.codes.away} players={card.onCourt.away} />
+          <OnCourtRow code={card.codes.home} players={card.onCourt.home} />
+        </div>
+      ) : null}
 
       {card.hot.length ? (
         <div className="mt-1.5 grid grid-cols-2 gap-x-3 gap-y-0.5 max-[380px]:grid-cols-1">

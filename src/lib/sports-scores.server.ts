@@ -6,7 +6,7 @@
  * our database, never the upstream feed.
  */
 
-import { easternDayKey, sportConfig, type SportKey } from "./sports-config";
+import { easternDayKey, isCollege, sportConfig, type SportKey } from "./sports-config";
 
 
 /**
@@ -374,6 +374,8 @@ const CDN_SLUG: Record<SportKey, string> = {
   nfl: "nfl",
   ncaaf: "college-football",
   nba: "nba",
+  ncaam: "mens-college-basketball",
+  ncaaw: "womens-college-basketball",
   mlb: "mlb",
   nhl: "nhl",
   ufc: "mma/ufc",
@@ -405,6 +407,9 @@ async function fetchScoreboard(sport: SportKey, dates: string, group?: string): 
  * per request upstream, so it is swept conference by conference and merged.
  */
 async function fetchEvents(sport: SportKey, dates: string): Promise<EspnEvent[] | null> {
+  // College basketball answers a full day in one request when the whole of
+  // Division I is asked for by group.
+  if (sport === "ncaam" || sport === "ncaaw") return fetchScoreboard(sport, dates, "50");
   if (sport !== "ncaaf") return fetchScoreboard(sport, dates);
 
   const pages = await Promise.all(
@@ -527,7 +532,7 @@ function shiftMonth(month: string, delta: number) {
  */
 export async function syncMonth(sport: SportKey, month: string) {
   let events: EspnEvent[] | null;
-  if (sport === "ncaaf") {
+  if (sport === "ncaaf" || sport === "ncaam" || sport === "ncaaw") {
     // A month request only ever answers with the first weekend for college, so
     // the month index is built day by day instead.
     const year = Number(month.slice(0, 4));
@@ -541,7 +546,7 @@ export async function syncMonth(sport: SportKey, month: string) {
       const batch = await Promise.all(
         days.slice(i, i + 8).map(async (d) => ({
           day: d,
-          page: await fetchScoreboard(sport, d.replaceAll("-", ""), "80").catch(() => null),
+          page: await fetchScoreboard(sport, d.replaceAll("-", ""), sport === "ncaaf" ? "80" : "50").catch(() => null),
         })),
       );
       for (const { day, page } of batch) {
@@ -1251,10 +1256,10 @@ function flattenStandings(node: StandingsNode, parent: string, out: Array<{ grou
   return out;
 }
 
-async function collegeRanks(): Promise<Map<string, number>> {
+async function collegeRanks(sport: SportKey = "ncaaf"): Promise<Map<string, number>> {
   const json = await getJsonAny<{
     rankings?: Array<{ type?: string; ranks?: Array<{ current?: number; team?: { abbreviation?: string } }> }>;
-  }>(mirrors("football/college-football/rankings", ""));
+  }>(mirrors(`${sportConfig(sport).path}/rankings`, ""));
   const map = new Map<string, number>();
   const poll = json?.rankings?.find((r) => r.type === "ap") ?? json?.rankings?.[0];
   for (const r of poll?.ranks ?? []) {
@@ -1274,7 +1279,7 @@ export async function syncStandings(sport: SportKey) {
   if (!json) return { ok: false, rows: 0 };
 
   const season = json.season?.year ?? new Date().getFullYear();
-  const ranks = sport === "ncaaf" ? await collegeRanks().catch(() => new Map<string, number>()) : new Map<string, number>();
+  const ranks = isCollege(sport) ? await collegeRanks(sport).catch(() => new Map<string, number>()) : new Map<string, number>();
   const groups = flattenStandings(json, "", []);
 
   const rows = groups.flatMap((g) =>
