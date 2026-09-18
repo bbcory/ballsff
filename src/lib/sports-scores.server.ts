@@ -1103,7 +1103,7 @@ export async function listGamePlays(sport: SportKey, externalId: string, limit =
   const { data } = await db
     .from("game_plays")
     .select(
-      "sequence, period, period_label, clock, team, play_type, text, is_scoring, is_turnover, home_score, away_score, athlete_id, athlete_name, athlete_role, down_distance, yard_line, start_pct, end_pct, coord_x, coord_y",
+      "sequence, period, period_label, clock, team, play_type, text, is_scoring, is_turnover, home_score, away_score, athlete_id, athlete_name, athlete_role, down_distance, yard_line, start_pct, end_pct, coord_x, coord_y, shooting_play, shot_made, shot_distance, score_value, assist_name",
     )
     .eq("sport", sport)
     .eq("external_game_id", externalId)
