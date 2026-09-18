@@ -39,6 +39,12 @@ export function useGameFeedRealtime(sport: SportKey, gameId: string | undefined,
           endPct: (row["end_pct"] as number | null) ?? null,
           coordX: (row["coord_x"] as number | null) ?? null,
           coordY: (row["coord_y"] as number | null) ?? null,
+          shootingPlay: Boolean(row["shooting_play"]),
+          shotMade: (row["shot_made"] as boolean | null) ?? null,
+          shotDistance: (row["shot_distance"] as number | null) ?? null,
+          scoreValue: (row["score_value"] as number | null) ?? null,
+          assistName: (row["assist_name"] as string | null) ?? "",
+
         };
         const rest = prev.plays.filter((p) => p.sequence !== sequence);
         return { ...prev, plays: [play, ...rest].sort((a, b) => b.sequence - a.sequence) };

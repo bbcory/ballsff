@@ -24,6 +24,13 @@ export interface LivePlay {
   endPct?: number | null;
   coordX?: number | null;
   coordY?: number | null;
+  /** Basketball only. */
+  shootingPlay?: boolean;
+  shotMade?: boolean | null;
+  shotDistance?: number | null;
+  scoreValue?: number | null;
+  assistName?: string;
+
 }
 
 const HEADSHOT_PATH: Partial<Record<SportKey, string>> = {
@@ -145,8 +152,29 @@ export function PlayRow({
               ) : null}
             </div>
           ) : null}
+          {play.shootingPlay ? (
+            <div className="mt-0.5 flex flex-wrap items-center gap-1 text-[10px] font-semibold uppercase tracking-wide">
+              <span
+                className={`rounded px-1.5 py-0.5 ${
+                  play.shotMade ? "bg-primary/20 text-primary" : "bg-foreground/10 text-muted-foreground"
+                }`}
+              >
+                {play.shotMade == null ? "Shot" : play.shotMade ? "Make" : "Miss"}
+                {play.scoreValue ? ` · ${play.scoreValue}pt` : ""}
+              </span>
+              {play.shotDistance ? (
+                <span className="rounded bg-surface-2 px-1.5 py-0.5 text-muted-foreground">{play.shotDistance} ft</span>
+              ) : null}
+              {play.assistName ? (
+                <span className="rounded bg-surface-2 px-1.5 py-0.5 normal-case text-muted-foreground">
+                  Assist {play.assistName}
+                </span>
+              ) : null}
+            </div>
+          ) : null}
           <p className="mt-0.5 text-[12px] leading-snug text-foreground">{play.text}</p>
           <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[10px] uppercase tracking-wide text-muted-foreground">
+
             {when && <span>{when}</span>}
             {play.team && play.athleteName && <span>{play.team}</span>}
             {play.isScoring && (

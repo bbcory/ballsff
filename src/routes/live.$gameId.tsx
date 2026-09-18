@@ -10,6 +10,8 @@ import { topPlays } from "@/lib/play-highlights";
 import { scoreGameQuery, liveSituationQuery } from "@/lib/sports-scores-queries";
 import { SituationPanel } from "@/components/live/situation";
 import { FootballField } from "@/components/live/field-map";
+import { CourtMap, type CourtShot } from "@/components/live/court-map";
+
 import { getScoreGame } from "@/lib/sports-scores.functions";
 import { useGameFeedRealtime } from "@/lib/live-realtime";
 import { myFollowsQuery } from "@/lib/live-scores-queries";
@@ -117,6 +119,23 @@ function GameCenterPage() {
     const spot = plays.find((p) => p.coordX != null && p.coordY != null);
     return spot ? { x: spot.coordX ?? null, y: spot.coordY ?? null } : undefined;
   }, [sport, plays]);
+
+  // Shot chart: every shot the feed placed on the floor, newest first.
+  const shots = useMemo<CourtShot[]>(() => {
+    if (!["nba", "ncaam", "ncaaw"].includes(sport)) return [];
+    return plays
+      .filter((p) => p.shootingPlay && p.coordX != null && p.coordY != null)
+      .slice(0, 60)
+      .map((p) => ({
+        key: p.sequence,
+        x: p.coordX as number,
+        y: p.coordY as number,
+        made: p.shotMade ?? null,
+        team: p.team ?? "",
+        label: p.text,
+      }));
+  }, [sport, plays]);
+
   const shownPlays = game?.status === "post" && feedView === "top" && highlights.length > 0 ? highlights : plays;
 
 
@@ -260,6 +279,22 @@ function GameCenterPage() {
               />
             </div>
           ) : null}
+
+          {shots.length > 0 ? (
+            <section className="mt-1.5 border-y border-border/60 bg-card/50 px-2 py-2">
+              <h2 className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                Shot chart
+              </h2>
+              <CourtMap
+                shots={shots}
+                homeCode={game.home.code}
+                awayCode={game.away.code}
+                caption={shots[0]?.label ?? ""}
+              />
+            </section>
+          ) : null}
+
+
 
           {/* Before the event starts, picks lead; once live, the feed comes first. */}
           {game.status === "pre" && <PredictionPanel sport={sport} gameId={gameId} />}

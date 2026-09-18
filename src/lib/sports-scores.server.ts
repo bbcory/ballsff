@@ -692,6 +692,8 @@ interface EspnPlay {
   };
   end?: { yardLine?: number; possessionText?: string };
   coordinate?: { x?: number; y?: number };
+  shootingPlay?: boolean;
+  scoreValue?: number;
   participants?: Array<{ type?: string; athlete?: { id?: string; displayName?: string; shortName?: string } }>;
   athletesInvolved?: Array<{ id?: string; displayName?: string; shortName?: string; position?: string }>;
 }
@@ -704,16 +706,58 @@ function fieldPct(yardLine: number | undefined) {
   return Math.max(0, Math.min(100, yardLine));
 }
 
+/** The basketball leagues, which all share one court shape and feed shape. */
+const HOOPS = new Set<string>(["nba", "ncaam", "ncaaw"]);
+
+/**
+ * Court location. The feed gives a spot in feet on a half court — across is
+ * 0-50 and up the floor is 0-47, measured from the baseline the hoop sits on.
+ * Anything outside that is the feed's "no location" sentinel.
+ */
+function courtX(x: number | undefined) {
+  if (x == null || !Number.isFinite(x) || x < 0 || x > 50) return null;
+  return (x / 50) * 100;
+}
+
+function courtY(y: number | undefined) {
+  if (y == null || !Number.isFinite(y) || y < 0 || y > 47) return null;
+  return (y / 47) * 100;
+}
+
 /** Rink location, normalised to 0-100 left-to-right. Only hockey publishes one we trust. */
 function rinkX(sport: SportKey, x: number | undefined) {
+  if (HOOPS.has(sport)) return courtX(x);
   if (sport !== "nhl" || x == null || !Number.isFinite(x)) return null;
   return Math.max(0, Math.min(100, ((x + 100) / 200) * 100));
 }
 
 function rinkY(sport: SportKey, y: number | undefined) {
+  if (HOOPS.has(sport)) return courtY(y);
   if (sport !== "nhl" || y == null || !Number.isFinite(y)) return null;
   return Math.max(0, Math.min(100, ((42.5 - y) / 85) * 100));
 }
+
+/**
+ * Basketball shot detail, read out of the play text the feed writes:
+ * "makes 25-foot three point jumper (Caris LeVert assists)".
+ */
+function shotDetail(sport: SportKey, p: EspnPlay, text: string) {
+  if (!HOOPS.has(sport)) {
+    return { shooting_play: null, shot_made: null, shot_distance: null, score_value: null, assist_name: null };
+  }
+  const shooting = Boolean(p.shootingPlay) || /\b(makes|misses)\b/i.test(text);
+  const made = /\bmakes\b/i.test(text) ? true : /\bmisses\b/i.test(text) ? false : null;
+  const feet = text.match(/(\d+)[- ]foot/i);
+  const assist = text.match(/\(([^)]+?)\s+assists\)/i);
+  return {
+    shooting_play: shooting,
+    shot_made: shooting ? made : null,
+    shot_distance: feet?.[1] ? Number(feet[1]) : null,
+    score_value: typeof p.scoreValue === "number" ? p.scoreValue : null,
+    assist_name: assist?.[1] ?? null,
+  };
+}
+
 
 /** Roles that describe who a play belongs to, best first. */
 const LEAD_ROLES = ["scorer", "rusher", "passer", "receiver", "shooter", "batter", "pitcher"];
@@ -1000,6 +1044,8 @@ async function runPlaySync(sport: SportKey, externalId: string) {
         end_pct: fieldPct(p.end?.yardLine),
         coord_x: rinkX(sport, p.coordinate?.x),
         coord_y: rinkY(sport, p.coordinate?.y),
+        ...shotDetail(sport, p, text),
+
       },
     ];
   });
@@ -1043,6 +1089,13 @@ export interface FeedPlayRow {
   /** Rink/court location, 0-100 each way, when the feed carries one. */
   coordX: number | null;
   coordY: number | null;
+  /** Basketball only. */
+  shootingPlay: boolean;
+  shotMade: boolean | null;
+  shotDistance: number | null;
+  scoreValue: number | null;
+  assistName: string;
+
 }
 
 export async function listGamePlays(sport: SportKey, externalId: string, limit = 80): Promise<FeedPlayRow[]> {
@@ -1050,7 +1103,7 @@ export async function listGamePlays(sport: SportKey, externalId: string, limit =
   const { data } = await db
     .from("game_plays")
     .select(
-      "sequence, period, period_label, clock, team, play_type, text, is_scoring, is_turnover, home_score, away_score, athlete_id, athlete_name, athlete_role, down_distance, yard_line, start_pct, end_pct, coord_x, coord_y",
+      "sequence, period, period_label, clock, team, play_type, text, is_scoring, is_turnover, home_score, away_score, athlete_id, athlete_name, athlete_role, down_distance, yard_line, start_pct, end_pct, coord_x, coord_y, shooting_play, shot_made, shot_distance, score_value, assist_name",
     )
     .eq("sport", sport)
     .eq("external_game_id", externalId)
@@ -1077,6 +1130,12 @@ export async function listGamePlays(sport: SportKey, externalId: string, limit =
     endPct: (p.end_pct as number | null) ?? null,
     coordX: (p.coord_x as number | null) ?? null,
     coordY: (p.coord_y as number | null) ?? null,
+    shootingPlay: Boolean(p.shooting_play),
+    shotMade: (p.shot_made as boolean | null) ?? null,
+    shotDistance: (p.shot_distance as number | null) ?? null,
+    scoreValue: (p.score_value as number | null) ?? null,
+    assistName: (p.assist_name as string | null) ?? "",
+
   }));
 }
 

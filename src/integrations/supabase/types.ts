@@ -876,6 +876,7 @@ export type Database = {
       }
       game_plays: {
         Row: {
+          assist_name: string | null
           athlete_id: string | null
           athlete_name: string | null
           athlete_role: string | null
@@ -895,8 +896,12 @@ export type Database = {
           period: number
           period_label: string
           play_type: string
+          score_value: number | null
           season: number
           sequence: number
+          shooting_play: boolean | null
+          shot_distance: number | null
+          shot_made: boolean | null
           source: string
           sport: string
           start_pct: number | null
@@ -907,6 +912,7 @@ export type Database = {
           yard_line: string | null
         }
         Insert: {
+          assist_name?: string | null
           athlete_id?: string | null
           athlete_name?: string | null
           athlete_role?: string | null
@@ -926,8 +932,12 @@ export type Database = {
           period?: number
           period_label?: string
           play_type?: string
+          score_value?: number | null
           season: number
           sequence: number
+          shooting_play?: boolean | null
+          shot_distance?: number | null
+          shot_made?: boolean | null
           source?: string
           sport?: string
           start_pct?: number | null
@@ -938,6 +948,7 @@ export type Database = {
           yard_line?: string | null
         }
         Update: {
+          assist_name?: string | null
           athlete_id?: string | null
           athlete_name?: string | null
           athlete_role?: string | null
@@ -957,8 +968,12 @@ export type Database = {
           period?: number
           period_label?: string
           play_type?: string
+          score_value?: number | null
           season?: number
           sequence?: number
+          shooting_play?: boolean | null
+          shot_distance?: number | null
+          shot_made?: boolean | null
           source?: string
           sport?: string
           start_pct?: number | null
