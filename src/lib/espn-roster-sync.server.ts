@@ -55,12 +55,15 @@ function matchPlayer(pool: PoolPlayer[], byName: Map<string, PoolPlayer[]>, espn
     const hit = pool.find((p) => p.position === "DEF" && p.nfl_team === espn.proTeam);
     return hit ?? null;
   }
-  const candidates = byName.get(normalizeName(espn.name)) ?? [];
+  const candidates = byName.get(normalizeName(espn.name)) ?? byName.get(baseName(espn.name)) ?? [];
   if (candidates.length === 1) return candidates[0]!;
   const byPos = candidates.filter((c) => c.position === position);
   if (byPos.length === 1) return byPos[0]!;
   const byTeam = byPos.filter((c) => c.nfl_team === espn.proTeam);
   if (byTeam.length === 1) return byTeam[0]!;
+  // Last resort: same name, same pro team, whatever position each source lists.
+  const anyTeam = candidates.filter((c) => c.nfl_team === espn.proTeam);
+  if (anyTeam.length === 1) return anyTeam[0]!;
   return null;
 }
 
