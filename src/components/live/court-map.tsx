@@ -1,0 +1,110 @@
+/**
+ * Basketball half court with every shot the feed has published.
+ *
+ * Makes are filled, misses are hollow, the newest shots are brighter and the
+ * very last one pulses. Tapping a team name shows only that team's shots.
+ * Purely visual — the shots come in as props.
+ */
+
+import { useState } from "react";
+
+import { cn } from "@/lib/utils";
+
+export interface CourtShot {
+  key: string | number;
+  /** 0-100 across the floor, 0-100 from the baseline the hoop sits on. */
+  x: number;
+  y: number;
+  made: boolean | null;
+  team: string;
+  label?: string;
+}
+
+function pct(value: number) {
+  return Math.max(0, Math.min(100, value));
+}
+
+export function CourtMap({
+  shots,
+  homeCode,
+  awayCode,
+  caption,
+  className,
+}: {
+  shots: CourtShot[];
+  homeCode?: string;
+  awayCode?: string;
+  caption?: string;
+  className?: string;
+}) {
+  const [team, setTeam] = useState<string>("");
+  if (shots.length === 0) return null;
+
+  const shown = team ? shots.filter((s) => s.team === team) : shots;
+  const tabs = [
+    { code: "", label: "Both" },
+    ...[awayCode, homeCode].filter((c): c is string => Boolean(c)).map((c) => ({ code: c, label: c })),
+  ];
+
+  return (
+    <div className={cn("space-y-1", className)}>
+      {tabs.length > 1 ? (
+        <div className="flex gap-1">
+          {tabs.map((t) => (
+            <button
+              key={t.code || "both"}
+              type="button"
+              onClick={() => setTeam(t.code)}
+              className={`h-6 flex-1 rounded-md border text-[10px] font-semibold uppercase tracking-wide ${
+                team === t.code
+                  ? "border-primary/50 bg-primary/10 text-primary"
+                  : "border-border bg-background text-muted-foreground"
+              }`}
+            >
+              {t.label}
+            </button>
+          ))}
+        </div>
+      ) : null}
+
+      {/* The court is 50ft across and 47ft deep, so the box keeps that shape. */}
+      <div className="relative aspect-[50/47] w-full overflow-hidden rounded-md border border-border/70 bg-[hsl(var(--chart-2)/0.12)]">
+        {/* Backboard and rim at the top */}
+        <span className="absolute left-1/2 top-[2%] h-[2px] w-[12%] -translate-x-1/2 bg-foreground/50" />
+        <span className="absolute left-1/2 top-[4%] size-2.5 -translate-x-1/2 rounded-full border-2 border-destructive/70" />
+        {/* Paint */}
+        <span className="absolute left-1/2 top-0 h-[40%] w-[32%] -translate-x-1/2 border border-foreground/25" />
+        {/* Free throw circle */}
+        <span className="absolute left-1/2 top-[40%] size-[24%] -translate-x-1/2 -translate-y-1/2 rounded-full border border-foreground/25" />
+        {/* Three point arc */}
+        <span className="absolute left-1/2 top-[4%] h-[52%] w-[94%] -translate-x-1/2 rounded-b-full border-x border-b border-foreground/30" />
+        {/* Half court line */}
+        <span className="absolute inset-x-0 bottom-0 h-px bg-foreground/25" />
+
+        {shown.map((s, i) => {
+          const fresh = i < 6;
+          const last = i === 0;
+          return (
+            <span
+              key={s.key}
+              title={s.label ?? ""}
+              className={cn(
+                "absolute size-2 -translate-x-1/2 -translate-y-1/2 rounded-full border",
+                s.made ? "bg-primary" : "bg-transparent",
+                s.made ? "border-primary" : "border-muted-foreground",
+                fresh ? "opacity-100" : "opacity-40",
+                last && "size-2.5 animate-pulse shadow",
+              )}
+              style={{ left: `${pct(s.x)}%`, top: `${pct(s.y)}%` }}
+            />
+          );
+        })}
+      </div>
+
+      <p className="flex items-center justify-between gap-2 text-[10px] uppercase tracking-wide text-muted-foreground">
+        <span className="truncate">{caption ?? ""}</span>
+        <span className="shrink-0">Filled = make</span>
+      </p>
+    </div>
+  );
+}
