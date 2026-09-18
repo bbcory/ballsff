@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { useNavigate, useRouterState } from "@tanstack/react-router";
+import { useNavigate } from "@tanstack/react-router";
 import {
   LayoutDashboard,
   MessageCircle,
@@ -64,9 +64,6 @@ const STEPS = [
 export function Walkthrough() {
   const { user } = useAuth();
   const navigate = useNavigate();
-  const pathname = useRouterState({ select: (s) => s.location.pathname });
-  const pathnameRef = useRef(pathname);
-  pathnameRef.current = pathname;
   const [open, setOpen] = useState(false);
   const [step, setStep] = useState(0);
   const check = useServerFn(getWalkthroughSeen);
@@ -81,13 +78,15 @@ export function Walkthrough() {
         if (!cancelled && !res.seen) {
           setStep(0);
           setOpen(true);
+          // Record it right away so a reload mid-tour never replays it.
+          void markSeen({}).catch(() => null);
         }
       })
       .catch(() => null);
     return () => {
       cancelled = true;
     };
-  }, [user, check]);
+  }, [user, check, markSeen]);
 
   useEffect(() => {
     const replay = () => {
@@ -98,22 +97,19 @@ export function Walkthrough() {
     return () => window.removeEventListener(REPLAY_EVENT, replay);
   }, []);
 
-  // Jump straight to the tab the current step is talking about.
-  useEffect(() => {
-    if (!open) return;
-    const target = STEPS[step]!.to;
-    if (target && pathnameRef.current !== target) {
-      void navigate({ to: target });
-    } else if (target === null) {
-      window.dispatchEvent(new Event(OPEN_MENU_EVENT));
-    }
-  }, [open, step, navigate]);
-
   const finish = useCallback(() => {
     setOpen(false);
-    window.dispatchEvent(new Event("bb:close-league-menu"));
     void markSeen({}).catch(() => null);
   }, [markSeen]);
+
+  // Optional: jump to the tab being described, only when the user taps it.
+  const visit = useCallback(() => {
+    const target = STEPS[step]!.to;
+    setOpen(false);
+    void markSeen({}).catch(() => null);
+    if (target) void navigate({ to: target });
+    else window.dispatchEvent(new Event(OPEN_MENU_EVENT));
+  }, [step, navigate, markSeen]);
 
   if (!open) return null;
 
@@ -137,6 +133,15 @@ export function Walkthrough() {
         </div>
 
         <p className="mt-3 text-sm text-muted-foreground">{current.body}</p>
+
+        <button
+          type="button"
+          onClick={visit}
+          className="mt-3 text-[12px] font-semibold uppercase tracking-wide text-primary"
+        >
+          Take me there
+        </button>
+
 
         <div className="mt-4 flex items-center gap-1.5">
           {STEPS.map((s, i) => (
