@@ -490,6 +490,35 @@ export type Database = {
           },
         ]
       }
+      dm_participants: {
+        Row: {
+          added_by: string | null
+          created_at: string
+          thread_id: string
+          user_id: string
+        }
+        Insert: {
+          added_by?: string | null
+          created_at?: string
+          thread_id: string
+          user_id: string
+        }
+        Update: {
+          added_by?: string | null
+          created_at?: string
+          thread_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "dm_participants_thread_id_fkey"
+            columns: ["thread_id"]
+            isOneToOne: false
+            referencedRelation: "dm_threads"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       dm_reactions: {
         Row: {
           created_at: string
@@ -528,24 +557,33 @@ export type Database = {
       dm_threads: {
         Row: {
           created_at: string
+          created_by: string | null
           id: string
+          kind: string
           last_message_at: string
-          user_high: string
-          user_low: string
+          name: string | null
+          user_high: string | null
+          user_low: string | null
         }
         Insert: {
           created_at?: string
+          created_by?: string | null
           id?: string
+          kind?: string
           last_message_at?: string
-          user_high: string
-          user_low: string
+          name?: string | null
+          user_high?: string | null
+          user_low?: string | null
         }
         Update: {
           created_at?: string
+          created_by?: string | null
           id?: string
+          kind?: string
           last_message_at?: string
-          user_high?: string
-          user_low?: string
+          name?: string | null
+          user_high?: string | null
+          user_low?: string | null
         }
         Relationships: []
       }
@@ -785,6 +823,33 @@ export type Database = {
           ranks?: Json
           snapshot_date?: string
           week?: number
+        }
+        Relationships: []
+      }
+      friendships: {
+        Row: {
+          created_at: string
+          requested_by: string
+          responded_at: string | null
+          status: string
+          user_high: string
+          user_low: string
+        }
+        Insert: {
+          created_at?: string
+          requested_by: string
+          responded_at?: string | null
+          status?: string
+          user_high: string
+          user_low: string
+        }
+        Update: {
+          created_at?: string
+          requested_by?: string
+          responded_at?: string | null
+          status?: string
+          user_high?: string
+          user_low?: string
         }
         Relationships: []
       }
@@ -3099,6 +3164,7 @@ export type Database = {
       }
       profiles: {
         Row: {
+          allow_messages_from: string
           avatar_path: string | null
           bio: string | null
           created_at: string
@@ -3118,6 +3184,7 @@ export type Database = {
           username_locked: boolean
         }
         Insert: {
+          allow_messages_from?: string
           avatar_path?: string | null
           bio?: string | null
           created_at?: string
@@ -3137,6 +3204,7 @@ export type Database = {
           username_locked?: boolean
         }
         Update: {
+          allow_messages_from?: string
           avatar_path?: string | null
           bio?: string | null
           created_at?: string
@@ -4402,6 +4470,7 @@ export type Database = {
     }
     Functions: {
       apply_ppr_ranks: { Args: { _rows: Json }; Returns: number }
+      are_friends: { Args: { _a: string; _b: string }; Returns: boolean }
       bb_leader_averages: {
         Args: {
           _from: string
@@ -4420,6 +4489,7 @@ export type Database = {
           team_code: string
         }[]
       }
+      can_message: { Args: { _me: string; _other: string }; Returns: boolean }
       delete_old_activity: { Args: never; Returns: number }
       has_role: {
         Args: {

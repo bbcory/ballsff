@@ -81,7 +81,11 @@ function SafetyPage() {
     },
   });
 
-  const setFlag = async (patch: { hideProfileDetails?: boolean; hidePublicPicks?: boolean }) => {
+  const setFlag = async (patch: {
+    hideProfileDetails?: boolean;
+    hidePublicPicks?: boolean;
+    allowMessagesFrom?: "friends" | "anyone";
+  }) => {
     setSaving(true);
     try {
       await saveProfile({ data: patch });
@@ -126,6 +130,13 @@ function SafetyPage() {
           checked={Boolean(account.data?.hidePublicPicks)}
           disabled={saving}
           onChange={(v) => void setFlag({ hidePublicPicks: v })}
+        />
+        <Toggle
+          label="Let anyone message me"
+          hint="Off means only friends can start a conversation with you."
+          checked={account.data?.allowMessagesFrom === "anyone"}
+          disabled={saving}
+          onChange={(v) => void setFlag({ allowMessagesFrom: v ? "anyone" : "friends" })}
         />
       </section>
 
