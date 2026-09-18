@@ -1089,6 +1089,13 @@ export interface FeedPlayRow {
   /** Rink/court location, 0-100 each way, when the feed carries one. */
   coordX: number | null;
   coordY: number | null;
+  /** Basketball only. */
+  shootingPlay: boolean;
+  shotMade: boolean | null;
+  shotDistance: number | null;
+  scoreValue: number | null;
+  assistName: string;
+
 }
 
 export async function listGamePlays(sport: SportKey, externalId: string, limit = 80): Promise<FeedPlayRow[]> {
