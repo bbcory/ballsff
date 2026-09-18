@@ -5,6 +5,11 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { boxScoreQuery } from "@/lib/sports-scores-queries";
 import type { SportKey } from "@/lib/sports-config";
 
+const statGridClass = (count: number) =>
+  ["grid-cols-1", "grid-cols-2", "grid-cols-3", "grid-cols-4", "grid-cols-5", "grid-cols-6"][
+    Math.min(Math.max(count, 1), 6) - 1
+  ] ?? "grid-cols-6";
+
 /** The full statistical view of a game, refreshed while it is being played. */
 export function BoxScore({ sport, gameId, live }: { sport: SportKey; gameId: string; live: boolean }) {
   const { data, isPending } = useQuery(boxScoreQuery(sport, gameId, live));
@@ -148,8 +153,7 @@ export function BoxScore({ sport, gameId, live }: { sport: SportKey; gameId: str
                         ) : null}
                       </div>
                       <dl
-                        className="grid gap-x-2 gap-y-1 tabular-nums"
-                        style={{ gridTemplateColumns: `repeat(${Math.min(Math.max(table.columns.length, 1), 6)}, minmax(0, 1fr))` }}
+                        className={`grid gap-x-2 gap-y-1 tabular-nums ${statGridClass(table.columns.length)}`}
                       >
                         {table.columns.map((column, columnIndex) => (
                           <div key={`${column}-${columnIndex}`} className="min-w-0">
@@ -168,8 +172,7 @@ export function BoxScore({ sport, gameId, live }: { sport: SportKey; gameId: str
                     <div className="bg-background/35 px-3 py-2">
                       <p className="mb-1.5 text-[10px] font-semibold uppercase text-muted-foreground">Team total</p>
                       <dl
-                        className="grid gap-x-2 gap-y-1 tabular-nums"
-                        style={{ gridTemplateColumns: `repeat(${Math.min(Math.max(table.columns.length, 1), 6)}, minmax(0, 1fr))` }}
+                        className={`grid gap-x-2 gap-y-1 tabular-nums ${statGridClass(table.columns.length)}`}
                       >
                         {table.columns.map((column, columnIndex) => (
                           <div key={`${column}-${columnIndex}`} className="min-w-0">
