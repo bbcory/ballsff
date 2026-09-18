@@ -1038,6 +1038,12 @@ export async function listGamePlays(sport: SportKey, externalId: string, limit =
     athleteId: (p.athlete_id as string | null) ?? "",
     athleteName: (p.athlete_name as string | null) ?? "",
     athleteRole: (p.athlete_role as string | null) ?? "",
+    downDistance: (p.down_distance as string | null) ?? "",
+    yardLine: (p.yard_line as string | null) ?? "",
+    startPct: (p.start_pct as number | null) ?? null,
+    endPct: (p.end_pct as number | null) ?? null,
+    coordX: (p.coord_x as number | null) ?? null,
+    coordY: (p.coord_y as number | null) ?? null,
   }));
 }
 
