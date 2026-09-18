@@ -226,8 +226,9 @@ export async function buildPostseason(sport: SportKey, season: number): Promise<
     if (region) regions.add(region);
 
     const wins = new Map<string, number>();
-    for (const s of comp.series ?? []) {
-      for (const c of s.competitors ?? []) {
+    for (const s of Array.isArray(comp.series) ? comp.series : []) {
+      for (const c of Array.isArray(s.competitors) ? s.competitors : []) {
+
         const code = c.team?.abbreviation;
         if (code && typeof c.wins === "number") wins.set(code, c.wins);
       }
