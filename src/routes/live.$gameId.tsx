@@ -119,6 +119,23 @@ function GameCenterPage() {
     const spot = plays.find((p) => p.coordX != null && p.coordY != null);
     return spot ? { x: spot.coordX ?? null, y: spot.coordY ?? null } : undefined;
   }, [sport, plays]);
+
+  // Shot chart: every shot the feed placed on the floor, newest first.
+  const shots = useMemo<CourtShot[]>(() => {
+    if (sport !== "nba" && sport !== "ncaam" && sport !== "ncaaw") return [];
+    return plays
+      .filter((p) => p.shootingPlay && p.coordX != null && p.coordY != null)
+      .slice(0, 60)
+      .map((p) => ({
+        key: p.sequence,
+        x: p.coordX as number,
+        y: p.coordY as number,
+        made: p.shotMade ?? null,
+        team: p.team ?? "",
+        label: p.text,
+      }));
+  }, [sport, plays]);
+
   const shownPlays = game?.status === "post" && feedView === "top" && highlights.length > 0 ? highlights : plays;
 
 
