@@ -213,7 +213,10 @@ function usable(ev: FeedEvent) {
   const teams = comp?.competitors ?? [];
   // Placeholder fixtures before a field is set carry no real team, so they are
   // left out rather than shown as "TBD vs TBD".
-  return teams.some((c) => Boolean(c.team?.abbreviation || c.team?.displayName));
+  return teams.some((c) => {
+    const code = (c.team?.abbreviation ?? c.team?.displayName ?? "").toUpperCase();
+    return code !== "" && code !== "TBD";
+  });
 }
 
 export async function buildPostseason(sport: SportKey, season: number): Promise<PostseasonBracket> {
