@@ -62,6 +62,32 @@ export function sportHasTeamProfiles(sport: SportKey) {
 }
 
 /**
+ * Rough postseason windows (month/day, US Eastern). The bracket link only
+ * appears once a sport is within a week of its postseason.
+ */
+const POSTSEASON_WINDOWS: Partial<Record<SportKey, [string, string]>> = {
+  nfl: ["01-04", "02-15"],
+  ncaaf: ["12-01", "01-25"],
+  nba: ["04-10", "06-25"],
+  ncaam: ["03-10", "04-10"],
+  ncaaw: ["03-10", "04-10"],
+  mlb: ["09-25", "11-05"],
+  nhl: ["04-10", "06-30"],
+};
+
+/** True when the sport is within ~a week of, or inside, its postseason. */
+export function bracketInSeason(sport: SportKey, today = easternDayKey()) {
+  const window = POSTSEASON_WINDOWS[sport];
+  if (!window) return false;
+  const [startMd, endMd] = window;
+  const md = today.slice(5);
+  const lead = shiftDate(today, 7).slice(5);
+  const within = (a: string, b: string) => (a <= b ? md >= a && md <= b : md >= a || md <= b);
+  const leadWithin = (a: string, b: string) => (a <= b ? lead >= a && lead <= b : lead >= a || lead <= b);
+  return within(startMd, endMd) || leadWithin(startMd, endMd);
+}
+
+/**
  * The US Eastern calendar day. Every game is grouped by this day, so "today"
  * has to be measured the same way or evening slates look like yesterday.
  */

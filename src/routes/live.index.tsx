@@ -4,7 +4,15 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { CalendarDays, ChevronLeft, ChevronRight, ListOrdered, RefreshCw } from "lucide-react";
 
 import { APP_NAME } from "@/lib/app-config";
-import { SPORTS, dayLabel, isCollege, isSportKey, sportHasTeamProfiles, type SportKey } from "@/lib/sports-config";
+import {
+  SPORTS,
+  bracketInSeason,
+  dayLabel,
+  isCollege,
+  isSportKey,
+  sportHasTeamProfiles,
+  type SportKey,
+} from "@/lib/sports-config";
 import { scoreboardQuery, sportPrefsQuery, standingsQuery } from "@/lib/sports-scores-queries";
 import { getScoreboard, saveSportPrefs, toggleFavoriteTeam } from "@/lib/sports-scores.functions";
 import { useScoreboardRealtime } from "@/lib/live-realtime";
@@ -107,6 +115,9 @@ function ScoreboardPage() {
 
   const days = data?.days?.length ? data.days : day ? [day] : [];
   const liveCount = games.filter((g) => g.status === "in").length;
+  // Brackets stay hidden until a sport is within about a week of its postseason.
+  const showBracket =
+    sport !== "ufc" && (bracketInSeason(sport) || games.some((g) => g.seasonType === "postseason"));
 
   const go = (next: { sport?: SportKey; date?: string | undefined; resetDate?: boolean; tab?: "scores" | "standings" }) =>
     void navigate({
@@ -224,52 +235,46 @@ function ScoreboardPage() {
         )}
       </div>
 
-      {/* Scores / Standings */}
-      <div className="mb-2 flex gap-1 border-y border-border bg-surface-2/40 p-0.5">
-        {(["scores", "standings"] as const).map((t) => (
-          <button
-            key={t}
-            type="button"
-            disabled={t === "standings" && !sportHasTeamProfiles(sport)}
-            onClick={() => go({ tab: t })}
-            className={`h-7 flex-1 rounded-md text-[11px] font-semibold uppercase ${
-              tab === t ? "bg-primary text-primary-foreground" : "text-muted-foreground disabled:opacity-40"
-            }`}
-          >
-            {t === "scores" ? "Scores" : "Standings"}
-          </button>
-        ))}
-        {sportHasTeamProfiles(sport) ? (
-          <Link
-            to="/live/stats/$sport"
-            params={{ sport }}
-            className="flex h-7 flex-1 items-center justify-center rounded-md text-[11px] font-semibold uppercase text-muted-foreground"
-          >
-            Stats
-          </Link>
-        ) : (
-          <span className="flex h-7 flex-1 items-center justify-center rounded-md text-[11px] font-semibold uppercase text-muted-foreground opacity-40">
-            Stats
-          </span>
+      {/* Scores / Standings, then the deeper league pages */}
+      <div className="mb-2 border-y border-border bg-surface-2/40">
+        <div className="flex gap-1 p-0.5">
+          {(["scores", "standings"] as const).map((t) => (
+            <button
+              key={t}
+              type="button"
+              disabled={t === "standings" && !sportHasTeamProfiles(sport)}
+              onClick={() => go({ tab: t })}
+              className={`h-7 flex-1 rounded-md text-[11px] font-semibold uppercase ${
+                tab === t ? "bg-primary text-primary-foreground" : "text-muted-foreground disabled:opacity-40"
+              }`}
+            >
+              {t === "scores" ? "Scores" : "Standings"}
+            </button>
+          ))}
+        </div>
+        {(sportHasTeamProfiles(sport) || hasBBScore(sport) || showBracket) && (
+          <div className="flex items-center gap-3 border-t border-border/60 px-2 py-1 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+            {sportHasTeamProfiles(sport) && (
+              <Link to="/live/stats/$sport" params={{ sport }} className="active:text-foreground">
+                Stats
+              </Link>
+            )}
+            {hasBBScore(sport) && (
+              <Link
+                to="/live/bb-leaders"
+                search={{ sport, range: "season", mode: "game" } as never}
+                className="active:text-foreground"
+              >
+                BB Leaders
+              </Link>
+            )}
+            {showBracket && (
+              <Link to="/live/postseason/$sport" params={{ sport }} className="active:text-foreground">
+                Bracket
+              </Link>
+            )}
+          </div>
         )}
-        {sport !== "ufc" ? (
-          <Link
-            to="/live/postseason/$sport"
-            params={{ sport }}
-            className="flex h-7 flex-1 items-center justify-center rounded-md text-[11px] font-semibold uppercase text-muted-foreground"
-          >
-            Bracket
-          </Link>
-        ) : null}
-        {hasBBScore(sport) ? (
-          <Link
-            to="/live/bb-leaders"
-            search={{ sport, range: "season", mode: "game" } as never}
-            className="flex h-7 flex-1 items-center justify-center rounded-md text-[11px] font-semibold uppercase text-muted-foreground"
-          >
-            Leaders
-          </Link>
-        ) : null}
       </div>
 
 
@@ -335,22 +340,18 @@ function ScoreboardPage() {
           </div>
 
           {isCollege(sport) && (
-            <div className="mb-3 flex gap-1 rounded-xl border border-border bg-surface-2/60 p-1">
-              {[
-                { key: false, label: "All games" },
-                { key: true, label: "Top 25 only" },
-              ].map((opt) => (
-                <button
-                  key={String(opt.key)}
-                  type="button"
-                  onClick={() => setTop25Only(opt.key)}
-                  className={`h-8 flex-1 rounded-lg text-[11px] font-semibold uppercase tracking-wide ${
-                    top25Only === opt.key ? "bg-primary text-primary-foreground" : "text-muted-foreground"
-                  }`}
-                >
-                  {opt.label}
-                </button>
-              ))}
+            <div className="mb-2 flex justify-end">
+              <button
+                type="button"
+                onClick={() => setTop25Only(!top25Only)}
+                className={`h-6 rounded-full border px-2.5 text-[10px] font-semibold uppercase tracking-wide ${
+                  top25Only
+                    ? "border-primary/50 bg-primary/10 text-primary"
+                    : "border-border bg-surface-2 text-muted-foreground"
+                }`}
+              >
+                Top 25 only
+              </button>
             </div>
           )}
 
