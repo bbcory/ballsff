@@ -12,6 +12,7 @@ import appCss from "../styles.css?url";
 import { Toaster } from "@/components/ui/sonner";
 import { AuthProvider } from "@/lib/auth";
 import { MedianNative } from "@/components/median-native";
+import { ActivityTracker } from "@/lib/activity";
 import { AppError } from "@/components/app-error";
 
 function NotFoundComponent() {
@@ -93,6 +94,7 @@ function RootComponent() {
     <QueryClientProvider client={queryClient}>
       <AuthProvider>
         <MedianNative />
+        <ActivityTracker />
         <Outlet />
         {/* Offset below the notch/status bar so native-app toasts are never
             clipped by the top of the screen (Median full-screen WebView). */}
