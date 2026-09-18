@@ -98,6 +98,20 @@ function GameCenterPage() {
   useGameFeedRealtime(sport, gameId, Boolean(game) && game?.status !== "post");
   useWatchGame(gameId, sport);
 
+  // Swipe between the games of this slate, in scoreboard order.
+  const navigate = useNavigate();
+  const { index, total, prevId, nextId } = useGameNeighbors(sport, date, gameId);
+  const goToGame = (id: string | null) => {
+    if (!id) return;
+    void navigate({ to: "/live/$gameId", params: { gameId: id }, search: { sport, date }, replace: true });
+  };
+  useEffect(() => {
+    for (const id of [prevId, nextId]) {
+      if (id) void queryClient.prefetchQuery(scoreGameQuery(sport, id));
+    }
+  }, [prevId, nextId, sport, queryClient]);
+
+
   const following = (follows.data?.games ?? []).includes(gameId);
   const latest = plays[0];
   const [refreshing, setRefreshing] = useState(false);
