@@ -24,3 +24,4 @@
 - [ ] Match fantasy and Scores top-right shortcuts: activity, notifications, profile, settings
 - [ ] Remove the open Join Big Balls prompt and let site admin add registered users to Big Balls
 - [ ] Fix fantasy matchup team-logo loading and display
+- [ ] Add compact mini-game and prediction stats in Scores with an upgrade-friendly structure
