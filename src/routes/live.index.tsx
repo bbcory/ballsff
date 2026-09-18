@@ -362,6 +362,7 @@ function ScoreboardPage() {
                    />
                  ))}
               </div>
+              {hasBBScore(sport) && day ? <TopGrades sport={sport} date={day} /> : null}
               <LiveBoardExtras sport={sport} date={day} games={games} />
             </>
           )}
