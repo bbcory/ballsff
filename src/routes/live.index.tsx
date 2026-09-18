@@ -4,7 +4,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { CalendarDays, ChevronLeft, ChevronRight, ListOrdered, RefreshCw } from "lucide-react";
 
 import { APP_NAME } from "@/lib/app-config";
-import { SPORTS, dayLabel, isSportKey, sportHasTeamProfiles, type SportKey } from "@/lib/sports-config";
+import { SPORTS, dayLabel, isCollege, isSportKey, sportHasTeamProfiles, type SportKey } from "@/lib/sports-config";
 import { scoreboardQuery, sportPrefsQuery, standingsQuery } from "@/lib/sports-scores-queries";
 import { getScoreboard, saveSportPrefs, toggleFavoriteTeam } from "@/lib/sports-scores.functions";
 import { useScoreboardRealtime } from "@/lib/live-realtime";
@@ -89,7 +89,7 @@ function ScoreboardPage() {
 
   const games = useMemo(() => {
     let list = data?.games ?? [];
-    if (sport === "ncaaf" && top25Only) {
+    if (isCollege(sport) && top25Only) {
       list = list.filter((g) => g.home.rank != null || g.away.rank != null);
     }
     const isFav = (g: (typeof list)[number]) =>
@@ -252,7 +252,17 @@ function ScoreboardPage() {
             Stats
           </span>
         )}
+        {sport !== "ufc" ? (
+          <Link
+            to="/live/postseason/$sport"
+            params={{ sport }}
+            className="flex h-7 flex-1 items-center justify-center rounded-md text-[11px] font-semibold uppercase text-muted-foreground"
+          >
+            Bracket
+          </Link>
+        ) : null}
       </div>
+
 
       {tab === "standings" ? (
         !sportHasTeamProfiles(sport) ? (
@@ -314,7 +324,7 @@ function ScoreboardPage() {
             </button>
           </div>
 
-          {sport === "ncaaf" && (
+          {isCollege(sport) && (
             <div className="mb-3 flex gap-1 rounded-xl border border-border bg-surface-2/60 p-1">
               {[
                 { key: false, label: "All games" },
@@ -343,7 +353,7 @@ function ScoreboardPage() {
           ) : games.length === 0 ? (
             <>
               <p className="rounded-xl border border-border bg-surface-2 p-4 text-sm text-muted-foreground">
-                {sport === "ncaaf" && top25Only
+                {isCollege(sport) && top25Only
                   ? "No ranked teams are playing on this day. Switch to All games to see the full slate."
                   : "Nothing on the schedule for this day."}
               </p>

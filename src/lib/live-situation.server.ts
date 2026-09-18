@@ -13,6 +13,7 @@ export type * from "./live-situation-types";
 
 import type {
   BasketballSituation,
+  CourtPlayer,
   FinalSummary,
   FootballSituation,
   HockeySituation,
@@ -341,6 +342,26 @@ interface NbaTeam {
   statistics?: Record<string, number>;
 }
 
+/** Five on the floor, or the busiest five when the feed omits who is out there. */
+function nbaOnCourt(team: NbaTeam): CourtPlayer[] {
+  const players = team.players ?? [];
+  const live = players.filter((p) => p.oncourt === "1");
+  const pool = live.length ? live : [...players].sort(
+    (a, b) => (b.statistics?.["minutesCalculated"] ? 1 : 0) - (a.statistics?.["minutesCalculated"] ? 1 : 0) ||
+      (b.statistics?.["points"] ?? 0) - (a.statistics?.["points"] ?? 0),
+  ).slice(0, 5);
+  return pool.slice(0, 5).map((p) => {
+    const fouls = p.statistics?.["foulsPersonal"] ?? 0;
+    return {
+      id: String(p.personId ?? p.name ?? ""),
+      name: p.nameI ?? p.name ?? "",
+      pts: p.statistics?.["points"] ?? 0,
+      fouls,
+      trouble: fouls >= 4,
+    };
+  });
+}
+
 async function basketballSituation(
   gameId: string,
   plays: Array<{ homeScore: number; awayScore: number }>,
@@ -403,6 +424,9 @@ async function basketballSituation(
         ? `${home.teamTricode} on a ${homeRun}-${awayRun} run`
         : `${away.teamTricode} on a ${awayRun}-${homeRun} run`;
 
+  const last = plays[0];
+  const clutch = last ? Math.abs((last.homeScore ?? 0) - (last.awayScore ?? 0)) <= 6 && (home.periods ?? []).length >= 4 : false;
+
   return {
     kind: "basketball",
     run,
@@ -416,6 +440,149 @@ async function basketballSituation(
     timeouts: { home: home.timeoutsRemaining ?? null, away: away.timeoutsRemaining ?? null },
     hot: [...scorers(away), ...scorers(home)],
     foulTrouble: trouble,
+    onCourt: { home: nbaOnCourt(home), away: nbaOnCourt(away) },
+    codes: { home: home.teamTricode ?? "Home", away: away.teamTricode ?? "Away" },
+    clutch,
+  };
+}
+
+/* --------------------------------------------- college basketball (ESPN) */
+
+interface EspnAthleteRow {
+  athlete?: { id?: string; displayName?: string; shortName?: string; headshot?: { href?: string } };
+  stats?: string[];
+  starter?: boolean;
+  didNotPlay?: boolean;
+  active?: boolean;
+}
+
+/**
+ * College basketball has no first-party live feed we can rely on, so the panel
+ * is built from the public summary: line scores, team fouls and the box score.
+ */
+async function collegeBasketballSituation(
+  sport: SportKey,
+  externalId: string,
+  plays: Array<{ homeScore: number; awayScore: number }>,
+  clock: { period: number; margin: number } | null,
+): Promise<BasketballSituation | null> {
+  const json = await espnSummary<{
+    header?: {
+      competitions?: Array<{
+        competitors?: Array<{
+          homeAway?: string;
+          team?: { abbreviation?: string };
+          linescores?: Array<{ displayValue?: string; value?: number }>;
+        }>;
+      }>;
+    };
+    boxscore?: {
+      teams?: Array<{
+        homeAway?: string;
+        team?: { abbreviation?: string };
+        statistics?: Array<{ name?: string; label?: string; displayValue?: string }>;
+      }>;
+      players?: Array<{
+        team?: { abbreviation?: string; id?: string };
+        statistics?: Array<{ names?: string[]; athletes?: EspnAthleteRow[] }>;
+      }>;
+    };
+  }>(sport, externalId);
+  if (!json) return null;
+
+  const comps = json.header?.competitions?.[0]?.competitors ?? [];
+  const homeComp = comps.find((c) => c.homeAway === "home");
+  const awayComp = comps.find((c) => c.homeAway === "away");
+  const homeCode = homeComp?.team?.abbreviation ?? "Home";
+  const awayCode = awayComp?.team?.abbreviation ?? "Away";
+  const lines = (c?: typeof homeComp) => (c?.linescores ?? []).map((l) => l.displayValue ?? String(l.value ?? 0));
+  const halves = sport === "ncaam";
+  const labels = lines(homeComp).map((_, i) =>
+    halves ? (i < 2 ? `H${i + 1}` : `OT${i - 1}`) : i < 4 ? `Q${i + 1}` : `OT${i - 3}`,
+  );
+
+  const teamStat = (code: string, keys: string[]) => {
+    const row = json.boxscore?.teams?.find((t) => t.team?.abbreviation === code);
+    for (const k of keys) {
+      const hit = row?.statistics?.find((st) => (st.name ?? "").toLowerCase() === k || (st.label ?? "").toLowerCase() === k);
+      const n = Number(hit?.displayValue);
+      if (Number.isFinite(n)) return n;
+    }
+    return null;
+  };
+
+  const rowsFor = (code: string) => {
+    const block = json.boxscore?.players?.find((p) => p.team?.abbreviation === code)?.statistics?.[0];
+    const names = (block?.names ?? []).map((n) => n.toLowerCase());
+    const idx = (key: string) => names.indexOf(key);
+    return (block?.athletes ?? []).map((a) => {
+      const stat = (key: string) => {
+        const i = idx(key);
+        const v = i >= 0 ? Number(a.stats?.[i]) : NaN;
+        return Number.isFinite(v) ? v : 0;
+      };
+      return {
+        id: a.athlete?.id ?? a.athlete?.displayName ?? "",
+        name: a.athlete?.shortName ?? a.athlete?.displayName ?? "",
+        headshot: a.athlete?.headshot?.href ?? "",
+        pts: stat("pts"),
+        reb: stat("reb"),
+        ast: stat("ast"),
+        fouls: stat("pf"),
+        starter: Boolean(a.starter),
+        played: !a.didNotPlay,
+      };
+    });
+  };
+
+  const homeRows = rowsFor(homeCode);
+  const awayRows = rowsFor(awayCode);
+  const court = (rows: ReturnType<typeof rowsFor>): CourtPlayer[] =>
+    [...rows]
+      .filter((r) => r.played)
+      .sort((a, b) => Number(b.starter) - Number(a.starter) || b.pts - a.pts)
+      .slice(0, 5)
+      .map((r) => ({ id: r.id, name: r.name, pts: r.pts, fouls: r.fouls, trouble: r.fouls >= 4 }));
+
+  const best = (rows: ReturnType<typeof rowsFor>, code: string): PlayerChip[] => {
+    const top = [...rows].sort((a, b) => b.pts - a.pts)[0];
+    if (!top) return [];
+    const c = chip(top.id, top.name, `${top.pts} pts · ${top.reb} reb · ${top.ast} ast`, code, top.headshot);
+    return c ? [c] : [];
+  };
+
+  const window = plays.slice(0, 8).reverse();
+  let homeRun = 0;
+  let awayRun = 0;
+  for (let i = 1; i < window.length; i += 1) {
+    homeRun += Math.max(0, (window[i]?.homeScore ?? 0) - (window[i - 1]?.homeScore ?? 0));
+    awayRun += Math.max(0, (window[i]?.awayScore ?? 0) - (window[i - 1]?.awayScore ?? 0));
+  }
+  const run =
+    homeRun === 0 && awayRun === 0
+      ? ""
+      : homeRun >= awayRun
+        ? `${homeCode} on a ${homeRun}-${awayRun} run`
+        : `${awayCode} on a ${awayRun}-${homeRun} run`;
+
+  return {
+    kind: "basketball",
+    run,
+    periods: { labels, home: lines(homeComp), away: lines(awayComp) },
+    bonus: { home: false, away: false },
+    fouls: { home: teamStat(homeCode, ["fouls", "totalfouls", "pf"]), away: teamStat(awayCode, ["fouls", "totalfouls", "pf"]) },
+    timeouts: { home: null, away: null },
+    hot: [...best(awayRows, awayCode), ...best(homeRows, homeCode)],
+    foulTrouble: [...homeRows, ...awayRows]
+      .filter((r) => r.fouls >= 4)
+      .slice(0, 3)
+      .flatMap((r) => {
+        const c = chip(r.id, r.name, `${r.fouls} fouls`);
+        return c ? [c] : [];
+      }),
+    onCourt: { home: court(homeRows), away: court(awayRows) },
+    codes: { home: homeCode, away: awayCode },
+    clutch: clock ? clock.period >= (halves ? 2 : 4) && Math.abs(clock.margin) <= 6 : false,
   };
 }
 
@@ -651,6 +818,17 @@ export async function buildSituation(
     if (status !== "in") return null;
 
     if (sport === "nfl" || sport === "ncaaf") return await footballSituation(sport, externalId);
+    if (sport === "ncaam" || sport === "ncaaw") {
+      const { listGamePlays } = await import("./sports-scores.server");
+      const plays = await listGamePlays(sport, externalId, 12).catch(() => []);
+      const top = plays[0];
+      return await collegeBasketballSituation(
+        sport,
+        externalId,
+        plays,
+        top ? { period: top.period ?? 0, margin: (top.homeScore ?? 0) - (top.awayScore ?? 0) } : null,
+      );
+    }
     const id = await feedId(sport, externalId);
     if (!id) return null;
     if (sport === "mlb") return await mlbSituation(id);

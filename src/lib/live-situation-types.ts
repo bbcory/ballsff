@@ -59,6 +59,19 @@ export interface BasketballSituation {
   timeouts: { home: number | null; away: number | null };
   hot: PlayerChip[];
   foulTrouble: PlayerChip[];
+  /** Who is on the floor right now, per team, with points and fouls. */
+  onCourt: { home: CourtPlayer[]; away: CourtPlayer[] };
+  codes: { home: string; away: string };
+  /** Close game, final minutes. */
+  clutch: boolean;
+}
+
+export interface CourtPlayer {
+  id: string;
+  name: string;
+  pts: number;
+  fouls: number;
+  trouble: boolean;
 }
 
 export interface HockeySituation {
