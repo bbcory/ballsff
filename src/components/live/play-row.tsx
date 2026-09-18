@@ -17,6 +17,13 @@ export interface LivePlay {
   athleteId?: string;
   athleteName?: string;
   athleteRole?: string;
+  /** Football only. */
+  downDistance?: string;
+  yardLine?: string;
+  startPct?: number | null;
+  endPct?: number | null;
+  coordX?: number | null;
+  coordY?: number | null;
 }
 
 const HEADSHOT_PATH: Partial<Record<SportKey, string>> = {
