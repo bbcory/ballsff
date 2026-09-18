@@ -10,6 +10,8 @@ import { topPlays } from "@/lib/play-highlights";
 import { scoreGameQuery, liveSituationQuery } from "@/lib/sports-scores-queries";
 import { SituationPanel } from "@/components/live/situation";
 import { FootballField } from "@/components/live/field-map";
+import { CourtMap, type CourtShot } from "@/components/live/court-map";
+
 import { getScoreGame } from "@/lib/sports-scores.functions";
 import { useGameFeedRealtime } from "@/lib/live-realtime";
 import { myFollowsQuery } from "@/lib/live-scores-queries";
