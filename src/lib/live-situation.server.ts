@@ -574,7 +574,8 @@ async function collegeBasketballSituation(
         const c = chip(r.id, r.name, `${r.fouls} fouls`);
         return c ? [c] : [];
       }),
-    onCourt: { home: court(homeRows), away: court(awayRows) },
+    // ESPN's college feed never reports who is on the floor, so no strip at all.
+    onCourt: { home: [], away: [] },
     codes: { home: homeCode, away: awayCode },
     clutch: clock ? clock.period >= (halves ? 2 : 4) && Math.abs(clock.margin) <= 6 : false,
   };
