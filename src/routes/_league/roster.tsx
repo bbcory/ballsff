@@ -109,6 +109,7 @@ function RosterPage() {
     if (!teamWeek.data) return;
     setDraft(Object.fromEntries(teamWeek.data.slots.map((s) => [s.slotId, s.player?.id ?? null])));
     setSelectedSlotId(null);
+    setSelectedFreeId(null);
   }, [teamWeek.data]);
 
   const roster = useMemo(() => {
