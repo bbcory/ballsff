@@ -69,7 +69,7 @@ import { Route as LivePostseasonSportRouteImport } from './routes/live.postseaso
 import { Route as LiveSettingsIndexRouteImport } from './routes/live.settings.index'
 import { Route as LiveSettingsNotificationsRouteImport } from './routes/live.settings.notifications'
 import { Route as LiveStatsSportRouteImport } from './routes/live.stats.$sport'
-import { Route as LeagueAdminPeopleUserIdRouteImport } from './routes/_league/admin_.people.$userId'
+import { Route as LeagueAdminPeopleUserIdRouteImport } from './routes/_league/admin_.people_.$userId'
 import { Route as LeagueMatchupsWeekHomeRouteImport } from './routes/_league/matchups_.$week.$home'
 import { Route as LeagueScoresWeekHomeRouteImport } from './routes/_league/scores.$week.$home'
 import { Route as ApiPublicHooksBackfillGradesRouteImport } from './routes/api/public/hooks/backfill-grades'
@@ -387,9 +387,9 @@ const LiveStatsSportRoute = LiveStatsSportRouteImport.update({
   getParentRoute: () => rootRouteImport,
 } as any)
 const LeagueAdminPeopleUserIdRoute = LeagueAdminPeopleUserIdRouteImport.update({
-  id: '/$userId',
-  path: '/$userId',
-  getParentRoute: () => LeagueAdminPeopleRoute,
+  id: '/admin_/people_/$userId',
+  path: '/admin/people/$userId',
+  getParentRoute: () => LeagueRouteRoute,
 } as any)
 const LeagueMatchupsWeekHomeRoute = LeagueMatchupsWeekHomeRouteImport.update({
   id: '/matchups_/$week/$home',
@@ -520,7 +520,7 @@ export interface FileRoutesByFullPath {
   '/live/settings': typeof LiveSettingsRouteWithChildren
   '/support/delete-account': typeof SupportDeleteAccountRoute
   '/live/': typeof LiveIndexRoute
-  '/admin/people': typeof LeagueAdminPeopleRouteWithChildren
+  '/admin/people': typeof LeagueAdminPeopleRoute
   '/chat/$threadId': typeof LeagueChatThreadIdRoute
   '/players/$playerId': typeof LeaguePlayersPlayerIdRoute
   '/rosters/$teamId': typeof LeagueRostersTeamIdRoute
@@ -594,7 +594,7 @@ export interface FileRoutesByTo {
   '/support/delete-account': typeof SupportDeleteAccountRoute
   '/': typeof LeagueIndexRoute
   '/live': typeof LiveIndexRoute
-  '/admin/people': typeof LeagueAdminPeopleRouteWithChildren
+  '/admin/people': typeof LeagueAdminPeopleRoute
   '/chat/$threadId': typeof LeagueChatThreadIdRoute
   '/players/$playerId': typeof LeaguePlayersPlayerIdRoute
   '/rosters/$teamId': typeof LeagueRostersTeamIdRoute
@@ -672,7 +672,7 @@ export interface FileRoutesById {
   '/support_/delete-account': typeof SupportDeleteAccountRoute
   '/_league/': typeof LeagueIndexRoute
   '/live/': typeof LiveIndexRoute
-  '/_league/admin_/people': typeof LeagueAdminPeopleRouteWithChildren
+  '/_league/admin_/people': typeof LeagueAdminPeopleRoute
   '/_league/chat_/$threadId': typeof LeagueChatThreadIdRoute
   '/_league/players/$playerId': typeof LeaguePlayersPlayerIdRoute
   '/_league/rosters/$teamId': typeof LeagueRostersTeamIdRoute
@@ -684,7 +684,7 @@ export interface FileRoutesById {
   '/_league/scores/': typeof LeagueScoresIndexRoute
   '/_league/settings/': typeof LeagueSettingsIndexRoute
   '/live/settings/': typeof LiveSettingsIndexRoute
-  '/_league/admin_/people/$userId': typeof LeagueAdminPeopleUserIdRoute
+  '/_league/admin_/people_/$userId': typeof LeagueAdminPeopleUserIdRoute
   '/_league/matchups_/$week/$home': typeof LeagueMatchupsWeekHomeRoute
   '/_league/scores/$week/$home': typeof LeagueScoresWeekHomeRoute
   '/api/public/hooks/backfill-grades': typeof ApiPublicHooksBackfillGradesRoute
@@ -913,7 +913,7 @@ export interface FileRouteTypes {
     | '/_league/scores/'
     | '/_league/settings/'
     | '/live/settings/'
-    | '/_league/admin_/people/$userId'
+    | '/_league/admin_/people_/$userId'
     | '/_league/matchups_/$week/$home'
     | '/_league/scores/$week/$home'
     | '/api/public/hooks/backfill-grades'
@@ -1383,12 +1383,12 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LiveStatsSportRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/_league/admin_/people/$userId': {
-      id: '/_league/admin_/people/$userId'
-      path: '/$userId'
+    '/_league/admin_/people_/$userId': {
+      id: '/_league/admin_/people_/$userId'
+      path: '/admin/people/$userId'
       fullPath: '/admin/people/$userId'
       preLoaderRoute: typeof LeagueAdminPeopleUserIdRouteImport
-      parentRoute: typeof LeagueAdminPeopleRoute
+      parentRoute: typeof LeagueRouteRoute
     }
     '/_league/matchups_/$week/$home': {
       id: '/_league/matchups_/$week/$home'
@@ -1517,17 +1517,6 @@ const LeagueScoresRouteWithChildren = LeagueScoresRoute._addFileChildren(
   LeagueScoresRouteChildren,
 )
 
-interface LeagueAdminPeopleRouteChildren {
-  LeagueAdminPeopleUserIdRoute: typeof LeagueAdminPeopleUserIdRoute
-}
-
-const LeagueAdminPeopleRouteChildren: LeagueAdminPeopleRouteChildren = {
-  LeagueAdminPeopleUserIdRoute: LeagueAdminPeopleUserIdRoute,
-}
-
-const LeagueAdminPeopleRouteWithChildren =
-  LeagueAdminPeopleRoute._addFileChildren(LeagueAdminPeopleRouteChildren)
-
 interface LeagueRouteRouteChildren {
   LeagueAdminRoute: typeof LeagueAdminRoute
   LeagueArchiveRoute: typeof LeagueArchiveRoute
@@ -1563,12 +1552,13 @@ interface LeagueRouteRouteChildren {
   LeagueWaiversRoute: typeof LeagueWaiversRoute
   LeagueWatchlistRoute: typeof LeagueWatchlistRoute
   LeagueIndexRoute: typeof LeagueIndexRoute
-  LeagueAdminPeopleRoute: typeof LeagueAdminPeopleRouteWithChildren
+  LeagueAdminPeopleRoute: typeof LeagueAdminPeopleRoute
   LeagueChatThreadIdRoute: typeof LeagueChatThreadIdRoute
   LeagueRostersTeamIdRoute: typeof LeagueRostersTeamIdRoute
   LeagueSettingsNotificationsRoute: typeof LeagueSettingsNotificationsRoute
   LeagueRostersIndexRoute: typeof LeagueRostersIndexRoute
   LeagueSettingsIndexRoute: typeof LeagueSettingsIndexRoute
+  LeagueAdminPeopleUserIdRoute: typeof LeagueAdminPeopleUserIdRoute
   LeagueMatchupsWeekHomeRoute: typeof LeagueMatchupsWeekHomeRoute
 }
 
@@ -1607,12 +1597,13 @@ const LeagueRouteRouteChildren: LeagueRouteRouteChildren = {
   LeagueWaiversRoute: LeagueWaiversRoute,
   LeagueWatchlistRoute: LeagueWatchlistRoute,
   LeagueIndexRoute: LeagueIndexRoute,
-  LeagueAdminPeopleRoute: LeagueAdminPeopleRouteWithChildren,
+  LeagueAdminPeopleRoute: LeagueAdminPeopleRoute,
   LeagueChatThreadIdRoute: LeagueChatThreadIdRoute,
   LeagueRostersTeamIdRoute: LeagueRostersTeamIdRoute,
   LeagueSettingsNotificationsRoute: LeagueSettingsNotificationsRoute,
   LeagueRostersIndexRoute: LeagueRostersIndexRoute,
   LeagueSettingsIndexRoute: LeagueSettingsIndexRoute,
+  LeagueAdminPeopleUserIdRoute: LeagueAdminPeopleUserIdRoute,
   LeagueMatchupsWeekHomeRoute: LeagueMatchupsWeekHomeRoute,
 }
 
