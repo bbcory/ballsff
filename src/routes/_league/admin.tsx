@@ -2,7 +2,7 @@ import { useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { queryOptions, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { Archive, ChevronDown, ChevronUp, ListOrdered, Pencil, Shield, ShieldAlert, Gauge, Sigma } from "lucide-react";
+import { Archive, ChevronDown, ChevronUp, ListOrdered, Pencil, Shield, ShieldAlert, Gauge, Sigma, Users } from "lucide-react";
 import { toast } from "sonner";
 
 import { useAuth } from "@/lib/auth";
