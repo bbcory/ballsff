@@ -186,11 +186,22 @@ function RosterPage() {
     return destination !== "IR" || irEligible(player.injury);
   }
 
+  // Players on the roster who hold no slot yet — trade arrivals and signings land here.
+  const assignedIds = new Set(Object.values(draft).filter(Boolean) as string[]);
+  const freeAgentsOnRoster = roster.filter((p) => !assignedIds.has(p.id));
+  const selectedFree = selectedFreeId ? playerById.get(selectedFreeId) ?? null : null;
+
   function chooseSlot(slotId: string) {
     const target = slotById.get(slotId);
     if (!target) return;
     const targetPlayerId = draft[slotId];
     const targetPlayer = targetPlayerId ? playerById.get(targetPlayerId) : null;
+    if (selectedFreeId) {
+      if (!canMove(selectedFree, target.slot) || playerLocked(targetPlayer)) return;
+      setDraft((current) => ({ ...current, [slotId]: selectedFreeId }));
+      setSelectedFreeId(null);
+      return;
+    }
     if (!selectedSlotId) {
       if (!targetPlayer || playerLocked(targetPlayer)) return;
       setSelectedSlotId(slotId);
@@ -203,6 +214,19 @@ function RosterPage() {
     if (!selectedSlot || !canMove(selectedPlayer, target.slot) || !canMove(targetPlayer, selectedSlot.slot)) return;
     setDraft((current) => ({ ...current, [selectedSlotId]: targetPlayerId ?? null, [slotId]: selectedPlayerId ?? null }));
     setSelectedSlotId(null);
+  }
+
+  function chooseFree(playerId: string) {
+    const player = playerById.get(playerId) ?? null;
+    if (!player || playerLocked(player)) return;
+    if (selectedSlotId && selectedSlot) {
+      if (!canMove(player, selectedSlot.slot) || playerLocked(selectedPlayer)) return;
+      setDraft((current) => ({ ...current, [selectedSlotId]: playerId }));
+      setSelectedSlotId(null);
+      setSelectedFreeId(null);
+      return;
+    }
+    setSelectedFreeId((current) => (current === playerId ? null : playerId));
   }
 
   const groups = [
