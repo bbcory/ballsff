@@ -386,6 +386,13 @@
       "when": 1789763810454,
       "tag": "0054_friends_and_group_chats",
       "breakpoints": true
+    },
+    {
+      "idx": 55,
+      "version": "7",
+      "when": 1789765510619,
+      "tag": "0055_profile_social_identity_and_follows",
+      "breakpoints": true
     }
   ]
 }
