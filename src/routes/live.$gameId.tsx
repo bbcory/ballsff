@@ -99,6 +99,23 @@ function GameCenterPage() {
   const [tab, setTab] = useState<"feed" | "box" | "grades">("feed");
   const [feedView, setFeedView] = useState<"top" | "all">("top");
   const highlights = useMemo(() => topPlays(sport, plays), [sport, plays]);
+
+  // Fallback field graphic, drawn from the newest play when the live situation
+  // feed has nothing for this game.
+  const footballField = useMemo(() => {
+    if (sport !== "nfl" && sport !== "ncaaf") return null;
+    const spot = plays.find((p) => p.endPct != null || p.startPct != null);
+    if (!spot) return null;
+    const ballPct = spot.endPct ?? spot.startPct ?? null;
+    if (ballPct == null) return null;
+    return { ballPct, firstDownPct: null, team: spot.team ?? "", label: spot.yardLine ?? "" };
+  }, [sport, plays]);
+
+  const puck = useMemo(() => {
+    if (sport !== "nhl") return undefined;
+    const spot = plays.find((p) => p.coordX != null && p.coordY != null);
+    return spot ? { x: spot.coordX ?? null, y: spot.coordY ?? null } : undefined;
+  }, [sport, plays]);
   const shownPlays = game?.status === "post" && feedView === "top" && highlights.length > 0 ? highlights : plays;
 
 
