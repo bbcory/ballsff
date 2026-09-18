@@ -210,7 +210,10 @@ async function collect(sport: SportKey, season: number): Promise<FeedEvent[]> {
  */
 function usable(ev: FeedEvent) {
   const comp = ev.competitions?.[0];
-  return Boolean(comp?.competitors?.length);
+  const teams = comp?.competitors ?? [];
+  // Placeholder fixtures before a field is set carry no real team, so they are
+  // left out rather than shown as "TBD vs TBD".
+  return teams.some((c) => Boolean(c.team?.abbreviation || c.team?.displayName));
 }
 
 export async function buildPostseason(sport: SportKey, season: number): Promise<PostseasonBracket> {
