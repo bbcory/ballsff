@@ -47,10 +47,11 @@ function common(path: string, query = "") {
   ];
 }
 
-/** CFB rosters and per-player tables are far too large to be useful on a phone. */
-export function sportHasDeepTeamStats(sport: SportKey) {
-  return sport !== "ncaaf" && sport !== "ncaam" && sport !== "ncaaw";
+/** Every sport we cover now carries full rosters, stat leaders and player pages. */
+export function sportHasDeepTeamStats(_sport: SportKey) {
+  return true;
 }
+
 
 export type TeamIdentity = {
   id: string;

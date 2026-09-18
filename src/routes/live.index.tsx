@@ -261,7 +261,17 @@ function ScoreboardPage() {
             Bracket
           </Link>
         ) : null}
+        {hasBBScore(sport) ? (
+          <Link
+            to="/live/bb-leaders"
+            search={{ sport, range: "season", mode: "game" } as never}
+            className="flex h-7 flex-1 items-center justify-center rounded-md text-[11px] font-semibold uppercase text-muted-foreground"
+          >
+            Leaders
+          </Link>
+        ) : null}
       </div>
+
 
 
       {tab === "standings" ? (

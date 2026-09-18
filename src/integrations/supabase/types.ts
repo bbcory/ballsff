@@ -120,6 +120,45 @@ export type Database = {
         }
         Relationships: []
       }
+      bb_backfill_state: {
+        Row: {
+          cursor_date: string
+          days_done: number
+          end_date: string
+          games_done: number
+          graded: number
+          last_error: string
+          sport: string
+          start_date: string
+          status: string
+          updated_at: string
+        }
+        Insert: {
+          cursor_date: string
+          days_done?: number
+          end_date: string
+          games_done?: number
+          graded?: number
+          last_error?: string
+          sport: string
+          start_date: string
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          cursor_date?: string
+          days_done?: number
+          end_date?: string
+          games_done?: number
+          graded?: number
+          last_error?: string
+          sport?: string
+          start_date?: string
+          status?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       blocked_users: {
         Row: {
           blocked_user_id: string
@@ -4294,6 +4333,24 @@ export type Database = {
     }
     Functions: {
       apply_ppr_ranks: { Args: { _rows: Json }; Returns: number }
+      bb_leader_averages: {
+        Args: {
+          _from: string
+          _limit: number
+          _min: number
+          _offset?: number
+          _sport: string
+        }
+        Returns: {
+          athlete_id: string
+          athlete_name: string
+          avg_score: number
+          best_score: number
+          games: number
+          pos: string
+          team_code: string
+        }[]
+      }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]

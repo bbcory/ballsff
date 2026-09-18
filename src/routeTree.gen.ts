@@ -52,6 +52,7 @@ import { Route as LeagueWaiversRouteImport } from './routes/_league/waivers'
 import { Route as LeagueWatchlistRouteImport } from './routes/_league/watchlist'
 import { Route as LiveIndexRouteImport } from './routes/live.index'
 import { Route as LiveGameIdRouteImport } from './routes/live.$gameId'
+import { Route as LiveBbLeadersRouteImport } from './routes/live.bb-leaders'
 import { Route as LiveGradesRouteImport } from './routes/live.grades'
 import { Route as LiveLeaderboardRouteImport } from './routes/live.leaderboard'
 import { Route as LiveSettingsRouteImport } from './routes/live.settings'
@@ -69,6 +70,7 @@ import { Route as LiveSettingsNotificationsRouteImport } from './routes/live.set
 import { Route as LiveStatsSportRouteImport } from './routes/live.stats.$sport'
 import { Route as LeagueMatchupsWeekHomeRouteImport } from './routes/_league/matchups_.$week.$home'
 import { Route as LeagueScoresWeekHomeRouteImport } from './routes/_league/scores.$week.$home'
+import { Route as ApiPublicHooksBackfillGradesRouteImport } from './routes/api/public/hooks/backfill-grades'
 import { Route as ApiPublicHooksBackfillHistoryRouteImport } from './routes/api/public/hooks/backfill-history'
 import { Route as ApiPublicHooksProcessWaiversRouteImport } from './routes/api/public/hooks/process-waivers'
 import { Route as ApiPublicHooksRebuildProjectionsRouteImport } from './routes/api/public/hooks/rebuild-projections'
@@ -295,6 +297,11 @@ const LiveGameIdRoute = LiveGameIdRouteImport.update({
   path: '/live/$gameId',
   getParentRoute: () => rootRouteImport,
 } as any)
+const LiveBbLeadersRoute = LiveBbLeadersRouteImport.update({
+  id: '/live/bb-leaders',
+  path: '/live/bb-leaders',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const LiveGradesRoute = LiveGradesRouteImport.update({
   id: '/live/grades',
   path: '/live/grades',
@@ -382,6 +389,12 @@ const LeagueScoresWeekHomeRoute = LeagueScoresWeekHomeRouteImport.update({
   path: '/$week/$home',
   getParentRoute: () => LeagueScoresRoute,
 } as any)
+const ApiPublicHooksBackfillGradesRoute =
+  ApiPublicHooksBackfillGradesRouteImport.update({
+    id: '/api/public/hooks/backfill-grades',
+    path: '/api/public/hooks/backfill-grades',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicHooksBackfillHistoryRoute =
   ApiPublicHooksBackfillHistoryRouteImport.update({
     id: '/api/public/hooks/backfill-history',
@@ -489,6 +502,7 @@ export interface FileRoutesByFullPath {
   '/waivers': typeof LeagueWaiversRoute
   '/watchlist': typeof LeagueWatchlistRoute
   '/live/$gameId': typeof LiveGameIdRoute
+  '/live/bb-leaders': typeof LiveBbLeadersRoute
   '/live/grades': typeof LiveGradesRoute
   '/live/leaderboard': typeof LiveLeaderboardRoute
   '/live/settings': typeof LiveSettingsRouteWithChildren
@@ -507,6 +521,7 @@ export interface FileRoutesByFullPath {
   '/live/settings/': typeof LiveSettingsIndexRoute
   '/matchups/$week/$home': typeof LeagueMatchupsWeekHomeRoute
   '/scores/$week/$home': typeof LeagueScoresWeekHomeRoute
+  '/api/public/hooks/backfill-grades': typeof ApiPublicHooksBackfillGradesRoute
   '/api/public/hooks/backfill-history': typeof ApiPublicHooksBackfillHistoryRoute
   '/api/public/hooks/process-waivers': typeof ApiPublicHooksProcessWaiversRoute
   '/api/public/hooks/rebuild-projections': typeof ApiPublicHooksRebuildProjectionsRoute
@@ -559,6 +574,7 @@ export interface FileRoutesByTo {
   '/waivers': typeof LeagueWaiversRoute
   '/watchlist': typeof LeagueWatchlistRoute
   '/live/$gameId': typeof LiveGameIdRoute
+  '/live/bb-leaders': typeof LiveBbLeadersRoute
   '/live/grades': typeof LiveGradesRoute
   '/live/leaderboard': typeof LiveLeaderboardRoute
   '/support/delete-account': typeof SupportDeleteAccountRoute
@@ -577,6 +593,7 @@ export interface FileRoutesByTo {
   '/live/settings': typeof LiveSettingsIndexRoute
   '/matchups/$week/$home': typeof LeagueMatchupsWeekHomeRoute
   '/scores/$week/$home': typeof LeagueScoresWeekHomeRoute
+  '/api/public/hooks/backfill-grades': typeof ApiPublicHooksBackfillGradesRoute
   '/api/public/hooks/backfill-history': typeof ApiPublicHooksBackfillHistoryRoute
   '/api/public/hooks/process-waivers': typeof ApiPublicHooksProcessWaiversRoute
   '/api/public/hooks/rebuild-projections': typeof ApiPublicHooksRebuildProjectionsRoute
@@ -632,6 +649,7 @@ export interface FileRoutesById {
   '/_league/waivers': typeof LeagueWaiversRoute
   '/_league/watchlist': typeof LeagueWatchlistRoute
   '/live/$gameId': typeof LiveGameIdRoute
+  '/live/bb-leaders': typeof LiveBbLeadersRoute
   '/live/grades': typeof LiveGradesRoute
   '/live/leaderboard': typeof LiveLeaderboardRoute
   '/live/settings': typeof LiveSettingsRouteWithChildren
@@ -651,6 +669,7 @@ export interface FileRoutesById {
   '/live/settings/': typeof LiveSettingsIndexRoute
   '/_league/matchups_/$week/$home': typeof LeagueMatchupsWeekHomeRoute
   '/_league/scores/$week/$home': typeof LeagueScoresWeekHomeRoute
+  '/api/public/hooks/backfill-grades': typeof ApiPublicHooksBackfillGradesRoute
   '/api/public/hooks/backfill-history': typeof ApiPublicHooksBackfillHistoryRoute
   '/api/public/hooks/process-waivers': typeof ApiPublicHooksProcessWaiversRoute
   '/api/public/hooks/rebuild-projections': typeof ApiPublicHooksRebuildProjectionsRoute
@@ -707,6 +726,7 @@ export interface FileRouteTypes {
     | '/waivers'
     | '/watchlist'
     | '/live/$gameId'
+    | '/live/bb-leaders'
     | '/live/grades'
     | '/live/leaderboard'
     | '/live/settings'
@@ -725,6 +745,7 @@ export interface FileRouteTypes {
     | '/live/settings/'
     | '/matchups/$week/$home'
     | '/scores/$week/$home'
+    | '/api/public/hooks/backfill-grades'
     | '/api/public/hooks/backfill-history'
     | '/api/public/hooks/process-waivers'
     | '/api/public/hooks/rebuild-projections'
@@ -777,6 +798,7 @@ export interface FileRouteTypes {
     | '/waivers'
     | '/watchlist'
     | '/live/$gameId'
+    | '/live/bb-leaders'
     | '/live/grades'
     | '/live/leaderboard'
     | '/support/delete-account'
@@ -795,6 +817,7 @@ export interface FileRouteTypes {
     | '/live/settings'
     | '/matchups/$week/$home'
     | '/scores/$week/$home'
+    | '/api/public/hooks/backfill-grades'
     | '/api/public/hooks/backfill-history'
     | '/api/public/hooks/process-waivers'
     | '/api/public/hooks/rebuild-projections'
@@ -849,6 +872,7 @@ export interface FileRouteTypes {
     | '/_league/waivers'
     | '/_league/watchlist'
     | '/live/$gameId'
+    | '/live/bb-leaders'
     | '/live/grades'
     | '/live/leaderboard'
     | '/live/settings'
@@ -868,6 +892,7 @@ export interface FileRouteTypes {
     | '/live/settings/'
     | '/_league/matchups_/$week/$home'
     | '/_league/scores/$week/$home'
+    | '/api/public/hooks/backfill-grades'
     | '/api/public/hooks/backfill-history'
     | '/api/public/hooks/process-waivers'
     | '/api/public/hooks/rebuild-projections'
@@ -890,6 +915,7 @@ export interface RootRouteChildren {
   TermsRoute: typeof TermsRoute
   UnlockRoute: typeof UnlockRoute
   LiveGameIdRoute: typeof LiveGameIdRoute
+  LiveBbLeadersRoute: typeof LiveBbLeadersRoute
   LiveGradesRoute: typeof LiveGradesRoute
   LiveLeaderboardRoute: typeof LiveLeaderboardRoute
   LiveSettingsRoute: typeof LiveSettingsRouteWithChildren
@@ -897,6 +923,7 @@ export interface RootRouteChildren {
   LiveIndexRoute: typeof LiveIndexRoute
   LivePostseasonSportRoute: typeof LivePostseasonSportRoute
   LiveStatsSportRoute: typeof LiveStatsSportRoute
+  ApiPublicHooksBackfillGradesRoute: typeof ApiPublicHooksBackfillGradesRoute
   ApiPublicHooksBackfillHistoryRoute: typeof ApiPublicHooksBackfillHistoryRoute
   ApiPublicHooksProcessWaiversRoute: typeof ApiPublicHooksProcessWaiversRoute
   ApiPublicHooksRebuildProjectionsRoute: typeof ApiPublicHooksRebuildProjectionsRoute
@@ -1213,6 +1240,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LiveGameIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/live/bb-leaders': {
+      id: '/live/bb-leaders'
+      path: '/live/bb-leaders'
+      fullPath: '/live/bb-leaders'
+      preLoaderRoute: typeof LiveBbLeadersRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/live/grades': {
       id: '/live/grades'
       path: '/live/grades'
@@ -1331,6 +1365,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/scores/$week/$home'
       preLoaderRoute: typeof LeagueScoresWeekHomeRouteImport
       parentRoute: typeof LeagueScoresRoute
+    }
+    '/api/public/hooks/backfill-grades': {
+      id: '/api/public/hooks/backfill-grades'
+      path: '/api/public/hooks/backfill-grades'
+      fullPath: '/api/public/hooks/backfill-grades'
+      preLoaderRoute: typeof ApiPublicHooksBackfillGradesRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/api/public/hooks/backfill-history': {
       id: '/api/public/hooks/backfill-history'
@@ -1551,6 +1592,7 @@ const rootRouteChildren: RootRouteChildren = {
   TermsRoute: TermsRoute,
   UnlockRoute: UnlockRoute,
   LiveGameIdRoute: LiveGameIdRoute,
+  LiveBbLeadersRoute: LiveBbLeadersRoute,
   LiveGradesRoute: LiveGradesRoute,
   LiveLeaderboardRoute: LiveLeaderboardRoute,
   LiveSettingsRoute: LiveSettingsRouteWithChildren,
@@ -1558,6 +1600,7 @@ const rootRouteChildren: RootRouteChildren = {
   LiveIndexRoute: LiveIndexRoute,
   LivePostseasonSportRoute: LivePostseasonSportRoute,
   LiveStatsSportRoute: LiveStatsSportRoute,
+  ApiPublicHooksBackfillGradesRoute: ApiPublicHooksBackfillGradesRoute,
   ApiPublicHooksBackfillHistoryRoute: ApiPublicHooksBackfillHistoryRoute,
   ApiPublicHooksProcessWaiversRoute: ApiPublicHooksProcessWaiversRoute,
   ApiPublicHooksRebuildProjectionsRoute: ApiPublicHooksRebuildProjectionsRoute,
