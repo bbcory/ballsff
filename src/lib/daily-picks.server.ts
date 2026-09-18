@@ -154,11 +154,11 @@ export async function listCandidates(sport: SportKey, date: string): Promise<Can
 
   // 1. Season leaders the feed already attaches to each matchup.
   try {
-    const res = await fetch(
+    const { espnFetch } = await import("./espn-http.server");
+    const res = await espnFetch(
       `${BASE}/${sportConfig(sport).path}/scoreboard?dates=${date.replace(/-/g, "")}`,
-      { headers: { accept: "application/json" } },
     );
-    if (res.ok) {
+    if (res?.ok) {
       const json = (await res.json()) as {
         events?: Array<{
           id?: string;
