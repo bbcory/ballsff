@@ -4,7 +4,15 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { CalendarDays, ChevronLeft, ChevronRight, ListOrdered, RefreshCw } from "lucide-react";
 
 import { APP_NAME } from "@/lib/app-config";
-import { SPORTS, dayLabel, isCollege, isSportKey, sportHasTeamProfiles, type SportKey } from "@/lib/sports-config";
+import {
+  SPORTS,
+  bracketInSeason,
+  dayLabel,
+  isCollege,
+  isSportKey,
+  sportHasTeamProfiles,
+  type SportKey,
+} from "@/lib/sports-config";
 import { scoreboardQuery, sportPrefsQuery, standingsQuery } from "@/lib/sports-scores-queries";
 import { getScoreboard, saveSportPrefs, toggleFavoriteTeam } from "@/lib/sports-scores.functions";
 import { useScoreboardRealtime } from "@/lib/live-realtime";
