@@ -224,52 +224,46 @@ function ScoreboardPage() {
         )}
       </div>
 
-      {/* Scores / Standings */}
-      <div className="mb-2 flex gap-1 border-y border-border bg-surface-2/40 p-0.5">
-        {(["scores", "standings"] as const).map((t) => (
-          <button
-            key={t}
-            type="button"
-            disabled={t === "standings" && !sportHasTeamProfiles(sport)}
-            onClick={() => go({ tab: t })}
-            className={`h-7 flex-1 rounded-md text-[11px] font-semibold uppercase ${
-              tab === t ? "bg-primary text-primary-foreground" : "text-muted-foreground disabled:opacity-40"
-            }`}
-          >
-            {t === "scores" ? "Scores" : "Standings"}
-          </button>
-        ))}
-        {sportHasTeamProfiles(sport) ? (
-          <Link
-            to="/live/stats/$sport"
-            params={{ sport }}
-            className="flex h-7 flex-1 items-center justify-center rounded-md text-[11px] font-semibold uppercase text-muted-foreground"
-          >
-            Stats
-          </Link>
-        ) : (
-          <span className="flex h-7 flex-1 items-center justify-center rounded-md text-[11px] font-semibold uppercase text-muted-foreground opacity-40">
-            Stats
-          </span>
+      {/* Scores / Standings, then the deeper league pages */}
+      <div className="mb-2 border-y border-border bg-surface-2/40">
+        <div className="flex gap-1 p-0.5">
+          {(["scores", "standings"] as const).map((t) => (
+            <button
+              key={t}
+              type="button"
+              disabled={t === "standings" && !sportHasTeamProfiles(sport)}
+              onClick={() => go({ tab: t })}
+              className={`h-7 flex-1 rounded-md text-[11px] font-semibold uppercase ${
+                tab === t ? "bg-primary text-primary-foreground" : "text-muted-foreground disabled:opacity-40"
+              }`}
+            >
+              {t === "scores" ? "Scores" : "Standings"}
+            </button>
+          ))}
+        </div>
+        {(sportHasTeamProfiles(sport) || hasBBScore(sport) || showBracket) && (
+          <div className="flex items-center gap-3 border-t border-border/60 px-2 py-1 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+            {sportHasTeamProfiles(sport) && (
+              <Link to="/live/stats/$sport" params={{ sport }} className="active:text-foreground">
+                Stats
+              </Link>
+            )}
+            {hasBBScore(sport) && (
+              <Link
+                to="/live/bb-leaders"
+                search={{ sport, range: "season", mode: "game" } as never}
+                className="active:text-foreground"
+              >
+                BB Leaders
+              </Link>
+            )}
+            {showBracket && (
+              <Link to="/live/postseason/$sport" params={{ sport }} className="active:text-foreground">
+                Bracket
+              </Link>
+            )}
+          </div>
         )}
-        {sport !== "ufc" ? (
-          <Link
-            to="/live/postseason/$sport"
-            params={{ sport }}
-            className="flex h-7 flex-1 items-center justify-center rounded-md text-[11px] font-semibold uppercase text-muted-foreground"
-          >
-            Bracket
-          </Link>
-        ) : null}
-        {hasBBScore(sport) ? (
-          <Link
-            to="/live/bb-leaders"
-            search={{ sport, range: "season", mode: "game" } as never}
-            className="flex h-7 flex-1 items-center justify-center rounded-md text-[11px] font-semibold uppercase text-muted-foreground"
-          >
-            Leaders
-          </Link>
-        ) : null}
       </div>
 
 
