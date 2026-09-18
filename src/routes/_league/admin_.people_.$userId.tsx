@@ -8,7 +8,7 @@ import { adminUserActivityQuery } from "@/lib/admin-activity.functions";
 import { UserAvatar } from "@/components/league/identity";
 import { Button } from "@/components/ui/button";
 
-export const Route = createFileRoute("/_league/admin_/people/$userId")({
+export const Route = createFileRoute("/_league/admin_/people_/$userId")({
   head: () => ({
     meta: [
       { title: "Member activity — BB Sports" },
