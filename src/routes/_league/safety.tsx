@@ -131,6 +131,13 @@ function SafetyPage() {
           disabled={saving}
           onChange={(v) => void setFlag({ hidePublicPicks: v })}
         />
+        <Toggle
+          label="Let anyone message me"
+          hint="Off means only friends can start a conversation with you."
+          checked={account.data?.allowMessagesFrom === "anyone"}
+          disabled={saving}
+          onChange={(v) => void setFlag({ allowMessagesFrom: v ? "anyone" : "friends" })}
+        />
       </section>
 
       <section className="rounded-2xl border border-border bg-surface-1 p-4">
