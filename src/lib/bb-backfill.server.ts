@@ -128,8 +128,10 @@ export async function setBackfillStatus(sports: BBSport[], status: "running" | "
 /**
  * Process a bounded slice of work. Sports take turns a day at a time so no
  * single league starves the others, and the run always stops inside budget.
+ * Passing `only` narrows the run to those sports, so several workers can chew
+ * through different leagues at the same time.
  */
-export async function runBackfillBatch(budgetMs = 40_000) {
+export async function runBackfillBatch(budgetMs = 40_000, only?: string[]) {
   const started = Date.now();
   const db = await admin();
   const { syncScoreboard } = await import("./sports-scores.server");
@@ -139,8 +141,12 @@ export async function runBackfillBatch(budgetMs = 40_000) {
 
   while (Date.now() - started < budgetMs) {
     const { data } = await db.from("bb_backfill_state").select("*").eq("status", "running");
-    const queue = (data ?? []).map((r) => toRow(r as Record<string, unknown>)).filter((r) => r.cursor <= r.endDate);
+    const queue = (data ?? [])
+      .map((r) => toRow(r as Record<string, unknown>))
+      .filter((r) => r.cursor <= r.endDate)
+      .filter((r) => !only || only.length === 0 || only.includes(r.sport));
     if (queue.length === 0) break;
+
 
     for (const job of queue) {
       if (Date.now() - started > budgetMs) break;
