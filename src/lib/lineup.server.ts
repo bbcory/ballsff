@@ -358,6 +358,23 @@ export async function getTeamWeek(leagueId: string, teamId: string, week: number
     }))
     .sort((a, b) => (order.get(a.slot) ?? 99) - (order.get(b.slot) ?? 99) || a.index - b.index);
 
+  // Self-heal the week's lineup: drop slots holding players who left (trades, drops)
+  // and seat new arrivals on open bench spots so they never vanish from the roster.
+  {
+    const stale = (slotRows ?? []).filter((r) => r.player_id && !byId.has(r.player_id));
+    if (stale.length) {
+      await Promise.all(stale.map((r) => db.from("lineup_slots").update({ player_id: null }).eq("id", r.id)));
+    }
+    const seated = new Set(filled.map((s) => s.player?.id).filter(Boolean) as string[]);
+    const waiting = roster.filter((p) => !seated.has(p.id)).sort((a, b) => a.rank - b.rank);
+    const openBench = filled.filter((s) => s.slot === "BN" && !s.player);
+    const pairs = waiting.slice(0, openBench.length).map((p, i) => ({ player: p, slot: openBench[i]! }));
+    if (pairs.length) {
+      await Promise.all(pairs.map((x) => db.from("lineup_slots").update({ player_id: x.player.id }).eq("id", x.slot.slotId)));
+      for (const x of pairs) x.slot.player = x.player;
+    }
+  }
+
   const starters = filled.filter((s) => s.slot !== "BN" && s.slot !== "IR");
   const assigned = new Set(filled.map((s) => s.player?.id).filter(Boolean) as string[]);
 
