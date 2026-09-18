@@ -32,6 +32,7 @@ export function BoxScore({ sport, gameId, live }: { sport: SportKey; gameId: str
   const [selectedTeam, setSelectedTeam] = useState("");
   const activeTeam = teams.includes(selectedTeam) ? selectedTeam : (teams[0] ?? "");
   const activeTables = activeTeam ? tables.filter((table) => table.team === activeTeam) : tables;
+  const activeTeamIndex = teamStats?.columns.indexOf(activeTeam) ?? -1;
 
   if (!linescore && !teamStats && tables.length === 0) {
     return (
@@ -83,39 +84,7 @@ export function BoxScore({ sport, gameId, live }: { sport: SportKey; gameId: str
         </section>
       )}
 
-      {teamStats && (
-        <section className="overflow-hidden rounded-2xl border border-border bg-surface-2">
-          <h3 className="border-b border-border/60 px-3 py-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-            Team stats
-          </h3>
-          <table className="w-full text-[12px] tabular-nums">
-            <thead>
-              <tr className="text-[10px] uppercase tracking-wide text-muted-foreground">
-                <th className="px-3 py-1.5 text-left font-semibold"> </th>
-                {teamStats.columns.map((c) => (
-                  <th key={c} className="px-3 py-1.5 text-right font-semibold">
-                    {c}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {teamStats.rows.map((row) => (
-                <tr key={row.label} className="border-t border-border/60">
-                  <td className="px-3 py-1.5 text-muted-foreground">{row.label}</td>
-                  {row.values.map((v, i) => (
-                    <td key={i} className="px-3 py-1.5 text-right">
-                      {v}
-                    </td>
-                  ))}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </section>
-      )}
-
-      {tables.length > 0 && (
+      {(tables.length > 0 || teamStats) && (
         <section className="border-y border-border/70 bg-surface-2/35">
           {teams.length > 1 && (
             <Tabs value={activeTeam} onValueChange={setSelectedTeam} className="border-b border-border/70">
@@ -136,6 +105,24 @@ export function BoxScore({ sport, gameId, live }: { sport: SportKey; gameId: str
               </TabsList>
             </Tabs>
           )}
+
+          {teamStats && activeTeamIndex >= 0 ? (
+            <section className="border-b border-border/70 px-3 py-3">
+              <h3 className="mb-2 text-[10px] font-semibold uppercase text-muted-foreground">Team stats</h3>
+              <dl className="grid grid-cols-4 gap-x-2 gap-y-3 tabular-nums">
+                {teamStats.rows.map((row) => (
+                  <div key={row.label} className="min-w-0">
+                    <dd className="truncate text-[14px] font-semibold leading-none text-foreground">
+                      {row.values[activeTeamIndex] || "–"}
+                    </dd>
+                    <dt className="mt-1 truncate text-[9px] uppercase leading-none text-muted-foreground">
+                      {row.label}
+                    </dt>
+                  </div>
+                ))}
+              </dl>
+            </section>
+          ) : null}
 
           <div>
             {activeTables.map((table, idx) => (
