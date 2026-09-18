@@ -32,6 +32,11 @@ function normalizeName(name: string) {
     .trim();
 }
 
+/** Same name without the Jr./Sr./III trailers the two sources disagree on. */
+function baseName(name: string) {
+  return normalizeName(name).replace(/\s+(jr|sr|ii|iii|iv|v)$/, "").trim();
+}
+
 function ourPosition(espnPosition: string) {
   if (espnPosition === "D/ST") return "DEF";
   return espnPosition;
