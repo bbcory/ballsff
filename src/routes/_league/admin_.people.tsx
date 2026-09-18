@@ -194,13 +194,16 @@ function PeoplePage() {
                   setAdding(u.userId);
                   try {
                     await addToLeague({ data: { userId: u.userId } });
+                    toast.success(`${u.displayName} added to Big Balls`);
                     await queryClient.invalidateQueries({ queryKey: ["admin", "people"] });
+                  } catch (err) {
+                    toast.error(err instanceof Error ? err.message : "Could not add them.");
                   } finally {
                     setAdding(null);
                   }
                 }}
               >
-                Add
+                {adding === u.userId ? "Adding…" : "Add to league"}
               </Button>
             ) : <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />}
           </div>
