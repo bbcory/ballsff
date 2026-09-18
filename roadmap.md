@@ -14,5 +14,13 @@
 
 - [x] Security audit + app store readiness (locked down public tables, chat scoped to league members, leaked-password protection, 4-12 character usernames with forced rename, signup terms agreement, report/block in chat, Safety & Privacy screen, store-ready Privacy/Terms)
 - [x] Rework live box scores into compact player stat rows with tap-to-switch teams
-- [ ] Swipe left/right between that day's games on the live game screen (Real-style)
+- [x] Swipe left/right between that day's games on the live game screen (Real-style)
 - [x] Add game-by-game history for personal game picks
+
+- [ ] Keep chat messages and composer inside the visible native screen above the keyboard and bottom navigation
+- [ ] Rebuild profiles with avatar, optional banner, accent, density, sports identity, showcase stats, trophies, My Guys, and compact highlights
+- [ ] Add one-way follows where mutual follows become friends, with public/friends/private social visibility
+- [ ] Add favorite team selection for every supported sport and apply profile customization app-wide
+- [ ] Match fantasy and Scores top-right shortcuts: activity, notifications, profile, settings
+- [ ] Remove the open Join Big Balls prompt and let site admin add registered users to Big Balls
+- [ ] Fix fantasy matchup team-logo loading and display
