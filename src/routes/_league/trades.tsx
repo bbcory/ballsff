@@ -127,6 +127,7 @@ function TradesPage() {
           note,
         },
       });
+      logAction("Trade proposed");
       toast.success("Offer sent");
       setSend([]);
       setReceive([]);
@@ -145,6 +146,7 @@ function TradesPage() {
     setBusy(true);
     try {
       const res = await respond({ data: { leagueId, tradeId, action } });
+      logAction(`Trade ${action}`);
       toast.success(
         res.status === "executed"
           ? "Trade completed — rosters updated"
@@ -167,6 +169,7 @@ function TradesPage() {
     setBusy(true);
     try {
       const res = await vote({ data: { leagueId, tradeId, vote: choice } });
+      logAction("Trade vote");
       toast.success(
         res.status === "vetoed"
           ? "Trade overturned by league vote."
