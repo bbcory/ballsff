@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Timer } from "lucide-react";
@@ -7,7 +7,6 @@ import { Timer } from "lucide-react";
 import { APP_NAME } from "@/lib/app-config";
 import { useAuth } from "@/lib/auth";
 import { PredictShell, PredictSignedOut } from "@/components/predict/predict-shell";
-import { pointsLabel } from "@/components/predict/bank";
 import { miniHubQuery } from "@/lib/mini-queries";
 import { startMiniRun, submitMiniRun, type MiniRunRow } from "@/lib/mini.functions";
 import { MINI_DAILY_LIMIT, MINI_GAME_MAP, type MiniGame } from "@/lib/mini-config";
@@ -49,9 +48,7 @@ function PlayPage() {
   const [problem, setProblem] = useState<string | null>(null);
 
   const hub = useQuery({ ...miniHubQuery(), enabled: Boolean(user) });
-  const balance = hub.data?.wallet.balance ?? 0;
   const used = hub.data?.used?.[game] ?? 0;
-  const fee = def?.fee ?? 0;
   const openRun = (hub.data?.active ?? []).find((r) => r.game === game && r.status === "open") ?? null;
   const current = run ?? openRun;
 
