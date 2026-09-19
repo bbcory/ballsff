@@ -3,7 +3,7 @@
 import { queryOptions } from "@tanstack/react-query";
 
 import { getMiniBoard, getMiniHistory, getMiniHub } from "./mini.functions";
-import { getBank, getFlexBoard, getShowcases } from "./bank.functions";
+import { getBank, getShowcases } from "./bank.functions";
 
 export const miniHubQuery = () =>
   queryOptions({

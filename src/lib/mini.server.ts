@@ -12,12 +12,13 @@ import type { SportKey } from "./sports-config";
 
 export type MiniGame = "quick_snap" | "start_sit" | "drive" | "streak" | "hot_take";
 
+/** Mini games are free to play — no entry fee, results can only add points. */
 export const MINI_FEES: Record<MiniGame, number> = {
-  quick_snap: 25,
-  start_sit: 25,
-  drive: 50,
-  streak: 15,
-  hot_take: 15,
+  quick_snap: 0,
+  start_sit: 0,
+  drive: 0,
+  streak: 0,
+  hot_take: 0,
 };
 
 async function admin() {
