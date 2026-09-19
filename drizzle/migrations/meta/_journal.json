@@ -421,6 +421,13 @@
       "when": 1789836247054,
       "tag": "0059_mini_games_and_bank",
       "breakpoints": true
+    },
+    {
+      "idx": 60,
+      "version": "7",
+      "when": 1789857813503,
+      "tag": "0060_0060_predict_simplified_sql",
+      "breakpoints": true
     }
   ]
 }
