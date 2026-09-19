@@ -18,7 +18,7 @@ export function Bank({ wallet }: { wallet: Wallet }) {
   const checkin = useMutation({
     mutationFn: () => claimCheckin(),
     onSuccess: (res) => {
-      const paid = (res.result as { paid?: number })?.paid ?? 0;
+      const paid = res.paid;
       toast.success(paid ? `+${paid} points. Day ${res.wallet.checkinStreak}.` : "Already claimed today.");
       void qc.invalidateQueries({ queryKey: ["predict"] });
     },

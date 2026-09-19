@@ -213,7 +213,8 @@ export const claimCheckin = createServerFn({ method: "POST" })
     const db = await admin();
     const { data, error } = await db.rpc("predict_checkin", { _uid: context.userId });
     if (error) throw error;
-    return { result: data as unknown, wallet: await loadWallet(context.userId) };
+    const paid = Number((data as { paid?: number } | null)?.paid ?? 0);
+    return { paid, wallet: await loadWallet(context.userId) };
   });
 
 export const placePick = createServerFn({ method: "POST" })
@@ -383,10 +384,10 @@ export const getPredictLeaders = createServerFn({ method: "GET" })
         .eq("league_id", data.leagueId);
       userIds = (members ?? []).map((m) => m.user_id);
     } else if (data.scope === "friends") {
-      const { data: mine } = await db.from("user_follows").select("following_id").eq("follower_id", context.userId);
-      const ids = (mine ?? []).map((r) => r.following_id);
+      const { data: mine } = await db.from("user_follows").select("followed_id").eq("follower_id", context.userId);
+      const ids = (mine ?? []).map((r: any) => r.followed_id);
       const { data: back } = ids.length
-        ? await db.from("user_follows").select("follower_id").eq("following_id", context.userId).in("follower_id", ids)
+        ? await db.from("user_follows").select("follower_id").eq("followed_id", context.userId).in("follower_id", ids)
         : { data: [] as any[] };
       userIds = [...new Set([...(back ?? []).map((r) => r.follower_id), context.userId])];
     }

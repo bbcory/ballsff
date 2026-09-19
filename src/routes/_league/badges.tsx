@@ -57,7 +57,7 @@ function BadgeCasePage() {
 
   return (
     <div className="space-y-3">
-      <PageHeader title="Badge case" subtitle={`${earned.length} of ${badges.length} earned`} />
+      <PageHeader title="Badge case" description={`${earned.length} of ${badges.length} earned`} />
 
       <div className="rounded-xl border border-border/70 bg-surface-2 p-3">
         <div className="mb-2 flex items-center gap-2">

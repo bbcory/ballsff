@@ -297,7 +297,7 @@ export async function settleDue(): Promise<{ locked: number; graded: number; voi
 
     if (!game || game.status !== "post") {
       if (stale) {
-        await db.rpc("predict_grade_market", { _market: m.id, _result: "void", _value: null });
+        await db.rpc("predict_grade_market", { _market: m.id, _result: "void" });
         voided += 1;
       }
       continue;
@@ -327,7 +327,11 @@ export async function settleDue(): Promise<{ locked: number; graded: number; voi
       }
     }
 
-    await db.rpc("predict_grade_market", { _market: m.id, _result: result, _value: value });
+    await db.rpc("predict_grade_market", {
+      _market: m.id,
+      _result: result,
+      ...(value === null ? {} : { _value: value }),
+    });
     if (result === "void") voided += 1;
     else graded += 1;
   }

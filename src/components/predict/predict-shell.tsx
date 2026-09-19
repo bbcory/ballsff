@@ -24,8 +24,8 @@ export function PredictShell({
   children,
 }: {
   title: string;
-  subtitle?: string;
-  back?: string;
+  subtitle?: string | undefined;
+  back?: string | undefined;
   children: ReactNode;
 }) {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
