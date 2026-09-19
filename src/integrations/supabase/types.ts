@@ -84,6 +84,45 @@ export type Database = {
           },
         ]
       }
+      badge_catalog: {
+        Row: {
+          active: boolean
+          description: string
+          goal: number
+          hint: string
+          icon: string
+          name: string
+          slug: string
+          sort_order: number
+          source: string
+          tier: string
+        }
+        Insert: {
+          active?: boolean
+          description: string
+          goal?: number
+          hint?: string
+          icon?: string
+          name: string
+          slug: string
+          sort_order?: number
+          source: string
+          tier: string
+        }
+        Update: {
+          active?: boolean
+          description?: string
+          goal?: number
+          hint?: string
+          icon?: string
+          name?: string
+          slug?: string
+          sort_order?: number
+          source?: string
+          tier?: string
+        }
+        Relationships: []
+      }
       badge_definitions: {
         Row: {
           active: boolean
@@ -119,6 +158,35 @@ export type Database = {
           tier?: string
         }
         Relationships: []
+      }
+      badge_progress: {
+        Row: {
+          badge_slug: string
+          updated_at: string
+          user_id: string
+          value: number
+        }
+        Insert: {
+          badge_slug: string
+          updated_at?: string
+          user_id: string
+          value?: number
+        }
+        Update: {
+          badge_slug?: string
+          updated_at?: string
+          user_id?: string
+          value?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "badge_progress_badge_slug_fkey"
+            columns: ["badge_slug"]
+            isOneToOne: false
+            referencedRelation: "badge_catalog"
+            referencedColumns: ["slug"]
+          },
+        ]
       }
       bb_backfill_state: {
         Row: {
@@ -3162,6 +3230,417 @@ export type Database = {
           },
         ]
       }
+      predict_ledger: {
+        Row: {
+          amount: number
+          balance_after: number
+          created_at: string
+          id: string
+          reason: string
+          ref_id: string
+          ref_type: string
+          user_id: string
+        }
+        Insert: {
+          amount: number
+          balance_after: number
+          created_at?: string
+          id?: string
+          reason: string
+          ref_id?: string
+          ref_type?: string
+          user_id: string
+        }
+        Update: {
+          amount?: number
+          balance_after?: number
+          created_at?: string
+          id?: string
+          reason?: string
+          ref_id?: string
+          ref_type?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      predict_markets: {
+        Row: {
+          created_at: string
+          external_game_id: string
+          game_id: string | null
+          graded_at: string | null
+          id: string
+          kind: string
+          line: number | null
+          lock_at: string
+          mult_a: number
+          mult_b: number
+          player_id: string
+          player_name: string
+          result_side: string
+          settle_value: number | null
+          side_a: string
+          side_a_key: string
+          side_b: string
+          side_b_key: string
+          sport: string
+          stat_key: string
+          status: string
+          subtitle: string
+          title: string
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          external_game_id?: string
+          game_id?: string | null
+          graded_at?: string | null
+          id?: string
+          kind: string
+          line?: number | null
+          lock_at: string
+          mult_a?: number
+          mult_b?: number
+          player_id?: string
+          player_name?: string
+          result_side?: string
+          settle_value?: number | null
+          side_a: string
+          side_a_key?: string
+          side_b: string
+          side_b_key?: string
+          sport: string
+          stat_key?: string
+          status?: string
+          subtitle?: string
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          external_game_id?: string
+          game_id?: string | null
+          graded_at?: string | null
+          id?: string
+          kind?: string
+          line?: number | null
+          lock_at?: string
+          mult_a?: number
+          mult_b?: number
+          player_id?: string
+          player_name?: string
+          result_side?: string
+          settle_value?: number | null
+          side_a?: string
+          side_a_key?: string
+          side_b?: string
+          side_b_key?: string
+          sport?: string
+          stat_key?: string
+          status?: string
+          subtitle?: string
+          title?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "predict_markets_game_id_fkey"
+            columns: ["game_id"]
+            isOneToOne: false
+            referencedRelation: "sport_games"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      predict_mini_runs: {
+        Row: {
+          answers: Json
+          correct: number
+          created_at: string
+          entry_fee: number
+          game_type: string
+          graded_at: string | null
+          id: string
+          lock_at: string | null
+          prompt: Json
+          pts_delta: number
+          run_date: string
+          status: string
+          total: number
+          user_id: string
+        }
+        Insert: {
+          answers?: Json
+          correct?: number
+          created_at?: string
+          entry_fee?: number
+          game_type: string
+          graded_at?: string | null
+          id?: string
+          lock_at?: string | null
+          prompt?: Json
+          pts_delta?: number
+          run_date?: string
+          status?: string
+          total?: number
+          user_id: string
+        }
+        Update: {
+          answers?: Json
+          correct?: number
+          created_at?: string
+          entry_fee?: number
+          game_type?: string
+          graded_at?: string | null
+          id?: string
+          lock_at?: string | null
+          prompt?: Json
+          pts_delta?: number
+          run_date?: string
+          status?: string
+          total?: number
+          user_id?: string
+        }
+        Relationships: []
+      }
+      predict_picks: {
+        Row: {
+          boost: number
+          created_at: string
+          graded_at: string | null
+          id: string
+          kind: string
+          market_id: string
+          mode: string
+          multiplier: number
+          potential_return: number
+          pts_delta: number
+          result: string
+          rewardable: boolean
+          side: string
+          side_label: string
+          sport: string
+          stake: number
+          status: string
+          streak_after: number
+          user_id: string
+        }
+        Insert: {
+          boost?: number
+          created_at?: string
+          graded_at?: string | null
+          id?: string
+          kind?: string
+          market_id: string
+          mode: string
+          multiplier?: number
+          potential_return?: number
+          pts_delta?: number
+          result?: string
+          rewardable?: boolean
+          side: string
+          side_label?: string
+          sport?: string
+          stake?: number
+          status?: string
+          streak_after?: number
+          user_id: string
+        }
+        Update: {
+          boost?: number
+          created_at?: string
+          graded_at?: string | null
+          id?: string
+          kind?: string
+          market_id?: string
+          mode?: string
+          multiplier?: number
+          potential_return?: number
+          pts_delta?: number
+          result?: string
+          rewardable?: boolean
+          side?: string
+          side_label?: string
+          sport?: string
+          stake?: number
+          status?: string
+          streak_after?: number
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "predict_picks_market_id_fkey"
+            columns: ["market_id"]
+            isOneToOne: false
+            referencedRelation: "predict_markets"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      predict_shop_items: {
+        Row: {
+          active: boolean
+          blurb: string
+          cost: number
+          kind: string
+          name: string
+          payload: Json
+          slug: string
+          sort_order: number
+        }
+        Insert: {
+          active?: boolean
+          blurb?: string
+          cost: number
+          kind: string
+          name: string
+          payload?: Json
+          slug: string
+          sort_order?: number
+        }
+        Update: {
+          active?: boolean
+          blurb?: string
+          cost?: number
+          kind?: string
+          name?: string
+          payload?: Json
+          slug?: string
+          sort_order?: number
+        }
+        Relationships: []
+      }
+      predict_trivia: {
+        Row: {
+          active: boolean
+          answer: number
+          choices: Json
+          id: string
+          question: string
+          sport: string
+        }
+        Insert: {
+          active?: boolean
+          answer: number
+          choices: Json
+          id?: string
+          question: string
+          sport?: string
+        }
+        Update: {
+          active?: boolean
+          answer?: number
+          choices?: Json
+          id?: string
+          question?: string
+          sport?: string
+        }
+        Relationships: []
+      }
+      predict_user_items: {
+        Row: {
+          acquired_at: string
+          equipped: boolean
+          item_slug: string
+          user_id: string
+        }
+        Insert: {
+          acquired_at?: string
+          equipped?: boolean
+          item_slug: string
+          user_id: string
+        }
+        Update: {
+          acquired_at?: string
+          equipped?: boolean
+          item_slug?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "predict_user_items_item_slug_fkey"
+            columns: ["item_slug"]
+            isOneToOne: false
+            referencedRelation: "predict_shop_items"
+            referencedColumns: ["slug"]
+          },
+        ]
+      }
+      predict_wallets: {
+        Row: {
+          age_ack: boolean
+          balance: number
+          best_free_streak: number
+          best_play_streak: number
+          checkin_streak: number
+          created_at: string
+          daily_date: string | null
+          daily_earned: number
+          daily_free_rewarded: number
+          daily_overflow: number
+          daily_play_count: number
+          daily_risked: number
+          daily_watch_pts: number
+          free_milestones: Json
+          free_streak: number
+          last_checkin_date: string | null
+          lifetime_earned: number
+          lifetime_spent: number
+          onboarded: boolean
+          play_streak: number
+          user_id: string
+          watch_seconds: number
+        }
+        Insert: {
+          age_ack?: boolean
+          balance?: number
+          best_free_streak?: number
+          best_play_streak?: number
+          checkin_streak?: number
+          created_at?: string
+          daily_date?: string | null
+          daily_earned?: number
+          daily_free_rewarded?: number
+          daily_overflow?: number
+          daily_play_count?: number
+          daily_risked?: number
+          daily_watch_pts?: number
+          free_milestones?: Json
+          free_streak?: number
+          last_checkin_date?: string | null
+          lifetime_earned?: number
+          lifetime_spent?: number
+          onboarded?: boolean
+          play_streak?: number
+          user_id: string
+          watch_seconds?: number
+        }
+        Update: {
+          age_ack?: boolean
+          balance?: number
+          best_free_streak?: number
+          best_play_streak?: number
+          checkin_streak?: number
+          created_at?: string
+          daily_date?: string | null
+          daily_earned?: number
+          daily_free_rewarded?: number
+          daily_overflow?: number
+          daily_play_count?: number
+          daily_risked?: number
+          daily_watch_pts?: number
+          free_milestones?: Json
+          free_streak?: number
+          last_checkin_date?: string | null
+          lifetime_earned?: number
+          lifetime_spent?: number
+          onboarded?: boolean
+          play_streak?: number
+          user_id?: string
+          watch_seconds?: number
+        }
+        Relationships: []
+      }
       profiles: {
         Row: {
           activity_visibility: string
@@ -4226,6 +4705,73 @@ export type Database = {
           user_id?: string
         }
         Relationships: []
+      }
+      user_badge_showcase: {
+        Row: {
+          badge_slug: string
+          slot: number
+          user_id: string
+        }
+        Insert: {
+          badge_slug: string
+          slot: number
+          user_id: string
+        }
+        Update: {
+          badge_slug?: string
+          slot?: number
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "user_badge_showcase_badge_slug_fkey"
+            columns: ["badge_slug"]
+            isOneToOne: false
+            referencedRelation: "badge_catalog"
+            referencedColumns: ["slug"]
+          },
+        ]
+      }
+      user_badges: {
+        Row: {
+          badge_slug: string
+          detail: string
+          earned_at: string
+          id: string
+          league_id: string | null
+          season: number | null
+          seen: boolean
+          user_id: string
+        }
+        Insert: {
+          badge_slug: string
+          detail?: string
+          earned_at?: string
+          id?: string
+          league_id?: string | null
+          season?: number | null
+          seen?: boolean
+          user_id: string
+        }
+        Update: {
+          badge_slug?: string
+          detail?: string
+          earned_at?: string
+          id?: string
+          league_id?: string | null
+          season?: number | null
+          seen?: boolean
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "user_badges_badge_slug_fkey"
+            columns: ["badge_slug"]
+            isOneToOne: false
+            referencedRelation: "badge_catalog"
+            referencedColumns: ["slug"]
+          },
+        ]
       }
       user_follows: {
         Row: {
