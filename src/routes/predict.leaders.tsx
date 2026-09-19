@@ -6,7 +6,7 @@ import { APP_NAME } from "@/lib/app-config";
 import { useAuth } from "@/lib/auth";
 import { PredictShell, PredictSignedOut } from "@/components/predict/predict-shell";
 import { leadersQuery } from "@/lib/predict-queries";
-import { useActiveLeague } from "@/lib/active-league";
+import { myLeaguesQuery } from "@/lib/league-queries";
 import { UserAvatar } from "@/components/league/identity";
 
 export const Route = createFileRoute("/predict/leaders")({
@@ -37,7 +37,8 @@ const WINDOWS = [
 
 function LeadersPage() {
   const { user } = useAuth();
-  const leagueId = useActiveLeague();
+  const leagues = useQuery({ ...myLeaguesQuery, enabled: Boolean(user) });
+  const leagueId = leagues.data?.leagues?.find((l: { isTest?: boolean }) => !l.isTest)?.id ?? null;
   const [scope, setScope] = useState<"site" | "league" | "friends">("site");
   const [days, setDays] = useState(7);
 
