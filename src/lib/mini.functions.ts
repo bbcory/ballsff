@@ -150,7 +150,6 @@ export const startMiniRun = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const db = await admin();
     const mod = await import("./mini.server");
-    const fee = mod.MINI_FEES[data.game];
     const names = data.game === "quick_snap" || data.game === "start_sit" ? await rosterNames(context.userId) : [];
 
     let prompt: unknown = {};
@@ -205,15 +204,11 @@ export const startMiniRun = createServerFn({ method: "POST" })
     const { error: enterErr } = await db.rpc("mini_enter", {
       _uid: context.userId,
       _game: data.game,
-      _fee: fee,
+      _fee: 0,
     });
     if (enterErr) {
       if (String(enterErr.message).includes("DAILY_LIMIT")) {
-        throw new Error("That's 15 today. Come back tomorrow.");
-      }
-      const bank = await wallet(context.userId);
-      if (bank.balance < fee) {
-        throw new Error(`You need ${fee - bank.balance} more pts to play this one.`);
+        throw new Error("That's your 3 for today. Come back tomorrow.");
       }
       throw new Error(`Couldn't start that one: ${enterErr.message}`);
     }
@@ -223,7 +218,7 @@ export const startMiniRun = createServerFn({ method: "POST" })
       .insert({
         user_id: context.userId,
         game_type: data.game,
-        entry_fee: fee,
+        entry_fee: 0,
         prompt: prompt as never,
         total,
         lock_at: lockAt,
