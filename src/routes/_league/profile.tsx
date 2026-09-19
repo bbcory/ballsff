@@ -572,6 +572,10 @@ function ProfilePage() {
         <Trophy className="h-4 w-4 text-primary" /> Trophy room
       </Link>
 
+      <Link to="/badges" className="panel mt-3 flex items-center gap-2 p-4 text-sm font-semibold">
+        <Trophy className="h-4 w-4 text-primary" /> Badge case
+      </Link>
+
       <Button variant="outline" className="mt-4 h-11 w-full" onClick={() => void handleSignOut()}>
         <LogOut className="mr-2 h-4 w-4" /> Sign out
       </Button>

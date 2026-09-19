@@ -19,6 +19,7 @@ import { Route as UnlockRouteImport } from './routes/unlock'
 import { Route as LeagueIndexRouteImport } from './routes/_league/index'
 import { Route as LeagueAdminRouteImport } from './routes/_league/admin'
 import { Route as LeagueArchiveRouteImport } from './routes/_league/archive'
+import { Route as LeagueBadgesRouteImport } from './routes/_league/badges'
 import { Route as LeagueBbScoreRouteImport } from './routes/_league/bb-score'
 import { Route as LeagueChatRouteImport } from './routes/_league/chat'
 import { Route as LeagueCommishRouteImport } from './routes/_league/commish'
@@ -56,6 +57,12 @@ import { Route as LiveBbLeadersRouteImport } from './routes/live.bb-leaders'
 import { Route as LiveGradesRouteImport } from './routes/live.grades'
 import { Route as LiveLeaderboardRouteImport } from './routes/live.leaderboard'
 import { Route as LiveSettingsRouteImport } from './routes/live.settings'
+import { Route as PredictIndexRouteImport } from './routes/predict.index'
+import { Route as PredictHowRouteImport } from './routes/predict.how'
+import { Route as PredictLeadersRouteImport } from './routes/predict.leaders'
+import { Route as PredictMiniRouteImport } from './routes/predict.mini'
+import { Route as PredictPicksRouteImport } from './routes/predict.picks'
+import { Route as PredictShopRouteImport } from './routes/predict.shop'
 import { Route as SupportDeleteAccountRouteImport } from './routes/support_.delete-account'
 import { Route as LeagueAdminPeopleRouteImport } from './routes/_league/admin_.people'
 import { Route as LeagueChatThreadIdRouteImport } from './routes/_league/chat_.$threadId'
@@ -134,6 +141,11 @@ const LeagueAdminRoute = LeagueAdminRouteImport.update({
 const LeagueArchiveRoute = LeagueArchiveRouteImport.update({
   id: '/archive',
   path: '/archive',
+  getParentRoute: () => LeagueRouteRoute,
+} as any)
+const LeagueBadgesRoute = LeagueBadgesRouteImport.update({
+  id: '/badges',
+  path: '/badges',
   getParentRoute: () => LeagueRouteRoute,
 } as any)
 const LeagueBbScoreRoute = LeagueBbScoreRouteImport.update({
@@ -321,6 +333,36 @@ const LiveSettingsRoute = LiveSettingsRouteImport.update({
   path: '/live/settings',
   getParentRoute: () => rootRouteImport,
 } as any)
+const PredictIndexRoute = PredictIndexRouteImport.update({
+  id: '/predict/',
+  path: '/predict/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PredictHowRoute = PredictHowRouteImport.update({
+  id: '/predict/how',
+  path: '/predict/how',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PredictLeadersRoute = PredictLeadersRouteImport.update({
+  id: '/predict/leaders',
+  path: '/predict/leaders',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PredictMiniRoute = PredictMiniRouteImport.update({
+  id: '/predict/mini',
+  path: '/predict/mini',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PredictPicksRoute = PredictPicksRouteImport.update({
+  id: '/predict/picks',
+  path: '/predict/picks',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PredictShopRoute = PredictShopRouteImport.update({
+  id: '/predict/shop',
+  path: '/predict/shop',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const SupportDeleteAccountRoute = SupportDeleteAccountRouteImport.update({
   id: '/support_/delete-account',
   path: '/support/delete-account',
@@ -495,6 +537,7 @@ export interface FileRoutesByFullPath {
   '/unlock': typeof UnlockRoute
   '/admin': typeof LeagueAdminRoute
   '/archive': typeof LeagueArchiveRoute
+  '/badges': typeof LeagueBadgesRoute
   '/bb-score': typeof LeagueBbScoreRoute
   '/chat': typeof LeagueChatRoute
   '/commish': typeof LeagueCommishRoute
@@ -531,8 +574,14 @@ export interface FileRoutesByFullPath {
   '/live/grades': typeof LiveGradesRoute
   '/live/leaderboard': typeof LiveLeaderboardRoute
   '/live/settings': typeof LiveSettingsRouteWithChildren
+  '/predict/how': typeof PredictHowRoute
+  '/predict/leaders': typeof PredictLeadersRoute
+  '/predict/mini': typeof PredictMiniRoute
+  '/predict/picks': typeof PredictPicksRoute
+  '/predict/shop': typeof PredictShopRoute
   '/support/delete-account': typeof SupportDeleteAccountRoute
   '/live/': typeof LiveIndexRoute
+  '/predict/': typeof PredictIndexRoute
   '/admin/people': typeof LeagueAdminPeopleRoute
   '/chat/$threadId': typeof LeagueChatThreadIdRoute
   '/people/$userId': typeof LeaguePeopleUserIdRoute
@@ -572,6 +621,7 @@ export interface FileRoutesByTo {
   '/unlock': typeof UnlockRoute
   '/admin': typeof LeagueAdminRoute
   '/archive': typeof LeagueArchiveRoute
+  '/badges': typeof LeagueBadgesRoute
   '/bb-score': typeof LeagueBbScoreRoute
   '/chat': typeof LeagueChatRoute
   '/commish': typeof LeagueCommishRoute
@@ -606,9 +656,15 @@ export interface FileRoutesByTo {
   '/live/bb-leaders': typeof LiveBbLeadersRoute
   '/live/grades': typeof LiveGradesRoute
   '/live/leaderboard': typeof LiveLeaderboardRoute
+  '/predict/how': typeof PredictHowRoute
+  '/predict/leaders': typeof PredictLeadersRoute
+  '/predict/mini': typeof PredictMiniRoute
+  '/predict/picks': typeof PredictPicksRoute
+  '/predict/shop': typeof PredictShopRoute
   '/support/delete-account': typeof SupportDeleteAccountRoute
   '/': typeof LeagueIndexRoute
   '/live': typeof LiveIndexRoute
+  '/predict': typeof PredictIndexRoute
   '/admin/people': typeof LeagueAdminPeopleRoute
   '/chat/$threadId': typeof LeagueChatThreadIdRoute
   '/people/$userId': typeof LeaguePeopleUserIdRoute
@@ -650,6 +706,7 @@ export interface FileRoutesById {
   '/unlock': typeof UnlockRoute
   '/_league/admin': typeof LeagueAdminRoute
   '/_league/archive': typeof LeagueArchiveRoute
+  '/_league/badges': typeof LeagueBadgesRoute
   '/_league/bb-score': typeof LeagueBbScoreRoute
   '/_league/chat': typeof LeagueChatRoute
   '/_league/commish': typeof LeagueCommishRoute
@@ -686,9 +743,15 @@ export interface FileRoutesById {
   '/live/grades': typeof LiveGradesRoute
   '/live/leaderboard': typeof LiveLeaderboardRoute
   '/live/settings': typeof LiveSettingsRouteWithChildren
+  '/predict/how': typeof PredictHowRoute
+  '/predict/leaders': typeof PredictLeadersRoute
+  '/predict/mini': typeof PredictMiniRoute
+  '/predict/picks': typeof PredictPicksRoute
+  '/predict/shop': typeof PredictShopRoute
   '/support_/delete-account': typeof SupportDeleteAccountRoute
   '/_league/': typeof LeagueIndexRoute
   '/live/': typeof LiveIndexRoute
+  '/predict/': typeof PredictIndexRoute
   '/_league/admin_/people': typeof LeagueAdminPeopleRoute
   '/_league/chat_/$threadId': typeof LeagueChatThreadIdRoute
   '/_league/people/$userId': typeof LeaguePeopleUserIdRoute
@@ -731,6 +794,7 @@ export interface FileRouteTypes {
     | '/unlock'
     | '/admin'
     | '/archive'
+    | '/badges'
     | '/bb-score'
     | '/chat'
     | '/commish'
@@ -767,8 +831,14 @@ export interface FileRouteTypes {
     | '/live/grades'
     | '/live/leaderboard'
     | '/live/settings'
+    | '/predict/how'
+    | '/predict/leaders'
+    | '/predict/mini'
+    | '/predict/picks'
+    | '/predict/shop'
     | '/support/delete-account'
     | '/live/'
+    | '/predict/'
     | '/admin/people'
     | '/chat/$threadId'
     | '/people/$userId'
@@ -808,6 +878,7 @@ export interface FileRouteTypes {
     | '/unlock'
     | '/admin'
     | '/archive'
+    | '/badges'
     | '/bb-score'
     | '/chat'
     | '/commish'
@@ -842,9 +913,15 @@ export interface FileRouteTypes {
     | '/live/bb-leaders'
     | '/live/grades'
     | '/live/leaderboard'
+    | '/predict/how'
+    | '/predict/leaders'
+    | '/predict/mini'
+    | '/predict/picks'
+    | '/predict/shop'
     | '/support/delete-account'
     | '/'
     | '/live'
+    | '/predict'
     | '/admin/people'
     | '/chat/$threadId'
     | '/people/$userId'
@@ -885,6 +962,7 @@ export interface FileRouteTypes {
     | '/unlock'
     | '/_league/admin'
     | '/_league/archive'
+    | '/_league/badges'
     | '/_league/bb-score'
     | '/_league/chat'
     | '/_league/commish'
@@ -921,9 +999,15 @@ export interface FileRouteTypes {
     | '/live/grades'
     | '/live/leaderboard'
     | '/live/settings'
+    | '/predict/how'
+    | '/predict/leaders'
+    | '/predict/mini'
+    | '/predict/picks'
+    | '/predict/shop'
     | '/support_/delete-account'
     | '/_league/'
     | '/live/'
+    | '/predict/'
     | '/_league/admin_/people'
     | '/_league/chat_/$threadId'
     | '/_league/people/$userId'
@@ -968,8 +1052,14 @@ export interface RootRouteChildren {
   LiveGradesRoute: typeof LiveGradesRoute
   LiveLeaderboardRoute: typeof LiveLeaderboardRoute
   LiveSettingsRoute: typeof LiveSettingsRouteWithChildren
+  PredictHowRoute: typeof PredictHowRoute
+  PredictLeadersRoute: typeof PredictLeadersRoute
+  PredictMiniRoute: typeof PredictMiniRoute
+  PredictPicksRoute: typeof PredictPicksRoute
+  PredictShopRoute: typeof PredictShopRoute
   SupportDeleteAccountRoute: typeof SupportDeleteAccountRoute
   LiveIndexRoute: typeof LiveIndexRoute
+  PredictIndexRoute: typeof PredictIndexRoute
   LivePostseasonSportRoute: typeof LivePostseasonSportRoute
   LiveStatsSportRoute: typeof LiveStatsSportRoute
   ApiPublicHooksBackfillGradesRoute: typeof ApiPublicHooksBackfillGradesRoute
@@ -1056,6 +1146,13 @@ declare module '@tanstack/react-router' {
       path: '/archive'
       fullPath: '/archive'
       preLoaderRoute: typeof LeagueArchiveRouteImport
+      parentRoute: typeof LeagueRouteRoute
+    }
+    '/_league/badges': {
+      id: '/_league/badges'
+      path: '/badges'
+      fullPath: '/badges'
+      preLoaderRoute: typeof LeagueBadgesRouteImport
       parentRoute: typeof LeagueRouteRoute
     }
     '/_league/bb-score': {
@@ -1317,6 +1414,48 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LiveSettingsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/predict/': {
+      id: '/predict/'
+      path: '/predict'
+      fullPath: '/predict/'
+      preLoaderRoute: typeof PredictIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/predict/how': {
+      id: '/predict/how'
+      path: '/predict/how'
+      fullPath: '/predict/how'
+      preLoaderRoute: typeof PredictHowRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/predict/leaders': {
+      id: '/predict/leaders'
+      path: '/predict/leaders'
+      fullPath: '/predict/leaders'
+      preLoaderRoute: typeof PredictLeadersRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/predict/mini': {
+      id: '/predict/mini'
+      path: '/predict/mini'
+      fullPath: '/predict/mini'
+      preLoaderRoute: typeof PredictMiniRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/predict/picks': {
+      id: '/predict/picks'
+      path: '/predict/picks'
+      fullPath: '/predict/picks'
+      preLoaderRoute: typeof PredictPicksRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/predict/shop': {
+      id: '/predict/shop'
+      path: '/predict/shop'
+      fullPath: '/predict/shop'
+      preLoaderRoute: typeof PredictShopRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/support_/delete-account': {
       id: '/support_/delete-account'
       path: '/support/delete-account'
@@ -1559,6 +1698,7 @@ const LeagueScoresRouteWithChildren = LeagueScoresRoute._addFileChildren(
 interface LeagueRouteRouteChildren {
   LeagueAdminRoute: typeof LeagueAdminRoute
   LeagueArchiveRoute: typeof LeagueArchiveRoute
+  LeagueBadgesRoute: typeof LeagueBadgesRoute
   LeagueBbScoreRoute: typeof LeagueBbScoreRoute
   LeagueChatRoute: typeof LeagueChatRoute
   LeagueCommishRoute: typeof LeagueCommishRoute
@@ -1606,6 +1746,7 @@ interface LeagueRouteRouteChildren {
 const LeagueRouteRouteChildren: LeagueRouteRouteChildren = {
   LeagueAdminRoute: LeagueAdminRoute,
   LeagueArchiveRoute: LeagueArchiveRoute,
+  LeagueBadgesRoute: LeagueBadgesRoute,
   LeagueBbScoreRoute: LeagueBbScoreRoute,
   LeagueChatRoute: LeagueChatRoute,
   LeagueCommishRoute: LeagueCommishRoute,
@@ -1681,8 +1822,14 @@ const rootRouteChildren: RootRouteChildren = {
   LiveGradesRoute: LiveGradesRoute,
   LiveLeaderboardRoute: LiveLeaderboardRoute,
   LiveSettingsRoute: LiveSettingsRouteWithChildren,
+  PredictHowRoute: PredictHowRoute,
+  PredictLeadersRoute: PredictLeadersRoute,
+  PredictMiniRoute: PredictMiniRoute,
+  PredictPicksRoute: PredictPicksRoute,
+  PredictShopRoute: PredictShopRoute,
   SupportDeleteAccountRoute: SupportDeleteAccountRoute,
   LiveIndexRoute: LiveIndexRoute,
+  PredictIndexRoute: PredictIndexRoute,
   LivePostseasonSportRoute: LivePostseasonSportRoute,
   LiveStatsSportRoute: LiveStatsSportRoute,
   ApiPublicHooksBackfillGradesRoute: ApiPublicHooksBackfillGradesRoute,
