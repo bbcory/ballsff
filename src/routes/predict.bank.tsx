@@ -224,6 +224,7 @@ function BankPage() {
 
   const items = bank.data?.items ?? [];
   const balance = bank.data?.balance ?? 0;
+  const name = profile?.display_name || profile?.username || "You";
   const owned = items.filter((i) => i.owned || i.equipped);
   const kinds = KIND_ORDER.map((k) => ({ kind: k, rows: items.filter((i) => i.kind === k) })).filter(
     (g) => g.rows.length > 0,
@@ -256,6 +257,7 @@ function BankPage() {
                   key={it.id}
                   item={it}
                   balance={balance}
+                  name={name}
                   busy={buy.isPending || equip.isPending}
                   onBuy={() => buy.mutate(it.id)}
                   onEquip={(on) => equip.mutate({ itemId: it.id, on })}
@@ -274,6 +276,7 @@ function BankPage() {
                   key={it.id}
                   item={it}
                   balance={balance}
+                  name={name}
                   busy={buy.isPending || equip.isPending}
                   onBuy={() => buy.mutate(it.id)}
                   onEquip={(on) => equip.mutate({ itemId: it.id, on })}
