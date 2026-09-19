@@ -544,6 +544,7 @@ function GameCenterPage() {
             </section>
           )}
 
+          {game.status === "in" && <LiveProps sport={sport} gameId={gameId} />}
           {game.status !== "pre" && <PredictionPanel sport={sport} gameId={gameId} />}
         </>
       )}
