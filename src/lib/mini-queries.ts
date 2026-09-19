@@ -33,12 +33,6 @@ export const bankQuery = () =>
     staleTime: 30_000,
   });
 
-export const flexQuery = (scope: "league" | "global") =>
-  queryOptions({
-    queryKey: ["bank", "flex", scope],
-    queryFn: () => getFlexBoard({ data: { scope } }),
-    staleTime: 60_000,
-  });
 
 export const showcasesQuery = (userIds: string[]) =>
   queryOptions({
