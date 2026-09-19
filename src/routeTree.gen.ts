@@ -57,6 +57,7 @@ import { Route as LiveGradesRouteImport } from './routes/live.grades'
 import { Route as LiveLeaderboardRouteImport } from './routes/live.leaderboard'
 import { Route as LiveSettingsRouteImport } from './routes/live.settings'
 import { Route as PredictIndexRouteImport } from './routes/predict.index'
+import { Route as PredictLeadersRouteImport } from './routes/predict.leaders'
 import { Route as PredictMiniRouteImport } from './routes/predict.mini'
 import { Route as PredictPicksRouteImport } from './routes/predict.picks'
 import { Route as SupportDeleteAccountRouteImport } from './routes/support_.delete-account'
@@ -329,6 +330,11 @@ const PredictIndexRoute = PredictIndexRouteImport.update({
   path: '/predict/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const PredictLeadersRoute = PredictLeadersRouteImport.update({
+  id: '/predict/leaders',
+  path: '/predict/leaders',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const PredictMiniRoute = PredictMiniRouteImport.update({
   id: '/predict/mini',
   path: '/predict/mini',
@@ -549,6 +555,7 @@ export interface FileRoutesByFullPath {
   '/live/grades': typeof LiveGradesRoute
   '/live/leaderboard': typeof LiveLeaderboardRoute
   '/live/settings': typeof LiveSettingsRouteWithChildren
+  '/predict/leaders': typeof PredictLeadersRoute
   '/predict/mini': typeof PredictMiniRoute
   '/predict/picks': typeof PredictPicksRoute
   '/support/delete-account': typeof SupportDeleteAccountRoute
@@ -627,6 +634,7 @@ export interface FileRoutesByTo {
   '/live/bb-leaders': typeof LiveBbLeadersRoute
   '/live/grades': typeof LiveGradesRoute
   '/live/leaderboard': typeof LiveLeaderboardRoute
+  '/predict/leaders': typeof PredictLeadersRoute
   '/predict/mini': typeof PredictMiniRoute
   '/predict/picks': typeof PredictPicksRoute
   '/support/delete-account': typeof SupportDeleteAccountRoute
@@ -710,6 +718,7 @@ export interface FileRoutesById {
   '/live/grades': typeof LiveGradesRoute
   '/live/leaderboard': typeof LiveLeaderboardRoute
   '/live/settings': typeof LiveSettingsRouteWithChildren
+  '/predict/leaders': typeof PredictLeadersRoute
   '/predict/mini': typeof PredictMiniRoute
   '/predict/picks': typeof PredictPicksRoute
   '/support_/delete-account': typeof SupportDeleteAccountRoute
@@ -794,6 +803,7 @@ export interface FileRouteTypes {
     | '/live/grades'
     | '/live/leaderboard'
     | '/live/settings'
+    | '/predict/leaders'
     | '/predict/mini'
     | '/predict/picks'
     | '/support/delete-account'
@@ -872,6 +882,7 @@ export interface FileRouteTypes {
     | '/live/bb-leaders'
     | '/live/grades'
     | '/live/leaderboard'
+    | '/predict/leaders'
     | '/predict/mini'
     | '/predict/picks'
     | '/support/delete-account'
@@ -954,6 +965,7 @@ export interface FileRouteTypes {
     | '/live/grades'
     | '/live/leaderboard'
     | '/live/settings'
+    | '/predict/leaders'
     | '/predict/mini'
     | '/predict/picks'
     | '/support_/delete-account'
@@ -1004,6 +1016,7 @@ export interface RootRouteChildren {
   LiveGradesRoute: typeof LiveGradesRoute
   LiveLeaderboardRoute: typeof LiveLeaderboardRoute
   LiveSettingsRoute: typeof LiveSettingsRouteWithChildren
+  PredictLeadersRoute: typeof PredictLeadersRoute
   PredictMiniRoute: typeof PredictMiniRoute
   PredictPicksRoute: typeof PredictPicksRoute
   SupportDeleteAccountRoute: typeof SupportDeleteAccountRoute
@@ -1361,6 +1374,13 @@ declare module '@tanstack/react-router' {
       path: '/predict'
       fullPath: '/predict/'
       preLoaderRoute: typeof PredictIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/predict/leaders': {
+      id: '/predict/leaders'
+      path: '/predict/leaders'
+      fullPath: '/predict/leaders'
+      preLoaderRoute: typeof PredictLeadersRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/predict/mini': {
@@ -1741,6 +1761,7 @@ const rootRouteChildren: RootRouteChildren = {
   LiveGradesRoute: LiveGradesRoute,
   LiveLeaderboardRoute: LiveLeaderboardRoute,
   LiveSettingsRoute: LiveSettingsRouteWithChildren,
+  PredictLeadersRoute: PredictLeadersRoute,
   PredictMiniRoute: PredictMiniRoute,
   PredictPicksRoute: PredictPicksRoute,
   SupportDeleteAccountRoute: SupportDeleteAccountRoute,
