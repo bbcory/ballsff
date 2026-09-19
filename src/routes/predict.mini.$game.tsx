@@ -226,7 +226,7 @@ function PlayPage() {
   };
 
   return (
-    <PredictShell title={def?.name ?? "Mini game"} back="/predict/mini" subtitle={`${current.entryFee} pts in`}>
+    <PredictShell title={def?.name ?? "Mini game"} back="/predict/mini" subtitle={def?.pays}>
       <div className="space-y-3 pb-4">
         {isStartSit ? (
           <div className="grid grid-cols-2 gap-2">
