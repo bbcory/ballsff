@@ -56,6 +56,7 @@ import { Route as LiveBbLeadersRouteImport } from './routes/live.bb-leaders'
 import { Route as LiveGradesRouteImport } from './routes/live.grades'
 import { Route as LiveLeaderboardRouteImport } from './routes/live.leaderboard'
 import { Route as LiveSettingsRouteImport } from './routes/live.settings'
+import { Route as PredictIndexRouteImport } from './routes/predict.index'
 import { Route as SupportDeleteAccountRouteImport } from './routes/support_.delete-account'
 import { Route as LeagueAdminPeopleRouteImport } from './routes/_league/admin_.people'
 import { Route as LeagueChatThreadIdRouteImport } from './routes/_league/chat_.$threadId'
@@ -321,6 +322,11 @@ const LiveSettingsRoute = LiveSettingsRouteImport.update({
   path: '/live/settings',
   getParentRoute: () => rootRouteImport,
 } as any)
+const PredictIndexRoute = PredictIndexRouteImport.update({
+  id: '/predict/',
+  path: '/predict/',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const SupportDeleteAccountRoute = SupportDeleteAccountRouteImport.update({
   id: '/support_/delete-account',
   path: '/support/delete-account',
@@ -533,6 +539,7 @@ export interface FileRoutesByFullPath {
   '/live/settings': typeof LiveSettingsRouteWithChildren
   '/support/delete-account': typeof SupportDeleteAccountRoute
   '/live/': typeof LiveIndexRoute
+  '/predict/': typeof PredictIndexRoute
   '/admin/people': typeof LeagueAdminPeopleRoute
   '/chat/$threadId': typeof LeagueChatThreadIdRoute
   '/people/$userId': typeof LeaguePeopleUserIdRoute
@@ -609,6 +616,7 @@ export interface FileRoutesByTo {
   '/support/delete-account': typeof SupportDeleteAccountRoute
   '/': typeof LeagueIndexRoute
   '/live': typeof LiveIndexRoute
+  '/predict': typeof PredictIndexRoute
   '/admin/people': typeof LeagueAdminPeopleRoute
   '/chat/$threadId': typeof LeagueChatThreadIdRoute
   '/people/$userId': typeof LeaguePeopleUserIdRoute
@@ -689,6 +697,7 @@ export interface FileRoutesById {
   '/support_/delete-account': typeof SupportDeleteAccountRoute
   '/_league/': typeof LeagueIndexRoute
   '/live/': typeof LiveIndexRoute
+  '/predict/': typeof PredictIndexRoute
   '/_league/admin_/people': typeof LeagueAdminPeopleRoute
   '/_league/chat_/$threadId': typeof LeagueChatThreadIdRoute
   '/_league/people/$userId': typeof LeaguePeopleUserIdRoute
@@ -769,6 +778,7 @@ export interface FileRouteTypes {
     | '/live/settings'
     | '/support/delete-account'
     | '/live/'
+    | '/predict/'
     | '/admin/people'
     | '/chat/$threadId'
     | '/people/$userId'
@@ -845,6 +855,7 @@ export interface FileRouteTypes {
     | '/support/delete-account'
     | '/'
     | '/live'
+    | '/predict'
     | '/admin/people'
     | '/chat/$threadId'
     | '/people/$userId'
@@ -924,6 +935,7 @@ export interface FileRouteTypes {
     | '/support_/delete-account'
     | '/_league/'
     | '/live/'
+    | '/predict/'
     | '/_league/admin_/people'
     | '/_league/chat_/$threadId'
     | '/_league/people/$userId'
@@ -970,6 +982,7 @@ export interface RootRouteChildren {
   LiveSettingsRoute: typeof LiveSettingsRouteWithChildren
   SupportDeleteAccountRoute: typeof SupportDeleteAccountRoute
   LiveIndexRoute: typeof LiveIndexRoute
+  PredictIndexRoute: typeof PredictIndexRoute
   LivePostseasonSportRoute: typeof LivePostseasonSportRoute
   LiveStatsSportRoute: typeof LiveStatsSportRoute
   ApiPublicHooksBackfillGradesRoute: typeof ApiPublicHooksBackfillGradesRoute
@@ -1315,6 +1328,13 @@ declare module '@tanstack/react-router' {
       path: '/live/settings'
       fullPath: '/live/settings'
       preLoaderRoute: typeof LiveSettingsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/predict/': {
+      id: '/predict/'
+      path: '/predict'
+      fullPath: '/predict/'
+      preLoaderRoute: typeof PredictIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/support_/delete-account': {
@@ -1683,6 +1703,7 @@ const rootRouteChildren: RootRouteChildren = {
   LiveSettingsRoute: LiveSettingsRouteWithChildren,
   SupportDeleteAccountRoute: SupportDeleteAccountRoute,
   LiveIndexRoute: LiveIndexRoute,
+  PredictIndexRoute: PredictIndexRoute,
   LivePostseasonSportRoute: LivePostseasonSportRoute,
   LiveStatsSportRoute: LiveStatsSportRoute,
   ApiPublicHooksBackfillGradesRoute: ApiPublicHooksBackfillGradesRoute,
