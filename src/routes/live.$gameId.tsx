@@ -25,6 +25,7 @@ import { BBScoreInfo } from "@/components/live/bb-score-info";
 import { hasBBScore } from "@/lib/bb-score";
 import { PredictionPanel } from "@/components/live/prediction-panel";
 import { GameViewers } from "@/components/live/game-viewers";
+import { DriveHook } from "@/components/predict/drive-hook";
 import { useWatchGame } from "@/lib/game-presence";
 import { GamePager } from "@/components/live/game-pager";
 import { useGameNeighbors } from "@/lib/scoreboard-order";
@@ -306,6 +307,7 @@ function GameCenterPage() {
 
           {/* Before the event starts, picks lead; once live, the feed comes first. */}
           {game.status === "pre" && <PredictionPanel sport={sport} gameId={gameId} />}
+          {game.status === "pre" && <DriveHook sport={sport} />}
 
           {game.status === "pre" && preview && (
             <>

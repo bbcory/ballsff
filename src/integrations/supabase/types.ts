@@ -1282,6 +1282,30 @@ export type Database = {
           },
         ]
       }
+      league_crowns: {
+        Row: {
+          league_id: string
+          snapped_at: string
+          snapshot_bank: number
+          user_ids: string[]
+          week_key: string
+        }
+        Insert: {
+          league_id: string
+          snapped_at?: string
+          snapshot_bank?: number
+          user_ids?: string[]
+          week_key: string
+        }
+        Update: {
+          league_id?: string
+          snapped_at?: string
+          snapshot_bank?: number
+          user_ids?: string[]
+          week_key?: string
+        }
+        Relationships: []
+      }
       league_members: {
         Row: {
           created_at: string
@@ -1638,6 +1662,27 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      league_week_limits: {
+        Row: {
+          item_id: string
+          league_id: string
+          sold_count: number
+          week_key: string
+        }
+        Insert: {
+          item_id: string
+          league_id: string
+          sold_count?: number
+          week_key: string
+        }
+        Update: {
+          item_id?: string
+          league_id?: string
+          sold_count?: number
+          week_key?: string
+        }
+        Relationships: []
       }
       leagues: {
         Row: {
@@ -3352,52 +3397,118 @@ export type Database = {
           },
         ]
       }
+      predict_mini_daily: {
+        Row: {
+          entries_used: number
+          game_type: string
+          run_date: string
+          user_id: string
+        }
+        Insert: {
+          entries_used?: number
+          game_type: string
+          run_date: string
+          user_id: string
+        }
+        Update: {
+          entries_used?: number
+          game_type?: string
+          run_date?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      predict_mini_meta: {
+        Row: {
+          last_play_date: string | null
+          play_milestones: Json
+          play_streak_days: number
+          streak_game_best: number
+          streak_game_count: number
+          streak_last_date: string | null
+          user_id: string
+        }
+        Insert: {
+          last_play_date?: string | null
+          play_milestones?: Json
+          play_streak_days?: number
+          streak_game_best?: number
+          streak_game_count?: number
+          streak_last_date?: string | null
+          user_id: string
+        }
+        Update: {
+          last_play_date?: string | null
+          play_milestones?: Json
+          play_streak_days?: number
+          streak_game_best?: number
+          streak_game_count?: number
+          streak_last_date?: string | null
+          user_id?: string
+        }
+        Relationships: []
+      }
       predict_mini_runs: {
         Row: {
           answers: Json
+          capped: boolean
           correct: number
           created_at: string
           entry_fee: number
           game_type: string
           graded_at: string | null
           id: string
+          league_id: string | null
           lock_at: string | null
+          locked_at: string | null
+          paid: number
           prompt: Json
           pts_delta: number
           run_date: string
           status: string
+          streak_after: number | null
           total: number
           user_id: string
         }
         Insert: {
           answers?: Json
+          capped?: boolean
           correct?: number
           created_at?: string
           entry_fee?: number
           game_type: string
           graded_at?: string | null
           id?: string
+          league_id?: string | null
           lock_at?: string | null
+          locked_at?: string | null
+          paid?: number
           prompt?: Json
           pts_delta?: number
           run_date?: string
           status?: string
+          streak_after?: number | null
           total?: number
           user_id: string
         }
         Update: {
           answers?: Json
+          capped?: boolean
           correct?: number
           created_at?: string
           entry_fee?: number
           game_type?: string
           graded_at?: string | null
           id?: string
+          league_id?: string | null
           lock_at?: string | null
+          locked_at?: string | null
+          paid?: number
           prompt?: Json
           pts_delta?: number
           run_date?: string
           status?: string
+          streak_after?: number | null
           total?: number
           user_id?: string
         }
@@ -4008,6 +4119,51 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      shop_items: {
+        Row: {
+          active: boolean
+          blurb: string
+          cost: number
+          duration: string
+          id: string
+          kind: string
+          limit_count: number
+          limit_scope: string
+          name: string
+          payload: Json
+          season_key: string
+          sort: number
+        }
+        Insert: {
+          active?: boolean
+          blurb?: string
+          cost?: number
+          duration?: string
+          id: string
+          kind: string
+          limit_count?: number
+          limit_scope?: string
+          name: string
+          payload?: Json
+          season_key?: string
+          sort?: number
+        }
+        Update: {
+          active?: boolean
+          blurb?: string
+          cost?: number
+          duration?: string
+          id?: string
+          kind?: string
+          limit_count?: number
+          limit_scope?: string
+          name?: string
+          payload?: Json
+          season_key?: string
+          sort?: number
+        }
+        Relationships: []
       }
       site_settings: {
         Row: {
@@ -4791,6 +4947,44 @@ export type Database = {
         }
         Relationships: []
       }
+      user_inventory: {
+        Row: {
+          acquired_at: string
+          equipped: boolean
+          expires_at: string | null
+          id: string
+          item_id: string
+          qty: number
+          user_id: string
+        }
+        Insert: {
+          acquired_at?: string
+          equipped?: boolean
+          expires_at?: string | null
+          id?: string
+          item_id: string
+          qty?: number
+          user_id: string
+        }
+        Update: {
+          acquired_at?: string
+          equipped?: boolean
+          expires_at?: string | null
+          id?: string
+          item_id?: string
+          qty?: number
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "user_inventory_item_id_fkey"
+            columns: ["item_id"]
+            isOneToOne: false
+            referencedRelation: "shop_items"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       user_preferences: {
         Row: {
           last_active_league_id: string | null
@@ -4870,6 +5064,39 @@ export type Database = {
           platform?: string
           started_at?: string
           user_agent?: string | null
+          user_id?: string
+        }
+        Relationships: []
+      }
+      user_showcase: {
+        Row: {
+          equipped_banner: string | null
+          equipped_frame: string | null
+          equipped_ticket: string | null
+          equipped_title: string | null
+          hide_bank: boolean
+          title_expires_at: string | null
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          equipped_banner?: string | null
+          equipped_frame?: string | null
+          equipped_ticket?: string | null
+          equipped_title?: string | null
+          hide_bank?: boolean
+          title_expires_at?: string | null
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          equipped_banner?: string | null
+          equipped_frame?: string | null
+          equipped_ticket?: string | null
+          equipped_title?: string | null
+          hide_bank?: boolean
+          title_expires_at?: string | null
+          updated_at?: string
           user_id?: string
         }
         Relationships: []
@@ -5089,8 +5316,10 @@ export type Database = {
           team_code: string
         }[]
       }
+      bb_week_key: { Args: never; Returns: string }
       can_message: { Args: { _me: string; _other: string }; Returns: boolean }
       delete_old_activity: { Args: never; Returns: number }
+      expire_titles: { Args: never; Returns: number }
       grant_badge: {
         Args: {
           _detail?: string
@@ -5123,6 +5352,20 @@ export type Database = {
       league_role: {
         Args: { _league_id: string; _user_id: string }
         Returns: string
+      }
+      mini_enter: {
+        Args: { _fee: number; _game: string; _uid: string }
+        Returns: number
+      }
+      mini_settle: {
+        Args: {
+          _correct: number
+          _run: string
+          _survived?: number
+          _void?: boolean
+          _your_guy?: boolean
+        }
+        Returns: number
       }
       predict_award: {
         Args: {
@@ -5200,6 +5443,15 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      shop_buy: {
+        Args: { _item: string; _league?: string; _uid: string }
+        Returns: Json
+      }
+      shop_equip: {
+        Args: { _item: string; _on: boolean; _uid: string }
+        Returns: boolean
+      }
+      snapshot_crowns: { Args: never; Returns: number }
     }
     Enums: {
       app_role: "commish" | "member" | "admin"

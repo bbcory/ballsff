@@ -82,6 +82,34 @@ function HowPage() {
           </p>
         </Block>
 
+        <Block title="Mini games">
+          <p>
+            Five short games: Quick Snap (4 calls off tonight's slate), Start/Sit (two players, who goes off), Drive
+            (three reads on one game), Streak (one pick a day) and Hot Take (five quick questions).
+          </p>
+          <p>
+            Entries come out of your bank and payouts go back in, both on the ledger. Fifteen entries per game per day.
+            If a question gets voided the thresholds drop with it, and if too few survive your entry comes back.
+          </p>
+          <p>
+            Payouts count toward the daily earn cap. If a return would break the cap we pay what's left and tell you
+            straight out.
+          </p>
+          <p>Play any game on back-to-back days and you pick up a bonus at 5 days and again at 10.</p>
+        </Block>
+
+        <Block title="Bank">
+          <p>
+            Bank is where points turn into something people can see: frames, titles, banners and pick-ticket skins.
+            Nothing in there changes a fantasy or Predict result.
+          </p>
+          <p>
+            Titles are limited per league each week and expire after seven days. The Bank Crown isn't for sale — it goes
+            to whoever holds the most points when the week flips Monday morning.
+          </p>
+          <p>You can hide your exact number from the league and still wear the frame and the title.</p>
+        </Block>
+
         <Block title="Badges">
           <p>
             Picks, streaks and mini games all feed badges, and badges live on your account — earn one in any league and
