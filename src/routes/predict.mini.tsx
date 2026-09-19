@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, Outlet, useMatches, useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { Flame, Timer } from "lucide-react";
 
@@ -38,6 +38,11 @@ function MiniHub() {
   const { user } = useAuth();
   const navigate = useNavigate();
   const [sport, setSport] = useState<SportKey>("nfl");
+  const matches = useMatches();
+
+  // The play screens (/predict/mini/$game) nest under this route; when one is
+  // active, render it instead of the hub.
+  if (matches.some((m) => m.routeId.includes("$game"))) return <Outlet />;
 
   const hub = useQuery({ ...miniHubQuery(), enabled: Boolean(user) });
   const board = useQuery({ ...miniBoardQuery(), enabled: Boolean(user) });
@@ -58,7 +63,6 @@ function MiniHub() {
   const go = (game: MiniGame) =>
     navigate({ to: "/predict/mini/$game", params: { game }, search: { sport } });
 
-  const broke = (fee: number) => balance < fee;
 
   return (
     <PredictShell title="Mini games" subtitle="Short games, real slates">
@@ -98,7 +102,7 @@ function MiniHub() {
           <p className="mt-0.5 font-display text-2xl uppercase leading-none">{featured.name}</p>
           <p className="mt-1 text-[12px] text-muted-foreground">{featured.hook}</p>
           <p className="mt-1 flex items-center gap-1 text-[11px] text-muted-foreground">
-            <Timer className="h-3 w-3" /> {featured.seconds} · {featured.fee} pts in · {featured.pays}
+            <Timer className="h-3 w-3" /> {featured.seconds} · Free · {featured.pays}
           </p>
           <button
             type="button"
@@ -161,9 +165,7 @@ function MiniHub() {
                   )}
                 </div>
                 <p className="mt-1 text-[12px] text-muted-foreground">{g.hook}</p>
-                <p className="mt-0.5 text-[11px] text-muted-foreground">
-                  {g.fee} pts in · {g.pays}
-                </p>
+                <p className="mt-0.5 text-[11px] text-muted-foreground">Free · {g.pays}</p>
                 <div className="mt-2 flex items-center gap-2">
                   <span className="text-[11px] text-muted-foreground">
                     played {used}/{MINI_DAILY_LIMIT} today
@@ -174,7 +176,7 @@ function MiniHub() {
                     onClick={() => go(g.key)}
                     className="ml-auto h-8 rounded-md bg-primary px-4 text-[12px] font-semibold text-primary-foreground disabled:bg-surface-3 disabled:text-muted-foreground"
                   >
-                    {maxed ? "Done today" : broke(g.fee) ? "Short on pts" : "Play"}
+                    {maxed ? "Done today" : "Play"}
                   </button>
                 </div>
               </div>

@@ -3,7 +3,7 @@
 import { queryOptions } from "@tanstack/react-query";
 
 import { getMiniBoard, getMiniHistory, getMiniHub } from "./mini.functions";
-import { getBank, getFlexBoard, getShowcases } from "./bank.functions";
+import { getBank, getShowcases } from "./bank.functions";
 
 export const miniHubQuery = () =>
   queryOptions({
@@ -33,12 +33,6 @@ export const bankQuery = () =>
     staleTime: 30_000,
   });
 
-export const flexQuery = (scope: "league" | "global") =>
-  queryOptions({
-    queryKey: ["bank", "flex", scope],
-    queryFn: () => getFlexBoard({ data: { scope } }),
-    staleTime: 60_000,
-  });
 
 export const showcasesQuery = (userIds: string[]) =>
   queryOptions({

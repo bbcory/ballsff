@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Timer } from "lucide-react";
@@ -7,7 +7,6 @@ import { Timer } from "lucide-react";
 import { APP_NAME } from "@/lib/app-config";
 import { useAuth } from "@/lib/auth";
 import { PredictShell, PredictSignedOut } from "@/components/predict/predict-shell";
-import { pointsLabel } from "@/components/predict/bank";
 import { miniHubQuery } from "@/lib/mini-queries";
 import { startMiniRun, submitMiniRun, type MiniRunRow } from "@/lib/mini.functions";
 import { MINI_DAILY_LIMIT, MINI_GAME_MAP, type MiniGame } from "@/lib/mini-config";
@@ -21,7 +20,7 @@ export const Route = createFileRoute("/predict/mini/$game")({
     return {
       meta: [
         { title: `${name} | ${APP_NAME}` },
-        { name: "description", content: `Play ${name} — a short points game built off tonight's real slate.` },
+        { name: "description", content: `Play ${name} — a free mini game built off tonight's real slate.` },
         { property: "og:title", content: `${name} | ${APP_NAME}` },
         { property: "og:description", content: `Play ${name} on BB Sports.` },
         { property: "og:type", content: "website" },
@@ -49,9 +48,7 @@ function PlayPage() {
   const [problem, setProblem] = useState<string | null>(null);
 
   const hub = useQuery({ ...miniHubQuery(), enabled: Boolean(user) });
-  const balance = hub.data?.wallet.balance ?? 0;
   const used = hub.data?.used?.[game] ?? 0;
-  const fee = def?.fee ?? 0;
   const openRun = (hub.data?.active ?? []).find((r) => r.game === game && r.status === "open") ?? null;
   const current = run ?? openRun;
 
@@ -91,20 +88,19 @@ function PlayPage() {
 
   /* ------------------------------------------------------------- result */
   if (done) {
-    const won = done.ptsDelta >= 0;
     return (
       <PredictShell title={def?.name ?? "Mini game"} back="/predict/mini">
         <div className="rounded-xl border border-border/70 bg-surface-2 p-5 text-center">
           <p className="font-display text-3xl uppercase">
             {done.correct}/{done.total}
           </p>
-          <p className={`mt-1 font-display text-2xl ${won ? "text-emerald-400" : "text-rose-400"}`}>
-            {won ? "+" : ""}
-            {done.ptsDelta} pts
+          <p
+            className={`mt-1 font-display text-2xl ${
+              done.ptsDelta > 0 ? "text-emerald-400" : "text-muted-foreground"
+            }`}
+          >
+            {done.ptsDelta > 0 ? `+${done.ptsDelta} pts` : "No pts this time"}
           </p>
-          {done.capped && (
-            <p className="mt-2 text-[12px] text-amber-300">Daily earn cap hit — extra return skipped.</p>
-          )}
           <div className="mt-4 grid gap-2">
             <button
               type="button"
@@ -132,7 +128,6 @@ function PlayPage() {
 
   /* -------------------------------------------------------- entry screen */
   if (!current) {
-    const short = balance < fee;
     const maxed = used >= MINI_DAILY_LIMIT;
     return (
       <PredictShell title={def?.name ?? "Mini game"} back="/predict/mini" subtitle={def?.hook}>
@@ -141,11 +136,10 @@ function PlayPage() {
             <p className="font-display text-2xl uppercase leading-none">{def?.name ?? game}</p>
             <p className="mt-1 text-[12px] text-muted-foreground">{def?.hook}</p>
             <p className="mt-2 flex items-center gap-1 text-[11px] text-muted-foreground">
-              <Timer className="h-3 w-3" /> {def?.seconds} · {fee} pts in · {def?.pays}
+              <Timer className="h-3 w-3" /> {def?.seconds} · Free · {def?.pays}
             </p>
             <p className="mt-2 text-[12px] text-muted-foreground">
-              Your bank: <span className="font-semibold text-foreground">{pointsLabel(balance)} pts</span> · played{" "}
-              {used}/{MINI_DAILY_LIMIT} today
+              Played {used}/{MINI_DAILY_LIMIT} today
             </p>
           </div>
 
@@ -176,39 +170,16 @@ function PlayPage() {
             </div>
           )}
 
-          {short ? (
-            <div className="rounded-xl border border-border/70 bg-surface-1 p-3">
-              <p className="text-[13px] font-semibold">You need {fee - balance} more pts to play this one.</p>
-              <p className="mt-1 text-[12px] text-muted-foreground">
-                Points come from your daily check-in, Free Picks and correct calls.
-              </p>
-              <div className="mt-2 grid gap-2">
-                <Link
-                  to="/predict"
-                  className="flex h-10 items-center justify-center rounded-md bg-primary text-[13px] font-semibold text-primary-foreground"
-                >
-                  Earn points
-                </Link>
-                <Link
-                  to="/predict/mini"
-                  className="flex h-10 items-center justify-center rounded-md bg-surface-3 text-[13px] font-semibold"
-                >
-                  Cheaper games
-                </Link>
-              </div>
-            </div>
-          ) : (
-            <button
-              type="button"
-              disabled={maxed || start.isPending}
-              onClick={() => start.mutate()}
-              className="h-11 w-full rounded-md bg-primary text-[14px] font-semibold text-primary-foreground disabled:bg-surface-3 disabled:text-muted-foreground"
-            >
-              {maxed ? "That's 15 today" : start.isPending ? "Dealing you in…" : `Play for ${fee} pts`}
-            </button>
-          )}
+          <button
+            type="button"
+            disabled={maxed || start.isPending}
+            onClick={() => start.mutate()}
+            className="h-11 w-full rounded-md bg-primary text-[14px] font-semibold text-primary-foreground disabled:bg-surface-3 disabled:text-muted-foreground"
+          >
+            {maxed ? "That's 3 today" : start.isPending ? "Dealing you in…" : "Play — it's free"}
+          </button>
           <p className="text-center text-[11px] text-muted-foreground">
-            The {fee} pts come out when you start. BB Points have no cash value.
+            Free to play. You can only gain points. BB Points have no cash value.
           </p>
         </div>
       </PredictShell>
@@ -229,7 +200,7 @@ function PlayPage() {
   };
 
   return (
-    <PredictShell title={def?.name ?? "Mini game"} back="/predict/mini" subtitle={`${current.entryFee} pts in`}>
+    <PredictShell title={def?.name ?? "Mini game"} back="/predict/mini" subtitle={def?.pays}>
       <div className="space-y-3 pb-4">
         {isStartSit ? (
           <div className="grid grid-cols-2 gap-2">
@@ -290,7 +261,7 @@ function PlayPage() {
           {ready ? "Lock in" : `Answer all ${questions.length}`}
         </button>
         <p className="text-center text-[11px] text-muted-foreground">
-          Your entry is already in. Lock your answers before the games start.
+          Lock your answers before the games start.
         </p>
       </div>
     </PredictShell>
