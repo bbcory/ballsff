@@ -407,6 +407,13 @@
       "when": 1789834440161,
       "tag": "0057_predict_point_engine",
       "breakpoints": true
+    },
+    {
+      "idx": 58,
+      "version": "7",
+      "when": 1789834503947,
+      "tag": "0058_badge_catalog_and_shop_seed",
+      "breakpoints": true
     }
   ]
 }
