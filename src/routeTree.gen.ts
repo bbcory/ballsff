@@ -60,6 +60,7 @@ import { Route as PredictIndexRouteImport } from './routes/predict.index'
 import { Route as PredictLeadersRouteImport } from './routes/predict.leaders'
 import { Route as PredictMiniRouteImport } from './routes/predict.mini'
 import { Route as PredictPicksRouteImport } from './routes/predict.picks'
+import { Route as PredictShopRouteImport } from './routes/predict.shop'
 import { Route as SupportDeleteAccountRouteImport } from './routes/support_.delete-account'
 import { Route as LeagueAdminPeopleRouteImport } from './routes/_league/admin_.people'
 import { Route as LeagueChatThreadIdRouteImport } from './routes/_league/chat_.$threadId'
@@ -345,6 +346,11 @@ const PredictPicksRoute = PredictPicksRouteImport.update({
   path: '/predict/picks',
   getParentRoute: () => rootRouteImport,
 } as any)
+const PredictShopRoute = PredictShopRouteImport.update({
+  id: '/predict/shop',
+  path: '/predict/shop',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const SupportDeleteAccountRoute = SupportDeleteAccountRouteImport.update({
   id: '/support_/delete-account',
   path: '/support/delete-account',
@@ -558,6 +564,7 @@ export interface FileRoutesByFullPath {
   '/predict/leaders': typeof PredictLeadersRoute
   '/predict/mini': typeof PredictMiniRoute
   '/predict/picks': typeof PredictPicksRoute
+  '/predict/shop': typeof PredictShopRoute
   '/support/delete-account': typeof SupportDeleteAccountRoute
   '/live/': typeof LiveIndexRoute
   '/predict/': typeof PredictIndexRoute
@@ -637,6 +644,7 @@ export interface FileRoutesByTo {
   '/predict/leaders': typeof PredictLeadersRoute
   '/predict/mini': typeof PredictMiniRoute
   '/predict/picks': typeof PredictPicksRoute
+  '/predict/shop': typeof PredictShopRoute
   '/support/delete-account': typeof SupportDeleteAccountRoute
   '/': typeof LeagueIndexRoute
   '/live': typeof LiveIndexRoute
@@ -721,6 +729,7 @@ export interface FileRoutesById {
   '/predict/leaders': typeof PredictLeadersRoute
   '/predict/mini': typeof PredictMiniRoute
   '/predict/picks': typeof PredictPicksRoute
+  '/predict/shop': typeof PredictShopRoute
   '/support_/delete-account': typeof SupportDeleteAccountRoute
   '/_league/': typeof LeagueIndexRoute
   '/live/': typeof LiveIndexRoute
@@ -806,6 +815,7 @@ export interface FileRouteTypes {
     | '/predict/leaders'
     | '/predict/mini'
     | '/predict/picks'
+    | '/predict/shop'
     | '/support/delete-account'
     | '/live/'
     | '/predict/'
@@ -885,6 +895,7 @@ export interface FileRouteTypes {
     | '/predict/leaders'
     | '/predict/mini'
     | '/predict/picks'
+    | '/predict/shop'
     | '/support/delete-account'
     | '/'
     | '/live'
@@ -968,6 +979,7 @@ export interface FileRouteTypes {
     | '/predict/leaders'
     | '/predict/mini'
     | '/predict/picks'
+    | '/predict/shop'
     | '/support_/delete-account'
     | '/_league/'
     | '/live/'
@@ -1019,6 +1031,7 @@ export interface RootRouteChildren {
   PredictLeadersRoute: typeof PredictLeadersRoute
   PredictMiniRoute: typeof PredictMiniRoute
   PredictPicksRoute: typeof PredictPicksRoute
+  PredictShopRoute: typeof PredictShopRoute
   SupportDeleteAccountRoute: typeof SupportDeleteAccountRoute
   LiveIndexRoute: typeof LiveIndexRoute
   PredictIndexRoute: typeof PredictIndexRoute
@@ -1397,6 +1410,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PredictPicksRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/predict/shop': {
+      id: '/predict/shop'
+      path: '/predict/shop'
+      fullPath: '/predict/shop'
+      preLoaderRoute: typeof PredictShopRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/support_/delete-account': {
       id: '/support_/delete-account'
       path: '/support/delete-account'
@@ -1764,6 +1784,7 @@ const rootRouteChildren: RootRouteChildren = {
   PredictLeadersRoute: PredictLeadersRoute,
   PredictMiniRoute: PredictMiniRoute,
   PredictPicksRoute: PredictPicksRoute,
+  PredictShopRoute: PredictShopRoute,
   SupportDeleteAccountRoute: SupportDeleteAccountRoute,
   LiveIndexRoute: LiveIndexRoute,
   PredictIndexRoute: PredictIndexRoute,
