@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Lock, Sparkles, X } from "lucide-react";
+import { Lock, X } from "lucide-react";
 import { toast } from "sonner";
 
 import { placePick, type MarketRow, type Wallet } from "@/lib/predict.functions";
@@ -16,14 +16,10 @@ function maxStake(balance: number) {
 export function MarketSheet({
   market,
   wallet,
-  boost = 1,
-  boostNote,
   onClose,
 }: {
   market: MarketRow;
   wallet: Wallet;
-  boost?: number;
-  boostNote?: string;
   onClose: () => void;
 }) {
   const qc = useQueryClient();
@@ -33,7 +29,7 @@ export function MarketSheet({
   const [stake, setStake] = useState(Math.min(25, cap));
 
   const mult = side === market.sideAKey ? market.multA : market.multB;
-  const potential = Math.floor(stake * mult * boost);
+  const win = Math.floor(stake * mult);
 
   const place = useMutation({
     mutationFn: () =>
@@ -43,7 +39,6 @@ export function MarketSheet({
           mode,
           side: side ?? "",
           stake: mode === "play" ? stake : 0,
-          boost,
         },
       }),
     onSuccess: () => {
@@ -72,8 +67,8 @@ export function MarketSheet({
 
         <div className="mt-3 grid grid-cols-2 gap-2">
           {[
-            { key: market.sideAKey, label: market.sideA, mult: market.multA },
-            { key: market.sideBKey, label: market.sideB, mult: market.multB },
+            { key: market.sideAKey, label: market.sideA },
+            { key: market.sideBKey, label: market.sideB },
           ].map((s) => (
             <button
               key={s.key}
@@ -84,7 +79,7 @@ export function MarketSheet({
               }`}
             >
               <p className="truncate text-[13px] font-semibold">{s.label}</p>
-              <p className="text-[11px] text-muted-foreground">BB Line {s.mult.toFixed(2)}x</p>
+              <p className="text-[11px] text-muted-foreground">Free pick pays 15</p>
             </button>
           ))}
         </div>
@@ -106,8 +101,7 @@ export function MarketSheet({
 
         {mode === "free" ? (
           <p className="mt-2 text-[12px] leading-relaxed text-muted-foreground">
-            No points in. Hit it and you get paid off your streak — {wallet.freeStreak} in a row right now.
-            {wallet.freeRewarded >= 12 && " You've hit today's 12 paid free picks, so this one is for the streak only."}
+            No points in. Hit it and it pays 15 — {wallet.freeStreak} in a row right now.
           </p>
         ) : (
           <div className="mt-2">
@@ -127,17 +121,10 @@ export function MarketSheet({
               ))}
             </div>
             <p className="mt-2 text-[12px] text-muted-foreground">
-              Max play right now is {pointsLabel(cap)}. Back {pointsLabel(stake)} to return{" "}
-              <span className="font-semibold text-foreground">{pointsLabel(potential)}</span>.
+              Back {pointsLabel(stake)}. Hit it and you{" "}
+              <span className="font-semibold text-foreground">win {pointsLabel(win)}</span>. Miss and it's gone.
             </p>
           </div>
-        )}
-
-        {boost > 1 && (
-          <p className="mt-2 flex items-center gap-1 text-[12px] text-amber-300">
-            <Sparkles className="h-3.5 w-3.5" />
-            {boostNote ?? `${boost.toFixed(2)}x boost applied`}
-          </p>
         )}
 
         <button
