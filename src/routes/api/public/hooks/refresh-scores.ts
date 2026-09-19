@@ -71,7 +71,7 @@ export const Route = createFileRoute("/api/public/hooks/refresh-scores")({
         const tradesExpiring = await sweepTradeExpiry().catch(() => null);
 
         return new Response(
-          JSON.stringify({ ok: true, dates, ms: Date.now() - started, graded, scoring, lineups, tradesExpiring, results }),
+          JSON.stringify({ ok: true, dates, ms: Date.now() - started, graded, gradedLive, scoring, lineups, tradesExpiring, results }),
           { headers: { "Content-Type": "application/json" } },
         );
       },
