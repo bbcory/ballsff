@@ -102,10 +102,10 @@ function MiniHub() {
           </p>
           <button
             type="button"
-            onClick={() => (broke(featured.fee) ? navigate({ to: "/predict" }) : go(featured.key))}
+            onClick={() => go(featured.key)}
             className="mt-3 h-10 w-full rounded-md bg-primary text-[14px] font-semibold text-primary-foreground"
           >
-            {broke(featured.fee) ? "Earn pts" : "Play"}
+            Play
           </button>
         </div>
 
@@ -171,10 +171,10 @@ function MiniHub() {
                   <button
                     type="button"
                     disabled={maxed}
-                    onClick={() => (broke(g.fee) ? navigate({ to: "/predict" }) : go(g.key))}
+                    onClick={() => go(g.key)}
                     className="ml-auto h-8 rounded-md bg-primary px-4 text-[12px] font-semibold text-primary-foreground disabled:bg-surface-3 disabled:text-muted-foreground"
                   >
-                    {maxed ? "Done today" : broke(g.fee) ? "Earn pts" : "Play"}
+                    {maxed ? "Done today" : broke(g.fee) ? "Short on pts" : "Play"}
                   </button>
                 </div>
               </div>
