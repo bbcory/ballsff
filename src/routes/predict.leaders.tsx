@@ -6,7 +6,7 @@ import { APP_NAME } from "@/lib/app-config";
 import { useAuth } from "@/lib/auth";
 import { PredictShell, PredictSignedOut } from "@/components/predict/predict-shell";
 import { leadersQuery } from "@/lib/predict-queries";
-import { myLeaguesQuery } from "@/lib/league-queries";
+import { myLeaguesQuery } from "@/lib/engine-queries";
 import { UserAvatar } from "@/components/league/identity";
 
 export const Route = createFileRoute("/predict/leaders")({
