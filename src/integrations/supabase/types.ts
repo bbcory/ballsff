@@ -5062,6 +5062,15 @@ export type Database = {
     Functions: {
       apply_ppr_ranks: { Args: { _rows: Json }; Returns: number }
       are_friends: { Args: { _a: string; _b: string }; Returns: boolean }
+      badge_bump: {
+        Args: {
+          _absolute?: boolean
+          _slug: string
+          _uid: string
+          _value: number
+        }
+        Returns: number
+      }
       bb_leader_averages: {
         Args: {
           _from: string
@@ -5082,6 +5091,16 @@ export type Database = {
       }
       can_message: { Args: { _me: string; _other: string }; Returns: boolean }
       delete_old_activity: { Args: never; Returns: number }
+      grant_badge: {
+        Args: {
+          _detail?: string
+          _league?: string
+          _season?: number
+          _slug: string
+          _uid: string
+        }
+        Returns: boolean
+      }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]
@@ -5104,6 +5123,82 @@ export type Database = {
       league_role: {
         Args: { _league_id: string; _user_id: string }
         Returns: string
+      }
+      predict_award: {
+        Args: {
+          _amount: number
+          _capped?: boolean
+          _overflow?: boolean
+          _reason: string
+          _ref_id?: string
+          _ref_type?: string
+          _uid: string
+        }
+        Returns: number
+      }
+      predict_checkin: { Args: { _uid: string }; Returns: Json }
+      predict_grade_market: {
+        Args: { _market: string; _result: string; _value?: number }
+        Returns: number
+      }
+      predict_grade_mini: {
+        Args: { _correct: number; _run: string }
+        Returns: number
+      }
+      predict_place_pick: {
+        Args: {
+          _boost?: number
+          _market: string
+          _mode: string
+          _side: string
+          _stake?: number
+          _uid: string
+        }
+        Returns: Json
+      }
+      predict_spend: {
+        Args: {
+          _amount: number
+          _reason: string
+          _ref_id?: string
+          _ref_type?: string
+          _uid: string
+        }
+        Returns: number
+      }
+      predict_today: { Args: never; Returns: string }
+      predict_wallet: {
+        Args: { _uid: string }
+        Returns: {
+          age_ack: boolean
+          balance: number
+          best_free_streak: number
+          best_play_streak: number
+          checkin_streak: number
+          created_at: string
+          daily_date: string | null
+          daily_earned: number
+          daily_free_rewarded: number
+          daily_overflow: number
+          daily_play_count: number
+          daily_risked: number
+          daily_watch_pts: number
+          free_milestones: Json
+          free_streak: number
+          last_checkin_date: string | null
+          lifetime_earned: number
+          lifetime_spent: number
+          onboarded: boolean
+          play_streak: number
+          user_id: string
+          watch_seconds: number
+        }
+        SetofOptions: {
+          from: "*"
+          to: "predict_wallets"
+          isOneToOne: true
+          isSetofReturn: false
+        }
       }
     }
     Enums: {
