@@ -292,7 +292,7 @@ export function EngineStandings() {
   const league = useLeague();
   const myTeamId = bundle.data?.myTeamId ?? null;
   const rows = standings.data?.standings ?? [];
-  const ownerIds = rows.map((t) => t.ownerUserId).filter(Boolean) as string[];
+  const ownerIds = rows.map((t) => t.owner_user_id).filter(Boolean) as string[];
   const showcases = useQuery(showcasesQuery(ownerIds));
   const [tab, setTab] = useState<"standings" | "power">("standings");
 
@@ -354,7 +354,7 @@ export function EngineStandings() {
                 <span className="flex min-w-0 items-center gap-2">
                   <span className="w-5 text-right text-xs text-muted-foreground">{i + 1}</span>
                   <span className="truncate">{t.name}</span>
-                  <TitleChip itemId={showcases.data?.[t.ownerUserId ?? ""]?.title} />
+                  <TitleChip itemId={showcases.data?.[t.owner_user_id ?? ""]?.title} />
                 </span>
                 <span className="shrink-0 tabular-nums text-xs text-muted-foreground">
                   {t.wins}-{t.losses}
