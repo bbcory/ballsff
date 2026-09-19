@@ -293,6 +293,7 @@ export async function gradePredictions(limitGames = 40) {
     .from("game_predictions")
     .select("id, sport, external_game_id, kind, prop_key, selection, line")
     .eq("result", "pending")
+    .neq("kind", "live")
     .limit(2000);
   if (!pending?.length) return { graded: 0 };
 
