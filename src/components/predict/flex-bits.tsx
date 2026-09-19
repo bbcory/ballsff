@@ -7,11 +7,20 @@ const TITLE_LABELS: Record<string, string> = {
   title_locksmith: "Locksmith",
   title_commish: "Acting Commish",
   name_white: "Clean Name",
+  name_gold: "Gold Name",
+  name_ice: "Ice Name",
+  title_sharp: "Sharp",
+  title_stacked: "Stacked",
+  title_legend: "Legend",
 };
 
 const FRAME_RING: Record<string, string> = {
   frame_steel: "ring-2 ring-slate-300/70",
+  frame_gold: "ring-2 ring-amber-300/80",
   frame_flame: "ring-2 ring-orange-400 shadow-[0_0_10px_rgba(251,146,60,0.55)]",
+  frame_pulse: "ring-2 ring-rose-400 shadow-[0_0_10px_rgba(251,113,133,0.5)]",
+  frame_foil: "ring-2 ring-cyan-300/80 shadow-[0_0_10px_rgba(103,232,249,0.5)]",
+  frame_diamond: "ring-2 ring-indigo-300 shadow-[0_0_14px_rgba(165,180,252,0.7)]",
   shield_streak: "ring-2 ring-amber-200/60",
 };
 
