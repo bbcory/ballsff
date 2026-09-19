@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Check, ChevronDown, LockKeyhole, Pencil, Plus, UserSquare2 } from "lucide-react";
@@ -63,6 +63,7 @@ function irEligible(injury: string) {
 function RosterPage() {
   const { activeLeagueId } = useActiveLeague();
   const openPlayer = useOpenPlayer();
+  const navigate = useNavigate();
   const qc = useQueryClient();
   const bundle = useQuery(leagueBundleQuery(activeLeagueId));
   const info = useQuery(weekInfoQuery(activeLeagueId));
@@ -131,7 +132,14 @@ function RosterPage() {
       }),
     onSuccess: () => {
       logAction("Lineup saved", { week });
-      toast.success("Lineup saved.");
+      toast.success("Lineup saved.", {
+        description: "Start/Sit is up — back your guy against a breakout.",
+        action: {
+          label: "Play",
+          onClick: () =>
+            void navigate({ to: "/predict/mini/$game", params: { game: "start_sit" }, search: { sport: "nfl" } }),
+        },
+      });
       void qc.invalidateQueries({ queryKey: ["engine"] });
     },
     onError: (e: Error) => toast.error(e.message),

@@ -414,6 +414,13 @@
       "when": 1789834503947,
       "tag": "0058_badge_catalog_and_shop_seed",
       "breakpoints": true
+    },
+    {
+      "idx": 59,
+      "version": "7",
+      "when": 1789836247054,
+      "tag": "0059_mini_games_and_bank",
+      "breakpoints": true
     }
   ]
 }

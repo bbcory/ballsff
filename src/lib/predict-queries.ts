@@ -8,7 +8,6 @@ import {
   getMyPicks,
   getPredictBoard,
   getPredictLeaders,
-  getShop,
   getWallet,
 } from "./predict.functions";
 import { getBadgeCase, getUnseenBadges } from "./badges.functions";
@@ -47,13 +46,6 @@ export const leadersQuery = (scope: "site" | "league" | "friends", days: number,
   queryOptions({
     queryKey: ["predict", "leaders", scope, days, leagueId ?? ""],
     queryFn: () => getPredictLeaders({ data: { scope, days, ...(leagueId ? { leagueId } : {}) } }),
-    staleTime: 60_000,
-  });
-
-export const shopQuery = () =>
-  queryOptions({
-    queryKey: ["predict", "shop"],
-    queryFn: () => getShop(),
     staleTime: 60_000,
   });
 

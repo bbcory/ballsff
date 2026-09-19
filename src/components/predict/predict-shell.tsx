@@ -13,7 +13,7 @@ const TABS = [
   { to: "/predict/mini", label: "Games" },
   { to: "/predict/picks", label: "My picks" },
   { to: "/predict/leaders", label: "Boards" },
-  { to: "/predict/shop", label: "Shop" },
+  { to: "/predict/bank", label: "Bank" },
 ] as const;
 
 /** Frame for the Predict side of the app. */

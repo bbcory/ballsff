@@ -58,11 +58,11 @@ import { Route as LiveGradesRouteImport } from './routes/live.grades'
 import { Route as LiveLeaderboardRouteImport } from './routes/live.leaderboard'
 import { Route as LiveSettingsRouteImport } from './routes/live.settings'
 import { Route as PredictIndexRouteImport } from './routes/predict.index'
+import { Route as PredictBankRouteImport } from './routes/predict.bank'
 import { Route as PredictHowRouteImport } from './routes/predict.how'
 import { Route as PredictLeadersRouteImport } from './routes/predict.leaders'
 import { Route as PredictMiniRouteImport } from './routes/predict.mini'
 import { Route as PredictPicksRouteImport } from './routes/predict.picks'
-import { Route as PredictShopRouteImport } from './routes/predict.shop'
 import { Route as SupportDeleteAccountRouteImport } from './routes/support_.delete-account'
 import { Route as LeagueAdminPeopleRouteImport } from './routes/_league/admin_.people'
 import { Route as LeagueChatThreadIdRouteImport } from './routes/_league/chat_.$threadId'
@@ -77,6 +77,7 @@ import { Route as LivePostseasonSportRouteImport } from './routes/live.postseaso
 import { Route as LiveSettingsIndexRouteImport } from './routes/live.settings.index'
 import { Route as LiveSettingsNotificationsRouteImport } from './routes/live.settings.notifications'
 import { Route as LiveStatsSportRouteImport } from './routes/live.stats.$sport'
+import { Route as PredictMiniGameRouteImport } from './routes/predict.mini.$game'
 import { Route as LeagueAdminPeopleUserIdRouteImport } from './routes/_league/admin_.people_.$userId'
 import { Route as LeagueChatLeagueLeagueIdRouteImport } from './routes/_league/chat_.league.$leagueId'
 import { Route as LeagueMatchupsWeekHomeRouteImport } from './routes/_league/matchups_.$week.$home'
@@ -91,6 +92,7 @@ import { Route as ApiPublicHooksRefreshNewsRouteImport } from './routes/api/publ
 import { Route as ApiPublicHooksRefreshOddsWeatherRouteImport } from './routes/api/public/hooks/refresh-odds-weather'
 import { Route as ApiPublicHooksRefreshScoresRouteImport } from './routes/api/public/hooks/refresh-scores'
 import { Route as ApiPublicHooksRefreshStandingsRouteImport } from './routes/api/public/hooks/refresh-standings'
+import { Route as ApiPublicHooksSettlePredictRouteImport } from './routes/api/public/hooks/settle-predict'
 import { Route as LivePlayerSportPlayerIdRouteImport } from './routes/live.player.$sport.$playerId'
 import { Route as LiveTeamSportTeamIdRouteImport } from './routes/live.team.$sport.$teamId'
 
@@ -338,6 +340,11 @@ const PredictIndexRoute = PredictIndexRouteImport.update({
   path: '/predict/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const PredictBankRoute = PredictBankRouteImport.update({
+  id: '/predict/bank',
+  path: '/predict/bank',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const PredictHowRoute = PredictHowRouteImport.update({
   id: '/predict/how',
   path: '/predict/how',
@@ -356,11 +363,6 @@ const PredictMiniRoute = PredictMiniRouteImport.update({
 const PredictPicksRoute = PredictPicksRouteImport.update({
   id: '/predict/picks',
   path: '/predict/picks',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const PredictShopRoute = PredictShopRouteImport.update({
-  id: '/predict/shop',
-  path: '/predict/shop',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SupportDeleteAccountRoute = SupportDeleteAccountRouteImport.update({
@@ -434,6 +436,11 @@ const LiveStatsSportRoute = LiveStatsSportRouteImport.update({
   id: '/live/stats/$sport',
   path: '/live/stats/$sport',
   getParentRoute: () => rootRouteImport,
+} as any)
+const PredictMiniGameRoute = PredictMiniGameRouteImport.update({
+  id: '/$game',
+  path: '/$game',
+  getParentRoute: () => PredictMiniRoute,
 } as any)
 const LeagueAdminPeopleUserIdRoute = LeagueAdminPeopleUserIdRouteImport.update({
   id: '/admin_/people_/$userId',
@@ -516,6 +523,12 @@ const ApiPublicHooksRefreshStandingsRoute =
     path: '/api/public/hooks/refresh-standings',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicHooksSettlePredictRoute =
+  ApiPublicHooksSettlePredictRouteImport.update({
+    id: '/api/public/hooks/settle-predict',
+    path: '/api/public/hooks/settle-predict',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const LivePlayerSportPlayerIdRoute = LivePlayerSportPlayerIdRouteImport.update({
   id: '/live/player/$sport/$playerId',
   path: '/live/player/$sport/$playerId',
@@ -574,11 +587,11 @@ export interface FileRoutesByFullPath {
   '/live/grades': typeof LiveGradesRoute
   '/live/leaderboard': typeof LiveLeaderboardRoute
   '/live/settings': typeof LiveSettingsRouteWithChildren
+  '/predict/bank': typeof PredictBankRoute
   '/predict/how': typeof PredictHowRoute
   '/predict/leaders': typeof PredictLeadersRoute
-  '/predict/mini': typeof PredictMiniRoute
+  '/predict/mini': typeof PredictMiniRouteWithChildren
   '/predict/picks': typeof PredictPicksRoute
-  '/predict/shop': typeof PredictShopRoute
   '/support/delete-account': typeof SupportDeleteAccountRoute
   '/live/': typeof LiveIndexRoute
   '/predict/': typeof PredictIndexRoute
@@ -591,6 +604,7 @@ export interface FileRoutesByFullPath {
   '/live/postseason/$sport': typeof LivePostseasonSportRoute
   '/live/settings/notifications': typeof LiveSettingsNotificationsRoute
   '/live/stats/$sport': typeof LiveStatsSportRoute
+  '/predict/mini/$game': typeof PredictMiniGameRoute
   '/rosters/': typeof LeagueRostersIndexRoute
   '/scores/': typeof LeagueScoresIndexRoute
   '/settings/': typeof LeagueSettingsIndexRoute
@@ -609,6 +623,7 @@ export interface FileRoutesByFullPath {
   '/api/public/hooks/refresh-odds-weather': typeof ApiPublicHooksRefreshOddsWeatherRoute
   '/api/public/hooks/refresh-scores': typeof ApiPublicHooksRefreshScoresRoute
   '/api/public/hooks/refresh-standings': typeof ApiPublicHooksRefreshStandingsRoute
+  '/api/public/hooks/settle-predict': typeof ApiPublicHooksSettlePredictRoute
   '/live/player/$sport/$playerId': typeof LivePlayerSportPlayerIdRoute
   '/live/team/$sport/$teamId': typeof LiveTeamSportTeamIdRoute
 }
@@ -656,11 +671,11 @@ export interface FileRoutesByTo {
   '/live/bb-leaders': typeof LiveBbLeadersRoute
   '/live/grades': typeof LiveGradesRoute
   '/live/leaderboard': typeof LiveLeaderboardRoute
+  '/predict/bank': typeof PredictBankRoute
   '/predict/how': typeof PredictHowRoute
   '/predict/leaders': typeof PredictLeadersRoute
-  '/predict/mini': typeof PredictMiniRoute
+  '/predict/mini': typeof PredictMiniRouteWithChildren
   '/predict/picks': typeof PredictPicksRoute
-  '/predict/shop': typeof PredictShopRoute
   '/support/delete-account': typeof SupportDeleteAccountRoute
   '/': typeof LeagueIndexRoute
   '/live': typeof LiveIndexRoute
@@ -674,6 +689,7 @@ export interface FileRoutesByTo {
   '/live/postseason/$sport': typeof LivePostseasonSportRoute
   '/live/settings/notifications': typeof LiveSettingsNotificationsRoute
   '/live/stats/$sport': typeof LiveStatsSportRoute
+  '/predict/mini/$game': typeof PredictMiniGameRoute
   '/rosters': typeof LeagueRostersIndexRoute
   '/scores': typeof LeagueScoresIndexRoute
   '/settings': typeof LeagueSettingsIndexRoute
@@ -692,6 +708,7 @@ export interface FileRoutesByTo {
   '/api/public/hooks/refresh-odds-weather': typeof ApiPublicHooksRefreshOddsWeatherRoute
   '/api/public/hooks/refresh-scores': typeof ApiPublicHooksRefreshScoresRoute
   '/api/public/hooks/refresh-standings': typeof ApiPublicHooksRefreshStandingsRoute
+  '/api/public/hooks/settle-predict': typeof ApiPublicHooksSettlePredictRoute
   '/live/player/$sport/$playerId': typeof LivePlayerSportPlayerIdRoute
   '/live/team/$sport/$teamId': typeof LiveTeamSportTeamIdRoute
 }
@@ -743,11 +760,11 @@ export interface FileRoutesById {
   '/live/grades': typeof LiveGradesRoute
   '/live/leaderboard': typeof LiveLeaderboardRoute
   '/live/settings': typeof LiveSettingsRouteWithChildren
+  '/predict/bank': typeof PredictBankRoute
   '/predict/how': typeof PredictHowRoute
   '/predict/leaders': typeof PredictLeadersRoute
-  '/predict/mini': typeof PredictMiniRoute
+  '/predict/mini': typeof PredictMiniRouteWithChildren
   '/predict/picks': typeof PredictPicksRoute
-  '/predict/shop': typeof PredictShopRoute
   '/support_/delete-account': typeof SupportDeleteAccountRoute
   '/_league/': typeof LeagueIndexRoute
   '/live/': typeof LiveIndexRoute
@@ -761,6 +778,7 @@ export interface FileRoutesById {
   '/live/postseason/$sport': typeof LivePostseasonSportRoute
   '/live/settings/notifications': typeof LiveSettingsNotificationsRoute
   '/live/stats/$sport': typeof LiveStatsSportRoute
+  '/predict/mini/$game': typeof PredictMiniGameRoute
   '/_league/rosters/': typeof LeagueRostersIndexRoute
   '/_league/scores/': typeof LeagueScoresIndexRoute
   '/_league/settings/': typeof LeagueSettingsIndexRoute
@@ -779,6 +797,7 @@ export interface FileRoutesById {
   '/api/public/hooks/refresh-odds-weather': typeof ApiPublicHooksRefreshOddsWeatherRoute
   '/api/public/hooks/refresh-scores': typeof ApiPublicHooksRefreshScoresRoute
   '/api/public/hooks/refresh-standings': typeof ApiPublicHooksRefreshStandingsRoute
+  '/api/public/hooks/settle-predict': typeof ApiPublicHooksSettlePredictRoute
   '/live/player/$sport/$playerId': typeof LivePlayerSportPlayerIdRoute
   '/live/team/$sport/$teamId': typeof LiveTeamSportTeamIdRoute
 }
@@ -831,11 +850,11 @@ export interface FileRouteTypes {
     | '/live/grades'
     | '/live/leaderboard'
     | '/live/settings'
+    | '/predict/bank'
     | '/predict/how'
     | '/predict/leaders'
     | '/predict/mini'
     | '/predict/picks'
-    | '/predict/shop'
     | '/support/delete-account'
     | '/live/'
     | '/predict/'
@@ -848,6 +867,7 @@ export interface FileRouteTypes {
     | '/live/postseason/$sport'
     | '/live/settings/notifications'
     | '/live/stats/$sport'
+    | '/predict/mini/$game'
     | '/rosters/'
     | '/scores/'
     | '/settings/'
@@ -866,6 +886,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/refresh-odds-weather'
     | '/api/public/hooks/refresh-scores'
     | '/api/public/hooks/refresh-standings'
+    | '/api/public/hooks/settle-predict'
     | '/live/player/$sport/$playerId'
     | '/live/team/$sport/$teamId'
   fileRoutesByTo: FileRoutesByTo
@@ -913,11 +934,11 @@ export interface FileRouteTypes {
     | '/live/bb-leaders'
     | '/live/grades'
     | '/live/leaderboard'
+    | '/predict/bank'
     | '/predict/how'
     | '/predict/leaders'
     | '/predict/mini'
     | '/predict/picks'
-    | '/predict/shop'
     | '/support/delete-account'
     | '/'
     | '/live'
@@ -931,6 +952,7 @@ export interface FileRouteTypes {
     | '/live/postseason/$sport'
     | '/live/settings/notifications'
     | '/live/stats/$sport'
+    | '/predict/mini/$game'
     | '/rosters'
     | '/scores'
     | '/settings'
@@ -949,6 +971,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/refresh-odds-weather'
     | '/api/public/hooks/refresh-scores'
     | '/api/public/hooks/refresh-standings'
+    | '/api/public/hooks/settle-predict'
     | '/live/player/$sport/$playerId'
     | '/live/team/$sport/$teamId'
   id:
@@ -999,11 +1022,11 @@ export interface FileRouteTypes {
     | '/live/grades'
     | '/live/leaderboard'
     | '/live/settings'
+    | '/predict/bank'
     | '/predict/how'
     | '/predict/leaders'
     | '/predict/mini'
     | '/predict/picks'
-    | '/predict/shop'
     | '/support_/delete-account'
     | '/_league/'
     | '/live/'
@@ -1017,6 +1040,7 @@ export interface FileRouteTypes {
     | '/live/postseason/$sport'
     | '/live/settings/notifications'
     | '/live/stats/$sport'
+    | '/predict/mini/$game'
     | '/_league/rosters/'
     | '/_league/scores/'
     | '/_league/settings/'
@@ -1035,6 +1059,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/refresh-odds-weather'
     | '/api/public/hooks/refresh-scores'
     | '/api/public/hooks/refresh-standings'
+    | '/api/public/hooks/settle-predict'
     | '/live/player/$sport/$playerId'
     | '/live/team/$sport/$teamId'
   fileRoutesById: FileRoutesById
@@ -1052,11 +1077,11 @@ export interface RootRouteChildren {
   LiveGradesRoute: typeof LiveGradesRoute
   LiveLeaderboardRoute: typeof LiveLeaderboardRoute
   LiveSettingsRoute: typeof LiveSettingsRouteWithChildren
+  PredictBankRoute: typeof PredictBankRoute
   PredictHowRoute: typeof PredictHowRoute
   PredictLeadersRoute: typeof PredictLeadersRoute
-  PredictMiniRoute: typeof PredictMiniRoute
+  PredictMiniRoute: typeof PredictMiniRouteWithChildren
   PredictPicksRoute: typeof PredictPicksRoute
-  PredictShopRoute: typeof PredictShopRoute
   SupportDeleteAccountRoute: typeof SupportDeleteAccountRoute
   LiveIndexRoute: typeof LiveIndexRoute
   PredictIndexRoute: typeof PredictIndexRoute
@@ -1072,6 +1097,7 @@ export interface RootRouteChildren {
   ApiPublicHooksRefreshOddsWeatherRoute: typeof ApiPublicHooksRefreshOddsWeatherRoute
   ApiPublicHooksRefreshScoresRoute: typeof ApiPublicHooksRefreshScoresRoute
   ApiPublicHooksRefreshStandingsRoute: typeof ApiPublicHooksRefreshStandingsRoute
+  ApiPublicHooksSettlePredictRoute: typeof ApiPublicHooksSettlePredictRoute
   LivePlayerSportPlayerIdRoute: typeof LivePlayerSportPlayerIdRoute
   LiveTeamSportTeamIdRoute: typeof LiveTeamSportTeamIdRoute
 }
@@ -1421,6 +1447,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PredictIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/predict/bank': {
+      id: '/predict/bank'
+      path: '/predict/bank'
+      fullPath: '/predict/bank'
+      preLoaderRoute: typeof PredictBankRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/predict/how': {
       id: '/predict/how'
       path: '/predict/how'
@@ -1447,13 +1480,6 @@ declare module '@tanstack/react-router' {
       path: '/predict/picks'
       fullPath: '/predict/picks'
       preLoaderRoute: typeof PredictPicksRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/predict/shop': {
-      id: '/predict/shop'
-      path: '/predict/shop'
-      fullPath: '/predict/shop'
-      preLoaderRoute: typeof PredictShopRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/support_/delete-account': {
@@ -1554,6 +1580,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LiveStatsSportRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/predict/mini/$game': {
+      id: '/predict/mini/$game'
+      path: '/$game'
+      fullPath: '/predict/mini/$game'
+      preLoaderRoute: typeof PredictMiniGameRouteImport
+      parentRoute: typeof PredictMiniRoute
+    }
     '/_league/admin_/people_/$userId': {
       id: '/_league/admin_/people_/$userId'
       path: '/admin/people/$userId'
@@ -1650,6 +1683,13 @@ declare module '@tanstack/react-router' {
       path: '/api/public/hooks/refresh-standings'
       fullPath: '/api/public/hooks/refresh-standings'
       preLoaderRoute: typeof ApiPublicHooksRefreshStandingsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/hooks/settle-predict': {
+      id: '/api/public/hooks/settle-predict'
+      path: '/api/public/hooks/settle-predict'
+      fullPath: '/api/public/hooks/settle-predict'
+      preLoaderRoute: typeof ApiPublicHooksSettlePredictRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/live/player/$sport/$playerId': {
@@ -1809,6 +1849,18 @@ const LiveSettingsRouteWithChildren = LiveSettingsRoute._addFileChildren(
   LiveSettingsRouteChildren,
 )
 
+interface PredictMiniRouteChildren {
+  PredictMiniGameRoute: typeof PredictMiniGameRoute
+}
+
+const PredictMiniRouteChildren: PredictMiniRouteChildren = {
+  PredictMiniGameRoute: PredictMiniGameRoute,
+}
+
+const PredictMiniRouteWithChildren = PredictMiniRoute._addFileChildren(
+  PredictMiniRouteChildren,
+)
+
 const rootRouteChildren: RootRouteChildren = {
   LeagueRouteRoute: LeagueRouteRouteWithChildren,
   LoginRoute: LoginRoute,
@@ -1822,11 +1874,11 @@ const rootRouteChildren: RootRouteChildren = {
   LiveGradesRoute: LiveGradesRoute,
   LiveLeaderboardRoute: LiveLeaderboardRoute,
   LiveSettingsRoute: LiveSettingsRouteWithChildren,
+  PredictBankRoute: PredictBankRoute,
   PredictHowRoute: PredictHowRoute,
   PredictLeadersRoute: PredictLeadersRoute,
-  PredictMiniRoute: PredictMiniRoute,
+  PredictMiniRoute: PredictMiniRouteWithChildren,
   PredictPicksRoute: PredictPicksRoute,
-  PredictShopRoute: PredictShopRoute,
   SupportDeleteAccountRoute: SupportDeleteAccountRoute,
   LiveIndexRoute: LiveIndexRoute,
   PredictIndexRoute: PredictIndexRoute,
@@ -1842,6 +1894,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicHooksRefreshOddsWeatherRoute: ApiPublicHooksRefreshOddsWeatherRoute,
   ApiPublicHooksRefreshScoresRoute: ApiPublicHooksRefreshScoresRoute,
   ApiPublicHooksRefreshStandingsRoute: ApiPublicHooksRefreshStandingsRoute,
+  ApiPublicHooksSettlePredictRoute: ApiPublicHooksSettlePredictRoute,
   LivePlayerSportPlayerIdRoute: LivePlayerSportPlayerIdRoute,
   LiveTeamSportTeamIdRoute: LiveTeamSportTeamIdRoute,
 }
