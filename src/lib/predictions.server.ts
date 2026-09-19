@@ -41,13 +41,6 @@ export interface PredictionMarket {
   options: PredictionOption[];
 }
 
-function parseSpread(text: string): { team: string; line: number } | null {
-  const m = /([A-Z]{2,4})\s*([+-]\d+(?:\.\d+)?)/.exec(text ?? "");
-  if (!m) return null;
-  const line = Number(m[2]);
-  if (!Number.isFinite(line) || Math.abs(line) > 40) return null; // moneyline, not a spread
-  return { team: m[1]!, line };
-}
 
 function parseTotal(text: string): number | null {
   const m = /(\d+(?:\.\d+)?)/.exec(text ?? "");
