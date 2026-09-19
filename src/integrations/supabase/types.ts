@@ -1814,6 +1814,42 @@ export type Database = {
           },
         ]
       }
+      live_prop_windows: {
+        Row: {
+          closes_at: string
+          created_at: string
+          external_game_id: string
+          id: string
+          opened_at: string
+          phase: string
+          phase_key: string
+          snapshot: Json
+          sport: string
+        }
+        Insert: {
+          closes_at: string
+          created_at?: string
+          external_game_id: string
+          id?: string
+          opened_at?: string
+          phase: string
+          phase_key: string
+          snapshot?: Json
+          sport: string
+        }
+        Update: {
+          closes_at?: string
+          created_at?: string
+          external_game_id?: string
+          id?: string
+          opened_at?: string
+          phase?: string
+          phase_key?: string
+          snapshot?: Json
+          sport?: string
+        }
+        Relationships: []
+      }
       market_values: {
         Row: {
           fetched_at: string
