@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Coins } from "lucide-react";
+import { useState } from "react";
+import { ChevronDown, Coins } from "lucide-react";
 import { toast } from "sonner";
 
 import { APP_NAME } from "@/lib/app-config";
@@ -9,7 +10,7 @@ import { PredictShell, PredictSignedOut } from "@/components/predict/predict-she
 import { pointsLabel } from "@/components/predict/bank";
 import { bankQuery } from "@/lib/mini-queries";
 import { buyItem, equipItem, type ShopItemRow } from "@/lib/bank.functions";
-import { TitleChip } from "@/components/predict/flex-bits";
+import { FrameRing, TitleChip, titleLabel } from "@/components/predict/flex-bits";
 
 export const Route = createFileRoute("/predict/bank")({
   head: () => ({
@@ -37,31 +38,132 @@ const KIND_LABEL: Record<string, string> = {
   toggle: "Settings",
 };
 
+/** Visual treatments so you can see an item before spending points. */
+const NAME_STYLE: Record<string, string> = {
+  name_gold: "bg-gradient-to-r from-amber-200 via-amber-400 to-amber-200 bg-clip-text text-transparent",
+  name_ice: "bg-gradient-to-r from-cyan-200 via-sky-300 to-cyan-200 bg-clip-text text-transparent",
+};
+const BANNER_BG: Record<string, string> = {
+  banner_turf: "bg-gradient-to-r from-emerald-900 via-emerald-700 to-emerald-900",
+  banner_lights: "bg-gradient-to-r from-slate-900 via-amber-500/40 to-slate-900",
+  banner_ice: "bg-gradient-to-r from-slate-900 via-cyan-500/40 to-slate-900",
+};
+const TICKET_BG: Record<string, string> = {
+  ticket_basic: "border-primary/40 bg-primary/10",
+  ticket_sunday: "border-orange-400/50 bg-orange-500/10",
+  ticket_gold: "border-amber-300/60 bg-amber-400/10",
+  ticket_camo: "border-emerald-500/50 bg-emerald-600/10",
+};
+const TICKET_LABEL: Record<string, string> = {
+  ticket_basic: "Clean pick slip",
+  ticket_sunday: "Sunday slip",
+  ticket_gold: "Gold slip",
+  ticket_camo: "Camo slip",
+};
+
+function ItemPreview({ item, name }: { item: ShopItemRow; name: string }) {
+  const initial = name.trim().charAt(0).toUpperCase() || "B";
+
+  if (item.kind === "frame") {
+    return (
+      <div className="flex items-center justify-center py-4">
+        <FrameRing frame={item.id}>
+          <span className="flex h-14 w-14 items-center justify-center rounded-full bg-surface-3 font-display text-xl">
+            {initial}
+          </span>
+        </FrameRing>
+      </div>
+    );
+  }
+
+  if (item.kind === "title") {
+    const nameStyle = NAME_STYLE[item.id];
+    const chip = titleLabel(item.id);
+    return (
+      <div className="flex flex-col items-center gap-1.5 py-4">
+        <span className={`font-display text-lg leading-none ${nameStyle ?? ""}`}>{name}</span>
+        {chip ? <TitleChip itemId={item.id} /> : null}
+        {!chip && !nameStyle && <span className="text-[11px] text-muted-foreground">How it shows on your name</span>}
+      </div>
+    );
+  }
+
+  if (item.kind === "banner") {
+    return (
+      <div className="py-3">
+        <div className={`flex h-14 items-end rounded-lg p-2 ${BANNER_BG[item.id] ?? "bg-surface-3"}`}>
+          <span className="font-display text-sm leading-none">{name}</span>
+        </div>
+        <p className="mt-1.5 text-center text-[11px] text-muted-foreground">Top of your profile</p>
+      </div>
+    );
+  }
+
+  if (item.kind === "ticket") {
+    return (
+      <div className="py-3">
+        <div className={`rounded-lg border p-2.5 ${TICKET_BG[item.id] ?? "border-border bg-surface-3"}`}>
+          <div className="flex items-center justify-between">
+            <span className="text-[12px] font-semibold">Chiefs ML</span>
+            <span className="text-[12px] font-semibold text-amber-300">Win 46</span>
+          </div>
+          <p className="mt-0.5 text-[11px] text-muted-foreground">{TICKET_LABEL[item.id] ?? item.name}</p>
+        </div>
+        <p className="mt-1.5 text-center text-[11px] text-muted-foreground">How your picks look</p>
+      </div>
+    );
+  }
+
+  // Toggles and anything else: just the blurb, nothing to wear.
+  return (
+    <p className="py-3 text-center text-[12px] text-muted-foreground">
+      {item.blurb}
+    </p>
+  );
+}
+
 function ItemCard({
   item,
   balance,
+  name,
   onBuy,
   onEquip,
   busy,
 }: {
   item: ShopItemRow;
   balance: number;
+  name: string;
   onBuy: () => void;
   onEquip: (on: boolean) => void;
   busy: boolean;
 }) {
   const short = balance < item.cost;
+  const [peek, setPeek] = useState(false);
   return (
     <div className="rounded-xl border border-border/70 bg-surface-2 p-3">
-      <div className="flex items-center gap-2">
+      <button
+        type="button"
+        onClick={() => setPeek((v) => !v)}
+        aria-expanded={peek}
+        className="flex w-full items-center gap-2 text-left"
+      >
         <p className="flex-1 font-display text-[15px] uppercase leading-none">{item.name}</p>
         {item.cost > 0 ? (
           <span className="text-[12px] font-semibold text-amber-300">{pointsLabel(item.cost)} pts</span>
         ) : (
           <span className="text-[11px] text-muted-foreground">Free</span>
         )}
-      </div>
+        <ChevronDown
+          className={`h-4 w-4 shrink-0 text-muted-foreground transition-transform ${peek ? "rotate-180" : ""}`}
+        />
+      </button>
       <p className="mt-1 text-[12px] text-muted-foreground">{item.blurb}</p>
+
+      {peek && (
+        <div className="mt-2 rounded-lg border border-border/60 bg-background/60 px-3">
+          <ItemPreview item={item} name={name} />
+        </div>
+      )}
 
       <div className="mt-2 flex gap-2">
         {item.owned || item.cost === 0 ? (
@@ -91,7 +193,7 @@ function ItemCard({
 }
 
 function BankPage() {
-  const { user } = useAuth();
+  const { user, profile } = useAuth();
   const qc = useQueryClient();
 
   const bank = useQuery({ ...bankQuery(), enabled: Boolean(user) });
@@ -122,6 +224,7 @@ function BankPage() {
 
   const items = bank.data?.items ?? [];
   const balance = bank.data?.balance ?? 0;
+  const name = profile?.display_name || profile?.username || "You";
   const owned = items.filter((i) => i.owned || i.equipped);
   const kinds = KIND_ORDER.map((k) => ({ kind: k, rows: items.filter((i) => i.kind === k) })).filter(
     (g) => g.rows.length > 0,
@@ -154,6 +257,7 @@ function BankPage() {
                   key={it.id}
                   item={it}
                   balance={balance}
+                  name={name}
                   busy={buy.isPending || equip.isPending}
                   onBuy={() => buy.mutate(it.id)}
                   onEquip={(on) => equip.mutate({ itemId: it.id, on })}
@@ -172,6 +276,7 @@ function BankPage() {
                   key={it.id}
                   item={it}
                   balance={balance}
+                  name={name}
                   busy={buy.isPending || equip.isPending}
                   onBuy={() => buy.mutate(it.id)}
                   onEquip={(on) => equip.mutate({ itemId: it.id, on })}
