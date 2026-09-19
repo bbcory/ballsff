@@ -133,17 +133,32 @@ export async function evaluateBadges(userId: string): Promise<string[]> {
     if (best >= 100) await add("ff_100", `${Math.round(best)} points`);
     if (best >= 150) await add("ff_150", `${Math.round(best)} points`);
 
+    const leagueIds = [...new Set((teams ?? []).map((t: any) => t.league_id))];
     const { data: matchups } = await db
       .from("schedule_matchups")
-      .select("home_team_id, away_team_id, home_score, away_score, is_final")
+      .select("league_id, week, home_team_id, away_team_id")
       .or(`home_team_id.in.(${teamIds.join(",")}),away_team_id.in.(${teamIds.join(",")})`)
-      .eq("is_final", true)
       .limit(400);
+    const { data: leagueScores } = leagueIds.length
+      ? await db
+          .from("team_week_scores")
+          .select("team_id, league_id, week, actual, is_final")
+          .in("league_id", leagueIds)
+          .eq("is_final", true)
+          .limit(4000)
+      : { data: [] as any[] };
+    const scoreAt = new Map<string, number>();
+    for (const s of leagueScores ?? []) {
+      scoreAt.set(`${s.league_id}|${s.week}|${s.team_id}`, Number(s.actual ?? 0));
+    }
     let wins = 0;
     for (const m of matchups ?? []) {
-      const mine = teamIds.includes(m.home_team_id) ? "home" : "away";
-      const my = Number(mine === "home" ? m.home_score : m.away_score);
-      const them = Number(mine === "home" ? m.away_score : m.home_score);
+      const mineHome = teamIds.includes(m.home_team_id);
+      const myId = mineHome ? m.home_team_id : m.away_team_id;
+      const theirId = mineHome ? m.away_team_id : m.home_team_id;
+      const my = scoreAt.get(`${m.league_id}|${m.week}|${myId}`);
+      const them = scoreAt.get(`${m.league_id}|${m.week}|${theirId}`);
+      if (my === undefined || them === undefined) continue;
       if (my > them) wins += 1;
     }
     if (wins > 0) await add("ff_week1");
