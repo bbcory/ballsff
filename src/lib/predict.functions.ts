@@ -22,8 +22,6 @@ export interface Wallet {
   checkinStreak: number;
   lastCheckin: string | null;
   dailyEarned: number;
-  dailyRisked: number;
-  freeRewarded: number;
   freeStreak: number;
   playStreak: number;
   bestFreeStreak: number;
@@ -41,8 +39,6 @@ function walletShape(row: any, today: string): Wallet {
     checkinStreak: Number(row?.checkin_streak ?? 0),
     lastCheckin: row?.last_checkin_date ?? null,
     dailyEarned: Number(row?.daily_earned ?? 0),
-    dailyRisked: Number(row?.daily_risked ?? 0),
-    freeRewarded: Number(row?.daily_free_rewarded ?? 0),
     freeStreak: Number(row?.free_streak ?? 0),
     playStreak: Number(row?.play_streak ?? 0),
     bestFreeStreak: Number(row?.best_free_streak ?? 0),
@@ -219,7 +215,7 @@ export const claimCheckin = createServerFn({ method: "POST" })
 
 export const placePick = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { marketId: string; mode: "free" | "play"; side: string; stake?: number; boost?: number }) => d)
+  .inputValidator((d: { marketId: string; mode: "free" | "play"; side: string; stake?: number }) => d)
   .handler(async ({ data, context }) => {
     const db = await admin();
     const { error } = await db.rpc("predict_place_pick", {
@@ -228,13 +224,12 @@ export const placePick = createServerFn({ method: "POST" })
       _mode: data.mode,
       _side: data.side,
       _stake: data.stake ?? 0,
-      _boost: data.boost ?? 1,
+      _boost: 1,
     });
     if (error) {
       const msg = String(error.message ?? "");
       if (msg.includes("NOT_ENOUGH_POINTS")) throw new Error("Not enough points for that play.");
       if (msg.includes("LOCKED")) throw new Error("That one is locked.");
-      if (msg.includes("DAILY_RISK_CAP")) throw new Error("You've hit today's play limit.");
       if (msg.includes("ALREADY")) throw new Error("You already made this pick.");
       if (msg.includes("MIN_STAKE")) throw new Error("Minimum play is 25 points.");
       if (msg.includes("MAX_STAKE")) throw new Error("That's over your max play.");
