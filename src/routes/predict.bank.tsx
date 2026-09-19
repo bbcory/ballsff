@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Coins } from "lucide-react";
+import { useState } from "react";
+import { ChevronDown, Coins } from "lucide-react";
 import { toast } from "sonner";
 
 import { APP_NAME } from "@/lib/app-config";
@@ -9,7 +10,8 @@ import { PredictShell, PredictSignedOut } from "@/components/predict/predict-she
 import { pointsLabel } from "@/components/predict/bank";
 import { bankQuery } from "@/lib/mini-queries";
 import { buyItem, equipItem, type ShopItemRow } from "@/lib/bank.functions";
-import { TitleChip } from "@/components/predict/flex-bits";
+import { FrameRing, TitleChip } from "@/components/predict/flex-bits";
+import { useProfile } from "@/lib/auth";
 
 export const Route = createFileRoute("/predict/bank")({
   head: () => ({
