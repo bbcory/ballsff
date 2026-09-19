@@ -125,28 +125,45 @@ function ItemPreview({ item, name }: { item: ShopItemRow; name: string }) {
 function ItemCard({
   item,
   balance,
+  name,
   onBuy,
   onEquip,
   busy,
 }: {
   item: ShopItemRow;
   balance: number;
+  name: string;
   onBuy: () => void;
   onEquip: (on: boolean) => void;
   busy: boolean;
 }) {
   const short = balance < item.cost;
+  const [peek, setPeek] = useState(false);
   return (
     <div className="rounded-xl border border-border/70 bg-surface-2 p-3">
-      <div className="flex items-center gap-2">
+      <button
+        type="button"
+        onClick={() => setPeek((v) => !v)}
+        aria-expanded={peek}
+        className="flex w-full items-center gap-2 text-left"
+      >
         <p className="flex-1 font-display text-[15px] uppercase leading-none">{item.name}</p>
         {item.cost > 0 ? (
           <span className="text-[12px] font-semibold text-amber-300">{pointsLabel(item.cost)} pts</span>
         ) : (
           <span className="text-[11px] text-muted-foreground">Free</span>
         )}
-      </div>
+        <ChevronDown
+          className={`h-4 w-4 shrink-0 text-muted-foreground transition-transform ${peek ? "rotate-180" : ""}`}
+        />
+      </button>
       <p className="mt-1 text-[12px] text-muted-foreground">{item.blurb}</p>
+
+      {peek && (
+        <div className="mt-2 rounded-lg border border-border/60 bg-background/60 px-3">
+          <ItemPreview item={item} name={name} />
+        </div>
+      )}
 
       <div className="mt-2 flex gap-2">
         {item.owned || item.cost === 0 ? (
@@ -176,7 +193,7 @@ function ItemCard({
 }
 
 function BankPage() {
-  const { user } = useAuth();
+  const { user, profile } = useAuth();
   const qc = useQueryClient();
 
   const bank = useQuery({ ...bankQuery(), enabled: Boolean(user) });
