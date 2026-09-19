@@ -211,7 +211,11 @@ export const startMiniRun = createServerFn({ method: "POST" })
       if (String(enterErr.message).includes("DAILY_LIMIT")) {
         throw new Error("That's 15 today. Come back tomorrow.");
       }
-      throw new Error(`You need ${fee} pts to play. Grab a Free Pick or check in.`);
+      const bank = await wallet(context.userId);
+      if (bank.balance < fee) {
+        throw new Error(`You need ${fee - bank.balance} more pts to play this one.`);
+      }
+      throw new Error(`Couldn't start that one: ${enterErr.message}`);
     }
 
     const { data: run, error } = await db
