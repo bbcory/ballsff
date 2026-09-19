@@ -24,6 +24,7 @@ import { GameGrades } from "@/components/live/game-grades";
 import { BBScoreInfo } from "@/components/live/bb-score-info";
 import { hasBBScore } from "@/lib/bb-score";
 import { PredictionPanel } from "@/components/live/prediction-panel";
+import { LiveProps } from "@/components/live/live-props";
 import { GameViewers } from "@/components/live/game-viewers";
 import { DriveHook } from "@/components/predict/drive-hook";
 import { useWatchGame } from "@/lib/game-presence";
@@ -544,6 +545,7 @@ function GameCenterPage() {
             </section>
           )}
 
+          {game.status === "in" && <LiveProps sport={sport} gameId={gameId} />}
           {game.status !== "pre" && <PredictionPanel sport={sport} gameId={gameId} />}
         </>
       )}

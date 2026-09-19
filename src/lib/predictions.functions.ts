@@ -170,3 +170,48 @@ export const getPredictionLeaderboard = createServerFn({ method: "GET" })
     const { getLeaderboard } = await import("@/lib/predictions.server");
     return { rows: await getLeaderboard(data.sport) };
   });
+
+/* ------------------------------------------------------------- live props */
+
+export const getLiveProps = createServerFn({ method: "GET" })
+  .inputValidator((input: { sport?: string; gameId: string }) => ({
+    sport: sportOf(input ?? {}),
+    gameId: String(input.gameId).slice(0, 40),
+  }))
+  .handler(async ({ data }) => {
+    const { getLiveWindow, gradeLiveProps } = await import("@/lib/live-props.server");
+    await gradeLiveProps(10).catch(() => null);
+    return { window: await getLiveWindow(data.sport, data.gameId) };
+  });
+
+export const getMyLivePicks = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: { sport?: string; gameId: string }) => ({
+    sport: sportOf(input ?? {}),
+    gameId: String(input.gameId).slice(0, 40),
+  }))
+  .handler(async ({ data, context }) => {
+    const { listMyLivePicks } = await import("@/lib/live-props.server");
+    return { picks: await listMyLivePicks(context.userId, data.sport, data.gameId) };
+  });
+
+export const submitLivePick = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: { sport?: string; gameId: string; phaseKey: string; propKey: string; selection: string }) => ({
+    sport: sportOf(input ?? {}),
+    gameId: String(input.gameId).slice(0, 40),
+    phaseKey: String(input.phaseKey).slice(0, 40),
+    propKey: String(input.propKey).slice(0, 40),
+    selection: String(input.selection).slice(0, 20),
+  }))
+  .handler(async ({ data, context }) => {
+    const { saveLivePick } = await import("@/lib/live-props.server");
+    return saveLivePick({
+      userId: context.userId,
+      sport: data.sport,
+      externalGameId: data.gameId,
+      phaseKey: data.phaseKey,
+      propKey: data.propKey,
+      selection: data.selection,
+    });
+  });

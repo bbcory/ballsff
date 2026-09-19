@@ -45,6 +45,8 @@ export const Route = createFileRoute("/api/public/hooks/refresh-scores")({
 
         const { gradePredictions } = await import("@/lib/predictions.server");
         const graded = await gradePredictions(20).catch(() => ({ graded: 0 }));
+        const { gradeLiveProps } = await import("@/lib/live-props.server");
+        const gradedLive = await gradeLiveProps(20).catch(() => ({ graded: 0 }));
 
         // BB Scores, Pick 5 totals and mini game results all follow the games.
         const { harvestSlate } = await import("@/lib/bb-score.server");
@@ -69,7 +71,7 @@ export const Route = createFileRoute("/api/public/hooks/refresh-scores")({
         const tradesExpiring = await sweepTradeExpiry().catch(() => null);
 
         return new Response(
-          JSON.stringify({ ok: true, dates, ms: Date.now() - started, graded, scoring, lineups, tradesExpiring, results }),
+          JSON.stringify({ ok: true, dates, ms: Date.now() - started, graded, gradedLive, scoring, lineups, tradesExpiring, results }),
           { headers: { "Content-Type": "application/json" } },
         );
       },

@@ -6,6 +6,8 @@ import {
   getMyPicks,
   getPredictionLeaderboard,
   getPredictionMarkets,
+  getLiveProps,
+  getMyLivePicks,
 } from "./predictions.functions";
 import type { SportKey } from "./sports-config";
 
@@ -50,4 +52,23 @@ export const predictionLeaderboardQuery = (sport: SportKey | null) =>
     queryKey: ["prediction-leaderboard", sport ?? "all"],
     queryFn: () => getPredictionLeaderboard({ data: { sport: sport ?? undefined } }),
     staleTime: 60_000,
+  });
+
+/** The live prop window that's open on this game right now, if any. */
+export const livePropsQuery = (sport: SportKey, gameId: string, enabled: boolean) =>
+  queryOptions({
+    queryKey: ["live-props", sport, gameId],
+    queryFn: () => getLiveProps({ data: { sport, gameId } }),
+    staleTime: 10_000,
+    refetchInterval: 20_000,
+    enabled,
+  });
+
+/** The signed-in user's live picks on one game. */
+export const myLivePicksQuery = (sport: SportKey, gameId: string, enabled: boolean) =>
+  queryOptions({
+    queryKey: ["my-live-picks", sport, gameId],
+    queryFn: () => getMyLivePicks({ data: { sport, gameId } }),
+    staleTime: 15_000,
+    enabled,
   });
