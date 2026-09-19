@@ -5,6 +5,8 @@ import { Activity, AlertTriangle, ArrowRight, Crown, Radio, Star, Trophy } from 
 
 import { Movement } from "@/components/league/movement";
 import { SectionCard } from "@/components/league/section-card";
+import { TitleChip } from "@/components/predict/flex-bits";
+import { showcasesQuery } from "@/lib/mini-queries";
 import { useLeague } from "@/lib/league-hooks";
 import { computeComposite, scoreTone } from "@/lib/positional-composite";
 import { RANKED_GROUPS } from "@/lib/league-types";
@@ -290,6 +292,8 @@ export function EngineStandings() {
   const league = useLeague();
   const myTeamId = bundle.data?.myTeamId ?? null;
   const rows = standings.data?.standings ?? [];
+  const ownerIds = rows.map((t) => t.ownerUserId).filter(Boolean) as string[];
+  const showcases = useQuery(showcasesQuery(ownerIds));
   const [tab, setTab] = useState<"standings" | "power">("standings");
 
   const latest = league.weeks[0] ?? null;
@@ -350,6 +354,7 @@ export function EngineStandings() {
                 <span className="flex min-w-0 items-center gap-2">
                   <span className="w-5 text-right text-xs text-muted-foreground">{i + 1}</span>
                   <span className="truncate">{t.name}</span>
+                  <TitleChip itemId={showcases.data?.[t.ownerUserId ?? ""]?.title} />
                 </span>
                 <span className="shrink-0 tabular-nums text-xs text-muted-foreground">
                   {t.wins}-{t.losses}
