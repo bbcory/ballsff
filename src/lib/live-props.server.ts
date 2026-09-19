@@ -194,7 +194,7 @@ export async function getLiveWindow(sport: SportKey, externalId: string): Promis
     .maybeSingle();
 
   let closesAt = existing?.closes_at as string | undefined;
-  let snap = (existing?.snapshot ?? null) as Snapshot | null;
+  let snap = (existing?.snapshot ?? null) as unknown as Snapshot | null;
 
   if (!existing) {
     snap = { home: game.home.score, away: game.away.score, period: game.period || 1 };
@@ -205,7 +205,7 @@ export async function getLiveWindow(sport: SportKey, externalId: string): Promis
       phase_key: found.key,
       phase: found.phase,
       closes_at: closesAt,
-      snapshot: snap,
+      snapshot: snap as unknown as Record<string, number>,
     });
   }
 
@@ -279,7 +279,7 @@ export async function listMyLivePicks(userId: string, sport: SportKey, externalI
 
 function ouResult(actual: number, line: number, selection: string) {
   if (actual === line) return "push";
-  return (selection === "over") === actual > line ? "correct" : "incorrect";
+  return (selection === "over") === (actual > line) ? "correct" : "incorrect";
 }
 
 /** Settle live picks: next-score as soon as someone scores, the rest at final. */
@@ -308,7 +308,7 @@ export async function gradeLiveProps(limitGames = 30) {
       .eq("sport", sport)
       .eq("external_game_id", externalId);
     const snapByPhase = new Map(
-      (windows ?? []).map((w) => [w.phase_key as string, (w.snapshot ?? {}) as Snapshot]),
+      (windows ?? []).map((w) => [w.phase_key as string, (w.snapshot ?? {}) as unknown as Snapshot]),
     );
 
     for (const row of pending.filter((p) => p.sport === sport && p.external_game_id === externalId)) {
