@@ -57,6 +57,7 @@ import { Route as LiveGradesRouteImport } from './routes/live.grades'
 import { Route as LiveLeaderboardRouteImport } from './routes/live.leaderboard'
 import { Route as LiveSettingsRouteImport } from './routes/live.settings'
 import { Route as PredictIndexRouteImport } from './routes/predict.index'
+import { Route as PredictHowRouteImport } from './routes/predict.how'
 import { Route as PredictLeadersRouteImport } from './routes/predict.leaders'
 import { Route as PredictMiniRouteImport } from './routes/predict.mini'
 import { Route as PredictPicksRouteImport } from './routes/predict.picks'
@@ -331,6 +332,11 @@ const PredictIndexRoute = PredictIndexRouteImport.update({
   path: '/predict/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const PredictHowRoute = PredictHowRouteImport.update({
+  id: '/predict/how',
+  path: '/predict/how',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const PredictLeadersRoute = PredictLeadersRouteImport.update({
   id: '/predict/leaders',
   path: '/predict/leaders',
@@ -561,6 +567,7 @@ export interface FileRoutesByFullPath {
   '/live/grades': typeof LiveGradesRoute
   '/live/leaderboard': typeof LiveLeaderboardRoute
   '/live/settings': typeof LiveSettingsRouteWithChildren
+  '/predict/how': typeof PredictHowRoute
   '/predict/leaders': typeof PredictLeadersRoute
   '/predict/mini': typeof PredictMiniRoute
   '/predict/picks': typeof PredictPicksRoute
@@ -641,6 +648,7 @@ export interface FileRoutesByTo {
   '/live/bb-leaders': typeof LiveBbLeadersRoute
   '/live/grades': typeof LiveGradesRoute
   '/live/leaderboard': typeof LiveLeaderboardRoute
+  '/predict/how': typeof PredictHowRoute
   '/predict/leaders': typeof PredictLeadersRoute
   '/predict/mini': typeof PredictMiniRoute
   '/predict/picks': typeof PredictPicksRoute
@@ -726,6 +734,7 @@ export interface FileRoutesById {
   '/live/grades': typeof LiveGradesRoute
   '/live/leaderboard': typeof LiveLeaderboardRoute
   '/live/settings': typeof LiveSettingsRouteWithChildren
+  '/predict/how': typeof PredictHowRoute
   '/predict/leaders': typeof PredictLeadersRoute
   '/predict/mini': typeof PredictMiniRoute
   '/predict/picks': typeof PredictPicksRoute
@@ -812,6 +821,7 @@ export interface FileRouteTypes {
     | '/live/grades'
     | '/live/leaderboard'
     | '/live/settings'
+    | '/predict/how'
     | '/predict/leaders'
     | '/predict/mini'
     | '/predict/picks'
@@ -892,6 +902,7 @@ export interface FileRouteTypes {
     | '/live/bb-leaders'
     | '/live/grades'
     | '/live/leaderboard'
+    | '/predict/how'
     | '/predict/leaders'
     | '/predict/mini'
     | '/predict/picks'
@@ -976,6 +987,7 @@ export interface FileRouteTypes {
     | '/live/grades'
     | '/live/leaderboard'
     | '/live/settings'
+    | '/predict/how'
     | '/predict/leaders'
     | '/predict/mini'
     | '/predict/picks'
@@ -1028,6 +1040,7 @@ export interface RootRouteChildren {
   LiveGradesRoute: typeof LiveGradesRoute
   LiveLeaderboardRoute: typeof LiveLeaderboardRoute
   LiveSettingsRoute: typeof LiveSettingsRouteWithChildren
+  PredictHowRoute: typeof PredictHowRoute
   PredictLeadersRoute: typeof PredictLeadersRoute
   PredictMiniRoute: typeof PredictMiniRoute
   PredictPicksRoute: typeof PredictPicksRoute
@@ -1387,6 +1400,13 @@ declare module '@tanstack/react-router' {
       path: '/predict'
       fullPath: '/predict/'
       preLoaderRoute: typeof PredictIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/predict/how': {
+      id: '/predict/how'
+      path: '/predict/how'
+      fullPath: '/predict/how'
+      preLoaderRoute: typeof PredictHowRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/predict/leaders': {
@@ -1781,6 +1801,7 @@ const rootRouteChildren: RootRouteChildren = {
   LiveGradesRoute: LiveGradesRoute,
   LiveLeaderboardRoute: LiveLeaderboardRoute,
   LiveSettingsRoute: LiveSettingsRouteWithChildren,
+  PredictHowRoute: PredictHowRoute,
   PredictLeadersRoute: PredictLeadersRoute,
   PredictMiniRoute: PredictMiniRoute,
   PredictPicksRoute: PredictPicksRoute,
