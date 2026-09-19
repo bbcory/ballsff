@@ -114,23 +114,6 @@ export async function listMarkets(sport: SportKey, externalId: string): Promise<
   // so only offer the market we can grade cleanly from winner flags/scores.
   if (sport === "ufc") return { game, locked, markets };
 
-  const spread = parseSpread(game.spread);
-  if (spread) {
-    const favHome = spread.team === game.home.code;
-    const homeLine = favHome ? spread.line : -spread.line;
-    markets.push({
-      kind: "spread",
-      propKey: "",
-      title: "Against the spread",
-      subtitle: game.spread,
-      line: homeLine,
-      options: [
-        { value: "away", label: `${game.away.code} ${fmtLine(-homeLine)}` },
-        { value: "home", label: `${game.home.code} ${fmtLine(homeLine)}` },
-      ],
-    });
-  }
-
   const total = parseTotal(game.overUnder);
   if (total) {
     markets.push({
@@ -144,41 +127,20 @@ export async function listMarkets(sport: SportKey, externalId: string): Promise<
         { value: "under", label: `Under ${total}` },
       ],
     });
-
-    if (spread) {
-      const favHome = spread.team === game.home.code;
-      const homeLine = favHome ? spread.line : -spread.line;
-      const homeTotal = round5(total / 2 - homeLine / 2);
-      const awayTotal = round5(total - homeTotal);
-      for (const [side, code, teamTotal] of [
-        ["home", game.home.code, homeTotal],
-        ["away", game.away.code, awayTotal],
-      ] as const) {
-        markets.push({
-          kind: "prop",
-          propKey: `teamtotal:${side}`,
-          title: `${code} team total`,
-          subtitle: "Implied from the line",
-          line: teamTotal,
-          options: [
-            { value: "over", label: `Over ${teamTotal}` },
-            { value: "under", label: `Under ${teamTotal}` },
-          ],
-        });
-      }
-    }
   }
 
-  // Player props: season pace per game, settled from the box score.
+  // Top player lines: season pace per game, settled from the box score. We keep
+  // this short on purpose — the best few names, not a whole board.
   const cfg = sportConfig(sport);
   const summary = await getJson<SummaryLeaders>(
     `${BASE}/${cfg.path}/summary?event=${encodeURIComponent(externalId)}`,
   );
+  const playerProps: PredictionMarket[] = [];
   for (const teamBlock of summary?.leaders ?? []) {
     const code = teamBlock.team?.abbreviation ?? "";
     const played = gamesPlayed(code === game.home.code ? game.home.record : game.away.record);
     if (!played) continue;
-    for (const cat of (teamBlock.leaders ?? []).slice(0, 3)) {
+    for (const cat of (teamBlock.leaders ?? []).slice(0, 2)) {
       const key = (cat.name ?? "").toLowerCase().replace(/[^a-z]/g, "");
       const meta = PROP_STATS[key];
       const top = cat.leaders?.[0];
@@ -188,7 +150,7 @@ export async function listMarkets(sport: SportKey, externalId: string): Promise<
       const line = round5(season / played);
       if (line < 0.5) continue;
       const player = athlete.shortName ?? athlete.displayName ?? "";
-      markets.push({
+      playerProps.push({
         kind: "prop",
         propKey: `player:${athlete.id}:${key}`,
         title: `${player} ${meta.label}`,
@@ -201,36 +163,8 @@ export async function listMarkets(sport: SportKey, externalId: string): Promise<
       });
     }
   }
-
-  // BB Score over/unders: our own grade for a performance, lined off the
-  // player's recent BB Score history so it never depends on a sportsbook.
-  const { hasBBScore } = await import("./bb-score");
-  if (hasBBScore(sport)) {
-    const { listAthleteGrades } = await import("./bb-score.server");
-    const seen = new Set<string>();
-    for (const teamBlock of summary?.leaders ?? []) {
-      const code = teamBlock.team?.abbreviation ?? "";
-      const top = teamBlock.leaders?.[0]?.leaders?.[0]?.athlete;
-      if (!top?.id || seen.has(top.id)) continue;
-      seen.add(top.id);
-      const history = await listAthleteGrades(top.id, 5);
-      const scores = history.rows.map((h) => h.score).filter((n: number) => Number.isFinite(n));
-      if (scores.length < 2) continue;
-      const line = Math.round((scores.reduce((a: number, b: number) => a + b, 0) / scores.length) * 2) / 2;
-      const player = top.shortName ?? top.displayName ?? "";
-      markets.push({
-        kind: "prop",
-        propKey: `bb:${top.id}`,
-        title: `${player} BB Score`,
-        subtitle: `${code} · last ${scores.length} average ${line}`,
-        line,
-        options: [
-          { value: "over", label: `Over ${line}` },
-          { value: "under", label: `Under ${line}` },
-        ],
-      });
-    }
-  }
+  // One line per team's headliner, four at the very most.
+  markets.push(...playerProps.slice(0, 4));
 
   return { game, locked, markets };
 }
