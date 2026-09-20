@@ -99,6 +99,7 @@ export function EngineHero() {
   const mine = game.home.id === myTeamId ? game.home : game.away;
   const them = game.home.id === myTeamId ? game.away : game.home;
   const diff = mine.actual - them.actual;
+  const chance = winChance(mine, them);
   const recordFor = (id: string) => {
     const row = (standings.data?.standings ?? []).find((t) => t.id === id);
     return row ? `${row.wins}-${row.losses}${row.ties ? `-${row.ties}` : ""}` : "";
@@ -111,6 +112,10 @@ export function EngineHero() {
           Week {week}
         </span>
         <span className="flex items-center gap-1 text-[11px] font-semibold uppercase text-primary">Matchup <ArrowRight className="h-3.5 w-3.5" /></span>
+      </div>
+
+      <div className="mt-3 rounded-xl border border-border bg-surface-2/60 p-3">
+        <WinBar chance={chance} mineLabel={mine.name} themLabel={them.name} />
       </div>
 
       <div className="mt-3 grid grid-cols-[1fr_auto_1fr] items-center gap-3">
