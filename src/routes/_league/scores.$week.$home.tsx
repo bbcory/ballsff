@@ -65,6 +65,9 @@ function MatchupDetail() {
       },
     );
 
+  const awayName = awayWeek.data?.team?.name ?? game?.away.name ?? "Away";
+  const homeName = homeWeek.data?.team?.name ?? game?.home.name ?? "Home";
+
   const sides = [
     { data: awayWeek.data, board: game?.away, side: "away" as const },
     { data: homeWeek.data, board: game?.home, side: "home" as const },
