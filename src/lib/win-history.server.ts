@@ -13,6 +13,31 @@ async function admin() {
 
 const MIN_GAP_MS = 4 * 60_000;
 
+/**
+ * How often we keep a reading. Quiet stretches of the week only need an hourly
+ * dot; once football is on we want a point every ten minutes so a big play
+ * shows up as a real move instead of a straight line between hours.
+ */
+export function captureGapMs(now = new Date()) {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone: "America/New_York",
+    weekday: "short",
+    hour: "numeric",
+    hour12: false,
+  }).formatToParts(now);
+  const day = parts.find((p) => p.type === "weekday")?.value ?? "";
+  const hour = Number(parts.find((p) => p.type === "hour")?.value ?? "0") % 24;
+
+  const live =
+    (day === "Thu" && hour >= 20) ||
+    (day === "Fri" && hour < 1) ||
+    (day === "Sun" && hour >= 13) ||
+    (day === "Mon" && (hour < 1 || hour >= 20)) ||
+    (day === "Tue" && hour < 1);
+
+  return live ? 9 * 60_000 : 55 * 60_000;
+}
+
 interface BoardSide extends WinSide {
   id: string;
 }
