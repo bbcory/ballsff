@@ -136,6 +136,7 @@ interface Bucket {
   team: string;
   position: string;
   score: number;
+  scored: number;
   games: Array<Record<string, number>>;
 }
 
