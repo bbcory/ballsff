@@ -112,7 +112,8 @@ function marketShape(m: any, pick: any): MarketRow {
     settleValue: m.settle_value === null || m.settle_value === undefined ? null : Number(m.settle_value),
     myPick: pick
       ? {
-          side: pick.side,
+          // Picks are stored as "a"/"b"; screens compare against the side keys.
+          side: pick.side === "b" ? m.side_b_key : m.side_a_key,
           mode: pick.mode,
           stake: Number(pick.stake ?? 0),
           result: pick.result ?? "",
@@ -218,11 +219,29 @@ export const placePick = createServerFn({ method: "POST" })
   .inputValidator((d: { marketId: string; mode: "free" | "play"; side: string; stake?: number }) => d)
   .handler(async ({ data, context }) => {
     const db = await admin();
+    // The board hands back side keys ("over", "away", …) but picks are stored
+    // as the market's A/B slot, which is also what grading compares against.
+    const { data: market } = await db
+      .from("predict_markets")
+      .select("side_a_key, side_b_key")
+      .eq("id", data.marketId)
+      .maybeSingle();
+    if (!market) throw new Error("That one is no longer on the board.");
+    const slot =
+      data.side === "a" || data.side === "b"
+        ? data.side
+        : data.side === market.side_b_key
+          ? "b"
+          : data.side === market.side_a_key
+            ? "a"
+            : "";
+    if (!slot) throw new Error("Pick a side first.");
+
     const { error } = await db.rpc("predict_place_pick", {
       _uid: context.userId,
       _market: data.marketId,
       _mode: data.mode,
-      _side: data.side,
+      _side: slot,
       _stake: data.stake ?? 0,
       _boost: 1,
     });
@@ -231,8 +250,10 @@ export const placePick = createServerFn({ method: "POST" })
       if (msg.includes("NOT_ENOUGH_POINTS")) throw new Error("Not enough points for that play.");
       if (msg.includes("LOCKED")) throw new Error("That one is locked.");
       if (msg.includes("ALREADY")) throw new Error("You already made this pick.");
-      if (msg.includes("MIN_STAKE")) throw new Error("Minimum play is 25 points.");
-      if (msg.includes("MAX_STAKE")) throw new Error("That's over your max play.");
+      if (msg.includes("BAD_STAKE") || msg.includes("MIN_STAKE")) throw new Error("Minimum play is 25 points.");
+      if (msg.includes("STAKE_TOO_BIG") || msg.includes("MAX_STAKE"))
+        throw new Error("That's over your max play.");
+      if (msg.includes("NO_MARKET")) throw new Error("That one is no longer on the board.");
       throw new Error("Couldn't lock that in. Try again.");
     }
     return loadWallet(context.userId);

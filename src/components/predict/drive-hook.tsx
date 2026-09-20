@@ -21,7 +21,7 @@ export function DriveHook({ sport }: { sport: SportKey }) {
       <Gamepad2 className="h-4 w-4 shrink-0 text-primary" />
       <span className="min-w-0 flex-1 text-[12px] leading-tight">
         <span className="font-semibold">Run a Drive on this one.</span>{" "}
-        <span className="text-muted-foreground">Three calls before kickoff, 50 pts in.</span>
+        <span className="text-muted-foreground">Three calls before kickoff. Free to play.</span>
       </span>
       <span className="text-[12px] font-semibold text-primary">Play</span>
     </Link>
