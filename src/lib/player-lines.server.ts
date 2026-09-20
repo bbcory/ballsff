@@ -259,7 +259,13 @@ export async function buildPlayerLines(
 
     // Only the games where they actually played that role, newest first.
     const used = (rule.counts ? b.games.filter((g) => rule.counts!(g.stats)) : b.games).slice(0, LOOKBACK_GAMES);
-    if (used.length < rule.minGames) continue;
+    if (!used.length) continue;
+    // Must be in the role right now: a back who last carried the ball in
+    // August isn't the guy, however many preseason snaps he piled up.
+    const last = daysAgo(used[0]!.date);
+    if (last > recentDays) continue;
+    if (used.length < rule.minGames && last > recentDays / 2) continue;
+
 
     // Weighted by both order and calendar age, so a run of August snaps never
     // outweighs what a player is doing right now.
