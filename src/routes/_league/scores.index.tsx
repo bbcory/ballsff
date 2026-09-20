@@ -69,12 +69,16 @@ function ScoresPage() {
           </select>
         }
       >
-        {board.isLoading && <p className="text-sm text-muted-foreground">Loading scores…</p>}
-        {!board.isLoading && (board.data?.games.length ?? 0) === 0 && (
+        {!board.data && board.isFetching && <p className="text-sm text-muted-foreground">Loading scores…</p>}
+        {board.data && shown !== week && board.isFetching && (
+          <p className="mb-2 text-xs text-muted-foreground">Loading week {week}…</p>
+        )}
+        {board.data && !board.isFetching && (board.data.games.length ?? 0) === 0 && (
           <p className="text-sm text-muted-foreground">
             No schedule yet. The commissioner can build one from the commissioner tools.
           </p>
         )}
+
         <div className="space-y-2">
           {(board.data?.games ?? []).map((g) => (
             <Link
