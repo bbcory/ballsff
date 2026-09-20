@@ -38,6 +38,7 @@ import { Route as LeaguePlayersRouteImport } from './routes/_league/players'
 import { Route as LeaguePlayoffsRouteImport } from './routes/_league/playoffs'
 import { Route as LeaguePositionRanksRouteImport } from './routes/_league/position-ranks'
 import { Route as LeagueProfileRouteImport } from './routes/_league/profile'
+import { Route as LeagueProjectionAccuracyRouteImport } from './routes/_league/projection-accuracy'
 import { Route as LeagueRankBoardRouteImport } from './routes/_league/rank-board'
 import { Route as LeagueRankingsRouteImport } from './routes/_league/rankings'
 import { Route as LeagueRecapRouteImport } from './routes/_league/recap'
@@ -240,6 +241,12 @@ const LeagueProfileRoute = LeagueProfileRouteImport.update({
   path: '/profile',
   getParentRoute: () => LeagueRouteRoute,
 } as any)
+const LeagueProjectionAccuracyRoute =
+  LeagueProjectionAccuracyRouteImport.update({
+    id: '/projection-accuracy',
+    path: '/projection-accuracy',
+    getParentRoute: () => LeagueRouteRoute,
+  } as any)
 const LeagueRankBoardRoute = LeagueRankBoardRouteImport.update({
   id: '/rank-board',
   path: '/rank-board',
@@ -569,6 +576,7 @@ export interface FileRoutesByFullPath {
   '/playoffs': typeof LeaguePlayoffsRoute
   '/position-ranks': typeof LeaguePositionRanksRoute
   '/profile': typeof LeagueProfileRoute
+  '/projection-accuracy': typeof LeagueProjectionAccuracyRoute
   '/rank-board': typeof LeagueRankBoardRoute
   '/rankings': typeof LeagueRankingsRoute
   '/recap': typeof LeagueRecapRoute
@@ -655,6 +663,7 @@ export interface FileRoutesByTo {
   '/playoffs': typeof LeaguePlayoffsRoute
   '/position-ranks': typeof LeaguePositionRanksRoute
   '/profile': typeof LeagueProfileRoute
+  '/projection-accuracy': typeof LeagueProjectionAccuracyRoute
   '/rank-board': typeof LeagueRankBoardRoute
   '/rankings': typeof LeagueRankingsRoute
   '/recap': typeof LeagueRecapRoute
@@ -742,6 +751,7 @@ export interface FileRoutesById {
   '/_league/playoffs': typeof LeaguePlayoffsRoute
   '/_league/position-ranks': typeof LeaguePositionRanksRoute
   '/_league/profile': typeof LeagueProfileRoute
+  '/_league/projection-accuracy': typeof LeagueProjectionAccuracyRoute
   '/_league/rank-board': typeof LeagueRankBoardRoute
   '/_league/rankings': typeof LeagueRankingsRoute
   '/_league/recap': typeof LeagueRecapRoute
@@ -832,6 +842,7 @@ export interface FileRouteTypes {
     | '/playoffs'
     | '/position-ranks'
     | '/profile'
+    | '/projection-accuracy'
     | '/rank-board'
     | '/rankings'
     | '/recap'
@@ -918,6 +929,7 @@ export interface FileRouteTypes {
     | '/playoffs'
     | '/position-ranks'
     | '/profile'
+    | '/projection-accuracy'
     | '/rank-board'
     | '/rankings'
     | '/recap'
@@ -1004,6 +1016,7 @@ export interface FileRouteTypes {
     | '/_league/playoffs'
     | '/_league/position-ranks'
     | '/_league/profile'
+    | '/_league/projection-accuracy'
     | '/_league/rank-board'
     | '/_league/rankings'
     | '/_league/recap'
@@ -1305,6 +1318,13 @@ declare module '@tanstack/react-router' {
       path: '/profile'
       fullPath: '/profile'
       preLoaderRoute: typeof LeagueProfileRouteImport
+      parentRoute: typeof LeagueRouteRoute
+    }
+    '/_league/projection-accuracy': {
+      id: '/_league/projection-accuracy'
+      path: '/projection-accuracy'
+      fullPath: '/projection-accuracy'
+      preLoaderRoute: typeof LeagueProjectionAccuracyRouteImport
       parentRoute: typeof LeagueRouteRoute
     }
     '/_league/rank-board': {
@@ -1757,6 +1777,7 @@ interface LeagueRouteRouteChildren {
   LeaguePlayoffsRoute: typeof LeaguePlayoffsRoute
   LeaguePositionRanksRoute: typeof LeaguePositionRanksRoute
   LeagueProfileRoute: typeof LeagueProfileRoute
+  LeagueProjectionAccuracyRoute: typeof LeagueProjectionAccuracyRoute
   LeagueRankBoardRoute: typeof LeagueRankBoardRoute
   LeagueRankingsRoute: typeof LeagueRankingsRoute
   LeagueRecapRoute: typeof LeagueRecapRoute
@@ -1805,6 +1826,7 @@ const LeagueRouteRouteChildren: LeagueRouteRouteChildren = {
   LeaguePlayoffsRoute: LeaguePlayoffsRoute,
   LeaguePositionRanksRoute: LeaguePositionRanksRoute,
   LeagueProfileRoute: LeagueProfileRoute,
+  LeagueProjectionAccuracyRoute: LeagueProjectionAccuracyRoute,
   LeagueRankBoardRoute: LeagueRankBoardRoute,
   LeagueRankingsRoute: LeagueRankingsRoute,
   LeagueRecapRoute: LeagueRecapRoute,
