@@ -1948,6 +1948,48 @@ export type Database = {
         }
         Relationships: []
       }
+      matchup_win_history: {
+        Row: {
+          away_actual: number
+          away_projected: number
+          away_team_id: string
+          captured_at: string
+          home_actual: number
+          home_projected: number
+          home_team_id: string
+          home_win_pct: number
+          id: string
+          league_id: string
+          week: number
+        }
+        Insert: {
+          away_actual?: number
+          away_projected?: number
+          away_team_id: string
+          captured_at?: string
+          home_actual?: number
+          home_projected?: number
+          home_team_id: string
+          home_win_pct: number
+          id?: string
+          league_id: string
+          week: number
+        }
+        Update: {
+          away_actual?: number
+          away_projected?: number
+          away_team_id?: string
+          captured_at?: string
+          home_actual?: number
+          home_projected?: number
+          home_team_id?: string
+          home_win_pct?: number
+          id?: string
+          league_id?: string
+          week?: number
+        }
+        Relationships: []
+      }
       mini_game_picks: {
         Row: {
           created_at: string
