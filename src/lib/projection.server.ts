@@ -216,6 +216,7 @@ export async function rebuildProjections(season: number, week: number): Promise<
         dome: teamWeather?.dome ?? false,
         bye: !game,
         injuryStatus: player.injury_status,
+        playProbability: roleFactor(player),
       },
     });
 
