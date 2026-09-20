@@ -191,13 +191,7 @@ function Side({
 }
 
 function TeamCrest({ team }: { team: { name: string; abbr: string; logo_url: string | null } }) {
-  if (team.logo_url)
-    return <img src={team.logo_url} alt="" className="h-6 w-6 shrink-0 rounded-full object-cover" loading="lazy" />;
-  return (
-    <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-surface-2 text-[9px] font-bold uppercase text-muted-foreground">
-      {(team.abbr || team.name).slice(0, 3)}
-    </span>
-  );
+  return <TeamLogo name={team.abbr || team.name} path={team.logo_url} size={24} className="rounded-full" />;
 }
 
 /** Team names (lowercased) that have won a title, from our league history. */
