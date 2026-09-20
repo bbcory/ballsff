@@ -40,15 +40,18 @@ interface StatRule {
   minGames: number;
   /** Rank order when a team has more candidates than slots. */
   priority: number;
-  /** Extra per-player gate, e.g. a pitcher needs real innings. */
-  gate?: (avg: Record<string, number>) => boolean;
+  /**
+   * Games that don't clear this aren't counted at all — a preseason cameo or a
+   * mop-up appearance shouldn't drag a starter's expected number down.
+   */
+  counts?: (g: Record<string, number>) => boolean;
 }
 
 const FOOTBALL: Record<string, StatRule> = {
-  QB: { statKey: "pass_yd", boxKey: "passingyards", label: "Passing Yards", min: 120, max: 340, minGames: 3, priority: 1, gate: (a) => (a["pass_att"] ?? 0) >= 12 },
-  RB: { statKey: "rush_yd", boxKey: "rushingyards", label: "Rushing Yards", min: 25, max: 140, minGames: 3, priority: 2, gate: (a) => (a["rush_att"] ?? 0) >= 6 },
-  WR: { statKey: "rec_yd", boxKey: "receivingyards", label: "Receiving Yards", min: 20, max: 125, minGames: 3, priority: 3, gate: (a) => (a["rec"] ?? 0) >= 2 },
-  TE: { statKey: "rec_yd", boxKey: "receivingyards", label: "Receiving Yards", min: 20, max: 95, minGames: 3, priority: 4, gate: (a) => (a["rec"] ?? 0) >= 2 },
+  QB: { statKey: "pass_yd", boxKey: "passingyards", label: "Passing Yards", min: 120, max: 340, minGames: 2, priority: 1, counts: (g) => (g["pass_att"] ?? 0) >= 15 },
+  RB: { statKey: "rush_yd", boxKey: "rushingyards", label: "Rushing Yards", min: 25, max: 140, minGames: 2, priority: 2, counts: (g) => (g["rush_att"] ?? 0) >= 6 },
+  WR: { statKey: "rec_yd", boxKey: "receivingyards", label: "Receiving Yards", min: 20, max: 125, minGames: 2, priority: 3, counts: (g) => (g["rec"] ?? 0) >= 2 },
+  TE: { statKey: "rec_yd", boxKey: "receivingyards", label: "Receiving Yards", min: 20, max: 95, minGames: 2, priority: 4, counts: (g) => (g["rec"] ?? 0) >= 2 },
 };
 
 const HOOPS: StatRule = {
@@ -59,7 +62,7 @@ const HOOPS: StatRule = {
   max: 40,
   minGames: 3,
   priority: 1,
-  gate: (a) => (a["minutes"] ?? 0) >= 18,
+  counts: (g) => (g["minutes"] ?? 0) >= 18,
 };
 
 const SKATER: StatRule = {
@@ -80,7 +83,7 @@ const PITCHER: StatRule = {
   max: 10,
   minGames: 2,
   priority: 1,
-  gate: (a) => (a["ip"] ?? 0) >= 4,
+  counts: (g) => (g["ip"] ?? 0) >= 4,
 };
 
 const BATTER: StatRule = {
@@ -91,8 +94,9 @@ const BATTER: StatRule = {
   max: 2,
   minGames: 4,
   priority: 2,
-  gate: (a) => (a["ab"] ?? 0) >= 2 && (a["ab"] ?? 0) <= 6,
+  counts: (g) => (g["ab"] ?? 0) >= 2 && (g["ab"] ?? 0) <= 7,
 };
+
 
 /** The one stat this player is allowed to hold a line on, by position. */
 function ruleFor(sport: SportKey, position: string): StatRule | null {
