@@ -83,7 +83,23 @@ export function CourtMap({
 
       {/* 50ft across and the front 38ft of the floor, where shots come from. */}
       <div className="relative aspect-[50/38] w-full overflow-hidden rounded-md border border-border/70 bg-[hsl(var(--chart-2)/0.12)]">
+        {/* Hot zones — a faint tint where a team is shooting well from */}
+        {zones.map((z, i) =>
+          z.total >= 2 && z.made / z.total >= 0.5 ? (
+            <span
+              key={`z${i}`}
+              className="absolute bg-primary/10"
+              style={{
+                left: `${(i % 3) * 33.4}%`,
+                top: `${Math.floor(i / 3) * 33.4}%`,
+                width: "33.4%",
+                height: "33.4%",
+              }}
+            />
+          ) : null,
+        )}
         {/* Backboard and rim at the top */}
+
         <span className="absolute left-1/2 top-[2.5%] h-[2px] w-[12%] -translate-x-1/2 bg-foreground/50" />
         <span className="absolute left-1/2 top-[5%] size-2.5 -translate-x-1/2 rounded-full border-2 border-destructive/70" />
         {/* Paint */}
