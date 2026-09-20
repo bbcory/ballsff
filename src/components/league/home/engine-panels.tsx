@@ -35,7 +35,10 @@ function useHomeData() {
   const { activeLeagueId } = useActiveLeague();
   const info = useQuery(weekInfoQuery(activeLeagueId));
   const bundle = useQuery(leagueBundleQuery(activeLeagueId));
-  const week = info.data?.week ?? null;
+  // Start the scoreboard on the week we saw last time so it loads in parallel
+  // with the week lookup instead of waiting behind it.
+  rememberWeek(activeLeagueId, info.data?.week);
+  const week = info.data?.week ?? lastKnownWeek(activeLeagueId);
   const board = useQuery(scoreboardQuery(activeLeagueId, week));
   return { activeLeagueId, info, bundle, week, board };
 }
