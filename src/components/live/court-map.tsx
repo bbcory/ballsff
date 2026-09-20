@@ -40,11 +40,25 @@ export function CourtMap({
   const [team, setTeam] = useState<string>("");
   if (shots.length === 0) return null;
 
-  const shown = (team ? shots.filter((s) => s.team === team) : shots).slice(0, 20);
+  const forTeam = team ? shots.filter((s) => s.team === team) : shots;
+  const shown = forTeam.slice(0, 20);
   const tabs = [
     { code: "", label: "Both" },
     ...[awayCode, homeCode].filter((c): c is string => Boolean(c)).map((c) => ({ code: c, label: c })),
   ];
+
+  // Hot zones: a 3x3 grid of the floor, tinted where shots are dropping.
+  const zones = Array.from({ length: 9 }, () => ({ made: 0, total: 0 }));
+  for (const s of forTeam) {
+    const col = Math.min(2, Math.max(0, Math.floor(pct(s.x) / 34)));
+    const row = Math.min(2, Math.max(0, Math.floor(pct((s.y * 47) / 38) / 34)));
+    const zone = zones[row * 3 + col];
+    if (!zone) continue;
+    zone.total += 1;
+    if (s.made) zone.made += 1;
+  }
+
+
 
   return (
     <div className={cn("space-y-1", className)}>
