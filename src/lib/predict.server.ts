@@ -50,20 +50,6 @@ function half(n: number): number {
   return Math.round(n * 2) / 2 || 0.5;
 }
 
-/** The one stat we post a line on for each sport. */
-function propStat(sport: SportKey, avg: Record<string, number>) {
-  if (sport === "nba") return { key: "pts", label: "Points" };
-  if (sport === "nhl") return { key: "sog", label: "Shots on goal" };
-  if (sport === "mlb") {
-    if ((avg["ip"] ?? 0) >= 3) return { key: "k", label: "Strikeouts" };
-    return { key: "h", label: "Hits" };
-  }
-  if ((avg["pass_att"] ?? 0) >= 10) return { key: "pass_yd", label: "Passing yards" };
-  if ((avg["rec"] ?? 0) >= 2) return { key: "rec_yd", label: "Receiving yards" };
-  if ((avg["rush_att"] ?? 0) >= 5) return { key: "rush_yd", label: "Rushing yards" };
-  return null;
-}
-
 interface StarLine {
   athleteId: string;
   name: string;
@@ -73,60 +59,18 @@ interface StarLine {
   line: number;
 }
 
-/** Season averages for the best-graded players on the two teams in a game. */
+/** Expected lines for the two teams, built from our own recent game logs. */
 async function starProps(sport: SportKey, codes: string[], limit = 4): Promise<StarLine[]> {
-  const db = await admin();
-  const since = new Date(Date.now() - 120 * 86_400_000).toISOString().slice(0, 10);
-  const { data } = await db
-    .from("player_game_scores")
-    .select("athlete_id, athlete_name, team_code, bb_score, stat_line")
-    .eq("sport", sport)
-    .in("team_code", codes)
-    .gte("game_date", since)
-    .order("game_date", { ascending: false })
-    .limit(900);
-
-  const byPlayer = new Map<
-    string,
-    { name: string; team: string; games: number; score: number; totals: Record<string, number> }
-  >();
-  for (const row of data ?? []) {
-    const key = row.athlete_id;
-    if (!key) continue;
-    const entry =
-      byPlayer.get(key) ??
-      { name: row.athlete_name, team: row.team_code, games: 0, score: 0, totals: {} };
-    entry.games += 1;
-    entry.score += Number(row.bb_score ?? 0);
-    for (const [k, v] of Object.entries((row.stat_line ?? {}) as Record<string, number>)) {
-      entry.totals[k] = (entry.totals[k] ?? 0) + Number(v ?? 0);
-    }
-    byPlayer.set(key, entry);
-  }
-
-  const out: StarLine[] = [];
-  const ranked = [...byPlayer.entries()]
-    .filter(([, e]) => e.games >= 3)
-    .sort((a, b) => b[1].score / b[1].games - a[1].score / a[1].games);
-
-  for (const [athleteId, e] of ranked) {
-    const avg: Record<string, number> = {};
-    for (const [k, v] of Object.entries(e.totals)) avg[k] = v / e.games;
-    const stat = propStat(sport, avg);
-    if (!stat) continue;
-    const value = avg[stat.key] ?? 0;
-    if (value < 0.75) continue;
-    out.push({
-      athleteId,
-      name: e.name,
-      team: e.team,
-      statKey: stat.key,
-      statLabel: stat.label,
-      line: half(value),
-    });
-    if (out.length >= limit) break;
-  }
-  return out;
+  const { buildPlayerLines } = await import("./player-lines.server");
+  const lines = await buildPlayerLines(sport, codes, 2);
+  return lines.slice(0, limit).map((l) => ({
+    athleteId: l.athleteId,
+    name: l.name,
+    team: l.team,
+    statKey: l.statKey,
+    statLabel: l.label,
+    line: l.line,
+  }));
 }
 
 /* ------------------------------------------------------- market building */
