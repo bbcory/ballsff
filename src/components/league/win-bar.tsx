@@ -1,0 +1,58 @@
+import type { WinChance } from "@/lib/win-probability";
+
+/** Live win chance for a matchup, shown as a two-sided bar. */
+export function WinBar({
+  chance,
+  mineLabel,
+  themLabel,
+  compact = false,
+}: {
+  chance: WinChance;
+  mineLabel: string;
+  themLabel: string;
+  compact?: boolean;
+}) {
+  const mine = chance.mine;
+  return (
+    <div className="w-full">
+      <div className="flex items-end justify-between gap-2">
+        <div className="min-w-0">
+          <p className="font-display text-xl leading-none tabular-nums text-primary">{mine}%</p>
+          <p className="mt-0.5 truncate text-[10px] uppercase tracking-widest text-muted-foreground">{mineLabel}</p>
+        </div>
+        <p className="pb-0.5 text-[10px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">
+          Win chance
+        </p>
+        <div className="min-w-0 text-right">
+          <p className="font-display text-xl leading-none tabular-nums text-muted-foreground">{chance.theirs}%</p>
+          <p className="mt-0.5 truncate text-[10px] uppercase tracking-widest text-muted-foreground">{themLabel}</p>
+        </div>
+      </div>
+
+      <div className="mt-2 flex h-2 w-full overflow-hidden rounded-full bg-surface-2">
+        <span
+          className="h-full rounded-l-full bg-primary transition-[width] duration-700 ease-out"
+          style={{ width: `${mine}%` }}
+        />
+        <span className="h-full flex-1 rounded-r-full bg-muted-foreground/30" />
+      </div>
+
+      {!compact && (
+        <p className="mt-1.5 text-center text-[11px] text-muted-foreground">
+          {chance.note}
+          {!chance.decided && (
+            <>
+              {" "}
+              Projected to finish{" "}
+              <strong className={chance.margin >= 0 ? "text-success" : "text-destructive"}>
+                {chance.margin >= 0 ? "+" : ""}
+                {chance.margin.toFixed(1)}
+              </strong>
+              .
+            </>
+          )}
+        </p>
+      )}
+    </div>
+  );
+}
