@@ -26,8 +26,18 @@ export const Route = createFileRoute("/predict/mini")({
       { name: "twitter:card", content: "summary" },
     ],
   }),
-  component: MiniHub,
+  component: MiniRoute,
 });
+
+/**
+ * The play screens (/predict/mini/$game) nest under this route. Pick which one
+ * renders here — never with an early return inside a component that has hooks.
+ */
+function MiniRoute() {
+  const matches = useMatches();
+  const onGame = matches.some((m) => m.routeId.includes("$game"));
+  return onGame ? <Outlet /> : <MiniHub />;
+}
 
 function resultChip(r: { status: string; correct: number; total: number; ptsDelta: number }) {
   if (r.status !== "graded") return "Pending";
@@ -38,14 +48,10 @@ function MiniHub() {
   const { user } = useAuth();
   const navigate = useNavigate();
   const [sport, setSport] = useState<SportKey>("nfl");
-  const matches = useMatches();
-
-  // The play screens (/predict/mini/$game) nest under this route; when one is
-  // active, render it instead of the hub.
-  if (matches.some((m) => m.routeId.includes("$game"))) return <Outlet />;
 
   const hub = useQuery({ ...miniHubQuery(), enabled: Boolean(user) });
   const board = useQuery({ ...miniBoardQuery(), enabled: Boolean(user) });
+
 
   const data = hub.data;
   const balance = data?.wallet.balance ?? 0;
