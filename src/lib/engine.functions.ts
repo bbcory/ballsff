@@ -471,8 +471,20 @@ export const weekScoreboard = createServerFn({ method: "POST" })
     const l = await lineups();
     const board = await l.getScoreboard(data.leagueId, data.week);
     await l.snapshotWeekScores(data.leagueId, data.week).catch(() => null);
+    const { recordWinHistory } = await import("./win-history.server");
+    await recordWinHistory(data.leagueId, data.week, board.games).catch(() => null);
     return board;
   });
+
+export const matchupWinHistory = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { leagueId: string; week: number; homeTeamId: string }) => d)
+  .handler(async ({ data, context }) => {
+    await assertMember(data.leagueId, context.userId);
+    const { getWinHistory } = await import("./win-history.server");
+    return getWinHistory(data.leagueId, data.week, data.homeTeamId);
+  });
+
 
 export const leagueStandings = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])

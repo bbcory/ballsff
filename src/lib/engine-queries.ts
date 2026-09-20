@@ -1,4 +1,5 @@
 import { queryOptions } from "@tanstack/react-query";
+import { matchupWinHistory } from "./engine.functions";
 import { getGameOfWeek, featuredLeague, leagueWatchlist, leaguePlayoffs, leagueProjectedBracket, draftRecap, draftState, myDraftQueue, leagueBundle, leagueTrades, leagueTransactions, leagueSchedule, leagueSettings, leagueStandings, leagueWeekInfo, listMyLeagues, leagueWaivers, playerDetail, playerPool, teamOwners, teamRoster, teamWeek, weekScoreboard } from "./engine.functions";
 
 import { getTradeNews } from "./trade.functions";
@@ -97,6 +98,14 @@ export const scoreboardQuery = (leagueId: string | null, week: number | null) =>
     staleTime: 10_000,
     refetchOnWindowFocus: true,
     refetchInterval: (q) => livePoll(q.state.data as { live?: boolean } | undefined),
+  });
+
+export const winHistoryQuery = (leagueId: string | null, week: number | null, homeTeamId: string | null) =>
+  queryOptions({
+    queryKey: ["engine", "win-history", leagueId, week, homeTeamId],
+    queryFn: () => matchupWinHistory({ data: { leagueId: leagueId!, week: week!, homeTeamId: homeTeamId! } }),
+    enabled: Boolean(leagueId && week && homeTeamId),
+    staleTime: 30_000,
   });
 
 export const standingsQuery = (leagueId: string | null) =>

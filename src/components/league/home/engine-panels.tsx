@@ -6,6 +6,7 @@ import { Activity, AlertTriangle, ArrowRight, Crown, Radio, Star, Trophy } from 
 import { Movement } from "@/components/league/movement";
 import { TeamLogo } from "@/components/league/identity";
 import { WinBar } from "@/components/league/win-bar";
+import { WinHistorySheet } from "@/components/league/win-history-sheet";
 import { winChance } from "@/lib/win-probability";
 import { lastKnownWeek, rememberWeek } from "@/lib/week-cache";
 import { SectionCard } from "@/components/league/section-card";
@@ -47,6 +48,7 @@ function useHomeData() {
 export function EngineHero() {
   const { activeLeagueId, bundle, week, board } = useHomeData();
   const standings = useQuery(standingsQuery(activeLeagueId));
+  const [historyOpen, setHistoryOpen] = useState(false);
   const myTeamId = bundle.data?.myTeamId ?? null;
   const games = board.data?.games ?? [];
   const game = games.find((g) => g.home.id === myTeamId || g.away.id === myTeamId) ?? null;
@@ -115,8 +117,24 @@ export function EngineHero() {
       </div>
 
       <div className="mt-3 rounded-xl border border-border bg-surface-2/60 p-3">
-        <WinBar chance={chance} mineLabel={mine.name} themLabel={them.name} />
+        <WinBar
+          chance={chance}
+          mineLabel={mine.name}
+          themLabel={them.name}
+          onOpenHistory={() => setHistoryOpen(true)}
+        />
       </div>
+
+      <WinHistorySheet
+        open={historyOpen}
+        onOpenChange={setHistoryOpen}
+        leagueId={activeLeagueId}
+        week={game.week}
+        homeTeamId={game.home.id}
+        mineIsHome={game.home.id === myTeamId}
+        mineLabel={mine.name}
+        themLabel={them.name}
+      />
 
       <div className="mt-3 grid grid-cols-[1fr_auto_1fr] items-center gap-3">
         <Side team={mine} record={recordFor(mine.id)} you />

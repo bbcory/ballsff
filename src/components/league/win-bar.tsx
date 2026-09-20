@@ -1,3 +1,5 @@
+import { LineChart } from "lucide-react";
+
 import type { WinChance } from "@/lib/win-probability";
 
 /** Live win chance for a matchup, shown as a two-sided bar. */
@@ -6,22 +8,39 @@ export function WinBar({
   mineLabel,
   themLabel,
   compact = false,
+  onOpenHistory,
 }: {
   chance: WinChance;
   mineLabel: string;
   themLabel: string;
   compact?: boolean;
+  onOpenHistory?: () => void;
 }) {
   const mine = chance.mine;
+  const Wrapper = onOpenHistory ? "button" : "div";
   return (
-    <div className="w-full">
+    <Wrapper
+      {...(onOpenHistory
+        ? {
+            type: "button" as const,
+            onClick: (e: React.MouseEvent) => {
+              e.stopPropagation();
+              e.preventDefault();
+              onOpenHistory();
+            },
+            "aria-label": "See how this matchup has moved",
+          }
+        : {})}
+      className="w-full text-left"
+    >
       <div className="flex items-end justify-between gap-2">
         <div className="min-w-0">
           <p className="font-display text-xl leading-none tabular-nums text-primary">{mine}%</p>
           <p className="mt-0.5 truncate text-[10px] uppercase tracking-widest text-muted-foreground">{mineLabel}</p>
         </div>
-        <p className="pb-0.5 text-[10px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">
+        <p className="flex items-center gap-1 pb-0.5 text-[10px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">
           Win chance
+          {onOpenHistory && <LineChart className="h-3 w-3 text-primary" />}
         </p>
         <div className="min-w-0 text-right">
           <p className="font-display text-xl leading-none tabular-nums text-muted-foreground">{chance.theirs}%</p>
@@ -51,8 +70,9 @@ export function WinBar({
               .
             </>
           )}
+          {onOpenHistory && <span className="ml-1 text-primary">Tap for the timeline.</span>}
         </p>
       )}
-    </div>
+    </Wrapper>
   );
 }
