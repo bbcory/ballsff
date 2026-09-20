@@ -64,7 +64,7 @@ export function EngineHero() {
     );
   }
 
-  if (board.isLoading || week === null) {
+  if ((board.isLoading && !board.data) || week === null) {
     return (
       <Shell>
         <p className="text-sm text-muted-foreground">Loading your matchup…</p>
