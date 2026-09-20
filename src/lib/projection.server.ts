@@ -137,9 +137,13 @@ export async function rebuildProjections(season: number, week: number): Promise<
 
   // How much of a role each player really has. Depth position inside his own
   // team decides most of it; how recently he actually played adjusts it.
-  const priorFor = (p: (typeof players)[number]) => {
-    const seasonPrior = p.proj_ppr > 40 ? p.proj_ppr / 17 : p.proj_ppr;
-    return prior.get(p.id) ?? seasonPrior;
+  const seasonPrior = (p: (typeof players)[number]) => (p.proj_ppr > 40 ? p.proj_ppr / 17 : p.proj_ppr);
+  const priorFor = (p: (typeof players)[number]) => prior.get(p.id) ?? seasonPrior(p);
+  // Depth order must compare like with like: season-long value for everyone,
+  // never a weekly number against a season one.
+  const rankScore = (p: (typeof players)[number]) => {
+    const season = seasonPrior(p);
+    return season > 0 ? season : (prior.get(p.id) ?? 0);
   };
   const depthRank = new Map<string, number>();
   const byUnit = new Map<string, Array<(typeof players)[number]>>();
