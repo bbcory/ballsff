@@ -495,27 +495,37 @@ export function SituationPanel({
   awayCode,
   puck,
   fallbackBallPct,
+  plays = [],
 }: {
   card: SituationCard | null | undefined;
   fallbackBallPct?: number | null | undefined;
   homeCode?: string | undefined;
   awayCode?: string | undefined;
   puck?: { x: number | null; y: number | null } | undefined;
+  /** The game's plays, newest first, for the surface graphics. */
+  plays?: FieldPlay[];
 }) {
   if (!card) return null;
   switch (card.kind) {
     case "mlb":
-      return <Mlb card={card} />;
+      return <Mlb card={card} plays={plays} />;
     case "football":
       return (
-        <Football card={card} homeCode={homeCode} awayCode={awayCode} fallbackBallPct={fallbackBallPct} />
+        <Football
+          card={card}
+          homeCode={homeCode}
+          awayCode={awayCode}
+          fallbackBallPct={fallbackBallPct}
+          plays={plays}
+        />
       );
     case "basketball":
       return <Basketball card={card} />;
     case "hockey":
-      return <Hockey card={card} puck={puck} />;
+      return <Hockey card={card} puck={puck} homeCode={homeCode} awayCode={awayCode} plays={plays} />;
     case "final":
       return <Final card={card} />;
+
     default:
       return null;
   }
