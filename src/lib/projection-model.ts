@@ -311,7 +311,22 @@ export function projectPlayerWeek(input: ProjectInput): ProjectionResult {
   else if (role < 0.5) notes.push("Backup role, limited snaps expected");
   else if (avail < 1) notes.push("Injury tag applied");
   if (avail !== 1) line = multiplyLine(line, avail);
-  const finalPoints = avail === 0 ? 0 : neutralPoints(line, position);
+  const rawPoints = avail === 0 ? 0 : neutralPoints(line, position);
+
+  // Stage 5: the learned correction. Finished weeks tell us how far off this
+  // position has been running and whether the big games need more room, so the
+  // whole line is nudged by what actually happened, not by a hand-picked guess.
+  let finalPoints = rawPoints;
+  if (rawPoints > 0 && (params.stretch !== 1 || params.bias !== 0)) {
+    const stretch = clamp(params.stretch, 0.6, 1.6);
+    const bias = clamp(params.bias, -6, 6);
+    const calibrated = CALIBRATION_PIVOT + stretch * (rawPoints - CALIBRATION_PIVOT) + bias;
+    finalPoints = Math.max(0, calibrated);
+    const ratio = rawPoints > 0 ? finalPoints / rawPoints : 1;
+    if (Number.isFinite(ratio) && ratio > 0 && Math.abs(ratio - 1) > 0.001) {
+      line = multiplyLine(line, ratio, ["pts_allow"]);
+    }
+  }
 
   const hasOdds = context.impliedTotal !== null || context.spread !== null;
   const confidence: Confidence = games >= 4 && hasOdds ? "high" : games >= 2 ? "medium" : "low";
@@ -330,7 +345,8 @@ export function projectPlayerWeek(input: ProjectInput): ProjectionResult {
       matchup: round2(afterMatchup - basePoints),
       gameScript: round2(afterScript - afterMatchup),
       weather: round2(afterWeather - afterScript),
-      availability: round2(finalPoints - afterWeather),
+      availability: round2(rawPoints - afterWeather),
+      calibration: round2(finalPoints - rawPoints),
       total: round2(Math.max(0, finalPoints)),
       priorWeight: round2(priorWeight),
       games,
@@ -338,3 +354,4 @@ export function projectPlayerWeek(input: ProjectInput): ProjectionResult {
     },
   };
 }
+
