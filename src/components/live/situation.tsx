@@ -400,13 +400,30 @@ function Basketball({ card }: { card: BasketballSituation }) {
 function Hockey({
   card,
   puck,
+  homeCode,
+  awayCode,
+  plays = [],
 }: {
   card: HockeySituation;
   puck?: { x: number | null; y: number | null } | undefined;
+  homeCode?: string | undefined;
+  awayCode?: string | undefined;
+  plays?: FieldPlay[];
 }) {
+  const shots = plays.filter((p) => p.coordX != null && p.coordY != null).slice(0, 40);
   return (
     <Shell title="On the ice" note={card.strength}>
-      {puck ? <RinkMap x={puck.x} y={puck.y} className="mb-1.5" /> : null}
+      {puck || shots.length ? (
+        <RinkMap
+          x={puck?.x ?? null}
+          y={puck?.y ?? null}
+          shots={shots}
+          homeCode={homeCode ?? ""}
+          awayCode={awayCode ?? ""}
+          className="mb-1.5"
+        />
+      ) : null}
+
       {card.goalies.length ? (
         <div className="grid grid-cols-2 gap-x-3 gap-y-0.5 max-[380px]:grid-cols-1">
           {card.goalies.map((g) => (
