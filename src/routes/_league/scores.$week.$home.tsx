@@ -120,9 +120,6 @@ function MatchupDetail() {
               </div>
             );
           })}
-          <span className="self-center rounded-full bg-surface-2 px-2 py-1 text-[10px] font-bold uppercase tracking-[0.2em] text-muted-foreground">
-            vs
-          </span>
         </div>
       </section>
 
