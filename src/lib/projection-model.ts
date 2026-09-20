@@ -151,8 +151,13 @@ export function observedLine(weeks: ObservedWeek[], throughWeek: number): { line
 }
 
 /** Shrinkage blend: observed earns its weight as games pile up. */
-export function blendLines(prior: StatLine, observed: StatLine, games: number): StatLine {
-  const w = games / (games + PRIOR_STRENGTH);
+export function blendLines(
+  prior: StatLine,
+  observed: StatLine,
+  games: number,
+  priorStrength: number = DEFAULT_MODEL_PARAMS.priorStrength,
+): StatLine {
+  const w = games / (games + priorStrength);
   const keys = new Set([...Object.keys(prior), ...Object.keys(observed)]);
   const out: StatLine = {};
   for (const key of keys) {
@@ -162,6 +167,7 @@ export function blendLines(prior: StatLine, observed: StatLine, games: number): 
   }
   return out;
 }
+
 
 export interface GameContext {
   /** Opponent-adjusted points allowed to this position, relative to average. 1 = neutral. */
