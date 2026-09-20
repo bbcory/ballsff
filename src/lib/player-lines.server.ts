@@ -277,7 +277,9 @@ export async function buildPlayerLines(
       line,
       games: used.length,
       basis: `last ${used.length} game${used.length === 1 ? "" : "s"}`,
-      rank: rule.priority * 1000 - (b.scored ? b.score / b.scored : 0),
+      // Within a stat, the bigger expected number is the featured guy.
+      rank: rule.priority * 100000 - line * 100 - (b.scored ? b.score / b.scored : 0),
+
     });
   }
 
