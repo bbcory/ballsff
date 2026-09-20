@@ -859,7 +859,11 @@ export async function getStandings(leagueId: string) {
 
 
 /** Store the week's totals so standings keep working after the week rolls over. */
-export async function snapshotWeekScores(leagueId: string, week: number) {
+export async function snapshotWeekScores(
+  leagueId: string,
+  week: number,
+  prebuilt?: Awaited<ReturnType<typeof getScoreboard>>,
+) {
   const db = await admin();
   // Finalized weeks (imported or locked by a commissioner) are never overwritten.
   const { data: locked } = await db
@@ -870,7 +874,9 @@ export async function snapshotWeekScores(leagueId: string, week: number) {
     .eq("is_final", true);
   const lockedIds = new Set((locked ?? []).map((r) => r.team_id));
 
-  const board = await getScoreboard(leagueId, week);
+  // Reuse the board the caller already built instead of recomputing everything.
+  const board = prebuilt ?? (await getScoreboard(leagueId, week));
+
   const rows = board.teams
     .filter((t) => !lockedIds.has(t.id))
     .map((t) => {
