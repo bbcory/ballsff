@@ -248,7 +248,12 @@ export async function buildPlayerLines(
     return Number.isFinite(t) ? Math.max(0, (today - t) / 86_400_000) : 400;
   };
 
+  // How recently they must have filled the role: a week-to-week sport gives a
+  // wider window than one that plays most nights.
+  const recentDays = sport === "nfl" || sport === "ncaaf" ? 17 : 12;
+
   const candidates: Array<PlayerLine & { rank: number }> = [];
+
   for (const [athleteId, b] of byPlayer) {
     // On the roster today and not ruled out — otherwise no line, full stop.
     const roster = eligible.get(b.team);
