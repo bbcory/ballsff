@@ -238,8 +238,13 @@ export async function buildPlayerLines(
 
   const candidates: Array<PlayerLine & { rank: number }> = [];
   for (const [athleteId, b] of byPlayer) {
-    const rule = ruleFor(sport, b.position);
+    // On the roster today and not ruled out — otherwise no line, full stop.
+    const roster = eligible.get(b.team);
+    const rosterPos = roster?.get(athleteId);
+    if (rosterPos === undefined) continue;
+    const rule = ruleFor(sport, rosterPos || b.position);
     if (!rule) continue;
+
 
     // Only the games where they actually played that role, newest first.
     const used = (rule.counts ? b.games.filter((g) => rule.counts!(g)) : b.games).slice(0, LOOKBACK_GAMES);
