@@ -292,7 +292,7 @@ function Football({
 
       {drive.length > 1 ? (
         <div className="mt-1 flex items-end gap-2">
-          <DriveStrip drive={drive} onPick={(p) => setPicked((cur) => (cur?.key === p.key ? null : p))} />
+          <DriveStrip drive={drive} onPick={(p) => setPicked((cur) => (cur?.sequence === p.sequence ? null : p))} />
           <span className="ml-auto shrink-0 truncate text-[10px] uppercase tracking-wide text-muted-foreground">
             {card.driveStart ? `from ${card.driveStart}` : `${drive.length} plays`}
           </span>

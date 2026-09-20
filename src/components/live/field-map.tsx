@@ -14,7 +14,7 @@ import { cn } from "@/lib/utils";
 
 /** One play, reduced to only what a surface graphic needs. */
 export interface FieldPlay {
-  key: string | number;
+  sequence: string | number;
   team: string;
   text: string;
   startPct: number | null;
@@ -26,7 +26,7 @@ export interface FieldPlay {
   coordY: number | null;
   shootingPlay?: boolean;
   shotMade?: boolean | null;
-  period: number;
+  period?: number;
 }
 
 function clampPct(value: number | null | undefined) {
@@ -253,7 +253,7 @@ export function DriveStrip({
         const firstDown = /1st\s*(&|and)/i.test(play.downDistance) && (gain ?? 0) > 0;
         return (
           <button
-            key={play.key}
+            key={String(play.sequence)}
             type="button"
             onClick={() => onPick?.(play)}
             title={play.text}
@@ -335,7 +335,7 @@ export function RinkMap({
         {/* Shots, goals filled brighter */}
         {plotted.map((s, i) => (
           <span
-            key={s.key}
+            key={String(s.sequence)}
             title={s.text}
             className={cn(
               "absolute size-[7px] -translate-x-1/2 -translate-y-1/2 rounded-full border",
@@ -413,7 +413,7 @@ export function BaseballField({
       {/* Where balls in play have landed */}
       {plotted.map((h, i) => (
         <span
-          key={h.key}
+          key={String(h.sequence)}
           title={h.text}
           className={cn(
             "absolute size-[5px] -translate-x-1/2 -translate-y-1/2 rounded-full",
