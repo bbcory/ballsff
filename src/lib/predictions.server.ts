@@ -49,12 +49,6 @@ function parseTotal(text: string): number | null {
   return Number.isFinite(n) && n > 0 ? n : null;
 }
 
-function gamesPlayed(record: string): number {
-  const parts = (record ?? "").split("-").map((p) => Number(p.trim()));
-  const total = parts.filter((n) => Number.isFinite(n)).reduce((a, b) => a + b, 0);
-  return total > 0 ? total : 0;
-}
-
 /** Leader categories we know how to settle from the box score. */
 const PROP_STATS: Record<string, { label: string; statLabel: string; group: string }> = {
   passingyards: { label: "Passing Yards", statLabel: "YDS", group: "passing" },
@@ -64,6 +58,7 @@ const PROP_STATS: Record<string, { label: string; statLabel: string; group: stri
   rebounds: { label: "Rebounds", statLabel: "REB", group: "" },
   assists: { label: "Assists", statLabel: "AST", group: "" },
   goals: { label: "Goals", statLabel: "G", group: "" },
+  shots: { label: "Shots on Goal", statLabel: "SOG", group: "" },
   hits: { label: "Hits", statLabel: "H", group: "batting" },
   homeruns: { label: "Home Runs", statLabel: "HR", group: "batting" },
   strikeouts: { label: "Strikeouts", statLabel: "K", group: "pitching" },
