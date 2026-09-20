@@ -199,8 +199,8 @@ export function WinHistorySheet({
                       formatter={(v: number | string, k) => {
                         const edge = Number(v);
                         const minePct = edge + 50;
-                        if (k === "edge") return [`${minePct}%`, mineLabel];
-                        return [`${100 - minePct}%`, themLabel];
+                        if (k === "edge") return [`${minePct}% · ${100 - minePct}%`, `${mineLabel} · ${themLabel}`];
+                        return [null, null];
                       }}
                     />
                     <Area
@@ -211,6 +211,7 @@ export function WinHistorySheet({
                       strokeWidth={2.5}
                       fill="url(#mineWinFill)"
                       dot={false}
+                      tooltipType="none"
                       activeDot={{ r: 4, fill: "var(--chart-1)", stroke: "var(--foreground)", strokeWidth: 2 }}
                     />
                     <Area
@@ -221,6 +222,7 @@ export function WinHistorySheet({
                       strokeWidth={2.5}
                       fill="url(#themWinFill)"
                       dot={false}
+                      tooltipType="none"
                       activeDot={{ r: 4, fill: "var(--chart-5)", stroke: "var(--foreground)", strokeWidth: 2 }}
                     />
                     <Area type="monotone" dataKey="edge" stroke="transparent" fill="transparent" activeDot={false} />
