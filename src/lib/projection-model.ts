@@ -205,6 +205,9 @@ export interface ProjectionResult {
     gameScript: number;
     weather: number;
     availability: number;
+    /** What the learned weekly correction added or removed. */
+    calibration?: number;
+
     total: number;
     priorWeight: number;
     games: number;
