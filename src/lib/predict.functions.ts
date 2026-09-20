@@ -112,7 +112,8 @@ function marketShape(m: any, pick: any): MarketRow {
     settleValue: m.settle_value === null || m.settle_value === undefined ? null : Number(m.settle_value),
     myPick: pick
       ? {
-          side: pick.side,
+          // Picks are stored as "a"/"b"; screens compare against the side keys.
+          side: pick.side === "b" ? m.side_b_key : m.side_a_key,
           mode: pick.mode,
           stake: Number(pick.stake ?? 0),
           result: pick.result ?? "",
