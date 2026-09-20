@@ -99,6 +99,14 @@ export const scoreboardQuery = (leagueId: string | null, week: number | null) =>
     refetchInterval: (q) => livePoll(q.state.data as { live?: boolean } | undefined),
   });
 
+export const winHistoryQuery = (leagueId: string | null, week: number | null, homeTeamId: string | null) =>
+  queryOptions({
+    queryKey: ["engine", "win-history", leagueId, week, homeTeamId],
+    queryFn: () => matchupWinHistory({ data: { leagueId: leagueId!, week: week!, homeTeamId: homeTeamId! } }),
+    enabled: Boolean(leagueId && week && homeTeamId),
+    staleTime: 30_000,
+  });
+
 export const standingsQuery = (leagueId: string | null) =>
   queryOptions({
     queryKey: ["engine", "standings", leagueId],
