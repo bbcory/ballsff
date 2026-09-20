@@ -216,9 +216,9 @@ export async function buildPlayerLines(
       boxKey: rule.boxKey,
       label: rule.label,
       line,
-      games: b.games.length,
-      basis: `last ${b.games.length} games`,
-      rank: rule.priority * 1000 - b.score / b.games.length,
+      games: used.length,
+      basis: `last ${used.length} game${used.length === 1 ? "" : "s"}`,
+      rank: rule.priority * 1000 - (b.scored ? b.score / b.scored : 0),
     });
   }
 
