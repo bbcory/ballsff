@@ -173,6 +173,7 @@ export async function buildPlayerLines(
         team: (row.team_code ?? "").toUpperCase(),
         position: row.position ?? "",
         score: 0,
+        scored: 0,
         games: [] as Array<Record<string, number>>,
       };
     if (bucket.games.length < 24) {
