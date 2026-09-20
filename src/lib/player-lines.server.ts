@@ -143,24 +143,35 @@ interface Bucket {
 /** Statuses that mean the player won't be out there — never post their line. */
 const UNAVAILABLE = /out|suspend|injured reserve|\bir\b|doubtful|pup|non.?football|inactive|day.to.day\s*-\s*out/i;
 
+const normName = (s: string) => s.toLowerCase().replace(/[^a-z ]/g, "").trim();
+
 /**
- * Who is actually on this team right now, per ESPN's live roster. Historical
- * stat rows still carry the team a player was on at the time, so without this
- * a traded player keeps holding a line for his old team.
+ * Who is actually available for this team right now, per ESPN's live roster and
+ * injury report. Historical stat rows still carry the team a player was on at
+ * the time, so without this a traded player keeps holding a line for his old
+ * team, and a suspended starter keeps holding one for his current team.
  */
 async function eligibleByTeam(sport: SportKey, teams: string[]) {
-  const { getTeamRoster } = await import("./sports-teams.server");
-  const out = new Map<string, Set<string>>();
+  const { getTeamRoster, getTeamInjuries } = await import("./sports-teams.server");
+  const out = new Map<string, Map<string, string>>();
   await Promise.all(
     teams.map(async (code) => {
       try {
-        const groups = await getTeamRoster(sport, code);
-        const ids = new Set<string>();
+        const [groups, injuries] = await Promise.all([
+          getTeamRoster(sport, code),
+          getTeamInjuries(sport, code, code).catch(() => []),
+        ]);
+        const sidelined = new Set(
+          injuries.filter((i) => UNAVAILABLE.test(i.status ?? "")).map((i) => normName(i.player)),
+        );
+        // Position comes from the live roster, not the old stat row.
+        const ids = new Map<string, string>();
         for (const g of groups) {
           for (const p of g.players) {
             if (!p.id) continue;
             if (UNAVAILABLE.test(p.injury ?? "")) continue;
-            ids.add(p.id);
+            if (sidelined.has(normName(p.name))) continue;
+            ids.set(p.id, (p.position || "").toUpperCase());
           }
         }
         if (ids.size) out.set(code, ids);
@@ -171,6 +182,7 @@ async function eligibleByTeam(sport: SportKey, teams: string[]) {
   );
   return out;
 }
+
 
 /**
  * Up to `perTeam` lines for each team code, most recent games weighted heaviest.
