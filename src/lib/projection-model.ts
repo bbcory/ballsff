@@ -228,23 +228,27 @@ export interface ProjectInput {
   observed: ObservedWeek[];
   throughWeek: number;
   context: GameContext;
+  /** Learned dials for this position. Defaults are the shipped starting point. */
+  params?: Partial<ModelParams>;
 }
 
 /** Full model for one player-week. Returns a stat line plus the reasoning. */
 export function projectPlayerWeek(input: ProjectInput): ProjectionResult {
   const { position, context } = input;
+  const params: ModelParams = { ...DEFAULT_MODEL_PARAMS, ...(input.params ?? {}) };
   const notes: string[] = [];
 
   const prior = priorLine(position, Math.max(0, input.priorPoints));
   const { line: observed, games } = observedLine(input.observed, input.throughWeek);
-  const blended = games > 0 ? blendLines(prior, observed, games) : prior;
+  const blended = games > 0 ? blendLines(prior, observed, games, params.priorStrength) : prior;
   const basePoints = neutralPoints(blended, position);
-  const priorWeight = 1 - games / (games + PRIOR_STRENGTH);
+  const priorWeight = 1 - games / (games + params.priorStrength);
 
   // Stage 1: opponent strength for this position.
   let line = blended;
   if (context.matchupRatio && Number.isFinite(context.matchupRatio)) {
-    const mult = clamp(1 + 0.4 * (context.matchupRatio - 1), 0.82, 1.18);
+    const span = clamp(0.45 * params.matchupWeight, 0.02, 0.4);
+    const mult = clamp(1 + params.matchupWeight * (context.matchupRatio - 1), 1 - span, 1 + span);
     line = multiplyLine(line, mult, ["pts_allow"]);
     if (mult > 1.03) notes.push("Favourable matchup for the position");
     if (mult < 0.97) notes.push("Tough matchup for the position");
@@ -255,8 +259,10 @@ export function projectPlayerWeek(input: ProjectInput): ProjectionResult {
   // spread pushes them toward running or throwing.
   if (context.impliedTotal && Number.isFinite(context.impliedTotal)) {
     const ratio = context.impliedTotal / NEUTRAL_IMPLIED_TOTAL;
-    const tdMult = clamp(1 + 0.8 * (ratio - 1), 0.8, 1.25);
-    const volMult = clamp(1 + 0.25 * (ratio - 1), 0.92, 1.1);
+    const tw = clamp(params.totalWeight, 0, 2);
+    const tdMult = clamp(1 + 0.8 * tw * (ratio - 1), 1 - 0.2 * tw, 1 + 0.25 * tw);
+    const volMult = clamp(1 + 0.25 * tw * (ratio - 1), 1 - 0.08 * tw, 1 + 0.1 * tw);
+
     line = multiplyLine(line, volMult, ["pts_allow", ...TD_KEYS]);
     const withTd: StatLine = { ...line };
     for (const key of TD_KEYS) if (typeof withTd[key] === "number") withTd[key] = withTd[key]! * tdMult;
