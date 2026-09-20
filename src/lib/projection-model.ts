@@ -87,7 +87,9 @@ export function priorLine(position: string, points: number): StatLine {
   }
   const baseScore = neutralPoints(line, position);
   if (baseScore <= 0) return line;
-  const factor = clamp(points / baseScore, 0.15, 3);
+  // The floor has to go near zero: a third-string quarterback must be allowed
+  // to project like a third-string quarterback, not like a starter's shadow.
+  const factor = clamp(points / baseScore, 0.02, 3);
   return multiplyLine(line, factor);
 }
 
@@ -146,6 +148,12 @@ export interface GameContext {
   /** No game this week (bye or unscheduled). */
   bye: boolean;
   injuryStatus: string;
+  /**
+   * Odds this player is actually on the field in a real role this week, from
+   * depth position and how recently he has played. 1 = a locked-in starter.
+   * Without it a backup gets a starter's line and simply scores zero.
+   */
+  playProbability?: number;
 }
 
 export interface Contribution {
@@ -255,10 +263,12 @@ export function projectPlayerWeek(input: ProjectInput): ProjectionResult {
   }
   const afterWeather = neutralPoints(line, position);
 
-  // Stage 4: can he even play?
-  const avail = context.bye ? 0 : availabilityMultiplier(context.injuryStatus);
+  // Stage 4: can he even play, and is the role really his?
+  const role = clamp(context.playProbability ?? 1, 0, 1);
+  const avail = context.bye ? 0 : availabilityMultiplier(context.injuryStatus) * role;
   if (context.bye) notes.push("On bye");
   else if (avail === 0) notes.push("Not expected to play");
+  else if (role < 0.5) notes.push("Backup role, limited snaps expected");
   else if (avail < 1) notes.push("Injury tag applied");
   if (avail !== 1) line = multiplyLine(line, avail);
   const finalPoints = avail === 0 ? 0 : neutralPoints(line, position);

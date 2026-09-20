@@ -135,6 +135,60 @@ export async function rebuildProjections(season: number, week: number): Promise<
     if (batch.length < 1000) break;
   }
 
+  // How much of a role each player really has. Depth position inside his own
+  // team decides most of it; how recently he actually played adjusts it.
+  // The stored season number is always a full-season total, so a backup's 35
+  // is 2 points a week, not 35 a week.
+  const seasonPrior = (p: (typeof players)[number]) => p.proj_ppr / 17;
+  const priorFor = (p: (typeof players)[number]) => prior.get(p.id) ?? seasonPrior(p);
+  // Depth order must compare like with like: season-long value for everyone,
+  // never a weekly number against a season one.
+  const rankScore = (p: (typeof players)[number]) => {
+    const season = seasonPrior(p);
+    return season > 0 ? season : (prior.get(p.id) ?? 0);
+  };
+  const depthRank = new Map<string, number>();
+  const byUnit = new Map<string, Array<(typeof players)[number]>>();
+  for (const p of players) {
+    if (!p.nfl_team || !p.position) continue;
+    const key = `${p.nfl_team}|${p.position}`;
+    const list = byUnit.get(key) ?? [];
+    list.push(p);
+    byUnit.set(key, list);
+  }
+  for (const [, list] of byUnit) {
+    list.sort((a, b) => rankScore(b) - rankScore(a));
+    list.forEach((p, i) => depthRank.set(p.id, i + 1));
+  }
+
+  const playedRecently = new Map<string, number>();
+  const recentFrom = Math.max(1, week - 3);
+  for (const [playerId, weeks] of observed) {
+    playedRecently.set(playerId, weeks.filter((w) => w.week >= recentFrom).length);
+  }
+  const recentWeeks = Math.max(0, Math.min(3, week - 1));
+
+  /** Depth chart share of the position's snaps, by rank. */
+  const DEPTH_SHARE: Record<string, number[]> = {
+    QB: [1, 0.06, 0.02],
+    RB: [1, 0.85, 0.5, 0.25, 0.12],
+    WR: [1, 0.95, 0.85, 0.55, 0.3, 0.15],
+    TE: [1, 0.55, 0.25, 0.12],
+    K: [1, 0.05],
+    DEF: [1, 0.05],
+  };
+
+  const roleFactor = (p: (typeof players)[number]) => {
+    const ladder = DEPTH_SHARE[p.position] ?? [1, 0.6, 0.3, 0.15];
+    const rank = depthRank.get(p.id) ?? 1;
+    const depth = ladder[Math.min(rank, ladder.length) - 1] ?? 0.08;
+    if (recentWeeks === 0) return depth;
+    // Someone who has not seen the field in three weeks is not the guy, whatever
+    // the depth chart says; someone playing every week gets full credit.
+    const rate = (playedRecently.get(p.id) ?? 0) / recentWeeks;
+    return depth * (0.35 + 0.65 * Math.min(1, rate));
+  };
+
   const now = new Date().toISOString();
   const rows: Array<Record<string, unknown>> = [];
 
@@ -152,8 +206,7 @@ export async function rebuildProjections(season: number, week: number): Promise<
 
     // Season-long value is stored per player; turn it into a per-game prior when
     // there is no cached weekly number to lean on.
-    const seasonPrior = player.proj_ppr > 40 ? player.proj_ppr / 17 : player.proj_ppr;
-    const priorPoints = prior.get(player.id) ?? seasonPrior;
+    const priorPoints = priorFor(player);
 
     const result = projectPlayerWeek({
       position: player.position,
@@ -169,6 +222,7 @@ export async function rebuildProjections(season: number, week: number): Promise<
         dome: teamWeather?.dome ?? false,
         bye: !game,
         injuryStatus: player.injury_status,
+        playProbability: roleFactor(player),
       },
     });
 
