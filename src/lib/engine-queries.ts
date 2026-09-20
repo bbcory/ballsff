@@ -96,9 +96,12 @@ export const scoreboardQuery = (leagueId: string | null, week: number | null) =>
     queryFn: () => weekScoreboard({ data: { leagueId: leagueId!, week: week! } }),
     enabled: Boolean(leagueId && week),
     staleTime: 10_000,
+    // Keep the week you were looking at on screen while the next one loads.
+    placeholderData: (prev) => prev,
     refetchOnWindowFocus: true,
     refetchInterval: (q) => livePoll(q.state.data as { live?: boolean } | undefined),
   });
+
 
 export const winHistoryQuery = (leagueId: string | null, week: number | null, homeTeamId: string | null) =>
   queryOptions({
