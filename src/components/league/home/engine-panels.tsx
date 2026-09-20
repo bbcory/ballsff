@@ -116,8 +116,24 @@ export function EngineHero() {
       </div>
 
       <div className="mt-3 rounded-xl border border-border bg-surface-2/60 p-3">
-        <WinBar chance={chance} mineLabel={mine.name} themLabel={them.name} />
+        <WinBar
+          chance={chance}
+          mineLabel={mine.name}
+          themLabel={them.name}
+          onOpenHistory={() => setHistoryOpen(true)}
+        />
       </div>
+
+      <WinHistorySheet
+        open={historyOpen}
+        onOpenChange={setHistoryOpen}
+        leagueId={activeLeagueId}
+        week={game.week}
+        homeTeamId={game.home.id}
+        mineIsHome={game.home.id === myTeamId}
+        mineLabel={mine.name}
+        themLabel={them.name}
+      />
 
       <div className="mt-3 grid grid-cols-[1fr_auto_1fr] items-center gap-3">
         <Side team={mine} record={recordFor(mine.id)} you />
