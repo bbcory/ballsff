@@ -24,6 +24,7 @@ export const Route = createFileRoute("/_league/scores/")({
 
 function ScoresPage() {
   const { activeLeagueId } = useActiveLeague();
+  const queryClient = useQueryClient();
   const info = useQuery(weekInfoQuery(activeLeagueId));
   const bundle = useQuery(leagueBundleQuery(activeLeagueId));
   const [week, setWeek] = useState<number | null>(null);
@@ -35,6 +36,16 @@ function ScoresPage() {
   const board = useQuery(scoreboardQuery(activeLeagueId, week));
   const myTeamId = bundle.data?.myTeamId ?? null;
   const weeks = info.data?.weeks ?? 14;
+  const shown = board.data?.week ?? null;
+
+  // Warm the neighbouring weeks so stepping through the season feels instant.
+  useEffect(() => {
+    if (!activeLeagueId || !week) return;
+    for (const w of [week - 1, week + 1]) {
+      if (w >= 1 && w <= weeks) void queryClient.prefetchQuery(scoreboardQuery(activeLeagueId, w));
+    }
+  }, [activeLeagueId, week, weeks, queryClient]);
+
 
   return (
     <div>
