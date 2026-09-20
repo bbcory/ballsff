@@ -69,16 +69,6 @@ const PROP_STATS: Record<string, { label: string; statLabel: string; group: stri
   strikeouts: { label: "Strikeouts", statLabel: "K", group: "pitching" },
 };
 
-interface SummaryLeaders {
-  leaders?: Array<{
-    team?: { abbreviation?: string };
-    leaders?: Array<{
-      name?: string;
-      displayName?: string;
-      leaders?: Array<{ value?: number; athlete?: { id?: string; shortName?: string; displayName?: string } }>;
-    }>;
-  }>;
-}
 
 export async function listMarkets(sport: SportKey, externalId: string): Promise<{
   game: SportGame | null;
