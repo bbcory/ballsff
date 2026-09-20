@@ -137,7 +137,9 @@ export async function rebuildProjections(season: number, week: number): Promise<
 
   // How much of a role each player really has. Depth position inside his own
   // team decides most of it; how recently he actually played adjusts it.
-  const seasonPrior = (p: (typeof players)[number]) => (p.proj_ppr > 40 ? p.proj_ppr / 17 : p.proj_ppr);
+  // The stored season number is always a full-season total, so a backup's 35
+  // is 2 points a week, not 35 a week.
+  const seasonPrior = (p: (typeof players)[number]) => p.proj_ppr / 17;
   const priorFor = (p: (typeof players)[number]) => prior.get(p.id) ?? seasonPrior(p);
   // Depth order must compare like with like: season-long value for everyone,
   // never a weekly number against a season one.
