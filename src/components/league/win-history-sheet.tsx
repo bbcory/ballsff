@@ -4,14 +4,71 @@ import { Area, AreaChart, CartesianGrid, Line, LineChart, ReferenceLine, Respons
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { winHistoryQuery } from "@/lib/engine-queries";
 
-function clockLabel(iso: string) {
-  const d = new Date(iso);
-  return d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+const ET = "America/New_York";
+
+function part(d: Date, opts: Intl.DateTimeFormatOptions) {
+  return new Intl.DateTimeFormat("en-US", { timeZone: ET, ...opts }).format(d);
+}
+
+/** "Tue" on quiet days, "Sun 1:15p" once the axis gets down to hours. */
+function axisLabel(ms: number, spanHours: number) {
+  const d = new Date(ms);
+  const day = part(d, { weekday: "short" });
+  if (spanHours > 30) return day;
+  const time = part(d, { hour: "numeric", minute: "2-digit", hour12: true })
+    .replace(" AM", "a")
+    .replace(" PM", "p");
+  return `${day} ${time}`;
+}
+
+function fullLabel(ms: number) {
+  const d = new Date(ms);
+  return `${part(d, { weekday: "short", month: "numeric", day: "numeric" })} ${part(d, {
+    hour: "numeric",
+    minute: "2-digit",
+    hour12: true,
+  })}`;
+}
+
+/** Eastern-time hour of a moment, used to find kickoff windows. */
+function etParts(ms: number) {
+  const d = new Date(ms);
+  return {
+    day: part(d, { weekday: "short" }),
+    hour: Number(part(d, { hour: "numeric", hour12: false })) % 24,
+  };
+}
+
+/** Kickoff markers that fall inside the tracked window. */
+function kickoffMarks(from: number, to: number) {
+  const marks: { at: number; label: string }[] = [];
+  // Walk the range hour by hour and tag the first hour of each window.
+  const seen = new Set<string>();
+  for (let t = from; t <= to; t += 30 * 60_000) {
+    const { day, hour } = etParts(t);
+    const key =
+      day === "Thu" && hour === 20
+        ? "Thu night"
+        : day === "Sun" && hour === 13
+          ? "Sun early"
+          : day === "Sun" && hour === 16
+            ? "Sun late"
+            : day === "Sun" && hour === 20
+              ? "Sun night"
+              : day === "Mon" && hour === 20
+                ? "Mon night"
+                : null;
+    if (key && !seen.has(key)) {
+      seen.add(key);
+      marks.push({ at: t, label: key });
+    }
+  }
+  return marks;
 }
 
 /**
  * The story of the matchup: how the win chance and both projected finishes have
- * moved since we started tracking the week.
+ * moved across the whole week, from the week opening through the last snap.
  */
 export function WinHistorySheet({
   open,
@@ -34,11 +91,12 @@ export function WinHistorySheet({
 }) {
   const history = useQuery({ ...winHistoryQuery(leagueId, week, homeTeamId), enabled: open && Boolean(leagueId && week && homeTeamId) });
   const points = (history.data ?? []).map((p) => ({
-    at: p.at,
-    label: clockLabel(p.at),
+    t: new Date(p.at).getTime(),
     pct: Math.round(mineIsHome ? p.homePct : 100 - p.homePct),
-    mine: mineIsHome ? p.homeProjected : p.awayProjected,
-    them: mineIsHome ? p.awayProjected : p.homeProjected,
+    mine: Number((mineIsHome ? p.homeProjected : p.awayProjected).toFixed(1)),
+    them: Number((mineIsHome ? p.awayProjected : p.homeProjected).toFixed(1)),
+    mineNow: Number((mineIsHome ? p.homeActual : p.awayActual).toFixed(1)),
+    themNow: Number((mineIsHome ? p.awayActual : p.homeActual).toFixed(1)),
   }));
 
   const first = points[0];
@@ -46,6 +104,26 @@ export function WinHistorySheet({
   const swing = first && last ? last.pct - first.pct : 0;
   const peak = points.reduce((hi, p) => Math.max(hi, p.pct), 0);
   const low = points.reduce((lo, p) => Math.min(lo, p.pct), 100);
+  const biggest = points.reduce((big, p, i) => {
+    if (i === 0) return big;
+    const prev = points[i - 1]!;
+    const d = p.pct - prev.pct;
+    return Math.abs(d) > Math.abs(big) ? d : big;
+  }, 0);
+
+  const from = first?.t ?? 0;
+  const to = last?.t ?? 0;
+  const spanHours = (to - from) / 3_600_000;
+  const marks = points.length > 1 ? kickoffMarks(from, to) : [];
+  const domain: [number, number] = [from, to];
+  const fmt = (v: number) => axisLabel(v, spanHours);
+
+  const tipStyle = {
+    background: "var(--popover)",
+    border: "1px solid var(--border)",
+    borderRadius: 8,
+    fontSize: 11,
+  } as const;
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -58,7 +136,8 @@ export function WinHistorySheet({
           <p className="py-8 text-center text-xs text-muted-foreground">Loading the timeline…</p>
         ) : points.length < 2 ? (
           <p className="py-8 text-center text-xs text-muted-foreground">
-            We only have one reading so far. Check back once games are underway and the line will fill in.
+            We only have one reading so far. A new point is saved every hour through the week and every few minutes once games
+            are on, so this fills in from here.
           </p>
         ) : (
           <div className="space-y-4">
@@ -76,17 +155,35 @@ export function WinHistorySheet({
                       </linearGradient>
                     </defs>
                     <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
-                    <XAxis dataKey="label" tick={{ fontSize: 9 }} stroke="var(--muted-foreground)" minTickGap={24} />
+                    <XAxis
+                      dataKey="t"
+                      type="number"
+                      scale="time"
+                      domain={domain}
+                      tickFormatter={fmt}
+                      tick={{ fontSize: 9 }}
+                      stroke="var(--muted-foreground)"
+                      minTickGap={28}
+                    />
                     <YAxis domain={[0, 100]} ticks={[0, 25, 50, 75, 100]} tick={{ fontSize: 9 }} stroke="var(--muted-foreground)" />
                     <ReferenceLine y={50} stroke="var(--muted-foreground)" strokeDasharray="2 4" />
+                    {marks.map((m) => (
+                      <ReferenceLine
+                        key={m.label}
+                        x={m.at}
+                        stroke="var(--muted-foreground)"
+                        strokeOpacity={0.4}
+                        strokeDasharray="3 3"
+                        label={{ value: m.label, position: "insideTopLeft", fontSize: 8, fill: "var(--muted-foreground)" }}
+                      />
+                    ))}
                     <Tooltip
-                      contentStyle={{
-                        background: "var(--popover)",
-                        border: "1px solid var(--border)",
-                        borderRadius: 8,
-                        fontSize: 11,
+                      contentStyle={tipStyle}
+                      labelFormatter={(v) => fullLabel(Number(v))}
+                      formatter={(v: number | string, k) => {
+                        if (k === "pct") return [`${v}%`, "Win chance"];
+                        return [String(v), String(k)];
                       }}
-                      formatter={(v: number | string) => [`${v}%`, "Win chance"]}
                     />
                     <Area type="monotone" dataKey="pct" stroke="var(--primary)" strokeWidth={2} fill="url(#winFill)" />
                   </AreaChart>
@@ -102,19 +199,32 @@ export function WinHistorySheet({
                 <ResponsiveContainer width="100%" height="100%">
                   <LineChart data={points} margin={{ top: 6, right: 6, bottom: 0, left: -18 }}>
                     <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
-                    <XAxis dataKey="label" tick={{ fontSize: 9 }} stroke="var(--muted-foreground)" minTickGap={24} />
+                    <XAxis
+                      dataKey="t"
+                      type="number"
+                      scale="time"
+                      domain={domain}
+                      tickFormatter={fmt}
+                      tick={{ fontSize: 9 }}
+                      stroke="var(--muted-foreground)"
+                      minTickGap={28}
+                    />
                     <YAxis tick={{ fontSize: 9 }} stroke="var(--muted-foreground)" />
+                    {marks.map((m) => (
+                      <ReferenceLine key={m.label} x={m.at} stroke="var(--muted-foreground)" strokeOpacity={0.35} strokeDasharray="3 3" />
+                    ))}
                     <Tooltip
-                      contentStyle={{
-                        background: "var(--popover)",
-                        border: "1px solid var(--border)",
-                        borderRadius: 8,
-                        fontSize: 11,
-                      }}
-                      formatter={(v: number | string, k) => [Number(v).toFixed(1), k === "mine" ? mineLabel : themLabel]}
+                      contentStyle={tipStyle}
+                      labelFormatter={(v) => fullLabel(Number(v))}
+                      formatter={(v: number | string, k) => [
+                        Number(v).toFixed(1),
+                        k === "mine" ? `${mineLabel} projected` : k === "them" ? `${themLabel} projected` : k === "mineNow" ? `${mineLabel} now` : `${themLabel} now`,
+                      ]}
                     />
                     <Line type="monotone" dataKey="mine" stroke="var(--primary)" strokeWidth={2} dot={false} />
                     <Line type="monotone" dataKey="them" stroke="var(--muted-foreground)" strokeWidth={2} dot={false} />
+                    <Line dataKey="mineNow" stroke="none" dot={false} activeDot={false} legendType="none" />
+                    <Line dataKey="themNow" stroke="none" dot={false} activeDot={false} legendType="none" />
                   </LineChart>
                 </ResponsiveContainer>
               </div>
@@ -128,18 +238,22 @@ export function WinHistorySheet({
               </p>
             </div>
 
-            <div className="grid grid-cols-3 gap-2 text-center">
+            <div className="grid grid-cols-4 gap-2 text-center">
               {[
-                { k: "Since start", v: `${swing >= 0 ? "+" : ""}${swing}%` },
-                { k: "High", v: `${peak}%` },
-                { k: "Low", v: `${low}%` },
+                { k: "Open", v: `${first?.pct ?? 0}%` },
+                { k: "Now", v: `${last?.pct ?? 0}%` },
+                { k: "High / low", v: `${peak}/${low}` },
+                { k: "Big swing", v: `${biggest >= 0 ? "+" : ""}${biggest}` },
               ].map((s) => (
-                <div key={s.k} className="rounded-lg bg-surface-2 px-2 py-2">
-                  <p className="font-display text-base leading-none tabular-nums">{s.v}</p>
-                  <p className="mt-1 text-[9px] uppercase tracking-widest text-muted-foreground">{s.k}</p>
+                <div key={s.k} className="rounded-lg bg-surface-2 px-1 py-2">
+                  <p className="font-display text-sm leading-none tabular-nums">{s.v}</p>
+                  <p className="mt-1 text-[8px] uppercase tracking-widest text-muted-foreground">{s.k}</p>
                 </div>
               ))}
             </div>
+            <p className="text-center text-[10px] text-muted-foreground">
+              {swing >= 0 ? "Up" : "Down"} {Math.abs(swing)}% since the week opened.
+            </p>
           </div>
         )}
       </DialogContent>

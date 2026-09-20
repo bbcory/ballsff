@@ -94,6 +94,7 @@ import { Route as ApiPublicHooksRefreshOddsWeatherRouteImport } from './routes/a
 import { Route as ApiPublicHooksRefreshScoresRouteImport } from './routes/api/public/hooks/refresh-scores'
 import { Route as ApiPublicHooksRefreshStandingsRouteImport } from './routes/api/public/hooks/refresh-standings'
 import { Route as ApiPublicHooksSettlePredictRouteImport } from './routes/api/public/hooks/settle-predict'
+import { Route as ApiPublicHooksWinHistoryTickRouteImport } from './routes/api/public/hooks/win-history-tick'
 import { Route as LivePlayerSportPlayerIdRouteImport } from './routes/live.player.$sport.$playerId'
 import { Route as LiveTeamSportTeamIdRouteImport } from './routes/live.team.$sport.$teamId'
 
@@ -536,6 +537,12 @@ const ApiPublicHooksSettlePredictRoute =
     path: '/api/public/hooks/settle-predict',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicHooksWinHistoryTickRoute =
+  ApiPublicHooksWinHistoryTickRouteImport.update({
+    id: '/api/public/hooks/win-history-tick',
+    path: '/api/public/hooks/win-history-tick',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const LivePlayerSportPlayerIdRoute = LivePlayerSportPlayerIdRouteImport.update({
   id: '/live/player/$sport/$playerId',
   path: '/live/player/$sport/$playerId',
@@ -632,6 +639,7 @@ export interface FileRoutesByFullPath {
   '/api/public/hooks/refresh-scores': typeof ApiPublicHooksRefreshScoresRoute
   '/api/public/hooks/refresh-standings': typeof ApiPublicHooksRefreshStandingsRoute
   '/api/public/hooks/settle-predict': typeof ApiPublicHooksSettlePredictRoute
+  '/api/public/hooks/win-history-tick': typeof ApiPublicHooksWinHistoryTickRoute
   '/live/player/$sport/$playerId': typeof LivePlayerSportPlayerIdRoute
   '/live/team/$sport/$teamId': typeof LiveTeamSportTeamIdRoute
 }
@@ -718,6 +726,7 @@ export interface FileRoutesByTo {
   '/api/public/hooks/refresh-scores': typeof ApiPublicHooksRefreshScoresRoute
   '/api/public/hooks/refresh-standings': typeof ApiPublicHooksRefreshStandingsRoute
   '/api/public/hooks/settle-predict': typeof ApiPublicHooksSettlePredictRoute
+  '/api/public/hooks/win-history-tick': typeof ApiPublicHooksWinHistoryTickRoute
   '/live/player/$sport/$playerId': typeof LivePlayerSportPlayerIdRoute
   '/live/team/$sport/$teamId': typeof LiveTeamSportTeamIdRoute
 }
@@ -808,6 +817,7 @@ export interface FileRoutesById {
   '/api/public/hooks/refresh-scores': typeof ApiPublicHooksRefreshScoresRoute
   '/api/public/hooks/refresh-standings': typeof ApiPublicHooksRefreshStandingsRoute
   '/api/public/hooks/settle-predict': typeof ApiPublicHooksSettlePredictRoute
+  '/api/public/hooks/win-history-tick': typeof ApiPublicHooksWinHistoryTickRoute
   '/live/player/$sport/$playerId': typeof LivePlayerSportPlayerIdRoute
   '/live/team/$sport/$teamId': typeof LiveTeamSportTeamIdRoute
 }
@@ -898,6 +908,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/refresh-scores'
     | '/api/public/hooks/refresh-standings'
     | '/api/public/hooks/settle-predict'
+    | '/api/public/hooks/win-history-tick'
     | '/live/player/$sport/$playerId'
     | '/live/team/$sport/$teamId'
   fileRoutesByTo: FileRoutesByTo
@@ -984,6 +995,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/refresh-scores'
     | '/api/public/hooks/refresh-standings'
     | '/api/public/hooks/settle-predict'
+    | '/api/public/hooks/win-history-tick'
     | '/live/player/$sport/$playerId'
     | '/live/team/$sport/$teamId'
   id:
@@ -1073,6 +1085,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/refresh-scores'
     | '/api/public/hooks/refresh-standings'
     | '/api/public/hooks/settle-predict'
+    | '/api/public/hooks/win-history-tick'
     | '/live/player/$sport/$playerId'
     | '/live/team/$sport/$teamId'
   fileRoutesById: FileRoutesById
@@ -1111,6 +1124,7 @@ export interface RootRouteChildren {
   ApiPublicHooksRefreshScoresRoute: typeof ApiPublicHooksRefreshScoresRoute
   ApiPublicHooksRefreshStandingsRoute: typeof ApiPublicHooksRefreshStandingsRoute
   ApiPublicHooksSettlePredictRoute: typeof ApiPublicHooksSettlePredictRoute
+  ApiPublicHooksWinHistoryTickRoute: typeof ApiPublicHooksWinHistoryTickRoute
   LivePlayerSportPlayerIdRoute: typeof LivePlayerSportPlayerIdRoute
   LiveTeamSportTeamIdRoute: typeof LiveTeamSportTeamIdRoute
 }
@@ -1712,6 +1726,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicHooksSettlePredictRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/hooks/win-history-tick': {
+      id: '/api/public/hooks/win-history-tick'
+      path: '/api/public/hooks/win-history-tick'
+      fullPath: '/api/public/hooks/win-history-tick'
+      preLoaderRoute: typeof ApiPublicHooksWinHistoryTickRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/live/player/$sport/$playerId': {
       id: '/live/player/$sport/$playerId'
       path: '/live/player/$sport/$playerId'
@@ -1917,6 +1938,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicHooksRefreshScoresRoute: ApiPublicHooksRefreshScoresRoute,
   ApiPublicHooksRefreshStandingsRoute: ApiPublicHooksRefreshStandingsRoute,
   ApiPublicHooksSettlePredictRoute: ApiPublicHooksSettlePredictRoute,
+  ApiPublicHooksWinHistoryTickRoute: ApiPublicHooksWinHistoryTickRoute,
   LivePlayerSportPlayerIdRoute: LivePlayerSportPlayerIdRoute,
   LiveTeamSportTeamIdRoute: LiveTeamSportTeamIdRoute,
 }
