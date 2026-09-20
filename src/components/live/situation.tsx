@@ -231,16 +231,27 @@ function Football({
   homeCode,
   awayCode,
   fallbackBallPct,
+  plays = [],
 }: {
   card: FootballSituation;
   homeCode?: string | undefined;
   awayCode?: string | undefined;
   fallbackBallPct?: number | null | undefined;
+  plays?: FieldPlay[];
 }) {
+  const drive = currentDrive(plays);
+  const newest = plays[0];
+  // A brief highlight when the newest play was a score or a giveaway.
+  const flash = newest?.isScoring ? "score" : newest?.isTurnover ? "turnover" : null;
+  const [picked, setPicked] = useState<FieldPlay | null>(null);
+  const playText = picked?.text || card.lastPlay;
+
   return (
     <Shell
       title="Drive"
-      note={[card.possession ? `${card.possession} ball` : "", card.ballSpot].filter(Boolean).join(" · ")}
+      note={[card.possession ? `${card.possession} ball` : "", card.driveSummary || card.ballSpot]
+        .filter(Boolean)
+        .join(" · ")}
       right={
         <>
           {card.isRedZone ? (
@@ -266,21 +277,33 @@ function Football({
         awayCode={awayCode ?? ""}
         redZone={card.isRedZone}
         label={card.ballSpot}
+        drive={drive}
+        flash={flash}
       />
 
-      {card.driveSummary || card.driveStart ? (
-        <p className="mt-1 truncate text-[11px] text-muted-foreground">
-          {[card.driveSummary, card.driveStart].filter(Boolean).join(" · from ")}
-        </p>
+      {card.winPct != null ? (
+        <WinChanceBar
+          homePct={card.winPct}
+          homeCode={homeCode ?? "Home"}
+          awayCode={awayCode ?? "Away"}
+          className="mt-1"
+        />
       ) : null}
 
-      {card.lastPlay ? (
-        <p className="mt-1 line-clamp-2 text-[11px] text-foreground/90">{card.lastPlay}</p>
+      {drive.length > 1 ? (
+        <div className="mt-1 flex items-end gap-2">
+          <DriveStrip drive={drive} onPick={(p) => setPicked((cur) => (cur?.key === p.key ? null : p))} />
+          <span className="ml-auto shrink-0 truncate text-[10px] uppercase tracking-wide text-muted-foreground">
+            {card.driveStart ? `from ${card.driveStart}` : `${drive.length} plays`}
+          </span>
+        </div>
       ) : null}
+
+      {playText ? <p className="mt-1 line-clamp-2 text-[11px] text-foreground/90">{playText}</p> : null}
 
       {card.leaders.length ? (
         <div className="mt-1.5 grid grid-cols-2 gap-x-3 gap-y-0.5 max-[380px]:grid-cols-1">
-          {card.leaders.map((p) => (
+          {card.leaders.slice(0, 2).map((p) => (
             <Chip key={p.id + p.sub} player={p} />
           ))}
         </div>
@@ -288,6 +311,7 @@ function Football({
     </Shell>
   );
 }
+
 
 /* ------------------------------------------------------------- basketball */
 
