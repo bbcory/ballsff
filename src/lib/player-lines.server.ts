@@ -152,7 +152,9 @@ export async function buildPlayerLines(
   if (!teams.length) return [];
 
   const db = await admin();
-  const since = new Date(Date.now() - 200 * 86_400_000).toISOString().slice(0, 10);
+  // A season and a bit: recent games dominate, older ones only fill in when a
+  // player hasn't played much yet this year.
+  const since = new Date(Date.now() - 400 * 86_400_000).toISOString().slice(0, 10);
   const { data } = await db
     .from("player_game_scores")
     .select("athlete_id, athlete_name, team_code, position, bb_score, stat_line, game_date")
