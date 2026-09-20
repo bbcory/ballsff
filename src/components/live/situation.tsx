@@ -138,25 +138,6 @@ function LineTable({ labels, rows }: { labels: string[]; rows: Array<{ code: str
 
 /* --------------------------------------------------------------- baseball */
 
-function BaseDiamond({ bases }: { bases: MlbSituation["bases"] }) {
-  const base = (on: boolean, className: string) => (
-    <span
-      className={cn(
-        "absolute size-3 rotate-45 rounded-[2px] border",
-        on ? "border-primary bg-primary" : "border-border bg-muted",
-        className,
-      )}
-    />
-  );
-  return (
-    <div className="relative size-11 shrink-0">
-      {base(Boolean(bases.second), "left-1/2 top-0 -translate-x-1/2")}
-      {base(Boolean(bases.third), "left-0 top-1/2 -translate-y-1/2")}
-      {base(Boolean(bases.first), "right-0 top-1/2 -translate-y-1/2")}
-      {base(false, "bottom-0 left-1/2 -translate-x-1/2 opacity-50")}
-    </div>
-  );
-}
 
 function StrikeZone({ pitches }: { pitches: PitchEvent[] }) {
   const plotted = pitches.filter((p) => p.x !== null && p.y !== null).slice(0, 12);
