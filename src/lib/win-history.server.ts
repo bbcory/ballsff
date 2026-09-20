@@ -110,3 +110,42 @@ export async function getWinHistory(leagueId: string, week: number, homeTeamId: 
     awayProjected: Number(r.away_projected),
   }));
 }
+
+/**
+ * Scheduled sweep: take a reading for every matchup in every running league,
+ * whether or not anyone has the app open. This is what keeps the timeline a
+ * continuous line from the moment the week opens through Monday night.
+ */
+export async function sweepWinHistory() {
+  const db = await admin();
+  const lineups = await import("./lineup.server");
+  const { data: leagues } = await db
+    .from("leagues")
+    .select("id, status")
+    .in("status", ["in_season", "drafting", "playoffs"]);
+
+  const gap = captureGapMs();
+  const out: { leagueId: string; week: number; saved: number }[] = [];
+
+  for (const league of leagues ?? []) {
+    try {
+      const [{ week }, weeks] = await Promise.all([lineups.currentWeek(), lineups.leagueWeeks(league.id)]);
+      const target = Math.max(1, Math.min(week, weeks));
+      const board = await lineups.getScoreboard(league.id, target);
+      if (!board.games.length) continue;
+      const { saved } = await recordWinHistory(league.id, target, board.games, gap);
+      out.push({ leagueId: league.id, week: target, saved });
+    } catch (err) {
+      console.error("[win-history] sweep failed", league.id, err);
+    }
+  }
+
+  // Keep the table lean: a month of weeks is far more than any screen reads.
+  await db
+    .from("matchup_win_history")
+    .delete()
+    .lt("captured_at", new Date(Date.now() - 45 * 24 * 60 * 60_000).toISOString())
+    .then(() => null, () => null);
+
+  return { leagues: out.length, gapMinutes: Math.round(gap / 60_000), out };
+}
