@@ -174,9 +174,10 @@ export async function buildPlayerLines(
         score: 0,
         games: [] as Array<Record<string, number>>,
       };
-    if (bucket.games.length < LOOKBACK_GAMES) {
+    if (bucket.games.length < 24) {
       bucket.games.push((row.stat_line ?? {}) as Record<string, number>);
       bucket.score += Number(row.bb_score ?? 0);
+      bucket.scored += 1;
     }
     byPlayer.set(id, bucket);
   }
@@ -185,25 +186,23 @@ export async function buildPlayerLines(
   for (const [athleteId, b] of byPlayer) {
     const rule = ruleFor(sport, b.position);
     if (!rule) continue;
-    if (b.games.length < rule.minGames) continue;
 
-    // Recency-weighted averages across every stat this player recorded.
-    const avg: Record<string, number> = {};
+    // Only the games where they actually played that role, newest first.
+    const used = (rule.counts ? b.games.filter((g) => rule.counts!(g)) : b.games).slice(0, LOOKBACK_GAMES);
+    if (used.length < rule.minGames) continue;
+
+    // Recency-weighted average of the stat we post the line on.
     let weightSum = 0;
-    b.games.forEach((g, i) => {
+    let total = 0;
+    used.forEach((g, i) => {
       const w = Math.pow(DECAY, i);
+      const n = Number(g[rule.statKey] ?? 0);
       weightSum += w;
-      for (const [k, v] of Object.entries(g)) {
-        const n = Number(v);
-        if (!Number.isFinite(n)) continue;
-        avg[k] = (avg[k] ?? 0) + n * w;
-      }
+      total += (Number.isFinite(n) ? n : 0) * w;
     });
     if (weightSum <= 0) continue;
-    for (const k of Object.keys(avg)) avg[k] = (avg[k] ?? 0) / weightSum;
 
-    if (rule.gate && !rule.gate(avg)) continue;
-    const raw = avg[rule.statKey] ?? 0;
+    const raw = total / weightSum;
     if (raw < rule.min) continue;
     const line = half(Math.min(rule.max, raw));
     if (!Number.isFinite(line) || line <= 0) continue;
