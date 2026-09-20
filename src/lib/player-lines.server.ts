@@ -286,8 +286,12 @@ export async function buildPlayerLines(
     });
     if (weightSum <= 0) continue;
 
-    const raw = total / weightSum;
+    // Thin history gets pulled toward a normal number for the role, so one
+    // 170-yard afternoon doesn't become the line.
+    const prior = TYPICAL[rule.statKey] ?? (rule.min + rule.max) / 2;
+    const raw = (total + prior * PRIOR_WEIGHT) / (weightSum + PRIOR_WEIGHT);
     if (raw < rule.min) continue;
+
     const line = half(Math.min(rule.max, raw));
     if (!Number.isFinite(line) || line <= 0) continue;
 
