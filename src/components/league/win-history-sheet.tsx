@@ -1,5 +1,6 @@
+import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Area, AreaChart, CartesianGrid, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { Area, AreaChart, CartesianGrid, ReferenceLine, ResponsiveContainer, XAxis, YAxis } from "recharts";
 
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { winHistoryQuery } from "@/lib/engine-queries";
@@ -42,7 +43,6 @@ function etParts(ms: number) {
 /** Kickoff markers that fall inside the tracked window. */
 function kickoffMarks(from: number, to: number) {
   const marks: { at: number; label: string }[] = [];
-  // Walk the range hour by hour and tag the first hour of each window.
   const seen = new Set<string>();
   for (let t = from; t <= to; t += 30 * 60_000) {
     const { day, hour } = etParts(t);
@@ -67,8 +67,8 @@ function kickoffMarks(from: number, to: number) {
 }
 
 /**
- * The story of the matchup: how the win chance and both projected finishes have
- * moved across the whole week, from the week opening through the last snap.
+ * One line for the whole matchup: the middle is a coin flip, above the middle
+ * the top team is winning the projection, below it the bottom team is.
  */
 export function WinHistorySheet({
   open,
@@ -90,47 +90,55 @@ export function WinHistorySheet({
   themLabel: string;
 }) {
   const history = useQuery({ ...winHistoryQuery(leagueId, week, homeTeamId), enabled: open && Boolean(leagueId && week && homeTeamId) });
-  const points = (history.data ?? []).map((p) => ({
-    t: new Date(p.at).getTime(),
-    pct: Math.round(mineIsHome ? p.homePct : 100 - p.homePct),
-    edge: Math.round(mineIsHome ? p.homePct : 100 - p.homePct) - 50,
-    mineEdge: Math.max(0, Math.round(mineIsHome ? p.homePct : 100 - p.homePct) - 50),
-    themEdge: Math.min(0, Math.round(mineIsHome ? p.homePct : 100 - p.homePct) - 50),
-    mine: Number((mineIsHome ? p.homeProjected : p.awayProjected).toFixed(1)),
-    them: Number((mineIsHome ? p.awayProjected : p.homeProjected).toFixed(1)),
-    mineNow: Number((mineIsHome ? p.homeActual : p.awayActual).toFixed(1)),
-    themNow: Number((mineIsHome ? p.awayActual : p.homeActual).toFixed(1)),
-  }));
+  const points = (history.data ?? []).map((p) => {
+    const pct = Math.round(mineIsHome ? p.homePct : 100 - p.homePct);
+    return {
+      t: new Date(p.at).getTime(),
+      pct,
+      edge: pct - 50,
+      mine: Number((mineIsHome ? p.homeProjected : p.awayProjected).toFixed(1)),
+      them: Number((mineIsHome ? p.awayProjected : p.homeProjected).toFixed(1)),
+    };
+  });
 
   const first = points[0];
   const last = points[points.length - 1];
+  const [scrub, setScrub] = useState<number | null>(null);
+  const trackRef = useRef<HTMLDivElement | null>(null);
+
+  // Always land on the latest reading when the timeline opens.
+  useEffect(() => {
+    if (open) setScrub(null);
+  }, [open, history.dataUpdatedAt]);
+
+  const activeIndex = scrub == null ? points.length - 1 : Math.min(points.length - 1, Math.max(0, scrub));
+  const active = points[activeIndex];
+
   const swing = first && last ? last.pct - first.pct : 0;
   const peak = points.reduce((hi, p) => Math.max(hi, p.pct), 0);
   const low = points.reduce((lo, p) => Math.min(lo, p.pct), 100);
-  const biggest = points.reduce((big, p, i) => {
-    if (i === 0) return big;
-    const prev = points[i - 1]!;
-    const d = p.pct - prev.pct;
-    return Math.abs(d) > Math.abs(big) ? d : big;
-  }, 0);
 
   const from = first?.t ?? 0;
   const to = last?.t ?? 0;
   const spanHours = (to - from) / 3_600_000;
   const marks = points.length > 1 ? kickoffMarks(from, to) : [];
   const domain: [number, number] = [from, to];
-  const fmt = (v: number) => axisLabel(v, spanHours);
 
-  const tipStyle = {
-    background: "var(--popover)",
-    border: "1px solid var(--border)",
-    borderRadius: 8,
-    fontSize: 11,
-  } as const;
+  const pickFromClientX = (clientX: number) => {
+    const el = trackRef.current;
+    if (!el || points.length < 2) return;
+    const box = el.getBoundingClientRect();
+    const ratio = Math.min(1, Math.max(0, (clientX - box.left) / box.width));
+    setScrub(Math.round(ratio * (points.length - 1)));
+  };
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-[min(92vw,26rem)] p-4">
+      <DialogContent
+        className="max-w-[min(92vw,26rem)] p-4"
+        onClick={(e) => e.stopPropagation()}
+        onPointerDown={(e) => e.stopPropagation()}
+      >
         <DialogHeader>
           <DialogTitle className="text-sm">How this matchup has moved</DialogTitle>
         </DialogHeader>
@@ -143,24 +151,40 @@ export function WinHistorySheet({
             are on, so this fills in from here.
           </p>
         ) : (
-          <div className="space-y-4">
-            <div>
-              <div className="mb-1 flex items-center justify-between gap-3 text-[10px] font-bold uppercase tracking-widest">
-                <span className="truncate text-chart-1">{mineLabel}</span>
-                <span className="shrink-0 text-muted-foreground">Win probability</span>
-                <span className="truncate text-right text-chart-5">{themLabel}</span>
+          <div className="space-y-3">
+            {/* Reading for wherever the slider sits */}
+            <div className="rounded-xl bg-surface-2 px-3 py-2">
+              <p className="text-[10px] uppercase tracking-widest text-muted-foreground">{active ? fullLabel(active.t) : ""}</p>
+              <div className="mt-1 flex items-end justify-between gap-2">
+                <div className="min-w-0">
+                  <p className="font-display text-lg leading-none tabular-nums text-chart-1">{active?.pct ?? 0}%</p>
+                  <p className="mt-0.5 truncate text-[10px] text-muted-foreground">{mineLabel} · proj {active?.mine ?? 0}</p>
+                </div>
+                <div className="min-w-0 text-right">
+                  <p className="font-display text-lg leading-none tabular-nums text-chart-5">{100 - (active?.pct ?? 0)}%</p>
+                  <p className="mt-0.5 truncate text-[10px] text-muted-foreground">{themLabel} · proj {active?.them ?? 0}</p>
+                </div>
               </div>
-              <div className="h-52">
+            </div>
+
+            <div>
+              <p className="mb-1 text-center text-[10px] font-bold uppercase tracking-widest text-chart-1">{mineLabel} ahead</p>
+              <div className="h-56">
                 <ResponsiveContainer width="100%" height="100%">
-                  <AreaChart data={points} margin={{ top: 16, right: 8, bottom: 0, left: 8 }}>
+                  <AreaChart data={points} margin={{ top: 10, right: 8, bottom: 0, left: 8 }}>
                     <defs>
-                      <linearGradient id="mineWinFill" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="0%" stopColor="var(--chart-1)" stopOpacity={0.55} />
-                        <stop offset="100%" stopColor="var(--chart-1)" stopOpacity={0.08} />
+                      {/* One line, coloured blue above the coin flip and red below it. */}
+                      <linearGradient id="winSplitFill" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stopColor="var(--chart-1)" stopOpacity={0.5} />
+                        <stop offset="50%" stopColor="var(--chart-1)" stopOpacity={0.05} />
+                        <stop offset="50%" stopColor="var(--chart-5)" stopOpacity={0.05} />
+                        <stop offset="100%" stopColor="var(--chart-5)" stopOpacity={0.5} />
                       </linearGradient>
-                      <linearGradient id="themWinFill" x1="0" y1="1" x2="0" y2="0">
-                        <stop offset="0%" stopColor="var(--chart-5)" stopOpacity={0.55} />
-                        <stop offset="100%" stopColor="var(--chart-5)" stopOpacity={0.08} />
+                      <linearGradient id="winSplitStroke" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stopColor="var(--chart-1)" />
+                        <stop offset="49.9%" stopColor="var(--chart-1)" />
+                        <stop offset="50.1%" stopColor="var(--chart-5)" />
+                        <stop offset="100%" stopColor="var(--chart-5)" />
                       </linearGradient>
                     </defs>
                     <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
@@ -169,7 +193,7 @@ export function WinHistorySheet({
                       type="number"
                       scale="time"
                       domain={domain}
-                      tickFormatter={fmt}
+                      tickFormatter={(v) => axisLabel(Number(v), spanHours)}
                       tick={{ fontSize: 9 }}
                       stroke="var(--muted-foreground)"
                       minTickGap={28}
@@ -177,10 +201,10 @@ export function WinHistorySheet({
                     <YAxis
                       domain={[-50, 50]}
                       ticks={[-50, -25, 0, 25, 50]}
-                      width={46}
+                      width={44}
                       tick={{ fontSize: 9 }}
                       stroke="var(--muted-foreground)"
-                      tickFormatter={(value) => value === 50 ? "YOU" : value === 0 ? "50/50" : value === -50 ? "THEM" : `${Math.abs(value) + 50}%`}
+                      tickFormatter={(value) => (value === 0 ? "50/50" : `${Math.abs(Number(value)) + 50}%`)}
                     />
                     <ReferenceLine y={0} stroke="var(--foreground)" strokeOpacity={0.65} strokeWidth={1.5} />
                     {marks.map((m) => (
@@ -193,101 +217,62 @@ export function WinHistorySheet({
                         label={{ value: m.label, position: "insideTopLeft", fontSize: 8, fill: "var(--muted-foreground)" }}
                       />
                     ))}
-                    <Tooltip
-                      contentStyle={tipStyle}
-                      labelFormatter={(v) => fullLabel(Number(v))}
-                      formatter={(v: number | string, k) => {
-                        const edge = Number(v);
-                        const minePct = edge + 50;
-                        if (k === "edge") return [`${minePct}% · ${100 - minePct}%`, `${mineLabel} · ${themLabel}`];
-                        return [null, null];
-                      }}
-                    />
+                    {active && (
+                      <ReferenceLine x={active.t} stroke="var(--primary)" strokeOpacity={0.8} strokeWidth={1} />
+                    )}
                     <Area
                       type="monotone"
-                      dataKey="mineEdge"
+                      dataKey="edge"
                       baseValue={0}
-                      stroke="var(--chart-1)"
+                      stroke="url(#winSplitStroke)"
                       strokeWidth={2.5}
-                      fill="url(#mineWinFill)"
+                      fill="url(#winSplitFill)"
                       dot={false}
-                      tooltipType="none"
-                      activeDot={{ r: 4, fill: "var(--chart-1)", stroke: "var(--foreground)", strokeWidth: 2 }}
+                      isAnimationActive={false}
+                      activeDot={false}
                     />
-                    <Area
-                      type="monotone"
-                      dataKey="themEdge"
-                      baseValue={0}
-                      stroke="var(--chart-5)"
-                      strokeWidth={2.5}
-                      fill="url(#themWinFill)"
-                      dot={false}
-                      tooltipType="none"
-                      activeDot={{ r: 4, fill: "var(--chart-5)", stroke: "var(--foreground)", strokeWidth: 2 }}
-                    />
-                    <Area type="monotone" dataKey="edge" stroke="transparent" fill="transparent" activeDot={false} />
                   </AreaChart>
                 </ResponsiveContainer>
               </div>
-              <div className="mt-1 flex items-center justify-between text-[10px] font-semibold">
-                <span className="text-chart-5">Bottom favors {themLabel}</span>
-                <span className="text-chart-1">Top favors {mineLabel}</span>
-              </div>
+              <p className="mt-1 text-center text-[10px] font-bold uppercase tracking-widest text-chart-5">{themLabel} ahead</p>
             </div>
 
-            <div>
-              <p className="mb-1 text-[10px] font-bold uppercase tracking-widest text-muted-foreground">
-                Projected finish
-              </p>
-              <div className="h-32">
-                <ResponsiveContainer width="100%" height="100%">
-                  <LineChart data={points} margin={{ top: 6, right: 6, bottom: 0, left: -18 }}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
-                    <XAxis
-                      dataKey="t"
-                      type="number"
-                      scale="time"
-                      domain={domain}
-                      tickFormatter={fmt}
-                      tick={{ fontSize: 9 }}
-                      stroke="var(--muted-foreground)"
-                      minTickGap={28}
-                    />
-                    <YAxis tick={{ fontSize: 9 }} stroke="var(--muted-foreground)" />
-                    {marks.map((m) => (
-                      <ReferenceLine key={m.label} x={m.at} stroke="var(--muted-foreground)" strokeOpacity={0.35} strokeDasharray="3 3" />
-                    ))}
-                    <Tooltip
-                      contentStyle={tipStyle}
-                      labelFormatter={(v) => fullLabel(Number(v))}
-                      formatter={(v: number | string, k) => [
-                        Number(v).toFixed(1),
-                        k === "mine" ? `${mineLabel} projected` : k === "them" ? `${themLabel} projected` : k === "mineNow" ? `${mineLabel} now` : `${themLabel} now`,
-                      ]}
-                    />
-                    <Line type="monotone" dataKey="mine" stroke="var(--chart-1)" strokeWidth={2} dot={false} />
-                    <Line type="monotone" dataKey="them" stroke="var(--chart-5)" strokeWidth={2} dot={false} />
-                    <Line dataKey="mineNow" stroke="none" dot={false} activeDot={false} legendType="none" />
-                    <Line dataKey="themNow" stroke="none" dot={false} activeDot={false} legendType="none" />
-                  </LineChart>
-                </ResponsiveContainer>
+            {/* Scrubber: drag through the week */}
+            <div
+              ref={trackRef}
+              className="touch-none py-2"
+              onPointerDown={(e) => {
+                e.currentTarget.setPointerCapture(e.pointerId);
+                pickFromClientX(e.clientX);
+              }}
+              onPointerMove={(e) => {
+                if (e.buttons > 0) pickFromClientX(e.clientX);
+              }}
+            >
+              <input
+                type="range"
+                min={0}
+                max={Math.max(0, points.length - 1)}
+                value={activeIndex}
+                onChange={(e) => setScrub(Number(e.target.value))}
+                aria-label="Scrub through the week"
+                className="h-1.5 w-full cursor-pointer appearance-none rounded-full bg-surface-2 accent-primary"
+              />
+              <div className="mt-1 flex justify-between text-[9px] uppercase tracking-widest text-muted-foreground">
+                <span>{first ? axisLabel(first.t, 999) : ""}</span>
+                <button type="button" className="text-primary" onClick={() => setScrub(null)}>
+                  Now
+                </button>
+                <span>{last ? axisLabel(last.t, 999) : ""}</span>
               </div>
-              <p className="mt-1 flex items-center justify-center gap-3 text-[10px] text-muted-foreground">
-                <span className="flex items-center gap-1">
-                  <span className="h-1.5 w-3 rounded-full bg-chart-1" /> {mineLabel}
-                </span>
-                <span className="flex items-center gap-1">
-                  <span className="h-1.5 w-3 rounded-full bg-chart-5" /> {themLabel}
-                </span>
-              </p>
             </div>
 
             <div className="grid grid-cols-4 gap-2 text-center">
               {[
                 { k: "Open", v: `${first?.pct ?? 0}%` },
                 { k: "Now", v: `${last?.pct ?? 0}%` },
-                { k: "High / low", v: `${peak}/${low}` },
-                { k: "Big swing", v: `${biggest >= 0 ? "+" : ""}${biggest}` },
+                { k: "High", v: `${peak}%` },
+                { k: "Low", v: `${low}%` },
               ].map((s) => (
                 <div key={s.k} className="rounded-lg bg-surface-2 px-1 py-2">
                   <p className="font-display text-sm leading-none tabular-nums">{s.v}</p>
