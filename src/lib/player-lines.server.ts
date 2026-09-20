@@ -161,8 +161,9 @@ export async function buildPlayerLines(
     .eq("sport", sport)
     .in("team_code", teams)
     .gte("game_date", since)
+    .not("position", "in", '("DEF","K","ST")')
     .order("game_date", { ascending: false })
-    .limit(1500);
+    .limit(2500);
 
   const byPlayer = new Map<string, Bucket>();
   for (const row of data ?? []) {
