@@ -11,7 +11,8 @@ import { scoreboardQuery, teamWeekQuery } from "@/lib/engine-queries";
 import type { PlayerRow } from "@/lib/lineup.server";
 import { useOpenPlayer } from "@/lib/player-sheet";
 import { TeamLogo } from "@/components/league/identity";
-
+import { WinBar } from "@/components/league/win-bar";
+import { winChance } from "@/lib/win-probability";
 
 export const Route = createFileRoute("/_league/scores/$week/$home")({
   head: () => ({
@@ -40,15 +41,38 @@ function MatchupDetail() {
   const homeWeek = useQuery(teamWeekQuery(activeLeagueId, home, week));
   const awayWeek = useQuery(teamWeekQuery(activeLeagueId, awayId, week));
 
-  const openPlayer = useOpenPlayer();
   const homeStarters = (homeWeek.data?.slots ?? []).filter((s) => s.slot !== "BN" && s.slot !== "IR");
   const awayStarters = (awayWeek.data?.slots ?? []).filter((s) => s.slot !== "BN" && s.slot !== "IR");
   const homeBench = (homeWeek.data?.slots ?? []).filter((s) => s.slot === "BN" || s.slot === "IR");
   const awayBench = (awayWeek.data?.slots ?? []).filter((s) => s.slot === "BN" || s.slot === "IR");
 
+  const chance =
+    game &&
+    winChance(
+      {
+        actual: game.away.actual,
+        projected: game.away.projected,
+        liveProjected: game.away.liveProjected,
+        yetToPlay: game.away.yetToPlay,
+        inPlay: game.away.inPlay,
+      },
+      {
+        actual: game.home.actual,
+        projected: game.home.projected,
+        liveProjected: game.home.liveProjected,
+        yetToPlay: game.home.yetToPlay,
+        inPlay: game.home.inPlay,
+      },
+    );
+
+  const sides = [
+    { data: awayWeek.data, board: game?.away, side: "away" as const },
+    { data: homeWeek.data, board: game?.home, side: "home" as const },
+  ];
+
   return (
-    <div>
-      <Link to="/scores" className="mb-3 inline-flex items-center gap-1 text-sm text-muted-foreground">
+    <div className="pb-4">
+      <Link to="/scores" className="mb-3 inline-flex min-h-11 items-center gap-1 text-sm text-muted-foreground">
         <ChevronLeft className="h-4 w-4" /> Scoreboard
       </Link>
 
@@ -63,21 +87,56 @@ function MatchupDetail() {
           awayWeek.refetch();
         }}
       />
-      <div className="panel mb-3 grid grid-cols-2 gap-2 px-3 py-3">
-        {[awayWeek.data, homeWeek.data].map((side, i) => (
-           <div key={i} className={`flex items-center gap-2 ${i === 1 ? "flex-row-reverse text-right" : ""}`}>
-             <TeamLogo name={side?.team?.name ?? "Team"} path={side?.team?.logo_url ?? null} size={40} />
-             <div className="min-w-0 flex-1">
-             <p className="truncate text-sm font-medium">{side?.team?.name ?? "—"}</p>
-            <p className="font-display text-3xl tabular-nums">{(side?.actual ?? 0).toFixed(1)}</p>
-            <p className="text-[11px] text-muted-foreground">{(side?.liveProjected ?? side?.projected ?? 0).toFixed(1)} live proj</p>
-             </div>
+
+      <section className="panel mb-3 overflow-hidden">
+        {chance && (
+          <div className="border-b border-border bg-surface-2/60 px-3 py-3">
+            <WinBar
+              chance={chance}
+              mineLabel={awayWeek.data?.team?.name ?? game?.away.name ?? "Away"}
+              themLabel={homeWeek.data?.team?.name ?? game?.home.name ?? "Home"}
+            />
           </div>
-        ))}
-      </div>
+        )}
+
+        <div className="grid grid-cols-[1fr_auto_1fr] items-start gap-2 px-3 py-3">
+          {sides.map(({ data, board: side }, i) => {
+            const right = i === 1;
+            const name = data?.team?.name ?? side?.name ?? "—";
+            const actual = data?.actual ?? side?.actual ?? 0;
+            const proj = data?.liveProjected ?? side?.liveProjected ?? 0;
+            const left = (side?.yetToPlay ?? 0) + (side?.inPlay ?? 0);
+            return (
+              <div key={i} className={right ? "text-right" : ""}>
+                <span className={`flex items-center gap-2 ${right ? "flex-row-reverse" : ""}`}>
+                  <TeamLogo name={name} path={data?.team?.logo_url ?? side?.logo_url ?? null} size={34} />
+                  <span className="min-w-0 truncate text-[13px] font-semibold leading-tight">{name}</span>
+                </span>
+                <p className="mt-1.5 font-display text-4xl leading-none tabular-nums">{actual.toFixed(1)}</p>
+                <p className="mt-1 text-[11px] text-muted-foreground">{proj.toFixed(1)} live proj</p>
+                <p className="text-[11px] text-muted-foreground">
+                  {left > 0 ? `${left} starter${left === 1 ? "" : "s"} left` : "All done"}
+                </p>
+              </div>
+            );
+          }).flatMap((node, i) =>
+            i === 0
+              ? [
+                  node,
+                  <span
+                    key="vs"
+                    className="self-center rounded-full bg-surface-2 px-2 py-1 text-[10px] font-bold uppercase tracking-[0.2em] text-muted-foreground"
+                  >
+                    vs
+                  </span>,
+                ]
+              : [node],
+          )}
+        </div>
+      </section>
 
       <MatchupSection title="Starters" away={awayStarters} home={homeStarters} />
-      <div className="mt-4 border-t-4 border-surface-2 pt-3">
+      <div className="mt-3">
         <MatchupSection title="Bench & IR" away={awayBench} home={homeBench} bench />
       </div>
     </div>
@@ -86,21 +145,38 @@ function MatchupDetail() {
 
 type Entry = { slotId: string; slot: string; index: number; player: PlayerRow | null } | undefined;
 
-function MatchupSection({ title, away, home, bench = false }: { title: string; away: Entry[]; home: Entry[]; bench?: boolean }) {
+function MatchupSection({
+  title,
+  away,
+  home,
+  bench = false,
+}: {
+  title: string;
+  away: Entry[];
+  home: Entry[];
+  bench?: boolean;
+}) {
   const count = Math.max(away.length, home.length);
   return (
     <section className="panel overflow-hidden">
-      <div className="grid grid-cols-[minmax(0,1fr)_2.75rem_minmax(0,1fr)] items-center border-b border-border bg-surface-2 px-2 py-2 text-[10px] font-bold uppercase text-muted-foreground">
-        <span>Away</span><span className="text-center">{title}</span><span className="text-right">Home</span>
+      <div className="grid grid-cols-[minmax(0,1fr)_2.75rem_minmax(0,1fr)] items-center border-b border-border bg-surface-2 px-2 py-2 text-[10px] font-bold uppercase tracking-widest text-muted-foreground">
+        <span>Away</span>
+        <span className="text-center text-primary">{title}</span>
+        <span className="text-right">Home</span>
       </div>
       {Array.from({ length: count }, (_, i) => {
         const left = away[i];
         const right = home[i];
         const slot = right?.slot ?? left?.slot ?? (bench ? "BN" : "—");
         return (
-          <div key={`${left?.slotId ?? "a"}-${right?.slotId ?? "h"}-${i}`} className="grid min-h-16 grid-cols-[minmax(0,1fr)_2.75rem_minmax(0,1fr)] items-center gap-1 border-b border-border/60 px-2 py-2 last:border-0">
+          <div
+            key={`${left?.slotId ?? "a"}-${right?.slotId ?? "h"}-${i}`}
+            className="grid min-h-16 grid-cols-[minmax(0,1fr)_2.75rem_minmax(0,1fr)] items-center gap-1 border-b border-border/60 px-2 py-2 last:border-0 odd:bg-surface-2/25"
+          >
             <PlayerCell entry={left} align="left" />
-            <span className="rounded-md bg-surface-2 px-1 py-1 text-center text-[10px] font-bold uppercase text-muted-foreground">{SLOT_LABEL[slot] ?? slot}</span>
+            <span className="rounded-md bg-surface-2 px-1 py-1 text-center text-[10px] font-bold uppercase text-muted-foreground">
+              {SLOT_LABEL[slot] ?? slot}
+            </span>
             <PlayerCell entry={right} align="right" />
           </div>
         );
@@ -117,15 +193,27 @@ function PlayerCell({ entry, align }: { entry: Entry; align: "left" | "right" })
       type="button"
       disabled={!p}
       onClick={() => p && openPlayer(p.id)}
-      className={`grid min-h-12 min-w-0 w-full grid-cols-[auto_minmax(0,1fr)] items-center gap-1.5 rounded-lg border border-transparent px-1 py-1 transition-colors ${liveRowTone(p)} ${align === "right" ? "[&>span]:order-2 text-right" : "text-left"}`}
+      className={`grid min-h-12 w-full min-w-0 grid-cols-[auto_minmax(0,1fr)] items-center gap-1.5 rounded-lg border border-transparent px-1 py-1 transition-colors ${liveRowTone(p)} ${align === "right" ? "[&>span]:order-2 text-right" : "text-left"}`}
     >
-      <PlayerAvatar playerId={p?.id} headshot={p?.headshot} name={p?.name ?? "Empty"} position={p?.position} proTeam={p?.nflTeam} size={30} />
+      <PlayerAvatar
+        playerId={p?.id}
+        headshot={p?.headshot}
+        name={p?.name ?? "Empty"}
+        position={p?.position}
+        proTeam={p?.nflTeam}
+        size={30}
+      />
       <span className="min-w-0">
         <span className="block truncate text-[11px] font-semibold">{p?.name ?? "Empty"}</span>
         {p ? <LivePlayerMeta player={p} align={align} /> : <span className="block text-[10px] text-muted-foreground">—</span>}
-        {p && <span className={`mt-0.5 flex items-center gap-1.5 text-[10px] ${align === "right" ? "justify-end" : ""}`}><strong className="text-foreground">{p.points.toFixed(1)}</strong><span className="text-muted-foreground">P {p.liveProjected.toFixed(1)}</span>{p.matchupDetail && <MatchupGradeChip detail={p.matchupDetail} />}</span>}
+        {p && (
+          <span className={`mt-0.5 flex items-center gap-1.5 text-[10px] ${align === "right" ? "justify-end" : ""}`}>
+            <strong className="text-sm text-foreground">{p.points.toFixed(1)}</strong>
+            <span className="text-muted-foreground">P {p.liveProjected.toFixed(1)}</span>
+            {p.matchupDetail && <MatchupGradeChip detail={p.matchupDetail} />}
+          </span>
+        )}
       </span>
     </button>
   );
 }
-

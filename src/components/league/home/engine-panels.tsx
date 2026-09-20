@@ -4,6 +4,10 @@ import { useState } from "react";
 import { Activity, AlertTriangle, ArrowRight, Crown, Radio, Star, Trophy } from "lucide-react";
 
 import { Movement } from "@/components/league/movement";
+import { TeamLogo } from "@/components/league/identity";
+import { WinBar } from "@/components/league/win-bar";
+import { winChance } from "@/lib/win-probability";
+import { lastKnownWeek, rememberWeek } from "@/lib/week-cache";
 import { SectionCard } from "@/components/league/section-card";
 import { TitleChip } from "@/components/predict/flex-bits";
 import { showcasesQuery } from "@/lib/mini-queries";
@@ -31,7 +35,10 @@ function useHomeData() {
   const { activeLeagueId } = useActiveLeague();
   const info = useQuery(weekInfoQuery(activeLeagueId));
   const bundle = useQuery(leagueBundleQuery(activeLeagueId));
-  const week = info.data?.week ?? null;
+  // Start the scoreboard on the week we saw last time so it loads in parallel
+  // with the week lookup instead of waiting behind it.
+  rememberWeek(activeLeagueId, info.data?.week);
+  const week = info.data?.week ?? lastKnownWeek(activeLeagueId);
   const board = useQuery(scoreboardQuery(activeLeagueId, week));
   return { activeLeagueId, info, bundle, week, board };
 }
@@ -57,7 +64,7 @@ export function EngineHero() {
     );
   }
 
-  if (board.isLoading || week === null) {
+  if ((board.isLoading && !board.data) || week === null) {
     return (
       <Shell>
         <p className="text-sm text-muted-foreground">Loading your matchup…</p>
@@ -92,6 +99,7 @@ export function EngineHero() {
   const mine = game.home.id === myTeamId ? game.home : game.away;
   const them = game.home.id === myTeamId ? game.away : game.home;
   const diff = mine.actual - them.actual;
+  const chance = winChance(mine, them);
   const recordFor = (id: string) => {
     const row = (standings.data?.standings ?? []).find((t) => t.id === id);
     return row ? `${row.wins}-${row.losses}${row.ties ? `-${row.ties}` : ""}` : "";
@@ -104,6 +112,10 @@ export function EngineHero() {
           Week {week}
         </span>
         <span className="flex items-center gap-1 text-[11px] font-semibold uppercase text-primary">Matchup <ArrowRight className="h-3.5 w-3.5" /></span>
+      </div>
+
+      <div className="mt-3 rounded-xl border border-border bg-surface-2/60 p-3">
+        <WinBar chance={chance} mineLabel={mine.name} themLabel={them.name} />
       </div>
 
       <div className="mt-3 grid grid-cols-[1fr_auto_1fr] items-center gap-3">
@@ -179,13 +191,7 @@ function Side({
 }
 
 function TeamCrest({ team }: { team: { name: string; abbr: string; logo_url: string | null } }) {
-  if (team.logo_url)
-    return <img src={team.logo_url} alt="" className="h-6 w-6 shrink-0 rounded-full object-cover" loading="lazy" />;
-  return (
-    <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-surface-2 text-[9px] font-bold uppercase text-muted-foreground">
-      {(team.abbr || team.name).slice(0, 3)}
-    </span>
-  );
+  return <TeamLogo name={team.abbr || team.name} path={team.logo_url} size={24} className="rounded-full" />;
 }
 
 /** Team names (lowercased) that have won a title, from our league history. */

@@ -1,0 +1,92 @@
+/**
+ * Live win chance for a head-to-head fantasy matchup.
+ *
+ * We treat each side's remaining output as a normal distribution: the centre is
+ * what we currently project them to finish on, and the spread grows with how
+ * many starters still have football left to play. A starter who has not kicked
+ * off is far less predictable than one who is mid-game, and a finished starter
+ * adds no uncertainty at all.
+ */
+
+export interface WinSide {
+  actual: number;
+  projected: number;
+  liveProjected: number;
+  yetToPlay: number;
+  inPlay: number;
+}
+
+/** Typical swing, in points, for one starter depending on where their game is. */
+const SD_NOT_STARTED = 7.5;
+const SD_IN_PLAY = 4.75;
+
+function sideVariance(side: WinSide) {
+  return side.yetToPlay * SD_NOT_STARTED ** 2 + side.inPlay * SD_IN_PLAY ** 2;
+}
+
+/** Standard normal cumulative distribution (Abramowitz & Stegun 7.1.26). */
+function normalCdf(z: number) {
+  const sign = z < 0 ? -1 : 1;
+  const x = Math.abs(z) / Math.SQRT2;
+  const t = 1 / (1 + 0.3275911 * x);
+  const y =
+    1 -
+    ((((1.061405429 * t - 1.453152027) * t + 1.421413741) * t - 0.284496736) * t + 0.254829592) *
+      t *
+      Math.exp(-x * x);
+  return 0.5 * (1 + sign * y);
+}
+
+export interface WinChance {
+  /** 0-100 chance the first side wins. */
+  mine: number;
+  /** 0-100 chance the other side wins. */
+  theirs: number;
+  /** Points the first side is projected to finish ahead (negative = behind). */
+  margin: number;
+  /** How much football is left across both rosters, 0-1. */
+  volatility: number;
+  /** Plain-language read of the matchup. */
+  note: string;
+  /** True once neither side has a starter left. */
+  decided: boolean;
+}
+
+export function winChance(mine: WinSide, them: WinSide): WinChance {
+  const remaining = mine.yetToPlay + mine.inPlay + them.yetToPlay + them.inPlay;
+  const margin = Math.round((mine.liveProjected - them.liveProjected) * 10) / 10;
+
+  if (remaining === 0) {
+    const lead = mine.actual - them.actual;
+    const pct = lead > 0 ? 100 : lead < 0 ? 0 : 50;
+    return {
+      mine: pct,
+      theirs: 100 - pct,
+      margin: Math.round(lead * 10) / 10,
+      volatility: 0,
+      decided: true,
+      note: lead > 0 ? "Final — you took it." : lead < 0 ? "Final — you came up short." : "Final — dead tie.",
+    };
+  }
+
+  const sd = Math.sqrt(sideVariance(mine) + sideVariance(them)) || 1;
+  const raw = normalCdf(margin / sd) * 100;
+  const pct = Math.min(99, Math.max(1, Math.round(raw)));
+  const volatility = Math.min(1, remaining / 12);
+
+  const live = mine.actual - them.actual;
+  const note =
+    pct >= 90
+      ? "You're in control."
+      : pct >= 65
+        ? "You're in front, but it's not locked."
+        : pct >= 46
+          ? "Coin flip."
+          : pct >= 25
+            ? live >= 0
+              ? "Ahead now, but they have more left to play."
+              : "You need a push from your remaining starters."
+            : "This one needs something big.";
+
+  return { mine: pct, theirs: 100 - pct, margin, volatility, decided: false, note };
+}
