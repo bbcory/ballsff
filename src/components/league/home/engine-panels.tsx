@@ -6,6 +6,7 @@ import { Activity, AlertTriangle, ArrowRight, Crown, Radio, Star, Trophy } from 
 import { Movement } from "@/components/league/movement";
 import { TeamLogo } from "@/components/league/identity";
 import { WinBar } from "@/components/league/win-bar";
+import { WinHistorySheet } from "@/components/league/win-history-sheet";
 import { winChance } from "@/lib/win-probability";
 import { lastKnownWeek, rememberWeek } from "@/lib/week-cache";
 import { SectionCard } from "@/components/league/section-card";
