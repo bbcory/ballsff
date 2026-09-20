@@ -33,7 +33,7 @@ export const Route = createFileRoute("/api/public/hooks/rebuild-projections")({
         const result = await rebuildProjections(season, week);
 
 
-        return new Response(JSON.stringify({ ok: true, usage, ...result }), {
+        return new Response(JSON.stringify({ ok: true, usage, learned, ...result }), {
           headers: { "Content-Type": "application/json" },
         });
       },
