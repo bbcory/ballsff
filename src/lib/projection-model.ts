@@ -87,7 +87,9 @@ export function priorLine(position: string, points: number): StatLine {
   }
   const baseScore = neutralPoints(line, position);
   if (baseScore <= 0) return line;
-  const factor = clamp(points / baseScore, 0.15, 3);
+  // The floor has to go near zero: a third-string quarterback must be allowed
+  // to project like a third-string quarterback, not like a starter's shadow.
+  const factor = clamp(points / baseScore, 0.02, 3);
   return multiplyLine(line, factor);
 }
 
