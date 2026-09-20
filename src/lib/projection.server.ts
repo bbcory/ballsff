@@ -155,7 +155,7 @@ export async function rebuildProjections(season: number, week: number): Promise<
     byUnit.set(key, list);
   }
   for (const [, list] of byUnit) {
-    list.sort((a, b) => priorFor(b) - priorFor(a));
+    list.sort((a, b) => rankScore(b) - rankScore(a));
     list.forEach((p, i) => depthRank.set(p.id, i + 1));
   }
 
