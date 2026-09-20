@@ -130,6 +130,8 @@ function half(n: number) {
 
 const LOOKBACK_GAMES = 8;
 const DECAY = 0.85;
+/** How fast an older game loses its say, in days. */
+const HALF_LIFE_DAYS = 30;
 
 interface Bucket {
   name: string;
@@ -137,8 +139,9 @@ interface Bucket {
   position: string;
   score: number;
   scored: number;
-  games: Array<Record<string, number>>;
+  games: Array<{ stats: Record<string, number>; date: string }>;
 }
+
 
 /** Statuses that mean the player won't be out there — never post their line. */
 const UNAVAILABLE = /out|suspend|injured reserve|\bir\b|doubtful|pup|non.?football|inactive|day.to.day\s*-\s*out/i;
