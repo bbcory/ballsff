@@ -1,0 +1,23 @@
+import { createFileRoute } from "@tanstack/react-router";
+
+/**
+ * Scheduled reading of every head-to-head win chance. Called every ten minutes;
+ * the sweep itself decides whether to keep the point (hourly while the week is
+ * quiet, every ten minutes once games are on).
+ */
+export const Route = createFileRoute("/api/public/hooks/win-history-tick")({
+  server: {
+    handlers: {
+      POST: async () => {
+        const { sweepWinHistory } = await import("@/lib/win-history.server");
+        const result = await sweepWinHistory().catch((err) => {
+          console.error("[win-history] tick failed", err);
+          return { leagues: 0, gapMinutes: 0, out: [], error: String(err) };
+        });
+        return new Response(JSON.stringify({ ok: true, ...result }), {
+          headers: { "Content-Type": "application/json" },
+        });
+      },
+    },
+  },
+});
