@@ -70,8 +70,9 @@ export function WinBar({
               .
             </>
           )}
+          {onOpenHistory && <span className="ml-1 text-primary">Tap for the timeline.</span>}
         </p>
       )}
-    </div>
+    </Wrapper>
   );
 }
