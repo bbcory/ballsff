@@ -148,6 +148,12 @@ export interface GameContext {
   /** No game this week (bye or unscheduled). */
   bye: boolean;
   injuryStatus: string;
+  /**
+   * Odds this player is actually on the field in a real role this week, from
+   * depth position and how recently he has played. 1 = a locked-in starter.
+   * Without it a backup gets a starter's line and simply scores zero.
+   */
+  playProbability?: number;
 }
 
 export interface Contribution {
