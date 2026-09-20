@@ -20,7 +20,18 @@ export const Route = createFileRoute("/api/public/hooks/rebuild-projections")({
 
         let usage = 0;
         if (!body.skipUsage && week > 1) usage = await buildUsageWeek(season, week - 1).catch(() => 0);
+
+        // Learn from the weeks that have finished before re-projecting, so each
+        // rebuild uses the sharpest settings we have.
+        let learned: string[] = [];
+        if (week > 1) {
+          const { learnFromWeeks } = await import("@/lib/projection-learning.server");
+          const result = await learnFromWeeks(season, week - 1).catch(() => null);
+          learned = result?.positions.filter((p) => p.accepted).map((p) => p.position) ?? [];
+        }
+
         const result = await rebuildProjections(season, week);
+
 
         return new Response(JSON.stringify({ ok: true, usage, ...result }), {
           headers: { "Content-Type": "application/json" },

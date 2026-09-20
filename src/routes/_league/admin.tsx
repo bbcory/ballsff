@@ -14,6 +14,8 @@ import { EspnRosterSyncPanel } from "@/components/league/espn-roster-sync-panel"
 import { GradeBackfillPanel } from "@/components/league/grade-backfill-panel";
 
 import { ProjectionAccuracyPanel } from "@/components/league/projection-accuracy-panel";
+import { ProjectionLearningPanel } from "@/components/league/projection-learning-panel";
+
 import { ProjectionEnginePanel } from "@/components/league/projection-engine-panel";
 import { PageHeader } from "@/components/league/page-header";
 import { Button } from "@/components/ui/button";
@@ -95,6 +97,10 @@ function AdminPage() {
       <ProjectionEnginePanel />
 
       <ProjectionAccuracyPanel />
+
+      <ProjectionLearningPanel />
+
+
 
 
       <OwnerTools />
