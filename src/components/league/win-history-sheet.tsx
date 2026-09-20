@@ -93,6 +93,9 @@ export function WinHistorySheet({
   const points = (history.data ?? []).map((p) => ({
     t: new Date(p.at).getTime(),
     pct: Math.round(mineIsHome ? p.homePct : 100 - p.homePct),
+    edge: Math.round(mineIsHome ? p.homePct : 100 - p.homePct) - 50,
+    mineEdge: Math.max(0, Math.round(mineIsHome ? p.homePct : 100 - p.homePct) - 50),
+    themEdge: Math.min(0, Math.round(mineIsHome ? p.homePct : 100 - p.homePct) - 50),
     mine: Number((mineIsHome ? p.homeProjected : p.awayProjected).toFixed(1)),
     them: Number((mineIsHome ? p.awayProjected : p.homeProjected).toFixed(1)),
     mineNow: Number((mineIsHome ? p.homeActual : p.awayActual).toFixed(1)),
@@ -142,16 +145,22 @@ export function WinHistorySheet({
         ) : (
           <div className="space-y-4">
             <div>
-              <p className="mb-1 text-[10px] font-bold uppercase tracking-widest text-muted-foreground">
-                {mineLabel} win chance
-              </p>
-              <div className="h-40">
+              <div className="mb-1 flex items-center justify-between gap-3 text-[10px] font-bold uppercase tracking-widest">
+                <span className="truncate text-chart-1">{mineLabel}</span>
+                <span className="shrink-0 text-muted-foreground">Win probability</span>
+                <span className="truncate text-right text-chart-5">{themLabel}</span>
+              </div>
+              <div className="h-52">
                 <ResponsiveContainer width="100%" height="100%">
-                  <AreaChart data={points} margin={{ top: 6, right: 6, bottom: 0, left: -18 }}>
+                  <AreaChart data={points} margin={{ top: 16, right: 8, bottom: 0, left: 8 }}>
                     <defs>
-                      <linearGradient id="winFill" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="0%" stopColor="var(--primary)" stopOpacity={0.45} />
-                        <stop offset="100%" stopColor="var(--primary)" stopOpacity={0.03} />
+                      <linearGradient id="mineWinFill" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stopColor="var(--chart-1)" stopOpacity={0.55} />
+                        <stop offset="100%" stopColor="var(--chart-1)" stopOpacity={0.08} />
+                      </linearGradient>
+                      <linearGradient id="themWinFill" x1="0" y1="1" x2="0" y2="0">
+                        <stop offset="0%" stopColor="var(--chart-5)" stopOpacity={0.55} />
+                        <stop offset="100%" stopColor="var(--chart-5)" stopOpacity={0.08} />
                       </linearGradient>
                     </defs>
                     <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
@@ -165,8 +174,15 @@ export function WinHistorySheet({
                       stroke="var(--muted-foreground)"
                       minTickGap={28}
                     />
-                    <YAxis domain={[0, 100]} ticks={[0, 25, 50, 75, 100]} tick={{ fontSize: 9 }} stroke="var(--muted-foreground)" />
-                    <ReferenceLine y={50} stroke="var(--muted-foreground)" strokeDasharray="2 4" />
+                    <YAxis
+                      domain={[-50, 50]}
+                      ticks={[-50, -25, 0, 25, 50]}
+                      width={46}
+                      tick={{ fontSize: 9 }}
+                      stroke="var(--muted-foreground)"
+                      tickFormatter={(value) => value === 50 ? "YOU" : value === 0 ? "50/50" : value === -50 ? "THEM" : `${Math.abs(value) + 50}%`}
+                    />
+                    <ReferenceLine y={0} stroke="var(--foreground)" strokeOpacity={0.65} strokeWidth={1.5} />
                     {marks.map((m) => (
                       <ReferenceLine
                         key={m.label}
@@ -181,13 +197,39 @@ export function WinHistorySheet({
                       contentStyle={tipStyle}
                       labelFormatter={(v) => fullLabel(Number(v))}
                       formatter={(v: number | string, k) => {
-                        if (k === "pct") return [`${v}%`, "Win chance"];
-                        return [String(v), String(k)];
+                        const edge = Number(v);
+                        const minePct = edge + 50;
+                        if (k === "edge") return [`${minePct}%`, mineLabel];
+                        return [`${100 - minePct}%`, themLabel];
                       }}
                     />
-                    <Area type="monotone" dataKey="pct" stroke="var(--primary)" strokeWidth={2} fill="url(#winFill)" />
+                    <Area
+                      type="monotone"
+                      dataKey="mineEdge"
+                      baseValue={0}
+                      stroke="var(--chart-1)"
+                      strokeWidth={2.5}
+                      fill="url(#mineWinFill)"
+                      dot={false}
+                      activeDot={{ r: 4, fill: "var(--chart-1)", stroke: "var(--foreground)", strokeWidth: 2 }}
+                    />
+                    <Area
+                      type="monotone"
+                      dataKey="themEdge"
+                      baseValue={0}
+                      stroke="var(--chart-5)"
+                      strokeWidth={2.5}
+                      fill="url(#themWinFill)"
+                      dot={false}
+                      activeDot={{ r: 4, fill: "var(--chart-5)", stroke: "var(--foreground)", strokeWidth: 2 }}
+                    />
+                    <Area type="monotone" dataKey="edge" stroke="transparent" fill="transparent" activeDot={false} />
                   </AreaChart>
                 </ResponsiveContainer>
+              </div>
+              <div className="mt-1 flex items-center justify-between text-[10px] font-semibold">
+                <span className="text-chart-5">Bottom favors {themLabel}</span>
+                <span className="text-chart-1">Top favors {mineLabel}</span>
               </div>
             </div>
 
@@ -221,8 +263,8 @@ export function WinHistorySheet({
                         k === "mine" ? `${mineLabel} projected` : k === "them" ? `${themLabel} projected` : k === "mineNow" ? `${mineLabel} now` : `${themLabel} now`,
                       ]}
                     />
-                    <Line type="monotone" dataKey="mine" stroke="var(--primary)" strokeWidth={2} dot={false} />
-                    <Line type="monotone" dataKey="them" stroke="var(--muted-foreground)" strokeWidth={2} dot={false} />
+                    <Line type="monotone" dataKey="mine" stroke="var(--chart-1)" strokeWidth={2} dot={false} />
+                    <Line type="monotone" dataKey="them" stroke="var(--chart-5)" strokeWidth={2} dot={false} />
                     <Line dataKey="mineNow" stroke="none" dot={false} activeDot={false} legendType="none" />
                     <Line dataKey="themNow" stroke="none" dot={false} activeDot={false} legendType="none" />
                   </LineChart>
@@ -230,10 +272,10 @@ export function WinHistorySheet({
               </div>
               <p className="mt-1 flex items-center justify-center gap-3 text-[10px] text-muted-foreground">
                 <span className="flex items-center gap-1">
-                  <span className="h-1.5 w-3 rounded-full bg-primary" /> {mineLabel}
+                  <span className="h-1.5 w-3 rounded-full bg-chart-1" /> {mineLabel}
                 </span>
                 <span className="flex items-center gap-1">
-                  <span className="h-1.5 w-3 rounded-full bg-muted-foreground" /> {themLabel}
+                  <span className="h-1.5 w-3 rounded-full bg-chart-5" /> {themLabel}
                 </span>
               </p>
             </div>
