@@ -270,7 +270,7 @@ export async function buildPlayerLines(
       athleteId,
       name: b.name,
       team: b.team,
-      position: (b.position || "").toUpperCase(),
+      position: rosterPos || (b.position || "").toUpperCase(),
       statKey: rule.statKey,
       boxKey: rule.boxKey,
       label: rule.label,
