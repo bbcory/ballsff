@@ -200,8 +200,7 @@ export async function rebuildProjections(season: number, week: number): Promise<
 
     // Season-long value is stored per player; turn it into a per-game prior when
     // there is no cached weekly number to lean on.
-    const seasonPrior = player.proj_ppr > 40 ? player.proj_ppr / 17 : player.proj_ppr;
-    const priorPoints = prior.get(player.id) ?? seasonPrior;
+    const priorPoints = priorFor(player);
 
     const result = projectPlayerWeek({
       position: player.position,
