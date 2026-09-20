@@ -263,10 +263,12 @@ export function projectPlayerWeek(input: ProjectInput): ProjectionResult {
   }
   const afterWeather = neutralPoints(line, position);
 
-  // Stage 4: can he even play?
-  const avail = context.bye ? 0 : availabilityMultiplier(context.injuryStatus);
+  // Stage 4: can he even play, and is the role really his?
+  const role = clamp(context.playProbability ?? 1, 0, 1);
+  const avail = context.bye ? 0 : availabilityMultiplier(context.injuryStatus) * role;
   if (context.bye) notes.push("On bye");
   else if (avail === 0) notes.push("Not expected to play");
+  else if (role < 0.5) notes.push("Backup role, limited snaps expected");
   else if (avail < 1) notes.push("Injury tag applied");
   if (avail !== 1) line = multiplyLine(line, avail);
   const finalPoints = avail === 0 ? 0 : neutralPoints(line, position);
