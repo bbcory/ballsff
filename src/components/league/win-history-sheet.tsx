@@ -71,24 +71,24 @@ export function WinHistorySheet({
                   <AreaChart data={points} margin={{ top: 6, right: 6, bottom: 0, left: -18 }}>
                     <defs>
                       <linearGradient id="winFill" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="0%" stopColor="hsl(var(--primary))" stopOpacity={0.45} />
-                        <stop offset="100%" stopColor="hsl(var(--primary))" stopOpacity={0.03} />
+                        <stop offset="0%" stopColor="var(--primary)" stopOpacity={0.45} />
+                        <stop offset="100%" stopColor="var(--primary)" stopOpacity={0.03} />
                       </linearGradient>
                     </defs>
-                    <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" vertical={false} />
-                    <XAxis dataKey="label" tick={{ fontSize: 9 }} stroke="hsl(var(--muted-foreground))" minTickGap={24} />
-                    <YAxis domain={[0, 100]} ticks={[0, 25, 50, 75, 100]} tick={{ fontSize: 9 }} stroke="hsl(var(--muted-foreground))" />
-                    <ReferenceLine y={50} stroke="hsl(var(--muted-foreground))" strokeDasharray="2 4" />
+                    <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
+                    <XAxis dataKey="label" tick={{ fontSize: 9 }} stroke="var(--muted-foreground)" minTickGap={24} />
+                    <YAxis domain={[0, 100]} ticks={[0, 25, 50, 75, 100]} tick={{ fontSize: 9 }} stroke="var(--muted-foreground)" />
+                    <ReferenceLine y={50} stroke="var(--muted-foreground)" strokeDasharray="2 4" />
                     <Tooltip
                       contentStyle={{
-                        background: "hsl(var(--popover))",
-                        border: "1px solid hsl(var(--border))",
+                        background: "var(--popover)",
+                        border: "1px solid var(--border)",
                         borderRadius: 8,
                         fontSize: 11,
                       }}
                       formatter={(v: number | string) => [`${v}%`, "Win chance"]}
                     />
-                    <Area type="monotone" dataKey="pct" stroke="hsl(var(--primary))" strokeWidth={2} fill="url(#winFill)" />
+                    <Area type="monotone" dataKey="pct" stroke="var(--primary)" strokeWidth={2} fill="url(#winFill)" />
                   </AreaChart>
                 </ResponsiveContainer>
               </div>
@@ -101,20 +101,20 @@ export function WinHistorySheet({
               <div className="h-32">
                 <ResponsiveContainer width="100%" height="100%">
                   <LineChart data={points} margin={{ top: 6, right: 6, bottom: 0, left: -18 }}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" vertical={false} />
-                    <XAxis dataKey="label" tick={{ fontSize: 9 }} stroke="hsl(var(--muted-foreground))" minTickGap={24} />
-                    <YAxis tick={{ fontSize: 9 }} stroke="hsl(var(--muted-foreground))" />
+                    <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
+                    <XAxis dataKey="label" tick={{ fontSize: 9 }} stroke="var(--muted-foreground)" minTickGap={24} />
+                    <YAxis tick={{ fontSize: 9 }} stroke="var(--muted-foreground)" />
                     <Tooltip
                       contentStyle={{
-                        background: "hsl(var(--popover))",
-                        border: "1px solid hsl(var(--border))",
+                        background: "var(--popover)",
+                        border: "1px solid var(--border)",
                         borderRadius: 8,
                         fontSize: 11,
                       }}
                       formatter={(v: number | string, k) => [Number(v).toFixed(1), k === "mine" ? mineLabel : themLabel]}
                     />
-                    <Line type="monotone" dataKey="mine" stroke="hsl(var(--primary))" strokeWidth={2} dot={false} />
-                    <Line type="monotone" dataKey="them" stroke="hsl(var(--muted-foreground))" strokeWidth={2} dot={false} />
+                    <Line type="monotone" dataKey="mine" stroke="var(--primary)" strokeWidth={2} dot={false} />
+                    <Line type="monotone" dataKey="them" stroke="var(--muted-foreground)" strokeWidth={2} dot={false} />
                   </LineChart>
                 </ResponsiveContainer>
               </div>
