@@ -147,7 +147,20 @@ export function EngineHero() {
             : `You're down ${fmt(Math.abs(diff))}.`}
       </p>
     </Link>
+
+    <WinHistorySheet
+      open={historyOpen}
+      onOpenChange={setHistoryOpen}
+      leagueId={activeLeagueId}
+      week={game.week}
+      homeTeamId={game.home.id}
+      mineIsHome={game.home.id === myTeamId}
+      mineLabel={mine.name}
+      themLabel={them.name}
+    />
+    </>
   );
+
 }
 
 type BoardSide = {
