@@ -58,7 +58,7 @@ function MarketButton({ market, onPick }: { market: MarketRow; onPick: () => voi
             ? `You: ${picked.side === market.sideAKey ? market.sideA : market.sideB}${
                 picked.mode === "play" ? ` · ${picked.stake} pts` : " · free"
               }`
-            : `${market.sideA} ${market.multA.toFixed(2)}x · ${market.sideB} ${market.multB.toFixed(2)}x`}
+            : `${market.sideA} · ${market.sideB}`}
         </p>
       </div>
       {!picked && !locked && <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />}
