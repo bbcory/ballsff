@@ -16,16 +16,44 @@
 import { DEFAULT_SCORING } from "./league-settings";
 import { scoreStatLine, type StatLine } from "./scoring";
 
-export const PROJECTION_MODEL_VERSION = "proj-v1.0";
+export const PROJECTION_MODEL_VERSION = "proj-v1.1";
 
 export type Confidence = "low" | "medium" | "high";
 
-/** How strongly the preseason prior holds on. Games observed beat it slowly. */
-const PRIOR_STRENGTH = 3.5;
+/**
+ * Dials the engine is allowed to learn from finished weeks. Every one of them
+ * used to be a hand-picked constant; now the defaults are only a starting point
+ * and `projection-learning.server` refits them per position each week.
+ */
+export interface ModelParams {
+  /** How stubbornly the preseason prior holds on. Higher = slower to trust new play. */
+  priorStrength: number;
+  /** How much opponent strength moves a projection. */
+  matchupWeight: number;
+  /** How much the team's implied point total moves a projection. */
+  totalWeight: number;
+  /** Flat correction added after everything else, in points. */
+  bias: number;
+  /** Stretch around the pivot: >1 opens the gap between big games and quiet ones. */
+  stretch: number;
+}
+
+export const DEFAULT_MODEL_PARAMS: ModelParams = {
+  priorStrength: 3.5,
+  matchupWeight: 0.4,
+  totalWeight: 1,
+  bias: 0,
+  stretch: 1,
+};
+
+/** Calibration turns around this score, so quiet weeks aren't dragged negative. */
+const CALIBRATION_PIVOT = 8;
+
 /** Recency half-life, in games, for observed rates. */
 const RECENCY_HALF_LIFE = 3;
 /** League-average implied team total; game totals are compared against it. */
 const NEUTRAL_IMPLIED_TOTAL = 22.5;
+
 
 const PASS_KEYS = ["pass_att", "pass_cmp", "pass_yd", "pass_td", "pass_int"];
 const RUSH_KEYS = ["rush_att", "rush_yd", "rush_td"];
