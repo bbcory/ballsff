@@ -122,42 +122,23 @@ export async function listMarkets(sport: SportKey, externalId: string): Promise<
     });
   }
 
-  // Top player lines: season pace per game, settled from the box score. We keep
-  // this short on purpose — the best few names, not a whole board.
-  const cfg = sportConfig(sport);
-  const summary = await getJson<SummaryLeaders>(
-    `${BASE}/${cfg.path}/summary?event=${encodeURIComponent(externalId)}`,
-  );
-  const playerProps: PredictionMarket[] = [];
-  for (const teamBlock of summary?.leaders ?? []) {
-    const code = teamBlock.team?.abbreviation ?? "";
-    const played = gamesPlayed(code === game.home.code ? game.home.record : game.away.record);
-    if (!played) continue;
-    for (const cat of (teamBlock.leaders ?? []).slice(0, 2)) {
-      const key = (cat.name ?? "").toLowerCase().replace(/[^a-z]/g, "");
-      const meta = PROP_STATS[key];
-      const top = cat.leaders?.[0];
-      const athlete = top?.athlete;
-      const season = Number(top?.value);
-      if (!meta || !athlete?.id || !Number.isFinite(season) || season <= 0) continue;
-      const line = round5(season / played);
-      if (line < 0.5) continue;
-      const player = athlete.shortName ?? athlete.displayName ?? "";
-      playerProps.push({
-        kind: "prop",
-        propKey: `player:${athlete.id}:${key}`,
-        title: `${player} ${meta.label}`,
-        subtitle: `${code} · season pace ${line}`,
-        line,
-        options: [
-          { value: "over", label: `Over ${line}` },
-          { value: "under", label: `Under ${line}` },
-        ],
-      });
-    }
+  // Top player lines: what we expect them to do, built from our own recent
+  // game log and tied to the right position. Short on purpose.
+  const { buildPlayerLines } = await import("./player-lines.server");
+  const lines = await buildPlayerLines(sport, [game.home.code, game.away.code], 2);
+  for (const l of lines.slice(0, 4)) {
+    markets.push({
+      kind: "prop",
+      propKey: `player:${l.athleteId}:${l.boxKey}`,
+      title: `${l.name} ${l.label}`,
+      subtitle: `${l.team} · expected from ${l.basis}`,
+      line: l.line,
+      options: [
+        { value: "over", label: `Over ${l.line}` },
+        { value: "under", label: `Under ${l.line}` },
+      ],
+    });
   }
-  // One line per team's headliner, four at the very most.
-  markets.push(...playerProps.slice(0, 4));
 
   return { game, locked, markets };
 }
