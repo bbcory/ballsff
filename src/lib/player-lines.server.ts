@@ -226,15 +226,24 @@ export async function buildPlayerLines(
         position: row.position ?? "",
         score: 0,
         scored: 0,
-        games: [] as Array<Record<string, number>>,
+        games: [] as Bucket["games"],
       };
     if (bucket.games.length < 24) {
-      bucket.games.push((row.stat_line ?? {}) as Record<string, number>);
+      bucket.games.push({
+        stats: (row.stat_line ?? {}) as Record<string, number>,
+        date: String(row.game_date ?? ""),
+      });
       bucket.score += Number(row.bb_score ?? 0);
       bucket.scored += 1;
     }
     byPlayer.set(id, bucket);
   }
+
+  const today = Date.now();
+  const daysAgo = (d: string) => {
+    const t = Date.parse(d);
+    return Number.isFinite(t) ? Math.max(0, (today - t) / 86_400_000) : 400;
+  };
 
   const candidates: Array<PlayerLine & { rank: number }> = [];
   for (const [athleteId, b] of byPlayer) {
@@ -245,19 +254,21 @@ export async function buildPlayerLines(
     const rule = ruleFor(sport, rosterPos || b.position);
     if (!rule) continue;
 
-
     // Only the games where they actually played that role, newest first.
-    const used = (rule.counts ? b.games.filter((g) => rule.counts!(g)) : b.games).slice(0, LOOKBACK_GAMES);
+    const used = (rule.counts ? b.games.filter((g) => rule.counts!(g.stats)) : b.games).slice(0, LOOKBACK_GAMES);
     if (used.length < rule.minGames) continue;
 
-    // Recency-weighted average of the stat we post the line on.
+    // Weighted by both order and calendar age, so a run of August snaps never
+    // outweighs what a player is doing right now.
     let weightSum = 0;
     let total = 0;
+    let recent = 0;
     used.forEach((g, i) => {
-      const w = Math.pow(DECAY, i);
-      const n = Number(g[rule.statKey] ?? 0);
+      const w = Math.pow(DECAY, i) * Math.pow(0.5, daysAgo(g.date) / HALF_LIFE_DAYS);
+      const n = Number(g.stats[rule.statKey] ?? 0);
       weightSum += w;
       total += (Number.isFinite(n) ? n : 0) * w;
+      recent += w;
     });
     if (weightSum <= 0) continue;
 
@@ -277,11 +288,11 @@ export async function buildPlayerLines(
       line,
       games: used.length,
       basis: `last ${used.length} game${used.length === 1 ? "" : "s"}`,
-      // Within a stat, the bigger expected number is the featured guy.
-      rank: rule.priority * 100000 - line * 100 - (b.scored ? b.score / b.scored : 0),
-
+      // Within a stat: whoever has been doing it lately, at the bigger number.
+      rank: rule.priority * 100000 - recent * 1000 - line,
     });
   }
+
 
   const out: PlayerLine[] = [];
   for (const team of teams) {
