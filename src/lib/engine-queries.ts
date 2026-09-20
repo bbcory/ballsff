@@ -1,4 +1,5 @@
 import { queryOptions } from "@tanstack/react-query";
+import { matchupWinHistory } from "./engine.functions";
 import { getGameOfWeek, featuredLeague, leagueWatchlist, leaguePlayoffs, leagueProjectedBracket, draftRecap, draftState, myDraftQueue, leagueBundle, leagueTrades, leagueTransactions, leagueSchedule, leagueSettings, leagueStandings, leagueWeekInfo, listMyLeagues, leagueWaivers, playerDetail, playerPool, teamOwners, teamRoster, teamWeek, weekScoreboard } from "./engine.functions";
 
 import { getTradeNews } from "./trade.functions";
