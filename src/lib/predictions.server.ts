@@ -143,9 +143,6 @@ export async function listMarkets(sport: SportKey, externalId: string): Promise<
   return { game, locked, markets };
 }
 
-function round5(n: number) {
-  return Math.round(n * 2) / 2;
-}
 
 /* ------------------------------------------------------------------ writes */
 
