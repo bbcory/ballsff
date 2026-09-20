@@ -48,10 +48,10 @@ interface BoardGame {
 }
 
 /** Store one point per matchup, skipping matchups snapshotted a moment ago. */
-export async function recordWinHistory(leagueId: string, week: number, games: BoardGame[]) {
+export async function recordWinHistory(leagueId: string, week: number, games: BoardGame[], minGapMs = MIN_GAP_MS) {
   if (!games.length) return { saved: 0 };
   const db = await admin();
-  const since = new Date(Date.now() - MIN_GAP_MS).toISOString();
+  const since = new Date(Date.now() - minGapMs).toISOString();
   const { data: recent } = await db
     .from("matchup_win_history")
     .select("home_team_id")
