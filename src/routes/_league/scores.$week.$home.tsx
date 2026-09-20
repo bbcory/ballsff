@@ -1,5 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
+import { useState } from "react";
 import { ChevronLeft } from "lucide-react";
 
 import { MatchupGradeChip } from "@/components/league/matchup-grade-chip";
@@ -13,6 +14,7 @@ import { useOpenPlayer } from "@/lib/player-sheet";
 import { TeamLogo } from "@/components/league/identity";
 import { WinBar } from "@/components/league/win-bar";
 import { winChance } from "@/lib/win-probability";
+import { WinHistorySheet } from "@/components/league/win-history-sheet";
 
 export const Route = createFileRoute("/_league/scores/$week/$home")({
   head: () => ({
@@ -34,6 +36,7 @@ function MatchupDetail() {
   const { week: weekParam, home } = Route.useParams();
   const week = Number(weekParam);
   const { activeLeagueId } = useActiveLeague();
+  const [historyOpen, setHistoryOpen] = useState(false);
   const board = useQuery(scoreboardQuery(activeLeagueId, week));
   const game = board.data?.games.find((g) => g.home.id === home) ?? null;
   const awayId = game?.away.id ?? null;
