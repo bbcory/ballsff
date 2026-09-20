@@ -3878,6 +3878,45 @@ export type Database = {
         }
         Relationships: []
       }
+      projection_accuracy_runs: {
+        Row: {
+          avg_bias: number
+          computed_at: string
+          hit_rate_3: number
+          id: string
+          mae: number
+          rmse: number
+          sample_size: number
+          season: number
+          source: string
+          week: number
+        }
+        Insert: {
+          avg_bias?: number
+          computed_at?: string
+          hit_rate_3?: number
+          id?: string
+          mae?: number
+          rmse?: number
+          sample_size?: number
+          season: number
+          source: string
+          week: number
+        }
+        Update: {
+          avg_bias?: number
+          computed_at?: string
+          hit_rate_3?: number
+          id?: string
+          mae?: number
+          rmse?: number
+          sample_size?: number
+          season?: number
+          source?: string
+          week?: number
+        }
+        Relationships: []
+      }
       projection_model_config: {
         Row: {
           key: string
