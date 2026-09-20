@@ -232,7 +232,7 @@ export interface ProjectInput {
   throughWeek: number;
   context: GameContext;
   /** Learned dials for this position. Defaults are the shipped starting point. */
-  params?: Partial<ModelParams>;
+  params?: Partial<ModelParams> | undefined;
 }
 
 /** Full model for one player-week. Returns a stat line plus the reasoning. */
