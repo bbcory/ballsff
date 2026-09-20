@@ -132,6 +132,18 @@ const LOOKBACK_GAMES = 8;
 const DECAY = 0.85;
 /** How fast an older game loses its say, in days. */
 const HALF_LIFE_DAYS = 30;
+/** A normal outing for the role, and how hard thin history is pulled to it. */
+const TYPICAL: Record<string, number> = {
+  pass_yd: 225,
+  rush_yd: 55,
+  rec_yd: 45,
+  pts: 13,
+  sog: 2.2,
+  k: 5,
+  h: 0.8,
+};
+const PRIOR_WEIGHT = 1.6;
+
 
 interface Bucket {
   name: string;
