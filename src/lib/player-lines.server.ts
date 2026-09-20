@@ -1,0 +1,243 @@
+/**
+ * Expected player lines.
+ *
+ * We build the numbers ourselves from our cached per-game stat lines rather
+ * than borrowing whoever happened to lead a stat in the last game. The stat a
+ * player can hold is decided by their position (a quarterback never holds a
+ * rushing line), the number is a recency-weighted expectation over their recent
+ * games, and every stat has a sane floor and ceiling so a single monster game
+ * can't post a ridiculous line.
+ */
+
+import type { SportKey } from "./sports-config";
+
+async function admin() {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  return supabaseAdmin;
+}
+
+export interface PlayerLine {
+  athleteId: string;
+  name: string;
+  team: string;
+  position: string;
+  /** Key inside our stored stat_line (used by the Predict board grading). */
+  statKey: string;
+  /** Key the box-score grader understands (used by the game screen). */
+  boxKey: string;
+  label: string;
+  line: number;
+  games: number;
+  basis: string;
+}
+
+interface StatRule {
+  statKey: string;
+  boxKey: string;
+  label: string;
+  min: number;
+  max: number;
+  minGames: number;
+  /** Rank order when a team has more candidates than slots. */
+  priority: number;
+  /**
+   * Games that don't clear this aren't counted at all — a preseason cameo or a
+   * mop-up appearance shouldn't drag a starter's expected number down.
+   */
+  counts?: (g: Record<string, number>) => boolean;
+}
+
+const FOOTBALL: Record<string, StatRule> = {
+  QB: { statKey: "pass_yd", boxKey: "passingyards", label: "Passing Yards", min: 120, max: 340, minGames: 2, priority: 1, counts: (g) => (g["pass_att"] ?? 0) >= 15 },
+  RB: { statKey: "rush_yd", boxKey: "rushingyards", label: "Rushing Yards", min: 25, max: 140, minGames: 2, priority: 2, counts: (g) => (g["rush_att"] ?? 0) >= 6 },
+  WR: { statKey: "rec_yd", boxKey: "receivingyards", label: "Receiving Yards", min: 20, max: 125, minGames: 2, priority: 3, counts: (g) => (g["rec"] ?? 0) >= 2 },
+  TE: { statKey: "rec_yd", boxKey: "receivingyards", label: "Receiving Yards", min: 20, max: 95, minGames: 2, priority: 4, counts: (g) => (g["rec"] ?? 0) >= 2 },
+};
+
+const HOOPS: StatRule = {
+  statKey: "pts",
+  boxKey: "points",
+  label: "Points",
+  min: 8,
+  max: 40,
+  minGames: 3,
+  priority: 1,
+  counts: (g) => (g["minutes"] ?? 0) >= 18,
+};
+
+const SKATER: StatRule = {
+  statKey: "sog",
+  boxKey: "shots",
+  label: "Shots on Goal",
+  min: 1.5,
+  max: 6,
+  minGames: 3,
+  priority: 1,
+};
+
+const PITCHER: StatRule = {
+  statKey: "k",
+  boxKey: "strikeouts",
+  label: "Strikeouts",
+  min: 2,
+  max: 10,
+  minGames: 2,
+  priority: 1,
+  counts: (g) => (g["ip"] ?? 0) >= 4,
+};
+
+const BATTER: StatRule = {
+  statKey: "h",
+  boxKey: "hits",
+  label: "Hits",
+  min: 0.5,
+  max: 2,
+  minGames: 4,
+  priority: 2,
+  counts: (g) => (g["ab"] ?? 0) >= 2 && (g["ab"] ?? 0) <= 7,
+};
+
+
+/** The one stat this player is allowed to hold a line on, by position. */
+function ruleFor(sport: SportKey, position: string): StatRule | null {
+  const pos = (position || "").toUpperCase();
+  if (sport === "nfl" || sport === "ncaaf") {
+    if (pos === "QB") return FOOTBALL["QB"] ?? null;
+    if (pos === "RB" || pos === "FB") return FOOTBALL["RB"] ?? null;
+    if (pos === "WR") return FOOTBALL["WR"] ?? null;
+    if (pos === "TE") return FOOTBALL["TE"] ?? null;
+    return null;
+  }
+  if (sport === "nba" || sport === "ncaam" || sport === "ncaaw") {
+    if (!pos || pos === "G" || pos === "F" || pos === "C" || ["PG", "SG", "SF", "PF"].includes(pos)) return HOOPS;
+    return null;
+  }
+  if (sport === "nhl") {
+    if (pos === "G") return null;
+    return SKATER;
+  }
+  if (sport === "mlb") {
+    if (pos === "SP" || pos === "P") return PITCHER;
+    if (pos === "RP") return null;
+    return BATTER;
+  }
+  return null;
+}
+
+function half(n: number) {
+  return Math.round(n * 2) / 2;
+}
+
+const LOOKBACK_GAMES = 8;
+const DECAY = 0.85;
+
+interface Bucket {
+  name: string;
+  team: string;
+  position: string;
+  score: number;
+  scored: number;
+  games: Array<Record<string, number>>;
+}
+
+/**
+ * Up to `perTeam` lines for each team code, most recent games weighted heaviest.
+ */
+export async function buildPlayerLines(
+  sport: SportKey,
+  codes: string[],
+  perTeam = 2,
+): Promise<PlayerLine[]> {
+  const teams = codes.filter(Boolean).map((c) => c.toUpperCase());
+  if (!teams.length) return [];
+
+  const db = await admin();
+  // A season and a bit: recent games dominate, older ones only fill in when a
+  // player hasn't played much yet this year.
+  const since = new Date(Date.now() - 400 * 86_400_000).toISOString().slice(0, 10);
+  const { data } = await db
+    .from("player_game_scores")
+    .select("athlete_id, athlete_name, team_code, position, bb_score, stat_line, game_date")
+    .eq("sport", sport)
+    .in("team_code", teams)
+    .gte("game_date", since)
+    .not("position", "in", '("DEF","K","ST")')
+    .order("game_date", { ascending: false })
+    .limit(2500);
+
+  const byPlayer = new Map<string, Bucket>();
+  for (const row of data ?? []) {
+    const id = row.athlete_id;
+    if (!id) continue;
+    const bucket =
+      byPlayer.get(id) ??
+      {
+        name: row.athlete_name ?? "",
+        team: (row.team_code ?? "").toUpperCase(),
+        position: row.position ?? "",
+        score: 0,
+        scored: 0,
+        games: [] as Array<Record<string, number>>,
+      };
+    if (bucket.games.length < 24) {
+      bucket.games.push((row.stat_line ?? {}) as Record<string, number>);
+      bucket.score += Number(row.bb_score ?? 0);
+      bucket.scored += 1;
+    }
+    byPlayer.set(id, bucket);
+  }
+
+  const candidates: Array<PlayerLine & { rank: number }> = [];
+  for (const [athleteId, b] of byPlayer) {
+    const rule = ruleFor(sport, b.position);
+    if (!rule) continue;
+
+    // Only the games where they actually played that role, newest first.
+    const used = (rule.counts ? b.games.filter((g) => rule.counts!(g)) : b.games).slice(0, LOOKBACK_GAMES);
+    if (used.length < rule.minGames) continue;
+
+    // Recency-weighted average of the stat we post the line on.
+    let weightSum = 0;
+    let total = 0;
+    used.forEach((g, i) => {
+      const w = Math.pow(DECAY, i);
+      const n = Number(g[rule.statKey] ?? 0);
+      weightSum += w;
+      total += (Number.isFinite(n) ? n : 0) * w;
+    });
+    if (weightSum <= 0) continue;
+
+    const raw = total / weightSum;
+    if (raw < rule.min) continue;
+    const line = half(Math.min(rule.max, raw));
+    if (!Number.isFinite(line) || line <= 0) continue;
+
+    candidates.push({
+      athleteId,
+      name: b.name,
+      team: b.team,
+      position: (b.position || "").toUpperCase(),
+      statKey: rule.statKey,
+      boxKey: rule.boxKey,
+      label: rule.label,
+      line,
+      games: used.length,
+      basis: `last ${used.length} game${used.length === 1 ? "" : "s"}`,
+      rank: rule.priority * 1000 - (b.scored ? b.score / b.scored : 0),
+    });
+  }
+
+  const out: PlayerLine[] = [];
+  for (const team of teams) {
+    const mine = candidates.filter((c) => c.team === team).sort((a, b) => a.rank - b.rank);
+    const used = new Set<string>();
+    for (const c of mine) {
+      if (used.has(c.statKey)) continue; // one line per stat category per team
+      used.add(c.statKey);
+      const { rank: _rank, ...line } = c;
+      out.push(line);
+      if (used.size >= perTeam) break;
+    }
+  }
+  return out;
+}
