@@ -40,11 +40,25 @@ export function CourtMap({
   const [team, setTeam] = useState<string>("");
   if (shots.length === 0) return null;
 
-  const shown = (team ? shots.filter((s) => s.team === team) : shots).slice(0, 20);
+  const forTeam = team ? shots.filter((s) => s.team === team) : shots;
+  const shown = forTeam.slice(0, 20);
   const tabs = [
     { code: "", label: "Both" },
     ...[awayCode, homeCode].filter((c): c is string => Boolean(c)).map((c) => ({ code: c, label: c })),
   ];
+
+  // Hot zones: a 3x3 grid of the floor, tinted where shots are dropping.
+  const zones = Array.from({ length: 9 }, () => ({ made: 0, total: 0 }));
+  for (const s of forTeam) {
+    const col = Math.min(2, Math.max(0, Math.floor(pct(s.x) / 34)));
+    const row = Math.min(2, Math.max(0, Math.floor(pct((s.y * 47) / 38) / 34)));
+    const zone = zones[row * 3 + col];
+    if (!zone) continue;
+    zone.total += 1;
+    if (s.made) zone.made += 1;
+  }
+
+
 
   return (
     <div className={cn("space-y-1", className)}>
@@ -69,7 +83,23 @@ export function CourtMap({
 
       {/* 50ft across and the front 38ft of the floor, where shots come from. */}
       <div className="relative aspect-[50/38] w-full overflow-hidden rounded-md border border-border/70 bg-[hsl(var(--chart-2)/0.12)]">
+        {/* Hot zones — a faint tint where a team is shooting well from */}
+        {zones.map((z, i) =>
+          z.total >= 2 && z.made / z.total >= 0.5 ? (
+            <span
+              key={`z${i}`}
+              className="absolute bg-primary/10"
+              style={{
+                left: `${(i % 3) * 33.4}%`,
+                top: `${Math.floor(i / 3) * 33.4}%`,
+                width: "33.4%",
+                height: "33.4%",
+              }}
+            />
+          ) : null,
+        )}
         {/* Backboard and rim at the top */}
+
         <span className="absolute left-1/2 top-[2.5%] h-[2px] w-[12%] -translate-x-1/2 bg-foreground/50" />
         <span className="absolute left-1/2 top-[5%] size-2.5 -translate-x-1/2 rounded-full border-2 border-destructive/70" />
         {/* Paint */}

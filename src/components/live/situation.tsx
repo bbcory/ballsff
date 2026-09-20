@@ -8,6 +8,8 @@
  * lines instead of stacked blocks.
  */
 
+import { useState } from "react";
+
 import type {
   BasketballSituation,
   FinalSummary,
@@ -18,7 +20,15 @@ import type {
   PlayerChip,
   SituationCard,
 } from "@/lib/live-situation-types";
-import { FootballField, RinkMap } from "@/components/live/field-map";
+import {
+  BaseballField,
+  DriveStrip,
+  FootballField,
+  RinkMap,
+  WinChanceBar,
+  currentDrive,
+  type FieldPlay,
+} from "@/components/live/field-map";
 import { cn } from "@/lib/utils";
 
 /* ------------------------------------------------------------ small parts */
@@ -128,25 +138,6 @@ function LineTable({ labels, rows }: { labels: string[]; rows: Array<{ code: str
 
 /* --------------------------------------------------------------- baseball */
 
-function BaseDiamond({ bases }: { bases: MlbSituation["bases"] }) {
-  const base = (on: boolean, className: string) => (
-    <span
-      className={cn(
-        "absolute size-3 rotate-45 rounded-[2px] border",
-        on ? "border-primary bg-primary" : "border-border bg-muted",
-        className,
-      )}
-    />
-  );
-  return (
-    <div className="relative size-11 shrink-0">
-      {base(Boolean(bases.second), "left-1/2 top-0 -translate-x-1/2")}
-      {base(Boolean(bases.third), "left-0 top-1/2 -translate-y-1/2")}
-      {base(Boolean(bases.first), "right-0 top-1/2 -translate-y-1/2")}
-      {base(false, "bottom-0 left-1/2 -translate-x-1/2 opacity-50")}
-    </div>
-  );
-}
 
 function StrikeZone({ pitches }: { pitches: PitchEvent[] }) {
   const plotted = pitches.filter((p) => p.x !== null && p.y !== null).slice(0, 12);
@@ -174,8 +165,9 @@ function StrikeZone({ pitches }: { pitches: PitchEvent[] }) {
   );
 }
 
-function Mlb({ card }: { card: MlbSituation }) {
+function Mlb({ card, plays = [] }: { card: MlbSituation; plays?: FieldPlay[] }) {
   const note = [card.half, `${card.outs} out${card.outs === 1 ? "" : "s"}`].filter(Boolean).join(" · ");
+  const hits = plays.filter((p) => p.coordX != null && p.coordY != null).slice(0, 18);
   return (
     <Shell
       title="At bat"
@@ -187,7 +179,13 @@ function Mlb({ card }: { card: MlbSituation }) {
       }
     >
       <div className="flex items-start gap-2.5">
-        <BaseDiamond bases={card.bases} />
+        <BaseballField
+          first={Boolean(card.bases.first)}
+          second={Boolean(card.bases.second)}
+          third={Boolean(card.bases.third)}
+          hits={hits}
+        />
+
 
         <div className="min-w-0 flex-1 space-y-1">
           {card.batter ? <Chip player={card.batter} label="AB" /> : null}
@@ -233,16 +231,27 @@ function Football({
   homeCode,
   awayCode,
   fallbackBallPct,
+  plays = [],
 }: {
   card: FootballSituation;
   homeCode?: string | undefined;
   awayCode?: string | undefined;
   fallbackBallPct?: number | null | undefined;
+  plays?: FieldPlay[];
 }) {
+  const drive = currentDrive(plays);
+  const newest = plays[0];
+  // A brief highlight when the newest play was a score or a giveaway.
+  const flash = newest?.isScoring ? "score" : newest?.isTurnover ? "turnover" : null;
+  const [picked, setPicked] = useState<FieldPlay | null>(null);
+  const playText = picked?.text || card.lastPlay;
+
   return (
     <Shell
       title="Drive"
-      note={[card.possession ? `${card.possession} ball` : "", card.ballSpot].filter(Boolean).join(" · ")}
+      note={[card.possession ? `${card.possession} ball` : "", card.driveSummary || card.ballSpot]
+        .filter(Boolean)
+        .join(" · ")}
       right={
         <>
           {card.isRedZone ? (
@@ -268,21 +277,33 @@ function Football({
         awayCode={awayCode ?? ""}
         redZone={card.isRedZone}
         label={card.ballSpot}
+        drive={drive}
+        flash={flash}
       />
 
-      {card.driveSummary || card.driveStart ? (
-        <p className="mt-1 truncate text-[11px] text-muted-foreground">
-          {[card.driveSummary, card.driveStart].filter(Boolean).join(" · from ")}
-        </p>
+      {card.winPct != null ? (
+        <WinChanceBar
+          homePct={card.winPct}
+          homeCode={homeCode ?? "Home"}
+          awayCode={awayCode ?? "Away"}
+          className="mt-1"
+        />
       ) : null}
 
-      {card.lastPlay ? (
-        <p className="mt-1 line-clamp-2 text-[11px] text-foreground/90">{card.lastPlay}</p>
+      {drive.length > 1 ? (
+        <div className="mt-1 flex items-end gap-2">
+          <DriveStrip drive={drive} onPick={(p) => setPicked((cur) => (cur?.sequence === p.sequence ? null : p))} />
+          <span className="ml-auto shrink-0 truncate text-[10px] uppercase tracking-wide text-muted-foreground">
+            {card.driveStart ? `from ${card.driveStart}` : `${drive.length} plays`}
+          </span>
+        </div>
       ) : null}
+
+      {playText ? <p className="mt-1 line-clamp-2 text-[11px] text-foreground/90">{playText}</p> : null}
 
       {card.leaders.length ? (
         <div className="mt-1.5 grid grid-cols-2 gap-x-3 gap-y-0.5 max-[380px]:grid-cols-1">
-          {card.leaders.map((p) => (
+          {card.leaders.slice(0, 2).map((p) => (
             <Chip key={p.id + p.sub} player={p} />
           ))}
         </div>
@@ -290,6 +311,7 @@ function Football({
     </Shell>
   );
 }
+
 
 /* ------------------------------------------------------------- basketball */
 
@@ -378,13 +400,30 @@ function Basketball({ card }: { card: BasketballSituation }) {
 function Hockey({
   card,
   puck,
+  homeCode,
+  awayCode,
+  plays = [],
 }: {
   card: HockeySituation;
   puck?: { x: number | null; y: number | null } | undefined;
+  homeCode?: string | undefined;
+  awayCode?: string | undefined;
+  plays?: FieldPlay[];
 }) {
+  const shots = plays.filter((p) => p.coordX != null && p.coordY != null).slice(0, 40);
   return (
     <Shell title="On the ice" note={card.strength}>
-      {puck ? <RinkMap x={puck.x} y={puck.y} className="mb-1.5" /> : null}
+      {puck || shots.length ? (
+        <RinkMap
+          x={puck?.x ?? null}
+          y={puck?.y ?? null}
+          shots={shots}
+          homeCode={homeCode ?? ""}
+          awayCode={awayCode ?? ""}
+          className="mb-1.5"
+        />
+      ) : null}
+
       {card.goalies.length ? (
         <div className="grid grid-cols-2 gap-x-3 gap-y-0.5 max-[380px]:grid-cols-1">
           {card.goalies.map((g) => (
@@ -456,27 +495,37 @@ export function SituationPanel({
   awayCode,
   puck,
   fallbackBallPct,
+  plays = [],
 }: {
   card: SituationCard | null | undefined;
   fallbackBallPct?: number | null | undefined;
   homeCode?: string | undefined;
   awayCode?: string | undefined;
   puck?: { x: number | null; y: number | null } | undefined;
+  /** The game's plays, newest first, for the surface graphics. */
+  plays?: FieldPlay[];
 }) {
   if (!card) return null;
   switch (card.kind) {
     case "mlb":
-      return <Mlb card={card} />;
+      return <Mlb card={card} plays={plays} />;
     case "football":
       return (
-        <Football card={card} homeCode={homeCode} awayCode={awayCode} fallbackBallPct={fallbackBallPct} />
+        <Football
+          card={card}
+          homeCode={homeCode}
+          awayCode={awayCode}
+          fallbackBallPct={fallbackBallPct}
+          plays={plays}
+        />
       );
     case "basketball":
       return <Basketball card={card} />;
     case "hockey":
-      return <Hockey card={card} puck={puck} />;
+      return <Hockey card={card} puck={puck} homeCode={homeCode} awayCode={awayCode} plays={plays} />;
     case "final":
       return <Final card={card} />;
+
     default:
       return null;
   }

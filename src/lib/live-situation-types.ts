@@ -47,6 +47,8 @@ export interface FootballSituation {
   driveStart: string;
   timeouts: { home: number | null; away: number | null };
   lastPlay: string;
+  /** Home team's live win chance, 0-100, when the feed publishes one. */
+  winPct: number | null;
   leaders: PlayerChip[];
 }
 

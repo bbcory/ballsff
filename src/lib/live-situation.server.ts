@@ -249,6 +249,7 @@ async function footballSituation(sport: SportKey, externalId: string): Promise<F
       distance?: number;
       down?: number;
     };
+    winprobability?: Array<{ homeWinPercentage?: number; tiePercentage?: number }>;
     drives?: {
       current?: {
         team?: { abbreviation?: string };
@@ -317,6 +318,11 @@ async function footballSituation(sport: SportKey, externalId: string): Promise<F
     driveStart: drive?.start?.text ?? drive?.description ?? "",
     timeouts: { home: home?.timeoutsLeft ?? s?.homeTimeouts ?? null, away: away?.timeoutsLeft ?? s?.awayTimeouts ?? null },
     lastPlay: s?.lastPlay?.text ?? "",
+    winPct: (() => {
+      // ESPN publishes win probability play by play; the last entry is now.
+      const wp = json.winprobability?.[json.winprobability.length - 1]?.homeWinPercentage;
+      return typeof wp === "number" && Number.isFinite(wp) ? Math.max(0, Math.min(100, wp * 100)) : null;
+    })(),
     leaders,
   };
 }
