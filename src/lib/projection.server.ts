@@ -13,9 +13,11 @@ import { weatherByTeam } from "./weather.server";
 import {
   PROJECTION_MODEL_VERSION,
   projectPlayerWeek,
+  type ModelParams,
   type ObservedWeek,
   type ProjectionResult,
 } from "./projection-model";
+
 import { DEFAULT_SCORING, type ScoringRules } from "./league-settings";
 import { scoreStatLine, type StatLine } from "./scoring";
 
@@ -89,10 +91,45 @@ export interface RebuildResult {
   modelVersion: string;
 }
 
+export interface ProjectedRow {
+  playerId: string;
+  position: string;
+  team: string;
+  opponent: string;
+  points: number;
+  stats: StatLine;
+  confidence: ProjectionResult["confidence"];
+  contributions: ProjectionResult["contributions"];
+}
+
+export interface WeekInputs {
+  season: number;
+  week: number;
+  players: Array<{
+    id: string;
+    position: string;
+    team: string;
+    opponent: string;
+    injuryStatus: string;
+    priorPoints: number;
+    role: number;
+    matchupRatio: number | null;
+    impliedTotal: number | null;
+    spread: number | null;
+    windMph: number | null;
+    precipPct: number | null;
+    dome: boolean;
+    bye: boolean;
+    observed: ObservedWeek[];
+  }>;
+}
+
 /**
- * Recompute and cache our projections for every fantasy-relevant player in a week.
+ * Everything the model needs for one week, gathered once. Kept separate from
+ * the maths so the learner can replay a week with different dials without
+ * hitting the database again for every candidate.
  */
-export async function rebuildProjections(season: number, week: number): Promise<RebuildResult> {
+export async function gatherWeekInputs(season: number, week: number): Promise<WeekInputs> {
   const db = await admin();
   const [schedule, odds, weather, grades, prior, observed] = await Promise.all([
     scheduleFor(season, week),
@@ -189,58 +226,102 @@ export async function rebuildProjections(season: number, week: number): Promise<
     return depth * (0.35 + 0.65 * Math.min(1, rate));
   };
 
-  const now = new Date().toISOString();
-  const rows: Array<Record<string, unknown>> = [];
-
+  const out: WeekInputs["players"] = [];
   for (const player of players) {
     if (!GRADE_POSITIONS.includes(player.position as (typeof GRADE_POSITIONS)[number])) continue;
     const game = player.nfl_team ? schedule.get(player.nfl_team) : undefined;
     const opponent = game?.opponent ?? "";
-
     const allowed = opponent ? grades.allowed(opponent, player.position) : null;
     const average = averageAllowed.get(player.position) ?? null;
-    const matchupRatio = allowed && average ? allowed / average : null;
-
     const teamOdds = player.nfl_team ? odds.get(player.nfl_team) : undefined;
     const teamWeather = player.nfl_team ? weather.get(player.nfl_team) : undefined;
 
-    // Season-long value is stored per player; turn it into a per-game prior when
-    // there is no cached weekly number to lean on.
-    const priorPoints = priorFor(player);
-
-    const result = projectPlayerWeek({
-      position: player.position,
-      priorPoints,
-      observed: observed.get(player.id) ?? [],
-      throughWeek: week - 1,
-      context: {
-        matchupRatio,
-        impliedTotal: teamOdds?.implied ?? null,
-        spread: teamOdds?.spread ?? null,
-        windMph: teamWeather?.windMph ?? null,
-        precipPct: teamWeather?.precipPct ?? null,
-        dome: teamWeather?.dome ?? false,
-        bye: !game,
-        injuryStatus: player.injury_status,
-        playProbability: roleFactor(player),
-      },
-    });
-
-    rows.push({
-      player_id: player.id,
-      season,
-      week,
+    out.push({
+      id: player.id,
       position: player.position,
       team: player.nfl_team,
       opponent,
-      stats_json: result.stats as never,
-      points_ppr: result.points,
-      confidence: result.confidence,
-      model_version: PROJECTION_MODEL_VERSION,
-      contributions: result.contributions as never,
-      updated_at: now,
+      injuryStatus: player.injury_status,
+      priorPoints: priorFor(player),
+      role: roleFactor(player),
+      matchupRatio: allowed && average ? allowed / average : null,
+      impliedTotal: teamOdds?.implied ?? null,
+      spread: teamOdds?.spread ?? null,
+      windMph: teamWeather?.windMph ?? null,
+      precipPct: teamWeather?.precipPct ?? null,
+      dome: teamWeather?.dome ?? false,
+      bye: !game,
+      observed: observed.get(player.id) ?? [],
     });
   }
+
+  return { season, week, players: out };
+}
+
+/** Pure replay: run the model over gathered inputs with a given set of dials. */
+export function projectFromInputs(
+  inputs: WeekInputs,
+  params: Map<string, ModelParams> | null,
+): ProjectedRow[] {
+  const rows: ProjectedRow[] = [];
+  for (const player of inputs.players) {
+    const result = projectPlayerWeek({
+      position: player.position,
+      priorPoints: player.priorPoints,
+      observed: player.observed,
+      throughWeek: inputs.week - 1,
+      params: params?.get(player.position),
+      context: {
+        matchupRatio: player.matchupRatio,
+        impliedTotal: player.impliedTotal,
+        spread: player.spread,
+        windMph: player.windMph,
+        precipPct: player.precipPct,
+        dome: player.dome,
+        bye: player.bye,
+        injuryStatus: player.injuryStatus,
+        playProbability: player.role,
+      },
+    });
+    rows.push({
+      playerId: player.id,
+      position: player.position,
+      team: player.team,
+      opponent: player.opponent,
+      points: result.points,
+      stats: result.stats,
+      confidence: result.confidence,
+      contributions: result.contributions,
+    });
+  }
+  return rows;
+}
+
+/**
+ * Recompute and cache our projections for every fantasy-relevant player in a
+ * week, using whatever the engine has learned so far.
+ */
+export async function rebuildProjections(season: number, week: number): Promise<RebuildResult> {
+  const db = await admin();
+  const { loadParams } = await import("./projection-params.server");
+  const [inputs, params] = await Promise.all([gatherWeekInputs(season, week), loadParams(season, week)]);
+  const projected = projectFromInputs(inputs, params);
+
+  const now = new Date().toISOString();
+  const rows = projected.map((row) => ({
+    player_id: row.playerId,
+    season,
+    week,
+    position: row.position,
+    team: row.team,
+    opponent: row.opponent,
+    stats_json: row.stats as never,
+    points_ppr: row.points,
+    confidence: row.confidence,
+    model_version: PROJECTION_MODEL_VERSION,
+    contributions: row.contributions as never,
+    updated_at: now,
+  }));
 
   for (let i = 0; i < rows.length; i += 500) {
     await db
@@ -250,6 +331,7 @@ export async function rebuildProjections(season: number, week: number): Promise<
 
   return { season, week, players: rows.length, modelVersion: PROJECTION_MODEL_VERSION };
 }
+
 
 export interface AppProjection {
   playerId: string;

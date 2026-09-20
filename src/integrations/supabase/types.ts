@@ -3935,6 +3935,57 @@ export type Database = {
         }
         Relationships: []
       }
+      projection_model_params: {
+        Row: {
+          accepted: boolean
+          baseline_mae: number | null
+          bias: number
+          created_at: string
+          fitted_mae: number | null
+          matchup_weight: number
+          position: string
+          prior_strength: number
+          sample_size: number
+          season: number
+          stretch: number
+          total_weight: number
+          week: number
+          window_weeks: number
+        }
+        Insert: {
+          accepted?: boolean
+          baseline_mae?: number | null
+          bias?: number
+          created_at?: string
+          fitted_mae?: number | null
+          matchup_weight?: number
+          position: string
+          prior_strength?: number
+          sample_size?: number
+          season: number
+          stretch?: number
+          total_weight?: number
+          week: number
+          window_weeks?: number
+        }
+        Update: {
+          accepted?: boolean
+          baseline_mae?: number | null
+          bias?: number
+          created_at?: string
+          fitted_mae?: number | null
+          matchup_weight?: number
+          position?: string
+          prior_strength?: number
+          sample_size?: number
+          season?: number
+          stretch?: number
+          total_weight?: number
+          week?: number
+          window_weeks?: number
+        }
+        Relationships: []
+      }
       push_device_tokens: {
         Row: {
           created_at: string

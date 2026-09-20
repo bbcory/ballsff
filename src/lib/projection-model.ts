@@ -16,16 +16,44 @@
 import { DEFAULT_SCORING } from "./league-settings";
 import { scoreStatLine, type StatLine } from "./scoring";
 
-export const PROJECTION_MODEL_VERSION = "proj-v1.0";
+export const PROJECTION_MODEL_VERSION = "proj-v1.1";
 
 export type Confidence = "low" | "medium" | "high";
 
-/** How strongly the preseason prior holds on. Games observed beat it slowly. */
-const PRIOR_STRENGTH = 3.5;
+/**
+ * Dials the engine is allowed to learn from finished weeks. Every one of them
+ * used to be a hand-picked constant; now the defaults are only a starting point
+ * and `projection-learning.server` refits them per position each week.
+ */
+export interface ModelParams {
+  /** How stubbornly the preseason prior holds on. Higher = slower to trust new play. */
+  priorStrength: number;
+  /** How much opponent strength moves a projection. */
+  matchupWeight: number;
+  /** How much the team's implied point total moves a projection. */
+  totalWeight: number;
+  /** Flat correction added after everything else, in points. */
+  bias: number;
+  /** Stretch around the pivot: >1 opens the gap between big games and quiet ones. */
+  stretch: number;
+}
+
+export const DEFAULT_MODEL_PARAMS: ModelParams = {
+  priorStrength: 3.5,
+  matchupWeight: 0.4,
+  totalWeight: 1,
+  bias: 0,
+  stretch: 1,
+};
+
+/** Calibration turns around this score, so quiet weeks aren't dragged negative. */
+const CALIBRATION_PIVOT = 8;
+
 /** Recency half-life, in games, for observed rates. */
 const RECENCY_HALF_LIFE = 3;
 /** League-average implied team total; game totals are compared against it. */
 const NEUTRAL_IMPLIED_TOTAL = 22.5;
+
 
 const PASS_KEYS = ["pass_att", "pass_cmp", "pass_yd", "pass_td", "pass_int"];
 const RUSH_KEYS = ["rush_att", "rush_yd", "rush_td"];
@@ -123,8 +151,13 @@ export function observedLine(weeks: ObservedWeek[], throughWeek: number): { line
 }
 
 /** Shrinkage blend: observed earns its weight as games pile up. */
-export function blendLines(prior: StatLine, observed: StatLine, games: number): StatLine {
-  const w = games / (games + PRIOR_STRENGTH);
+export function blendLines(
+  prior: StatLine,
+  observed: StatLine,
+  games: number,
+  priorStrength: number = DEFAULT_MODEL_PARAMS.priorStrength,
+): StatLine {
+  const w = games / (games + priorStrength);
   const keys = new Set([...Object.keys(prior), ...Object.keys(observed)]);
   const out: StatLine = {};
   for (const key of keys) {
@@ -134,6 +167,7 @@ export function blendLines(prior: StatLine, observed: StatLine, games: number): 
   }
   return out;
 }
+
 
 export interface GameContext {
   /** Opponent-adjusted points allowed to this position, relative to average. 1 = neutral. */
@@ -171,6 +205,9 @@ export interface ProjectionResult {
     gameScript: number;
     weather: number;
     availability: number;
+    /** What the learned weekly correction added or removed. */
+    calibration?: number;
+
     total: number;
     priorWeight: number;
     games: number;
@@ -194,23 +231,27 @@ export interface ProjectInput {
   observed: ObservedWeek[];
   throughWeek: number;
   context: GameContext;
+  /** Learned dials for this position. Defaults are the shipped starting point. */
+  params?: Partial<ModelParams> | undefined;
 }
 
 /** Full model for one player-week. Returns a stat line plus the reasoning. */
 export function projectPlayerWeek(input: ProjectInput): ProjectionResult {
   const { position, context } = input;
+  const params: ModelParams = { ...DEFAULT_MODEL_PARAMS, ...(input.params ?? {}) };
   const notes: string[] = [];
 
   const prior = priorLine(position, Math.max(0, input.priorPoints));
   const { line: observed, games } = observedLine(input.observed, input.throughWeek);
-  const blended = games > 0 ? blendLines(prior, observed, games) : prior;
+  const blended = games > 0 ? blendLines(prior, observed, games, params.priorStrength) : prior;
   const basePoints = neutralPoints(blended, position);
-  const priorWeight = 1 - games / (games + PRIOR_STRENGTH);
+  const priorWeight = 1 - games / (games + params.priorStrength);
 
   // Stage 1: opponent strength for this position.
   let line = blended;
   if (context.matchupRatio && Number.isFinite(context.matchupRatio)) {
-    const mult = clamp(1 + 0.4 * (context.matchupRatio - 1), 0.82, 1.18);
+    const span = clamp(0.45 * params.matchupWeight, 0.02, 0.4);
+    const mult = clamp(1 + params.matchupWeight * (context.matchupRatio - 1), 1 - span, 1 + span);
     line = multiplyLine(line, mult, ["pts_allow"]);
     if (mult > 1.03) notes.push("Favourable matchup for the position");
     if (mult < 0.97) notes.push("Tough matchup for the position");
@@ -221,8 +262,10 @@ export function projectPlayerWeek(input: ProjectInput): ProjectionResult {
   // spread pushes them toward running or throwing.
   if (context.impliedTotal && Number.isFinite(context.impliedTotal)) {
     const ratio = context.impliedTotal / NEUTRAL_IMPLIED_TOTAL;
-    const tdMult = clamp(1 + 0.8 * (ratio - 1), 0.8, 1.25);
-    const volMult = clamp(1 + 0.25 * (ratio - 1), 0.92, 1.1);
+    const tw = clamp(params.totalWeight, 0, 2);
+    const tdMult = clamp(1 + 0.8 * tw * (ratio - 1), 1 - 0.2 * tw, 1 + 0.25 * tw);
+    const volMult = clamp(1 + 0.25 * tw * (ratio - 1), 1 - 0.08 * tw, 1 + 0.1 * tw);
+
     line = multiplyLine(line, volMult, ["pts_allow", ...TD_KEYS]);
     const withTd: StatLine = { ...line };
     for (const key of TD_KEYS) if (typeof withTd[key] === "number") withTd[key] = withTd[key]! * tdMult;
@@ -271,7 +314,22 @@ export function projectPlayerWeek(input: ProjectInput): ProjectionResult {
   else if (role < 0.5) notes.push("Backup role, limited snaps expected");
   else if (avail < 1) notes.push("Injury tag applied");
   if (avail !== 1) line = multiplyLine(line, avail);
-  const finalPoints = avail === 0 ? 0 : neutralPoints(line, position);
+  const rawPoints = avail === 0 ? 0 : neutralPoints(line, position);
+
+  // Stage 5: the learned correction. Finished weeks tell us how far off this
+  // position has been running and whether the big games need more room, so the
+  // whole line is nudged by what actually happened, not by a hand-picked guess.
+  let finalPoints = rawPoints;
+  if (rawPoints > 0 && (params.stretch !== 1 || params.bias !== 0)) {
+    const stretch = clamp(params.stretch, 0.6, 1.6);
+    const bias = clamp(params.bias, -6, 6);
+    const calibrated = CALIBRATION_PIVOT + stretch * (rawPoints - CALIBRATION_PIVOT) + bias;
+    finalPoints = Math.max(0, calibrated);
+    const ratio = rawPoints > 0 ? finalPoints / rawPoints : 1;
+    if (Number.isFinite(ratio) && ratio > 0 && Math.abs(ratio - 1) > 0.001) {
+      line = multiplyLine(line, ratio, ["pts_allow"]);
+    }
+  }
 
   const hasOdds = context.impliedTotal !== null || context.spread !== null;
   const confidence: Confidence = games >= 4 && hasOdds ? "high" : games >= 2 ? "medium" : "low";
@@ -290,7 +348,8 @@ export function projectPlayerWeek(input: ProjectInput): ProjectionResult {
       matchup: round2(afterMatchup - basePoints),
       gameScript: round2(afterScript - afterMatchup),
       weather: round2(afterWeather - afterScript),
-      availability: round2(finalPoints - afterWeather),
+      availability: round2(rawPoints - afterWeather),
+      calibration: round2(finalPoints - rawPoints),
       total: round2(Math.max(0, finalPoints)),
       priorWeight: round2(priorWeight),
       games,
@@ -298,3 +357,4 @@ export function projectPlayerWeek(input: ProjectInput): ProjectionResult {
     },
   };
 }
+
