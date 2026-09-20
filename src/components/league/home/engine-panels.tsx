@@ -108,6 +108,7 @@ export function EngineHero() {
   };
 
   return (
+    <>
     <Link to="/scores/$week/$home" params={{ week: String(game.week), home: game.home.id }} className="panel mb-4 block p-4 transition-colors active:bg-surface-2" aria-label={`Open ${mine.name} versus ${them.name} matchup`}>
       <div className="flex items-center justify-between gap-3">
         <span className="text-[11px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">
@@ -125,16 +126,7 @@ export function EngineHero() {
         />
       </div>
 
-      <WinHistorySheet
-        open={historyOpen}
-        onOpenChange={setHistoryOpen}
-        leagueId={activeLeagueId}
-        week={game.week}
-        homeTeamId={game.home.id}
-        mineIsHome={game.home.id === myTeamId}
-        mineLabel={mine.name}
-        themLabel={them.name}
-      />
+
 
       <div className="mt-3 grid grid-cols-[1fr_auto_1fr] items-center gap-3">
         <Side team={mine} record={recordFor(mine.id)} you />
