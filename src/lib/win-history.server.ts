@@ -1,0 +1,87 @@
+/**
+ * A running record of how each head-to-head matchup's win chance moved through
+ * the week. Every time a league's scoreboard is rebuilt we drop a lightweight
+ * snapshot (at most one every few minutes per matchup) so the win bar can show
+ * a timeline of how the projection swung.
+ */
+import { winChance, type WinSide } from "./win-probability";
+
+async function admin() {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  return supabaseAdmin;
+}
+
+const MIN_GAP_MS = 4 * 60_000;
+
+interface BoardSide extends WinSide {
+  id: string;
+}
+
+interface BoardGame {
+  home: BoardSide;
+  away: BoardSide;
+}
+
+/** Store one point per matchup, skipping matchups snapshotted a moment ago. */
+export async function recordWinHistory(leagueId: string, week: number, games: BoardGame[]) {
+  if (!games.length) return { saved: 0 };
+  const db = await admin();
+  const since = new Date(Date.now() - MIN_GAP_MS).toISOString();
+  const { data: recent } = await db
+    .from("matchup_win_history")
+    .select("home_team_id")
+    .eq("league_id", leagueId)
+    .eq("week", week)
+    .gte("captured_at", since);
+  const skip = new Set((recent ?? []).map((r) => r.home_team_id));
+
+  const now = new Date().toISOString();
+  const rows = games
+    .filter((g) => !skip.has(g.home.id))
+    .map((g) => ({
+      league_id: leagueId,
+      week,
+      home_team_id: g.home.id,
+      away_team_id: g.away.id,
+      captured_at: now,
+      home_win_pct: winChance(g.home, g.away).mine,
+      home_actual: g.home.actual,
+      away_actual: g.away.actual,
+      home_projected: g.home.liveProjected,
+      away_projected: g.away.liveProjected,
+    }));
+
+  if (rows.length) await db.from("matchup_win_history").insert(rows);
+  return { saved: rows.length };
+}
+
+export interface WinHistoryPoint {
+  at: string;
+  homePct: number;
+  homeActual: number;
+  awayActual: number;
+  homeProjected: number;
+  awayProjected: number;
+}
+
+/** The full timeline for one matchup, oldest first. */
+export async function getWinHistory(leagueId: string, week: number, homeTeamId: string): Promise<WinHistoryPoint[]> {
+  const db = await admin();
+  const { data } = await db
+    .from("matchup_win_history")
+    .select("captured_at, home_win_pct, home_actual, away_actual, home_projected, away_projected")
+    .eq("league_id", leagueId)
+    .eq("week", week)
+    .eq("home_team_id", homeTeamId)
+    .order("captured_at")
+    .limit(500);
+
+  return (data ?? []).map((r) => ({
+    at: r.captured_at,
+    homePct: Number(r.home_win_pct),
+    homeActual: Number(r.home_actual),
+    awayActual: Number(r.away_actual),
+    homeProjected: Number(r.home_projected),
+    awayProjected: Number(r.away_projected),
+  }));
+}
