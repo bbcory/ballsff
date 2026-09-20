@@ -12,6 +12,7 @@ import { addAnnouncement, deleteAnnouncement } from "@/lib/league.functions";
 import { Movement } from "@/components/league/movement";
 import { DraftHub } from "@/components/league/home/draft-hub";
 import { useActiveLeague } from "@/lib/active-league";
+import { ProjectionAccuracyCard } from "@/components/league/projection-accuracy-card";
 import { SectionCard } from "@/components/league/section-card";
 import { ActivityFeed } from "@/components/league/activity-feed";
 import { RecapCard } from "@/components/league/recap-card";
@@ -74,6 +75,9 @@ function Dashboard() {
       <EngineComposite />
 
       <PositionRankingsPanel />
+
+      <ProjectionAccuracyCard />
+
 
       <EngineMyTeam />
 
