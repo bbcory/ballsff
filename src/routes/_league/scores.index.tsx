@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Swords } from "lucide-react";
 
 import { SectionCard } from "@/components/league/section-card";
@@ -24,6 +24,7 @@ export const Route = createFileRoute("/_league/scores/")({
 
 function ScoresPage() {
   const { activeLeagueId } = useActiveLeague();
+  const queryClient = useQueryClient();
   const info = useQuery(weekInfoQuery(activeLeagueId));
   const bundle = useQuery(leagueBundleQuery(activeLeagueId));
   const [week, setWeek] = useState<number | null>(null);
@@ -35,6 +36,16 @@ function ScoresPage() {
   const board = useQuery(scoreboardQuery(activeLeagueId, week));
   const myTeamId = bundle.data?.myTeamId ?? null;
   const weeks = info.data?.weeks ?? 14;
+  const shown = board.data?.week ?? null;
+
+  // Warm the neighbouring weeks so stepping through the season feels instant.
+  useEffect(() => {
+    if (!activeLeagueId || !week) return;
+    for (const w of [week - 1, week + 1]) {
+      if (w >= 1 && w <= weeks) void queryClient.prefetchQuery(scoreboardQuery(activeLeagueId, w));
+    }
+  }, [activeLeagueId, week, weeks, queryClient]);
+
 
   return (
     <div>
@@ -58,12 +69,16 @@ function ScoresPage() {
           </select>
         }
       >
-        {board.isLoading && <p className="text-sm text-muted-foreground">Loading scores…</p>}
-        {!board.isLoading && (board.data?.games.length ?? 0) === 0 && (
+        {!board.data && board.isFetching && <p className="text-sm text-muted-foreground">Loading scores…</p>}
+        {board.data && shown !== week && board.isFetching && (
+          <p className="mb-2 text-xs text-muted-foreground">Loading week {week}…</p>
+        )}
+        {board.data && !board.isFetching && (board.data.games.length ?? 0) === 0 && (
           <p className="text-sm text-muted-foreground">
             No schedule yet. The commissioner can build one from the commissioner tools.
           </p>
         )}
+
         <div className="space-y-2">
           {(board.data?.games ?? []).map((g) => (
             <Link

@@ -470,11 +470,19 @@ export const weekScoreboard = createServerFn({ method: "POST" })
     await assertMember(data.leagueId, context.userId);
     const l = await lineups();
     const board = await l.getScoreboard(data.leagueId, data.week);
-    await l.snapshotWeekScores(data.leagueId, data.week).catch(() => null);
-    const { recordWinHistory } = await import("./win-history.server");
-    await recordWinHistory(data.leagueId, data.week, board.games).catch(() => null);
+    // Only the week in progress needs snapshots and win-history readings.
+    // Browsing past or future weeks stays a pure read, which keeps it fast.
+    const { week: liveWeek } = await l.currentWeek();
+    if (data.week === liveWeek) {
+      const { recordWinHistory } = await import("./win-history.server");
+      await Promise.all([
+        l.snapshotWeekScores(data.leagueId, data.week, board).catch(() => null),
+        recordWinHistory(data.leagueId, data.week, board.games).catch(() => null),
+      ]);
+    }
     return board;
   });
+
 
 export const matchupWinHistory = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
