@@ -249,6 +249,7 @@ async function footballSituation(sport: SportKey, externalId: string): Promise<F
       distance?: number;
       down?: number;
     };
+    winprobability?: Array<{ homeWinPercentage?: number; tiePercentage?: number }>;
     drives?: {
       current?: {
         team?: { abbreviation?: string };
