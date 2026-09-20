@@ -119,7 +119,19 @@ function MatchupDetail() {
                 </p>
               </div>
             );
-          })}
+          }).flatMap((node, i) =>
+            i === 0
+              ? [
+                  node,
+                  <span
+                    key="vs"
+                    className="self-center rounded-full bg-surface-2 px-2 py-1 text-[10px] font-bold uppercase tracking-[0.2em] text-muted-foreground"
+                  >
+                    vs
+                  </span>,
+                ]
+              : [node],
+          )}
         </div>
       </section>
 
