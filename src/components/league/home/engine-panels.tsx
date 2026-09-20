@@ -47,6 +47,7 @@ function useHomeData() {
 export function EngineHero() {
   const { activeLeagueId, bundle, week, board } = useHomeData();
   const standings = useQuery(standingsQuery(activeLeagueId));
+  const [historyOpen, setHistoryOpen] = useState(false);
   const myTeamId = bundle.data?.myTeamId ?? null;
   const games = board.data?.games ?? [];
   const game = games.find((g) => g.home.id === myTeamId || g.away.id === myTeamId) ?? null;
