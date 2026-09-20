@@ -165,8 +165,9 @@ function StrikeZone({ pitches }: { pitches: PitchEvent[] }) {
   );
 }
 
-function Mlb({ card }: { card: MlbSituation }) {
+function Mlb({ card, plays = [] }: { card: MlbSituation; plays?: FieldPlay[] }) {
   const note = [card.half, `${card.outs} out${card.outs === 1 ? "" : "s"}`].filter(Boolean).join(" · ");
+  const hits = plays.filter((p) => p.coordX != null && p.coordY != null).slice(0, 18);
   return (
     <Shell
       title="At bat"
@@ -178,7 +179,13 @@ function Mlb({ card }: { card: MlbSituation }) {
       }
     >
       <div className="flex items-start gap-2.5">
-        <BaseDiamond bases={card.bases} />
+        <BaseballField
+          first={Boolean(card.bases.first)}
+          second={Boolean(card.bases.second)}
+          third={Boolean(card.bases.third)}
+          hits={hits}
+        />
+
 
         <div className="min-w-0 flex-1 space-y-1">
           {card.batter ? <Chip player={card.batter} label="AB" /> : null}
