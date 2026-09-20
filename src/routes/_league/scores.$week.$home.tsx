@@ -93,8 +93,19 @@ function MatchupDetail() {
           <div className="border-b border-border bg-surface-2/60 px-3 py-3">
             <WinBar
               chance={chance}
-              mineLabel={awayWeek.data?.team?.name ?? game?.away.name ?? "Away"}
-              themLabel={homeWeek.data?.team?.name ?? game?.home.name ?? "Home"}
+              mineLabel={awayName}
+              themLabel={homeName}
+              onOpenHistory={() => setHistoryOpen(true)}
+            />
+            <WinHistorySheet
+              open={historyOpen}
+              onOpenChange={setHistoryOpen}
+              leagueId={activeLeagueId}
+              week={week}
+              homeTeamId={home}
+              mineIsHome={false}
+              mineLabel={awayName}
+              themLabel={homeName}
             />
           </div>
         )}
