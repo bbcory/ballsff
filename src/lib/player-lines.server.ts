@@ -140,6 +140,38 @@ interface Bucket {
   games: Array<Record<string, number>>;
 }
 
+/** Statuses that mean the player won't be out there — never post their line. */
+const UNAVAILABLE = /out|suspend|injured reserve|\bir\b|doubtful|pup|non.?football|inactive|day.to.day\s*-\s*out/i;
+
+/**
+ * Who is actually on this team right now, per ESPN's live roster. Historical
+ * stat rows still carry the team a player was on at the time, so without this
+ * a traded player keeps holding a line for his old team.
+ */
+async function eligibleByTeam(sport: SportKey, teams: string[]) {
+  const { getTeamRoster } = await import("./sports-teams.server");
+  const out = new Map<string, Set<string>>();
+  await Promise.all(
+    teams.map(async (code) => {
+      try {
+        const groups = await getTeamRoster(sport, code);
+        const ids = new Set<string>();
+        for (const g of groups) {
+          for (const p of g.players) {
+            if (!p.id) continue;
+            if (UNAVAILABLE.test(p.injury ?? "")) continue;
+            ids.add(p.id);
+          }
+        }
+        if (ids.size) out.set(code, ids);
+      } catch {
+        /* no roster -> we simply don't post lines for that team */
+      }
+    }),
+  );
+  return out;
+}
+
 /**
  * Up to `perTeam` lines for each team code, most recent games weighted heaviest.
  */
@@ -155,15 +187,20 @@ export async function buildPlayerLines(
   // A season and a bit: recent games dominate, older ones only fill in when a
   // player hasn't played much yet this year.
   const since = new Date(Date.now() - 400 * 86_400_000).toISOString().slice(0, 10);
-  const { data } = await db
-    .from("player_game_scores")
-    .select("athlete_id, athlete_name, team_code, position, bb_score, stat_line, game_date")
-    .eq("sport", sport)
-    .in("team_code", teams)
-    .gte("game_date", since)
-    .not("position", "in", '("DEF","K","ST")')
-    .order("game_date", { ascending: false })
-    .limit(2500);
+  const [eligible, { data }] = await Promise.all([
+    eligibleByTeam(sport, teams),
+    db
+      .from("player_game_scores")
+      .select("athlete_id, athlete_name, team_code, position, bb_score, stat_line, game_date")
+      .eq("sport", sport)
+      .in("team_code", teams)
+      .gte("game_date", since)
+      .not("position", "in", '("DEF","K","ST")')
+      .order("game_date", { ascending: false })
+      .limit(2500),
+  ]);
+  if (eligible.size === 0) return [];
+
 
   const byPlayer = new Map<string, Bucket>();
   for (const row of data ?? []) {
