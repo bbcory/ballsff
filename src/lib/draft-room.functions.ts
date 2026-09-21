@@ -59,6 +59,7 @@ export interface DraftRoomState {
   isCommish: boolean;
   grades: RecapTeam[];
   leagueName: string;
+  isDynasty: boolean;
   now: string;
 }
 
@@ -124,6 +125,7 @@ export const getDraftRoom = createServerFn({ method: "POST" })
       isCommish,
       grades: grades.teams,
       leagueName: leagueRow.data?.name ?? "League",
+      isDynasty: normalizeFormat(null, leagueRow.data?.league_format ?? null) !== "redraft",
       now: new Date().toISOString(),
     };
   });
