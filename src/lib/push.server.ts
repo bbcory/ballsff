@@ -41,8 +41,8 @@ async function sendToToken(token: string, message: PushMessage, headers: Record<
     data: message.path ? { path: message.path } : {},
   };
   if (message.group) {
-    payload.android = { tag: message.group };
-    payload.apns = { payload: { aps: { "thread-id": message.group } } };
+    payload["android"] = { tag: message.group };
+    payload["apns"] = { payload: { aps: { "thread-id": message.group } } };
   }
   const res = await fetch(`${GATEWAY_URL}/v1/projects/_/messages:send`, {
     method: "POST",

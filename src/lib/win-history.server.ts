@@ -125,7 +125,7 @@ export async function sweepWinHistory() {
     .in("status", ["in_season", "drafting", "playoffs"]);
 
   const gap = captureGapMs();
-  const out: { leagueId: string; week: number; saved: number }[] = [];
+  const out: { leagueId: string; week: number; saved: number; alerted: number }[] = [];
 
   for (const league of leagues ?? []) {
     try {
