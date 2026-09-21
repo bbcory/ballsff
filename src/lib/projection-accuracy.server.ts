@@ -337,6 +337,7 @@ export async function readAccuracy(season: number): Promise<AccuracySummary> {
     rmse: Number(r.rmse),
     hitRate3: Number(r.hit_rate_3),
     avgBias: Number(r.avg_bias),
+    partial: Boolean(r.partial),
   }));
 
   const byWeek = new Map<number, AccuracyRow[]>();
