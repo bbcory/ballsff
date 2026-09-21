@@ -23,18 +23,17 @@ function ShellControls() {
   }
 
   return (
-    <div className="flex shrink-0 items-center gap-0.5">
-      <OnlinePill />
+    <div className="flex shrink-0 items-center">
       <Link
         to="/live/settings/notifications"
         aria-label="Notifications"
-        className="flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground active:bg-surface-2"
+        className="flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground active:bg-surface-2"
       >
         <Bell className="h-4 w-4" />
       </Link>
-      <Link to="/profile" aria-label="Your profile" className="flex h-8 w-8 items-center justify-center">
+      <Link to="/profile" aria-label="Your profile" className="flex h-7 w-7 items-center justify-center">
         {profile ? (
-          <UserAvatar name={profile.display_name ?? profile.username ?? "You"} path={profile.avatar_path} size={26} />
+          <UserAvatar name={profile.display_name ?? profile.username ?? "You"} path={profile.avatar_path} size={22} />
         ) : (
           <User className="h-4 w-4 text-muted-foreground" />
         )}
@@ -42,7 +41,7 @@ function ShellControls() {
       <Link
         to="/live/settings"
         aria-label="Settings"
-        className="flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground active:bg-surface-2"
+        className="flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground active:bg-surface-2"
       >
         <Settings className="h-4 w-4" />
       </Link>
