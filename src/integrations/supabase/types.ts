@@ -1814,6 +1814,190 @@ export type Database = {
           },
         ]
       }
+      live_activity_follows: {
+        Row: {
+          created_at: string
+          ended_at: string | null
+          external_event_id: string | null
+          id: string
+          last_fingerprint: string | null
+          last_state: Json | null
+          league_id: string | null
+          matchup_id: string | null
+          sport: Database["public"]["Enums"]["live_activity_sport"]
+          status: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          ended_at?: string | null
+          external_event_id?: string | null
+          id?: string
+          last_fingerprint?: string | null
+          last_state?: Json | null
+          league_id?: string | null
+          matchup_id?: string | null
+          sport: Database["public"]["Enums"]["live_activity_sport"]
+          status?: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          ended_at?: string | null
+          external_event_id?: string | null
+          id?: string
+          last_fingerprint?: string | null
+          last_state?: Json | null
+          league_id?: string | null
+          matchup_id?: string | null
+          sport?: Database["public"]["Enums"]["live_activity_sport"]
+          status?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "live_activity_follows_league_id_fkey"
+            columns: ["league_id"]
+            isOneToOne: false
+            referencedRelation: "leagues"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "live_activity_follows_matchup_id_fkey"
+            columns: ["matchup_id"]
+            isOneToOne: false
+            referencedRelation: "schedule_matchups"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      live_activity_preferences: {
+        Row: {
+          enabled: boolean
+          fantasy: boolean
+          mlb: boolean
+          nba: boolean
+          ncaaf: boolean
+          ncaam: boolean
+          ncaaw: boolean
+          nfl: boolean
+          nhl: boolean
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          enabled?: boolean
+          fantasy?: boolean
+          mlb?: boolean
+          nba?: boolean
+          ncaaf?: boolean
+          ncaam?: boolean
+          ncaaw?: boolean
+          nfl?: boolean
+          nhl?: boolean
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          enabled?: boolean
+          fantasy?: boolean
+          mlb?: boolean
+          nba?: boolean
+          ncaaf?: boolean
+          ncaam?: boolean
+          ncaaw?: boolean
+          nfl?: boolean
+          nhl?: boolean
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      live_activity_registrations: {
+        Row: {
+          activity_id: string
+          created_at: string
+          expires_at: string | null
+          follow_id: string
+          id: string
+          platform: string
+          push_token: string
+          revoked_at: string | null
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          activity_id: string
+          created_at?: string
+          expires_at?: string | null
+          follow_id: string
+          id?: string
+          platform?: string
+          push_token: string
+          revoked_at?: string | null
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          activity_id?: string
+          created_at?: string
+          expires_at?: string | null
+          follow_id?: string
+          id?: string
+          platform?: string
+          push_token?: string
+          revoked_at?: string | null
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "live_activity_registrations_follow_id_fkey"
+            columns: ["follow_id"]
+            isOneToOne: false
+            referencedRelation: "live_activity_follows"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      live_activity_update_log: {
+        Row: {
+          created_at: string
+          event_kind: string
+          fingerprint: string
+          id: string
+          provider_message_id: string | null
+          registration_id: string
+        }
+        Insert: {
+          created_at?: string
+          event_kind: string
+          fingerprint: string
+          id?: string
+          provider_message_id?: string | null
+          registration_id: string
+        }
+        Update: {
+          created_at?: string
+          event_kind?: string
+          fingerprint?: string
+          id?: string
+          provider_message_id?: string | null
+          registration_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "live_activity_update_log_registration_id_fkey"
+            columns: ["registration_id"]
+            isOneToOne: false
+            referencedRelation: "live_activity_registrations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       live_prop_windows: {
         Row: {
           closes_at: string
@@ -5667,6 +5851,15 @@ export type Database = {
     }
     Enums: {
       app_role: "commish" | "member" | "admin"
+      live_activity_sport:
+        | "nfl"
+        | "nba"
+        | "mlb"
+        | "nhl"
+        | "ncaaf"
+        | "ncaam"
+        | "ncaaw"
+        | "fantasy"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -5795,6 +5988,16 @@ export const Constants = {
   public: {
     Enums: {
       app_role: ["commish", "member", "admin"],
+      live_activity_sport: [
+        "nfl",
+        "nba",
+        "mlb",
+        "nhl",
+        "ncaaf",
+        "ncaam",
+        "ncaaw",
+        "fantasy",
+      ],
     },
   },
 } as const
