@@ -125,7 +125,7 @@ export async function sweepWinHistory() {
     .in("status", ["in_season", "drafting", "playoffs"]);
 
   const gap = captureGapMs();
-  const out: { leagueId: string; week: number; saved: number; alerted: number }[] = [];
+  const out: { leagueId: string; week: number; saved: number }[] = [];
 
   for (const league of leagues ?? []) {
     try {
@@ -134,11 +134,7 @@ export async function sweepWinHistory() {
       const board = await lineups.getScoreboard(league.id, target);
       if (!board.games.length) continue;
       const { saved } = await recordWinHistory(league.id, target, board.games, gap);
-      const { checkMatchupSwings } = await import("./matchup-alerts.server");
-      const swings = await checkMatchupSwings(league.id, target, board.games).catch(() => ({
-        alerted: 0,
-      }));
-      out.push({ leagueId: league.id, week: target, saved, alerted: swings.alerted });
+      out.push({ leagueId: league.id, week: target, saved });
     } catch (err) {
       console.error("[win-history] sweep failed", league.id, err);
     }
