@@ -351,6 +351,9 @@ export async function readAccuracy(season: number): Promise<AccuracySummary> {
   // source had the smallest average miss.
   const totals = new Map<AccuracySource, { n: number; mae: number; rmse: number; hit: number; bias: number; weeks: number; won: number }>();
   for (const [, list] of byWeek) {
+    // A week still in progress is shown on its own, but kept out of the
+    // season averages so a half-finished Sunday can't skew them.
+    if (list.some((r) => r.partial)) continue;
     const best = list.reduce<AccuracyRow | null>((a, b) => (!a || b.mae < a.mae ? b : a), null);
     for (const r of list) {
       const t = totals.get(r.source) ?? { n: 0, mae: 0, rmse: 0, hit: 0, bias: 0, weeks: 0, won: 0 };
