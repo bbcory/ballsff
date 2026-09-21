@@ -12,6 +12,7 @@ import {
   Users,
   TrendingUp,
   ArrowLeftRight,
+  Crown,
   Calculator,
   BookOpen,
   ListOrdered,
@@ -95,6 +96,7 @@ const SECTIONS: NavSection[] = [
       { to: "/draft-recap", label: "Draft Recap", icon: Medal, hint: "Your class, plus grades for every team" },
 
       { to: "/draft-order", label: "Draft Setup", icon: ListOrdered, hint: "Order and snake board" },
+      { to: "/dynasty", label: "Dynasty HQ", icon: Crown, hint: "Rookie picks, team windows, offseason" },
       { to: "/mock-draft", label: "Solo Mock", icon: Swords, hint: "Draft against the AI" },
       { to: "/live-draft", label: "Live Mock", icon: Radio, hint: "Mock with the group" },
     ],

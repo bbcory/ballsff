@@ -645,6 +645,8 @@ export const proposeLeagueTrade = createServerFn({ method: "POST" })
       toTeamId: string;
       sendPlayerIds: string[];
       receivePlayerIds: string[];
+      sendPickIds?: string[];
+      receivePickIds?: string[];
       note?: string;
     }) => d,
   )
@@ -654,8 +656,8 @@ export const proposeLeagueTrade = createServerFn({ method: "POST" })
     const result = await (await tx()).proposeTrade({
       leagueId: data.leagueId,
       userId: context.userId,
-      from: { teamId: data.fromTeamId, playerIds: data.sendPlayerIds },
-      to: { teamId: data.toTeamId, playerIds: data.receivePlayerIds },
+      from: { teamId: data.fromTeamId, playerIds: data.sendPlayerIds, pickIds: data.sendPickIds ?? [] },
+      to: { teamId: data.toTeamId, playerIds: data.receivePlayerIds, pickIds: data.receivePickIds ?? [] },
       note: data.note ?? "",
     });
     const n = await import("./notify.server");
@@ -751,6 +753,8 @@ export const commishExecuteLeagueTrade = createServerFn({ method: "POST" })
       toTeamId: string;
       sendPlayerIds: string[];
       receivePlayerIds: string[];
+      sendPickIds?: string[];
+      receivePickIds?: string[];
       note?: string;
     }) => d,
   )
@@ -761,8 +765,8 @@ export const commishExecuteLeagueTrade = createServerFn({ method: "POST" })
     const result = await (await tx()).commishExecuteTrade({
       leagueId: data.leagueId,
       userId: context.userId,
-      from: { teamId: data.fromTeamId, playerIds: data.sendPlayerIds },
-      to: { teamId: data.toTeamId, playerIds: data.receivePlayerIds },
+      from: { teamId: data.fromTeamId, playerIds: data.sendPlayerIds, pickIds: data.sendPickIds ?? [] },
+      to: { teamId: data.toTeamId, playerIds: data.receivePlayerIds, pickIds: data.receivePickIds ?? [] },
       note: data.note ?? "Commissioner-processed trade",
     });
     const n = await import("./notify.server");

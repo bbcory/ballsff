@@ -2,6 +2,7 @@
  * League engine — our database is the only source of truth.
  * Sleeper supplies players/stats only; it never owns league state.
  */
+import { clampDynasty } from "./dynasty";
 import { syncNflPlayers, syncNflState, syncSeasonRanks } from "./sleeper.server";
 import {
   DEFAULT_SLOTS,
@@ -94,6 +95,7 @@ export async function createLeague(
 
 /** Clamp anything a client could send into a legal league configuration. */
 export function sanitizeSettings(input: LeagueSettings): LeagueSettings {
+  input = { ...input, dynasty: clampDynasty(input.dynasty) };
   const s = normalizeSettings({
     team_count: input.teamCount,
     roster_slots_json: input.slots,
@@ -135,6 +137,13 @@ export async function saveLeagueSettings(leagueId: string, input: LeagueSettings
   await db
     .from("league_settings")
     .upsert({ league_id: leagueId, ...settingsToRow(safe), updated_at: new Date().toISOString() }, { onConflict: "league_id" });
+
+  // Keep the league row's format in step, and open dynasty's pick assets.
+  await db.from("leagues").update({ league_format: safe.format }).eq("id", leagueId);
+  if (safe.format !== "redraft") {
+    const { ensurePickAssets } = await import("./dynasty.server");
+    await ensurePickAssets(leagueId).catch(() => null);
+  }
 
   const { data: teams } = await db
     .from("teams_v2")
@@ -447,6 +456,12 @@ export async function getPlayerPool(leagueId: string, opts: { position?: string;
 /** Ranked, still-available board for the draft room. */
 export async function getAvailableBoard(leagueId: string, limit = 400) {
   const db = await admin();
+  // A rookie draft only offers this year's rookie class.
+  const { data: draftKind } = await db.from("drafts").select("kind, season").eq("league_id", leagueId).maybeSingle();
+  if (draftKind?.kind === "rookie") {
+    const { rookieBoard } = await import("./dynasty.server");
+    return rookieBoard(leagueId, draftKind.season ?? new Date().getFullYear(), limit);
+  }
   const [{ data: players }, { data: taken }] = await Promise.all([
     db
       .from("nfl_players")
@@ -629,7 +644,7 @@ export async function makePick(opts: {
     .eq("draft_id", draft.id)
     .eq("team_id", slot.team_id)
     .is("player_id", null);
-  const forced = forcedPosition(counts, teamPicksLeft ?? 0);
+  const forced = draft.kind === "rookie" ? null : forcedPosition(counts, teamPicksLeft ?? 0);
   if (forced && player.position !== forced && !opts.byCommissioner) {
     throw new Error(`You still need a ${forced === "DEF" ? "defense" : "kicker"} — take one now.`);
   }
@@ -650,6 +665,17 @@ export async function makePick(opts: {
     player_id: opts.playerId,
     acquisition: "draft",
   });
+
+  // In a rookie draft, burn the pick asset that was just used.
+  if (draft.kind === "rookie") {
+    await db
+      .from("dynasty_pick_assets")
+      .update({ used_player_id: opts.playerId })
+      .eq("league_id", opts.leagueId)
+      .eq("season", draft.season ?? new Date().getFullYear())
+      .eq("round", slot.round)
+      .eq("slot", slot.pick_in_round);
+  }
 
   return advanceDraft(opts.leagueId);
 }
@@ -691,6 +717,10 @@ export async function advanceDraft(leagueId: string) {
       const ids = (teams ?? []).map((t) => t.id as string);
       await seatNewPlayers(leagueId, ids, undefined, { startersFirst: true }).catch(() => null);
 
+    }
+    if (draft.kind === "rookie") {
+      const { setSeasonStage } = await import("./dynasty.server");
+      await setSeasonStage(leagueId, "preseason").catch(() => null);
     }
     const n = await import("./notify.server");
     await n.notifyDraftState({ leagueId, state: "complete" }).catch(() => null);

@@ -19,6 +19,8 @@ import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
 import { TradeNewsArchive } from "@/components/league/trade-news-archive";
 import { logAction } from "@/lib/activity";
+import { dynastyOverviewQuery } from "@/lib/dynasty-queries";
+import { pickLabel } from "@/lib/dynasty";
 import {
   Select,
   SelectContent,
@@ -75,6 +77,7 @@ function TradesPage() {
   const rosters = useQuery(leagueRostersQuery(leagueId));
   const trades = useQuery(leagueTradesQuery(leagueId));
   const log = useQuery(leagueTransactionsQuery(leagueId));
+  const dynasty = useQuery(dynastyOverviewQuery(leagueId));
 
   const propose = useServerFn(proposeLeagueTrade);
   const respond = useServerFn(respondLeagueTrade);
@@ -90,6 +93,8 @@ function TradesPage() {
   const [otherTeam, setOtherTeam] = useState<string>("");
   const [send, setSend] = useState<string[]>([]);
   const [receive, setReceive] = useState<string[]>([]);
+  const [sendPicks, setSendPicks] = useState<string[]>([]);
+  const [receivePicks, setReceivePicks] = useState<string[]>([]);
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -102,6 +107,8 @@ function TradesPage() {
 
   const teamName = (id: string | null) => teams.find((t) => t.id === id)?.name ?? "Team";
   const teamAbbr = (id: string | null) => teams.find((t) => t.id === id)?.abbr ?? "—";
+  const picksOf = (id: string | null) =>
+    (dynasty.data?.enabled ? dynasty.data.picks : []).filter((p) => p.currentTeamId === id && !p.used);
   const rosterOf = (id: string | null) =>
     rows.filter((r) => r.teamId === id).sort((a, b) => a.rank - b.rank);
 
@@ -124,6 +131,8 @@ function TradesPage() {
           toTeamId: otherTeam,
           sendPlayerIds: send,
           receivePlayerIds: receive,
+          sendPickIds: sendPicks,
+          receivePickIds: receivePicks,
           note,
         },
       });
@@ -131,6 +140,8 @@ function TradesPage() {
       toast.success("Offer sent");
       setSend([]);
       setReceive([]);
+      setSendPicks([]);
+      setReceivePicks([]);
       setNote("");
       setOpen(false);
       await refresh();
@@ -229,6 +240,7 @@ function TradesPage() {
               onValueChange={(v) => {
                 setOtherTeam(v);
                 setReceive([]);
+                setReceivePicks([]);
               }}
             >
               <SelectTrigger className="h-11 bg-surface-2">
@@ -248,8 +260,15 @@ function TradesPage() {
 
           <div className="grid gap-4 md:grid-cols-2">
             {[
-              { title: "You send", teamId: myTeamId, ids: send, setIds: setSend },
-              { title: `${teamName(otherTeam)} sends`, teamId: otherTeam, ids: receive, setIds: setReceive },
+              { title: "You send", teamId: myTeamId, ids: send, setIds: setSend, pickIds: sendPicks, setPickIds: setSendPicks },
+              {
+                title: `${teamName(otherTeam)} sends`,
+                teamId: otherTeam,
+                ids: receive,
+                setIds: setReceive,
+                pickIds: receivePicks,
+                setPickIds: setReceivePicks,
+              },
             ].map((side) => (
               <div key={side.title} className="rounded-xl border border-border bg-surface-2 p-4">
                 <p className="mb-3 text-xs font-semibold uppercase tracking-widest text-muted-foreground">
@@ -282,6 +301,34 @@ function TradesPage() {
                     ))
                   )}
                 </div>
+                {picksOf(side.teamId).length > 0 && (
+                  <div className="mt-3 border-t border-border pt-3">
+                    <p className="mb-2 text-[10px] font-bold uppercase tracking-widest text-muted-foreground">
+                      Draft picks
+                    </p>
+                    <div className="flex flex-wrap gap-1.5">
+                      {picksOf(side.teamId).map((p) => {
+                        const on = side.pickIds.includes(p.id);
+                        return (
+                          <button
+                            key={p.id}
+                            type="button"
+                            onClick={() =>
+                              side.setPickIds(
+                                on ? side.pickIds.filter((id) => id !== p.id) : [...side.pickIds, p.id],
+                              )
+                            }
+                            className={`rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition-colors ${
+                              on ? "border-primary/60 bg-primary/15 text-primary" : "border-border bg-card text-muted-foreground"
+                            }`}
+                          >
+                            {pickLabel(p)}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
               </div>
             ))}
           </div>
@@ -294,7 +341,11 @@ function TradesPage() {
           />
           <Button
             className="mt-4 w-full sm:w-auto"
-            disabled={busy || !otherTeam || (send.length === 0 && receive.length === 0)}
+            disabled={
+              busy ||
+              !otherTeam ||
+              (send.length === 0 && receive.length === 0 && sendPicks.length === 0 && receivePicks.length === 0)
+            }
             onClick={submit}
           >
             Send offer
@@ -409,7 +460,7 @@ interface TradeRow {
   note: string;
   createdAt: string;
   reviewUntil?: string | null;
-  items: { id: string; playerId: string; toTeamId: string; name: string; position: string; nflTeam: string }[];
+  items: { id: string; playerId: string | null; toTeamId: string; name: string; position: string; nflTeam: string }[];
 }
 
 function TradeCard({
