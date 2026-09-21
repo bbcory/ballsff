@@ -91,6 +91,7 @@ function RankBoardEditor() {
   const [results, setResults] = useState<BoardPlayer[]>([]);
   const [busy, setBusy] = useState(false);
   const [dirty, setDirty] = useState(false);
+  const [injuredOnly, setInjuredOnly] = useState(false);
 
   const players = draft ?? board.data?.players ?? [];
 
@@ -237,6 +238,19 @@ function RankBoardEditor() {
             {t === "ALL" ? "Overall" : t}
           </button>
         ))}
+        <button
+          onClick={() => {
+            setInjuredOnly((v) => !v);
+            setLimit(75);
+          }}
+          className={`h-9 shrink-0 rounded-md border px-3 text-xs font-bold uppercase tracking-widest ${
+            injuredOnly
+              ? "border-destructive bg-destructive/15 text-destructive"
+              : "border-border bg-surface-2 text-muted-foreground"
+          }`}
+        >
+          Injured {injuredCount}
+        </button>
       </div>
 
       <div className="panel mb-4 space-y-2 p-3">
