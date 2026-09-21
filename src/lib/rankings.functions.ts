@@ -104,7 +104,10 @@ async function projectionBoard(): Promise<BoardPlayer[]> {
         .eq("position", position)
         .order("proj_ppr", { ascending: false, nullsFirst: false })
         .limit(quota);
-      return ((data ?? []) as PlayerRow[]).filter((r) => normalizePosition(r.position) === position);
+      const floor = PLAYING_FLOOR[position] ?? quota;
+      return ((data ?? []) as PlayerRow[])
+        .filter((r) => normalizePosition(r.position) === position)
+        .filter((r, i) => i < floor || Number(r.proj_ppr ?? 0) > 0);
     }),
   );
   const merged = batches.flat();
