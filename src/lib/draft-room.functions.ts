@@ -101,18 +101,18 @@ export const getDraftRoom = createServerFn({ method: "POST" })
     return {
       draft: d
         ? {
-            id: String(d.id),
-            status: String(d.status),
-            type: String(d.type ?? "snake"),
-            kind: (d.kind as string | null) ?? null,
-            rounds: Number(d.rounds ?? 0),
-            secondsPerPick: Number(d.seconds_per_pick ?? 90),
-            currentOverallPick: (d.current_overall_pick as number | null) ?? null,
-            currentTeamId: (d.current_team_id as string | null) ?? null,
-            pickExpiresAt: (d.pick_expires_at as string | null) ?? null,
-            startedAt: (d.started_at as string | null) ?? null,
-            completedAt: (d.completed_at as string | null) ?? null,
-            season: (d.season as number | null) ?? null,
+            id: String(d["id"]),
+            status: String(d["status"]),
+            type: String(d["type"] ?? "snake"),
+            kind: (d["kind"] as string | null) ?? null,
+            rounds: Number(d["rounds"] ?? 0),
+            secondsPerPick: Number(d["seconds_per_pick"] ?? 90),
+            currentOverallPick: (d["current_overall_pick"] as number | null) ?? null,
+            currentTeamId: (d["current_team_id"] as string | null) ?? null,
+            pickExpiresAt: (d["pick_expires_at"] as string | null) ?? null,
+            startedAt: (d["started_at"] as string | null) ?? null,
+            completedAt: (d["completed_at"] as string | null) ?? null,
+            season: (d["season"] as number | null) ?? null,
           }
         : null,
       teams,
@@ -122,7 +122,7 @@ export const getDraftRoom = createServerFn({ method: "POST" })
       queue,
       isCommish,
       grades: grades.teams,
-      leagueName: leagueRow?.name ?? "League",
+      leagueName: leagueRow.data?.name ?? "League",
       now: new Date().toISOString(),
     };
   });
