@@ -1,0 +1,409 @@
+/** The full-screen draft room: grid, players, team tabs, clock, queue, picks. */
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
+import { Link, useNavigate } from "@tanstack/react-router";
+import { ChevronLeft, ListOrdered, Pause, Play, Zap } from "lucide-react";
+
+import { getDraftRoom, type DraftRoomState } from "@/lib/draft-room.functions";
+import {
+  autopickNow,
+  makeDraftPick,
+  saveDraftQueue,
+  setDraftOrderFn,
+  setDraftStatus,
+  startLeagueDraft,
+  tickDraftClock,
+} from "@/lib/engine.functions";
+import { startRookieDraftFn } from "@/lib/dynasty.functions";
+import type { DraftBoardPlayer } from "@/lib/draft-board.server";
+import { toast } from "sonner";
+
+import { Drawer, DrawerContent, DrawerHeader, DrawerTitle } from "@/components/ui/drawer";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { TeamLogo } from "@/components/league/identity";
+import { ClockRing } from "./clock-ring";
+import { DraftGrid } from "./grid";
+import { PlayerList } from "./player-list";
+import { QueueList } from "./queue-panel";
+import { TeamTab } from "./team-tab";
+import { DraftSetup } from "./setup";
+import { InjuryTag, PlayerHead, PosChip, TierChip } from "./shared";
+
+type Tab = "grid" | "players" | "team";
+
+export function DraftRoom({ leagueId }: { leagueId: string }) {
+  const queryClient = useQueryClient();
+  const navigate = useNavigate();
+  const roomFn = useServerFn(getDraftRoom);
+  const makePickFn = useServerFn(makeDraftPick);
+  const autopickFn = useServerFn(autopickNow);
+  const tickFn = useServerFn(tickDraftClock);
+  const saveQueueFn = useServerFn(saveDraftQueue);
+  const setOrderFn = useServerFn(setDraftOrderFn);
+  const startFn = useServerFn(startLeagueDraft);
+  const setStatusFn = useServerFn(setDraftStatus);
+  const startRookieFn = useServerFn(startRookieDraftFn);
+
+  const { data } = useQuery<DraftRoomState>({
+    queryKey: ["draft-room", leagueId],
+    queryFn: () => roomFn({ data: { leagueId } }),
+    refetchInterval: (q) => (q.state.data?.draft?.status === "live" ? 5000 : 20000),
+  });
+
+  const [tab, setTab] = useState<Tab>("players");
+  const [confirming, setConfirming] = useState<DraftBoardPlayer | null>(null);
+  const [queueOpen, setQueueOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [starting, setStarting] = useState(false);
+  const swipe = useRef<{ x: number; tab: Tab } | null>(null);
+  const wasMyTurn = useRef(false);
+
+  const draft = data?.draft ?? null;
+  const live = draft?.status === "live";
+  const paused = draft?.status === "paused";
+  const complete = draft?.status === "complete";
+  const rookie = draft?.kind === "rookie";
+
+  const onClockTeam = useMemo(
+    () => data?.teams.find((t) => t.id === draft?.currentTeamId) ?? null,
+    [data, draft],
+  );
+  const myTurn = !!live && !!data?.myTeamId && draft?.currentTeamId === data.myTeamId;
+  const boardById = useMemo(
+    () => new Map((data?.board ?? []).map((p) => [p.id, p])),
+    [data],
+  );
+  const queue = data?.queue ?? [];
+
+  const invalidate = useCallback(() => {
+    void queryClient.invalidateQueries({ queryKey: ["draft-room", leagueId] });
+  }, [queryClient, leagueId]);
+
+  // Keep the clock honest: the server autopicks whoever ran out of time.
+  useEffect(() => {
+    if (!live) return;
+    const t = setInterval(() => void tickFn({ data: { leagueId } }).then(invalidate).catch(() => null), 15000);
+    return () => clearInterval(t);
+  }, [live, leagueId, tickFn, invalidate]);
+
+  // My turn: buzz once.
+  useEffect(() => {
+    if (myTurn && !wasMyTurn.current) {
+      try {
+        navigator.vibrate?.([120, 60, 120]);
+      } catch {
+        /* no haptics on this device */
+      }
+      toast("You're on the clock!", { description: onClockTeam ? `${onClockTeam.name} — pick ${draft?.currentOverallPick ?? ""}` : undefined });
+    }
+    wasMyTurn.current = myTurn;
+  }, [myTurn, onClockTeam, draft]);
+
+  const toggleQueue = (playerId: string) => {
+    if (!data?.myTeamId) {
+      toast.error("Claim a team before building a queue.");
+      return;
+    }
+    const next = queue.includes(playerId) ? queue.filter((id) => id !== playerId) : [...queue, playerId];
+    void saveQueueFn({ data: { leagueId, playerIds: next } }).then(invalidate).catch((e) => toast.error(String(e.message ?? e)));
+  };
+
+  const doPick = async (player: DraftBoardPlayer) => {
+    if (!data?.myTeamId) return;
+    const teamId = myTurn || !data.isCommish ? data.myTeamId : draft!.currentTeamId!;
+    setBusy(true);
+    try {
+      await makePickFn({ data: { leagueId, teamId, playerId: player.id } });
+      toast.success(`${player.name} drafted`);
+      setConfirming(null);
+      invalidate();
+    } catch (e) {
+      toast.error(String((e as Error).message ?? e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const onSwipeStart = (x: number) => (swipe.current = { x, tab });
+  const onSwipeEnd = (x: number) => {
+    const start = swipe.current;
+    swipe.current = null;
+    if (!start) return;
+    const dx = x - start.x;
+    if (Math.abs(dx) < 60) return;
+    const order: Tab[] = draft ? ["grid", "players", "team"] : ["players", "team"];
+    const i = order.indexOf(start.tab);
+    const next = order[dx < 0 ? i + 1 : i - 1];
+    if (next) setTab(next);
+  };
+
+  if (!data) {
+    return (
+      <div className="flex h-[100dvh] items-center justify-center bg-background">
+        <span className="font-display text-sm uppercase tracking-widest text-muted-foreground">Loading draft…</span>
+      </div>
+    );
+  }
+
+  const pickNo = draft?.currentOverallPick ?? 1;
+  const round = Math.floor((pickNo - 1) / Math.max(1, data.teams.length)) + 1;
+
+  return (
+    <div className="relative flex h-[100dvh] flex-col bg-background">
+      {/* my-turn pulse */}
+      {myTurn && <div className="pointer-events-none fixed inset-0 z-40 animate-pulse ring-2 ring-inset ring-primary/60" />}
+
+      {/* header */}
+      <header className="shrink-0 border-b border-border pt-[var(--safe-top)]">
+        <div className="flex items-center gap-2 px-2 py-2">
+          <Link
+            to="/"
+            aria-label="Back"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-border bg-surface-2 text-muted-foreground"
+          >
+            <ChevronLeft className="h-5 w-5" />
+          </Link>
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-[10px] font-bold uppercase tracking-[0.18em] text-muted-foreground">
+              {rookie ? "Rookie draft" : data.leagueName}
+            </p>
+            {draft && (
+              <p className="num text-sm font-bold leading-tight">
+                Round {round} · Pick {pickNo}
+                {paused && <span className="ml-2 text-warning">PAUSED</span>}
+              </p>
+            )}
+            {!draft && <p className="text-sm font-bold leading-tight">Pre-draft</p>}
+          </div>
+          {draft && !complete && (
+            <ClockRing expiresAt={draft.pickExpiresAt} secondsPerPick={draft.secondsPerPick} paused={!live} />
+          )}
+          <button
+            type="button"
+            onClick={() => setQueueOpen(true)}
+            aria-label="Open queue"
+            className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-border bg-surface-2 text-muted-foreground"
+          >
+            <ListOrdered className="h-4 w-4" />
+            {queue.length > 0 && (
+              <span className="num absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[9px] font-bold text-primary-foreground">
+                {queue.length}
+              </span>
+            )}
+          </button>
+        </div>
+
+        {/* on the clock */}
+        {draft && !complete && onClockTeam && (
+          <div className={`flex items-center gap-2 border-t border-border px-3 py-1.5 ${myTurn ? "bg-primary/10" : ""}`}>
+            <TeamLogo name={onClockTeam.name} path={onClockTeam.logoUrl} size={22} />
+            <p className="min-w-0 flex-1 truncate text-xs font-semibold">
+              {onClockTeam.name}
+              {myTurn && <span className="ml-2 animate-pulse font-bold uppercase text-primary">You're up</span>}
+            </p>
+            {data.isCommish && (
+              <span className="flex shrink-0 gap-1">
+                <button
+                  type="button"
+                  aria-label={paused ? "Resume draft" : "Pause draft"}
+                  onClick={() =>
+                    void setStatusFn({ data: { leagueId, status: paused ? "live" : "paused" } })
+                      .then(invalidate).catch((e) => toast.error(String(e.message ?? e)))
+                  }
+                  className="rounded-lg border border-border bg-surface-2 p-1.5 text-muted-foreground"
+                >
+                  {paused ? <Play className="h-3.5 w-3.5" /> : <Pause className="h-3.5 w-3.5" />}
+                </button>
+                <button
+                  type="button"
+                  aria-label="Force autopick"
+                  onClick={() =>
+                    void autopickFn({ data: { leagueId, teamId: onClockTeam.id } })
+                      .then(invalidate).catch((e) => toast.error(String(e.message ?? e)))
+                  }
+                  className="rounded-lg border border-border bg-surface-2 p-1.5 text-muted-foreground"
+                >
+                  <Zap className="h-3.5 w-3.5" />
+                </button>
+              </span>
+            )}
+          </div>
+        )}
+
+        {complete && (
+          <div className="flex items-center gap-2 border-t border-border px-3 py-2">
+            <p className="min-w-0 flex-1 text-xs font-semibold text-muted-foreground">Draft complete</p>
+            <button
+              type="button"
+              onClick={() => void navigate({ to: "/draft-recap" })}
+              className="h-8 rounded-lg bg-primary px-3 text-xs font-bold uppercase tracking-wide text-primary-foreground"
+            >
+              Grades
+            </button>
+          </div>
+        )}
+      </header>
+
+      {/* tabs */}
+      <div className="flex shrink-0 gap-1 border-b border-border px-3 py-1.5">
+        {(draft ? (["grid", "players", "team"] as const) : (["players", "team"] as const)).map((t) => (
+          <button
+            key={t}
+            type="button"
+            onClick={() => setTab(t)}
+            className={`h-8 flex-1 rounded-lg text-xs font-bold uppercase tracking-wide ${
+              tab === t ? "bg-primary/15 text-primary ring-1 ring-primary/40" : "text-muted-foreground"
+            }`}
+          >
+            {t === "grid" ? "Board" : t === "players" ? "Players" : "Team"}
+          </button>
+        ))}
+      </div>
+
+      {/* panels (swipeable) */}
+      <div
+        className="flex min-h-0 flex-1 flex-col"
+        onTouchStart={(e) => onSwipeStart(e.touches[0]!.clientX)}
+        onTouchEnd={(e) => onSwipeEnd(e.changedTouches[0]!.clientX)}
+      >
+        {!draft ? (
+          <DraftSetup
+            teams={data.teams}
+            isCommish={data.isCommish}
+            isDynasty={data.isDynasty}
+            myTeamId={data.myTeamId}
+            starting={starting}
+            onStart={(rounds, seconds) => {
+              setStarting(true);
+              void startFn({ data: { leagueId, rounds, secondsPerPick: seconds } })
+                .then(() => {
+                  invalidate();
+                  setTab("players");
+                })
+                .catch((e) => toast.error(String(e.message ?? e)))
+                .finally(() => setStarting(false));
+            }}
+            onSetOrder={(teamIds) =>
+              void setOrderFn({ data: { leagueId, teamIds } }).catch((e) => toast.error(String(e.message ?? e)))
+            }
+            onStartRookie={() => {
+              setStarting(true);
+              void startRookieFn({ data: { leagueId } })
+                .then(() => {
+                  invalidate();
+                  setTab("players");
+                })
+                .catch((e) => toast.error(String(e.message ?? e)))
+                .finally(() => setStarting(false));
+            }}
+          />
+        ) : tab === "grid" ? (
+          <div className="min-h-0 flex-1 overflow-y-auto py-2">
+            <DraftGrid
+              teams={data.teams}
+              rounds={draft.rounds}
+              type={draft.type}
+              picks={data.picks}
+              currentOverall={live || paused ? draft.currentOverallPick : null}
+              myTeamId={data.myTeamId}
+              onCellTap={() => setTab("players")}
+            />
+          </div>
+        ) : tab === "team" ? (
+          <TeamTab teams={data.teams} picks={data.picks} grades={data.grades} myTeamId={data.myTeamId} />
+        ) : (
+          <PlayerList
+            board={data.board}
+            queue={queue}
+            onQueueToggle={toggleQueue}
+            myTurn={myTurn}
+            onDraft={(p) => setConfirming(p)}
+          />
+        )}
+      </div>
+
+      {/* confirm card */}
+      <Dialog open={!!confirming} onOpenChange={(o) => !o && setConfirming(null)}>
+        {confirming && (
+          <DialogContent
+            className="mx-auto max-w-sm rounded-2xl border-border bg-background p-4"
+            onClick={(e) => e.stopPropagation()}
+            onPointerDown={(e) => e.stopPropagation()}
+          >
+            <DialogHeader>
+              <DialogTitle className="text-left text-xs font-bold uppercase tracking-[0.18em] text-muted-foreground">
+                {myTurn ? "Confirm pick" : data.isCommish && draft?.currentTeamId ? `Draft for ${onClockTeam?.name ?? "team"}` : "Not your pick"}
+              </DialogTitle>
+            </DialogHeader>
+            <div className="flex items-center gap-3 py-2">
+              <PlayerHead
+                name={confirming.name}
+                headshot={confirming.headshot}
+                position={confirming.position}
+                nflTeam={confirming.nflTeam}
+                size={64}
+              />
+              <div className="min-w-0 flex-1">
+                <p className="flex items-center gap-1.5 truncate text-base font-bold leading-tight">
+                  {confirming.name}
+                  <InjuryTag status={confirming.injury} />
+                </p>
+                <p className="num mt-0.5 text-xs text-muted-foreground">
+                  {confirming.position} · {confirming.nflTeam || "FA"}
+                  {confirming.bye != null ? ` · Bye ${confirming.bye}` : ""}
+                </p>
+                <p className="mt-1 flex items-center gap-1.5">
+                  <PosChip position={confirming.position} />
+                  <TierChip tier={confirming.tier} label={confirming.rookieLabel ?? confirming.tierLabel} />
+                </p>
+              </div>
+            </div>
+            <div className="num grid grid-cols-3 gap-2 text-center">
+              <Stat label="Proj/gm" value={confirming.proj.toFixed(1)} />
+              <Stat label="ADP" value={confirming.adp != null ? String(Math.round(confirming.adp)) : "—"} />
+              <Stat label="Value" value={`+${confirming.vor.toFixed(0)}`} />
+            </div>
+            <button
+              type="button"
+              disabled={busy || (!myTurn && !(data.isCommish && !!draft?.currentTeamId))}
+              onClick={() => void doPick(confirming)}
+              className="h-12 w-full rounded-xl bg-primary text-sm font-bold uppercase tracking-widest text-primary-foreground disabled:opacity-40"
+            >
+              {busy ? "Drafting…" : `Draft ${confirming.name.split(" ").pop()}`}
+            </button>
+          </DialogContent>
+        )}
+      </Dialog>
+
+      {/* queue drawer */}
+      <Drawer open={queueOpen} onOpenChange={setQueueOpen}>
+        <DrawerContent className="bg-background">
+          <div className="mx-auto w-full max-w-md px-3 pb-[calc(var(--safe-bottom)+1rem)] pt-1">
+            <DrawerHeader className="px-0 pt-1">
+              <DrawerTitle className="text-xs font-bold uppercase tracking-[0.18em] text-muted-foreground">
+                My queue — autopick follows this order
+              </DrawerTitle>
+            </DrawerHeader>
+            <QueueList
+              queue={queue}
+              byId={boardById}
+              onChange={(ids) =>
+                void saveQueueFn({ data: { leagueId, playerIds: ids } }).then(invalidate).catch(() => null)
+              }
+            />
+          </div>
+        </DrawerContent>
+      </Drawer>
+    </div>
+  );
+}
+
+function Stat({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="rounded-lg border border-border bg-surface-2 px-2 py-1.5">
+      <p className="text-sm font-bold">{value}</p>
+      <p className="text-[9px] uppercase tracking-wide text-muted-foreground">{label}</p>
+    </div>
+  );
+}
