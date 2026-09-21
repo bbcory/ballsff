@@ -171,20 +171,38 @@ export async function getEnrichedCustomBoard(leagueId: string, limit = 500): Pro
     .limit(limit);
   if (!ranks || ranks.length === 0) return [];
 
-  const nameKey = (n: string) => n.trim().toLowerCase();
-  const matched: Array<{ id: string; name: string; headshot: string | null; adp: number | null; proj: number | null; injury: string | null }> = [];
-  for (let i = 0; i < ranks.length; i += 200) {
-    const chunk = ranks.slice(i, i + 200).map((r) => nameKey(r.name));
+  // Ranking rows are commissioner-pasted and often abbreviated ("J. Gibbs -",
+  // sometimes with a trailing injury dash). Match by surname so abbreviated
+  // rows still find the real player (headshot, ADP, projection, injury).
+  const cleanName = (n: string) =>
+    n
+      .replace(/[-–—\s]+$/, "")
+      .replace(/\s*\((Q|D|O|IR|PUP|SUS|OUT|DOUBTFUL|QUESTIONABLE)\)\s*$/i, "")
+      .trim();
+  const nameKey = (n: string) => cleanName(n).toLowerCase();
+  const surnameOf = (n: string) => {
+    const parts = cleanName(n).split(/\s+/).filter(Boolean);
+    return (parts[parts.length - 1] ?? "").toLowerCase();
+  };
+  type NflRow = { id: string; full_name: string; position: string | null; headshot_url: string | null; adp_ppr: number | null; proj_ppr: number | null; injury_status: string | null };
+  const matched: NflRow[] = [];
+  const surnames = Array.from(new Set(ranks.map((r) => surnameOf(r.name)).filter((s) => s.length >= 2)));
+  for (let i = 0; i < surnames.length; i += 120) {
+    const chunk = surnames.slice(i, i + 120);
+    if (chunk.length === 0) continue;
     const { data } = await conn
       .from("nfl_players")
-      .select("id, full_name, headshot_url, adp_ppr, proj_ppr, injury_status")
-      .in("full_name", chunk);
-    for (const p of data ?? []) {
-      const row = p as unknown as { id: string; full_name: string; headshot_url: string | null; adp_ppr: number | null; proj_ppr: number | null; injury_status: string | null };
-      matched.push({ id: row.id, name: row.full_name, headshot: row.headshot_url, adp: row.adp_ppr, proj: row.proj_ppr, injury: row.injury_status });
-    }
+      .select("id, full_name, position, headshot_url, adp_ppr, proj_ppr, injury_status")
+      .in("last_name", chunk);
+    for (const p of data ?? []) matched.push(p as unknown as NflRow);
   }
-  const byName = new Map(matched.map((p) => [nameKey(p.name), p]));
+  const bySurname = new Map<string, NflRow[]>();
+  for (const p of matched) {
+    const k = surnameOf(p.full_name);
+    const list = bySurname.get(k);
+    if (list) list.push(p);
+    else bySurname.set(k, [p]);
+  }
 
   const ids = matched.map((p) => p.id);
   const [values, extras, form, bye] = await Promise.all([
@@ -198,7 +216,20 @@ export async function getEnrichedCustomBoard(leagueId: string, limit = 500): Pro
 
   return ranks.map((r) => {
     const pos = normalizeGroup(r.position);
-    const nfl = byName.get(nameKey(r.name)) ?? null;
+    // Exact full-name match first, then abbreviated "F. Last" match with the
+    // same position group, so "J. Gibbs" resolves to Jahmyr Gibbs (RB).
+    const candidates = (bySurname.get(surnameOf(r.name)) ?? [])
+      .slice()
+      .sort((a, b) => (b.proj_ppr ?? 0) - (a.proj_ppr ?? 0));
+    const wanted = nameKey(r.name);
+    const nfl =
+      candidates.find((c) => nameKey(c.full_name) === wanted) ??
+      candidates.find(
+        (c) =>
+          normalizeGroup(c.position ?? "") === pos &&
+          nameKey(c.full_name).split(/\s+/)[0]?.[0] === wanted.split(/\s+/)[0]?.[0],
+      ) ??
+      null;
     const extra = nfl ? extras.get(nfl.id) : undefined;
     const ros = nfl ? values.ros.get(nfl.id) ?? 0 : 0;
     const perGame = extra?.proj != null && extra.proj > 0 ? extra.proj / 17 : ros / weeksLeft;
@@ -216,8 +247,8 @@ export async function getEnrichedCustomBoard(leagueId: string, limit = 500): Pro
       name: r.name,
       position: pos,
       nflTeam: team,
-      injury: nfl?.injury ?? "",
-      headshot: nfl?.headshot ?? null,
+      injury: nfl?.injury_status ?? "",
+      headshot: nfl?.headshot_url ?? null,
       rank: r.rank,
       adp: extra?.adp ?? null,
       proj: Math.round(perGame * 10) / 10,
