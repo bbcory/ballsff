@@ -1,12 +1,11 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { ChevronLeft } from "lucide-react";
+import { ChevronLeft, RefreshCw } from "lucide-react";
 
 import { MatchupGradeChip } from "@/components/league/matchup-grade-chip";
 import { PlayerAvatar } from "@/components/league/player-avatar";
 import { LivePlayerMeta, liveRowTone } from "@/components/league/live-player-meta";
-import { LiveStatusBar } from "@/components/league/live-status-bar";
 import { useActiveLeague } from "@/lib/active-league";
 import { scoreboardQuery, teamWeekQuery } from "@/lib/engine-queries";
 import type { PlayerRow } from "@/lib/lineup.server";
