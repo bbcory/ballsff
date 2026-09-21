@@ -27,7 +27,7 @@ export function DraftGrid({
     return m;
   }, [picks]);
 
-  const currentRef = useRef<HTMLDivElement | null>(null);
+  const currentRef = useRef<HTMLButtonElement | null>(null);
 
   useEffect(() => {
     currentRef.current?.scrollIntoView({ block: "nearest", inline: "center", behavior: "smooth" });
