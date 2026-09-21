@@ -10,6 +10,7 @@ import { rankingBoardQuery } from "@/lib/rankings-queries";
 import { useOpenPlayer } from "@/lib/player-sheet";
 import { addAnnouncement, deleteAnnouncement } from "@/lib/league.functions";
 import { Movement } from "@/components/league/movement";
+import { InjuryTag } from "@/components/league/injury-tag";
 import { DraftHub } from "@/components/league/home/draft-hub";
 import { useActiveLeague } from "@/lib/active-league";
 import { ProjectionAccuracyCard } from "@/components/league/projection-accuracy-card";
@@ -179,6 +180,7 @@ function PositionRankingsPanel() {
                           <span className="h-7 w-7 shrink-0 rounded-full border border-border bg-card" />
                         )}
                         <span className="min-w-0 flex-1 truncate font-medium">{p.full_name}</span>
+                        <InjuryTag status={p.injury_status} />
                         {p.prev_overall_rank != null && p.prev_overall_rank !== p.overall_rank && (
                           <Movement delta={p.prev_overall_rank - p.overall_rank} hasPrev showNew={false} />
                         )}
