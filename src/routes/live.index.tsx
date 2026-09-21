@@ -237,15 +237,15 @@ function ScoreboardPage() {
       </div>
 
       {/* Scores / Standings, then the deeper league pages */}
-      <div className="mb-2 border-y border-border bg-surface-2/40">
-        <div className="flex gap-1 p-0.5">
+      <div className="mb-2 flex items-center gap-2 border-y border-border bg-surface-2/40 px-1 py-1">
+        <div className="flex shrink-0 gap-1">
           {(["scores", "standings"] as const).map((t) => (
             <button
               key={t}
               type="button"
               disabled={t === "standings" && !sportHasTeamProfiles(sport)}
               onClick={() => go({ tab: t })}
-              className={`h-7 flex-1 rounded-md text-[11px] font-semibold uppercase ${
+              className={`h-7 rounded-md px-3 text-[11px] font-semibold uppercase ${
                 tab === t ? "bg-primary text-primary-foreground" : "text-muted-foreground disabled:opacity-40"
               }`}
             >
@@ -253,29 +253,27 @@ function ScoreboardPage() {
             </button>
           ))}
         </div>
-        {(sportHasTeamProfiles(sport) || hasBBScore(sport) || showBracket) && (
-          <div className="flex items-center gap-3 border-t border-border/60 px-2 py-1 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
-            {sportHasTeamProfiles(sport) && (
-              <Link to="/live/stats/$sport" params={{ sport }} className="active:text-foreground">
-                Stats
-              </Link>
-            )}
-            {hasBBScore(sport) && (
-              <Link
-                to="/live/bb-leaders"
-                search={{ sport, range: "season", mode: "game" } as never}
-                className="active:text-foreground"
-              >
-                BB Leaders
-              </Link>
-            )}
-            {showBracket && (
-              <Link to="/live/postseason/$sport" params={{ sport }} className="active:text-foreground">
-                Bracket
-              </Link>
-            )}
-          </div>
-        )}
+        <div className="ml-auto flex items-center gap-2.5 pr-1 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+          {sportHasTeamProfiles(sport) && (
+            <Link to="/live/stats/$sport" params={{ sport }} className="active:text-foreground">
+              Stats
+            </Link>
+          )}
+          {hasBBScore(sport) && (
+            <Link
+              to="/live/bb-leaders"
+              search={{ sport, range: "season", mode: "game" } as never}
+              className="active:text-foreground"
+            >
+              BB Leaders
+            </Link>
+          )}
+          {showBracket && (
+            <Link to="/live/postseason/$sport" params={{ sport }} className="active:text-foreground">
+              Bracket
+            </Link>
+          )}
+        </div>
       </div>
 
 
