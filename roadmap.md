@@ -26,4 +26,4 @@
 - [x] Fix fantasy matchup team-logo loading and display
 - [x] Add compact mini-game and prediction stats in Scores with an upgrade-friendly structure
 
-- [ ] Lock screen score alerts (Track A): fantasy matchup swing notifications + iOS-style grouping; true native widget (Track B) is a follow-up
+- [x] Lock screen score alerts (Track A): fantasy matchup swing notifications + iOS-style grouping; true native widget (Track B) is a follow-up
