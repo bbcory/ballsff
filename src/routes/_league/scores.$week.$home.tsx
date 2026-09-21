@@ -15,6 +15,7 @@ import { TeamLogo } from "@/components/league/identity";
 import { WinBar } from "@/components/league/win-bar";
 import { winChance } from "@/lib/win-probability";
 import { WinHistorySheet } from "@/components/league/win-history-sheet";
+import { LiveActivityButton } from "@/components/live/live-activity-button";
 
 export const Route = createFileRoute("/_league/scores/$week/$home")({
   head: () => ({
@@ -93,6 +94,17 @@ function MatchupDetail() {
           awayWeek.refetch();
         }}
       />
+
+      {game && activeLeagueId && (
+        <div className="mb-3 flex justify-end">
+          <LiveActivityButton
+            sport="fantasy"
+            leagueId={activeLeagueId}
+            matchupId={game.id}
+            deepLink={`/scores/${week}/${home}`}
+          />
+        </div>
+      )}
 
       <section className="panel mb-3 overflow-hidden">
         {chance && (

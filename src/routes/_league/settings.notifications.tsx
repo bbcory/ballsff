@@ -4,6 +4,8 @@ import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ChevronLeft, Moon, Send, Smartphone, Star, Trash2 } from "lucide-react";
 import { toast } from "sonner";
+import { getLiveActivityPrefs, saveLiveActivityPrefs } from "@/lib/live-activities.functions";
+import { LIVE_ACTIVITY_SPORTS, type LiveActivitySport } from "@/lib/live-activity-contract";
 
 import { sportsFollowsQuery } from "@/lib/sports-players-queries";
 import { removeSportsFollow } from "@/lib/sports-follows.functions";
@@ -146,10 +148,13 @@ export function NotificationSettingsPage({ scoresMode = false }: { scoresMode?: 
   const loadDevices = useServerFn(myPushDevices);
   const dropDevice = useServerFn(removePushDevice);
   const test = useServerFn(sendTestPush);
+  const loadLivePrefs = useServerFn(getLiveActivityPrefs);
+  const saveLivePrefs = useServerFn(saveLiveActivityPrefs);
 
   const [prefs, setPrefs] = useState<NotifyPrefs | null>(null);
   const [devices, setDevices] = useState<{ id: string; platform: string; updated_at: string }[]>([]);
   const [saving, setSaving] = useState(false);
+  const [livePrefs, setLivePrefs] = useState<Record<LiveActivitySport | "enabled", boolean> | null>(null);
 
   useEffect(() => {
     let alive = true;
@@ -163,10 +168,24 @@ export function NotificationSettingsPage({ scoresMode = false }: { scoresMode?: 
         if (alive) setDevices(r.devices);
       })
       .catch(() => {});
+    void loadLivePrefs({})
+      .then((r) => {
+        if (!alive) return;
+        const p = r.prefs;
+        setLivePrefs({ enabled: p.enabled, nfl: p.nfl, ncaaf: p.ncaaf, nba: p.nba, ncaam: p.ncaam, ncaaw: p.ncaaw, mlb: p.mlb, nhl: p.nhl, fantasy: p.fantasy });
+      })
+      .catch(() => {});
     return () => {
       alive = false;
     };
-  }, [load, loadDevices]);
+  }, [load, loadDevices, loadLivePrefs]);
+
+  function setLive(key: LiveActivitySport | "enabled", value: boolean) {
+    if (!livePrefs) return;
+    const next = { ...livePrefs, [key]: value };
+    setLivePrefs(next);
+    void saveLivePrefs({ data: next }).catch(() => toast.error("Couldn't save that Live Activity setting."));
+  }
 
   async function persist(next: NotifyPrefs) {
     setPrefs(next);
@@ -257,6 +276,28 @@ export function NotificationSettingsPage({ scoresMode = false }: { scoresMode?: 
         <Button variant="outline" className="h-11 w-full" onClick={() => void runTest()}>
           <Send className="mr-2 h-4 w-4" /> Send a test alert
         </Button>
+      </section>
+
+      <section className="panel mt-4 space-y-1 p-4">
+        <h2 className="mb-2 flex items-center gap-1.5 text-sm font-bold uppercase tracking-widest text-muted-foreground">
+          <Smartphone className="h-4 w-4 text-primary" /> Lock-screen Live Activities
+        </h2>
+        <div className="flex min-h-[52px] items-center justify-between gap-3 border-b border-border/60 py-2">
+          <div>
+            <p className="text-sm font-semibold">Live Activities</p>
+            <p className="text-[11px] text-muted-foreground">One persistent score banner that updates in place.</p>
+          </div>
+          <Switch checked={livePrefs?.enabled ?? false} disabled={!livePrefs} onCheckedChange={(v) => setLive("enabled", v)} />
+        </div>
+        {LIVE_ACTIVITY_SPORTS.map((sport) => (
+          <div key={sport} className="flex min-h-[48px] items-center justify-between gap-3 border-b border-border/60 py-2 last:border-0">
+            <span className="text-sm font-semibold uppercase">{sport === "fantasy" ? "Fantasy" : sport}</span>
+            <Switch checked={livePrefs?.[sport] ?? false} disabled={!livePrefs || !livePrefs.enabled} onCheckedChange={(v) => setLive(sport, v)} />
+          </div>
+        ))}
+        <p className="pt-2 text-[11px] leading-relaxed text-muted-foreground">
+          Start a banner from any game or fantasy matchup. The installed iPhone app update is required.
+        </p>
       </section>
 
       {GROUPS.map((group) => (
