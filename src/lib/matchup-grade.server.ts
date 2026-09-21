@@ -403,13 +403,100 @@ export async function ensureDvp(season: number, week: number) {
  */
 const GRADE_CACHE = new Map<string, { at: number; table: GradeTable }>();
 const GRADE_TTL_MS = 10 * 60_000;
+/** Published grades stay usable for a day; anything over an hour old refreshes quietly behind the screen. */
+const SNAPSHOT_TTL_MS = 24 * 60 * 60_000;
+const SNAPSHOT_REFRESH_MS = 60 * 60_000;
+
+const GRADE_INFLIGHT = new Map<string, Promise<GradeTable>>();
+
+function tableFrom(details: Map<string, MatchupGradeDetail>, scores: Map<string, number>): GradeTable {
+  return {
+    allowed: (team, position) => scores.get(`${canonicalTeamCode(team)}|${position}`) ?? null,
+    grade: (team, position) => details.get(`${canonicalTeamCode(team)}|${position}`)?.grade ?? null,
+    detail: (team, position) => details.get(`${canonicalTeamCode(team)}|${position}`) ?? null,
+  };
+}
+
+/** Rebuild the lookup from the rows we already published, skipping the heavy recompute. */
+async function storedTable(season: number, week: number, key: string): Promise<{ table: GradeTable; agedOut: boolean } | null> {
+
+  const db = await admin();
+  const { data } = await db
+    .from("matchup_grade_snapshots")
+    .select("context_team, position, grade, position_rank, confidence, adjusted_score, evidence, published_at, source_updated_at, model_version")
+    .eq("season", season)
+    .eq("week", week)
+    .eq("scoring_key", key);
+  const rows = data ?? [];
+  if (!rows.length) return null;
+  const freshest = rows.reduce((max, r) => Math.max(max, Date.parse(r.published_at ?? "")), 0);
+  const age = freshest ? Date.now() - freshest : Number.MAX_SAFE_INTEGER;
+  if (age > SNAPSHOT_TTL_MS) return null;
+  if (rows.some((r) => r.model_version !== MODEL_VERSION)) return null;
+
+
+  const details = new Map<string, MatchupGradeDetail>();
+  const scores = new Map<string, number>();
+  for (const r of rows) {
+    const ev = (r.evidence ?? {}) as Record<string, number | string>;
+    details.set(`${r.context_team}|${r.position}`, {
+      grade: r.grade,
+      opponent: r.context_team,
+      position: r.position,
+      positionRank: r.position_rank,
+      confidence: r.confidence as MatchupGradeDetail["confidence"],
+      seasonScore: Number(ev['seasonScore'] ?? 0),
+      priorScore: Number(ev['priorScore'] ?? 0),
+      recentScore: Number(ev['recentScore'] ?? 0),
+      vsAverage: Number(ev['vsAverage'] ?? 0),
+      currentGames: Number(ev['currentGames'] ?? 0),
+      priorGames: Number(ev['priorGames'] ?? 0),
+      completedThroughWeek: Number(ev['completedThroughWeek'] ?? 0),
+      updatedAt: r.source_updated_at,
+      stale: false,
+      modelVersion: r.model_version,
+      explanation: String(ev['explanation'] ?? ""),
+    } as MatchupGradeDetail);
+    scores.set(`${r.context_team}|${r.position}`, r.adjusted_score);
+  }
+  return { table: tableFrom(details, scores), agedOut: age > SNAPSHOT_REFRESH_MS };
+}
 
 export async function getGradeTable(season: number, scoring: ScoringRules = DEFAULT_SCORING, requestedWeek = 1): Promise<GradeTable> {
   const through = await completedWeek(season, requestedWeek);
   const cacheKey = `${season}|${requestedWeek}|${through}|${scoringKey(scoring)}`;
   const cached = GRADE_CACHE.get(cacheKey);
   if (cached && Date.now() - cached.at < GRADE_TTL_MS) return cached.table;
+  const inflight = GRADE_INFLIGHT.get(cacheKey);
+  if (inflight) return inflight;
+  const run = (async () => {
+    const stored = await storedTable(season, requestedWeek, scoringKey(scoring)).catch(() => null);
+    if (stored) {
+      GRADE_CACHE.set(cacheKey, { at: Date.now(), table: stored.table });
+      // Stale but usable: rebuild behind the screen so the next visitor gets fresh grades.
+      if (stored.agedOut) void buildGradeTable(season, scoring, requestedWeek, through, cacheKey).catch(() => null);
+      return stored.table;
+    }
+    return buildGradeTable(season, scoring, requestedWeek, through, cacheKey);
+  })();
+
+  GRADE_INFLIGHT.set(cacheKey, run);
+  try {
+    return await run;
+  } finally {
+    GRADE_INFLIGHT.delete(cacheKey);
+  }
+}
+
+async function buildGradeTable(
+  season: number,
+  scoring: ScoringRules,
+  requestedWeek: number,
+  through: number,
+  cacheKey: string,
+): Promise<GradeTable> {
   const rows = await loadWeekRows([season - 1, season]);
+
   const aggregates = aggregateSamples(buildSamples(rows, scoring, season, through), season, through);
   if (!aggregates.length) return EMPTY_TABLE;
 
@@ -469,19 +556,19 @@ export async function getGradeTable(season: number, scoring: ScoringRules = DEFA
     });
   }
 
-  const db = await admin();
-  await db.from("matchup_grade_snapshots").upsert(snapshots as never[], {
-    onConflict: "season,week,scoring_key,context_team,position",
-  });
+  // Publishing the snapshot is bookkeeping; nobody should wait on it.
+  void (async () => {
+    const db = await admin();
+    await db.from("matchup_grade_snapshots").upsert(snapshots as never[], {
+      onConflict: "season,week,scoring_key,context_team,position",
+    });
+  })().catch(() => null);
 
-  const table: GradeTable = {
-    allowed: (team, position) => scores.get(`${canonicalTeamCode(team)}|${position}`) ?? null,
-    grade: (team, position) => details.get(`${canonicalTeamCode(team)}|${position}`)?.grade ?? null,
-    detail: (team, position) => details.get(`${canonicalTeamCode(team)}|${position}`) ?? null,
-  };
+  const table: GradeTable = tableFrom(details, scores);
   GRADE_CACHE.set(cacheKey, { at: Date.now(), table });
   return table;
 }
+
 
 export async function scoringFor(leagueId: string | null): Promise<ScoringRules> {
   if (!leagueId) return DEFAULT_SCORING;
