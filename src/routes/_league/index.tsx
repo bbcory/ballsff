@@ -61,7 +61,10 @@ export const Route = createFileRoute("/_league/")({
 function Dashboard() {
   const data = useLeague();
   const isCommish = useCommish();
-  const { activeLeague } = useActiveLeague();
+  const { activeLeague, activeLeagueId } = useActiveLeague();
+  // The rest of the page waits until your matchup has landed.
+  const hero = useQuery({ ...myMatchupQuery(activeLeagueId), notifyOnChangeProps: ["status"] });
+  const ready = hero.isSuccess || hero.isError;
 
   // Before a league has drafted, the home tab is the draft hub instead of rosters and standings.
   const preDraft = activeLeague?.status === "setup" || activeLeague?.status === "drafting";
@@ -71,7 +74,7 @@ function Dashboard() {
     <>
       <EngineHero />
 
-      <Deferred>
+      <Deferred ready={ready} minHeight={300}>
         <RecapCard />
 
         <TradeAlertCard mode="promoted" />
@@ -79,15 +82,15 @@ function Dashboard() {
         <BreakingNews />
       </Deferred>
 
-      <Deferred minHeight={120}>
+      <Deferred ready={ready}>
         <EngineLeaguePulse />
       </Deferred>
 
-      <Deferred minHeight={120}>
+      <Deferred ready={ready}>
         <EngineStandings />
       </Deferred>
 
-      <Deferred>
+      <Deferred ready={ready}>
         <EngineComposite />
 
         <PositionRankingsPanel />
@@ -95,15 +98,16 @@ function Dashboard() {
         <ProjectionAccuracyCard />
       </Deferred>
 
-      <Deferred minHeight={120}>
+      <Deferred ready={ready}>
         <EngineMyTeam />
       </Deferred>
 
-      <Deferred>
+      <Deferred ready={ready}>
         <ActivityFeed />
 
         <TradeNewsArchive mode="archive" limit={5} />
       </Deferred>
+
 
 
       {data.news.length > 0 && (
