@@ -29,6 +29,7 @@ import { GameViewers } from "@/components/live/game-viewers";
 import { DriveHook } from "@/components/predict/drive-hook";
 import { useWatchGame } from "@/lib/game-presence";
 import { GamePager } from "@/components/live/game-pager";
+import { LiveActivityButton } from "@/components/live/live-activity-button";
 import { useGameNeighbors } from "@/lib/scoreboard-order";
 
 export const Route = createFileRoute("/live/$gameId")({
@@ -252,6 +253,14 @@ function GameCenterPage() {
             )}
 
             <div className="mt-2 flex gap-1.5">
+              {sport !== "ufc" && (
+                <LiveActivityButton
+                  sport={sport}
+                  externalEventId={gameId}
+                  deepLink={`/live/${encodeURIComponent(gameId)}?sport=${sport}`}
+                  compact
+                />
+              )}
               {user && (
                 <button
                   type="button"

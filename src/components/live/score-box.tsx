@@ -4,6 +4,7 @@ import { Star } from "lucide-react";
 
 import { periodText, sportHasClock, sportHasTeamProfiles, startEventLabel, type SportKey } from "@/lib/sports-config";
 import { GameViewers } from "@/components/live/game-viewers";
+import { LiveActivityButton } from "@/components/live/live-activity-button";
 
 export interface ScoreBoxTeam {
   code: string;
@@ -229,6 +230,16 @@ export function ScoreBox({
 
       {footer && (
         <p className="mt-0.5 border-t border-border/50 pt-1 text-[9px] leading-tight text-muted-foreground">{footer}</p>
+      )}
+      {game.sport !== "ufc" && (
+        <span className="mt-1 flex justify-end">
+          <LiveActivityButton
+            sport={game.sport}
+            externalEventId={game.externalId}
+            deepLink={`/live/${encodeURIComponent(game.externalId)}?sport=${game.sport}`}
+            compact
+          />
+        </span>
       )}
     </Link>
   );
