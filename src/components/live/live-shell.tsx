@@ -4,7 +4,6 @@ import { ArrowLeft, Bell, Settings, User } from "lucide-react";
 
 import { useAuth } from "@/lib/auth";
 import { UserAvatar } from "@/components/league/identity";
-import { OnlinePill } from "@/components/league/online-pill";
 import { WorldToggle } from "./world-toggle";
 
 /** Bell, settings and account shortcuts — shown on the Scores home. */

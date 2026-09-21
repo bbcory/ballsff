@@ -43,7 +43,6 @@ import { leagueQuery } from "@/lib/league-queries";
 import { useAuth } from "@/lib/auth";
 import { useFormulasPublished } from "@/lib/site-settings";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
-import { OnlinePill } from "@/components/league/online-pill";
 import { WorldToggle } from "@/components/live/world-toggle";
 import { ChatTabBadge } from "@/components/chat/chat-tab-badge";
 import { PlayerSheetProvider } from "@/lib/player-sheet";
