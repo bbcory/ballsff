@@ -177,9 +177,12 @@ export async function getEnrichedCustomBoard(leagueId: string, limit = 500): Pro
     const chunk = ranks.slice(i, i + 200).map((r) => nameKey(r.name));
     const { data } = await conn
       .from("nfl_players")
-      .select("id, name, headshot_url, adp_ppr, proj_ppr, injury_status")
-      .in("name", chunk);
-    for (const p of data ?? []) matched.push(p as (typeof matched)[number]);
+      .select("id, full_name, headshot_url, adp_ppr, proj_ppr, injury_status")
+      .in("full_name", chunk);
+    for (const p of data ?? []) {
+      const row = p as unknown as { id: string; full_name: string; headshot_url: string | null; adp_ppr: number | null; proj_ppr: number | null; injury_status: string | null };
+      matched.push({ id: row.id, name: row.full_name, headshot: row.headshot_url, adp: row.adp_ppr, proj: row.proj_ppr, injury: row.injury_status });
+    }
   }
   const byName = new Map(matched.map((p) => [nameKey(p.name), p]));
 
