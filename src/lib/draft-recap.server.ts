@@ -59,7 +59,11 @@ function letter(score: number): string {
   return "D+";
 }
 
-export async function buildDraftRecap(leagueId: string, userId: string) {
+export async function buildDraftRecap(
+  leagueId: string,
+  userId: string,
+  options?: { live?: boolean },
+) {
   const db = await admin();
 
   const [{ data: draft }, { data: teams }, settings] = await Promise.all([
@@ -68,7 +72,9 @@ export async function buildDraftRecap(leagueId: string, userId: string) {
     getLeagueSettings(leagueId),
   ]);
 
-  if (!draft || draft.status !== "complete") {
+  // Live grades work mid-draft too — they just need at least one pick made.
+  const ready = !!draft && (draft.status === "complete" || !!options?.live);
+  if (!draft || !ready) {
     return { ready: false as const, teams: [] as RecapTeam[], completedAt: null as string | null };
   }
 
