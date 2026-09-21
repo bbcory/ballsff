@@ -177,7 +177,7 @@ export async function processLiveActivities(sports?: LiveActivitySport[]) {
     }
     const now = new Date().toISOString();
     const deliveredFinal = end && deliveredForFollow > 0;
-    await db.from("live_activity_follows").update({ last_state: state, last_fingerprint: fp, updated_at: now, ...(deliveredFinal ? { status: "ended", ended_at: now } : {}) }).eq("id", follow.id);
+    await db.from("live_activity_follows").update({ last_state: JSON.parse(JSON.stringify(state)), last_fingerprint: fp, updated_at: now, ...(deliveredFinal ? { status: "ended", ended_at: now } : {}) }).eq("id", follow.id);
   }
   return { active: follows.length, changed, sent, configured: Boolean(process.env["ONESIGNAL_APP_ID"] && process.env["ONESIGNAL_REST_API_KEY"]) };
 }
