@@ -65,14 +65,19 @@ export const startLiveActivityFollow = createServerFn({ method: "POST" })
     const { data: found } = await existing.maybeSingle();
     if (found) return { followId: found.id };
 
-    const row = data.sport === "fantasy"
-      ? { user_id: context.userId, sport: data.sport, league_id: data.leagueId, matchup_id: data.matchupId }
-      : { user_id: context.userId, sport: data.sport, external_event_id: data.externalEventId };
-    const { data: created, error } = await context.supabase
-      .from("live_activity_follows")
-      .insert(row)
-      .select("id")
-      .single();
+    const createQuery = data.sport === "fantasy"
+      ? context.supabase.from("live_activity_follows").insert({
+          user_id: context.userId,
+          sport: "fantasy",
+          league_id: data.leagueId,
+          matchup_id: data.matchupId,
+        })
+      : context.supabase.from("live_activity_follows").insert({
+          user_id: context.userId,
+          sport: data.sport,
+          external_event_id: data.externalEventId,
+        });
+    const { data: created, error } = await createQuery.select("id").single();
     if (error) throw error;
     return { followId: created.id };
   });
