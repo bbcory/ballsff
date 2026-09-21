@@ -34,10 +34,7 @@ export function PredictShell({
   return (
     <div className="flex min-h-[100dvh] flex-col bg-background">
       <header className="sticky top-0 z-20 shrink-0 border-b border-border/70 bg-background/95 pt-[var(--safe-top)] backdrop-blur-md">
-        <div className="mx-auto flex max-w-3xl items-center justify-center px-3 pt-1.5">
-          <WorldToggle />
-        </div>
-        <div className="mx-auto flex max-w-3xl items-center gap-2 px-3 py-1.5">
+        <div className="mx-auto flex max-w-3xl items-center gap-1.5 px-3 py-1.5">
           {back && (
             <Link
               to={back}
@@ -47,26 +44,26 @@ export function PredictShell({
               <ArrowLeft className="h-4 w-4" />
             </Link>
           )}
+          <WorldToggle compact />
           <div className="min-w-0 flex-1">
-            <h1 className="truncate font-display text-[17px] uppercase leading-tight">{title}</h1>
-            {subtitle && <p className="truncate text-[11px] text-muted-foreground">{subtitle}</p>}
+            <h1 className="truncate font-display text-[15px] uppercase leading-tight">{title}</h1>
+            {subtitle && <p className="truncate text-[10px] leading-tight text-muted-foreground">{subtitle}</p>}
           </div>
           {user && (
-            <div className="flex shrink-0 items-center gap-0.5">
-              <OnlinePill />
+            <div className="flex shrink-0 items-center">
               <Link
                 to="/live/settings/notifications"
                 aria-label="Notifications"
-                className="flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground active:bg-surface-2"
+                className="flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground active:bg-surface-2"
               >
                 <Bell className="h-4 w-4" />
               </Link>
-              <Link to="/profile" aria-label="Your profile" className="flex h-8 w-8 items-center justify-center">
+              <Link to="/profile" aria-label="Your profile" className="flex h-7 w-7 items-center justify-center">
                 {profile ? (
                   <UserAvatar
                     name={profile.display_name ?? profile.username ?? "You"}
                     path={profile.avatar_path}
-                    size={26}
+                    size={22}
                   />
                 ) : (
                   <User className="h-4 w-4 text-muted-foreground" />
@@ -75,7 +72,7 @@ export function PredictShell({
               <Link
                 to="/live/settings"
                 aria-label="Settings"
-                className="flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground active:bg-surface-2"
+                className="flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground active:bg-surface-2"
               >
                 <Settings className="h-4 w-4" />
               </Link>
