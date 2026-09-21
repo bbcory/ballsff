@@ -324,7 +324,7 @@ export async function readAccuracy(season: number): Promise<AccuracySummary> {
   const db = await admin();
   const { data } = await db
     .from("projection_accuracy_runs")
-    .select("season, week, source, sample_size, mae, rmse, hit_rate_3, avg_bias, computed_at")
+    .select("season, week, source, sample_size, mae, rmse, hit_rate_3, avg_bias, partial, computed_at")
     .eq("season", season)
     .order("week", { ascending: true });
 
