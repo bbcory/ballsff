@@ -86,22 +86,32 @@ async function fantasyState(followId: string, leagueId: string, matchupId: strin
   };
 }
 
-async function sendLiveActivityUpdate(pushToken: string, state: LiveActivityState, end: boolean) {
+async function sendLiveActivityUpdate(activityId: string, state: LiveActivityState, end: boolean) {
   const appId = process.env["ONESIGNAL_APP_ID"];
   const apiKey = process.env["ONESIGNAL_REST_API_KEY"];
   if (!appId || !apiKey) return { ok: false, configured: false, id: null as string | null };
   const event = end ? "end" : "update";
+  const eventUpdates = {
+    homeScore: state.homeScore,
+    awayScore: state.awayScore,
+    homeProjected: state.homeProjected ?? null,
+    awayProjected: state.awayProjected ?? null,
+    homeWinPct: state.homeWinPct ?? null,
+    period: state.period,
+    clock: state.clock,
+    detail: state.detail,
+    status: state.status,
+    updatedAt: Math.floor(new Date(state.updatedAt).getTime() / 1000),
+  };
   const body = {
-    app_id: appId,
-    include_ios_tokens: [pushToken],
-    target_channel: "live_activity",
     event,
-    event_updates: state,
+    event_updates: eventUpdates,
     name: `bb-${state.sport}-${state.targetId}-${event}`.slice(0, 128),
     contents: { en: `${state.awayCode} ${state.awayScore}–${state.homeScore} ${state.homeCode}` },
+    priority: 5,
     ...(end && state.dismissAt ? { dismissal_date: state.dismissAt } : {}),
   };
-  const response = await fetch("https://api.onesignal.com/notifications", {
+  const response = await fetch(`https://api.onesignal.com/apps/${encodeURIComponent(appId)}/live_activities/${encodeURIComponent(activityId)}/notifications`, {
     method: "POST",
     headers: { Authorization: `Key ${apiKey}`, "Content-Type": "application/json" },
     body: JSON.stringify(body),
@@ -140,22 +150,30 @@ export async function processLiveActivities(sports?: LiveActivitySport[]) {
     }
     if (!state) continue;
     const fp = fingerprint(state);
-    if (fp === follow.last_fingerprint) continue;
-    changed += 1;
+    if (fp !== follow.last_fingerprint) changed += 1;
     const end = state.status === "final";
     const { data: registrations } = await db
       .from("live_activity_registrations")
-      .select("id, push_token")
+      .select("id, activity_id")
       .eq("follow_id", follow.id)
       .is("revoked_at", null);
     for (const registration of registrations ?? []) {
-      const result = await sendLiveActivityUpdate(registration.push_token, state, end);
+      const { data: prior } = await db
+        .from("live_activity_update_log")
+        .select("id")
+        .eq("registration_id", registration.id)
+        .eq("fingerprint", fp)
+        .eq("event_kind", end ? "end" : "update")
+        .maybeSingle();
+      if (prior) continue;
+      const result = await sendLiveActivityUpdate(registration.activity_id, state, end);
       if (!result.ok) continue;
       const { error } = await db.from("live_activity_update_log").insert({ registration_id: registration.id, fingerprint: fp, event_kind: end ? "end" : "update", provider_message_id: result.id });
       if (!error) sent += 1;
     }
     const now = new Date().toISOString();
-    await db.from("live_activity_follows").update({ last_state: state, last_fingerprint: fp, updated_at: now, ...(end ? { status: "ended", ended_at: now } : {}) }).eq("id", follow.id);
+    const deliveredFinal = end && (registrations?.length ?? 0) > 0 && sent > 0;
+    await db.from("live_activity_follows").update({ last_state: state, last_fingerprint: fp, updated_at: now, ...(deliveredFinal ? { status: "ended", ended_at: now } : {}) }).eq("id", follow.id);
   }
   return { active: follows.length, changed, sent, configured: Boolean(process.env["ONESIGNAL_APP_ID"] && process.env["ONESIGNAL_REST_API_KEY"]) };
 }

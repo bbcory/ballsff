@@ -34,7 +34,13 @@ Expose these methods under `window.Median.liveActivities`:
 
 The web app also emits `bb-live-activity-start` and `bb-live-activity-stop` DOM events with the same payloads, allowing a Median custom bridge script to subscribe without changing the UI.
 
-After `Activity.request(...)`, observe `activity.pushTokenUpdates`. For every token, send the lowercase hexadecimal token to the authenticated server function `registerLiveActivity` with:
+Initialize OneSignal with `OneSignal.LiveActivities.setup(BBSportsActivityAttributes.self)`. After `Activity.request(...)`, observe `activity.pushTokenUpdates`. For every token, associate the unique per-user follow ID with OneSignal and register the same values with the app:
+
+```swift
+OneSignal.LiveActivities.enter(followId, withToken: token)
+```
+
+Then send the lowercase hexadecimal token to the authenticated server function `registerLiveActivity` with:
 
 ```json
 {
@@ -46,6 +52,7 @@ After `Activity.request(...)`, observe `activity.pushTokenUpdates`. For every to
 ```
 
 Never send the normal app/device push token here. This must be the ActivityKit push-to-update token for that specific activity.
+The `activityId` sent to the app and to `OneSignal.LiveActivities.enter` must be the unique follow ID; never share one event-level ID across users.
 
 ## Widget layout
 
@@ -64,6 +71,8 @@ Use system background/tint APIs, Dynamic Type, and `activityBackgroundTint`; do 
 7. Add the custom Median bridge methods above to the main app target.
 8. Test on a physical iPhone; Simulator and browser preview are not release verification.
 9. Create a new Median iOS build, upload through App Store Connect, and submit the update.
+
+Routine updates use OneSignal priority 5 so they do not exhaust Apple's high-priority update budget. Server updates call `POST /apps/{app_id}/live_activities/{activity_id}/notifications`; an `end` is terminal and is never retried after success.
 
 ## Update behavior
 
