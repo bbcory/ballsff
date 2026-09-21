@@ -703,12 +703,16 @@ export async function getPlayerStats(opts: {
     }
   });
 
-  return {
-    ...base,
-    rows: [...merged.values()],
-    page: opts.teamId ? 1 : base.page,
-    pages: opts.teamId ? 1 : Math.max(...categoryTables.map((table) => table.pages), 1),
-  };
+  return shapeStatTable(
+    {
+      ...base,
+      rows: [...merged.values()],
+      page: opts.teamId ? 1 : base.page,
+      pages: opts.teamId ? 1 : Math.max(...categoryTables.map((table) => table.pages), 1),
+    },
+    opts.sport,
+    "players",
+  );
 }
 
 /** Team statistics for the whole league, sortable on the client. */
