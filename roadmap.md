@@ -26,5 +26,5 @@
 - [x] Fix fantasy matchup team-logo loading and display
 - [x] Add compact mini-game and prediction stats in Scores with an upgrade-friendly structure
 
-- [ ] Build the extensible multi-sport LIVE ALERTS system with Median OneSignal delivery
-- [ ] Prepare the native Live Activity/widget payload and Median handoff so the user can complete the iOS setup tomorrow
+- [ ] Build the shared multi-sport/fantasy Live Activity data and update pipeline (no ordinary score-change notifications)
+- [ ] Prepare the Median/iOS native handoff for one persistent, live-updating lock-screen banner
