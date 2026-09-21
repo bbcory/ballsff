@@ -20,6 +20,7 @@ import {
   leagueBundleQuery,
   leagueRostersQuery as leagueRosterQuery,
   gameOfWeekQuery,
+  myMatchupQuery,
   scoreboardQuery,
   standingsQuery,
   weekInfoQuery,
@@ -46,14 +47,16 @@ function useHomeData() {
 
 /** The first thing you see: your live score for the current week. */
 export function EngineHero() {
-  const { activeLeagueId, bundle, week, board } = useHomeData();
-  const standings = useQuery(standingsQuery(activeLeagueId));
+  const { activeLeagueId } = useActiveLeague();
+  const mq = useQuery(myMatchupQuery(activeLeagueId));
+  const game = mq.data?.game ?? null;
+  const myTeamId = mq.data?.myTeamId ?? null;
+  const week = mq.data?.week ?? null;
+  // Records are a nice-to-have, so they only load once your game is on screen.
+  const standings = useQuery({ ...standingsQuery(activeLeagueId), enabled: Boolean(activeLeagueId && game) });
   const [historyOpen, setHistoryOpen] = useState(false);
-  const myTeamId = bundle.data?.myTeamId ?? null;
-  const games = board.data?.games ?? [];
-  const game = games.find((g) => g.home.id === myTeamId || g.away.id === myTeamId) ?? null;
 
-  if (!bundle.data?.league) {
+  if (!activeLeagueId) {
     return (
       <Shell>
         <p className="text-sm text-muted-foreground">
@@ -66,7 +69,7 @@ export function EngineHero() {
     );
   }
 
-  if ((board.isLoading && !board.data) || week === null) {
+  if (!mq.data) {
     return (
       <Shell>
         <p className="text-sm text-muted-foreground">Loading your matchup…</p>
@@ -102,6 +105,7 @@ export function EngineHero() {
   const them = game.home.id === myTeamId ? game.away : game.home;
   const diff = mine.actual - them.actual;
   const chance = winChance(mine, them);
+
   const recordFor = (id: string) => {
     const row = (standings.data?.standings ?? []).find((t) => t.id === id);
     return row ? `${row.wins}-${row.losses}${row.ties ? `-${row.ties}` : ""}` : "";

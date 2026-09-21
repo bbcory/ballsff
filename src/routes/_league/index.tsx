@@ -7,6 +7,8 @@ import { ArrowRight, Megaphone, Newspaper, Plus, Star, Trash2 } from "lucide-rea
 import { useCommish } from "@/lib/commish";
 import { useLeague, useLeagueActions } from "@/lib/league-hooks";
 import { rankingBoardQuery } from "@/lib/rankings-queries";
+import { myMatchupQuery } from "@/lib/engine-queries";
+import { Deferred } from "@/components/league/deferred";
 import { useOpenPlayer } from "@/lib/player-sheet";
 import { addAnnouncement, deleteAnnouncement } from "@/lib/league.functions";
 import { Movement } from "@/components/league/movement";
@@ -34,6 +36,12 @@ import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 
 export const Route = createFileRoute("/_league/")({
+  // Start your matchup fetching with the navigation, not after the first paint.
+  loader: ({ context }) => {
+    const leagueId = typeof window === "undefined" ? null : window.localStorage.getItem("bb-active-league");
+    if (leagueId) void context.queryClient.prefetchQuery(myMatchupQuery(leagueId));
+  },
+
   head: () => ({
     meta: [
       { title: "League Dashboard — BB Sports" },
@@ -63,28 +71,40 @@ function Dashboard() {
     <>
       <EngineHero />
 
-      <RecapCard />
+      <Deferred>
+        <RecapCard />
 
-      <TradeAlertCard mode="promoted" />
+        <TradeAlertCard mode="promoted" />
 
-      <BreakingNews />
+        <BreakingNews />
+      </Deferred>
 
-      <EngineLeaguePulse />
+      <Deferred minHeight={120}>
+        <EngineLeaguePulse />
+      </Deferred>
 
-      <EngineStandings />
+      <Deferred minHeight={120}>
+        <EngineStandings />
+      </Deferred>
 
-      <EngineComposite />
+      <Deferred>
+        <EngineComposite />
 
-      <PositionRankingsPanel />
+        <PositionRankingsPanel />
 
-      <ProjectionAccuracyCard />
+        <ProjectionAccuracyCard />
+      </Deferred>
 
+      <Deferred minHeight={120}>
+        <EngineMyTeam />
+      </Deferred>
 
-      <EngineMyTeam />
+      <Deferred>
+        <ActivityFeed />
 
-      <ActivityFeed />
+        <TradeNewsArchive mode="archive" limit={5} />
+      </Deferred>
 
-      <TradeNewsArchive mode="archive" limit={5} />
 
       {data.news.length > 0 && (
         <SectionCard title="League news" icon={Newspaper} collapsible defaultOpen={false} weight="quiet">

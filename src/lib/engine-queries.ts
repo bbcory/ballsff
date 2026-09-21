@@ -1,6 +1,8 @@
 import { queryOptions } from "@tanstack/react-query";
-import { matchupWinHistory } from "./engine.functions";
+import { matchupWinHistory, myMatchup } from "./engine.functions";
+import { lastMatchup, rememberMatchup } from "./matchup-cache";
 import { getGameOfWeek, featuredLeague, leagueWatchlist, leaguePlayoffs, leagueProjectedBracket, draftRecap, draftState, myDraftQueue, leagueBundle, leagueTrades, leagueTransactions, leagueSchedule, leagueSettings, leagueStandings, leagueWeekInfo, listMyLeagues, leagueWaivers, playerDetail, playerPool, teamOwners, teamRoster, teamWeek, weekScoreboard } from "./engine.functions";
+
 
 import { getTradeNews } from "./trade.functions";
 import { leagueRecap, leagueRecapList } from "./recap.functions";
@@ -98,6 +100,24 @@ export const scoreboardQuery = (leagueId: string | null, week: number | null) =>
     staleTime: 10_000,
     // Keep the week you were looking at on screen while the next one loads.
     placeholderData: (prev) => prev,
+    refetchOnWindowFocus: true,
+    refetchInterval: (q) => livePoll(q.state.data as { live?: boolean } | undefined),
+  });
+
+/** Your own game only — the first thing the home screen asks for. */
+export type MyMatchup = Awaited<ReturnType<typeof myMatchup>>;
+
+export const myMatchupQuery = (leagueId: string | null) =>
+  queryOptions({
+    queryKey: ["engine", "my-matchup", leagueId],
+    queryFn: async () => {
+      const res = await myMatchup({ data: { leagueId: leagueId! } });
+      rememberMatchup(leagueId, res);
+      return res;
+    },
+    enabled: Boolean(leagueId),
+    staleTime: 10_000,
+    placeholderData: (prev: MyMatchup | undefined) => prev ?? lastMatchup<MyMatchup>(leagueId),
     refetchOnWindowFocus: true,
     refetchInterval: (q) => livePoll(q.state.data as { live?: boolean } | undefined),
   });
