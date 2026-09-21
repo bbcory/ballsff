@@ -222,6 +222,9 @@ function LeagueLayout() {
   // First open of the app in this session: ask where to start, unless the user
   // pinned a default. Deep links into other screens are never hijacked. The
   // chooser check happens before paint so "/" never flashes behind the redirect.
+  // The draft room is a full-screen surface: no app header, no bottom nav.
+  const isDraftRoom = pathname === "/draft";
+
   const pendingChooser = !!ready && !!user && pathname === "/" && launchNeedsChooser();
 
   useEffect(() => {
@@ -285,9 +288,10 @@ function LeagueLayout() {
           </Link>
         </div>
       </header>
+      )}
 
-      <main className={`min-h-0 flex-1 ${pathname.startsWith("/chat/") ? "overflow-hidden" : "overflow-y-auto overscroll-contain"}`}>
-        <div className={`mx-auto max-w-6xl px-3 pt-2.5 pb-6 ${pathname.startsWith("/chat/") ? "h-full min-h-0" : ""}`}>
+      <main className={`min-h-0 flex-1 ${isDraftRoom || pathname.startsWith("/chat/") ? "overflow-hidden" : "overflow-y-auto overscroll-contain"}`}>
+        <div className={`mx-auto max-w-6xl ${isDraftRoom ? "h-full min-h-0" : `px-3 pt-2.5 pb-6 ${pathname.startsWith("/chat/") ? "h-full min-h-0" : ""}`}`}>
           <LeagueGate>
             <Outlet />
           </LeagueGate>
