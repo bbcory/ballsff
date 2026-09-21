@@ -253,7 +253,7 @@ function LeagueLayout() {
     <PlayerSheetProvider>
 
     <div data-accent={profile?.profile_accent ?? "blue"} data-density={profile?.display_density ?? "compact"} className="flex h-[100dvh] flex-col overflow-hidden bg-background [--league-header-height:calc(var(--safe-top)+3.25rem)] [--league-nav-height:calc(var(--safe-bottom)+3.5rem)]">
-      <header className="shrink-0 border-b border-border bg-background pt-[var(--safe-top)]">
+      {!isDraftRoom && <header className="shrink-0 border-b border-border bg-background pt-[var(--safe-top)]">
         <div className="mx-auto flex h-13 max-w-6xl items-center gap-1.5 px-3 py-2">
           <WorldToggle compact />
           <div className="min-w-0 flex-1">
