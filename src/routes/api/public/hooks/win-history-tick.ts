@@ -14,7 +14,12 @@ export const Route = createFileRoute("/api/public/hooks/win-history-tick")({
           console.error("[win-history] tick failed", err);
           return { leagues: 0, gapMinutes: 0, out: [], error: String(err) };
         });
-        return new Response(JSON.stringify({ ok: true, ...result }), {
+        const { processLiveActivities } = await import("@/lib/live-activities.server");
+        const liveActivities = await processLiveActivities(["fantasy"]).catch((err) => {
+          console.error("[live-activity] fantasy refresh failed", err);
+          return null;
+        });
+        return new Response(JSON.stringify({ ok: true, ...result, liveActivities }), {
           headers: { "Content-Type": "application/json" },
         });
       },

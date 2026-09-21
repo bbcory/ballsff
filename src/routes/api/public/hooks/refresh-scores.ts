@@ -69,9 +69,14 @@ export const Route = createFileRoute("/api/public/hooks/refresh-scores")({
         const lineups = await sweepLineupAlerts().catch(() => null);
         const { sweepTradeExpiry } = await import("@/lib/trade-alerts.server");
         const tradesExpiring = await sweepTradeExpiry().catch(() => null);
+        const { processLiveActivities } = await import("@/lib/live-activities.server");
+        const liveActivities = await processLiveActivities(sports.filter((sport) => sport !== "ufc")).catch((err) => {
+          console.error("[live-activity] sports refresh failed", err);
+          return null;
+        });
 
         return new Response(
-          JSON.stringify({ ok: true, dates, ms: Date.now() - started, graded, gradedLive, scoring, lineups, tradesExpiring, results }),
+          JSON.stringify({ ok: true, dates, ms: Date.now() - started, graded, gradedLive, scoring, lineups, tradesExpiring, liveActivities, results }),
           { headers: { "Content-Type": "application/json" } },
         );
       },
