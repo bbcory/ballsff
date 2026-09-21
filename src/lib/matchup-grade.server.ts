@@ -428,9 +428,11 @@ async function storedTable(season: number, week: number, key: string): Promise<{
     .eq("week", week)
     .eq("scoring_key", key);
   const rows = data ?? [];
+  console.log("[perf] storedTable", season, week, key, rows.length);
   if (!rows.length) return null;
   const freshest = rows.reduce((max, r) => Math.max(max, Date.parse(r.published_at ?? "")), 0);
   const age = freshest ? Date.now() - freshest : Number.MAX_SAFE_INTEGER;
+  console.log("[perf] storedAge", Math.round(age/60000), "min, versions", [...new Set(rows.map(r=>r.model_version))].join(","), MODEL_VERSION);
   if (age > SNAPSHOT_TTL_MS) return null;
   if (rows.some((r) => r.model_version !== MODEL_VERSION)) return null;
 
