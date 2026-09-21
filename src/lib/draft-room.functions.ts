@@ -81,7 +81,7 @@ export const getDraftRoom = createServerFn({ method: "POST" })
       conn.from("leagues").select("name").eq("id", data.leagueId).maybeSingle(),
     ]);
 
-    const teams: DraftRoomTeam[] = (teamsRow ?? []).map((t) => ({
+    const teams: DraftRoomTeam[] = (teamsRow.data ?? []).map((t) => ({
       id: t.id,
       name: t.name,
       abbr: t.abbr ?? null,
