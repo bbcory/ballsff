@@ -2,6 +2,8 @@
 import { PlayerAvatar } from "@/components/league/player-avatar";
 import { InjuryTag } from "@/components/league/injury-tag";
 
+export { InjuryTag };
+
 export const POS_ACCENT: Record<string, string> = {
   QB: "border-violet-500/40 bg-violet-500/15 text-violet-300",
   RB: "border-emerald-500/40 bg-emerald-500/15 text-emerald-300",
@@ -22,7 +24,7 @@ export function PosChip({ position, className = "" }: { position: string; classN
   return (
     <span
       className={`inline-flex shrink-0 items-center rounded border px-1 text-[10px] font-bold uppercase leading-4 tracking-wide ${
-        POS_ACCENT[position] ?? POS_ACCENT.K!
+        POS_ACCENT[position] ?? POS_ACCENT["K"]
       } ${className}`}
     >
       {position}
