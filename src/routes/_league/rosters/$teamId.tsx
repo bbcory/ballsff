@@ -8,6 +8,7 @@ import { useOpenPlayer } from "@/lib/player-sheet";
 import { PageHeader } from "@/components/league/page-header";
 import { NflTeamLogo, PlayerAvatar } from "@/components/league/player-avatar";
 import { Button } from "@/components/ui/button";
+import { InjuryTag } from "@/components/league/injury-tag";
 
 export const Route = createFileRoute("/_league/rosters/$teamId")({
   head: () => ({
