@@ -36,6 +36,8 @@ export interface AccuracyRow {
   rmse: number;
   hitRate3: number;
   avgBias: number;
+  /** True while some games of that week still haven't been played. */
+  partial: boolean;
 }
 
 function round(n: number, places = 2) {
