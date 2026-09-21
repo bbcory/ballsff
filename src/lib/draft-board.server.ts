@@ -156,6 +156,78 @@ function startersByPosition(settings: LeagueSettings): Record<string, number> {
 
 const ROOKIE_TIER_RANK: Record<string, number> = { Elite: 1, "Round 1": 1, "Round 2": 2, "Round 3": 3, Depth: 4 };
 
+/**
+ * Enriched board for mock drafts: the league's custom player_rankings list
+ * (rostered players stay on a mock board), matched against nfl_players for
+ * headshots, ADP, projections, injuries and recent form.
+ */
+export async function getEnrichedCustomBoard(leagueId: string, limit = 500): Promise<DraftBoardPlayer[]> {
+  const [settings, state] = await Promise.all([getLeagueSettings(leagueId), currentWeek()]);
+  const conn = await db();
+  const { data: ranks } = await conn
+    .from("player_rankings")
+    .select("id, rank, name, position, nfl_team")
+    .order("rank")
+    .limit(limit);
+  if (!ranks || ranks.length === 0) return [];
+
+  const nameKey = (n: string) => n.trim().toLowerCase();
+  const matched: Array<{ id: string; name: string; headshot: string | null; adp: number | null; proj: number | null; injury: string | null }> = [];
+  for (let i = 0; i < ranks.length; i += 200) {
+    const chunk = ranks.slice(i, i + 200).map((r) => nameKey(r.name));
+    const { data } = await conn
+      .from("nfl_players")
+      .select("id, name, headshot_url, adp_ppr, proj_ppr, injury_status")
+      .in("name", chunk);
+    for (const p of data ?? []) matched.push(p as (typeof matched)[number]);
+  }
+  const byName = new Map(matched.map((p) => [nameKey(p.name), p]));
+
+  const ids = matched.map((p) => p.id);
+  const [values, extras, form, bye] = await Promise.all([
+    cached(`values:${leagueId}`, 5 * 60 * 1000, () => loadPlayerValues(settings)),
+    playerExtras(ids),
+    recentForm(state.season, state.week, ids),
+    byeWeeks(state.season),
+  ]);
+  const starters = startersByPosition(settings);
+  const weeksLeft = values.context.weeksLeft || 1;
+
+  return ranks.map((r) => {
+    const pos = normalizeGroup(r.position);
+    const nfl = byName.get(nameKey(r.name)) ?? null;
+    const extra = nfl ? extras.get(nfl.id) : undefined;
+    const ros = nfl ? values.ros.get(nfl.id) ?? 0 : 0;
+    const perGame = extra?.proj != null && extra.proj > 0 ? extra.proj / 17 : ros / weeksLeft;
+    const replacement = values.pool[pos]?.[Math.max(0, Math.round(starters[pos] ?? 1))] ?? 0;
+    const vor = Math.max(0, ros - replacement);
+    const team = (r.nfl_team ?? "").toUpperCase();
+
+    const pool = values.pool[pos] ?? [];
+    const idx = ros > 0 ? pool.findIndex((v) => v <= ros && v > 0) : -1;
+    const depthRank = idx === -1 ? pool.length : idx;
+    const tier = depthRank < 6 ? 1 : depthRank < 15 ? 2 : depthRank < 30 ? 3 : 4;
+
+    return {
+      id: r.id,
+      name: r.name,
+      position: pos,
+      nflTeam: team,
+      injury: nfl?.injury ?? "",
+      headshot: nfl?.headshot ?? null,
+      rank: r.rank,
+      adp: extra?.adp ?? null,
+      proj: Math.round(perGame * 10) / 10,
+      vor: Math.round(vor * 10) / 10,
+      tier,
+      tierLabel: TIER_LABELS[tier - 1] ?? "Depth",
+      bye: bye.get(team) ?? null,
+      form: nfl ? form.get(nfl.id) ?? [] : [],
+      rookieLabel: null,
+    } satisfies DraftBoardPlayer;
+  });
+}
+
 export async function getEnrichedBoard(leagueId: string, limit = 400): Promise<DraftBoardPlayer[]> {
   const [settings, state] = await Promise.all([getLeagueSettings(leagueId), currentWeek()]);
   const base = (await getAvailableBoard(leagueId, limit)) as Array<{
