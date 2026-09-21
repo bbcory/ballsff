@@ -353,6 +353,7 @@ function LeagueLayout() {
         </SheetContent>
       </Sheet>
 
+      {!isDraftRoom && (
       <nav className="shrink-0 border-t border-border bg-background pb-[var(--safe-bottom)]">
         <ul className="mx-auto flex max-w-md items-stretch">
           {TABS.map((tab) => (
