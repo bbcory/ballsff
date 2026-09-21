@@ -823,9 +823,11 @@ export type Database = {
           current_overall_pick: number
           current_team_id: string | null
           id: string
+          kind: string
           league_id: string
           pick_expires_at: string | null
           rounds: number
+          season: number | null
           seconds_per_pick: number
           started_at: string | null
           status: string
@@ -837,9 +839,11 @@ export type Database = {
           current_overall_pick?: number
           current_team_id?: string | null
           id?: string
+          kind?: string
           league_id: string
           pick_expires_at?: string | null
           rounds?: number
+          season?: number | null
           seconds_per_pick?: number
           started_at?: string | null
           status?: string
@@ -851,9 +855,11 @@ export type Database = {
           current_overall_pick?: number
           current_team_id?: string | null
           id?: string
+          kind?: string
           league_id?: string
           pick_expires_at?: string | null
           rounds?: number
+          season?: number | null
           seconds_per_pick?: number
           started_at?: string | null
           status?: string
@@ -869,6 +875,138 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      dynasty_pick_assets: {
+        Row: {
+          created_at: string
+          current_team_id: string
+          id: string
+          league_id: string
+          lineage: Json
+          original_team_id: string
+          overall_pick: number | null
+          round: number
+          season: number
+          slot: number | null
+          used_player_id: string | null
+          voided: boolean
+        }
+        Insert: {
+          created_at?: string
+          current_team_id: string
+          id?: string
+          league_id: string
+          lineage?: Json
+          original_team_id: string
+          overall_pick?: number | null
+          round: number
+          season: number
+          slot?: number | null
+          used_player_id?: string | null
+          voided?: boolean
+        }
+        Update: {
+          created_at?: string
+          current_team_id?: string
+          id?: string
+          league_id?: string
+          lineage?: Json
+          original_team_id?: string
+          overall_pick?: number | null
+          round?: number
+          season?: number
+          slot?: number | null
+          used_player_id?: string | null
+          voided?: boolean
+        }
+        Relationships: [
+          {
+            foreignKeyName: "dynasty_pick_assets_current_team_id_fkey"
+            columns: ["current_team_id"]
+            isOneToOne: false
+            referencedRelation: "teams_v2"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "dynasty_pick_assets_league_id_fkey"
+            columns: ["league_id"]
+            isOneToOne: false
+            referencedRelation: "leagues"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "dynasty_pick_assets_original_team_id_fkey"
+            columns: ["original_team_id"]
+            isOneToOne: false
+            referencedRelation: "teams_v2"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      dynasty_seasons: {
+        Row: {
+          league_id: string
+          lottery_json: Json | null
+          order_json: Json | null
+          season: number
+          stage: string
+          updated_at: string
+        }
+        Insert: {
+          league_id: string
+          lottery_json?: Json | null
+          order_json?: Json | null
+          season: number
+          stage?: string
+          updated_at?: string
+        }
+        Update: {
+          league_id?: string
+          lottery_json?: Json | null
+          order_json?: Json | null
+          season?: number
+          stage?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "dynasty_seasons_league_id_fkey"
+            columns: ["league_id"]
+            isOneToOne: false
+            referencedRelation: "leagues"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      dynasty_values: {
+        Row: {
+          age: number | null
+          name: string | null
+          player_id: string
+          position: string | null
+          sf_value: number
+          updated_at: string
+          value: number
+        }
+        Insert: {
+          age?: number | null
+          name?: string | null
+          player_id: string
+          position?: string | null
+          sf_value?: number
+          updated_at?: string
+          value?: number
+        }
+        Update: {
+          age?: number | null
+          name?: string | null
+          player_id?: string
+          position?: string | null
+          sf_value?: number
+          updated_at?: string
+          value?: number
+        }
+        Relationships: []
       }
       espn_rank_snapshots: {
         Row: {
@@ -1344,6 +1482,7 @@ export type Database = {
       league_settings: {
         Row: {
           draft_json: Json
+          dynasty_json: Json | null
           league_id: string
           lock_lineups_at: string
           projection_source: string
@@ -1359,6 +1498,7 @@ export type Database = {
         }
         Insert: {
           draft_json?: Json
+          dynasty_json?: Json | null
           league_id: string
           lock_lineups_at?: string
           projection_source?: string
@@ -1374,6 +1514,7 @@ export type Database = {
         }
         Update: {
           draft_json?: Json
+          dynasty_json?: Json | null
           league_id?: string
           lock_lineups_at?: string
           projection_source?: string
@@ -1402,7 +1543,8 @@ export type Database = {
           from_team_id: string
           id: string
           league_id: string
-          player_id: string
+          pick_id: string | null
+          player_id: string | null
           to_team_id: string
           trade_id: string
         }
@@ -1410,7 +1552,8 @@ export type Database = {
           from_team_id: string
           id?: string
           league_id: string
-          player_id: string
+          pick_id?: string | null
+          player_id?: string | null
           to_team_id: string
           trade_id: string
         }
@@ -1418,7 +1561,8 @@ export type Database = {
           from_team_id?: string
           id?: string
           league_id?: string
-          player_id?: string
+          pick_id?: string | null
+          player_id?: string | null
           to_team_id?: string
           trade_id?: string
         }
@@ -1435,6 +1579,13 @@ export type Database = {
             columns: ["league_id"]
             isOneToOne: false
             referencedRelation: "leagues"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "league_trade_items_pick_id_fkey"
+            columns: ["pick_id"]
+            isOneToOne: false
+            referencedRelation: "dynasty_pick_assets"
             referencedColumns: ["id"]
           },
           {
@@ -1691,6 +1842,7 @@ export type Database = {
           id: string
           invite_code: string
           is_test_league: boolean
+          league_format: string
           name: string
           season_year: number
           slug: string
@@ -1703,6 +1855,7 @@ export type Database = {
           id?: string
           invite_code: string
           is_test_league?: boolean
+          league_format?: string
           name: string
           season_year?: number
           slug: string
@@ -1715,6 +1868,7 @@ export type Database = {
           id?: string
           invite_code?: string
           is_test_league?: boolean
+          league_format?: string
           name?: string
           season_year?: number
           slug?: string
@@ -2913,6 +3067,60 @@ export type Database = {
           weekly_recap?: boolean
         }
         Relationships: []
+      }
+      player_contracts: {
+        Row: {
+          dead_cap: number
+          id: string
+          league_id: string
+          player_id: string
+          salary: number
+          signed_season: number | null
+          status: string
+          team_id: string
+          updated_at: string
+          years_remaining: number
+        }
+        Insert: {
+          dead_cap?: number
+          id?: string
+          league_id: string
+          player_id: string
+          salary?: number
+          signed_season?: number | null
+          status?: string
+          team_id: string
+          updated_at?: string
+          years_remaining?: number
+        }
+        Update: {
+          dead_cap?: number
+          id?: string
+          league_id?: string
+          player_id?: string
+          salary?: number
+          signed_season?: number | null
+          status?: string
+          team_id?: string
+          updated_at?: string
+          years_remaining?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "player_contracts_league_id_fkey"
+            columns: ["league_id"]
+            isOneToOne: false
+            referencedRelation: "leagues"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "player_contracts_team_id_fkey"
+            columns: ["team_id"]
+            isOneToOne: false
+            referencedRelation: "teams_v2"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       player_game_scores: {
         Row: {
@@ -4348,6 +4556,48 @@ export type Database = {
           },
         ]
       }
+      rookie_class: {
+        Row: {
+          class_rank: number | null
+          id: string
+          name: string
+          nfl_team: string | null
+          notes: string | null
+          player_id: string
+          position: string | null
+          season: number
+          source: string
+          tier: string | null
+          updated_at: string
+        }
+        Insert: {
+          class_rank?: number | null
+          id?: string
+          name: string
+          nfl_team?: string | null
+          notes?: string | null
+          player_id: string
+          position?: string | null
+          season: number
+          source?: string
+          tier?: string | null
+          updated_at?: string
+        }
+        Update: {
+          class_rank?: number | null
+          id?: string
+          name?: string
+          nfl_team?: string | null
+          notes?: string | null
+          player_id?: string
+          position?: string | null
+          season?: number
+          source?: string
+          tier?: string | null
+          updated_at?: string
+        }
+        Relationships: []
+      }
       roster_players: {
         Row: {
           created_at: string
@@ -4854,6 +5104,48 @@ export type Database = {
           user_id?: string
         }
         Relationships: []
+      }
+      taxi_spots: {
+        Row: {
+          added_at: string
+          id: string
+          league_id: string
+          player_id: string
+          rookie_season: number | null
+          team_id: string
+        }
+        Insert: {
+          added_at?: string
+          id?: string
+          league_id: string
+          player_id: string
+          rookie_season?: number | null
+          team_id: string
+        }
+        Update: {
+          added_at?: string
+          id?: string
+          league_id?: string
+          player_id?: string
+          rookie_season?: number | null
+          team_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "taxi_spots_league_id_fkey"
+            columns: ["league_id"]
+            isOneToOne: false
+            referencedRelation: "leagues"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "taxi_spots_team_id_fkey"
+            columns: ["team_id"]
+            isOneToOne: false
+            referencedRelation: "teams_v2"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       team_badges: {
         Row: {

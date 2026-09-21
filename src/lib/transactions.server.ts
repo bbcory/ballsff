@@ -267,6 +267,45 @@ export async function forceMovePlayer(opts: {
 export interface TradeSide {
   teamId: string;
   playerIds: string[];
+  /** Dynasty rookie picks going the other way. Empty in redraft leagues. */
+  pickIds?: string[];
+}
+
+/** Every pick in a dynasty trade must still belong to the team sending it. */
+async function assertOwnsPicks(leagueId: string, teamId: string, pickIds: string[]) {
+  if (pickIds.length === 0) return;
+  const db = await admin();
+  const { data } = await db
+    .from("dynasty_pick_assets")
+    .select("id")
+    .eq("league_id", leagueId)
+    .eq("current_team_id", teamId)
+    .eq("voided", false)
+    .is("used_player_id", null)
+    .in("id", pickIds);
+  if ((data ?? []).length !== pickIds.length) throw new Error("One of those picks is no longer available to trade.");
+}
+
+function tradeItemRows(tradeId: string, leagueId: string, from: TradeSide, to: TradeSide) {
+  const side = (a: TradeSide, b: TradeSide) => [
+    ...a.playerIds.map((playerId) => ({
+      trade_id: tradeId,
+      league_id: leagueId,
+      player_id: playerId,
+      pick_id: null as string | null,
+      from_team_id: a.teamId,
+      to_team_id: b.teamId,
+    })),
+    ...(a.pickIds ?? []).map((pickId) => ({
+      trade_id: tradeId,
+      league_id: leagueId,
+      player_id: null as string | null,
+      pick_id: pickId,
+      from_team_id: a.teamId,
+      to_team_id: b.teamId,
+    })),
+  ];
+  return [...side(from, to), ...side(to, from)];
 }
 
 /** Trades stop at the league's deadline week. */
@@ -312,8 +351,13 @@ export async function proposeTrade(opts: {
 }) {
   const db = await admin();
   if (opts.from.teamId === opts.to.teamId) throw new Error("Pick two different teams.");
-  if (opts.from.playerIds.length === 0 && opts.to.playerIds.length === 0) {
-    throw new Error("Add at least one player to the trade.");
+  if (
+    opts.from.playerIds.length === 0 &&
+    opts.to.playerIds.length === 0 &&
+    (opts.from.pickIds ?? []).length === 0 &&
+    (opts.to.pickIds ?? []).length === 0
+  ) {
+    throw new Error("Add at least one player or pick to the trade.");
   }
   await assertTradesOpen(opts.leagueId);
 
@@ -321,6 +365,8 @@ export async function proposeTrade(opts: {
   await teamInLeague(opts.leagueId, opts.to.teamId);
   await assertOwnsAll(opts.leagueId, opts.from.teamId, opts.from.playerIds);
   await assertOwnsAll(opts.leagueId, opts.to.teamId, opts.to.playerIds);
+  await assertOwnsPicks(opts.leagueId, opts.from.teamId, opts.from.pickIds ?? []);
+  await assertOwnsPicks(opts.leagueId, opts.to.teamId, opts.to.pickIds ?? []);
 
   const { data: trade, error } = await db
     .from("league_trades")
@@ -336,23 +382,7 @@ export async function proposeTrade(opts: {
     .single();
   if (error || !trade) throw new Error("Could not save that trade.");
 
-  const items = [
-    ...opts.from.playerIds.map((playerId) => ({
-      trade_id: trade.id,
-      league_id: opts.leagueId,
-      player_id: playerId,
-      from_team_id: opts.from.teamId,
-      to_team_id: opts.to.teamId,
-    })),
-    ...opts.to.playerIds.map((playerId) => ({
-      trade_id: trade.id,
-      league_id: opts.leagueId,
-      player_id: playerId,
-      from_team_id: opts.to.teamId,
-      to_team_id: opts.from.teamId,
-    })),
-  ];
-  await db.from("league_trade_items").insert(items);
+  await db.from("league_trade_items").insert(tradeItemRows(trade.id, opts.leagueId, opts.from, opts.to));
 
   return { tradeId: trade.id };
 }
@@ -370,13 +400,20 @@ export async function commishExecuteTrade(opts: {
 }) {
   const db = await admin();
   if (opts.from.teamId === opts.to.teamId) throw new Error("Pick two different teams.");
-  if (opts.from.playerIds.length === 0 && opts.to.playerIds.length === 0) {
-    throw new Error("Add at least one player to the trade.");
+  if (
+    opts.from.playerIds.length === 0 &&
+    opts.to.playerIds.length === 0 &&
+    (opts.from.pickIds ?? []).length === 0 &&
+    (opts.to.pickIds ?? []).length === 0
+  ) {
+    throw new Error("Add at least one player or pick to the trade.");
   }
   await teamInLeague(opts.leagueId, opts.from.teamId);
   await teamInLeague(opts.leagueId, opts.to.teamId);
   await assertOwnsAll(opts.leagueId, opts.from.teamId, opts.from.playerIds);
   await assertOwnsAll(opts.leagueId, opts.to.teamId, opts.to.playerIds);
+  await assertOwnsPicks(opts.leagueId, opts.from.teamId, opts.from.pickIds ?? []);
+  await assertOwnsPicks(opts.leagueId, opts.to.teamId, opts.to.pickIds ?? []);
 
   const { data: trade, error } = await db
     .from("league_trades")
@@ -392,22 +429,7 @@ export async function commishExecuteTrade(opts: {
     .single();
   if (error || !trade) throw new Error("Could not save that trade.");
 
-  await db.from("league_trade_items").insert([
-    ...opts.from.playerIds.map((playerId) => ({
-      trade_id: trade.id,
-      league_id: opts.leagueId,
-      player_id: playerId,
-      from_team_id: opts.from.teamId,
-      to_team_id: opts.to.teamId,
-    })),
-    ...opts.to.playerIds.map((playerId) => ({
-      trade_id: trade.id,
-      league_id: opts.leagueId,
-      player_id: playerId,
-      from_team_id: opts.to.teamId,
-      to_team_id: opts.from.teamId,
-    })),
-  ]);
+  await db.from("league_trade_items").insert(tradeItemRows(trade.id, opts.leagueId, opts.from, opts.to));
 
   await executeTrade(opts.leagueId, trade.id, opts.userId);
   return { tradeId: trade.id, status: "executed" as const };
@@ -417,8 +439,11 @@ async function executeTrade(leagueId: string, tradeId: string, userId: string | 
   const db = await admin();
   const { data: items } = await db
     .from("league_trade_items")
-    .select("player_id, from_team_id, to_team_id")
+    .select("player_id, pick_id, from_team_id, to_team_id")
     .eq("trade_id", tradeId);
+
+  const playerItems = (items ?? []).filter((i): i is typeof i & { player_id: string } => Boolean(i.player_id));
+  const pickItems = (items ?? []).filter((i): i is typeof i & { pick_id: string } => Boolean(i.pick_id));
 
   /* Grade the deal while the pre-trade rosters are still intact. */
   const sides = [...new Set((items ?? []).map((i) => i.from_team_id))];
@@ -430,12 +455,12 @@ async function executeTrade(leagueId: string, tradeId: string, userId: string | 
       tradeId,
       teamAId: teamA,
       teamBId: teamB,
-      sendA: (items ?? []).filter((i) => i.from_team_id === teamA).map((i) => i.player_id),
-      sendB: (items ?? []).filter((i) => i.from_team_id === teamB).map((i) => i.player_id),
+      sendA: playerItems.filter((i) => i.from_team_id === teamA).map((i) => i.player_id),
+      sendB: playerItems.filter((i) => i.from_team_id === teamB).map((i) => i.player_id),
     });
   }
 
-  for (const item of items ?? []) {
+  for (const item of playerItems) {
     await db
       .from("roster_spots")
       .update({ team_id: item.to_team_id, acquisition: "trade" })
@@ -450,13 +475,30 @@ async function executeTrade(leagueId: string, tradeId: string, userId: string | 
     await seatNewPlayers(leagueId, (items ?? []).flatMap((i) => [i.to_team_id, i.from_team_id]));
   }
 
+  // Dynasty picks change hands, keeping a trail of who owned them before.
+  for (const item of pickItems) {
+    const { data: pick } = await db
+      .from("dynasty_pick_assets")
+      .select("lineage")
+      .eq("id", item.pick_id)
+      .maybeSingle();
+    const lineage = Array.isArray(pick?.lineage) ? pick!.lineage : [];
+    await db
+      .from("dynasty_pick_assets")
+      .update({
+        current_team_id: item.to_team_id,
+        lineage: [...lineage, { from: item.from_team_id, to: item.to_team_id, tradeId, at: new Date().toISOString() }] as never,
+      })
+      .eq("id", item.pick_id);
+  }
+
 
   const { data: trade } = await db
     .from("league_trades")
     .select("from_team_id, to_team_id")
     .eq("id", tradeId)
     .maybeSingle();
-  const names = await playersByIds((items ?? []).map((i) => i.player_id));
+  const names = await playersByIds(playerItems.map((i) => i.player_id));
   const { data: teams } = await db.from("teams_v2").select("id, name").eq("league_id", leagueId);
   const teamName = (id: string) => teams?.find((t) => t.id === id)?.name ?? "Team";
 
@@ -470,9 +512,10 @@ async function executeTrade(leagueId: string, tradeId: string, userId: string | 
     kind: "trade",
     teamId: trade?.from_team_id ?? null,
     otherTeamId: trade?.to_team_id ?? null,
-    summary: `Trade completed: ${teamName(trade?.from_team_id ?? "")} ↔ ${teamName(trade?.to_team_id ?? "")} — ${(items ?? [])
-      .map((i) => names.get(i.player_id)?.name ?? "player")
-      .join(", ")}`,
+    summary: `Trade completed: ${teamName(trade?.from_team_id ?? "")} ↔ ${teamName(trade?.to_team_id ?? "")} — ${[
+      ...playerItems.map((i) => names.get(i.player_id)?.name ?? "player"),
+      ...pickItems.map(() => "draft pick"),
+    ].join(", ")}`,
     detail: { tradeId },
     userId,
   });
@@ -651,6 +694,12 @@ export async function settleDueTrades(leagueId: string) {
 }
 
 
+function ordinalRound(round: number) {
+  const s = ["th", "st", "nd", "rd"];
+  const v = round % 100;
+  return s[(v - 20) % 10] ?? s[v] ?? "th";
+}
+
 /** Trades plus their items for one league, newest first. */
 export async function listTrades(leagueId: string) {
   const db = await admin();
@@ -664,7 +713,9 @@ export async function listTrades(leagueId: string) {
   const { data: items } = ids.length
     ? await db
         .from("league_trade_items")
-        .select("id, trade_id, player_id, from_team_id, to_team_id, nfl_players(full_name, position, nfl_team)")
+        .select(
+          "id, trade_id, player_id, pick_id, from_team_id, to_team_id, nfl_players(full_name, position, nfl_team), dynasty_pick_assets(season, round, slot)",
+        )
         .in("trade_id", ids)
     : { data: [] };
 
@@ -680,15 +731,21 @@ export async function listTrades(leagueId: string) {
       reviewUntil: t.review_until,
       items: (items ?? [])
         .filter((i) => i.trade_id === t.id)
-        .map((i) => ({
-          id: i.id,
-          playerId: i.player_id,
-          fromTeamId: i.from_team_id,
-          toTeamId: i.to_team_id,
-          name: i.nfl_players?.full_name ?? "Player",
-          position: i.nfl_players?.position ?? "",
-          nflTeam: i.nfl_players?.nfl_team ?? "",
-        })),
+        .map((i) => {
+          const pick = i.dynasty_pick_assets;
+          return {
+            id: i.id,
+            playerId: i.player_id,
+            pickId: i.pick_id,
+            fromTeamId: i.from_team_id,
+            toTeamId: i.to_team_id,
+            name: pick
+              ? `${pick.season} ${pick.round}${pick.slot ? `.${String(pick.slot).padStart(2, "0")}` : ordinalRound(pick.round)}`
+              : (i.nfl_players?.full_name ?? "Player"),
+            position: pick ? "PICK" : (i.nfl_players?.position ?? ""),
+            nflTeam: pick ? "" : (i.nfl_players?.nfl_team ?? ""),
+          };
+        }),
     })),
   };
 }

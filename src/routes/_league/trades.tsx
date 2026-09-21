@@ -409,7 +409,7 @@ interface TradeRow {
   note: string;
   createdAt: string;
   reviewUntil?: string | null;
-  items: { id: string; playerId: string; toTeamId: string; name: string; position: string; nflTeam: string }[];
+  items: { id: string; playerId: string | null; toTeamId: string; name: string; position: string; nflTeam: string }[];
 }
 
 function TradeCard({

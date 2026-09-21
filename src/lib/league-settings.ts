@@ -2,6 +2,13 @@
  * Every knob a league owner can set. Stored in league_settings as JSON, shared
  * by the create wizard, the commissioner settings screen and the scoring engine.
  */
+import {
+  DEFAULT_DYNASTY,
+  normalizeDynasty,
+  normalizeFormat,
+  type DynastyRules,
+  type LeagueFormat,
+} from "./dynasty";
 
 export interface SlotDef {
   slot: string;
@@ -177,6 +184,8 @@ export const DEFAULT_SCHEDULE: ScheduleRules = {
 export type ProjectionSource = "app" | "feed";
 
 export interface LeagueSettings {
+  format: LeagueFormat;
+  dynasty: DynastyRules;
   teamCount: number;
   slots: SlotDef[];
   scoring: ScoringRules;
@@ -190,6 +199,8 @@ export interface LeagueSettings {
 }
 
 export const DEFAULT_SETTINGS: LeagueSettings = {
+  format: "redraft",
+  dynasty: DEFAULT_DYNASTY,
   teamCount: 10,
   slots: DEFAULT_SLOTS,
   scoring: DEFAULT_SCORING,
@@ -214,10 +225,14 @@ export function normalizeSettings(row: {
   lock_lineups_at?: string | null;
   week_lock_time?: string | null;
   projection_source?: string | null;
+  dynasty_json?: unknown;
+  league_format?: string | null;
 } | null): LeagueSettings {
   const slots = Array.isArray(row?.roster_slots_json) ? (row!.roster_slots_json as SlotDef[]) : DEFAULT_SLOTS;
   const scoring = { ...DEFAULT_SCORING, ...(typeof row?.scoring_json === "object" ? row!.scoring_json : {}) } as ScoringRules;
   return {
+    format: normalizeFormat(row?.dynasty_json, row?.league_format ?? null),
+    dynasty: normalizeDynasty(row?.dynasty_json),
     teamCount: row?.team_count ?? 10,
     slots: slots.length ? slots : DEFAULT_SLOTS,
     scoring,
@@ -244,6 +259,7 @@ export function settingsToRow(s: LeagueSettings) {
     lock_lineups_at: s.lockLineupsAt,
     week_lock_time: s.weekLockTime,
     projection_source: s.projectionSource,
+    dynasty_json: json({ format: s.format, ...s.dynasty }),
   };
 }
 
