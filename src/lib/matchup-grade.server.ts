@@ -403,8 +403,10 @@ export async function ensureDvp(season: number, week: number) {
  */
 const GRADE_CACHE = new Map<string, { at: number; table: GradeTable }>();
 const GRADE_TTL_MS = 10 * 60_000;
-/** Snapshots stay usable for an hour; grades only move when a game goes final. */
-const SNAPSHOT_TTL_MS = 60 * 60_000;
+/** Published grades stay usable for a day; anything over an hour old refreshes quietly behind the screen. */
+const SNAPSHOT_TTL_MS = 24 * 60 * 60_000;
+const SNAPSHOT_REFRESH_MS = 60 * 60_000;
+
 const GRADE_INFLIGHT = new Map<string, Promise<GradeTable>>();
 
 function tableFrom(details: Map<string, MatchupGradeDetail>, scores: Map<string, number>): GradeTable {
