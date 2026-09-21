@@ -366,9 +366,13 @@ function SortableRow({
       )}
 
       <span className="min-w-0 flex-1">
-        <span className="block truncate text-sm font-semibold">{player.full_name}</span>
+        <span className="flex items-center gap-1.5">
+          <span className="min-w-0 truncate text-sm font-semibold">{player.full_name}</span>
+          <InjuryTag status={player.injury_status} />
+        </span>
         <span className="block text-[11px] uppercase tracking-widest text-muted-foreground">
           {player.position} {player.nfl_team} · overall {overallRank}
+          {injuryInfo(player.injury_status) ? ` · ${injuryInfo(player.injury_status)!.label}` : ""}
         </span>
       </span>
 
