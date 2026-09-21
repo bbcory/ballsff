@@ -378,6 +378,7 @@ export async function readAccuracy(season: number): Promise<AccuracySummary> {
       rmse: round(t.rmse / (t.n || 1)),
       hitRate3: round(t.hit / (t.n || 1), 1),
       avgBias: round(t.bias / (t.n || 1)),
+      partial: false,
       weeksScored: t.weeks,
       weeksWon: t.won,
     }))
