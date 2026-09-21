@@ -23,6 +23,8 @@ import {
 import { CSS } from "@dnd-kit/utilities";
 
 import { useAuth } from "@/lib/auth";
+import { InjuryTag } from "@/components/league/injury-tag";
+import { injuryInfo } from "@/lib/injury";
 import { PageHeader } from "@/components/league/page-header";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -97,9 +99,13 @@ function RankBoardEditor() {
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
   );
 
-  const visible = useMemo(
-    () => (tab === "ALL" ? players : players.filter((p) => p.position === tab)),
-    [players, tab],
+  const visible = useMemo(() => {
+    const base = tab === "ALL" ? players : players.filter((p) => p.position === tab);
+    return injuredOnly ? base.filter((p) => injuryInfo(p.injury_status)) : base;
+  }, [players, tab, injuredOnly]);
+  const injuredCount = useMemo(
+    () => players.filter((p) => injuryInfo(p.injury_status)).length,
+    [players],
   );
   const shown = visible.slice(0, limit);
 
