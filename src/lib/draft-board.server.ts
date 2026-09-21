@@ -216,7 +216,18 @@ export async function getEnrichedCustomBoard(leagueId: string, limit = 500): Pro
 
   return ranks.map((r) => {
     const pos = normalizeGroup(r.position);
-    const nfl = byName.get(nameKey(r.name)) ?? byShort.get(shortKey(r.name) ?? "") ?? null;
+    // Exact full-name match first, then abbreviated "F. Last" match with the
+    // same position group, so "J. Gibbs" resolves to Jahmyr Gibbs (RB).
+    const candidates = bySurname.get(surnameOf(r.name)) ?? [];
+    const wanted = nameKey(r.name);
+    const nfl =
+      candidates.find((c) => nameKey(c.full_name) === wanted) ??
+      candidates.find(
+        (c) =>
+          normalizeGroup(c.position ?? "") === pos &&
+          nameKey(c.full_name).split(/\s+/)[0]?.[0] === wanted.split(/\s+/)[0]?.[0],
+      ) ??
+      null;
     const extra = nfl ? extras.get(nfl.id) : undefined;
     const ros = nfl ? values.ros.get(nfl.id) ?? 0 : 0;
     const perGame = extra?.proj != null && extra.proj > 0 ? extra.proj / 17 : ros / weeksLeft;
