@@ -36,6 +36,8 @@ export interface AccuracyRow {
   rmse: number;
   hitRate3: number;
   avgBias: number;
+  /** True while some games of that week still haven't been played. */
+  partial: boolean;
 }
 
 function round(n: number, places = 2) {
@@ -178,6 +180,7 @@ function score(
   week: number,
   source: AccuracySource,
   pairs: Array<{ projected: number; actual: number }>,
+  partial: boolean,
 ): AccuracyRow | null {
   if (pairs.length < 20) return null;
   let absolute = 0;
@@ -201,6 +204,7 @@ function score(
     rmse: round(Math.sqrt(squared / n)),
     hitRate3: round((hits / n) * 100, 1),
     avgBias: round(bias / n),
+    partial,
   };
 }
 
@@ -221,6 +225,21 @@ async function gradableWeeks(season: number): Promise<number[]> {
 }
 
 /**
+ * Weeks where at least one game is still to be played. Those weeks can still
+ * be scored — on Sunday night most games are done — they're just marked so the
+ * numbers aren't mistaken for a finished week.
+ */
+async function partialWeeks(season: number): Promise<Set<number>> {
+  const db = await admin();
+  const { data } = await db.from("nfl_games").select("week, status").eq("season", season).limit(1000);
+  const open = new Set<number>();
+  for (const row of data ?? []) {
+    if (String(row.status ?? "") !== "post") open.add(Number(row.week));
+  }
+  return open;
+}
+
+/**
  * Score every completed week of a season and cache the result.
  */
 export async function runAccuracyComparison(season: number): Promise<{
@@ -231,7 +250,11 @@ export async function runAccuracyComparison(season: number): Promise<{
 }> {
   const db = await admin();
   const weeks = await gradableWeeks(season);
-  const [espn, espnKeys] = await Promise.all([espnProjections(season), espnKeyByPlayerId()]);
+  const [espn, espnKeys, unfinished] = await Promise.all([
+    espnProjections(season),
+    espnKeyByPlayerId(),
+    partialWeeks(season),
+  ]);
   const rows: AccuracyRow[] = [];
 
   for (const week of weeks) {
@@ -261,7 +284,7 @@ export async function runAccuracyComparison(season: number): Promise<{
     }
 
     for (const source of ["app", "sleeper", "espn"] as AccuracySource[]) {
-      const row = score(season, week, source, buckets[source]);
+      const row = score(season, week, source, buckets[source], unfinished.has(week));
       if (row) rows.push(row);
     }
   }
@@ -277,6 +300,7 @@ export async function runAccuracyComparison(season: number): Promise<{
         rmse: r.rmse,
         hit_rate_3: r.hitRate3,
         avg_bias: r.avgBias,
+        partial: r.partial,
         computed_at: new Date().toISOString(),
       })),
       { onConflict: "season,week,source" },
@@ -292,7 +316,7 @@ export async function runAccuracyComparison(season: number): Promise<{
 export interface AccuracySummary {
   season: number;
   computedAt: string | null;
-  weeks: Array<{ week: number; rows: AccuracyRow[] }>;
+  weeks: Array<{ week: number; rows: AccuracyRow[]; partial: boolean }>;
   season_totals: Array<AccuracyRow & { weeksScored: number; weeksWon: number }>;
 }
 
@@ -300,7 +324,7 @@ export async function readAccuracy(season: number): Promise<AccuracySummary> {
   const db = await admin();
   const { data } = await db
     .from("projection_accuracy_runs")
-    .select("season, week, source, sample_size, mae, rmse, hit_rate_3, avg_bias, computed_at")
+    .select("season, week, source, sample_size, mae, rmse, hit_rate_3, avg_bias, partial, computed_at")
     .eq("season", season)
     .order("week", { ascending: true });
 
@@ -313,6 +337,7 @@ export async function readAccuracy(season: number): Promise<AccuracySummary> {
     rmse: Number(r.rmse),
     hitRate3: Number(r.hit_rate_3),
     avgBias: Number(r.avg_bias),
+    partial: Boolean(r.partial),
   }));
 
   const byWeek = new Map<number, AccuracyRow[]>();
@@ -326,6 +351,9 @@ export async function readAccuracy(season: number): Promise<AccuracySummary> {
   // source had the smallest average miss.
   const totals = new Map<AccuracySource, { n: number; mae: number; rmse: number; hit: number; bias: number; weeks: number; won: number }>();
   for (const [, list] of byWeek) {
+    // A week still in progress is shown on its own, but kept out of the
+    // season averages so a half-finished Sunday can't skew them.
+    if (list.some((r) => r.partial)) continue;
     const best = list.reduce<AccuracyRow | null>((a, b) => (!a || b.mae < a.mae ? b : a), null);
     for (const r of list) {
       const t = totals.get(r.source) ?? { n: 0, mae: 0, rmse: 0, hit: 0, bias: 0, weeks: 0, won: 0 };
@@ -350,6 +378,7 @@ export async function readAccuracy(season: number): Promise<AccuracySummary> {
       rmse: round(t.rmse / (t.n || 1)),
       hitRate3: round(t.hit / (t.n || 1), 1),
       avgBias: round(t.bias / (t.n || 1)),
+      partial: false,
       weeksScored: t.weeks,
       weeksWon: t.won,
     }))
@@ -363,7 +392,9 @@ export async function readAccuracy(season: number): Promise<AccuracySummary> {
   return {
     season,
     computedAt,
-    weeks: [...byWeek.entries()].sort((a, b) => a[0] - b[0]).map(([week, list]) => ({ week, rows: list })),
+    weeks: [...byWeek.entries()]
+      .sort((a, b) => a[0] - b[0])
+      .map(([week, list]) => ({ week, rows: list, partial: list.some((r) => r.partial) })),
     season_totals,
   };
 }

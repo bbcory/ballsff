@@ -59,7 +59,8 @@ export function ProjectionAccuracyPanel() {
         <h2 className="text-sm font-bold">Projection accuracy</h2>
       </div>
       <p className="text-xs text-muted-foreground">
-        Scores every finished week of our projections against Sleeper and ESPN, on the same players.
+        Scores our projections against Sleeper and ESPN on the same players. A week that still has games left
+        is scored too and marked in progress, so you can check yesterday's games without waiting for Monday night.
       </p>
 
       <div className="flex flex-wrap gap-2">
@@ -93,7 +94,10 @@ export function ProjectionAccuracyPanel() {
             <div className="divide-y divide-border rounded-lg border border-border">
               {summary.weeks.map((w) => (
                 <div key={w.week} className="flex items-center justify-between gap-3 px-3 py-2 text-xs">
-                  <span className="font-semibold">Week {w.week}</span>
+                  <span className="font-semibold">
+                    Week {w.week}
+                    {w.partial && <span className="ml-1.5 text-[10px] uppercase text-amber-400">in progress</span>}
+                  </span>
                   <span className="num text-right text-muted-foreground">
                     {w.rows.map((r) => `${SOURCE_LABELS[r.source] ?? r.source} ${r.mae}`).join(" · ")}
                   </span>
@@ -103,6 +107,7 @@ export function ProjectionAccuracyPanel() {
           ) : null}
           <p className="text-[11px] text-muted-foreground">
             Average miss per player in PPR points, lower is better. Sample: startable players every source projected.
+            Weeks still in progress are listed but left out of the season averages.
           </p>
         </div>
       ) : (

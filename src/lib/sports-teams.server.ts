@@ -476,6 +476,133 @@ const CATEGORY_SORTS: Partial<Record<SportKey, Record<string, string>>> = {
   },
 };
 
+/* ------------------------------------------------ grouping the stat tabs */
+
+/** Team tables arrive twice: the team's own line and what opponents did. */
+const OPPONENT_PREFIX = "opp_";
+
+type ColSpec = { from: string; stat: string; label: string };
+type GroupSpec = { name: string; label: string; cols: ColSpec[] };
+
+/** Kicking, punting and returning read as one Special Teams tab. */
+const SPECIAL_TEAMS_COLS: ColSpec[] = [
+  { from: "kicking", stat: "fieldGoalsMade", label: "FGM" },
+  { from: "kicking", stat: "fieldGoalAttempts", label: "FGA" },
+  { from: "kicking", stat: "fieldGoalPct", label: "FG%" },
+  { from: "kicking", stat: "longFieldGoalMade", label: "FG LNG" },
+  { from: "kicking", stat: "extraPointsMade", label: "XPM" },
+  { from: "kicking", stat: "extraPointAttempts", label: "XPA" },
+  { from: "punting", stat: "punts", label: "PUNTS" },
+  { from: "punting", stat: "grossAvgPuntYards", label: "P AVG" },
+  { from: "punting", stat: "netAvgPuntYards", label: "P NET" },
+  { from: "punting", stat: "puntsInside20", label: "IN20" },
+  { from: "punting", stat: "touchbacks", label: "TB" },
+  { from: "returning", stat: "kickReturns", label: "KR" },
+  { from: "returning", stat: "kickReturnYards", label: "KR YDS" },
+  { from: "returning", stat: "yardsPerKickReturn", label: "KR AVG" },
+  { from: "returning", stat: "kickReturnTouchdowns", label: "KR TD" },
+  { from: "returning", stat: "puntReturns", label: "PR" },
+  { from: "returning", stat: "puntReturnYards", label: "PR YDS" },
+  { from: "returning", stat: "yardsPerPuntReturn", label: "PR AVG" },
+  { from: "returning", stat: "puntReturnTouchdowns", label: "PR TD" },
+];
+
+/** Player defense: tackles and interceptions on one tab. */
+const PLAYER_DEFENSE_COLS: ColSpec[] = [
+  { from: "defensive", stat: "soloTackles", label: "SOLO" },
+  { from: "defensive", stat: "assistTackles", label: "AST" },
+  { from: "defensive", stat: "totalTackles", label: "TOT" },
+  { from: "defensive", stat: "sacks", label: "SACK" },
+  { from: "defensive", stat: "sackYards", label: "SCKYDS" },
+  { from: "defensive", stat: "tacklesForLoss", label: "TFL" },
+  { from: "defensive", stat: "passesDefended", label: "PD" },
+  { from: "defensiveinterceptions", stat: "interceptions", label: "INT" },
+  { from: "defensiveinterceptions", stat: "interceptionYards", label: "INT YDS" },
+  { from: "defensiveinterceptions", stat: "interceptionTouchdowns", label: "INT TD" },
+  { from: "general", stat: "fumblesForced", label: "FF" },
+  { from: "general", stat: "fumblesRecovered", label: "FR" },
+];
+
+/** Team defense is what the opponent managed, plus the takeaways we forced. */
+const TEAM_DEFENSE_COLS: ColSpec[] = [
+  { from: `${OPPONENT_PREFIX}passing`, stat: "totalPointsPerGame", label: "PTS/G" },
+  { from: `${OPPONENT_PREFIX}passing`, stat: "netYardsPerGame", label: "YDS/G" },
+  { from: `${OPPONENT_PREFIX}passing`, stat: "passingYardsPerGame", label: "PYDS/G" },
+  { from: `${OPPONENT_PREFIX}rushing`, stat: "rushingYardsPerGame", label: "RYDS/G" },
+  { from: `${OPPONENT_PREFIX}passing`, stat: "passingTouchdowns", label: "PTD" },
+  { from: `${OPPONENT_PREFIX}rushing`, stat: "rushingTouchdowns", label: "RTD" },
+  { from: `${OPPONENT_PREFIX}passing`, stat: "sacks", label: "SACK" },
+  { from: "defensiveinterceptions", stat: "interceptions", label: "INT" },
+  { from: "general", stat: "fumblesRecovered", label: "FR" },
+  { from: "miscellaneous", stat: "totalTakeaways", label: "TAKE" },
+];
+
+const FOOTBALL_SPORTS: SportKey[] = ["nfl", "ncaaf"];
+
+function groupsFor(sport: SportKey, mode: "players" | "teams"): GroupSpec[] {
+  if (!FOOTBALL_SPORTS.includes(sport)) return [];
+  return mode === "players"
+    ? [
+        { name: "defensive", label: "Defense", cols: PLAYER_DEFENSE_COLS },
+        { name: "special", label: "Special Teams", cols: SPECIAL_TEAMS_COLS },
+      ]
+    : [
+        { name: "defensive", label: "Defense", cols: TEAM_DEFENSE_COLS },
+        { name: "special", label: "Special Teams", cols: SPECIAL_TEAMS_COLS },
+      ];
+}
+
+/**
+ * Rebuilds the stat tabs the way people read a box score: interceptions live
+ * with the rest of defense, kicking/punting/returning become Special Teams,
+ * and the throwaway scoring tab goes away.
+ */
+function shapeStatTable(table: StatTable, sport: SportKey, mode: "players" | "teams"): StatTable {
+  const groups = groupsFor(sport, mode);
+  const byName = new Map(table.categories.map((c) => [c.name, c]));
+
+  const built: StatCategory[] = [];
+  const addedValues = table.rows.map(() => ({}) as Record<string, string[]>);
+
+  for (const group of groups) {
+    const cols = group.cols.filter((c) => byName.get(c.from)?.columnNames.includes(c.stat));
+    if (!cols.length) continue;
+    built.push({
+      name: group.name,
+      label: group.label,
+      columns: cols.map((c) => c.label),
+      columnNames: cols.map((c) => `${c.from}.${c.stat}`),
+      descriptions: [],
+    });
+    table.rows.forEach((row, i) => {
+      const values = cols.map((c) => {
+        const index = byName.get(c.from)!.columnNames.indexOf(c.stat);
+        return (row.values[c.from] ?? [])[index] ?? "-";
+      });
+      if (hasMeaningfulValues(values)) addedValues[i]![group.name] = values;
+    });
+  }
+
+  const usedSources = new Set(groups.flatMap((g) => g.cols.map((c) => c.from)));
+  const dropped = new Set<string>([...usedSources, "scoring"]);
+  // "general" is the games-played anchor the per-game toggle needs.
+  dropped.delete("general");
+  for (const group of groups) dropped.add(group.name);
+
+  const kept = table.categories.filter((c) => !dropped.has(c.name) && !c.name.startsWith(OPPONENT_PREFIX));
+
+  return {
+    ...table,
+    categories: [...kept, ...built],
+    rows: table.rows.map((row, i) => {
+      const values: Record<string, string[]> = {};
+      for (const c of kept) if (row.values[c.name]) values[c.name] = row.values[c.name]!;
+      Object.assign(values, addedValues[i]);
+      return { ...row, values };
+    }),
+  };
+}
+
 async function fetchAthleteStats(
   sport: SportKey,
   query: string,
@@ -576,12 +703,16 @@ export async function getPlayerStats(opts: {
     }
   });
 
-  return {
-    ...base,
-    rows: [...merged.values()],
-    page: opts.teamId ? 1 : base.page,
-    pages: opts.teamId ? 1 : Math.max(...categoryTables.map((table) => table.pages), 1),
-  };
+  return shapeStatTable(
+    {
+      ...base,
+      rows: [...merged.values()],
+      page: opts.teamId ? 1 : base.page,
+      pages: opts.teamId ? 1 : Math.max(...categoryTables.map((table) => table.pages), 1),
+    },
+    opts.sport,
+    "players",
+  );
 }
 
 /** Team statistics for the whole league, sortable on the client. */
@@ -614,7 +745,12 @@ export async function getLeagueTeamStats(sport: SportKey, season?: number): Prom
     const name = t.team?.displayName;
     if (!name) return [];
     const values: Record<string, string[]> = {};
-    for (const c of t.categories ?? []) if (c.name) values[c.name] = c.totals ?? [];
+    for (const c of (t.categories ?? []) as Array<{ name?: string; displayName?: string; splitId?: string; totals?: string[] }>) {
+      if (!c.name) continue;
+      // Each group arrives twice: the team's own numbers and what they gave up.
+      const opponent = c.splitId === "900" || /^opponent/i.test(c.displayName ?? "");
+      values[opponent ? `${OPPONENT_PREFIX}${c.name}` : c.name] = c.totals ?? [];
+    }
     return [
       {
         id: t.team?.id ?? name,
@@ -627,13 +763,20 @@ export async function getLeagueTeamStats(sport: SportKey, season?: number): Prom
     ];
   });
 
-  return {
-    season: json.requestedSeason?.year ?? season ?? new Date().getFullYear(),
-    seasonLabel: json.requestedSeason?.displayName ?? "",
-    isCurrentSeason: (json.requestedSeason?.year ?? 0) === (json.currentSeason?.year ?? 0),
-    categories: mapCategories(json),
-    rows,
-    page: 1,
-    pages: 1,
-  };
+  const categories = mapCategories(json);
+  const opponentCategories = categories.map((c) => ({ ...c, name: `${OPPONENT_PREFIX}${c.name}` }));
+
+  return shapeStatTable(
+    {
+      season: json.requestedSeason?.year ?? season ?? new Date().getFullYear(),
+      seasonLabel: json.requestedSeason?.displayName ?? "",
+      isCurrentSeason: (json.requestedSeason?.year ?? 0) === (json.currentSeason?.year ?? 0),
+      categories: [...categories, ...opponentCategories],
+      rows,
+      page: 1,
+      pages: 1,
+    },
+    sport,
+    "teams",
+  );
 }
