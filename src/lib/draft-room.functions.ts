@@ -1,0 +1,118 @@
+/**
+ * One call that gives the draft room everything it renders: draft state,
+ * teams, picks, the enriched board, the caller's queue, live grades and role.
+ */
+import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { assertMember } from "./membership";
+import { getDraftState, getLeagueSettings } from "./engine.server";
+import { getDraftQueue } from "./engine.server";
+import { getEnrichedBoard } from "./draft-board.server";
+import { buildDraftRecap, type RecapTeam } from "./draft-recap.server";
+
+async function admin() {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  return supabaseAdmin;
+}
+
+export interface DraftRoomTeam {
+  id: string;
+  name: string;
+  abbr: string | null;
+  draftSlot: number | null;
+  logoUrl: string | null;
+  ownerUserId: string | null;
+  isMine: boolean;
+}
+
+export interface DraftRoomState {
+  draft: {
+    id: string;
+    status: string;
+    type: string;
+    kind: string | null;
+    rounds: number;
+    secondsPerPick: number;
+    currentOverallPick: number | null;
+    currentTeamId: string | null;
+    pickExpiresAt: string | null;
+    startedAt: string | null;
+    completedAt: string | null;
+    season: number | null;
+  } | null;
+  teams: DraftRoomTeam[];
+  picks: Awaited<ReturnType<typeof getDraftState>>["picks"];
+  board: Awaited<ReturnType<typeof getEnrichedBoard>>;
+  myTeamId: string | null;
+  queue: string[];
+  isCommish: boolean;
+  grades: RecapTeam[];
+  leagueName: string;
+  now: string;
+}
+
+export const getDraftRoom = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { leagueId: string }) => d)
+  .handler(async ({ data, context }): Promise<DraftRoomState> => {
+    const role = await assertMember(data.leagueId, context.userId);
+    const isCommish = role === "commissioner" || role === "co_commissioner";
+    const conn = await admin();
+
+    const [state, board, teamsRow, leagueRow] = await Promise.all([
+      getDraftState(data.leagueId),
+      getEnrichedBoard(data.leagueId, 400),
+      conn
+        .from("teams_v2")
+        .select("id, name, abbr, draft_slot, owner_user_id, logo_url")
+        .eq("league_id", data.leagueId)
+        .order("draft_slot"),
+      conn.from("leagues").select("name").eq("id", data.leagueId).maybeSingle(),
+    ]);
+
+    const teams: DraftRoomTeam[] = (teamsRow ?? []).map((t) => ({
+      id: t.id,
+      name: t.name,
+      abbr: t.abbr ?? null,
+      draftSlot: t.draft_slot ?? null,
+      logoUrl: t.logo_url ?? null,
+      ownerUserId: t.owner_user_id ?? null,
+      isMine: t.owner_user_id === context.userId,
+    }));
+
+    const myTeam = teams.find((t) => t.isMine) ?? null;
+    const [queue, grades] = await Promise.all([
+      myTeam ? getDraftQueue(data.leagueId, myTeam.id) : Promise.resolve([] as string[]),
+      buildDraftRecap(data.leagueId, context.userId, { live: true }),
+    ]);
+
+    const d = state.draft as Record<string, unknown> | null;
+    return {
+      draft: d
+        ? {
+            id: String(d.id),
+            status: String(d.status),
+            type: String(d.type ?? "snake"),
+            kind: (d.kind as string | null) ?? null,
+            rounds: Number(d.rounds ?? 0),
+            secondsPerPick: Number(d.seconds_per_pick ?? 90),
+            currentOverallPick: (d.current_overall_pick as number | null) ?? null,
+            currentTeamId: (d.current_team_id as string | null) ?? null,
+            pickExpiresAt: (d.pick_expires_at as string | null) ?? null,
+            startedAt: (d.started_at as string | null) ?? null,
+            completedAt: (d.completed_at as string | null) ?? null,
+            season: (d.season as number | null) ?? null,
+          }
+        : null,
+      teams,
+      picks: state.picks,
+      board,
+      myTeamId: myTeam?.id ?? null,
+      queue,
+      isCommish,
+      grades: grades.teams,
+      leagueName: leagueRow?.name ?? "League",
+      now: new Date().toISOString(),
+    };
+  });
