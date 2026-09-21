@@ -27,6 +27,9 @@ import {
   type BoardPlayer,
   type MockPick,
 } from "@/lib/mock-draft";
+import { getMockBoard } from "@/lib/draft-room.functions";
+import type { DraftBoardPlayer } from "@/lib/draft-board.server";
+import { PlayerCard } from "@/components/draft/player-list";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_league/mock-draft")({
