@@ -2971,6 +2971,27 @@ export type Database = {
         }
         Relationships: []
       }
+      player_injury_alert_state: {
+        Row: {
+          last_alerted_at: string
+          last_headline: string
+          last_status: string
+          player_id: string
+        }
+        Insert: {
+          last_alerted_at?: string
+          last_headline?: string
+          last_status: string
+          player_id: string
+        }
+        Update: {
+          last_alerted_at?: string
+          last_headline?: string
+          last_status?: string
+          player_id?: string
+        }
+        Relationships: []
+      }
       player_news: {
         Row: {
           fetched_at: string
