@@ -185,7 +185,7 @@ export async function getEnrichedCustomBoard(leagueId: string, limit = 500): Pro
     if (parts.length < 2) return null;
     const first = parts[0] ?? "";
     const last = parts[parts.length - 1] ?? "";
-    if (!/^[A-Za-z]\.?$/.test(first) || last.length < 2) return null;
+    if (last.length < 2) return null;
     return `${(first[0] ?? "").toLowerCase()}. ${last.toLowerCase()}`;
   };
   const matched: Array<{ id: string; name: string; headshot: string | null; adp: number | null; proj: number | null; injury: string | null }> = [];
