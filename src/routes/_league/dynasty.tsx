@@ -58,7 +58,6 @@ function DynastyPage() {
   const [tab, setTab] = useState<Tab>("Teams");
 
   const data = overview.data;
-  const enabled = data?.enabled ?? false;
   const season = data?.season ?? new Date().getFullYear();
   const teams = bundle.data?.teams ?? [];
   const teamName = (id: string | null) => teams.find((t) => t.id === id)?.name ?? "—";
@@ -93,7 +92,7 @@ function DynastyPage() {
     return <p className="panel px-6 py-10 text-center text-sm text-muted-foreground">Loading dynasty HQ…</p>;
   }
 
-  if (!enabled) {
+  if (!data?.enabled) {
     return (
       <div className="space-y-3">
         <PageHeader title="Dynasty HQ" description="Keep your roster year to year and draft rookies every spring." />
@@ -111,13 +110,13 @@ function DynastyPage() {
     );
   }
 
-  const stage = (data!.stage ?? "in_season") as OffseasonStage;
+  const stage = (data.stage ?? "in_season") as OffseasonStage;
 
   return (
     <div className="space-y-3">
       <PageHeader
         title="Dynasty HQ"
-        description={`${season} season · ${data!.picks.filter((p) => !p.used).length} live picks on the board`}
+        description={`${season} season · ${data.picks.filter((p) => !p.used).length} live picks on the board`}
       />
 
       {/* Offseason calendar */}
@@ -205,16 +204,16 @@ function DynastyPage() {
         ))}
       </div>
 
-      {tab === "Teams" && <TeamsTab profiles={data!.profiles} myTeamId={data!.myTeamId} />}
-      {tab === "Picks" && <PicksTab picks={data!.picks} teamName={teamName} teamAbbr={teamAbbr} season={season} />}
+      {tab === "Teams" && <TeamsTab profiles={data.profiles} myTeamId={data.myTeamId} />}
+      {tab === "Picks" && <PicksTab picks={data.picks} teamName={teamName} teamAbbr={teamAbbr} season={season} />}
       {tab === "Rookies" && <RookiesTab season={season} />}
       {tab === "My squad" && (
         <MySquadTab
           leagueId={leagueId}
-          myTeamId={data!.myTeamId}
-          taxi={data!.taxi}
-          contracts={data!.contracts}
-          rules={data!.rules}
+          myTeamId={data.myTeamId}
+          taxi={data.taxi}
+          contracts={data.contracts}
+          rules={data.rules}
           onDone={invalidate}
         />
       )}
