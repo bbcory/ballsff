@@ -134,7 +134,11 @@ export async function sweepWinHistory() {
       const board = await lineups.getScoreboard(league.id, target);
       if (!board.games.length) continue;
       const { saved } = await recordWinHistory(league.id, target, board.games, gap);
-      out.push({ leagueId: league.id, week: target, saved });
+      const { checkMatchupSwings } = await import("./matchup-alerts.server");
+      const swings = await checkMatchupSwings(league.id, target, board.games).catch(() => ({
+        alerted: 0,
+      }));
+      out.push({ leagueId: league.id, week: target, saved, alerted: swings.alerted });
     } catch (err) {
       console.error("[win-history] sweep failed", league.id, err);
     }

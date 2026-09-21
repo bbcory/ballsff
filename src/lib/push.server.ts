@@ -10,6 +10,11 @@ export interface PushMessage {
   body: string;
   /** In-app path opened when the notification is tapped, e.g. "/chat". */
   path?: string;
+  /**
+   * Groups related alerts so phones stack them under one thread (per matchup,
+   * per league) instead of scattering them down the lock screen.
+   */
+  group?: string;
 }
 
 async function gatewayKeys() {
@@ -30,16 +35,19 @@ export function pushSendConfigured() {
 }
 
 async function sendToToken(token: string, message: PushMessage, headers: Record<string, string>) {
+  const payload: Record<string, unknown> = {
+    token,
+    notification: { title: message.title, body: message.body },
+    data: message.path ? { path: message.path } : {},
+  };
+  if (message.group) {
+    payload.android = { tag: message.group };
+    payload.apns = { payload: { aps: { "thread-id": message.group } } };
+  }
   const res = await fetch(`${GATEWAY_URL}/v1/projects/_/messages:send`, {
     method: "POST",
     headers,
-    body: JSON.stringify({
-      message: {
-        token,
-        notification: { title: message.title, body: message.body },
-        data: message.path ? { path: message.path } : {},
-      },
-    }),
+    body: JSON.stringify({ message: payload }),
   });
   if (!res.ok) {
     const body = await res.text();
