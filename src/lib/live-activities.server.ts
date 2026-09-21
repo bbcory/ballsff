@@ -157,6 +157,7 @@ export async function processLiveActivities(sports?: LiveActivitySport[]) {
       .select("id, activity_id")
       .eq("follow_id", follow.id)
       .is("revoked_at", null);
+    let deliveredForFollow = 0;
     for (const registration of registrations ?? []) {
       const { data: prior } = await db
         .from("live_activity_update_log")
@@ -169,10 +170,13 @@ export async function processLiveActivities(sports?: LiveActivitySport[]) {
       const result = await sendLiveActivityUpdate(registration.activity_id, state, end);
       if (!result.ok) continue;
       const { error } = await db.from("live_activity_update_log").insert({ registration_id: registration.id, fingerprint: fp, event_kind: end ? "end" : "update", provider_message_id: result.id });
-      if (!error) sent += 1;
+      if (!error) {
+        sent += 1;
+        deliveredForFollow += 1;
+      }
     }
     const now = new Date().toISOString();
-    const deliveredFinal = end && (registrations?.length ?? 0) > 0 && sent > 0;
+    const deliveredFinal = end && deliveredForFollow > 0;
     await db.from("live_activity_follows").update({ last_state: state, last_fingerprint: fp, updated_at: now, ...(deliveredFinal ? { status: "ended", ended_at: now } : {}) }).eq("id", follow.id);
   }
   return { active: follows.length, changed, sent, configured: Boolean(process.env["ONESIGNAL_APP_ID"] && process.env["ONESIGNAL_REST_API_KEY"]) };

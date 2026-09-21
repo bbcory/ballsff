@@ -33,6 +33,7 @@ Expose these methods under `window.Median.liveActivities`:
 - `status({ followId })`
 
 The web app also emits `bb-live-activity-start` and `bb-live-activity-stop` DOM events with the same payloads, allowing a Median custom bridge script to subscribe without changing the UI.
+After receiving an ActivityKit token, the bridge dispatches `bb-live-activity-token` with `{ followId, activityId, pushToken, expiresAt? }`; the signed-in web layer persists it securely.
 
 Initialize OneSignal with `OneSignal.LiveActivities.setup(BBSportsActivityAttributes.self)`. After `Activity.request(...)`, observe `activity.pushTokenUpdates`. For every token, associate the unique per-user follow ID with OneSignal and register the same values with the app:
 

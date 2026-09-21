@@ -4,7 +4,7 @@ import { BellRing, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/lib/auth";
-import { getLiveActivityFollow, startLiveActivityFollow, stopLiveActivityFollow } from "@/lib/live-activities.functions";
+import { getLiveActivityFollow, registerLiveActivity, startLiveActivityFollow, stopLiveActivityFollow } from "@/lib/live-activities.functions";
 import { requestNativeLiveActivity, stopNativeLiveActivity, type LiveActivitySport } from "@/lib/live-activity-contract";
 
 type Props =
@@ -16,6 +16,7 @@ export function LiveActivityButton(props: Props) {
   const getFollow = useServerFn(getLiveActivityFollow);
   const start = useServerFn(startLiveActivityFollow);
   const stop = useServerFn(stopLiveActivityFollow);
+  const register = useServerFn(registerLiveActivity);
   const [followId, setFollowId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -30,6 +31,16 @@ export function LiveActivityButton(props: Props) {
     }).catch(() => undefined);
     return () => { active = false; };
   }, [getFollow, props, user]);
+
+  useEffect(() => {
+    const onToken = (event: Event) => {
+      const detail = (event as CustomEvent<{ followId?: string; activityId?: string; pushToken?: string; expiresAt?: string }>).detail;
+      if (!detail?.followId || detail.followId !== followId || !detail.activityId || !detail.pushToken) return;
+      void register({ data: { followId: detail.followId, activityId: detail.followId, pushToken: detail.pushToken, ...(detail.expiresAt ? { expiresAt: detail.expiresAt } : {}) } });
+    };
+    window.addEventListener("bb-live-activity-token", onToken);
+    return () => window.removeEventListener("bb-live-activity-token", onToken);
+  }, [followId, register]);
 
   if (!user) return null;
 
