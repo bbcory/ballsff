@@ -1,12 +1,11 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { ChevronLeft } from "lucide-react";
+import { ChevronLeft, RefreshCw } from "lucide-react";
 
 import { MatchupGradeChip } from "@/components/league/matchup-grade-chip";
 import { PlayerAvatar } from "@/components/league/player-avatar";
 import { LivePlayerMeta, liveRowTone } from "@/components/league/live-player-meta";
-import { LiveStatusBar } from "@/components/league/live-status-bar";
 import { useActiveLeague } from "@/lib/active-league";
 import { scoreboardQuery, teamWeekQuery } from "@/lib/engine-queries";
 import type { PlayerRow } from "@/lib/lineup.server";
@@ -79,36 +78,38 @@ function MatchupDetail() {
 
   return (
     <div className="pb-4">
-      <Link to="/scores" className="mb-3 inline-flex min-h-11 items-center gap-1 text-sm text-muted-foreground">
-        <ChevronLeft className="h-4 w-4" /> Scoreboard
-      </Link>
-
-      <LiveStatusBar
-        live={board.data?.live}
-        stale={board.data?.liveStale}
-        syncedAt={board.data?.liveSyncedAt}
-        refreshing={board.isFetching || homeWeek.isFetching || awayWeek.isFetching}
-        onRefresh={() => {
-          board.refetch();
-          homeWeek.refetch();
-          awayWeek.refetch();
-        }}
-      />
-
-      {game && activeLeagueId && (
-        <div className="mb-3 flex justify-end">
-          <LiveActivityButton
-            sport="fantasy"
-            leagueId={activeLeagueId}
-            matchupId={game.id}
-            deepLink={`/scores/${week}/${home}`}
-          />
-        </div>
-      )}
-
       <section className="panel mb-3 overflow-hidden">
+        <div className="flex items-center justify-between gap-2 border-b border-border bg-surface-2/60 px-3 py-2">
+          <Link to="/scores" className="inline-flex min-h-8 items-center gap-1 text-sm text-muted-foreground">
+            <ChevronLeft className="h-4 w-4" /> Scoreboard
+          </Link>
+          <span className="flex shrink-0 items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => {
+                board.refetch();
+                homeWeek.refetch();
+                awayWeek.refetch();
+              }}
+              aria-label="Refresh scores"
+              className="flex h-8 w-8 items-center justify-center rounded-lg border border-border bg-surface-2 text-muted-foreground"
+            >
+              <RefreshCw className={`h-3.5 w-3.5 ${board.isFetching || homeWeek.isFetching || awayWeek.isFetching ? "animate-spin" : ""}`} />
+            </button>
+            {game && activeLeagueId && (
+              <LiveActivityButton
+                sport="fantasy"
+                leagueId={activeLeagueId}
+                matchupId={game.id}
+                deepLink={`/scores/${week}/${home}`}
+                compact
+              />
+            )}
+          </span>
+        </div>
+
         {chance && (
-          <div className="border-b border-border bg-surface-2/60 px-3 py-3">
+          <div className="px-3 py-3">
             <WinBar
               chance={chance}
               mineLabel={awayName}
@@ -127,7 +128,9 @@ function MatchupDetail() {
             />
           </div>
         )}
+      </section>
 
+      <section className="panel mb-3 overflow-hidden">
         <div className="grid grid-cols-[1fr_auto_1fr] items-start gap-2 px-3 py-3">
           {sides.map(({ data, board: side }, i) => {
             const right = i === 1;
