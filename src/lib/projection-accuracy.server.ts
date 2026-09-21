@@ -211,13 +211,20 @@ function score(
 /** Weeks that already have both our projections and real results. */
 async function gradableWeeks(season: number): Promise<number[]> {
   const db = await admin();
-  const [{ data: ours }, { data: played }] = await Promise.all([
-    db.from("player_projections_app").select("week").eq("season", season).limit(20000),
-    db.from("player_stats").select("week").eq("season", season).limit(20000),
+  // The data API caps a response at 1,000 rows even when a larger limit is
+  // requested. A projection week has more than 3,000 rows, so an unpaged read
+  // only ever saw Week 1 and silently skipped every later week.
+  const [ours, played] = await Promise.all([
+    pagedRows<{ week: number }>((from, to) =>
+      db.from("player_projections_app").select("week").eq("season", season).range(from, to),
+    ),
+    pagedRows<{ week: number }>((from, to) =>
+      db.from("player_stats").select("week").eq("season", season).range(from, to),
+    ),
   ]);
-  const havePlayed = new Set((played ?? []).map((r) => Number(r.week)));
+  const havePlayed = new Set(played.map((r) => Number(r.week)));
   const weeks = new Set<number>();
-  for (const r of ours ?? []) {
+  for (const r of ours) {
     const w = Number(r.week);
     if (havePlayed.has(w)) weeks.add(w);
   }
