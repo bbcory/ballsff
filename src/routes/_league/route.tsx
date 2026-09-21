@@ -251,52 +251,42 @@ function LeagueLayout() {
     <ActiveLeagueProvider>
     <PlayerSheetProvider>
 
-    <div data-accent={profile?.profile_accent ?? "blue"} data-density={profile?.display_density ?? "compact"} className="flex h-[100dvh] flex-col overflow-hidden bg-background [--league-header-height:calc(var(--safe-top)+6.75rem)] [--league-nav-height:calc(var(--safe-bottom)+3.5rem)]">
+    <div data-accent={profile?.profile_accent ?? "blue"} data-density={profile?.display_density ?? "compact"} className="flex h-[100dvh] flex-col overflow-hidden bg-background [--league-header-height:calc(var(--safe-top)+3.25rem)] [--league-nav-height:calc(var(--safe-bottom)+3.5rem)]">
       <header className="shrink-0 border-b border-border bg-background pt-[var(--safe-top)]">
-        <div className="mx-auto flex max-w-6xl items-center justify-center px-4 pt-2">
-          <WorldToggle />
-        </div>
-        <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-2.5">
-
-          <Link to="/" className="flex items-center gap-2.5">
-            <span className="flex h-8 w-8 items-center justify-center rounded-xl border border-border bg-surface-2">
-              <Shield className="h-4 w-4 text-primary" />
-            </span>
-            <span className="font-display text-xl uppercase">Fantasy</span>
-          </Link>
-          <div className="flex items-center gap-2">
+        <div className="mx-auto flex h-13 max-w-6xl items-center gap-1.5 px-3 py-2">
+          <WorldToggle compact />
+          <div className="min-w-0 flex-1">
             <LeagueSwitcher />
-            <OnlinePill />
-            <Link
-              to="/settings/notifications"
-              aria-label="Notification settings"
-              className="flex h-9 w-9 items-center justify-center rounded-full border border-border bg-surface-2 text-muted-foreground"
-              activeProps={{ className: "border-primary/50 text-primary" }}
-            >
-              <Bell className="h-4 w-4" />
-            </Link>
-            <Link
-              to="/profile"
-              aria-label="Open profile"
-              className="flex h-9 w-9 items-center justify-center rounded-full border border-border bg-surface-2 text-muted-foreground"
-              activeProps={{ className: "border-primary/50 text-primary" }}
-            >
-              {profile ? <UserAvatar name={profile.display_name || profile.username} path={profile.avatar_path} size={28} /> : <UserIcon className="h-4 w-4" />}
-            </Link>
-            <Link
-              to="/settings"
-              aria-label="Settings"
-              className="flex h-9 w-9 items-center justify-center rounded-full border border-border bg-surface-2 text-muted-foreground"
-              activeProps={{ className: "border-primary/50 text-primary" }}
-            >
-              <Settings2 className="h-4 w-4" />
-            </Link>
           </div>
+          <Link
+            to="/settings/notifications"
+            aria-label="Notification settings"
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-border bg-surface-2 text-muted-foreground"
+            activeProps={{ className: "border-primary/50 text-primary" }}
+          >
+            <Bell className="h-4 w-4" />
+          </Link>
+          <Link
+            to="/profile"
+            aria-label="Open profile"
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-border bg-surface-2 text-muted-foreground"
+            activeProps={{ className: "border-primary/50 text-primary" }}
+          >
+            {profile ? <UserAvatar name={profile.display_name || profile.username} path={profile.avatar_path} size={24} /> : <UserIcon className="h-4 w-4" />}
+          </Link>
+          <Link
+            to="/settings"
+            aria-label="Settings"
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-border bg-surface-2 text-muted-foreground"
+            activeProps={{ className: "border-primary/50 text-primary" }}
+          >
+            <Settings2 className="h-4 w-4" />
+          </Link>
         </div>
       </header>
 
       <main className={`min-h-0 flex-1 ${pathname.startsWith("/chat/") ? "overflow-hidden" : "overflow-y-auto overscroll-contain"}`}>
-        <div className={`mx-auto max-w-6xl px-4 pt-4 pb-8 ${pathname.startsWith("/chat/") ? "h-full min-h-0" : ""}`}>
+        <div className={`mx-auto max-w-6xl px-3 pt-2.5 pb-6 ${pathname.startsWith("/chat/") ? "h-full min-h-0" : ""}`}>
           <LeagueGate>
             <Outlet />
           </LeagueGate>
