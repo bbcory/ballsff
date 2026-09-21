@@ -219,7 +219,7 @@ export async function getEnrichedCustomBoard(leagueId: string, limit = 500): Pro
 
   return ranks.map((r) => {
     const pos = normalizeGroup(r.position);
-    const nfl = byName.get(nameKey(r.name)) ?? null;
+    const nfl = byName.get(nameKey(r.name)) ?? byShort.get(shortKey(r.name) ?? "") ?? null;
     const extra = nfl ? extras.get(nfl.id) : undefined;
     const ros = nfl ? values.ros.get(nfl.id) ?? 0 : 0;
     const perGame = extra?.proj != null && extra.proj > 0 ? extra.proj / 17 : ros / weeksLeft;
