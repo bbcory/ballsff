@@ -204,6 +204,7 @@ function score(
     rmse: round(Math.sqrt(squared / n)),
     hitRate3: round((hits / n) * 100, 1),
     avgBias: round(bias / n),
+    partial,
   };
 }
 
@@ -221,6 +222,21 @@ async function gradableWeeks(season: number): Promise<number[]> {
     if (havePlayed.has(w)) weeks.add(w);
   }
   return [...weeks].sort((a, b) => a - b);
+}
+
+/**
+ * Weeks where at least one game is still to be played. Those weeks can still
+ * be scored — on Sunday night most games are done — they're just marked so the
+ * numbers aren't mistaken for a finished week.
+ */
+async function partialWeeks(season: number): Promise<Set<number>> {
+  const db = await admin();
+  const { data } = await db.from("nfl_games").select("week, status").eq("season", season).limit(1000);
+  const open = new Set<number>();
+  for (const row of data ?? []) {
+    if (String(row.status ?? "") !== "post") open.add(Number(row.week));
+  }
+  return open;
 }
 
 /**
