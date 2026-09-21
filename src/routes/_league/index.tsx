@@ -34,6 +34,12 @@ import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 
 export const Route = createFileRoute("/_league/")({
+  // Start your matchup fetching with the navigation, not after the first paint.
+  loader: ({ context }) => {
+    const leagueId = typeof window === "undefined" ? null : window.localStorage.getItem("bb.active-league");
+    if (leagueId) void context.queryClient.prefetchQuery(myMatchupQuery(leagueId));
+  },
+
   head: () => ({
     meta: [
       { title: "League Dashboard — BB Sports" },
