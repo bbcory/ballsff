@@ -27,22 +27,23 @@ export function LiveStatusBar({
   refreshing?: boolean | undefined;
 }) {
   return (
-    <div className="mb-2 flex items-center justify-between gap-2 text-[11px] text-muted-foreground">
+    <div className="mb-1.5 flex items-center justify-between gap-2 text-[10px] text-muted-foreground">
       <span className="min-w-0 truncate">
         {stale
-          ? `Scores delayed — last update ${ago(syncedAt)}`
+          ? `Delayed — last update ${ago(syncedAt)}`
           : live
             ? "Live · updating every 12 seconds"
-            : `Scores updated ${ago(syncedAt)}`}
+            : syncedAt
+              ? `Updated ${ago(syncedAt)}`
+              : ""}
       </span>
       <button
         type="button"
         onClick={onRefresh}
-        className="flex min-h-8 shrink-0 items-center gap-1 rounded-lg border border-border bg-surface-2 px-2 font-semibold uppercase tracking-wide"
+        className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-muted-foreground active:bg-surface-2"
         aria-label="Refresh scores"
       >
-        <RefreshCw className={`h-3 w-3 ${refreshing ? "animate-spin" : ""}`} />
-        Refresh
+        <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? "animate-spin text-primary" : ""}`} />
       </button>
     </div>
   );
