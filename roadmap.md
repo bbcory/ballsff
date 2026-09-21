@@ -26,4 +26,5 @@
 - [x] Fix fantasy matchup team-logo loading and display
 - [x] Add compact mini-game and prediction stats in Scores with an upgrade-friendly structure
 
-- [ ] Native lock screen widgets / Live Activities (Track B): awaiting the requested specification
+- [ ] Build the extensible multi-sport LIVE ALERTS system with Median OneSignal delivery
+- [ ] Add the native lock-screen Live Activity/widget layer after LIVE ALERTS is in place
