@@ -14,6 +14,8 @@ import { refreshPlayerFeed, rosterAddDrop, toggleWatchPlayer } from "@/lib/engin
 import { setPendingAdd } from "@/lib/pending-add";
 import { useOpenPlayer } from "@/lib/player-sheet";
 import { logAction } from "@/lib/activity";
+import { InjuryTag } from "@/components/league/injury-tag";
+import { injuryInfo } from "@/lib/injury";
 
 export const Route = createFileRoute("/_league/players")({
   head: () => ({
@@ -174,10 +176,13 @@ function PlayersPage() {
                   {p.headshot ? <img src={p.headshot} alt="" loading="lazy" className="h-full w-full object-cover" /> : <span className="text-[10px]">{p.position}</span>}
                 </span>
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-semibold">{p.name}</p>
+                  <p className="flex items-center gap-1.5">
+                    <span className="min-w-0 truncate text-sm font-semibold">{p.name}</span>
+                    <InjuryTag status={p.injury} />
+                  </p>
                   <p className="truncate text-[11px] text-muted-foreground">
                     {p.position} · {p.nflTeam}
-                    {p.injury ? ` · ${p.injury}` : ""}
+                    {injuryInfo(p.injury) ? ` · ${injuryInfo(p.injury)!.label}` : ""}
                   </p>
                 </div>
                 <span className={`shrink-0 text-[11px] ${owner ? "text-muted-foreground" : "font-semibold text-success"}`}>{owner ?? "Free agent"}</span>

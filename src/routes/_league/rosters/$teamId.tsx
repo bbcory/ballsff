@@ -8,6 +8,7 @@ import { useOpenPlayer } from "@/lib/player-sheet";
 import { PageHeader } from "@/components/league/page-header";
 import { NflTeamLogo, PlayerAvatar } from "@/components/league/player-avatar";
 import { Button } from "@/components/ui/button";
+import { InjuryTag } from "@/components/league/injury-tag";
 
 export const Route = createFileRoute("/_league/rosters/$teamId")({
   head: () => ({
@@ -80,11 +81,7 @@ function TeamPage() {
                     {player.nflTeam || "FA"}
                   </p>
                 </div>
-                {player.injury && player.injury !== "NA" && (
-                  <span className="shrink-0 rounded border border-warning/40 bg-warning/10 px-1.5 py-0.5 text-[10px] font-bold uppercase text-warning">
-                    {player.injury.replace(/_/g, " ")}
-                  </span>
-                )}
+                <InjuryTag status={player.injury} className="px-1.5 py-0.5" />
                 </button>
               </li>
             ))}

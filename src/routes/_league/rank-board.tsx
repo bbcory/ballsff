@@ -23,6 +23,8 @@ import {
 import { CSS } from "@dnd-kit/utilities";
 
 import { useAuth } from "@/lib/auth";
+import { InjuryTag } from "@/components/league/injury-tag";
+import { injuryInfo } from "@/lib/injury";
 import { PageHeader } from "@/components/league/page-header";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -89,6 +91,7 @@ function RankBoardEditor() {
   const [results, setResults] = useState<BoardPlayer[]>([]);
   const [busy, setBusy] = useState(false);
   const [dirty, setDirty] = useState(false);
+  const [injuredOnly, setInjuredOnly] = useState(false);
 
   const players = draft ?? board.data?.players ?? [];
 
@@ -97,9 +100,13 @@ function RankBoardEditor() {
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
   );
 
-  const visible = useMemo(
-    () => (tab === "ALL" ? players : players.filter((p) => p.position === tab)),
-    [players, tab],
+  const visible = useMemo(() => {
+    const base = tab === "ALL" ? players : players.filter((p) => p.position === tab);
+    return injuredOnly ? base.filter((p) => injuryInfo(p.injury_status)) : base;
+  }, [players, tab, injuredOnly]);
+  const injuredCount = useMemo(
+    () => players.filter((p) => injuryInfo(p.injury_status)).length,
+    [players],
   );
   const shown = visible.slice(0, limit);
 
@@ -231,6 +238,19 @@ function RankBoardEditor() {
             {t === "ALL" ? "Overall" : t}
           </button>
         ))}
+        <button
+          onClick={() => {
+            setInjuredOnly((v) => !v);
+            setLimit(75);
+          }}
+          className={`h-9 shrink-0 rounded-md border px-3 text-xs font-bold uppercase tracking-widest ${
+            injuredOnly
+              ? "border-destructive bg-destructive/15 text-destructive"
+              : "border-border bg-surface-2 text-muted-foreground"
+          }`}
+        >
+          Injured {injuredCount}
+        </button>
       </div>
 
       <div className="panel mb-4 space-y-2 p-3">
@@ -366,9 +386,13 @@ function SortableRow({
       )}
 
       <span className="min-w-0 flex-1">
-        <span className="block truncate text-sm font-semibold">{player.full_name}</span>
+        <span className="flex items-center gap-1.5">
+          <span className="min-w-0 truncate text-sm font-semibold">{player.full_name}</span>
+          <InjuryTag status={player.injury_status} />
+        </span>
         <span className="block text-[11px] uppercase tracking-widest text-muted-foreground">
           {player.position} {player.nfl_team} · overall {overallRank}
+          {injuryInfo(player.injury_status) ? ` · ${injuryInfo(player.injury_status)!.label}` : ""}
         </span>
       </span>
 
