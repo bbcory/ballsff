@@ -418,7 +418,8 @@ function tableFrom(details: Map<string, MatchupGradeDetail>, scores: Map<string,
 }
 
 /** Rebuild the lookup from the rows we already published, skipping the heavy recompute. */
-async function storedTable(season: number, week: number, key: string): Promise<GradeTable | null> {
+async function storedTable(season: number, week: number, key: string): Promise<{ table: GradeTable; agedOut: boolean } | null> {
+
   const db = await admin();
   const { data } = await db
     .from("matchup_grade_snapshots")
