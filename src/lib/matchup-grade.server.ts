@@ -430,8 +430,10 @@ async function storedTable(season: number, week: number, key: string): Promise<{
   const rows = data ?? [];
   if (!rows.length) return null;
   const freshest = rows.reduce((max, r) => Math.max(max, Date.parse(r.published_at ?? "")), 0);
-  if (!freshest || Date.now() - freshest > SNAPSHOT_TTL_MS) return null;
+  const age = freshest ? Date.now() - freshest : Number.MAX_SAFE_INTEGER;
+  if (age > SNAPSHOT_TTL_MS) return null;
   if (rows.some((r) => r.model_version !== MODEL_VERSION)) return null;
+
 
   const details = new Map<string, MatchupGradeDetail>();
   const scores = new Map<string, number>();
