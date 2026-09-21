@@ -5,7 +5,7 @@
  * chance makes a big move. Throttled so it informs without spamming.
  */
 import { notify } from "./notify.server";
-import { winChance } from "./win-probability";
+import { winChance, type WinSide } from "./win-probability";
 
 async function admin() {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -17,9 +17,8 @@ const MIN_ALERT_GAP_MS = 10 * 60_000;
 /** A win-chance move this large is worth waking the lock screen for. */
 const BIG_SWING_PCT = 15;
 
-interface AlertSide {
+interface AlertSide extends WinSide {
   id: string;
-  liveProjected?: number | null;
 }
 
 interface AlertGame {
@@ -61,7 +60,7 @@ export async function checkMatchupSwings(leagueId: string, week: number, games: 
     const awayTeam = teamById.get(g.away.id);
     if (!homeTeam?.owner_user_id || !awayTeam?.owner_user_id) continue;
 
-    const chance = winChance(g.home as never, g.away as never);
+    const chance = winChance(g.home, g.away);
     const pct = chance.mine; // home perspective
     const margin = (Number(g.home.liveProjected) || 0) - (Number(g.away.liveProjected) || 0);
 
