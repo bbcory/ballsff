@@ -181,10 +181,10 @@ export async function getEnrichedCustomBoard(leagueId: string, limit = 500): Pro
       .trim();
   const nameKey = (n: string) => cleanName(n).toLowerCase();
   const shortKey = (n: string) => {
-    const parts = cleanName(n).split(/\s+/);
+    const parts = cleanName(n).split(/\s+/).filter(Boolean);
     if (parts.length < 2) return null;
-    const first = parts[0];
-    const last = parts[parts.length - 1];
+    const first = parts[0] ?? "";
+    const last = parts[parts.length - 1] ?? "";
     if (!/^[A-Za-z]\.?$/.test(first) || last.length < 2) return null;
     return `${first[0].toLowerCase()}. ${last.toLowerCase()}`;
   };
