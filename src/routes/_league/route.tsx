@@ -384,6 +384,7 @@ function LeagueLayout() {
           </li>
         </ul>
       </nav>
+      )}
     </div>
     </PlayerSheetProvider>
     </ActiveLeagueProvider>
