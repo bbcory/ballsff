@@ -130,6 +130,7 @@ function MatchupDetail() {
         )}
       </section>
 
+      <section className="panel mb-3 overflow-hidden">
         <div className="grid grid-cols-[1fr_auto_1fr] items-start gap-2 px-3 py-3">
           {sides.map(({ data, board: side }, i) => {
             const right = i === 1;
