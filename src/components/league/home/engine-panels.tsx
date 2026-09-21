@@ -20,6 +20,7 @@ import {
   leagueBundleQuery,
   leagueRostersQuery as leagueRosterQuery,
   gameOfWeekQuery,
+  myMatchupQuery,
   scoreboardQuery,
   standingsQuery,
   weekInfoQuery,
