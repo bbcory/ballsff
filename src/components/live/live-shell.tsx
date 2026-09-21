@@ -86,10 +86,7 @@ export function LiveShell({
   return (
     <div className="flex min-h-[100dvh] flex-col bg-background">
       <header className="sticky top-0 z-20 shrink-0 border-b border-border/70 bg-background/95 pt-[var(--safe-top)] backdrop-blur-md">
-        <div className="mx-auto flex max-w-3xl items-center justify-center px-3 pt-1.5">
-          <WorldToggle />
-        </div>
-        <div className="mx-auto flex max-w-3xl items-center gap-2 px-3 py-1.5">
+        <div className="mx-auto flex max-w-3xl items-center gap-1.5 px-3 py-1.5">
           {back && (
             <button
               type="button"
@@ -100,9 +97,10 @@ export function LiveShell({
               <ArrowLeft className="h-4 w-4" />
             </button>
           )}
+          <WorldToggle compact />
           <div className="min-w-0 flex-1">
-            <h1 className="truncate font-display text-[17px] uppercase leading-tight">{title}</h1>
-            {subtitle && <p className="truncate text-[11px] text-muted-foreground">{subtitle}</p>}
+            <h1 className="truncate font-display text-[15px] uppercase leading-tight">{title}</h1>
+            {subtitle && <p className="truncate text-[10px] leading-tight text-muted-foreground">{subtitle}</p>}
           </div>
           {controls && <ShellControls />}
         </div>
