@@ -11,14 +11,14 @@ export function LeagueSwitcher() {
   if (leagues.length === 0) return null;
 
   return (
-    <div className="relative">
+    <div className="relative min-w-0">
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
-        className="flex min-h-9 items-center gap-1 rounded-full border border-border bg-surface-2 px-2.5 text-[11px] font-semibold uppercase text-muted-foreground"
+        className="flex h-8 w-full min-w-0 items-center gap-1 rounded-full border border-border bg-surface-2 px-2.5 text-[11px] font-semibold uppercase text-muted-foreground"
       >
-        <span className="max-w-24 truncate">{activeLeague?.name ?? "League"}</span>
-        <ChevronDown className="h-3 w-3" />
+        <span className="min-w-0 flex-1 truncate text-left">{activeLeague?.name ?? "League"}</span>
+        <ChevronDown className="h-3 w-3 shrink-0" />
       </button>
       {open && (
         <>
