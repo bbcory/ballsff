@@ -614,7 +614,12 @@ export async function getLeagueTeamStats(sport: SportKey, season?: number): Prom
     const name = t.team?.displayName;
     if (!name) return [];
     const values: Record<string, string[]> = {};
-    for (const c of t.categories ?? []) if (c.name) values[c.name] = c.totals ?? [];
+    for (const c of (t.categories ?? []) as Array<{ name?: string; displayName?: string; splitId?: string; totals?: string[] }>) {
+      if (!c.name) continue;
+      // Each group arrives twice: the team's own numbers and what they gave up.
+      const opponent = c.splitId === "900" || /^opponent/i.test(c.displayName ?? "");
+      values[opponent ? `${OPPONENT_PREFIX}${c.name}` : c.name] = c.totals ?? [];
+    }
     return [
       {
         id: t.team?.id ?? name,
@@ -627,13 +632,20 @@ export async function getLeagueTeamStats(sport: SportKey, season?: number): Prom
     ];
   });
 
-  return {
-    season: json.requestedSeason?.year ?? season ?? new Date().getFullYear(),
-    seasonLabel: json.requestedSeason?.displayName ?? "",
-    isCurrentSeason: (json.requestedSeason?.year ?? 0) === (json.currentSeason?.year ?? 0),
-    categories: mapCategories(json),
-    rows,
-    page: 1,
-    pages: 1,
-  };
+  const categories = mapCategories(json);
+  const opponentCategories = categories.map((c) => ({ ...c, name: `${OPPONENT_PREFIX}${c.name}` }));
+
+  return shapeStatTable(
+    {
+      season: json.requestedSeason?.year ?? season ?? new Date().getFullYear(),
+      seasonLabel: json.requestedSeason?.displayName ?? "",
+      isCurrentSeason: (json.requestedSeason?.year ?? 0) === (json.currentSeason?.year ?? 0),
+      categories: [...categories, ...opponentCategories],
+      rows,
+      page: 1,
+      pages: 1,
+    },
+    sport,
+    "teams",
+  );
 }
