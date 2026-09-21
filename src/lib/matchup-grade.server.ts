@@ -548,19 +548,19 @@ async function buildGradeTable(
     });
   }
 
-  const db = await admin();
-  await db.from("matchup_grade_snapshots").upsert(snapshots as never[], {
-    onConflict: "season,week,scoring_key,context_team,position",
-  });
+  // Publishing the snapshot is bookkeeping; nobody should wait on it.
+  void (async () => {
+    const db = await admin();
+    await db.from("matchup_grade_snapshots").upsert(snapshots as never[], {
+      onConflict: "season,week,scoring_key,context_team,position",
+    });
+  })().catch(() => null);
 
-  const table: GradeTable = {
-    allowed: (team, position) => scores.get(`${canonicalTeamCode(team)}|${position}`) ?? null,
-    grade: (team, position) => details.get(`${canonicalTeamCode(team)}|${position}`)?.grade ?? null,
-    detail: (team, position) => details.get(`${canonicalTeamCode(team)}|${position}`) ?? null,
-  };
+  const table: GradeTable = tableFrom(details, scores);
   GRADE_CACHE.set(cacheKey, { at: Date.now(), table });
   return table;
 }
+
 
 export async function scoringFor(leagueId: string | null): Promise<ScoringRules> {
   if (!leagueId) return DEFAULT_SCORING;
