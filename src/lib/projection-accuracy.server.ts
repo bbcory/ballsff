@@ -316,7 +316,7 @@ export async function runAccuracyComparison(season: number): Promise<{
 export interface AccuracySummary {
   season: number;
   computedAt: string | null;
-  weeks: Array<{ week: number; rows: AccuracyRow[] }>;
+  weeks: Array<{ week: number; rows: AccuracyRow[]; partial: boolean }>;
   season_totals: Array<AccuracyRow & { weeksScored: number; weeksWon: number }>;
 }
 
