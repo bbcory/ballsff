@@ -171,7 +171,23 @@ export async function getEnrichedCustomBoard(leagueId: string, limit = 500): Pro
     .limit(limit);
   if (!ranks || ranks.length === 0) return [];
 
-  const nameKey = (n: string) => n.trim().toLowerCase();
+  // Ranking rows are commissioner-pasted and often abbreviated ("J. Gibbs -",
+  // sometimes with a trailing injury dash). Build lookup keys for both exact
+  // and initial+surname forms so enrichment still matches real players.
+  const cleanName = (n: string) =>
+    n
+      .replace(/[-–—\s]+$/, "")
+      .replace(/\s*\((Q|D|O|IR|PUP|SUS|OUT|DOUBTFUL|QUESTIONABLE)\)\s*$/i, "")
+      .trim();
+  const nameKey = (n: string) => cleanName(n).toLowerCase();
+  const shortKey = (n: string) => {
+    const parts = cleanName(n).split(/\s+/);
+    if (parts.length < 2) return null;
+    const first = parts[0];
+    const last = parts[parts.length - 1];
+    if (!/^[A-Za-z]\.?$/.test(first) || last.length < 2) return null;
+    return `${first[0].toLowerCase()}. ${last.toLowerCase()}`;
+  };
   const matched: Array<{ id: string; name: string; headshot: string | null; adp: number | null; proj: number | null; injury: string | null }> = [];
   for (let i = 0; i < ranks.length; i += 200) {
     const chunk = ranks.slice(i, i + 200).map((r) => nameKey(r.name));
@@ -185,6 +201,11 @@ export async function getEnrichedCustomBoard(leagueId: string, limit = 500): Pro
     }
   }
   const byName = new Map(matched.map((p) => [nameKey(p.name), p]));
+  const byShort = new Map<string, (typeof matched)[number]>();
+  for (const p of matched) {
+    const k = shortKey(p.name);
+    if (k && !byShort.has(k)) byShort.set(k, p);
+  }
 
   const ids = matched.map((p) => p.id);
   const [values, extras, form, bye] = await Promise.all([
