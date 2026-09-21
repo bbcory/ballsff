@@ -71,28 +71,40 @@ function Dashboard() {
     <>
       <EngineHero />
 
-      <RecapCard />
+      <Deferred>
+        <RecapCard />
 
-      <TradeAlertCard mode="promoted" />
+        <TradeAlertCard mode="promoted" />
 
-      <BreakingNews />
+        <BreakingNews />
+      </Deferred>
 
-      <EngineLeaguePulse />
+      <Deferred minHeight={120}>
+        <EngineLeaguePulse />
+      </Deferred>
 
-      <EngineStandings />
+      <Deferred minHeight={120}>
+        <EngineStandings />
+      </Deferred>
 
-      <EngineComposite />
+      <Deferred>
+        <EngineComposite />
 
-      <PositionRankingsPanel />
+        <PositionRankingsPanel />
 
-      <ProjectionAccuracyCard />
+        <ProjectionAccuracyCard />
+      </Deferred>
 
+      <Deferred minHeight={120}>
+        <EngineMyTeam />
+      </Deferred>
 
-      <EngineMyTeam />
+      <Deferred>
+        <ActivityFeed />
 
-      <ActivityFeed />
+        <TradeNewsArchive mode="archive" limit={5} />
+      </Deferred>
 
-      <TradeNewsArchive mode="archive" limit={5} />
 
       {data.news.length > 0 && (
         <SectionCard title="League news" icon={Newspaper} collapsible defaultOpen={false} weight="quiet">
