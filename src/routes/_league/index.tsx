@@ -7,6 +7,8 @@ import { ArrowRight, Megaphone, Newspaper, Plus, Star, Trash2 } from "lucide-rea
 import { useCommish } from "@/lib/commish";
 import { useLeague, useLeagueActions } from "@/lib/league-hooks";
 import { rankingBoardQuery } from "@/lib/rankings-queries";
+import { myMatchupQuery } from "@/lib/engine-queries";
+import { Deferred } from "@/components/league/deferred";
 import { useOpenPlayer } from "@/lib/player-sheet";
 import { addAnnouncement, deleteAnnouncement } from "@/lib/league.functions";
 import { Movement } from "@/components/league/movement";
@@ -36,7 +38,7 @@ import { Badge } from "@/components/ui/badge";
 export const Route = createFileRoute("/_league/")({
   // Start your matchup fetching with the navigation, not after the first paint.
   loader: ({ context }) => {
-    const leagueId = typeof window === "undefined" ? null : window.localStorage.getItem("bb.active-league");
+    const leagueId = typeof window === "undefined" ? null : window.localStorage.getItem("bb-active-league");
     if (leagueId) void context.queryClient.prefetchQuery(myMatchupQuery(leagueId));
   },
 
