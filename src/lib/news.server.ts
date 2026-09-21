@@ -226,6 +226,57 @@ async function googleItems(): Promise<IncomingItem[]> {
   return out;
 }
 
+/* ---------- injury push de-duplication ---------- */
+
+/** The status word a headline is really about, so repeats can be recognized. */
+function injuryStatusKey(text: string): string {
+  const t = text.toLowerCase();
+  if (/activated|cleared|full participant|returns? to practice/.test(t)) return "cleared";
+  if (/ruled out|\bout\b|sidelined|miss(?:es|ing)?\b/.test(t)) return "out";
+  if (/\bir\b|injured reserve|placed on/.test(t)) return "ir";
+  if (/season[- ]ending|torn|surgery/.test(t)) return "out";
+  if (/doubtful/.test(t)) return "doubtful";
+  if (/questionable/.test(t)) return "questionable";
+  if (/injur|hurt|carted|left the game|exited/.test(t)) return "injured";
+  return "other";
+}
+
+/**
+ * Same injury story shows up in three feeds at once; only push it to a user once.
+ * A player is re-alerted when the status actually changes (questionable → out)
+ * or after the story has been quiet for a day and a half.
+ */
+async function filterInjuryPush(
+  db: Awaited<ReturnType<typeof admin>>,
+  item: { headline: string; playerIds: string[] },
+): Promise<string[]> {
+  const status = injuryStatusKey(item.headline);
+  const { data: state } = await db
+    .from("player_injury_alert_state")
+    .select("player_id, last_status, last_alerted_at")
+    .in("player_id", item.playerIds);
+  const byPlayer = new Map((state ?? []).map((row) => [row.player_id as string, row]));
+  const quietMs = 36 * 60 * 60_000;
+  const sendTo = item.playerIds.filter((id) => {
+    const prev = byPlayer.get(id);
+    if (!prev) return true;
+    const age = Date.now() - new Date(prev.last_alerted_at as string).getTime();
+    if (age > quietMs) return true;
+    return prev.last_status !== status;
+  });
+  if (sendTo.length > 0) {
+    await db.from("player_injury_alert_state").upsert(
+      sendTo.map((id) => ({
+        player_id: id,
+        last_status: status,
+        last_headline: item.headline.slice(0, 300),
+        last_alerted_at: new Date().toISOString(),
+      })),
+    );
+  }
+  return sendTo;
+}
+
 /* ---------- storage + dispatch ---------- */
 
 async function recipientsFor(playerIds: string[], headline = "") {
@@ -300,7 +351,11 @@ export async function refreshNews() {
   if (fresh.length > 0) {
     const { notify } = await import("./notify.server");
     for (const item of fresh.slice(0, 25)) {
-      const users = await recipientsFor(item.playerIds, item.headline);
+      // Injury pushes are de-duped per player so one story only pings you once.
+      const playerIds =
+        item.severity === "injury" ? await filterInjuryPush(db, item) : item.playerIds;
+      if (playerIds.length === 0) continue;
+      const users = await recipientsFor(playerIds, item.headline);
       if (users.length === 0) continue;
       await notify(users, "player_news", {
         title: item.severity === "injury" ? "Injury update" : "Player news",
