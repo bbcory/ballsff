@@ -1,9 +1,12 @@
 /**
- * Server-side push sending via the Firebase Cloud Messaging connector gateway.
- * Nothing here runs in the browser; tokens come from public.push_device_tokens.
+ * Server-side push sending. OneSignal is the primary provider (native iOS /
+ * Android through Median); the older Firebase Cloud Messaging gateway is kept
+ * as a fallback for any device still registered with an FCM token.
+ * Nothing here runs in the browser; credentials come from project secrets.
  */
 
-const GATEWAY_URL = "https://connector-gateway.lovable.dev/firebase_messaging";
+const FCM_GATEWAY_URL = "https://connector-gateway.lovable.dev/firebase_messaging";
+const ONESIGNAL_API = "https://api.onesignal.com/notifications";
 
 export interface PushMessage {
   title: string;
@@ -12,7 +15,16 @@ export interface PushMessage {
   path?: string;
 }
 
-async function gatewayKeys() {
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function oneSignalKeys() {
+  const appId = process.env["ONESIGNAL_APP_ID"];
+  const apiKey = process.env["ONESIGNAL_REST_API_KEY"];
+  if (!appId || !apiKey) return null;
+  return { appId, apiKey };
+}
+
+function fcmHeaders() {
   const lovableKey = process.env["LOVABLE_API_KEY"];
   const connectionKey = process.env["FIREBASE_MESSAGING_API_KEY"];
   if (!lovableKey || !connectionKey) return null;
@@ -24,18 +36,60 @@ async function gatewayKeys() {
 }
 
 export function pushSendConfigured() {
-  return Boolean(
-    process.env["LOVABLE_API_KEY"] && process.env["FIREBASE_MESSAGING_API_KEY"],
-  );
+  return Boolean(oneSignalKeys() || fcmHeaders());
 }
 
-async function sendToToken(token: string, message: PushMessage, headers: Record<string, string>) {
+/** Which provider a stored device row belongs to. */
+function isOneSignalRow(row: { token: string; platform?: string | null }) {
+  const platform = (row.platform ?? "").toLowerCase();
+  if (platform.includes("onesignal")) return true;
+  // OneSignal subscription (player) IDs are UUIDs; FCM tokens never are.
+  return UUID_RE.test(row.token);
+}
+
+/** Send one notification to a batch of OneSignal subscription IDs. */
+async function sendOneSignal(
+  subscriptionIds: string[],
+  message: PushMessage,
+  keys: { appId: string; apiKey: string },
+) {
+  const body: Record<string, unknown> = {
+    app_id: keys.appId,
+    include_subscription_ids: subscriptionIds,
+    headings: { en: message.title },
+    contents: { en: message.body },
+    ...(message.path
+      ? { data: { path: message.path }, app_url: `bbsports:/${message.path}` }
+      : {}),
+  };
+  const res = await fetch(ONESIGNAL_API, {
+    method: "POST",
+    headers: { Authorization: `Key ${keys.apiKey}`, "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  const text = await res.text();
+  if (!res.ok) {
+    console.error(`OneSignal send failed [${res.status}]: ${text}`);
+    return { sent: 0, stale: [] as string[] };
+  }
+  const parsed = JSON.parse(text) as {
+    recipients?: number;
+    errors?: { invalid_player_ids?: string[]; invalid_external_user_ids?: string[] } | string[];
+  };
+  const errors = Array.isArray(parsed.errors) ? undefined : parsed.errors;
+  return {
+    sent: parsed.recipients ?? 0,
+    stale: errors?.invalid_player_ids ?? [],
+  };
+}
+
+async function sendFcmToken(token: string, message: PushMessage, headers: Record<string, string>) {
   const payload: Record<string, unknown> = {
     token,
     notification: { title: message.title, body: message.body },
     data: message.path ? { path: message.path } : {},
   };
-  const res = await fetch(`${GATEWAY_URL}/v1/projects/_/messages:send`, {
+  const res = await fetch(`${FCM_GATEWAY_URL}/v1/projects/_/messages:send`, {
     method: "POST",
     headers,
     body: JSON.stringify({ message: payload }),
@@ -57,25 +111,46 @@ async function sendToToken(token: string, message: PushMessage, headers: Record<
  * Stale device tokens are deleted. Returns how many sends succeeded.
  */
 export async function sendPushToUsers(userIds: string[], message: PushMessage) {
-  const headers = await gatewayKeys();
-  if (!headers || userIds.length === 0) return { sent: 0, configured: Boolean(headers) };
+  const keys = oneSignalKeys();
+  const headers = fcmHeaders();
+  const configured = Boolean(keys || headers);
+  if (!configured || userIds.length === 0) return { sent: 0, configured };
 
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const { data: rows } = await supabaseAdmin
     .from("push_device_tokens")
-    .select("id, token")
+    .select("id, token, platform")
     .in("user_id", userIds);
-  if (!rows || rows.length === 0) return { sent: 0, configured: true };
+  if (!rows || rows.length === 0) return { sent: 0, configured };
 
   let sent = 0;
   const staleIds: string[] = [];
-  for (const row of rows) {
-    const result = await sendToToken(row.token, message, headers);
-    if (result.ok) sent += 1;
-    if (result.stale) staleIds.push(row.id);
+
+  const oneSignalRows = keys ? rows.filter(isOneSignalRow) : [];
+  const fcmRows = rows.filter((row) => !oneSignalRows.includes(row));
+
+  if (keys && oneSignalRows.length > 0) {
+    for (let i = 0; i < oneSignalRows.length; i += 2000) {
+      const batch = oneSignalRows.slice(i, i + 2000);
+      const result = await sendOneSignal(batch.map((r) => r.token), message, keys);
+      sent += result.sent;
+      for (const bad of result.stale) {
+        const row = batch.find((r) => r.token === bad);
+        if (row) staleIds.push(row.id);
+      }
+    }
   }
+
+  if (headers) {
+    for (const row of fcmRows) {
+      const result = await sendFcmToken(row.token, message, headers);
+      if (result.ok) sent += 1;
+      if (result.stale) staleIds.push(row.id);
+    }
+  }
+
   if (staleIds.length > 0) {
     await supabaseAdmin.from("push_device_tokens").delete().in("id", staleIds);
   }
-  return { sent, configured: true };
+  return { sent, configured };
 }
