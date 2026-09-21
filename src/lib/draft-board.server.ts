@@ -3,8 +3,8 @@
  * headshot, rank, feed ADP, projection in this league's scoring, value over
  * replacement, tier, bye week, last-3-game form, and the rookie class label.
  *
- * The heavy parts (league scoring values, bye map, form) are cached briefly so
- * the room can poll without re-deriving the whole league every few seconds.
+ * The expensive lookups (scoring values, bye map, form, ADP) are cached so the
+ * room can poll without re-deriving the league on every tick.
  */
 import { getAvailableBoard, getLeagueSettings } from "./engine.server";
 import { loadPlayerValues, normalizeGroup } from "./player-value.server";
@@ -23,7 +23,7 @@ export interface DraftBoardPlayer {
   injury: string;
   headshot: string | null;
   rank: number;
-  /** Feed ADP (average pick). Higher number = usually drafted later. */
+  /** Feed ADP (average pick). Higher = usually drafted later. */
   adp: number | null;
   /** Projected points per game in this league's scoring. */
   proj: number;
@@ -41,12 +41,12 @@ export interface DraftBoardPlayer {
 
 export const TIER_LABELS = ["Elite", "Strong", "Starter", "Depth"] as const;
 
-interface CacheEntry<T> {
-  value: T;
+interface CacheEntry {
   expires: number;
+  value: unknown;
 }
 
-const cache = new Map<string, CacheEntry<unknown>>();
+const cache = new Map<string, CacheEntry>();
 
 async function cached<T>(key: string, ttlMs: number, build: () => Promise<T>): Promise<T> {
   const hit = cache.get(key);
@@ -56,19 +56,13 @@ async function cached<T>(key: string, ttlMs: number, build: () => Promise<T>): P
   return value;
 }
 
-export function dropDraftBoardCache(leagueId: string) {
-  for (const key of [...cache.keys()]) {
-    if (key.includes(leagueId)) cache.delete(key);
-  }
-}
-
-/** Week each NFL team sits out — the bye week, read off the season schedule. */
-async function byeWeeks(season: number): Promise<Map<string, number>> {
+/** Week each NFL team sits out — read off the season schedule. */
+function byeWeeks(season: number) {
   return cached(`bye:${season}`, 6 * 60 * 60 * 1000, async () => {
     const conn = await db();
     const { data: games } = await conn
       .from("nfl_games")
-      .select("week, home_team, away_team, game_date")
+      .select("week, home_team, away_team")
       .eq("season", season)
       .order("week");
     const played = new Map<string, Set<number>>();
@@ -77,15 +71,15 @@ async function byeWeeks(season: number): Promise<Map<string, number>> {
       if (!Number.isFinite(week) || week < 1 || week > 18) continue;
       for (const team of [g.home_team, g.away_team]) {
         if (!team) continue;
-        (played.get(team) ?? played.set(team, new Set()).get(team)!).add(week);
+        if (!played.has(team)) played.set(team, new Set());
+        played.get(team)!.add(week);
       }
     }
     const bye = new Map<string, number>();
     for (const [team, weeks] of played) {
-      for (let w = 1; w <= 18; w++) {
+      for (let w = 5; w <= 15; w++) {
         if (!weeks.has(w)) {
-          // Only trust a gap that isn't the tail end of the schedule.
-          if (w >= 5 && w <= 15) bye.set(team, w);
+          bye.set(team, w);
           break;
         }
       }
@@ -94,150 +88,138 @@ async function byeWeeks(season: number): Promise<Map<string, number>> {
   });
 }
 
-/** Fantasy points for the three most recent completed weeks, per player. */
-async function recentForm(season: number, currentWeek: number, playerIds: string[]): Promise<Map<string, number[]>> {
-  const out = new Map<string, number[]>();
-  if (playerIds.length === 0 || currentWeek <= 1) return out;
-  const conn = await db();
-  const ids = playerIds.slice(0, 400);
-  const { data } = await conn
-    .from("player_stats")
-    .select("player_id, week, pts_ppr")
-    .eq("season", season)
-    .lt("week", currentWeek)
-    .in("player_id", ids)
-    .order("week", { ascending: false });
-  for (const row of data ?? []) {
-    const pts = Number((row as { pts_ppr?: number | null }).pts_ppr);
-    if (!Number.isFinite(pts)) continue;
-    const list = out.get(row.player_id) ?? [];
-    if (list.length < 3) list.push(pts);
-    out.set(row.player_id, list);
-  }
-  for (const list of out.values()) list.reverse();
-  return out;
-}
-
-/** Per-position value thresholds that split the board into four tiers. */
-function tierThresholds(pool: Record<string, number[]>) {
-  const out: Record<string, number[]> = {};
-  for (const [pos, values] of Object.entries(pool)) {
-    const top = values.slice(0, Math.max(8, Math.ceil(values.length * 0.7)));
-    if (top.length < 2) continue;
-    out[pos] = [
-      top[Math.floor(top.length * 0.18)] ?? 0,
-      top[Math.floor(top.length * 0.42)] ?? 0,
-      top[Math.floor(top.length * 0.7)] ?? 0,
-    ];
-  }
-  return out;
-}
-
-function tierOf(vor: number, thresholds: number[] | undefined): number {
-  if (!thresholds || thresholds.length < 3) return 4;
-  if (vor >= thresholds[0]!) return 1;
-  if (vor >= thresholds[1]!) return 2;
-  if (vor >= thresholds[2]!) return 3;
-  return 4;
-}
-
-interface ExtraPlayer {
-  adp_ppr: number | null;
-  proj_ppr: number | null;
-  bye: number | null;
-}
-
-async function playerExtras(ids: string[]): Promise<Map<string, ExtraPlayer>> {
-  const conn = await db();
-  const out = new Map<string, ExtraPlayer>();
-  for (let i = 0; i < ids.length; i += 200) {
-    const chunk = ids.slice(i, i + 200);
-    const { data } = await conn
-      .from("nfl_players")
-      .select("id, adp_ppr, proj_ppr")
-      .in("id", chunk);
-    for (const p of data ?? []) {
-      out.set(p.id, { adp_ppr: p.adp_ppr ?? null, proj_ppr: p.proj_ppr ?? null, bye: null });
+/** adp_ppr / proj_ppr per player id. */
+function playerExtras(ids: string[]) {
+  return cached("extras", 10 * 60 * 1000, async () => {
+    const conn = await db();
+    const out = new Map<string, { adp: number | null; proj: number | null }>();
+    for (let i = 0; i < ids.length; i += 200) {
+      const chunk = ids.slice(i, i + 200);
+      const { data } = await conn.from("nfl_players").select("id, adp_ppr, proj_ppr").in("id", chunk);
+      for (const p of data ?? []) {
+        out.set(p.id, { adp: p.adp_ppr ?? null, proj: p.proj_ppr ?? null });
+      }
     }
+    return out;
+  });
+}
+
+/** Fantasy points for the three most recent completed weeks, per player. */
+function recentForm(season: number, currentWeek: number, ids: string[]) {
+  return cached(`form:${season}:${currentWeek}`, 5 * 60 * 1000, async () => {
+    const out = new Map<string, number[]>();
+    if (ids.length === 0 || currentWeek <= 1) return out;
+    const conn = await db();
+    const { data } = await conn
+      .from("player_stats")
+      .select("player_id, week, pts_ppr")
+      .eq("season", season)
+      .lt("week", currentWeek)
+      .in("player_id", ids.slice(0, 400))
+      .order("week", { ascending: false });
+    for (const row of data ?? []) {
+      const pts = Number((row as { pts_ppr?: number | null }).pts_ppr);
+      if (!Number.isFinite(pts)) continue;
+      const list = out.get(row.player_id) ?? [];
+      if (list.length < 3) list.push(pts);
+      out.set(row.player_id, list);
+    }
+    for (const list of out.values()) list.reverse();
+    return out;
+  });
+}
+
+function currentWeek() {
+  return cached("nfl-state", 60_000, async () => {
+    const conn = await db();
+    const { data } = await conn.from("nfl_state").select("season, week").eq("sport", "nfl").maybeSingle();
+    return {
+      season: Number(data?.season ?? new Date().getFullYear()),
+      week: Math.max(1, Number(data?.week ?? 1)),
+    };
+  });
+}
+
+/** Starting slots per position, counting a share of FLEX. */
+function startersByPosition(settings: LeagueSettings): Record<string, number> {
+  const out: Record<string, number> = {};
+  let flex = 0;
+  for (const s of settings.slots ?? []) {
+    const slot = String(s.slot ?? "").toUpperCase();
+    if (slot === "FLEX" || slot === "W/R/T" || slot === "W/T") flex += s.count ?? 0;
+    else if (slot === "BENCH" || slot === "BN" || slot === "IR") continue;
+    else out[normalizeGroup(slot)] = (out[normalizeGroup(slot)] ?? 0) + (s.count ?? 0);
   }
+  for (const pos of ["RB", "WR", "TE"]) out[pos] = (out[pos] ?? 0) + flex / 3;
   return out;
 }
+
+const ROOKIE_TIER_RANK: Record<string, number> = { Elite: 1, "Round 1": 1, "Round 2": 2, "Round 3": 3, Depth: 4 };
 
 export async function getEnrichedBoard(leagueId: string, limit = 400): Promise<DraftBoardPlayer[]> {
-  const settings = await getLeagueSettings(leagueId);
-  const [{ players: base, season, week }, values] = await Promise.all([
-    cached(`board:${leagueId}:${limit}`, 15_000, async () => {
-      const state = await syncState();
-      const board = await getAvailableBoard(leagueId, limit);
-      return { board, season: state.season, week: state.week };
-    }),
-    cached(`values:${leagueId}`, 5 * 60 * 1000, () => loadPlayerValues(settings)),
-  ]);
+  const [settings, state] = await Promise.all([getLeagueSettings(leagueId), currentWeek()]);
+  const base = (await getAvailableBoard(leagueId, limit)) as Array<{
+    id: string;
+    name: string;
+    position: string;
+    nflTeam: string | null;
+    injury: string;
+    headshot: string | null;
+    rank: number;
+    tier?: string;
+  }>;
+  if (base.length === 0) return [];
 
+  const isRookieBoard = base.some((p) => typeof p.tier === "string" && p.tier !== "");
   const ids = base.map((p) => p.id);
-  const isRookie = base.some((p) => (p as { rookieLabel?: string | null }).rookieLabel != null) || base.some((p) => (p as { tier?: string }).tier != null && (p as { tier?: string }).tier !== "");
-  const [extras, form, bye, nflState] = await Promise.all([
+
+  const [values, extras, form, bye] = await Promise.all([
+    cached(`values:${leagueId}`, 5 * 60 * 1000, () => loadPlayerValues(settings)),
     playerExtras(ids),
-    recentForm(season, week, ids),
-    byeWeeks(season),
-    Promise.resolve(null as null),
+    recentForm(state.season, state.week, ids),
+    byeWeeks(state.season),
   ]);
 
-  const thresholds = tierThresholds(values.pool);
+  const starters = startersByPosition(settings);
   const weeksLeft = values.context.weeksLeft || 1;
 
   return base.map((p) => {
+    const pos = normalizeGroup(p.position);
     const extra = extras.get(p.id);
     const ros = values.ros.get(p.id) ?? 0;
-    const perGame = extra?.proj_ppr != null && extra.proj_ppr > 0 ? extra.proj_ppr / 17 : ros / weeksLeft;
-    const group = normalizeGroup(p.position);
-    const vor = Math.max(0, ros - (valuesReplacement(values, group) ?? 0));
-    const tier = tierOf(vor, thresholds[group]);
-    const team = p.nflTeam?.toUpperCase() ?? "";
-    const rookieLabel = (p as { tier?: string }).tier && group !== group ? null : (p as { tier?: string; rookieLabel?: string }).rookieLabel ?? (isRookieBoard(base) ? (p as { tier?: string }).tier ?? null : null);
+    const perGame = extra?.proj != null && extra.proj > 0 ? extra.proj / 17 : ros / weeksLeft;
+    const replacement = values.pool[pos]?.[Math.max(0, Math.round(starters[pos] ?? 1))] ?? 0;
+    const vor = Math.max(0, ros - replacement);
+    const team = (p.nflTeam ?? "").toUpperCase();
+
+    let tier = 4;
+    if (isRookieBoard) {
+      tier = ROOKIE_TIER_RANK[p.tier ?? ""] ?? 4;
+    } else {
+      const pool = values.pool[pos] ?? [];
+      const idx = pool.findIndex((v) => v <= ros && v > 0);
+      const depthRank = idx === -1 ? pool.length : idx;
+      if (depthRank < 6) tier = 1;
+      else if (depthRank < 15) tier = 2;
+      else if (depthRank < 30) tier = 3;
+    }
+
     return {
       id: p.id,
       name: p.name,
-      position: group,
-      nflTeam: p.nflTeam ?? "",
+      position: pos,
+      nflTeam: team,
       injury: p.injury ?? "",
       headshot: p.headshot ?? null,
       rank: p.rank,
-      adp: extra?.adp_ppr ?? null,
+      adp: extra?.adp ?? null,
       proj: Math.round(perGame * 10) / 10,
       vor: Math.round(vor * 10) / 10,
       tier,
       tierLabel: TIER_LABELS[tier - 1] ?? "Depth",
       bye: bye.get(team) ?? null,
       form: form.get(p.id) ?? [],
-      rookieLabel,
-    };
-  });
-
-  function valuesReplacement(v: Awaited<ReturnType<typeof loadPlayerValues>>, group: string): number | null {
-    const { replacementLevels } = require("./player-value") as typeof import("./player-value");
-    const slots = settingsSlots(settings);
-    const levels = replacementLevels(v.pool, slots, settings.teamCount);
-    return levels[group] ?? null;
-  }
-}
-
-/** Rookie boards come back with a `tier` string from the rookie class. */
-function isRookieBoard(base: unknown[]): boolean {
-  return base.some((p) => typeof (p as { tier?: unknown }).tier === "string");
-}
-
-function settingsSlots(settings: LeagueSettings) {
-  return settings.slots.map((s) => ({ slot: s.slot, count: s.count }));
-}
-
-async function syncState(): Promise<{ season: number; week: number }> {
-  return cached("nfl-state", 60_000, async () => {
-    const { syncNflState } = await import("./sleeper.server");
-    const state = await syncNflState().catch(() => null);
-    return {
-      season: state?.season ?? new Date().getFullYear(),
-      week: state?.week ?? 1,
+      rookieLabel: isRookieBoard ? p.tier ?? null : null,
     };
   });
 }
