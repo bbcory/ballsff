@@ -218,7 +218,9 @@ export async function getEnrichedCustomBoard(leagueId: string, limit = 500): Pro
     const pos = normalizeGroup(r.position);
     // Exact full-name match first, then abbreviated "F. Last" match with the
     // same position group, so "J. Gibbs" resolves to Jahmyr Gibbs (RB).
-    const candidates = bySurname.get(surnameOf(r.name)) ?? [];
+    const candidates = (bySurname.get(surnameOf(r.name)) ?? [])
+      .slice()
+      .sort((a, b) => (b.proj_ppr ?? 0) - (a.proj_ppr ?? 0));
     const wanted = nameKey(r.name);
     const nfl =
       candidates.find((c) => nameKey(c.full_name) === wanted) ??
