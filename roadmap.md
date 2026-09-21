@@ -27,4 +27,4 @@
 - [x] Add compact mini-game and prediction stats in Scores with an upgrade-friendly structure
 
 - [ ] Build the extensible multi-sport LIVE ALERTS system with Median OneSignal delivery
-- [ ] Add the native lock-screen Live Activity/widget layer after LIVE ALERTS is in place
+- [ ] Prepare the native Live Activity/widget payload and Median handoff so the user can complete the iOS setup tomorrow
