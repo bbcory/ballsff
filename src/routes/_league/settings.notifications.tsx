@@ -95,6 +95,11 @@ const GROUPS: { title: string; items: { key: NotifyKey; label: string; hint: str
         label: "Lineup reminders",
         hint: "Before kickoff if a starter is out, on bye or missing.",
       },
+      {
+        key: "matchup_swings",
+        label: "Live matchup swings",
+        hint: "While games run: lead changes and big win-chance moves, right on your lock screen.",
+      },
       { key: "matchup_results", label: "Final scores", hint: "Your result once the week is done." },
       { key: "weekly_recap", label: "Weekly recap", hint: "When the new recap is posted." },
       { key: "playoffs", label: "Playoffs", hint: "Clinching, elimination, bracket and the title." },

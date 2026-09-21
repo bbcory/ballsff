@@ -25,3 +25,5 @@
 - [x] Remove the open Join Big Balls prompt and let site admin add registered users to Big Balls
 - [x] Fix fantasy matchup team-logo loading and display
 - [x] Add compact mini-game and prediction stats in Scores with an upgrade-friendly structure
+
+- [x] Lock screen score alerts (Track A): fantasy matchup swing notifications + iOS-style grouping; true native widget (Track B) is a follow-up
