@@ -391,7 +391,9 @@ export async function readAccuracy(season: number): Promise<AccuracySummary> {
   return {
     season,
     computedAt,
-    weeks: [...byWeek.entries()].sort((a, b) => a[0] - b[0]).map(([week, list]) => ({ week, rows: list })),
+    weeks: [...byWeek.entries()]
+      .sort((a, b) => a[0] - b[0])
+      .map(([week, list]) => ({ week, rows: list, partial: list.some((r) => r.partial) })),
     season_totals,
   };
 }
