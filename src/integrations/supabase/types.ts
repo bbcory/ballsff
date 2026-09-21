@@ -4155,6 +4155,7 @@ export type Database = {
           hit_rate_3: number
           id: string
           mae: number
+          partial: boolean
           rmse: number
           sample_size: number
           season: number
@@ -4167,6 +4168,7 @@ export type Database = {
           hit_rate_3?: number
           id?: string
           mae?: number
+          partial?: boolean
           rmse?: number
           sample_size?: number
           season: number
@@ -4179,6 +4181,7 @@ export type Database = {
           hit_rate_3?: number
           id?: string
           mae?: number
+          partial?: boolean
           rmse?: number
           sample_size?: number
           season?: number
