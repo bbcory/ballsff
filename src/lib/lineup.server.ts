@@ -778,6 +778,135 @@ export async function getScoreboard(leagueId: string, week: number) {
   };
 }
 
+/**
+ * Just your own game for the week. The home screen's first panel reads this
+ * instead of the whole league board, so it only has to price two rosters.
+ */
+export async function getMyMatchup(leagueId: string, userId: string, weekArg?: number) {
+  const db = await admin();
+  const { season, week: nowWeek } = await currentWeek();
+  const weeks = await leagueWeeks(leagueId);
+  const week = Math.min(weekArg ?? nowWeek, weeks);
+
+  const { data: myTeam } = await db
+    .from("teams_v2")
+    .select("id")
+    .eq("league_id", leagueId)
+    .eq("owner_user_id", userId)
+    .maybeSingle();
+
+  const live = await ensureWeekData(season, week);
+  const base = {
+    week,
+    season,
+    weeks,
+    live: live.live,
+    liveStale: live.stale,
+    liveSyncedAt: live.lastSyncedAt,
+    myTeamId: myTeam?.id ?? null,
+  };
+  if (!myTeam) return { ...base, game: null };
+
+  const { data: matchup } = await db
+    .from("schedule_matchups")
+    .select("id, week, home_team_id, away_team_id, is_playoff")
+    .eq("league_id", leagueId)
+    .eq("week", week)
+    .or(`home_team_id.eq.${myTeam.id},away_team_id.eq.${myTeam.id}`)
+    .maybeSingle();
+  if (!matchup) return { ...base, game: null };
+
+  const ids = [matchup.home_team_id, matchup.away_team_id];
+  const [{ data: teams }, { data: existing }] = await Promise.all([
+    db.from("teams_v2").select("id, name, abbr, logo_url, owner_user_id").in("id", ids),
+    db.from("lineups").select("id, team_id").eq("league_id", leagueId).eq("week", week).in("team_id", ids),
+  ]);
+
+  const have = new Set((existing ?? []).map((l) => l.team_id));
+  const missing = ids.filter((id) => !have.has(id));
+  if (missing.length) await Promise.all(missing.map((id) => ensureLineup(leagueId, id, week).catch(() => null)));
+
+  const rosterMap = await rosterWithPoints(leagueId, ids, season, week);
+  const { data: lineups } = missing.length
+    ? await db.from("lineups").select("id, team_id").eq("league_id", leagueId).eq("week", week).in("team_id", ids)
+    : { data: existing };
+  const lineupIds = (lineups ?? []).map((l) => l.id);
+  const { data: slotRows } = lineupIds.length
+    ? await db.from("lineup_slots").select("lineup_id, slot_type, player_id").in("lineup_id", lineupIds)
+    : { data: [] };
+  const { data: finals } = await db
+    .from("team_week_scores")
+    .select("team_id, actual, projected")
+    .eq("league_id", leagueId)
+    .eq("week", week)
+    .eq("is_final", true)
+    .in("team_id", ids);
+
+  const sideFor = (teamId: string) => {
+    const team = (teams ?? []).find((t) => t.id === teamId);
+    const lineup = (lineups ?? []).find((l) => l.team_id === teamId);
+    const byId = new Map((rosterMap.get(teamId) ?? []).map((p) => [p.id, p]));
+    let projected = 0;
+    let liveProjected = 0;
+    let actual = 0;
+    let started = false;
+    let yetToPlay = 0;
+    let inPlay = 0;
+    if (lineup) {
+      for (const s of slotRows ?? []) {
+        if (s.lineup_id !== lineup.id || s.slot_type === "BN" || s.slot_type === "IR" || !s.player_id) continue;
+        const p = byId.get(s.player_id);
+        if (!p) continue;
+        started = true;
+        projected += p.projected;
+        liveProjected += p.liveProjected;
+        actual += p.points;
+        if (p.gameStatus === "pre") yetToPlay += 1;
+        if (p.gameStatus === "in") inPlay += 1;
+      }
+    }
+    const final = (finals ?? []).find((f) => f.team_id === teamId);
+    const totals = final
+      ? {
+          projected: Number(final.projected) || round(projected),
+          liveProjected: Number(final.actual),
+          actual: Number(final.actual),
+          started: true,
+          yetToPlay: 0,
+          inPlay: 0,
+        }
+      : {
+          projected: round(projected),
+          liveProjected: round(liveProjected),
+          actual: round(actual),
+          started,
+          yetToPlay,
+          inPlay,
+        };
+    return {
+      id: teamId,
+      name: team?.name ?? "",
+      abbr: team?.abbr ?? "",
+      logo_url: team?.logo_url ?? null,
+      owner_user_id: team?.owner_user_id ?? null,
+      ...totals,
+    };
+  };
+
+  return {
+    ...base,
+    game: {
+      id: matchup.id,
+      week: matchup.week,
+      isPlayoff: matchup.is_playoff,
+      home: sideFor(matchup.home_team_id),
+      away: sideFor(matchup.away_team_id),
+    },
+  };
+}
+
+
+
 /** Standings from every completed week's scoreboard. */
 export async function getStandings(leagueId: string) {
   const db = await admin();
