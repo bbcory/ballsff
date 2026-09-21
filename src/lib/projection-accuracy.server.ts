@@ -284,7 +284,7 @@ export async function runAccuracyComparison(season: number): Promise<{
     }
 
     for (const source of ["app", "sleeper", "espn"] as AccuracySource[]) {
-      const row = score(season, week, source, buckets[source]);
+      const row = score(season, week, source, buckets[source], unfinished.has(week));
       if (row) rows.push(row);
     }
   }
