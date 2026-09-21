@@ -180,6 +180,7 @@ function score(
   week: number,
   source: AccuracySource,
   pairs: Array<{ projected: number; actual: number }>,
+  partial: boolean,
 ): AccuracyRow | null {
   if (pairs.length < 20) return null;
   let absolute = 0;
