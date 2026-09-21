@@ -88,6 +88,10 @@ export async function buildDraftRecap(
     loadPlayerValues(settings),
   ]);
 
+  if ((rawPicks ?? []).length === 0) {
+    return { ready: false as const, teams: [] as RecapTeam[], completedAt: null as string | null };
+  }
+
   const levels = replacementLevels(values.pool, settings.slots, settings.teamCount);
 
   type Row = {
