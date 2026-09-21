@@ -14,6 +14,8 @@ import { refreshPlayerFeed, rosterAddDrop, toggleWatchPlayer } from "@/lib/engin
 import { setPendingAdd } from "@/lib/pending-add";
 import { useOpenPlayer } from "@/lib/player-sheet";
 import { logAction } from "@/lib/activity";
+import { InjuryTag } from "@/components/league/injury-tag";
+import { injuryInfo } from "@/lib/injury";
 
 export const Route = createFileRoute("/_league/players")({
   head: () => ({

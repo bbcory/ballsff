@@ -80,11 +80,7 @@ function TeamPage() {
                     {player.nflTeam || "FA"}
                   </p>
                 </div>
-                {player.injury && player.injury !== "NA" && (
-                  <span className="shrink-0 rounded border border-warning/40 bg-warning/10 px-1.5 py-0.5 text-[10px] font-bold uppercase text-warning">
-                    {player.injury.replace(/_/g, " ")}
-                  </span>
-                )}
+                <InjuryTag status={player.injury} className="px-1.5 py-0.5" />
                 </button>
               </li>
             ))}
