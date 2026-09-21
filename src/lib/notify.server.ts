@@ -20,7 +20,6 @@ export type NotifyCategory =
   | "draft_reminders"
   | "lineup_reminders"
   | "matchup_results"
-  | "matchup_swings"
   | "weekly_recap"
   | "playoffs"
   | "daily_picks"
@@ -39,7 +38,6 @@ export const NOTIFY_DEFAULTS: Record<NotifyCategory, boolean> = {
   draft_reminders: true,
   lineup_reminders: true,
   matchup_results: true,
-  matchup_swings: true,
   weekly_recap: true,
   playoffs: true,
   daily_picks: true,
