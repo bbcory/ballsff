@@ -78,8 +78,9 @@ export const getDraftRoom = createServerFn({ method: "POST" })
         .select("id, name, abbr, draft_slot, owner_user_id, logo_url")
         .eq("league_id", data.leagueId)
         .order("draft_slot"),
-      conn.from("leagues").select("name").eq("id", data.leagueId).maybeSingle(),
+      conn.from("leagues").select("name, league_format").eq("id", data.leagueId).maybeSingle(),
     ]);
+    const { normalizeFormat } = await import("./dynasty");
 
     const teams: DraftRoomTeam[] = (teamsRow.data ?? []).map((t) => ({
       id: t.id,
