@@ -250,7 +250,11 @@ export async function runAccuracyComparison(season: number): Promise<{
 }> {
   const db = await admin();
   const weeks = await gradableWeeks(season);
-  const [espn, espnKeys] = await Promise.all([espnProjections(season), espnKeyByPlayerId()]);
+  const [espn, espnKeys, unfinished] = await Promise.all([
+    espnProjections(season),
+    espnKeyByPlayerId(),
+    partialWeeks(season),
+  ]);
   const rows: AccuracyRow[] = [];
 
   for (const week of weeks) {
