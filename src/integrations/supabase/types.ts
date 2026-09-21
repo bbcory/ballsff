@@ -1897,6 +1897,47 @@ export type Database = {
           },
         ]
       }
+      matchup_alert_state: {
+        Row: {
+          away_team_id: string
+          home_team_id: string
+          last_alerted_at: string | null
+          last_home_margin: number | null
+          last_home_win_pct: number | null
+          league_id: string
+          updated_at: string
+          week: number
+        }
+        Insert: {
+          away_team_id: string
+          home_team_id: string
+          last_alerted_at?: string | null
+          last_home_margin?: number | null
+          last_home_win_pct?: number | null
+          league_id: string
+          updated_at?: string
+          week: number
+        }
+        Update: {
+          away_team_id?: string
+          home_team_id?: string
+          last_alerted_at?: string | null
+          last_home_margin?: number | null
+          last_home_win_pct?: number | null
+          league_id?: string
+          updated_at?: string
+          week?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "matchup_alert_state_league_id_fkey"
+            columns: ["league_id"]
+            isOneToOne: false
+            referencedRelation: "leagues"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       matchup_grade_snapshots: {
         Row: {
           adjusted_score: number
@@ -2620,6 +2661,7 @@ export type Database = {
           league_announcements: boolean
           lineup_reminders: boolean
           matchup_results: boolean
+          matchup_swings: boolean
           player_news: boolean
           playoffs: boolean
           push_enabled: boolean
@@ -2645,6 +2687,7 @@ export type Database = {
           league_announcements?: boolean
           lineup_reminders?: boolean
           matchup_results?: boolean
+          matchup_swings?: boolean
           player_news?: boolean
           playoffs?: boolean
           push_enabled?: boolean
@@ -2670,6 +2713,7 @@ export type Database = {
           league_announcements?: boolean
           lineup_reminders?: boolean
           matchup_results?: boolean
+          matchup_swings?: boolean
           player_news?: boolean
           playoffs?: boolean
           push_enabled?: boolean
