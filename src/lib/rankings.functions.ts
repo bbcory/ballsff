@@ -79,7 +79,14 @@ function withPositionRanks(list: BoardPlayer[]): BoardPlayer[] {
 }
 
 /** Per-position seeding quotas so every group has real depth on the board. */
-const SEED_QUOTAS: Record<string, number> = { QB: 48, RB: 90, WR: 120, TE: 48, K: 32, DEF: 32 };
+const SEED_QUOTAS: Record<string, number> = { QB: 80, RB: 90, WR: 120, TE: 48, K: 32, DEF: 32 };
+
+/**
+ * Past this many players per position, only bodies the model actually expects
+ * to produce stay on the board — that keeps real backup quarterbacks in while
+ * leaving third-stringers out.
+ */
+const PLAYING_FLOOR: Record<string, number> = { QB: 32, RB: 60, WR: 80, TE: 32, K: 32, DEF: 32 };
 
 /**
  * The automatic board: the deepest active fantasy-relevant players at every
