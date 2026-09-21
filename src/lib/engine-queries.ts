@@ -104,6 +104,24 @@ export const scoreboardQuery = (leagueId: string | null, week: number | null) =>
     refetchInterval: (q) => livePoll(q.state.data as { live?: boolean } | undefined),
   });
 
+/** Your own game only — the first thing the home screen asks for. */
+export type MyMatchup = Awaited<ReturnType<typeof myMatchup>>;
+
+export const myMatchupQuery = (leagueId: string | null) =>
+  queryOptions({
+    queryKey: ["engine", "my-matchup", leagueId],
+    queryFn: async () => {
+      const res = await myMatchup({ data: { leagueId: leagueId! } });
+      rememberMatchup(leagueId, res);
+      return res;
+    },
+    enabled: Boolean(leagueId),
+    staleTime: 10_000,
+    placeholderData: (prev: MyMatchup | undefined) => prev ?? lastMatchup<MyMatchup>(leagueId),
+    refetchOnWindowFocus: true,
+    refetchInterval: (q) => livePoll(q.state.data as { live?: boolean } | undefined),
+  });
+
 
 export const winHistoryQuery = (leagueId: string | null, week: number | null, homeTeamId: string | null) =>
   queryOptions({
