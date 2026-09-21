@@ -459,7 +459,7 @@ async function storedTable(season: number, week: number, key: string): Promise<{
     } as MatchupGradeDetail);
     scores.set(`${r.context_team}|${r.position}`, r.adjusted_score);
   }
-  return tableFrom(details, scores);
+  return { table: tableFrom(details, scores), agedOut: age > SNAPSHOT_REFRESH_MS };
 }
 
 export async function getGradeTable(season: number, scoring: ScoringRules = DEFAULT_SCORING, requestedWeek = 1): Promise<GradeTable> {
@@ -472,11 +472,14 @@ export async function getGradeTable(season: number, scoring: ScoringRules = DEFA
   const run = (async () => {
     const stored = await storedTable(season, requestedWeek, scoringKey(scoring)).catch(() => null);
     if (stored) {
-      GRADE_CACHE.set(cacheKey, { at: Date.now(), table: stored });
-      return stored;
+      GRADE_CACHE.set(cacheKey, { at: Date.now(), table: stored.table });
+      // Stale but usable: rebuild behind the screen so the next visitor gets fresh grades.
+      if (stored.agedOut) void buildGradeTable(season, scoring, requestedWeek, through, cacheKey).catch(() => null);
+      return stored.table;
     }
     return buildGradeTable(season, scoring, requestedWeek, through, cacheKey);
   })();
+
   GRADE_INFLIGHT.set(cacheKey, run);
   try {
     return await run;
