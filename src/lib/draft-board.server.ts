@@ -172,39 +172,36 @@ export async function getEnrichedCustomBoard(leagueId: string, limit = 500): Pro
   if (!ranks || ranks.length === 0) return [];
 
   // Ranking rows are commissioner-pasted and often abbreviated ("J. Gibbs -",
-  // sometimes with a trailing injury dash). Build lookup keys for both exact
-  // and initial+surname forms so enrichment still matches real players.
+  // sometimes with a trailing injury dash). Match by surname so abbreviated
+  // rows still find the real player (headshot, ADP, projection, injury).
   const cleanName = (n: string) =>
     n
       .replace(/[-–—\s]+$/, "")
       .replace(/\s*\((Q|D|O|IR|PUP|SUS|OUT|DOUBTFUL|QUESTIONABLE)\)\s*$/i, "")
       .trim();
   const nameKey = (n: string) => cleanName(n).toLowerCase();
-  const shortKey = (n: string) => {
+  const surnameOf = (n: string) => {
     const parts = cleanName(n).split(/\s+/).filter(Boolean);
-    if (parts.length < 2) return null;
-    const first = parts[0] ?? "";
-    const last = parts[parts.length - 1] ?? "";
-    if (last.length < 2) return null;
-    return `${(first[0] ?? "").toLowerCase()}. ${last.toLowerCase()}`;
+    return (parts[parts.length - 1] ?? "").toLowerCase();
   };
-  const matched: Array<{ id: string; name: string; headshot: string | null; adp: number | null; proj: number | null; injury: string | null }> = [];
-  for (let i = 0; i < ranks.length; i += 200) {
-    const chunk = ranks.slice(i, i + 200).map((r) => nameKey(r.name));
+  type NflRow = { id: string; full_name: string; position: string | null; headshot_url: string | null; adp_ppr: number | null; proj_ppr: number | null; injury_status: string | null };
+  const matched: NflRow[] = [];
+  const surnames = Array.from(new Set(ranks.map((r) => surnameOf(r.name)).filter((s) => s.length >= 2)));
+  for (let i = 0; i < surnames.length; i += 120) {
+    const chunk = surnames.slice(i, i + 120);
+    if (chunk.length === 0) continue;
     const { data } = await conn
       .from("nfl_players")
-      .select("id, full_name, headshot_url, adp_ppr, proj_ppr, injury_status")
-      .in("full_name", chunk);
-    for (const p of data ?? []) {
-      const row = p as unknown as { id: string; full_name: string; headshot_url: string | null; adp_ppr: number | null; proj_ppr: number | null; injury_status: string | null };
-      matched.push({ id: row.id, name: row.full_name, headshot: row.headshot_url, adp: row.adp_ppr, proj: row.proj_ppr, injury: row.injury_status });
-    }
+      .select("id, full_name, position, headshot_url, adp_ppr, proj_ppr, injury_status")
+      .in("last_name", chunk);
+    for (const p of data ?? []) matched.push(p as unknown as NflRow);
   }
-  const byName = new Map(matched.map((p) => [nameKey(p.name), p]));
-  const byShort = new Map<string, (typeof matched)[number]>();
+  const bySurname = new Map<string, NflRow[]>();
   for (const p of matched) {
-    const k = shortKey(p.name);
-    if (k && !byShort.has(k)) byShort.set(k, p);
+    const k = surnameOf(p.full_name);
+    const list = bySurname.get(k);
+    if (list) list.push(p);
+    else bySurname.set(k, [p]);
   }
 
   const ids = matched.map((p) => p.id);
