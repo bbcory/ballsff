@@ -132,9 +132,9 @@ export const getDraftRoom = createServerFn({ method: "POST" })
 
 /** Enriched board for mock drafts: the league's custom rankings with headshots. */
 export const getMockBoard = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
-  .inputValidator((d: { leagueId: string }) => d)
-  .handler(async ({ data }) => {
-    await assertMember(data.leagueId, (await (await import("@/integrations/supabase/auth-middleware")).requireUserId?.()) ?? "");
-    return [];
+  .handler(async () => {
+    const { requireLeague } = await import("./session.server");
+    const { leagueId } = await requireLeague();
+    const { getEnrichedCustomBoard } = await import("./draft-board.server");
+    return getEnrichedCustomBoard(leagueId);
   });
