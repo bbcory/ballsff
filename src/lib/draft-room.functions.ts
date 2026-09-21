@@ -3,9 +3,7 @@
  * teams, picks, the enriched board, the caller's queue, live grades and role.
  */
 import { createServerFn } from "@tanstack/react-start";
-import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { assertMember } from "./membership";
 import { getDraftState, getLeagueSettings } from "./engine.server";
 import { getDraftQueue } from "./engine.server";
 import { getEnrichedBoard } from "./draft-board.server";
@@ -14,6 +12,19 @@ import { buildDraftRecap, type RecapTeam } from "./draft-recap.server";
 async function admin() {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   return supabaseAdmin;
+}
+
+async function assertMember(leagueId: string, userId: string) {
+  const conn = await admin();
+  const { data } = await conn
+    .from("league_members")
+    .select("role")
+    .eq("league_id", leagueId)
+    .eq("user_id", userId)
+    .eq("status", "active")
+    .maybeSingle();
+  if (!data) throw new Error("You are not in this league.");
+  return data.role;
 }
 
 export interface DraftRoomTeam {
