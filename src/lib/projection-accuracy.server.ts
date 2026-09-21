@@ -300,6 +300,7 @@ export async function runAccuracyComparison(season: number): Promise<{
         rmse: r.rmse,
         hit_rate_3: r.hitRate3,
         avg_bias: r.avgBias,
+        partial: r.partial,
         computed_at: new Date().toISOString(),
       })),
       { onConflict: "season,week,source" },
