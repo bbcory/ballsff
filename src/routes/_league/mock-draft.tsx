@@ -115,6 +115,23 @@ function MockDraftPage() {
     [rankings],
   );
 
+  const mockBoardFn = useServerFn(getMockBoard);
+  const { data: enriched = [] } = useQuery({
+    queryKey: ["mock-board"],
+    queryFn: () => mockBoardFn(),
+    staleTime: 5 * 60 * 1000,
+  });
+  const displayById = useMemo(
+    () => new Map(enriched.map((p) => [p.id, p])),
+    [enriched],
+  );
+  const displayFor = (p: BoardPlayer): DraftBoardPlayer =>
+    displayById.get(p.id) ?? {
+      id: p.id, name: p.name, position: p.position, nflTeam: p.nfl_team,
+      injury: "", headshot: null, rank: p.rank, adp: null, proj: 0, vor: 0,
+      tier: 4, tierLabel: "Depth", bye: null, form: [], rookieLabel: null,
+    };
+
   // Positional rank (QB1, RB2, …) derived from the board order within each position.
   const posRanks = useMemo(() => {
     const counts: Record<string, number> = {};
@@ -462,33 +479,22 @@ function MockDraftPage() {
                 </p>
               )}
 
-              <ul className="mt-3 max-h-[560px] space-y-1 overflow-y-auto pr-1">
-                {listed.map((p) => (
-                  <li key={p.id}>
-                    <button
-                      disabled={!yourTurn}
-                      onClick={() => makePick(p, slot, overall)}
-                      className={cn(
-                        "flex w-full items-center gap-3 rounded-lg border border-border bg-surface-2 px-3 py-2 text-left transition-colors",
-                        yourTurn ? "hover:border-primary hover:bg-primary/10" : "opacity-70",
-                      )}
-                    >
-                      <span className="w-8 text-xs font-bold text-muted-foreground">{p.rank}</span>
-                      <span className="flex-1 truncate text-sm font-semibold">{p.name}</span>
-                      <span
-                        className={cn(
-                          "w-12 text-right text-xs font-bold",
-                          POS_COLORS[p.position] ?? "text-muted-foreground",
-                        )}
-                      >
-                        {posRanks[p.id] ?? p.position}
-                      </span>
-                      <span className="w-10 text-right text-xs text-muted-foreground">
-                        {p.nfl_team}
-                      </span>
-                    </button>
-                  </li>
-                ))}
+              <ul className="mt-3 max-h-[560px] space-y-1.5 overflow-y-auto pr-1">
+                {listed.map((p) => {
+                  const d = displayFor(p);
+                  return (
+                    <li key={p.id}>
+                      <PlayerCard
+                        player={d}
+                        queued={false}
+                        queueIndex={-1}
+                        myTurn={yourTurn}
+                        onQueueToggle={() => {}}
+                        onDraft={() => (yourTurn ? makePick(p, slot, overall) : toast.error("Wait for your pick"))}
+                      />
+                    </li>
+                  );
+                })}
                 {listed.length === 0 && (
                   <li className="py-6 text-center text-sm text-muted-foreground">
                     No players left matching that.
