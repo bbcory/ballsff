@@ -351,7 +351,11 @@ export async function refreshNews() {
   if (fresh.length > 0) {
     const { notify } = await import("./notify.server");
     for (const item of fresh.slice(0, 25)) {
-      const users = await recipientsFor(item.playerIds, item.headline);
+      // Injury pushes are de-duped per player so one story only pings you once.
+      const playerIds =
+        item.severity === "injury" ? await filterInjuryPush(db, item) : item.playerIds;
+      if (playerIds.length === 0) continue;
+      const users = await recipientsFor(playerIds, item.headline);
       if (users.length === 0) continue;
       await notify(users, "player_news", {
         title: item.severity === "injury" ? "Injury update" : "Player news",
