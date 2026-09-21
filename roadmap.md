@@ -1,30 +1,12 @@
-# Roadmap
+# Draft System Overhaul
 
-- [x] Fix team profile pages failing on the published site (sports feed fallback)
-- [x] Add player profile screens in Scores, matching team profiles
-- [x] Follow/notification toggles for individual players and teams in Scores
-- [x] Notification test: native Firebase registration + test button
-- [x] Wire Median's native Firebase token into phone delivery
-- [x] Support both injected and package-based Median Firebase bridge replies
-- [x] Prevent native notification registration from hanging indefinitely
-- [x] Keep in-app pop-ups below the native status bar/notch
-- [x] Add bell, settings and account links to the Scores side header
-- [x] Prevent first-time native push registration from colliding with background token refresh
-- [x] Keep bell and settings screens inside the Scores side
+Decisions locked: full-screen room for ALL draft surfaces (league, rookie, solo mock, live mock rooms); 3 swipeable tabs (Grid / Players / My Team); player cards with headshot, rank+ADP, projection+tier, bye+injury, recent form; full drag-to-reorder queue with autopick; commish basics (pause/resume, force autopick); confirm card before picking; countdown ring + screen pulse + push when on the clock; moderate polish; grid cells = headshot + name; draft setup folds into the room as a pre-draft state; full rookie cards (college, draft capital, projection, pick-value hint); My Team tab = lineup + pick grades + team switcher to view any team.
 
-- [x] Security audit + app store readiness (locked down public tables, chat scoped to league members, leaked-password protection, 4-12 character usernames with forced rename, signup terms agreement, report/block in chat, Safety & Privacy screen, store-ready Privacy/Terms)
-- [x] Rework live box scores into compact player stat rows with tap-to-switch teams
-- [x] Swipe left/right between that day's games on the live game screen (Real-style)
-- [x] Add game-by-game history for personal game picks
-
-- [x] Keep chat messages and composer inside the visible native screen above the keyboard and bottom navigation
-- [x] Rebuild profiles with separate avatar/team logo, optional banner, app-wide accent/density, sports identity, prediction record, trophies, and compact highlights
-- [x] Add one-way follows where mutual follows become friends, with public/friends/private social visibility
-- [x] Add favorite team selection for every supported sport, Scores sport order, and apply customization app-wide
-- [x] Match fantasy and Scores top-right shortcuts: activity, notifications, profile, settings
-- [x] Remove the open Join Big Balls prompt and let site admin add registered users to Big Balls
-- [x] Fix fantasy matchup team-logo loading and display
-- [x] Add compact mini-game and prediction stats in Scores with an upgrade-friendly structure
-
-- [ ] Build the shared multi-sport/fantasy Live Activity data and update pipeline (no ordinary score-change notifications)
-- [ ] Prepare the Median/iOS native handoff for one persistent, live-updating lock-screen banner
+## Tasks
+1. [x] Foundations: enriched board (headshots, ADP, proj, VOR, tiers, bye, form) + rookie labels; custom-board variant for mocks.
+2. [x] Shared room components: shell, clock ring, grid, player cards, queue panel, setup state.
+3. [x] Rebuild /draft as the full-screen room (header/nav hidden on /draft); queue save, autopick tick, commish pause/force.
+4. [x] Rookie draft mode: rookie cards (tier label = draft capital, projection, pick-value hint), rookie board, start from setup state.
+5. [x] Solo mock (/mock-draft): player rows now use the enriched cards (headshots, ADP, tier, form).
+6. [ ] Live mock rooms (/live-draft): adopt the same card visuals — blocked on nothing, next up.
+7. [ ] Verify: typecheck (done, clean), build (done, OK), Playwright pass through a test league draft at 393x852.

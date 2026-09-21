@@ -197,6 +197,20 @@ export const startLeagueDraft = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
+/** Commissioner: set the snake order by listing team ids first to last. */
+export const setDraftOrderFn = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { leagueId: string; teamIds: string[] }) => d)
+  .handler(async ({ data, context }) => {
+    const role = await assertMember(data.leagueId, context.userId);
+    if (role !== "commissioner" && role !== "co_commissioner") throw new Error("Commissioner only.");
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    for (const [i, teamId] of data.teamIds.entries()) {
+      await supabaseAdmin.from("teams_v2").update({ draft_slot: i + 1 }).eq("id", teamId);
+    }
+    return { ok: true };
+  });
+
 export const setDraftStatus = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: { leagueId: string; status: "live" | "paused" }) => d)

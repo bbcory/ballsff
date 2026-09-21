@@ -222,6 +222,9 @@ function LeagueLayout() {
   // First open of the app in this session: ask where to start, unless the user
   // pinned a default. Deep links into other screens are never hijacked. The
   // chooser check happens before paint so "/" never flashes behind the redirect.
+  // The draft room is a full-screen surface: no app header, no bottom nav.
+  const isDraftRoom = pathname === "/draft";
+
   const pendingChooser = !!ready && !!user && pathname === "/" && launchNeedsChooser();
 
   useEffect(() => {
@@ -253,6 +256,7 @@ function LeagueLayout() {
     <PlayerSheetProvider>
 
     <div data-accent={profile?.profile_accent ?? "blue"} data-density={profile?.display_density ?? "compact"} className="flex h-[100dvh] flex-col overflow-hidden bg-background [--league-header-height:calc(var(--safe-top)+3.25rem)] [--league-nav-height:calc(var(--safe-bottom)+3.5rem)]">
+      {!isDraftRoom && (
       <header className="shrink-0 border-b border-border bg-background pt-[var(--safe-top)]">
         <div className="mx-auto flex h-13 max-w-6xl items-center gap-1.5 px-3 py-2">
           <WorldToggle compact />
@@ -285,9 +289,10 @@ function LeagueLayout() {
           </Link>
         </div>
       </header>
+      )}
 
-      <main className={`min-h-0 flex-1 ${pathname.startsWith("/chat/") ? "overflow-hidden" : "overflow-y-auto overscroll-contain"}`}>
-        <div className={`mx-auto max-w-6xl px-3 pt-2.5 pb-6 ${pathname.startsWith("/chat/") ? "h-full min-h-0" : ""}`}>
+      <main className={`min-h-0 flex-1 ${isDraftRoom || pathname.startsWith("/chat/") ? "overflow-hidden" : "overflow-y-auto overscroll-contain"}`}>
+        <div className={`mx-auto max-w-6xl ${isDraftRoom ? "h-full min-h-0" : `px-3 pt-2.5 pb-6 ${pathname.startsWith("/chat/") ? "h-full min-h-0" : ""}`}`}>
           <LeagueGate>
             <Outlet />
           </LeagueGate>
@@ -349,6 +354,7 @@ function LeagueLayout() {
         </SheetContent>
       </Sheet>
 
+      {!isDraftRoom && (
       <nav className="shrink-0 border-t border-border bg-background pb-[var(--safe-bottom)]">
         <ul className="mx-auto flex max-w-md items-stretch">
           {TABS.map((tab) => (
@@ -379,6 +385,7 @@ function LeagueLayout() {
           </li>
         </ul>
       </nav>
+      )}
     </div>
     </PlayerSheetProvider>
     </ActiveLeagueProvider>
