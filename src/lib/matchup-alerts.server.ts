@@ -136,7 +136,6 @@ export async function checkMatchupSwings(leagueId: string, week: number, games: 
         path: `/scores/${week}/${g.home.id}`,
         group,
       });
-ality: ;
     }
     alerted += 1;
 
