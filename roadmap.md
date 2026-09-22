@@ -1,12 +1,12 @@
-# Draft System Overhaul
+# Open work
 
-Decisions locked: full-screen room for ALL draft surfaces (league, rookie, solo mock, live mock rooms); 3 swipeable tabs (Grid / Players / My Team); player cards with headshot, rank+ADP, projection+tier, bye+injury, recent form; full drag-to-reorder queue with autopick; commish basics (pause/resume, force autopick); confirm card before picking; countdown ring + screen pulse + push when on the clock; moderate polish; grid cells = headshot + name; draft setup folds into the room as a pre-draft state; full rookie cards (college, draft capital, projection, pick-value hint); My Team tab = lineup + pick grades + team switcher to view any team.
+## Draft system overhaul (done except)
+- [ ] Live mock rooms (/live-draft): adopt the enriched card visuals used by /draft and /mock-draft.
 
-## Tasks
-1. [x] Foundations: enriched board (headshots, ADP, proj, VOR, tiers, bye, form) + rookie labels; custom-board variant for mocks.
-2. [x] Shared room components: shell, clock ring, grid, player cards, queue panel, setup state.
-3. [x] Rebuild /draft as the full-screen room (header/nav hidden on /draft); queue save, autopick tick, commish pause/force.
-4. [x] Rookie draft mode: rookie cards (tier label = draft capital, projection, pick-value hint), rookie board, start from setup state.
-5. [x] Solo mock (/mock-draft): player rows now use the enriched cards (headshots, ADP, tier, form).
-6. [ ] Live mock rooms (/live-draft): adopt the same card visuals — blocked on nothing, next up.
-7. [ ] Verify: typecheck (done, clean), build (done, OK), Playwright pass through a test league draft at 393x852.
+## Trade hub + universal top bar
+Plan: .lovable/plan/trade-hub-one-universal-top-bar-2026-09-22.md
+1. [x] Tables: block entries, block picks, targets, wants (migration 0069) + server layer.
+2. [x] Shared AppTopBar on Fantasy, Scores and Predict; bottom nav Chat → Trades, chat moved to the top bar.
+3. [x] Trade hub at /trades: Block / Teams / My block / Offers tabs, counts strip.
+4. [x] Offer builder: prefill from any player, live fairness grade, balancing package suggestions, picks included.
+5. [ ] Polish pass once the league has real listings (empty-state copy, target rail).
