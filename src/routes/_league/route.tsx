@@ -134,7 +134,7 @@ const TABS = [
   { to: "/", label: "Home", icon: LayoutDashboard, exact: true },
   { to: "/scores", label: "Scores", icon: Swords, exact: false },
   { to: "/roster", label: "My Team", icon: UserSquare2, exact: false },
-  { to: "/chat", label: "Chat", icon: MessageCircle, exact: false },
+  { to: "/trades", label: "Trades", icon: ArrowLeftRight, exact: false },
   { to: "/players", label: "Players", icon: Search, exact: false },
 ];
 
@@ -367,7 +367,6 @@ function LeagueLayout() {
               >
                 <span className="relative">
                   <tab.icon className="h-5 w-5" />
-                  {tab.to === "/chat" && <ChatTabBadge />}
                 </span>
                 {tab.label}
               </Link>
