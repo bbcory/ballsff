@@ -180,13 +180,24 @@ export async function getEnrichedCustomBoard(leagueId: string, limit = 500): Pro
       .replace(/\s*\((Q|D|O|IR|PUP|SUS|OUT|DOUBTFUL|QUESTIONABLE)\)\s*$/i, "")
       .trim();
   const nameKey = (n: string) => cleanName(n).toLowerCase();
-  const surnameOf = (n: string) => {
+  const surnameRaw = (n: string) => {
     const parts = cleanName(n).split(/\s+/).filter(Boolean);
-    return (parts[parts.length - 1] ?? "").toLowerCase();
+    return parts[parts.length - 1] ?? "";
   };
+  const surnameOf = (n: string) => surnameRaw(n).toLowerCase();
   type NflRow = { id: string; full_name: string; position: string | null; headshot_url: string | null; adp_ppr: number | null; proj_ppr: number | null; injury_status: string | null };
   const matched: NflRow[] = [];
-  const surnames = Array.from(new Set(ranks.map((r) => surnameOf(r.name)).filter((s) => s.length >= 2)));
+  // last_name is stored with real casing, so query with the original casing
+  // (and a couple of variants) rather than the lowercased map key.
+  const variants = new Set<string>();
+  for (const r of ranks) {
+    const s = surnameRaw(r.name);
+    if (s.length < 2) continue;
+    variants.add(s);
+    variants.add(s.toLowerCase());
+    variants.add(s.charAt(0).toUpperCase() + s.slice(1).toLowerCase());
+  }
+  const surnames = Array.from(variants);
   for (let i = 0; i < surnames.length; i += 120) {
     const chunk = surnames.slice(i, i + 120);
     if (chunk.length === 0) continue;
