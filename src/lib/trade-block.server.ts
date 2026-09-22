@@ -293,13 +293,6 @@ export async function saveWants(opts: {
   return { ok: true };
 }
 
-export interface PackageSuggestion {
-  playerIds: string[];
-  names: string[];
-  value: number;
-  gap: number;
-  label: string;
-}
 
 /**
  * Packages from my roster that come closest to matching what I'm asking for,
