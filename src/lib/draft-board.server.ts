@@ -77,7 +77,11 @@ function byeWeeks(season: number) {
     }
     const bye = new Map<string, number>();
     for (const [team, weeks] of played) {
+      const last = Math.max(...weeks);
       for (let w = 5; w <= 15; w++) {
+        // Only trust a gap the schedule actually covers — a partially loaded
+        // season would otherwise report week 5 as everyone's bye.
+        if (w >= last) break;
         if (!weeks.has(w)) {
           bye.set(team, w);
           break;
