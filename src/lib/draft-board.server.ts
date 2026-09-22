@@ -259,7 +259,7 @@ export async function getEnrichedCustomBoard(leagueId: string, limit = 500): Pro
 
     return {
       id: r.id,
-      name: r.name,
+      name: nfl?.full_name ?? cleanName(r.name),
       position: pos,
       nflTeam: team,
       injury: nfl?.injury_status ?? "",
