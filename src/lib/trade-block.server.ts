@@ -4,55 +4,21 @@
  */
 import { getLeagueSettings } from "./engine.server";
 import { loadPlayerValues, normalizeGroup } from "./player-value.server";
+import type {
+  BlockStatus,
+  HubPick,
+  HubPlayer,
+  HubWant,
+  PackageSuggestion,
+  TradeHubData,
+} from "./trade-block-types";
 
-export type BlockStatus = "shopping" | "listening" | "untouchable";
+export type { BlockStatus, HubPick, HubPlayer, HubWant, PackageSuggestion };
+export type TradeHub = TradeHubData;
 
 async function admin() {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   return supabaseAdmin;
-}
-
-export interface HubPlayer {
-  playerId: string;
-  teamId: string;
-  name: string;
-  position: string;
-  nflTeam: string;
-  headshot: string | null;
-  injury: string;
-  value: number;
-  status: BlockStatus | null;
-  note: string;
-  targetedBy: string[];
-}
-
-export interface HubPick {
-  pickId: string;
-  teamId: string;
-  season: number;
-  round: number;
-  label: string;
-  status: BlockStatus | null;
-  note: string;
-}
-
-export interface HubWant {
-  teamId: string;
-  positions: string[];
-  rounds: number[];
-  note: string;
-}
-
-export interface TradeHub {
-  myTeamId: string | null;
-  isCommish: boolean;
-  dynasty: boolean;
-  teams: { id: string; name: string; abbr: string }[];
-  players: HubPlayer[];
-  picks: HubPick[];
-  wants: HubWant[];
-  targets: { teamId: string; playerId: string }[];
-  counts: { onBlock: number; untouchable: number; offersForMe: number; myListed: number };
 }
 
 /** Rest-of-season value above positional replacement, in this league's scoring. */
