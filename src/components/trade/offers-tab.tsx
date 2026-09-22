@@ -58,7 +58,11 @@ export function OffersTab({ leagueId, hub }: { leagueId: string; hub: TradeHubDa
   const myTeamId = hub.myTeamId;
   const isCommish = hub.isCommish;
   const teamName = (id: string | null) => hub.teams.find((t) => t.id === id)?.name ?? "Team";
-  const teamAbbr = (id: string | null) => hub.teams.find((t) => t.id === id)?.abbr ?? "—";
+  const teamAbbr = (id: string | null) => {
+    const t = hub.teams.find((x) => x.id === id);
+    if (!t) return "—";
+    return /[a-z]/i.test(t.abbr) ? t.abbr : t.name;
+  };
   const tradeWindow = trades.data?.window ?? null;
 
   const all = trades.data?.trades ?? [];
