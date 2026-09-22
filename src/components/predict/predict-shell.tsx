@@ -1,10 +1,7 @@
 import type { ReactNode } from "react";
 import { Link, useRouterState } from "@tanstack/react-router";
-import { ArrowLeft, Bell, Settings, User } from "lucide-react";
 
-import { useAuth } from "@/lib/auth";
-import { UserAvatar } from "@/components/league/identity";
-import { WorldToggle } from "@/components/live/world-toggle";
+import { AppTopBar } from "@/components/app-top-bar";
 import { BadgeReveal } from "./badge-bits";
 
 const TABS = [
