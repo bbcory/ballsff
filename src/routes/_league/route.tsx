@@ -25,8 +25,6 @@ import {
   Star,
   Swords,
   Radio,
-  MessageCircle,
-  User as UserIcon,
   Menu,
   Search,
   CalendarDays,
@@ -37,15 +35,13 @@ import {
   Repeat,
   LogOut,
   Newspaper,
-  Bell,
 } from "lucide-react";
 
 import { leagueQuery } from "@/lib/league-queries";
 import { useAuth } from "@/lib/auth";
 import { useFormulasPublished } from "@/lib/site-settings";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
-import { WorldToggle } from "@/components/live/world-toggle";
-import { ChatTabBadge } from "@/components/chat/chat-tab-badge";
+import { AppTopBar } from "@/components/app-top-bar";
 import { PlayerSheetProvider } from "@/lib/player-sheet";
 import { ActiveLeagueProvider, useActiveLeague } from "@/lib/active-league";
 import { LeagueSwitcher } from "@/components/league/league-switcher";
@@ -53,7 +49,6 @@ import { AppError } from "@/components/app-error";
 import { launchNeedsChooser, markLaunchAsked } from "@/lib/entry-preference";
 import { Walkthrough, OPEN_MENU_EVENT } from "@/components/league/walkthrough";
 import { UsernameGate } from "@/components/league/username-gate";
-import { UserAvatar } from "@/components/league/identity";
 
 export const Route = createFileRoute("/_league")({
   // Never block paint on league data: warm it in the background instead.
