@@ -44,7 +44,11 @@ The existing propose/review flow, moved in unchanged, so every trade action live
 
 ## 4. Creating a trade from anywhere in the hub
 
-Any player card, target, or listed pick has a "Make offer" action. It opens the existing offer builder with the other team selected and that piece already on their side, so you only pick what you send. Nothing about the existing grading or proposal logic changes.
+Any player card, target, or listed pick has a "Make offer" action. It opens the offer builder with the other team selected and that piece already on their side. From there:
+
+- **Live value as you build** — a running fairness read updates every time you add or remove a piece, showing each side's value and who the deal favours, before you send anything.
+- **Suggested packages** — the builder proposes combinations from your own roster (and dynasty picks) that bring the deal into balance, ranked by how little you give up. Tap one to load it, then adjust.
+- Suggestions respect the other team's untouchables and wants, and prefer players you have surplus at.
 
 ## 5. Notifications
 
