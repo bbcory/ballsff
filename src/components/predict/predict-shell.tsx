@@ -25,7 +25,6 @@ export function PredictShell({
   children: ReactNode;
 }) {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
-  const { user, profile } = useAuth();
 
   return (
     <div className="flex min-h-[100dvh] flex-col bg-background">
