@@ -62,11 +62,11 @@ export function TeamsTab({
             key={t.id}
             type="button"
             onClick={() => setTeamId(t.id)}
-            className={`h-8 shrink-0 rounded-md px-3 text-[12px] font-semibold ${
+            className={`h-8 max-w-[160px] shrink-0 truncate rounded-md px-3 text-[12px] font-semibold ${
               teamId === t.id ? "bg-primary text-primary-foreground" : "bg-surface-2 text-muted-foreground"
             }`}
           >
-            {t.abbr || t.name}
+            {chipLabel(t)}
           </button>
         ))}
       </div>
