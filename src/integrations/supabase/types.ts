@@ -5367,6 +5367,103 @@ export type Database = {
           },
         ]
       }
+      trade_block_entries: {
+        Row: {
+          id: string
+          league_id: string
+          note: string
+          player_id: string
+          status: string
+          team_id: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          league_id: string
+          note?: string
+          player_id: string
+          status?: string
+          team_id: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          league_id?: string
+          note?: string
+          player_id?: string
+          status?: string
+          team_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "trade_block_entries_league_id_fkey"
+            columns: ["league_id"]
+            isOneToOne: false
+            referencedRelation: "leagues"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "trade_block_entries_team_id_fkey"
+            columns: ["team_id"]
+            isOneToOne: false
+            referencedRelation: "teams_v2"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      trade_block_picks: {
+        Row: {
+          id: string
+          league_id: string
+          note: string
+          pick_id: string
+          status: string
+          team_id: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          league_id: string
+          note?: string
+          pick_id: string
+          status?: string
+          team_id: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          league_id?: string
+          note?: string
+          pick_id?: string
+          status?: string
+          team_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "trade_block_picks_league_id_fkey"
+            columns: ["league_id"]
+            isOneToOne: false
+            referencedRelation: "leagues"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "trade_block_picks_pick_id_fkey"
+            columns: ["pick_id"]
+            isOneToOne: false
+            referencedRelation: "dynasty_pick_assets"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "trade_block_picks_team_id_fkey"
+            columns: ["team_id"]
+            isOneToOne: false
+            referencedRelation: "teams_v2"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       trade_items: {
         Row: {
           from_team_id: string
@@ -5476,6 +5573,93 @@ export type Database = {
             columns: ["league_id"]
             isOneToOne: false
             referencedRelation: "leagues"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      trade_targets: {
+        Row: {
+          created_at: string
+          id: string
+          league_id: string
+          note: string
+          player_id: string
+          team_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          league_id: string
+          note?: string
+          player_id: string
+          team_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          league_id?: string
+          note?: string
+          player_id?: string
+          team_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "trade_targets_league_id_fkey"
+            columns: ["league_id"]
+            isOneToOne: false
+            referencedRelation: "leagues"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "trade_targets_team_id_fkey"
+            columns: ["team_id"]
+            isOneToOne: false
+            referencedRelation: "teams_v2"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      trade_wants: {
+        Row: {
+          id: string
+          league_id: string
+          note: string
+          positions: string[]
+          rounds: number[]
+          team_id: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          league_id: string
+          note?: string
+          positions?: string[]
+          rounds?: number[]
+          team_id: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          league_id?: string
+          note?: string
+          positions?: string[]
+          rounds?: number[]
+          team_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "trade_wants_league_id_fkey"
+            columns: ["league_id"]
+            isOneToOne: false
+            referencedRelation: "leagues"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "trade_wants_team_id_fkey"
+            columns: ["team_id"]
+            isOneToOne: false
+            referencedRelation: "teams_v2"
             referencedColumns: ["id"]
           },
         ]

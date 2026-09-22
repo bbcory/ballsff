@@ -25,8 +25,6 @@ import {
   Star,
   Swords,
   Radio,
-  MessageCircle,
-  User as UserIcon,
   Menu,
   Search,
   CalendarDays,
@@ -37,15 +35,13 @@ import {
   Repeat,
   LogOut,
   Newspaper,
-  Bell,
 } from "lucide-react";
 
 import { leagueQuery } from "@/lib/league-queries";
 import { useAuth } from "@/lib/auth";
 import { useFormulasPublished } from "@/lib/site-settings";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
-import { WorldToggle } from "@/components/live/world-toggle";
-import { ChatTabBadge } from "@/components/chat/chat-tab-badge";
+import { AppTopBar } from "@/components/app-top-bar";
 import { PlayerSheetProvider } from "@/lib/player-sheet";
 import { ActiveLeagueProvider, useActiveLeague } from "@/lib/active-league";
 import { LeagueSwitcher } from "@/components/league/league-switcher";
@@ -53,7 +49,6 @@ import { AppError } from "@/components/app-error";
 import { launchNeedsChooser, markLaunchAsked } from "@/lib/entry-preference";
 import { Walkthrough, OPEN_MENU_EVENT } from "@/components/league/walkthrough";
 import { UsernameGate } from "@/components/league/username-gate";
-import { UserAvatar } from "@/components/league/identity";
 
 export const Route = createFileRoute("/_league")({
   // Never block paint on league data: warm it in the background instead.
@@ -134,7 +129,7 @@ const TABS = [
   { to: "/", label: "Home", icon: LayoutDashboard, exact: true },
   { to: "/scores", label: "Scores", icon: Swords, exact: false },
   { to: "/roster", label: "My Team", icon: UserSquare2, exact: false },
-  { to: "/chat", label: "Chat", icon: MessageCircle, exact: false },
+  { to: "/trades", label: "Trades", icon: ArrowLeftRight, exact: false },
   { to: "/players", label: "Players", icon: Search, exact: false },
 ];
 
@@ -257,38 +252,11 @@ function LeagueLayout() {
 
     <div data-accent={profile?.profile_accent ?? "blue"} data-density={profile?.display_density ?? "compact"} className="flex h-[100dvh] flex-col overflow-hidden bg-background [--league-header-height:calc(var(--safe-top)+3.25rem)] [--league-nav-height:calc(var(--safe-bottom)+3.5rem)]">
       {!isDraftRoom && (
-      <header className="shrink-0 border-b border-border bg-background pt-[var(--safe-top)]">
-        <div className="mx-auto flex h-13 max-w-6xl items-center gap-1.5 px-3 py-2">
-          <WorldToggle compact />
-          <div className="min-w-0 flex-1">
-            <LeagueSwitcher />
-          </div>
-          <Link
-            to="/settings/notifications"
-            aria-label="Notification settings"
-            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-border bg-surface-2 text-muted-foreground"
-            activeProps={{ className: "border-primary/50 text-primary" }}
-          >
-            <Bell className="h-4 w-4" />
-          </Link>
-          <Link
-            to="/profile"
-            aria-label="Open profile"
-            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-border bg-surface-2 text-muted-foreground"
-            activeProps={{ className: "border-primary/50 text-primary" }}
-          >
-            {profile ? <UserAvatar name={profile.display_name || profile.username} path={profile.avatar_path} size={24} /> : <UserIcon className="h-4 w-4" />}
-          </Link>
-          <Link
-            to="/settings"
-            aria-label="Settings"
-            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-border bg-surface-2 text-muted-foreground"
-            activeProps={{ className: "border-primary/50 text-primary" }}
-          >
-            <Settings2 className="h-4 w-4" />
-          </Link>
-        </div>
-      </header>
+        <AppTopBar
+          middle={<LeagueSwitcher />}
+          notificationsTo="/settings/notifications"
+          settingsTo="/settings"
+        />
       )}
 
       <main className={`min-h-0 flex-1 ${isDraftRoom || pathname.startsWith("/chat/") ? "overflow-hidden" : "overflow-y-auto overscroll-contain"}`}>
@@ -367,7 +335,6 @@ function LeagueLayout() {
               >
                 <span className="relative">
                   <tab.icon className="h-5 w-5" />
-                  {tab.to === "/chat" && <ChatTabBadge />}
                 </span>
                 {tab.label}
               </Link>

@@ -484,6 +484,13 @@
       "when": 1790029196222,
       "tag": "0068_dynasty_leagues_foundation",
       "breakpoints": true
+    },
+    {
+      "idx": 69,
+      "version": "7",
+      "when": 1790104630924,
+      "tag": "0069_create_trade_hub_tables",
+      "breakpoints": true
     }
   ]
 }
