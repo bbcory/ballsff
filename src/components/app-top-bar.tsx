@@ -59,7 +59,7 @@ export function AppTopBar({
         </div>
 
         {user ? (
-          <div className="flex shrink-0 items-center gap-1.5">
+          <div className="flex shrink-0 items-center gap-1">
             <OnlinePill />
             <Link to="/chat" aria-label="Chat" className={`relative ${icon}`} activeProps={{ className: "border-primary/50 text-primary" }}>
               <MessageCircle className="h-4 w-4" />

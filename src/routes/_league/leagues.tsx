@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { useEffect, useState } from "react";
+import { createFileRoute, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Plus, LogIn, Users, Shield, Settings2, Copy, Pencil } from "lucide-react";
@@ -43,6 +43,13 @@ function LeaguesPage() {
   const [showSettings, setShowSettings] = useState(false);
   const initialSport = typeof window !== "undefined" && new URLSearchParams(window.location.search).get("sport") === "nba" ? "nba" : "nfl";
   const [sport, setSport] = useState<"nfl" | "nba">(initialSport);
+  const searchSport = useRouterState({ select: (st) => (st.location.search as { sport?: string }).sport });
+  useEffect(() => {
+    if (searchSport === "nba" || searchSport === "nfl") {
+      setSport(searchSport);
+      document.getElementById("create-league")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+  }, [searchSport]);
   const [format, setFormat] = useState<"points" | "categories">("points");
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState<"create" | "join" | null>(null);
