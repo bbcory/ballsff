@@ -83,3 +83,11 @@ export const startHoopsRookieDraftFn = createServerFn({ method: "POST" })
     const { startHoopsRookieDraft } = await import("./hoops.server");
     return startHoopsRookieDraft(data.leagueId, context.userId, data.seconds);
   });
+
+export const getHoopsProjectionsFn = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({ leagueId: id, day }).parse(d))
+  .handler(async ({ data, context }) => {
+    const { getHoopsProjections } = await import("./hoops.server");
+    return JSON.parse(JSON.stringify(await getHoopsProjections(data.leagueId, context.userId, data.day)));
+  });

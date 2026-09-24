@@ -93,6 +93,7 @@ import { Route as ApiPublicHooksRebuildProjectionsRouteImport } from './routes/a
 import { Route as ApiPublicHooksRefreshDvpRouteImport } from './routes/api/public/hooks/refresh-dvp'
 import { Route as ApiPublicHooksRefreshLiveRouteImport } from './routes/api/public/hooks/refresh-live'
 import { Route as ApiPublicHooksRefreshNbaRouteImport } from './routes/api/public/hooks/refresh-nba'
+import { Route as ApiPublicHooksRefreshNbaProjectionsRouteImport } from './routes/api/public/hooks/refresh-nba-projections'
 import { Route as ApiPublicHooksRefreshNewsRouteImport } from './routes/api/public/hooks/refresh-news'
 import { Route as ApiPublicHooksRefreshOddsWeatherRouteImport } from './routes/api/public/hooks/refresh-odds-weather'
 import { Route as ApiPublicHooksRefreshScoresRouteImport } from './routes/api/public/hooks/refresh-scores'
@@ -532,6 +533,12 @@ const ApiPublicHooksRefreshNbaRoute =
     path: '/api/public/hooks/refresh-nba',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicHooksRefreshNbaProjectionsRoute =
+  ApiPublicHooksRefreshNbaProjectionsRouteImport.update({
+    id: '/api/public/hooks/refresh-nba-projections',
+    path: '/api/public/hooks/refresh-nba-projections',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicHooksRefreshNewsRoute =
   ApiPublicHooksRefreshNewsRouteImport.update({
     id: '/api/public/hooks/refresh-news',
@@ -663,6 +670,7 @@ export interface FileRoutesByFullPath {
   '/api/public/hooks/refresh-dvp': typeof ApiPublicHooksRefreshDvpRoute
   '/api/public/hooks/refresh-live': typeof ApiPublicHooksRefreshLiveRoute
   '/api/public/hooks/refresh-nba': typeof ApiPublicHooksRefreshNbaRoute
+  '/api/public/hooks/refresh-nba-projections': typeof ApiPublicHooksRefreshNbaProjectionsRoute
   '/api/public/hooks/refresh-news': typeof ApiPublicHooksRefreshNewsRoute
   '/api/public/hooks/refresh-odds-weather': typeof ApiPublicHooksRefreshOddsWeatherRoute
   '/api/public/hooks/refresh-scores': typeof ApiPublicHooksRefreshScoresRoute
@@ -754,6 +762,7 @@ export interface FileRoutesByTo {
   '/api/public/hooks/refresh-dvp': typeof ApiPublicHooksRefreshDvpRoute
   '/api/public/hooks/refresh-live': typeof ApiPublicHooksRefreshLiveRoute
   '/api/public/hooks/refresh-nba': typeof ApiPublicHooksRefreshNbaRoute
+  '/api/public/hooks/refresh-nba-projections': typeof ApiPublicHooksRefreshNbaProjectionsRoute
   '/api/public/hooks/refresh-news': typeof ApiPublicHooksRefreshNewsRoute
   '/api/public/hooks/refresh-odds-weather': typeof ApiPublicHooksRefreshOddsWeatherRoute
   '/api/public/hooks/refresh-scores': typeof ApiPublicHooksRefreshScoresRoute
@@ -849,6 +858,7 @@ export interface FileRoutesById {
   '/api/public/hooks/refresh-dvp': typeof ApiPublicHooksRefreshDvpRoute
   '/api/public/hooks/refresh-live': typeof ApiPublicHooksRefreshLiveRoute
   '/api/public/hooks/refresh-nba': typeof ApiPublicHooksRefreshNbaRoute
+  '/api/public/hooks/refresh-nba-projections': typeof ApiPublicHooksRefreshNbaProjectionsRoute
   '/api/public/hooks/refresh-news': typeof ApiPublicHooksRefreshNewsRoute
   '/api/public/hooks/refresh-odds-weather': typeof ApiPublicHooksRefreshOddsWeatherRoute
   '/api/public/hooks/refresh-scores': typeof ApiPublicHooksRefreshScoresRoute
@@ -944,6 +954,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/refresh-dvp'
     | '/api/public/hooks/refresh-live'
     | '/api/public/hooks/refresh-nba'
+    | '/api/public/hooks/refresh-nba-projections'
     | '/api/public/hooks/refresh-news'
     | '/api/public/hooks/refresh-odds-weather'
     | '/api/public/hooks/refresh-scores'
@@ -1035,6 +1046,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/refresh-dvp'
     | '/api/public/hooks/refresh-live'
     | '/api/public/hooks/refresh-nba'
+    | '/api/public/hooks/refresh-nba-projections'
     | '/api/public/hooks/refresh-news'
     | '/api/public/hooks/refresh-odds-weather'
     | '/api/public/hooks/refresh-scores'
@@ -1129,6 +1141,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/refresh-dvp'
     | '/api/public/hooks/refresh-live'
     | '/api/public/hooks/refresh-nba'
+    | '/api/public/hooks/refresh-nba-projections'
     | '/api/public/hooks/refresh-news'
     | '/api/public/hooks/refresh-odds-weather'
     | '/api/public/hooks/refresh-scores'
@@ -1169,6 +1182,7 @@ export interface RootRouteChildren {
   ApiPublicHooksRefreshDvpRoute: typeof ApiPublicHooksRefreshDvpRoute
   ApiPublicHooksRefreshLiveRoute: typeof ApiPublicHooksRefreshLiveRoute
   ApiPublicHooksRefreshNbaRoute: typeof ApiPublicHooksRefreshNbaRoute
+  ApiPublicHooksRefreshNbaProjectionsRoute: typeof ApiPublicHooksRefreshNbaProjectionsRoute
   ApiPublicHooksRefreshNewsRoute: typeof ApiPublicHooksRefreshNewsRoute
   ApiPublicHooksRefreshOddsWeatherRoute: typeof ApiPublicHooksRefreshOddsWeatherRoute
   ApiPublicHooksRefreshScoresRoute: typeof ApiPublicHooksRefreshScoresRoute
@@ -1769,6 +1783,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicHooksRefreshNbaRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/hooks/refresh-nba-projections': {
+      id: '/api/public/hooks/refresh-nba-projections'
+      path: '/api/public/hooks/refresh-nba-projections'
+      fullPath: '/api/public/hooks/refresh-nba-projections'
+      preLoaderRoute: typeof ApiPublicHooksRefreshNbaProjectionsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/hooks/refresh-news': {
       id: '/api/public/hooks/refresh-news'
       path: '/api/public/hooks/refresh-news'
@@ -2018,6 +2039,8 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicHooksRefreshDvpRoute: ApiPublicHooksRefreshDvpRoute,
   ApiPublicHooksRefreshLiveRoute: ApiPublicHooksRefreshLiveRoute,
   ApiPublicHooksRefreshNbaRoute: ApiPublicHooksRefreshNbaRoute,
+  ApiPublicHooksRefreshNbaProjectionsRoute:
+    ApiPublicHooksRefreshNbaProjectionsRoute,
   ApiPublicHooksRefreshNewsRoute: ApiPublicHooksRefreshNewsRoute,
   ApiPublicHooksRefreshOddsWeatherRoute: ApiPublicHooksRefreshOddsWeatherRoute,
   ApiPublicHooksRefreshScoresRoute: ApiPublicHooksRefreshScoresRoute,

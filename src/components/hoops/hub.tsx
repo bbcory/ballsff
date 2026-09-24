@@ -2,13 +2,14 @@ import { useEffect, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { ChevronLeft, ChevronRight, RefreshCw, Search, Zap } from "lucide-react";
+import { ChevronLeft, ChevronRight, RefreshCw, Search, TrendingDown, TrendingUp, Zap } from "lucide-react";
 
 import { useActiveLeague } from "@/lib/active-league";
 import { FANTASY_SPORTS, canFill } from "@/lib/fantasy-sports";
 import { easternDayKey, shiftDate, dayLabel } from "@/lib/sports-config";
 import {
   getHoopsHubFn,
+  getHoopsProjectionsFn,
   hoopsAddDropFn,
   makeHoopsPickFn,
   proposeHoopsTradeFn,
@@ -18,15 +19,16 @@ import {
   startHoopsDraftFn,
   startHoopsRookieDraftFn,
 } from "@/lib/hoops.functions";
-import type { HoopsHub as Hub, HoopsPlayer } from "@/lib/hoops.server";
+import type { HoopsHub as Hub, HoopsPlayer, HoopsProjections } from "@/lib/hoops.server";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 
-export type HoopsTab = "matchup" | "lineup" | "draft" | "players" | "standings" | "playoffs" | "dynasty" | "trades";
+export type HoopsTab = "matchup" | "projections" | "lineup" | "draft" | "players" | "standings" | "playoffs" | "dynasty" | "trades";
 const TABS: { key: HoopsTab; label: string }[] = [
   { key: "matchup", label: "Matchup" },
   { key: "lineup", label: "Lineup" },
+  { key: "projections", label: "Projections" },
   { key: "players", label: "Players" },
   { key: "standings", label: "Standings" },
   { key: "playoffs", label: "Playoffs" },
@@ -103,7 +105,7 @@ export function HoopsHub({ initial = "matchup" }: { initial?: HoopsTab }) {
   const hub = q.data;
 
   useEffect(() => {
-    if (hub && hub.status !== "active" && tab !== "draft" && tab !== "players" && tab !== "dynasty") setTab("draft");
+    if (hub && hub.status !== "active" && tab !== "draft" && tab !== "players" && tab !== "dynasty" && tab !== "projections") setTab("draft");
   }, [hub?.status]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!activeLeagueId || q.isLoading) {
@@ -148,12 +150,13 @@ export function HoopsHub({ initial = "matchup" }: { initial?: HoopsTab }) {
       {tab === "draft" && <DraftTab hub={hub} />}
       {tab === "players" && <PlayersTab hub={hub} />}
       {tab === "dynasty" && <DynastyTab hub={hub} />}
-      {hub.status !== "active" && tab !== "draft" && tab !== "players" && tab !== "dynasty" && (
+      {hub.status !== "active" && tab !== "draft" && tab !== "players" && tab !== "dynasty" && tab !== "projections" && (
         <p className="rounded-xl border border-border bg-card p-4 text-sm text-muted-foreground">This opens once your draft is done.</p>
       )}
       {hub.status === "active" && tab === "matchup" && <MatchupTab hub={hub} week={week ?? hub.week} setWeek={setWeek} />}
       {hub.status === "active" && tab === "lineup" && <LineupTab hub={hub} day={day} setDay={setDay} />}
       {hub.status === "active" && tab === "standings" && <StandingsTab hub={hub} />}
+      {tab === "projections" && <ProjectionsTab hub={hub} />}
       {hub.status === "active" && tab === "playoffs" && <PlayoffsTab hub={hub} />}
       {hub.status === "active" && tab === "trades" && <TradesTab hub={hub} />}
     </div>
@@ -334,8 +337,8 @@ function LineupTab({ hub, day, setDay }: { hub: Hub; day: string; setDay: (d: st
                   sub={r.game ? <>· {r.game.home ? "vs" : "@"} {r.game.opp} {r.game.state === "pre" ? new Date(r.game.starts).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : r.game.state === "in" ? "· LIVE" : "· Final"}</> : r.player ? <>· no game</> : null}
                   right={
                     <div className="text-right">
-                      <div className="text-sm font-bold tabular-nums">{r.fpts != null ? r.fpts.toFixed(1) : r.player ? r.player.proj.toFixed(1) : ""}</div>
-                      <div className="text-[10px] text-muted-foreground">{r.locked ? "locked" : r.fpts != null ? "pts" : r.player ? "proj" : ""}</div>
+                      <div className="text-sm font-bold tabular-nums">{r.fpts != null ? r.fpts.toFixed(1) : r.dayProj != null ? r.dayProj.toFixed(1) : r.player && r.game ? r.player.proj.toFixed(1) : r.player ? "—" : ""}</div>
+                      <div className="text-[10px] text-muted-foreground">{r.fpts != null ? (r.dayProj != null ? `proj ${r.dayProj.toFixed(1)}` : r.locked ? "locked" : "pts") : r.locked ? "locked" : r.player && r.game ? "today's proj" : ""}</div>
                     </div>
                   }
                 />
@@ -717,6 +720,124 @@ function DynastyTab({ hub }: { hub: Hub }) {
         ))}
         {seasons.length === 0 && <p className="text-xs text-muted-foreground">Picks appear once the startup draft begins.</p>}
       </div>
+    </div>
+  );
+}
+
+/* ------------------------------ Daily projections ------------------------------ */
+
+type ProjRow = HoopsProjections["rows"][number];
+
+const pctChip = (label: string, v: number, invert = false) => {
+  const d = Math.round((v - 1) * 100);
+  if (!d) return null;
+  const good = invert ? d < 0 : d > 0;
+  return (
+    <span key={label} className={cn("inline-flex items-center gap-0.5 rounded px-1.5 py-0.5 text-[10px] font-semibold", good ? "bg-primary/15 text-primary" : "bg-destructive/15 text-destructive")}>
+      {good ? <TrendingUp className="h-3 w-3" /> : <TrendingDown className="h-3 w-3" />}{label} {d > 0 ? "+" : ""}{d}%
+    </span>
+  );
+};
+
+function ProjectionsTab({ hub }: { hub: Hub }) {
+  const today = easternDayKey();
+  const [day, setDay] = useState(today);
+  const [scope, setScope] = useState<"all" | "mine" | "fa">("all");
+  const [pos, setPos] = useState("ALL");
+  const [open, setOpen] = useState<string | null>(null);
+  const fn = useServerFn(getHoopsProjectionsFn);
+  const q = useQuery({
+    queryKey: ["hoops-proj", hub.league.id, day],
+    queryFn: () => fn({ data: { leagueId: hub.league.id, day } }) as Promise<HoopsProjections>,
+    refetchInterval: 5 * 60_000,
+  });
+  const rows = (q.data?.rows ?? []).filter((r) =>
+    (pos === "ALL" || r.positions.includes(pos)) &&
+    (scope === "all" || (scope === "mine" ? r.ownerTeam === hub.myTeamId : !r.ownerTeam)),
+  );
+  const grades = q.data?.grades ?? [];
+  const recent = grades.slice(0, 7);
+  const mae = recent.length ? recent.reduce((s: number, g: any) => s + Number(g.mae), 0) / recent.length : null;
+  const baseMae = recent.length ? recent.reduce((s: number, g: any) => s + Number(g.baseline_mae ?? g.mae), 0) / recent.length : null;
+
+  return (
+    <div className="space-y-3">
+      <div className="flex items-center justify-between rounded-xl border border-border bg-card p-2">
+        <button aria-label="Previous day" onClick={() => setDay(shiftDate(day, -1))} className="p-2"><ChevronLeft className="h-4 w-4" /></button>
+        <div className="text-center">
+          <div className="text-sm font-semibold">{dayLabel(day)}</div>
+          <div className="text-[11px] text-muted-foreground">{q.data ? `${q.data.rows.length} players projected` : "Loading…"}</div>
+        </div>
+        <button aria-label="Next day" disabled={day >= shiftDate(today, 6)} onClick={() => setDay(shiftDate(day, 1))} className="p-2"><ChevronRight className="h-4 w-4" /></button>
+      </div>
+      <div className="flex gap-1">
+        {([["all", "Everyone"], ["mine", "My team"], ["fa", "Free agents"]] as const).map(([k, l]) => (
+          <button key={k} onClick={() => setScope(k)} className={cn("h-7 flex-1 rounded-full text-[11px] font-semibold", scope === k ? "bg-primary text-primary-foreground" : "bg-surface-2 text-muted-foreground")}>{l}</button>
+        ))}
+      </div>
+      <PosFilter pos={pos} setPos={setPos} />
+      {q.isLoading ? (
+        <p className="py-10 text-center text-sm text-muted-foreground">Loading projections…</p>
+      ) : rows.length === 0 ? (
+        <p className="rounded-xl border border-border bg-card p-4 text-sm text-muted-foreground">No games projected for this day yet. Projections post as soon as the NBA schedule lists games, and refresh every 30 minutes up to tip-off.</p>
+      ) : (
+        <div className="divide-y divide-border rounded-xl border border-border bg-card px-3">
+          {rows.slice(0, 150).map((r) => <ProjRowView key={r.id} r={r} hub={hub} open={open === r.id} onToggle={() => setOpen(open === r.id ? null : r.id)} />)}
+        </div>
+      )}
+      <div className="rounded-xl border border-border bg-card p-3 text-xs">
+        <h3 className="mb-1 font-bold uppercase tracking-widest text-muted-foreground">How the numbers are made</h3>
+        <p className="text-muted-foreground">Every game gets its own projection: minutes from the season and recent games, per-minute production weighted toward the last ~10 games, the opponent's defense against that position, game pace, home or away, back-to-backs and rest, extra usage when rotation teammates are out, and injury status. After each night the engine grades itself and adjusts.</p>
+        {mae != null && (
+          <p className="mt-2"><b>Last {recent.length} nights:</b> off by {mae.toFixed(1)} pts per player on average{baseMae != null ? ` (season averages alone: ${baseMae.toFixed(1)})` : ""}.</p>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function ProjRowView({ r, hub, open, onToggle }: { r: ProjRow; hub: Hub; open: boolean; onToggle: () => void }) {
+  const f = r.factors as any;
+  const diff = r.seasonFpts ? r.fpts - r.seasonFpts : 0;
+  const owner = r.ownerTeam ? (r.ownerTeam === hub.myTeamId ? "Yours" : teamName(hub, r.ownerTeam)) : "FA";
+  const s = r.stats as Record<string, number>;
+  const n = (k: string) => (s[k] ?? 0).toFixed(1);
+  return (
+    <div>
+      <button onClick={onToggle} className="w-full text-left">
+        <PlayerRow
+          p={{ id: r.id, name: r.name, team: r.team, positions: r.positions, headshot: r.headshot, injury: r.injury } as HoopsPlayer}
+          sub={<>· {r.home ? "vs" : "@"} {r.opp}{r.starts ? ` ${new Date(r.starts).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}` : ""} · {owner}</>}
+          right={
+            <div className="text-right">
+              <div className="font-display text-base font-bold tabular-nums">{r.fpts.toFixed(1)}</div>
+              <div className={cn("text-[10px] tabular-nums", diff > 1 ? "text-primary" : diff < -1 ? "text-destructive" : "text-muted-foreground")}>
+                {r.seasonFpts != null ? `${diff >= 0 ? "+" : ""}${diff.toFixed(1)} vs avg` : "proj"}
+              </div>
+            </div>
+          }
+        />
+      </button>
+      {open && (
+        <div className="mb-2 space-y-2 rounded-lg bg-surface-2 p-2.5 text-xs">
+          <div className="grid grid-cols-4 gap-1 text-center tabular-nums">
+            {[["MIN", n("min")], ["PTS", n("pts")], ["REB", n("reb")], ["AST", n("ast")], ["STL", n("stl")], ["BLK", n("blk")], ["3PM", n("tpm")], ["TO", n("to")]].map(([l, v]) => (
+              <div key={l}><div className="text-[10px] text-muted-foreground">{l}</div><div className="font-semibold">{v}</div></div>
+            ))}
+          </div>
+          <div className="flex justify-between text-[11px]"><span>Floor <b>{r.floor.toFixed(1)}</b></span><span>Projection <b>{r.fpts.toFixed(1)}</b></span><span>Ceiling <b>{r.ceiling.toFixed(1)}</b></span></div>
+          <div className="flex flex-wrap gap-1">
+            {pctChip("Matchup", f.matchup)}
+            {pctChip("Pace", f.pace)}
+            {pctChip("Usage", f.usage)}
+            {pctChip(f.b2b ? "Back-to-back" : "Rest", f.rest)}
+            {pctChip(r.home ? "Home" : "Road", f.home)}
+            {f.form && Math.abs(f.form - 1) >= 0.08 ? pctChip("Recent form", f.form) : null}
+            {f.injuryLabel && <span className="rounded bg-destructive/15 px-1.5 py-0.5 text-[10px] font-semibold text-destructive">{f.injuryLabel} · minutes cut</span>}
+          </div>
+          {f.sample < 3 && <p className="text-[10px] text-muted-foreground">Few games this season — leaning on last season's numbers.</p>}
+        </div>
+      )}
     </div>
   );
 }

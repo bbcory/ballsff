@@ -3078,6 +3078,105 @@ export type Database = {
         }
         Relationships: []
       }
+      nba_daily_projections: {
+        Row: {
+          ceiling: number
+          factors: Json
+          floor: number
+          fpts: number
+          game_date: string
+          game_id: string | null
+          home: boolean
+          opp_code: string | null
+          player_id: string
+          starts_at: string | null
+          stats: Json
+          team_code: string | null
+          updated_at: string
+        }
+        Insert: {
+          ceiling?: number
+          factors?: Json
+          floor?: number
+          fpts?: number
+          game_date: string
+          game_id?: string | null
+          home?: boolean
+          opp_code?: string | null
+          player_id: string
+          starts_at?: string | null
+          stats?: Json
+          team_code?: string | null
+          updated_at?: string
+        }
+        Update: {
+          ceiling?: number
+          factors?: Json
+          floor?: number
+          fpts?: number
+          game_date?: string
+          game_id?: string | null
+          home?: boolean
+          opp_code?: string | null
+          player_id?: string
+          starts_at?: string | null
+          stats?: Json
+          team_code?: string | null
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      nba_projection_grades: {
+        Row: {
+          baseline_mae: number | null
+          bias: number
+          by_pos: Json
+          created_at: string
+          game_date: string
+          mae: number
+          players: number
+        }
+        Insert: {
+          baseline_mae?: number | null
+          bias?: number
+          by_pos?: Json
+          created_at?: string
+          game_date: string
+          mae?: number
+          players?: number
+        }
+        Update: {
+          baseline_mae?: number | null
+          bias?: number
+          by_pos?: Json
+          created_at?: string
+          game_date?: string
+          mae?: number
+          players?: number
+        }
+        Relationships: []
+      }
+      nba_projection_params: {
+        Row: {
+          calib: number
+          pos_group: string
+          samples: number
+          updated_at: string
+        }
+        Insert: {
+          calib?: number
+          pos_group: string
+          samples?: number
+          updated_at?: string
+        }
+        Update: {
+          calib?: number
+          pos_group?: string
+          samples?: number
+          updated_at?: string
+        }
+        Relationships: []
+      }
       nba_rank_board: {
         Row: {
           player_id: string

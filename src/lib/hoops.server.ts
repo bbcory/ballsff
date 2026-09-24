@@ -230,6 +230,12 @@ export async function refreshNba(opts: { players?: boolean } = {}) {
   out.yesterday = await syncNbaDay(shiftDate(today, -1));
   out.today = await syncNbaDay(today);
   for (let i = 1; i <= 7; i++) await syncNbaDay(shiftDate(today, i));
+  // Daily projections ride along every ~30 minutes (and after the nightly pool refresh) — no extra scheduled job.
+  if (opts.players || new Date().getUTCMinutes() % 30 < 5) {
+    const { buildNbaDailyProjections, gradeNbaProjections } = await import("./nba-projections.server");
+    out.graded = await gradeNbaProjections().catch((e) => String(e));
+    out.projections = await buildNbaDailyProjections().catch((e) => String(e));
+  }
   return out;
 }
 
@@ -638,6 +644,8 @@ async function teamWeek(b: Awaited<ReturnType<typeof leagueBundle>>, teamId: str
     ? await conn.from("fantasy_player_games").select("player_id,game_date,stats").eq("sport", "nba").in("player_id", ids).gte("game_date", days[0]).lte("game_date", days[6])
     : { data: [] };
   const sched = await gamesOn(conn, days);
+  const { dailyProjections } = await import("./nba-projections.server");
+  const dproj = await dailyProjections(conn, days.filter((d) => d >= easternDayKey()), ids);
   const lines: StatLine[] = [];
   let remaining = 0;
   let projRest = 0;
@@ -652,7 +660,11 @@ async function teamWeek(b: Awaited<ReturnType<typeof leagueBundle>>, teamId: str
       else if (d >= today) {
         const p = pool.get(pid);
         const game = p?.team ? sched.get(d)?.get(p.team) : undefined;
-        if (game && game.state !== "post") { remaining++; projRest += p!.proj; }
+        if (game && game.state !== "post") {
+          remaining++;
+          const dp = dproj.get(`${d}|${pid}`);
+          projRest += dp ? fantasyPoints(dp.stats, b.weights) : p!.proj;
+        }
       }
     }
   }
@@ -812,7 +824,10 @@ export async function getHoopsHub(leagueId: string, userId: string, opts: { day?
     ? await b.conn.from("fantasy_player_games").select("player_id,stats,final").eq("sport", "nba").eq("game_date", day).in("player_id", roster.map((p) => p.id))
     : { data: [] };
   const now = Date.now();
+  const { dailyProjections } = await import("./nba-projections.server");
+  const dproj = await dailyProjections(b.conn, [day], roster.map((p) => p.id));
   const lineupView = lineup.map((l) => {
+    const dp = l.playerId ? dproj.get(`${day}|${l.playerId}`) : undefined;
     const p = l.playerId ? poolMap.get(l.playerId) ?? null : null;
     const g = p?.team ? dayGames.get(p.team) : undefined;
     const line = (dayLines ?? []).find((x: any) => x.player_id === l.playerId);
@@ -823,6 +838,8 @@ export async function getHoopsHub(leagueId: string, userId: string, opts: { day?
       locked: !!g && (Date.parse(g.starts) <= now || day < today),
       line: line?.stats ?? null,
       fpts: line ? fantasyPoints(line.stats, b.weights) : null,
+      dayProj: dp ? Math.round(fantasyPoints(dp.stats, b.weights) * 10) / 10 : null,
+      projLine: dp?.stats ?? null,
     };
   });
 
@@ -937,7 +954,11 @@ export async function startActiveHoops(leagueId: string, userId: string, teamId:
   const conn = await assertOwnsTeam(leagueId, userId, teamId);
   const b = await leagueBundle(leagueId);
   const pool = new Map((await loadPool(conn, b.weights)).map((p) => [p.id, p]));
-  const roster = ((await rosters(conn, leagueId)).get(teamId) ?? []).map((id) => pool.get(id)).filter(Boolean) as HoopsPlayer[];
+  const { dailyProjections } = await import("./nba-projections.server");
+  const baseRoster = ((await rosters(conn, leagueId)).get(teamId) ?? []).map((id) => pool.get(id)).filter(Boolean) as HoopsPlayer[];
+  const dproj = await dailyProjections(conn, [day], baseRoster.map((p) => p.id));
+  // Start/sit off today's projection, not the season number.
+  const roster = baseRoster.map((p) => { const dp = dproj.get(`${day}|${p.id}`); return dp ? { ...p, proj: fantasyPoints(dp.stats, b.weights) } : p; });
   const sched = (await gamesOn(conn, [day])).get(day) ?? new Map();
   const unlocked = roster.filter((p) => { const g = p.team ? sched.get(p.team) : null; return !g || Date.parse(g.starts) > Date.now(); });
   const prev = (await lineupFor(conn, leagueId, teamId, day, b.slots, roster, null)).lineup;
@@ -1008,3 +1029,47 @@ export async function respondHoopsTrade(leagueId: string, userId: string, tradeI
 }
 
 export type HoopsHub = Awaited<ReturnType<typeof getHoopsHub>>;
+
+
+/* ------------------------------ Daily projections view ------------------------------ */
+
+export async function getHoopsProjections(leagueId: string, userId: string, day: string) {
+  await assertMember(leagueId, userId);
+  const b = await leagueBundle(leagueId);
+  const { dailyProjections } = await import("./nba-projections.server");
+  const [dproj, ros, { data: players }, { data: grades }, { data: params }] = await Promise.all([
+    dailyProjections(b.conn, [day]),
+    rosters(b.conn, leagueId),
+    b.conn.from("fantasy_players").select("id,full_name,team_code,positions,headshot_url,injury_status,season_avg").eq("sport", "nba"),
+    b.conn.from("nba_projection_grades").select("*").order("game_date", { ascending: false }).limit(14),
+    b.conn.from("nba_projection_params").select("*"),
+  ]);
+  const owner = new Map<string, string>();
+  for (const [t, ids] of ros) for (const id of ids) owner.set(id, t);
+  const meta = new Map((players ?? []).map((p: any) => [p.id, p]));
+  const rows = [...dproj.entries()].map(([k, v]) => {
+    const id = k.split("|")[1]!;
+    const m: any = meta.get(id);
+    const scale = fantasyPoints(v.stats, b.weights) / Math.max(0.1, fantasyPoints(v.stats, NBA.defaultPoints as Record<string, number>));
+    return {
+      id,
+      name: m?.full_name ?? "Player",
+      team: m?.team_code ?? null,
+      positions: (m?.positions ?? []) as string[],
+      headshot: m?.headshot_url ?? null,
+      injury: m?.injury_status ?? null,
+      opp: v.opp,
+      home: v.home,
+      starts: v.starts,
+      stats: v.stats,
+      fpts: Math.round(fantasyPoints(v.stats, b.weights) * 10) / 10,
+      floor: Math.round(v.floor * scale * 10) / 10,
+      ceiling: Math.round(v.ceiling * scale * 10) / 10,
+      seasonFpts: m?.season_avg ? Math.round(fantasyPoints(m.season_avg, b.weights) * 10) / 10 : null,
+      factors: v.factors,
+      ownerTeam: owner.get(id) ?? null,
+    };
+  }).sort((x, y) => y.fpts - x.fpts);
+  return { day, rows, grades: grades ?? [], params: params ?? [] };
+}
+export type HoopsProjections = Awaited<ReturnType<typeof getHoopsProjections>>;
