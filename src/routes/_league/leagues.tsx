@@ -129,7 +129,7 @@ function LeaguesPage() {
 
       {error && <p className="text-sm text-red-400">{error}</p>}
 
-      <form onSubmit={submitCreate} className="space-y-4">
+      <form id="create-league" onSubmit={submitCreate} className="scroll-mt-24 space-y-4">
         <div className="panel space-y-3 p-4">
           <div className="flex items-center gap-2">
             <Plus className="h-4 w-4 text-primary" />
