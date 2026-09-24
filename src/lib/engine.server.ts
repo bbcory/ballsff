@@ -72,6 +72,7 @@ export async function createLeague(
       is_test_league: false,
       sport,
       scoring_format: scoringFormat,
+      league_format: safe.format,
     })
     .select("id")
     .single();

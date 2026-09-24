@@ -36,6 +36,7 @@ import { Route as LeagueLineupRouteImport } from './routes/_league/lineup'
 import { Route as LeagueLiveDraftRouteImport } from './routes/_league/live-draft'
 import { Route as LeagueMatchupsRouteImport } from './routes/_league/matchups'
 import { Route as LeagueMockDraftRouteImport } from './routes/_league/mock-draft'
+import { Route as LeagueNbaRankBoardRouteImport } from './routes/_league/nba-rank-board'
 import { Route as LeaguePlayersRouteImport } from './routes/_league/players'
 import { Route as LeaguePlayoffsRouteImport } from './routes/_league/playoffs'
 import { Route as LeaguePositionRanksRouteImport } from './routes/_league/position-ranks'
@@ -233,6 +234,11 @@ const LeagueMatchupsRoute = LeagueMatchupsRouteImport.update({
 const LeagueMockDraftRoute = LeagueMockDraftRouteImport.update({
   id: '/mock-draft',
   path: '/mock-draft',
+  getParentRoute: () => LeagueRouteRoute,
+} as any)
+const LeagueNbaRankBoardRoute = LeagueNbaRankBoardRouteImport.update({
+  id: '/nba-rank-board',
+  path: '/nba-rank-board',
   getParentRoute: () => LeagueRouteRoute,
 } as any)
 const LeaguePlayersRoute = LeaguePlayersRouteImport.update({
@@ -600,6 +606,7 @@ export interface FileRoutesByFullPath {
   '/live-draft': typeof LeagueLiveDraftRoute
   '/matchups': typeof LeagueMatchupsRoute
   '/mock-draft': typeof LeagueMockDraftRoute
+  '/nba-rank-board': typeof LeagueNbaRankBoardRoute
   '/players': typeof LeaguePlayersRouteWithChildren
   '/playoffs': typeof LeaguePlayoffsRoute
   '/position-ranks': typeof LeaguePositionRanksRoute
@@ -691,6 +698,7 @@ export interface FileRoutesByTo {
   '/live-draft': typeof LeagueLiveDraftRoute
   '/matchups': typeof LeagueMatchupsRoute
   '/mock-draft': typeof LeagueMockDraftRoute
+  '/nba-rank-board': typeof LeagueNbaRankBoardRoute
   '/players': typeof LeaguePlayersRouteWithChildren
   '/playoffs': typeof LeaguePlayoffsRoute
   '/position-ranks': typeof LeaguePositionRanksRoute
@@ -783,6 +791,7 @@ export interface FileRoutesById {
   '/_league/live-draft': typeof LeagueLiveDraftRoute
   '/_league/matchups': typeof LeagueMatchupsRoute
   '/_league/mock-draft': typeof LeagueMockDraftRoute
+  '/_league/nba-rank-board': typeof LeagueNbaRankBoardRoute
   '/_league/players': typeof LeaguePlayersRouteWithChildren
   '/_league/playoffs': typeof LeaguePlayoffsRoute
   '/_league/position-ranks': typeof LeaguePositionRanksRoute
@@ -878,6 +887,7 @@ export interface FileRouteTypes {
     | '/live-draft'
     | '/matchups'
     | '/mock-draft'
+    | '/nba-rank-board'
     | '/players'
     | '/playoffs'
     | '/position-ranks'
@@ -969,6 +979,7 @@ export interface FileRouteTypes {
     | '/live-draft'
     | '/matchups'
     | '/mock-draft'
+    | '/nba-rank-board'
     | '/players'
     | '/playoffs'
     | '/position-ranks'
@@ -1060,6 +1071,7 @@ export interface FileRouteTypes {
     | '/_league/live-draft'
     | '/_league/matchups'
     | '/_league/mock-draft'
+    | '/_league/nba-rank-board'
     | '/_league/players'
     | '/_league/playoffs'
     | '/_league/position-ranks'
@@ -1356,6 +1368,13 @@ declare module '@tanstack/react-router' {
       path: '/mock-draft'
       fullPath: '/mock-draft'
       preLoaderRoute: typeof LeagueMockDraftRouteImport
+      parentRoute: typeof LeagueRouteRoute
+    }
+    '/_league/nba-rank-board': {
+      id: '/_league/nba-rank-board'
+      path: '/nba-rank-board'
+      fullPath: '/nba-rank-board'
+      preLoaderRoute: typeof LeagueNbaRankBoardRouteImport
       parentRoute: typeof LeagueRouteRoute
     }
     '/_league/players': {
@@ -1855,6 +1874,7 @@ interface LeagueRouteRouteChildren {
   LeagueLiveDraftRoute: typeof LeagueLiveDraftRoute
   LeagueMatchupsRoute: typeof LeagueMatchupsRoute
   LeagueMockDraftRoute: typeof LeagueMockDraftRoute
+  LeagueNbaRankBoardRoute: typeof LeagueNbaRankBoardRoute
   LeaguePlayersRoute: typeof LeaguePlayersRouteWithChildren
   LeaguePlayoffsRoute: typeof LeaguePlayoffsRoute
   LeaguePositionRanksRoute: typeof LeaguePositionRanksRoute
@@ -1906,6 +1926,7 @@ const LeagueRouteRouteChildren: LeagueRouteRouteChildren = {
   LeagueLiveDraftRoute: LeagueLiveDraftRoute,
   LeagueMatchupsRoute: LeagueMatchupsRoute,
   LeagueMockDraftRoute: LeagueMockDraftRoute,
+  LeagueNbaRankBoardRoute: LeagueNbaRankBoardRoute,
   LeaguePlayersRoute: LeaguePlayersRouteWithChildren,
   LeaguePlayoffsRoute: LeaguePlayoffsRoute,
   LeaguePositionRanksRoute: LeaguePositionRanksRoute,

@@ -61,11 +61,11 @@ export const hoopsAddDropFn = createServerFn({ method: "POST" })
 export const proposeHoopsTradeFn = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d) =>
-    z.object({ leagueId: id, fromTeam: id, toTeam: id, send: z.array(z.string()).max(10), receive: z.array(z.string()).max(10), note: z.string().max(300) }).parse(d),
+    z.object({ leagueId: id, fromTeam: id, toTeam: id, send: z.array(z.string()).max(10), receive: z.array(z.string()).max(10), sendPicks: z.array(id).max(12).default([]), receivePicks: z.array(id).max(12).default([]), note: z.string().max(300) }).parse(d),
   )
   .handler(async ({ data, context }) => {
     const { proposeHoopsTrade } = await import("./hoops.server");
-    return proposeHoopsTrade(data.leagueId, context.userId, data.fromTeam, data.toTeam, data.send, data.receive, data.note);
+    return proposeHoopsTrade(data.leagueId, context.userId, data.fromTeam, data.toTeam, data.send, data.receive, data.note, data.sendPicks, data.receivePicks);
   });
 
 export const respondHoopsTradeFn = createServerFn({ method: "POST" })
@@ -74,4 +74,12 @@ export const respondHoopsTradeFn = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { respondHoopsTrade } = await import("./hoops.server");
     return respondHoopsTrade(data.leagueId, context.userId, data.tradeId, data.action);
+  });
+
+export const startHoopsRookieDraftFn = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({ leagueId: id, seconds: z.number().int().optional() }).parse(d))
+  .handler(async ({ data, context }) => {
+    const { startHoopsRookieDraft } = await import("./hoops.server");
+    return startHoopsRookieDraft(data.leagueId, context.userId, data.seconds);
   });
