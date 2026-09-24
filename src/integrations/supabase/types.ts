@@ -1120,11 +1120,13 @@ export type Database = {
         Row: {
           active: boolean
           full_name: string
+          games_played: number
           headshot_url: string | null
           id: string
           injury_status: string | null
           jersey: string | null
           positions: string[]
+          season_avg: Json
           sport: string
           team_code: string | null
           team_id: string | null
@@ -1133,11 +1135,13 @@ export type Database = {
         Insert: {
           active?: boolean
           full_name: string
+          games_played?: number
           headshot_url?: string | null
           id: string
           injury_status?: string | null
           jersey?: string | null
           positions?: string[]
+          season_avg?: Json
           sport: string
           team_code?: string | null
           team_id?: string | null
@@ -1146,11 +1150,13 @@ export type Database = {
         Update: {
           active?: boolean
           full_name?: string
+          games_played?: number
           headshot_url?: string | null
           id?: string
           injury_status?: string | null
           jersey?: string | null
           positions?: string[]
+          season_avg?: Json
           sport?: string
           team_code?: string | null
           team_id?: string | null
@@ -1584,6 +1590,229 @@ export type Database = {
             columns: ["league_id"]
             isOneToOne: false
             referencedRelation: "leagues"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      hoops_game_times: {
+        Row: {
+          away_code: string
+          game_date: string
+          game_id: string
+          home_code: string
+          starts_at: string
+          state: string
+        }
+        Insert: {
+          away_code: string
+          game_date: string
+          game_id: string
+          home_code: string
+          starts_at: string
+          state?: string
+        }
+        Update: {
+          away_code?: string
+          game_date?: string
+          game_id?: string
+          home_code?: string
+          starts_at?: string
+          state?: string
+        }
+        Relationships: []
+      }
+      hoops_leagues: {
+        Row: {
+          current_pick: number
+          draft_order: string[]
+          league_id: string
+          pick_expires_at: string | null
+          playoff_teams: number
+          rounds: number
+          season_start: string | null
+          seconds_per_pick: number
+          status: string
+          updated_at: string
+          weeks: number
+        }
+        Insert: {
+          current_pick?: number
+          draft_order?: string[]
+          league_id: string
+          pick_expires_at?: string | null
+          playoff_teams?: number
+          rounds?: number
+          season_start?: string | null
+          seconds_per_pick?: number
+          status?: string
+          updated_at?: string
+          weeks?: number
+        }
+        Update: {
+          current_pick?: number
+          draft_order?: string[]
+          league_id?: string
+          pick_expires_at?: string | null
+          playoff_teams?: number
+          rounds?: number
+          season_start?: string | null
+          seconds_per_pick?: number
+          status?: string
+          updated_at?: string
+          weeks?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "hoops_leagues_league_id_fkey"
+            columns: ["league_id"]
+            isOneToOne: true
+            referencedRelation: "leagues"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      hoops_matchups: {
+        Row: {
+          league_id: string
+          team_a: string
+          team_b: string | null
+          week: number
+        }
+        Insert: {
+          league_id: string
+          team_a: string
+          team_b?: string | null
+          week: number
+        }
+        Update: {
+          league_id?: string
+          team_a?: string
+          team_b?: string | null
+          week?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "hoops_matchups_league_id_fkey"
+            columns: ["league_id"]
+            isOneToOne: false
+            referencedRelation: "leagues"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "hoops_matchups_team_a_fkey"
+            columns: ["team_a"]
+            isOneToOne: false
+            referencedRelation: "teams_v2"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "hoops_matchups_team_b_fkey"
+            columns: ["team_b"]
+            isOneToOne: false
+            referencedRelation: "teams_v2"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      hoops_picks: {
+        Row: {
+          auto: boolean
+          league_id: string
+          made_at: string
+          overall: number
+          player_id: string
+          team_id: string
+        }
+        Insert: {
+          auto?: boolean
+          league_id: string
+          made_at?: string
+          overall: number
+          player_id: string
+          team_id: string
+        }
+        Update: {
+          auto?: boolean
+          league_id?: string
+          made_at?: string
+          overall?: number
+          player_id?: string
+          team_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "hoops_picks_league_id_fkey"
+            columns: ["league_id"]
+            isOneToOne: false
+            referencedRelation: "leagues"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "hoops_picks_team_id_fkey"
+            columns: ["team_id"]
+            isOneToOne: false
+            referencedRelation: "teams_v2"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      hoops_trades: {
+        Row: {
+          created_at: string
+          from_team: string
+          id: string
+          league_id: string
+          note: string
+          receive: string[]
+          resolved_at: string | null
+          send: string[]
+          status: string
+          to_team: string
+        }
+        Insert: {
+          created_at?: string
+          from_team: string
+          id?: string
+          league_id: string
+          note?: string
+          receive?: string[]
+          resolved_at?: string | null
+          send?: string[]
+          status?: string
+          to_team: string
+        }
+        Update: {
+          created_at?: string
+          from_team?: string
+          id?: string
+          league_id?: string
+          note?: string
+          receive?: string[]
+          resolved_at?: string | null
+          send?: string[]
+          status?: string
+          to_team?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "hoops_trades_from_team_fkey"
+            columns: ["from_team"]
+            isOneToOne: false
+            referencedRelation: "teams_v2"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "hoops_trades_league_id_fkey"
+            columns: ["league_id"]
+            isOneToOne: false
+            referencedRelation: "leagues"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "hoops_trades_to_team_fkey"
+            columns: ["to_team"]
+            isOneToOne: false
+            referencedRelation: "teams_v2"
             referencedColumns: ["id"]
           },
         ]

@@ -16,8 +16,8 @@ Plan: .lovable/plan/multi-sport-fantasy-starting-with-basketball-2026-09-24.md
 1. [x] Leagues store sport + points/categories format; tables for player pool, game stats, rosters, daily lineups (0070).
 2. [x] Sport rules (positions, slots, scoring, category comparison) + tests.
 3. [x] Football | Basketball tabs in Fantasy; sport + format choice when creating a league.
-4. [ ] NBA player pool + daily stat collection from ESPN.
-5. [ ] Basketball draft room, daily lineup screen with tip-off locks.
-6. [ ] Points and category matchup screens, standings with category records.
-7. [ ] Waivers, trades and trade hub for basketball.
-8. [ ] Phase 2 (projections, values, rankings, playoffs, lock-screen banner), Phase 3 (dynasty), then MLB, CFB, NHL.
+4. [x] NBA player pool + daily stat collection from ESPN.
+5. [x] Basketball draft room, daily lineup screen with tip-off locks.
+6. [x] Points and category matchup screens, standings with category records.
+7. [x] Waivers, trades and trade hub for basketball.
+8. [ ] Phase 2 remaining: basketball playoffs bracket, lock-screen banner, admin rankings board (basic projections + trade values done), Phase 3 (dynasty), then MLB, CFB, NHL.

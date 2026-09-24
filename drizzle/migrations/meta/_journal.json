@@ -498,6 +498,13 @@
       "when": 1790278496519,
       "tag": "0070_multi_sport_fantasy_foundation",
       "breakpoints": true
+    },
+    {
+      "idx": 71,
+      "version": "7",
+      "when": 1790282703192,
+      "tag": "0071_hoops_fantasy_core",
+      "breakpoints": true
     }
   ]
 }
