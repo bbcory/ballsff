@@ -41,6 +41,9 @@ function LeaguesPage() {
   const [teamName, setTeamName] = useState("");
   const [settings, setSettings] = useState<LeagueSettings>(DEFAULT_SETTINGS);
   const [showSettings, setShowSettings] = useState(false);
+  const initialSport = typeof window !== "undefined" && new URLSearchParams(window.location.search).get("sport") === "nba" ? "nba" : "nfl";
+  const [sport, setSport] = useState<"nfl" | "nba">(initialSport);
+  const [format, setFormat] = useState<"points" | "categories">("points");
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState<"create" | "join" | null>(null);
   const [error, setError] = useState("");
@@ -57,7 +60,7 @@ function LeaguesPage() {
     setBusy("create");
     setError("");
     try {
-      const res = await create({ data: { name, settings, teamName } });
+      const res = await create({ data: { name, settings, teamName, sport, scoringFormat: format } });
       await finish(res.leagueId);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not create the league.");
@@ -139,6 +142,29 @@ function LeaguesPage() {
             className="h-11 bg-surface-2"
             maxLength={40}
           />
+          <div className="grid grid-cols-2 gap-1.5">
+            {(["nfl", "nba"] as const).map((s) => (
+              <button key={s} type="button" onClick={() => setSport(s)}
+                className={`h-9 rounded-md text-xs font-semibold uppercase ${sport === s ? "bg-primary text-primary-foreground" : "bg-surface-2 text-muted-foreground"}`}>
+                {s === "nfl" ? "Football" : "Basketball"}
+              </button>
+            ))}
+          </div>
+          {sport === "nba" && (
+            <div className="space-y-1.5">
+              <div className="grid grid-cols-2 gap-1.5">
+                {(["points", "categories"] as const).map((f) => (
+                  <button key={f} type="button" onClick={() => setFormat(f)}
+                    className={`h-9 rounded-md text-xs font-semibold uppercase ${format === f ? "bg-primary text-primary-foreground" : "bg-surface-2 text-muted-foreground"}`}>
+                    {f === "points" ? "Points" : "Categories"}
+                  </button>
+                ))}
+              </div>
+              <p className="text-[11px] text-muted-foreground">
+                {format === "points" ? "Head-to-head points per stat." : "Win PTS, REB, AST, STL, BLK, 3PM, FG%, FT% and TO each week."} Daily lineups lock at each player's tip-off.
+              </p>
+            </div>
+          )}
           <p className="text-[11px] text-muted-foreground">
             {settings.teamCount} teams · {scoringLabel(settings.scoring)} · {settings.draft.type === "snake" ? "Snake" : "Linear"} draft ·{" "}
             {starterCount(settings.slots)} starters. You become the commissioner.
@@ -157,7 +183,7 @@ function LeaguesPage() {
           </Button>
         </div>
 
-        {showSettings && <LeagueSettingsForm value={settings} onChange={setSettings} />}
+        {showSettings && sport === "nfl" && <LeagueSettingsForm value={settings} onChange={setSettings} />}
       </form>
 
 
