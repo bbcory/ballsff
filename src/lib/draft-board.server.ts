@@ -292,6 +292,16 @@ export async function getEnrichedBoard(leagueId: string, limit = 400): Promise<D
   if (base.length === 0) return [];
 
   const isRookieBoard = base.some((p) => typeof p.tier === "string" && p.tier !== "");
+  // Dynasty startups rank by long-term value (age + situation), not this season alone.
+  if (!isRookieBoard) {
+    const { isDynastyLeague, nflDynastyBoard } = await import("./dynasty-rank.server");
+    if (await isDynastyLeague(leagueId)) {
+      const sf = settings.slots.some((s: { slot: string; count: number }) => s.slot === "SUPERFLEX" && s.count > 0);
+      const dyn = new Map((await nflDynastyBoard({ superflex: sf })).map((r) => [r.id, r.dynastyRank]));
+      base.sort((a, b) => (dyn.get(a.id) ?? 9000 + a.rank) - (dyn.get(b.id) ?? 9000 + b.rank));
+      base.forEach((p, i) => (p.rank = i + 1));
+    }
+  }
   const ids = base.map((p) => p.id);
 
   const [values, extras, form, bye] = await Promise.all([

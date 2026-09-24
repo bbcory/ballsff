@@ -416,3 +416,13 @@ export const getRankAssist = createServerFn({ method: "POST" }).handler(async ()
   const { buildRankAssist } = await import("./rank-assist.server");
   return buildRankAssist((await db()) as never);
 });
+
+/** Dynasty rankings (football or basketball) — readable by any signed-in league member. */
+export const getDynastyRankings = createServerFn({ method: "POST" })
+  .inputValidator((d: { sport: "nfl" | "nba"; superflex?: boolean }) => ({ sport: d.sport === "nba" ? "nba" as const : "nfl" as const, superflex: !!d.superflex }))
+  .handler(async ({ data }) => {
+    await requireMember();
+    const { nflDynastyBoard, nbaDynastyBoard } = await import("./dynasty-rank.server");
+    const rows = data.sport === "nba" ? await nbaDynastyBoard() : await nflDynastyBoard({ superflex: data.superflex });
+    return { sport: data.sport, rows: rows.slice(0, 300) };
+  });

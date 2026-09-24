@@ -142,6 +142,15 @@ for (const row of rosterRows) {
   teamOf.set(p.id, row.team_id);
 }
 
+/* Dynasty leagues: age and long-term outlook reshape every player's value. */
+{
+  const { isDynastyLeague, nflDynastyMultipliers } = await import("./dynasty-rank.server");
+  if (await isDynastyLeague(data.leagueId)) {
+    const mult = await nflDynastyMultipliers(superflex);
+    for (const list of byTeam.values()) for (const p of list) p.vor = round1(p.vor * (mult.get(p.id) ?? 1));
+  }
+}
+
 const rostered = [...byTeam.values()].flat();
 
 /* Roles on the current roster, for the per-player breakdown. */
