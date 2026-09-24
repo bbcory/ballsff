@@ -158,7 +158,7 @@ export const getProjectionBoard = createServerFn({ method: "GET" }).handler(asyn
 export const searchRankablePlayers = createServerFn({ method: "POST" })
   .inputValidator((d: { search: string; position?: string }) => d)
   .handler(async ({ data }) => {
-    await requireMember();
+    await requireSiteAdmin();
     const supabase = await db();
     const term = (data.search ?? "").trim();
     if (term.length < 2) return { players: [] as BoardPlayer[] };
@@ -409,3 +409,10 @@ export const autoTeamPositionRanks = createServerFn({ method: "POST" })
     };
   });
 
+
+/** Site admin only: ESPN consensus, projection, production and engine ranks for the board editor. */
+export const getRankAssist = createServerFn({ method: "POST" }).handler(async () => {
+  await requireSiteAdmin();
+  const { buildRankAssist } = await import("./rank-assist.server");
+  return buildRankAssist((await db()) as never);
+});

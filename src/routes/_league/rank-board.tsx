@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
+import { Wand2 } from "lucide-react";
 import { ChevronDown, ChevronUp, GripVertical, Plus, RotateCcw, Save, Search, Shield, X } from "lucide-react";
 import { toast } from "sonner";
 import {
@@ -33,6 +34,7 @@ import {
   resetRankingBoard,
   saveRankingBoard,
   searchRankablePlayers,
+  getRankAssist,
   type BoardPlayer,
 } from "@/lib/rankings.functions";
 
@@ -83,6 +85,10 @@ function RankBoardEditor() {
   const save = useServerFn(saveRankingBoard);
   const reset = useServerFn(resetRankingBoard);
   const search = useServerFn(searchRankablePlayers);
+  const assistFn = useServerFn(getRankAssist);
+  const assist = useQuery({ queryKey: ["rank-assist"], queryFn: () => assistFn(), staleTime: 30 * 60_000 });
+  const refById = useMemo(() => new Map((assist.data?.rows ?? []).map((r) => [r.player_id, r])), [assist.data]);
+  const [autoOpen, setAutoOpen] = useState(false);
 
   const [draft, setDraft] = useState<BoardPlayer[] | null>(null);
   const [tab, setTab] = useState<Tab>("ALL");
@@ -157,6 +163,45 @@ function RankBoardEditor() {
     setResults([]);
     setTerm("");
     toast.success(`${player.full_name} added at the bottom — drag them up.`);
+  }
+
+  /**
+   * Re-sort players inside their positions by the engine rank while keeping
+   * every position's slots on the overall board where they are.
+   * keepTop: how many of your own top guys per position stay untouched.
+   */
+  function autoRank(positions: string[], keepTop: Record<string, number>, addMissing: boolean) {
+    const rows = assist.data?.rows ?? [];
+    if (!rows.length) { toast.error("Reference rankings haven't loaded yet."); return; }
+    let next = [...players];
+    let moved = 0;
+    for (const pos of positions) {
+      const engine = rows.filter((r) => r.position === pos).sort((a, b) => a.enginePosRank - b.enginePosRank);
+      if (addMissing) {
+        const have = new Set(next.map((p) => p.player_id));
+        const limit = pos === "K" || pos === "DEF" ? 32 : 0;
+        for (const r of engine.slice(0, limit)) {
+          if (have.has(r.player_id)) continue;
+          next.push({ player_id: r.player_id, overall_rank: 0, position: pos, position_rank: 0, note: "", prev_overall_rank: null, full_name: r.full_name, nfl_team: r.nfl_team, headshot_url: r.headshot_url, injury_status: r.injury_status, proj_ppr: r.proj_ppr });
+        }
+      }
+      const slots: number[] = [];
+      next.forEach((p, i) => { if (p.position === pos) slots.push(i); });
+      const keep = keepTop[pos] ?? 0;
+      const fixed = slots.slice(0, keep).map((i) => next[i]!);
+      const rest = slots.slice(keep).map((i) => next[i]!);
+      const er = new Map(engine.map((r) => [r.player_id, r.enginePosRank]));
+      const sorted = [...rest].sort((a, b) => (er.get(a.player_id) ?? 999) - (er.get(b.player_id) ?? 999));
+      sorted.forEach((p, i) => { if (rest[i]!.player_id !== p.player_id) moved++; });
+      const ordered = [...fixed, ...sorted];
+      const copy = [...next];
+      slots.forEach((slot, i) => (copy[slot] = ordered[i]!));
+      next = copy;
+    }
+    setDraft(next);
+    setDirty(true);
+    setAutoOpen(false);
+    toast.success(`${moved} players re-ranked. Review, then Save.`);
   }
 
   async function runSearch() {
@@ -253,6 +298,31 @@ function RankBoardEditor() {
         </button>
       </div>
 
+      <div className="panel mb-3 p-3">
+        <button className="flex w-full items-center justify-between text-left" onClick={() => setAutoOpen((v) => !v)}>
+          <span className="flex items-center gap-2 text-sm font-bold"><Wand2 className="h-4 w-4 text-primary" /> Auto-rank</span>
+          <span className="text-[11px] text-muted-foreground">
+            {assist.isLoading ? "Loading references…" : assist.data?.espnOk ? `ESPN + projections + production · wk ${assist.data.week}` : "Projections + production"}
+          </span>
+        </button>
+        {autoOpen && (
+          <div className="mt-3 space-y-2">
+            <p className="text-xs text-muted-foreground">
+              Blends ESPN's expert consensus, our rest-of-season projections and actual fantasy points per game (weighted more as the season goes on). Injured players slide down. Nothing is live until you hit Save.
+            </p>
+            <Button size="sm" variant="secondary" className="w-full justify-start" disabled={!assist.data} onClick={() => autoRank(["K", "DEF"], {}, true)}>
+              Kickers & defenses — fully automatic
+            </Button>
+            <Button size="sm" variant="secondary" className="w-full justify-start" disabled={!assist.data} onClick={() => autoRank(["QB", "RB", "WR", "TE", "K", "DEF"], { QB: 15, RB: 30, WR: 36, TE: 12 }, true)}>
+              Depth only — keep my top starters, sort everyone below
+            </Button>
+            <Button size="sm" variant="outline" className="w-full justify-start" disabled={!assist.data} onClick={() => autoRank(tab === "ALL" ? ["QB", "RB", "WR", "TE", "K", "DEF"] : [tab], {}, true)}>
+              Re-rank {tab === "ALL" ? "every position" : tab} completely
+            </Button>
+          </div>
+        )}
+      </div>
+
       <div className="panel mb-4 space-y-2 p-3">
         <div className="flex gap-2">
           <Input
@@ -304,6 +374,7 @@ function RankBoardEditor() {
                 onMove={(dir) => reorderVisible(index, index + dir)}
                 onJump={(target) => reorderVisible(index, target - 1)}
                 onRemove={() => removePlayer(player.player_id)}
+                reference={refById.get(player.player_id)}
               />
             ))}
           </ol>
@@ -326,7 +397,9 @@ function SortableRow({
   onMove,
   onJump,
   onRemove,
+  reference,
 }: {
+  reference?: { espnPosRank: number | null; enginePosRank: number; ppg: number | null } | undefined;
   player: BoardPlayer;
   index: number;
   displayRank: number;
@@ -394,6 +467,13 @@ function SortableRow({
           {player.position} {player.nfl_team} · overall {overallRank}
           {injuryInfo(player.injury_status) ? ` · ${injuryInfo(player.injury_status)!.label}` : ""}
         </span>
+        {reference && (
+          <span className="mt-0.5 flex gap-2 text-[10px] font-semibold tabular-nums text-muted-foreground">
+            <span>ESPN {reference.espnPosRank ? `${player.position}${reference.espnPosRank}` : "—"}</span>
+            <span className="text-primary">Engine {player.position}{reference.enginePosRank}</span>
+            <span>{reference.ppg != null ? `${reference.ppg} ppg` : "no games"}</span>
+          </span>
+        )}
       </span>
 
       <span className="flex shrink-0 flex-col">
