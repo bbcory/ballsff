@@ -8,13 +8,13 @@ type Curve = { rampFrom: number; peakStart: number; peakEnd: number; decline: nu
 
 const CURVES: Record<string, Curve> = {
   QB: { rampFrom: 21, peakStart: 25, peakEnd: 33, decline: 0.09 },
-  RB: { rampFrom: 20, peakStart: 22, peakEnd: 26, decline: 0.2 },
+  RB: { rampFrom: 20, peakStart: 22, peakEnd: 26, decline: 0.16 },
   WR: { rampFrom: 20, peakStart: 24, peakEnd: 29, decline: 0.13 },
   TE: { rampFrom: 21, peakStart: 25, peakEnd: 30, decline: 0.13 },
   K: { rampFrom: 21, peakStart: 25, peakEnd: 38, decline: 0.04 },
   // Basketball (all positions share a curve; bigs age a touch faster).
-  NBA: { rampFrom: 19, peakStart: 24, peakEnd: 30, decline: 0.1 },
-  NBA_C: { rampFrom: 19, peakStart: 24, peakEnd: 29, decline: 0.12 },
+  NBA: { rampFrom: 15, peakStart: 24, peakEnd: 30, decline: 0.1 },
+  NBA_C: { rampFrom: 15, peakStart: 24, peakEnd: 29, decline: 0.12 },
 };
 
 const YEAR_WEIGHTS = [1, 0.8, 0.64, 0.5, 0.4];
