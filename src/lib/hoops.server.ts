@@ -230,6 +230,12 @@ export async function refreshNba(opts: { players?: boolean } = {}) {
   out.yesterday = await syncNbaDay(shiftDate(today, -1));
   out.today = await syncNbaDay(today);
   for (let i = 1; i <= 7; i++) await syncNbaDay(shiftDate(today, i));
+  // Daily projections ride along every ~30 minutes (and after the nightly pool refresh) — no extra scheduled job.
+  if (opts.players || new Date().getUTCMinutes() % 30 < 5) {
+    const { buildNbaDailyProjections, gradeNbaProjections } = await import("./nba-projections.server");
+    out.graded = await gradeNbaProjections().catch((e) => String(e));
+    out.projections = await buildNbaDailyProjections().catch((e) => String(e));
+  }
   return out;
 }
 
