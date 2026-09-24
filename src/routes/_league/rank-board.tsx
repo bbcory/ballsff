@@ -172,7 +172,7 @@ function RankBoardEditor() {
    */
   function autoRank(positions: string[], keepTop: Record<string, number>, addMissing: boolean) {
     const rows = assist.data?.rows ?? [];
-    if (!rows.length) return toast.error("Reference rankings haven't loaded yet.");
+    if (!rows.length) { toast.error("Reference rankings haven't loaded yet."); return; }
     let next = [...players];
     let moved = 0;
     for (const pos of positions) {
