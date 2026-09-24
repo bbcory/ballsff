@@ -409,3 +409,10 @@ export const autoTeamPositionRanks = createServerFn({ method: "POST" })
     };
   });
 
+
+/** Site admin only: ESPN consensus, projection, production and engine ranks for the board editor. */
+export const getRankAssist = createServerFn({ method: "POST" }).handler(async () => {
+  await requireSiteAdmin();
+  const { buildRankAssist } = await import("./rank-assist.server");
+  return buildRankAssist((await db()) as never);
+});
