@@ -38,16 +38,14 @@ export function ageCurve(key: string, age: number): number {
 export function dynastyAgeMultiplier(curveKey: string, age: number | null | undefined, experience?: number | null) {
   if (curveKey === "DEF" || !CURVES[curveKey]) return 1;
   const a = age && age > 15 ? age : 25;
-  const now = Math.max(0.35, ageCurve(curveKey, a));
   let sum = 0;
   let w = 0;
   YEAR_WEIGHTS.forEach((wy, y) => {
     sum += wy * ageCurve(curveKey, a + y);
     w += wy;
   });
-  // Prime-age reference, so a 27-year-old WR sits near 1.0.
-  let mult = sum / w / Math.max(0.6, now) * (now < 1 ? 1 : 1);
-  mult = (sum / w) / 0.86;
+  // Prime-age reference: a player mid-prime averages ~0.86 over five years, so he lands near 1.0.
+  let mult = sum / w / 0.86;
   // Young players with little tape carry extra upside the numbers don't show yet.
   if (experience != null && experience <= 1 && a <= 23) mult *= 1.08;
   return Math.min(1.7, Math.max(0.25, mult));
