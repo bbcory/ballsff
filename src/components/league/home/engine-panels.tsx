@@ -462,10 +462,11 @@ export function EngineComposite() {
     nameFor: (id: string) => auto.data?.teams.find((t) => t.id === id)?.name ?? "Team",
   };
 
-  const bothAvailable = Boolean(manual && automatic.composite.length > 0);
+  const bothAvailable = false;
   const [source, setSource] = useState<"published" | "playerBoard">("published");
 
-  const view = bothAvailable && source === "playerBoard" ? automatic : (manual ?? automatic);
+  const view = automatic;
+  void manual; void source;
   if (view.composite.length === 0) return null;
 
   return (
