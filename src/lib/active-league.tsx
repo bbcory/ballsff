@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useMemo, useState, type ReactNode
 import { useQuery } from "@tanstack/react-query";
 import { myLeaguesQuery } from "./engine-queries";
 import { setActiveLeague } from "./engine.functions";
+import type { FantasySport, ScoringFormat } from "./fantasy-sports";
 
 const STORAGE_KEY = "bb-active-league";
 
@@ -13,6 +14,8 @@ export interface LeagueSummary {
   season: number;
   role: string;
   inviteCode?: string;
+  sport?: FantasySport;
+  scoringFormat?: ScoringFormat;
   myTeamId?: string | null;
   myTeamName?: string | null;
 }

@@ -427,6 +427,54 @@ export type Database = {
         }
         Relationships: []
       }
+      daily_lineups: {
+        Row: {
+          id: string
+          league_id: string
+          lineup_date: string
+          player_id: string
+          slot: string
+          slot_index: number
+          team_id: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          league_id: string
+          lineup_date: string
+          player_id: string
+          slot: string
+          slot_index?: number
+          team_id: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          league_id?: string
+          lineup_date?: string
+          player_id?: string
+          slot?: string
+          slot_index?: number
+          team_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "daily_lineups_league_id_fkey"
+            columns: ["league_id"]
+            isOneToOne: false
+            referencedRelation: "leagues"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "daily_lineups_team_id_fkey"
+            columns: ["team_id"]
+            isOneToOne: false
+            referencedRelation: "teams_v2"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       daily_pick_entries: {
         Row: {
           created_at: string
@@ -1032,6 +1080,126 @@ export type Database = {
         }
         Relationships: []
       }
+      fantasy_player_games: {
+        Row: {
+          final: boolean
+          game_date: string
+          game_id: string
+          opp_code: string | null
+          player_id: string
+          sport: string
+          stats: Json
+          team_code: string | null
+          updated_at: string
+        }
+        Insert: {
+          final?: boolean
+          game_date: string
+          game_id: string
+          opp_code?: string | null
+          player_id: string
+          sport: string
+          stats?: Json
+          team_code?: string | null
+          updated_at?: string
+        }
+        Update: {
+          final?: boolean
+          game_date?: string
+          game_id?: string
+          opp_code?: string | null
+          player_id?: string
+          sport?: string
+          stats?: Json
+          team_code?: string | null
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      fantasy_players: {
+        Row: {
+          active: boolean
+          full_name: string
+          headshot_url: string | null
+          id: string
+          injury_status: string | null
+          jersey: string | null
+          positions: string[]
+          sport: string
+          team_code: string | null
+          team_id: string | null
+          updated_at: string
+        }
+        Insert: {
+          active?: boolean
+          full_name: string
+          headshot_url?: string | null
+          id: string
+          injury_status?: string | null
+          jersey?: string | null
+          positions?: string[]
+          sport: string
+          team_code?: string | null
+          team_id?: string | null
+          updated_at?: string
+        }
+        Update: {
+          active?: boolean
+          full_name?: string
+          headshot_url?: string | null
+          id?: string
+          injury_status?: string | null
+          jersey?: string | null
+          positions?: string[]
+          sport?: string
+          team_code?: string | null
+          team_id?: string | null
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      fantasy_rosters: {
+        Row: {
+          acquired_via: string
+          created_at: string
+          id: string
+          league_id: string
+          player_id: string
+          team_id: string
+        }
+        Insert: {
+          acquired_via?: string
+          created_at?: string
+          id?: string
+          league_id: string
+          player_id: string
+          team_id: string
+        }
+        Update: {
+          acquired_via?: string
+          created_at?: string
+          id?: string
+          league_id?: string
+          player_id?: string
+          team_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "fantasy_rosters_league_id_fkey"
+            columns: ["league_id"]
+            isOneToOne: false
+            referencedRelation: "leagues"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "fantasy_rosters_team_id_fkey"
+            columns: ["team_id"]
+            isOneToOne: false
+            referencedRelation: "teams_v2"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       friendships: {
         Row: {
           created_at: string
@@ -1481,6 +1649,7 @@ export type Database = {
       }
       league_settings: {
         Row: {
+          categories_json: Json | null
           draft_json: Json
           dynasty_json: Json | null
           league_id: string
@@ -1497,6 +1666,7 @@ export type Database = {
           week_lock_time: string | null
         }
         Insert: {
+          categories_json?: Json | null
           draft_json?: Json
           dynasty_json?: Json | null
           league_id: string
@@ -1513,6 +1683,7 @@ export type Database = {
           week_lock_time?: string | null
         }
         Update: {
+          categories_json?: Json | null
           draft_json?: Json
           dynasty_json?: Json | null
           league_id?: string
@@ -1844,8 +2015,10 @@ export type Database = {
           is_test_league: boolean
           league_format: string
           name: string
+          scoring_format: string
           season_year: number
           slug: string
+          sport: string
           status: string
           timezone: string
         }
@@ -1857,8 +2030,10 @@ export type Database = {
           is_test_league?: boolean
           league_format?: string
           name: string
+          scoring_format?: string
           season_year?: number
           slug: string
+          sport?: string
           status?: string
           timezone?: string
         }
@@ -1870,8 +2045,10 @@ export type Database = {
           is_test_league?: boolean
           league_format?: string
           name?: string
+          scoring_format?: string
           season_year?: number
           slug?: string
+          sport?: string
           status?: string
           timezone?: string
         }

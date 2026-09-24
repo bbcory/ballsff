@@ -1,3 +1,4 @@
+import { FANTASY_SPORTS, isFantasySport, type FantasySport, type ScoringFormat } from "./fantasy-sports";
 /**
  * League engine — our database is the only source of truth.
  * Sleeper supplies players/stats only; it never owns league state.
@@ -49,9 +50,11 @@ export async function createLeague(
   userId: string,
   name: string,
   settings: LeagueSettings,
-  options?: { teamName?: string },
+  options?: { teamName?: string; sport?: FantasySport; scoringFormat?: ScoringFormat },
 ) {
   const db = await admin();
+  const sport: FantasySport = options?.sport && isFantasySport(options.sport) && FANTASY_SPORTS[options.sport].available ? options.sport : "nfl";
+  const scoringFormat: ScoringFormat = sport !== "nfl" && options?.scoringFormat === "categories" ? "categories" : "points";
   const clean = name.trim().slice(0, 60);
   if (clean.length < 2) throw new Error("Give the league a name.");
   const safe = sanitizeSettings(settings);
@@ -67,13 +70,24 @@ export async function createLeague(
       invite_code: code(),
       created_by: userId,
       is_test_league: false,
+      sport,
+      scoring_format: scoringFormat,
     })
     .select("id")
     .single();
   if (error || !league) throw new Error("Could not create the league.");
 
   await db.from("league_members").insert({ league_id: league.id, user_id: userId, role: "commissioner", status: "active" });
-  await db.from("league_settings").insert({ league_id: league.id, ...settingsToRow(safe) });
+  const row = settingsToRow(safe);
+  if (sport !== "nfl") {
+    const def = FANTASY_SPORTS[sport];
+    Object.assign(row, {
+      roster_slots_json: def.defaultSlots,
+      scoring_json: def.defaultPoints,
+      categories_json: scoringFormat === "categories" ? def.defaultCategories : null,
+    });
+  }
+  await db.from("league_settings").insert({ league_id: league.id, ...row } as never);
 
   const ownTeam = options?.teamName?.trim().slice(0, 40);
   const teamRows = Array.from({ length: count }, (_, i) => ({
@@ -314,7 +328,7 @@ export async function listUserLeagues(userId: string) {
   const db = await admin();
   const { data } = await db
     .from("league_members")
-    .select("role, leagues(id, name, slug, is_test_league, status, season_year, invite_code)")
+    .select("role, leagues(id, name, slug, is_test_league, status, season_year, invite_code, sport, scoring_format)")
     .eq("user_id", userId)
     .eq("status", "active");
 
@@ -335,6 +349,8 @@ export async function listUserLeagues(userId: string) {
         season: r.leagues!.season_year,
         role: r.role,
         inviteCode: r.leagues!.invite_code,
+        sport: (r.leagues!.sport ?? "nfl") as FantasySport,
+        scoringFormat: (r.leagues!.scoring_format ?? "points") as ScoringFormat,
         myTeamId: mine?.id ?? null,
         myTeamName: mine?.name ?? null,
       };

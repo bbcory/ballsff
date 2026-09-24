@@ -23,10 +23,12 @@ export const listMyLeagues = createServerFn({ method: "GET" })
 
 export const createLeague = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { name: string; settings: LeagueSettings; teamName?: string }) => d)
+  .inputValidator((d: { name: string; settings: LeagueSettings; teamName?: string; sport?: string; scoringFormat?: string }) => d)
   .handler(async ({ data, context }) => {
     const e = await engine();
-    return e.createLeague(context.userId, data.name, data.settings, { teamName: data.teamName ?? "" });
+    const sport = data.sport === "nba" ? "nba" : "nfl";
+    const scoringFormat = data.scoringFormat === "categories" ? "categories" : "points";
+    return e.createLeague(context.userId, data.name, data.settings, { teamName: data.teamName ?? "", sport, scoringFormat });
   });
 
 export const leagueSettings = createServerFn({ method: "POST" })
