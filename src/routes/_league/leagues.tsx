@@ -88,11 +88,12 @@ function LeaguesPage() {
     }
   }
 
-  const leagues = data?.leagues ?? [];
+  const leagues = (data?.leagues ?? []).filter((l) => ((l as { sport?: string }).sport ?? "nfl") === sport);
+  const sportName = sport === "nba" ? "Basketball" : "Football";
 
   return (
     <div className="mx-auto max-w-lg space-y-4">
-      <PageHeader title="Your leagues" description="Start your own league or join one with an invite code." />
+      <PageHeader title={`${sportName} leagues`} description={`Start your own ${sportName.toLowerCase()} league or join one with an invite code.`} />
 
       {leagues.length > 0 && (
         <div className="panel divide-y divide-border">
@@ -133,7 +134,7 @@ function LeaguesPage() {
         <div className="panel space-y-3 p-4">
           <div className="flex items-center gap-2">
             <Plus className="h-4 w-4 text-primary" />
-            <h2 className="text-sm font-bold uppercase tracking-wide">Create a league</h2>
+            <h2 className="text-sm font-bold uppercase tracking-wide">Create a {sport === "nba" ? "basketball" : "football"} league</h2>
           </div>
           <Input
             value={name}
@@ -149,14 +150,6 @@ function LeaguesPage() {
             className="h-11 bg-surface-2"
             maxLength={40}
           />
-          <div className="grid grid-cols-2 gap-1.5">
-            {(["nfl", "nba"] as const).map((s) => (
-              <button key={s} type="button" onClick={() => setSport(s)}
-                className={`h-9 rounded-md text-xs font-semibold uppercase ${sport === s ? "bg-primary text-primary-foreground" : "bg-surface-2 text-muted-foreground"}`}>
-                {s === "nfl" ? "Football" : "Basketball"}
-              </button>
-            ))}
-          </div>
           {sport === "nba" && (
             <div className="space-y-1.5">
               <div className="grid grid-cols-2 gap-1.5">

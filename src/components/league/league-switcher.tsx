@@ -5,10 +5,12 @@ import { useActiveLeague } from "@/lib/active-league";
 
 /** Header control for switching between the leagues you belong to. */
 export function LeagueSwitcher() {
-  const { leagues, activeLeague, switchLeague } = useActiveLeague();
+  const { leagues: all, activeLeague, switchLeague } = useActiveLeague();
   const [open, setOpen] = useState(false);
+  const sport = activeLeague?.sport ?? "nfl";
+  const leagues = all.filter((l) => (l.sport ?? "nfl") === sport);
 
-  if (leagues.length === 0) return null;
+  if (all.length === 0) return null;
 
   return (
     <div className="relative min-w-0">
@@ -45,6 +47,7 @@ export function LeagueSwitcher() {
             ))}
             <Link
               to="/leagues"
+              search={{ sport } as never}
               onClick={() => setOpen(false)}
               className="flex w-full items-center gap-2 border-t border-border px-3 py-2.5 text-left text-sm font-semibold text-primary hover:bg-surface-2"
             >

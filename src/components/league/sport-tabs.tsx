@@ -4,14 +4,27 @@ import { FANTASY_SPORTS, type FantasySport } from "@/lib/fantasy-sports";
 
 const TABS: FantasySport[] = ["nfl", "nba"];
 
-/** Football | Basketball switch at the top of Fantasy. Jumps to your first league in that sport. */
+/** Football | Basketball switch at the top of Fantasy. Opens your most recent league in that sport, or that sport's start screen. */
 export function SportTabs() {
   const { leagues, activeLeague, switchLeague } = useActiveLeague();
   const navigate = useNavigate();
   const loc = useRouterState({ select: (st) => ({ path: st.location.pathname, sport: (st.location.search as { sport?: string }).sport }) });
-  const current = loc.path === "/leagues" && loc.sport === "nba" ? "nba" : (activeLeague?.sport ?? "nfl");
+  const onStart = loc.path === "/leagues" && (loc.sport === "nba" || loc.sport === "nfl");
+  const current: FantasySport = onStart ? (loc.sport as FantasySport) : (activeLeague?.sport ?? "nfl");
 
   if (leagues.length === 0) return null;
+
+  function go(sport: FantasySport) {
+    const mine = leagues.filter((l) => (l.sport ?? "nfl") === sport);
+    if (mine.length === 0) {
+      void navigate({ to: "/leagues", search: { sport } as never });
+      return;
+    }
+    const remembered = typeof window !== "undefined" ? window.localStorage.getItem(`bb-active-league-${sport}`) : null;
+    const pick = mine.find((l) => l.id === remembered) ?? (activeLeague && mine.find((l) => l.id === activeLeague.id)) ?? mine.find((l) => !l.isTest) ?? mine[0]!;
+    if (activeLeague?.id !== pick.id) switchLeague(pick.id);
+    void navigate({ to: "/" });
+  }
 
   return (
     <div className="flex gap-1 border-b border-border/60 bg-background px-3 py-1.5">
@@ -23,10 +36,8 @@ export function SportTabs() {
             key={sport}
             type="button"
             onClick={() => {
-              if (on) return;
-              const first = leagues.find((l) => (l.sport ?? "nfl") === sport);
-              if (first) switchLeague(first.id);
-              else void navigate({ to: "/leagues", search: { sport } as never });
+              if (on && !onStart) return;
+              go(sport);
             }}
             className={`flex h-7 items-center gap-1 rounded-full px-3 text-[11px] font-semibold uppercase ${
               on ? "bg-primary text-primary-foreground" : "bg-surface-2 text-muted-foreground"
