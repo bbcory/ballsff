@@ -5,6 +5,7 @@ import { useState } from "react";
 import { ArrowRight, Megaphone, Newspaper, Plus, Star, Trash2 } from "lucide-react";
 
 import { useCommish } from "@/lib/commish";
+import { useAuth } from "@/lib/auth";
 import { useLeague, useLeagueActions } from "@/lib/league-hooks";
 import { rankingBoardQuery } from "@/lib/rankings-queries";
 import { myMatchupQuery } from "@/lib/engine-queries";
@@ -140,7 +141,7 @@ const POSITIONS = ["QB", "RB", "WR", "TE"] as const;
 
 function PositionRankingsPanel() {
   const { data, isLoading } = useQuery(rankingBoardQuery);
-  const isCommish = useCommish();
+  const { isSiteAdmin: isCommish } = useAuth();
   const openPlayer = useOpenPlayer();
   const players = data?.players ?? [];
 
