@@ -1,4 +1,4 @@
-import { useNavigate } from "@tanstack/react-router";
+import { useNavigate, useRouterState } from "@tanstack/react-router";
 import { useActiveLeague } from "@/lib/active-league";
 import { FANTASY_SPORTS, type FantasySport } from "@/lib/fantasy-sports";
 
@@ -8,7 +8,8 @@ const TABS: FantasySport[] = ["nfl", "nba"];
 export function SportTabs() {
   const { leagues, activeLeague, switchLeague } = useActiveLeague();
   const navigate = useNavigate();
-  const current = activeLeague?.sport ?? "nfl";
+  const loc = useRouterState({ select: (st) => ({ path: st.location.pathname, sport: (st.location.search as { sport?: string }).sport }) });
+  const current = loc.path === "/leagues" && loc.sport === "nba" ? "nba" : (activeLeague?.sport ?? "nfl");
 
   if (leagues.length === 0) return null;
 
