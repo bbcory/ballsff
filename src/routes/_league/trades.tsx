@@ -14,6 +14,9 @@ import { MyBlockTab } from "@/components/trade/my-block-tab";
 import { OffersTab } from "@/components/trade/offers-tab";
 import { OfferBuilder, emptyDraft, type OfferDraft } from "@/components/trade/offer-builder";
 
+import { HoopsHub } from "@/components/hoops/hub";
+import { useActiveLeague as useActiveLeagueForSport } from "@/lib/active-league";
+
 export const Route = createFileRoute("/_league/trades")({
   head: () => ({
     meta: [
@@ -32,7 +35,7 @@ export const Route = createFileRoute("/_league/trades")({
       { name: "twitter:card", content: "summary_large_image" },
     ],
   }),
-  component: TradeHubPage,
+  component: TradeHubPageSwitch,
 });
 
 type TabKey = "block" | "teams" | "mine" | "offers";
@@ -44,7 +47,7 @@ const TABS: { key: TabKey; label: string }[] = [
   { key: "offers", label: "Offers" },
 ];
 
-function TradeHubPage() {
+function FootballTradeHubPage() {
   const { activeLeagueId: leagueId } = useActiveLeague();
   const qc = useQueryClient();
   const hubQuery = useQuery(tradeHubQuery(leagueId));
@@ -156,4 +159,10 @@ function TradeHubPage() {
       )}
     </div>
   );
+}
+
+function TradeHubPageSwitch() {
+  const { activeLeague } = useActiveLeagueForSport();
+  if (activeLeague?.sport === "nba") return <HoopsHub initial="trades" />;
+  return <FootballTradeHubPage />;
 }

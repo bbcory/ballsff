@@ -33,6 +33,9 @@ import { rosterAddDrop, saveTeamLineup, setPlayerTradeBlock } from "@/lib/engine
 import { clearPendingAdd, getPendingAdd, type PendingAdd } from "@/lib/pending-add";
 import type { PlayerRow } from "@/lib/lineup.server";
 
+import { HoopsHub } from "@/components/hoops/hub";
+import { useActiveLeague as useActiveLeagueForSport } from "@/lib/active-league";
+
 export const Route = createFileRoute("/_league/roster")({
   head: () => ({
     meta: [
@@ -44,7 +47,7 @@ export const Route = createFileRoute("/_league/roster")({
       { name: "twitter:card", content: "summary" },
     ],
   }),
-  component: RosterPage,
+  component: RosterPageSwitch,
 });
 
 const SLOT_LABEL: Record<string, string> = { DEF: "D/ST", BN: "BE", IR: "IR" };
@@ -60,7 +63,7 @@ function irEligible(injury: string) {
   return /^(IR|O|OUT|PUP|SUS|SUSPENDED)$/i.test(injury);
 }
 
-function RosterPage() {
+function FootballRosterPage() {
   const { activeLeagueId } = useActiveLeague();
   const openPlayer = useOpenPlayer();
   const navigate = useNavigate();
@@ -461,4 +464,10 @@ function RosterPage() {
       </AlertDialog>
     </div>
   );
+}
+
+function RosterPageSwitch() {
+  const { activeLeague } = useActiveLeagueForSport();
+  if (activeLeague?.sport === "nba") return <HoopsHub initial="lineup" />;
+  return <FootballRosterPage />;
 }

@@ -36,6 +36,9 @@ import { ConfirmButton } from "@/components/league/confirm-button";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 
+import { HoopsHub } from "@/components/hoops/hub";
+import { useActiveLeague as useActiveLeagueForSport } from "@/lib/active-league";
+
 export const Route = createFileRoute("/_league/")({
   // Start your matchup fetching with the navigation, not after the first paint.
   loader: ({ context }) => {
@@ -56,10 +59,10 @@ export const Route = createFileRoute("/_league/")({
       { name: "twitter:image", content: "https://ballsff.com/icon.png" },
     ],
   }),
-  component: Dashboard,
+  component: DashboardSwitch,
 });
 
-function Dashboard() {
+function FootballDashboard() {
   const data = useLeague();
   const isCommish = useCommish();
   const { activeLeague, activeLeagueId } = useActiveLeague();
@@ -306,4 +309,10 @@ export function StatusBadge({ status }: { status: string }) {
       {status}
     </Badge>
   );
+}
+
+function DashboardSwitch() {
+  const { activeLeague } = useActiveLeagueForSport();
+  if (activeLeague?.sport === "nba") return <HoopsHub initial="matchup" />;
+  return <FootballDashboard />;
 }
