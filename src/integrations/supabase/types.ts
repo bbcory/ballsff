@@ -1600,6 +1600,50 @@ export type Database = {
           },
         ]
       }
+      hoops_draft_picks: {
+        Row: {
+          created_at: string
+          id: string
+          league_id: string
+          original_team: string
+          owner_team: string
+          round: number
+          season: number
+          used: boolean
+          used_player_id: string | null
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          league_id: string
+          original_team: string
+          owner_team: string
+          round: number
+          season: number
+          used?: boolean
+          used_player_id?: string | null
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          league_id?: string
+          original_team?: string
+          owner_team?: string
+          round?: number
+          season?: number
+          used?: boolean
+          used_player_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "hoops_draft_picks_league_id_fkey"
+            columns: ["league_id"]
+            isOneToOne: false
+            referencedRelation: "leagues"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       hoops_game_times: {
         Row: {
           away_code: string
@@ -1630,11 +1674,14 @@ export type Database = {
       hoops_leagues: {
         Row: {
           current_pick: number
+          draft_kind: string
           draft_order: string[]
           league_id: string
           pick_expires_at: string | null
           playoff_teams: number
+          rookie_pick_ids: string[]
           rounds: number
+          season: number
           season_start: string | null
           seconds_per_pick: number
           status: string
@@ -1643,11 +1690,14 @@ export type Database = {
         }
         Insert: {
           current_pick?: number
+          draft_kind?: string
           draft_order?: string[]
           league_id: string
           pick_expires_at?: string | null
           playoff_teams?: number
+          rookie_pick_ids?: string[]
           rounds?: number
+          season?: number
           season_start?: string | null
           seconds_per_pick?: number
           status?: string
@@ -1656,11 +1706,14 @@ export type Database = {
         }
         Update: {
           current_pick?: number
+          draft_kind?: string
           draft_order?: string[]
           league_id?: string
           pick_expires_at?: string | null
           playoff_teams?: number
+          rookie_pick_ids?: string[]
           rounds?: number
+          season?: number
           season_start?: string | null
           seconds_per_pick?: number
           status?: string
@@ -1770,8 +1823,10 @@ export type Database = {
           league_id: string
           note: string
           receive: string[]
+          receive_picks: string[]
           resolved_at: string | null
           send: string[]
+          send_picks: string[]
           status: string
           to_team: string
         }
@@ -1782,8 +1837,10 @@ export type Database = {
           league_id: string
           note?: string
           receive?: string[]
+          receive_picks?: string[]
           resolved_at?: string | null
           send?: string[]
+          send_picks?: string[]
           status?: string
           to_team: string
         }
@@ -1794,8 +1851,10 @@ export type Database = {
           league_id?: string
           note?: string
           receive?: string[]
+          receive_picks?: string[]
           resolved_at?: string | null
           send?: string[]
+          send_picks?: string[]
           status?: string
           to_team?: string
         }
@@ -3015,6 +3074,24 @@ export type Database = {
           seconds_per_pick?: number
           status?: string
           team_count?: number
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      nba_rank_board: {
+        Row: {
+          player_id: string
+          rank: number
+          updated_at: string
+        }
+        Insert: {
+          player_id: string
+          rank: number
+          updated_at?: string
+        }
+        Update: {
+          player_id?: string
+          rank?: number
           updated_at?: string
         }
         Relationships: []
