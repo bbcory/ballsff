@@ -21,7 +21,7 @@ export function SportTabs() {
       return;
     }
     const remembered = typeof window !== "undefined" ? window.localStorage.getItem(`bb-active-league-${sport}`) : null;
-    const pick = mine.find((l) => l.id === remembered) ?? (activeLeague && mine.find((l) => l.id === activeLeague.id)) ?? mine.find((l) => !l.isTest) ?? mine[0];
+    const pick = mine.find((l) => l.id === remembered) ?? (activeLeague && mine.find((l) => l.id === activeLeague.id)) ?? mine.find((l) => !l.isTest) ?? mine[0]!;
     if (activeLeague?.id !== pick.id) switchLeague(pick.id);
     void navigate({ to: "/" });
   }
