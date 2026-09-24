@@ -366,54 +366,109 @@ function MatchupTab({ hub, week, setWeek }: { hub: Hub; week: number; setWeek: (
       {!m ? (
         <p className="rounded-xl border border-border bg-card p-4 text-sm text-muted-foreground">No matchup this week.</p>
       ) : (
-        <div className="rounded-xl border border-border bg-card p-4">
-          <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 text-center">
-            <Side hub={hub} id={m.a.teamId} big={hub.league.format === "categories" ? String(m.cats?.wins ?? 0) : m.a.points.toFixed(1)} left={m.a.remaining} />
-            <span className="text-xs text-muted-foreground">vs</span>
-            {m.b ? <Side hub={hub} id={m.b.teamId} big={hub.league.format === "categories" ? String(m.cats?.losses ?? 0) : m.b.points.toFixed(1)} left={m.b.remaining} /> : <div className="text-sm text-muted-foreground">Bye</div>}
-          </div>
-          {m.b && hub.league.format === "points" && (
-            <div className="mt-3">
-              <div className="flex h-2 overflow-hidden rounded-full bg-surface-2">
-                <div className="bg-primary" style={{ width: `${m.winA}%` }} />
-              </div>
-              <div className="mt-1 flex justify-between text-[11px] text-muted-foreground">
-                <span>{m.winA}% win chance</span><span>{100 - m.winA}%</span>
-              </div>
-              <div className="mt-1 flex justify-between text-[11px] text-muted-foreground">
-                <span>Proj {(m.a.points + m.a.projRest).toFixed(1)}</span><span>Proj {(m.b.points + m.b.projRest).toFixed(1)}</span>
-              </div>
+        <>
+          <div className="rounded-xl border border-border bg-card px-3 py-2">
+            <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2">
+              <Side hub={hub} id={m.a.teamId} big={hub.league.format === "categories" ? String(m.cats?.wins ?? 0) : m.a.points.toFixed(1)} left={m.a.remaining} proj={hub.league.format === "points" ? m.a.points + m.a.projRest : null} />
+              <span className="text-[10px] font-bold uppercase text-muted-foreground">vs</span>
+              {m.b ? <Side right hub={hub} id={m.b.teamId} big={hub.league.format === "categories" ? String(m.cats?.losses ?? 0) : m.b.points.toFixed(1)} left={m.b.remaining} proj={hub.league.format === "points" ? m.b.points + m.b.projRest : null} /> : <div className="text-right text-sm text-muted-foreground">Bye</div>}
             </div>
-          )}
-          {m.cats && hub.league.format === "categories" && (
-            <>
-              <p className="mt-2 text-center text-xs text-muted-foreground">{m.cats.wins}-{m.cats.losses}-{m.cats.ties}</p>
-              <div className="mt-2 divide-y divide-border text-sm">
+            {m.b && hub.league.format === "points" && (
+              <div className="mt-1.5">
+                <div className="flex h-1.5 overflow-hidden rounded-full bg-surface-2">
+                  <div className="bg-primary" style={{ width: `${m.winA}%` }} />
+                </div>
+                <div className="mt-0.5 flex justify-between text-[10px] text-muted-foreground">
+                  <span>{m.winA}% win</span><span>{100 - m.winA}% win</span>
+                </div>
+              </div>
+            )}
+            {m.cats && hub.league.format === "categories" && (
+              <div className="mt-1.5 grid grid-cols-3 gap-x-2 gap-y-0.5 text-[11px] tabular-nums sm:grid-cols-5">
                 {m.cats.results.map((r: any) => {
-                  const f = (v: number | null) => (v == null ? "—" : r.key.endsWith("pct") ? (v * 100).toFixed(1) + "%" : Math.round(v).toString());
+                  const f = (v: number | null) => (v == null ? "—" : r.key.endsWith("pct") ? (v * 100).toFixed(1) : Math.round(v).toString());
                   return (
-                    <div key={r.key} className="grid grid-cols-3 py-1.5 text-center tabular-nums">
+                    <div key={r.key} className="flex items-center justify-between rounded bg-surface-2/60 px-1.5 py-0.5">
                       <span className={cn(r.winner === "a" && "font-bold text-primary")}>{f(r.a)}</span>
-                      <span className="text-xs text-muted-foreground">{r.label}</span>
+                      <span className="text-[9px] uppercase text-muted-foreground">{r.label}</span>
                       <span className={cn(r.winner === "b" && "font-bold text-primary")}>{f(r.b)}</span>
                     </div>
                   );
                 })}
               </div>
-            </>
-          )}
-        </div>
+            )}
+          </div>
+          <CompactMatchupRows a={m.a.rows ?? []} b={m.b?.rows ?? []} day={m.a.focusDay} />
+        </>
       )}
     </div>
   );
 }
 
-function Side({ hub, id, big, left }: { hub: Hub; id: string; big: string; left: number }) {
+type MRow = NonNullable<Hub["matchup"]>["a"]["rows"][number];
+
+function CompactMatchupRows({ a, b, day }: { a: MRow[]; b: MRow[]; day?: string }) {
+  const isStart = (r: MRow) => r.slot !== "BN" && r.slot !== "IR";
+  const section = (title: string, L: MRow[], R: MRow[]) => {
+    const n = Math.max(L.length, R.length);
+    if (!n) return null;
+    return (
+      <div className="overflow-hidden rounded-xl border border-border bg-card">
+        <div className="border-b border-border bg-surface-2 px-2 py-1 text-center text-[10px] font-bold uppercase tracking-widest text-primary">
+          {title}{day ? ` · ${dayLabel(day)}` : ""}
+        </div>
+        {Array.from({ length: n }, (_, i) => {
+          const l = L[i], r = R[i];
+          return (
+            <div key={i} className="grid h-11 grid-cols-[minmax(0,1fr)_2rem_minmax(0,1fr)] items-center gap-1 border-b border-border/50 px-1.5 last:border-0 odd:bg-surface-2/25">
+              <HoopsCell row={l} />
+              <span className="text-center text-[9px] font-bold uppercase text-muted-foreground">{r?.slot ?? l?.slot}</span>
+              <HoopsCell row={r} right />
+            </div>
+          );
+        })}
+      </div>
+    );
+  };
   return (
-    <div className="min-w-0">
-      <div className="truncate text-sm font-semibold">{teamName(hub, id)}</div>
-      <div className="font-display text-3xl font-bold tabular-nums">{big}</div>
-      <div className="text-[11px] text-muted-foreground">{left} games left</div>
+    <>
+      {section("Starters", a.filter(isStart), b.filter(isStart))}
+      {section("Bench", a.filter((r) => !isStart(r)), b.filter((r) => !isStart(r)))}
+    </>
+  );
+}
+
+function HoopsCell({ row, right }: { row?: MRow; right?: boolean }) {
+  const p = row?.player ?? null;
+  if (!p) return <span className={cn("text-[11px] text-muted-foreground", right && "text-right")}>Empty</span>;
+  const g = row!.game;
+  const gameTxt = !g ? "No game" : g.state === "pre" ? `${g.home ? "vs" : "@"} ${g.opp} ${new Date(g.starts).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}` : `${g.home ? "vs" : "@"} ${g.opp}${g.state === "in" ? " · live" : " · final"}`;
+  return (
+    <div className={cn("flex min-w-0 items-center gap-1.5", right && "flex-row-reverse text-right")}>
+      <Head p={p as HoopsPlayer} size={26} />
+      <div className="min-w-0 flex-1">
+        <div className={cn("flex items-center gap-1", right && "justify-end")}>
+          <span className="truncate text-[11px] font-semibold leading-tight">{p.name}</span>
+          <Inj s={p.injury} />
+        </div>
+        <div className={cn("truncate text-[9px] leading-tight text-muted-foreground", g?.state === "in" && "text-primary")}>
+          {p.positions.join("/")} · {p.team ?? "FA"} · {gameTxt}
+        </div>
+      </div>
+      <div className="shrink-0 text-right leading-tight tabular-nums">
+        <div className="text-[13px] font-bold">{(row!.dayPts ?? row!.weekPts).toFixed(1)}</div>
+        <div className="text-[9px] text-muted-foreground">{row!.dayProj != null ? `P ${row!.dayProj.toFixed(1)}` : `Wk ${row!.weekPts.toFixed(1)}`}</div>
+      </div>
+    </div>
+  );
+}
+
+function Side({ hub, id, big, left, proj, right }: { hub: Hub; id: string; big: string; left: number; proj: number | null; right?: boolean }) {
+  return (
+    <div className={cn("min-w-0", right && "text-right")}>
+      <div className="truncate text-[12px] font-semibold">{teamName(hub, id)}</div>
+      <div className="font-display text-2xl font-bold leading-none tabular-nums">{big}</div>
+      <div className="text-[10px] text-muted-foreground">{proj != null ? `Proj ${proj.toFixed(1)} · ` : ""}{left} left</div>
     </div>
   );
 }

@@ -131,7 +131,7 @@ function MatchupDetail() {
       </section>
 
       <section className="panel mb-3 overflow-hidden">
-        <div className="grid grid-cols-[1fr_auto_1fr] items-start gap-2 px-3 py-3">
+        <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 px-3 py-2">
           {sides.map(({ data, board: side }, i) => {
             const right = i === 1;
             const name = data?.team?.name ?? side?.name ?? "—";
@@ -139,15 +139,14 @@ function MatchupDetail() {
             const proj = data?.liveProjected ?? side?.liveProjected ?? 0;
             const left = (side?.yetToPlay ?? 0) + (side?.inPlay ?? 0);
             return (
-              <div key={i} className={right ? "text-right" : ""}>
-                <span className={`flex items-center gap-2 ${right ? "flex-row-reverse" : ""}`}>
-                  <TeamLogo name={name} path={data?.team?.logo_url ?? side?.logo_url ?? null} size={34} />
-                  <span className="min-w-0 truncate text-[13px] font-semibold leading-tight">{name}</span>
+              <div key={i} className={`min-w-0 ${right ? "text-right" : ""}`}>
+                <span className={`flex items-center gap-1.5 ${right ? "flex-row-reverse" : ""}`}>
+                  <TeamLogo name={name} path={data?.team?.logo_url ?? side?.logo_url ?? null} size={22} />
+                  <span className="min-w-0 truncate text-[12px] font-semibold leading-tight">{name}</span>
                 </span>
-                <p className="mt-1.5 font-display text-4xl leading-none tabular-nums">{actual.toFixed(1)}</p>
-                <p className="mt-1 text-[11px] text-muted-foreground">{proj.toFixed(1)} live proj</p>
-                <p className="text-[11px] text-muted-foreground">
-                  {left > 0 ? `${left} starter${left === 1 ? "" : "s"} left` : "All done"}
+                <p className="mt-1 font-display text-2xl leading-none tabular-nums">{actual.toFixed(1)}</p>
+                <p className="mt-0.5 truncate text-[10px] text-muted-foreground">
+                  Proj {proj.toFixed(1)} · {left > 0 ? `${left} left` : "done"}
                 </p>
               </div>
             );
@@ -155,10 +154,7 @@ function MatchupDetail() {
             i === 0
               ? [
                   node,
-                  <span
-                    key="vs"
-                    className="self-center rounded-full bg-surface-2 px-2 py-1 text-[10px] font-bold uppercase tracking-[0.2em] text-muted-foreground"
-                  >
+                  <span key="vs" className="text-[10px] font-bold uppercase text-muted-foreground">
                     vs
                   </span>,
                 ]
@@ -168,7 +164,7 @@ function MatchupDetail() {
       </section>
 
       <MatchupSection title="Starters" away={awayStarters} home={homeStarters} />
-      <div className="mt-3">
+      <div className="mt-2">
         <MatchupSection title="Bench & IR" away={awayBench} home={homeBench} bench />
       </div>
     </div>
@@ -191,10 +187,8 @@ function MatchupSection({
   const count = Math.max(away.length, home.length);
   return (
     <section className="panel overflow-hidden">
-      <div className="grid grid-cols-[minmax(0,1fr)_2.75rem_minmax(0,1fr)] items-center border-b border-border bg-surface-2 px-2 py-2 text-[10px] font-bold uppercase tracking-widest text-muted-foreground">
-        <span>Away</span>
-        <span className="text-center text-primary">{title}</span>
-        <span className="text-right">Home</span>
+      <div className="border-b border-border bg-surface-2 px-2 py-1 text-center text-[10px] font-bold uppercase tracking-widest text-primary">
+        {title}
       </div>
       {Array.from({ length: count }, (_, i) => {
         const left = away[i];
@@ -203,10 +197,10 @@ function MatchupSection({
         return (
           <div
             key={`${left?.slotId ?? "a"}-${right?.slotId ?? "h"}-${i}`}
-            className="grid min-h-16 grid-cols-[minmax(0,1fr)_2.75rem_minmax(0,1fr)] items-center gap-1 border-b border-border/60 px-2 py-2 last:border-0 odd:bg-surface-2/25"
+            className="grid h-12 grid-cols-[minmax(0,1fr)_2rem_minmax(0,1fr)] items-center gap-1 border-b border-border/50 px-1.5 last:border-0 odd:bg-surface-2/25"
           >
             <PlayerCell entry={left} align="left" />
-            <span className="rounded-md bg-surface-2 px-1 py-1 text-center text-[10px] font-bold uppercase text-muted-foreground">
+            <span className="text-center text-[9px] font-bold uppercase text-muted-foreground">
               {SLOT_LABEL[slot] ?? slot}
             </span>
             <PlayerCell entry={right} align="right" />
@@ -220,12 +214,13 @@ function MatchupSection({
 function PlayerCell({ entry, align }: { entry: Entry; align: "left" | "right" }) {
   const p = entry?.player ?? null;
   const openPlayer = useOpenPlayer();
+  const right = align === "right";
   return (
     <button
       type="button"
       disabled={!p}
       onClick={() => p && openPlayer(p.id)}
-      className={`grid min-h-12 w-full min-w-0 grid-cols-[auto_minmax(0,1fr)] items-center gap-1.5 rounded-lg border border-transparent px-1 py-1 transition-colors ${liveRowTone(p)} ${align === "right" ? "[&>span]:order-2 text-right" : "text-left"}`}
+      className={`flex h-11 w-full min-w-0 items-center gap-1.5 rounded-md border border-transparent px-0.5 transition-colors ${liveRowTone(p)} ${right ? "flex-row-reverse text-right" : "text-left"}`}
     >
       <PlayerAvatar
         playerId={p?.id}
@@ -233,19 +228,21 @@ function PlayerCell({ entry, align }: { entry: Entry; align: "left" | "right" })
         name={p?.name ?? "Empty"}
         position={p?.position}
         proTeam={p?.nflTeam}
-        size={30}
+        size={26}
       />
-      <span className="min-w-0">
-        <span className="block truncate text-[11px] font-semibold">{p?.name ?? "Empty"}</span>
-        {p ? <LivePlayerMeta player={p} align={align} /> : <span className="block text-[10px] text-muted-foreground">—</span>}
-        {p && (
-          <span className={`mt-0.5 flex items-center gap-1.5 text-[10px] ${align === "right" ? "justify-end" : ""}`}>
-            <strong className="text-sm text-foreground">{p.points.toFixed(1)}</strong>
-            <span className="text-muted-foreground">P {p.liveProjected.toFixed(1)}</span>
-            {p.matchupDetail && <MatchupGradeChip detail={p.matchupDetail} />}
-          </span>
-        )}
+      <span className="min-w-0 flex-1 leading-tight [&_*]:text-[9px]! [&_*]:leading-tight!">
+        <span className="block truncate text-[11px]! font-semibold">{p?.name ?? "Empty"}</span>
+        {p ? <LivePlayerMeta player={p} align={align} /> : null}
       </span>
+      {p && (
+        <span className="flex shrink-0 flex-col items-end leading-tight tabular-nums">
+          <strong className="text-[13px] text-foreground">{p.points.toFixed(1)}</strong>
+          <span className="flex items-center gap-0.5 text-[9px] text-muted-foreground">
+            {p.matchupDetail && <span className="origin-right scale-75"><MatchupGradeChip detail={p.matchupDetail} /></span>}
+            P {p.liveProjected.toFixed(1)}
+          </span>
+        </span>
+      )}
     </button>
   );
 }
