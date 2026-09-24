@@ -175,18 +175,21 @@ function LeaguesPage() {
             </div>
           )}
           <p className="text-[11px] text-muted-foreground">
-            {settings.teamCount} teams · {scoringLabel(settings.scoring)} · {settings.draft.type === "snake" ? "Snake" : "Linear"} draft ·{" "}
-            {starterCount(settings.slots)} starters. You become the commissioner.
+            {sport === "nfl"
+              ? `${settings.teamCount} teams · ${scoringLabel(settings.scoring)} · ${settings.draft.type === "snake" ? "Snake" : "Linear"} draft · ${starterCount(settings.slots)} starters. You become the commissioner.`
+              : "10 teams · Snake draft · 10 starters with daily lineups. You become the commissioner."}
           </p>
-          <Button
-            type="button"
-            variant="outline"
-            className="h-10 w-full"
-            onClick={() => setShowSettings((v) => !v)}
-          >
-            <Settings2 className="mr-1.5 h-4 w-4" />
-            {showSettings ? "Hide league settings" : "Customize league settings"}
-          </Button>
+          {sport === "nfl" && (
+            <Button
+              type="button"
+              variant="outline"
+              className="h-10 w-full"
+              onClick={() => setShowSettings((v) => !v)}
+            >
+              <Settings2 className="mr-1.5 h-4 w-4" />
+              {showSettings ? "Hide league settings" : "Customize league settings"}
+            </Button>
+          )}
           <Button type="submit" className="h-11 w-full" disabled={busy !== null || name.trim().length < 2}>
             {busy === "create" ? "Creating…" : "Create league"}
           </Button>
