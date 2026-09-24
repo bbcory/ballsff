@@ -660,11 +660,97 @@ async function teamWeek(b: Awaited<ReturnType<typeof leagueBundle>>, teamId: str
   return { totals, points: fantasyPoints(totals, b.weights), remaining, projRest: Math.round(projRest * 10) / 10, gamesPlayed: lines.length };
 }
 
+/* ------------------------------ Standings + playoffs ------------------------------ */
+
+type StandRow = { teamId: string; w: number; l: number; t: number; pf: number; cw: number; cl: number; ct: number };
+
+async function computeStandings(b: Bundle, poolMap: Map<string, HoopsPlayer>, ros: Map<string, string[]>, throughWeekExclusive: number): Promise<StandRow[]> {
+  const { data: games } = await b.conn.from("hoops_matchups").select("week,team_a,team_b").eq("league_id", b.league.id);
+  const rec = new Map(b.teams.map((t) => [t.id, { teamId: t.id, w: 0, l: 0, t: 0, pf: 0, cw: 0, cl: 0, ct: 0 }]));
+  if (!b.state.season_start) return [...rec.values()];
+  for (let w = 1; w < Math.min(throughWeekExclusive, b.state.weeks + 1); w++) {
+    for (const g of (games ?? []).filter((x: any) => x.week === w && x.team_b)) {
+      const a = await teamWeek(b, g.team_a, w, poolMap, ros);
+      const c = await teamWeek(b, g.team_b, w, poolMap, ros);
+      const ra = rec.get(g.team_a), rb = rec.get(g.team_b);
+      if (!ra || !rb) continue;
+      ra.pf += a.points; rb.pf += c.points;
+      let aWin: number;
+      if (b.format === "categories") {
+        const r = compareCategories("nba", b.categories, a.totals, c.totals);
+        ra.cw += r.wins; ra.cl += r.losses; ra.ct += r.ties;
+        rb.cw += r.losses; rb.cl += r.wins; rb.ct += r.ties;
+        aWin = Math.sign(r.wins - r.losses);
+      } else aWin = Math.sign(a.points - c.points);
+      if (aWin > 0) { ra.w++; rb.l++; } else if (aWin < 0) { rb.w++; ra.l++; } else { ra.t++; rb.t++; }
+    }
+  }
+  return [...rec.values()].sort((x, y) => (y.w + y.t / 2) - (x.w + x.t / 2) || (y.cw - x.cw) || y.pf - x.pf).map((r) => ({ ...r, pf: Math.round(r.pf * 10) / 10 }));
+}
+
+export interface BracketSide { teamId: string; seed: number; score: number | null }
+export interface BracketGame { a: BracketSide | null; b: BracketSide | null; winner: string | null; status: "done" | "live" | "upcoming" | "bye" }
+export interface Bracket { projected: boolean; field: number; rounds: { round: number; week: number; name: string; games: BracketGame[] }[]; champion: string | null }
+
+function seedOrder(size: number) {
+  let arr = [1, 2];
+  while (arr.length < size) { const n = arr.length * 2 + 1; arr = arr.flatMap((s) => [s, n - s]); }
+  return arr;
+}
+
+async function computeBracket(b: Bundle, poolMap: Map<string, HoopsPlayer>, ros: Map<string, string[]>, standings: StandRow[], curWeek: number): Promise<Bracket | null> {
+  const field = Math.min(b.state.playoff_teams as number, standings.length);
+  if (field < 2) return null;
+  const roundsN = Math.ceil(Math.log2(field));
+  const size = 2 ** roundsN;
+  const seeds = standings.slice(0, field).map((s, i) => ({ teamId: s.teamId, seed: i + 1 }));
+  const projected = curWeek <= b.state.weeks;
+  const order = seedOrder(size);
+  let current: (BracketSide | null)[] = order.map((sd) => (sd <= field ? { ...seeds[sd - 1]!, score: null } : null));
+  const rounds: Bracket["rounds"] = [];
+  const names = (r: number) => (r === roundsN ? "Final" : r === roundsN - 1 ? "Semifinals" : r === roundsN - 2 ? "Quarterfinals" : `Round ${r}`);
+  for (let r = 1; r <= roundsN; r++) {
+    const week = b.state.weeks + r;
+    const games: BracketGame[] = [];
+    const next: (BracketSide | null)[] = [];
+    for (let i = 0; i < current.length; i += 2) {
+      const A = current[i] ?? null, B = current[i + 1] ?? null;
+      if (!A || !B) {
+        const adv = A ?? B;
+        games.push({ a: A, b: B, winner: adv?.teamId ?? null, status: "bye" });
+        next.push(adv ? { ...adv, score: null } : null);
+        continue;
+      }
+      if (projected || week > curWeek) { games.push({ a: A, b: B, winner: null, status: "upcoming" }); next.push(null); continue; }
+      const ta = await teamWeek(b, A.teamId, week, poolMap, ros);
+      const tb = await teamWeek(b, B.teamId, week, poolMap, ros);
+      let sa = ta.points, sb = tb.points;
+      if (b.format === "categories") { const c = compareCategories("nba", b.categories, ta.totals, tb.totals); sa = c.wins; sb = c.losses; }
+      const done = week < curWeek;
+      const winner = done ? (sa > sb ? A : sb > sa ? B : A.seed < B.seed ? A : B) : null;
+      games.push({ a: { ...A, score: Math.round(sa * 10) / 10 }, b: { ...B, score: Math.round(sb * 10) / 10 }, winner: winner?.teamId ?? null, status: done ? "done" : "live" });
+      next.push(winner ? { ...winner, score: null } : null);
+    }
+    rounds.push({ round: r, week, name: names(r), games });
+    current = next;
+  }
+  const finalGame = rounds[rounds.length - 1]?.games[0];
+  return { projected, field, rounds, champion: finalGame?.status === "done" ? finalGame.winner : null };
+}
+
+function pickLabel(picks: any[], teams: Team[], id: string) {
+  const p = picks.find((x) => x.id === id);
+  if (!p) return "Draft pick";
+  const t = teams.find((x) => x.id === p.original_team);
+  return `${p.season} R${p.round}${t ? ` (${t.name})` : ""}`;
+}
+
 /* ------------------------------ Hub (single read for the UI) ------------------------------ */
 
 export async function getHoopsHub(leagueId: string, userId: string, opts: { day?: string | undefined; week?: number | undefined; viewTeamId?: string | undefined }) {
   const role = await assertMember(leagueId, userId);
   const b = await leagueBundle(leagueId);
+  await ensureHoopsPicks(b).catch(() => null);
   const pool = await loadPool(b.conn, b.weights);
   const state = await advanceDraft(b, pool);
   b.state = state;
@@ -685,7 +771,20 @@ export async function getHoopsHub(leagueId: string, userId: string, opts: { day?
     teams: b.teams.map((t) => ({ id: t.id, name: t.name, abbr: t.abbr, logo: t.logo_url, isMine: t.id === myTeam?.id, size: ros.get(t.id)?.length ?? 0 })),
     myTeamId: myTeam?.id ?? null,
     cap: rosterCap(b.slots),
+    isDynasty: b.isDynasty,
+    season: b.state.season as number,
+    draftKind: (state.draft_kind ?? "startup") as string,
+    playoffTeams: state.playoff_teams as number,
   };
+  const futurePicks = b.isDynasty
+    ? (((await b.conn.from("hoops_draft_picks").select("id,season,round,original_team,owner_team,used").eq("league_id", leagueId).eq("used", false).order("season").order("round")).data ?? []) as any[])
+    : [];
+  const dynastyValue: Record<string, number> = {};
+  if (b.isDynasty) {
+    const { nbaDynastyBoard } = await import("./dynasty-rank.server");
+    for (const r of await nbaDynastyBoard()) dynastyValue[r.id] = r.score;
+  }
+  const boardRanks = Object.fromEntries(await nbaBoardRanks(b.conn)) as Record<string, number>;
 
   // Draft view.
   const { data: picks } = await b.conn.from("hoops_picks").select("overall,team_id,player_id,auto").eq("league_id", leagueId).order("overall");
@@ -698,9 +797,10 @@ export async function getHoopsHub(leagueId: string, userId: string, opts: { day?
     seconds: state.seconds_per_pick as number,
     picks: (picks ?? []).map((p: any) => ({ ...p, player: poolMap.get(p.player_id) ?? null })),
   };
-  const available = pool.filter((p) => !rosteredIds.has(p.id)).slice(0, 250);
+  const available = (state.status === "active" ? pool : await draftPool(b, pool)).filter((p) => !rosteredIds.has(p.id)).slice(0, 250);
+  const extras = { futurePicks, dynastyValue, boardRanks };
 
-  if (state.status !== "active") return { ...base, draft, available, lineup: null, matchup: null, standings: [], week: 0, curWeek: 0, weeks: state.weeks as number, day, trades: [], rosters: {} as Record<string, HoopsPlayer[]> };
+  if (state.status !== "active") return { ...base, ...extras, draft, available, lineup: null, matchup: null, standings: [], bracket: null as Bracket | null, week: 0, curWeek: 0, weeks: state.weeks as number, day, trades: [], rosters: {} as Record<string, HoopsPlayer[]> };
 
   // Lineup for the selected day.
   const teamId = opts.viewTeamId ?? myTeam?.id ?? b.teams[0]!.id;
@@ -727,7 +827,8 @@ export async function getHoopsHub(leagueId: string, userId: string, opts: { day?
   });
 
   // Matchup for the week.
-  const curWeek = Math.min(state.weeks, weekOf(state.season_start, today));
+  const playoffRounds = Math.max(1, Math.ceil(Math.log2(Math.max(2, Math.min(state.playoff_teams, b.teams.length)))));
+  const curWeek = Math.min(state.weeks + playoffRounds, weekOf(state.season_start, today));
   const week = opts.week ?? curWeek;
   const { data: games } = await b.conn.from("hoops_matchups").select("week,team_a,team_b").eq("league_id", leagueId);
   const pairOf = (w: number, t: string) => (games ?? []).find((g: any) => g.week === w && (g.team_a === t || g.team_b === t));
@@ -744,33 +845,28 @@ export async function getHoopsHub(leagueId: string, userId: string, opts: { day?
     matchup = { week, days: weekDays(state.season_start, week), a: { teamId: pair.team_a, ...a }, b: bb && pair.team_b ? { teamId: pair.team_b, ...bb } : null, cats, winA: Math.round(winA * 100) };
   }
 
-  // Standings from completed weeks.
-  const rec = new Map(b.teams.map((t) => [t.id, { teamId: t.id, w: 0, l: 0, t: 0, pf: 0, cw: 0, cl: 0, ct: 0 }]));
-  for (let w = 1; w < curWeek; w++) {
-    for (const g of (games ?? []).filter((x: any) => x.week === w && x.team_b)) {
-      const a = await teamWeek(b, g.team_a, w, poolMap, ros);
-      const c = await teamWeek(b, g.team_b, w, poolMap, ros);
-      const ra = rec.get(g.team_a)!, rb = rec.get(g.team_b)!;
-      ra.pf += a.points; rb.pf += c.points;
-      let aWin: number;
-      if (b.format === "categories") {
-        const r = compareCategories("nba", b.categories, a.totals, c.totals);
-        ra.cw += r.wins; ra.cl += r.losses; ra.ct += r.ties;
-        rb.cw += r.losses; rb.cl += r.wins; rb.ct += r.ties;
-        aWin = Math.sign(r.wins - r.losses);
-      } else aWin = Math.sign(a.points - c.points);
-      if (aWin > 0) { ra.w++; rb.l++; } else if (aWin < 0) { rb.w++; ra.l++; } else { ra.t++; rb.t++; }
+  const standings = await computeStandings(b, poolMap, ros, Math.min(curWeek, state.weeks + 1));
+  const bracket = await computeBracket(b, poolMap, ros, standings, curWeek);
+  if (!pair && week > state.weeks && bracket) {
+    const g = bracket.rounds.flatMap((r) => r.games.map((x) => ({ ...x, week: r.week }))).find((x) => x.week === week && x.a && (x.a.teamId === focus || x.b?.teamId === focus));
+    if (g?.a && g.b) {
+      const a = await teamWeek(b, g.a.teamId, week, poolMap, ros);
+      const bb = await teamWeek(b, g.b.teamId, week, poolMap, ros);
+      const projA = a.points + a.projRest, projB = bb.points + bb.projRest;
+      const winA = 1 / (1 + Math.exp(-(projA - projB) / Math.max(8, Math.sqrt(a.remaining + bb.remaining + 1) * 9)));
+      matchup = { week, days: weekDays(state.season_start, week), a: { teamId: g.a.teamId, ...a }, b: { teamId: g.b.teamId, ...bb }, cats: compareCategories("nba", b.categories, a.totals, bb.totals), winA: Math.round(winA * 100), playoff: true };
     }
   }
-  const standings = [...rec.values()].sort((x, y) => (y.w + y.t / 2) - (x.w + x.t / 2) || (y.cw - x.cw) || y.pf - x.pf).map((r) => ({ ...r, pf: Math.round(r.pf * 10) / 10 }));
 
   const { data: trades } = await b.conn.from("hoops_trades").select("*").eq("league_id", leagueId).order("created_at", { ascending: false }).limit(30);
   const rosterMap: Record<string, HoopsPlayer[]> = {};
   for (const t of b.teams) rosterMap[t.id] = (ros.get(t.id) ?? []).map((id) => poolMap.get(id)).filter(Boolean).sort((x: any, y: any) => y.proj - x.proj) as HoopsPlayer[];
-  const tradeView = (trades ?? []).map((t: any) => ({ ...t, sendPlayers: t.send.map((id: string) => poolMap.get(id)?.name ?? "Player"), receivePlayers: t.receive.map((id: string) => poolMap.get(id)?.name ?? "Player") }));
+  const tradeView = (trades ?? []).map((t: any) => ({ ...t, sendPlayers: t.send.map((id: string) => poolMap.get(id)?.name ?? "Player"), receivePlayers: t.receive.map((id: string) => poolMap.get(id)?.name ?? "Player"), sendPickLabels: (t.send_picks ?? []).map((id: string) => pickLabel(futurePicks, b.teams, id)), receivePickLabels: (t.receive_picks ?? []).map((id: string) => pickLabel(futurePicks, b.teams, id)) }));
 
   return {
     ...base,
+    ...extras,
+    bracket,
     draft,
     available,
     lineup: { teamId, day, saved, slots: lineupView, gamesToday: dayGames.size, canEdit: teamId === myTeam?.id || role === "commissioner" },
@@ -869,13 +965,19 @@ export async function hoopsAddDrop(leagueId: string, userId: string, teamId: str
   return { ok: true };
 }
 
-export async function proposeHoopsTrade(leagueId: string, userId: string, fromTeam: string, toTeam: string, send: string[], receive: string[], note: string) {
+export async function proposeHoopsTrade(leagueId: string, userId: string, fromTeam: string, toTeam: string, send: string[], receive: string[], note: string, sendPicks: string[] = [], receivePicks: string[] = []) {
   const conn = await assertOwnsTeam(leagueId, userId, fromTeam);
-  if (!send.length && !receive.length) throw new Error("Add at least one player.");
+  if (!send.length && !receive.length && !sendPicks.length && !receivePicks.length) throw new Error("Add at least one player or pick.");
+  if (sendPicks.length || receivePicks.length) {
+    const { data: pk } = await conn.from("hoops_draft_picks").select("id,owner_team,used").eq("league_id", leagueId).in("id", [...sendPicks, ...receivePicks]);
+    const own = new Map((pk ?? []).map((p: any) => [p.id, p]));
+    if (sendPicks.some((id) => own.get(id)?.owner_team !== fromTeam || own.get(id)?.used)) throw new Error("You don't own a pick you're sending.");
+    if (receivePicks.some((id) => own.get(id)?.owner_team !== toTeam || own.get(id)?.used)) throw new Error("They don't own a pick you asked for.");
+  }
   const ros = await rosters(conn, leagueId);
   if (send.some((p) => !(ros.get(fromTeam) ?? []).includes(p))) throw new Error("You don't own a player you're sending.");
   if (receive.some((p) => !(ros.get(toTeam) ?? []).includes(p))) throw new Error("They don't own a player you asked for.");
-  await conn.from("hoops_trades").insert({ league_id: leagueId, from_team: fromTeam, to_team: toTeam, send, receive, note: note.slice(0, 300) });
+  await conn.from("hoops_trades").insert({ league_id: leagueId, from_team: fromTeam, to_team: toTeam, send, receive, send_picks: sendPicks, receive_picks: receivePicks, note: note.slice(0, 300) });
   return { ok: true };
 }
 
@@ -896,6 +998,11 @@ export async function respondHoopsTrade(leagueId: string, userId: string, tradeI
   if (fromR.length - t.send.length + t.receive.length > cap || toR.length - t.receive.length + t.send.length > cap) throw new Error("A roster would go over the limit.");
   for (const p of t.send) await conn.from("fantasy_rosters").update({ team_id: t.to_team, acquired_via: "trade" }).eq("league_id", leagueId).eq("player_id", p);
   for (const p of t.receive) await conn.from("fantasy_rosters").update({ team_id: t.from_team, acquired_via: "trade" }).eq("league_id", leagueId).eq("player_id", p);
+  const { data: pk } = await conn.from("hoops_draft_picks").select("id,owner_team,used").eq("league_id", leagueId).in("id", [...(t.send_picks ?? []), ...(t.receive_picks ?? [])]);
+  const own = new Map((pk ?? []).map((p: any) => [p.id, p]));
+  if ((t.send_picks ?? []).some((id: string) => own.get(id)?.owner_team !== t.from_team || own.get(id)?.used) || (t.receive_picks ?? []).some((id: string) => own.get(id)?.owner_team !== t.to_team || own.get(id)?.used)) throw new Error("Pick ownership changed — this trade can't go through.");
+  for (const id of t.send_picks ?? []) await conn.from("hoops_draft_picks").update({ owner_team: t.to_team }).eq("id", id);
+  for (const id of t.receive_picks ?? []) await conn.from("hoops_draft_picks").update({ owner_team: t.from_team }).eq("id", id);
   await conn.from("hoops_trades").update({ status: "accepted", resolved_at: new Date().toISOString() }).eq("id", tradeId);
   return { ok: true };
 }
