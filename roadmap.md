@@ -21,4 +21,5 @@ Plan: .lovable/plan/multi-sport-fantasy-starting-with-basketball-2026-09-24.md
 6. [x] Points and category matchup screens, standings with category records.
 7. [x] Waivers, trades and trade hub for basketball.
 8. [x] Basketball playoffs bracket, admin basketball ranking board, dynasty basketball (startup by dynasty value, rookie drafts, tradable picks).
-9. [ ] Basketball lock-screen live banner, then MLB, CFB, NHL.
+9. [x] Basketball daily projection engine (per-game, self-grading).
+10. [ ] Basketball lock-screen live banner, then MLB, CFB, NHL.
