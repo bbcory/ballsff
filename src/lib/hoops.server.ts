@@ -221,7 +221,12 @@ export async function syncNbaDay(day: string) {
 export async function refreshNba(opts: { players?: boolean } = {}) {
   const today = easternDayKey();
   const out: any = {};
-  if (opts.players) out.players = await syncNbaPlayers();
+  if (opts.players) {
+    out.players = await syncNbaPlayers();
+    // Nightly: football dynasty trade-market values ride along with the player refresh.
+    const { refreshDynastyValues } = await import("./dynasty.server");
+    out.dynasty = await refreshDynastyValues();
+  }
   out.yesterday = await syncNbaDay(shiftDate(today, -1));
   out.today = await syncNbaDay(today);
   for (let i = 1; i <= 7; i++) await syncNbaDay(shiftDate(today, i));
