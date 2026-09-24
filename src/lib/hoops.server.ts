@@ -650,14 +650,20 @@ async function teamWeek(b: Awaited<ReturnType<typeof leagueBundle>>, teamId: str
   let remaining = 0;
   let projRest = 0;
   const today = easternDayKey();
+  const weekPts = new Map<string, number>();
+  const focusDay = today < days[0]! ? days[0]! : today > days[6]! ? days[6]! : today;
+  let focusLineup: Lineup = [];
   for (const d of days) {
     const playing = new Set([...(sched.get(d)?.keys() ?? [])]);
     const { lineup } = await lineupFor(conn, b.league.id, teamId, d, b.slots, roster, playing);
+    if (d === focusDay) focusLineup = lineup;
     const starters = lineup.filter((l) => l.playerId && l.slot !== "BN" && l.slot !== "IR").map((l) => l.playerId!);
     for (const pid of starters) {
       const g = (games ?? []).find((x: any) => x.player_id === pid && x.game_date === d);
-      if (g) lines.push(g.stats);
-      else if (d >= today) {
+      if (g) {
+        lines.push(g.stats);
+        weekPts.set(pid, (weekPts.get(pid) ?? 0) + fantasyPoints(g.stats, b.weights));
+      } else if (d >= today) {
         const p = pool.get(pid);
         const game = p?.team ? sched.get(d)?.get(p.team) : undefined;
         if (game && game.state !== "post") {
@@ -669,7 +675,23 @@ async function teamWeek(b: Awaited<ReturnType<typeof leagueBundle>>, teamId: str
     }
   }
   const totals = sumStats(lines);
-  return { totals, points: fantasyPoints(totals, b.weights), remaining, projRest: Math.round(projRest * 10) / 10, gamesPlayed: lines.length };
+  const r1 = (n: number) => Math.round(n * 10) / 10;
+  const rows = focusLineup.map((l) => {
+    const p = l.playerId ? pool.get(l.playerId) ?? null : null;
+    const game = p?.team ? sched.get(focusDay)?.get(p.team) : undefined;
+    const g = p ? (games ?? []).find((x: any) => x.player_id === p.id && x.game_date === focusDay) : undefined;
+    const dp = p ? dproj.get(`${focusDay}|${p.id}`) : undefined;
+    return {
+      slot: l.slot,
+      index: l.index,
+      player: p ? { id: p.id, name: p.name, team: p.team, positions: p.positions, headshot: p.headshot, injury: p.injury } : null,
+      weekPts: p ? r1(weekPts.get(p.id) ?? 0) : 0,
+      dayPts: g ? r1(fantasyPoints(g.stats, b.weights)) : null,
+      dayProj: p && game ? r1(dp ? fantasyPoints(dp.stats, b.weights) : p.proj) : null,
+      game: game ? { opp: game.opp, home: game.home, state: game.state, starts: game.starts } : null,
+    };
+  });
+  return { totals, points: fantasyPoints(totals, b.weights), remaining, projRest: r1(projRest), gamesPlayed: lines.length, rows, focusDay };
 }
 
 /* ------------------------------ Standings + playoffs ------------------------------ */
