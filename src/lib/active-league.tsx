@@ -67,7 +67,11 @@ export function ActiveLeagueProvider({ children }: { children: ReactNode }) {
       loading: leaguesQuery.isLoading,
       switchLeague: (id: string) => {
         setActiveId(id);
-        if (typeof window !== "undefined") window.localStorage.setItem(STORAGE_KEY, id);
+        if (typeof window !== "undefined") {
+          window.localStorage.setItem(STORAGE_KEY, id);
+          const sport = leagues.find((l) => l.id === id)?.sport ?? "nfl";
+          window.localStorage.setItem(`${STORAGE_KEY}-${sport}`, id);
+        }
         void setActiveLeague({ data: { leagueId: id } });
       },
     };
