@@ -519,6 +519,13 @@
       "when": 1790283966456,
       "tag": "0073_hoops_playoffs_dynasty_rankings",
       "breakpoints": true
+    },
+    {
+      "idx": 74,
+      "version": "7",
+      "when": 1790284691961,
+      "tag": "0074_nba_daily_projections",
+      "breakpoints": true
     }
   ]
 }
