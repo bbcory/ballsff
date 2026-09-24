@@ -12,7 +12,6 @@ export function SportTabs() {
   const onStart = loc.path === "/leagues" && (loc.sport === "nba" || loc.sport === "nfl");
   const current: FantasySport = onStart ? (loc.sport as FantasySport) : (activeLeague?.sport ?? "nfl");
 
-  if (leagues.length === 0) return null;
 
   function go(sport: FantasySport) {
     const mine = leagues.filter((l) => (l.sport ?? "nfl") === sport);
