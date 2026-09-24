@@ -158,7 +158,7 @@ export const getProjectionBoard = createServerFn({ method: "GET" }).handler(asyn
 export const searchRankablePlayers = createServerFn({ method: "POST" })
   .inputValidator((d: { search: string; position?: string }) => d)
   .handler(async ({ data }) => {
-    await requireMember();
+    await requireSiteAdmin();
     const supabase = await db();
     const term = (data.search ?? "").trim();
     if (term.length < 2) return { players: [] as BoardPlayer[] };
