@@ -255,7 +255,7 @@ async function isCommish(leagueId: string, userId: string) {
 async function leagueBundle(leagueId: string) {
   const conn = await db();
   const [{ data: league }, { data: settings }, { data: teams }, { data: hl }] = await Promise.all([
-    conn.from("leagues").select("id,name,sport,scoring_format,status").eq("id", leagueId).single(),
+    conn.from("leagues").select("id,name,sport,scoring_format,status,league_format").eq("id", leagueId).single(),
     conn.from("league_settings").select("roster_slots_json,scoring_json,categories_json").eq("league_id", leagueId).maybeSingle(),
     conn.from("teams_v2").select("id,name,abbr,logo_url,owner_user_id").eq("league_id", leagueId).order("created_at"),
     conn.from("hoops_leagues").select("*").eq("league_id", leagueId).maybeSingle(),
@@ -273,7 +273,41 @@ async function leagueBundle(leagueId: string) {
       ? settings.scoring_json
       : NBA.defaultPoints;
   const categories: string[] = Array.isArray(settings?.categories_json) ? settings.categories_json : NBA.defaultCategories;
-  return { conn, league, teams: (teams ?? []) as Team[], state, slots, weights, categories, format: league.scoring_format as "points" | "categories" };
+  const isDynasty = league.league_format === "dynasty" || league.league_format === "keeper";
+  return { conn, league, teams: (teams ?? []) as Team[], state, slots, weights, categories, format: league.scoring_format as "points" | "categories", isDynasty };
+}
+
+type Bundle = Awaited<ReturnType<typeof leagueBundle>>;
+
+/* ------------------------------ Draft ordering (board / dynasty / rookies) ------------------------------ */
+
+/** Order the pool the way the draft room should list it: rookies-only for rookie drafts, dynasty value for dynasty startups, otherwise the admin's published basketball board, then projection. */
+async function draftPool(b: Bundle, pool: HoopsPlayer[]): Promise<HoopsPlayer[]> {
+  if (b.isDynasty) {
+    const { nbaDynastyBoard } = await import("./dynasty-rank.server");
+    const order = new Map((await nbaDynastyBoard()).map((r) => [r.id, r.dynastyRank]));
+    const sorted = [...pool].sort((x, y) => (order.get(x.id) ?? 9999) - (order.get(y.id) ?? 9999) || y.proj - x.proj);
+    return b.state.draft_kind === "rookie" ? sorted.filter((p) => p.experience === 0) : sorted;
+  }
+  const board = await nbaBoardRanks(b.conn);
+  if (!board.size) return pool;
+  return [...pool].sort((x, y) => (board.get(x.id) ?? 9999) - (board.get(y.id) ?? 9999) || y.proj - x.proj);
+}
+
+export async function nbaBoardRanks(conn: Db) {
+  const rows = await paged<any>((f, t) => conn.from("nba_rank_board").select("player_id,rank").range(f, t));
+  return new Map<string, number>(rows.map((r) => [r.player_id, r.rank]));
+}
+
+/** Make sure every team owns its own 1st and 2nd round rookie picks for the next three seasons. */
+async function ensureHoopsPicks(b: Bundle) {
+  if (!b.isDynasty || !b.teams.length) return;
+  const season = b.state.season as number;
+  const rows: any[] = [];
+  for (let s = season + 1; s <= season + 3; s++)
+    for (let r = 1; r <= 2; r++)
+      for (const t of b.teams) rows.push({ league_id: b.league.id, season: s, round: r, original_team: t.id, owner_team: t.id });
+  await b.conn.from("hoops_draft_picks").upsert(rows, { onConflict: "league_id,season,round,original_team", ignoreDuplicates: true });
 }
 
 interface Team { id: string; name: string; abbr: string; logo_url: string | null; owner_user_id: string | null }
