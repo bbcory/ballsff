@@ -456,27 +456,35 @@ export async function refreshDynastyValues() {
     ]);
     if (!oneQb.ok) return { saved: 0, error: `value feed responded ${oneQb.status}` };
 
-    type Row = { value?: number; player?: { name?: string; position?: string } };
+    type Row = { value?: number; player?: { name?: string; position?: string; sleeperId?: string } };
     const base = (await oneQb.json()) as Row[];
     const sf = superflex.ok ? ((await superflex.json()) as Row[]) : [];
     const sfByKey = new Map(
       sf.filter((r) => r.player?.name).map((r) => [matchKey(r.player!.name!, r.player!.position ?? ""), Number(r.value ?? 0)]),
     );
 
-    const { data: known } = await db
-      .from("nfl_players")
-      .select("id, full_name, position, age")
-      .eq("is_fantasy", true)
-      .limit(5000);
+    // The data API returns at most 1,000 rows per call, so page through.
+    const known: { id: string; full_name: string; position: string | null; age: number | null; external_id: string | null }[] = [];
+    for (let from = 0; from < 20000; from += 1000) {
+      const { data: page } = await db
+        .from("nfl_players")
+        .select("id, full_name, position, age, external_id")
+        .eq("is_fantasy", true)
+        .in("position", ["QB", "RB", "WR", "TE"])
+        .range(from, from + 999);
+      known.push(...((page ?? []) as typeof known));
+      if (!page || page.length < 1000) break;
+    }
     const byKey = new Map(
-      (known ?? []).map((p) => [matchKey(p.full_name, p.position ?? ""), p]),
+      known.map((p) => [matchKey(p.full_name, p.position ?? ""), p]),
     );
 
+    const bySleeper = new Map(known.filter((p) => p.external_id).map((p) => [String(p.external_id), p]));
     const rows = base
       .filter((r) => r.player?.name)
       .map((r) => {
         const key = matchKey(r.player!.name!, r.player!.position ?? "");
-        const player = byKey.get(key);
+        const player = (r.player!.sleeperId && bySleeper.get(String(r.player!.sleeperId))) || byKey.get(key);
         if (!player) return null;
         return {
           player_id: player.id,

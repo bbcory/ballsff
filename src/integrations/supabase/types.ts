@@ -1119,6 +1119,8 @@ export type Database = {
       fantasy_players: {
         Row: {
           active: boolean
+          age: number | null
+          experience: number | null
           full_name: string
           games_played: number
           headshot_url: string | null
@@ -1134,6 +1136,8 @@ export type Database = {
         }
         Insert: {
           active?: boolean
+          age?: number | null
+          experience?: number | null
           full_name: string
           games_played?: number
           headshot_url?: string | null
@@ -1149,6 +1153,8 @@ export type Database = {
         }
         Update: {
           active?: boolean
+          age?: number | null
+          experience?: number | null
           full_name?: string
           games_played?: number
           headshot_url?: string | null

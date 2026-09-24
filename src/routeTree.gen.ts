@@ -27,6 +27,7 @@ import { Route as LeagueDraftRouteImport } from './routes/_league/draft'
 import { Route as LeagueDraftOrderRouteImport } from './routes/_league/draft-order'
 import { Route as LeagueDraftRecapRouteImport } from './routes/_league/draft-recap'
 import { Route as LeagueDynastyRouteImport } from './routes/_league/dynasty'
+import { Route as LeagueDynastyRankingsRouteImport } from './routes/_league/dynasty-rankings'
 import { Route as LeagueFormulasRouteImport } from './routes/_league/formulas'
 import { Route as LeagueHistoryRouteImport } from './routes/_league/history'
 import { Route as LeagueLeagueSettingsRouteImport } from './routes/_league/league-settings'
@@ -187,6 +188,11 @@ const LeagueDraftRecapRoute = LeagueDraftRecapRouteImport.update({
 const LeagueDynastyRoute = LeagueDynastyRouteImport.update({
   id: '/dynasty',
   path: '/dynasty',
+  getParentRoute: () => LeagueRouteRoute,
+} as any)
+const LeagueDynastyRankingsRoute = LeagueDynastyRankingsRouteImport.update({
+  id: '/dynasty-rankings',
+  path: '/dynasty-rankings',
   getParentRoute: () => LeagueRouteRoute,
 } as any)
 const LeagueFormulasRoute = LeagueFormulasRouteImport.update({
@@ -585,6 +591,7 @@ export interface FileRoutesByFullPath {
   '/draft-order': typeof LeagueDraftOrderRoute
   '/draft-recap': typeof LeagueDraftRecapRoute
   '/dynasty': typeof LeagueDynastyRoute
+  '/dynasty-rankings': typeof LeagueDynastyRankingsRoute
   '/formulas': typeof LeagueFormulasRoute
   '/history': typeof LeagueHistoryRoute
   '/league-settings': typeof LeagueLeagueSettingsRoute
@@ -675,6 +682,7 @@ export interface FileRoutesByTo {
   '/draft-order': typeof LeagueDraftOrderRoute
   '/draft-recap': typeof LeagueDraftRecapRoute
   '/dynasty': typeof LeagueDynastyRoute
+  '/dynasty-rankings': typeof LeagueDynastyRankingsRoute
   '/formulas': typeof LeagueFormulasRoute
   '/history': typeof LeagueHistoryRoute
   '/league-settings': typeof LeagueLeagueSettingsRoute
@@ -766,6 +774,7 @@ export interface FileRoutesById {
   '/_league/draft-order': typeof LeagueDraftOrderRoute
   '/_league/draft-recap': typeof LeagueDraftRecapRoute
   '/_league/dynasty': typeof LeagueDynastyRoute
+  '/_league/dynasty-rankings': typeof LeagueDynastyRankingsRoute
   '/_league/formulas': typeof LeagueFormulasRoute
   '/_league/history': typeof LeagueHistoryRoute
   '/_league/league-settings': typeof LeagueLeagueSettingsRoute
@@ -860,6 +869,7 @@ export interface FileRouteTypes {
     | '/draft-order'
     | '/draft-recap'
     | '/dynasty'
+    | '/dynasty-rankings'
     | '/formulas'
     | '/history'
     | '/league-settings'
@@ -950,6 +960,7 @@ export interface FileRouteTypes {
     | '/draft-order'
     | '/draft-recap'
     | '/dynasty'
+    | '/dynasty-rankings'
     | '/formulas'
     | '/history'
     | '/league-settings'
@@ -1040,6 +1051,7 @@ export interface FileRouteTypes {
     | '/_league/draft-order'
     | '/_league/draft-recap'
     | '/_league/dynasty'
+    | '/_league/dynasty-rankings'
     | '/_league/formulas'
     | '/_league/history'
     | '/_league/league-settings'
@@ -1281,6 +1293,13 @@ declare module '@tanstack/react-router' {
       path: '/dynasty'
       fullPath: '/dynasty'
       preLoaderRoute: typeof LeagueDynastyRouteImport
+      parentRoute: typeof LeagueRouteRoute
+    }
+    '/_league/dynasty-rankings': {
+      id: '/_league/dynasty-rankings'
+      path: '/dynasty-rankings'
+      fullPath: '/dynasty-rankings'
+      preLoaderRoute: typeof LeagueDynastyRankingsRouteImport
       parentRoute: typeof LeagueRouteRoute
     }
     '/_league/formulas': {
@@ -1827,6 +1846,7 @@ interface LeagueRouteRouteChildren {
   LeagueDraftOrderRoute: typeof LeagueDraftOrderRoute
   LeagueDraftRecapRoute: typeof LeagueDraftRecapRoute
   LeagueDynastyRoute: typeof LeagueDynastyRoute
+  LeagueDynastyRankingsRoute: typeof LeagueDynastyRankingsRoute
   LeagueFormulasRoute: typeof LeagueFormulasRoute
   LeagueHistoryRoute: typeof LeagueHistoryRoute
   LeagueLeagueSettingsRoute: typeof LeagueLeagueSettingsRoute
@@ -1877,6 +1897,7 @@ const LeagueRouteRouteChildren: LeagueRouteRouteChildren = {
   LeagueDraftOrderRoute: LeagueDraftOrderRoute,
   LeagueDraftRecapRoute: LeagueDraftRecapRoute,
   LeagueDynastyRoute: LeagueDynastyRoute,
+  LeagueDynastyRankingsRoute: LeagueDynastyRankingsRoute,
   LeagueFormulasRoute: LeagueFormulasRoute,
   LeagueHistoryRoute: LeagueHistoryRoute,
   LeagueLeagueSettingsRoute: LeagueLeagueSettingsRoute,

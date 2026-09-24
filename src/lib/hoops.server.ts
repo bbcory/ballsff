@@ -18,7 +18,7 @@ type Db = { from: (t: string) => any };
 const NBA = FANTASY_SPORTS.nba;
 const BASE = "https://site.api.espn.com/apis/site/v2/sports/basketball/nba";
 
-async function db(): Promise<Db> {
+export async function db(): Promise<Db> {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   return supabaseAdmin as unknown as Db;
 }
@@ -73,6 +73,8 @@ export async function syncNbaPlayers() {
           jersey: a.jersey ?? null,
           headshot_url: a.headshot?.href ?? `https://a.espncdn.com/i/headshots/nba/players/full/${a.id}.png`,
           injury_status: injuryFrom(a),
+          age: typeof a.age === "number" ? a.age : null,
+          experience: typeof a.experience?.years === "number" ? a.experience.years : null,
           active: true,
           updated_at: new Date().toISOString(),
         });
@@ -219,7 +221,12 @@ export async function syncNbaDay(day: string) {
 export async function refreshNba(opts: { players?: boolean } = {}) {
   const today = easternDayKey();
   const out: any = {};
-  if (opts.players) out.players = await syncNbaPlayers();
+  if (opts.players) {
+    out.players = await syncNbaPlayers();
+    // Nightly: football dynasty trade-market values ride along with the player refresh.
+    const { refreshDynastyValues } = await import("./dynasty.server");
+    out.dynasty = await refreshDynastyValues();
+  }
   out.yesterday = await syncNbaDay(shiftDate(today, -1));
   out.today = await syncNbaDay(today);
   for (let i = 1; i <= 7; i++) await syncNbaDay(shiftDate(today, i));
@@ -281,12 +288,14 @@ export interface HoopsPlayer {
   avg: StatLine;
   proj: number;
   gp: number;
+  age: number | null;
+  experience: number | null;
   rank: number;
 }
 
-async function loadPool(conn: Db, weights: Record<string, number>): Promise<HoopsPlayer[]> {
+export async function loadPool(conn: Db, weights: Record<string, number>): Promise<HoopsPlayer[]> {
   const rows = await paged<any>((f, t) =>
-    conn.from("fantasy_players").select("id,full_name,team_code,positions,headshot_url,injury_status,season_avg,games_played").eq("sport", "nba").eq("active", true).range(f, t),
+    conn.from("fantasy_players").select("id,full_name,team_code,positions,headshot_url,injury_status,season_avg,games_played,age,experience").eq("sport", "nba").eq("active", true).range(f, t),
   );
   // Recent form: last 21 days of box scores.
   const since = shiftDate(easternDayKey(), -21);
@@ -319,6 +328,8 @@ async function loadPool(conn: Db, weights: Record<string, number>): Promise<Hoop
       avg,
       proj: Math.round(fantasyPoints(avg, weights) * out * 10) / 10,
       gp: r.games_played ?? 0,
+      age: r.age ?? null,
+      experience: r.experience ?? null,
       rank: 0,
     } satisfies HoopsPlayer;
   });
