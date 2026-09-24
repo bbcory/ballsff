@@ -102,7 +102,7 @@ function Editor() {
 
   return (
     <div className="space-y-3 pb-24">
-      <PageHeader title="Basketball Ranking Board" subtitle="Only you can edit. Every basketball draft room lists players in this order." />
+      <PageHeader title="Basketball Ranking Board" description="Only you can edit. Every basketball draft room lists players in this order." />
       <div className="panel space-y-2 p-3">
         <div className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-widest text-muted-foreground"><Wand2 className="h-3.5 w-3.5" /> Auto-rank</div>
         <div className="grid grid-cols-2 gap-2">

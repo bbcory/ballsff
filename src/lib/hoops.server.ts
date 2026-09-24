@@ -413,7 +413,7 @@ async function finishDraft(conn: Db, leagueId: string, teams: Team[], weeks: num
   const start = [nextMonday(easternDayKey()), rookie ? "0000-00-00" : "2026-10-19"].sort().reverse()[0]!;
   const upd: Record<string, unknown> = { status: "active", season_start: start, pick_expires_at: null, draft_kind: "startup", rookie_pick_ids: [] };
   // A finished rookie draft opens the next season: new schedule, pick window rolls forward.
-  if (rookie) upd.season = (s.season ?? 2026) + 1;
+  if (rookie) upd['season'] = (s.season ?? 2026) + 1;
   await conn.from("hoops_leagues").update(upd).eq("league_id", leagueId);
   await conn.from("leagues").update({ status: "active" }).eq("id", leagueId);
   // Round-robin schedule (circle method).
@@ -970,7 +970,7 @@ export async function proposeHoopsTrade(leagueId: string, userId: string, fromTe
   if (!send.length && !receive.length && !sendPicks.length && !receivePicks.length) throw new Error("Add at least one player or pick.");
   if (sendPicks.length || receivePicks.length) {
     const { data: pk } = await conn.from("hoops_draft_picks").select("id,owner_team,used").eq("league_id", leagueId).in("id", [...sendPicks, ...receivePicks]);
-    const own = new Map((pk ?? []).map((p: any) => [p.id, p]));
+    const own = new Map<string, any>((pk ?? []).map((p: any) => [p.id, p]));
     if (sendPicks.some((id) => own.get(id)?.owner_team !== fromTeam || own.get(id)?.used)) throw new Error("You don't own a pick you're sending.");
     if (receivePicks.some((id) => own.get(id)?.owner_team !== toTeam || own.get(id)?.used)) throw new Error("They don't own a pick you asked for.");
   }
@@ -999,7 +999,7 @@ export async function respondHoopsTrade(leagueId: string, userId: string, tradeI
   for (const p of t.send) await conn.from("fantasy_rosters").update({ team_id: t.to_team, acquired_via: "trade" }).eq("league_id", leagueId).eq("player_id", p);
   for (const p of t.receive) await conn.from("fantasy_rosters").update({ team_id: t.from_team, acquired_via: "trade" }).eq("league_id", leagueId).eq("player_id", p);
   const { data: pk } = await conn.from("hoops_draft_picks").select("id,owner_team,used").eq("league_id", leagueId).in("id", [...(t.send_picks ?? []), ...(t.receive_picks ?? [])]);
-  const own = new Map((pk ?? []).map((p: any) => [p.id, p]));
+  const own = new Map<string, any>((pk ?? []).map((p: any) => [p.id, p]));
   if ((t.send_picks ?? []).some((id: string) => own.get(id)?.owner_team !== t.from_team || own.get(id)?.used) || (t.receive_picks ?? []).some((id: string) => own.get(id)?.owner_team !== t.to_team || own.get(id)?.used)) throw new Error("Pick ownership changed — this trade can't go through.");
   for (const id of t.send_picks ?? []) await conn.from("hoops_draft_picks").update({ owner_team: t.to_team }).eq("id", id);
   for (const id of t.receive_picks ?? []) await conn.from("hoops_draft_picks").update({ owner_team: t.from_team }).eq("id", id);
