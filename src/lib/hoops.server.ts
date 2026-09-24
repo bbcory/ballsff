@@ -461,8 +461,7 @@ async function advanceDraft(b: Bundle, pool?: HoopsPlayer[]) {
 async function recordPick(b: Bundle, teamId: string, playerId: string, auto: boolean, s: any) {
   const { conn, league } = b;
   // Rookie drafts keep appending to the same pick log, after the startup picks.
-  const { count } = s.draft_kind === "rookie" ? await conn.from("hoops_picks").select("overall", { count: "exact", head: true }).eq("league_id", league.id) : { count: null };
-  const overall = s.draft_kind === "rookie" ? 10_000 * (s.season - 2025) + s.current_pick + 0 * (count ?? 0) : s.current_pick;
+  const overall = s.draft_kind === "rookie" ? 10_000 * (s.season - 2025) + s.current_pick : s.current_pick;
   const { error } = await conn.from("hoops_picks").insert({ league_id: league.id, overall, team_id: teamId, player_id: playerId, auto });
   if (error) throw new Error("That pick was just made — refresh.");
   await conn.from("fantasy_rosters").insert({ league_id: league.id, team_id: teamId, player_id: playerId, acquired_via: s.draft_kind === "rookie" ? "rookie_draft" : "draft" });
