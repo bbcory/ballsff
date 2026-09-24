@@ -163,6 +163,15 @@ function LeaguesPage() {
               <p className="text-[11px] text-muted-foreground">
                 {format === "points" ? "Head-to-head points per stat." : "Win PTS, REB, AST, STL, BLK, 3PM, FG%, FT% and TO each week."} Daily lineups lock at each player's tip-off.
               </p>
+              <div className="grid grid-cols-2 gap-1.5">
+                {(["redraft", "dynasty"] as const).map((f) => (
+                  <button key={f} type="button" onClick={() => setSettings({ ...settings, format: f })}
+                    className={`h-9 rounded-md text-xs font-semibold uppercase ${settings.format === f ? "bg-primary text-primary-foreground" : "bg-surface-2 text-muted-foreground"}`}>
+                    {f === "redraft" ? "Redraft" : "Dynasty"}
+                  </button>
+                ))}
+              </div>
+              {settings.format === "dynasty" && <p className="text-[11px] text-muted-foreground">Keep your roster every year. Startup draft ranked by long-term value, then a two-round rookie draft each offseason with picks tradable three years out.</p>}
             </div>
           )}
           <p className="text-[11px] text-muted-foreground">
