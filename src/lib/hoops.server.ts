@@ -218,7 +218,7 @@ export async function syncNbaDay(day: string) {
 /** Cron entry: yesterday + today (live), plus the next 7 days of tip times. */
 export async function refreshNba(opts: { players?: boolean } = {}) {
   const today = easternDayKey();
-  const out: Record<string, unknown> = {};
+  const out: any = {};
   if (opts.players) out.players = await syncNbaPlayers();
   out.yesterday = await syncNbaDay(shiftDate(today, -1));
   out.today = await syncNbaDay(today);
