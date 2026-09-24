@@ -33,7 +33,7 @@ const TABS: { key: HoopsTab; label: string }[] = [
 ];
 const NBA = FANTASY_SPORTS.nba;
 
-function useHub(leagueId: string | null, args: { day?: string; week?: number; viewTeamId?: string }) {
+function useHub(leagueId: string | null, args: { day?: string | undefined; week?: number | undefined; viewTeamId?: string | undefined }) {
   const fn = useServerFn(getHoopsHubFn);
   return useQuery({
     queryKey: ["hoops", leagueId, args],
@@ -89,7 +89,7 @@ function PlayerRow({ p, right, sub }: { p: HoopsPlayer | null; right?: React.Rea
 }
 
 const statLine = (a: Record<string, number>) =>
-  `${(a.pts ?? 0).toFixed(1)} pts · ${(a.reb ?? 0).toFixed(1)} reb · ${(a.ast ?? 0).toFixed(1)} ast`;
+  `${(a["pts"] ?? 0).toFixed(1)} pts · ${(a["reb"] ?? 0).toFixed(1)} reb · ${(a["ast"] ?? 0).toFixed(1)} ast`;
 
 export function HoopsHub({ initial = "matchup" }: { initial?: HoopsTab }) {
   const { activeLeagueId } = useActiveLeague();

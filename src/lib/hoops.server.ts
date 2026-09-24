@@ -103,7 +103,7 @@ async function syncSeasonAverages(conn: Db) {
       const names: Record<string, string[]> = {};
       for (const c of d.categories ?? []) names[c.name] = c.names ?? [];
       for (const a of d.athletes) {
-        const v: Record<string, number> = {};
+        const v: any = {};
         for (const c of a.categories ?? []) {
           (names[c.name] ?? []).forEach((n, i) => (v[n] = Number(c.totals?.[i]) || 0));
         }
@@ -421,7 +421,7 @@ async function recordPick(b: Awaited<ReturnType<typeof leagueBundle>>, teamId: s
   return { ...s, ...next };
 }
 
-export async function startHoopsDraft(leagueId: string, userId: string, opts: { rounds?: number; seconds?: number }) {
+export async function startHoopsDraft(leagueId: string, userId: string, opts: { rounds?: number | undefined; seconds?: number | undefined }) {
   if (!(await isCommish(leagueId, userId))) throw new Error("Only the commissioner can start the draft.");
   const b = await leagueBundle(leagueId);
   if (b.state.status !== "predraft") throw new Error("The draft already started.");
@@ -570,7 +570,7 @@ async function teamWeek(b: Awaited<ReturnType<typeof leagueBundle>>, teamId: str
 
 /* ------------------------------ Hub (single read for the UI) ------------------------------ */
 
-export async function getHoopsHub(leagueId: string, userId: string, opts: { day?: string; week?: number; viewTeamId?: string }) {
+export async function getHoopsHub(leagueId: string, userId: string, opts: { day?: string | undefined; week?: number | undefined; viewTeamId?: string | undefined }) {
   const role = await assertMember(leagueId, userId);
   const b = await leagueBundle(leagueId);
   const pool = await loadPool(b.conn, b.weights);
@@ -608,7 +608,7 @@ export async function getHoopsHub(leagueId: string, userId: string, opts: { day?
   };
   const available = pool.filter((p) => !rosteredIds.has(p.id)).slice(0, 250);
 
-  if (state.status !== "active") return { ...base, draft, available, lineup: null, matchup: null, standings: [], week: 0, weeks: state.weeks as number, day, trades: [], rosters: {} as Record<string, HoopsPlayer[]> };
+  if (state.status !== "active") return { ...base, draft, available, lineup: null, matchup: null, standings: [], week: 0, curWeek: 0, weeks: state.weeks as number, day, trades: [], rosters: {} as Record<string, HoopsPlayer[]> };
 
   // Lineup for the selected day.
   const teamId = opts.viewTeamId ?? myTeam?.id ?? b.teams[0]!.id;
