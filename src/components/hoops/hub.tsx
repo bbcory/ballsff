@@ -189,6 +189,18 @@ function DraftTab({ hub }: { hub: Hub }) {
   );
 }
 
+function PosFilter({ pos, setPos }: { pos: string; setPos: (p: string) => void }) {
+  return (
+    <div className="mb-2 flex gap-1 overflow-x-auto no-scrollbar">
+      {["ALL", ...NBA.positions].map((p) => (
+        <button key={p} onClick={() => setPos(p)} className={cn("h-7 shrink-0 rounded-full px-2.5 text-[11px] font-semibold", pos === p ? "bg-primary text-primary-foreground" : "bg-surface-2 text-muted-foreground")}>
+          {p}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 function LineupTab({ hub, day, setDay }: { hub: Hub; day: string; setDay: (d: string) => void }) {
   const act = useAction();
   const save = useServerFn(saveHoopsLineupFn);
