@@ -880,3 +880,87 @@ export async function setDraftQueue(leagueId: string, teamId: string, playerIds:
   }
   return rows.length;
 }
+
+/**
+ * Site-admin test helper: make every remaining pick in one go (queue ignored,
+ * best available by rank, honouring caps and the K/DEF requirement), then let
+ * the normal completion path lay out the schedule and seat lineups.
+ */
+export async function simulateRestOfDraft(leagueId: string) {
+  const db = await admin();
+  const { data: draft } = await db.from("drafts").select("*").eq("league_id", leagueId).maybeSingle();
+  if (!draft || (draft.status !== "live" && draft.status !== "paused")) throw new Error("No draft is running.");
+  const board = await getAvailableBoard(leagueId, 600);
+  const { data: open } = await db
+    .from("draft_picks_v2")
+    .select("id, team_id, round, pick_in_round")
+    .eq("draft_id", draft.id)
+    .is("player_id", null)
+    .order("overall_pick");
+  const slots = open ?? [];
+  const { data: spots } = await db.from("roster_spots").select("team_id, nfl_players(position)").eq("league_id", leagueId);
+  const counts = new Map<string, Record<string, number>>();
+  for (const s of spots ?? []) {
+    const c = counts.get(s.team_id) ?? counts.set(s.team_id, {}).get(s.team_id)!;
+    const pos = s.nfl_players?.position ?? "";
+    c[pos] = (c[pos] ?? 0) + 1;
+  }
+  const left = new Map<string, number>();
+  for (const s of slots) left.set(s.team_id, (left.get(s.team_id) ?? 0) + 1);
+  const used = new Set<string>();
+  const now = new Date().toISOString();
+  const pickRows: { id: string; player_id: string }[] = [];
+  const spotRows: { league_id: string; team_id: string; player_id: string; acquisition: string }[] = [];
+  for (const s of slots) {
+    const c = counts.get(s.team_id) ?? counts.set(s.team_id, {}).get(s.team_id)!;
+    const forced = draft.kind === "rookie" ? null : forcedPosition(c, left.get(s.team_id) ?? 0);
+    const legal = (pos: string) => (c[pos] ?? 0) < (POSITION_CAPS[pos] ?? 99) && (!forced || pos === forced);
+    const p =
+      board.find((x) => !used.has(x.id) && legal(x.position) && (c[x.position] ?? 0) < softCap(x.position)) ??
+      board.find((x) => !used.has(x.id) && legal(x.position));
+    left.set(s.team_id, (left.get(s.team_id) ?? 1) - 1);
+    if (!p) continue;
+    used.add(p.id);
+    c[p.position] = (c[p.position] ?? 0) + 1;
+    pickRows.push({ id: s.id, player_id: p.id });
+    spotRows.push({ league_id: leagueId, team_id: s.team_id, player_id: p.id, acquisition: "draft" });
+  }
+  // Pick updates are per-row; run them in parallel batches.
+  for (let i = 0; i < pickRows.length; i += 25) {
+    await Promise.all(
+      pickRows.slice(i, i + 25).map((r) =>
+        db.from("draft_picks_v2").update({ player_id: r.player_id, picked_at: now, is_autopick: true }).eq("id", r.id),
+      ),
+    );
+  }
+  for (let i = 0; i < spotRows.length; i += 500) await db.from("roster_spots").insert(spotRows.slice(i, i + 500));
+  if (draft.status === "paused") await db.from("drafts").update({ status: "live" }).eq("id", draft.id);
+  await advanceDraft(leagueId);
+  return { picks: pickRows.length };
+}
+
+/** Site-admin test helper: a fresh, fully drafted test league in one tap. */
+export async function createQuickTestLeague(
+  userId: string,
+  opts: { sport: FantasySport; format: "redraft" | "dynasty"; scoringFormat: ScoringFormat; teams: number },
+) {
+  const { DEFAULT_SETTINGS } = await import("./league-settings");
+  const stamp = new Date().toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: "America/New_York" });
+  const label = `${opts.sport === "nba" ? "Hoops" : "Football"} test · ${stamp}`;
+  const settings = { ...DEFAULT_SETTINGS, format: opts.format, teamCount: opts.teams };
+  const { leagueId } = await createLeague(userId, label, settings as LeagueSettings, {
+    teamName: "My Test Team",
+    sport: opts.sport,
+    scoringFormat: opts.scoringFormat,
+  });
+  const db = await admin();
+  await db.from("leagues").update({ is_test_league: true }).eq("id", leagueId);
+  if (opts.sport === "nba") {
+    const { quickDraftHoops } = await import("./hoops.server");
+    await quickDraftHoops(leagueId, userId);
+  } else {
+    await startDraft(leagueId, settings.draft.rounds ?? 15, 90);
+    await simulateRestOfDraft(leagueId);
+  }
+  return { leagueId };
+}

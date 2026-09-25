@@ -1046,3 +1046,33 @@ export const setGameOfWeek = createServerFn({ method: "POST" })
       .catch(() => null);
     return { homeTeamId: data.homeTeamId };
   });
+
+/** Site admin: fresh test league, already drafted. */
+export const adminQuickTestLeague = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { sport: string; format: string; scoringFormat?: string; teams?: number }) => ({
+    sport: d.sport === "nba" ? ("nba" as const) : ("nfl" as const),
+    format: d.format === "dynasty" ? ("dynasty" as const) : ("redraft" as const),
+    scoringFormat: d.scoringFormat === "categories" ? ("categories" as const) : ("points" as const),
+    teams: Math.min(14, Math.max(4, Math.round((Number(d.teams) || 10) / 2) * 2)),
+  }))
+  .handler(async ({ data, context }) => {
+    await assertSiteAdmin(context.supabase, context.userId);
+    const e = await engine();
+    return e.createQuickTestLeague(context.userId, data);
+  });
+
+/** Site admin: finish whatever draft is running in this league instantly. */
+export const adminFinishDraft = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { leagueId: string }) => ({ leagueId: String(d.leagueId).slice(0, 40) }))
+  .handler(async ({ data, context }) => {
+    await assertSiteAdmin(context.supabase, context.userId);
+    const { data: lg } = await context.supabase.from("leagues").select("sport").eq("id", data.leagueId).maybeSingle();
+    if (lg?.sport === "nba") {
+      const h = await import("./hoops.server");
+      return h.simulateRestOfHoopsDraft(data.leagueId);
+    }
+    const e = await engine();
+    return e.simulateRestOfDraft(data.leagueId);
+  });
