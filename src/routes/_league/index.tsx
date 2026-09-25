@@ -36,7 +36,6 @@ import { ConfirmButton } from "@/components/league/confirm-button";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 
-import { HoopsHub } from "@/components/hoops/hub";
 import { useActiveLeague as useActiveLeagueForSport } from "@/lib/active-league";
 
 export const Route = createFileRoute("/_league/")({
