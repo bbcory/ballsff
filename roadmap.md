@@ -23,3 +23,11 @@ Plan: .lovable/plan/multi-sport-fantasy-starting-with-basketball-2026-09-24.md
 8. [x] Basketball playoffs bracket, admin basketball ranking board, dynasty basketball (startup by dynasty value, rookie drafts, tradable picks).
 9. [x] Basketball daily projection engine (per-game, self-grading).
 10. [ ] Basketball lock-screen live banner, then MLB, CFB, NHL.
+
+## Sport parity (basketball = football screens)
+- [x] Draft room: basketball uses the same full-screen room (board, players, team, queue, clock, pause, force pick)
+- [ ] Home dashboard + matchup panel on shared football components
+- [ ] Scoreboard + matchup screen + win-chance history for basketball weeks
+- [ ] My Team (roster screen + day picker), Players, player card
+- [ ] Trade hub, standings, playoffs, dynasty, settings on shared screens
+- [ ] Remove old basketball hub

@@ -1116,8 +1116,13 @@ export async function getHoopsDraftRoom(leagueId: string, userId: string) {
   const n = Math.max(1, (s.draft_order ?? []).length || b.teams.length);
   const rookie = s.draft_kind === "rookie";
   const base = rookie ? 10_000 * (s.season - 2025) : 0;
-  const { data: rawPicks } = await b.conn.from("hoops_picks").select("overall,team_id,player_id,auto,created_at").eq("league_id", leagueId).order("overall");
-  const byId = new Map(pool.map((p) => [p.id, p]));
+  const { data: rawPicks } = await b.conn.from("hoops_picks").select("overall,team_id,player_id,auto,made_at").eq("league_id", leagueId).order("overall");
+  const byId = new Map<string, { name: string; positions: string[]; team: string | null; headshot: string | null }>(pool.map((p) => [p.id, p]));
+  const missing = (rawPicks ?? []).map((p: any) => p.player_id).filter((id: string) => !byId.has(id));
+  if (missing.length) {
+    const { data: extra } = await b.conn.from("fantasy_players").select("id,full_name,positions,team_code,headshot_url").eq("sport", "nba").in("id", missing);
+    for (const r of extra ?? []) byId.set(r.id, { name: r.full_name, positions: r.positions ?? [], team: r.team_code, headshot: r.headshot_url });
+  }
   const picks = (rawPicks ?? [])
     .filter((p: any) => (rookie ? p.overall >= base : p.overall < 10_000))
     .map((p: any) => {
@@ -1137,7 +1142,7 @@ export async function getHoopsDraftRoom(leagueId: string, userId: string) {
         nflTeam: pl?.team ?? null,
         headshot: pl?.headshot ?? null,
         isAutopick: !!p.auto,
-        pickedAt: p.created_at ?? null,
+        pickedAt: p.made_at ?? null,
       };
     });
   const taken = new Set(((await b.conn.from("fantasy_rosters").select("player_id").eq("league_id", leagueId)).data ?? []).map((r: any) => r.player_id));
