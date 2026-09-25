@@ -711,6 +711,7 @@ export const leaguePlayoffs = createServerFn({ method: "POST" })
   .inputValidator((d: { leagueId: string }) => d)
   .handler(async ({ data, context }) => {
     await assertMember(data.leagueId, context.userId);
+    if ((await leagueSport(data.leagueId)) === "nba") return (await import("./hoops.server")).getHoopsPlayoffs(data.leagueId);
     const p = await playoffs();
     await p.maintainPlayoffs(data.leagueId).catch(() => null);
     return p.getPlayoffs(data.leagueId);
@@ -721,6 +722,7 @@ export const leagueProjectedBracket = createServerFn({ method: "POST" })
   .inputValidator((d: { leagueId: string }) => d)
   .handler(async ({ data, context }) => {
     await assertMember(data.leagueId, context.userId);
+    if ((await leagueSport(data.leagueId)) === "nba") return (await import("./hoops.server")).getHoopsProjectedBracket(data.leagueId);
     return (await playoffs()).getProjectedBracket(data.leagueId);
   });
 
@@ -730,6 +732,7 @@ export const rebuildPlayoffBracket = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const role = await assertMember(data.leagueId, context.userId);
     if (role !== "commissioner" && role !== "co_commissioner") throw new Error("Commissioner only.");
+    if ((await leagueSport(data.leagueId)) === "nba") return (await import("./hoops.server")).getHoopsPlayoffs(data.leagueId);
     const p = await playoffs();
     await p.seedPlayoffs(data.leagueId, { force: data.reseed === true });
     return p.buildPlayoffBracket(data.leagueId);
