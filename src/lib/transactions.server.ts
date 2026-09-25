@@ -19,9 +19,19 @@ export interface PlayerLite {
   nflTeam: string;
 }
 
-async function playersByIds(ids: string[]): Promise<Map<string, PlayerLite>> {
+async function leagueSport(leagueId: string) {
+  const db = await admin();
+  const { data } = await db.from("leagues").select("sport").eq("id", leagueId).maybeSingle();
+  return data?.sport === "nba" ? "nba" : "nfl";
+}
+
+async function playersByIds(ids: string[], sport: "nfl" | "nba" = "nfl"): Promise<Map<string, PlayerLite>> {
   if (ids.length === 0) return new Map();
   const db = await admin();
+  if (sport === "nba") {
+    const { data } = await db.from("fantasy_players").select("id, full_name, positions, team_code").eq("sport", "nba").in("id", ids);
+    return new Map((data ?? []).map((p) => [p.id, { id: p.id, name: p.full_name, position: p.positions?.[0] ?? "UTIL", nflTeam: p.team_code ?? "" }]));
+  }
   const { data } = await db.from("nfl_players").select("id, full_name, position, nfl_team").in("id", ids);
   return new Map(
     (data ?? []).map((p) => [p.id, { id: p.id, name: p.full_name, position: p.position, nflTeam: p.nfl_team }]),
@@ -275,6 +285,11 @@ export interface TradeSide {
 async function assertOwnsPicks(leagueId: string, teamId: string, pickIds: string[]) {
   if (pickIds.length === 0) return;
   const db = await admin();
+  if ((await leagueSport(leagueId)) === "nba") {
+    const { data } = await db.from("hoops_draft_picks").select("id").eq("league_id", leagueId).eq("owner_team", teamId).eq("used", false).in("id", pickIds);
+    if ((data ?? []).length !== pickIds.length) throw new Error("One of those picks is no longer available to trade.");
+    return;
+  }
   const { data } = await db
     .from("dynasty_pick_assets")
     .select("id")
@@ -286,12 +301,15 @@ async function assertOwnsPicks(leagueId: string, teamId: string, pickIds: string
   if ((data ?? []).length !== pickIds.length) throw new Error("One of those picks is no longer available to trade.");
 }
 
-function tradeItemRows(tradeId: string, leagueId: string, from: TradeSide, to: TradeSide) {
+function tradeItemRows(tradeId: string, leagueId: string, from: TradeSide, to: TradeSide, sport: "nfl" | "nba") {
   const side = (a: TradeSide, b: TradeSide) => [
     ...a.playerIds.map((playerId) => ({
       trade_id: tradeId,
       league_id: leagueId,
-      player_id: playerId,
+      player_key: playerId,
+      pick_key: null as string | null,
+      asset_sport: sport,
+      player_id: sport === "nfl" ? playerId : null,
       pick_id: null as string | null,
       from_team_id: a.teamId,
       to_team_id: b.teamId,
@@ -299,8 +317,11 @@ function tradeItemRows(tradeId: string, leagueId: string, from: TradeSide, to: T
     ...(a.pickIds ?? []).map((pickId) => ({
       trade_id: tradeId,
       league_id: leagueId,
+      player_key: null as string | null,
+      pick_key: pickId,
+      asset_sport: sport,
       player_id: null as string | null,
-      pick_id: pickId,
+      pick_id: sport === "nfl" ? pickId : null,
       from_team_id: a.teamId,
       to_team_id: b.teamId,
     })),
@@ -332,8 +353,9 @@ async function assertTradesOpen(leagueId: string) {
 async function assertOwnsAll(leagueId: string, teamId: string, playerIds: string[]) {
   if (playerIds.length === 0) return;
   const db = await admin();
+  const table = (await leagueSport(leagueId)) === "nba" ? "fantasy_rosters" : "roster_spots";
   const { data } = await db
-    .from("roster_spots")
+    .from(table)
     .select("player_id")
     .eq("league_id", leagueId)
     .eq("team_id", teamId)
@@ -367,6 +389,7 @@ export async function proposeTrade(opts: {
   await assertOwnsAll(opts.leagueId, opts.to.teamId, opts.to.playerIds);
   await assertOwnsPicks(opts.leagueId, opts.from.teamId, opts.from.pickIds ?? []);
   await assertOwnsPicks(opts.leagueId, opts.to.teamId, opts.to.pickIds ?? []);
+  const sport = await leagueSport(opts.leagueId);
 
   const { data: trade, error } = await db
     .from("league_trades")
@@ -382,7 +405,7 @@ export async function proposeTrade(opts: {
     .single();
   if (error || !trade) throw new Error("Could not save that trade.");
 
-  await db.from("league_trade_items").insert(tradeItemRows(trade.id, opts.leagueId, opts.from, opts.to));
+  await db.from("league_trade_items").insert(tradeItemRows(trade.id, opts.leagueId, opts.from, opts.to, sport));
 
   return { tradeId: trade.id };
 }
@@ -414,6 +437,7 @@ export async function commishExecuteTrade(opts: {
   await assertOwnsAll(opts.leagueId, opts.to.teamId, opts.to.playerIds);
   await assertOwnsPicks(opts.leagueId, opts.from.teamId, opts.from.pickIds ?? []);
   await assertOwnsPicks(opts.leagueId, opts.to.teamId, opts.to.pickIds ?? []);
+  const sport = await leagueSport(opts.leagueId);
 
   const { data: trade, error } = await db
     .from("league_trades")
@@ -429,7 +453,7 @@ export async function commishExecuteTrade(opts: {
     .single();
   if (error || !trade) throw new Error("Could not save that trade.");
 
-  await db.from("league_trade_items").insert(tradeItemRows(trade.id, opts.leagueId, opts.from, opts.to));
+  await db.from("league_trade_items").insert(tradeItemRows(trade.id, opts.leagueId, opts.from, opts.to, sport));
 
   await executeTrade(opts.leagueId, trade.id, opts.userId);
   return { tradeId: trade.id, status: "executed" as const };
@@ -437,13 +461,20 @@ export async function commishExecuteTrade(opts: {
 
 async function executeTrade(leagueId: string, tradeId: string, userId: string | null) {
   const db = await admin();
+  const sport = await leagueSport(leagueId);
   const { data: items } = await db
     .from("league_trade_items")
-    .select("player_id, pick_id, from_team_id, to_team_id")
+    .select("player_id, pick_id, player_key, pick_key, asset_sport, from_team_id, to_team_id")
     .eq("trade_id", tradeId);
 
-  const playerItems = (items ?? []).filter((i): i is typeof i & { player_id: string } => Boolean(i.player_id));
-  const pickItems = (items ?? []).filter((i): i is typeof i & { pick_id: string } => Boolean(i.pick_id));
+  const playerItems = (items ?? []).flatMap((i) => {
+    const playerId = i.player_key ?? i.player_id;
+    return playerId ? [{ ...i, player_id: playerId }] : [];
+  });
+  const pickItems = (items ?? []).flatMap((i) => {
+    const pickId = i.pick_key ?? i.pick_id;
+    return pickId ? [{ ...i, pick_id: pickId }] : [];
+  });
 
   /* Grade the deal while the pre-trade rosters are still intact. */
   const sides = [...new Set((items ?? []).map((i) => i.from_team_id))];
@@ -462,21 +493,25 @@ async function executeTrade(leagueId: string, tradeId: string, userId: string | 
 
   for (const item of playerItems) {
     await db
-      .from("roster_spots")
+      .from(sport === "nba" ? "fantasy_rosters" : "roster_spots")
       .update({ team_id: item.to_team_id, acquisition: "trade" })
       .eq("league_id", leagueId)
       .eq("player_id", item.player_id);
-    await db.from("lineup_slots").update({ player_id: null }).eq("league_id", leagueId).eq("player_id", item.player_id);
+    if (sport === "nfl") await db.from("lineup_slots").update({ player_id: null }).eq("league_id", leagueId).eq("player_id", item.player_id);
   }
 
   // Seat the arriving players on each team's bench so they show up right away.
-  {
+  if (sport === "nfl") {
     const { seatNewPlayers } = await import("./lineup.server");
     await seatNewPlayers(leagueId, (items ?? []).flatMap((i) => [i.to_team_id, i.from_team_id]));
   }
 
   // Dynasty picks change hands, keeping a trail of who owned them before.
   for (const item of pickItems) {
+    if (sport === "nba") {
+      await db.from("hoops_draft_picks").update({ owner_team: item.to_team_id }).eq("league_id", leagueId).eq("id", item.pick_id);
+      continue;
+    }
     const { data: pick } = await db
       .from("dynasty_pick_assets")
       .select("lineage")
@@ -498,7 +533,7 @@ async function executeTrade(leagueId: string, tradeId: string, userId: string | 
     .select("from_team_id, to_team_id")
     .eq("id", tradeId)
     .maybeSingle();
-  const names = await playersByIds(playerItems.map((i) => i.player_id));
+  const names = await playersByIds(playerItems.map((i) => i.player_id), sport);
   const { data: teams } = await db.from("teams_v2").select("id, name").eq("league_id", leagueId);
   const teamName = (id: string) => teams?.find((t) => t.id === id)?.name ?? "Team";
 
@@ -703,6 +738,7 @@ function ordinalRound(round: number) {
 /** Trades plus their items for one league, newest first. */
 export async function listTrades(leagueId: string) {
   const db = await admin();
+  const sport = await leagueSport(leagueId);
   const { data: trades } = await db
     .from("league_trades")
     .select("id, from_team_id, to_team_id, status, note, created_at, resolved_at, review_until")
@@ -714,11 +750,21 @@ export async function listTrades(leagueId: string) {
     ? await db
         .from("league_trade_items")
         .select(
-          "id, trade_id, player_id, pick_id, from_team_id, to_team_id, nfl_players(full_name, position, nfl_team), dynasty_pick_assets(season, round, slot)",
+          "id, trade_id, player_id, pick_id, player_key, pick_key, asset_sport, from_team_id, to_team_id",
         )
         .in("trade_id", ids)
     : { data: [] };
 
+  const itemPlayerIds = (items ?? []).flatMap((item) => item.player_key ?? item.player_id ? [item.player_key ?? item.player_id] : []);
+  const playerMap = await playersByIds(itemPlayerIds, sport);
+  const itemPickIds = (items ?? []).flatMap((item) => item.pick_key ?? item.pick_id ? [item.pick_key ?? item.pick_id] : []);
+  const pickMap = new Map<string, { season: number; round: number; slot?: number | null }>();
+  if (itemPickIds.length) {
+    const { data: pickRows } = sport === "nba"
+      ? await db.from("hoops_draft_picks").select("id, season, round").in("id", itemPickIds)
+      : await db.from("dynasty_pick_assets").select("id, season, round, slot").in("id", itemPickIds);
+    for (const pick of pickRows ?? []) pickMap.set(pick.id, pick);
+  }
   return {
     trades: (trades ?? []).map((t) => ({
       id: t.id,
@@ -732,18 +778,21 @@ export async function listTrades(leagueId: string) {
       items: (items ?? [])
         .filter((i) => i.trade_id === t.id)
         .map((i) => {
-          const pick = i.dynasty_pick_assets;
+          const playerId = i.player_key ?? i.player_id;
+          const pickId = i.pick_key ?? i.pick_id;
+          const pick = pickId ? pickMap.get(pickId) : null;
+          const player = playerId ? playerMap.get(playerId) : null;
           return {
             id: i.id,
-            playerId: i.player_id,
-            pickId: i.pick_id,
+            playerId,
+            pickId,
             fromTeamId: i.from_team_id,
             toTeamId: i.to_team_id,
             name: pick
               ? `${pick.season} ${pick.round}${pick.slot ? `.${String(pick.slot).padStart(2, "0")}` : ordinalRound(pick.round)}`
-              : (i.nfl_players?.full_name ?? "Player"),
-            position: pick ? "PICK" : (i.nfl_players?.position ?? ""),
-            nflTeam: pick ? "" : (i.nfl_players?.nfl_team ?? ""),
+              : (player?.name ?? "Player"),
+            position: pick ? "PICK" : (player?.position ?? ""),
+            nflTeam: pick ? "" : (player?.nflTeam ?? ""),
           };
         }),
     })),
