@@ -10,12 +10,14 @@ const POS_FILTERS = ["ALL", "QB", "RB", "WR", "TE", "K", "DEF"];
 
 export function PlayerList({
   board,
+  positions,
   queue,
   onQueueToggle,
   myTurn,
   onDraft,
 }: {
   board: DraftBoardPlayer[];
+  positions?: string[] | undefined;
   queue: string[];
   onQueueToggle: (id: string) => void;
   myTurn: boolean;
@@ -46,7 +48,7 @@ export function PlayerList({
           className="h-9 w-full rounded-lg border border-border bg-surface-2 px-3 text-sm outline-none placeholder:text-muted-foreground focus:border-primary/50"
         />
         <div className="flex gap-1 overflow-x-auto pb-0.5">
-          {POS_FILTERS.map((f) => (
+          {(positions ? ["ALL", ...positions] : POS_FILTERS).map((f) => (
             <button
               key={f}
               type="button"

@@ -1,3 +1,4 @@
+import { Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -168,102 +169,23 @@ const teamName = (hub: Hub, id: string | null | undefined) => hub.teams.find((t)
 /* ------------------------------ Draft ------------------------------ */
 
 function DraftTab({ hub }: { hub: Hub }) {
-  const act = useAction();
-  const start = useServerFn(startHoopsDraftFn);
-  const pick = useServerFn(makeHoopsPickFn);
-  const [rounds, setRounds] = useState(hub.cap - 2);
-  const [seconds, setSeconds] = useState(90);
-  const [search, setSearch] = useState("");
-  const [pos, setPos] = useState<string>("ALL");
-  const [now, setNow] = useState(Date.now());
-  useEffect(() => { const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t); }, []);
-  const d = hub.draft;
-  const myTurn = d.onClock && d.onClock === hub.myTeamId;
-  const left = d.expiresAt ? Math.max(0, Math.round((Date.parse(d.expiresAt) - now) / 1000)) : 0;
-  const list = hub.available.filter((p) => (pos === "ALL" || p.positions.includes(pos)) && p.name.toLowerCase().includes(search.toLowerCase())).slice(0, 80);
-  const mine = d.picks.filter((p: any) => p.team_id === hub.myTeamId);
-
-  if (hub.status === "predraft") {
-    return (
-      <div className="space-y-3 rounded-xl border border-border bg-card p-4">
-        <p className="text-sm">Snake draft · {hub.teams.length} teams. The order is randomized when it starts; anyone who runs out of time gets the best player left.</p>
-        {hub.role === "commissioner" ? (
-          <>
-            <div className="grid grid-cols-2 gap-2 text-xs">
-              <label className="space-y-1">Rounds<Input type="number" value={rounds} min={5} max={20} onChange={(e) => setRounds(Number(e.target.value))} /></label>
-              <label className="space-y-1">Seconds per pick<Input type="number" value={seconds} min={30} max={300} onChange={(e) => setSeconds(Number(e.target.value))} /></label>
-            </div>
-            <Button className="w-full" onClick={() => act(start({ data: { leagueId: hub.league.id, rounds, seconds } }), "Draft started")}>Start the draft</Button>
-          </>
-        ) : (
-          <p className="text-xs text-muted-foreground">Waiting on the commissioner to start it.</p>
-        )}
-      </div>
-    );
-  }
-
+  // Basketball drafts run in the same full-screen draft room as football.
+  const live = hub.status === "drafting";
   return (
-    <div className="space-y-3">
-      {hub.status === "drafting" && (
-        <div className={cn("flex items-center justify-between rounded-xl border p-3", myTurn ? "animate-pulse border-primary bg-primary/10" : "border-border bg-card")}>
-          <div>
-            <div className="text-[11px] uppercase tracking-widest text-muted-foreground">
-              {hub.draftKind === "rookie" ? `Rookie draft · Pick ${d.currentPick + 1} of ${d.order.length}` : <>Round {Math.floor(d.currentPick / d.order.length) + 1} · Pick {d.currentPick + 1}</>}
-            </div>
-            <div className="font-semibold">{myTurn ? "You're on the clock" : `${teamName(hub, d.onClock)} is picking`}</div>
-          </div>
-          <div className={cn("font-display text-2xl font-bold tabular-nums", left < 15 && "text-destructive")}>
-            {Math.floor(left / 60)}:{String(left % 60).padStart(2, "0")}
-          </div>
-        </div>
-      )}
-      {hub.status !== "drafting" && <p className="rounded-xl border border-border bg-card p-3 text-sm">The draft is done. Here's how it went.</p>}
-
-      {hub.status === "drafting" && (
-        <div className="rounded-xl border border-border bg-card p-3">
-          <div className="mb-2 flex gap-2">
-            <div className="relative flex-1">
-              <Search className="absolute left-2 top-2.5 h-4 w-4 text-muted-foreground" />
-              <Input className="pl-8" placeholder="Search players" value={search} onChange={(e) => setSearch(e.target.value)} />
-            </div>
-          </div>
-          <PosFilter pos={pos} setPos={setPos} />
-          <div className="max-h-[50vh] divide-y divide-border overflow-y-auto">
-            {list.map((p) => (
-              <PlayerRow
-                key={p.id}
-                p={p}
-                sub={<>· {hub.boardRanks[p.id] ? `BB #${hub.boardRanks[p.id]}` : `#${p.rank}`}{hub.isDynasty && p.age ? ` · age ${p.age}` : ""} · {statLine(p.avg)}</>}
-                right={
-                  <Button size="sm" disabled={!myTurn && hub.role !== "commissioner"} onClick={() => act(pick({ data: { leagueId: hub.league.id, playerId: p.id } }), `Drafted ${p.name}`)}>
-                    Draft
-                  </Button>
-                }
-              />
-            ))}
-          </div>
-        </div>
-      )}
-
-      <div className="rounded-xl border border-border bg-card p-3">
-        <h3 className="mb-1 text-xs font-bold uppercase tracking-widest text-muted-foreground">Your picks ({mine.length})</h3>
-        {mine.length === 0 ? <p className="text-xs text-muted-foreground">None yet.</p> : mine.map((p: any) => <PlayerRow key={p.overall} p={p.player} sub={<>· pick {p.overall + 1}</>} />)}
-      </div>
-
-      <div className="rounded-xl border border-border bg-card p-3">
-        <h3 className="mb-1 text-xs font-bold uppercase tracking-widest text-muted-foreground">Board</h3>
-        <div className="divide-y divide-border">
-          {[...d.picks].reverse().slice(0, 40).map((p: any) => (
-            <div key={p.overall} className="flex items-center gap-2 py-1.5 text-xs">
-              <span className="w-8 tabular-nums text-muted-foreground">{p.overall + 1}</span>
-              <Head p={p.player} size={24} />
-              <span className="flex-1 truncate font-medium">{p.player?.name ?? "Player"}</span>
-              <span className="truncate text-muted-foreground">{teamName(hub, p.team_id)}{p.auto ? " · auto" : ""}</span>
-            </div>
-          ))}
-        </div>
-      </div>
-    </div>
+    <section className="panel p-4 text-center">
+      <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-muted-foreground">
+        {live ? "Draft is live" : hub.status === "active" ? "Draft complete" : "Pre-draft"}
+      </p>
+      <p className="mt-1 text-sm text-muted-foreground">
+        Board, player cards, queue, clock and autopick — all in the draft room.
+      </p>
+      <Link
+        to="/draft"
+        className={`mt-3 inline-flex h-12 w-full items-center justify-center rounded-xl bg-primary text-sm font-bold uppercase tracking-widest text-primary-foreground ${live ? "animate-pulse" : ""}`}
+      >
+        {live ? "Enter draft room" : hub.status === "active" ? "View draft board" : "Open draft room"}
+      </Link>
+    </section>
   );
 }
 
@@ -278,8 +200,6 @@ function PosFilter({ pos, setPos }: { pos: string; setPos: (p: string) => void }
     </div>
   );
 }
-
-/* ------------------------------ Lineup ------------------------------ */
 
 function LineupTab({ hub, day, setDay }: { hub: Hub; day: string; setDay: (d: string) => void }) {
   const act = useAction();

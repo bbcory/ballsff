@@ -263,7 +263,7 @@ async function leagueBundle(leagueId: string) {
   const [{ data: league }, { data: settings }, { data: teams }, { data: hl }] = await Promise.all([
     conn.from("leagues").select("id,name,sport,scoring_format,status,league_format").eq("id", leagueId).single(),
     conn.from("league_settings").select("roster_slots_json,scoring_json,categories_json").eq("league_id", leagueId).maybeSingle(),
-    conn.from("teams_v2").select("id,name,abbr,logo_url,owner_user_id").eq("league_id", leagueId).order("created_at"),
+    conn.from("teams_v2").select("id,name,abbr,logo_url,owner_user_id,draft_slot").eq("league_id", leagueId).order("created_at"),
     conn.from("hoops_leagues").select("*").eq("league_id", leagueId).maybeSingle(),
   ]);
   if (!league || league.sport !== "nba") throw new Error("This isn't a basketball league.");
@@ -453,9 +453,13 @@ async function advanceDraft(b: Bundle, pool?: HoopsPlayer[]) {
     pool = pool ?? (await loadPool(conn, b.weights));
     ordered = ordered ?? (await draftPool({ ...b, state: s }, pool));
     const taken = new Set(((await conn.from("fantasy_rosters").select("player_id").eq("league_id", league.id)).data ?? []).map((r: any) => r.player_id));
-    const best = ordered.find((p) => !taken.has(p.id));
+    const onClock = teamForPick(s.draft_order, s.current_pick);
+    const q: string[] = ((s.queues ?? {}) as Record<string, string[]>)[onClock] ?? [];
+    const okIds = new Set(ordered.map((p) => p.id));
+    const fromQueue = q.find((id) => !taken.has(id) && okIds.has(id));
+    const best = fromQueue ?? ordered.find((p) => !taken.has(p.id))?.id;
     if (!best) break;
-    s = await recordPick({ ...b, state: s }, teamForPick(s.draft_order, s.current_pick), best.id, true, s);
+    s = await recordPick({ ...b, state: s }, onClock, best, true, s);
   }
   if (s.current_pick >= total && s.status === "drafting") {
     await finishDraft(conn, league.id, teams, s.weeks, s);
@@ -489,8 +493,11 @@ export async function startHoopsDraft(leagueId: string, userId: string, opts: { 
   const b = await leagueBundle(leagueId);
   if (b.state.status !== "predraft") throw new Error("The draft already started.");
   if (b.teams.length < 2) throw new Error("You need at least 2 teams.");
-  const order = [...b.teams.map((t) => t.id)].sort(() => Math.random() - 0.5);
-  const rounds = Math.min(20, Math.max(5, opts.rounds ?? rosterCap(b.slots) - 2));
+  const slotted = (b.teams as (Team & { draft_slot?: number | null })[]).filter((t) => t.draft_slot != null);
+  const order = slotted.length === b.teams.length
+    ? [...slotted].sort((x, y) => (x.draft_slot ?? 0) - (y.draft_slot ?? 0)).map((t) => t.id)
+    : [...b.teams.map((t) => t.id)].sort(() => Math.random() - 0.5);
+  const rounds = Math.min(30, Math.max(1, opts.rounds ?? rosterCap(b.slots) - 2));
   const seconds = Math.min(300, Math.max(30, opts.seconds ?? 90));
   await b.conn.from("hoops_leagues").update({
     status: "drafting",
@@ -539,6 +546,7 @@ export async function makeHoopsPick(leagueId: string, userId: string, playerId: 
   const b = await leagueBundle(leagueId);
   const s = await advanceDraft(b);
   if (s.status !== "drafting") throw new Error("The draft isn't running.");
+  if (s.paused) throw new Error("The draft is paused.");
   const onClock = teamForPick(s.draft_order, s.current_pick);
   const mine = b.teams.find((t) => t.id === onClock)?.owner_user_id === userId;
   if (!mine && !(await isCommish(leagueId, userId))) throw new Error("You're not on the clock.");
@@ -1095,3 +1103,152 @@ export async function getHoopsProjections(leagueId: string, userId: string, day:
   return { day, rows, grades: grades ?? [], params: params ?? [] };
 }
 export type HoopsProjections = Awaited<ReturnType<typeof getHoopsProjections>>;
+
+/* ------------------------------ Shared draft room (same screen as football) ------------------------------ */
+
+const TIERS = ["Elite", "Strong", "Starter", "Depth"];
+
+export async function getHoopsDraftRoom(leagueId: string, userId: string) {
+  const role = await assertMember(leagueId, userId);
+  const b = await leagueBundle(leagueId);
+  const pool = await loadPool(b.conn, b.weights);
+  const s: any = await advanceDraft(b, pool);
+  const n = Math.max(1, (s.draft_order ?? []).length || b.teams.length);
+  const rookie = s.draft_kind === "rookie";
+  const base = rookie ? 10_000 * (s.season - 2025) : 0;
+  const { data: rawPicks } = await b.conn.from("hoops_picks").select("overall,team_id,player_id,auto,created_at").eq("league_id", leagueId).order("overall");
+  const byId = new Map(pool.map((p) => [p.id, p]));
+  const picks = (rawPicks ?? [])
+    .filter((p: any) => (rookie ? p.overall >= base : p.overall < 10_000))
+    .map((p: any) => {
+      const overall = p.overall - base + 1;
+      const pl = byId.get(p.player_id);
+      const round = Math.ceil(overall / n);
+      const inRound = overall - (round - 1) * n;
+      return {
+        id: `${p.overall}`,
+        round,
+        pickInRound: round % 2 === 1 ? inRound : n - inRound + 1,
+        overall,
+        teamId: p.team_id,
+        playerId: p.player_id,
+        playerName: pl?.name ?? null,
+        position: pl?.positions[0] ?? null,
+        nflTeam: pl?.team ?? null,
+        headshot: pl?.headshot ?? null,
+        isAutopick: !!p.auto,
+        pickedAt: p.created_at ?? null,
+      };
+    });
+  const taken = new Set(((await b.conn.from("fantasy_rosters").select("player_id").eq("league_id", leagueId)).data ?? []).map((r: any) => r.player_id));
+  const ordered = (await draftPool({ ...b, state: s }, pool)).filter((p) => !taken.has(p.id)).slice(0, 400);
+  // Recent form: last 3 games in this league's scoring.
+  const since = shiftDate(easternDayKey(), -45);
+  const games = await paged<any>((f, t) => b.conn.from("fantasy_player_games").select("player_id,game_date,stats").eq("sport", "nba").gte("game_date", since).order("game_date").range(f, t));
+  const form = new Map<string, number[]>();
+  for (const g of games) (form.get(g.player_id) ?? form.set(g.player_id, []).get(g.player_id)!).push(Math.round(fantasyPoints(g.stats, b.weights) * 10) / 10);
+  const repl = [...pool].sort((x, y) => y.proj - x.proj)[Math.min(pool.length - 1, n * 10)]?.proj ?? 0;
+  const board = ordered.map((p, i) => {
+    const tier = i < n ? 1 : i < n * 3 ? 2 : i < n * 7 ? 3 : 4;
+    return {
+      id: p.id,
+      name: p.name,
+      position: p.positions[0] ?? "UTIL",
+      nflTeam: p.team ?? "",
+      injury: p.injury ?? "",
+      headshot: p.headshot,
+      rank: i + 1,
+      adp: null as number | null,
+      proj: p.proj,
+      vor: Math.max(0, p.proj - repl),
+      tier,
+      tierLabel: TIERS[tier - 1]!,
+      bye: null as number | null,
+      form: (form.get(p.id) ?? []).slice(-3),
+      rookieLabel: rookie ? "Rookie" : null,
+    };
+  });
+  const drafting = s.status === "drafting";
+  const started = drafting || s.status === "active";
+  const orderIdx = new Map<string, number>((s.draft_order ?? []).map((id: string, i: number) => [id, i + 1]));
+  const teams = b.teams.map((t: any) => ({
+    id: t.id,
+    name: t.name,
+    abbr: t.abbr ?? null,
+    draftSlot: (drafting ? orderIdx.get(t.id) : null) ?? t.draft_slot ?? null,
+    logoUrl: t.logo_url ?? null,
+    ownerUserId: t.owner_user_id ?? null,
+    isMine: t.owner_user_id === userId,
+  }));
+  const my = teams.find((t) => t.isMine) ?? null;
+  const total = n * s.rounds;
+  return {
+    sport: "nba" as const,
+    draft: started
+      ? {
+          id: leagueId,
+          status: drafting ? (s.paused ? "paused" : "live") : "complete",
+          type: "snake",
+          kind: s.draft_kind ?? null,
+          rounds: s.rounds,
+          secondsPerPick: s.seconds_per_pick,
+          currentOverallPick: drafting ? s.current_pick + 1 : null,
+          currentTeamId: drafting && s.current_pick < total ? teamForPick(s.draft_order, s.current_pick) : null,
+          pickExpiresAt: s.pick_expires_at,
+          startedAt: null,
+          completedAt: null,
+          season: s.season ?? null,
+        }
+      : null,
+    teams,
+    picks,
+    board,
+    myTeamId: my?.id ?? null,
+    queue: my ? (((s.queues ?? {}) as Record<string, string[]>)[my.id] ?? []) : [],
+    isCommish: role === "commissioner" || role === "co_commissioner",
+    grades: [],
+    leagueName: b.league.name,
+    isDynasty: b.isDynasty,
+    now: new Date().toISOString(),
+    slots: expandSlots(b.slots).filter((x) => x.slot !== "BN" && x.slot !== "IR").map((x) => ({ label: x.slot, accepts: NBA.slotEligibility[x.slot] ?? NBA.positions })),
+    positions: NBA.positions,
+  };
+}
+
+export type HoopsDraftAction =
+  | { kind: "pick"; playerId: string }
+  | { kind: "autopick" }
+  | { kind: "tick" }
+  | { kind: "queue"; playerIds: string[] }
+  | { kind: "status"; status: "live" | "paused" }
+  | { kind: "start"; rounds: number; seconds: number }
+  | { kind: "rookie" };
+
+export async function hoopsDraftAction(leagueId: string, userId: string, a: HoopsDraftAction) {
+  if (a.kind === "pick") return makeHoopsPick(leagueId, userId, a.playerId);
+  if (a.kind === "start") return startHoopsDraft(leagueId, userId, { rounds: a.rounds, seconds: a.seconds });
+  if (a.kind === "rookie") return startHoopsRookieDraft(leagueId, userId);
+  await assertMember(leagueId, userId);
+  const b = await leagueBundle(leagueId);
+  if (a.kind === "tick") { await advanceDraft(b); return { ok: true }; }
+  if (a.kind === "queue") {
+    const mine = b.teams.find((t) => t.owner_user_id === userId);
+    if (!mine) throw new Error("Claim a team before building a queue.");
+    const queues = { ...((b.state.queues ?? {}) as Record<string, string[]>), [mine.id]: a.playerIds.slice(0, 100) };
+    await b.conn.from("hoops_leagues").update({ queues }).eq("league_id", leagueId);
+    return { ok: true };
+  }
+  if (!(await isCommish(leagueId, userId))) throw new Error("Commissioner only.");
+  if (a.kind === "status") {
+    const paused = a.status === "paused";
+    await b.conn.from("hoops_leagues").update({
+      paused,
+      pick_expires_at: paused ? null : new Date(Date.now() + b.state.seconds_per_pick * 1000).toISOString(),
+    }).eq("league_id", leagueId);
+    return { ok: true };
+  }
+  // Force autopick: expire the clock, then let the normal sweep pick (queue first).
+  await b.conn.from("hoops_leagues").update({ pick_expires_at: new Date(Date.now() - 1000).toISOString(), paused: false }).eq("league_id", leagueId);
+  await advanceDraft({ ...b, state: { ...b.state, pick_expires_at: new Date(Date.now() - 1000).toISOString(), paused: false } });
+  return { ok: true };
+}

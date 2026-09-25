@@ -1677,8 +1677,10 @@ export type Database = {
           draft_kind: string
           draft_order: string[]
           league_id: string
+          paused: boolean
           pick_expires_at: string | null
           playoff_teams: number
+          queues: Json
           rookie_pick_ids: string[]
           rounds: number
           season: number
@@ -1693,8 +1695,10 @@ export type Database = {
           draft_kind?: string
           draft_order?: string[]
           league_id: string
+          paused?: boolean
           pick_expires_at?: string | null
           playoff_teams?: number
+          queues?: Json
           rookie_pick_ids?: string[]
           rounds?: number
           season?: number
@@ -1709,8 +1713,10 @@ export type Database = {
           draft_kind?: string
           draft_order?: string[]
           league_id?: string
+          paused?: boolean
           pick_expires_at?: string | null
           playoff_teams?: number
+          queues?: Json
           rookie_pick_ids?: string[]
           rounds?: number
           season?: number

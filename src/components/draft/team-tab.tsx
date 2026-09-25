@@ -14,11 +14,13 @@ function normalizePosition(raw: string | null): string {
 }
 
 export function TeamTab({
+  slots,
   teams,
   picks,
   grades,
   myTeamId,
 }: {
+  slots?: { label: string; accepts: string[] }[] | undefined;
   teams: DraftRoomTeam[];
   picks: DraftPickRow[];
   grades: RecapTeam[];
@@ -39,7 +41,7 @@ export function TeamTab({
 
   const starters = useMemo(() => {
     const used = new Set<string>();
-    const rows = LINEUP_SLOTS.map((slot) => {
+    const rows = (slots ?? LINEUP_SLOTS).map((slot) => {
       const found = teamPicks.find(
         (p) => !used.has(p.id) && slot.accepts.includes(normalizePosition(p.position)),
       );
@@ -48,7 +50,7 @@ export function TeamTab({
     });
     const bench = teamPicks.filter((p) => !used.has(p.id));
     return { rows, bench };
-  }, [teamPicks]);
+  }, [teamPicks, slots]);
 
   if (!team) return <p className="p-8 text-center text-sm text-muted-foreground">No teams yet.</p>;
 

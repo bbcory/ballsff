@@ -61,12 +61,23 @@ export interface DraftRoomState {
   leagueName: string;
   isDynasty: boolean;
   now: string;
+  /** Which sport's engine runs this room. Screens are identical; only rules differ. */
+  sport?: "nfl" | "nba";
+  /** Starting lineup slots for the Team tab (defaults to football's). */
+  slots?: { label: string; accepts: string[] }[];
+  /** Position filters for the Players tab (defaults to football's). */
+  positions?: string[];
 }
 
 export const getDraftRoom = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: { leagueId: string }) => d)
   .handler(async ({ data, context }): Promise<DraftRoomState> => {
+    const { data: lg } = await (await admin()).from("leagues").select("sport").eq("id", data.leagueId).maybeSingle();
+    if (lg?.sport === "nba") {
+      const { getHoopsDraftRoom } = await import("./hoops.server");
+      return (await getHoopsDraftRoom(data.leagueId, context.userId)) as unknown as DraftRoomState;
+    }
     const role = await assertMember(data.leagueId, context.userId);
     const isCommish = role === "commissioner" || role === "co_commissioner";
     const conn = await admin();
