@@ -517,6 +517,17 @@ export const saveTeamLineup = createServerFn({ method: "POST" })
     await assertTeamOwner(data.leagueId, data.teamId, context.userId, role);
     const isCommish = role === "commissioner" || role === "co_commissioner";
     if (data.override && !isCommish) throw new Error("Commissioner only.");
+    if ((await leagueSport(data.leagueId)) === "nba") {
+      const h = await import("./hoops.server");
+      const current = await h.getHoopsTeamWeek(data.leagueId, data.teamId, data.week);
+      const day = current.lineupId.split(":").at(-1) ?? "";
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) throw new Error("Could not determine the lineup day.");
+      const slots = data.assignments.map((assignment) => {
+        const currentSlot = current.slots.find((slot) => slot.slotId === assignment.slotId);
+        return { slot: currentSlot?.slot ?? "BN", index: currentSlot?.index ?? 0, playerId: assignment.playerId };
+      });
+      return h.saveHoopsLineup(data.leagueId, context.userId, data.teamId, day, slots);
+    }
     const l = await lineups();
     return l.saveLineup(data.leagueId, data.teamId, data.week, data.assignments, {
       override: Boolean(data.override),
