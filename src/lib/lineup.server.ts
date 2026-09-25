@@ -383,6 +383,38 @@ export async function getTeamWeek(leagueId: string, teamId: string, week: number
     }
   }
 
+  // Auto-fill empty starting spots with the best-projected benched player who
+  // fits (fixed positions first, flex gets the best leftover). Never swaps anyone.
+  if (status === "open" && filled.some((s) => s.slot !== "BN" && s.slot !== "IR" && !s.player)) {
+    const { fillEmptyStarters } = await import("./lineup-fill");
+    const info = new Map(
+      roster.map((p) => [
+        p.id,
+        {
+          id: p.id,
+          projected: p.projected ?? 0,
+          available: p.gameStatus === "pre" && !/^(O|OUT|IR|D|DOUBTFUL|PUP|SUS|SUSPENDED|NA)$/i.test(p.injury ?? ""),
+          locked: p.gameStatus === "in" || p.gameStatus === "post",
+        },
+      ]),
+    );
+    const before = filled.map((s) => ({ id: s.slotId, slot: s.slot, playerId: s.player?.id ?? null }));
+    const after = fillEmptyStarters(
+      before,
+      info,
+      (slot, id) => slotAccepts(slot, byId.get(id)?.position ?? ""),
+      (slot) => (slot === "FLEX" ? 3 : 1),
+    );
+    const changed = after.filter((a, i) => a.playerId !== before[i]!.playerId);
+    if (changed.length) {
+      await Promise.all(changed.map((c) => db.from("lineup_slots").update({ player_id: c.playerId }).eq("id", c.id)));
+      for (const c of changed) {
+        const s = filled.find((f) => f.slotId === c.id)!;
+        s.player = c.playerId ? byId.get(c.playerId) ?? null : null;
+      }
+    }
+  }
+
   const starters = filled.filter((s) => s.slot !== "BN" && s.slot !== "IR");
   const assigned = new Set(filled.map((s) => s.player?.id).filter(Boolean) as string[]);
 
