@@ -201,7 +201,7 @@ function LeaguesPage() {
           </Button>
         </div>
 
-        {showSettings && <LeagueSettingsForm value={settings} onChange={setSettings} sport={sport} scoringFormat={scoringFormat} />}
+        {showSettings && <LeagueSettingsForm value={settings} onChange={setSettings} sport={sport} scoringFormat={format} />}
       </form>
 
 

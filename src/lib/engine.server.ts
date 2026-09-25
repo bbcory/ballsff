@@ -83,9 +83,9 @@ export async function createLeague(
   if (sport !== "nfl") {
     const def = FANTASY_SPORTS[sport];
     Object.assign(row, {
-      roster_slots_json: def.defaultSlots,
-      scoring_json: def.defaultPoints,
-      categories_json: scoringFormat === "categories" ? def.defaultCategories : null,
+      roster_slots_json: safe.slots.some((slot) => slot.slot in def.slotEligibility) ? safe.slots : def.defaultSlots,
+      scoring_json: "pts" in (safe.scoring as unknown as Record<string, number>) ? safe.scoring : def.defaultPoints,
+      categories_json: scoringFormat === "categories" ? (safe.categories.length ? safe.categories : def.defaultCategories) : [],
     });
   }
   await db.from("league_settings").insert({ league_id: league.id, ...row } as never);
