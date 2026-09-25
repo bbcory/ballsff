@@ -214,9 +214,14 @@ export function OfferBuilder({
           ) : gradeQuery.isFetching ? (
             <span className="text-muted-foreground">Grading…</span>
           ) : g ? (
-            <span className={favorsMe ? "text-success" : g.favors ? "text-amber-400" : "text-muted-foreground"}>
-              {g.verdict}
-              {g.favors ? ` · favours ${favorsMe ? "you" : teamName(draft.otherTeam)}` : " · even"}
+            <span className="block space-y-1">
+              <span className={favorsMe ? "text-success" : g.favors ? "text-amber-400" : "text-muted-foreground"}>
+                {g.verdict}
+                {g.favors ? ` · favors ${favorsMe ? "you" : teamName(draft.otherTeam)}` : " · fit decides it"}
+              </span>
+              <span className="block text-left text-xs normal-case leading-relaxed text-muted-foreground">
+                {g.analysis.a}
+              </span>
             </span>
           ) : (
             <span className="text-muted-foreground">Pick pieces on both sides for a full grade.</span>

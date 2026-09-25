@@ -80,6 +80,7 @@ function DraftRecapPage() {
                   {mine.bestPick.round}
                 </p>
               )}
+              <p className="mt-2 text-xs leading-relaxed text-muted-foreground">{mine.summary}</p>
             </div>
           </div>
 
@@ -134,6 +135,7 @@ function DraftRecapPage() {
               </button>
               {openTeam === t.teamId && (
                 <ul className="border-t border-border bg-surface-2/50 px-3 py-2">
+                  <li className="pb-2 text-xs leading-relaxed text-muted-foreground">{t.summary}</li>
                   {t.picks.map((p) => (
                     <li key={p.playerId} className="flex items-center gap-2 py-1 text-xs">
                       <span className="num w-10 text-muted-foreground">

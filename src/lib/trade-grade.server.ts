@@ -26,6 +26,7 @@ import {
   type TradePlayerValue,
   type TradeSideTotals,
 } from "./trade-value";
+import { tradeSideAnalysis } from "./fantasy-narrative";
 import { buildValuation, type ValuationPlayer } from "./trade-value-legacy";
 
 export interface GradeInput {
@@ -329,12 +330,32 @@ const impactFor = (teamId: string, out: string[], incoming: string[]): LineupImp
   };
 };
 
+const favors = gap <= 0.05 || a.blended === b.blended ? null : a.blended > b.blended ? "b" : "a";
+const analysisA = tradeSideAnalysis({
+  teamName: a.teamName,
+  receives: b.players,
+  gives: a.players,
+  impact: impactFor(data.teamAId, data.sendA, data.sendB),
+  verdict,
+  winsValue: favors === "a",
+  playoffWeighted,
+});
+const analysisB = tradeSideAnalysis({
+  teamName: b.teamName,
+  receives: a.players,
+  gives: b.players,
+  impact: impactFor(data.teamBId, data.sendB, data.sendA),
+  verdict,
+  winsValue: favors === "b",
+  playoffWeighted,
+});
+
 return {
   a,
   b,
   gap: Math.round(gap * 1000) / 1000,
   verdict,
-  favors: gap <= 0.05 || a.blended === b.blended ? null : a.blended > b.blended ? "b" : "a",
+  favors,
   impact: {
     a: impactFor(data.teamAId, data.sendA, data.sendB),
     b: impactFor(data.teamBId, data.sendB, data.sendA),
@@ -346,5 +367,12 @@ return {
   marketWeight,
   hasMarket,
   hasCustomBoard: boardRows.length > 0,
+  analysis: {
+    a: analysisA,
+    b: analysisB,
+    summary: verdict === "Fair"
+      ? `The value is close. ${a.teamName} and ${b.teamName} are making different roster bets, so lineup fit decides this one.`
+      : `${favors === "a" ? a.teamName : b.teamName} has the stronger side today, and the other roster needs more projection to break right.`,
+  },
 };
 }
