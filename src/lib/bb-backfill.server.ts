@@ -140,7 +140,7 @@ export async function runBackfillBatch(budgetMs = 40_000, only?: string[]) {
   const done: Array<{ sport: string; day: string; games: number; graded: number }> = [];
 
   while (Date.now() - started < budgetMs) {
-    const { data } = await db.from("bb_backfill_state").select("*").eq("status", "running");
+    const { data } = await db.from("bb_backfill_state").select("*").eq("status", "running").order("updated_at", { ascending: true });
     const queue = (data ?? [])
       .map((r) => toRow(r as Record<string, unknown>))
       .filter((r) => r.cursor <= r.endDate)
