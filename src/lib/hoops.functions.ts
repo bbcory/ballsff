@@ -91,3 +91,13 @@ export const getHoopsProjectionsFn = createServerFn({ method: "POST" })
     const { getHoopsProjections } = await import("./hoops.server");
     return JSON.parse(JSON.stringify(await getHoopsProjections(data.leagueId, context.userId, data.day)));
   });
+
+/** Every draft-room action for basketball leagues (same room as football). */
+export const hoopsDraftActionFn = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { leagueId: string; action: import("./hoops.server").HoopsDraftAction }) => d)
+  .handler(async ({ data, context }) => {
+    const { hoopsDraftAction } = await import("./hoops.server");
+    await hoopsDraftAction(data.leagueId, context.userId, data.action);
+    return { ok: true };
+  });
