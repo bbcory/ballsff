@@ -34,13 +34,13 @@ export const getAdminSitePulse = createServerFn({ method: "GET" })
     return adminSitePulse();
   });
 
-export const addUserToBigBalls = createServerFn({ method: "POST" })
+export const addUserToLeague = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: { userId: string }) => ({ userId: String(input.userId).slice(0, 40) }))
+  .inputValidator((input: { userId: string; leagueId: string }) => ({ userId: String(input.userId).slice(0, 40), leagueId: String(input.leagueId).slice(0, 40) }))
   .handler(async ({ data, context }) => {
     await assertOwner(context.userId, context.supabase as never);
-    const { adminAddUserToBigBalls } = await import("./admin-activity.server");
-    return adminAddUserToBigBalls(data.userId);
+    const { adminAddUserToLeague } = await import("./admin-activity.server");
+    return adminAddUserToLeague(data.userId, data.leagueId);
   });
 
 export const adminUsersQuery = (search: string, sort: string) =>
