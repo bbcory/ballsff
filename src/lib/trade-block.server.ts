@@ -22,8 +22,25 @@ async function admin() {
 }
 
 /** Rest-of-season value above positional replacement, in this league's scoring. */
-async function valueMap(leagueId: string): Promise<Map<string, number>> {
+async function leagueSport(leagueId: string) {
+  const db = await admin();
+  const { data } = await db.from("leagues").select("sport, league_format").eq("id", leagueId).maybeSingle();
+  return { sport: data?.sport === "nba" ? "nba" as const : "nfl" as const, dynasty: data?.league_format !== "redraft" };
+}
+
+async function valueMap(leagueId: string, sport: "nfl" | "nba", dynasty: boolean): Promise<Map<string, number>> {
   try {
+    if (sport === "nba") {
+      const { loadPool } = await import("./hoops.server");
+      const { FANTASY_SPORTS } = await import("./fantasy-sports");
+      const pool = await loadPool(await admin() as never, FANTASY_SPORTS.nba.defaultPoints);
+      if (dynasty) {
+        const { nbaDynastyBoard } = await import("./dynasty-rank.server");
+        return new Map((await nbaDynastyBoard()).map((player) => [player.id, player.score]));
+      }
+      const replacement = pool[Math.min(pool.length - 1, 100)]?.proj ?? 0;
+      return new Map(pool.map((player) => [player.id, Math.round(Math.max(0, player.proj - replacement) * 10) / 10]));
+    }
     const settings = await getLeagueSettings(leagueId);
     const { ros, pool } = await loadPlayerValues(settings);
     const replacement: Record<string, number> = {};
@@ -42,20 +59,18 @@ async function valueMap(leagueId: string): Promise<Map<string, number>> {
 export async function getTradeHub(leagueId: string, userId: string, role: string): Promise<TradeHub> {
   const db = await admin();
   const isCommish = role === "commissioner" || role === "co_commissioner";
+  const league = await leagueSport(leagueId);
 
   const [teamsRes, spotsRes, entriesRes, targetsRes, wantsRes, pickRes, blockPickRes, tradesRes] =
     await Promise.all([
       db.from("teams_v2").select("id, name, abbr, owner_user_id").eq("league_id", leagueId),
-      db.from("roster_spots").select("player_id, team_id").eq("league_id", leagueId),
+      db.from(league.sport === "nba" ? "fantasy_rosters" : "roster_spots").select("player_id, team_id").eq("league_id", leagueId),
       db.from("trade_block_entries").select("team_id, player_id, status, note").eq("league_id", leagueId),
       db.from("trade_targets").select("team_id, player_id").eq("league_id", leagueId),
       db.from("trade_wants").select("team_id, positions, rounds, note").eq("league_id", leagueId),
-      db
-        .from("dynasty_pick_assets")
-        .select("id, current_team_id, season, round")
-        .eq("league_id", leagueId)
-        .eq("voided", false)
-        .is("used_player_id", null),
+      league.sport === "nba"
+        ? db.from("hoops_draft_picks").select("id, owner_team, season, round").eq("league_id", leagueId).eq("used", false)
+        : db.from("dynasty_pick_assets").select("id, current_team_id, season, round").eq("league_id", leagueId).eq("voided", false).is("used_player_id", null),
       db.from("trade_block_picks").select("pick_id, status, note").eq("league_id", leagueId),
       db.from("league_trades").select("to_team_id, status").eq("league_id", leagueId),
     ]);
@@ -71,13 +86,11 @@ export async function getTradeHub(leagueId: string, userId: string, role: string
   const ids = spots.map((s) => s.player_id);
   const [players, values] = await Promise.all([
     ids.length
-      ? db
-          .from("nfl_players")
-          .select("id, full_name, position, nfl_team, headshot_url, injury_status")
-          .in("id", ids)
-          .then((r) => r.data ?? [])
+      ? league.sport === "nba"
+        ? db.from("fantasy_players").select("id, full_name, positions, team_code, headshot_url, injury_status").eq("sport", "nba").in("id", ids).then((r) => r.data ?? [])
+        : db.from("nfl_players").select("id, full_name, position, nfl_team, headshot_url, injury_status").in("id", ids).then((r) => r.data ?? [])
       : Promise.resolve([]),
-    valueMap(leagueId),
+    valueMap(leagueId, league.sport, league.dynasty),
   ]);
 
   const infoById = new Map(players.map((p) => [p.id, p]));
@@ -101,8 +114,8 @@ export async function getTradeHub(leagueId: string, userId: string, role: string
         playerId: s.player_id,
         teamId: s.team_id,
         name: info.full_name,
-        position: normalizeGroup(info.position),
-        nflTeam: info.nfl_team ?? "",
+        position: league.sport === "nba" ? (info.positions?.join("/") ?? "UTIL") : normalizeGroup(info.position),
+        nflTeam: league.sport === "nba" ? (info.team_code ?? "") : (info.nfl_team ?? ""),
         headshot: info.headshot_url ?? null,
         injury: info.injury_status ?? "",
         value: values.get(s.player_id) ?? 0,
@@ -121,7 +134,7 @@ export async function getTradeHub(leagueId: string, userId: string, role: string
     const s = pickStatus.get(p.id) ?? null;
     return {
       pickId: p.id,
-      teamId: p.current_team_id,
+      teamId: league.sport === "nba" ? p.owner_team : p.current_team_id,
       season: p.season,
       round: p.round,
       label: `${p.season} Round ${p.round}`,
@@ -143,9 +156,10 @@ export async function getTradeHub(leagueId: string, userId: string, role: string
   ).length;
 
   return {
+    sport: league.sport,
     myTeamId,
     isCommish,
-    dynasty: picks.length > 0,
+    dynasty: league.dynasty,
     teams,
     players: hubPlayers,
     picks,
@@ -164,6 +178,7 @@ export async function getTradeHub(leagueId: string, userId: string, role: string
 async function assertOwnsTeam(leagueId: string, teamId: string, userId: string, isCommish: boolean) {
   if (isCommish) return;
   const db = await admin();
+  const sport = (await leagueSport(opts.leagueId)).sport;
   const { data } = await db.from("teams_v2").select("owner_user_id").eq("id", teamId).maybeSingle();
   if (!data || data.owner_user_id !== userId) throw new Error("That is not your team.");
 }
@@ -185,11 +200,7 @@ export async function setBlockStatus(opts: {
       .delete()
       .eq("league_id", opts.leagueId)
       .eq("player_id", opts.playerId);
-    await db
-      .from("roster_spots")
-      .update({ trade_block: false })
-      .eq("league_id", opts.leagueId)
-      .eq("player_id", opts.playerId);
+    if (sport === "nfl") await db.from("roster_spots").update({ trade_block: false }).eq("league_id", opts.leagueId).eq("player_id", opts.playerId);
     return { status: null };
   }
   await db.from("trade_block_entries").upsert(
@@ -203,11 +214,7 @@ export async function setBlockStatus(opts: {
     },
     { onConflict: "league_id,player_id" },
   );
-  await db
-    .from("roster_spots")
-    .update({ trade_block: opts.status !== "untouchable" })
-    .eq("league_id", opts.leagueId)
-    .eq("player_id", opts.playerId);
+  if (sport === "nfl") await db.from("roster_spots").update({ trade_block: opts.status !== "untouchable" }).eq("league_id", opts.leagueId).eq("player_id", opts.playerId);
   return { status: opts.status };
 }
 
@@ -306,9 +313,10 @@ export async function suggestPackages(opts: {
   excludeIds: string[];
 }): Promise<PackageSuggestion[]> {
   const db = await admin();
+  const league = await leagueSport(opts.leagueId);
   const [{ data: spots }, values, { data: entries }] = await Promise.all([
-    db.from("roster_spots").select("player_id").eq("league_id", opts.leagueId).eq("team_id", opts.myTeamId),
-    valueMap(opts.leagueId),
+    db.from(league.sport === "nba" ? "fantasy_rosters" : "roster_spots").select("player_id").eq("league_id", opts.leagueId).eq("team_id", opts.myTeamId),
+    valueMap(opts.leagueId, league.sport, league.dynasty),
     db
       .from("trade_block_entries")
       .select("player_id, status")
@@ -324,10 +332,9 @@ export async function suggestPackages(opts: {
     .filter((id) => !untouchable.has(id) && !opts.excludeIds.includes(id));
   if (ids.length === 0 || opts.wantValue <= 0) return [];
 
-  const { data: players } = await db
-    .from("nfl_players")
-    .select("id, full_name, position")
-    .in("id", ids);
+  const { data: players } = league.sport === "nba"
+    ? await db.from("fantasy_players").select("id, full_name, positions").eq("sport", "nba").in("id", ids)
+    : await db.from("nfl_players").select("id, full_name, position").in("id", ids);
   const byId = new Map((players ?? []).map((p) => [p.id, p]));
   const pool = ids
     .map((id) => ({ id, name: byId.get(id)?.full_name ?? "Player", value: values.get(id) ?? 0 }))

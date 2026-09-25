@@ -4,8 +4,6 @@ import { HubPlayerRow } from "./hub-bits";
 import { wantsLine, type TradeHubData } from "@/lib/trade-block-types";
 import { Input } from "@/components/ui/input";
 
-const POSITIONS = ["ALL", "QB", "RB", "WR", "TE", "K", "DEF"];
-
 /** Everyone available across the league, best players first. */
 export function BlockTab({
   hub,
@@ -18,6 +16,7 @@ export function BlockTab({
 }) {
   const [pos, setPos] = useState("ALL");
   const [q, setQ] = useState("");
+  const positions = hub.sport === "nba" ? ["ALL", "PG", "SG", "SF", "PF", "C"] : ["ALL", "QB", "RB", "WR", "TE", "K", "DEF"];
 
   const teamName = (id: string) => hub.teams.find((t) => t.id === id)?.name ?? "Team";
   const myTargets = useMemo(
@@ -46,7 +45,7 @@ export function BlockTab({
         className="h-10 bg-surface-2"
       />
       <div className="flex gap-1.5 overflow-x-auto pb-1">
-        {POSITIONS.map((p) => (
+        {positions.map((p) => (
           <button
             key={p}
             type="button"
