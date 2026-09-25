@@ -69,7 +69,7 @@ export function EspnRosterSyncPanel() {
           </p>
           <p className="text-xs text-muted-foreground">
             Pull the current rosters from your ESPN league into {data?.league?.name ?? "the featured league"}. Preview first —
-            nothing changes until you apply.
+            applying also copies every team’s ESPN lineup for this week.
           </p>
         </div>
         <div className="flex gap-2">
