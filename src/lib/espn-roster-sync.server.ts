@@ -73,6 +73,8 @@ export interface RosterSyncTeamDiff {
   espnTeamName: string;
   adds: { playerId: string; name: string; position: string }[];
   drops: { playerId: string; name: string; position: string }[];
+  /** ESPN lineup slot for each matched player (QB, RB, FLEX, D/ST, BE, IR…). */
+  espnSlots: Record<string, string>;
 }
 
 export interface RosterSyncPlan {
@@ -151,6 +153,7 @@ export async function previewEspnRosters(leagueId: string): Promise<RosterSyncPl
     const teamId = map.get(espnTeam.id);
     if (!teamId) continue;
     const wanted = new Map<string, { name: string; position: string }>();
+    const espnSlots: Record<string, string> = {};
     for (const r of espnTeam.roster) {
       const hit = matchPlayer(players, byName, r);
       if (!hit) {
@@ -158,6 +161,7 @@ export async function previewEspnRosters(leagueId: string): Promise<RosterSyncPl
         continue;
       }
       wanted.set(hit.id, { name: r.name, position: ourPosition(r.position) });
+      espnSlots[hit.id] = r.slot;
     }
 
     const have = current.get(teamId) ?? new Map();
@@ -178,6 +182,7 @@ export async function previewEspnRosters(leagueId: string): Promise<RosterSyncPl
       espnTeamName: espnTeam.name,
       adds,
       drops,
+      espnSlots,
     });
   }
 
@@ -195,7 +200,8 @@ export async function applyEspnRosters(leagueId: string, userId: string) {
   const db = await admin();
   const plan = await previewEspnRosters(leagueId);
   if (plan.totalAdds === 0 && plan.totalDrops === 0) {
-    return { ...plan, applied: false, message: "Rosters already match ESPN — nothing to change." };
+    const lineups = await mirrorEspnLineups(leagueId, plan);
+    return { ...plan, applied: lineups.updated > 0, lineups, message: `Rosters already match ESPN. ${lineupNote(lineups)}` };
   }
 
   // Drops first so players who switched teams have a free spot on the way in.
@@ -239,5 +245,66 @@ export async function applyEspnRosters(leagueId: string, userId: string) {
     },
   });
 
-  return { ...plan, applied: true, message: `Updated ${plan.teams.filter((t) => t.adds.length || t.drops.length).length} teams.` };
+  const lineups = await mirrorEspnLineups(leagueId, plan);
+  return {
+    ...plan,
+    applied: true,
+    lineups,
+    message: `Updated ${plan.teams.filter((t) => t.adds.length || t.drops.length).length} teams. ${lineupNote(lineups)}`,
+  };
+}
+
+function lineupNote(l: { updated: number; failed: string[] }) {
+  return `Lineups copied from ESPN for ${l.updated} team${l.updated === 1 ? "" : "s"}${l.failed.length ? ` (couldn't copy: ${l.failed.join(", ")})` : ""}.`;
+}
+
+function espnToOurSlot(slot: string) {
+  if (slot === "D/ST") return "DEF";
+  if (slot === "BE" || slot === "") return "BN";
+  if (slot === "RB/WR/TE" || slot === "OP") return "FLEX";
+  return slot;
+}
+
+/** Set every team's current-week lineup to match where ESPN has each player slotted. */
+export async function mirrorEspnLineups(leagueId: string, plan: RosterSyncPlan) {
+  const { currentWeek, ensureLineup, saveLineup } = await import("./lineup.server");
+  const db = await admin();
+  const { week } = await currentWeek();
+  let updated = 0;
+  const failed: string[] = [];
+  for (const team of plan.teams) {
+    try {
+      const { lineupId } = await ensureLineup(leagueId, team.teamId, week);
+      const { data: rows } = await db
+        .from("lineup_slots")
+        .select("id, slot_type, slot_index")
+        .eq("lineup_id", lineupId)
+        .order("slot_index");
+      const slots = (rows ?? []).map((r) => ({ id: r.id, type: r.slot_type, player: null as string | null }));
+      const leftovers: string[] = [];
+      // Starters and IR first, into the matching slot type; anything that doesn't fit falls to the bench.
+      const entries = Object.entries(team.espnSlots).sort(([, a], [, b]) => (espnToOurSlot(a) === "BN" ? 1 : 0) - (espnToOurSlot(b) === "BN" ? 1 : 0));
+      for (const [playerId, espnSlot] of entries) {
+        const want = espnToOurSlot(espnSlot);
+        const open = want === "BN" ? null : slots.find((s) => s.type === want && !s.player);
+        if (open) open.player = playerId;
+        else leftovers.push(playerId);
+      }
+      for (const playerId of leftovers) {
+        const bench = slots.find((s) => s.type === "BN" && !s.player);
+        if (bench) bench.player = playerId;
+      }
+      await saveLineup(
+        leagueId,
+        team.teamId,
+        week,
+        slots.map((s) => ({ slotId: s.id, playerId: s.player })),
+        { override: true },
+      );
+      updated += 1;
+    } catch {
+      failed.push(team.teamName);
+    }
+  }
+  return { week, updated, failed };
 }
