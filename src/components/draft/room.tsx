@@ -16,6 +16,7 @@ import {
   tickDraftClock,
 } from "@/lib/engine.functions";
 import { startRookieDraftFn } from "@/lib/dynasty.functions";
+import { hoopsDraftActionFn } from "@/lib/hoops.functions";
 import type { DraftBoardPlayer } from "@/lib/draft-board.server";
 import { toast } from "sonner";
 
@@ -36,20 +37,38 @@ export function DraftRoom({ leagueId }: { leagueId: string }) {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const roomFn = useServerFn(getDraftRoom);
-  const makePickFn = useServerFn(makeDraftPick);
-  const autopickFn = useServerFn(autopickNow);
-  const tickFn = useServerFn(tickDraftClock);
-  const saveQueueFn = useServerFn(saveDraftQueue);
+  const makePickFnNfl = useServerFn(makeDraftPick);
+  const autopickFnNfl = useServerFn(autopickNow);
+  const tickFnNfl = useServerFn(tickDraftClock);
+  const saveQueueFnNfl = useServerFn(saveDraftQueue);
   const setOrderFn = useServerFn(setDraftOrderFn);
-  const startFn = useServerFn(startLeagueDraft);
-  const setStatusFn = useServerFn(setDraftStatus);
-  const startRookieFn = useServerFn(startRookieDraftFn);
+  const startFnNfl = useServerFn(startLeagueDraft);
+  const setStatusFnNfl = useServerFn(setDraftStatus);
+  const startRookieFnNfl = useServerFn(startRookieDraftFn);
+  const hoopsFn = useServerFn(hoopsDraftActionFn);
 
   const { data } = useQuery<DraftRoomState>({
     queryKey: ["draft-room", leagueId],
     queryFn: () => roomFn({ data: { leagueId } }),
     refetchInterval: (q) => (q.state.data?.draft?.status === "live" ? 5000 : 20000),
   });
+
+  // Same room for every sport — basketball just routes actions to its own engine.
+  const nba = data?.sport === "nba";
+  const makePickFn = (a: { data: { leagueId: string; teamId: string; playerId: string } }) =>
+    nba ? hoopsFn({ data: { leagueId, action: { kind: "pick", playerId: a.data.playerId } } }) : makePickFnNfl(a);
+  const autopickFn = (a: { data: { leagueId: string; teamId: string } }) =>
+    nba ? hoopsFn({ data: { leagueId, action: { kind: "autopick" } } }) : autopickFnNfl(a);
+  const tickFn = (a: { data: { leagueId: string } }) =>
+    nba ? hoopsFn({ data: { leagueId, action: { kind: "tick" } } }) : tickFnNfl(a);
+  const saveQueueFn = (a: { data: { leagueId: string; playerIds: string[] } }) =>
+    nba ? hoopsFn({ data: { leagueId, action: { kind: "queue", playerIds: a.data.playerIds } } }) : saveQueueFnNfl(a);
+  const startFn = (a: { data: { leagueId: string; rounds: number; secondsPerPick: number } }) =>
+    nba ? hoopsFn({ data: { leagueId, action: { kind: "start", rounds: a.data.rounds, seconds: a.data.secondsPerPick } } }) : startFnNfl(a);
+  const setStatusFn = (a: { data: { leagueId: string; status: "live" | "paused" } }) =>
+    nba ? hoopsFn({ data: { leagueId, action: { kind: "status", status: a.data.status } } }) : setStatusFnNfl(a);
+  const startRookieFn = (a: { data: { leagueId: string } }) =>
+    nba ? hoopsFn({ data: { leagueId, action: { kind: "rookie" } } }) : startRookieFnNfl(a);
 
   const [tab, setTab] = useState<Tab>("players");
   const [confirming, setConfirming] = useState<DraftBoardPlayer | null>(null);
@@ -85,7 +104,7 @@ export function DraftRoom({ leagueId }: { leagueId: string }) {
     if (!live) return;
     const t = setInterval(() => void tickFn({ data: { leagueId } }).then(invalidate).catch(() => null), 15000);
     return () => clearInterval(t);
-  }, [live, leagueId, tickFn, invalidate]);
+  }, [live, leagueId, nba, invalidate]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // My turn: buzz once.
   useEffect(() => {
@@ -311,10 +330,11 @@ export function DraftRoom({ leagueId }: { leagueId: string }) {
             />
           </div>
         ) : tab === "team" ? (
-          <TeamTab teams={data.teams} picks={data.picks} grades={data.grades} myTeamId={data.myTeamId} />
+          <TeamTab slots={data.slots} teams={data.teams} picks={data.picks} grades={data.grades} myTeamId={data.myTeamId} />
         ) : (
           <PlayerList
             board={data.board}
+            positions={data.positions}
             queue={queue}
             onQueueToggle={toggleQueue}
             myTurn={myTurn}

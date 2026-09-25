@@ -11,6 +11,11 @@ export const POS_ACCENT: Record<string, string> = {
   TE: "border-amber-500/40 bg-amber-500/15 text-amber-300",
   K: "border-border bg-surface-2 text-muted-foreground",
   DEF: "border-border bg-surface-2 text-muted-foreground",
+  PG: "border-violet-500/40 bg-violet-500/15 text-violet-300",
+  SG: "border-sky-500/40 bg-sky-500/15 text-sky-300",
+  SF: "border-emerald-500/40 bg-emerald-500/15 text-emerald-300",
+  PF: "border-amber-500/40 bg-amber-500/15 text-amber-300",
+  C: "border-rose-500/40 bg-rose-500/15 text-rose-300",
 };
 
 export const TIER_ACCENT: Record<number, string> = {
