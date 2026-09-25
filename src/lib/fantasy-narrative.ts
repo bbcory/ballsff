@@ -1,6 +1,14 @@
-import type { RecapPick } from "./draft-recap.server";
-import type { GradeConfidence } from "./matchup-grade.server";
 import type { LineupImpact, TradePlayerValue, Verdict } from "./trade-value";
+
+type NarrativePick = {
+  name: string;
+  position: string;
+  round: number;
+  role: "starter" | "flex" | "insurance";
+  steal: number;
+};
+
+type NarrativeConfidence = "low" | "medium" | "high";
 
 const oneDecimal = (value: number) => Math.round(value * 10) / 10;
 
@@ -65,9 +73,9 @@ export function tradeSideAnalysis(input: {
 
 export function draftTeamAnalysis(input: {
   score: number;
-  picks: RecapPick[];
-  bestPick: RecapPick | null;
-  reach: RecapPick | null;
+  picks: NarrativePick[];
+  bestPick: NarrativePick | null;
+  reach: NarrativePick | null;
 }) {
   const starters = input.picks.filter((pick) => pick.role !== "insurance");
   const bench = input.picks.filter((pick) => pick.role === "insurance");
@@ -99,7 +107,7 @@ export function matchupAnalysis(input: {
   vsAverage: number;
   recentScore: number;
   seasonScore: number;
-  confidence: GradeConfidence;
+  confidence: NarrativeConfidence;
   currentGames: number;
 }) {
   const favorable = input.vsAverage >= 1;

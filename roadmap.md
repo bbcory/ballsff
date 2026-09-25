@@ -1,5 +1,11 @@
 # Open work
 
+## Richer fantasy analysis and summaries
+- [x] Trade analysis and balancing reads use roster-specific analyst language.
+- [x] Weekly recaps use matchup, projection, standings and lineup context.
+- [x] Draft grades explain value, reaches, depth and roster construction.
+- [x] Player matchup insights explain evidence, trend and confidence.
+
 ## Draft system overhaul (done except)
 - [ ] Live mock rooms (/live-draft): adopt the enriched card visuals used by /draft and /mock-draft.
 
