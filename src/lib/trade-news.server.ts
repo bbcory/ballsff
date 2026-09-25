@@ -154,7 +154,8 @@ function buildStory(grade: TradeGrade) {
       note: "",
     },
   ];
-  for (const side of sides) side.note = sideNote(side);
+  sides[0]!.note = grade.analysis.a || sideNote(sides[0]!);
+  sides[1]!.note = grade.analysis.b || sideNote(sides[1]!);
 
   const star = best([...aReceives, ...bReceives]);
   const winner = grade.favors === "a" ? sides[0]! : grade.favors === "b" ? sides[1]! : null;
@@ -163,10 +164,9 @@ function buildStory(grade: TradeGrade) {
     ? `${star.name} on the move: ${sides[0]!.teamName} and ${sides[1]!.teamName} swing a ${grade.verdict.toLowerCase()} deal`
     : `${sides[0]!.teamName} and ${sides[1]!.teamName} make a trade`;
 
-  const verdictLine =
-    grade.verdict === "Fair"
-      ? "The engine calls it a coin flip — both sides come out of it about even."
-      : `The engine gives the edge to ${winner?.teamName ?? "neither side"} (${grade.verdict.toLowerCase()}).`;
+  const verdictLine = grade.verdict === "Fair"
+    ? "There is no cheap winner here; the better result will come from how each roster uses the pieces."
+    : `${winner?.teamName ?? "Neither side"} gets the stronger end today, and the gap is ${grade.verdict.toLowerCase()}.`;
 
   const summary = [
     `Week ${grade.week}: ${sides[0]!.teamName} sends ${list(aGives)} to ${sides[1]!.teamName} for ${list(bGives)}.`,
@@ -174,8 +174,8 @@ function buildStory(grade: TradeGrade) {
     sides[0]!.note,
     sides[1]!.note,
     grade.hasMarket
-      ? "Grades blend this league's rest-of-season projections and rankings board with public market value."
-      : "Grades use this league's rest-of-season projections and rankings board.",
+      ? "The grade weighs this league's lineup impact, rest-of-season outlook and rankings against the broader market."
+      : "The grade weighs this league's lineup impact, rest-of-season outlook and rankings.",
   ]
     .filter(Boolean)
     .join(" ");

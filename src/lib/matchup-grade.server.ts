@@ -9,6 +9,7 @@
 import { DEFAULT_SCORING, type ScoringRules } from "./league-settings";
 import { canonicalTeamCode, NFL_TEAM_CODES } from "./nfl-team-codes";
 import { scoreStatLine, type StatLine } from "./scoring";
+import { matchupAnalysis } from "./fantasy-narrative";
 
 async function admin() {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -20,7 +21,7 @@ export type GradePosition = (typeof GRADE_POSITIONS)[number];
 export type GradeConfidence = "low" | "medium" | "high";
 
 const DVP_MAX_AGE_MS = 6 * 60 * 60 * 1000;
-const MODEL_VERSION = "dvp-v2.1";
+const MODEL_VERSION = "dvp-v2.2";
 const PRIOR_HALF_LIFE = 7;
 const CURRENT_HALF_LIFE = 4;
 const LOW_SAMPLE_PRIOR = 4;
@@ -328,9 +329,16 @@ function gradeForRank(rank: number, count: number) {
 }
 
 function explanationFor(row: Aggregate, rank: number) {
-  const direction = row.vsAverage >= 1 ? "allowed more" : row.vsAverage <= -1 ? "allowed fewer" : "allowed about as many";
-  const trend = row.recentScore > row.seasonScore + 1 ? " The matchup has become easier recently." : row.recentScore < row.seasonScore - 1 ? " The matchup has become harder recently." : " Recent results are steady.";
-  return `${row.team} has ${direction} fantasy points than its opponents normally produce at ${row.position}. It ranks ${rank} of 32 from hardest to easiest at this position.${trend}`;
+  return matchupAnalysis({
+    team: row.team,
+    position: row.position,
+    rank,
+    vsAverage: row.vsAverage,
+    recentScore: row.recentScore,
+    seasonScore: row.seasonScore,
+    confidence: confidence(row.currentGames, row.priorGames),
+    currentGames: row.currentGames,
+  });
 }
 
 function scoringKey(scoring: ScoringRules) {

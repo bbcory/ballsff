@@ -80,6 +80,7 @@ export function TeamTab({
             </span>
           )}
         </div>
+        {grade?.summary ? <p className="px-1 text-xs leading-relaxed text-muted-foreground">{grade.summary}</p> : null}
 
         <section>
           <h3 className="mb-1.5 px-1 text-[11px] font-bold uppercase tracking-[0.18em] text-muted-foreground">Lineup</h3>

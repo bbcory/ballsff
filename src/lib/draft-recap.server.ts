@@ -9,6 +9,7 @@
 import { getLeagueSettings } from "./engine.server";
 import { loadPlayerValues, normalizeGroup } from "./player-value.server";
 import { bandScores, replacementLevels, scoreTeamRooms, type ValuedPlayer } from "./player-value";
+import { draftTeamAnalysis } from "./fantasy-narrative";
 
 async function admin() {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -44,6 +45,7 @@ export interface RecapTeam {
   picks: RecapPick[];
   bestPick: RecapPick | null;
   reach: RecapPick | null;
+  summary: string;
 }
 
 function letter(score: number): string {
@@ -106,6 +108,8 @@ export async function buildDraftRecap(
   const picks = ((rawPicks ?? []) as unknown as Row[]).map((p) => {
     const position = normalizeGroup(p.nfl_players?.position);
     const ros = values.ros.get(p.player_id) ?? 0;
+    const bestPick = sorted[0] ?? null;
+    const reach = sorted.length > 1 ? (sorted[sorted.length - 1] ?? null) : null;
     return {
       round: p.round,
       pickInRound: p.pick_in_round,
@@ -193,8 +197,9 @@ export async function buildDraftRecap(
       grade: letter(score),
       projectedStarterPoints: starterPoints.get(team.id) ?? 0,
       picks: list,
-      bestPick: sorted[0] ?? null,
-      reach: sorted.length > 1 ? (sorted[sorted.length - 1] ?? null) : null,
+      bestPick,
+      reach,
+      summary: draftTeamAnalysis({ score, picks: list, bestPick, reach }),
     };
   });
 

@@ -1,0 +1,129 @@
+import type { RecapPick } from "./draft-recap.server";
+import type { GradeConfidence } from "./matchup-grade.server";
+import type { LineupImpact, TradePlayerValue, Verdict } from "./trade-value";
+
+const oneDecimal = (value: number) => Math.round(value * 10) / 10;
+
+const joinNames = (players: Array<{ name: string }>) => {
+  if (players.length === 0) return "no players";
+  if (players.length === 1) return players[0]?.name ?? "the player";
+  return `${players.slice(0, -1).map((player) => player.name).join(", ")} and ${players.at(-1)?.name ?? "the final player"}`;
+};
+
+function strongestGroup(players: TradePlayerValue[]) {
+  const totals = new Map<string, number>();
+  for (const player of players) totals.set(player.position, (totals.get(player.position) ?? 0) + player.vor);
+  return [...totals].sort((left, right) => right[1] - left[1])[0]?.[0] ?? null;
+}
+
+export function tradeSideAnalysis(input: {
+  teamName: string;
+  receives: TradePlayerValue[];
+  gives: TradePlayerValue[];
+  impact: LineupImpact;
+  verdict: Verdict;
+  winsValue: boolean;
+  playoffWeighted: boolean;
+}) {
+  const { teamName, receives, gives, impact } = input;
+  const headliner = [...receives].sort((left, right) => right.vor - left.vor)[0] ?? null;
+  const incomingStarters = receives.filter((player) => player.role !== "insurance");
+  const outgoingStarters = gives.filter((player) => player.role !== "insurance");
+  const position = strongestGroup(receives);
+  const lines: string[] = [];
+
+  if (impact.deltaPerWeek >= 1) {
+    lines.push(`${teamName} improves its projected starting lineup by ${oneDecimal(impact.deltaPerWeek)} points per week${position ? `, with the biggest help at ${position}` : ""}.`);
+  } else if (impact.deltaPerWeek <= -1) {
+    lines.push(`${teamName} loses ${oneDecimal(Math.abs(impact.deltaPerWeek))} projected starter points per week, so this deal asks future upside or depth to cover a real lineup downgrade.`);
+  } else if (headliner) {
+    lines.push(`${teamName} lands ${headliner.name}, but the move barely changes the weekly starting projection.`);
+  } else {
+    lines.push(`${teamName} changes the shape of its roster without creating a clear weekly lineup gain.`);
+  }
+
+  if (incomingStarters.length && outgoingStarters.length === 0) {
+    lines.push(`${joinNames(incomingStarters)} should matter immediately; the outgoing pieces were primarily depth.`);
+  } else if (outgoingStarters.length > incomingStarters.length) {
+    lines.push(`The cost is meaningful: ${joinNames(outgoingStarters)} currently carries a starting role.`);
+  } else if (receives.length > 1 && gives.length === 1) {
+    lines.push("It trades one concentrated asset for more lineup options, which helps only if those extra pieces earn usable roles.");
+  } else if (receives.length === 1 && gives.length > 1) {
+    lines.push("It consolidates depth into one stronger asset, a good bet only if the thinner bench can absorb an injury.");
+  }
+
+  if (impact.warning) lines.push(impact.warning);
+  if (input.playoffWeighted && headliner?.playoffShare && Math.abs(headliner.playoffShare) >= 0.05) {
+    lines.push(headliner.playoffShare > 0 ? "The incoming headliner also gets a small lift from the fantasy-playoff schedule." : "The fantasy-playoff schedule trims some of the incoming headliner's rest-of-season appeal.");
+  }
+
+  if (input.verdict === "Fair") lines.push("Bottom line: the fit matters more than the raw value gap here.");
+  else if (input.winsValue) lines.push(`Bottom line: ${teamName} gets the better end of the value without needing much projection to break right.`);
+  else lines.push(`Bottom line: ${teamName} needs the incoming side to outperform its current projection for this price to hold up.`);
+  return lines.join(" ");
+}
+
+export function draftTeamAnalysis(input: {
+  score: number;
+  picks: RecapPick[];
+  bestPick: RecapPick | null;
+  reach: RecapPick | null;
+}) {
+  const starters = input.picks.filter((pick) => pick.role !== "insurance");
+  const bench = input.picks.filter((pick) => pick.role === "insurance");
+  const counts = new Map<string, number>();
+  for (const pick of input.picks) counts.set(pick.position, (counts.get(pick.position) ?? 0) + 1);
+  const deepest = [...counts].sort((left, right) => right[1] - left[1])[0] ?? null;
+  const lines: string[] = [];
+
+  if (input.score >= 87) lines.push("A strong draft with both weekly scoring and usable depth.");
+  else if (input.score >= 75) lines.push("A competitive draft, though the roster left itself a few pressure points.");
+  else lines.push("This roster needs its early picks to carry the load; the draft did not leave much margin for error.");
+
+  if (input.bestPick && input.bestPick.steal >= 3) {
+    lines.push(`${input.bestPick.name} in round ${input.bestPick.round} was the best value, lasting ${input.bestPick.steal} picks beyond where the room's value board placed him.`);
+  }
+  if (input.reach && input.reach.steal <= -4) {
+    lines.push(`${input.reach.name} was the clearest reach, going ${Math.abs(input.reach.steal)} picks ahead of that same board.`);
+  }
+  if (deepest && deepest[1] >= 4) lines.push(`${deepest[0]} is the deepest position with ${deepest[1]} selections.`);
+  if (bench.length < Math.max(2, Math.floor(starters.length / 3))) lines.push("The starting group has very little insurance behind it, so injuries would hurt quickly.");
+  else if (bench.length > starters.length) lines.push("There is plenty of bench coverage, but some of that capital could have been used to raise the starting lineup's ceiling.");
+  return lines.join(" ");
+}
+
+export function matchupAnalysis(input: {
+  team: string;
+  position: string;
+  rank: number;
+  vsAverage: number;
+  recentScore: number;
+  seasonScore: number;
+  confidence: GradeConfidence;
+  currentGames: number;
+}) {
+  const favorable = input.vsAverage >= 1;
+  const difficult = input.vsAverage <= -1;
+  const opening = favorable
+    ? `A favorable spot, but not a free pass.`
+    : difficult
+      ? `This is a matchup worth taking seriously.`
+      : `The matchup is close to neutral.`;
+  const evidence = favorable
+    ? `${input.team} has allowed ${oneDecimal(Math.abs(input.vsAverage))} more fantasy points than expectation to ${input.position}s.`
+    : difficult
+      ? `${input.team} has held ${input.position}s ${oneDecimal(Math.abs(input.vsAverage))} points below expectation.`
+      : `${input.team} has kept ${input.position} production within ${oneDecimal(Math.abs(input.vsAverage))} points of expectation.`;
+  const rank = `That ranks ${input.rank} of 32 from hardest to easiest at the position.`;
+  const trend = input.recentScore > input.seasonScore + 1
+    ? "Recent results have made the matchup easier."
+    : input.recentScore < input.seasonScore - 1
+      ? "Recent results have made the matchup tougher."
+      : "The recent sample supports the season-long read.";
+  const trust = input.confidence === "low"
+    ? `Confidence is low with only ${input.currentGames} current-season game${input.currentGames === 1 ? "" : "s"}, so do not let this grade outweigh role or volume.`
+    : input.confidence === "medium"
+      ? "The sample is useful, but player role and health still deserve equal weight."
+      : "The sample is mature enough to treat this as a reliable matchup signal.";
+  return [opening, evidence, rank, trend, trust].join(" ");
+}

@@ -80,6 +80,7 @@ export interface TradeGrade {
   marketWeight: number;
   hasMarket: boolean;
   hasCustomBoard: boolean;
+  analysis: { a: string; b: string; summary: string };
 }
 
 export function verdictFor(gap: number): Verdict {

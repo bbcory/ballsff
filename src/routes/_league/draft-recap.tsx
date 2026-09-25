@@ -80,6 +80,7 @@ function DraftRecapPage() {
                   {mine.bestPick.round}
                 </p>
               )}
+              <p className="mt-2 text-xs leading-relaxed text-muted-foreground">{mine.summary}</p>
             </div>
           </div>
 
@@ -96,6 +97,7 @@ function DraftRecapPage() {
                     {p.nflTeam ? ` · ${p.nflTeam}` : ""} · {ROLE_LABEL[p.role]}
                     {p.isAutopick ? " · auto" : ""}
                   </span>
+                  {openTeam === t.teamId && <span className="mt-1 block text-xs leading-relaxed text-muted-foreground">{t.summary}</span>}
                 </span>
                 <span className="num text-xs text-muted-foreground">{p.ros}</span>
               </li>
