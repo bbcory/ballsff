@@ -6,7 +6,7 @@ import { Archive, ChevronDown, ChevronUp, ListOrdered, Pencil, Shield, ShieldAle
 import { toast } from "sonner";
 
 import { useAuth } from "@/lib/auth";
-import { adminLeagueDetail, adminLeagues, adminUpdateLeague } from "@/lib/engine.functions";
+import { adminLeagueDetail, adminLeagues, adminQuickTestLeague, adminUpdateLeague } from "@/lib/engine.functions";
 import { formulasPublishedQuery } from "@/lib/site-settings";
 import { setFormulasPublished } from "@/lib/site-settings.functions";
 import { CheckInsPanel } from "@/components/league/check-ins-panel";
@@ -102,6 +102,8 @@ function AdminPage() {
 
 
 
+
+      <QuickTestLeague />
 
       <OwnerTools />
 
@@ -308,6 +310,62 @@ function OwnerTools() {
 
 
       <CheckInsPanel />
+    </div>
+  );
+}
+
+/* ---------------- Quick test league ---------------- */
+
+function QuickTestLeague() {
+  const make = useServerFn(adminQuickTestLeague);
+  const [sport, setSport] = useState<"nfl" | "nba">("nfl");
+  const [format, setFormat] = useState<"redraft" | "dynasty">("redraft");
+  const [scoring, setScoring] = useState<"points" | "categories">("points");
+  const [busy, setBusy] = useState(false);
+
+  async function go() {
+    setBusy(true);
+    try {
+      const { leagueId } = await make({ data: { sport, format, scoringFormat: scoring, teams: 10 } });
+      window.localStorage.setItem("bb-active-league", leagueId);
+      window.localStorage.setItem(`bb-active-league-${sport}`, leagueId);
+      toast.success("Test league ready — opening it");
+      window.location.href = "/";
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Could not create the test league");
+      setBusy(false);
+    }
+  }
+
+  const chip = (on: boolean) =>
+    `h-8 rounded-lg border px-3 text-xs font-semibold ${on ? "border-primary bg-primary/15 text-primary" : "border-border bg-surface-2 text-muted-foreground"}`;
+
+  return (
+    <div className="panel space-y-3 p-4">
+      <div>
+        <p className="text-sm font-semibold">Quick test league</p>
+        <p className="text-xs text-muted-foreground">
+          Makes a 10-team league with you as commissioner and drafts every team instantly. Marked as a test league.
+          Any running draft also has a Finish button (only you see it).
+        </p>
+      </div>
+      <div className="flex flex-wrap gap-1.5">
+        <button type="button" className={chip(sport === "nfl")} onClick={() => setSport("nfl")}>Football</button>
+        <button type="button" className={chip(sport === "nba")} onClick={() => setSport("nba")}>Basketball</button>
+        <span className="w-2" />
+        <button type="button" className={chip(format === "redraft")} onClick={() => setFormat("redraft")}>Redraft</button>
+        <button type="button" className={chip(format === "dynasty")} onClick={() => setFormat("dynasty")}>Dynasty</button>
+        {sport === "nba" && (
+          <>
+            <span className="w-2" />
+            <button type="button" className={chip(scoring === "points")} onClick={() => setScoring("points")}>Points</button>
+            <button type="button" className={chip(scoring === "categories")} onClick={() => setScoring("categories")}>Categories</button>
+          </>
+        )}
+      </div>
+      <Button size="sm" disabled={busy} onClick={go}>
+        {busy ? "Creating and drafting…" : "Create & draft instantly"}
+      </Button>
     </div>
   );
 }
