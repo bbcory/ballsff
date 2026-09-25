@@ -414,6 +414,29 @@ export const teamRoster = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     await assertMember(data.leagueId, context.userId);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    if ((await leagueSport(data.leagueId)) === "nba") {
+      const [{ data: rows }, { data: players }] = await Promise.all([
+        supabaseAdmin.from("fantasy_rosters").select("team_id, player_id, acquired_via").eq("league_id", data.leagueId),
+        supabaseAdmin.from("fantasy_players").select("id, full_name, positions, team_code, injury_status, headshot_url, season_avg").eq("sport", "nba"),
+      ]);
+      const byId = new Map((players ?? []).map((player) => [player.id, player]));
+      return {
+        rows: (rows ?? []).flatMap((row) => {
+          const player = byId.get(row.player_id);
+          return player ? [{
+            teamId: row.team_id,
+            playerId: player.id,
+            name: player.full_name,
+            position: player.positions?.join("/") ?? "UTIL",
+            nflTeam: player.team_code ?? "",
+            injury: player.injury_status ?? "",
+            headshot: player.headshot_url,
+            rank: 9999 - Number(player.season_avg ?? 0),
+            proj: Number(player.season_avg ?? 0),
+          }] : [];
+        }),
+      };
+    }
     const { data: rows } = await supabaseAdmin
       .from("roster_spots")
       .select(

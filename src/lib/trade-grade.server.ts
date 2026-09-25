@@ -55,6 +55,8 @@ const round1 = (n: number) => Math.round(n * 10) / 10;
 
 export async function computeTradeGrade(data: GradeInput): Promise<TradeGrade> {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { data: league } = await supabaseAdmin.from("leagues").select("sport").eq("id", data.leagueId).maybeSingle();
+  if (league?.sport === "nba") return computeNbaTradeGrade(data, supabaseAdmin);
 
 const settings = await getLeagueSettings(data.leagueId);
 const playoffWeighted = Boolean(data.playoffWeighted);
@@ -95,6 +97,79 @@ for (const row of boardRows) {
     boardRank: row.position_rank,
   });
   byPosition.set(position, list);
+}
+
+async function computeNbaTradeGrade(data: GradeInput, db: any): Promise<TradeGrade> {
+  const { FANTASY_SPORTS } = await import("./fantasy-sports");
+  const { loadPool } = await import("./hoops.server");
+  const [{ data: teams }, { data: roster }, pool] = await Promise.all([
+    db.from("teams_v2").select("id, name").eq("league_id", data.leagueId),
+    db.from("fantasy_rosters").select("team_id, player_id").eq("league_id", data.leagueId),
+    loadPool(db, FANTASY_SPORTS.nba.defaultPoints),
+  ]);
+  const poolById = new Map(pool.map((player: any) => [player.id, player]));
+  const owner = new Map((roster ?? []).map((row: any) => [row.player_id, row.team_id]));
+  const ordered = [...pool].sort((a: any, b: any) => b.proj - a.proj);
+  const replacement = ordered[Math.min(ordered.length - 1, Math.max(0, (teams ?? []).length * 12))]?.proj ?? 0;
+  const dynasty = (await import("./dynasty-rank.server")).isDynastyLeague
+    ? await (await import("./dynasty-rank.server")).isDynastyLeague(data.leagueId)
+    : false;
+  const dynastyValues = dynasty
+    ? new Map((await (await import("./dynasty-rank.server")).nbaDynastyBoard()).map((p) => [p.id, p.score]))
+    : new Map<string, number>();
+  const nameOf = (teamId: string) => (teams ?? []).find((team: any) => team.id === teamId)?.name ?? "Team";
+  const describe = (id: string): TradePlayerValue | null => {
+    const player: any = poolById.get(id);
+    if (!player || !owner.has(id)) return null;
+    const value = dynasty ? (dynastyValues.get(id) ?? 0) : Math.max(0, player.proj - replacement);
+    return {
+      id,
+      name: player.name,
+      position: player.positions?.join("/") ?? "UTIL",
+      nflTeam: player.team ?? "",
+      headshot: player.headshot ?? null,
+      injury: player.injury ?? "",
+      ros: round1(player.proj),
+      replacement: round1(replacement),
+      vor: round1(value),
+      market: round1(value),
+      marketRaw: 0,
+      marketRank: null,
+      legacy: round1(value),
+      boardRank: player.rank ?? 0,
+      role: player.rank <= (teams ?? []).length * 10 ? "starter" : "insurance",
+      offMarket: false,
+      playoffShare: 0,
+    };
+  };
+  const side = (teamId: string, ids: string[]): TradeSideTotals => {
+    const players = ids.map(describe).filter((player): player is TradePlayerValue => Boolean(player));
+    const total = round1(players.reduce((sum, player) => sum + player.vor, 0));
+    return { teamId, teamName: nameOf(teamId), league: total, market: total, legacy: total, blended: total, players };
+  };
+  const a = side(data.teamAId, data.sendA);
+  const b = side(data.teamBId, data.sendB);
+  const max = Math.max(a.blended, b.blended);
+  const gap = max > 0 ? Math.abs(a.blended - b.blended) / max : 0;
+  const verdict = verdictFor(gap);
+  const favors = gap <= 0.05 || a.blended === b.blended ? null : a.blended > b.blended ? "b" : "a";
+  const impact = (teamId: string, sent: TradeSideTotals, received: TradeSideTotals): LineupImpact => {
+    const before = (roster ?? []).filter((row: any) => row.team_id === teamId).length;
+    const delta = round1(received.league - sent.league);
+    return { teamId, teamName: nameOf(teamId), beforePerWeek: 0, afterPerWeek: delta, deltaPerWeek: delta, beforeRos: 0, afterRos: delta, groups: [], rosterBefore: before, rosterAfter: before - sent.players.length + received.players.length, rosterLimit: 15, starterGain: delta, depthLoss: round1(sent.league - received.league), warning: "" };
+  };
+  const impactA = impact(data.teamAId, a, b);
+  const impactB = impact(data.teamBId, b, a);
+  return {
+    a, b, gap: Math.round(gap * 1000) / 1000, verdict, favors,
+    impact: { a: impactA, b: impactB }, weeksLeft: 1, week: 1, playoffWeeks: [], playoffWeighted: false,
+    marketWeight: 0, hasMarket: false, hasCustomBoard: true,
+    analysis: {
+      a: tradeSideAnalysis({ teamName: a.teamName, receives: b.players, gives: a.players, impact: impactA, verdict, winsValue: favors === "a", playoffWeighted: false }),
+      b: tradeSideAnalysis({ teamName: b.teamName, receives: a.players, gives: b.players, impact: impactB, verdict, winsValue: favors === "b", playoffWeighted: false }),
+      summary: verdict === "Fair" ? `The value is close. ${a.teamName} and ${b.teamName} are making different roster bets.` : `${favors === "a" ? a.teamName : b.teamName} has the stronger projected side today.`,
+    },
+  };
 }
 const blended = new Map<string, number>();
 for (const list of byPosition.values()) {
