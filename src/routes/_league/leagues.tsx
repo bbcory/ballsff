@@ -43,6 +43,7 @@ function LeaguesPage() {
   const [showSettings, setShowSettings] = useState(false);
   const initialSport = typeof window !== "undefined" && new URLSearchParams(window.location.search).get("sport") === "nba" ? "nba" : "nfl";
   const [sport, setSport] = useState<"nfl" | "nba">(initialSport);
+  const activeLeagueCtx = useActiveLeague();
   const searchSport = useRouterState({ select: (st) => (st.location.search as { sport?: string }).sport });
   useEffect(() => {
     if (searchSport === "nba" || searchSport === "nfl") {
@@ -89,6 +90,7 @@ function LeaguesPage() {
   }
 
   const leagues = (data?.leagues ?? []).filter((l) => ((l as { sport?: string }).sport ?? "nfl") === sport);
+  const activeLeagueIdForSport = activeLeagueCtx.activeLeagueId;
   const sportName = sport === "nba" ? "Basketball" : "Football";
 
   return (
@@ -124,8 +126,12 @@ function LeaguesPage() {
         </div>
       )}
 
-      <TeamsPanel />
-      <DangerZone />
+      {leagues.some((l) => l.id === activeLeagueIdForSport) && (
+        <>
+          <TeamsPanel />
+          <DangerZone />
+        </>
+      )}
       
 
       {error && <p className="text-sm text-red-400">{error}</p>}
