@@ -236,7 +236,7 @@ function LineupTab({ hub, day, setDay }: { hub: Hub; day: string; setDay: (d: st
       </div>
       {l.canEdit && day >= today && (
         <Button variant="secondary" className="w-full" onClick={() => act(auto({ data: { leagueId: hub.league.id, teamId: l.teamId, day } }), "Lineup set")}>
-          <Zap className="mr-1 h-4 w-4" /> Start active players
+          <Zap className="mr-1 h-4 w-4" /> Best lineup
         </Button>
       )}
       {moving !== null && <p className="text-center text-xs text-primary">Tap another slot to swap.</p>}

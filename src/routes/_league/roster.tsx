@@ -14,6 +14,7 @@ import { logAction } from "@/lib/activity";
 import { TeamEditDialog, type EditableTeam } from "@/components/league/team-edit-sheet";
 import { LiveStatusBar } from "@/components/league/live-status-bar";
 import { LineupAlerts } from "@/components/league/lineup-alerts";
+import { bestLineup } from "@/lib/lineup-fill";
 
 import {
   AlertDialog,
@@ -197,6 +198,29 @@ function FootballRosterPage() {
     if (!slotAccepts(destination, player.position)) return false;
     return destination !== "IR" || irEligible(player.injury);
   }
+
+  function applyBestLineup() {
+    const info = new Map(
+      roster.map((p) => [
+        p.id,
+        {
+          id: p.id,
+          projected: p.projected ?? 0,
+          available: p.gameStatus === "pre" && !/^(O|OUT|IR|D|DOUBTFUL|PUP|SUS|SUSPENDED|NA)$/i.test(p.injury ?? ""),
+          locked: playerLocked(p),
+        },
+      ]),
+    );
+    const next = bestLineup(
+      slots.map((s) => ({ id: s.slotId, slot: s.slot, playerId: draft[s.slotId] ?? null })),
+      info,
+      (slot, id) => slotAccepts(slot, playerById.get(id)?.position ?? ""),
+      (slot) => (slot === "FLEX" ? 3 : 1),
+    );
+    setDraft(Object.fromEntries(next.map((s) => [s.id, s.playerId])));
+    toast.success("Best lineup set — tap Save lineup to keep it.");
+  }
+
 
   // Players on the roster who hold no slot yet — trade arrivals and signings land here.
   const assignedIds = new Set(Object.values(draft).filter(Boolean) as string[]);
@@ -449,8 +473,9 @@ function FootballRosterPage() {
           </section>
         )}
 
-        <div className="mt-3 flex items-center justify-between gap-3">
+        <div className="mt-3 flex items-center justify-between gap-2">
           <Button variant="outline" size="sm" asChild><Link to="/players"><Plus className="mr-1.5 h-4 w-4" /> Add player</Link></Button>
+          <Button variant="outline" size="sm" onClick={applyBestLineup}>Best lineup</Button>
           <Button onClick={() => save.mutate()} disabled={save.isPending}>
             {save.isPending ? "Saving…" : "Save lineup"}
           </Button>

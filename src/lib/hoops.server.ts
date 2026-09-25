@@ -640,6 +640,24 @@ async function lineupFor(conn: Db, leagueId: string, teamId: string, day: string
     if (open) open.playerId = p.id;
     else lineup.push({ slot: "BN", index: 100 + extra++, playerId: p.id });
   }
+  // Empty starting spots get the best-projected benched player who fits
+  // (restrictive spots first, UTIL last). Nobody already starting is moved.
+  const byId = new Map(roster.map((p) => [p.id, p]));
+  const starting = new Set(lineup.filter((l) => l.slot !== "BN" && l.slot !== "IR" && l.playerId).map((l) => l.playerId!));
+  const empty = lineup
+    .filter((l) => l.slot !== "BN" && l.slot !== "IR" && !l.playerId)
+    .sort((a, b) => (NBA.slotEligibility[a.slot]?.length ?? 9) - (NBA.slotEligibility[b.slot]?.length ?? 9));
+  for (const e of empty) {
+    const best = lineup
+      .filter((l) => l.slot === "BN" && l.playerId && !starting.has(l.playerId))
+      .map((l) => ({ l, p: byId.get(l.playerId!)! }))
+      .filter(({ p }) => p && canFill("nba", e.slot, p.positions) && !/^out/i.test(p.injury ?? "") && (!playing || playing.has(p.team ?? "")))
+      .sort((a, b) => b.p.proj - a.p.proj)[0];
+    if (!best) continue;
+    e.playerId = best.p.id;
+    best.l.playerId = null;
+    starting.add(best.p.id);
+  }
   return { lineup, saved: latest === day };
 }
 
