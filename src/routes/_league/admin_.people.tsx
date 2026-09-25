@@ -81,7 +81,7 @@ function PeoplePage() {
 
       <div className="panel p-4">
         <p className="flex items-center gap-2 text-sm font-semibold">
-          <UserPlus className="h-4 w-4 text-primary" /> Add someone to Big Balls
+          <UserPlus className="h-4 w-4 text-primary" /> Add someone to a league
         </p>
         <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
           Search below and tap <span className="font-semibold text-foreground">Add to league</span> on their row. They
@@ -185,7 +185,7 @@ function PeoplePage() {
               </span>
             </span>
             </Link>
-            {!u.leagues.includes("Big Balls") ? (
+            {!u.leagues.includes(activeLeague?.name ?? "") ? (
               <Button
                 size="sm"
                 variant="outline"
@@ -194,7 +194,7 @@ function PeoplePage() {
                   setAdding(u.userId);
                   try {
                     await addToLeague({ data: { userId: u.userId } });
-                    toast.success(`${u.displayName} added to Big Balls`);
+                    toast.success(`${u.displayName} added to ${activeLeague?.name ?? "the league"}`);
                     await queryClient.invalidateQueries({ queryKey: ["admin", "people"] });
                   } catch (err) {
                     toast.error(err instanceof Error ? err.message : "Could not add them.");

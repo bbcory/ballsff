@@ -111,11 +111,10 @@ async function computeNbaTradeGrade(data: GradeInput, db: any): Promise<TradeGra
   const owner = new Map((roster ?? []).map((row: any) => [row.player_id, row.team_id]));
   const ordered = [...pool].sort((a: any, b: any) => b.proj - a.proj);
   const replacement = ordered[Math.min(ordered.length - 1, Math.max(0, (teams ?? []).length * 12))]?.proj ?? 0;
-  const dynasty = (await import("./dynasty-rank.server")).isDynastyLeague
-    ? await (await import("./dynasty-rank.server")).isDynastyLeague(data.leagueId)
-    : false;
+  const dynastyModule = await import("./dynasty-rank.server");
+  const dynasty = await dynastyModule.isDynastyLeague(data.leagueId);
   const dynastyValues = dynasty
-    ? new Map((await (await import("./dynasty-rank.server")).nbaDynastyBoard()).map((p) => [p.id, p.score]))
+    ? new Map((await dynastyModule.nbaDynastyBoard()).map((p) => [p.id, p.score]))
     : new Map<string, number>();
   const nameOf = (teamId: string) => (teams ?? []).find((team: any) => team.id === teamId)?.name ?? "Team";
   const describe = (id: string): TradePlayerValue | null => {

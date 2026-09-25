@@ -301,12 +301,12 @@ export function OfferBuilder({
                 </p>
                 <div className="flex flex-wrap gap-1.5">
                   {picksOf(side.teamId).map((p) => {
-                    const on = draft[side.pickKey].includes(p.id);
+                    const on = draft[side.pickKey].includes(p.pickId);
                     return (
                       <button
-                        key={p.id}
+                        key={p.pickId}
                         type="button"
-                        onClick={() => toggle(side.pickKey, p.id)}
+                        onClick={() => toggle(side.pickKey, p.pickId)}
                         className={`rounded-lg border px-2 py-1 text-[11px] font-semibold ${
                           on
                             ? "border-primary/60 bg-primary/15 text-primary"
