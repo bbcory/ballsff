@@ -3,7 +3,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { ChevronLeft, ListOrdered, Pause, Play, Zap } from "lucide-react";
+import { ChevronLeft, FastForward, ListOrdered, Pause, Play, Zap } from "lucide-react";
+import { useAuth } from "@/lib/auth";
+import { adminFinishDraft } from "@/lib/engine.functions";
 
 import { getDraftRoom, type DraftRoomState } from "@/lib/draft-room.functions";
 import {
@@ -46,6 +48,9 @@ export function DraftRoom({ leagueId }: { leagueId: string }) {
   const setStatusFnNfl = useServerFn(setDraftStatus);
   const startRookieFnNfl = useServerFn(startRookieDraftFn);
   const hoopsFn = useServerFn(hoopsDraftActionFn);
+  const finishFn = useServerFn(adminFinishDraft);
+  const { isSiteAdmin } = useAuth();
+  const [finishing, setFinishing] = useState(false);
 
   const { data } = useQuery<DraftRoomState>({
     queryKey: ["draft-room", leagueId],
@@ -221,6 +226,23 @@ export function DraftRoom({ leagueId }: { leagueId: string }) {
               {onClockTeam.name}
               {myTurn && <span className="ml-2 animate-pulse font-bold uppercase text-primary">You're up</span>}
             </p>
+            {isSiteAdmin && (
+              <button
+                type="button"
+                disabled={finishing}
+                onClick={() => {
+                  if (!window.confirm("Make every remaining pick now? (admin test tool)")) return;
+                  setFinishing(true);
+                  void finishFn({ data: { leagueId } })
+                    .then((r) => { toast.success(`Draft finished — ${r.picks} picks made`); return invalidate(); })
+                    .catch((e) => toast.error(String(e.message ?? e)))
+                    .finally(() => setFinishing(false));
+                }}
+                className="flex shrink-0 items-center gap-1 rounded-lg border border-border bg-surface-2 px-2 py-1.5 text-[10px] font-bold uppercase text-muted-foreground disabled:opacity-50"
+              >
+                <FastForward className="h-3.5 w-3.5" /> {finishing ? "…" : "Finish"}
+              </button>
+            )}
             {data.isCommish && (
               <span className="flex shrink-0 gap-1">
                 <button
