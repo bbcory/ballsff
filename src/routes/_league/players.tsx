@@ -21,9 +21,9 @@ export const Route = createFileRoute("/_league/players")({
   head: () => ({
     meta: [
       { title: "Players — BB Sports" },
-      { name: "description", content: "Search every NFL player, see who is rostered in your league, and check injuries and ranks." },
+      { name: "description", content: "Search players, see who is rostered in your league, and check injuries and ranks." },
       { property: "og:title", content: "Players — BB Sports" },
-      { property: "og:description", content: "Search every NFL player and see who is available in your league." },
+      { property: "og:description", content: "Search every player and see who is available in your league." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],

@@ -17,7 +17,7 @@ export const Route = createFileRoute("/_league/playoffs")({
       { title: "Playoff Bracket — BB Sports" },
       {
         name: "description",
-        content: "Seeds, matchups and round-by-round results for your fantasy football playoffs.",
+          content: "Seeds, matchups and round-by-round results for your fantasy playoffs.",
       },
       { property: "og:title", content: "Playoff Bracket — BB Sports" },
       { property: "og:description", content: "Follow the bracket from seeding to the championship." },
