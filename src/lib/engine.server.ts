@@ -138,17 +138,61 @@ export function sanitizeSettings(input: LeagueSettings): LeagueSettings {
   return s;
 }
 
+function sanitizeSettingsForSport(input: LeagueSettings, sport: FantasySport): LeagueSettings {
+  if (sport === "nfl") return sanitizeSettings(input);
+  const def = FANTASY_SPORTS[sport];
+  const s = normalizeSettings({
+    team_count: input.teamCount,
+    roster_slots_json: input.slots,
+    scoring_json: input.scoring,
+    categories_json: input.categories,
+    draft_json: input.draft,
+    waiver_json: input.waivers,
+    trade_json: input.trades,
+    schedule_json: input.schedule,
+    lock_lineups_at: input.lockLineupsAt,
+    week_lock_time: input.weekLockTime,
+    dynasty_json: { format: input.format, ...input.dynasty },
+  });
+  s.teamCount = Math.min(16, Math.max(4, Math.floor(s.teamCount) || 10));
+  if (s.teamCount % 2 === 1) s.teamCount += 1;
+  s.slots = s.slots
+    .filter((x) => x.slot in def.slotEligibility)
+    .map((x) => ({ slot: x.slot, count: Math.min(12, Math.max(0, Math.floor(x.count) || 0)) }))
+    .filter((x) => x.count > 0);
+  if (!s.slots.length) s.slots = def.defaultSlots;
+  s.categories = s.categories.filter((key) => def.categories.some((category) => category.key === key));
+  if (!s.categories.length) s.categories = def.defaultCategories;
+  s.draft.rounds = Math.min(30, Math.max(1, Math.floor(s.draft.rounds) || 12));
+  s.draft.seconds_per_pick = Math.min(600, Math.max(15, Math.floor(s.draft.seconds_per_pick) || 90));
+  s.trades.review_hours = Math.min(168, Math.max(0, Math.floor(s.trades.review_hours) || 0));
+  s.schedule.regular_season_weeks = Math.min(24, Math.max(4, Math.floor(s.schedule.regular_season_weeks) || 19));
+  s.schedule.playoff_teams = Math.min(s.teamCount, Math.max(2, Math.floor(s.schedule.playoff_teams) || 6));
+  return s;
+}
+
 /** Read the league's full rule set. */
 export async function getLeagueSettings(leagueId: string) {
   const db = await admin();
-  const { data } = await db.from("league_settings").select("*").eq("league_id", leagueId).maybeSingle();
-  return normalizeSettings(data);
+  const [{ data }, { data: league }] = await Promise.all([
+    db.from("league_settings").select("*").eq("league_id", leagueId).maybeSingle(),
+    db.from("leagues").select("sport, scoring_format").eq("id", leagueId).maybeSingle(),
+  ]);
+  const settings = normalizeSettings(data);
+  const sport = (league?.sport ?? "nfl") as FantasySport;
+  if (sport !== "nfl") {
+    const def = FANTASY_SPORTS[sport];
+    settings.categories = settings.categories.length ? settings.categories : def.defaultCategories;
+  }
+  return settings;
 }
 
 /** Commissioner save. Team count changes add or remove unclaimed teams only. */
 export async function saveLeagueSettings(leagueId: string, input: LeagueSettings) {
   const db = await admin();
-  const safe = sanitizeSettings(input);
+  const { data: league } = await db.from("leagues").select("sport").eq("id", leagueId).maybeSingle();
+  const sport = (league?.sport ?? "nfl") as FantasySport;
+  const safe = sanitizeSettingsForSport(input, sport);
   await db
     .from("league_settings")
     .upsert({ league_id: leagueId, ...settingsToRow(safe), updated_at: new Date().toISOString() }, { onConflict: "league_id" });

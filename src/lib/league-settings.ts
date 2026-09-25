@@ -9,6 +9,7 @@ import {
   type DynastyRules,
   type LeagueFormat,
 } from "./dynasty";
+import { FANTASY_SPORTS, type FantasySport, type ScoringFormat } from "./fantasy-sports";
 
 export interface SlotDef {
   slot: string;
@@ -196,6 +197,7 @@ export interface LeagueSettings {
   lockLineupsAt: "nfl_game_start" | "first_kickoff" | "weekly_time";
   weekLockTime: string | null;
   projectionSource: ProjectionSource;
+  categories: string[];
 }
 
 export const DEFAULT_SETTINGS: LeagueSettings = {
@@ -211,6 +213,7 @@ export const DEFAULT_SETTINGS: LeagueSettings = {
   lockLineupsAt: "nfl_game_start",
   weekLockTime: null,
   projectionSource: "app",
+  categories: [],
 };
 
 /** Fill any gaps in stored JSON so old leagues keep working. */
@@ -227,6 +230,7 @@ export function normalizeSettings(row: {
   projection_source?: string | null;
   dynasty_json?: unknown;
   league_format?: string | null;
+  categories_json?: unknown;
 } | null): LeagueSettings {
   const slots = Array.isArray(row?.roster_slots_json) ? (row!.roster_slots_json as SlotDef[]) : DEFAULT_SLOTS;
   const scoring = { ...DEFAULT_SCORING, ...(typeof row?.scoring_json === "object" ? row!.scoring_json : {}) } as ScoringRules;
@@ -243,6 +247,7 @@ export function normalizeSettings(row: {
     lockLineupsAt: (row?.lock_lineups_at as LeagueSettings["lockLineupsAt"]) ?? "nfl_game_start",
     weekLockTime: row?.week_lock_time ?? null,
     projectionSource: row?.projection_source === "feed" ? "feed" : "app",
+    categories: Array.isArray(row?.categories_json) ? (row.categories_json as string[]) : [],
   };
 }
 
@@ -260,6 +265,25 @@ export function settingsToRow(s: LeagueSettings) {
     week_lock_time: s.weekLockTime,
     projection_source: s.projectionSource,
     dynasty_json: json({ format: s.format, ...s.dynasty }),
+    categories_json: json(s.categories),
+  };
+}
+
+export function settingsForSport(
+  sport: FantasySport,
+  scoringFormat: ScoringFormat = "points",
+  base: LeagueSettings = DEFAULT_SETTINGS,
+): LeagueSettings {
+  if (sport !== "nba") return base;
+  const def = FANTASY_SPORTS.nba;
+  return {
+    ...base,
+    slots: def.defaultSlots,
+    scoring: { ...base.scoring, ...def.defaultPoints, preset: "custom" } as ScoringRules,
+    categories: scoringFormat === "categories" ? def.defaultCategories : [],
+    lockLineupsAt: "nfl_game_start",
+    draft: { ...base.draft, rounds: 12 },
+    schedule: { ...base.schedule, regular_season_weeks: 19 },
   };
 }
 
