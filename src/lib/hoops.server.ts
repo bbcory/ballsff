@@ -1275,3 +1275,31 @@ export async function hoopsDraftAction(leagueId: string, userId: string, a: Hoop
   await advanceDraft({ ...b, state: { ...b.state, pick_expires_at: new Date(Date.now() - 1000).toISOString(), paused: false } });
   return { ok: true };
 }
+
+/** Site-admin test helper: make every remaining basketball pick now, then open the season. */
+export async function simulateRestOfHoopsDraft(leagueId: string) {
+  const b = await leagueBundle(leagueId);
+  let s: any = b.state;
+  if (s.status !== "drafting") throw new Error("No draft is running.");
+  const pool = await loadPool(b.conn, b.weights);
+  const ordered = await draftPool(b, pool);
+  const taken = new Set(((await b.conn.from("fantasy_rosters").select("player_id").eq("league_id", leagueId)).data ?? []).map((r: any) => r.player_id));
+  const total = s.draft_order.length * s.rounds;
+  let made = 0;
+  while (s.current_pick < total) {
+    const onClock = teamForPick(s.draft_order, s.current_pick);
+    const best = ordered.find((p) => !taken.has(p.id))?.id;
+    if (!best) break;
+    taken.add(best);
+    s = await recordPick({ ...b, state: s }, onClock, best, true, s);
+    made++;
+  }
+  await finishDraft(b.conn, leagueId, b.teams, s.weeks, s);
+  await b.conn.from("hoops_leagues").update({ paused: false }).eq("league_id", leagueId);
+  return { picks: made };
+}
+
+export async function quickDraftHoops(leagueId: string, userId: string) {
+  await startHoopsDraft(leagueId, userId, {});
+  return simulateRestOfHoopsDraft(leagueId);
+}
