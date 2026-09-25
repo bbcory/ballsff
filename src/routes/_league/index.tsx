@@ -313,6 +313,23 @@ export function StatusBadge({ status }: { status: string }) {
 
 function DashboardSwitch() {
   const { activeLeague } = useActiveLeagueForSport();
-  if (activeLeague?.sport === "nba") return <HoopsHub initial="matchup" />;
+  if (activeLeague?.sport === "nba") return <BasketballDashboard />;
   return <FootballDashboard />;
+}
+
+function BasketballDashboard() {
+  const { activeLeagueId } = useActiveLeagueForSport();
+  const hero = useQuery({ ...myMatchupQuery(activeLeagueId), notifyOnChangeProps: ["status"] });
+  const ready = hero.isSuccess || hero.isError;
+  return (
+    <>
+      <EngineHero />
+      <Deferred ready={ready}>
+        <EngineLeaguePulse />
+      </Deferred>
+      <Deferred ready={ready}>
+        <EngineStandings />
+      </Deferred>
+    </>
+  );
 }

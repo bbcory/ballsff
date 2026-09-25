@@ -674,6 +674,8 @@ async function teamWeek(b: Awaited<ReturnType<typeof leagueBundle>>, teamId: str
   const dproj = await dailyProjections(conn, days.filter((d) => d >= easternDayKey()), ids);
   const lines: StatLine[] = [];
   let remaining = 0;
+  let yetToPlay = 0;
+  let inPlay = 0;
   let projRest = 0;
   const today = easternDayKey();
   const weekPts = new Map<string, number>();
@@ -694,6 +696,8 @@ async function teamWeek(b: Awaited<ReturnType<typeof leagueBundle>>, teamId: str
         const game = p?.team ? sched.get(d)?.get(p.team) : undefined;
         if (game && game.state !== "post") {
           remaining++;
+          if (game.state === "in") inPlay++;
+          else yetToPlay++;
           const dp = dproj.get(`${d}|${pid}`);
           projRest += dp ? fantasyPoints(dp.stats, b.weights) : p!.proj;
         }
@@ -717,7 +721,157 @@ async function teamWeek(b: Awaited<ReturnType<typeof leagueBundle>>, teamId: str
       game: game ? { opp: game.opp, home: game.home, state: game.state, starts: game.starts } : null,
     };
   });
-  return { totals, points: fantasyPoints(totals, b.weights), remaining, projRest: r1(projRest), gamesPlayed: lines.length, rows, focusDay };
+  return { totals, points: fantasyPoints(totals, b.weights), remaining, yetToPlay, inPlay, projRest: r1(projRest), gamesPlayed: lines.length, rows, focusDay };
+}
+
+type SharedSide = {
+  id: string;
+  name: string;
+  abbr: string;
+  logo_url: string | null;
+  owner_user_id: string | null;
+  actual: number;
+  projected: number;
+  liveProjected: number;
+  started: boolean;
+  yetToPlay: number;
+  inPlay: number;
+};
+
+function sharedSide(team: Team, week: Awaited<ReturnType<typeof teamWeek>>): SharedSide {
+  const actual = Math.round(week.points * 100) / 100;
+  const liveProjected = Math.round((week.points + week.projRest) * 100) / 100;
+  return {
+    id: team.id,
+    name: team.name,
+    abbr: team.abbr,
+    logo_url: team.logo_url,
+    owner_user_id: team.owner_user_id,
+    actual,
+    projected: liveProjected,
+    liveProjected,
+    started: week.gamesPlayed > 0,
+    yetToPlay: week.yetToPlay,
+    inPlay: week.inPlay,
+  };
+}
+
+async function sharedHoopsContext(leagueId: string) {
+  const b = await leagueBundle(leagueId);
+  const pool = await loadPool(b.conn, b.weights);
+  return { b, poolMap: new Map(pool.map((p) => [p.id, p])), ros: await rosters(b.conn, leagueId) };
+}
+
+/** Basketball adapters consumed by the same dashboard and matchup routes as football. */
+export async function getHoopsWeekInfo(leagueId: string) {
+  const b = await leagueBundle(leagueId);
+  const week = Math.min(b.state.weeks as number, weekOf(b.state.season_start, easternDayKey()));
+  return { week, season: b.state.season as number, weeks: b.state.weeks as number };
+}
+
+export async function getHoopsScoreboard(leagueId: string, week: number) {
+  const { b, poolMap, ros } = await sharedHoopsContext(leagueId);
+  const { data: matchups } = await b.conn.from("hoops_matchups").select("id,week,team_a,team_b").eq("league_id", leagueId).eq("week", week);
+  const games = [];
+  for (const matchup of matchups ?? []) {
+    const home = b.teams.find((team) => team.id === matchup.team_a);
+    const away = b.teams.find((team) => team.id === matchup.team_b);
+    if (!home || !away) continue;
+    const [homeWeek, awayWeek] = await Promise.all([
+      teamWeek(b, home.id, week, poolMap, ros),
+      teamWeek(b, away.id, week, poolMap, ros),
+    ]);
+    games.push({ id: matchup.id, week, isPlayoff: week > (b.state.weeks as number), home: sharedSide(home, homeWeek), away: sharedSide(away, awayWeek) });
+  }
+  return {
+    week,
+    season: b.state.season as number,
+    live: games.some((game) => game.home.inPlay > 0 || game.away.inPlay > 0),
+    liveStale: false,
+    liveSyncedAt: null,
+    weeks: b.state.weeks as number,
+    teams: b.teams,
+    games,
+  };
+}
+
+export async function getHoopsMyMatchup(leagueId: string, userId: string, weekArg?: number) {
+  const info = await getHoopsWeekInfo(leagueId);
+  const week = Math.min(weekArg ?? info.week, info.weeks);
+  const board = await getHoopsScoreboard(leagueId, week);
+  const myTeam = board.teams.find((team) => team.owner_user_id === userId) ?? null;
+  return { ...info, week, live: board.live, liveStale: false, liveSyncedAt: null, myTeamId: myTeam?.id ?? null, game: myTeam ? board.games.find((game) => game.home.id === myTeam.id || game.away.id === myTeam.id) ?? null : null };
+}
+
+export async function getHoopsTeamWeek(leagueId: string, teamId: string, week: number) {
+  const { b, poolMap, ros } = await sharedHoopsContext(leagueId);
+  const team = b.teams.find((item) => item.id === teamId) ?? null;
+  const result = await teamWeek(b, teamId, week, poolMap, ros);
+  const statusFor = (state?: string): "pre" | "in" | "post" | "bye" => state === "in" ? "in" : state === "post" ? "post" : state ? "pre" : "bye";
+  return {
+    week,
+    season: b.state.season as number,
+    live: result.inPlay > 0,
+    liveStale: false,
+    liveSyncedAt: null,
+    team,
+    lineupId: `${leagueId}:${teamId}:${result.focusDay}`,
+    status: "active",
+    slots: result.rows.map((row) => ({
+      slotId: `${teamId}:${row.slot}:${row.index}`,
+      slot: row.slot,
+      index: row.index,
+      player: row.player ? {
+        id: row.player.id,
+        name: row.player.name,
+        position: row.player.positions.join("/") || "NBA",
+        nflTeam: row.player.team ?? "FA",
+        injury: row.player.injury ?? "",
+        headshot: row.player.headshot,
+        rank: poolMap.get(row.player.id)?.rank ?? 9999,
+        points: row.weekPts,
+        projected: row.dayProj ?? poolMap.get(row.player.id)?.proj ?? 0,
+        liveProjected: row.weekPts + (row.game?.state === "post" ? 0 : row.dayProj ?? 0),
+        gameStatus: statusFor(row.game?.state),
+        period: 0,
+        clock: "",
+        opponent: row.game?.opp ?? "",
+        matchupGrade: null,
+        matchupDetail: null,
+        projectionSource: "app" as const,
+        projectionUpdatedAt: null,
+        statLine: row.dayPts == null ? "" : `${row.dayPts.toFixed(1)} today`,
+        stats: {},
+        isRedZone: false,
+        isStale: false,
+        hasPossession: false,
+        gameScore: "",
+        kickoff: row.game?.starts ?? null,
+      } : null,
+    })),
+    unassigned: [],
+    projected: result.points + result.projRest,
+    liveProjected: result.points + result.projRest,
+    actual: result.points,
+    emptyStarters: result.rows.filter((row) => row.slot !== "BN" && row.slot !== "IR" && !row.player).length,
+    yetToPlay: result.yetToPlay,
+    inPlay: result.inPlay,
+  };
+}
+
+export async function getHoopsStandings(leagueId: string) {
+  const { b, poolMap, ros } = await sharedHoopsContext(leagueId);
+  const info = await getHoopsWeekInfo(leagueId);
+  const rows = await computeStandings(b, poolMap, ros, Math.min(info.week, info.weeks + 1));
+  return {
+    season: info.season,
+    week: info.week,
+    tiebreaker: "Points for",
+    standings: rows.map((row) => {
+      const team = b.teams.find((item) => item.id === row.teamId);
+      return { id: row.teamId, name: team?.name ?? "Team", abbr: team?.abbr ?? "", logo_url: team?.logo_url ?? null, owner_user_id: team?.owner_user_id ?? null, wins: row.w, losses: row.l, ties: row.t, pointsFor: row.pf };
+    }),
+  };
 }
 
 /* ------------------------------ Standings + playoffs ------------------------------ */

@@ -27,8 +27,8 @@ Plan: .lovable/plan/multi-sport-fantasy-starting-with-basketball-2026-09-24.md
 ## Sport parity (basketball = football screens)
 - [x] Admin quick test league (create + instant draft) and Finish-draft button in any draft room
 - [x] Draft room: basketball uses the same full-screen room (board, players, team, queue, clock, pause, force pick)
-- [ ] Home dashboard + matchup panel on shared football components
-- [ ] Scoreboard + matchup screen + win-chance history for basketball weeks
+- [x] Home dashboard + matchup panel on shared football components
+- [x] Scoreboard + matchup screen + win-chance history for basketball weeks
 - [ ] My Team (roster screen + day picker), Players, player card
 - [ ] Trade hub, standings, playoffs, dynasty, settings on shared screens
 - [ ] Remove old basketball hub

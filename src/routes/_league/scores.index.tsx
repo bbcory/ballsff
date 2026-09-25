@@ -12,9 +12,9 @@ export const Route = createFileRoute("/_league/scores/")({
   head: () => ({
     meta: [
       { title: "Scoreboard — BB Sports" },
-      { name: "description", content: "Live weekly scores and standings for your fantasy football league." },
+      { name: "description", content: "Live weekly scores and standings for your fantasy league." },
       { property: "og:title", content: "Scoreboard — BB Sports" },
-      { property: "og:description", content: "Live weekly scores and standings for your fantasy football league." },
+      { property: "og:description", content: "Live weekly scores and standings for your fantasy league." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],

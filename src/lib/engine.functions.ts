@@ -433,6 +433,12 @@ async function lineups() {
   return await import("./lineup.server");
 }
 
+async function leagueSport(leagueId: string) {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { data } = await supabaseAdmin.from("leagues").select("sport").eq("id", leagueId).maybeSingle();
+  return data?.sport === "nba" ? "nba" : "nfl";
+}
+
 async function assertTeamOwner(leagueId: string, teamId: string, userId: string, role: string) {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const { data: team } = await supabaseAdmin
@@ -450,6 +456,10 @@ export const leagueWeekInfo = createServerFn({ method: "POST" })
   .inputValidator((d: { leagueId: string }) => d)
   .handler(async ({ data, context }) => {
     await assertMember(data.leagueId, context.userId);
+    if ((await leagueSport(data.leagueId)) === "nba") {
+      const h = await import("./hoops.server");
+      return h.getHoopsWeekInfo(data.leagueId);
+    }
     const l = await lineups();
     const [{ week, season }, weeks] = await Promise.all([l.currentWeek(), l.leagueWeeks(data.leagueId)]);
     return { week: Math.min(week, weeks), season, weeks };
@@ -460,6 +470,10 @@ export const teamWeek = createServerFn({ method: "POST" })
   .inputValidator((d: { leagueId: string; teamId: string; week: number }) => d)
   .handler(async ({ data, context }) => {
     await assertMember(data.leagueId, context.userId);
+    if ((await leagueSport(data.leagueId)) === "nba") {
+      const h = await import("./hoops.server");
+      return h.getHoopsTeamWeek(data.leagueId, data.teamId, data.week);
+    }
     const l = await lineups();
     return l.getTeamWeek(data.leagueId, data.teamId, data.week);
   });
@@ -484,6 +498,15 @@ export const weekScoreboard = createServerFn({ method: "POST" })
   .inputValidator((d: { leagueId: string; week: number }) => d)
   .handler(async ({ data, context }) => {
     await assertMember(data.leagueId, context.userId);
+    if ((await leagueSport(data.leagueId)) === "nba") {
+      const h = await import("./hoops.server");
+      const board = await h.getHoopsScoreboard(data.leagueId, data.week);
+      void (async () => {
+        const { recordWinHistory } = await import("./win-history.server");
+        await recordWinHistory(data.leagueId, data.week, board.games).catch(() => null);
+      })().catch(() => null);
+      return board;
+    }
     const l = await lineups();
     const board = await l.getScoreboard(data.leagueId, data.week);
     // Only the week in progress needs snapshots and win-history readings, and
@@ -507,6 +530,10 @@ export const myMatchup = createServerFn({ method: "POST" })
   .inputValidator((d: { leagueId: string; week?: number }) => d)
   .handler(async ({ data, context }) => {
     await assertMember(data.leagueId, context.userId);
+    if ((await leagueSport(data.leagueId)) === "nba") {
+      const h = await import("./hoops.server");
+      return h.getHoopsMyMatchup(data.leagueId, context.userId, data.week);
+    }
     const l = await lineups();
     return l.getMyMatchup(data.leagueId, context.userId, data.week);
   });
@@ -528,6 +555,10 @@ export const leagueStandings = createServerFn({ method: "POST" })
   .inputValidator((d: { leagueId: string }) => d)
   .handler(async ({ data, context }) => {
     await assertMember(data.leagueId, context.userId);
+    if ((await leagueSport(data.leagueId)) === "nba") {
+      const h = await import("./hoops.server");
+      return h.getHoopsStandings(data.leagueId);
+    }
     const l = await lineups();
     return l.getStandings(data.leagueId);
   });
