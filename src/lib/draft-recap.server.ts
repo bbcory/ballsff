@@ -108,8 +108,6 @@ export async function buildDraftRecap(
   const picks = ((rawPicks ?? []) as unknown as Row[]).map((p) => {
     const position = normalizeGroup(p.nfl_players?.position);
     const ros = values.ros.get(p.player_id) ?? 0;
-    const bestPick = sorted[0] ?? null;
-    const reach = sorted.length > 1 ? (sorted[sorted.length - 1] ?? null) : null;
     return {
       round: p.round,
       pickInRound: p.pick_in_round,
@@ -189,6 +187,8 @@ export async function buildDraftRecap(
     }));
     const sorted = [...list].sort((a, b) => b.steal - a.steal);
     const score = band(raws.get(team.id) ?? 0);
+    const bestPick = sorted[0] ?? null;
+    const reach = sorted.length > 1 ? (sorted[sorted.length - 1] ?? null) : null;
     return {
       teamId: team.id,
       name: team.name,

@@ -6,6 +6,7 @@
  */
 import { currentWeek, getScoreboard, getStandings, getTeamWeek, leagueWeeks, snapshotWeekScores } from "./lineup.server";
 import { seasonAnchor } from "./season-week";
+import { matchupRecap, weeklyRecapSummary } from "./fantasy-narrative";
 
 async function admin() {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -67,6 +68,9 @@ export async function generateRecap(leagueId: string, season: number, week: numb
     const upset =
       (g.home.actual > g.away.actual && g.home.projected < g.away.projected) ||
       (g.away.actual > g.home.actual && g.away.projected < g.home.projected);
+    const winnerSide = winner === g.home.name ? g.home : g.away;
+    const loserSide = winner === g.home.name ? g.away : g.home;
+    const winnerTop = winner === g.home.name ? topStarter(g.home.id) : topStarter(g.away.id);
     return {
       homeName: g.home.name,
       awayName: g.away.name,
@@ -76,16 +80,15 @@ export async function generateRecap(leagueId: string, season: number, week: numb
       margin,
       homeTop: topStarter(g.home.id),
       awayTop: topStarter(g.away.id),
-      note:
-        winner === "Tie"
-          ? "Dead even — nobody wins, nobody loses."
-          : upset
-            ? `${winner} won as the underdog by ${margin}.`
-            : margin < 5
-              ? `${winner} survived by ${margin}.`
-              : margin > 40
-                ? `${winner} ran away with it by ${margin}.`
-                : `${winner} by ${margin}.`,
+      note: matchupRecap({
+        winner,
+        loser: loserSide.name,
+        margin,
+        upset,
+        winnerTop,
+        winnerActual: winnerSide.actual,
+        winnerProjected: winnerSide.projected,
+      }),
     };
   });
 
@@ -127,17 +130,17 @@ export async function generateRecap(leagueId: string, season: number, week: numb
 
   if (scored.length) {
     const best = scored.reduce((a, b) => (b.actual > a.actual ? b : a));
-    awards.push({ label: "Team of the week", team: best.name, detail: `${r1(best.actual)} points, the highest in the league.` });
+    awards.push({ label: "Team of the week", team: best.name, detail: `${r1(best.actual)} points led the league, ${best.actual >= best.projected ? `${r1(best.actual - best.projected)} above projection` : `even while missing projection by ${r1(best.projected - best.actual)}`}.` });
 
     const worst = scored.reduce((a, b) => (b.actual < a.actual ? b : a));
-    awards.push({ label: "Rough week", team: worst.name, detail: `Only ${r1(worst.actual)} points.` });
+    awards.push({ label: "Rough week", team: worst.name, detail: `${r1(worst.actual)} points left no room for the rest of the matchup to break wrong.` });
 
     const regret = scored.reduce((a, b) => (b.benchPoints > a.benchPoints ? b : a));
     if (regret.topBench) {
       awards.push({
         label: "Left on the bench",
         team: regret.name,
-        detail: `${r1(regret.benchPoints)} bench points, led by ${regret.topBench.name} (${r1(regret.topBench.points)}).`,
+        detail: `${r1(regret.benchPoints)} points stayed on the bench, led by ${regret.topBench.name} with ${r1(regret.topBench.points)}. That is lineup-changing production, not harmless depth.`,
       });
     }
 
@@ -149,7 +152,7 @@ export async function generateRecap(leagueId: string, season: number, week: numb
       awards.push({
         label: "Best start",
         team: bestCall.name,
-        detail: `${bestCall.bestStarter.name} beat his projection by ${r1(bestCall.bestStarter.points - bestCall.bestStarter.projected)}.`,
+        detail: `${bestCall.bestStarter.name} beat the projection by ${r1(bestCall.bestStarter.points - bestCall.bestStarter.projected)} and rewarded the start.` ,
       });
     }
 
@@ -161,19 +164,19 @@ export async function generateRecap(leagueId: string, season: number, week: numb
       awards.push({
         label: "Biggest bust",
         team: bust.name,
-        detail: `${bust.worstStarter.name} missed his projection by ${r1(bust.worstStarter.projected - bust.worstStarter.points)}.`,
+        detail: `${bust.worstStarter.name} missed the projection by ${r1(bust.worstStarter.projected - bust.worstStarter.points)}, a deficit the lineup could not hide.`,
       });
     }
 
     const losers = scored.filter((s) => !s.won);
     if (losers.length) {
       const unlucky = losers.reduce((a, b) => (b.actual > a.actual ? b : a));
-      awards.push({ label: "Unluckiest", team: unlucky.name, detail: `Scored ${r1(unlucky.actual)} and still lost.` });
+      awards.push({ label: "Unluckiest", team: unlucky.name, detail: `${r1(unlucky.actual)} points would have beaten several teams, but not the opponent on the schedule.` });
     }
     const winners = scored.filter((s) => s.won);
     if (winners.length) {
       const lucky = winners.reduce((a, b) => (b.actual < a.actual ? b : a));
-      awards.push({ label: "Luckiest", team: lucky.name, detail: `Won with just ${r1(lucky.actual)} points.` });
+      awards.push({ label: "Luckiest", team: lucky.name, detail: `${r1(lucky.actual)} was enough this time. The result counts; the scoring level is not sustainable.` });
     }
   }
 
@@ -232,20 +235,25 @@ export async function generateRecap(leagueId: string, season: number, week: numb
       week: upcoming,
       games: nextGames,
       headline: headlineGame
-        ? `${headlineGame.away} at ${headlineGame.home} is the game to watch, with ${r1(headlineGame.homeProj + headlineGame.awayProj)} projected points between them.`
+        ? `${headlineGame.away} at ${headlineGame.home} carries the week's highest combined projection at ${r1(headlineGame.homeProj + headlineGame.awayProj)}. Neither side has much margin for a quiet starter.`
         : "Schedule for next week is not set yet.",
     },
   };
 
   const top = scored.length ? scored.reduce((a, b) => (b.actual > a.actual ? b : a)) : null;
   const headline = top ? `Week ${week}: ${top.name} leads the league with ${r1(top.actual)}` : `Week ${week} recap`;
-  const summary = [
-    top ? `${top.name} put up the week's best score at ${r1(top.actual)}.` : "",
-    closest,
-    standings[0] ? `${standings[0].name} holds the top seed at ${standings[0].record}.` : "",
-  ]
-    .filter(Boolean)
-    .join(" ");
+  const bubble = standings.find((standing) => standing.seed === playoffTeams);
+  const summary = top
+    ? weeklyRecapSummary({
+        week,
+        topTeam: top.name,
+        topScore: r1(top.actual),
+        topProjection: r1(top.projected),
+        closest,
+        leader: standings[0] ? { name: standings[0].name, record: standings[0].record } : undefined,
+        playoffBubble: bubble ? { name: bubble.name, seed: bubble.seed } : undefined,
+      })
+    : closest;
 
   await db
     .from("auto_recaps")

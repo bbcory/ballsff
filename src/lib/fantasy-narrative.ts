@@ -127,3 +127,46 @@ export function matchupAnalysis(input: {
       : "The sample is mature enough to treat this as a reliable matchup signal.";
   return [opening, evidence, rank, trend, trust].join(" ");
 }
+
+export function matchupRecap(input: {
+  winner: string;
+  loser: string;
+  margin: number;
+  upset: boolean;
+  winnerTop: { name: string; points: number } | null;
+  winnerActual: number;
+  winnerProjected: number;
+}) {
+  if (input.winner === "Tie") return `${input.loser} could not separate from its opponent; the matchup finished dead even.`;
+  const lead = input.upset
+    ? `${input.winner} flipped the projection and beat ${input.loser} by ${input.margin}.`
+    : input.margin < 5
+      ? `${input.winner} survived ${input.loser} by ${input.margin}; one lineup decision could have changed the result.`
+      : input.margin > 40
+        ? `${input.winner} overwhelmed ${input.loser} by ${input.margin}.`
+        : `${input.winner} handled ${input.loser} by ${input.margin}.`;
+  const support = input.winnerTop
+    ? `${input.winnerTop.name} set the pace with ${input.winnerTop.points}.`
+    : input.winnerActual > input.winnerProjected
+      ? `${input.winner} beat its projection by ${oneDecimal(input.winnerActual - input.winnerProjected)}.`
+      : "";
+  return [lead, support].filter(Boolean).join(" ");
+}
+
+export function weeklyRecapSummary(input: {
+  week: number;
+  topTeam: string;
+  topScore: number;
+  topProjection: number;
+  closest: string;
+  leader?: { name: string; record: string };
+  playoffBubble?: { name: string; seed: number };
+}) {
+  const performance = input.topScore >= input.topProjection
+    ? `${input.topTeam} beat its projection by ${oneDecimal(input.topScore - input.topProjection)} while posting the week's best score.`
+    : `${input.topTeam} still led Week ${input.week} despite finishing ${oneDecimal(input.topProjection - input.topScore)} below projection.`;
+  const table = input.leader
+    ? `${input.leader.name} controls the top seed at ${input.leader.record}${input.playoffBubble ? `, while ${input.playoffBubble.name} holds the final playoff place at No. ${input.playoffBubble.seed}` : ""}.`
+    : "";
+  return [performance, input.closest, table].filter(Boolean).join(" ");
+}
