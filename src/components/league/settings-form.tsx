@@ -15,6 +15,7 @@ import {
   type LeagueFormat,
   type RookieOrderRule,
 } from "@/lib/dynasty";
+import { FANTASY_SPORTS, type FantasySport, type ScoringFormat } from "@/lib/fantasy-sports";
 
 function Section({ title, hint, children }: { title: string; hint?: string; children: React.ReactNode }) {
   return (
@@ -47,10 +48,14 @@ export function LeagueSettingsForm({
   value,
   onChange,
   disabled,
+  sport = "nfl",
+  scoringFormat = "points",
 }: {
   value: LeagueSettings;
   onChange: (next: LeagueSettings) => void;
   disabled?: boolean;
+  sport?: FantasySport;
+  scoringFormat?: ScoringFormat;
 }) {
   const set = (patch: Partial<LeagueSettings>) => onChange({ ...value, ...patch });
   const setScoring = (patch: Partial<ScoringRules>) =>
@@ -104,6 +109,8 @@ export function LeagueSettingsForm({
 
   const setDynasty = (patch: Partial<DynastyRules>) => set({ dynasty: { ...value.dynasty, ...patch } });
   const keeps = value.format !== "redraft";
+  const basketball = sport === "nba";
+  const slotOrder = basketball ? Object.keys(FANTASY_SPORTS.nba.slotEligibility) : SLOT_ORDER;
 
   return (
     <fieldset disabled={disabled} className="space-y-4">
@@ -291,8 +298,8 @@ export function LeagueSettingsForm({
         title="Roster"
         hint={`${starterCount(value.slots)} starters · ${rosterSize(value.slots)} total spots`}
       >
-        {SLOT_ORDER.map((slot) => (
-          <Row key={slot} label={SLOT_LABELS[slot] ?? slot}>
+        {slotOrder.map((slot) => (
+          <Row key={slot} label={basketball ? (slot === "BN" ? "Bench" : slot === "IR" ? "Injured reserve" : slot) : (SLOT_LABELS[slot] ?? slot)}>
             <Input
               type="number"
               min={0}
@@ -304,6 +311,28 @@ export function LeagueSettingsForm({
         ))}
       </Section>
 
+      {basketball ? (
+        <Section title={scoringFormat === "categories" ? "Categories" : "Scoring"} hint={scoringFormat === "categories" ? "Choose the categories counted in each weekly matchup." : "Set the points awarded for each basketball stat."}>
+          {scoringFormat === "categories" ? (
+            <div className="grid grid-cols-3 gap-2">
+              {FANTASY_SPORTS.nba.categories.map((category) => {
+                const on = value.categories.includes(category.key);
+                return (
+                  <button key={category.key} type="button" onClick={() => set({ categories: on ? value.categories.filter((key) => key !== category.key) : [...value.categories, category.key] })} className={`h-9 rounded-md border text-xs font-semibold ${on ? "border-primary bg-primary/15 text-primary" : "border-border bg-surface-2 text-muted-foreground"}`}>
+                    {category.label}
+                  </button>
+                );
+              })}
+            </div>
+          ) : (
+            Object.entries(FANTASY_SPORTS.nba.statLabels).filter(([key]) => key !== "min").map(([key, label]) => (
+              <Row key={key} label={label}>
+                <Input type="number" step="0.1" className={numClass} value={Number((value.scoring as unknown as Record<string, number>)[key] ?? 0)} onChange={(e) => setScoring({ [key]: num(e.target.value) } as Partial<ScoringRules>)} />
+              </Row>
+            ))
+          )}
+        </Section>
+      ) : <>
       <Section title="Scoring" hint="Pick a preset, or change any value to make it custom.">
         <div className="flex gap-2">
           {(["standard", "half_ppr", "ppr"] as const).map((p) => (
@@ -381,6 +410,7 @@ export function LeagueSettingsForm({
           </Row>
         ))}
       </Section>
+      </>}
 
       <Section title="Draft">
         <Row label="Type">
@@ -462,8 +492,8 @@ export function LeagueSettingsForm({
             value={value.lockLineupsAt}
             onChange={(e) => set({ lockLineupsAt: e.target.value as never })}
           >
-            <option value="nfl_game_start">Per player kickoff</option>
-            <option value="first_kickoff">First game of the week</option>
+            <option value="nfl_game_start">{basketball ? "Per player tip-off" : "Per player kickoff"}</option>
+            <option value="first_kickoff">{basketball ? "First game of the day" : "First game of the week"}</option>
             <option value="weekly_time">Set weekly time</option>
           </select>
         </Row>

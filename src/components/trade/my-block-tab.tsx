@@ -15,8 +15,6 @@ import {
 } from "@/lib/trade-block-types";
 
 const STATUSES: BlockStatus[] = ["shopping", "listening", "untouchable"];
-const POSITIONS = ["QB", "RB", "WR", "TE", "K", "DEF"];
-
 /** Your own shop window: what you'll move, what you won't, what you want. */
 export function MyBlockTab({ leagueId, hub }: { leagueId: string; hub: TradeHubData }) {
   const qc = useQueryClient();
@@ -32,6 +30,7 @@ export function MyBlockTab({ leagueId, hub }: { leagueId: string; hub: TradeHubD
   const [positions, setPositions] = useState<string[]>(myWants?.positions ?? []);
   const [note, setNote] = useState(myWants?.note ?? "");
   const [busy, setBusy] = useState(false);
+  const positionOptions = hub.sport === "nba" ? ["PG", "SG", "SF", "PF", "C"] : ["QB", "RB", "WR", "TE", "K", "DEF"];
 
   useEffect(() => {
     setPositions(myWants?.positions ?? []);
@@ -88,7 +87,7 @@ export function MyBlockTab({ leagueId, hub }: { leagueId: string; hub: TradeHubD
           What you're after
         </p>
         <div className="mb-2 flex flex-wrap gap-1.5">
-          {POSITIONS.map((p) => {
+          {positionOptions.map((p) => {
             const on = positions.includes(p);
             return (
               <button

@@ -391,12 +391,20 @@ export const deleteLeague = createServerFn({ method: "POST" })
 
 export const setActiveLeague = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { leagueId: string }) => d)
+  .inputValidator((d: { leagueId: string; sport?: "nfl" | "nba" }) => d)
   .handler(async ({ data, context }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    await assertMember(data.leagueId, context.userId);
+    const { data: league } = await supabaseAdmin.from("leagues").select("sport").eq("id", data.leagueId).maybeSingle();
+    const sport = league?.sport === "nba" ? "nba" : "nfl";
     await supabaseAdmin
       .from("user_preferences")
-      .upsert({ user_id: context.userId, last_active_league_id: data.leagueId, updated_at: new Date().toISOString() }, { onConflict: "user_id" });
+      .upsert({
+        user_id: context.userId,
+        last_active_league_id: data.leagueId,
+        ...(sport === "nba" ? { last_active_nba_league_id: data.leagueId } : { last_active_nfl_league_id: data.leagueId }),
+        updated_at: new Date().toISOString(),
+      }, { onConflict: "user_id" });
     return { ok: true };
   });
 

@@ -2011,29 +2011,38 @@ export type Database = {
       }
       league_trade_items: {
         Row: {
+          asset_sport: string
           from_team_id: string
           id: string
           league_id: string
           pick_id: string | null
+          pick_key: string | null
           player_id: string | null
+          player_key: string | null
           to_team_id: string
           trade_id: string
         }
         Insert: {
+          asset_sport?: string
           from_team_id: string
           id?: string
           league_id: string
           pick_id?: string | null
+          pick_key?: string | null
           player_id?: string | null
+          player_key?: string | null
           to_team_id: string
           trade_id: string
         }
         Update: {
+          asset_sport?: string
           from_team_id?: string
           id?: string
           league_id?: string
           pick_id?: string | null
+          pick_key?: string | null
           player_id?: string | null
+          player_key?: string | null
           to_team_id?: string
           trade_id?: string
         }
@@ -6478,6 +6487,8 @@ export type Database = {
       user_preferences: {
         Row: {
           last_active_league_id: string | null
+          last_active_nba_league_id: string | null
+          last_active_nfl_league_id: string | null
           theme: string | null
           updated_at: string
           user_id: string
@@ -6485,6 +6496,8 @@ export type Database = {
         }
         Insert: {
           last_active_league_id?: string | null
+          last_active_nba_league_id?: string | null
+          last_active_nfl_league_id?: string | null
           theme?: string | null
           updated_at?: string
           user_id: string
@@ -6492,6 +6505,8 @@ export type Database = {
         }
         Update: {
           last_active_league_id?: string | null
+          last_active_nba_league_id?: string | null
+          last_active_nfl_league_id?: string | null
           theme?: string | null
           updated_at?: string
           user_id?: string
@@ -6501,6 +6516,20 @@ export type Database = {
           {
             foreignKeyName: "user_preferences_last_active_league_id_fkey"
             columns: ["last_active_league_id"]
+            isOneToOne: false
+            referencedRelation: "leagues"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "user_preferences_last_active_nba_league_id_fkey"
+            columns: ["last_active_nba_league_id"]
+            isOneToOne: false
+            referencedRelation: "leagues"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "user_preferences_last_active_nfl_league_id_fkey"
+            columns: ["last_active_nfl_league_id"]
             isOneToOne: false
             referencedRelation: "leagues"
             referencedColumns: ["id"]

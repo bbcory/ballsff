@@ -50,7 +50,11 @@ export function ActiveLeagueProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (leagues.length === 0) return;
-    const stored = typeof window === "undefined" ? null : window.localStorage.getItem(STORAGE_KEY);
+    const preferredSport = typeof window === "undefined" ? null : window.localStorage.getItem("bb-active-sport");
+    const sportStored = preferredSport === "nba" || preferredSport === "nfl"
+      ? window.localStorage.getItem(`${STORAGE_KEY}-${preferredSport}`)
+      : null;
+    const stored = sportStored ?? (typeof window === "undefined" ? null : window.localStorage.getItem(STORAGE_KEY));
     const fallback = leagues.find((l) => !l.isTest) ?? leagues[0];
     if (!fallback) return;
     const valid = stored && leagues.some((l) => l.id === stored) ? stored : fallback.id;
@@ -71,8 +75,10 @@ export function ActiveLeagueProvider({ children }: { children: ReactNode }) {
           window.localStorage.setItem(STORAGE_KEY, id);
           const sport = leagues.find((l) => l.id === id)?.sport ?? "nfl";
           window.localStorage.setItem(`${STORAGE_KEY}-${sport}`, id);
+          window.localStorage.setItem("bb-active-sport", sport);
         }
-        void setActiveLeague({ data: { leagueId: id } });
+        const sport = leagues.find((l) => l.id === id)?.sport ?? "nfl";
+        void setActiveLeague({ data: { leagueId: id, sport: sport === "nba" ? "nba" : "nfl" } });
       },
     };
   }, [leagues, activeId, leaguesQuery.isLoading]);

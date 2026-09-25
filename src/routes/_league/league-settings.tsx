@@ -27,7 +27,7 @@ export const Route = createFileRoute("/_league/league-settings")({
 });
 
 function LeagueSettingsPage() {
-  const { activeLeagueId: activeId, isCommish } = useActiveLeague();
+  const { activeLeagueId: activeId, activeLeague, isCommish } = useActiveLeague();
   const queryClient = useQueryClient();
   const { data } = useQuery(leagueSettingsQuery(activeId));
   const save = useServerFn(saveLeagueSettings);
@@ -67,7 +67,13 @@ function LeagueSettingsPage() {
         </p>
       )}
 
-      <LeagueSettingsForm value={draft} onChange={setDraft} disabled={!isCommish} />
+      <LeagueSettingsForm
+        value={draft}
+        onChange={setDraft}
+        disabled={!isCommish}
+        sport={activeLeague?.sport ?? "nfl"}
+        scoringFormat={activeLeague?.scoringFormat ?? "points"}
+      />
 
       {status && <p className="text-sm text-muted-foreground">{status}</p>}
 
