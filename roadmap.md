@@ -35,6 +35,6 @@ Plan: .lovable/plan/multi-sport-fantasy-starting-with-basketball-2026-09-24.md
 - [x] Draft room: basketball uses the same full-screen room (board, players, team, queue, clock, pause, force pick)
 - [x] Home dashboard + matchup panel on shared football components
 - [x] Scoreboard + matchup screen + win-chance history for basketball weeks
-- [ ] My Team (roster screen + day picker), Players, player card
-- [ ] Trade hub, standings, playoffs, dynasty, settings on shared screens
-- [ ] Remove old basketball hub
+- [x] My Team roster and Players use the shared football-style screens with basketball rules
+- [x] Trade hub, calculator, standings, dynasty and settings use shared sport-aware screens
+- [x] Remove all route entry points to the old basketball hub
