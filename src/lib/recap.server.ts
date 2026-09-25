@@ -243,6 +243,8 @@ export async function generateRecap(leagueId: string, season: number, week: numb
   const top = scored.length ? scored.reduce((a, b) => (b.actual > a.actual ? b : a)) : null;
   const headline = top ? `Week ${week}: ${top.name} leads the league with ${r1(top.actual)}` : `Week ${week} recap`;
   const bubble = standings.find((standing) => standing.seed === playoffTeams);
+  const leaderContext = standings[0] ? { name: standings[0].name, record: standings[0].record } : null;
+  const bubbleContext = bubble ? { name: bubble.name, seed: bubble.seed } : null;
   const summary = top
     ? weeklyRecapSummary({
         week,
@@ -250,8 +252,8 @@ export async function generateRecap(leagueId: string, season: number, week: numb
         topScore: r1(top.actual),
         topProjection: r1(top.projected),
         closest,
-        leader: standings[0] ? { name: standings[0].name, record: standings[0].record } : undefined,
-        playoffBubble: bubble ? { name: bubble.name, seed: bubble.seed } : undefined,
+        ...(leaderContext ? { leader: leaderContext } : {}),
+        ...(bubbleContext ? { playoffBubble: bubbleContext } : {}),
       })
     : closest;
 
