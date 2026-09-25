@@ -250,7 +250,7 @@ function LeagueDetail({ leagueId, editMode }: { leagueId: string; editMode: bool
 /* ---------------- Owner-only tools ---------------- */
 
 const OWNER_LINKS = [
-  { to: "/admin/people", label: "People & activity", icon: Users, blurb: "Every account — and add anyone to Big Balls." },
+  { to: "/admin/people", label: "People & activity", icon: Users, blurb: "Every account — and add anyone to a league." },
   { to: "/rank-board", label: "Player ranking board", icon: ListOrdered, blurb: "Your master overall and positional order." },
   { to: "/nba-rank-board", label: "Basketball ranking board", icon: ListOrdered, blurb: "Your basketball order — every basketball draft room uses it." },
   { to: "/archive", label: "Rankings archive", icon: Archive, blurb: "Saved boards and past power ranking weeks." },

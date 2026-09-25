@@ -7,7 +7,8 @@ import { toast } from "sonner";
 
 import { useAuth } from "@/lib/auth";
 import { useLeaguePresence } from "@/lib/presence";
-import { addUserToBigBalls, adminPulseQuery, adminUsersQuery } from "@/lib/admin-activity.functions";
+import { addUserToLeague, adminPulseQuery, adminUsersQuery } from "@/lib/admin-activity.functions";
+import { useActiveLeague } from "@/lib/active-league";
 import { PageHeader } from "@/components/league/page-header";
 import { UserAvatar } from "@/components/league/identity";
 import { Input } from "@/components/ui/input";
@@ -47,10 +48,11 @@ function timeAgo(iso: string | null) {
 
 function PeoplePage() {
   const { ready, isSiteAdmin } = useAuth();
+  const { activeLeague, activeLeagueId } = useActiveLeague();
   const [search, setSearch] = useState("");
   const [sort, setSort] = useState<string>("recent");
   const [adding, setAdding] = useState<string | null>(null);
-  const addToLeague = useServerFn(addUserToBigBalls);
+  const addToLeague = useServerFn(addUserToLeague);
   const queryClient = useQueryClient();
   const { isOnline } = useLeaguePresence();
 
@@ -81,7 +83,7 @@ function PeoplePage() {
 
       <div className="panel p-4">
         <p className="flex items-center gap-2 text-sm font-semibold">
-          <UserPlus className="h-4 w-4 text-primary" /> Add someone to Big Balls
+          <UserPlus className="h-4 w-4 text-primary" /> Add someone to a league
         </p>
         <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
           Search below and tap <span className="font-semibold text-foreground">Add to league</span> on their row. They
@@ -185,7 +187,7 @@ function PeoplePage() {
               </span>
             </span>
             </Link>
-            {!u.leagues.includes("Big Balls") ? (
+            {activeLeagueId && !u.leagues.includes(activeLeague?.name ?? "") ? (
               <Button
                 size="sm"
                 variant="outline"
@@ -193,8 +195,8 @@ function PeoplePage() {
                 onClick={async () => {
                   setAdding(u.userId);
                   try {
-                    await addToLeague({ data: { userId: u.userId } });
-                    toast.success(`${u.displayName} added to Big Balls`);
+                    await addToLeague({ data: { userId: u.userId, leagueId: activeLeagueId } });
+                    toast.success(`${u.displayName} added to ${activeLeague?.name ?? "the league"}`);
                     await queryClient.invalidateQueries({ queryKey: ["admin", "people"] });
                   } catch (err) {
                     toast.error(err instanceof Error ? err.message : "Could not add them.");

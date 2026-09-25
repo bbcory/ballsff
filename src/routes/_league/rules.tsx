@@ -9,10 +9,10 @@ export const Route = createFileRoute("/_league/rules")({
       { title: "League Rules — BB Sports" },
       {
         name: "description",
-        content: "The official rulebook for our private fantasy football league: format, fees, trades and draft picks.",
+        content: "The official rulebook for your private fantasy league: format, rosters, trades and draft picks.",
       },
       { property: "og:title", content: "League Rules — BB Sports" },
-      { property: "og:description", content: "Format, entry fee, trade rules and draft pick rules in one place." },
+      { property: "og:description", content: "Format, roster, trade and draft-pick rules in one place." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],

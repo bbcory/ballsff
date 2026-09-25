@@ -93,7 +93,16 @@ export async function getTradeHub(leagueId: string, userId: string, role: string
     valueMap(leagueId, league.sport, league.dynasty),
   ]);
 
-  const infoById = new Map(players.map((p) => [p.id, p]));
+  const infoById = new Map(
+    players.map((p) => {
+      if (league.sport === "nba") {
+        const row = p as { id: string; full_name: string; positions: string[]; team_code: string | null; headshot_url: string | null; injury_status: string | null };
+        return [row.id, { id: row.id, name: row.full_name, position: row.positions?.join("/") ?? "UTIL", team: row.team_code ?? "", headshot: row.headshot_url, injury: row.injury_status ?? "" }] as const;
+      }
+      const row = p as { id: string; full_name: string; position: string; nfl_team: string; headshot_url: string | null; injury_status: string };
+      return [row.id, { id: row.id, name: row.full_name, position: normalizeGroup(row.position), team: row.nfl_team ?? "", headshot: row.headshot_url, injury: row.injury_status ?? "" }] as const;
+    }),
+  );
   const entryBy = new Map(
     (entriesRes.data ?? []).map((e) => [e.player_id, { status: e.status as BlockStatus, note: e.note ?? "" }]),
   );
@@ -113,11 +122,11 @@ export async function getTradeHub(leagueId: string, userId: string, role: string
       {
         playerId: s.player_id,
         teamId: s.team_id,
-        name: info.full_name,
-        position: league.sport === "nba" ? (info.positions?.join("/") ?? "UTIL") : normalizeGroup(info.position),
-        nflTeam: league.sport === "nba" ? (info.team_code ?? "") : (info.nfl_team ?? ""),
-        headshot: info.headshot_url ?? null,
-        injury: info.injury_status ?? "",
+        name: info.name,
+        position: info.position,
+        nflTeam: info.team,
+        headshot: info.headshot ?? null,
+        injury: info.injury,
         value: values.get(s.player_id) ?? 0,
         status: entry?.status ?? null,
         note: entry?.note ?? "",
@@ -130,11 +139,14 @@ export async function getTradeHub(leagueId: string, userId: string, role: string
   const pickStatus = new Map(
     (blockPickRes.data ?? []).map((p) => [p.pick_id, { status: p.status as BlockStatus, note: p.note ?? "" }]),
   );
-  const picks: HubPick[] = (pickRes.data ?? []).map((p) => {
+  const normalizedPicks = (pickRes.data ?? []).map((p) => league.sport === "nba"
+    ? { id: p.id, teamId: (p as { owner_team: string }).owner_team, season: p.season, round: p.round }
+    : { id: p.id, teamId: (p as { current_team_id: string }).current_team_id, season: p.season, round: p.round });
+  const picks: HubPick[] = normalizedPicks.map((p) => {
     const s = pickStatus.get(p.id) ?? null;
     return {
       pickId: p.id,
-      teamId: league.sport === "nba" ? p.owner_team : p.current_team_id,
+      teamId: p.teamId,
       season: p.season,
       round: p.round,
       label: `${p.season} Round ${p.round}`,
@@ -178,7 +190,6 @@ export async function getTradeHub(leagueId: string, userId: string, role: string
 async function assertOwnsTeam(leagueId: string, teamId: string, userId: string, isCommish: boolean) {
   if (isCommish) return;
   const db = await admin();
-  const sport = (await leagueSport(opts.leagueId)).sport;
   const { data } = await db.from("teams_v2").select("owner_user_id").eq("id", teamId).maybeSingle();
   if (!data || data.owner_user_id !== userId) throw new Error("That is not your team.");
 }
@@ -194,6 +205,7 @@ export async function setBlockStatus(opts: {
 }) {
   await assertOwnsTeam(opts.leagueId, opts.teamId, opts.userId, opts.isCommish);
   const db = await admin();
+  const sport = (await leagueSport(opts.leagueId)).sport;
   if (!opts.status) {
     await db
       .from("trade_block_entries")

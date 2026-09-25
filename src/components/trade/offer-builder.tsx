@@ -15,8 +15,6 @@ import {
 } from "@/components/ui/select";
 import { PlayerHead, PosChip } from "@/components/draft/shared";
 import { leagueRostersQuery } from "@/lib/engine-queries";
-import { dynastyOverviewQuery } from "@/lib/dynasty-queries";
-import { pickLabel } from "@/lib/dynasty";
 import { proposeLeagueTrade } from "@/lib/engine.functions";
 import { gradeTrade } from "@/lib/trade.functions";
 import { suggestPackagesFn } from "@/lib/trade-block.functions";
@@ -61,7 +59,6 @@ export function OfferBuilder({
 }) {
   const qc = useQueryClient();
   const rosters = useQuery(leagueRostersQuery(leagueId));
-  const dynasty = useQuery(dynastyOverviewQuery(leagueId));
   const propose = useServerFn(proposeLeagueTrade);
   const grade = useServerFn(gradeTrade);
   const suggest = useServerFn(suggestPackagesFn);
@@ -76,7 +73,7 @@ export function OfferBuilder({
 
   const rosterOf = (id: string) => rows.filter((r) => r.teamId === id).sort((a, b) => a.rank - b.rank);
   const picksOf = (id: string) =>
-    (dynasty.data?.enabled ? dynasty.data.picks : []).filter((p) => p.currentTeamId === id && !p.used);
+    (hub?.dynasty ? hub.picks : []).filter((p) => p.teamId === id);
 
   const valueOf = (id: string) => hub?.players.find((p) => p.playerId === id)?.value ?? 0;
   const sendValue = draft.send.reduce((s, id) => s + valueOf(id), 0);
@@ -304,19 +301,19 @@ export function OfferBuilder({
                 </p>
                 <div className="flex flex-wrap gap-1.5">
                   {picksOf(side.teamId).map((p) => {
-                    const on = draft[side.pickKey].includes(p.id);
+                    const on = draft[side.pickKey].includes(p.pickId);
                     return (
                       <button
-                        key={p.id}
+                        key={p.pickId}
                         type="button"
-                        onClick={() => toggle(side.pickKey, p.id)}
+                        onClick={() => toggle(side.pickKey, p.pickId)}
                         className={`rounded-lg border px-2 py-1 text-[11px] font-semibold ${
                           on
                             ? "border-primary/60 bg-primary/15 text-primary"
                             : "border-border bg-card text-muted-foreground"
                         }`}
                       >
-                        {pickLabel(p)}
+                        {p.label}
                       </button>
                     );
                   })}

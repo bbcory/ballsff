@@ -21,9 +21,9 @@ export const Route = createFileRoute("/_league/players")({
   head: () => ({
     meta: [
       { title: "Players — BB Sports" },
-      { name: "description", content: "Search every NFL player, see who is rostered in your league, and check injuries and ranks." },
+      { name: "description", content: "Search players, see who is rostered in your league, and check injuries and ranks." },
       { property: "og:title", content: "Players — BB Sports" },
-      { property: "og:description", content: "Search every NFL player and see who is available in your league." },
+      { property: "og:description", content: "Search every player and see who is available in your league." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],
@@ -31,10 +31,10 @@ export const Route = createFileRoute("/_league/players")({
   component: PlayersPage,
 });
 
-const FILTERS = ["ALL", "QB", "RB", "WR", "TE", "K", "DEF"];
-
 function PlayersPage() {
-  const { activeLeagueId, isCommish } = useActiveLeague();
+  const { activeLeagueId, activeLeague, isCommish } = useActiveLeague();
+  const sport = activeLeague?.sport === "nba" ? "nba" : "nfl";
+  const filters = sport === "nba" ? ["ALL", "PG", "SG", "SF", "PF", "C"] : ["ALL", "QB", "RB", "WR", "TE", "K", "DEF"];
   const [filter, setFilter] = useState("ALL");
   const [query, setQuery] = useState("");
   const [avail, setAvail] = useState<"all" | "free" | "rostered">("free");
@@ -105,12 +105,12 @@ function PlayersPage() {
   return (
     <div>
       <PageHeader
-        eyebrow="NFL player board"
+        eyebrow={`${sport === "nba" ? "NBA" : "NFL"} player board`}
         title="Players"
-        description="Live NFL player pool with league availability. Data is cached, so it loads fast and works even if the feed is down."
+        description={`Live ${sport === "nba" ? "NBA" : "NFL"} player pool with league availability.`}
         action={
           isCommish ? (
-            <Button size="sm" variant="outline" onClick={() => refresh.mutate()} disabled={refresh.isPending}>
+            <Button size="sm" variant="outline" onClick={() => refresh.mutate()} disabled={refresh.isPending || sport === "nba"}>
               <RefreshCw className={`mr-1.5 h-3.5 w-3.5 ${refresh.isPending ? "animate-spin" : ""}`} /> Refresh pool
             </Button>
           ) : null
@@ -120,10 +120,10 @@ function PlayersPage() {
       <div className="sticky top-0 z-20 mb-3 space-y-2 border-b border-border bg-background py-2">
         <div className="relative">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-          <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search any NFL player…" className="h-11 bg-surface-2 pl-9" />
+          <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={`Search any ${sport === "nba" ? "NBA" : "NFL"} player…`} className="h-11 bg-surface-2 pl-9" />
         </div>
         <div className="flex flex-wrap gap-1.5">
-          {FILTERS.map((pos) => (
+          {filters.map((pos) => (
             <button
               key={pos}
               onClick={() => setFilter(pos)}

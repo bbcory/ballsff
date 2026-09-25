@@ -106,7 +106,7 @@ export function MyBlockTab({ leagueId, hub }: { leagueId: string; hub: TradeHubD
         <Input
           value={note}
           onChange={(e) => setNote(e.target.value)}
-          placeholder="e.g. need a starting running back, will pay up"
+          placeholder={hub.sport === "nba" ? "e.g. need assists and steals, open to a package" : "e.g. need a starting running back, will pay up"}
           className="h-10 bg-surface-2"
         />
         <Button size="sm" className="mt-2" disabled={busy} onClick={submitWants}>

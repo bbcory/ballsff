@@ -874,6 +874,44 @@ export async function getHoopsStandings(leagueId: string) {
   };
 }
 
+/** Basketball bracket adapted to the same shape used by the shared playoff screen. */
+export async function getHoopsPlayoffs(leagueId: string) {
+  const { b, poolMap, ros } = await sharedHoopsContext(leagueId);
+  const info = await getHoopsWeekInfo(leagueId);
+  const standings = await computeStandings(b, poolMap, ros, Math.min(info.week, info.weeks + 1));
+  const bracket = await computeBracket(b, poolMap, ros, standings, info.week);
+  const team = (id: string) => b.teams.find((item) => item.id === id);
+  const seeds = standings.slice(0, bracket?.field ?? 0).map((row, index) => ({ seed: index + 1, bracket: "championship", teamId: row.teamId, name: team(row.teamId)?.name ?? "Team", logo: team(row.teamId)?.logo_url ?? null }));
+  const games = (bracket?.rounds ?? []).flatMap((round) => round.games.flatMap((game, index) => {
+    if (!game.a || !game.b) return [];
+    const home = game.a.seed <= game.b.seed ? game.a : game.b;
+    const away = home === game.a ? game.b : game.a;
+    return [{ id: `${leagueId}:${round.round}:${index}`, week: round.week, round: round.name, home: { id: home.teamId, seed: home.seed, name: team(home.teamId)?.name ?? "Team", logo: team(home.teamId)?.logo_url ?? null, points: home.score ?? 0 }, away: { id: away.teamId, seed: away.seed, name: team(away.teamId)?.name ?? "Team", logo: team(away.teamId)?.logo_url ?? null, points: away.score ?? 0 }, final: game.status === "done" }];
+  }));
+  return { season: info.season, week: info.week, playoffWeeks: bracket?.rounds.map((round) => round.week) ?? [], fieldSize: bracket?.field ?? 0, seeded: seeds.length > 0, seeds, games, bracket };
+}
+
+export async function getHoopsProjectedBracket(leagueId: string) {
+  const result = await getHoopsPlayoffs(leagueId);
+  const team = (id: string) => result.seeds.find((seed) => seed.teamId === id);
+  return {
+    week: result.week,
+    fieldSize: result.fieldSize,
+    weeks: result.playoffWeeks,
+    rounds: (result.bracket?.rounds ?? []).map((round) => ({
+      round: round.round,
+      label: round.name,
+      week: round.week,
+      games: round.games.map((game) => ({
+        home: game.a ? { teamId: game.a.teamId, seed: game.a.seed, name: team(game.a.teamId)?.name ?? "Team", logo: team(game.a.teamId)?.logo ?? null } : null,
+        away: game.b ? { teamId: game.b.teamId, seed: game.b.seed, name: team(game.b.teamId)?.name ?? "Team", logo: team(game.b.teamId)?.logo ?? null } : null,
+        bye: !game.a || !game.b,
+      })),
+    })),
+    champion: result.bracket?.champion ? { teamId: result.bracket.champion, seed: team(result.bracket.champion)?.seed ?? 0, name: team(result.bracket.champion)?.name ?? "Team", logo: team(result.bracket.champion)?.logo ?? null } : null,
+  };
+}
+
 /* ------------------------------ Standings + playoffs ------------------------------ */
 
 type StandRow = { teamId: string; w: number; l: number; t: number; pf: number; cw: number; cl: number; ct: number };

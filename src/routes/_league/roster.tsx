@@ -34,9 +34,6 @@ import { rosterAddDrop, saveTeamLineup, setPlayerTradeBlock } from "@/lib/engine
 import { clearPendingAdd, getPendingAdd, type PendingAdd } from "@/lib/pending-add";
 import type { PlayerRow } from "@/lib/lineup.server";
 
-import { HoopsHub } from "@/components/hoops/hub";
-import { useActiveLeague as useActiveLeagueForSport } from "@/lib/active-league";
-
 export const Route = createFileRoute("/_league/roster")({
   head: () => ({
     meta: [
@@ -48,13 +45,21 @@ export const Route = createFileRoute("/_league/roster")({
       { name: "twitter:card", content: "summary" },
     ],
   }),
-  component: RosterPageSwitch,
+  component: FootballRosterPage,
 });
 
 const SLOT_LABEL: Record<string, string> = { DEF: "D/ST", BN: "BE", IR: "IR" };
 
-function slotAccepts(slot: string, position: string) {
+function slotAccepts(slot: string, position: string, sport: "nfl" | "nba") {
   if (slot === "BN") return true;
+  if (sport === "nba") {
+    const positions = position.split("/");
+    if (slot === "UTIL") return true;
+    if (slot === "G") return positions.some((p) => p === "PG" || p === "SG");
+    if (slot === "F") return positions.some((p) => p === "SF" || p === "PF");
+    if (slot === "IR") return true;
+    return positions.includes(slot);
+  }
   if (slot === "FLEX") return ["RB", "WR", "TE"].includes(position);
   if (slot === "IR") return true;
   return slot === position;
@@ -65,7 +70,8 @@ function irEligible(injury: string) {
 }
 
 function FootballRosterPage() {
-  const { activeLeagueId } = useActiveLeague();
+  const { activeLeagueId, activeLeague } = useActiveLeague();
+  const sport = activeLeague?.sport === "nba" ? "nba" : "nfl";
   const openPlayer = useOpenPlayer();
   const navigate = useNavigate();
   const qc = useQueryClient();
@@ -141,7 +147,7 @@ function FootballRosterPage() {
         action: {
           label: "Play",
           onClick: () =>
-            void navigate({ to: "/predict/mini/$game", params: { game: "start_sit" }, search: { sport: "nfl" } }),
+            void navigate({ to: "/predict/mini/$game", params: { game: "start_sit" }, search: { sport } }),
         },
       });
       void qc.invalidateQueries({ queryKey: ["engine"] });
@@ -195,7 +201,7 @@ function FootballRosterPage() {
   function canMove(player: PlayerRow | null | undefined, destination: string) {
     if (!player) return true;
     if (playerLocked(player)) return false;
-    if (!slotAccepts(destination, player.position)) return false;
+    if (!slotAccepts(destination, player.position, sport)) return false;
     return destination !== "IR" || irEligible(player.injury);
   }
 
@@ -214,8 +220,8 @@ function FootballRosterPage() {
     const next = bestLineup(
       slots.map((s) => ({ id: s.slotId, slot: s.slot, playerId: draft[s.slotId] ?? null })),
       info,
-      (slot, id) => slotAccepts(slot, playerById.get(id)?.position ?? ""),
-      (slot) => (slot === "FLEX" ? 3 : 1),
+      (slot, id) => slotAccepts(slot, playerById.get(id)?.position ?? "", sport),
+      (slot) => (slot === "FLEX" || slot === "UTIL" ? 3 : slot === "G" || slot === "F" ? 2 : 1),
     );
     setDraft(Object.fromEntries(next.map((s) => [s.id, s.playerId])));
     toast.success("Best lineup set — tap Save lineup to keep it.");
@@ -352,7 +358,7 @@ function FootballRosterPage() {
             </select>
             <label className="flex items-center gap-2 text-xs">
               <input type="checkbox" checked={override} onChange={(e) => setOverride(e.target.checked)} className="h-4 w-4" />
-              <span>Override locks (edits after kickoff are recorded in league activity)</span>
+               <span>Override locks (edits after {sport === "nba" ? "tip-off" : "kickoff"} are recorded in league activity)</span>
             </label>
           </div>
         ) : null}
@@ -489,10 +495,4 @@ function FootballRosterPage() {
       </AlertDialog>
     </div>
   );
-}
-
-function RosterPageSwitch() {
-  const { activeLeague } = useActiveLeagueForSport();
-  if (activeLeague?.sport === "nba") return <HoopsHub initial="lineup" />;
-  return <FootballRosterPage />;
 }

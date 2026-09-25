@@ -28,7 +28,7 @@ export function BlockTab({
     () =>
       hub.players
         .filter((p) => p.status === "shopping" || p.status === "listening")
-        .filter((p) => (pos === "ALL" ? true : p.position === pos))
+        .filter((p) => (pos === "ALL" ? true : p.position.split("/").includes(pos)))
         .filter((p) => (q ? p.name.toLowerCase().includes(q.toLowerCase()) : true)),
     [hub.players, pos, q],
   );
