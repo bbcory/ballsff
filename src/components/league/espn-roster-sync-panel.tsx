@@ -78,10 +78,10 @@ export function EspnRosterSyncPanel() {
           </Button>
           <Button
             size="sm"
-            disabled={!leagueId || busy !== null || !plan || plan.totalAdds + plan.totalDrops === 0}
+            disabled={!leagueId || busy !== null || !plan}
             onClick={() => run("apply")}
           >
-            {busy === "apply" ? "Applying…" : "Apply"}
+            {busy === "apply" ? "Applying…" : "Apply + lineups"}
           </Button>
         </div>
       </div>
