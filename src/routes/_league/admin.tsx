@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { useActiveLeague } from "@/lib/active-league";
 import { queryOptions, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Archive, ChevronDown, ChevronUp, ListOrdered, Pencil, Shield, ShieldAlert, Gauge, Sigma, Users } from "lucide-react";
@@ -318,6 +319,9 @@ function OwnerTools() {
 
 function QuickTestLeague() {
   const make = useServerFn(adminQuickTestLeague);
+  const queryClient = useQueryClient();
+  const navigate = useNavigate();
+  const { switchLeague } = useActiveLeague();
   const [sport, setSport] = useState<"nfl" | "nba">("nfl");
   const [format, setFormat] = useState<"redraft" | "dynasty">("redraft");
   const [scoring, setScoring] = useState<"points" | "categories">("points");
@@ -329,8 +333,11 @@ function QuickTestLeague() {
       const { leagueId } = await make({ data: { sport, format, scoringFormat: scoring, teams: 10 } });
       window.localStorage.setItem("bb-active-league", leagueId);
       window.localStorage.setItem(`bb-active-league-${sport}`, leagueId);
+      await queryClient.invalidateQueries();
+      switchLeague(leagueId);
+      window.localStorage.setItem(`bb-active-league-${sport}`, leagueId);
       toast.success("Test league ready — opening it");
-      window.location.href = "/";
+      void navigate({ to: "/" });
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Could not create the test league");
       setBusy(false);
