@@ -34,7 +34,9 @@ export const Route = createFileRoute("/_league/players")({
 const FILTERS = ["ALL", "QB", "RB", "WR", "TE", "K", "DEF"];
 
 function PlayersPage() {
-  const { activeLeagueId, isCommish } = useActiveLeague();
+  const { activeLeagueId, activeLeague, isCommish } = useActiveLeague();
+  const sport = activeLeague?.sport === "nba" ? "nba" : "nfl";
+  const filters = sport === "nba" ? ["ALL", "PG", "SG", "SF", "PF", "C"] : ["ALL", "QB", "RB", "WR", "TE", "K", "DEF"];
   const [filter, setFilter] = useState("ALL");
   const [query, setQuery] = useState("");
   const [avail, setAvail] = useState<"all" | "free" | "rostered">("free");
@@ -105,9 +107,9 @@ function PlayersPage() {
   return (
     <div>
       <PageHeader
-        eyebrow="NFL player board"
+        eyebrow={`${sport === "nba" ? "NBA" : "NFL"} player board`}
         title="Players"
-        description="Live NFL player pool with league availability. Data is cached, so it loads fast and works even if the feed is down."
+        description={`Live ${sport === "nba" ? "NBA" : "NFL"} player pool with league availability.`}
         action={
           isCommish ? (
             <Button size="sm" variant="outline" onClick={() => refresh.mutate()} disabled={refresh.isPending}>
@@ -123,7 +125,7 @@ function PlayersPage() {
           <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search any NFL player…" className="h-11 bg-surface-2 pl-9" />
         </div>
         <div className="flex flex-wrap gap-1.5">
-          {FILTERS.map((pos) => (
+          {filters.map((pos) => (
             <button
               key={pos}
               onClick={() => setFilter(pos)}

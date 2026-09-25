@@ -36,6 +36,29 @@ export const leagueSettings = createServerFn({ method: "POST" })
   .inputValidator((d: { leagueId: string }) => d)
   .handler(async ({ data, context }) => {
     await assertMember(data.leagueId, context.userId);
+    if ((await leagueSport(data.leagueId)) === "nba") {
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      const { FANTASY_SPORTS } = await import("./fantasy-sports");
+      const { loadPool } = await import("./hoops.server");
+      const [players, { data: taken }] = await Promise.all([
+        loadPool(supabaseAdmin, FANTASY_SPORTS.nba.defaultPoints),
+        supabaseAdmin.from("fantasy_rosters").select("player_id, team_id").eq("league_id", data.leagueId),
+      ]);
+      const ownerByPlayer = new Map((taken ?? []).map((row) => [row.player_id, row.team_id]));
+      const position = data.position && data.position !== "ALL" ? data.position : null;
+      const search = data.search?.trim().toLowerCase() ?? "";
+      return {
+        week: 1,
+        season: new Date().getFullYear(),
+        feedUpdatedAt: null,
+        feedError: null,
+        players: players
+          .filter((player) => !position || player.positions.includes(position))
+          .filter((player) => !search || player.name.toLowerCase().includes(search))
+          .slice(0, data.limit ?? 300)
+          .map((player, index) => ({ id: player.id, name: player.name, position: player.positions.join("/"), nflTeam: player.team ?? "", injury: player.injury ?? "", headshot: player.headshot, rank: player.rank ?? index + 1, order: index + 1, ownedByTeamId: ownerByPlayer.get(player.id) ?? null })),
+      };
+    }
     const e = await engine();
     return { settings: await e.getLeagueSettings(data.leagueId) };
   });
@@ -515,6 +538,17 @@ export const saveTeamLineup = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const role = await assertMember(data.leagueId, context.userId);
     await assertTeamOwner(data.leagueId, data.teamId, context.userId, role);
+    if ((await leagueSport(data.leagueId)) === "nba") {
+      const h = await import("./hoops.server");
+      if (data.addPlayerId) return h.hoopsAddDrop(data.leagueId, context.userId, data.teamId, data.addPlayerId, data.dropPlayerId ?? null);
+      if (data.dropPlayerId) {
+        const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+        await supabaseAdmin.from("fantasy_rosters").delete().eq("league_id", data.leagueId).eq("team_id", data.teamId).eq("player_id", data.dropPlayerId);
+        await supabaseAdmin.from("daily_lineups").delete().eq("league_id", data.leagueId).eq("team_id", data.teamId).eq("player_id", data.dropPlayerId);
+        return { ok: true };
+      }
+      return { ok: true };
+    }
     const isCommish = role === "commissioner" || role === "co_commissioner";
     if (data.override && !isCommish) throw new Error("Commissioner only.");
     if ((await leagueSport(data.leagueId)) === "nba") {
