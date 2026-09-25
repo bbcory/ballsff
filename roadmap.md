@@ -25,6 +25,7 @@ Plan: .lovable/plan/multi-sport-fantasy-starting-with-basketball-2026-09-24.md
 10. [ ] Basketball lock-screen live banner, then MLB, CFB, NHL.
 
 ## Sport parity (basketball = football screens)
+- [x] Admin quick test league (create + instant draft) and Finish-draft button in any draft room
 - [x] Draft room: basketball uses the same full-screen room (board, players, team, queue, clock, pause, force pick)
 - [ ] Home dashboard + matchup panel on shared football components
 - [ ] Scoreboard + matchup screen + win-chance history for basketball weeks
