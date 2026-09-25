@@ -31,8 +31,6 @@ export const Route = createFileRoute("/_league/players")({
   component: PlayersPage,
 });
 
-const FILTERS = ["ALL", "QB", "RB", "WR", "TE", "K", "DEF"];
-
 function PlayersPage() {
   const { activeLeagueId, activeLeague, isCommish } = useActiveLeague();
   const sport = activeLeague?.sport === "nba" ? "nba" : "nfl";
@@ -112,7 +110,7 @@ function PlayersPage() {
         description={`Live ${sport === "nba" ? "NBA" : "NFL"} player pool with league availability.`}
         action={
           isCommish ? (
-            <Button size="sm" variant="outline" onClick={() => refresh.mutate()} disabled={refresh.isPending}>
+            <Button size="sm" variant="outline" onClick={() => refresh.mutate()} disabled={refresh.isPending || sport === "nba"}>
               <RefreshCw className={`mr-1.5 h-3.5 w-3.5 ${refresh.isPending ? "animate-spin" : ""}`} /> Refresh pool
             </Button>
           ) : null
@@ -122,7 +120,7 @@ function PlayersPage() {
       <div className="sticky top-0 z-20 mb-3 space-y-2 border-b border-border bg-background py-2">
         <div className="relative">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-          <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search any NFL player…" className="h-11 bg-surface-2 pl-9" />
+          <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={`Search any ${sport === "nba" ? "NBA" : "NFL"} player…`} className="h-11 bg-surface-2 pl-9" />
         </div>
         <div className="flex flex-wrap gap-1.5">
           {filters.map((pos) => (
