@@ -58,12 +58,9 @@ export function BrandSplash() {
 
         <div className="mt-6 flex items-center gap-4">
           {SPORTS.map((sport, i) => (
-            <SportGlyph
-              key={sport}
-              sport={sport}
-              className="bb-splash-glyph h-6 w-6 text-primary"
-              style={{ animationDelay: `${i * 0.42}s` }}
-            />
+            <span key={sport} className="bb-splash-glyph" style={{ animationDelay: `${i * 0.42}s` }}>
+              <SportGlyph sport={sport} className="h-6 w-6 text-primary" />
+            </span>
           ))}
         </div>
 
