@@ -101,6 +101,7 @@ export function ChatRoomView({
   const [viewer, setViewer] = useState<string | null>(null);
   const [atBottom, setAtBottom] = useState(true);
   const [viewportHeight, setViewportHeight] = useState<number | null>(null);
+  const [keyboardOpen, setKeyboardOpen] = useState(false);
 
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const bottomRef = useRef<HTMLDivElement | null>(null);
@@ -131,7 +132,15 @@ export function ChatRoomView({
   useEffect(() => {
     const viewport = window.visualViewport;
     if (!viewport) return;
-    const update = () => setViewportHeight(viewport.height);
+    // iOS scrolls the whole page when the keyboard opens, which shoves the
+    // header off screen and makes the thread jump. Keep the page pinned and
+    // size the chat to the visible area instead.
+    const update = () => {
+      const open = window.innerHeight - viewport.height > 120;
+      setKeyboardOpen(open);
+      setViewportHeight(Math.round(viewport.height));
+      if (open && (window.scrollY !== 0 || viewport.offsetTop !== 0)) window.scrollTo(0, 0);
+    };
     update();
     viewport.addEventListener("resize", update);
     viewport.addEventListener("scroll", update);
@@ -262,7 +271,16 @@ export function ChatRoomView({
   return (
     <div
       className="relative flex h-full min-h-0 flex-col"
-      style={viewportHeight ? { maxHeight: `calc(${viewportHeight}px - var(--league-header-height) - var(--league-nav-height))` } : undefined}
+      style={
+        viewportHeight
+          ? {
+              maxHeight: keyboardOpen
+                ? `calc(${viewportHeight}px - var(--league-header-height))`
+                : `calc(${viewportHeight}px - var(--league-header-height) - var(--league-nav-height))`,
+              overscrollBehavior: "contain",
+            }
+          : undefined
+      }
     >
       {header}
 
@@ -619,7 +637,7 @@ export function ChatRoomView({
             onFocus={() => {
               setAtBottom(true);
               atBottomRef.current = true;
-              window.setTimeout(() => scrollToBottom(), 250);
+              window.setTimeout(() => scrollToBottom(), 300);
             }}
             placeholder="Message…"
             className="max-h-32 min-h-11 flex-1 resize-none rounded-xl border border-border bg-surface-2 px-3 py-2.5 text-[15px] leading-snug outline-none"
