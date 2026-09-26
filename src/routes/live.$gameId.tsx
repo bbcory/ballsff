@@ -31,6 +31,8 @@ import { useWatchGame } from "@/lib/game-presence";
 import { GamePager } from "@/components/live/game-pager";
 import { LiveActivityButton } from "@/components/live/live-activity-button";
 import { useGameNeighbors } from "@/lib/scoreboard-order";
+import { gameMomentsQuery } from "@/lib/sports-moments-queries";
+import { GameMoments } from "@/components/live/sport-moment";
 
 export const Route = createFileRoute("/live/$gameId")({
   validateSearch: (search: { sport?: string; date?: string }) => ({
@@ -97,6 +99,7 @@ function GameCenterPage() {
   const preview = data?.preview ?? null;
   const plays = data?.plays ?? [];
   const live = game?.status === "in";
+  const moments = useQuery({ ...gameMomentsQuery(sport, gameId, live), enabled: Boolean(game) && game?.status !== "pre" });
   const situation = useQuery(liveSituationQuery(sport, gameId, game?.status ?? "pre"));
   useGameFeedRealtime(sport, gameId, Boolean(game) && game?.status !== "post");
   useWatchGame(gameId, sport);
@@ -450,6 +453,7 @@ function GameCenterPage() {
 
           {game.status !== "pre" && (
             <section className="mt-2">
+              <GameMoments moments={moments.data?.moments ?? []} live={live} />
               <div className="mb-2 flex items-center justify-between gap-2">
                 <div className="flex rounded-md border border-border bg-surface-2 p-0.5">
                   {(hasBBScore(sport) ? (["feed", "box", "grades"] as const) : (["feed", "box"] as const)).map((t) => (

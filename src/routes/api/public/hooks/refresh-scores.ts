@@ -64,6 +64,19 @@ export const Route = createFileRoute("/api/public/hooks/refresh-scores")({
           }
         }
 
+        // Evaluate once after this request's play and box-score ingestion.
+        // Upserts are deduplicated, so frequent live refreshes remain safe.
+        const { detectSportMoments } = await import("@/lib/sports-moments.server");
+        const moments = await Promise.all(
+          SPORT_KEYS.map(async (sport) => ({
+            sport,
+            ...(await detectSportMoments(sport, allDates).catch((error) => {
+              console.error(`[moments] ${sport} detection failed`, error);
+              return { detected: 0 };
+            })),
+          })),
+        );
+
         // Fantasy owners get one nudge per problem, per week, before kickoff.
         const { sweepLineupAlerts } = await import("@/lib/lineup-alerts.server");
         const lineups = await sweepLineupAlerts().catch(() => null);
@@ -76,7 +89,7 @@ export const Route = createFileRoute("/api/public/hooks/refresh-scores")({
         });
 
         return new Response(
-          JSON.stringify({ ok: true, dates, ms: Date.now() - started, graded, gradedLive, scoring, lineups, tradesExpiring, liveActivities, results }),
+          JSON.stringify({ ok: true, dates, ms: Date.now() - started, graded, gradedLive, scoring, moments, lineups, tradesExpiring, liveActivities, results }),
           { headers: { "Content-Type": "application/json" } },
         );
       },

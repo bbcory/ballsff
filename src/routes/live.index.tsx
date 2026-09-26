@@ -25,6 +25,8 @@ import { LiveBoardExtras, QuietGameCards } from "@/components/live/live-extras";
 import { TopGrades } from "@/components/live/top-grades";
 import { hasBBScore } from "@/lib/bb-score";
 import { ScoresGameStats } from "@/components/live/scores-game-stats";
+import { dayMomentsQuery } from "@/lib/sports-moments-queries";
+import { MomentRail } from "@/components/live/sport-moment";
 
 export const Route = createFileRoute("/live/")({
   validateSearch: (search: { sport?: string; date?: string; tab?: string }) => ({
@@ -116,6 +118,7 @@ function ScoreboardPage() {
 
   const days = data?.days?.length ? data.days : day ? [day] : [];
   const liveCount = games.filter((g) => g.status === "in").length;
+  const moments = useQuery({ ...dayMomentsQuery(sport, day, liveCount > 0), enabled: tab === "scores" && Boolean(day) });
   // Brackets stay hidden until a sport is within about a week of its postseason.
   const showBracket =
     sport !== "ufc" && (bracketInSeason(sport) || games.some((g) => g.seasonType === "postseason"));
@@ -301,6 +304,7 @@ function ScoreboardPage() {
       ) : (
         <>
           <ScoresGameStats sport={sport} />
+          <MomentRail moments={moments.data?.moments ?? []} />
           {/* Days + calendar */}
           <div className="mb-2 flex items-center gap-1.5">
             <div className="min-w-0 flex-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
