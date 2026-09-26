@@ -15,6 +15,7 @@ import { TeamEditDialog, type EditableTeam } from "@/components/league/team-edit
 import { LiveStatusBar } from "@/components/league/live-status-bar";
 import { LineupAlerts } from "@/components/league/lineup-alerts";
 import { bestLineup } from "@/lib/lineup-fill";
+import { DraftGradePopup } from "@/components/draft/draft-grade-popup";
 
 import {
   AlertDialog,
@@ -279,6 +280,7 @@ function FootballRosterPage() {
 
   return (
     <div className="space-y-3">
+      <DraftGradePopup />
       {pending && teamId === myTeamId && (
         <div className="panel flex items-center gap-3 rounded-lg border border-primary/40 bg-primary/[0.07] px-4 py-3">
           <span className="min-w-0 flex-1 text-sm">
