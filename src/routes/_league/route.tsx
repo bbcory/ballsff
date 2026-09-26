@@ -257,7 +257,6 @@ function LeagueLayout() {
       {!isDraftRoom && (
         <AppTopBar
           middle={<LeagueSwitcher />}
-          notificationsTo="/settings/notifications"
           settingsTo="/settings"
         />
       )}
