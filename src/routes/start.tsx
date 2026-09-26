@@ -1,11 +1,12 @@
 import { useEffect, useState } from "react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { BarChart3, Radio, Shield, Sparkles, Trophy } from "lucide-react";
+import { BarChart3, Radio, Sparkles, Trophy } from "lucide-react";
 
 import { APP_NAME } from "@/lib/app-config";
 import { clearEntryDefault, getEntryDefault, setEntryDefault, type EntryDestination } from "@/lib/entry-preference";
 import { useAuth } from "@/lib/auth";
 import { Button } from "@/components/ui/button";
+import { BrandSplash } from "@/components/brand-splash";
 
 export const Route = createFileRoute("/start")({
   head: () => ({
