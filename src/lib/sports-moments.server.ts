@@ -2,6 +2,7 @@ import type { SportKey } from "./sports-config";
 import {
   MOMENT_DEFINITIONS,
   evaluatePlayMoments,
+  evaluatePlaySequenceMoments,
   evaluateStatMoments,
   momentDedupeKey,
   type MomentCandidate,
@@ -126,11 +127,15 @@ export async function detectSportMoments(sport: SportKey, dates: string[]) {
     db.from("player_game_scores").select("*").eq("sport", sport).in("external_game_id", gameIds).limit(5000),
   ]);
   const candidates: MomentCandidate[] = [];
+  const playSnapshots = [] as Parameters<typeof evaluatePlaySequenceMoments>[0];
   for (const raw of plays ?? []) {
     const game = gameMap.get(String(raw.external_game_id));
     if (!game) continue;
-    candidates.push(...evaluatePlayMoments({ sport, gameId: String(raw.external_game_id), gameDate: String(game.game_date), season: Number(raw.season ?? new Date(String(game.game_date)).getFullYear()), sequence: Number(raw.sequence), period: Number(raw.period ?? 0), periodLabel: String(raw.period_label ?? ""), clock: String(raw.clock ?? ""), teamCode: String(raw.team ?? ""), athleteId: String(raw.athlete_id ?? ""), athleteName: String(raw.athlete_name ?? ""), playType: String(raw.play_type ?? ""), text: String(raw.text ?? ""), isScoring: Boolean(raw.is_scoring), isTurnover: Boolean(raw.is_turnover), homeScore: Number(raw.home_score ?? 0), awayScore: Number(raw.away_score ?? 0) }));
+    const snapshot = { sport, gameId: String(raw.external_game_id), gameDate: String(game.game_date), season: Number(raw.season ?? new Date(String(game.game_date)).getFullYear()), sequence: Number(raw.sequence), period: Number(raw.period ?? 0), periodLabel: String(raw.period_label ?? ""), clock: String(raw.clock ?? ""), teamCode: String(raw.team ?? ""), athleteId: String(raw.athlete_id ?? ""), athleteName: String(raw.athlete_name ?? ""), playType: String(raw.play_type ?? ""), text: String(raw.text ?? ""), isScoring: Boolean(raw.is_scoring), isTurnover: Boolean(raw.is_turnover), homeScore: Number(raw.home_score ?? 0), awayScore: Number(raw.away_score ?? 0) };
+    playSnapshots.push(snapshot);
+    candidates.push(...evaluatePlayMoments(snapshot));
   }
+  for (const gameId of gameIds) candidates.push(...evaluatePlaySequenceMoments(playSnapshots.filter((play) => play.gameId === gameId)));
   for (const raw of scores ?? []) {
     const game = gameMap.get(String(raw.external_game_id));
     if (!game) continue;
@@ -138,10 +143,15 @@ export async function detectSportMoments(sport: SportKey, dates: string[]) {
     candidates.push(...evaluateStatMoments({ sport, gameId: String(raw.external_game_id), gameDate: String(raw.game_date), season: new Date(String(raw.game_date)).getFullYear(), athleteId: String(raw.athlete_id), athleteName: String(raw.athlete_name), teamCode: team, opponentCode: team === game.home_code ? String(game.away_code) : String(game.home_code), position: String(raw.position ?? ""), stats: (raw.stat_line ?? {}) as Record<string, number>, headline: String(raw.headline ?? ""), isFinal: Boolean(raw.is_final) }));
   }
   await addStreakMoments(sport, candidates);
-  if (!candidates.length) return { detected: 0 };
   const rows = Array.from(new Map(candidates.map((c) => [momentDedupeKey(c), rowFor(c)])).values());
-  const { error } = await db.from("sport_moments").upsert(rows, { onConflict: "dedupe_key" });
-  if (error) throw error;
+  // A completed game's box score is authoritative. Retire anything removed by
+  // an official correction before reactivating the moments that still qualify.
+  const finalIds = games.filter((game) => game.status === "post").map((game) => String(game.external_id));
+  if (finalIds.length) await db.from("sport_moments").update({ status: "superseded", updated_at: new Date().toISOString() }).eq("sport", sport).in("external_game_id", finalIds);
+  if (rows.length) {
+    const { error } = await db.from("sport_moments").upsert(rows.map((row) => ({ ...row, status: "active" })), { onConflict: "dedupe_key" });
+    if (error) throw error;
+  }
   return { detected: rows.length };
 }
 

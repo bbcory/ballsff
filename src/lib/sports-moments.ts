@@ -192,6 +192,45 @@ export function evaluatePlayMoments(play: PlaySnapshot): MomentCandidate[] {
   return [];
 }
 
+/** Finds unanswered basketball runs from cumulative score changes. */
+export function evaluatePlaySequenceMoments(plays: PlaySnapshot[]): MomentCandidate[] {
+  if (!plays.some((play) => ["nba", "ncaam", "ncaaw"].includes(play.sport))) return [];
+  const ordered = [...plays].sort((a, b) => a.sequence - b.sequence);
+  const out: MomentCandidate[] = [];
+  let previousHome = 0;
+  let previousAway = 0;
+  let runTeam = "";
+  let runPoints = 0;
+  let celebrated = false;
+  for (const play of ordered) {
+    const homeDelta = Math.max(0, play.homeScore - previousHome);
+    const awayDelta = Math.max(0, play.awayScore - previousAway);
+    previousHome = play.homeScore;
+    previousAway = play.awayScore;
+    const points = Math.max(homeDelta, awayDelta);
+    if (!points || !play.teamCode) continue;
+    if (play.teamCode !== runTeam) {
+      runTeam = play.teamCode;
+      runPoints = points;
+      celebrated = false;
+    } else {
+      runPoints += points;
+    }
+    if (runPoints < 12 || celebrated) continue;
+    celebrated = true;
+    out.push({
+      ruleId: "basketball-run", sport: play.sport, gameId: play.gameId, gameDate: play.gameDate,
+      season: play.season, athleteId: "", athleteName: "", teamCode: runTeam, opponentCode: "",
+      title: `${runPoints}-0 run`, summary: `${runTeam} has scored ${runPoints} unanswered points.`,
+      detail: `The run reached ${runPoints} points on: ${play.text}`, statLabel: "Unanswered points", statValue: runPoints,
+      importance: runPoints >= 15 ? 3 : 2, triggerSequence: play.sequence, period: play.period,
+      periodLabel: play.periodLabel, clock: play.clock, homeScore: play.homeScore, awayScore: play.awayScore,
+      evidence: { endingPlay: play.text, runPoints }, contributingGames: [],
+    });
+  }
+  return out;
+}
+
 export function momentDedupeKey(moment: MomentCandidate) {
   const trigger = moment.triggerSequence ?? moment.statValue ?? "game";
   return [moment.sport, moment.gameId, moment.athleteId || moment.teamCode || "game", moment.ruleId, trigger].join(":");
