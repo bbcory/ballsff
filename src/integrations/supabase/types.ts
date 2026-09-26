@@ -3836,6 +3836,62 @@ export type Database = {
         }
         Relationships: []
       }
+      player_moment_state: {
+        Row: {
+          athlete_id: string
+          athlete_name: string
+          best_streak: number
+          current_streak: number
+          evidence: Json
+          last_game_date: string | null
+          last_game_id: string | null
+          rule_id: string
+          season: number
+          season_total: number
+          sport: string
+          team_code: string
+          updated_at: string
+        }
+        Insert: {
+          athlete_id: string
+          athlete_name?: string
+          best_streak?: number
+          current_streak?: number
+          evidence?: Json
+          last_game_date?: string | null
+          last_game_id?: string | null
+          rule_id: string
+          season: number
+          season_total?: number
+          sport: string
+          team_code?: string
+          updated_at?: string
+        }
+        Update: {
+          athlete_id?: string
+          athlete_name?: string
+          best_streak?: number
+          current_streak?: number
+          evidence?: Json
+          last_game_date?: string | null
+          last_game_id?: string | null
+          rule_id?: string
+          season?: number
+          season_total?: number
+          sport?: string
+          team_code?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "player_moment_state_rule_id_fkey"
+            columns: ["rule_id"]
+            isOneToOne: false
+            referencedRelation: "sports_achievement_definitions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       player_news: {
         Row: {
           fetched_at: string
@@ -5603,6 +5659,107 @@ export type Database = {
         }
         Relationships: []
       }
+      sport_moments: {
+        Row: {
+          athlete_id: string | null
+          athlete_name: string | null
+          away_score: number | null
+          clock: string
+          contributing_games: Json
+          dedupe_key: string
+          detail: string
+          detected_at: string
+          evidence: Json
+          external_game_id: string
+          game_date: string
+          home_score: number | null
+          id: string
+          importance: number
+          opponent_code: string | null
+          period: number | null
+          period_label: string
+          rule_id: string
+          season: number | null
+          sport: string
+          stat_label: string
+          stat_value: number | null
+          status: string
+          summary: string
+          team_code: string | null
+          title: string
+          trigger_sequence: number | null
+          updated_at: string
+        }
+        Insert: {
+          athlete_id?: string | null
+          athlete_name?: string | null
+          away_score?: number | null
+          clock?: string
+          contributing_games?: Json
+          dedupe_key: string
+          detail?: string
+          detected_at?: string
+          evidence?: Json
+          external_game_id: string
+          game_date: string
+          home_score?: number | null
+          id?: string
+          importance?: number
+          opponent_code?: string | null
+          period?: number | null
+          period_label?: string
+          rule_id: string
+          season?: number | null
+          sport: string
+          stat_label?: string
+          stat_value?: number | null
+          status?: string
+          summary: string
+          team_code?: string | null
+          title: string
+          trigger_sequence?: number | null
+          updated_at?: string
+        }
+        Update: {
+          athlete_id?: string | null
+          athlete_name?: string | null
+          away_score?: number | null
+          clock?: string
+          contributing_games?: Json
+          dedupe_key?: string
+          detail?: string
+          detected_at?: string
+          evidence?: Json
+          external_game_id?: string
+          game_date?: string
+          home_score?: number | null
+          id?: string
+          importance?: number
+          opponent_code?: string | null
+          period?: number | null
+          period_label?: string
+          rule_id?: string
+          season?: number | null
+          sport?: string
+          stat_label?: string
+          stat_value?: number | null
+          status?: string
+          summary?: string
+          team_code?: string | null
+          title?: string
+          trigger_sequence?: number | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "sport_moments_rule_id_fkey"
+            columns: ["rule_id"]
+            isOneToOne: false
+            referencedRelation: "sports_achievement_definitions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       sport_month_sync: {
         Row: {
           games: number
@@ -5702,6 +5859,42 @@ export type Database = {
           updated_at?: string
           win_pct?: number
           wins?: number
+        }
+        Relationships: []
+      }
+      sports_achievement_definitions: {
+        Row: {
+          category: string
+          config: Json
+          enabled: boolean
+          id: string
+          importance: number
+          name: string
+          sport: string
+          trigger_type: string
+          updated_at: string
+        }
+        Insert: {
+          category: string
+          config?: Json
+          enabled?: boolean
+          id: string
+          importance?: number
+          name: string
+          sport: string
+          trigger_type: string
+          updated_at?: string
+        }
+        Update: {
+          category?: string
+          config?: Json
+          enabled?: boolean
+          id?: string
+          importance?: number
+          name?: string
+          sport?: string
+          trigger_type?: string
+          updated_at?: string
         }
         Relationships: []
       }
