@@ -303,33 +303,49 @@ export async function ensureLineup(leagueId: string, teamId: string, week: numbe
     .eq("team_id", teamId)
     .eq("week", week)
     .maybeSingle();
-  if (existing) return { lineupId: existing.id, status: existing.status, slots };
 
-  const { data: created, error } = await db
-    .from("lineups")
-    .insert({ league_id: leagueId, team_id: teamId, week, status: "open" })
-    .select("id, status")
-    .single();
-  if (error || !created) throw new Error("Could not open that lineup.");
+  let lineup = existing;
+  if (!lineup) {
+    const { data: created, error } = await db
+      .from("lineups")
+      .insert({ league_id: leagueId, team_id: teamId, week, status: "open" })
+      .select("id, status")
+      .single();
+    if (error || !created) throw new Error("Could not open that lineup.");
+    lineup = created;
+  }
+
+  // A few draft-completion paths created the lineup header before its slot
+  // rows. Treat that as incomplete rather than returning an empty matchup.
+  const { data: currentRows } = await db
+    .from("lineup_slots")
+    .select("slot_type, slot_index, player_id")
+    .eq("lineup_id", lineup.id);
+  const expectedCount = slots.reduce((total, def) => total + def.count, 0);
+  if ((currentRows?.length ?? 0) >= expectedCount) {
+    return { lineupId: lineup.id, status: lineup.status, slots };
+  }
 
   const { season } = await currentWeek();
   const roster = (await rosterWithPoints(leagueId, [teamId], season, week)).get(teamId) ?? [];
   const pool = [...roster].sort((a, b) => a.rank - b.rank);
-  const used = new Set<string>();
+  const used = new Set((currentRows ?? []).map((row) => row.player_id).filter((id): id is string => Boolean(id)));
+  const existingKeys = new Set((currentRows ?? []).map((row) => `${row.slot_type}:${row.slot_index}`));
   const rows: { lineup_id: string; league_id: string; slot_type: string; slot_index: number; player_id: string | null }[] = [];
 
   for (const def of slots) {
     for (let i = 1; i <= def.count; i++) {
+      if (existingKeys.has(`${def.slot}:${i}`)) continue;
       let pick: PlayerRow | null = null;
       if (def.slot !== "IR") {
         pick = pool.find((p) => !used.has(p.id) && slotAccepts(def.slot, p.position)) ?? null;
       }
       if (pick) used.add(pick.id);
-      rows.push({ lineup_id: created.id, league_id: leagueId, slot_type: def.slot, slot_index: i, player_id: pick?.id ?? null });
+      rows.push({ lineup_id: lineup.id, league_id: leagueId, slot_type: def.slot, slot_index: i, player_id: pick?.id ?? null });
     }
   }
-  await db.from("lineup_slots").insert(rows);
-  return { lineupId: created.id, status: created.status, slots };
+  if (rows.length) await db.from("lineup_slots").insert(rows);
+  return { lineupId: lineup.id, status: lineup.status, slots };
 }
 
 /** One team's lineup for a week, with points and the bench pool. */
