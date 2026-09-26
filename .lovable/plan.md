@@ -18,6 +18,13 @@ Everything below ships in one build. The AI companion is written up as an explan
 - **Taunts:** buy once, use a limited number per week. Send one to your weekly opponent from the matchup screen: it shows on their matchup and pings them. Or post it in league chat as a sticker. Taunts are clean trash talk ("Bench your whole team", "Scoreboard", and so on) with a small animation. There's a daily cap so they don't get spammy.
 - No cash, betting or casino wording anywhere.
 
+## 3b. Points and shop across the whole site
+- The shop moves out of Predictions and gets its own page. Your points balance sits as a small pill in the top bar on Fantasy, Scores and Predict. Tap it to open the shop and your points history.
+- **Earn from fantasy:** set a full lineup each week, win your matchup, top score of the week, a good waiver pickup, completing a trade, draft day, and win streaks.
+- **Earn from Scores:** daily check-in, following a game live, game-alert streaks, and small bonuses for the Daily Five and leaderboards.
+- Earnings stay modest, with daily and weekly caps. A quiet "+25" toast when you earn and a weekly summary; no pop-ups taking over the screen.
+- Badges and taunts plug into the same points system.
+
 ## 4. Admin: adjust anyone's coins
 - A site-admin-only control in People & activity: search any user (including you), see their balance, then add, subtract or set coins with a reason. Every change is written to their coin history.
 
