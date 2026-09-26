@@ -49,6 +49,9 @@ export async function currentLeague(): Promise<{
     .eq("user_id", userId)
     .maybeSingle();
 
+  // The league picked on this device wins over the saved preference, so a
+  // basketball screen never loads a football league's data (or vice versa).
+  const headerLeague = getRequest()?.headers?.get("x-bb-league")?.trim() || null;
   let leagueId = pref?.last_active_league_id ?? null;
 
   const memberships = await supabase
@@ -59,7 +62,9 @@ export async function currentLeague(): Promise<{
     .order("created_at", { ascending: true });
 
   const rows = memberships.data ?? [];
-  if (!leagueId || !rows.some((m) => m.league_id === leagueId)) {
+  if (headerLeague && rows.some((m) => m.league_id === headerLeague)) {
+    leagueId = headerLeague;
+  } else if (!leagueId || !rows.some((m) => m.league_id === leagueId)) {
     leagueId = rows[0]?.league_id ?? null;
   }
   const mine = rows.find((m) => m.league_id === leagueId);
