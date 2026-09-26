@@ -44,8 +44,8 @@ export function PointsAdjuster() {
 
   return (
     <SectionCard title="BB Points balances" eyebrow="Site admin" icon={Coins} collapsible defaultOpen={false}>
-      <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search by name or username" className="mb-2" />
-      <ul className="max-h-56 divide-y divide-border overflow-y-auto rounded-lg border border-border">
+      <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Filter the list (optional)" className="mb-2" />
+      <ul className="max-h-72 divide-y divide-border overflow-y-auto rounded-lg border border-border">
         {(results.data ?? []).map((u) => (
           <li key={u.id}>
             <button type="button" onClick={() => setPicked(u)}
@@ -55,6 +55,7 @@ export function PointsAdjuster() {
             </button>
           </li>
         ))}
+        {results.isPending && <li className="px-3 py-4 text-center text-[12px] text-muted-foreground">Loading everyone…</li>}
         {results.data?.length === 0 && <li className="px-3 py-4 text-center text-[12px] text-muted-foreground">No one found.</li>}
       </ul>
 
