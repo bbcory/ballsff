@@ -12,10 +12,10 @@ import {
 import type { SportKey } from "./sports-config";
 
 /** One league's slate for one day. Empty date = let the server pick the best day. */
-export const scoreboardQuery = (sport: SportKey, date: string) =>
+export const scoreboardQuery = (sport: SportKey, date: string, competition = "") =>
   queryOptions({
-    queryKey: ["scoreboard", sport, date],
-    queryFn: () => getScoreboard({ data: { sport, date } }),
+    queryKey: ["scoreboard", sport, competition, date],
+    queryFn: () => getScoreboard({ data: { sport, date, competition } }),
     staleTime: 2_000,
     gcTime: 10 * 60_000,
     refetchInterval: (query) => (query.state.data?.live ? 4_000 : 45_000),
@@ -27,18 +27,18 @@ export const scoreboardQuery = (sport: SportKey, date: string) =>
   });
 
 /** Days with games in one month, for the calendar picker. */
-export const gameDaysQuery = (sport: SportKey, month: string) =>
+export const gameDaysQuery = (sport: SportKey, month: string, competition = "") =>
   queryOptions({
-    queryKey: ["game-days", sport, month],
-    queryFn: () => getGameDays({ data: { sport, month } }),
+    queryKey: ["game-days", sport, competition, month],
+    queryFn: () => getGameDays({ data: { sport, month, competition } }),
     staleTime: 10 * 60_000,
   });
 
 /** One league's standings, rebuilt nightly on the server. */
-export const standingsQuery = (sport: SportKey) =>
+export const standingsQuery = (sport: SportKey, competition = "") =>
   queryOptions({
-    queryKey: ["standings", sport],
-    queryFn: () => getStandings({ data: { sport } }),
+    queryKey: ["standings", sport, competition],
+    queryFn: () => getStandings({ data: { sport, competition } }),
     staleTime: 30 * 60_000,
     gcTime: 60 * 60_000,
   });
@@ -51,10 +51,10 @@ export const sportPrefsQuery = queryOptions({
 });
 
 /** One game plus its running play feed. */
-export const scoreGameQuery = (sport: SportKey, gameId: string) =>
+export const scoreGameQuery = (sport: SportKey, gameId: string, competition = "") =>
   queryOptions({
-    queryKey: ["score-game", sport, gameId],
-    queryFn: () => getScoreGame({ data: { sport, gameId } }),
+    queryKey: ["score-game", sport, competition, gameId],
+    queryFn: () => getScoreGame({ data: { sport, gameId, competition } }),
     staleTime: 1_000,
     refetchInterval: (query) => (query.state.data?.game?.status === "in" ? 3_000 : 45_000),
     refetchIntervalInBackground: false,
@@ -76,10 +76,10 @@ export const boxScoreQuery = (sport: SportKey, gameId: string, live: boolean) =>
   });
 
 /** The live situation panel for one game. Polls while the game is running. */
-export const liveSituationQuery = (sport: SportKey, gameId: string, status: "pre" | "in" | "post") =>
+export const liveSituationQuery = (sport: SportKey, gameId: string, status: "pre" | "in" | "post", competition = "") =>
   queryOptions({
-    queryKey: ["live-situation", sport, gameId, status],
-    queryFn: () => getLiveSituation({ data: { sport, gameId, status } }),
+    queryKey: ["live-situation", sport, competition, gameId, status],
+    queryFn: () => getLiveSituation({ data: { sport, competition, gameId, status } }),
     enabled: status !== "pre" && gameId.length > 0,
     staleTime: status === "in" ? 2_000 : 5 * 60_000,
     refetchInterval: status === "in" ? 5_000 : false,

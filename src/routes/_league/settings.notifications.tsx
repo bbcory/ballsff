@@ -172,7 +172,7 @@ export function NotificationSettingsPage({ scoresMode = false }: { scoresMode?: 
       .then((r) => {
         if (!alive) return;
         const p = r.prefs;
-        setLivePrefs({ enabled: p.enabled, nfl: p.nfl, ncaaf: p.ncaaf, nba: p.nba, ncaam: p.ncaam, ncaaw: p.ncaaw, mlb: p.mlb, nhl: p.nhl, fantasy: p.fantasy });
+        setLivePrefs({ enabled: p.enabled, nfl: p.nfl, ncaaf: p.ncaaf, nba: p.nba, ncaam: p.ncaam, ncaaw: p.ncaaw, mlb: p.mlb, nhl: p.nhl, soccer: p.soccer, fantasy: p.fantasy });
       })
       .catch(() => {});
     return () => {
