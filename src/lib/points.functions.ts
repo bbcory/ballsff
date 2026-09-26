@@ -149,7 +149,7 @@ export const sendTaunt = createServerFn({ method: "POST" })
     const payload = (item.payload ?? {}) as { emoji?: string; line?: string };
     if (data.context === "chat") {
       const [{ data: prof }, { data: myTeam }] = await Promise.all([
-        db.from("profiles").select("display_name, username").eq("id", context.userId).maybeSingle(),
+        db.from("profiles").select("display_name, username").eq("user_id" as any, context.userId).maybeSingle(),
         db.from("teams_v2").select("name").eq("league_id", data.leagueId).eq("owner_user_id", context.userId).maybeSingle(),
       ]);
       await db.from("chat_messages").insert({

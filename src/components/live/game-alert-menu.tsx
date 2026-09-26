@@ -9,7 +9,7 @@ import { getGameAlertPrefs, saveGameAlertPrefs } from "@/lib/game-alerts.functio
 import { alertOptionsFor, DEFAULT_GAME_ALERTS, type GameAlertEvent } from "@/lib/game-alert-events";
 
 /** "Alert me" drop-down: pick exactly which moments of this game send you a push. */
-export function GameAlertMenu({ sport, externalGameId, compact }: { sport: string; externalGameId: string; compact?: boolean }) {
+export function GameAlertMenu({ sport, externalGameId, compact }: { sport: string; externalGameId: string; compact?: boolean | undefined }) {
   const getPrefs = useServerFn(getGameAlertPrefs);
   const savePrefs = useServerFn(saveGameAlertPrefs);
   const options = alertOptionsFor(sport);
