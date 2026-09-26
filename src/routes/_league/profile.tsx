@@ -31,6 +31,8 @@ import { TeamEditDialog } from "@/components/league/team-edit-sheet";
 import { PageHeader } from "@/components/league/page-header";
 import { PushToggle } from "@/components/league/push-toggle";
 import { PredictionRecordCard } from "@/components/league/prediction-record-card";
+import { BadgeShowcase } from "@/components/badges/badge-bits";
+import { badgeCaseQuery } from "@/lib/predict-queries";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -107,6 +109,7 @@ function ProfilePage() {
   const bannerRef = useRef<HTMLInputElement>(null);
 
   const bundle = useQuery(leagueBundleQuery(activeLeagueId));
+  const badgeCase = useQuery(badgeCaseQuery());
   const myTeam = useMemo(() => {
     const teams = bundle.data?.teams ?? [];
     return teams.find((t) => t.id === bundle.data?.myTeamId) ?? null;
@@ -490,6 +493,23 @@ function ProfilePage() {
       </section>
 
       <PredictionRecordCard />
+
+      <section className="panel mt-4 p-4">
+        <div className="mb-3 flex items-center justify-between gap-3">
+          <div>
+            <h2 className="text-sm font-bold uppercase text-muted-foreground">Badge showcase</h2>
+            <p className="text-[11px] text-muted-foreground">Your three pinned achievements.</p>
+          </div>
+          <Button variant="ghost" size="sm" asChild><Link to="/badges">Edit</Link></Button>
+        </div>
+        <BadgeShowcase
+          badges={(badgeCase.data?.showcase ?? []).flatMap((slot) => {
+            const badge = badgeCase.data?.badges.find((item) => item.slug === slot.slug);
+            return badge ? [badge] : [];
+          })}
+          empty="Pin badges from your badge case."
+        />
+      </section>
 
       <section className="panel mt-4 space-y-3 p-4">
         <h2 className="text-sm font-bold uppercase tracking-widest text-muted-foreground">

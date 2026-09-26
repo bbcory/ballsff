@@ -21,6 +21,8 @@ import { GifPicker } from "@/components/chat/gif-picker";
 import { ReportDialog, type ReportTarget } from "@/components/chat/report-dialog";
 import { useBlockedUsers } from "@/lib/moderation";
 import { Button } from "@/components/ui/button";
+import { BadgeMark } from "@/components/badges/badge-bits";
+import { getBadgeShowcases } from "@/lib/badges.functions";
 
 const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
 
@@ -113,6 +115,13 @@ export function ChatRoomView({
   const playerSearch = useQuery({
     ...playerPoolQuery(leagueId, "ALL", mentionQuery ?? ""),
     enabled: Boolean(leagueId) && (mentionQuery?.length ?? 0) >= 2,
+  });
+  const badgeUserIds = useMemo(() => [...new Set(chat.messages.map((message) => message.userId))], [chat.messages]);
+  const badgeShowcases = useQuery({
+    queryKey: ["badges", "chat", badgeUserIds],
+    queryFn: () => getBadgeShowcases({ data: { userIds: badgeUserIds } }),
+    enabled: badgeUserIds.length > 0,
+    staleTime: 60_000,
   });
 
   const mentionMembers = useMemo(() => {
@@ -334,9 +343,11 @@ export function ChatRoomView({
                   )}
                   <div className={`max-w-[78%] ${mine ? "items-end" : "items-start"} flex flex-col`}>
                     {!grouped && (
-                      <span className="mb-0.5 px-1 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-                        {mine ? "You" : m.displayName}
-                        {m.teamName ? ` · ${m.teamName}` : ""}
+                      <span className="mb-0.5 flex max-w-full items-center gap-1 px-1 text-[11px] font-semibold uppercase text-muted-foreground">
+                        <span className="truncate">{mine ? "You" : m.displayName}{m.teamName ? ` · ${m.teamName}` : ""}</span>
+                        {(badgeShowcases.data?.[m.userId] ?? []).slice(0, 3).map((badge) => (
+                          <BadgeMark key={badge.slug} name={badge.name} tier={badge.tier} source={badge.source} icon={badge.icon} size="chip" />
+                        ))}
                       </span>
                     )}
                     <button

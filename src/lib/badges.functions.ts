@@ -145,3 +145,26 @@ export const getMemberBadges = createServerFn({ method: "GET" })
     const pinned = (showcase ?? []).map((s: any) => s.badge_slug as string);
     return { badges: list, showcase: pinned };
   });
+
+/** Compact pinned badges for identity surfaces such as chat. */
+export const getBadgeShowcases = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { userIds: string[] }) => ({ userIds: [...new Set(d.userIds.filter(Boolean))].slice(0, 50) }))
+  .handler(async ({ data }) => {
+    if (!data.userIds.length) return {} as Record<string, BadgeView[]>;
+    const db = await admin();
+    const { data: rows } = await db
+      .from("user_badge_showcase")
+      .select("user_id, slot, badge_slug, user_badges!inner(earned_at, detail, badge_catalog!inner(name, description, tier, source, icon, goal, hint))")
+      .in("user_id", data.userIds)
+      .order("slot");
+    const result: Record<string, BadgeView[]> = {};
+    for (const row of rows ?? []) {
+      const earned = Array.isArray(row.user_badges) ? row.user_badges[0] : row.user_badges;
+      const catalog = earned && (Array.isArray(earned.badge_catalog) ? earned.badge_catalog[0] : earned.badge_catalog);
+      if (!earned || !catalog) continue;
+      const item = view({ slug: row.badge_slug, ...catalog }, earned, Number(catalog.goal ?? 1));
+      result[row.user_id] = [...(result[row.user_id] ?? []), item];
+    }
+    return result;
+  });
