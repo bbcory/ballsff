@@ -109,7 +109,7 @@ function MatchupDetail() {
         </div>
 
         {chance && (
-          <div className="px-3 py-3">
+          <div className="px-3 py-2.5">
             <WinBar
               chance={chance}
               mineLabel={awayName}
