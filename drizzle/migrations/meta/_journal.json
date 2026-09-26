@@ -561,6 +561,13 @@
       "when": 1790450479022,
       "tag": "0079_live_sports_moments",
       "breakpoints": true
+    },
+    {
+      "idx": 80,
+      "version": "7",
+      "when": 1790458732888,
+      "tag": "0080_soccer_competition_support",
+      "breakpoints": true
     }
   ]
 }

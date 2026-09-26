@@ -1268,6 +1268,7 @@ export type Database = {
       }
       game_alert_prefs: {
         Row: {
+          competition: string
           events: string[]
           external_game_id: string
           id: string
@@ -1277,6 +1278,7 @@ export type Database = {
           user_id: string
         }
         Insert: {
+          competition?: string
           events?: string[]
           external_game_id: string
           id?: string
@@ -1286,6 +1288,7 @@ export type Database = {
           user_id: string
         }
         Update: {
+          competition?: string
           events?: string[]
           external_game_id?: string
           id?: string
@@ -1405,6 +1408,7 @@ export type Database = {
           athlete_role: string | null
           away_score: number
           clock: string
+          competition: string
           coord_x: number | null
           coord_y: number | null
           created_at: string
@@ -1441,6 +1445,7 @@ export type Database = {
           athlete_role?: string | null
           away_score?: number
           clock?: string
+          competition?: string
           coord_x?: number | null
           coord_y?: number | null
           created_at?: string
@@ -1477,6 +1482,7 @@ export type Database = {
           athlete_role?: string | null
           away_score?: number
           clock?: string
+          competition?: string
           coord_x?: number | null
           coord_y?: number | null
           created_at?: string
@@ -5562,6 +5568,7 @@ export type Database = {
           away_score: number
           broadcast: string
           clock: string
+          competition: string
           external_id: string
           feed_id: string | null
           game_date: string
@@ -5597,6 +5604,7 @@ export type Database = {
           away_score?: number
           broadcast?: string
           clock?: string
+          competition?: string
           external_id: string
           feed_id?: string | null
           game_date: string
@@ -5632,6 +5640,7 @@ export type Database = {
           away_score?: number
           broadcast?: string
           clock?: string
+          competition?: string
           external_id?: string
           feed_id?: string | null
           game_date?: string
@@ -5665,6 +5674,7 @@ export type Database = {
           athlete_name: string | null
           away_score: number | null
           clock: string
+          competition: string
           contributing_games: Json
           dedupe_key: string
           detail: string
@@ -5695,6 +5705,7 @@ export type Database = {
           athlete_name?: string | null
           away_score?: number | null
           clock?: string
+          competition?: string
           contributing_games?: Json
           dedupe_key: string
           detail?: string
@@ -5725,6 +5736,7 @@ export type Database = {
           athlete_name?: string | null
           away_score?: number | null
           clock?: string
+          competition?: string
           contributing_games?: Json
           dedupe_key?: string
           detail?: string
@@ -5762,18 +5774,21 @@ export type Database = {
       }
       sport_month_sync: {
         Row: {
+          competition: string
           games: number
           month: string
           sport: string
           synced_at: string
         }
         Insert: {
+          competition?: string
           games?: number
           month: string
           sport: string
           synced_at?: string
         }
         Update: {
+          competition?: string
           games?: number
           month?: string
           sport?: string
@@ -5784,6 +5799,7 @@ export type Database = {
       sport_standings: {
         Row: {
           away_record: string
+          competition: string
           conference_record: string
           differential: string
           games_back: string
@@ -5810,6 +5826,7 @@ export type Database = {
         }
         Insert: {
           away_record?: string
+          competition?: string
           conference_record?: string
           differential?: string
           games_back?: string
@@ -5836,6 +5853,7 @@ export type Database = {
         }
         Update: {
           away_record?: string
+          competition?: string
           conference_record?: string
           differential?: string
           games_back?: string
@@ -5901,6 +5919,7 @@ export type Database = {
       sports_follows: {
         Row: {
           alerts: Json
+          competition: string
           created_at: string
           display_name: string
           id: string
@@ -5914,6 +5933,7 @@ export type Database = {
         }
         Insert: {
           alerts?: Json
+          competition?: string
           created_at?: string
           display_name?: string
           id?: string
@@ -5927,6 +5947,7 @@ export type Database = {
         }
         Update: {
           alerts?: Json
+          competition?: string
           created_at?: string
           display_name?: string
           id?: string
