@@ -65,6 +65,15 @@ async function followers(externalGameId: string, teams: string[], kind: AlertKin
   ];
 }
 
+/** Saved per-game choices from the Alert me drop-down: user -> events. */
+async function gamePrefs(externalGameId: string) {
+  const db = await admin();
+  const { data } = await db.from("game_alert_prefs").select("user_id, events, team_code").eq("external_game_id", externalGameId);
+  const map = new Map<string, { events: string[]; team: string | null }>();
+  for (const r of data ?? []) map.set(r.user_id as string, { events: (r.events as string[]) ?? [], team: (r.team_code as string | null) ?? null });
+  return map;
+}
+
 async function send(
   externalGameId: string,
   teams: string[],
@@ -72,8 +81,18 @@ async function send(
   body: string,
   kind: AlertKind = "scoring",
   extraUsers: string[] = [],
+  event?: string,
+  team?: string | null,
 ) {
-  const users = [...new Set([...(await followers(externalGameId, teams, kind)), ...extraUsers])];
+  const prefs = await gamePrefs(externalGameId);
+  const base = event === "first_down" || event === "red_zone" || event === "turnover" || event === "period_end"
+    ? []
+    : [...(await followers(externalGameId, teams, kind)), ...extraUsers];
+  const picked = [...prefs.entries()]
+    .filter(([, p]) => event && p.events.includes(event) && (!team || !p.team || p.team === team))
+    .map(([u]) => u);
+  // Anyone with saved choices for this game only hears what they picked.
+  const users = [...new Set([...base.filter((u) => !prefs.has(u)), ...picked])];
   if (users.length === 0) return 0;
   const result = await notify(users, "game_alerts", {
     title,
@@ -103,11 +122,11 @@ export async function dispatchGameAlerts(season: number, week: number) {
     const line = `${g.away_team} ${g.away_score} — ${g.home_team} ${g.home_score}`;
 
     if (g.status === "in" && (await claim(id, "kickoff"))) {
-      sent += await send(id, teams, "Kickoff", `${g.away_team} at ${g.home_team} is underway.`, "games");
+      sent += await send(id, teams, "Kickoff", `${g.away_team} at ${g.home_team} is underway.`, "games", [], "start");
     }
 
     if (g.status === "post" && (await claim(id, "final"))) {
-      sent += await send(id, teams, "Final", line, "final");
+      sent += await send(id, teams, "Final", line, "final", [], "final");
       continue;
     }
 
@@ -132,7 +151,42 @@ export async function dispatchGameAlerts(season: number, week: number) {
         (play.text as string) || "Score",
         "scoring",
         athlete ? await playerFollowers("nfl", [athlete]) : [],
+        "score",
       );
+    }
+
+    // End of a quarter: once play has moved into the next period.
+    const period = (g.period as number) ?? 0;
+    if (period > 1 && period <= 5 && (await claim(id, "period_end", String(period - 1)))) {
+      sent += await send(id, teams, `End of Q${period - 1}`, line, "scoring", [], "period_end");
+    }
+
+    // First downs, red-zone trips and turnovers from the latest plays (opt-in only).
+    const { data: recent } = await db
+      .from("game_plays")
+      .select("sequence, team, drive_id, down_distance, yard_line, is_turnover, text")
+      .eq("external_game_id", id)
+      .order("sequence", { ascending: false })
+      .limit(10);
+    const plays = (recent ?? []).reverse();
+    for (let i = 1; i < plays.length; i++) {
+      const p = plays[i]!;
+      const prev = plays[i - 1]!;
+      const team = (p.team as string | null) ?? null;
+      const dd = (p.down_distance as string | null) ?? "";
+      if (dd.startsWith("1st") && prev.drive_id && prev.drive_id === p.drive_id && !String(prev.down_distance ?? "").startsWith("1st")) {
+        if (await claim(id, "first_down", String(p.sequence))) {
+          sent += await send(id, teams, `${team ?? "First down"} · First down`, `${dd}${p.yard_line ? ` at ${p.yard_line}` : ""}`, "scoring", [], "first_down", team);
+        }
+      }
+      const yl = String(p.yard_line ?? "");
+      const m = /^([A-Z]+)\s*(\d+)$/.exec(yl);
+      if (team && m && m[1] !== team && Number(m[2]) <= 20 && p.drive_id && (await claim(id, "red_zone", String(p.drive_id)))) {
+        sent += await send(id, teams, `${team} in the red zone`, `${dd} at ${yl}`, "scoring", [], "red_zone", team);
+      }
+      if (p.is_turnover && (await claim(id, "turnover", String(p.sequence)))) {
+        sent += await send(id, teams, "Turnover", (p.text as string) || `${team ?? ""} turned it over`, "scoring", [], "turnover");
+      }
     }
 
     // Close game inside the last two minutes.
@@ -140,7 +194,7 @@ export async function dispatchGameAlerts(season: number, week: number) {
     const secs = (g.seconds_remaining as number) ?? 0;
     if ((g.period as number) >= 4 && secs > 0 && secs <= 120 && margin <= 8) {
       if (await claim(id, "close")) {
-        sent += await send(id, teams, "Close game", `${line} · ${g.clock} left in Q${g.period}`);
+        sent += await send(id, teams, "Close game", `${line} · ${g.clock} left in Q${g.period}`, "scoring", [], "close");
       }
     }
   }

@@ -15,6 +15,7 @@ import { showcasesQuery } from "@/lib/mini-queries";
 import { useLeague } from "@/lib/league-hooks";
 import { computeComposite, scoreTone } from "@/lib/positional-composite";
 import { RANKED_GROUPS } from "@/lib/league-types";
+import { ReceivedTaunts, TauntButton } from "@/components/taunt-button";
 import { useActiveLeague } from "@/lib/active-league";
 import {
   leagueBundleQuery,
@@ -118,7 +119,10 @@ export function EngineHero() {
         <span className="text-[11px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">
           Week {week}
         </span>
-        <span className="flex items-center gap-1 text-[11px] font-semibold uppercase text-primary">Matchup <ArrowRight className="h-3.5 w-3.5" /></span>
+        <span className="flex items-center gap-2">
+          <TauntButton leagueId={activeLeagueId} targetTeamId={them.id} context="matchup" week={game.week} />
+          <span className="flex items-center gap-1 text-[11px] font-semibold uppercase text-primary">Matchup <ArrowRight className="h-3.5 w-3.5" /></span>
+        </span>
       </div>
 
       <div className="mt-3 rounded-xl border border-border bg-surface-2/60 p-3">
@@ -150,6 +154,7 @@ export function EngineHero() {
             ? `You're up ${fmt(Math.abs(diff))}.`
             : `You're down ${fmt(Math.abs(diff))}.`}
       </p>
+      <ReceivedTaunts leagueId={activeLeagueId} />
     </Link>
 
     <WinHistorySheet
@@ -514,7 +519,7 @@ export function EngineComposite() {
       <ol className="space-y-1">
         {view.composite.map((row) => {
           const tone = scoreTone(row.score);
-          const ranks = RANKED_GROUPS.map((g) => `${g} ${view.rankFor(row.team_id, g) ?? "—"}`).join(" · ");
+          const ranks = (auto.data?.groups ?? [...RANKED_GROUPS]).map((g) => `${g} ${view.rankFor(row.team_id, g) ?? "—"}`).join(" · ");
           return (
             <li key={row.team_id} className="flex items-center justify-between gap-2 rounded-lg px-2 py-1.5">
               <span className="min-w-0">

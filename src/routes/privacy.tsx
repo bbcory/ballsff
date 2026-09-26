@@ -98,6 +98,10 @@ function PrivacyPage() {
           <strong>Sleeper</strong> supplies public NFL player names, schedules and statistics. Your
           private league data and chat are never sent to them.
         </li>
+        <li>
+          <strong>OneSignal and Firebase Cloud Messaging</strong> deliver push notifications. They
+          receive your device's notification token and the alert text, nothing else.
+        </li>
       </ul>
       <p>We do not share your information with advertisers or data brokers.</p>
       <p>

@@ -1,3 +1,4 @@
+import { RANKED_GROUPS } from "./league-types";
 import { createServerFn } from "@tanstack/react-start";
 
 import { getLeagueSettings } from "./engine.server";
@@ -291,6 +292,8 @@ export const autoTeamPositionRanks = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     await requireMember();
     const supabase = await db();
+    const { data: lg } = await supabase.from("leagues").select("sport").eq("id", data.leagueId).maybeSingle();
+    if (lg?.sport === "nba") return (await import("./hoops.server")).getHoopsTeamRanks(data.leagueId);
     const settings = await getLeagueSettings(data.leagueId);
 
     const [{ data: teams }, { data: spots }, boardRes, values, market] = await Promise.all([
@@ -406,6 +409,7 @@ export const autoTeamPositionRanks = createServerFn({ method: "POST" })
       entries: results,
       composite: compositeFromSurplus(results),
       hasCustomBoard: boardRows.length > 0,
+      groups: [...RANKED_GROUPS] as string[],
     };
   });
 

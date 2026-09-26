@@ -23,6 +23,8 @@ export interface ShopItemRow {
   payload: any;
   owned: boolean;
   equipped: boolean;
+  rarity: string;
+  isNew: boolean;
 }
 
 export interface Showcase {
@@ -31,6 +33,7 @@ export interface Showcase {
   title: string | null;
   banner: string | null;
   ticket: string | null;
+  bubble: string | null;
 }
 
 function showcaseShape(row: any): Showcase {
@@ -40,6 +43,7 @@ function showcaseShape(row: any): Showcase {
     title: row?.equipped_title ?? null,
     banner: row?.equipped_banner ?? null,
     ticket: row?.equipped_ticket ?? null,
+    bubble: row?.equipped_bubble ?? null,
   };
 }
 
@@ -63,6 +67,7 @@ export const getBank = createServerFn({ method: "GET" })
         (it.kind === "title" && showcase.title === it.id) ||
         (it.kind === "banner" && showcase.banner === it.id) ||
         (it.kind === "ticket" && showcase.ticket === it.id) ||
+        (it.kind === "bubble" && showcase.bubble === it.id) ||
         (it.kind === "toggle" && showcase.hideBank);
       return {
         id: it.id,
@@ -73,6 +78,8 @@ export const getBank = createServerFn({ method: "GET" })
         payload: (it.payload ?? {}) as any,
         owned: Boolean(owned),
         equipped,
+        rarity: String(it.rarity ?? "common"),
+        isNew: Boolean(it.is_new),
       };
     });
 

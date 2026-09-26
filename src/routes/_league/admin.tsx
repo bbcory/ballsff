@@ -1,3 +1,4 @@
+import { PointsAdjuster } from "@/components/admin/points-adjuster";
 import { useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useActiveLeague } from "@/lib/active-league";
@@ -103,6 +104,8 @@ function AdminPage() {
 
 
 
+
+      <PointsAdjuster />
 
       <QuickTestLeague />
 

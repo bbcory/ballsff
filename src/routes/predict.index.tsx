@@ -7,6 +7,7 @@ import { APP_NAME } from "@/lib/app-config";
 import { useAuth } from "@/lib/auth";
 import { PredictShell, PredictSignedOut } from "@/components/predict/predict-shell";
 import { Bank, AgeGate } from "@/components/predict/bank";
+import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { MarketSheet } from "@/components/predict/market-sheet";
 import { boardQuery } from "@/lib/predict-queries";
 import { PREDICT_SPORTS } from "@/lib/predict-config";
@@ -71,10 +72,12 @@ function PredictBoard() {
   const { user } = useAuth();
   const [sport, setSport] = useState<SportKey>("nfl");
   const [open, setOpen] = useState<MarketRow | null>(null);
+  const [gameKey, setGameKey] = useState<string | null>(null);
 
   const board = useQuery({ ...boardQuery(sport), enabled: Boolean(user) });
   const wallet = board.data?.wallet;
   const slate = useMemo(() => board.data?.slate ?? [], [board.data]);
+  const activeGame = slate.find((g) => g.key === gameKey) ?? null;
 
   if (!user) {
     return (
@@ -122,29 +125,55 @@ function PredictBoard() {
           </div>
         )}
 
-        {slate.map((game) => (
-          <div key={game.key} className="rounded-xl border border-border/70 bg-surface-1 p-3">
-            <div className="mb-2 flex items-center gap-2">
-              <p className="min-w-0 flex-1 truncate font-display text-[15px] uppercase">
-                {game.away.code} at {game.home.code}
-              </p>
-              <span className="flex items-center gap-1 text-[11px] text-muted-foreground">
-                <Clock className="h-3.5 w-3.5" />
-                {kickoffLabel(game.startTime)}
-              </span>
-            </div>
-            <div className="space-y-1.5">
-              {game.markets.map((m) => (
-                <MarketButton key={m.id} market={m} onPick={() => setOpen(m)} />
-              ))}
-            </div>
+        {slate.length > 0 && (
+          <div className="grid grid-cols-2 gap-2">
+            {slate.map((game) => {
+              const picks = game.markets.filter((m) => m.myPick).length;
+              const openCount = game.markets.filter((m) => m.status === "open").length;
+              return (
+                <button
+                  key={game.key}
+                  type="button"
+                  onClick={() => setGameKey(game.key)}
+                  className={`rounded-xl border p-2.5 text-left active:scale-[0.98] ${picks ? "border-primary/50 bg-primary/5" : "border-border/70 bg-surface-1"}`}
+                >
+                  <div className="flex items-center justify-between text-[10px] text-muted-foreground">
+                    <span className="flex items-center gap-1"><Clock className="h-3 w-3" />{kickoffLabel(game.startTime)}</span>
+                    <span>{game.markets.length} lines</span>
+                  </div>
+                  <p className="mt-1 font-display text-[15px] uppercase leading-tight">{game.away.code}</p>
+                  <p className="font-display text-[15px] uppercase leading-tight">@ {game.home.code}</p>
+                  <p className={`mt-1 text-[10px] font-semibold ${picks ? "text-primary" : "text-muted-foreground"}`}>
+                    {picks ? `${picks} picked` : openCount ? `${openCount} open` : "Locked"}
+                  </p>
+                </button>
+              );
+            })}
           </div>
-        ))}
+        )}
 
         <p className="pb-2 text-center text-[11px] text-muted-foreground">
           Lines are the BB Line — our own numbers, not a sportsbook. Points have no cash value.
         </p>
       </div>
+
+      <Sheet open={Boolean(activeGame) && !open} onOpenChange={(o) => { if (!o) setGameKey(null); }}>
+        <SheetContent side="bottom" className="max-h-[80dvh] overflow-y-auto rounded-t-2xl pb-[calc(env(safe-area-inset-bottom)+16px)]">
+          {activeGame && (
+            <>
+              <SheetHeader className="text-left">
+                <SheetTitle className="font-display uppercase">{activeGame.away.code} at {activeGame.home.code}</SheetTitle>
+                <p className="text-[12px] text-muted-foreground">{kickoffLabel(activeGame.startTime)} · {activeGame.markets.length} lines</p>
+              </SheetHeader>
+              <div className="mt-3 space-y-1.5">
+                {activeGame.markets.map((m) => (
+                  <MarketButton key={m.id} market={m} onPick={() => setOpen(m)} />
+                ))}
+              </div>
+            </>
+          )}
+        </SheetContent>
+      </Sheet>
 
       {open && wallet && <MarketSheet market={open} wallet={wallet} onClose={() => setOpen(null)} />}
     </PredictShell>
