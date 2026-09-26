@@ -1086,7 +1086,7 @@ export async function fillStartersAfterDraft(leagueId: string, teamIds: string[]
         }]),
       );
       const before = (rows ?? []).map((r) => ({ id: r.id as string, slot: r.slot_type as string, playerId: (r.player_id as string) ?? null }));
-      const eligible = (slot: string) => (slot === "FLEX" ? FLEX_POSITIONS.length : slots.length ? 1 : 1);
+      const eligible = (slot: string) => (slot === "FLEX" ? FLEX_POSITIONS.length : 1);
       const after = fillEmptyStarters(
         before,
         players,
