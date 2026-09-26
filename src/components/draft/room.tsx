@@ -111,6 +111,17 @@ export function DraftRoom({ leagueId }: { leagueId: string }) {
     return () => clearInterval(t);
   }, [live, leagueId, nba, invalidate]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Draft just finished while watching: head to my team, where the grade pops up.
+  const sawOpenDraft = useRef(false);
+  useEffect(() => {
+    if (draft && !complete) sawOpenDraft.current = true;
+    if (complete && sawOpenDraft.current) {
+      sawOpenDraft.current = false;
+      void queryClient.invalidateQueries();
+      setTimeout(() => void navigate({ to: "/roster" }), 1500);
+    }
+  }, [draft, complete, navigate, queryClient]);
+
   // My turn: buzz once.
   useEffect(() => {
     if (myTurn && !wasMyTurn.current) {
