@@ -73,7 +73,7 @@ export type MomentCandidate = {
   contributingGames: Array<{ gameId: string; date: string; value: number }>;
 };
 
-const teamSports: SportKey[] = ["nfl", "ncaaf", "nba", "ncaam", "ncaaw", "mlb", "nhl"];
+const teamSports: SportKey[] = ["nfl", "ncaaf", "nba", "ncaam", "ncaaw", "mlb", "nhl", "soccer"];
 
 export const MOMENT_DEFINITIONS: MomentDefinition[] = [
   { id: "football-multi-td", sports: ["nfl", "ncaaf"], name: "Touchdown day", category: "scoring", trigger: "game", importance: 1 },
@@ -96,6 +96,9 @@ export const MOMENT_DEFINITIONS: MomentDefinition[] = [
   { id: "hockey-multi-point", sports: ["nhl"], name: "Multi-point game", category: "production", trigger: "game", importance: 1 },
   { id: "hockey-goalie", sports: ["nhl"], name: "Goalie milestone", category: "goaltending", trigger: "game", importance: 2 },
   { id: "hockey-overtime", sports: ["nhl"], name: "Overtime winner", category: "clutch", trigger: "play", importance: 3 },
+  { id: "soccer-goal", sports: ["soccer"], name: "Goal", category: "scoring", trigger: "play", importance: 2 },
+  { id: "soccer-late-goal", sports: ["soccer"], name: "Late goal", category: "clutch", trigger: "play", importance: 3 },
+  { id: "soccer-red-card", sports: ["soccer"], name: "Red card", category: "discipline", trigger: "play", importance: 2 },
   { id: "ufc-finish", sports: ["ufc"], name: "Fight finish", category: "finish", trigger: "play", importance: 3 },
   { id: "ufc-dominance", sports: ["ufc"], name: "Fight milestone", category: "performance", trigger: "play", importance: 2 },
   { id: "player-hot-streak", sports: teamSports, name: "Hot streak", category: "streak", trigger: "streak", importance: 2 },
@@ -186,6 +189,11 @@ export function evaluatePlayMoments(play: PlaySnapshot): MomentCandidate[] {
   if (play.sport === "mlb" && /grand slam/.test(words)) return [make({ ruleId: "baseball-grand-slam", title: "Grand slam", summary: `${play.athleteName || play.teamCode} cleared the bases.`, importance: 3 })];
   if (play.sport === "mlb" && /walk[- ]off/.test(words)) return [make({ ruleId: "baseball-walkoff", title: "Walk-off", summary: `${play.athleteName || play.teamCode} ended it in dramatic fashion.`, importance: 3 })];
   if (play.sport === "nhl" && /overtime| ot /.test(` ${words} `) && /goal/.test(words)) return [make({ ruleId: "hockey-overtime", title: "Overtime winner", summary: `${play.athleteName || play.teamCode} delivered the winner.`, importance: 3 })];
+  if (play.sport === "soccer" && /red card/.test(words)) return [make({ ruleId: "soccer-red-card", title: "Sent off", summary: play.text, importance: 2 })];
+  if (play.sport === "soccer" && (play.isScoring || /goal/.test(words))) {
+    const late = play.period > 2 || Number(play.clock.replace(/\D/g, "")) >= 85;
+    return [make({ ruleId: late ? "soccer-late-goal" : "soccer-goal", title: late ? "Late drama" : "Goal", summary: play.text, importance: late ? 3 : 2 })];
+  }
   if (play.sport === "ufc" && /wins|knockout|submission|\bko\b|\btko\b/.test(words)) return [make({ ruleId: "ufc-finish", title: "Fight finished", summary: play.text, importance: 3 })];
   if (play.sport === "ufc" && /knockdown|takedown|significant strike/.test(words)) return [make({ ruleId: "ufc-dominance", title: "Fight milestone", summary: play.text, importance: 2 })];
   if ((play.sport === "nba" || play.sport === "ncaam" || play.sport === "ncaaw") && play.isScoring && play.period >= 4 && /0:([0-5]\d)/.test(play.clock)) return [make({ ruleId: "basketball-clutch", title: "Clutch bucket", summary: play.text, importance: 2 })];

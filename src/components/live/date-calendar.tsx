@@ -22,16 +22,18 @@ function shift(month: string, delta: number) {
 export function DateCalendar({
   sport,
   selected,
+  competition = "",
   onPick,
   onClose,
 }: {
   sport: SportKey;
   selected: string;
+  competition?: string;
   onPick: (date: string) => void;
   onClose: () => void;
 }) {
   const [month, setMonth] = useState(selected.slice(0, 7));
-  const { data, isFetching } = useQuery(gameDaysQuery(sport, month));
+  const { data, isFetching } = useQuery(gameDaysQuery(sport, month, competition));
   const days = new Set(data?.days ?? []);
 
   const [y, m] = month.split("-").map(Number);

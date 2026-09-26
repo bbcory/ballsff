@@ -16,6 +16,7 @@ interface StandingsTeam {
   gamesBack: string;
   streak: string;
   differential: string;
+  pointsFor?: number;
   conferenceRecord: string;
   rank: number | null;
 }
@@ -27,6 +28,7 @@ interface StandingsGroup {
 }
 
 function recordOf(sport: SportKey, t: StandingsTeam) {
+  if (sport === "soccer") return `${t.wins}-${t.ties}-${t.losses}`;
   if (sport === "nhl") return `${t.wins}-${t.losses}-${t.otLosses}`;
   if (t.ties > 0) return `${t.wins}-${t.losses}-${t.ties}`;
   return `${t.wins}-${t.losses}`;
@@ -57,7 +59,7 @@ export function StandingsTable({
     );
   }
 
-  const showPicker = sport === "ncaaf" || sport === "ncaam" || sport === "ncaaw";
+  const showPicker = sport === "ncaaf" || sport === "ncaam" || sport === "ncaaw" || (sport === "soccer" && groups.length > 1);
   const shown = showPicker ? groups.filter((g) => g.group === (picked || names[0])) : groups;
 
   const Row = ({ t, index }: { t: StandingsTeam; index: number }) => (
@@ -90,7 +92,7 @@ export function StandingsTable({
       )}
       <span className="w-14 shrink-0 text-right text-[11px] tabular-nums">{recordOf(sport, t)}</span>
       <span className="w-8 shrink-0 text-right text-[10px] tabular-nums text-muted-foreground">
-        {t.gamesBack && t.gamesBack !== "-" ? t.gamesBack : t.streak || ""}
+         {sport === "soccer" ? t.pointsFor ?? "" : t.gamesBack && t.gamesBack !== "-" ? t.gamesBack : t.streak || ""}
       </span>
     </li>
   );
@@ -144,7 +146,7 @@ export function StandingsTable({
         <section key={g.group} className="rounded-md border border-border bg-surface-2/50">
           <h3 className="flex items-center justify-between px-2.5 py-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
             <span className="truncate">{g.group}</span>
-            <span className="shrink-0 text-[10px] normal-case">{sport === "nhl" ? "W-L-OTL" : "W-L"}</span>
+             <span className="shrink-0 text-[10px] normal-case">{sport === "nhl" ? "W-L-OTL" : sport === "soccer" ? "W-D-L · Pts" : "W-L"}</span>
           </h3>
           <ol className="pb-1">
             {g.teams.map((t, i) => (

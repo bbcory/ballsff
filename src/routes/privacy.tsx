@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 
-import { APP_NAME, LEGAL_NAME, SUPPORT_EMAIL, APP_CONFIG } from "@/lib/app-config";
+import { APP_NAME, LEGAL_NAME, SUPPORT_EMAIL, APP_CONFIG, OFFICIAL_SUPPORT_URL } from "@/lib/app-config";
 
 export const Route = createFileRoute("/privacy")({
   head: () => ({
@@ -218,9 +218,9 @@ export function LegalFooter() {
         Terms
       </Link>
       {" · "}
-      <Link to="/support" className="underline">
+      <a href={OFFICIAL_SUPPORT_URL} className="underline">
         Support
-      </Link>
+      </a>
     </p>
   );
 }

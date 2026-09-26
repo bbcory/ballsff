@@ -2,20 +2,24 @@ import { createServerFn } from "@tanstack/react-start";
 
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { isSportKey, type SportKey } from "@/lib/sports-config";
+import { DEFAULT_SOCCER_COMPETITION, isSoccerCompetition } from "@/lib/soccer-competitions";
 
 /** Public Live Scores endpoints. Everything here works signed out. */
 
 const STALE_LIVE_MS = 8_000;
 const STALE_IDLE_MS = 120_000;
 
-function clean(input: { sport?: string; date?: string }) {
+function clean(input: { sport?: string; date?: string; competition?: string }) {
   const sport = (isSportKey(input.sport) ? input.sport : "nfl") as SportKey;
   const date = /^\d{4}-\d{2}-\d{2}$/.test(input.date ?? "") ? input.date! : "";
-  return { sport, date };
+  const competition = sport === "soccer" && isSoccerCompetition(input.competition)
+    ? input.competition
+    : sport === "soccer" ? DEFAULT_SOCCER_COMPETITION : "";
+  return { sport, date, competition };
 }
 
 export const getScoreboard = createServerFn({ method: "GET" })
-  .inputValidator((input: { sport?: string; date?: string; force?: boolean }) => ({
+  .inputValidator((input: { sport?: string; date?: string; competition?: string; force?: boolean }) => ({
     ...clean(input ?? {}),
     force: Boolean(input?.force),
   }))
@@ -27,12 +31,12 @@ export const getScoreboard = createServerFn({ method: "GET" })
     let seasonOver = false;
     let date = data.date;
     if (!date) {
-      const best = await resolveBestDate(data.sport);
+      const best = await resolveBestDate(data.sport, data.competition);
       date = best.date;
       seasonOver = best.seasonOver;
     }
 
-    let games = await listGames(data.sport, date);
+    let games = await listGames(data.sport, date, data.competition);
     const newest = games.reduce((max, g) => Math.max(max, new Date(g.updatedAt).getTime()), 0);
     const live = games.some((g) => g.status === "in");
     // A game that is about to start deserves live-grade freshness too.
@@ -44,13 +48,14 @@ export const getScoreboard = createServerFn({ method: "GET" })
     );
     const limit = live || soon ? STALE_LIVE_MS : STALE_IDLE_MS;
     if (data.force || games.length === 0 || Date.now() - newest > limit) {
-      await syncScoreboard(data.sport, date).catch(() => null);
-      games = await listGames(data.sport, date);
+      await syncScoreboard(data.sport, date, data.competition).catch(() => null);
+      games = await listGames(data.sport, date, data.competition);
     }
 
-    const days = await gameDaysAround(data.sport, date).catch(() => [date]);
+    const days = await gameDaysAround(data.sport, date, 2, 4, data.competition).catch(() => [date]);
     return {
       sport: data.sport,
+      competition: data.competition,
       date,
       seasonOver,
       days,
@@ -61,24 +66,24 @@ export const getScoreboard = createServerFn({ method: "GET" })
 
 /** Every day this league plays in a given month, for the calendar picker. */
 export const getGameDays = createServerFn({ method: "GET" })
-  .inputValidator((input: { sport?: string; month?: string }) => ({
-    sport: clean(input ?? {}).sport,
+  .inputValidator((input: { sport?: string; month?: string; competition?: string }) => ({
+    ...clean(input ?? {}),
     month: /^\d{4}-\d{2}$/.test(input?.month ?? "") ? input!.month! : new Date().toISOString().slice(0, 7),
   }))
   .handler(async ({ data }) => {
     const { ensureMonths, listGameDays } = await import("@/lib/sports-scores.server");
-    await ensureMonths(data.sport, [data.month]).catch(() => null);
+    await ensureMonths(data.sport, [data.month], data.competition).catch(() => null);
     const year = Number(data.month.slice(0, 4));
     const mon = Number(data.month.slice(5, 7));
     const last = new Date(year, mon, 0).getDate();
-    const days = await listGameDays(data.sport, `${data.month}-01`, `${data.month}-${String(last).padStart(2, "0")}`);
-    return { sport: data.sport, month: data.month, days };
+    const days = await listGameDays(data.sport, `${data.month}-01`, `${data.month}-${String(last).padStart(2, "0")}`, data.competition);
+    return { sport: data.sport, competition: data.competition, month: data.month, days };
   });
 
 
 export const getScoreGame = createServerFn({ method: "GET" })
-  .inputValidator((input: { sport?: string; gameId: string; force?: boolean }) => ({
-    sport: clean(input).sport,
+  .inputValidator((input: { sport?: string; competition?: string; gameId: string; force?: boolean }) => ({
+    ...clean(input),
     gameId: String(input.gameId).slice(0, 40),
     force: Boolean(input?.force),
   }))
@@ -87,29 +92,29 @@ export const getScoreGame = createServerFn({ method: "GET" })
       "@/lib/sports-scores.server"
     );
 
-    let game = await getSportGameRow(data.sport, data.gameId);
+    let game = await getSportGameRow(data.sport, data.gameId, data.competition);
     if (game && game.status !== "post") {
       const age = Date.now() - new Date(game.updatedAt).getTime();
       if (data.force || age > (game.status === "in" ? STALE_LIVE_MS : STALE_IDLE_MS)) {
-        await syncScoreboard(data.sport, game.gameDate).catch(() => null);
-        game = await getSportGameRow(data.sport, data.gameId);
+        await syncScoreboard(data.sport, game.gameDate, data.competition).catch(() => null);
+        game = await getSportGameRow(data.sport, data.gameId, data.competition);
       }
     }
-    if (game && game.status !== "pre") await syncPlays(data.sport, data.gameId).catch(() => null);
-    const plays = game ? await listGamePlays(data.sport, data.gameId, 100) : [];
+    if (game && game.status !== "pre") await syncPlays(data.sport, data.gameId, data.competition).catch(() => null);
+    const plays = game ? await listGamePlays(data.sport, data.gameId, 100, data.competition) : [];
     // A game that has not started still deserves a screen worth looking at.
     const preview =
-      game && game.status === "pre" ? await getGamePreview(data.sport, data.gameId).catch(() => null) : null;
+      game && game.status === "pre" ? await getGamePreview(data.sport, data.gameId, data.competition).catch(() => null) : null;
     return { game, plays, preview };
   });
 
 /** One league's standings table. Public. */
 export const getStandings = createServerFn({ method: "GET" })
-  .inputValidator((input: { sport?: string }) => clean(input ?? {}))
+  .inputValidator((input: { sport?: string; competition?: string }) => clean(input ?? {}))
   .handler(async ({ data }) => {
     const { listStandings } = await import("@/lib/sports-scores.server");
-    const { groups, ranked } = await listStandings(data.sport);
-    return { sport: data.sport, groups, ranked };
+    const { groups, ranked } = await listStandings(data.sport, data.competition);
+    return { sport: data.sport, competition: data.competition, groups, ranked };
   });
 
 /** A signed-in user's favourite teams and league order. */
@@ -175,21 +180,22 @@ export const toggleFavoriteTeam = createServerFn({ method: "POST" })
 
 /** Full live box score for one game. Public. */
 export const getGameBoxScore = createServerFn({ method: "GET" })
-  .inputValidator((input: { sport?: string; gameId: string }) => ({
-    sport: clean(input).sport,
+  .inputValidator((input: { sport?: string; competition?: string; gameId: string }) => ({
+    ...clean(input),
     gameId: String(input.gameId).slice(0, 40),
   }))
   .handler(async ({ data }) => {
     const { getBoxScore } = await import("@/lib/sports-scores.server");
-    const box = await getBoxScore(data.sport, data.gameId).catch(() => null);
+    const box = await getBoxScore(data.sport, data.gameId, data.competition).catch(() => null);
     return box ?? { linescore: null, teamStats: null, tables: [] };
   });
 
 /** The live "what's happening now" panel for one game. Public. */
 export const getLiveSituation = createServerFn({ method: "GET" })
-  .inputValidator((input: { sport?: string; gameId?: string; status?: string }) => ({
+  .inputValidator((input: { sport?: string; competition?: string; gameId?: string; status?: string }) => ({
     sport: (isSportKey(input?.sport) ? input.sport : "nfl") as SportKey,
     gameId: String(input?.gameId ?? ""),
+    competition: isSoccerCompetition(input?.competition) ? input.competition : DEFAULT_SOCCER_COMPETITION,
     status: (["pre", "in", "post"].includes(String(input?.status)) ? input!.status : "in") as
       | "pre"
       | "in"
@@ -198,6 +204,6 @@ export const getLiveSituation = createServerFn({ method: "GET" })
   .handler(async ({ data }) => {
     if (!data.gameId) return { card: null };
     const { buildSituation } = await import("@/lib/live-situation.server");
-    const card = await buildSituation(data.sport, data.gameId, data.status);
+    const card = await buildSituation(data.sport, data.gameId, data.status, data.competition);
     return { card };
   });

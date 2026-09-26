@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { CalendarDays, ChevronLeft, ChevronRight, ListOrdered, RefreshCw } from "lucide-react";
+import { CalendarDays, ChevronDown, RefreshCw } from "lucide-react";
 
 import { APP_NAME } from "@/lib/app-config";
 import {
@@ -14,7 +14,7 @@ import {
   type SportKey,
 } from "@/lib/sports-config";
 import { scoreboardQuery, sportPrefsQuery, standingsQuery } from "@/lib/sports-scores-queries";
-import { getScoreboard, saveSportPrefs, toggleFavoriteTeam } from "@/lib/sports-scores.functions";
+import { getScoreboard, toggleFavoriteTeam } from "@/lib/sports-scores.functions";
 import { useScoreboardRealtime } from "@/lib/live-realtime";
 import { useAuth } from "@/lib/auth";
 import { LiveShell } from "@/components/live/live-shell";
@@ -27,14 +27,22 @@ import { hasBBScore } from "@/lib/bb-score";
 import { ScoresGameStats } from "@/components/live/scores-game-stats";
 import { dayMomentsQuery } from "@/lib/sports-moments-queries";
 import { MomentRail } from "@/components/live/sport-moment";
+import { SportGlyph } from "@/components/live/sport-glyph";
+import {
+  DEFAULT_SOCCER_COMPETITION,
+  featuredSoccerCompetitions,
+  isSoccerCompetition,
+  soccerCompetition,
+  SOCCER_COMPETITIONS,
+} from "@/lib/soccer-competitions";
 
 export const Route = createFileRoute("/live/")({
-  validateSearch: (search: { sport?: string; date?: string; tab?: string }) => ({
+  validateSearch: (search: { sport?: string; competition?: string; date?: string; tab?: string }) => ({
     sport: isSportKey(search["sport"]) ? (search["sport"] as SportKey) : ("nfl" as SportKey),
-    date:
-      typeof search["date"] === "string" && /^\d{4}-\d{2}-\d{2}$/.test(search["date"])
-        ? (search["date"] as string)
-        : undefined,
+    date: typeof search["date"] === "string" && /^\d{4}-\d{2}-\d{2}$/.test(search["date"])
+      ? (search["date"] as string)
+      : undefined,
+    ...(isSoccerCompetition(search["competition"]) ? { competition: search["competition"] } : {}),
     tab: search["tab"] === "standings" ? ("standings" as const) : ("scores" as const),
   }),
   head: () => ({
@@ -55,13 +63,13 @@ export const Route = createFileRoute("/live/")({
 });
 
 function ScoreboardPage() {
-  const { sport, date, tab } = Route.useSearch();
+  const { sport, competition, date, tab } = Route.useSearch();
   const navigate = useNavigate({ from: "/live/" });
   const queryClient = useQueryClient();
   const { user } = useAuth();
   const [calendarOpen, setCalendarOpen] = useState(false);
-  const [ordering, setOrdering] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
+  const [competitionOpen, setCompetitionOpen] = useState(false);
   // Deliberately not saved: the Top 25 filter resets on every visit.
   const [top25Only, setTop25Only] = useState(false);
 
@@ -83,7 +91,8 @@ function ScoreboardPage() {
 
   // No date in the URL means "let the server pick the right day for this league".
   const keyDate = date ?? "";
-  const { data, isLoading } = useQuery(scoreboardQuery(sport, keyDate));
+  const activeCompetition = sport === "soccer" ? (competition ?? DEFAULT_SOCCER_COMPETITION) : "";
+  const { data, isLoading } = useQuery(scoreboardQuery(sport, keyDate, activeCompetition));
   const day = data?.date ?? date ?? "";
   // The cache entry is keyed by the requested date, not the resolved one.
   useScoreboardRealtime(sport, keyDate, true);
@@ -92,11 +101,11 @@ function ScoreboardPage() {
   useEffect(() => {
     for (const s of SPORTS) {
       if (s.key === sport) continue;
-      void queryClient.prefetchQuery(scoreboardQuery(s.key, ""));
+      if (s.key !== "soccer") void queryClient.prefetchQuery(scoreboardQuery(s.key, ""));
     }
   }, [sport, queryClient]);
 
-  const standings = useQuery({ ...standingsQuery(sport), enabled: tab === "standings" });
+  const standings = useQuery({ ...standingsQuery(sport, activeCompetition), enabled: tab === "standings" });
 
   const games = useMemo(() => {
     let list = data?.games ?? [];
@@ -118,35 +127,23 @@ function ScoreboardPage() {
 
   const days = data?.days?.length ? data.days : day ? [day] : [];
   const liveCount = games.filter((g) => g.status === "in").length;
-  const moments = useQuery({ ...dayMomentsQuery(sport, day, liveCount > 0), enabled: tab === "scores" && Boolean(day) });
+  const moments = useQuery({ ...dayMomentsQuery(sport, day, liveCount > 0, activeCompetition), enabled: tab === "scores" && Boolean(day) });
   // Brackets stay hidden until a sport is within about a week of its postseason.
   const showBracket =
     sport !== "ufc" && (bracketInSeason(sport) || games.some((g) => g.seasonType === "postseason"));
 
-  const go = (next: { sport?: SportKey; date?: string | undefined; resetDate?: boolean; tab?: "scores" | "standings" }) =>
+  const go = (next: { sport?: SportKey; competition?: string; date?: string | undefined; resetDate?: boolean; tab?: "scores" | "standings" }) =>
     void navigate({
-      search: {
+      search: ({
         sport: next.sport ?? sport,
         date: next.resetDate || next.sport ? undefined : (next.date ?? day),
         tab: next.tab ?? tab,
-      },
+        ...((next.sport === "soccer" ? DEFAULT_SOCCER_COMPETITION : next.competition ?? competition)
+          ? { competition: next.sport === "soccer" ? DEFAULT_SOCCER_COMPETITION : next.competition ?? competition }
+          : {}),
+      }) as never,
       replace: true,
     });
-
-  const moveSport = async (key: SportKey, delta: number) => {
-    const order = leagues.map((s) => s.key);
-    const from = order.indexOf(key);
-    const to = from + delta;
-    if (from < 0 || to < 0 || to >= order.length) return;
-    const next = [...order];
-    const [moved] = next.splice(from, 1);
-    next.splice(to, 0, moved!);
-    queryClient.setQueryData(["sport-prefs"], (prev: { order: string[]; favorites: Record<string, string[]> } | undefined) => ({
-      order: next,
-      favorites: prev?.favorites ?? {},
-    }));
-    await saveSportPrefs({ data: { order: next } }).catch(() => null);
-  };
 
   const starTeam = async (code: string) => {
     const res = await toggleFavoriteTeam({ data: { sport, code } }).catch(() => null);
@@ -157,10 +154,10 @@ function ScoreboardPage() {
     if (refreshing) return;
     setRefreshing(true);
     try {
-      const fresh = await getScoreboard({ data: { sport, date: keyDate, force: true } });
-      queryClient.setQueryData(["scoreboard", sport, keyDate], fresh);
+      const fresh = await getScoreboard({ data: { sport, competition: activeCompetition, date: keyDate, force: true } });
+      queryClient.setQueryData(["scoreboard", sport, activeCompetition, keyDate], fresh);
     } catch {
-      await queryClient.invalidateQueries({ queryKey: ["scoreboard", sport, keyDate] });
+      await queryClient.invalidateQueries({ queryKey: ["scoreboard", sport, activeCompetition, keyDate] });
     } finally {
       setTimeout(() => setRefreshing(false), 700);
     }
@@ -177,67 +174,57 @@ function ScoreboardPage() {
 
   return (
     <LiveShell title="Scores" subtitle={subtitle} controls>
-      {/* Leagues */}
-      <div className="mb-1.5 flex items-center gap-1.5">
-        <div className="min-w-0 flex-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-          <div className="flex w-max gap-1.5">
+      {/* Every sport fits without horizontal scrolling. */}
+      <div className="mb-2 grid grid-cols-3 gap-1">
             {leagues.map((s) => (
-              <div key={s.key} className="flex items-center">
-                {ordering && (
-                  <button
-                    type="button"
-                    aria-label={`Move ${s.label} left`}
-                    onClick={() => void moveSport(s.key, -1)}
-                    className="flex h-9 w-6 items-center justify-center text-muted-foreground"
-                  >
-                    <ChevronLeft className="h-3.5 w-3.5" />
-                  </button>
-                )}
                 <button
+                  key={s.key}
                   type="button"
                   onClick={() => go({ sport: s.key })}
-                  className={`h-8 rounded-md px-3 text-[11px] font-semibold uppercase transition-colors ${
+                  className={`relative flex h-11 min-w-0 items-center gap-2 rounded-lg border px-2 text-left transition-colors ${
                     s.key === sport
-                      ? "bg-primary text-primary-foreground"
-                      : "border border-border bg-surface-2 text-muted-foreground"
+                      ? "border-primary bg-primary/12 text-primary"
+                      : "border-border/70 bg-surface-2/75 text-muted-foreground"
                   }`}
                 >
-                  <span className="flex items-center gap-1.5">
-                    {s.label}
+                  <span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-md ${s.key === sport ? "bg-primary text-primary-foreground" : "bg-background text-foreground"}`}>
+                    <SportGlyph sport={s.key} className="h-5 w-5" />
+                  </span>
+                  <span className="min-w-0 truncate text-[10px] font-bold uppercase leading-tight">
+                    {s.label.replace("College ", "C ")}
                     {s.key === sport && liveCount > 0 && (
-                      <span className="rounded-full bg-primary-foreground/20 px-1.5 text-[9px] tabular-nums">
+                      <span className="ml-1 rounded-full bg-destructive px-1 text-[8px] text-white tabular-nums">
                         {liveCount}
                       </span>
                     )}
                   </span>
                 </button>
-                {ordering && (
-                  <button
-                    type="button"
-                    aria-label={`Move ${s.label} right`}
-                    onClick={() => void moveSport(s.key, 1)}
-                    className="flex h-9 w-6 items-center justify-center text-muted-foreground"
-                  >
-                    <ChevronRight className="h-3.5 w-3.5" />
-                  </button>
-                )}
-              </div>
             ))}
-          </div>
-        </div>
-        {user && (
-          <button
-            type="button"
-            aria-label="Reorder leagues"
-            onClick={() => setOrdering((v) => !v)}
-            className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-md border ${
-              ordering ? "border-primary/50 bg-primary/10 text-primary" : "border-border bg-surface-2 text-muted-foreground"
-            }`}
-          >
-            <ListOrdered className="h-4 w-4" />
-          </button>
-        )}
       </div>
+
+      {sport === "soccer" && (
+        <section className="relative mb-2 rounded-xl border border-border/70 bg-surface-2/60 p-2">
+          <button type="button" onClick={() => setCompetitionOpen((open) => !open)} className="flex w-full items-center gap-2 text-left">
+            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-500/15 text-emerald-400"><SportGlyph sport="soccer" /></span>
+            <span className="min-w-0 flex-1"><span className="block text-[9px] font-bold uppercase tracking-wider text-muted-foreground">Competition</span><span className="block truncate text-sm font-semibold">{soccerCompetition(activeCompetition)?.label}</span></span>
+            <ChevronDown className={`h-4 w-4 text-muted-foreground transition-transform ${competitionOpen ? "rotate-180" : ""}`} />
+          </button>
+          {competitionOpen && (
+            <div className="mt-2 max-h-72 space-y-3 overflow-y-auto border-t border-border/60 pt-2">
+              {([
+                ["Top leagues", SOCCER_COMPETITIONS.filter((item) => item.tier === "primary")],
+                ["Featured cups", featuredSoccerCompetitions(day)],
+                ["More leagues", SOCCER_COMPETITIONS.filter((item) => item.tier === "more")],
+                ["Women", SOCCER_COMPETITIONS.filter((item) => item.tier === "women")],
+              ] as const).map(([label, items]) => items.length > 0 && (
+                <div key={label}><p className="mb-1 px-1 text-[9px] font-bold uppercase tracking-wider text-muted-foreground">{label}</p><div className="grid grid-cols-2 gap-1">{items.map((item) => (
+                  <button key={item.id} type="button" onClick={() => { setCompetitionOpen(false); go({ competition: item.id, resetDate: true }); }} className={`min-h-9 rounded-lg border px-2 text-left text-[11px] font-semibold ${item.id === activeCompetition ? "border-primary/60 bg-primary/10 text-primary" : "border-border/60 bg-background text-foreground"}`}>{item.shortLabel}<span className="block truncate text-[8px] font-normal text-muted-foreground">{item.region}</span></button>
+                ))}</div></div>
+              ))}
+            </div>
+          )}
+        </section>
+      )}
 
       {/* Scores / Standings, then the deeper league pages */}
       <div className="mb-2 flex items-center gap-2 border-y border-border bg-surface-2/40 px-1 py-1">
@@ -384,6 +371,7 @@ function ScoreboardPage() {
                      date={day}
                      favorite={favorites.includes(game.home.code) || favorites.includes(game.away.code)}
                      favoriteCodes={favorites}
+                      competition={activeCompetition}
                    />
                  ))}
               </div>
@@ -397,6 +385,7 @@ function ScoreboardPage() {
       {calendarOpen && day && (
         <DateCalendar
           sport={sport}
+          competition={activeCompetition}
           selected={day}
           onPick={(picked) => {
             setCalendarOpen(false);

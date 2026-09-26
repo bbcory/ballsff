@@ -1,5 +1,11 @@
 # Open work
 
+## Soccer Scores and compact sport navigation
+- [x] Add a compact 3×3 detailed sport selector and official public support URL.
+- [x] Add competition-aware soccer fixtures, standings, match data, teams, players, and news.
+- [x] Add soccer match visuals, commentary cues, alerts, follows, predictions, moments, and live activity support.
+- [ ] Validate competition isolation, mobile fit, and existing sport behavior.
+
 ## Richer fantasy analysis and summaries
 - [x] Trade analysis and balancing reads use roster-specific analyst language.
 - [x] Weekly recaps use matchup, projection, standings and lineup context.

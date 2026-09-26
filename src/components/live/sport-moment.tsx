@@ -6,8 +6,8 @@ import { Drawer, DrawerContent, DrawerDescription, DrawerHeader, DrawerTitle } f
 import type { SportKey } from "@/lib/sports-config";
 import type { SportMoment } from "@/lib/sports-moments.server";
 
-const sportLabel: Record<SportKey, string> = { nfl: "Football", ncaaf: "College football", nba: "Basketball", ncaam: "Men's college basketball", ncaaw: "Women's college basketball", mlb: "Baseball", nhl: "Hockey", ufc: "UFC" };
-const visual: Record<SportKey, string> = { nfl: "moment-football", ncaaf: "moment-football", nba: "moment-basketball", ncaam: "moment-basketball", ncaaw: "moment-basketball", mlb: "moment-baseball", nhl: "moment-hockey", ufc: "moment-ufc" };
+const sportLabel: Record<SportKey, string> = { nfl: "Football", ncaaf: "College football", nba: "Basketball", ncaam: "Men's college basketball", ncaaw: "Women's college basketball", mlb: "Baseball", nhl: "Hockey", soccer: "Soccer", ufc: "UFC" };
+const visual: Record<SportKey, string> = { nfl: "moment-football", ncaaf: "moment-football", nba: "moment-basketball", ncaam: "moment-basketball", ncaaw: "moment-basketball", mlb: "moment-baseball", nhl: "moment-hockey", soccer: "moment-soccer", ufc: "moment-ufc" };
 
 function iconFor(importance: number) {
   return importance >= 3 ? Trophy : importance === 2 ? Flame : Award;
@@ -32,7 +32,7 @@ export function MomentDetail({ moment, open, onOpenChange }: { moment: SportMome
         {moment.detail ? <p className="py-3 text-sm leading-relaxed">{moment.detail}</p> : null}
         {moment.contributingGames.length > 0 ? <div className="py-2"><p className="mb-2 text-[10px] font-semibold uppercase text-muted-foreground">Games in this streak</p>{moment.contributingGames.map((game) => <div key={`${game.gameId}-${game.date}`} className="flex justify-between border-t border-border/60 py-2 text-xs"><span>{game.date}</span><span className="font-semibold">{game.value} {moment.statLabel.toLowerCase()}</span></div>)}</div> : null}
         <div className="flex gap-2 pt-2">
-          <Button asChild size="sm" className="flex-1"><Link to="/live/$gameId" params={{ gameId: moment.gameId }} search={{ sport: moment.sport, date: moment.gameDate }}>View game</Link></Button>
+          <Button asChild size="sm" className="flex-1"><Link to="/live/$gameId" params={{ gameId: moment.gameId }} search={{ sport: moment.sport, date: moment.gameDate, ...(moment.competition ? { competition: moment.competition } : {}) }}>View game</Link></Button>
           {moment.athleteId ? <Button asChild size="sm" variant="outline" className="flex-1"><Link to="/live/player/$sport/$playerId" params={{ sport: moment.sport, playerId: moment.athleteId }} search={{ date: moment.gameDate }}>View player</Link></Button> : null}
         </div>
       </div>

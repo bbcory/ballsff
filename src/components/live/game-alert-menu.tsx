@@ -9,7 +9,7 @@ import { getGameAlertPrefs, saveGameAlertPrefs } from "@/lib/game-alerts.functio
 import { alertOptionsFor, DEFAULT_GAME_ALERTS, type GameAlertEvent } from "@/lib/game-alert-events";
 
 /** "Alert me" drop-down: pick exactly which moments of this game send you a push. */
-export function GameAlertMenu({ sport, externalGameId, compact }: { sport: string; externalGameId: string; compact?: boolean | undefined }) {
+export function GameAlertMenu({ sport, competition = "", externalGameId, compact }: { sport: string; competition?: string; externalGameId: string; compact?: boolean | undefined }) {
   const getPrefs = useServerFn(getGameAlertPrefs);
   const savePrefs = useServerFn(saveGameAlertPrefs);
   const options = alertOptionsFor(sport);
@@ -20,11 +20,11 @@ export function GameAlertMenu({ sport, externalGameId, compact }: { sport: strin
 
   useEffect(() => {
     let live = true;
-    void getPrefs({ data: { sport, externalGameId } })
+    void getPrefs({ data: { sport, competition, externalGameId } })
       .then((r) => { if (live) setSaved((r.events as GameAlertEvent[] | null) ?? null); })
       .catch(() => undefined);
     return () => { live = false; };
-  }, [getPrefs, sport, externalGameId]);
+  }, [getPrefs, sport, competition, externalGameId]);
 
   const on = Boolean(saved && saved.length > 0);
 
@@ -36,7 +36,7 @@ export function GameAlertMenu({ sport, externalGameId, compact }: { sport: strin
   const commit = async (events: GameAlertEvent[]) => {
     setBusy(true);
     try {
-      await savePrefs({ data: { sport, externalGameId, events } });
+      await savePrefs({ data: { sport, competition, externalGameId, events } });
       setSaved(events);
       setOpen(false);
       toast.success(events.length ? `You'll get ${events.length} kind${events.length === 1 ? "" : "s"} of alerts for this game.` : "Alerts off for this game.");

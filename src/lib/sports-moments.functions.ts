@@ -6,10 +6,10 @@ function cleanSport(sport?: string): SportKey {
 }
 
 export const getGameMoments = createServerFn({ method: "GET" })
-  .inputValidator((input: { sport?: string; gameId: string }) => ({ sport: cleanSport(input.sport), gameId: String(input.gameId).slice(0, 40) }))
+  .inputValidator((input: { sport?: string; competition?: string; gameId: string }) => ({ sport: cleanSport(input.sport), competition: String(input.competition ?? "").slice(0, 40), gameId: String(input.gameId).slice(0, 40) }))
   .handler(async ({ data }) => {
     const { listGameMoments } = await import("./sports-moments.server");
-    return { moments: await listGameMoments(data.sport, data.gameId) };
+    return { moments: await listGameMoments(data.sport, data.gameId, data.competition) };
   });
 
 export const getPlayerMoments = createServerFn({ method: "GET" })
@@ -20,8 +20,8 @@ export const getPlayerMoments = createServerFn({ method: "GET" })
   });
 
 export const getDayMoments = createServerFn({ method: "GET" })
-  .inputValidator((input: { sport?: string; date: string }) => ({ sport: cleanSport(input.sport), date: /^\d{4}-\d{2}-\d{2}$/.test(input.date) ? input.date : "" }))
+  .inputValidator((input: { sport?: string; competition?: string; date: string }) => ({ sport: cleanSport(input.sport), competition: String(input.competition ?? "").slice(0, 40), date: /^\d{4}-\d{2}-\d{2}$/.test(input.date) ? input.date : "" }))
   .handler(async ({ data }) => {
     const { listDayMoments } = await import("./sports-moments.server");
-    return { moments: data.date ? await listDayMoments(data.sport, data.date) : [] };
+    return { moments: data.date ? await listDayMoments(data.sport, data.date, data.competition) : [] };
   });

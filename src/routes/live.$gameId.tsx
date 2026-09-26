@@ -33,14 +33,15 @@ import { LiveActivityButton } from "@/components/live/live-activity-button";
 import { useGameNeighbors } from "@/lib/scoreboard-order";
 import { gameMomentsQuery } from "@/lib/sports-moments-queries";
 import { GameMoments } from "@/components/live/sport-moment";
+import { DEFAULT_SOCCER_COMPETITION, isSoccerCompetition } from "@/lib/soccer-competitions";
 
 export const Route = createFileRoute("/live/$gameId")({
-  validateSearch: (search: { sport?: string; date?: string }) => ({
+  validateSearch: (search: { sport?: string; competition?: string; date?: string }) => ({
     sport: isSportKey(search["sport"]) ? (search["sport"] as SportKey) : ("nfl" as SportKey),
-    date:
-      typeof search["date"] === "string" && /^\d{4}-\d{2}-\d{2}$/.test(search["date"])
-        ? (search["date"] as string)
-        : undefined,
+    date: typeof search["date"] === "string" && /^\d{4}-\d{2}-\d{2}$/.test(search["date"])
+      ? (search["date"] as string)
+      : undefined,
+    ...(isSoccerCompetition(search.competition) ? { competition: search.competition } : {}),
   }),
   head: () => ({
     meta: [
@@ -89,8 +90,9 @@ function Team({
 
 function GameCenterPage() {
   const { gameId } = Route.useParams();
-  const { sport, date } = Route.useSearch();
-  const { data } = useQuery(scoreGameQuery(sport, gameId));
+  const { sport, competition, date } = Route.useSearch();
+  const activeCompetition = sport === "soccer" ? (competition ?? DEFAULT_SOCCER_COMPETITION) : "";
+  const { data } = useQuery(scoreGameQuery(sport, gameId, activeCompetition));
   const { user } = useAuth();
   const queryClient = useQueryClient();
   const follows = useQuery({ ...myFollowsQuery, enabled: Boolean(user) });
@@ -99,21 +101,21 @@ function GameCenterPage() {
   const preview = data?.preview ?? null;
   const plays = data?.plays ?? [];
   const live = game?.status === "in";
-  const moments = useQuery({ ...gameMomentsQuery(sport, gameId, live), enabled: Boolean(game) && game?.status !== "pre" });
-  const situation = useQuery(liveSituationQuery(sport, gameId, game?.status ?? "pre"));
+  const moments = useQuery({ ...gameMomentsQuery(sport, gameId, live, activeCompetition), enabled: Boolean(game) && game?.status !== "pre" });
+  const situation = useQuery(liveSituationQuery(sport, gameId, game?.status ?? "pre", activeCompetition));
   useGameFeedRealtime(sport, gameId, Boolean(game) && game?.status !== "post");
   useWatchGame(gameId, sport);
 
   // Swipe between the games of this slate, in scoreboard order.
   const navigate = useNavigate();
-  const { index, total, prevId, nextId } = useGameNeighbors(sport, date, gameId);
+  const { index, total, prevId, nextId } = useGameNeighbors(sport, date, gameId, activeCompetition);
   const goToGame = (id: string | null) => {
     if (!id) return;
-    void navigate({ to: "/live/$gameId", params: { gameId: id }, search: { sport, date }, replace: true });
+    void navigate({ to: "/live/$gameId", params: { gameId: id }, search: { sport, date, ...(competition ? { competition } : {}) }, replace: true });
   };
   useEffect(() => {
     for (const id of [prevId, nextId]) {
-      if (id) void queryClient.prefetchQuery(scoreGameQuery(sport, id));
+      if (id) void queryClient.prefetchQuery(scoreGameQuery(sport, id, activeCompetition));
     }
   }, [prevId, nextId, sport, queryClient]);
 
@@ -184,10 +186,10 @@ function GameCenterPage() {
     if (refreshing) return;
     setRefreshing(true);
     try {
-      const fresh = await getScoreGame({ data: { sport, gameId, force: true } });
-      queryClient.setQueryData(["score-game", sport, gameId], fresh);
+      const fresh = await getScoreGame({ data: { sport, competition: activeCompetition, gameId, force: true } });
+      queryClient.setQueryData(["score-game", sport, activeCompetition, gameId], fresh);
     } catch {
-      await queryClient.invalidateQueries({ queryKey: ["score-game", sport, gameId] });
+      await queryClient.invalidateQueries({ queryKey: ["score-game", sport, activeCompetition, gameId] });
     } finally {
       setTimeout(() => setRefreshing(false), 600);
     }
@@ -213,7 +215,7 @@ function GameCenterPage() {
           : undefined
       }
       back
-      backSearch={{ sport, date }}
+      backSearch={{ sport, competition, date }}
     >
       <GamePager
         index={index}
@@ -259,8 +261,9 @@ function GameCenterPage() {
               {sport !== "ufc" && (
                 <LiveActivityButton
                   sport={sport}
+                   competition={activeCompetition}
                   externalEventId={gameId}
-                  deepLink={`/live/${encodeURIComponent(gameId)}?sport=${sport}`}
+                   deepLink={`/live/${encodeURIComponent(gameId)}?sport=${sport}${activeCompetition ? `&competition=${encodeURIComponent(activeCompetition)}` : ""}`}
                   compact
                 />
               )}
@@ -480,7 +483,7 @@ function GameCenterPage() {
               {tab === "grades" ? (
                 <GameGrades sport={sport} gameId={gameId} live={live} />
               ) : tab === "box" ? (
-                <BoxScore sport={sport} gameId={gameId} live={live} />
+                 <BoxScore sport={sport} gameId={gameId} live={live} competition={activeCompetition} />
               ) : (
                  <div className={shots.length > 0 ? "md:grid md:grid-cols-[18rem_minmax(0,1fr)] md:items-start md:gap-3" : ""}>
                    {shots.length > 0 ? (

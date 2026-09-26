@@ -18,6 +18,7 @@ export const APP_NAME = APP_CONFIG.appName;
 export const LEGAL_NAME = APP_CONFIG.legalName;
 export const SUPPORT_EMAIL = APP_CONFIG.supportEmail;
 export const JURISDICTION = APP_CONFIG.jurisdiction;
+export const OFFICIAL_SUPPORT_URL = new URL(APP_CONFIG.supportPath, APP_CONFIG.websiteUrl).toString();
 
 export const DELETE_ACCOUNT_MAILTO =
   `mailto:${APP_CONFIG.supportEmail}` +

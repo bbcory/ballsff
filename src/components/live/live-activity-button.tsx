@@ -9,14 +9,14 @@ import { getLiveActivityFollow, registerLiveActivity, startLiveActivityFollow, s
 import { requestNativeLiveActivity, stopNativeLiveActivity, type LiveActivitySport } from "@/lib/live-activity-contract";
 
 type Props =
-  | { sport: Exclude<LiveActivitySport, "fantasy">; externalEventId: string; deepLink: string; compact?: boolean }
+  | { sport: Exclude<LiveActivitySport, "fantasy">; competition?: string; externalEventId: string; deepLink: string; compact?: boolean }
   | { sport: "fantasy"; leagueId: string; matchupId: string; deepLink: string; compact?: boolean };
 
 export function LiveActivityButton(props: Props) {
   const { user } = useAuth();
   if (!user) return null;
   // Real games: pick-your-moments drop-down. Fantasy matchups keep the live banner toggle.
-  if (props.sport !== "fantasy") return <GameAlertMenu sport={props.sport} externalGameId={props.externalEventId} compact={props.compact} />;
+  if (props.sport !== "fantasy") return <GameAlertMenu sport={props.sport} competition={props.competition ?? ""} externalGameId={props.externalEventId} compact={props.compact} />;
   return <FantasyLiveButton {...props} />;
 }
 
@@ -34,7 +34,7 @@ function FantasyLiveButton(props: Props) {
     let active = true;
     const target = props.sport === "fantasy"
       ? { sport: "fantasy" as const, leagueId: props.leagueId, matchupId: props.matchupId }
-      : { sport: props.sport, externalEventId: props.externalEventId };
+      : { sport: props.sport, competition: props.competition ?? "", externalEventId: props.externalEventId };
     void getFollow({ data: target }).then((result) => {
       if (active) setFollowId(result.follow?.id ?? null);
     }).catch(() => undefined);
@@ -65,7 +65,7 @@ function FantasyLiveButton(props: Props) {
       } else {
         const target = props.sport === "fantasy"
           ? { sport: "fantasy" as const, leagueId: props.leagueId, matchupId: props.matchupId }
-          : { sport: props.sport, externalEventId: props.externalEventId };
+          : { sport: props.sport, competition: props.competition ?? "", externalEventId: props.externalEventId };
         const result = await start({ data: target });
         setFollowId(result.followId);
         const targetId = props.sport === "fantasy" ? props.matchupId : props.externalEventId;
