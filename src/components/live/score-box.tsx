@@ -237,6 +237,7 @@ export function ScoreBox({
         <span className="mt-1 flex justify-end">
           <LiveActivityButton
             sport={game.sport}
+            competition={competition}
             externalEventId={game.externalId}
             deepLink={`/live/${encodeURIComponent(game.externalId)}?sport=${game.sport}${competition ? `&competition=${encodeURIComponent(competition)}` : ""}`}
             compact

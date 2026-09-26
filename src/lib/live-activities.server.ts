@@ -145,7 +145,7 @@ export async function processLiveActivities(sports?: LiveActivitySport[]) {
     if (follow.sport === "fantasy" && follow.league_id && follow.matchup_id) {
       state = await fantasyState(follow.id, follow.league_id, follow.matchup_id).catch(() => null);
     } else if (follow.external_event_id) {
-      const { data: game } = await db.from("sport_games").select("*").eq("sport", follow.sport).eq("external_id", follow.external_event_id).maybeSingle();
+      const { data: game } = await db.from("sport_games").select("*").eq("sport", follow.sport).eq("competition", follow.competition ?? "").eq("external_id", follow.external_event_id).maybeSingle();
       if (game) state = realState(follow.id, game as Record<string, unknown>);
     }
     if (!state) continue;

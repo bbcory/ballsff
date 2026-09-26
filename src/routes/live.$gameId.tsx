@@ -261,6 +261,7 @@ function GameCenterPage() {
               {sport !== "ufc" && (
                 <LiveActivityButton
                   sport={sport}
+                   competition={activeCompetition}
                   externalEventId={gameId}
                    deepLink={`/live/${encodeURIComponent(gameId)}?sport=${sport}${activeCompetition ? `&competition=${encodeURIComponent(activeCompetition)}` : ""}`}
                   compact
