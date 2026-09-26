@@ -151,9 +151,6 @@ function PredictBoard() {
             })}
           </div>
         )}
-            </div>
-          </div>
-        ))}
 
         <p className="pb-2 text-center text-[11px] text-muted-foreground">
           Lines are the BB Line — our own numbers, not a sportsbook. Points have no cash value.
