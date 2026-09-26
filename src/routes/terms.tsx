@@ -54,6 +54,15 @@ function TermsPage() {
         league members, and we are not part of them.
       </p>
 
+      <h2>BB Points and the shop</h2>
+      <p>
+        BB Points are earned for free by playing — predictions, mini games, fantasy and following
+        live games. They cannot be bought, sold, transferred or exchanged for money or prizes, and
+        they have no cash value. Points only unlock cosmetic items (frames, titles, banners, chat
+        styles and taunts). We may adjust balances to fix errors or abuse. Taunts must stay
+        friendly; the content rules below apply to them.
+      </p>
+
       <h2>Your account</h2>
       <p>
         One account per person. Keep your password private and do not share commissioner
