@@ -219,7 +219,7 @@ export const adminFindWallets = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     await assertAdmin(context);
     const db = await admin();
-    let q = db.from("profiles").select("id, display_name, username").limit(25);
+    let q = db.from("profiles").select("id, display_name, username").order("display_name", { ascending: true, nullsFirst: false }).limit(200);
     const s = data.search.trim().replace(/[%,()]/g, "");
     if (s) q = q.or(`display_name.ilike.%${s}%,username.ilike.%${s}%`);
     const { data: profs } = await q;
