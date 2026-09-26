@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { myLeaguesQuery } from "./engine-queries";
+import { setScopeLeague } from "./league-scope";
 import { setActiveLeague } from "./engine.functions";
 import { BrandSplash } from "@/components/brand-splash";
 import type { FantasySport, ScoringFormat } from "./fantasy-sports";
@@ -46,6 +47,7 @@ export function useActiveLeague() {
 /** Holds which league the user is looking at. Nothing is ever hardcoded. */
 export function ActiveLeagueProvider({ children }: { children: ReactNode }) {
   const leaguesQuery = useQuery(myLeaguesQuery);
+  const queryClient = useQueryClient();
   const leagues = useMemo(() => leaguesQuery.data?.leagues ?? [], [leaguesQuery.data]);
   const [activeId, setActiveId] = useState<string | null>(null);
   const [switching, setSwitching] = useState(false);
@@ -75,6 +77,7 @@ export function ActiveLeagueProvider({ children }: { children: ReactNode }) {
 
   const value = useMemo<Ctx>(() => {
     const active = leagues.find((l) => l.id === activeId) ?? null;
+    setScopeLeague(activeId, leagues.map((l) => l.id));
     return {
       leagues,
       activeLeagueId: activeId,
@@ -82,7 +85,15 @@ export function ActiveLeagueProvider({ children }: { children: ReactNode }) {
       isCommish: active?.role === "commissioner" || active?.role === "co_commissioner",
       loading: leaguesQuery.isLoading,
       switchLeague: (id: string) => {
-        if (id !== activeId) setSwitching(true);
+        if (id !== activeId) {
+          setSwitching(true);
+          setScopeLeague(id);
+          // Screens whose server lookup follows "the league you're in" without
+          // naming it in the cache must be refetched for the new league.
+          for (const key of [["awards"], ["awards-sync"], ["player-rankings"]]) {
+            queryClient.removeQueries({ queryKey: key });
+          }
+        }
         setActiveId(id);
         if (typeof window !== "undefined") {
           window.localStorage.setItem(STORAGE_KEY, id);

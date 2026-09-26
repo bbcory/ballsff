@@ -16,8 +16,23 @@ export interface AwardsData {
   awards: WeeklyAwardRow[];
 }
 
+/** Awards/badges here come from the private ESPN-synced league only; every other league starts empty. */
+async function onFeaturedLeague() {
+  const { currentLeague } = await import("./session.server");
+  const { leagueId } = await currentLeague();
+  if (!leagueId) return false;
+  const { assertFeaturedLeague } = await import("./espn-roster-sync.server");
+  try {
+    await assertFeaturedLeague(leagueId);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export const getAwardsData = createServerFn({ method: "GET" }).handler(async (): Promise<AwardsData> => {
   await requireMember();
+  if (!(await onFeaturedLeague())) return { definitions: [], badges: [], awards: [] };
   const supabase = await db();
   const [defs, badges, awards] = await Promise.all([
     supabase.from("badge_definitions").select("*").order("sort_order"),
@@ -42,6 +57,7 @@ export const getAwardsData = createServerFn({ method: "GET" }).handler(async ():
  */
 export const syncWeeklyAwards = createServerFn({ method: "POST" }).handler(async () => {
   await requireMember();
+  if (!(await onFeaturedLeague())) return { inserted: 0 };
   const supabase = await db();
   const { fetchEspnLeague } = await import("./espn.server");
   const league = await fetchEspnLeague();
@@ -133,6 +149,7 @@ export const saveWeeklyAward = createServerFn({ method: "POST" })
   )
   .handler(async ({ data }) => {
     await requireCommissioner();
+    if (!(await onFeaturedLeague())) throw new Error("Awards are only available in the ESPN-synced league.");
     const supabase = await db();
     const { error } = await supabase.from("weekly_awards").upsert(
       {
@@ -155,6 +172,7 @@ export const deleteWeeklyAward = createServerFn({ method: "POST" })
   .inputValidator((data: { id: string }) => data)
   .handler(async ({ data }) => {
     await requireCommissioner();
+    if (!(await onFeaturedLeague())) throw new Error("Awards are only available in the ESPN-synced league.");
     const supabase = await db();
     await supabase.from("weekly_awards").delete().eq("id", data.id);
     return { ok: true };
@@ -166,6 +184,7 @@ export const grantBadge = createServerFn({ method: "POST" })
   )
   .handler(async ({ data }) => {
     await requireCommissioner();
+    if (!(await onFeaturedLeague())) throw new Error("Awards are only available in the ESPN-synced league.");
     const supabase = await db();
     const { error } = await supabase.from("team_badges").upsert(
       {
@@ -185,6 +204,7 @@ export const revokeBadge = createServerFn({ method: "POST" })
   .inputValidator((data: { id: string }) => data)
   .handler(async ({ data }) => {
     await requireCommissioner();
+    if (!(await onFeaturedLeague())) throw new Error("Awards are only available in the ESPN-synced league.");
     const supabase = await db();
     await supabase.from("team_badges").delete().eq("id", data.id);
     return { ok: true };
@@ -205,6 +225,7 @@ export const saveBadgeDefinition = createServerFn({ method: "POST" })
   )
   .handler(async ({ data }) => {
     await requireCommissioner();
+    if (!(await onFeaturedLeague())) throw new Error("Awards are only available in the ESPN-synced league.");
     const supabase = await db();
     const { error } = await supabase.from("badge_definitions").upsert(
       {
@@ -235,6 +256,7 @@ export const closeSeason = createServerFn({ method: "POST" })
   )
   .handler(async ({ data }) => {
     await requireCommissioner();
+    if (!(await onFeaturedLeague())) throw new Error("Awards are only available in the ESPN-synced league.");
     const supabase = await db();
     const { fetchEspnLeague } = await import("./espn.server");
     const league = await fetchEspnLeague();
