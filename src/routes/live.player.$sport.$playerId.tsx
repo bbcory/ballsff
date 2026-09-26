@@ -8,6 +8,9 @@ import { isSportKey, type SportKey } from "@/lib/sports-config";
 import { playerPageQuery } from "@/lib/sports-players-queries";
 import { LiveShell } from "@/components/live/live-shell";
 import { FollowButton } from "@/components/live/follow-button";
+import { playerMomentsQuery } from "@/lib/sports-moments-queries";
+import { MomentCard, MomentDetail } from "@/components/live/sport-moment";
+import type { SportMoment } from "@/lib/sports-moments.server";
 
 export const Route = createFileRoute("/live/player/$sport/$playerId")({
   validateSearch: (search: { date?: string }) => ({
@@ -32,7 +35,7 @@ export const Route = createFileRoute("/live/player/$sport/$playerId")({
   component: PlayerProfilePage,
 });
 
-const TABS = ["overview", "gamelog", "news"] as const;
+const TABS = ["overview", "gamelog", "moments", "news"] as const;
 type Tab = (typeof TABS)[number];
 
 function PlayerProfilePage() {
@@ -45,6 +48,8 @@ function PlayerProfilePage() {
   const page = query.data?.page ?? null;
   const profile = page?.profile ?? null;
   const [tab, setTab] = useState<Tab>("overview");
+  const moments = useQuery({ ...playerMomentsQuery(sport, playerId), enabled: tab === "moments" });
+  const [selectedMoment, setSelectedMoment] = useState<SportMoment | null>(null);
 
   return (
     <LiveShell
@@ -287,6 +292,12 @@ function PlayerProfilePage() {
                   </a>
                 ))
               )}
+            </section>
+          )}
+          {tab === "moments" && (
+            <section className="space-y-1.5">
+              {moments.isLoading ? <p className="p-4 text-sm text-muted-foreground">Loading moments…</p> : (moments.data?.moments.length ?? 0) === 0 ? <p className="rounded-xl border border-border bg-surface-2 p-4 text-sm text-muted-foreground">No achievements recorded yet.</p> : moments.data?.moments.map((moment) => <MomentCard key={moment.id} moment={moment} onOpen={setSelectedMoment} />)}
+              <MomentDetail moment={selectedMoment} open={Boolean(selectedMoment)} onOpenChange={(open) => { if (!open) setSelectedMoment(null); }} />
             </section>
           )}
         </>
