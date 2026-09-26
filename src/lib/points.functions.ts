@@ -104,11 +104,12 @@ const DAILY_TAUNTS = 3;
 
 export const sendTaunt = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { leagueId: string; itemId: string; targetUserId?: string | null; context: "matchup" | "chat"; week?: number }) =>
+  .inputValidator((d: { leagueId: string; itemId: string; targetUserId?: string | null; targetTeamId?: string | null; context: "matchup" | "chat"; week?: number }) =>
     z.object({
       leagueId: z.string().uuid(),
       itemId: z.string().min(1).max(60),
       targetUserId: z.string().uuid().nullable().optional(),
+      targetTeamId: z.string().uuid().nullable().optional(),
       context: z.enum(["matchup", "chat"]),
       week: z.number().int().optional(),
     }).parse(d),
@@ -121,6 +122,10 @@ export const sendTaunt = createServerFn({ method: "POST" })
       db.from("shop_items").select("id, name, kind, payload").eq("id", data.itemId).maybeSingle(),
     ]);
     if (!member) throw new Error("You're not in this league.");
+    if (data.targetTeamId && !data.targetUserId) {
+      const { data: t } = await db.from("teams_v2").select("owner_user_id").eq("id", data.targetTeamId).eq("league_id", data.leagueId).maybeSingle();
+      data.targetUserId = (t as any)?.owner_user_id ?? null;
+    }
     if (!item || item.kind !== "taunt") throw new Error("That isn't a taunt.");
     if (!owned) throw new Error("Grab this taunt in the shop first.");
 

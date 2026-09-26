@@ -19,12 +19,14 @@ export const tauntStateQuery = (leagueId: string | null) => ({
 export function TauntButton({
   leagueId,
   targetUserId,
+  targetTeamId,
   context,
   week,
   compact = true,
 }: {
   leagueId: string | null;
   targetUserId?: string | null;
+  targetTeamId?: string | null;
   context: "matchup" | "chat";
   week?: number | null;
   compact?: boolean;
@@ -35,7 +37,7 @@ export function TauntButton({
   const [open, setOpen] = useState(false);
   const fire = useMutation({
     mutationFn: (itemId: string) =>
-      send({ data: { leagueId: leagueId!, itemId, targetUserId: targetUserId ?? null, context, ...(week ? { week } : {}) } }),
+      send({ data: { leagueId: leagueId!, itemId, targetUserId: targetUserId ?? null, targetTeamId: targetTeamId ?? null, context, ...(week ? { week } : {}) } }),
     onSuccess: (r) => {
       toast.success(`Taunt sent. ${r.left} left this week.`);
       setOpen(false);

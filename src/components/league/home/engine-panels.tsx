@@ -56,7 +56,6 @@ export function EngineHero() {
   // Records are a nice-to-have, so they only load once your game is on screen.
   const standings = useQuery({ ...standingsQuery(activeLeagueId), enabled: Boolean(activeLeagueId && game) });
   const [historyOpen, setHistoryOpen] = useState(false);
-  const leagueData = useLeague();
 
   if (!activeLeagueId) {
     return (
@@ -107,7 +106,6 @@ export function EngineHero() {
   const them = game.home.id === myTeamId ? game.away : game.home;
   const diff = mine.actual - them.actual;
   const chance = winChance(mine, them);
-  const themOwner = leagueData.teams.find((t) => t.id === them.id)?.owner_user_id ?? null;
 
   const recordFor = (id: string) => {
     const row = (standings.data?.standings ?? []).find((t) => t.id === id);
@@ -122,7 +120,7 @@ export function EngineHero() {
           Week {week}
         </span>
         <span className="flex items-center gap-2">
-          <TauntButton leagueId={activeLeagueId} targetUserId={themOwner} context="matchup" week={game.week} />
+          <TauntButton leagueId={activeLeagueId} targetTeamId={them.id} context="matchup" week={game.week} />
           <span className="flex items-center gap-1 text-[11px] font-semibold uppercase text-primary">Matchup <ArrowRight className="h-3.5 w-3.5" /></span>
         </span>
       </div>
