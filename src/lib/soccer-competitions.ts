@@ -39,3 +39,14 @@ export function soccerCompetition(value: string | undefined) {
   return SOCCER_COMPETITIONS.find((competition) => competition.id === value)
     ?? SOCCER_COMPETITIONS.find((competition) => competition.id === DEFAULT_SOCCER_COMPETITION);
 }
+
+/** Cups promoted beside domestic leagues when their knockout windows are active. */
+export function featuredSoccerCompetitions(date = new Date().toISOString().slice(0, 10)) {
+  const month = Number(date.slice(5, 7));
+  const featured = new Set<string>();
+  if ([2, 3, 4, 5, 9, 10, 11, 12].includes(month)) featured.add("uefa.champions");
+  if ([2, 3, 4, 5, 9, 10, 11, 12].includes(month)) featured.add("uefa.europa");
+  if ([6, 7].includes(month)) featured.add("fifa.world");
+  if ([4, 5, 8, 9, 10, 11].includes(month)) featured.add("conmebol.libertadores");
+  return SOCCER_COMPETITIONS.filter((competition) => featured.has(competition.id));
+}

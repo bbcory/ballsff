@@ -118,11 +118,13 @@ export function ScoreBox({
   date,
   favorite = false,
   favoriteCodes = [],
+  competition = "",
 }: {
   game: ScoreBoxGame;
   date?: string | undefined;
   favorite?: boolean;
   favoriteCodes?: string[];
+  competition?: string;
 }) {
   const live = game.status === "in";
   const done = game.status === "post";
@@ -166,7 +168,7 @@ export function ScoreBox({
     <Link
       to="/live/$gameId"
       params={{ gameId: game.externalId }}
-      search={{ sport: game.sport, date: date ?? undefined }}
+      search={{ sport: game.sport, competition: competition || undefined, date: date ?? undefined }}
       className={`relative flex min-h-[96px] min-w-0 flex-col justify-between overflow-hidden rounded-md border px-2 py-1.5 pl-2.5 transition-colors ${
         live
           ? "border-destructive/40 bg-surface-2"
@@ -236,7 +238,7 @@ export function ScoreBox({
           <LiveActivityButton
             sport={game.sport}
             externalEventId={game.externalId}
-            deepLink={`/live/${encodeURIComponent(game.externalId)}?sport=${game.sport}`}
+            deepLink={`/live/${encodeURIComponent(game.externalId)}?sport=${game.sport}${competition ? `&competition=${encodeURIComponent(competition)}` : ""}`}
             compact
           />
         </span>

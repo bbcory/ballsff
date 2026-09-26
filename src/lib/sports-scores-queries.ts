@@ -65,10 +65,10 @@ export const scoreGameQuery = (sport: SportKey, gameId: string, competition = ""
   });
 
 /** Live box score for one game. Refreshes quickly while the game is running. */
-export const boxScoreQuery = (sport: SportKey, gameId: string, live: boolean) =>
+export const boxScoreQuery = (sport: SportKey, gameId: string, live: boolean, competition = "") =>
   queryOptions({
-    queryKey: ["box-score", sport, gameId],
-    queryFn: () => getGameBoxScore({ data: { sport, gameId } }),
+    queryKey: ["box-score", sport, competition, gameId],
+    queryFn: () => getGameBoxScore({ data: { sport, competition, gameId } }),
     staleTime: live ? 4_000 : 60_000,
     refetchInterval: live ? 8_000 : false,
     refetchIntervalInBackground: false,

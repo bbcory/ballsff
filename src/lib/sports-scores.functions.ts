@@ -92,19 +92,19 @@ export const getScoreGame = createServerFn({ method: "GET" })
       "@/lib/sports-scores.server"
     );
 
-    let game = await getSportGameRow(data.sport, data.gameId);
+    let game = await getSportGameRow(data.sport, data.gameId, data.competition);
     if (game && game.status !== "post") {
       const age = Date.now() - new Date(game.updatedAt).getTime();
       if (data.force || age > (game.status === "in" ? STALE_LIVE_MS : STALE_IDLE_MS)) {
         await syncScoreboard(data.sport, game.gameDate, data.competition).catch(() => null);
-        game = await getSportGameRow(data.sport, data.gameId);
+        game = await getSportGameRow(data.sport, data.gameId, data.competition);
       }
     }
     if (game && game.status !== "pre") await syncPlays(data.sport, data.gameId, data.competition).catch(() => null);
     const plays = game ? await listGamePlays(data.sport, data.gameId, 100, data.competition) : [];
     // A game that has not started still deserves a screen worth looking at.
     const preview =
-      game && game.status === "pre" ? await getGamePreview(data.sport, data.gameId).catch(() => null) : null;
+      game && game.status === "pre" ? await getGamePreview(data.sport, data.gameId, data.competition).catch(() => null) : null;
     return { game, plays, preview };
   });
 
@@ -186,7 +186,7 @@ export const getGameBoxScore = createServerFn({ method: "GET" })
   }))
   .handler(async ({ data }) => {
     const { getBoxScore } = await import("@/lib/sports-scores.server");
-    const box = await getBoxScore(data.sport, data.gameId).catch(() => null);
+    const box = await getBoxScore(data.sport, data.gameId, data.competition).catch(() => null);
     return box ?? { linescore: null, teamStats: null, tables: [] };
   });
 

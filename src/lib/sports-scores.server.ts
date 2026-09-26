@@ -132,12 +132,13 @@ export async function listGames(sport: SportKey, date: string, competition = "")
     });
 }
 
-export async function getSportGameRow(sport: SportKey, externalId: string): Promise<SportGame | null> {
+export async function getSportGameRow(sport: SportKey, externalId: string, competition = ""): Promise<SportGame | null> {
   const db = await publicDb();
   const { data } = await db
     .from("sport_games")
     .select("*")
     .eq("sport", sport)
+    .eq("competition", sport === "soccer" ? competition : "")
     .eq("external_id", externalId)
     .maybeSingle();
   return data ? toGame(data as Row) : null;
@@ -351,6 +352,7 @@ function ufcEventRows(ev: EspnEvent, fallbackDate: string) {
     return [
       {
         sport: "ufc" as SportKey,
+        competition: "",
         external_id: comp.id ?? `${ev.id ?? "ufc"}-${index}`,
         game_date: localDateKey(fightTime ?? undefined, fallbackDate),
         start_time: fightTime,
@@ -1434,9 +1436,8 @@ export interface GamePreview {
 }
 
 /** Everything worth showing on a game that has not started yet. */
-export async function getGamePreview(sport: SportKey, externalId: string): Promise<GamePreview> {
+export async function getGamePreview(sport: SportKey, externalId: string, competition = ""): Promise<GamePreview> {
   if (sport === "ufc") return getUfcPreview(externalId);
-  const cfg = sportConfig(sport);
   const json = await getJsonAny<{
     gameInfo?: { venue?: { fullName?: string; address?: { city?: string; state?: string } } };
     header?: { competitions?: Array<{ broadcasts?: Array<{ media?: { shortName?: string } }> }> };
@@ -1454,7 +1455,7 @@ export async function getGamePreview(sport: SportKey, externalId: string): Promi
     }>;
     lastFiveGames?: Array<{ team?: { abbreviation?: string }; events?: Array<{ gameResult?: string; score?: string }> }>;
     seasonseries?: Array<{ events?: Array<{ date?: string; shortName?: string; statusType?: { shortDetail?: string } }> }>;
-  }>(mirrors(`${cfg.path}/summary`, `event=${encodeURIComponent(externalId)}`));
+  }>(mirrors(`${feedPath(sport, competition)}/summary`, `event=${encodeURIComponent(externalId)}`));
 
   const venue = json?.gameInfo?.venue;
   const odds = json?.pickcenter?.[0];
@@ -1551,7 +1552,7 @@ export type BoxScore = {
  * players the way every scoreboard app shows them (passing, rushing,
  * receiving / batting, pitching), so that order is kept as-is.
  */
-export async function getBoxScore(sport: SportKey, externalId: string): Promise<BoxScore> {
+export async function getBoxScore(sport: SportKey, externalId: string, competition = ""): Promise<BoxScore> {
   if (sport === "ufc") return { linescore: null, teamStats: null, tables: [] };
   const cfg = sportConfig(sport);
   const json = await getJsonAny<{
@@ -1586,7 +1587,7 @@ export async function getBoxScore(sport: SportKey, externalId: string): Promise<
         }>;
       }>;
     };
-  }>(mirrors(`${cfg.path}/summary`, `event=${encodeURIComponent(externalId)}`));
+  }>(mirrors(`${feedPath(sport, competition)}/summary`, `event=${encodeURIComponent(externalId)}`));
 
   if (!json) return { linescore: null, teamStats: null, tables: [] };
 
