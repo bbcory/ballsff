@@ -5,6 +5,11 @@ Add soccer as a complete Scores experience while making every sport easier to re
 
 Soccer fantasy is not included in this build. The soccer foundation will stay compatible with adding it later.
 
+## Official support URL
+- Use the existing public Support page as the app’s official support destination.
+- Add a stable, direct support URL anywhere the app or store listing needs a support link, and verify it opens without requiring sign-in.
+- Keep the current support, privacy, terms, and account-deletion pages intact.
+
 ## Compact sport selector
 - Replace the scrolling text row with a fixed 3-by-3 icon grid for NFL, CFB, NBA, CBB, WCBB, MLB, NHL, UFC, and Soccer.
 - Give every sport a detailed, recognizable icon rather than a generic symbol. College variants will share the correct ball shape but carry a small college/men’s/women’s distinction.
