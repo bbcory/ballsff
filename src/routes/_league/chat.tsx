@@ -1,3 +1,7 @@
+import { useServerFn } from "@tanstack/react-start";
+import { useQueryClient } from "@tanstack/react-query";
+import { hideChatThread } from "@/lib/chat-hide.functions";
+import { SwipeThreadRow } from "@/components/chat/swipe-thread-row";
 import { useMemo, useState } from "react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { Check, MessagesSquare, Plus, Search, UserPlus, Users } from "lucide-react";
@@ -161,6 +165,9 @@ function FriendsTab({ threads }: { threads: ReturnType<typeof useChatThreads>["d
     }
   }
 
+  const hideThread = useServerFn(hideChatThread);
+  const queryClient = useQueryClient();
+
   async function openDm(person: Person) {
     if (!user) return;
     if (!canMessage(person, friendIds)) {
@@ -180,11 +187,19 @@ function FriendsTab({ threads }: { threads: ReturnType<typeof useChatThreads>["d
       {threads.length > 0 && (
         <div className="panel divide-y divide-border">
           {threads.map((thread) => (
-            <button
+            <SwipeThreadRow
               key={thread.id}
-              type="button"
-              onClick={() => void navigate({ to: "/chat/$threadId", params: { threadId: thread.id } })}
-              className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-surface-2"
+              title={thread.title}
+              onOpen={() => void navigate({ to: "/chat/$threadId", params: { threadId: thread.id } })}
+              onDelete={async () => {
+                try {
+                  await hideThread({ data: { threadId: thread.id } });
+                  toast.success("Chat deleted.");
+                  void queryClient.invalidateQueries({ queryKey: ["chat", "threads"] });
+                } catch (e) {
+                  toast.error(e instanceof Error ? e.message : "Couldn't delete that chat.");
+                }
+              }}
             >
               {thread.kind === "group" ? (
                 <span className="flex h-10 w-10 items-center justify-center rounded-full bg-primary/15 text-primary">
@@ -198,7 +213,7 @@ function FriendsTab({ threads }: { threads: ReturnType<typeof useChatThreads>["d
                 <span className="block truncate text-[12px] text-muted-foreground">{thread.preview}</span>
               </span>
               <span className="text-[11px] text-muted-foreground">{timeAgo(thread.lastMessageAt)}</span>
-            </button>
+            </SwipeThreadRow>
           ))}
         </div>
       )}
