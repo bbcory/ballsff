@@ -164,12 +164,12 @@ export const sendTaunt = createServerFn({ method: "POST" })
     if (data.targetUserId) {
       try {
         const n = await import("./notify.server");
-        const { data: prof } = await db.from("profiles").select("display_name, username").eq("id", context.userId).maybeSingle();
+        const { data: prof } = await db.from("profiles").select("display_name, username").eq("user_id" as any, context.userId).maybeSingle();
         const who = (prof as any)?.display_name || (prof as any)?.username || "Your opponent";
         await n.notify([data.targetUserId], "chat_mentions", {
           title: `${payload.emoji ?? ""} ${who} sent a taunt`.trim(),
           body: payload.line ?? item.name,
-          url: "/",
+          path: "/",
         } as never);
       } catch {
         /* pushes are best-effort */
