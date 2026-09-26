@@ -14,10 +14,7 @@ async function admin() {
 }
 
 async function publicDb() {
-  const { createClient } = await import("@supabase/supabase-js");
-  const url = process.env["SUPABASE_URL"]!;
-  const key = process.env["SUPABASE_PUBLISHABLE_KEY"] ?? process.env["SUPABASE_ANON_KEY"]!;
-  return createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
+  return admin();
 }
 
 export type SportMoment = {
@@ -83,18 +80,20 @@ function rowFor(moment: MomentCandidate) {
     title: moment.title, summary: moment.summary, detail: moment.detail, stat_label: moment.statLabel,
     stat_value: moment.statValue, importance: moment.importance, trigger_sequence: moment.triggerSequence,
     period: moment.period, period_label: moment.periodLabel, clock: moment.clock,
-    home_score: moment.homeScore, away_score: moment.awayScore, evidence: moment.evidence,
-    contributing_games: moment.contributingGames, status: "active", updated_at: new Date().toISOString(),
+    home_score: moment.homeScore, away_score: moment.awayScore, evidence: moment.evidence as never,
+    contributing_games: moment.contributingGames as never, status: "active", updated_at: new Date().toISOString(),
   };
 }
 
-async function addStreakMoments(sport: SportKey, gameDate: string, candidates: MomentCandidate[]) {
+async function addStreakMoments(sport: SportKey, candidates: MomentCandidate[]) {
   const db = await admin();
-  const statCandidates = candidates.filter((c) => c.athleteId && c.statValue != null && c.ruleId !== "basketball-double-double");
+  const statCandidates = Array.from(new Map(candidates
+    .filter((c) => c.athleteId && c.statValue != null && c.importance >= 2 && c.ruleId !== "basketball-double-double" && c.ruleId !== "basketball-triple-double")
+    .map((c) => [`${c.gameId}:${c.athleteId}:${c.ruleId}`, c])).values()).slice(0, 40);
   for (const current of statCandidates) {
     const { data } = await db.from("player_game_scores")
       .select("external_game_id, game_date, stat_line")
-      .eq("sport", sport).eq("athlete_id", current.athleteId).lt("game_date", gameDate)
+      .eq("sport", sport).eq("athlete_id", current.athleteId).lt("game_date", current.gameDate)
       .order("game_date", { ascending: false }).limit(4);
     const threshold = Number(current.statValue);
     const statKey = current.statLabel === "Touchdowns" ? "touchdowns" : current.statLabel.toLowerCase().replaceAll(" ", "_");
@@ -138,7 +137,7 @@ export async function detectSportMoments(sport: SportKey, dates: string[]) {
     const team = String(raw.team_code ?? "");
     candidates.push(...evaluateStatMoments({ sport, gameId: String(raw.external_game_id), gameDate: String(raw.game_date), season: new Date(String(raw.game_date)).getFullYear(), athleteId: String(raw.athlete_id), athleteName: String(raw.athlete_name), teamCode: team, opponentCode: team === game.home_code ? String(game.away_code) : String(game.home_code), position: String(raw.position ?? ""), stats: (raw.stat_line ?? {}) as Record<string, number>, headline: String(raw.headline ?? ""), isFinal: Boolean(raw.is_final) }));
   }
-  for (const date of dates) await addStreakMoments(sport, date, candidates);
+  await addStreakMoments(sport, candidates);
   if (!candidates.length) return { detected: 0 };
   const rows = Array.from(new Map(candidates.map((c) => [momentDedupeKey(c), rowFor(c)])).values());
   const { error } = await db.from("sport_moments").upsert(rows, { onConflict: "dedupe_key" });
@@ -162,4 +161,17 @@ export async function listDayMoments(sport: SportKey, date: string) {
   const db = await publicDb();
   const { data } = await db.from("sport_moments").select("*").eq("sport", sport).eq("game_date", date).eq("status", "active").order("importance", { ascending: false }).order("detected_at", { ascending: false }).limit(16);
   return (data ?? []).map((row) => toMoment(row as Record<string, unknown>));
+}
+
+export async function momentDiagnostics() {
+  const db = await admin();
+  const [{ data: definitions }, { data: moments }] = await Promise.all([
+    db.from("sports_achievement_definitions").select("sport, enabled"),
+    db.from("sport_moments").select("sport, status, detected_at").order("detected_at", { ascending: false }).limit(1000),
+  ]);
+  const sports = MOMENT_DEFINITIONS.flatMap((d) => d.sports).filter((sport, index, all) => all.indexOf(sport) === index);
+  return sports.map((sport) => {
+    const rows = (moments ?? []).filter((moment) => moment.sport === sport && moment.status === "active");
+    return { sport, enabledRules: (definitions ?? []).filter((definition) => definition.sport === sport && definition.enabled).length, moments: rows.length, lastDetectedAt: rows[0]?.detected_at ?? null };
+  });
 }
