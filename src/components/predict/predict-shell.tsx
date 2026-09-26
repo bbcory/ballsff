@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { Link, useRouterState } from "@tanstack/react-router";
 
 import { AppTopBar } from "@/components/app-top-bar";
-import { BadgeReveal } from "./badge-bits";
+import { BadgeReveal } from "@/components/badges/badge-bits";
 
 const TABS = [
   { to: "/predict", label: "Board" },

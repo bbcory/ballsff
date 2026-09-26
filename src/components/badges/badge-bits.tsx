@@ -1,0 +1,160 @@
+import { useEffect, useState, type ElementType } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  Award,
+  BarChart3,
+  Crown,
+  Flame,
+  Lock,
+  Medal,
+  Radio,
+  Shield,
+  Star,
+  Target,
+  Trophy,
+  Zap,
+} from "lucide-react";
+
+import { Button } from "@/components/ui/button";
+import { markBadgesSeen } from "@/lib/badges.functions";
+import { unseenBadgesQuery } from "@/lib/predict-queries";
+import {
+  SOURCE_LABEL,
+  sourceShapeClass,
+  tierStyle,
+  type BadgeSource,
+  type BadgeView,
+} from "@/lib/badges";
+
+const ICONS: Record<string, ElementType> = {
+  award: Award,
+  chart: BarChart3,
+  crown: Crown,
+  flame: Flame,
+  medal: Medal,
+  radio: Radio,
+  shield: Shield,
+  star: Star,
+  target: Target,
+  trophy: Trophy,
+  zap: Zap,
+};
+
+const SIZE = {
+  chip: "h-7 w-7",
+  small: "h-12 w-12",
+  medium: "h-16 w-16",
+  large: "h-24 w-24",
+  reveal: "h-36 w-36",
+} as const;
+
+export function BadgeMark({
+  name,
+  tier,
+  source,
+  size = "medium",
+  locked = false,
+  icon,
+  className = "",
+}: {
+  name: string;
+  tier: string;
+  source: BadgeSource;
+  size?: keyof typeof SIZE;
+  locked?: boolean;
+  icon?: string;
+  className?: string;
+}) {
+  const style = tierStyle(tier);
+  const Icon = locked ? Lock : ICONS[icon ?? ""] ?? (source === "fantasy" ? Shield : source === "scores" ? Radio : Target);
+  return (
+    <span
+      className={`relative inline-flex shrink-0 items-center justify-center border-2 ${SIZE[size]} ${sourceShapeClass(source)} ${
+        locked ? "border-border/70 bg-surface-2 text-muted-foreground" : `${style.ring} ${style.fill} ${style.glow} ${style.text}`
+      } ${className}`}
+      title={`${name} · ${SOURCE_LABEL[source]} · ${style.label}`}
+      aria-label={`${name}, ${SOURCE_LABEL[source]} ${style.label} badge${locked ? ", locked" : ""}`}
+    >
+      <Icon className={size === "reveal" ? "h-14 w-14" : size === "large" ? "h-9 w-9" : size === "chip" ? "h-3.5 w-3.5" : "h-6 w-6"} aria-hidden />
+      {!locked && (tier === "legendary" || tier === "iconic") ? (
+        <span className="pointer-events-none absolute inset-1 border border-current/20 [clip-path:inherit]" aria-hidden />
+      ) : null}
+    </span>
+  );
+}
+
+export function BadgeCard({ badge, onPick }: { badge: BadgeView; onPick?: () => void }) {
+  const style = tierStyle(badge.tier);
+  const earned = Boolean(badge.earnedAt);
+  const pct = badge.goal > 1 ? Math.min(100, Math.round((badge.progress / badge.goal) * 100)) : earned ? 100 : 0;
+  return (
+    <Button
+      type="button"
+      variant="ghost"
+      onClick={onPick}
+      className="h-auto min-h-[4.75rem] w-full justify-start gap-3 rounded-lg border border-border/70 bg-surface-2 p-3 text-left"
+    >
+      <BadgeMark name={badge.name} tier={badge.tier} source={badge.source} locked={!earned} size="small" icon={badge.icon} />
+      <span className="min-w-0 flex-1">
+        <span className="flex items-center gap-1.5">
+          <span className="truncate text-[13px] font-semibold text-foreground">{badge.name}</span>
+          <span className="shrink-0 text-[9px] font-semibold uppercase text-muted-foreground">{SOURCE_LABEL[badge.source]}</span>
+        </span>
+        <span className="block truncate text-[11px] font-normal text-muted-foreground">
+          {earned ? badge.detail || badge.description : badge.hint || badge.description}
+        </span>
+        {!earned && badge.goal > 1 ? (
+          <span className="mt-2 flex items-center gap-2">
+            <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-surface">
+              <span className="block h-full rounded-full bg-primary" style={{ width: `${pct}%` }} />
+            </span>
+            <span className="num text-[9px] text-muted-foreground">{badge.progress}/{badge.goal}</span>
+          </span>
+        ) : null}
+      </span>
+      <span className={`shrink-0 text-[9px] font-semibold uppercase ${style.text}`}>{style.label}</span>
+    </Button>
+  );
+}
+
+export type ShowcaseBadge = Pick<BadgeView, "slug" | "name" | "tier" | "source"> & Partial<Pick<BadgeView, "icon">>;
+
+export function BadgeShowcase({ badges, empty = "No badges pinned yet." }: { badges: ShowcaseBadge[]; empty?: string }) {
+  if (!badges.length) return <p className="text-[12px] text-muted-foreground">{empty}</p>;
+  return (
+    <div className="grid grid-cols-3 gap-2">
+      {badges.map((badge) => (
+        <div key={badge.slug} className="flex min-w-0 flex-col items-center gap-1.5 rounded-lg bg-surface/60 px-1 py-2">
+          <BadgeMark name={badge.name} tier={badge.tier} source={badge.source} size="medium" icon={badge.icon} />
+          <span className="w-full truncate text-center text-[10px] font-semibold">{badge.name}</span>
+          <span className="text-[8px] font-semibold uppercase text-muted-foreground">{SOURCE_LABEL[badge.source]}</span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+export function BadgeReveal() {
+  const queryClient = useQueryClient();
+  const { data } = useQuery(unseenBadgesQuery());
+  const [index, setIndex] = useState(0);
+  const list = data ?? [];
+  const badge = list[index];
+  useEffect(() => setIndex(0), [data]);
+  if (!badge) return null;
+  const style = tierStyle(badge.tier);
+  const next = async () => {
+    if (index + 1 < list.length) return setIndex(index + 1);
+    await markBadgesSeen({ data: { slugs: list.map((item) => item.slug) } });
+    void queryClient.invalidateQueries({ queryKey: ["badges"] });
+  };
+  return (
+    <div className="fixed inset-0 z-[95] flex flex-col items-center justify-center bg-background/98 px-6 text-center">
+      <p className={`text-[11px] font-semibold uppercase ${style.text}`}>{style.label} · {SOURCE_LABEL[badge.source]}</p>
+      <div className="my-6"><BadgeMark name={badge.name} tier={badge.tier} source={badge.source} size="reveal" /></div>
+      <h2 className="font-display text-3xl uppercase">{badge.name}</h2>
+      <p className="mt-2 max-w-xs text-[13px] text-muted-foreground">{badge.detail || badge.description}</p>
+      <Button onClick={() => void next()} className="mt-6 h-11 w-full max-w-xs">{index + 1 < list.length ? "Next" : "Nice"}</Button>
+    </div>
+  );
+}

@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 
 import { PageHeader } from "@/components/league/page-header";
-import { BadgeCard, BadgeShowcase } from "@/components/predict/badge-bits";
+import { BadgeCard, BadgeShowcase } from "@/components/badges/badge-bits";
 import { badgeCaseQuery } from "@/lib/predict-queries";
 import { setShowcase } from "@/lib/badges.functions";
 import { SOURCE_LABEL, sortByPrestige, TIERS, TIER_STYLE, type BadgeSource } from "@/lib/badges";
@@ -28,7 +28,7 @@ function BadgeCasePage() {
   const showcase = showcaseSlugs
     .map((slug) => earned.find((b) => b.slug === slug))
     .filter(Boolean)
-    .map((b) => ({ slug: b!.slug, name: b!.name, tier: b!.tier }));
+    .map((b) => ({ slug: b!.slug, name: b!.name, tier: b!.tier, source: b!.source, icon: b!.icon }));
 
   const save = useMutation({
     mutationFn: () => setShowcase({ data: { slugs: picked } }),
