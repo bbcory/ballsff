@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as LeagueRouteRouteImport } from './routes/_league/route'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as PrivacyRouteImport } from './routes/privacy'
+import { Route as ShopRouteImport } from './routes/shop'
 import { Route as StartRouteImport } from './routes/start'
 import { Route as SupportRouteImport } from './routes/support'
 import { Route as TermsRouteImport } from './routes/terms'
@@ -115,6 +116,11 @@ const LoginRoute = LoginRouteImport.update({
 const PrivacyRoute = PrivacyRouteImport.update({
   id: '/privacy',
   path: '/privacy',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ShopRoute = ShopRouteImport.update({
+  id: '/shop',
+  path: '/shop',
   getParentRoute: () => rootRouteImport,
 } as any)
 const StartRoute = StartRouteImport.update({
@@ -590,6 +596,7 @@ export interface FileRoutesByFullPath {
   '/': typeof LeagueIndexRoute
   '/login': typeof LoginRoute
   '/privacy': typeof PrivacyRoute
+  '/shop': typeof ShopRoute
   '/start': typeof StartRoute
   '/support': typeof SupportRoute
   '/terms': typeof TermsRoute
@@ -683,6 +690,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/login': typeof LoginRoute
   '/privacy': typeof PrivacyRoute
+  '/shop': typeof ShopRoute
   '/start': typeof StartRoute
   '/support': typeof SupportRoute
   '/terms': typeof TermsRoute
@@ -777,6 +785,7 @@ export interface FileRoutesById {
   '/_league': typeof LeagueRouteRouteWithChildren
   '/login': typeof LoginRoute
   '/privacy': typeof PrivacyRoute
+  '/shop': typeof ShopRoute
   '/start': typeof StartRoute
   '/support': typeof SupportRoute
   '/terms': typeof TermsRoute
@@ -874,6 +883,7 @@ export interface FileRouteTypes {
     | '/'
     | '/login'
     | '/privacy'
+    | '/shop'
     | '/start'
     | '/support'
     | '/terms'
@@ -967,6 +977,7 @@ export interface FileRouteTypes {
   to:
     | '/login'
     | '/privacy'
+    | '/shop'
     | '/start'
     | '/support'
     | '/terms'
@@ -1060,6 +1071,7 @@ export interface FileRouteTypes {
     | '/_league'
     | '/login'
     | '/privacy'
+    | '/shop'
     | '/start'
     | '/support'
     | '/terms'
@@ -1156,6 +1168,7 @@ export interface RootRouteChildren {
   LeagueRouteRoute: typeof LeagueRouteRouteWithChildren
   LoginRoute: typeof LoginRoute
   PrivacyRoute: typeof PrivacyRoute
+  ShopRoute: typeof ShopRoute
   StartRoute: typeof StartRoute
   SupportRoute: typeof SupportRoute
   TermsRoute: typeof TermsRoute
@@ -1214,6 +1227,13 @@ declare module '@tanstack/react-router' {
       path: '/privacy'
       fullPath: '/privacy'
       preLoaderRoute: typeof PrivacyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/shop': {
+      id: '/shop'
+      path: '/shop'
+      fullPath: '/shop'
+      preLoaderRoute: typeof ShopRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/start': {
@@ -2013,6 +2033,7 @@ const rootRouteChildren: RootRouteChildren = {
   LeagueRouteRoute: LeagueRouteRouteWithChildren,
   LoginRoute: LoginRoute,
   PrivacyRoute: PrivacyRoute,
+  ShopRoute: ShopRoute,
   StartRoute: StartRoute,
   SupportRoute: SupportRoute,
   TermsRoute: TermsRoute,

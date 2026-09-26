@@ -38,3 +38,15 @@ Plan: .lovable/plan/multi-sport-fantasy-starting-with-basketball-2026-09-24.md
 - [x] My Team roster and Players use the shared football-style screens with basketball rules
 - [x] Trade hub, calculator, standings, dynasty and settings use shared sport-aware screens
 - [x] Remove all route entry points to the old basketball hub
+
+## Big multi-area build (2026-09-26)
+- [x] Basketball home matchup (schedule lookup bug) + full football home panels
+- [ ] Predictions compact matchup cards
+- [ ] Shop overhaul, tabs/rarity, taunts (matchup + chat)
+- [ ] Points sitewide: top-bar balance, own shop page, earn from fantasy + scores
+- [ ] Admin coin adjust
+- [ ] Swipe-to-hide chats + keyboard fix
+- [ ] Alert me dropdown
+- [ ] Badges emphasis + source shapes
+- [ ] Legal pages App Store check
+- [ ] AI companion write-up

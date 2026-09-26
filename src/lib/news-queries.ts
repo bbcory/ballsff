@@ -1,10 +1,10 @@
 import { queryOptions } from "@tanstack/react-query";
 import { breakingNews, playerNewsFeed } from "./news.functions";
 
-export const breakingNewsQuery = (limit = 15) =>
+export const breakingNewsQuery = (limit = 15, sport: "nfl" | "nba" = "nfl") =>
   queryOptions({
-    queryKey: ["news", "breaking", limit],
-    queryFn: () => breakingNews({ data: { limit } }),
+    queryKey: ["news", "breaking", sport, limit],
+    queryFn: () => breakingNews({ data: { limit, sport } }),
     staleTime: 10_000,
     refetchInterval: 30_000,
     refetchIntervalInBackground: false,

@@ -438,3 +438,30 @@ export async function newsForPlayer(playerId: string, limit = 10): Promise<FeedR
     .limit(limit);
   return (data ?? []).map(toRow);
 }
+
+let nbaCache: { at: number; rows: FeedRow[] } | null = null;
+/** Basketball headlines and injury notes straight from the public ESPN feed (cached 5 minutes). */
+export async function latestNbaNews(limit = 15): Promise<FeedRow[]> {
+  if (!nbaCache || Date.now() - nbaCache.at > 5 * 60_000) {
+    try {
+      const res = await fetch("https://site.api.espn.com/apis/site/v2/sports/basketball/nba/news?limit=50");
+      const json = (await res.json()) as { articles?: any[] };
+      const rows = (json.articles ?? []).map((a, i): FeedRow => {
+        const text = `${a.headline ?? ""} ${a.description ?? ""}`.toLowerCase();
+        return {
+          id: String(a.id ?? a.dataSourceIdentifier ?? i),
+          headline: a.headline ?? "",
+          summary: a.description ?? "",
+          url: a.links?.web?.href ?? "",
+          severity: /injur|out |questionable|doubtful|sprain|strain|surgery/.test(text) ? "injury" : "news",
+          publishedAt: a.published ?? new Date().toISOString(),
+          source: "ESPN",
+        };
+      }).filter((r) => r.headline);
+      nbaCache = { at: Date.now(), rows };
+    } catch {
+      nbaCache = { at: Date.now(), rows: nbaCache?.rows ?? [] };
+    }
+  }
+  return nbaCache.rows.slice(0, limit);
+}

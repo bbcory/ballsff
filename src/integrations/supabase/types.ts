@@ -610,18 +610,21 @@ export type Database = {
         Row: {
           added_by: string | null
           created_at: string
+          hidden_at: string | null
           thread_id: string
           user_id: string
         }
         Insert: {
           added_by?: string | null
           created_at?: string
+          hidden_at?: string | null
           thread_id: string
           user_id: string
         }
         Update: {
           added_by?: string | null
           created_at?: string
+          hidden_at?: string | null
           thread_id?: string
           user_id?: string
         }
@@ -1260,6 +1263,36 @@ export type Database = {
           id?: string
           kind?: string
           ref?: string
+        }
+        Relationships: []
+      }
+      game_alert_prefs: {
+        Row: {
+          events: string[]
+          external_game_id: string
+          id: string
+          sport: string
+          team_code: string | null
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          events?: string[]
+          external_game_id: string
+          id?: string
+          sport: string
+          team_code?: string | null
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          events?: string[]
+          external_game_id?: string
+          id?: string
+          sport?: string
+          team_code?: string | null
+          updated_at?: string
+          user_id?: string
         }
         Relationships: []
       }
@@ -5400,11 +5433,13 @@ export type Database = {
           cost: number
           duration: string
           id: string
+          is_new: boolean
           kind: string
           limit_count: number
           limit_scope: string
           name: string
           payload: Json
+          rarity: string
           season_key: string
           sort: number
         }
@@ -5414,11 +5449,13 @@ export type Database = {
           cost?: number
           duration?: string
           id: string
+          is_new?: boolean
           kind: string
           limit_count?: number
           limit_scope?: string
           name: string
           payload?: Json
+          rarity?: string
           season_key?: string
           sort?: number
         }
@@ -5428,11 +5465,13 @@ export type Database = {
           cost?: number
           duration?: string
           id?: string
+          is_new?: boolean
           kind?: string
           limit_count?: number
           limit_scope?: string
           name?: string
           payload?: Json
+          rarity?: string
           season_key?: string
           sort?: number
         }
@@ -6590,6 +6629,7 @@ export type Database = {
       user_showcase: {
         Row: {
           equipped_banner: string | null
+          equipped_bubble: string | null
           equipped_frame: string | null
           equipped_ticket: string | null
           equipped_title: string | null
@@ -6600,6 +6640,7 @@ export type Database = {
         }
         Insert: {
           equipped_banner?: string | null
+          equipped_bubble?: string | null
           equipped_frame?: string | null
           equipped_ticket?: string | null
           equipped_title?: string | null
@@ -6610,6 +6651,7 @@ export type Database = {
         }
         Update: {
           equipped_banner?: string | null
+          equipped_bubble?: string | null
           equipped_frame?: string | null
           equipped_ticket?: string | null
           equipped_title?: string | null
@@ -6640,6 +6682,47 @@ export type Database = {
           user_id?: string
         }
         Relationships: []
+      }
+      user_taunts: {
+        Row: {
+          context: string
+          created_at: string
+          id: string
+          item_id: string
+          league_id: string
+          sender_id: string
+          target_user_id: string | null
+          week: number | null
+        }
+        Insert: {
+          context?: string
+          created_at?: string
+          id?: string
+          item_id: string
+          league_id: string
+          sender_id: string
+          target_user_id?: string | null
+          week?: number | null
+        }
+        Update: {
+          context?: string
+          created_at?: string
+          id?: string
+          item_id?: string
+          league_id?: string
+          sender_id?: string
+          target_user_id?: string | null
+          week?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "user_taunts_league_id_fkey"
+            columns: ["league_id"]
+            isOneToOne: false
+            referencedRelation: "leagues"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       waiver_claims: {
         Row: {

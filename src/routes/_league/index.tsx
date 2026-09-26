@@ -8,7 +8,7 @@ import { useCommish } from "@/lib/commish";
 import { useAuth } from "@/lib/auth";
 import { useLeague, useLeagueActions } from "@/lib/league-hooks";
 import { rankingBoardQuery } from "@/lib/rankings-queries";
-import { myMatchupQuery } from "@/lib/engine-queries";
+import { myMatchupQuery, playerPoolQuery } from "@/lib/engine-queries";
 import { Deferred } from "@/components/league/deferred";
 import { useOpenPlayer } from "@/lib/player-sheet";
 import { addAnnouncement, deleteAnnouncement } from "@/lib/league.functions";
@@ -36,7 +36,6 @@ import { ConfirmButton } from "@/components/league/confirm-button";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 
-import { useActiveLeague as useActiveLeagueForSport } from "@/lib/active-league";
 
 export const Route = createFileRoute("/_league/")({
   // Start your matchup fetching with the navigation, not after the first paint.
@@ -71,6 +70,7 @@ function FootballDashboard() {
 
   // Before a league has drafted, the home tab is the draft hub instead of rosters and standings.
   const preDraft = activeLeague?.status === "setup" || activeLeague?.status === "drafting";
+  const isNba = activeLeague?.sport === "nba";
   if (preDraft) return <DraftHub />;
 
   return (
@@ -82,7 +82,7 @@ function FootballDashboard() {
 
         <TradeAlertCard mode="promoted" />
 
-        <BreakingNews />
+        <BreakingNews sport={isNba ? "nba" : "nfl"} />
       </Deferred>
 
       <Deferred ready={ready}>
@@ -96,9 +96,9 @@ function FootballDashboard() {
       <Deferred ready={ready}>
         <EngineComposite />
 
-        <PositionRankingsPanel />
+        {isNba ? <HoopsRankingsPanel leagueId={activeLeagueId} /> : <PositionRankingsPanel />}
 
-        <ProjectionAccuracyCard />
+        {!isNba && <ProjectionAccuracyCard />}
       </Deferred>
 
       <Deferred ready={ready}>
@@ -311,24 +311,43 @@ export function StatusBadge({ status }: { status: string }) {
 }
 
 function DashboardSwitch() {
-  const { activeLeague } = useActiveLeagueForSport();
-  if (activeLeague?.sport === "nba") return <BasketballDashboard />;
   return <FootballDashboard />;
 }
 
-function BasketballDashboard() {
-  const { activeLeagueId } = useActiveLeagueForSport();
-  const hero = useQuery({ ...myMatchupQuery(activeLeagueId), notifyOnChangeProps: ["status"] });
-  const ready = hero.isSuccess || hero.isError;
+/** Basketball's "Player rankings": top five guards, forwards and centers by projection. */
+function HoopsRankingsPanel({ leagueId }: { leagueId: string | null }) {
+  const { data, isLoading } = useQuery(playerPoolQuery(leagueId, "ALL", ""));
+  const openPlayer = useOpenPlayer();
+  const players = data?.players ?? [];
+  const groups = [
+    { pos: "G", match: (p: string) => /PG|SG|\bG\b/.test(p) },
+    { pos: "F", match: (p: string) => /SF|PF|\bF\b/.test(p) },
+    { pos: "C", match: (p: string) => /\bC\b/.test(p) },
+  ].map((g) => ({ pos: g.pos, players: players.filter((p) => g.match(p.position)).slice(0, 5) }));
   return (
-    <>
-      <EngineHero />
-      <Deferred ready={ready}>
-        <EngineLeaguePulse />
-      </Deferred>
-      <Deferred ready={ready}>
-        <EngineStandings />
-      </Deferred>
-    </>
+    <SectionCard title="Player rankings" eyebrow="Projected points" icon={Star} collapsible defaultOpen={false} weight="quiet"
+      action={<Link to="/players" className="flex min-h-11 items-center gap-1 text-[11px] font-semibold uppercase tracking-widest text-primary">Full board <ArrowRight className="h-3.5 w-3.5" /></Link>}>
+      {isLoading && <p className="text-sm text-muted-foreground">Loading rankings…</p>}
+      <div className="grid gap-3 sm:grid-cols-3">
+        {groups.map((group) => (
+          <div key={group.pos} className="rounded-lg border border-border bg-surface-2 p-3">
+            <p className="mb-2 text-[11px] font-bold uppercase tracking-[0.2em] text-primary">Top {group.pos}</p>
+            <ol className="space-y-1.5">
+              {group.players.map((p, i) => (
+                <li key={p.id}>
+                  <button onClick={() => openPlayer(p.id)} className="flex w-full items-center gap-2 py-1 text-left text-sm">
+                    <span className="num w-4 shrink-0 text-xs font-semibold text-muted-foreground">{i + 1}</span>
+                    {p.headshot ? <img src={p.headshot} alt="" loading="lazy" className="h-7 w-7 shrink-0 rounded-full border border-border object-cover" /> : <span className="h-7 w-7 shrink-0 rounded-full border border-border bg-card" />}
+                    <span className="min-w-0 flex-1 truncate font-medium">{p.name}</span>
+                    <InjuryTag status={p.injury} />
+                    <span className="shrink-0 text-[11px] uppercase tracking-widest text-muted-foreground">{p.nflTeam}</span>
+                  </button>
+                </li>
+              ))}
+            </ol>
+          </div>
+        ))}
+      </div>
+    </SectionCard>
   );
 }

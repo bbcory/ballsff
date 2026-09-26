@@ -771,7 +771,7 @@ export async function getHoopsWeekInfo(leagueId: string) {
 
 export async function getHoopsScoreboard(leagueId: string, week: number) {
   const { b, poolMap, ros } = await sharedHoopsContext(leagueId);
-  const { data: matchups } = await b.conn.from("hoops_matchups").select("id,week,team_a,team_b").eq("league_id", leagueId).eq("week", week);
+  const { data: matchups } = await b.conn.from("hoops_matchups").select("week,team_a,team_b").eq("league_id", leagueId).eq("week", week);
   const games = [];
   for (const matchup of matchups ?? []) {
     const home = b.teams.find((team) => team.id === matchup.team_a);
@@ -781,7 +781,7 @@ export async function getHoopsScoreboard(leagueId: string, week: number) {
       teamWeek(b, home.id, week, poolMap, ros),
       teamWeek(b, away.id, week, poolMap, ros),
     ]);
-    games.push({ id: matchup.id, week, isPlayoff: week > (b.state.weeks as number), home: sharedSide(home, homeWeek), away: sharedSide(away, awayWeek) });
+    games.push({ id: `${leagueId}:${week}:${matchup.team_a}`, week, isPlayoff: week > (b.state.weeks as number), home: sharedSide(home, homeWeek), away: sharedSide(away, awayWeek) });
   }
   return {
     week,
@@ -1494,4 +1494,40 @@ export async function simulateRestOfHoopsDraft(leagueId: string) {
 export async function quickDraftHoops(leagueId: string, userId: string) {
   await startHoopsDraft(leagueId, userId, {});
   return simulateRestOfHoopsDraft(leagueId);
+}
+
+/** Roster rankings for basketball: guard, forward and center rooms by projected value above replacement. */
+export async function getHoopsTeamRanks(leagueId: string) {
+  const { b, poolMap, ros } = await sharedHoopsContext(leagueId);
+  const groups = ["G", "F", "C"] as const;
+  const groupOf = (p: HoopsPlayer): (typeof groups)[number] => {
+    const pos = p.positions.map((x) => x.toUpperCase());
+    if (pos.includes("C")) return "C";
+    if (pos.some((x) => x === "SF" || x === "PF" || x === "F")) return "F";
+    return "G";
+  };
+  const depth: Record<string, number> = { G: 4, F: 4, C: 2 };
+  const pool = [...poolMap.values()];
+  const repl: Record<string, number> = {};
+  for (const g of groups) {
+    const list = pool.filter((p) => groupOf(p) === g).map((p) => p.proj).sort((x, y) => y - x);
+    repl[g] = list[Math.min(list.length - 1, depth[g]! * b.teams.length)] ?? 0;
+  }
+  const entries: { team_id: string; position_group: string; rank: number; score: number; surplus: number; players: { name: string; rank: number; value: number; ros: number; role: "starter"; offMarket: boolean }[] }[] = [];
+  for (const g of groups) {
+    const rows = b.teams.map((t) => {
+      const mine = (ros.get(t.id) ?? []).map((id) => poolMap.get(id)).filter((p): p is HoopsPlayer => Boolean(p) && groupOf(p!) === g).sort((x, y) => y.proj - x.proj).slice(0, depth[g]);
+      const players = mine.map((p) => ({ name: p.name, rank: p.rank, value: Math.round(Math.max(0, p.proj - repl[g]!) * 10) / 10, ros: p.proj, role: "starter" as const, offMarket: false }));
+      return { team_id: t.id, position_group: g as string, surplus: Math.round(players.reduce((s, p) => s + p.value, 0) * 10) / 10, players };
+    });
+    const vals = rows.map((r) => r.surplus);
+    const min = Math.min(...vals), span = Math.max(Math.max(...vals) - min, 1);
+    rows.sort((x, y) => y.surplus - x.surplus).forEach((r, i) => entries.push({ ...r, rank: i + 1, score: Math.round(55 + ((r.surplus - min) / span) * 45) }));
+  }
+  const totals = new Map<string, number>();
+  for (const e of entries) totals.set(e.team_id, (totals.get(e.team_id) ?? 0) + e.surplus);
+  const tv = [...totals.values()];
+  const tmin = Math.min(...tv), tspan = Math.max(Math.max(...tv) - tmin, 1);
+  const composite = [...totals.entries()].sort((x, y) => y[1] - x[1]).map(([team_id, total], i) => ({ team_id, avgRank: 0, score: Math.round(55 + ((total - tmin) / tspan) * 45), rank: i + 1, surplus: Math.round(total * 10) / 10 }));
+  return { teams: b.teams.map((t) => ({ id: t.id, name: t.name, abbr: t.abbr })), entries, composite, hasCustomBoard: false, groups: [...groups] as string[] };
 }

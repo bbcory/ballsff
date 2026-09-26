@@ -12,6 +12,10 @@ const TITLE_LABELS: Record<string, string> = {
   title_sharp: "Sharp",
   title_stacked: "Stacked",
   title_legend: "Legend",
+  title_waiverhawk: "Waiver Hawk",
+  title_tradeshark: "Trade Shark",
+  title_dynasty: "Dynasty Builder",
+  name_flame: "Flame Name",
 };
 
 const FRAME_RING: Record<string, string> = {
@@ -22,6 +26,9 @@ const FRAME_RING: Record<string, string> = {
   frame_foil: "ring-2 ring-cyan-300/80 shadow-[0_0_10px_rgba(103,232,249,0.5)]",
   frame_diamond: "ring-2 ring-indigo-300 shadow-[0_0_14px_rgba(165,180,252,0.7)]",
   shield_streak: "ring-2 ring-amber-200/60",
+  frame_neon: "ring-2 ring-lime-300 shadow-[0_0_12px_rgba(190,242,100,0.6)]",
+  frame_court: "ring-[3px] ring-amber-700/80",
+  frame_galaxy: "ring-2 ring-fuchsia-400 shadow-[0_0_16px_rgba(232,121,249,0.7),0_0_28px_rgba(99,102,241,0.45)]",
 };
 
 export function titleLabel(itemId: string | null | undefined) {
