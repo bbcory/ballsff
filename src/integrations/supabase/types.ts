@@ -2564,6 +2564,7 @@ export type Database = {
           ncaaw: boolean
           nfl: boolean
           nhl: boolean
+          soccer: boolean
           updated_at: string
           user_id: string
         }
@@ -2577,6 +2578,7 @@ export type Database = {
           ncaaw?: boolean
           nfl?: boolean
           nhl?: boolean
+          soccer?: boolean
           updated_at?: string
           user_id: string
         }
@@ -2590,6 +2592,7 @@ export type Database = {
           ncaaw?: boolean
           nfl?: boolean
           nhl?: boolean
+          soccer?: boolean
           updated_at?: string
           user_id?: string
         }
@@ -7280,6 +7283,7 @@ export type Database = {
         | "ncaam"
         | "ncaaw"
         | "fantasy"
+        | "soccer"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -7417,6 +7421,7 @@ export const Constants = {
         "ncaam",
         "ncaaw",
         "fantasy",
+        "soccer",
       ],
     },
   },
