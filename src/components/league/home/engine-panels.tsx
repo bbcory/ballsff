@@ -125,7 +125,7 @@ export function EngineHero() {
         </span>
       </div>
 
-      <div className="mt-3 rounded-xl border border-border bg-surface-2/60 p-3">
+      <div className="mt-2.5 rounded-xl border border-border bg-surface-2/60 p-2.5">
         <WinBar
           chance={chance}
           mineLabel={mine.name}
