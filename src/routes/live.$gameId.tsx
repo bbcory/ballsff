@@ -38,11 +38,10 @@ import { DEFAULT_SOCCER_COMPETITION, isSoccerCompetition } from "@/lib/soccer-co
 export const Route = createFileRoute("/live/$gameId")({
   validateSearch: (search: { sport?: string; competition?: string; date?: string }) => ({
     sport: isSportKey(search["sport"]) ? (search["sport"] as SportKey) : ("nfl" as SportKey),
-    date:
-      typeof search["date"] === "string" && /^\d{4}-\d{2}-\d{2}$/.test(search["date"])
-        ? (search["date"] as string)
-        : undefined,
-    competition: isSoccerCompetition(search.competition) ? search.competition : undefined,
+    ...(typeof search["date"] === "string" && /^\d{4}-\d{2}-\d{2}$/.test(search["date"])
+      ? { date: search["date"] as string }
+      : {}),
+    ...(isSoccerCompetition(search.competition) ? { competition: search.competition } : {}),
   }),
   head: () => ({
     meta: [

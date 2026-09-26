@@ -460,7 +460,7 @@ function Hockey({
   );
 }
 
-function Soccer({ card, homeCode = "Home", awayCode = "Away" }: { card: SoccerSituation; homeCode?: string; awayCode?: string }) {
+function Soccer({ card, homeCode = "Home", awayCode = "Away" }: { card: SoccerSituation; homeCode?: string | undefined; awayCode?: string | undefined }) {
   const [lineups, setLineups] = useState(false);
   return (
     <Shell title="Match flow" note={card.formation.away || card.formation.home ? `${card.formation.away || "—"} · ${card.formation.home || "—"}` : "Live team stats"} right={<button type="button" onClick={() => setLineups((value) => !value)} className="rounded bg-muted px-1.5 py-0.5 text-[9px] font-bold uppercase text-foreground">{lineups ? "Stats" : "Lineups"}</button>}>

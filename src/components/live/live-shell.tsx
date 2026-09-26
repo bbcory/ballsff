@@ -14,7 +14,7 @@ export function LiveShell({
   title: string;
   subtitle?: string | undefined;
   back?: boolean;
-  backSearch?: { sport: string; date?: string | undefined } | undefined;
+  backSearch?: { sport: string; competition?: string | undefined; date?: string | undefined } | undefined;
   /** Kept for callers; the shared top bar always shows the account controls. */
   controls?: boolean;
   children: ReactNode;
@@ -32,7 +32,7 @@ export function LiveShell({
     }
     void navigate({
       to: "/live",
-      search: { sport: backSearch?.sport ?? "nfl", date: backSearch?.date, tab: "scores" } as never,
+      search: { sport: backSearch?.sport ?? "nfl", competition: backSearch?.competition, date: backSearch?.date, tab: "scores" } as never,
     });
   };
 

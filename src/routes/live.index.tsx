@@ -39,11 +39,17 @@ import {
 export const Route = createFileRoute("/live/")({
   validateSearch: (search: { sport?: string; competition?: string; date?: string; tab?: string }) => ({
     sport: isSportKey(search["sport"]) ? (search["sport"] as SportKey) : ("nfl" as SportKey),
+    ...(typeof search["date"] === "string" && /^\d{4}-\d{2}-\d{2}$/.test(search["date"])
+      ? { date: search["date"] as string }
+      : {}),
+    ...(isSoccerCompetition(search["competition"]) ? { competition: search["competition"] } : {}),
+    /*
     date:
       typeof search["date"] === "string" && /^\d{4}-\d{2}-\d{2}$/.test(search["date"])
         ? (search["date"] as string)
         : undefined,
     competition: isSoccerCompetition(search["competition"]) ? search["competition"] : undefined,
+    */
     tab: search["tab"] === "standings" ? ("standings" as const) : ("scores" as const),
   }),
   head: () => ({
