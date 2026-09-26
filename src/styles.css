@@ -243,3 +243,12 @@ body {
   color: var(--primary);
   text-decoration: underline;
 }
+
+@keyframes badgeShift {
+  0%, 100% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [class*="animate-[badgeShift"] { animation: none !important; }
+}

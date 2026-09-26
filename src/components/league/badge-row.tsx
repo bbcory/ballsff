@@ -12,6 +12,8 @@ import {
 } from "lucide-react";
 
 import type { BadgeDefinition, TeamBadge } from "@/lib/awards";
+import { BadgeMark } from "@/components/badges/badge-bits";
+import type { BadgeSource } from "@/lib/badges";
 
 const ICONS: Record<string, LucideIcon> = {
   trophy: Trophy,
@@ -52,7 +54,6 @@ export function BadgeChip({
   def: BadgeDefinition | undefined;
   showName?: boolean;
 }) {
-  const Icon = badgeIcon(def?.icon ?? "trophy");
   const title = `${def?.name ?? badge.badge_slug}${badge.season ? ` · ${badge.season}` : ""}${
     badge.note ? ` — ${badge.note}` : def?.description ? ` — ${def.description}` : ""
   }`;
@@ -60,11 +61,15 @@ export function BadgeChip({
   return (
     <span
       title={title}
-      className={`inline-flex items-center gap-1 rounded-full border px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider ${badgeTone(
-        def?.color ?? "amber",
-      )}`}
+      className={`inline-flex items-center gap-1 text-[9px] font-bold uppercase ${showName ? `rounded-md border px-1.5 py-0.5 ${badgeTone(def?.color ?? "amber")}` : ""}`}
     >
-      <Icon className="h-2.5 w-2.5" />
+      <BadgeMark
+        name={def?.name ?? badge.badge_slug}
+        tier={def?.tier ?? "common"}
+        source={(badge.source === "scores" || badge.source === "predict" ? badge.source : "fantasy") as BadgeSource}
+        icon={def?.icon}
+        size="chip"
+      />
       {showName ? (def?.name ?? badge.badge_slug) : null}
       {badge.season ? <span className="num">{String(badge.season).slice(2)}</span> : null}
     </span>
