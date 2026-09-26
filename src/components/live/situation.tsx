@@ -16,6 +16,7 @@ import type {
   FootballSituation,
   HockeySituation,
   MlbSituation,
+  SoccerSituation,
   PitchEvent,
   PlayerChip,
   SituationCard,
@@ -459,6 +460,22 @@ function Hockey({
   );
 }
 
+function Soccer({ card, homeCode = "Home", awayCode = "Away" }: { card: SoccerSituation; homeCode?: string; awayCode?: string }) {
+  const [lineups, setLineups] = useState(false);
+  return (
+    <Shell title="Match flow" note={card.formation.away || card.formation.home ? `${card.formation.away || "—"} · ${card.formation.home || "—"}` : "Live team stats"} right={<button type="button" onClick={() => setLineups((value) => !value)} className="rounded bg-muted px-1.5 py-0.5 text-[9px] font-bold uppercase text-foreground">{lineups ? "Stats" : "Lineups"}</button>}>
+      {lineups ? (
+        <div className="grid grid-cols-2 gap-3"><div><p className="mb-1 text-[9px] font-bold uppercase text-muted-foreground">{awayCode}</p>{card.lineups.away.map((player) => <Chip key={player.id} player={player} />)}</div><div><p className="mb-1 text-[9px] font-bold uppercase text-muted-foreground">{homeCode}</p>{card.lineups.home.map((player) => <Chip key={player.id} player={player} />)}</div></div>
+      ) : (
+        <div className="relative overflow-hidden rounded-lg border border-emerald-300/25 bg-emerald-950/80 px-3 py-2 text-white">
+          <div className="pointer-events-none absolute inset-2 border border-white/20"><span className="absolute left-1/2 top-0 h-full border-l border-white/20"/><span className="absolute left-1/2 top-1/2 h-12 w-12 -translate-x-1/2 -translate-y-1/2 rounded-full border border-white/20"/></div>
+          <div className="relative grid grid-cols-[1fr_auto_1fr] items-center gap-2 text-center"><div><strong className="text-sm">{awayCode}</strong><p className="text-xl font-bold tabular-nums">{card.shots.away}</p><span className="text-[9px] text-white/65">Shots · {card.shots.awayOnTarget} on goal</span></div><div className="space-y-1 text-[9px] text-white/70"><p>{card.possession.away ?? "—"}% · Poss · {card.possession.home ?? "—"}%</p><p>{card.corners.away} · Corners · {card.corners.home}</p><p>{card.cards.away} · Cards · {card.cards.home}</p></div><div><strong className="text-sm">{homeCode}</strong><p className="text-xl font-bold tabular-nums">{card.shots.home}</p><span className="text-[9px] text-white/65">Shots · {card.shots.homeOnTarget} on goal</span></div></div>
+        </div>
+      )}
+    </Shell>
+  );
+}
+
 /* ------------------------------------------------------------------ final */
 
 function Final({ card }: { card: FinalSummary }) {
@@ -523,6 +540,8 @@ export function SituationPanel({
       return <Basketball card={card} />;
     case "hockey":
       return <Hockey card={card} puck={puck} homeCode={homeCode} awayCode={awayCode} plays={plays} />;
+    case "soccer":
+      return <Soccer card={card} homeCode={homeCode} awayCode={awayCode} />;
     case "final":
       return <Final card={card} />;
 

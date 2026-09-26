@@ -204,6 +204,6 @@ export const getLiveSituation = createServerFn({ method: "GET" })
   .handler(async ({ data }) => {
     if (!data.gameId) return { card: null };
     const { buildSituation } = await import("@/lib/live-situation.server");
-    const card = await buildSituation(data.sport, data.gameId, data.status);
+    const card = await buildSituation(data.sport, data.gameId, data.status, data.competition);
     return { card };
   });

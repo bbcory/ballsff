@@ -55,6 +55,7 @@ const HEADSHOT_PATH: Partial<Record<SportKey, string>> = {
   nba: "nba/players/full",
   mlb: "mlb/players/full",
   nhl: "nhl/players/full",
+  soccer: "soccer/players/full",
 };
 
 function headshotUrl(sport: SportKey, athleteId: string) {
@@ -163,12 +164,21 @@ const CUES = {
 function playCue(sport: SportKey, play: LivePlay): PlayCue {
   const words = `${play.playType} ${play.text}`.toLowerCase();
   if (play.isScoring) {
+    if (sport === "soccer") return { ...CUES.score, label: "Goal", Icon: Goal };
     if (sport === "nhl") return { ...CUES.score, label: "Goal", Icon: Goal };
     if (sport === "mlb" && /home run|homer/.test(words)) return { ...CUES.score, label: "Home run", Icon: Trophy };
     if (sport === "nba" || sport === "ncaam" || sport === "ncaaw") {
       return { ...CUES.score, label: play.scoreValue === 3 ? "3-pointer" : "Made shot", Icon: Crosshair };
     }
     return CUES.score;
+  }
+  if (sport === "soccer") {
+    if (/red card/.test(words)) return { ...CUES.turnover, label: "Red card", Icon: TriangleAlert };
+    if (/yellow card|booking/.test(words)) return { ...CUES.warning, label: "Yellow card", Icon: TriangleAlert };
+    if (/substitut/.test(words)) return { ...CUES.positive, label: "Substitution", Icon: ArrowRight };
+    if (/save/.test(words)) return { ...CUES.positive, label: "Save", Icon: Hand };
+    if (/offside/.test(words)) return { ...CUES.warning, label: "Offside", Icon: TriangleAlert };
+    if (/var/.test(words)) return { ...CUES.neutral, label: "VAR", Icon: Crosshair };
   }
   if (play.isTurnover || /intercept|fumble|turnover|steal/.test(words)) return CUES.turnover;
   if (/penalty|foul|violation/.test(words)) return CUES.warning;

@@ -18,6 +18,7 @@ import type {
   FootballSituation,
   HockeySituation,
   MlbSituation,
+  SoccerSituation,
   PitchEvent,
   PlayerChip,
   SituationCard,
@@ -56,8 +57,8 @@ function chip(
 
 const ESPN_HOSTS = ["https://site.web.api.espn.com", "https://site.api.espn.com"];
 
-async function espnSummary<T>(sport: SportKey, externalId: string): Promise<T | null> {
-  const path = sportConfig(sport).path;
+async function espnSummary<T>(sport: SportKey, externalId: string, competition = ""): Promise<T | null> {
+  const path = sport === "soccer" && competition ? `soccer/${competition}` : sportConfig(sport).path;
   for (const host of ESPN_HOSTS) {
     const json = await getJson<T>(
       `${host}/apis/site/v2/sports/${path}/summary?event=${encodeURIComponent(externalId)}`,
@@ -66,6 +67,42 @@ async function espnSummary<T>(sport: SportKey, externalId: string): Promise<T | 
     if (json) return json;
   }
   return null;
+}
+
+async function soccerSituation(externalId: string, competition: string): Promise<SoccerSituation | null> {
+  const json = await espnSummary<{
+    boxscore?: {
+      teams?: Array<{ homeAway?: string; team?: { abbreviation?: string }; statistics?: Array<{ name?: string; label?: string; displayValue?: string }> }>;
+      players?: Array<{ homeAway?: string; team?: { abbreviation?: string }; formation?: string; statistics?: Array<{ athletes?: Array<{ starter?: boolean; athlete?: { id?: string; shortName?: string; displayName?: string; jersey?: string; headshot?: { href?: string } }; stats?: string[] }> }> }>;
+    };
+    rosters?: Array<{ homeAway?: string; formation?: string; roster?: Array<{ starter?: boolean; athlete?: { id?: string; shortName?: string; displayName?: string; jersey?: string; headshot?: { href?: string } } }> }>;
+  }>("soccer", externalId, competition);
+  if (!json) return null;
+  const teams = json.boxscore?.teams ?? [];
+  const side = (homeAway: "home" | "away") => teams.find((team) => team.homeAway === homeAway);
+  const stat = (homeAway: "home" | "away", names: string[]) => {
+    const value = side(homeAway)?.statistics?.find((item) => names.includes((item.name ?? item.label ?? "").toLowerCase()))?.displayValue ?? "0";
+    return Number(value.replace("%", "")) || 0;
+  };
+  const rosterSide = (homeAway: "home" | "away") => json.rosters?.find((roster) => roster.homeAway === homeAway);
+  const lineup = (homeAway: "home" | "away") => {
+    const direct = rosterSide(homeAway)?.roster ?? [];
+    const fallback = (json.boxscore?.players?.find((group) => group.homeAway === homeAway)?.statistics ?? []).flatMap((group) => group.athletes ?? []);
+    return (direct.length ? direct : fallback).filter((entry) => entry.starter).flatMap((entry) => {
+      const athlete = entry.athlete;
+      const player = chip(athlete?.id, athlete?.shortName ?? athlete?.displayName, athlete?.jersey ? `#${athlete.jersey}` : "", "", athlete?.headshot?.href ?? "");
+      return player ? [player] : [];
+    }).slice(0, 11);
+  };
+  return {
+    kind: "soccer",
+    possession: { home: stat("home", ["possessionpct", "possession"] ) || null, away: stat("away", ["possessionpct", "possession"]) || null },
+    shots: { home: stat("home", ["totalshots", "shots"]), away: stat("away", ["totalshots", "shots"]), homeOnTarget: stat("home", ["shotsontarget"]), awayOnTarget: stat("away", ["shotsontarget"]) },
+    cards: { home: stat("home", ["yellowcards"]) + stat("home", ["redcards"]), away: stat("away", ["yellowcards"]) + stat("away", ["redcards"]) },
+    corners: { home: stat("home", ["woncorners", "cornerkicks"]), away: stat("away", ["woncorners", "cornerkicks"]) },
+    formation: { home: rosterSide("home")?.formation ?? "", away: rosterSide("away")?.formation ?? "" },
+    lineups: { home: lineup("home"), away: lineup("away") },
+  };
 }
 
 async function feedId(sport: SportKey, externalId: string): Promise<string | null> {
@@ -799,6 +836,7 @@ export async function buildSituation(
   sport: SportKey,
   externalId: string,
   status: "pre" | "in" | "post",
+  competition = "",
 ): Promise<SituationCard | null> {
   try {
     if (sport === "ufc") return null;
@@ -817,6 +855,8 @@ export async function buildSituation(
       return { ...summary, leaders, moment: best?.text ?? "" };
     }
     if (status !== "in") return null;
+
+    if (sport === "soccer") return await soccerSituation(externalId, competition);
 
     if (sport === "nfl" || sport === "ncaaf") return await footballSituation(sport, externalId);
     if (sport === "ncaam" || sport === "ncaaw") {

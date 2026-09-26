@@ -85,6 +85,16 @@ export interface HockeySituation {
   emptyNet: string;
 }
 
+export interface SoccerSituation {
+  kind: "soccer";
+  possession: { home: number | null; away: number | null };
+  shots: { home: number; away: number; homeOnTarget: number; awayOnTarget: number };
+  cards: { home: number; away: number };
+  corners: { home: number; away: number };
+  formation: { home: string; away: string };
+  lineups: { home: PlayerChip[]; away: PlayerChip[] };
+}
+
 export interface FinalSummary {
   kind: "final";
   periods: { labels: string[]; home: string[]; away: string[] };
@@ -99,5 +109,6 @@ export type SituationCard =
   | FootballSituation
   | BasketballSituation
   | HockeySituation
+  | SoccerSituation
   | FinalSummary;
 
