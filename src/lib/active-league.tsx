@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useMemo, useState, type ReactNode
 import { useQuery } from "@tanstack/react-query";
 import { myLeaguesQuery } from "./engine-queries";
 import { setActiveLeague } from "./engine.functions";
+import { BrandSplash } from "@/components/brand-splash";
 import type { FantasySport, ScoringFormat } from "./fantasy-sports";
 
 const STORAGE_KEY = "bb-active-league";
@@ -47,6 +48,12 @@ export function ActiveLeagueProvider({ children }: { children: ReactNode }) {
   const leaguesQuery = useQuery(myLeaguesQuery);
   const leagues = useMemo(() => leaguesQuery.data?.leagues ?? [], [leaguesQuery.data]);
   const [activeId, setActiveId] = useState<string | null>(null);
+  const [switching, setSwitching] = useState(false);
+  useEffect(() => {
+    if (!switching) return;
+    const t = setTimeout(() => setSwitching(false), 900);
+    return () => clearTimeout(t);
+  }, [switching]);
 
   useEffect(() => {
     if (leagues.length === 0) return;
@@ -75,6 +82,7 @@ export function ActiveLeagueProvider({ children }: { children: ReactNode }) {
       isCommish: active?.role === "commissioner" || active?.role === "co_commissioner",
       loading: leaguesQuery.isLoading,
       switchLeague: (id: string) => {
+        if (id !== activeId) setSwitching(true);
         setActiveId(id);
         if (typeof window !== "undefined") {
           window.localStorage.setItem(STORAGE_KEY, id);
@@ -88,5 +96,14 @@ export function ActiveLeagueProvider({ children }: { children: ReactNode }) {
     };
   }, [leagues, activeId, leaguesQuery.isLoading]);
 
-  return <ActiveLeagueContext.Provider value={value}>{children}</ActiveLeagueContext.Provider>;
+  return (
+    <ActiveLeagueContext.Provider value={value}>
+      {children}
+      {switching && (
+        <div className="fixed inset-0 z-[100] animate-in fade-in duration-150">
+          <BrandSplash />
+        </div>
+      )}
+    </ActiveLeagueContext.Provider>
+  );
 }

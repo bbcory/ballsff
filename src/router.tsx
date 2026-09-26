@@ -1,3 +1,4 @@
+import { BrandSplash } from "@/components/brand-splash";
 import { QueryClient } from "@tanstack/react-query";
 import { createRouter } from "@tanstack/react-router";
 import { routeTree } from "./routeTree.gen";
@@ -22,6 +23,8 @@ export const getRouter = () => {
     context: { queryClient },
     scrollRestoration: true,
     defaultPreload: "intent",
+    defaultPendingComponent: BrandSplash,
+    defaultPendingMs: 400,
     defaultPreloadDelay: 30,
     defaultPreloadStaleTime: 0,
   });
