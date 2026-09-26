@@ -60,7 +60,9 @@ function LeaguesPage() {
   async function finish(leagueId: string) {
     await queryClient.invalidateQueries({ queryKey: ["engine"] });
     window.localStorage.setItem("bb-active-league", leagueId);
-    void navigate({ to: "/" });
+    // New leagues haven't drafted yet: land straight on the draft room
+    // (pre-draft rankings/queue) while the rest of the league data warms up.
+    void navigate({ to: "/draft" });
   }
 
   async function submitCreate(e: React.FormEvent) {
