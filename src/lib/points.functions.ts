@@ -219,14 +219,19 @@ export const adminFindWallets = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     await assertAdmin(context);
     const db = await admin();
-    let q = db.from("profiles").select("id, display_name, username").order("display_name", { ascending: true, nullsFirst: false }).limit(200);
+    let q = db.from("profiles").select("user_id, display_name, username").order("display_name", { ascending: true, nullsFirst: false }).limit(200);
     const s = data.search.trim().replace(/[%,()]/g, "");
     if (s) q = q.or(`display_name.ilike.%${s}%,username.ilike.%${s}%`);
-    const { data: profs } = await q;
-    const ids = (profs ?? []).map((p: any) => p.id);
-    const { data: wallets } = ids.length ? await db.from("predict_wallets").select("user_id, balance").in("user_id", ids) : { data: [] as any[] };
+    const { data: profs, error: profileError } = await q;
+    if (profileError) throw new Error("Couldn't load the user list.");
+    const ids = (profs ?? []).map((p: any) => p.user_id);
+    const walletResult = ids.length
+      ? await db.from("predict_wallets").select("user_id, balance").in("user_id", ids)
+      : { data: [] as any[], error: null };
+    if (walletResult.error) throw new Error("Couldn't load point balances.");
+    const wallets = walletResult.data;
     const bal = new Map((wallets ?? []).map((w: any) => [w.user_id, Number(w.balance)]));
-    return (profs ?? []).map((p: any) => ({ id: p.id as string, name: (p.display_name || p.username || "User") as string, username: (p.username ?? "") as string, balance: bal.get(p.id) ?? 0 }));
+    return (profs ?? []).map((p: any) => ({ id: p.user_id as string, name: (p.display_name || p.username || "User") as string, username: (p.username ?? "") as string, balance: bal.get(p.user_id) ?? 0 }));
   });
 
 export const adminAdjustPoints = createServerFn({ method: "POST" })

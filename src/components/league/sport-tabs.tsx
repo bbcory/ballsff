@@ -1,6 +1,7 @@
 import { useNavigate, useRouterState } from "@tanstack/react-router";
 import { useActiveLeague } from "@/lib/active-league";
 import { FANTASY_SPORTS, type FantasySport } from "@/lib/fantasy-sports";
+import { LeagueSwitcher } from "@/components/league/league-switcher";
 
 const TABS: FantasySport[] = ["nfl", "nba"];
 
@@ -26,27 +27,32 @@ export function SportTabs() {
   }
 
   return (
-    <div className="flex gap-1 border-b border-border/60 bg-background px-3 py-1.5">
-      {TABS.map((sport) => {
-        const on = sport === current;
-        const count = leagues.filter((l) => (l.sport ?? "nfl") === sport).length;
-        return (
-          <button
-            key={sport}
-            type="button"
-            onClick={() => {
-              if (on && !onStart) return;
-              go(sport);
-            }}
-            className={`flex h-7 items-center gap-1 rounded-full px-3 text-[11px] font-semibold uppercase ${
-              on ? "bg-primary text-primary-foreground" : "bg-surface-2 text-muted-foreground"
-            }`}
-          >
-            {FANTASY_SPORTS[sport].label}
-            {count > 0 && !on && <span className="text-[9px] opacity-70">{count}</span>}
-          </button>
-        );
-      })}
+    <div className="flex items-center gap-1.5 border-b border-border/60 bg-background px-3 py-1.5">
+      <div className="flex shrink-0 gap-1">
+        {TABS.map((sport) => {
+          const on = sport === current;
+          const count = leagues.filter((l) => (l.sport ?? "nfl") === sport).length;
+          return (
+            <button
+              key={sport}
+              type="button"
+              onClick={() => {
+                if (on && !onStart) return;
+                go(sport);
+              }}
+              className={`flex h-7 items-center gap-1 rounded-full px-3 text-[11px] font-semibold uppercase ${
+                on ? "bg-primary text-primary-foreground" : "bg-surface-2 text-muted-foreground"
+              }`}
+            >
+              {FANTASY_SPORTS[sport].label}
+              {count > 0 && !on && <span className="text-[9px] opacity-70">{count}</span>}
+            </button>
+          );
+        })}
+      </div>
+      <div className="ml-auto min-w-0 max-w-[42%] flex-1">
+        <LeagueSwitcher />
+      </div>
     </div>
   );
 }

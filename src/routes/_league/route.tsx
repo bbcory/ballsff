@@ -44,7 +44,6 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sh
 import { AppTopBar } from "@/components/app-top-bar";
 import { PlayerSheetProvider } from "@/lib/player-sheet";
 import { ActiveLeagueProvider, useActiveLeague } from "@/lib/active-league";
-import { LeagueSwitcher } from "@/components/league/league-switcher";
 import { SportTabs } from "@/components/league/sport-tabs";
 import { AppError } from "@/components/app-error";
 import { launchNeedsChooser, markLaunchAsked } from "@/lib/entry-preference";
@@ -256,7 +255,7 @@ function LeagueLayout() {
     <div data-accent={profile?.profile_accent ?? "blue"} data-density={profile?.display_density ?? "compact"} className="flex h-[100dvh] flex-col overflow-hidden bg-background [--league-header-height:calc(var(--safe-top)+3.25rem)] [--league-nav-height:calc(var(--safe-bottom)+3.5rem)]">
       {!isDraftRoom && (
         <AppTopBar
-          middle={<LeagueSwitcher />}
+          title="Fantasy"
           settingsTo="/settings"
         />
       )}
