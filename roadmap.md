@@ -42,11 +42,11 @@ Plan: .lovable/plan/multi-sport-fantasy-starting-with-basketball-2026-09-24.md
 ## Big multi-area build (2026-09-26)
 - [x] Basketball home matchup (schedule lookup bug) + full football home panels
 - [x] Predictions compact matchup cards
-- [ ] Shop overhaul, tabs/rarity, taunts (matchup + chat)
+- [x] Shop overhaul, tabs/rarity, taunts (matchup + chat)
 - [x] Points sitewide: top-bar balance, own shop page, earn from fantasy (scores via alerts)
 - [x] Admin coin adjust
 - [x] Swipe-to-hide chats + keyboard fix
 - [x] Alert me dropdown
 - [ ] Badges emphasis + source shapes
-- [ ] Legal pages App Store check
-- [ ] AI companion write-up
+- [x] Legal pages App Store check
+- [x] AI companion write-up
