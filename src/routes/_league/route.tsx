@@ -37,7 +37,7 @@ import {
   Newspaper,
 } from "lucide-react";
 
-import { leagueQuery } from "@/lib/league-queries";
+import { leagueDataQuery } from "@/lib/league-queries";
 import { useAuth } from "@/lib/auth";
 import { useFormulasPublished } from "@/lib/site-settings";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
