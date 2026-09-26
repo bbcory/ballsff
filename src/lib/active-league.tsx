@@ -58,7 +58,12 @@ export function ActiveLeagueProvider({ children }: { children: ReactNode }) {
     const fallback = leagues.find((l) => !l.isTest) ?? leagues[0];
     if (!fallback) return;
     const valid = stored && leagues.some((l) => l.id === stored) ? stored : fallback.id;
-    setActiveId((current) => current ?? valid);
+    setActiveId((current) => {
+      const next = current ?? valid;
+      // Keep the league sent to the server in step with what's on screen.
+      try { window.localStorage.setItem(STORAGE_KEY, next); } catch { /* storage unavailable */ }
+      return next;
+    });
   }, [leagues]);
 
   const value = useMemo<Ctx>(() => {

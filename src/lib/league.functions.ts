@@ -83,22 +83,29 @@ export const getLeagueData = createServerFn({ method: "GET" }).handler(async () 
     supabase.from("positional_ranking_entries").select("*").order("rank"),
   ]);
 
+  // Child rows have no league column, so keep only those tied to this league's
+  // teams, weeks, trades and editions — never another league's.
+  const teamIds = new Set((teams.data ?? []).map((t) => t.id));
+  const weekIds = new Set((weeks.data ?? []).map((w) => w.id));
+  const tradeIds = new Set((trades.data ?? []).map((t) => t.id));
+  const editionIds = new Set((posEditions.data ?? []).map((e) => e.id));
+
   return {
     role: role as Role,
     teams: (teams.data ?? []) as unknown as Team[],
-    players: (players.data ?? []) as unknown as RosterPlayer[],
-    picks: (picks.data ?? []) as unknown as DraftPick[],
+    players: (players.data ?? []).filter((p) => teamIds.has(p.team_id)) as unknown as RosterPlayer[],
+    picks: (picks.data ?? []).filter((p) => teamIds.has(p.current_team_id) || teamIds.has(p.original_team_id)) as unknown as DraftPick[],
     weeks: (weeks.data ?? []) as unknown as RankingWeek[],
-    entries: (entries.data ?? []) as unknown as RankingEntry[],
+    entries: (entries.data ?? []).filter((e) => weekIds.has(e.week_id)) as unknown as RankingEntry[],
     trades: (trades.data ?? []) as unknown as Trade[],
-    tradeItems: (items.data ?? []) as unknown as TradeItem[],
+    tradeItems: (items.data ?? []).filter((i) => tradeIds.has(i.trade_id)) as unknown as TradeItem[],
     history: (history.data ?? []) as unknown as HistoryEntry[],
     announcements: (announcements.data ?? []) as unknown as Announcement[],
     news: (news.data ?? []) as unknown as NewsPost[],
     rules: (rules.data ?? []) as unknown as RuleSection[],
     recaps: (recaps.data ?? []) as unknown as WeeklyRecap[],
     posEditions: (posEditions.data ?? []) as unknown as PositionalEdition[],
-    posEntries: (posEntries.data ?? []) as unknown as PositionalEntry[],
+    posEntries: (posEntries.data ?? []).filter((e) => editionIds.has(e.edition_id)) as unknown as PositionalEntry[],
   };
 });
 
