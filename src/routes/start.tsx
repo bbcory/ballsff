@@ -48,11 +48,7 @@ function StartPage() {
   };
 
   if (!ready || !user) {
-    return (
-      <div className="flex min-h-screen items-center justify-center bg-background px-5">
-        <span className="font-display text-xl uppercase">{APP_NAME}</span>
-      </div>
-    );
+    return <BrandSplash />;
   }
 
   return (
