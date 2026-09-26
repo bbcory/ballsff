@@ -1,4 +1,4 @@
-import { BrandSplash } from "@/components/brand-splash";
+import { RouteLoading } from "@/components/brand-splash";
 import { QueryClient } from "@tanstack/react-query";
 import { createRouter } from "@tanstack/react-router";
 import { routeTree } from "./routeTree.gen";
@@ -23,7 +23,10 @@ export const getRouter = () => {
     context: { queryClient },
     scrollRestoration: true,
     defaultPreload: "intent",
-    defaultPendingComponent: BrandSplash,
+    // Small in-place loader, not the full splash: the surrounding shell
+    // (top bar, tabs, bottom nav) stays visible and usable while a screen
+    // loads, so there's always something on screen to interact with.
+    defaultPendingComponent: RouteLoading,
     defaultPendingMs: 400,
     defaultPreloadDelay: 30,
     defaultPreloadStaleTime: 0,

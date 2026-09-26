@@ -71,3 +71,21 @@ export function BrandSplash() {
     </div>
   );
 }
+
+/**
+ * Compact in-place loader for route transitions. Sits inside the page's
+ * content area so the top bar, tabs and bottom nav stay visible and tappable
+ * while the new screen's data loads — no full-screen takeover.
+ */
+export function RouteLoading() {
+  return (
+    <div className="flex min-h-[50vh] flex-col items-center justify-center gap-4 px-6">
+      <span className="bb-splash-mark flex h-11 w-11 items-center justify-center rounded-xl border border-border bg-surface-2">
+        <Shield className="h-5 w-5 text-primary" />
+      </span>
+      <div className="bb-splash-bar h-1 w-32 overflow-hidden rounded-full bg-surface-2">
+        <div className="bb-splash-bar-fill h-full w-1/3 rounded-full bg-primary" />
+      </div>
+    </div>
+  );
+}
