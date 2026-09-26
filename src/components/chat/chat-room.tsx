@@ -1,3 +1,4 @@
+import { TauntButton } from "@/components/taunt-button";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowDown, Ban, CornerUpLeft, Flag, ImagePlus, Send, Sticker, Trash2, X } from "lucide-react";
@@ -624,6 +625,7 @@ export function ChatRoomView({
           >
             <Sticker className="h-4 w-4" />
           </button>
+          {leagueId && <TauntButton leagueId={leagueId} context="chat" />}
           <textarea
             ref={textRef}
             value={text}
