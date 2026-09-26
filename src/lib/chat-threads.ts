@@ -75,7 +75,7 @@ export function useChatThreads(userId: string | null) {
 
       const { data: participants } = await supabase
         .from("dm_participants")
-        .select("thread_id, user_id")
+        .select("thread_id, user_id, hidden_at")
         .in(
           "thread_id",
           rows.map((r) => r.id),
@@ -123,8 +123,14 @@ export function useChatThreads(userId: string | null) {
             : "No messages yet",
         });
       }
+      const hiddenAt = new Map(
+        (participants ?? []).filter((p) => p.user_id === userId && p.hidden_at).map((p) => [p.thread_id, p.hidden_at as string]),
+      );
       out.sort((a, b) => b.lastMessageAt.localeCompare(a.lastMessageAt));
-      return out;
+      return out.filter((t) => {
+        const h = hiddenAt.get(t.id);
+        return !h || (t.lastMessageAt ?? "") > h;
+      });
     },
   });
 }
