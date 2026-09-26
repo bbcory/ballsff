@@ -47,6 +47,6 @@ Plan: .lovable/plan/multi-sport-fantasy-starting-with-basketball-2026-09-24.md
 - [x] Admin coin adjust
 - [x] Swipe-to-hide chats + keyboard fix
 - [x] Alert me dropdown
-- [ ] Badges emphasis + source shapes
+- [x] Badges emphasis + source shapes
 - [x] Legal pages App Store check
 - [x] AI companion write-up

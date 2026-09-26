@@ -62,7 +62,7 @@ export function BadgeMark({
   source: BadgeSource;
   size?: keyof typeof SIZE;
   locked?: boolean;
-  icon?: string;
+  icon?: string | undefined;
   className?: string;
 }) {
   const style = tierStyle(tier);

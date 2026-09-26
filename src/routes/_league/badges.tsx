@@ -4,12 +4,22 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 
 import { PageHeader } from "@/components/league/page-header";
-import { BadgeCard, BadgeShowcase } from "@/components/badges/badge-bits";
+import { BadgeCard, BadgeMark, BadgeShowcase } from "@/components/badges/badge-bits";
 import { badgeCaseQuery } from "@/lib/predict-queries";
 import { setShowcase } from "@/lib/badges.functions";
 import { SOURCE_LABEL, sortByPrestige, TIERS, TIER_STYLE, type BadgeSource } from "@/lib/badges";
 
 export const Route = createFileRoute("/_league/badges")({
+  head: () => ({
+    meta: [
+      { title: "Badge Case — BB Sports" },
+      { name: "description", content: "Track and showcase fantasy, live scores and prediction achievements." },
+      { property: "og:title", content: "Badge Case — BB Sports" },
+      { property: "og:description", content: "Track and showcase achievements across BB Sports." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
+    ],
+  }),
   component: BadgeCasePage,
 });
 
@@ -98,17 +108,17 @@ function BadgeCasePage() {
         />
       </div>
 
-      <div className="flex gap-1">
+      <div className="grid grid-cols-4 gap-1">
         {SOURCES.map((s) => (
           <button
             key={s}
             type="button"
             onClick={() => setSource(s)}
-            className={`h-8 flex-1 rounded-md text-[12px] font-semibold uppercase ${
+            className={`flex h-10 min-w-0 items-center justify-center gap-1 rounded-md px-1 text-[10px] font-semibold uppercase ${
               source === s ? "bg-primary text-primary-foreground" : "bg-surface-2 text-muted-foreground"
             }`}
           >
-            {s === "all" ? "All" : SOURCE_LABEL[s]}
+            {s === "all" ? "All" : <><BadgeMark name={SOURCE_LABEL[s]} tier="common" source={s} size="chip" /><span className="truncate">{SOURCE_LABEL[s]}</span></>}
           </button>
         ))}
       </div>
