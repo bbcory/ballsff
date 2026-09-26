@@ -58,10 +58,10 @@ function LeaguesPage() {
   const [copied, setCopied] = useState<string | null>(null);
 
   async function finish(leagueId: string) {
-    await queryClient.invalidateQueries({ queryKey: ["engine"] });
-    await queryClient.invalidateQueries({ queryKey: ["my-leagues"] });
-    // Switch the active league in context (not just storage) so the draft
-    // room renders the new league — not the previously active one.
+    // Refresh the league list first so the new league is known, then switch
+    // the active league in context (not just storage) — otherwise the draft
+    // room renders the previously active league (e.g. Big Balls).
+    await queryClient.refetchQueries({ queryKey: ["engine", "leagues"] });
     activeLeagueCtx.switchLeague(leagueId);
     // New leagues haven't drafted yet: land straight on the draft room
     // (pre-draft rankings/queue) while the rest of the league data warms up.
