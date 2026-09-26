@@ -1,4 +1,5 @@
 import { RouteLoading } from "@/components/brand-splash";
+import { sameLeaguePlaceholder } from "@/lib/league-scope";
 import { QueryClient } from "@tanstack/react-query";
 import { createRouter } from "@tanstack/react-router";
 import { routeTree } from "./routeTree.gen";
@@ -13,7 +14,8 @@ export const getRouter = () => {
         staleTime: 30_000,
         retry: 1,
         refetchOnWindowFocus: false,
-        placeholderData: (prev: unknown) => prev,
+        // Never carry one league's data onto another league's screen.
+        placeholderData: sameLeaguePlaceholder,
       },
     },
   });

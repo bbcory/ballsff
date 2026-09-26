@@ -1,6 +1,7 @@
 import { queryOptions } from "@tanstack/react-query";
 import { matchupWinHistory, myMatchup } from "./engine.functions";
 import { lastMatchup, rememberMatchup } from "./matchup-cache";
+import { sameLeaguePlaceholder } from "./league-scope";
 import { getGameOfWeek, featuredLeague, leagueWatchlist, leaguePlayoffs, leagueProjectedBracket, draftRecap, draftState, myDraftQueue, leagueBundle, leagueTrades, leagueTransactions, leagueSchedule, leagueSettings, leagueStandings, leagueWeekInfo, listMyLeagues, leagueWaivers, playerDetail, playerPool, teamOwners, teamRoster, teamWeek, weekScoreboard } from "./engine.functions";
 
 
@@ -99,7 +100,7 @@ export const scoreboardQuery = (leagueId: string | null, week: number | null) =>
     enabled: Boolean(leagueId && week),
     staleTime: 10_000,
     // Keep the week you were looking at on screen while the next one loads.
-    placeholderData: (prev) => prev,
+    placeholderData: sameLeaguePlaceholder,
     refetchOnWindowFocus: true,
     refetchInterval: (q) => livePoll(q.state.data as { live?: boolean } | undefined),
   });
@@ -117,7 +118,8 @@ export const myMatchupQuery = (leagueId: string | null) =>
     },
     enabled: Boolean(leagueId),
     staleTime: 10_000,
-    placeholderData: (prev: MyMatchup | undefined) => prev ?? lastMatchup<MyMatchup>(leagueId),
+    placeholderData: (prev: MyMatchup | undefined, prevQuery) =>
+      sameLeaguePlaceholder(prev, prevQuery) ?? lastMatchup<MyMatchup>(leagueId),
     refetchOnWindowFocus: true,
     refetchInterval: (q) => livePoll(q.state.data as { live?: boolean } | undefined),
   });

@@ -1,0 +1,33 @@
+/**
+ * Keeps cached screens from bleeding between leagues. The app shows the last
+ * screen's data while the next one loads; that must never carry one league's
+ * data (trades, rosters, awards…) into another league.
+ */
+let currentLeagueId: string | null = null;
+const knownLeagueIds = new Set<string>();
+
+export function setScopeLeague(id: string | null, all: string[] = []) {
+  currentLeagueId = id;
+  for (const l of all) knownLeagueIds.add(l);
+  if (id) knownLeagueIds.add(id);
+}
+
+function keyLeagues(key: readonly unknown[]): string[] {
+  const out: string[] = [];
+  const walk = (v: unknown) => {
+    if (typeof v === "string") {
+      if (knownLeagueIds.has(v)) out.push(v);
+    } else if (Array.isArray(v)) v.forEach(walk);
+    else if (v && typeof v === "object") Object.values(v).forEach(walk);
+  };
+  walk(key);
+  return out;
+}
+
+/** Placeholder that keeps the previous screen only if it belongs to the league on screen now. */
+export function sameLeaguePlaceholder<T>(prev: T | undefined, prevQuery?: { queryKey: readonly unknown[] }) {
+  if (prev === undefined || !prevQuery) return prev;
+  const leagues = keyLeagues(prevQuery.queryKey);
+  if (leagues.length === 0) return prev;
+  return leagues.every((l) => l === currentLeagueId) ? prev : undefined;
+}
