@@ -1,4 +1,4 @@
-import { BrandSplash } from "@/components/brand-splash";
+import { RouteLoading } from "@/components/brand-splash";
 import { QueryClient } from "@tanstack/react-query";
 import { createRouter } from "@tanstack/react-router";
 import { routeTree } from "./routeTree.gen";
