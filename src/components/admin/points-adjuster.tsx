@@ -27,9 +27,12 @@ export function PointsAdjuster() {
   });
 
   const save = useMutation({
-    mutationFn: () => adjust({ data: { userId: picked!.id, mode, amount: Number(amount), reason } }),
+    mutationFn: () => {
+      if (!picked) throw new Error("Choose a user first.");
+      return adjust({ data: { userId: picked.id, mode, amount: Number(amount), reason } });
+    },
     onSuccess: (r) => {
-      toast.success(`${picked!.name} now has ${r.balance.toLocaleString()} points.`);
+      toast.success(`${picked?.name ?? "User"} now has ${r.balance.toLocaleString()} points.`);
       setPicked((p) => (p ? { ...p, balance: r.balance } : p));
       setAmount("");
       setReason("");
@@ -56,7 +59,13 @@ export function PointsAdjuster() {
           </li>
         ))}
         {results.isPending && <li className="px-3 py-4 text-center text-[12px] text-muted-foreground">Loading everyone…</li>}
-        {results.data?.length === 0 && <li className="px-3 py-4 text-center text-[12px] text-muted-foreground">No one found.</li>}
+        {results.isError && (
+          <li className="space-y-2 px-3 py-4 text-center text-[12px] text-destructive">
+            <p>{results.error instanceof Error ? results.error.message : "Couldn't load the user list."}</p>
+            <Button type="button" size="sm" variant="outline" onClick={() => void results.refetch()}>Try again</Button>
+          </li>
+        )}
+        {!results.isPending && !results.isError && results.data?.length === 0 && <li className="px-3 py-4 text-center text-[12px] text-muted-foreground">No one found.</li>}
       </ul>
 
       {picked && (
