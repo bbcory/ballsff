@@ -2495,6 +2495,7 @@ export type Database = {
       }
       live_activity_follows: {
         Row: {
+          competition: string
           created_at: string
           ended_at: string | null
           external_event_id: string | null
@@ -2509,6 +2510,7 @@ export type Database = {
           user_id: string
         }
         Insert: {
+          competition?: string
           created_at?: string
           ended_at?: string | null
           external_event_id?: string | null
@@ -2523,6 +2525,7 @@ export type Database = {
           user_id: string
         }
         Update: {
+          competition?: string
           created_at?: string
           ended_at?: string | null
           external_event_id?: string | null
