@@ -1,0 +1,54 @@
+import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+
+const target = z.object({ sport: z.string().min(2).max(10), externalGameId: z.string().min(1).max(64) });
+
+export const getGameAlertPrefs = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: z.infer<typeof target>) => target.parse(d))
+  .handler(async ({ data, context }) => {
+    const { data: row } = await context.supabase
+      .from("game_alert_prefs")
+      .select("events, team_code")
+      .eq("user_id", context.userId)
+      .eq("sport", data.sport)
+      .eq("external_game_id", data.externalGameId)
+      .maybeSingle();
+    return { events: (row?.events as string[] | undefined) ?? null, teamCode: (row?.team_code as string | null) ?? null };
+  });
+
+export const saveGameAlertPrefs = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: z.infer<typeof target> & { events: string[]; teamCode?: string | null }) =>
+    target
+      .extend({
+        events: z.array(z.enum(["start", "score", "first_down", "red_zone", "turnover", "period_end", "close", "final"])).max(8),
+        teamCode: z.string().max(8).nullable().optional(),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    if (data.events.length === 0) {
+      await context.supabase
+        .from("game_alert_prefs")
+        .delete()
+        .eq("user_id", context.userId)
+        .eq("sport", data.sport)
+        .eq("external_game_id", data.externalGameId);
+      return { ok: true, on: false };
+    }
+    const { error } = await context.supabase.from("game_alert_prefs").upsert(
+      {
+        user_id: context.userId,
+        sport: data.sport,
+        external_game_id: data.externalGameId,
+        events: data.events,
+        team_code: data.teamCode ?? null,
+        updated_at: new Date().toISOString(),
+      },
+      { onConflict: "user_id,sport,external_game_id" },
+    );
+    if (error) throw new Error("Couldn't save your alerts.");
+    return { ok: true, on: true };
+  });
