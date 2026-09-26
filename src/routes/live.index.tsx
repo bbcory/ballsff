@@ -39,17 +39,10 @@ import {
 export const Route = createFileRoute("/live/")({
   validateSearch: (search: { sport?: string; competition?: string; date?: string; tab?: string }) => ({
     sport: isSportKey(search["sport"]) ? (search["sport"] as SportKey) : ("nfl" as SportKey),
-    ...(typeof search["date"] === "string" && /^\d{4}-\d{2}-\d{2}$/.test(search["date"])
-      ? { date: search["date"] as string }
-      : {}),
+    date: typeof search["date"] === "string" && /^\d{4}-\d{2}-\d{2}$/.test(search["date"])
+      ? (search["date"] as string)
+      : undefined,
     ...(isSoccerCompetition(search["competition"]) ? { competition: search["competition"] } : {}),
-    /*
-    date:
-      typeof search["date"] === "string" && /^\d{4}-\d{2}-\d{2}$/.test(search["date"])
-        ? (search["date"] as string)
-        : undefined,
-    competition: isSoccerCompetition(search["competition"]) ? search["competition"] : undefined,
-    */
     tab: search["tab"] === "standings" ? ("standings" as const) : ("scores" as const),
   }),
   head: () => ({
@@ -141,12 +134,14 @@ function ScoreboardPage() {
 
   const go = (next: { sport?: SportKey; competition?: string; date?: string | undefined; resetDate?: boolean; tab?: "scores" | "standings" }) =>
     void navigate({
-      search: {
+      search: ({
         sport: next.sport ?? sport,
-        competition: next.sport === "soccer" ? DEFAULT_SOCCER_COMPETITION : next.competition ?? competition,
         date: next.resetDate || next.sport ? undefined : (next.date ?? day),
         tab: next.tab ?? tab,
-      },
+        ...((next.sport === "soccer" ? DEFAULT_SOCCER_COMPETITION : next.competition ?? competition)
+          ? { competition: next.sport === "soccer" ? DEFAULT_SOCCER_COMPETITION : next.competition ?? competition }
+          : {}),
+      }) as never,
       replace: true,
     });
 

@@ -38,9 +38,9 @@ import { DEFAULT_SOCCER_COMPETITION, isSoccerCompetition } from "@/lib/soccer-co
 export const Route = createFileRoute("/live/$gameId")({
   validateSearch: (search: { sport?: string; competition?: string; date?: string }) => ({
     sport: isSportKey(search["sport"]) ? (search["sport"] as SportKey) : ("nfl" as SportKey),
-    ...(typeof search["date"] === "string" && /^\d{4}-\d{2}-\d{2}$/.test(search["date"])
-      ? { date: search["date"] as string }
-      : {}),
+    date: typeof search["date"] === "string" && /^\d{4}-\d{2}-\d{2}$/.test(search["date"])
+      ? (search["date"] as string)
+      : undefined,
     ...(isSoccerCompetition(search.competition) ? { competition: search.competition } : {}),
   }),
   head: () => ({
@@ -111,7 +111,7 @@ function GameCenterPage() {
   const { index, total, prevId, nextId } = useGameNeighbors(sport, date, gameId, activeCompetition);
   const goToGame = (id: string | null) => {
     if (!id) return;
-    void navigate({ to: "/live/$gameId", params: { gameId: id }, search: { sport, competition, date }, replace: true });
+    void navigate({ to: "/live/$gameId", params: { gameId: id }, search: { sport, date, ...(competition ? { competition } : {}) }, replace: true });
   };
   useEffect(() => {
     for (const id of [prevId, nextId]) {

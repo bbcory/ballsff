@@ -168,7 +168,7 @@ export function ScoreBox({
     <Link
       to="/live/$gameId"
       params={{ gameId: game.externalId }}
-      search={{ sport: game.sport, competition: competition || undefined, date: date ?? undefined }}
+      search={{ sport: game.sport, date: date ?? undefined, ...(competition ? { competition } : {}) }}
       className={`relative flex min-h-[96px] min-w-0 flex-col justify-between overflow-hidden rounded-md border px-2 py-1.5 pl-2.5 transition-colors ${
         live
           ? "border-destructive/40 bg-surface-2"
