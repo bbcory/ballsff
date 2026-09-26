@@ -149,7 +149,7 @@ export function ChatRoomView({
       const open = window.innerHeight - viewport.height > 120;
       setKeyboardOpen(open);
       setViewportHeight(Math.round(viewport.height));
-      if (open && (window.scrollY !== 0 || viewport.offsetTop !== 0)) window.scrollTo(0, 0);
+
     };
     update();
     viewport.addEventListener("resize", update);
