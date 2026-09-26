@@ -117,7 +117,7 @@ async function addStreakMoments(sport: SportKey, candidates: MomentCandidate[]) 
 export async function detectSportMoments(sport: SportKey, dates: string[]) {
   await ensureDefinitions();
   const db = await admin();
-  const { data: games } = await db.from("sport_games").select("external_id, game_date, home_code, away_code")
+  const { data: games } = await db.from("sport_games").select("external_id, game_date, home_code, away_code, status")
     .eq("sport", sport).in("game_date", dates).in("status", ["in", "post"]);
   if (!games?.length) return { detected: 0 };
   const gameIds = games.map((g) => String(g.external_id));
