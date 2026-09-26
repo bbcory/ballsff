@@ -1,3 +1,4 @@
+import { BrandSplash } from "@/components/brand-splash";
 import { useEffect, useState, type ReactNode } from "react";
 import {
   createFileRoute,
@@ -137,14 +138,7 @@ const TABS = [
 ];
 
 function Splash() {
-  return (
-    <div className="flex min-h-screen flex-col items-center justify-center gap-3 bg-background">
-      <span className="flex h-14 w-14 items-center justify-center rounded-2xl border border-border bg-surface-2">
-        <Shield className="h-7 w-7 text-primary" />
-      </span>
-      <span className="font-display text-xl uppercase">BB Sports</span>
-    </div>
-  );
+  return <BrandSplash />;
 }
 
 /**
