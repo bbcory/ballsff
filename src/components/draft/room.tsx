@@ -121,6 +121,7 @@ export function DraftRoom({ leagueId }: { leagueId: string }) {
       const t = setTimeout(() => void navigate({ to: "/roster" }), 1500);
       return () => clearTimeout(t);
     }
+    return undefined;
   }, [draft, complete, navigate, queryClient]);
 
   // My turn: buzz once.
