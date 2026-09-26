@@ -249,6 +249,12 @@ body {
   50% { background-position: 100% 50%; }
 }
 
+@keyframes playFlash {
+  0% { background-color: color-mix(in oklab, var(--primary) 28%, var(--card)); }
+  100% { background-color: color-mix(in oklab, var(--primary) 5%, var(--card)); }
+}
+
 @media (prefers-reduced-motion: reduce) {
   [class*="animate-[badgeShift"] { animation: none !important; }
+  [class*="animate-[playFlash"] { animation: none !important; }
 }

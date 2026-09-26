@@ -1,5 +1,21 @@
 import { useState } from "react";
+import {
+  ArrowRight,
+  ChevronDown,
+  ChevronUp,
+  CircleDot,
+  Crosshair,
+  Footprints,
+  Goal,
+  Hand,
+  Shield,
+  TriangleAlert,
+  Trophy,
+  Zap,
+  type LucideIcon,
+} from "lucide-react";
 
+import { Button } from "@/components/ui/button";
 import { periodText, sportHasClock, type SportKey } from "@/lib/sports-config";
 
 export interface LivePlay {
@@ -56,10 +72,12 @@ function Face({
   sport,
   play,
   teamLogo,
+  cue,
 }: {
   sport: SportKey;
   play: LivePlay;
   teamLogo: string;
+  cue: PlayCue;
 }) {
   const [failed, setFailed] = useState(false);
   const src = play.athleteId && !failed ? headshotUrl(sport, play.athleteId) : teamLogo;
@@ -72,23 +90,128 @@ function Face({
     .toUpperCase();
 
   return (
-    <span className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-full border border-border/70 bg-surface-2 text-[9px] font-bold text-muted-foreground">
-      {src ? (
-        <img
-          src={src}
-          alt=""
-          width={36}
-          height={36}
-          loading="lazy"
-          decoding="async"
-          onError={() => setFailed(true)}
-          className="h-8 w-8 object-cover"
-        />
-      ) : (
-        initials || "•"
-      )}
+    <span className="relative h-9 w-9 shrink-0">
+      <span className="flex h-9 w-9 items-center justify-center overflow-hidden rounded-full border border-border/70 bg-surface-2 text-[9px] font-bold text-muted-foreground">
+        {src ? (
+          <img
+            src={src}
+            alt=""
+            width={36}
+            height={36}
+            loading="lazy"
+            decoding="async"
+            onError={() => setFailed(true)}
+            className="h-9 w-9 object-cover"
+          />
+        ) : (
+          initials || "•"
+        )}
+      </span>
+      <span className={`absolute -bottom-0.5 -right-0.5 flex h-4 w-4 items-center justify-center rounded-full border-2 border-card ${cue.iconClass}`} aria-hidden>
+        <cue.Icon className="h-2.5 w-2.5" strokeWidth={3} />
+      </span>
     </span>
   );
+}
+
+type PlayCue = {
+  label: string;
+  Icon: LucideIcon;
+  railClass: string;
+  iconClass: string;
+  labelClass: string;
+};
+
+const CUES = {
+  score: {
+    label: "Score",
+    Icon: Trophy,
+    railClass: "border-l-primary",
+    iconClass: "bg-primary text-primary-foreground",
+    labelClass: "bg-primary/15 text-primary",
+  },
+  turnover: {
+    label: "Turnover",
+    Icon: Shield,
+    railClass: "border-l-destructive",
+    iconClass: "bg-destructive text-destructive-foreground",
+    labelClass: "bg-destructive/15 text-destructive",
+  },
+  positive: {
+    label: "Gain",
+    Icon: ArrowRight,
+    railClass: "border-l-success",
+    iconClass: "bg-success text-success-foreground",
+    labelClass: "bg-success/15 text-success",
+  },
+  warning: {
+    label: "Penalty",
+    Icon: TriangleAlert,
+    railClass: "border-l-warning",
+    iconClass: "bg-warning text-warning-foreground",
+    labelClass: "bg-warning/15 text-warning",
+  },
+  neutral: {
+    label: "Play",
+    Icon: CircleDot,
+    railClass: "border-l-border",
+    iconClass: "bg-muted text-muted-foreground",
+    labelClass: "bg-muted text-muted-foreground",
+  },
+} satisfies Record<string, PlayCue>;
+
+function playCue(sport: SportKey, play: LivePlay): PlayCue {
+  const words = `${play.playType} ${play.text}`.toLowerCase();
+  if (play.isScoring) {
+    if (sport === "nhl") return { ...CUES.score, label: "Goal", Icon: Goal };
+    if (sport === "mlb" && /home run|homer/.test(words)) return { ...CUES.score, label: "Home run", Icon: Trophy };
+    if (sport === "nba" || sport === "ncaam" || sport === "ncaaw") {
+      return { ...CUES.score, label: play.scoreValue === 3 ? "3-pointer" : "Made shot", Icon: Crosshair };
+    }
+    return CUES.score;
+  }
+  if (play.isTurnover || /intercept|fumble|turnover|steal/.test(words)) return CUES.turnover;
+  if (/penalty|foul|violation/.test(words)) return CUES.warning;
+
+  if (sport === "nfl" || sport === "ncaaf") {
+    if (/sack/.test(words)) return { ...CUES.turnover, label: "Sack", Icon: Shield };
+    if (/pass|reception/.test(words)) return { ...CUES.positive, label: "Pass", Icon: ArrowRight };
+    if (/rush|run/.test(words)) return { ...CUES.positive, label: "Rush", Icon: Footprints };
+  }
+  if (sport === "nba" || sport === "ncaam" || sport === "ncaaw") {
+    if (play.shootingPlay) {
+      return play.shotMade
+        ? { ...CUES.positive, label: play.scoreValue === 3 ? "3-pointer" : "Made shot", Icon: Crosshair }
+        : { ...CUES.neutral, label: "Miss", Icon: CircleDot };
+    }
+    if (/rebound/.test(words)) return { ...CUES.positive, label: "Rebound", Icon: Hand };
+    if (/block/.test(words)) return { ...CUES.turnover, label: "Block", Icon: Shield };
+    if (/assist/.test(words)) return { ...CUES.positive, label: "Assist", Icon: ArrowRight };
+  }
+  if (sport === "mlb") {
+    if (/strikeout|struck out/.test(words)) return { ...CUES.turnover, label: "Strikeout", Icon: Crosshair };
+    if (/walk|single|double|triple|hit/.test(words)) return { ...CUES.positive, label: /walk/.test(words) ? "Walk" : "Hit", Icon: Zap };
+    if (/out|flyout|groundout/.test(words)) return { ...CUES.neutral, label: "Out", Icon: CircleDot };
+  }
+  if (sport === "nhl") {
+    if (/save/.test(words)) return { ...CUES.positive, label: "Save", Icon: Shield };
+    if (/shot/.test(words)) return { ...CUES.neutral, label: "Shot", Icon: Crosshair };
+    if (/hit/.test(words)) return { ...CUES.warning, label: "Hit", Icon: Zap };
+  }
+  if (sport === "ufc") {
+    if (/submission|knockout|\bko\b|\btko\b/.test(words)) return { ...CUES.score, label: "Finish", Icon: Trophy };
+    if (/takedown/.test(words)) return { ...CUES.positive, label: "Takedown", Icon: Footprints };
+    if (/strike|punch|kick/.test(words)) return { ...CUES.warning, label: "Strike", Icon: Zap };
+  }
+  return play.playType ? { ...CUES.neutral, label: play.playType } : CUES.neutral;
+}
+
+function impactLabel(play: LivePlay) {
+  const yards = play.text.match(/(?:for|gain(?:ed)?(?: of)?)\s+(-?\d+)\s+(?:yards?|yds?)/i)?.[1];
+  if (yards) return `${Number(yards) > 0 ? "+" : ""}${yards} yds`;
+  if (play.shotDistance) return `${play.shotDistance} ft`;
+  if (/first down/i.test(play.text)) return "1st down";
+  return "";
 }
 
 /** One play in the running feed: who did it, when, and what it did to the score. */
@@ -107,6 +230,7 @@ export function PlayRow({
   logoFor: (code: string) => string;
   latest?: boolean;
 }) {
+  const [expanded, setExpanded] = useState(false);
   const when = [
     periodText(sport, play.period, play.periodLabel),
     sportHasClock(sport) ? play.clock : "",
@@ -117,78 +241,59 @@ export function PlayRow({
   // The feed writes the spot into the down text as well; the spot has its own
   // chip, so it is trimmed here rather than repeated.
   const down = (play.downDistance ?? "").replace(/\s+at\s+.*$/i, "").trim();
-
-  const tone = play.isScoring
-    ? "border-primary/50 bg-primary/10"
-    : play.isTurnover
-      ? "border-destructive/40 bg-destructive/5"
-      : "border-border/70 bg-surface-2/60";
+  const cue = playCue(sport, play);
+  const impact = impactLabel(play);
+  const canExpand = play.text.length > 105;
 
   return (
-    <li className={`border-b px-1 py-2 last:border-b-0 ${tone} ${latest ? "ring-1 ring-inset ring-primary/50" : ""}`}>
-      <div className="flex gap-2">
-        <Face sport={sport} play={play} teamLogo={logoFor(play.team)} />
+    <li
+      className={`relative border-b border-l-[3px] border-b-border/60 bg-card px-2 py-2 last:border-b-0 ${cue.railClass} ${
+        latest ? "animate-[playFlash_900ms_ease-out_1] bg-primary/5" : ""
+      }`}
+    >
+      <div className="mb-1 flex min-w-0 items-center gap-1.5 text-[9px] font-semibold uppercase text-muted-foreground">
+        {down ? <span className="rounded bg-foreground/10 px-1.5 py-0.5 text-foreground">{down}</span> : null}
+        {play.yardLine ? <span className="truncate">@ {play.yardLine}</span> : null}
+        {!down && !play.yardLine ? <span className={`rounded px-1.5 py-0.5 ${cue.labelClass}`}>{cue.label}</span> : null}
+        {impact ? <span className="rounded bg-success/10 px-1.5 py-0.5 text-success">{impact}</span> : null}
+        <span className="ml-auto shrink-0 tabular-nums">{away} {play.awayScore} · {home} {play.homeScore}</span>
+      </div>
+      <div className="flex gap-2.5">
+        <Face sport={sport} play={play} teamLogo={logoFor(play.team)} cue={cue} />
         <div className="min-w-0 flex-1">
-          <div className="flex items-center justify-between gap-2">
+          <div className="flex min-w-0 items-center gap-1.5">
             <span className="flex min-w-0 items-center gap-1.5">
-              <span className="truncate text-[12px] font-semibold">
+              <span className="truncate text-[11px] font-bold">
                 {play.athleteName || play.team || "—"}
               </span>
-              {play.playType && (
-                <span className="shrink-0 rounded-full bg-surface-2 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-muted-foreground">
-                  {play.playType}
-                </span>
-              )}
+              <span className={`shrink-0 rounded px-1 py-0.5 text-[8px] font-bold uppercase ${cue.labelClass}`}>{cue.label}</span>
             </span>
-            <span className="shrink-0 text-[10px] tabular-nums text-muted-foreground">
-              {away} {play.awayScore} · {home} {play.homeScore}
-            </span>
+            <span className="ml-auto shrink-0 text-[9px] tabular-nums text-muted-foreground">{when}</span>
           </div>
-          {down || play.yardLine ? (
-            <div className="mt-0.5 flex flex-wrap items-center gap-1 text-[10px] font-semibold uppercase tracking-wide">
-              {down ? <span className="rounded bg-foreground/10 px-1.5 py-0.5 text-foreground">{down}</span> : null}
-              {play.yardLine ? (
-                <span className="rounded bg-surface-2 px-1.5 py-0.5 text-muted-foreground">at {play.yardLine}</span>
-              ) : null}
-            </div>
-          ) : null}
-          {play.shootingPlay ? (
-            <div className="mt-0.5 flex flex-wrap items-center gap-1 text-[10px] font-semibold uppercase tracking-wide">
-              <span
-                className={`rounded px-1.5 py-0.5 ${
-                  play.shotMade ? "bg-primary/20 text-primary" : "bg-foreground/10 text-muted-foreground"
-                }`}
+          <div className="mt-0.5 flex items-start gap-1">
+            <p className={`min-w-0 flex-1 text-[11px] leading-snug text-foreground ${expanded ? "" : "line-clamp-2"}`}>
+              {play.text}
+            </p>
+            {canExpand ? (
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                onClick={() => setExpanded((value) => !value)}
+                className="-mr-1 h-5 w-5 shrink-0 text-muted-foreground"
+                aria-label={expanded ? "Show less play detail" : "Show full play detail"}
+                aria-expanded={expanded}
               >
-                {play.shotMade == null ? "Shot" : play.shotMade ? "Make" : "Miss"}
-                {play.scoreValue ? ` · ${play.scoreValue}pt` : ""}
-              </span>
-              {play.shotDistance ? (
-                <span className="rounded bg-surface-2 px-1.5 py-0.5 text-muted-foreground">{play.shotDistance} ft</span>
-              ) : null}
-              {play.assistName ? (
-                <span className="rounded bg-surface-2 px-1.5 py-0.5 normal-case text-muted-foreground">
-                  Assist {play.assistName}
-                </span>
-              ) : null}
-            </div>
-          ) : null}
-          <p className="mt-0.5 text-[12px] leading-snug text-foreground">{play.text}</p>
-          <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[10px] uppercase tracking-wide text-muted-foreground">
-
-            {when && <span>{when}</span>}
-            {play.team && play.athleteName && <span>{play.team}</span>}
-            {play.isScoring && (
-              <span className="rounded-full bg-primary/20 px-1.5 py-0.5 font-semibold text-primary">Score</span>
-            )}
-            {play.isTurnover && (
-              <span className="rounded-full bg-destructive/20 px-1.5 py-0.5 font-semibold text-destructive">
-                Turnover
-              </span>
-            )}
-            {latest && (
-              <span className="rounded-full bg-primary/15 px-1.5 py-0.5 font-semibold text-primary">Latest</span>
-            )}
+                {expanded ? <ChevronUp /> : <ChevronDown />}
+              </Button>
+            ) : null}
           </div>
+          {(play.assistName || latest) && (
+            <div className="mt-0.5 flex items-center gap-1.5 text-[9px] font-semibold uppercase text-muted-foreground">
+              {play.assistName ? <span>Assist · {play.assistName}</span> : null}
+              {latest ? <span className="rounded bg-primary/15 px-1.5 py-0.5 text-primary">Latest</span> : null}
+            </div>
+          )}
         </div>
       </div>
     </li>

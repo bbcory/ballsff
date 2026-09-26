@@ -50,3 +50,6 @@ Plan: .lovable/plan/multi-sport-fantasy-starting-with-basketball-2026-09-24.md
 - [x] Badges emphasis + source shapes
 - [x] Legal pages App Store check
 - [x] AI companion write-up
+
+## Sport-aware live play feed
+- [x] Compact data-rich rows with headshots/team marks, sport-specific cues, impact labels, and expandable full descriptions
