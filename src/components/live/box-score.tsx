@@ -11,8 +11,8 @@ const statGridClass = (count: number) =>
   ] ?? "grid-cols-6";
 
 /** The full statistical view of a game, refreshed while it is being played. */
-export function BoxScore({ sport, gameId, live }: { sport: SportKey; gameId: string; live: boolean }) {
-  const { data, isPending } = useQuery(boxScoreQuery(sport, gameId, live));
+export function BoxScore({ sport, gameId, live, competition = "" }: { sport: SportKey; gameId: string; live: boolean; competition?: string }) {
+  const { data, isPending } = useQuery(boxScoreQuery(sport, gameId, live, competition));
 
   if (isPending && !data) {
     return (

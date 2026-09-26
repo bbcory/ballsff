@@ -29,9 +29,9 @@ export function orderGames<T extends OrderableGame>(games: T[], favorites: strin
  * The games either side of the one being viewed, in the same order the
  * scoreboard shows them. Everything is inert until the slate is loaded.
  */
-export function useGameNeighbors(sport: SportKey, date: string | undefined, gameId: string) {
+export function useGameNeighbors(sport: SportKey, date: string | undefined, gameId: string, competition = "") {
   const queryClient = useQueryClient();
-  const { data } = useQuery(scoreboardQuery(sport, date ?? ""));
+  const { data } = useQuery(scoreboardQuery(sport, date ?? "", competition));
 
   const prefs = queryClient.getQueryData<{ favorites?: Record<string, string[]> }>(["sport-prefs"]);
   const favorites = prefs?.favorites?.[sport] ?? [];

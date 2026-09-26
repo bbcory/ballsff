@@ -14,7 +14,7 @@ import {
   type SportKey,
 } from "@/lib/sports-config";
 import { scoreboardQuery, sportPrefsQuery, standingsQuery } from "@/lib/sports-scores-queries";
-import { getScoreboard, saveSportPrefs, toggleFavoriteTeam } from "@/lib/sports-scores.functions";
+import { getScoreboard, toggleFavoriteTeam } from "@/lib/sports-scores.functions";
 import { useScoreboardRealtime } from "@/lib/live-realtime";
 import { useAuth } from "@/lib/auth";
 import { LiveShell } from "@/components/live/live-shell";
@@ -43,7 +43,7 @@ export const Route = createFileRoute("/live/")({
       typeof search["date"] === "string" && /^\d{4}-\d{2}-\d{2}$/.test(search["date"])
         ? (search["date"] as string)
         : undefined,
-    competition: isSoccerCompetition(search["competition"]) ? search["competition"] : DEFAULT_SOCCER_COMPETITION,
+    competition: isSoccerCompetition(search["competition"]) ? search["competition"] : undefined,
     tab: search["tab"] === "standings" ? ("standings" as const) : ("scores" as const),
   }),
   head: () => ({
@@ -92,7 +92,7 @@ function ScoreboardPage() {
 
   // No date in the URL means "let the server pick the right day for this league".
   const keyDate = date ?? "";
-  const activeCompetition = sport === "soccer" ? competition : "";
+  const activeCompetition = sport === "soccer" ? (competition ?? DEFAULT_SOCCER_COMPETITION) : "";
   const { data, isLoading } = useQuery(scoreboardQuery(sport, keyDate, activeCompetition));
   const day = data?.date ?? date ?? "";
   // The cache entry is keyed by the requested date, not the resolved one.
@@ -205,7 +205,7 @@ function ScoreboardPage() {
         <section className="relative mb-2 rounded-xl border border-border/70 bg-surface-2/60 p-2">
           <button type="button" onClick={() => setCompetitionOpen((open) => !open)} className="flex w-full items-center gap-2 text-left">
             <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-500/15 text-emerald-400"><SportGlyph sport="soccer" /></span>
-            <span className="min-w-0 flex-1"><span className="block text-[9px] font-bold uppercase tracking-wider text-muted-foreground">Competition</span><span className="block truncate text-sm font-semibold">{soccerCompetition(competition)?.label}</span></span>
+            <span className="min-w-0 flex-1"><span className="block text-[9px] font-bold uppercase tracking-wider text-muted-foreground">Competition</span><span className="block truncate text-sm font-semibold">{soccerCompetition(activeCompetition)?.label}</span></span>
             <ChevronDown className={`h-4 w-4 text-muted-foreground transition-transform ${competitionOpen ? "rotate-180" : ""}`} />
           </button>
           {competitionOpen && (
@@ -217,7 +217,7 @@ function ScoreboardPage() {
                 ["Women", SOCCER_COMPETITIONS.filter((item) => item.tier === "women")],
               ] as const).map(([label, items]) => items.length > 0 && (
                 <div key={label}><p className="mb-1 px-1 text-[9px] font-bold uppercase tracking-wider text-muted-foreground">{label}</p><div className="grid grid-cols-2 gap-1">{items.map((item) => (
-                  <button key={item.id} type="button" onClick={() => { setCompetitionOpen(false); go({ competition: item.id, resetDate: true }); }} className={`min-h-9 rounded-lg border px-2 text-left text-[11px] font-semibold ${item.id === competition ? "border-primary/60 bg-primary/10 text-primary" : "border-border/60 bg-background text-foreground"}`}>{item.shortLabel}<span className="block truncate text-[8px] font-normal text-muted-foreground">{item.region}</span></button>
+                  <button key={item.id} type="button" onClick={() => { setCompetitionOpen(false); go({ competition: item.id, resetDate: true }); }} className={`min-h-9 rounded-lg border px-2 text-left text-[11px] font-semibold ${item.id === activeCompetition ? "border-primary/60 bg-primary/10 text-primary" : "border-border/60 bg-background text-foreground"}`}>{item.shortLabel}<span className="block truncate text-[8px] font-normal text-muted-foreground">{item.region}</span></button>
                 ))}</div></div>
               ))}
             </div>
