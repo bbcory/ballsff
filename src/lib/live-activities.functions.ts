@@ -2,7 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { isLiveActivitySport, type LiveActivitySport } from "./live-activity-contract";
 
-type RealTarget = { sport: Exclude<LiveActivitySport, "fantasy">; externalEventId: string };
+type RealTarget = { sport: Exclude<LiveActivitySport, "fantasy">; competition?: string; externalEventId: string };
 type FantasyTarget = { sport: "fantasy"; leagueId: string; matchupId: string };
 
 export const getLiveActivityFollow = createServerFn({ method: "POST" })
@@ -17,7 +17,7 @@ export const getLiveActivityFollow = createServerFn({ method: "POST" })
       .eq("status", "active");
     query = data.sport === "fantasy"
       ? query.eq("league_id", data.leagueId).eq("matchup_id", data.matchupId)
-      : query.eq("external_event_id", data.externalEventId);
+      : query.eq("competition", data.competition ?? "").eq("external_event_id", data.externalEventId);
     const { data: follow } = await query.maybeSingle();
     return { follow: follow ?? null };
   });
@@ -48,6 +48,7 @@ export const startLiveActivityFollow = createServerFn({ method: "POST" })
         .from("sport_games")
         .select("external_id")
         .eq("sport", data.sport)
+        .eq("competition", data.competition ?? "")
         .eq("external_id", data.externalEventId)
         .maybeSingle();
       if (!game) throw new Error("Game not found.");
@@ -61,7 +62,7 @@ export const startLiveActivityFollow = createServerFn({ method: "POST" })
       .eq("status", "active");
     existing = data.sport === "fantasy"
       ? existing.eq("league_id", data.leagueId).eq("matchup_id", data.matchupId)
-      : existing.eq("external_event_id", data.externalEventId);
+      : existing.eq("competition", data.competition ?? "").eq("external_event_id", data.externalEventId);
     const { data: found } = await existing.maybeSingle();
     if (found) return { followId: found.id };
 
@@ -75,6 +76,7 @@ export const startLiveActivityFollow = createServerFn({ method: "POST" })
       : context.supabase.from("live_activity_follows").insert({
           user_id: context.userId,
           sport: data.sport,
+          competition: data.competition ?? "",
           external_event_id: data.externalEventId,
         });
     const { data: created, error } = await createQuery.select("id").single();

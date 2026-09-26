@@ -101,7 +101,7 @@ function GameCenterPage() {
   const preview = data?.preview ?? null;
   const plays = data?.plays ?? [];
   const live = game?.status === "in";
-  const moments = useQuery({ ...gameMomentsQuery(sport, gameId, live), enabled: Boolean(game) && game?.status !== "pre" });
+  const moments = useQuery({ ...gameMomentsQuery(sport, gameId, live, activeCompetition), enabled: Boolean(game) && game?.status !== "pre" });
   const situation = useQuery(liveSituationQuery(sport, gameId, game?.status ?? "pre", activeCompetition));
   useGameFeedRealtime(sport, gameId, Boolean(game) && game?.status !== "post");
   useWatchGame(gameId, sport);

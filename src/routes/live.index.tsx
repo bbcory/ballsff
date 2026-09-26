@@ -127,7 +127,7 @@ function ScoreboardPage() {
 
   const days = data?.days?.length ? data.days : day ? [day] : [];
   const liveCount = games.filter((g) => g.status === "in").length;
-  const moments = useQuery({ ...dayMomentsQuery(sport, day, liveCount > 0), enabled: tab === "scores" && Boolean(day) });
+  const moments = useQuery({ ...dayMomentsQuery(sport, day, liveCount > 0, activeCompetition), enabled: tab === "scores" && Boolean(day) });
   // Brackets stay hidden until a sport is within about a week of its postseason.
   const showBracket =
     sport !== "ufc" && (bracketInSeason(sport) || games.some((g) => g.seasonType === "postseason"));
