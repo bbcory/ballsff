@@ -16,8 +16,23 @@ export interface AwardsData {
   awards: WeeklyAwardRow[];
 }
 
+/** Awards/badges here come from the private ESPN-synced league only; every other league starts empty. */
+async function onFeaturedLeague() {
+  const { currentLeague } = await import("./session.server");
+  const { leagueId } = await currentLeague();
+  if (!leagueId) return false;
+  const { assertFeaturedLeague } = await import("./espn-roster-sync.server");
+  try {
+    await assertFeaturedLeague(leagueId);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export const getAwardsData = createServerFn({ method: "GET" }).handler(async (): Promise<AwardsData> => {
   await requireMember();
+  if (!(await onFeaturedLeague())) return { definitions: [], badges: [], awards: [] };
   const supabase = await db();
   const [defs, badges, awards] = await Promise.all([
     supabase.from("badge_definitions").select("*").order("sort_order"),
@@ -42,6 +57,7 @@ export const getAwardsData = createServerFn({ method: "GET" }).handler(async ():
  */
 export const syncWeeklyAwards = createServerFn({ method: "POST" }).handler(async () => {
   await requireMember();
+  if (!(await onFeaturedLeague())) return { inserted: 0 };
   const supabase = await db();
   const { fetchEspnLeague } = await import("./espn.server");
   const league = await fetchEspnLeague();
