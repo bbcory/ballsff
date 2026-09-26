@@ -59,7 +59,10 @@ function LeaguesPage() {
 
   async function finish(leagueId: string) {
     await queryClient.invalidateQueries({ queryKey: ["engine"] });
-    window.localStorage.setItem("bb-active-league", leagueId);
+    await queryClient.invalidateQueries({ queryKey: ["my-leagues"] });
+    // Switch the active league in context (not just storage) so the draft
+    // room renders the new league — not the previously active one.
+    activeLeagueCtx.switchLeague(leagueId);
     // New leagues haven't drafted yet: land straight on the draft room
     // (pre-draft rankings/queue) while the rest of the league data warms up.
     void navigate({ to: "/draft" });
