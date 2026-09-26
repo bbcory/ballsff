@@ -118,10 +118,8 @@ export function DraftRoom({ leagueId }: { leagueId: string }) {
     if (complete && sawOpenDraft.current) {
       sawOpenDraft.current = false;
       void queryClient.invalidateQueries();
-      const t = setTimeout(() => void navigate({ to: "/roster" }), 1500);
-      return () => clearTimeout(t);
+      setTimeout(() => void navigate({ to: "/roster" }), 1500);
     }
-    return undefined;
   }, [draft, complete, navigate, queryClient]);
 
   // My turn: buzz once.
