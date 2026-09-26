@@ -96,21 +96,27 @@ async function addStreakMoments(sport: SportKey, candidates: MomentCandidate[]) 
       .select("external_game_id, game_date, stat_line")
       .eq("sport", sport).eq("athlete_id", current.athleteId).lt("game_date", current.gameDate)
       .order("game_date", { ascending: false }).limit(4);
-    const threshold = Number(current.statValue);
-    const statKey = current.statLabel === "Touchdowns" ? "touchdowns" : current.statLabel.toLowerCase().replaceAll(" ", "_");
+    const streakRule = (() => {
+      if (current.ruleId === "football-multi-td") return { threshold: 2, label: "2+ touchdowns", value: (stats: Record<string, number>) => Number(stats["pass_td"] ?? 0) + Number(stats["rush_td"] ?? 0) + Number(stats["rec_td"] ?? 0) + Number(stats["def_td"] ?? 0) };
+      if (current.ruleId === "football-pass-yards") return { threshold: 300, label: "300+ passing yards", value: (stats: Record<string, number>) => Number(stats["pass_yd"] ?? 0) };
+      if (current.ruleId === "football-scrimmage-yards") return { threshold: 100, label: "100+ scrimmage yards", value: (stats: Record<string, number>) => Number(stats["rush_yd"] ?? 0) + Number(stats["rec_yd"] ?? 0) };
+      if (current.ruleId === "basketball-scoring") return { threshold: sport === "nba" ? 30 : 25, label: `${sport === "nba" ? "30" : "25"}+ points`, value: (stats: Record<string, number>) => Number(stats["pts"] ?? 0) };
+      if (current.ruleId === "baseball-home-runs") return { threshold: 1, label: "a home run", value: (stats: Record<string, number>) => Number(stats["hr"] ?? 0) };
+      if (current.ruleId === "hockey-multi-point") return { threshold: 2, label: "2+ points", value: (stats: Record<string, number>) => Number(stats["g"] ?? 0) + Number(stats["a"] ?? 0) };
+      return null;
+    })();
+    if (!streakRule) continue;
+    const threshold = streakRule.threshold;
     const history: Array<{ gameId: string; date: string; value: number }> = [];
     for (const row of data ?? []) {
       const stats = (row.stat_line ?? {}) as Record<string, number>;
-      const value = statKey === "touchdowns"
-        ? Number(stats["pass_td"] ?? 0) + Number(stats["rush_td"] ?? 0) + Number(stats["rec_td"] ?? 0) + Number(stats["def_td"] ?? 0)
-        : statKey === "points" && (sport === "nhl") ? Number(stats["g"] ?? 0) + Number(stats["a"] ?? 0)
-        : Number(stats[statKey] ?? 0);
+      const value = streakRule.value(stats);
       if (value < threshold) break;
       history.push({ gameId: String(row.external_game_id), date: String(row.game_date), value });
     }
     if (history.length < 2) continue;
     const streak = history.length + 1;
-    candidates.push({ ...current, ruleId: "player-hot-streak", title: `${streak}-game streak`, summary: `${current.athleteName} has reached ${current.statLabel.toLowerCase()} mark in ${streak} straight games.`, detail: `The streak continued with ${current.statValue} ${current.statLabel.toLowerCase()} today.`, importance: streak >= 5 ? 3 : 2, contributingGames: [{ gameId: current.gameId, date: current.gameDate, value: threshold }, ...history], evidence: { baseRule: current.ruleId, threshold, streak } });
+    candidates.push({ ...current, ruleId: "player-hot-streak", title: `${streak}-game streak`, summary: `${current.athleteName} has reached ${streakRule.label} in ${streak} straight games.`, detail: `The streak continued with ${current.statValue} ${current.statLabel.toLowerCase()} today.`, importance: streak >= 5 ? 3 : 2, contributingGames: [{ gameId: current.gameId, date: current.gameDate, value: Number(current.statValue) }, ...history], evidence: { baseRule: current.ruleId, threshold, streak } });
   }
 }
 
