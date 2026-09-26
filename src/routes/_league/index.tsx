@@ -1,7 +1,10 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
+import { claimFantasyRewards } from "@/lib/points.functions";
 import { ArrowRight, Megaphone, Newspaper, Plus, Star, Trash2 } from "lucide-react";
 
 import { useCommish } from "@/lib/commish";
@@ -71,6 +74,7 @@ function FootballDashboard() {
   // Before a league has drafted, the home tab is the draft hub instead of rosters and standings.
   const preDraft = activeLeague?.status === "setup" || activeLeague?.status === "drafting";
   const isNba = activeLeague?.sport === "nba";
+  useFantasyRewards(activeLeagueId);
   if (preDraft) return <DraftHub />;
 
   return (
@@ -308,6 +312,27 @@ export function StatusBadge({ status }: { status: string }) {
       {status}
     </Badge>
   );
+}
+
+/** Pays out weekly fantasy points (check-in, wins, top score) once per league visit. */
+function useFantasyRewards(leagueId: string | null) {
+  const claim = useServerFn(claimFantasyRewards);
+  const qc = useQueryClient();
+  useEffect(() => {
+    if (!leagueId) return;
+    const key = `bb-fantasy-rewards-${leagueId}`;
+    try {
+      if (sessionStorage.getItem(key)) return;
+      sessionStorage.setItem(key, "1");
+    } catch { /* storage unavailable */ }
+    void claim({ data: { leagueId } }).then((r) => {
+      const total = r.earned.reduce((s, e) => s + e.amount, 0);
+      if (total > 0) {
+        toast.success(`+${total} BB Points`, { description: r.earned.map((e) => e.reason).join(" · ") });
+        void qc.invalidateQueries({ queryKey: ["points"] });
+      }
+    }).catch(() => undefined);
+  }, [leagueId, claim, qc]);
 }
 
 function DashboardSwitch() {
