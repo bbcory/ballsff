@@ -234,6 +234,29 @@ function LeagueLayout() {
     setSheetOpen(false);
   }, [pathname]);
 
+  // When the phone keyboard is up, shrink the whole app to the visible area
+  // and hide the bottom tabs so the typing box sits right on the keyboard.
+  const [keyboard, setKeyboard] = useState<{ top: number; height: number } | null>(null);
+  useEffect(() => {
+    const vv = window.visualViewport;
+    if (!vv) return;
+    const update = () => {
+      const active = document.activeElement;
+      const typing = active instanceof HTMLElement && (active.tagName === "TEXTAREA" || active.tagName === "INPUT" || active.isContentEditable);
+      const open = typing && window.innerHeight - vv.height > 120;
+      setKeyboard(open ? { top: Math.round(vv.offsetTop), height: Math.round(vv.height) } : null);
+    };
+    update();
+    vv.addEventListener("resize", update);
+    vv.addEventListener("scroll", update);
+    window.addEventListener("focusout", update);
+    return () => {
+      vv.removeEventListener("resize", update);
+      vv.removeEventListener("scroll", update);
+      window.removeEventListener("focusout", update);
+    };
+  }, []);
+
   // The walkthrough drives the League menu open/closed while touring.
   useEffect(() => {
     const openMenu = () => setSheetOpen(true);
@@ -248,11 +271,18 @@ function LeagueLayout() {
 
   if (!ready || !user || pendingChooser) return <Splash />;
 
+  const kbOpen = keyboard !== null;
+
   return (
     <ActiveLeagueProvider>
     <PlayerSheetProvider>
 
-    <div data-accent={profile?.profile_accent ?? "blue"} data-density={profile?.display_density ?? "compact"} className="flex h-[100dvh] flex-col overflow-hidden bg-background [--league-header-height:calc(var(--safe-top)+3.25rem)] [--league-nav-height:calc(var(--safe-bottom)+3.5rem)]">
+    <div
+      data-accent={profile?.profile_accent ?? "blue"}
+      data-density={profile?.display_density ?? "compact"}
+      style={kbOpen ? { position: "fixed", left: 0, right: 0, top: keyboard.top, height: keyboard.height } : undefined}
+      className="flex h-[100dvh] flex-col overflow-hidden bg-background [--league-header-height:calc(var(--safe-top)+3.25rem)] [--league-nav-height:calc(var(--safe-bottom)+3.5rem)]"
+    >
       {!isDraftRoom && (
         <AppTopBar
           title="Fantasy"
@@ -325,7 +355,7 @@ function LeagueLayout() {
         </SheetContent>
       </Sheet>
 
-      {!isDraftRoom && (
+      {!isDraftRoom && !(keyboard && pathname.startsWith("/chat/")) && (
       <nav className="shrink-0 border-t border-border bg-background pb-[var(--safe-bottom)]">
         <ul className="mx-auto flex max-w-md items-stretch">
           {TABS.map((tab) => (

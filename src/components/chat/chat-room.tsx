@@ -149,7 +149,7 @@ export function ChatRoomView({
       const open = window.innerHeight - viewport.height > 120;
       setKeyboardOpen(open);
       setViewportHeight(Math.round(viewport.height));
-      if (open && (window.scrollY !== 0 || viewport.offsetTop !== 0)) window.scrollTo(0, 0);
+
     };
     update();
     viewport.addEventListener("resize", update);
@@ -279,19 +279,7 @@ export function ChatRoomView({
   const canSend = Boolean(text.trim() || attachment);
 
   return (
-    <div
-      className="relative flex h-full min-h-0 flex-col"
-      style={
-        viewportHeight
-          ? {
-              maxHeight: keyboardOpen
-                ? `calc(${viewportHeight}px - var(--league-header-height))`
-                : `calc(${viewportHeight}px - var(--league-header-height) - var(--league-nav-height))`,
-              overscrollBehavior: "contain",
-            }
-          : undefined
-      }
-    >
+    <div className="relative flex h-full min-h-0 flex-col" style={{ overscrollBehavior: "contain" }}>
       {header}
 
       <div
