@@ -145,3 +145,28 @@ export const getMemberBadges = createServerFn({ method: "GET" })
     const pinned = (showcase ?? []).map((s: any) => s.badge_slug as string);
     return { badges: list, showcase: pinned };
   });
+
+/** Compact pinned badges for identity surfaces such as chat. */
+export const getBadgeShowcases = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { userIds: string[] }) => ({ userIds: [...new Set(d.userIds.filter(Boolean))].slice(0, 50) }))
+  .handler(async ({ data }) => {
+    if (!data.userIds.length) return {} as Record<string, BadgeView[]>;
+    const db = await admin();
+    const [{ data: rows }, { data: earnedRows }, { data: definitions }] = await Promise.all([
+      db.from("user_badge_showcase").select("user_id, slot, badge_slug").in("user_id", data.userIds).order("slot"),
+      db.from("user_badges").select("user_id, badge_slug, earned_at, detail, seen").in("user_id", data.userIds),
+      db.from("badge_catalog").select("slug, name, description, tier, source, icon, goal, hint").eq("active", true),
+    ]);
+    const earnedBy = new Map((earnedRows ?? []).map((item: any) => [`${item.user_id}:${item.badge_slug}`, item]));
+    const definitionBy = new Map((definitions ?? []).map((item: any) => [item.slug, item]));
+    const result: Record<string, BadgeView[]> = {};
+    for (const row of rows ?? []) {
+      const earned = earnedBy.get(`${row.user_id}:${row.badge_slug}`);
+      const catalog = definitionBy.get(row.badge_slug);
+      if (!earned || !catalog) continue;
+      const item = view({ slug: row.badge_slug, ...catalog }, earned, Number(catalog.goal ?? 1));
+      result[row.user_id] = [...(result[row.user_id] ?? []), item];
+    }
+    return result;
+  });

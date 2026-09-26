@@ -66,6 +66,18 @@ export const SOURCE_LABEL: Record<BadgeSource, string> = {
   predict: "Predict",
 };
 
+export const SOURCE_SHAPE: Record<BadgeSource, string> = {
+  fantasy: "Shield",
+  scores: "Circle",
+  predict: "Hexagon",
+};
+
+export function sourceShapeClass(source: BadgeSource) {
+  if (source === "fantasy") return "[clip-path:polygon(50%_0%,92%_17%,84%_75%,50%_100%,16%_75%,8%_17%)]";
+  if (source === "predict") return "[clip-path:polygon(25%_7%,75%_7%,100%_50%,75%_93%,25%_93%,0%_50%)]";
+  return "rounded-full";
+}
+
 export interface BadgeView {
   slug: string;
   name: string;
