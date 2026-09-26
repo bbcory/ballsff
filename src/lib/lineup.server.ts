@@ -1056,3 +1056,49 @@ export async function snapshotWeekScores(
   return { saved: rows.length };
 }
 
+
+/**
+ * Right after a draft: seat everyone, then fill every empty starting spot with the
+ * highest-projected player who fits (restrictive spots first, FLEX last).
+ * Never moves a player who is already starting.
+ */
+export async function fillStartersAfterDraft(leagueId: string, teamIds: string[], week?: number) {
+  const db = await admin();
+  const { fillEmptyStarters } = await import("./lineup-fill");
+  const { week: current, season } = await currentWeek();
+  const wk = week ?? current;
+  await seatNewPlayers(leagueId, teamIds, wk, { startersFirst: true });
+  for (const teamId of [...new Set(teamIds)].filter(Boolean)) {
+    try {
+      const { lineupId, slots } = await ensureLineup(leagueId, teamId, wk);
+      const [{ data: rows }, rosterMap] = await Promise.all([
+        db.from("lineup_slots").select("id, slot_type, player_id").eq("lineup_id", lineupId),
+        rosterWithPoints(leagueId, [teamId], season, wk),
+      ]);
+      const roster = rosterMap.get(teamId) ?? [];
+      const byId = new Map(roster.map((p) => [p.id, p]));
+      const players = new Map(
+        roster.map((p) => [p.id, {
+          id: p.id,
+          projected: p.projected || Math.max(0, 500 - p.rank) / 100,
+          available: !/^(out|ir)/i.test(p.injury ?? "") && p.gameStatus !== "bye",
+          locked: false,
+        }]),
+      );
+      const before = (rows ?? []).map((r) => ({ id: r.id as string, slot: r.slot_type as string, playerId: (r.player_id as string) ?? null }));
+      const eligible = (slot: string) => (slot === "FLEX" ? FLEX_POSITIONS.length : slots.length ? 1 : 1);
+      const after = fillEmptyStarters(
+        before,
+        players,
+        (slot, pid) => slotAccepts(slot, byId.get(pid)?.position ?? ""),
+        eligible,
+      );
+      const changed = after.filter((a, i) => a.playerId !== before[i]!.playerId);
+      for (const c of changed) {
+        await db.from("lineup_slots").update({ player_id: c.playerId }).eq("id", c.id);
+      }
+    } catch {
+      // Never block the draft finishing.
+    }
+  }
+}
