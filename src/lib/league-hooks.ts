@@ -2,11 +2,13 @@ import { useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { useCallback } from "react";
 import { toast } from "sonner";
 
-import { leagueQuery, playerRankingsQuery } from "./league-queries";
+import { leagueDataQuery, playerRankingsQuery } from "./league-queries";
 import { useMyTeam } from "./my-team";
+import { useActiveLeague } from "./active-league";
 
 export function useLeague() {
-  return useSuspenseQuery(leagueQuery).data;
+  const { activeLeagueId } = useActiveLeague();
+  return useSuspenseQuery(leagueDataQuery(activeLeagueId)).data;
 }
 
 export function usePlayerRankings() {

@@ -54,7 +54,8 @@ import { BadgeReveal } from "@/components/badges/badge-bits";
 export const Route = createFileRoute("/_league")({
   // Never block paint on league data: warm it in the background instead.
   loader: ({ context }) => {
-    void context.queryClient.prefetchQuery(leagueQuery);
+    const id = typeof window === "undefined" ? null : window.localStorage.getItem("bb-active-league");
+    if (id) void context.queryClient.prefetchQuery(leagueDataQuery(id));
   },
   component: LeagueLayout,
   errorComponent: ({ error, reset }) => (
