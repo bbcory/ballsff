@@ -43,8 +43,8 @@ Plan: .lovable/plan/multi-sport-fantasy-starting-with-basketball-2026-09-24.md
 - [x] Basketball home matchup (schedule lookup bug) + full football home panels
 - [ ] Predictions compact matchup cards
 - [ ] Shop overhaul, tabs/rarity, taunts (matchup + chat)
-- [ ] Points sitewide: top-bar balance, own shop page, earn from fantasy + scores
-- [ ] Admin coin adjust
+- [x] Points sitewide: top-bar balance, own shop page, earn from fantasy (scores via alerts)
+- [x] Admin coin adjust
 - [ ] Swipe-to-hide chats + keyboard fix
 - [ ] Alert me dropdown
 - [ ] Badges emphasis + source shapes
