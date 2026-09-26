@@ -265,11 +265,30 @@ body {
 .moment-baseball { box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--foreground) 30%, transparent); }
 .moment-hockey { box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--chart-2) 55%, transparent); }
 .moment-soccer { box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--success) 60%, transparent); }
-.moment-soccer { box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--success) 60%, transparent); }
 .moment-ufc { box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--destructive) 55%, transparent); }
+
+/* Brand splash scene */
+@keyframes splashGlyph {
+  0%, 8% { opacity: 0.3; transform: translateY(0); }
+  20% { opacity: 1; transform: translateY(-4px); }
+  40%, 100% { opacity: 0.3; transform: translateY(0); }
+}
+@keyframes splashMark {
+  0%, 100% { box-shadow: 0 0 0 0 color-mix(in oklab, var(--primary) 0%, transparent); }
+  50% { box-shadow: 0 0 26px 4px color-mix(in oklab, var(--primary) 30%, transparent); }
+}
+@keyframes splashBar {
+  0% { transform: translateX(-120%); }
+  100% { transform: translateX(420%); }
+}
+
+.bb-splash-glyph { display: inline-flex; animation: splashGlyph 2.1s ease-in-out infinite; }
+.bb-splash-mark { animation: splashMark 2.4s ease-in-out infinite; }
+.bb-splash-bar-fill { animation: splashBar 1.15s ease-in-out infinite; }
 
 @media (prefers-reduced-motion: reduce) {
   [class*="animate-[badgeShift"] { animation: none !important; }
   [class*="animate-[playFlash"] { animation: none !important; }
   [class*="animate-[momentReveal"] { animation: none !important; }
+  .bb-splash-glyph, .bb-splash-mark, .bb-splash-bar-fill { animation: none !important; }
 }

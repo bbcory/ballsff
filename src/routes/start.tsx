@@ -6,6 +6,7 @@ import { APP_NAME } from "@/lib/app-config";
 import { clearEntryDefault, getEntryDefault, setEntryDefault, type EntryDestination } from "@/lib/entry-preference";
 import { useAuth } from "@/lib/auth";
 import { Button } from "@/components/ui/button";
+import { BrandSplash } from "@/components/brand-splash";
 
 export const Route = createFileRoute("/start")({
   head: () => ({
@@ -47,11 +48,7 @@ function StartPage() {
   };
 
   if (!ready || !user) {
-    return (
-      <div className="flex min-h-screen items-center justify-center bg-background px-5">
-        <span className="font-display text-xl uppercase">{APP_NAME}</span>
-      </div>
-    );
+    return <BrandSplash />;
   }
 
   return (
