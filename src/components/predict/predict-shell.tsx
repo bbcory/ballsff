@@ -33,7 +33,6 @@ export function PredictShell({
           title={title}
           subtitle={subtitle}
           backTo={back}
-          notificationsTo="/live/settings/notifications"
           settingsTo="/live/settings"
         />
         <nav className="mx-auto flex max-w-3xl gap-1 overflow-x-auto px-3 pb-1.5 pt-1.5">

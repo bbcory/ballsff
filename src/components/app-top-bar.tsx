@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
-import { ArrowLeft, Bell, MessageCircle, Settings2, User as UserIcon } from "lucide-react";
+import { ArrowLeft, MessageCircle, Settings2, User as UserIcon } from "lucide-react";
 
 import { useAuth } from "@/lib/auth";
 import { UserAvatar } from "@/components/league/identity";
@@ -19,7 +19,6 @@ export function AppTopBar({
   subtitle,
   onBack,
   backTo,
-  notificationsTo,
   settingsTo,
 }: {
   middle?: ReactNode;
@@ -27,7 +26,6 @@ export function AppTopBar({
   subtitle?: string | undefined;
   onBack?: (() => void) | undefined;
   backTo?: string | undefined;
-  notificationsTo: string;
   settingsTo: string;
 }) {
   const { user, profile } = useAuth();
@@ -60,20 +58,12 @@ export function AppTopBar({
         </div>
 
         {user ? (
-          <div className="flex shrink-0 items-center gap-1">
+          <div className="flex shrink-0 items-center gap-1.5">
             <OnlinePill />
             <PointsPill />
             <Link to="/chat" aria-label="Chat" className={`relative ${icon}`} activeProps={{ className: "border-primary/50 text-primary" }}>
               <MessageCircle className="h-4 w-4" />
               <ChatTabBadge />
-            </Link>
-            <Link
-              to={notificationsTo}
-              aria-label="Notifications"
-              className={icon}
-              activeProps={{ className: "border-primary/50 text-primary" }}
-            >
-              <Bell className="h-4 w-4" />
             </Link>
             <Link to="/profile" aria-label="Your profile" className={icon}>
               {profile ? (

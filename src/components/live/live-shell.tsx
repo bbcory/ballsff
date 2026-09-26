@@ -43,7 +43,6 @@ export function LiveShell({
           title={title}
           subtitle={subtitle}
           onBack={back ? goBack : undefined}
-          notificationsTo="/live/settings/notifications"
           settingsTo="/live/settings"
         />
       </div>
