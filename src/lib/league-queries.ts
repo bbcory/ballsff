@@ -6,10 +6,14 @@ import {
   listRankingSnapshots,
 } from "./league.functions";
 
-export const leagueQuery = queryOptions({
-  queryKey: ["league"],
-  queryFn: () => getLeagueData(),
-});
+/** League data is cached per league so switching never shows another league's info. */
+export const leagueDataQuery = (leagueId: string | null) =>
+  queryOptions({
+    queryKey: ["league", leagueId],
+    queryFn: () => getLeagueData(),
+  });
+
+export const leagueQuery = leagueDataQuery(null);
 
 export const playerRankingsQuery = queryOptions({
   queryKey: ["player-rankings"],
