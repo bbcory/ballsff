@@ -15,6 +15,7 @@ const PATTERNS: Record<string, RegExp> = {
   nfl: /(touchdown|field goal|sack|intercept|fumble|safety|two-point|4th down)/i,
   ncaaf: /(touchdown|field goal|sack|intercept|fumble|safety|two-point|4th down)/i,
   ufc: /(wins|knockout|submission|decision|tko|ko|takedown|knockdown|finish)/i,
+  soccer: /(goal|penalty|red card|yellow card|save|substitution|offside|var|shootout|extra time)/i,
 };
 
 /** True when a play is a keeper for the post-game highlight list. */

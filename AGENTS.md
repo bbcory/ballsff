@@ -14,3 +14,4 @@
 - Account achievements use one shared badge UI; source is always encoded by shape (fantasy shield, scores circle, predictions hexagon) so badges stay recognizable everywhere.
 - Live play rows use one shared sport-aware cue system so every league gets the same dense feed with sport-specific signals.
 - Live sports achievements use one server-authoritative cross-sport catalog, deduplicated persistence, and shared game/player/Scores UI; sport-specific rules belong in the catalog rather than route components.
+- Soccer uses one shared sport key with competition-scoped data, queries, preferences, and caches so leagues and cups never mix.

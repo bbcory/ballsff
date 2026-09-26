@@ -5,6 +5,10 @@ export type GameAlertEvent =
   | "first_down"
   | "red_zone"
   | "turnover"
+  | "card"
+  | "lineup"
+  | "extra_time"
+  | "penalties"
   | "period_end"
   | "close"
   | "final";
@@ -44,6 +48,16 @@ export const GAME_ALERT_OPTIONS: Record<string, { id: GameAlertEvent; label: str
     { id: "start", label: "First pitch" },
     { id: "score", label: "Every run" },
     { id: "final", label: "Final score" },
+  ],
+  soccer: [
+    { id: "lineup", label: "Starting lineups" },
+    { id: "start", label: "Kickoff" },
+    { id: "score", label: "Every goal" },
+    { id: "card", label: "Red cards" },
+    { id: "period_end", label: "Halftime" },
+    { id: "extra_time", label: "Extra time" },
+    { id: "penalties", label: "Penalty shootout" },
+    { id: "final", label: "Full time" },
   ],
 };
 

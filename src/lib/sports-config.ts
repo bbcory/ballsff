@@ -7,6 +7,7 @@ export const SPORTS = [
   { key: "ncaaw", label: "WCBB", path: "basketball/womens-college-basketball", periodLabel: "Q", periods: 4 },
   { key: "mlb", label: "MLB", path: "baseball/mlb", periodLabel: "Inn", periods: 9 },
   { key: "nhl", label: "NHL", path: "hockey/nhl", periodLabel: "P", periods: 3 },
+  { key: "soccer", label: "Soccer", path: "soccer/eng.1", periodLabel: "H", periods: 2 },
   { key: "ufc", label: "UFC", path: "mma/ufc", periodLabel: "R", periods: 5 },
 ] as const;
 
@@ -28,6 +29,7 @@ export function periodText(sport: SportKey, period: number, label: string) {
   const cfg = sportConfig(sport);
   if (!period) return "";
   if (sport === "ufc") return `R${period}`;
+  if (sport === "soccer" && period > cfg.periods) return period === 3 ? "ET" : "Pens";
   if (period > cfg.periods) return sport === "mlb" ? `Inn ${period}` : "OT";
   return sport === "mlb" ? `Inn ${period}` : `${cfg.periodLabel}${period}`;
 }
@@ -52,6 +54,7 @@ export function startEventLabel(sport: SportKey) {
   if (sport === "nba" || sport === "ncaam" || sport === "ncaaw") return "Tip-off";
   if (sport === "mlb") return "First pitch";
   if (sport === "nhl") return "Puck drop";
+  if (sport === "soccer") return "Kickoff";
   if (sport === "ufc") return "Fight time";
   return "Kickoff";
 }

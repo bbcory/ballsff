@@ -6,8 +6,8 @@ import { Drawer, DrawerContent, DrawerDescription, DrawerHeader, DrawerTitle } f
 import type { SportKey } from "@/lib/sports-config";
 import type { SportMoment } from "@/lib/sports-moments.server";
 
-const sportLabel: Record<SportKey, string> = { nfl: "Football", ncaaf: "College football", nba: "Basketball", ncaam: "Men's college basketball", ncaaw: "Women's college basketball", mlb: "Baseball", nhl: "Hockey", ufc: "UFC" };
-const visual: Record<SportKey, string> = { nfl: "moment-football", ncaaf: "moment-football", nba: "moment-basketball", ncaam: "moment-basketball", ncaaw: "moment-basketball", mlb: "moment-baseball", nhl: "moment-hockey", ufc: "moment-ufc" };
+const sportLabel: Record<SportKey, string> = { nfl: "Football", ncaaf: "College football", nba: "Basketball", ncaam: "Men's college basketball", ncaaw: "Women's college basketball", mlb: "Baseball", nhl: "Hockey", soccer: "Soccer", ufc: "UFC" };
+const visual: Record<SportKey, string> = { nfl: "moment-football", ncaaf: "moment-football", nba: "moment-basketball", ncaam: "moment-basketball", ncaaw: "moment-basketball", mlb: "moment-baseball", nhl: "moment-hockey", soccer: "moment-soccer", ufc: "moment-ufc" };
 
 function iconFor(importance: number) {
   return importance >= 3 ? Trophy : importance === 2 ? Flame : Award;

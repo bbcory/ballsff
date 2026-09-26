@@ -125,7 +125,7 @@ export const getLiveActivityPrefs = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     const { data } = await context.supabase.from("live_activity_preferences").select("*").eq("user_id", context.userId).maybeSingle();
-    return { prefs: data ?? { user_id: context.userId, enabled: true, nfl: true, nba: true, mlb: true, nhl: true, ncaaf: true, ncaam: true, ncaaw: true, fantasy: true } };
+    return { prefs: data ?? { user_id: context.userId, enabled: true, nfl: true, nba: true, mlb: true, nhl: true, soccer: true, ncaaf: true, ncaam: true, ncaaw: true, fantasy: true } };
   });
 
 export const saveLiveActivityPrefs = createServerFn({ method: "POST" })

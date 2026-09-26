@@ -23,7 +23,7 @@ export const saveGameAlertPrefs = createServerFn({ method: "POST" })
   .inputValidator((d: z.infer<typeof target> & { events: string[]; teamCode?: string | null }) =>
     target
       .extend({
-        events: z.array(z.enum(["start", "score", "first_down", "red_zone", "turnover", "period_end", "close", "final"])).max(8),
+        events: z.array(z.enum(["start", "score", "first_down", "red_zone", "turnover", "card", "lineup", "extra_time", "penalties", "period_end", "close", "final"])).max(8),
         teamCode: z.string().max(8).nullable().optional(),
       })
       .parse(d),
