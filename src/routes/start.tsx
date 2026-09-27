@@ -27,9 +27,18 @@ function StartPage() {
   const navigate = useNavigate();
   const [defaultPick, setDefaultPick] = useState<EntryDestination>("choose");
 
+  const [timedOut, setTimedOut] = useState(false);
+
   useEffect(() => {
     setDefaultPick(getEntryDefault());
+    // Never hold the splash longer than ~3s.
+    const t = setTimeout(() => setTimedOut(true), 3000);
+    return () => clearTimeout(t);
   }, []);
+
+  useEffect(() => {
+    if (timedOut && !ready) void navigate({ to: "/login", replace: true });
+  }, [timedOut, ready, navigate]);
 
   useEffect(() => {
     if (ready && !user) void navigate({ to: "/login", replace: true });
@@ -47,9 +56,10 @@ function StartPage() {
     else void navigate({ to: "/", replace: true });
   };
 
-  if (!ready || !user) {
+  if (!ready && !timedOut) {
     return <BrandSplash />;
   }
+  if (!user) return <BrandSplash />;
 
   return (
     <main className="min-h-[100dvh] bg-background px-5 pb-[max(2rem,var(--safe-bottom))] pt-[max(2rem,var(--safe-top))]">
