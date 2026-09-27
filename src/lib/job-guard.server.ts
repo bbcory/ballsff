@@ -1,0 +1,76 @@
+/**
+ * Shared protection for scheduled job endpoints.
+ *
+ * - requireJobToken: every cron-called write endpoint must present the private
+ *   token stored in the private `job_config` table. The token never lives in
+ *   code or env; the database is the single source of truth, so pg_cron jobs
+ *   read it from the same table when building their request headers.
+ * - runJob: database-backed lease so a slow run can never overlap itself.
+ *   A crashed run's lease expires on its own, and each finished run records
+ *   its duration and outcome for later inspection.
+ */
+
+let cachedToken: { value: string; at: number } | null = null;
+
+async function jobToken(): Promise<string | null> {
+  if (cachedToken && Date.now() - cachedToken.at < 300_000) return cachedToken.value;
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { data } = await supabaseAdmin
+    .from("job_config")
+    .select("value")
+    .eq("key", "job_token")
+    .maybeSingle();
+  if (!data?.value) return null;
+  cachedToken = { value: data.value as string, at: Date.now() };
+  return cachedToken.value;
+}
+
+/** Returns null when the caller is authorized, otherwise the error Response to send. */
+export async function requireJobToken(request: Request): Promise<Response | null> {
+  const expected = await jobToken();
+  if (!expected) return new Response("Job auth not configured", { status: 500 });
+  const presented = request.headers.get("x-job-token");
+  if (!presented || presented !== expected) return new Response("Unauthorized", { status: 401 });
+  return null;
+}
+
+type JobOutcome<T> =
+  | { skipped: true }
+  | { skipped: false; result: T; ms: number };
+
+/**
+ * Run `fn` under a lease named `job`. If another run still holds the lease,
+ * returns { skipped: true } immediately instead of piling on.
+ */
+export async function runJob<T>(job: string, ttlMs: number, fn: () => Promise<T>): Promise<JobOutcome<T>> {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { data: acquired, error } = await supabaseAdmin.rpc("acquire_job_lock", {
+    p_job: job,
+    p_ttl_ms: ttlMs,
+  });
+  if (error || !acquired) return { skipped: true };
+
+  const started = Date.now();
+  try {
+    const result = await fn();
+    const ms = Date.now() - started;
+    try {
+      await supabaseAdmin.rpc("finish_job_lock", { p_job: job, p_duration_ms: ms, p_result: "ok" });
+    } catch {
+      // Telemetry must never fail the job.
+    }
+    return { skipped: false, result, ms };
+  } catch (error) {
+    const ms = Date.now() - started;
+    try {
+      await supabaseAdmin.rpc("finish_job_lock", {
+        p_job: job,
+        p_duration_ms: ms,
+        p_result: error instanceof Error ? error.message.slice(0, 400) : "failed",
+      });
+    } catch {
+      // Telemetry must never fail the job.
+    }
+    throw error;
+  }
+}

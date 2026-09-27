@@ -8,7 +8,10 @@ import { createFileRoute } from "@tanstack/react-router";
 export const Route = createFileRoute("/api/public/hooks/win-history-tick")({
   server: {
     handlers: {
-      POST: async () => {
+      POST: async ({ request }) => {
+        const { requireJobToken } = await import("@/lib/job-guard.server");
+        const denied = await requireJobToken(request);
+        if (denied) return denied;
         const { sweepWinHistory } = await import("@/lib/win-history.server");
         const result = await sweepWinHistory().catch((err) => {
           console.error("[win-history] tick failed", err);

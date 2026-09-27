@@ -15,3 +15,4 @@
 - Live play rows use one shared sport-aware cue system so every league gets the same dense feed with sport-specific signals.
 - Live sports achievements use one server-authoritative cross-sport catalog, deduplicated persistence, and shared game/player/Scores UI; sport-specific rules belong in the catalog rather than route components.
 - Soccer uses one shared sport key with competition-scoped data, queries, preferences, and caches so leagues and cups never mix.
+- Scheduled job endpoints (src/routes/api/public/hooks/*) must use requireJobToken + runJob from src/lib/job-guard.server.ts: token lives in the private job_config table (pg_cron reads it from there), leases in job_locks prevent overlapping runs and record telemetry. Fast paths (refresh-scores, refresh-live) stay single-pass with no internal wait loops; slow work (grading, alerts, reminders, projections) lives in separate staggered jobs.

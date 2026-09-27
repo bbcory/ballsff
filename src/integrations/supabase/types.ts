@@ -1927,6 +1927,45 @@ export type Database = {
           },
         ]
       }
+      job_config: {
+        Row: {
+          key: string
+          value: string
+        }
+        Insert: {
+          key: string
+          value: string
+        }
+        Update: {
+          key?: string
+          value?: string
+        }
+        Relationships: []
+      }
+      job_locks: {
+        Row: {
+          job: string
+          last_duration_ms: number | null
+          last_result: string | null
+          last_run_at: string | null
+          locked_until: string | null
+        }
+        Insert: {
+          job: string
+          last_duration_ms?: number | null
+          last_result?: string | null
+          last_run_at?: string | null
+          locked_until?: string | null
+        }
+        Update: {
+          job?: string
+          last_duration_ms?: number | null
+          last_result?: string | null
+          last_run_at?: string | null
+          locked_until?: string | null
+        }
+        Relationships: []
+      }
       league_crowns: {
         Row: {
           league_id: string
@@ -7109,6 +7148,10 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      acquire_job_lock: {
+        Args: { p_job: string; p_ttl_ms: number }
+        Returns: boolean
+      }
       apply_ppr_ranks: { Args: { _rows: Json }; Returns: number }
       are_friends: { Args: { _a: string; _b: string }; Returns: boolean }
       badge_bump: {
@@ -7142,6 +7185,10 @@ export type Database = {
       can_message: { Args: { _me: string; _other: string }; Returns: boolean }
       delete_old_activity: { Args: never; Returns: number }
       expire_titles: { Args: never; Returns: number }
+      finish_job_lock: {
+        Args: { p_duration_ms: number; p_job: string; p_result: string }
+        Returns: undefined
+      }
       grant_badge: {
         Args: {
           _detail?: string

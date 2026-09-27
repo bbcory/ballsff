@@ -4,7 +4,10 @@ import { createFileRoute } from "@tanstack/react-router";
 export const Route = createFileRoute("/api/public/hooks/refresh-standings")({
   server: {
     handlers: {
-      POST: async () => {
+      POST: async ({ request }) => {
+        const { requireJobToken } = await import("@/lib/job-guard.server");
+        const denied = await requireJobToken(request);
+        if (denied) return denied;
         const { syncStandings } = await import("@/lib/sports-scores.server");
         const { SPORT_KEYS } = await import("@/lib/sports-config");
         const results = await Promise.all(
