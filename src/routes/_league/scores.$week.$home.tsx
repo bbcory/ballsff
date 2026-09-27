@@ -42,6 +42,20 @@ function MatchupDetail() {
   const game = board.data?.games.find((g) => g.home.id === home) ?? null;
   const awayId = game?.away.id ?? null;
 
+  const navigate = useNavigate();
+  const pager = useMemo(() => {
+    const ids = (board.data?.games ?? []).map((g) => g.home.id);
+    const index = ids.indexOf(home);
+    return {
+      index,
+      total: ids.length,
+      prevId: index > 0 ? ids[index - 1]! : null,
+      nextId: index >= 0 && index < ids.length - 1 ? ids[index + 1]! : null,
+    };
+  }, [board.data, home]);
+  const goTo = (homeId: string) =>
+    navigate({ to: "/scores/$week/$home", params: { week: weekParam, home: homeId }, replace: true });
+
   const homeWeek = useQuery(teamWeekQuery(activeLeagueId, home, week));
   const awayWeek = useQuery(teamWeekQuery(activeLeagueId, awayId, week));
 
