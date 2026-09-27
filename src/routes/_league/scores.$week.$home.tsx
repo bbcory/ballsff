@@ -93,6 +93,14 @@ function MatchupDetail() {
 
   return (
     <div className="pb-4">
+      <GamePager
+        index={pager.index}
+        total={pager.total}
+        hasPrev={pager.prevId !== null}
+        hasNext={pager.nextId !== null}
+        onPrev={() => pager.prevId && goTo(pager.prevId)}
+        onNext={() => pager.nextId && goTo(pager.nextId)}
+      >
       <section className="panel mb-3 overflow-hidden">
         <div className="flex items-center justify-between gap-2 border-b border-border bg-surface-2/60 px-3 py-2">
           <Link to="/scores" className="inline-flex min-h-8 items-center gap-1 text-sm text-muted-foreground">
