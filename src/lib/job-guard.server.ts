@@ -54,19 +54,23 @@ export async function runJob<T>(job: string, ttlMs: number, fn: () => Promise<T>
   try {
     const result = await fn();
     const ms = Date.now() - started;
-    await supabaseAdmin
-      .rpc("finish_job_lock", { p_job: job, p_duration_ms: ms, p_result: "ok" })
-      .catch(() => null);
+    try {
+      await supabaseAdmin.rpc("finish_job_lock", { p_job: job, p_duration_ms: ms, p_result: "ok" });
+    } catch {
+      // Telemetry must never fail the job.
+    }
     return { skipped: false, result, ms };
   } catch (error) {
     const ms = Date.now() - started;
-    await supabaseAdmin
-      .rpc("finish_job_lock", {
+    try {
+      await supabaseAdmin.rpc("finish_job_lock", {
         p_job: job,
         p_duration_ms: ms,
         p_result: error instanceof Error ? error.message.slice(0, 400) : "failed",
-      })
-      .catch(() => null);
+      });
+    } catch {
+      // Telemetry must never fail the job.
+    }
     throw error;
   }
 }
