@@ -1,5 +1,12 @@
 # Open work
 
+## Lovable Cloud stability
+- [ ] Measure database health, slow queries, active Cloud Jobs, overlap, and request duration after recovery.
+- [ ] Split the long live-score request into bounded live, grading, alerts, achievements, and maintenance jobs.
+- [ ] Add per-job overlap protection, private job authentication, time budgets, and run telemetry.
+- [ ] Stagger Cloud Jobs and validate sign-in, league home, matchups, scores, alerts, and grading under load.
+- [ ] Reassess Database server size only after workload fixes are measured.
+
 ## Soccer Scores and compact sport navigation
 - [x] Add a compact 3×3 detailed sport selector and official public support URL.
 - [x] Add competition-aware soccer fixtures, standings, match data, teams, players, and news.
