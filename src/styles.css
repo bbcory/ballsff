@@ -286,9 +286,19 @@ body {
 .bb-splash-mark { animation: splashMark 2.4s ease-in-out infinite; }
 .bb-splash-bar-fill { animation: splashBar 1.15s ease-in-out infinite; }
 
+@keyframes badgeToastIn {
+  0% { opacity: 0; transform: translateY(-12px) scale(0.97); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes badgeToastOut {
+  0% { opacity: 1; transform: translateY(0) scale(1); }
+  100% { opacity: 0; transform: translateY(-10px) scale(0.97); }
+}
+
 @media (prefers-reduced-motion: reduce) {
   [class*="animate-[badgeShift"] { animation: none !important; }
   [class*="animate-[playFlash"] { animation: none !important; }
   [class*="animate-[momentReveal"] { animation: none !important; }
+  [class*="animate-[badgeToast"] { animation: none !important; }
   .bb-splash-glyph, .bb-splash-mark, .bb-splash-bar-fill { animation: none !important; }
 }
