@@ -1,6 +1,7 @@
 # Open work
 
 ## Lovable Cloud stability
+- [ ] Keep live scores near-instant while splitting heavy work: one-minute live pass stays fast; only slower grading/alerts move to staggered jobs.
 - [ ] Measure database health, slow queries, active Cloud Jobs, overlap, and request duration after recovery.
 - [ ] Split the long live-score request into bounded live, grading, alerts, achievements, and maintenance jobs.
 - [ ] Add per-job overlap protection, private job authentication, time budgets, and run telemetry.
