@@ -190,6 +190,7 @@ function MatchupDetail() {
       <div className="mt-2">
         <MatchupSection title="Bench & IR" away={awayBench} home={homeBench} bench />
       </div>
+      </GamePager>
     </div>
   );
 }
