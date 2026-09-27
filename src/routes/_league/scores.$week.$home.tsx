@@ -1,6 +1,6 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { ChevronLeft, RefreshCw } from "lucide-react";
 
 import { MatchupGradeChip } from "@/components/league/matchup-grade-chip";
@@ -15,6 +15,7 @@ import { WinBar } from "@/components/league/win-bar";
 import { winChance } from "@/lib/win-probability";
 import { WinHistorySheet } from "@/components/league/win-history-sheet";
 import { LiveActivityButton } from "@/components/live/live-activity-button";
+import { GamePager } from "@/components/live/game-pager";
 
 export const Route = createFileRoute("/_league/scores/$week/$home")({
   head: () => ({
@@ -40,6 +41,20 @@ function MatchupDetail() {
   const board = useQuery(scoreboardQuery(activeLeagueId, week));
   const game = board.data?.games.find((g) => g.home.id === home) ?? null;
   const awayId = game?.away.id ?? null;
+
+  const navigate = useNavigate();
+  const pager = useMemo(() => {
+    const ids = (board.data?.games ?? []).map((g) => g.home.id);
+    const index = ids.indexOf(home);
+    return {
+      index,
+      total: ids.length,
+      prevId: index > 0 ? ids[index - 1]! : null,
+      nextId: index >= 0 && index < ids.length - 1 ? ids[index + 1]! : null,
+    };
+  }, [board.data, home]);
+  const goTo = (homeId: string) =>
+    navigate({ to: "/scores/$week/$home", params: { week: weekParam, home: homeId }, replace: true });
 
   const homeWeek = useQuery(teamWeekQuery(activeLeagueId, home, week));
   const awayWeek = useQuery(teamWeekQuery(activeLeagueId, awayId, week));
@@ -78,6 +93,14 @@ function MatchupDetail() {
 
   return (
     <div className="pb-4">
+      <GamePager
+        index={pager.index}
+        total={pager.total}
+        hasPrev={pager.prevId !== null}
+        hasNext={pager.nextId !== null}
+        onPrev={() => pager.prevId && goTo(pager.prevId)}
+        onNext={() => pager.nextId && goTo(pager.nextId)}
+      >
       <section className="panel mb-3 overflow-hidden">
         <div className="flex items-center justify-between gap-2 border-b border-border bg-surface-2/60 px-3 py-2">
           <Link to="/scores" className="inline-flex min-h-8 items-center gap-1 text-sm text-muted-foreground">
@@ -167,6 +190,7 @@ function MatchupDetail() {
       <div className="mt-2">
         <MatchupSection title="Bench & IR" away={awayBench} home={homeBench} bench />
       </div>
+      </GamePager>
     </div>
   );
 }
