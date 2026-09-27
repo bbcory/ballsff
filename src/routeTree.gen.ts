@@ -91,12 +91,15 @@ import { Route as ApiPublicHooksBackfillGradesRouteImport } from './routes/api/p
 import { Route as ApiPublicHooksBackfillHistoryRouteImport } from './routes/api/public/hooks/backfill-history'
 import { Route as ApiPublicHooksProcessWaiversRouteImport } from './routes/api/public/hooks/process-waivers'
 import { Route as ApiPublicHooksRebuildProjectionsRouteImport } from './routes/api/public/hooks/rebuild-projections'
+import { Route as ApiPublicHooksRefreshAlertsRouteImport } from './routes/api/public/hooks/refresh-alerts'
 import { Route as ApiPublicHooksRefreshDvpRouteImport } from './routes/api/public/hooks/refresh-dvp'
+import { Route as ApiPublicHooksRefreshGradingRouteImport } from './routes/api/public/hooks/refresh-grading'
 import { Route as ApiPublicHooksRefreshLiveRouteImport } from './routes/api/public/hooks/refresh-live'
 import { Route as ApiPublicHooksRefreshNbaRouteImport } from './routes/api/public/hooks/refresh-nba'
 import { Route as ApiPublicHooksRefreshNbaProjectionsRouteImport } from './routes/api/public/hooks/refresh-nba-projections'
 import { Route as ApiPublicHooksRefreshNewsRouteImport } from './routes/api/public/hooks/refresh-news'
 import { Route as ApiPublicHooksRefreshOddsWeatherRouteImport } from './routes/api/public/hooks/refresh-odds-weather'
+import { Route as ApiPublicHooksRefreshRemindersRouteImport } from './routes/api/public/hooks/refresh-reminders'
 import { Route as ApiPublicHooksRefreshScoresRouteImport } from './routes/api/public/hooks/refresh-scores'
 import { Route as ApiPublicHooksRefreshStandingsRouteImport } from './routes/api/public/hooks/refresh-standings'
 import { Route as ApiPublicHooksSettlePredictRouteImport } from './routes/api/public/hooks/settle-predict'
@@ -521,10 +524,22 @@ const ApiPublicHooksRebuildProjectionsRoute =
     path: '/api/public/hooks/rebuild-projections',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicHooksRefreshAlertsRoute =
+  ApiPublicHooksRefreshAlertsRouteImport.update({
+    id: '/api/public/hooks/refresh-alerts',
+    path: '/api/public/hooks/refresh-alerts',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicHooksRefreshDvpRoute =
   ApiPublicHooksRefreshDvpRouteImport.update({
     id: '/api/public/hooks/refresh-dvp',
     path: '/api/public/hooks/refresh-dvp',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiPublicHooksRefreshGradingRoute =
+  ApiPublicHooksRefreshGradingRouteImport.update({
+    id: '/api/public/hooks/refresh-grading',
+    path: '/api/public/hooks/refresh-grading',
     getParentRoute: () => rootRouteImport,
   } as any)
 const ApiPublicHooksRefreshLiveRoute =
@@ -555,6 +570,12 @@ const ApiPublicHooksRefreshOddsWeatherRoute =
   ApiPublicHooksRefreshOddsWeatherRouteImport.update({
     id: '/api/public/hooks/refresh-odds-weather',
     path: '/api/public/hooks/refresh-odds-weather',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiPublicHooksRefreshRemindersRoute =
+  ApiPublicHooksRefreshRemindersRouteImport.update({
+    id: '/api/public/hooks/refresh-reminders',
+    path: '/api/public/hooks/refresh-reminders',
     getParentRoute: () => rootRouteImport,
   } as any)
 const ApiPublicHooksRefreshScoresRoute =
@@ -674,12 +695,15 @@ export interface FileRoutesByFullPath {
   '/api/public/hooks/backfill-history': typeof ApiPublicHooksBackfillHistoryRoute
   '/api/public/hooks/process-waivers': typeof ApiPublicHooksProcessWaiversRoute
   '/api/public/hooks/rebuild-projections': typeof ApiPublicHooksRebuildProjectionsRoute
+  '/api/public/hooks/refresh-alerts': typeof ApiPublicHooksRefreshAlertsRoute
   '/api/public/hooks/refresh-dvp': typeof ApiPublicHooksRefreshDvpRoute
+  '/api/public/hooks/refresh-grading': typeof ApiPublicHooksRefreshGradingRoute
   '/api/public/hooks/refresh-live': typeof ApiPublicHooksRefreshLiveRoute
   '/api/public/hooks/refresh-nba': typeof ApiPublicHooksRefreshNbaRoute
   '/api/public/hooks/refresh-nba-projections': typeof ApiPublicHooksRefreshNbaProjectionsRoute
   '/api/public/hooks/refresh-news': typeof ApiPublicHooksRefreshNewsRoute
   '/api/public/hooks/refresh-odds-weather': typeof ApiPublicHooksRefreshOddsWeatherRoute
+  '/api/public/hooks/refresh-reminders': typeof ApiPublicHooksRefreshRemindersRoute
   '/api/public/hooks/refresh-scores': typeof ApiPublicHooksRefreshScoresRoute
   '/api/public/hooks/refresh-standings': typeof ApiPublicHooksRefreshStandingsRoute
   '/api/public/hooks/settle-predict': typeof ApiPublicHooksSettlePredictRoute
@@ -767,12 +791,15 @@ export interface FileRoutesByTo {
   '/api/public/hooks/backfill-history': typeof ApiPublicHooksBackfillHistoryRoute
   '/api/public/hooks/process-waivers': typeof ApiPublicHooksProcessWaiversRoute
   '/api/public/hooks/rebuild-projections': typeof ApiPublicHooksRebuildProjectionsRoute
+  '/api/public/hooks/refresh-alerts': typeof ApiPublicHooksRefreshAlertsRoute
   '/api/public/hooks/refresh-dvp': typeof ApiPublicHooksRefreshDvpRoute
+  '/api/public/hooks/refresh-grading': typeof ApiPublicHooksRefreshGradingRoute
   '/api/public/hooks/refresh-live': typeof ApiPublicHooksRefreshLiveRoute
   '/api/public/hooks/refresh-nba': typeof ApiPublicHooksRefreshNbaRoute
   '/api/public/hooks/refresh-nba-projections': typeof ApiPublicHooksRefreshNbaProjectionsRoute
   '/api/public/hooks/refresh-news': typeof ApiPublicHooksRefreshNewsRoute
   '/api/public/hooks/refresh-odds-weather': typeof ApiPublicHooksRefreshOddsWeatherRoute
+  '/api/public/hooks/refresh-reminders': typeof ApiPublicHooksRefreshRemindersRoute
   '/api/public/hooks/refresh-scores': typeof ApiPublicHooksRefreshScoresRoute
   '/api/public/hooks/refresh-standings': typeof ApiPublicHooksRefreshStandingsRoute
   '/api/public/hooks/settle-predict': typeof ApiPublicHooksSettlePredictRoute
@@ -864,12 +891,15 @@ export interface FileRoutesById {
   '/api/public/hooks/backfill-history': typeof ApiPublicHooksBackfillHistoryRoute
   '/api/public/hooks/process-waivers': typeof ApiPublicHooksProcessWaiversRoute
   '/api/public/hooks/rebuild-projections': typeof ApiPublicHooksRebuildProjectionsRoute
+  '/api/public/hooks/refresh-alerts': typeof ApiPublicHooksRefreshAlertsRoute
   '/api/public/hooks/refresh-dvp': typeof ApiPublicHooksRefreshDvpRoute
+  '/api/public/hooks/refresh-grading': typeof ApiPublicHooksRefreshGradingRoute
   '/api/public/hooks/refresh-live': typeof ApiPublicHooksRefreshLiveRoute
   '/api/public/hooks/refresh-nba': typeof ApiPublicHooksRefreshNbaRoute
   '/api/public/hooks/refresh-nba-projections': typeof ApiPublicHooksRefreshNbaProjectionsRoute
   '/api/public/hooks/refresh-news': typeof ApiPublicHooksRefreshNewsRoute
   '/api/public/hooks/refresh-odds-weather': typeof ApiPublicHooksRefreshOddsWeatherRoute
+  '/api/public/hooks/refresh-reminders': typeof ApiPublicHooksRefreshRemindersRoute
   '/api/public/hooks/refresh-scores': typeof ApiPublicHooksRefreshScoresRoute
   '/api/public/hooks/refresh-standings': typeof ApiPublicHooksRefreshStandingsRoute
   '/api/public/hooks/settle-predict': typeof ApiPublicHooksSettlePredictRoute
@@ -961,12 +991,15 @@ export interface FileRouteTypes {
     | '/api/public/hooks/backfill-history'
     | '/api/public/hooks/process-waivers'
     | '/api/public/hooks/rebuild-projections'
+    | '/api/public/hooks/refresh-alerts'
     | '/api/public/hooks/refresh-dvp'
+    | '/api/public/hooks/refresh-grading'
     | '/api/public/hooks/refresh-live'
     | '/api/public/hooks/refresh-nba'
     | '/api/public/hooks/refresh-nba-projections'
     | '/api/public/hooks/refresh-news'
     | '/api/public/hooks/refresh-odds-weather'
+    | '/api/public/hooks/refresh-reminders'
     | '/api/public/hooks/refresh-scores'
     | '/api/public/hooks/refresh-standings'
     | '/api/public/hooks/settle-predict'
@@ -1054,12 +1087,15 @@ export interface FileRouteTypes {
     | '/api/public/hooks/backfill-history'
     | '/api/public/hooks/process-waivers'
     | '/api/public/hooks/rebuild-projections'
+    | '/api/public/hooks/refresh-alerts'
     | '/api/public/hooks/refresh-dvp'
+    | '/api/public/hooks/refresh-grading'
     | '/api/public/hooks/refresh-live'
     | '/api/public/hooks/refresh-nba'
     | '/api/public/hooks/refresh-nba-projections'
     | '/api/public/hooks/refresh-news'
     | '/api/public/hooks/refresh-odds-weather'
+    | '/api/public/hooks/refresh-reminders'
     | '/api/public/hooks/refresh-scores'
     | '/api/public/hooks/refresh-standings'
     | '/api/public/hooks/settle-predict'
@@ -1150,12 +1186,15 @@ export interface FileRouteTypes {
     | '/api/public/hooks/backfill-history'
     | '/api/public/hooks/process-waivers'
     | '/api/public/hooks/rebuild-projections'
+    | '/api/public/hooks/refresh-alerts'
     | '/api/public/hooks/refresh-dvp'
+    | '/api/public/hooks/refresh-grading'
     | '/api/public/hooks/refresh-live'
     | '/api/public/hooks/refresh-nba'
     | '/api/public/hooks/refresh-nba-projections'
     | '/api/public/hooks/refresh-news'
     | '/api/public/hooks/refresh-odds-weather'
+    | '/api/public/hooks/refresh-reminders'
     | '/api/public/hooks/refresh-scores'
     | '/api/public/hooks/refresh-standings'
     | '/api/public/hooks/settle-predict'
@@ -1192,12 +1231,15 @@ export interface RootRouteChildren {
   ApiPublicHooksBackfillHistoryRoute: typeof ApiPublicHooksBackfillHistoryRoute
   ApiPublicHooksProcessWaiversRoute: typeof ApiPublicHooksProcessWaiversRoute
   ApiPublicHooksRebuildProjectionsRoute: typeof ApiPublicHooksRebuildProjectionsRoute
+  ApiPublicHooksRefreshAlertsRoute: typeof ApiPublicHooksRefreshAlertsRoute
   ApiPublicHooksRefreshDvpRoute: typeof ApiPublicHooksRefreshDvpRoute
+  ApiPublicHooksRefreshGradingRoute: typeof ApiPublicHooksRefreshGradingRoute
   ApiPublicHooksRefreshLiveRoute: typeof ApiPublicHooksRefreshLiveRoute
   ApiPublicHooksRefreshNbaRoute: typeof ApiPublicHooksRefreshNbaRoute
   ApiPublicHooksRefreshNbaProjectionsRoute: typeof ApiPublicHooksRefreshNbaProjectionsRoute
   ApiPublicHooksRefreshNewsRoute: typeof ApiPublicHooksRefreshNewsRoute
   ApiPublicHooksRefreshOddsWeatherRoute: typeof ApiPublicHooksRefreshOddsWeatherRoute
+  ApiPublicHooksRefreshRemindersRoute: typeof ApiPublicHooksRefreshRemindersRoute
   ApiPublicHooksRefreshScoresRoute: typeof ApiPublicHooksRefreshScoresRoute
   ApiPublicHooksRefreshStandingsRoute: typeof ApiPublicHooksRefreshStandingsRoute
   ApiPublicHooksSettlePredictRoute: typeof ApiPublicHooksSettlePredictRoute
@@ -1782,11 +1824,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicHooksRebuildProjectionsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/hooks/refresh-alerts': {
+      id: '/api/public/hooks/refresh-alerts'
+      path: '/api/public/hooks/refresh-alerts'
+      fullPath: '/api/public/hooks/refresh-alerts'
+      preLoaderRoute: typeof ApiPublicHooksRefreshAlertsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/hooks/refresh-dvp': {
       id: '/api/public/hooks/refresh-dvp'
       path: '/api/public/hooks/refresh-dvp'
       fullPath: '/api/public/hooks/refresh-dvp'
       preLoaderRoute: typeof ApiPublicHooksRefreshDvpRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/hooks/refresh-grading': {
+      id: '/api/public/hooks/refresh-grading'
+      path: '/api/public/hooks/refresh-grading'
+      fullPath: '/api/public/hooks/refresh-grading'
+      preLoaderRoute: typeof ApiPublicHooksRefreshGradingRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/public/hooks/refresh-live': {
@@ -1822,6 +1878,13 @@ declare module '@tanstack/react-router' {
       path: '/api/public/hooks/refresh-odds-weather'
       fullPath: '/api/public/hooks/refresh-odds-weather'
       preLoaderRoute: typeof ApiPublicHooksRefreshOddsWeatherRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/hooks/refresh-reminders': {
+      id: '/api/public/hooks/refresh-reminders'
+      path: '/api/public/hooks/refresh-reminders'
+      fullPath: '/api/public/hooks/refresh-reminders'
+      preLoaderRoute: typeof ApiPublicHooksRefreshRemindersRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/public/hooks/refresh-scores': {
@@ -2057,13 +2120,16 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicHooksBackfillHistoryRoute: ApiPublicHooksBackfillHistoryRoute,
   ApiPublicHooksProcessWaiversRoute: ApiPublicHooksProcessWaiversRoute,
   ApiPublicHooksRebuildProjectionsRoute: ApiPublicHooksRebuildProjectionsRoute,
+  ApiPublicHooksRefreshAlertsRoute: ApiPublicHooksRefreshAlertsRoute,
   ApiPublicHooksRefreshDvpRoute: ApiPublicHooksRefreshDvpRoute,
+  ApiPublicHooksRefreshGradingRoute: ApiPublicHooksRefreshGradingRoute,
   ApiPublicHooksRefreshLiveRoute: ApiPublicHooksRefreshLiveRoute,
   ApiPublicHooksRefreshNbaRoute: ApiPublicHooksRefreshNbaRoute,
   ApiPublicHooksRefreshNbaProjectionsRoute:
     ApiPublicHooksRefreshNbaProjectionsRoute,
   ApiPublicHooksRefreshNewsRoute: ApiPublicHooksRefreshNewsRoute,
   ApiPublicHooksRefreshOddsWeatherRoute: ApiPublicHooksRefreshOddsWeatherRoute,
+  ApiPublicHooksRefreshRemindersRoute: ApiPublicHooksRefreshRemindersRoute,
   ApiPublicHooksRefreshScoresRoute: ApiPublicHooksRefreshScoresRoute,
   ApiPublicHooksRefreshStandingsRoute: ApiPublicHooksRefreshStandingsRoute,
   ApiPublicHooksSettlePredictRoute: ApiPublicHooksSettlePredictRoute,

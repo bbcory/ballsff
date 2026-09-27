@@ -575,6 +575,13 @@
       "when": 1790458887306,
       "tag": "0081_complete_soccer_competition_keys",
       "breakpoints": true
+    },
+    {
+      "idx": 82,
+      "version": "7",
+      "when": 1790552778515,
+      "tag": "0082_job_locks_and_config",
+      "breakpoints": true
     }
   ]
 }
