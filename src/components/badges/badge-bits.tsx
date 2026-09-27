@@ -1,4 +1,4 @@
-import { useEffect, useState, type ElementType } from "react";
+import { useCallback, useEffect, useState, type ElementType } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Award,
