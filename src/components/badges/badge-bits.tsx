@@ -134,27 +134,72 @@ export function BadgeShowcase({ badges, empty = "No badges pinned yet." }: { bad
   );
 }
 
+const BADGE_TOAST_MS = 6500;
+
 export function BadgeReveal() {
   const queryClient = useQueryClient();
   const { data } = useQuery(unseenBadgesQuery());
   const [index, setIndex] = useState(0);
+  const [leaving, setLeaving] = useState(false);
   const list = data ?? [];
   const badge = list[index];
-  useEffect(() => setIndex(0), [data]);
+
+  useEffect(() => {
+    setIndex(0);
+    setLeaving(false);
+  }, [data]);
+
+  const advance = useCallback(() => {
+    if (!badge || leaving) return;
+    if (index + 1 < list.length) {
+      setLeaving(true);
+      window.setTimeout(() => {
+        setIndex((i) => i + 1);
+        setLeaving(false);
+      }, 180);
+      return;
+    }
+    setLeaving(true);
+    window.setTimeout(async () => {
+      await markBadgesSeen({ data: { slugs: list.map((item) => item.slug) } });
+      void queryClient.invalidateQueries({ queryKey: ["badges"] });
+    }, 180);
+  }, [badge, leaving, index, list, queryClient]);
+
+  // Auto-dismiss: a new achievement shows briefly, then gets out of the way.
+  useEffect(() => {
+    if (!badge) return;
+    const t = window.setTimeout(advance, BADGE_TOAST_MS);
+    return () => window.clearTimeout(t);
+  }, [badge, advance]);
+
   if (!badge) return null;
   const style = tierStyle(badge.tier);
-  const next = async () => {
-    if (index + 1 < list.length) return setIndex(index + 1);
-    await markBadgesSeen({ data: { slugs: list.map((item) => item.slug) } });
-    void queryClient.invalidateQueries({ queryKey: ["badges"] });
-  };
+  const more = index + 1 < list.length;
   return (
-    <div className="fixed inset-0 z-[95] flex flex-col items-center justify-center bg-background/98 px-6 text-center">
-      <p className={`text-[11px] font-semibold uppercase ${style.text}`}>{style.label} · {SOURCE_LABEL[badge.source]}</p>
-      <div className="my-6"><BadgeMark name={badge.name} tier={badge.tier} source={badge.source} size="reveal" /></div>
-      <h2 className="font-display text-3xl uppercase">{badge.name}</h2>
-      <p className="mt-2 max-w-xs text-[13px] text-muted-foreground">{badge.detail || badge.description}</p>
-      <Button onClick={() => void next()} className="mt-6 h-11 w-full max-w-xs">{index + 1 < list.length ? "Next" : "Nice"}</Button>
+    <div
+      className="pointer-events-none fixed inset-x-0 z-[95] flex justify-center px-3"
+      style={{ top: "calc(var(--safe-top, 0px) + 10px)" }}
+    >
+      <div
+        className={`pointer-events-auto flex w-full max-w-sm items-center gap-3 rounded-xl border border-border/70 bg-surface-2/95 p-2.5 shadow-lg backdrop-blur ${
+          leaving ? "animate-[badgeToastOut_.18s_ease-in_forwards]" : "animate-[badgeToastIn_.25s_ease-out]"
+        }`}
+      >
+        <BadgeMark name={badge.name} tier={badge.tier} source={badge.source} size="small" />
+        <div className="min-w-0 flex-1">
+          <p className="flex items-center gap-1.5">
+            <span className="truncate text-[13px] font-semibold text-foreground">{badge.name}</span>
+            <span className={`shrink-0 text-[9px] font-semibold uppercase ${style.text}`}>{style.label}</span>
+          </p>
+          <p className="truncate text-[11px] font-normal text-muted-foreground">
+            {SOURCE_LABEL[badge.source]} · {badge.detail || badge.description}
+          </p>
+        </div>
+        <Button type="button" size="sm" className="h-8 shrink-0 px-3 text-[12px]" onClick={advance}>
+          {more ? "Next" : "Nice"}
+        </Button>
+      </div>
     </div>
   );
 }
