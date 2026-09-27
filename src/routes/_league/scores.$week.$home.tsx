@@ -1,6 +1,6 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { ChevronLeft, RefreshCw } from "lucide-react";
 
 import { MatchupGradeChip } from "@/components/league/matchup-grade-chip";
@@ -15,6 +15,7 @@ import { WinBar } from "@/components/league/win-bar";
 import { winChance } from "@/lib/win-probability";
 import { WinHistorySheet } from "@/components/league/win-history-sheet";
 import { LiveActivityButton } from "@/components/live/live-activity-button";
+import { GamePager } from "@/components/live/game-pager";
 
 export const Route = createFileRoute("/_league/scores/$week/$home")({
   head: () => ({
