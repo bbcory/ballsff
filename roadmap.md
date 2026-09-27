@@ -1,12 +1,13 @@
 # Open work
 
 ## Lovable Cloud stability
-- [ ] Keep live scores near-instant while splitting heavy work: one-minute live pass stays fast; only slower grading/alerts move to staggered jobs.
-- [ ] Measure database health, slow queries, active Cloud Jobs, overlap, and request duration after recovery.
-- [ ] Split the long live-score request into bounded live, grading, alerts, achievements, and maintenance jobs.
-- [ ] Add per-job overlap protection, private job authentication, time budgets, and run telemetry.
-- [ ] Stagger Cloud Jobs and validate sign-in, league home, matchups, scores, alerts, and grading under load.
-- [ ] Reassess Database server size only after workload fixes are measured.
+Plan: .lovable/plan/keep-bb-sports-online-under-live-score-load-2026-09-27.md
+- [x] Live scores stay near-instant: one-minute single-pass collector; slow work moved to staggered jobs.
+- [x] Measured DB health, slow queries, and Cloud Jobs (game_plays lookup was the worst; indexed in 0082).
+- [x] Split the long live-score request into refresh-scores / refresh-live / refresh-grading / refresh-alerts / refresh-reminders.
+- [x] Per-job leases (job_locks), private job token (job_config), time budgets, and run telemetry via src/lib/job-guard.server.ts.
+- [ ] After publish: watch job_locks telemetry for a day and validate scores/alerts/grading stay fresh under load.
+- [ ] Reassess Database server size only after the new schedule has been measured.
 
 ## Soccer Scores and compact sport navigation
 - [x] Add a compact 3×3 detailed sport selector and official public support URL.
