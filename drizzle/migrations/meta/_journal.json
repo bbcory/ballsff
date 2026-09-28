@@ -582,6 +582,13 @@
       "when": 1790552778515,
       "tag": "0082_job_locks_and_config",
       "breakpoints": true
+    },
+    {
+      "idx": 83,
+      "version": "7",
+      "when": 1790604195350,
+      "tag": "0083_fantasy_live_badges",
+      "breakpoints": true
     }
   ]
 }
