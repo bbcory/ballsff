@@ -1,59 +1,58 @@
-# Live Scores Visual Redesign
+# Refine the Existing Live Scores Experience
 
 ## Goal
-Make the mobile Live game experience easier to understand at a glance while preserving its sport-specific depth. Use the selected **Balanced hybrid dashboard** direction: a strong score-first header, one concise live snapshot, and larger recent-play cards with clear separation.
+Polish the current BB Sports Live game screen without redesigning it into a different app. Keep every existing section, control, sport-specific detail, and data point; make recent plays larger, improve visual separation, prevent clipping, and make dense information easier to read.
 
-## Visual direction
-- Use the selected broadcast-dark palette: `#11151D`, `#1C2430`, `#F4F7FB`, `#2F80ED`, and `#EB5757`, translated into the app’s semantic color tokens.
-- Keep **Bebas Neue** for scores and sports headings and **Barlow** for readable supporting information.
-- Retain BB Sports branding and functionality; borrow only the reference’s hierarchy, spacing, and scanability.
-- Use restrained 4–8px rounding, thin dividers, strong contrast, and purposeful event colors rather than making every section look like one continuous block.
+## Chosen direction
+- Use the selected **Refined feed cards** treatment only for spacing, hierarchy, and play presentation.
+- Keep the current BB Sports dark cobalt palette and Bebas Neue/Barlow typography.
+- Keep the existing page order: score header, controls, sport-specific live situation, achievements, tabs, and feed.
+- Do not reproduce the preview’s invented ticker, reactions, comments, markets, EPA, or bottom controls.
 
-## 1. Rebuild the game header
-- Give team logos, team names, score, game status, date/clock, and records a stable layout that cannot clip at 360–430px.
-- Separate follow, alert, refresh, viewers, and swipe-between-games controls from the score itself so they do not crowd it.
-- Keep live, final, and pregame variants concise and visually consistent across every sport.
+## 1. Larger recent-play cards
+- Increase player images from 36px to roughly 52–56px when a headshot is available, with the team/event cue retained.
+- Increase play titles and descriptions to comfortable mobile reading sizes.
+- Give each play more vertical room and a clearer divider or surface boundary, accepting fewer visible plays per screen.
+- Keep all existing score, period, clock, down/distance, field position, event type, player, assist, impact, and latest-play information.
+- Keep sport-specific labels and colors for scores, turnovers, first downs, penalties, goals, shots, hits, strikeouts, and other event types.
+- Show two readable lines of long provider text by default, with an obvious tap target to reveal the complete description.
 
-## 2. Create one summarized live snapshot
-- Keep each sport’s current visual information, but show only the most useful state before the feed:
-  - Football: possession, down/distance, field position, field graphic, win chance, latest drive note.
-  - Basketball: period/clock, current run, bonus/timeouts, compact score-by-period or on-court summary.
-  - Baseball: inning/count, outs, bases, batter/pitcher, compact pitch context.
-  - Hockey: period/clock, strength, shots, penalties, compact rink context.
-  - Soccer: match flow, possession, shots, cards, formations, with lineups behind an explicit reveal.
-  - UFC: round/status and the best available fight context without inventing unsupported data.
-- Move secondary detail behind a clear expand/collapse control so the main screen stays calm.
-- Preserve existing field, court, rink, strike-zone, and win-probability visuals where data exists.
+## 2. Preserve and clarify the current game header
+- Keep both teams, logos, records, scores, game status, viewers, follow, alert/live-activity, refresh, and swipe-between-games controls.
+- Adjust the existing layout rather than replacing it.
+- Use mobile-safe grid sizing so long team names, overtime labels, large scores, and action controls do not clip or collide.
+- Add clearer spacing and dividers so the score, status, and controls do not run together.
 
-## 3. Enlarge and simplify recent-play cards
-- Replace compressed feed rows with larger separated entries using 48–56px player images when available.
-- Group score/period/clock/down information into one clean metadata line, then show the play title, player line, and concise outcome.
-- Keep sport-specific visual cues for scores, turnovers, first downs, penalties, goals, shots, hits, strikeouts, and other major events.
-- Emphasize important plays with restrained borders and accents; ordinary plays remain quieter.
-- Show a useful two-line summary by default and reveal the full provider description on tap when longer.
-- Keep the newest-play highlight animation subtle and reduced-motion safe.
-- Do not add Real’s reactions, comments, markets, or social controls.
+## 3. Preserve every sport-specific live panel
+- Keep all current content and visuals:
+  - Football: possession, down/distance, field position, red zone, timeouts, field, win chance, drive, latest play, leaders.
+  - Basketball: run, period scoring, bonus, fouls, timeouts, on-court players, hot players, foul trouble.
+  - Baseball: inning, count, outs, bases, batter, pitcher, on-deck, in-hole, pitches, splits, strike zone.
+  - Hockey: strength, rink, goalies, shots, penalties.
+  - Soccer: possession, shots, cards, corners, formations, lineups.
+  - UFC: all currently available fight context.
+- Improve internal spacing and wrapping so nothing is cut off.
+- Summarize only long secondary text by default and provide an explicit reveal; do not remove underlying details.
 
-## 4. Clarify page structure
-- Make Play by Play, Box Score, and BB Scores a stable, readable tab row directly above their content.
-- Use unmistakable spacing and dividers between score, live snapshot, achievements, tabs, field/shot visuals, and feed.
-- Summarize achievement moments so they complement rather than interrupt the play feed.
-- Preserve the current Box Score tables unchanged apart from surrounding spacing.
-- Keep game swiping, team links, follows, alerts, live activities, manual refresh, and final-game highlights working as they do now.
+## 4. Strengthen section separation
+- Make the transitions between score, controls, live situation, achievements, tabs, shot/field visuals, and play feed unmistakable.
+- Keep Play by Play, Box Score, and BB Scores in their current role with a more stable, readable tab row.
+- Keep achievement moments present but prevent them from visually merging into the feed.
+- Leave Box Score table contents and layouts unchanged; only align the surrounding spacing.
 
-## 5. Improve the main Scores screen without expanding scope
-- Refine the game tiles and surrounding controls to match the new broadcast hierarchy.
-- Prevent labels, scores, status, and action controls from clipping on narrow phones.
-- Keep the compact multi-sport selector, soccer competition switcher, date controls, standings, stats, BB Leaders, favorites, and current sorting behavior.
+## 5. Light polish for the main Scores list
+- Preserve the compact sport selector, soccer competition switcher, dates, standings, stats, BB Leaders, favorites, and game ordering.
+- Fix narrow-screen clipping and improve separation around game tiles and controls without making the scoreboard substantially taller.
 
-## 6. Responsive and interaction verification
-- Test the Scores list and game screen at 360px, 390px, and 430px widths, including safe-area conditions.
-- Verify long team names, overtime labels, long play descriptions, missing headshots/logos, and large scores do not clip or overlap.
-- Verify live, pregame, and final layouts plus each available sport’s snapshot.
-- Verify tab switching, play expansion, follow/alert/refresh controls, game swiping, vertical scrolling, and box-score horizontal scrolling.
-- Check build and runtime logs after implementation.
+## 6. Verification
+- Test at 360px, 390px, and 430px widths with mobile safe areas.
+- Check live, pregame, and final states where data is available.
+- Check long team names, overtime labels, missing images, large scores, and long play text.
+- Verify play expansion, tabs, follow, alert, refresh, game swiping, vertical scrolling, and box-score horizontal scrolling.
+- Verify available sport-specific live panels retain their information.
+- Check final build and runtime logs.
 
 ## Boundaries
-- Frontend presentation only; no scoring, providers, schedules, alerts, database, or background-job changes.
-- No Predict content, betting language, social reactions, or copied Real branding.
-- No redesign of fantasy matchup screens or Box Score table internals.
+- Frontend presentation only; no database, scoring, providers, schedules, alerts, or background-job changes.
+- No Predict content, betting language, social reactions, comments, or copied Real branding.
+- No removal of current Live detail and no redesign of Box Score internals.
