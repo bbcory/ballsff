@@ -48,7 +48,7 @@ import { ActiveLeagueProvider, useActiveLeague } from "@/lib/active-league";
 import { SportTabs } from "@/components/league/sport-tabs";
 import { AppError } from "@/components/app-error";
 import { launchNeedsChooser, markLaunchAsked } from "@/lib/entry-preference";
-import { Walkthrough, OPEN_MENU_EVENT } from "@/components/league/walkthrough";
+import { OPEN_MENU_EVENT } from "@/components/league/walkthrough";
 import { UsernameGate } from "@/components/league/username-gate";
 import { BadgeReveal } from "@/components/badges/badge-bits";
 
@@ -295,7 +295,6 @@ function LeagueLayout() {
         </div>
       </main>
 
-      <Walkthrough />
       <UsernameGate />
       <BadgeReveal />
 
