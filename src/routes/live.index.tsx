@@ -30,6 +30,7 @@ import { IfPredict } from "@/components/predict/predict-gate";
 import { dayMomentsQuery } from "@/lib/sports-moments-queries";
 import { MomentRail } from "@/components/live/sport-moment";
 import { SportGlyph } from "@/components/live/sport-glyph";
+import { UfcCardList, UfcQuietFiller, UfcRankingsView } from "@/components/live/ufc";
 import {
   DEFAULT_SOCCER_COMPETITION,
   featuredSoccerCompetitions,
@@ -235,13 +236,13 @@ function ScoreboardPage() {
             <button
               key={t}
               type="button"
-              disabled={t === "standings" && !sportHasTeamProfiles(sport)}
+              disabled={t === "standings" && !sportHasTeamProfiles(sport) && sport !== "ufc"}
               onClick={() => go({ tab: t })}
               className={`h-7 rounded-md px-3 text-[11px] font-semibold uppercase ${
                 tab === t ? "bg-primary text-primary-foreground" : "text-muted-foreground disabled:opacity-40"
               }`}
             >
-              {t === "scores" ? "Scores" : "Standings"}
+              {t === "scores" ? "Scores" : sport === "ufc" ? "Rankings" : "Standings"}
             </button>
           ))}
         </div>
@@ -272,9 +273,10 @@ function ScoreboardPage() {
 
       {tab === "standings" ? (
         !sportHasTeamProfiles(sport) ? (
+          sport === "ufc" ? <UfcRankingsView /> : (
           <p className="rounded-xl border border-border bg-surface-2 p-4 text-sm text-muted-foreground">
-            UFC is a fight-card feed, so standings are not part of this sport.
-          </p>
+            Standings are not part of this sport.
+          </p>)
         ) : standings.isLoading ? (
           <div className="space-y-2">
             {[0, 1, 2].map((i) => (
@@ -362,10 +364,11 @@ function ScoreboardPage() {
                   : "Nothing on the schedule for this day."}
               </p>
               <QuietGameCards sport={sport} />
+              {sport === "ufc" && <UfcQuietFiller />}
             </>
           ) : (
             <>
-               <div className="grid grid-cols-2 gap-1.5">
+               {sport === "ufc" ? <UfcCardList date={day} /> : <div className="grid grid-cols-2 gap-1.5">
                  {games.map((game) => (
                    <ScoreBox
                      key={game.externalId}
@@ -376,11 +379,11 @@ function ScoreboardPage() {
                       competition={activeCompetition}
                    />
                  ))}
-              </div>
+              </div>}
               {hasBBScore(sport) && day ? <TopGrades sport={sport} date={day} /> : null}
               <LiveBoardExtras sport={sport} date={day} games={games} />
               {/* Thin slates leave a lot of open screen, so quietly fill it. */}
-              {games.length <= 2 && (
+              {sport === "ufc" ? <UfcQuietFiller /> : games.length <= 2 && (
                 <SlowDaySection
                   sport={sport}
                   competition={activeCompetition}
