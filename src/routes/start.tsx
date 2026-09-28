@@ -86,7 +86,7 @@ function StartPage() {
             icon={Radio}
             title="Live scores"
             kicker="Every sport board"
-            bullets={["Fast scores and play feeds", "Favorites, alerts and box scores", "Daily picks and mini challenges"]}
+            bullets={["Fast scores and play feeds", "Favorites, alerts and box scores", "Live moments and achievements"]}
             checked={defaultPick === "live"}
             onCheck={() => saveDefault(defaultPick === "live" ? "choose" : "live")}
             onOpen={() => open("live")}

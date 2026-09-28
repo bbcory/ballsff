@@ -14,6 +14,7 @@ import { PageHeader } from "@/components/league/page-header";
 import { PushToggle } from "@/components/league/push-toggle";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
+import { usePredictEnabled } from "@/lib/predict-flag";
 import {
   getNotifyPrefs,
   myPushDevices,
@@ -143,6 +144,7 @@ function hourLabel(h: number) {
 }
 
 export function NotificationSettingsPage({ scoresMode = false }: { scoresMode?: boolean } = {}) {
+  const predictEnabled = usePredictEnabled();
   const load = useServerFn(getNotifyPrefs);
   const save = useServerFn(saveNotifyPrefs);
   const loadDevices = useServerFn(myPushDevices);
@@ -300,7 +302,7 @@ export function NotificationSettingsPage({ scoresMode = false }: { scoresMode?: 
         </p>
       </section>
 
-      {GROUPS.map((group) => (
+      {GROUPS.filter((group) => predictEnabled || group.title !== "Daily Five").map((group) => (
         <section key={group.title} className="panel mt-4 space-y-1 p-4">
           <h2 className="mb-2 text-sm font-bold uppercase tracking-widest text-muted-foreground">
             {group.title}

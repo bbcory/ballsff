@@ -53,7 +53,7 @@ export function BrandSplash() {
           {APP_NAME}
         </h1>
         <p className="mt-1.5 text-[10px] font-semibold uppercase tracking-[0.3em] text-muted-foreground">
-          Fantasy · Live Scores · Picks
+          Fantasy · Live Scores · More
         </p>
 
         <div className="mt-6 flex items-center gap-4">

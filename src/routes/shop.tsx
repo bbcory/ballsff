@@ -14,6 +14,7 @@ import { ItemPreview } from "@/components/shop/item-preview";
 import { myPointsQuery } from "@/components/points-pill";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Link } from "@tanstack/react-router";
+import { usePredictEnabled } from "@/lib/predict-flag";
 
 
 export const Route = createFileRoute("/shop")({
@@ -22,7 +23,7 @@ export const Route = createFileRoute("/shop")({
       { title: `Shop | ${APP_NAME}` },
       { name: "description", content: "Spend BB Points on taunts, frames, titles, banners and chat styles." },
       { property: "og:title", content: `Shop | ${APP_NAME}` },
-      { property: "og:description", content: "Taunts, frames, titles and more — earned from fantasy, scores and predictions." },
+      { property: "og:description", content: "Taunts, frames, titles and more — earned from fantasy and live scores." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],
@@ -52,7 +53,6 @@ const RARITY_STYLE: Record<string, { text: string; border: string; label: string
 const EARN = [
   ["Fantasy", "Weekly check-in 15 · matchup win 40 · top score 25"],
   ["Scores", "Daily check-in · turn on game alerts 5"],
-  ["Predict", "Daily Five, mini-games and picks"],
 ] as const;
 
 function ShopCard({ item, balance, name, busy, onBuy, onEquip }: {
@@ -99,6 +99,7 @@ function ShopPage() {
   const qc = useQueryClient();
   const bank = useQuery({ ...bankQuery(), enabled: Boolean(user) });
   const points = useQuery({ ...myPointsQuery(), enabled: Boolean(user) });
+  const predictEnabled = usePredictEnabled();
   const [tab, setTab] = useState<(typeof TABS)[number]["key"]>("all");
   const [rarity, setRarity] = useState<string | null>(null);
   const [historyOpen, setHistoryOpen] = useState(false);
@@ -122,12 +123,14 @@ function ShopPage() {
   const items = bank.data?.items ?? [];
   const balance = bank.data?.balance ?? 0;
   const name = profile?.display_name || profile?.username || "You";
+  const tabs = predictEnabled ? TABS : TABS.filter((item) => item.key !== "ticket");
   const shown = useMemo(() => items
+    .filter((i) => predictEnabled || i.kind !== "ticket")
     .filter((i) => i.kind !== "toggle" || tab === "mine")
     .filter((i) => tab === "all" ? true : tab === "mine" ? i.owned || i.equipped : i.kind === tab)
     .filter((i) => !rarity || i.rarity === rarity)
-    .sort((a, b) => RARITIES.indexOf(a.rarity as never) - RARITIES.indexOf(b.rarity as never) || a.cost - b.cost), [items, tab, rarity]);
-  const featured = items.filter((i) => i.isNew && !i.owned).slice(0, 6);
+    .sort((a, b) => RARITIES.indexOf(a.rarity as never) - RARITIES.indexOf(b.rarity as never) || a.cost - b.cost), [items, tab, rarity, predictEnabled]);
+  const featured = items.filter((i) => (predictEnabled || i.kind !== "ticket") && i.isNew && !i.owned).slice(0, 6);
 
   return (
     <div className="flex min-h-[100dvh] flex-col bg-background">
@@ -152,7 +155,7 @@ function ShopPage() {
               </button>
             </div>
 
-            <div className="grid grid-cols-3 gap-1.5">
+            <div className="grid grid-cols-2 gap-1.5">
               {EARN.map(([k, v]) => (
                 <div key={k} className="rounded-lg bg-surface-2 p-2">
                   <p className="text-[10px] font-bold uppercase tracking-widest text-primary">{k}</p>
@@ -176,7 +179,7 @@ function ShopPage() {
 
             <div className="sticky top-[calc(var(--safe-top)+52px)] z-10 -mx-3 space-y-1.5 bg-background/95 px-3 py-1.5 backdrop-blur">
               <div className="flex gap-1 overflow-x-auto">
-                {TABS.map((t) => (
+                {tabs.map((t) => (
                   <button key={t.key} type="button" onClick={() => setTab(t.key)}
                     className={`h-8 shrink-0 rounded-md px-3 text-[11px] font-semibold uppercase ${tab === t.key ? "bg-primary text-primary-foreground" : "bg-surface-2 text-muted-foreground"}`}>
                     {t.label}
@@ -201,7 +204,7 @@ function ShopPage() {
               ))}
             </div>
             <p className="pt-1 text-center text-[10px] text-muted-foreground">
-              Everything you buy is yours for good. BB Points are free, have no cash value, and never change a fantasy or Predict result.
+              Everything you buy is yours for good. BB Points are free, have no cash value, and never change fantasy or live results.
             </p>
           </>
         )}
