@@ -379,6 +379,14 @@ function ScoreboardPage() {
               </div>
               {hasBBScore(sport) && day ? <TopGrades sport={sport} date={day} /> : null}
               <LiveBoardExtras sport={sport} date={day} games={games} />
+              {/* Thin slates leave a lot of open screen, so quietly fill it. */}
+              {games.length <= 2 && (
+                <SlowDaySection
+                  sport={sport}
+                  competition={activeCompetition}
+                  onViewStandings={() => go({ tab: "standings" })}
+                />
+              )}
             </>
           )}
         </>
