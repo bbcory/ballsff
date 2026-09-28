@@ -9,6 +9,15 @@ async function admin() {
   return supabaseAdmin;
 }
 
+async function predictIsEnabled(db: Awaited<ReturnType<typeof admin>>) {
+  const { data } = await db
+    .from("site_settings")
+    .select("value")
+    .eq("key", "predict_enabled")
+    .maybeSingle();
+  return Boolean(((data?.value ?? {}) as { enabled?: boolean }).enabled);
+}
+
 /* eslint-disable @typescript-eslint/no-explicit-any */
 function view(def: any, earned: any, progress: number): BadgeView {
   return {
@@ -29,6 +38,7 @@ function view(def: any, earned: any, progress: number): BadgeView {
 
 async function loadCase(userId: string) {
   const db = await admin();
+  const showPredict = await predictIsEnabled(db);
   const [{ data: defs }, { data: mine }, { data: prog }, { data: showcase }] = await Promise.all([
     db.from("badge_catalog").select("*").eq("active", true).order("sort_order", { ascending: true }),
     db.from("user_badges").select("*").eq("user_id", userId),
@@ -37,12 +47,16 @@ async function loadCase(userId: string) {
   ]);
   const earnedBy = new Map((mine ?? []).map((b: any) => [b.badge_slug, b]));
   const progBy = new Map((prog ?? []).map((p: any) => [p.badge_slug, Number(p.value ?? 0)]));
-  const badges = (defs ?? []).map((d: any) =>
+  const visibleDefs = (defs ?? []).filter((d: any) => showPredict || d.source !== "predict");
+  const visibleSlugs = new Set(visibleDefs.map((d: any) => d.slug));
+  const badges = visibleDefs.map((d: any) =>
     view(d, earnedBy.get(d.slug), progBy.get(d.slug) ?? (earnedBy.has(d.slug) ? Number(d.goal ?? 1) : 0)),
   );
   return {
     badges,
-    showcase: (showcase ?? []).map((s: any) => ({ slot: s.slot as number, slug: s.badge_slug as string })),
+    showcase: (showcase ?? [])
+      .filter((s: any) => visibleSlugs.has(s.badge_slug))
+      .map((s: any) => ({ slot: s.slot as number, slug: s.badge_slug as string })),
   };
 }
 
@@ -65,6 +79,7 @@ export const getUnseenBadges = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     const db = await admin();
+    const showPredict = await predictIsEnabled(db);
     const { data } = await db
       .from("user_badges")
       .select("badge_slug, detail, earned_at, badge_catalog(name, description, tier, source, icon)")
@@ -72,7 +87,7 @@ export const getUnseenBadges = createServerFn({ method: "GET" })
       .eq("seen", false)
       .order("earned_at", { ascending: true })
       .limit(5);
-    return (data ?? []).map((b: any) => ({
+    return (data ?? []).filter((b: any) => showPredict || b.badge_catalog?.source !== "predict").map((b: any) => ({
       slug: b.badge_slug,
       detail: b.detail ?? "",
       earnedAt: b.earned_at,
@@ -124,6 +139,7 @@ export const getMemberBadges = createServerFn({ method: "GET" })
   .inputValidator((d: { userId: string }) => d)
   .handler(async ({ data }) => {
     const db = await admin();
+    const showPredict = await predictIsEnabled(db);
     const [{ data: earned }, { data: showcase }] = await Promise.all([
       db
         .from("user_badges")
@@ -133,7 +149,7 @@ export const getMemberBadges = createServerFn({ method: "GET" })
         .limit(100),
       db.from("user_badge_showcase").select("slot, badge_slug").eq("user_id", data.userId).order("slot"),
     ]);
-    const list = (earned ?? []).map((b: any) => ({
+    const list = (earned ?? []).filter((b: any) => showPredict || b.badge_catalog?.source !== "predict").map((b: any) => ({
       slug: b.badge_slug,
       name: b.badge_catalog?.name ?? b.badge_slug,
       description: b.badge_catalog?.description ?? "",
@@ -142,7 +158,10 @@ export const getMemberBadges = createServerFn({ method: "GET" })
       detail: b.detail ?? "",
       earnedAt: b.earned_at as string,
     }));
-    const pinned = (showcase ?? []).map((s: any) => s.badge_slug as string);
+    const visibleSlugs = new Set(list.map((b: any) => b.slug));
+    const pinned = (showcase ?? [])
+      .map((s: any) => s.badge_slug as string)
+      .filter((slug: string) => visibleSlugs.has(slug));
     return { badges: list, showcase: pinned };
   });
 
@@ -153,6 +172,7 @@ export const getBadgeShowcases = createServerFn({ method: "GET" })
   .handler(async ({ data }) => {
     if (!data.userIds.length) return {} as Record<string, BadgeView[]>;
     const db = await admin();
+    const showPredict = await predictIsEnabled(db);
     const [{ data: rows }, { data: earnedRows }, { data: definitions }] = await Promise.all([
       db.from("user_badge_showcase").select("user_id, slot, badge_slug").in("user_id", data.userIds).order("slot"),
       db.from("user_badges").select("user_id, badge_slug, earned_at, detail, seen").in("user_id", data.userIds),
@@ -164,7 +184,7 @@ export const getBadgeShowcases = createServerFn({ method: "GET" })
     for (const row of rows ?? []) {
       const earned = earnedBy.get(`${row.user_id}:${row.badge_slug}`);
       const catalog = definitionBy.get(row.badge_slug);
-      if (!earned || !catalog) continue;
+      if (!earned || !catalog || (!showPredict && catalog.source === "predict")) continue;
       const item = view({ slug: row.badge_slug, ...catalog }, earned, Number(catalog.goal ?? 1));
       result[row.user_id] = [...(result[row.user_id] ?? []), item];
     }
