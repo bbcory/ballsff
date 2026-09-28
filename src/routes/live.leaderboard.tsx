@@ -22,10 +22,10 @@ export const Route = createFileRoute("/live/leaderboard")({
       { title: `Leaderboards | ${APP_NAME}` },
       {
         name: "description",
-        content: "Who calls games best: pick accuracy across football, basketball, baseball and hockey.",
+        content: "Sports leaderboards across football, basketball, baseball and hockey.",
       },
-      { property: "og:title", content: `Prediction Leaderboard | ${APP_NAME}` },
-      { property: "og:description", content: "Pick accuracy across every league we track." },
+      { property: "og:title", content: `Sports Leaderboards | ${APP_NAME}` },
+      { property: "og:description", content: "Sports leaderboards across every league we track." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],

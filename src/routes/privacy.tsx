@@ -120,7 +120,7 @@ function PrivacyPage() {
       </p>
       <p>
         In Safety &amp; Privacy you can also hide your profile details from people outside your
-        leagues and keep your name off public pick leaderboards.
+        leagues and control who can message you.
       </p>
 
       <h2>How long we keep it</h2>
