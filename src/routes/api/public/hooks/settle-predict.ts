@@ -8,6 +8,8 @@ export const Route = createFileRoute("/api/public/hooks/settle-predict")({
   server: {
     handlers: {
       POST: async () => {
+        const { predictEnabledServer } = await import("@/lib/predict-flag.functions");
+        if (!(await predictEnabledServer())) return Response.json({ ok: true, skipped: "predict off" });
         const predict = await import("@/lib/predict.server");
         const mini = await import("@/lib/mini.server");
 

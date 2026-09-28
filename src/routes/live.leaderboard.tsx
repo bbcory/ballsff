@@ -1,3 +1,4 @@
+import { PredictGate } from "@/components/predict/predict-gate";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { Check, ChevronDown, ChevronRight, CircleMinus, Clock3, X } from "lucide-react";
@@ -29,8 +30,16 @@ export const Route = createFileRoute("/live/leaderboard")({
       { name: "twitter:card", content: "summary" },
     ],
   }),
-  component: LeaderboardPage,
+  component: GatedLeaderboard,
 });
+
+function GatedLeaderboard() {
+  return (
+    <PredictGate>
+      <LeaderboardPage />
+    </PredictGate>
+  );
+}
 
 function LeaderboardPage() {
   const [sport, setSport] = useState<SportKey | null>(null);
