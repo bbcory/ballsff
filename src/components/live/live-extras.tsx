@@ -3,6 +3,7 @@ import { Radio, Trophy } from "lucide-react";
 
 import { MiniGamesCard } from "@/components/live/mini-games-card";
 import { PickFive } from "@/components/live/pick-five";
+import { IfPredict } from "@/components/predict/predict-gate";
 import { hasBBScore } from "@/lib/bb-score";
 import { sportConfig, startEventLabel, type SportKey } from "@/lib/sports-config";
 import { FeedSection } from "@/components/live/live-feed-ui";
@@ -55,7 +56,7 @@ export function LiveBoardExtras({ sport, date, games }: { sport: SportKey; date:
 
   return (
     <div className="mt-3 grid w-0 min-w-full max-w-full gap-3">
-      {graded && <PickFive sport={sport} date={date} />}
+      {graded && <IfPredict><PickFive sport={sport} date={date} /></IfPredict>}
 
       <section className="grid gap-3 sm:grid-cols-2">
         <FeedSection title="Trending">
@@ -77,7 +78,7 @@ export function LiveBoardExtras({ sport, date, games }: { sport: SportKey; date:
         </FeedSection>
 
         {graded ? (
-          <MiniGamesCard sport={sport} date={date} />
+          <IfPredict><MiniGamesCard sport={sport} date={date} /></IfPredict>
         ) : (
           <FeedSection title="Make a call">
             <p className="border-y border-border/60 py-2 text-[12px] leading-snug text-muted-foreground">

@@ -1,11 +1,14 @@
 import { Link, useRouterState } from "@tanstack/react-router";
 
+import { usePredictEnabled } from "@/lib/predict-flag";
+
 /** Switches between the fantasy side, the live scores side and Predict. */
 export function WorldToggle({ compact = false }: { compact?: boolean }) {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const scores = pathname.startsWith("/live");
   const predict = pathname.startsWith("/predict");
   const fantasy = !scores && !predict;
+  const showPredict = usePredictEnabled();
 
   const base = `flex items-center rounded-md font-semibold uppercase transition-colors ${
     compact ? "h-6 px-2 text-[9px] tracking-tight" : "h-6 px-2.5 text-[10px]"
@@ -25,9 +28,11 @@ export function WorldToggle({ compact = false }: { compact?: boolean }) {
       >
         Scores
       </Link>
-      <Link to="/predict" className={`${base} ${predict ? on : off}`}>
-        Predict
-      </Link>
+      {showPredict && (
+        <Link to="/predict" className={`${base} ${predict ? on : off}`}>
+          Predict
+        </Link>
+      )}
     </div>
   );
 }

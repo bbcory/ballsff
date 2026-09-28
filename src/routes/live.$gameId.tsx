@@ -27,6 +27,7 @@ import { PredictionPanel } from "@/components/live/prediction-panel";
 import { LiveProps } from "@/components/live/live-props";
 import { GameViewers } from "@/components/live/game-viewers";
 import { DriveHook } from "@/components/predict/drive-hook";
+import { IfPredict } from "@/components/predict/predict-gate";
 import { useWatchGame } from "@/lib/game-presence";
 import { GamePager } from "@/components/live/game-pager";
 import { LiveActivityButton } from "@/components/live/live-activity-button";
@@ -323,8 +324,8 @@ function GameCenterPage() {
           ) : null}
 
           {/* Before the event starts, picks lead; once live, the feed comes first. */}
-          {game.status === "pre" && <PredictionPanel sport={sport} gameId={gameId} />}
-          {game.status === "pre" && <DriveHook sport={sport} />}
+          {game.status === "pre" && <IfPredict><PredictionPanel sport={sport} gameId={gameId} /></IfPredict>}
+          {game.status === "pre" && <IfPredict><DriveHook sport={sport} /></IfPredict>}
 
           {game.status === "pre" && preview && (
             <>
@@ -562,8 +563,8 @@ function GameCenterPage() {
             </section>
           )}
 
-          {game.status === "in" && <LiveProps sport={sport} gameId={gameId} />}
-          {game.status !== "pre" && <PredictionPanel sport={sport} gameId={gameId} />}
+          {game.status === "in" && <IfPredict><LiveProps sport={sport} gameId={gameId} /></IfPredict>}
+          {game.status !== "pre" && <IfPredict><PredictionPanel sport={sport} gameId={gameId} /></IfPredict>}
         </>
       )}
       </GamePager>

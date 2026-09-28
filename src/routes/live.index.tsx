@@ -25,6 +25,7 @@ import { LiveBoardExtras, QuietGameCards } from "@/components/live/live-extras";
 import { TopGrades } from "@/components/live/top-grades";
 import { hasBBScore } from "@/lib/bb-score";
 import { ScoresGameStats } from "@/components/live/scores-game-stats";
+import { IfPredict } from "@/components/predict/predict-gate";
 import { dayMomentsQuery } from "@/lib/sports-moments-queries";
 import { MomentRail } from "@/components/live/sport-moment";
 import { SportGlyph } from "@/components/live/sport-glyph";
@@ -290,7 +291,7 @@ function ScoreboardPage() {
         )
       ) : (
         <>
-          <ScoresGameStats sport={sport} />
+          <IfPredict><ScoresGameStats sport={sport} /></IfPredict>
           <MomentRail moments={moments.data?.moments ?? []} />
           {/* Days + calendar */}
           <div className="mb-2 flex items-center gap-1.5">
