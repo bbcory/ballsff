@@ -259,7 +259,8 @@ const PRIMARY = [
   /^(rebounds|assists|steals|blocks)$/i,
 ];
 
-export function primaryColumn(names: string[]): number {
+export function primaryColumn(raw: string[]): number {
+  const names = raw.map((n) => n.split(".").pop() ?? n);
   for (const re of PRIMARY) {
     const i = names.findIndex((n) => re.test(n));
     if (i >= 0) return i;
