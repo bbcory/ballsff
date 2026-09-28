@@ -17,6 +17,7 @@ import { GradeBackfillPanel } from "@/components/league/grade-backfill-panel";
 import { SportsMomentsPanel } from "@/components/admin/sports-moments-panel";
 
 import { ProjectionAccuracyPanel } from "@/components/league/projection-accuracy-panel";
+import { PredictTogglePanel } from "@/components/predict/predict-gate";
 import { ProjectionLearningPanel } from "@/components/league/projection-learning-panel";
 
 import { ProjectionEnginePanel } from "@/components/league/projection-engine-panel";
@@ -100,6 +101,8 @@ function AdminPage() {
       <ProjectionEnginePanel />
 
       <ProjectionAccuracyPanel />
+
+      <PredictTogglePanel />
 
       <ProjectionLearningPanel />
 

@@ -143,14 +143,7 @@ function FootballRosterPage() {
       }),
     onSuccess: () => {
       logAction("Lineup saved", { week });
-      toast.success("Lineup saved.", {
-        description: "Start/Sit is up — back your guy against a breakout.",
-        action: {
-          label: "Play",
-          onClick: () =>
-            void navigate({ to: "/predict/mini/$game", params: { game: "start_sit" }, search: { sport } }),
-        },
-      });
+      toast.success("Lineup saved.");
       void qc.invalidateQueries({ queryKey: ["engine"] });
     },
     onError: (e: Error) => toast.error(e.message),

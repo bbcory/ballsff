@@ -31,6 +31,7 @@ import { TeamEditDialog } from "@/components/league/team-edit-sheet";
 import { PageHeader } from "@/components/league/page-header";
 import { PushToggle } from "@/components/league/push-toggle";
 import { PredictionRecordCard } from "@/components/league/prediction-record-card";
+import { IfPredict } from "@/components/predict/predict-gate";
 import { BadgeShowcase } from "@/components/badges/badge-bits";
 import { badgeCaseQuery } from "@/lib/predict-queries";
 import { Button } from "@/components/ui/button";
@@ -492,7 +493,7 @@ function ProfilePage() {
         )}
       </section>
 
-      <PredictionRecordCard />
+      <IfPredict><PredictionRecordCard /></IfPredict>
 
       <section className="panel mt-4 p-4">
         <div className="mb-3 flex items-center justify-between gap-3">

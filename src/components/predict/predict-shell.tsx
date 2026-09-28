@@ -3,6 +3,7 @@ import { Link, useRouterState } from "@tanstack/react-router";
 
 import { AppTopBar } from "@/components/app-top-bar";
 import { BadgeReveal } from "@/components/badges/badge-bits";
+import { PredictGate } from "@/components/predict/predict-gate";
 
 const TABS = [
   { to: "/predict", label: "Board" },
@@ -27,6 +28,7 @@ export function PredictShell({
   const pathname = useRouterState({ select: (s) => s.location.pathname });
 
   return (
+    <PredictGate>
     <div className="flex min-h-[100dvh] flex-col bg-background">
       <header className="sticky top-0 z-20 shrink-0 border-b border-border/70 bg-background/95 backdrop-blur-md">
         <AppTopBar
@@ -58,6 +60,7 @@ export function PredictShell({
       </main>
       <BadgeReveal />
     </div>
+    </PredictGate>
   );
 }
 
