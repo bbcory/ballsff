@@ -236,8 +236,8 @@ function PlayerProfilePage() {
                               className="flex items-center gap-1.5 text-primary"
                             >
                               <span className="text-muted-foreground">{row.homeAway}</span>
-                              {row.opponentLogo && (
-                                <img src={row.opponentLogo} alt="" loading="lazy" className="h-4 w-4 object-contain" />
+                               {row.opponentLogo && (
+                                 <img src={row.opponentLogo} alt="" loading="lazy" className="h-6 w-6 object-contain" />
                               )}
                               {row.opponent}
                             </Link>

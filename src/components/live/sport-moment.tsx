@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { Award, ChevronRight, Flame, Sparkles, Trophy } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { headshotUrl } from "@/components/live/play-row";
 import { Drawer, DrawerContent, DrawerDescription, DrawerHeader, DrawerTitle } from "@/components/ui/drawer";
 import type { SportKey } from "@/lib/sports-config";
 import type { SportMoment } from "@/lib/sports-moments.server";
@@ -49,13 +50,17 @@ export function MomentCard({ moment, compact = false, onOpen }: { moment: SportM
   </button>;
 }
 
-export function InlineMoment({ moment }: { moment: SportMoment }) {
+export function InlineMoment({ moment, teamLogo = "" }: { moment: SportMoment; teamLogo?: string }) {
   const [selected, setSelected] = useState<SportMoment | null>(null);
+  const [imageFailed, setImageFailed] = useState(false);
   const Icon = iconFor(moment.importance);
+  const image = !imageFailed ? (moment.athleteId ? headshotUrl(moment.sport, moment.athleteId) : teamLogo) : "";
   return <>
     <li className={`mb-2 overflow-hidden rounded-md border border-primary/35 bg-primary/5 ${visual[moment.sport]}`}>
       <button type="button" onClick={() => setSelected(moment)} className="flex w-full items-center gap-3 px-3 py-3 text-left active:bg-primary/10">
-        <span className="flex h-13 w-13 shrink-0 items-center justify-center rounded-full bg-primary/15 text-primary"><Icon className="h-6 w-6" /></span>
+        <span className={`flex size-[52px] shrink-0 items-center justify-center overflow-hidden bg-primary/15 text-primary ${moment.athleteId ? "rounded-full" : "rounded-md"}`}>
+          {image ? <img src={image} alt="" width={52} height={52} loading="lazy" onError={() => setImageFailed(true)} className={`h-full w-full ${moment.athleteId ? "object-cover" : "object-contain p-1.5"}`} /> : <Icon className="h-6 w-6" />}
+        </span>
         <span className="min-w-0 flex-1">
           <span className="flex items-center gap-1 text-[9px] font-bold uppercase text-primary"><Sparkles className="h-3 w-3" /> Achievement</span>
           <strong className="mt-0.5 block font-display text-lg uppercase leading-none">{moment.title}</strong>

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ChevronDown, ChevronUp, RefreshCw, Star } from "lucide-react";
@@ -530,11 +530,10 @@ function GameCenterPage() {
                     </p>
                   ) : (
                      <ol>
-                       {unmatchedMoments.map((moment) => <InlineMoment key={`moment-${moment.id}`} moment={moment} />)}
+                       {unmatchedMoments.map((moment) => <InlineMoment key={`moment-${moment.id}`} moment={moment} teamLogo={logoFor(moment.teamCode)} />)}
                        {shownPlays.map((play) => (
-                         <div key={play.sequence} className="contents">
+                         <Fragment key={play.sequence}>
                          <PlayRow
-                          key={play.sequence}
                           sport={sport}
                           play={play}
                           home={game.home.code}
@@ -542,8 +541,8 @@ function GameCenterPage() {
                           logoFor={logoFor}
                           latest={latest?.sequence === play.sequence}
                          />
-                         {(momentsBySequence.get(play.sequence) ?? []).map((moment) => <InlineMoment key={`moment-${moment.id}`} moment={moment} />)}
-                         </div>
+                         {(momentsBySequence.get(play.sequence) ?? []).map((moment) => <InlineMoment key={`moment-${moment.id}`} moment={moment} teamLogo={logoFor(moment.teamCode)} />)}
+                         </Fragment>
                       ))}
                     </ol>
                   )}

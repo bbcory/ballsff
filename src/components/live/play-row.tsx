@@ -58,7 +58,7 @@ const HEADSHOT_PATH: Partial<Record<SportKey, string>> = {
   soccer: "soccer/players/full",
 };
 
-function headshotUrl(sport: SportKey, athleteId: string) {
+export function headshotUrl(sport: SportKey, athleteId: string) {
   // Ids from a league's own feed are tagged with their source, since their
   // photo library is not the same one the general feed uses.
   if (athleteId.startsWith("mlbam:")) {
@@ -93,8 +93,8 @@ function Face({
     .toUpperCase();
 
   return (
-    <span className="relative h-13 w-13 shrink-0">
-      <span className={`flex h-13 w-13 items-center justify-center overflow-hidden border border-border/70 bg-surface-2 text-[11px] font-bold text-muted-foreground ${playerLed ? "rounded-full" : "rounded-md p-1.5"}`}>
+    <span className="relative size-[52px] shrink-0">
+      <span className={`flex size-[52px] items-center justify-center overflow-hidden border border-border/70 bg-surface-2 text-[11px] font-bold text-muted-foreground ${playerLed ? "rounded-full" : "rounded-md p-1.5"}`}>
         {src ? (
           <img
             src={src}
