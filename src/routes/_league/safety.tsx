@@ -11,6 +11,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useBlockedUsers } from "@/lib/moderation";
 import { myAccountState, updateMyProfile } from "@/lib/profile.functions";
 import { SUPPORT_EMAIL } from "@/lib/app-config";
+import { usePredictEnabled } from "@/lib/predict-flag";
 
 export const Route = createFileRoute("/_league/safety")({
   head: () => ({
@@ -44,6 +45,7 @@ type ReportRow = {
 };
 
 function SafetyPage() {
+  const predictEnabled = usePredictEnabled();
   const qc = useQueryClient();
   const blocking = useBlockedUsers();
   const loadState = useServerFn(myAccountState);
@@ -124,13 +126,15 @@ function SafetyPage() {
           disabled={saving}
           onChange={(v) => void setFlag({ hideProfileDetails: v })}
         />
-        <Toggle
-          label="Keep my picks off public leaderboards"
-          hint="Your picks still count — your name just isn't listed."
-          checked={Boolean(account.data?.hidePublicPicks)}
-          disabled={saving}
-          onChange={(v) => void setFlag({ hidePublicPicks: v })}
-        />
+        {predictEnabled ? (
+          <Toggle
+            label="Keep my picks off public leaderboards"
+            hint="Your picks still count — your name just isn't listed."
+            checked={Boolean(account.data?.hidePublicPicks)}
+            disabled={saving}
+            onChange={(v) => void setFlag({ hidePublicPicks: v })}
+          />
+        ) : null}
         <Toggle
           label="Let anyone message me"
           hint="Off means only friends can start a conversation with you."

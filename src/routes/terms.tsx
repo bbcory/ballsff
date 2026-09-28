@@ -56,8 +56,8 @@ function TermsPage() {
 
       <h2>BB Points and the shop</h2>
       <p>
-        BB Points are earned for free by playing — predictions, mini games, fantasy and following
-        live games. They cannot be bought, sold, transferred or exchanged for money or prizes, and
+        BB Points are earned for free through fantasy leagues and following live games. They cannot
+        be bought, sold, transferred or exchanged for money or prizes, and
         they have no cash value. Points only unlock cosmetic items (frames, titles, banners, chat
         styles and taunts). We may adjust balances to fix errors or abuse. Taunts must stay
         friendly; the content rules below apply to them.

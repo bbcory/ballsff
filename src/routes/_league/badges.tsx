@@ -13,7 +13,7 @@ export const Route = createFileRoute("/_league/badges")({
   head: () => ({
     meta: [
       { title: "Badge Case — BB Sports" },
-      { name: "description", content: "Track and showcase fantasy, live scores and prediction achievements." },
+      { name: "description", content: "Track and showcase fantasy and live sports achievements." },
       { property: "og:title", content: "Badge Case — BB Sports" },
       { property: "og:description", content: "Track and showcase achievements across BB Sports." },
       { property: "og:type", content: "website" },
@@ -23,7 +23,7 @@ export const Route = createFileRoute("/_league/badges")({
   component: BadgeCasePage,
 });
 
-const SOURCES: (BadgeSource | "all")[] = ["all", "fantasy", "scores", "predict"];
+const SOURCES: (BadgeSource | "all")[] = ["all", "fantasy", "scores"];
 
 function BadgeCasePage() {
   const qc = useQueryClient();
