@@ -116,7 +116,7 @@ export async function buildWeeklyRankings(season: number, week: number) {
     espn_pos_rank: r.espn_pos_rank, opponent: r.opponent, matchup_grade: r.matchup_grade, published_at,
   }));
 
-  if (out.length === 0) return { saved: 0 };
+  if (out.length === 0) return { saved: 0, players: players.length, ours: ours.data.length, market: market.data.length, games: games?.length ?? 0, rows: rows.length };
   await db.from("weekly_player_rankings").delete().eq("season", season).eq("week", week);
   const { error } = await db.from("weekly_player_rankings").insert(out);
   if (error) throw new Error(error.message);
