@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { RefreshCw, Star } from "lucide-react";
+import { ChevronDown, ChevronUp, RefreshCw, Star } from "lucide-react";
 
 import { APP_NAME } from "@/lib/app-config";
 import { isSportKey, periodText, sportHasClock, sportHasTeamProfiles, startEventLabel, type SportKey } from "@/lib/sports-config";
@@ -124,7 +124,8 @@ function GameCenterPage() {
   const latest = plays[0];
   const [refreshing, setRefreshing] = useState(false);
   const [tab, setTab] = useState<"feed" | "box" | "grades">("feed");
-  const [feedView, setFeedView] = useState<"all" | "recent" | "key">(live ? "recent" : "key");
+  const [feedView, setFeedView] = useState<"all" | "recent" | "key">("recent");
+  const [fightVisualOpen, setFightVisualOpen] = useState(false);
   const highlights = useMemo(() => topPlays(sport, plays), [sport, plays]);
 
   // Fallback field graphic, drawn from the newest play when the live situation
@@ -320,7 +321,24 @@ function GameCenterPage() {
                 label={footballField.label}
               />
             </div>
-          ) : null}
+           ) : ufc ? (
+             <section className="mt-2 overflow-hidden rounded-md border border-border/70 bg-card/70 shadow-sm">
+               <button type="button" onClick={() => setFightVisualOpen((open) => !open)} aria-expanded={fightVisualOpen} className="flex min-h-9 w-full items-center gap-2 px-2.5 py-1.5 text-left">
+                 <span className="text-[10px] font-semibold uppercase text-muted-foreground">Fight state</span>
+                 <span className="min-w-0 flex-1 truncate text-[11px] text-muted-foreground">{statusLine}</span>
+                 {fightVisualOpen ? <ChevronUp className="h-4 w-4 text-muted-foreground" /> : <ChevronDown className="h-4 w-4 text-muted-foreground" />}
+               </button>
+               <div className="relative border-y border-border/50 bg-surface-2/60 px-4 py-3">
+                 <div className="mx-auto grid max-w-sm grid-cols-[1fr_auto_1fr] items-center gap-3">
+                   <div className="text-center"><img src={game.away.logo} alt="" className="mx-auto h-12 w-12 rounded-full object-cover" /><p className="mt-1 truncate font-display text-sm uppercase">{game.away.code || game.away.name}</p></div>
+                   <div className="flex h-14 w-14 items-center justify-center rounded-full border-2 border-primary/40 bg-background font-display text-sm text-primary">VS</div>
+                   <div className="text-center"><img src={game.home.logo} alt="" className="mx-auto h-12 w-12 rounded-full object-cover" /><p className="mt-1 truncate font-display text-sm uppercase">{game.home.code || game.home.name}</p></div>
+                 </div>
+                 {fightVisualOpen ? <p className="mt-3 border-t border-border/50 pt-2 text-center text-[12px] leading-relaxed text-muted-foreground">{latest?.text || game.situation || game.statusDetail || "Fight details update as they are published."}</p> : null}
+               </div>
+               <p className="px-2.5 py-1 text-center text-[9px] font-semibold uppercase text-muted-foreground">{fightVisualOpen ? "Tap header to collapse" : "Tap header for full fight state"}</p>
+             </section>
+           ) : null}
 
           {/* Before the event starts, picks lead; once live, the feed comes first. */}
           {game.status === "pre" && <IfPredict><PredictionPanel sport={sport} gameId={gameId} /></IfPredict>}
@@ -515,7 +533,6 @@ function GameCenterPage() {
                        {unmatchedMoments.map((moment) => <InlineMoment key={`moment-${moment.id}`} moment={moment} />)}
                        {shownPlays.map((play) => (
                          <div key={play.sequence} className="contents">
-                         {(momentsBySequence.get(play.sequence) ?? []).map((moment) => <InlineMoment key={`moment-${moment.id}`} moment={moment} />)}
                          <PlayRow
                           key={play.sequence}
                           sport={sport}
@@ -525,6 +542,7 @@ function GameCenterPage() {
                           logoFor={logoFor}
                           latest={latest?.sequence === play.sequence}
                          />
+                         {(momentsBySequence.get(play.sequence) ?? []).map((moment) => <InlineMoment key={`moment-${moment.id}`} moment={moment} />)}
                          </div>
                       ))}
                     </ol>

@@ -188,11 +188,11 @@ export function StatTable({
             </thead>
             <tbody>
               {shown.map((r, rowIndex) => (
-                <tr key={`${r.id}-${rowIndex}`} className="border-t border-border/60">
-                  <td className="sticky left-0 z-10 bg-surface-2 px-3 py-1.5">
-                    <span className="flex items-center gap-1.5">
+                <tr key={`${r.id}-${rowIndex}`} className="group border-t border-border/60 even:bg-background/20">
+                  <td className="sticky left-0 z-10 bg-surface-2 px-3 py-2 group-even:bg-background">
+                    <span className="flex items-center gap-2">
                       <span className="w-4 shrink-0 text-[10px] text-muted-foreground">{rowIndex + 1}</span>
-                      {r.logo && <img src={r.logo} alt="" loading="lazy" className="h-4 w-4 shrink-0 object-contain" />}
+                       {r.logo && <img src={r.logo} alt="" loading="lazy" className="h-6 w-6 shrink-0 object-contain" />}
                       {linkTeams && r.teamCode ? (
                         <Link
                           to="/live/team/$sport/$teamId"
@@ -222,7 +222,7 @@ export function StatTable({
                     </span>
                   </td>
                   {active?.columns.map((_, i) => (
-                    <td key={i} className="px-2 py-1.5 text-right">
+                    <td key={i} className="px-2 py-2 text-right">
                       {display(r, i)}
                     </td>
                   ))}

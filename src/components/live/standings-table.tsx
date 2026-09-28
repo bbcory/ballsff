@@ -63,7 +63,7 @@ export function StandingsTable({
   const shown = showPicker ? groups.filter((g) => g.group === (picked || names[0])) : groups;
 
   const Row = ({ t, index }: { t: StandingsTeam; index: number }) => (
-    <li className="flex min-h-8 items-center gap-1.5 border-t border-border/50 px-2 py-1 first:border-t-0">
+    <li className="flex min-h-10 items-center gap-1.5 border-t border-border/50 px-2 py-1.5 first:border-t-0 active:bg-surface-2">
       <span className="w-4 shrink-0 text-[10px] tabular-nums text-muted-foreground">{index + 1}</span>
       <Link
         to="/live/team/$sport/$teamId"
@@ -72,9 +72,9 @@ export function StandingsTable({
         className="flex min-w-0 flex-1 items-center gap-2"
       >
         {t.logo ? (
-          <img src={t.logo} alt="" loading="lazy" className="h-5 w-5 shrink-0 object-contain" />
+          <img src={t.logo} alt="" loading="lazy" className="h-7 w-7 shrink-0 object-contain" />
         ) : (
-          <span className="h-5 w-5 shrink-0 rounded-full bg-surface-2" />
+          <span className="h-7 w-7 shrink-0 rounded-full bg-surface-2" />
         )}
         <span className="min-w-0 flex-1 truncate text-[13px]">{t.name || t.code}</span>
       </Link>
@@ -112,12 +112,12 @@ export function StandingsTable({
                   to="/live/team/$sport/$teamId"
                   params={{ sport, teamId: t.code }}
         search={{ date: undefined }}
-                  className="flex min-w-0 flex-1 items-center gap-2"
+                  className="flex min-w-0 flex-1 items-center gap-2 active:opacity-80"
                 >
                   {t.logo ? (
-                    <img src={t.logo} alt="" loading="lazy" className="h-5 w-5 shrink-0 object-contain" />
+                     <img src={t.logo} alt="" loading="lazy" className="h-7 w-7 shrink-0 object-contain" />
                   ) : (
-                    <span className="h-5 w-5 shrink-0 rounded-full bg-surface-2" />
+                     <span className="h-7 w-7 shrink-0 rounded-full bg-surface-2" />
                   )}
                   <span className="min-w-0 flex-1 truncate text-[13px]">{t.name || t.code}</span>
                 </Link>

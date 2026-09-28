@@ -69,25 +69,25 @@ function Side({
     void navigate({ to: "/live/team/$sport/$teamId", params: { sport: game.sport, teamId: team.code }, search: { date: undefined } });
   };
   return (
-    <div className="flex min-h-6 min-w-0 items-center gap-1">
+    <div className="flex min-h-8 min-w-0 items-center gap-1.5">
       <span
         role={hasProfiles ? "link" : undefined}
         tabIndex={-1}
         aria-label={hasProfiles ? `${team.name || team.code} profile` : undefined}
         onClick={openTeam}
-        className="flex h-5 w-5 shrink-0 items-center justify-center rounded-sm"
+        className="flex h-7 w-7 shrink-0 items-center justify-center rounded-sm"
         style={team.color ? { backgroundColor: `${team.color}22` } : undefined}
       >
         {team.logo ? (
-          <img src={team.logo} alt="" loading="lazy" className="h-4.5 w-4.5 object-contain" />
+          <img src={team.logo} alt="" loading="lazy" className="h-6 w-6 object-contain" />
         ) : (
-          <span className="h-3.5 w-3.5 rounded-full bg-surface-2" />
+          <span className="h-5 w-5 rounded-full bg-surface-2" />
         )}
       </span>
       <span className="flex min-w-0 flex-1 items-center gap-0.5">
         {team.rank != null && <span className="text-[9px] font-semibold text-muted-foreground">{team.rank}</span>}
         <span
-          className={`truncate text-[11px] font-semibold uppercase leading-none ${
+          className={`truncate text-[12px] font-semibold uppercase leading-none ${
             pre || winning ? "text-foreground" : "text-muted-foreground"
           }`}
         >
@@ -169,7 +169,7 @@ export function ScoreBox({
       to="/live/$gameId"
       params={{ gameId: game.externalId }}
       search={{ sport: game.sport, date: date ?? undefined, ...(competition ? { competition } : {}) }}
-      className={`relative flex min-h-[96px] min-w-0 flex-col justify-between overflow-hidden rounded-md border px-2 py-1.5 pl-2.5 transition-colors ${
+      className={`relative flex min-h-[112px] min-w-0 flex-col justify-between overflow-hidden rounded-md border px-2.5 py-2 pl-3 transition-colors ${
         live
           ? "border-destructive/40 bg-surface-2"
           : done
@@ -213,7 +213,7 @@ export function ScoreBox({
         </span>
       </div>
 
-      <div className="my-1 space-y-0.5">
+      <div className="my-1.5 space-y-0.5">
         <Side
           team={game.away}
           game={game}

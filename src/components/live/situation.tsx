@@ -347,7 +347,7 @@ function OnCourtRow({ code, players }: { code: string; players: BasketballSituat
   );
 }
 
-function Basketball({ card, plays = [], homeCode = "Home", awayCode = "Away" }: { card: BasketballSituation; plays?: FieldPlay[]; homeCode?: string; awayCode?: string }) {
+function Basketball({ card, plays = [], homeCode = "Home", awayCode = "Away" }: { card: BasketballSituation; plays?: FieldPlay[]; homeCode?: string | undefined; awayCode?: string | undefined }) {
   const shots = plays
     .filter((play) => play.shootingPlay && play.coordX != null && play.coordY != null)
     .slice(0, 60)
@@ -371,7 +371,7 @@ function Basketball({ card, plays = [], homeCode = "Home", awayCode = "Away" }: 
         </>
       }
     >
-      {shots.length ? <CourtMap shots={shots} homeCode={homeCode} awayCode={awayCode} caption={shots[0]?.label ?? ""} /> : null}
+      {shots.length ? <CourtMap shots={shots} homeCode={homeCode ?? "Home"} awayCode={awayCode ?? "Away"} caption={shots[0]?.label ?? ""} /> : null}
       <LineTable
         labels={card.periods.labels}
         rows={[
