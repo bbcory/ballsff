@@ -31,6 +31,7 @@ import {
   currentDrive,
   type FieldPlay,
 } from "@/components/live/field-map";
+import { CourtMap, type CourtShot } from "@/components/live/court-map";
 import { cn } from "@/lib/utils";
 
 /* ------------------------------------------------------------ small parts */
@@ -50,14 +51,16 @@ function Shell({
   return (
     <section className="overflow-hidden rounded-md border border-border/70 bg-card/70 shadow-sm">
       {/* The header doubles as a stat line so it never costs a row of its own. */}
-      <button type="button" onClick={() => setExpanded((value) => !value)} aria-expanded={expanded} className="flex min-h-9 w-full items-center gap-1.5 px-2.5 py-1.5 text-left active:bg-surface-2/70">
+      <header className="flex min-h-9 w-full items-center gap-1.5 px-2.5 py-1.5">
+        <button type="button" onClick={() => setExpanded((value) => !value)} aria-expanded={expanded} className="flex min-w-0 flex-1 items-center gap-1.5 text-left">
         <h2 className="shrink-0 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
           {title}
         </h2>
         {note ? <span className="min-w-0 flex-1 truncate text-[11px] text-muted-foreground">{note}</span> : <span className="flex-1" />}
-        {right ? <div className="ml-auto flex shrink-0 items-center gap-1">{right}</div> : null}
         {expanded ? <ChevronUp className="h-4 w-4 shrink-0 text-muted-foreground" /> : <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground" />}
-      </button>
+        </button>
+        {right ? <div className="flex shrink-0 items-center gap-1">{right}</div> : null}
+      </header>
       <div className={`border-t border-border/50 px-2.5 py-2 ${expanded ? "[&_.live-visual-detail]:block" : "[&_.live-visual-detail]:hidden"}`}>{children}</div>
       <p className="border-t border-border/40 px-2.5 py-1 text-center text-[9px] font-semibold uppercase text-muted-foreground">{expanded ? "Tap header to collapse" : "Tap header for full situation"}</p>
     </section>
@@ -344,7 +347,11 @@ function OnCourtRow({ code, players }: { code: string; players: BasketballSituat
   );
 }
 
-function Basketball({ card }: { card: BasketballSituation }) {
+function Basketball({ card, plays = [], homeCode = "Home", awayCode = "Away" }: { card: BasketballSituation; plays?: FieldPlay[]; homeCode?: string; awayCode?: string }) {
+  const shots = plays
+    .filter((play) => play.shootingPlay && play.coordX != null && play.coordY != null)
+    .slice(0, 60)
+    .map<CourtShot>((play) => ({ key: play.sequence, x: play.coordX as number, y: play.coordY as number, made: play.shotMade ?? null, team: play.team, label: play.text }));
   return (
     <Shell
       title="Momentum"
@@ -364,6 +371,7 @@ function Basketball({ card }: { card: BasketballSituation }) {
         </>
       }
     >
+      {shots.length ? <CourtMap shots={shots} homeCode={homeCode} awayCode={awayCode} caption={shots[0]?.label ?? ""} /> : null}
       <LineTable
         labels={card.periods.labels}
         rows={[
@@ -540,8 +548,8 @@ export function SituationPanel({
           plays={plays}
         />
       );
-    case "basketball":
-      return <Basketball card={card} />;
+     case "basketball":
+       return <Basketball card={card} plays={plays} homeCode={homeCode} awayCode={awayCode} />;
     case "hockey":
       return <Hockey card={card} puck={puck} homeCode={homeCode} awayCode={awayCode} plays={plays} />;
     case "soccer":
