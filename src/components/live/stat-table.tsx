@@ -63,7 +63,7 @@ export function StatTable({
   const initial = usable.find((c) => c.name !== "general") ?? usable[0];
   const [category, setCategory] = useState(initial?.name ?? "");
   const active = usable.find((c) => c.name === category) ?? usable[0];
-  const [sortIndex, setSortIndex] = useState(0);
+  const [sortIndex, setSortIndex] = useState(() => primaryColumn(initial?.columnNames ?? []));
   const [desc, setDesc] = useState(true);
   const [perGame, setPerGame] = useState(false);
   const [query, setQuery] = useState("");
@@ -71,7 +71,7 @@ export function StatTable({
   useEffect(() => {
     const next = usable.find((c) => c.name !== "general") ?? usable[0];
     setCategory(next?.name ?? "");
-    setSortIndex(0);
+    setSortIndex(primaryColumn(next?.columnNames ?? []));
     setDesc(true);
     setPerGame(false);
     setQuery("");
@@ -127,7 +127,7 @@ export function StatTable({
             type="button"
             onClick={() => {
               setCategory(c.name);
-              setSortIndex(0);
+              setSortIndex(primaryColumn(c.columnNames));
               setDesc(true);
             }}
             className={`h-7 shrink-0 whitespace-nowrap rounded-md px-2.5 text-[10px] font-semibold uppercase ${
@@ -234,4 +234,38 @@ export function StatTable({
       </div>
     </div>
   );
+}
+
+/**
+ * The column a category should open sorted by: yards for football offense,
+ * tackles/sacks for defense, points for basketball/hockey, and so on —
+ * never attempts or games played.
+ */
+const PRIMARY = [
+  /^(passing|rushing|receiving|kickReturn|puntReturn|return)?yards$/i,
+  /^(avgpoints|points)$/i,
+  /^totaltackles$/i,
+  /^sacks$/i,
+  /^interceptions$/i,
+  /^homeruns$/i,
+  /^avg$/i,
+  /^strikeouts$/i,
+  /^savepct$/i,
+  /^goals$/i,
+  /^fieldgoalsmade$/i,
+  /^totalpoints$/i,
+  /^(punt|gross)?avgpuntyards$|^puntyards$/i,
+  /^avg(rebounds|assists|steals|blocks)$/i,
+  /^(rebounds|assists|steals|blocks)$/i,
+];
+
+export function primaryColumn(raw: string[]): number {
+  const names = raw.map((n) => n.split(".").pop() ?? n);
+  for (const re of PRIMARY) {
+    const i = names.findIndex((n) => re.test(n));
+    if (i >= 0) return i;
+  }
+  const skip = /attempt|gamesplayed|^gp$|games|started/i;
+  const i = names.findIndex((n) => !skip.test(n));
+  return i >= 0 ? i : 0;
 }
