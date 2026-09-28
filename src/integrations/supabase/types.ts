@@ -6623,6 +6623,27 @@ export type Database = {
           },
         ]
       }
+      ufc_rankings_snapshot: {
+        Row: {
+          data: Json
+          fetched_at: string
+          id: number
+          source: string
+        }
+        Insert: {
+          data: Json
+          fetched_at?: string
+          id?: number
+          source?: string
+        }
+        Update: {
+          data?: Json
+          fetched_at?: string
+          id?: number
+          source?: string
+        }
+        Relationships: []
+      }
       user_activity_events: {
         Row: {
           created_at: string
