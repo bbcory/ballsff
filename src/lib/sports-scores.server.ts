@@ -1490,7 +1490,6 @@ export async function getGamePreview(sport: SportKey, externalId: string, compet
   }>(mirrors(`${feedPath(sport, competition)}/summary`, `event=${encodeURIComponent(externalId)}`));
 
   const venue = json?.gameInfo?.venue;
-  const odds = json?.pickcenter?.[0];
 
   return {
     venue: venue?.fullName ?? "",
