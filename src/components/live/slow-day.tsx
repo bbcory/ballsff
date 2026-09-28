@@ -107,6 +107,7 @@ export function SlowDaySection({
                 key={row.athleteId}
                 to="/live/player/$sport/$playerId"
                 params={{ sport, playerId: row.athleteId }}
+                search={{ date: undefined }}
                 className="flex min-h-11 items-center gap-2.5 border-b border-border/50 px-1 py-1.5 last:border-b-0 active:bg-surface-2"
               >
                 <span className="w-3.5 shrink-0 text-center text-[10px] tabular-nums text-muted-foreground">
@@ -151,6 +152,7 @@ export function SlowDaySection({
                 key={t.code}
                 to="/live/team/$sport/$teamId"
                 params={{ sport, teamId: t.code }}
+                search={{ date: undefined }}
                 className="flex min-h-10 items-center gap-2 border-b border-border/50 px-1 py-1.5 last:border-b-0 active:bg-surface-2"
               >
                 <span className="w-5 shrink-0 text-center text-[10px] font-bold tabular-nums text-muted-foreground">
