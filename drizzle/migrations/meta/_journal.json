@@ -603,6 +603,13 @@
       "when": 1790611750436,
       "tag": "0085_ufc_rankings_snapshot",
       "breakpoints": true
+    },
+    {
+      "idx": 86,
+      "version": "7",
+      "when": 1790630019115,
+      "tag": "0086_weekly_player_rankings",
+      "breakpoints": true
     }
   ]
 }
