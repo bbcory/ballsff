@@ -75,3 +75,9 @@ Plan: .lovable/plan/multi-sport-fantasy-starting-with-basketball-2026-09-24.md
 - [ ] Every / Recent / Key feed with inline achievements
 - [ ] Consistent polish across Scores, standings, stats, teams, players, and leaderboards
 - [ ] Mobile viewport, build, and runtime verification
+
+## Scores upgrade (all sports)
+- [x] Viewer-driven refresh with shared in-flight/throttle gate; league fast feed every 3s while live.
+- [x] Top performers on score cards; betting lines removed from cards and previews.
+- [x] Game screen: live leaders, momentum chart, weather + injury report in preview.
+- [ ] Pitch-location tracker (MLB) and shot map (NHL) from official feeds.
