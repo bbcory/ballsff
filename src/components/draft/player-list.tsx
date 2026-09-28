@@ -149,8 +149,8 @@ export function PlayerCard({
             <span>{player.position} · {player.nflTeam || "FA"}</span>
             {player.bye != null && <span>· Bye {player.bye}</span>}
             {delta != null && delta !== 0 && (
-              <span className={`inline-flex items-center gap-0 ${delta > 0 ? "text-emerald-400" : "text-destructive"}`}>
-                {delta > 0 ? <ChevronDown className="h-3 w-3" /> : <ChevronUp className="h-3 w-3" />}
+              <span className={`inline-flex items-center gap-0 ${delta > 0 ? "text-success" : "text-destructive"}`}>
+                {delta > 0 ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}
                 {Math.abs(delta)}
               </span>
             )}
