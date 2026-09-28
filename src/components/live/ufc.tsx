@@ -396,7 +396,7 @@ export function UfcFightCenter({ gameId }: { gameId: string }) {
 
       {[fa, fb].some((f) => f?.history.length) && (
         <section className="grid grid-cols-2 gap-1.5">
-          {[fa, fb].map((f, i) => f && (
+          {[fa, fb].map((f, i) => f && f.history.length > 0 && (
             <div key={f.id ?? i} className="rounded-md border border-border/70 bg-surface-2/40 p-1.5">
               <p className="mb-1 truncate text-[10px] font-bold uppercase text-muted-foreground">{f.name.split(" ").slice(-1)[0]} · last {Math.min(5, f.history.length)}</p>
               <ul className="space-y-1">
