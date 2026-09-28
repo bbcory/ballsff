@@ -101,7 +101,7 @@ export const getScoreGame = createServerFn({ method: "GET" })
       }
     }
     if (game && game.status !== "pre") await syncPlays(data.sport, data.gameId, data.competition).catch(() => null);
-    const plays = game ? await listGamePlays(data.sport, data.gameId, 100, data.competition) : [];
+    const plays = game ? await listGamePlays(data.sport, data.gameId, game.status === "post" ? 600 : 100, data.competition) : [];
     // A game that has not started still deserves a screen worth looking at.
     const preview =
       game && game.status === "pre" ? await getGamePreview(data.sport, data.gameId, data.competition).catch(() => null) : null;

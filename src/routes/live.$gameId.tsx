@@ -126,7 +126,7 @@ function GameCenterPage() {
   const [tab, setTab] = useState<"feed" | "box" | "grades">("feed");
   const [feedView, setFeedView] = useState<"all" | "recent" | "key">("recent");
   const [fightVisualOpen, setFightVisualOpen] = useState(false);
-  const highlights = useMemo(() => topPlays(sport, plays), [sport, plays]);
+  const highlights = useMemo(() => topPlays(sport, plays, 60), [sport, plays]);
 
   // Fallback field graphic, drawn from the newest play when the live situation
   // feed has nothing for this game.
