@@ -22,6 +22,7 @@ import { ScoreBox } from "@/components/live/score-box";
 import { StandingsTable } from "@/components/live/standings-table";
 import { DateCalendar } from "@/components/live/date-calendar";
 import { LiveBoardExtras, QuietGameCards } from "@/components/live/live-extras";
+import { SlowDaySection } from "@/components/live/slow-day";
 import { TopGrades } from "@/components/live/top-grades";
 import { hasBBScore } from "@/lib/bb-score";
 import { ScoresGameStats } from "@/components/live/scores-game-stats";
