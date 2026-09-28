@@ -92,6 +92,8 @@ export async function evaluateBadges(userId: string): Promise<string[]> {
   await bump(db, userId, "sc_ten_follows", followCount);
   if (followCount >= 5) await add("sc_five");
   if (followCount >= 10) await add("sc_ten_follows");
+  await bump(db, userId, "sc_twenty_follows", followCount);
+  if (followCount >= 20) await add("sc_twenty_follows");
 
   const { count: watched } = await db
     .from("game_follows")
@@ -103,6 +105,8 @@ export async function evaluateBadges(userId: string): Promise<string[]> {
   await bump(db, userId, "sc_hundred", watchCount);
   if (watchCount >= 10) await add("sc_box");
   if (watchCount >= 100) await add("sc_hundred");
+  await bump(db, userId, "sc_watch25", watchCount);
+  if (watchCount >= 25) await add("sc_watch25");
 
   const streak = Number(wallet?.checkin_streak ?? 0);
   for (const [slug, need] of [
@@ -164,12 +168,16 @@ export async function evaluateBadges(userId: string): Promise<string[]> {
     if (wins > 0) await add("ff_week1");
     await bump(db, userId, "ff_five_wins", wins);
     if (wins >= 5) await add("ff_five_wins", `${wins} wins`);
+    await bump(db, userId, "ff_ten_wins", wins);
+    if (wins >= 10) await add("ff_ten_wins", `${wins} wins`);
 
     const { count: adds } = await db
       .from("league_transactions")
       .select("id", { count: "exact", head: true })
       .in("team_id", teamIds);
     if ((adds ?? 0) > 0) await add("ff_waiver");
+    await bump(db, userId, "ff_waiver25", adds ?? 0);
+    if ((adds ?? 0) >= 25) await add("ff_waiver25");
 
     const { count: trades } = await db
       .from("league_trades")
@@ -177,6 +185,8 @@ export async function evaluateBadges(userId: string): Promise<string[]> {
       .eq("status", "accepted")
       .or(`from_team_id.in.(${teamIds.join(",")}),to_team_id.in.(${teamIds.join(",")})`);
     if ((trades ?? 0) > 0) await add("ff_trade");
+    await bump(db, userId, "ff_trade5", trades ?? 0);
+    if ((trades ?? 0) >= 5) await add("ff_trade5");
 
     const { count: drafted } = await db
       .from("draft_picks_v2")

@@ -1,0 +1,1 @@
+update public.badge_catalog set active = false where source = 'predict';

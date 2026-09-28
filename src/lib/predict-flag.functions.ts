@@ -20,6 +20,8 @@ export const setPredictEnabled = createServerFn({ method: "POST" })
         { onConflict: "key" },
       );
     if (error) throw new Error(error.message);
+    // Predict badges appear and disappear with the section.
+    await supabaseAdmin.from("badge_catalog").update({ active: data.enabled }).eq("source", "predict");
     return { enabled: data.enabled };
   });
 
