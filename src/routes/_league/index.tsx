@@ -11,6 +11,7 @@ import { useCommish } from "@/lib/commish";
 import { useAuth } from "@/lib/auth";
 import { useLeague, useLeagueActions } from "@/lib/league-hooks";
 import { rankingBoardQuery } from "@/lib/rankings-queries";
+import { weeklyRankingsQuery } from "@/lib/weekly-rankings.functions";
 import { myMatchupQuery, playerPoolQuery } from "@/lib/engine-queries";
 import { Deferred } from "@/components/league/deferred";
 import { useOpenPlayer } from "@/lib/player-sheet";
@@ -146,10 +147,16 @@ function FootballDashboard() {
 const POSITIONS = ["QB", "RB", "WR", "TE"] as const;
 
 function PositionRankingsPanel() {
-  const { data, isLoading } = useQuery(rankingBoardQuery);
+  const [view, setView] = useState<"ros" | "week">("ros");
+  const board = useQuery(rankingBoardQuery);
+  const weekly = useQuery({ ...weeklyRankingsQuery, enabled: view === "week" });
+  const data = board.data;
+  const isLoading = view === "week" ? weekly.isLoading : board.isLoading;
   const { isSiteAdmin: isCommish } = useAuth();
   const openPlayer = useOpenPlayer();
-  const players = data?.players ?? [];
+  type Row = { player_id: string; position: string; overall_rank: number; full_name: string; nfl_team: string | null;
+    headshot_url: string | null; injury_status: string | null; prev_overall_rank?: number | null; opponent?: string; matchup_grade?: number | null };
+  const players: Row[] = view === "week" ? (weekly.data?.players ?? []) : ((data?.players ?? []) as Row[]);
 
   const byPosition = POSITIONS.map((pos) => ({
     pos,
@@ -164,7 +171,7 @@ function PositionRankingsPanel() {
   return (
     <SectionCard
       title="Player rankings"
-      eyebrow={data?.source === "custom" ? "Commissioner board" : "Projected points"}
+      eyebrow={view === "week" ? (weekly.data?.week ? `Week ${weekly.data.week} · projections + matchups` : "This week") : data?.source === "custom" ? "Rest of season" : "Rest of season · projected"}
       icon={Star}
       collapsible
       defaultOpen={false}
@@ -178,6 +185,14 @@ function PositionRankingsPanel() {
         </Link>
       }
     >
+      <div className="mb-3 inline-flex rounded-lg border border-border bg-surface-2 p-0.5">
+        {(["ros", "week"] as const).map((v) => (
+          <button key={v} type="button" onClick={() => setView(v)}
+            className={`rounded-md px-3 py-1.5 text-[12px] font-semibold ${view === v ? "bg-primary/15 text-foreground" : "text-muted-foreground"}`}>
+            {v === "ros" ? "Rest of season" : "This week"}
+          </button>
+        ))}
+      </div>
       {isLoading && <p className="text-sm text-muted-foreground">Loading rankings…</p>}
 
       {!isLoading && !hasAny && (
@@ -212,6 +227,11 @@ function PositionRankingsPanel() {
                         )}
                         <span className="min-w-0 flex-1 truncate font-medium">{p.full_name}</span>
                         <InjuryTag status={p.injury_status} />
+                        {p.opponent && (
+                          <span className={`shrink-0 text-[10px] font-semibold ${p.matchup_grade == null ? "text-muted-foreground" : p.matchup_grade <= 3 ? "text-success" : p.matchup_grade >= 8 ? "text-destructive" : "text-muted-foreground"}`}>
+                            {p.opponent}
+                          </span>
+                        )}
                         {p.prev_overall_rank != null && p.prev_overall_rank !== p.overall_rank && (
                           <Movement delta={p.prev_overall_rank - p.overall_rank} hasPrev showNew={false} />
                         )}
