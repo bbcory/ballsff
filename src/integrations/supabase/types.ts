@@ -7114,6 +7114,54 @@ export type Database = {
         }
         Relationships: []
       }
+      weekly_player_rankings: {
+        Row: {
+          espn_pos_rank: number | null
+          market_proj: number | null
+          matchup_grade: number | null
+          opponent: string
+          our_proj: number | null
+          overall_rank: number
+          player_id: string
+          pos_rank: number
+          position: string
+          published_at: string
+          score: number
+          season: number
+          week: number
+        }
+        Insert: {
+          espn_pos_rank?: number | null
+          market_proj?: number | null
+          matchup_grade?: number | null
+          opponent?: string
+          our_proj?: number | null
+          overall_rank: number
+          player_id: string
+          pos_rank: number
+          position: string
+          published_at?: string
+          score?: number
+          season: number
+          week: number
+        }
+        Update: {
+          espn_pos_rank?: number | null
+          market_proj?: number | null
+          matchup_grade?: number | null
+          opponent?: string
+          our_proj?: number | null
+          overall_rank?: number
+          player_id?: string
+          pos_rank?: number
+          position?: string
+          published_at?: string
+          score?: number
+          season?: number
+          week?: number
+        }
+        Relationships: []
+      }
       weekly_recaps: {
         Row: {
           awards: Json
