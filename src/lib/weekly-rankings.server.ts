@@ -42,9 +42,18 @@ export async function buildWeeklyRankings(season: number, week: number) {
   ).flat();
   const ids = players.map((p) => p.id);
 
+  const chunks: string[][] = [];
+  for (let i = 0; i < ids.length; i += 150) chunks.push(ids.slice(i, i + 150));
+  const many = async <T,>(table: string, cols: string): Promise<{ data: T[] }> => ({
+    data: (
+      await Promise.all(
+        chunks.map((c) => (db as any).from(table).select(cols).eq("season", season).eq("week", week).in("player_id", c)),
+      )
+    ).flatMap((r: any) => r.data ?? []),
+  });
   const [ours, market, { data: games }, grades, espn] = await Promise.all([
-    db.from("player_projections_app").select("player_id, points_ppr, opponent").eq("season", season).eq("week", week).in("player_id", ids),
-    db.from("player_projections").select("player_id, proj_ppr").eq("season", season).eq("week", week).in("player_id", ids),
+    many<{ player_id: string; points_ppr: number }>("player_projections_app", "player_id, points_ppr"),
+    many<{ player_id: string; proj_ppr: number }>("player_projections", "player_id, proj_ppr"),
     db.from("nfl_games").select("home_team, away_team").eq("season", season).eq("week", week),
     getGradeTable(season, undefined, week).catch(() => null),
     fetchEspnPlayerCatalog(week).catch(() => null),
