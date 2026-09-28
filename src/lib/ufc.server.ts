@@ -1,0 +1,365 @@
+/**
+ * UFC data straight from ESPN's public feeds: rankings, fighter profiles and
+ * fight history, the fight card, and per-fight stats/timeline. Everything is
+ * read-only and cached in memory for a short time per worker.
+ */
+import type {
+  UfcCardEvent,
+  UfcDivision,
+  UfcFight,
+  UfcFighter,
+  UfcHistoryFight,
+  UfcRank,
+  UfcRankTag,
+} from "./ufc-types";
+
+const SITE = "https://site.api.espn.com/apis/site/v2/sports/mma/ufc";
+const CORE = "https://sports.core.api.espn.com/v2/sports/mma";
+const COMMON = "https://site.web.api.espn.com/apis/common/v3/sports/mma/ufc";
+
+const cache = new Map<string, { at: number; value: unknown }>();
+async function cached<T>(key: string, ttlMs: number, load: () => Promise<T>): Promise<T> {
+  const hit = cache.get(key);
+  if (hit && Date.now() - hit.at < ttlMs) return hit.value as T;
+  const value = await load();
+  cache.set(key, { at: Date.now(), value });
+  if (cache.size > 500) cache.delete(cache.keys().next().value as string);
+  return value;
+}
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type J = any;
+async function getJson(url: string): Promise<J | null> {
+  try {
+    const res = await fetch(url.replace("http://", "https://"), { headers: { accept: "application/json" } });
+    if (!res.ok) return null;
+    return (await res.json()) as J;
+  } catch {
+    return null;
+  }
+}
+
+export const headshotUrl = (id: string) => `https://a.espncdn.com/i/headshots/mma/players/full/${id}.png`;
+
+// ---------------------------------------------------------------- rankings
+
+function divisionName(raw: string) {
+  const women = /women/i.test(raw);
+  const p4p = /pound for pound/i.test(raw);
+  const base = raw
+    .replace(/\(.*\)/, "")
+    .replace(/women'?s/i, "")
+    .replace(/division|rankings|champions|pound for pound/gi, "")
+    .trim();
+  const limit = raw.match(/up to (\d+)/i)?.[1] ?? "";
+  return { women, p4p, base: p4p ? "Pound for Pound" : base, limit };
+}
+
+function rankRow(r: J): UfcRank {
+  const a = r.athlete ?? {};
+  return {
+    id: String(a.id ?? ""),
+    name: a.displayName ?? "",
+    nickname: a.nickname ?? "",
+    record: r.recordSummary ?? "",
+    rank: typeof r.current === "number" ? r.current : null,
+    previous: typeof r.previous === "number" ? r.previous : null,
+    trend: r.trend ?? "",
+    defenses: typeof r.defenses === "number" ? r.defenses : 0,
+    headshot: a.id ? headshotUrl(String(a.id)) : "",
+    flag: a.flag?.href ?? "",
+  };
+}
+
+export async function getUfcRankings(): Promise<UfcDivision[]> {
+  return cached("rankings", 6 * 3_600_000, async () => {
+    const data = await getJson(`${SITE}/rankings`);
+    const lists = (data?.rankings ?? []) as J[];
+    const champs = new Map<string, UfcRank>();
+    const out: UfcDivision[] = [];
+    for (const list of lists) {
+      const name = String(list.name ?? "");
+      const info = divisionName(name);
+      const key = `${info.women ? "w" : "m"}-${info.base.toLowerCase().replace(/\s+/g, "-")}`;
+      const rows = ((list.ranks ?? []) as J[]).map(rankRow).filter((r) => r.id);
+      if (/champions/i.test(name)) {
+        if (rows[0]) champs.set(key, { ...rows[0], rank: 0 });
+        continue;
+      }
+      out.push({
+        key,
+        title: `${info.women ? "Women's " : ""}${info.base}`,
+        short: info.base,
+        limit: info.limit,
+        gender: info.women ? "women" : "men",
+        p4p: info.p4p,
+        champion: null,
+        ranks: rows,
+      });
+    }
+    for (const div of out) {
+      const champ = champs.get(div.key) ?? null;
+      div.champion = champ;
+      if (champ) div.ranks = div.ranks.filter((r) => r.id !== champ.id);
+    }
+    // P4P lists first, then men's divisions, then women's.
+    return out.sort((a, b) => Number(b.p4p) - Number(a.p4p) || Number(a.gender === "women") - Number(b.gender === "women"));
+  });
+}
+
+export async function ufcRankIndex(): Promise<Map<string, UfcRankTag>> {
+  const divisions = await getUfcRankings().catch(() => [] as UfcDivision[]);
+  const map = new Map<string, UfcRankTag>();
+  for (const div of divisions) {
+    const entries = [...(div.champion ? [div.champion] : []), ...div.ranks];
+    for (const r of entries) {
+      const tag = map.get(r.id) ?? { champion: false, rank: null, p4p: null, division: "" };
+      if (div.p4p) tag.p4p = r.rank;
+      else {
+        tag.division = div.title;
+        if (r.rank === 0) tag.champion = true;
+        else if (r.rank != null) tag.rank = r.rank;
+      }
+      map.set(r.id, tag);
+    }
+  }
+  return map;
+}
+
+// ---------------------------------------------------------------- fighters
+
+function streakOf(history: UfcHistoryFight[]): string {
+  const done = history.filter((h) => h.result === "W" || h.result === "L");
+  if (!done.length) return "";
+  const first = done[0]!.result;
+  let n = 0;
+  for (const h of done) {
+    if (h.result !== first) break;
+    n++;
+  }
+  return `${first}${n}`;
+}
+
+async function historyFight(item: J, fighterId: string): Promise<UfcHistoryFight | null> {
+  const compRef = item.competition?.$ref as string | undefined;
+  if (!compRef) return null;
+  const comp = await getJson(compRef);
+  if (!comp) return null;
+  const me = ((comp.competitors ?? []) as J[]).find((c) => String(c.id) === fighterId);
+  const opp = ((comp.competitors ?? []) as J[]).find((c) => String(c.id) !== fighterId);
+  const [status, oppAthlete, event] = await Promise.all([
+    comp.status?.$ref ? getJson(comp.status.$ref) : null,
+    opp?.athlete?.$ref ? getJson(opp.athlete.$ref) : null,
+    item.event?.$ref ? cached(`ev:${item.event.$ref}`, 24 * 3_600_000, () => getJson(item.event.$ref)) : null,
+  ]);
+  const played = Boolean(item.played);
+  const completed = Boolean(status?.type?.completed);
+  const result: UfcHistoryFight["result"] = !played || !completed
+    ? "-"
+    : me?.winner
+      ? "W"
+      : opp?.winner
+        ? "L"
+        : "D";
+  return {
+    id: String(comp.id ?? ""),
+    date: comp.date ?? "",
+    event: event?.shortName ?? event?.name ?? "",
+    opponentId: String(opp?.id ?? ""),
+    opponent: oppAthlete?.displayName ?? "",
+    opponentHeadshot: opp?.id ? headshotUrl(String(opp.id)) : "",
+    weightClass: comp.type?.text ?? "",
+    result,
+    method: status?.result?.shortDisplayName ?? status?.result?.displayName ?? "",
+    methodDetail: status?.result?.displayDescription ?? "",
+    round: status?.period ?? null,
+    time: status?.displayClock && status.displayClock !== "-" ? status.displayClock : "",
+  };
+}
+
+export async function getUfcFighter(id: string): Promise<UfcFighter | null> {
+  if (!/^\d+$/.test(id)) return null;
+  return cached(`fighter:${id}`, 3_600_000, async () => {
+    const [profile, log, ranks] = await Promise.all([
+      getJson(`${COMMON}/athletes/${id}`),
+      getJson(`${CORE}/leagues/ufc/athletes/${id}/eventlog?lang=en&limit=100`),
+      ufcRankIndex(),
+    ]);
+    const a = profile?.athlete;
+    if (!a) return null;
+    const items = ((log?.events?.items ?? []) as J[]).map((item) => ({
+      item,
+      compId: Number(String(item.competition?.$ref ?? "").match(/competitions\/(\d+)/)?.[1] ?? 0),
+    }));
+    // Competition ids grow over time, so the largest are the most recent.
+    items.sort((x, y) => y.compId - x.compId);
+    const upcoming = items.filter((x) => !x.item.played).slice(0, 1);
+    const past = items.filter((x) => x.item.played).slice(0, 6);
+    const [next, ...history] = await Promise.all([
+      upcoming[0] ? historyFight(upcoming[0].item, id) : Promise.resolve(null),
+      ...past.map((x) => historyFight(x.item, id)),
+    ]);
+    const fights = history.filter(Boolean) as UfcHistoryFight[];
+    const stats = ((a.statsSummary?.statistics ?? []) as J[]);
+    const stat = (name: string) => stats.find((s) => s.name === name)?.displayValue ?? "";
+    return {
+      id,
+      name: a.displayName ?? "",
+      nickname: a.nickname ?? "",
+      headshot: a.headshot?.href ?? headshotUrl(id),
+      flag: a.flag?.href ?? "",
+      country: a.citizenship ?? "",
+      record: stat("wins-losses-draws"),
+      koRecord: stat("tkos-tkoLosses"),
+      subRecord: stat("submissions-submissionLosses"),
+      age: a.age ?? null,
+      height: a.displayHeight ?? "",
+      weight: a.displayWeight ?? "",
+      reach: a.displayReach ?? "",
+      stance: a.stance?.text ?? "",
+      style: a.displayFightingStyle ?? "",
+      team: a.association?.name ?? "",
+      weightClass: a.weightClass?.text ?? "",
+      rank: ranks.get(id) ?? null,
+      streak: streakOf(fights),
+      history: fights,
+      next: next && next.date && new Date(next.date).getTime() > Date.now() - 86_400_000 ? next : null,
+    };
+  });
+}
+
+// ---------------------------------------------------------------- fight card
+
+function recordOf(c: J) {
+  return ((c.records ?? []) as J[]).find((r) => r.type === "total")?.summary ?? ((c.records ?? []) as J[])[0]?.summary ?? "";
+}
+
+async function scoreboardFor(date: string): Promise<J[]> {
+  const key = date.replaceAll("-", "");
+  return cached(`sb:${key}`, 20_000, async () => ((await getJson(`${SITE}/scoreboard?dates=${key}`))?.events ?? []) as J[]);
+}
+
+export async function getUfcCard(date: string): Promise<UfcCardEvent[]> {
+  const [events, ranks] = await Promise.all([scoreboardFor(date), ufcRankIndex()]);
+  return events.map((ev) => {
+    const comps = (ev.competitions ?? []) as J[];
+    const total = comps.length;
+    const fights = comps.map((comp, index) => {
+      const fromEnd = total - 1 - index;
+      const segment = fromEnd === 0 ? "Main event" : fromEnd < 5 ? "Main card" : fromEnd < 9 ? "Prelims" : "Early prelims";
+      const status = comp.status ?? {};
+      const state = status.type?.state === "in" ? "in" : status.type?.state === "post" ? "post" : "pre";
+      const rounds = comp.format?.regulation?.periods ?? 3;
+      const fighters = ((comp.competitors ?? []) as J[]).map((c) => {
+        const id = String(c.id ?? "");
+        return {
+          id,
+          name: c.athlete?.displayName ?? "",
+          short: c.athlete?.shortName ?? "",
+          record: recordOf(c),
+          flag: c.athlete?.flag?.href ?? "",
+          country: c.athlete?.flag?.alt ?? "",
+          headshot: id ? headshotUrl(id) : "",
+          winner: Boolean(c.winner),
+          rank: ranks.get(id) ?? null,
+        };
+      });
+      return {
+        id: String(comp.id ?? ""),
+        segment,
+        weightClass: comp.type?.abbreviation ?? comp.type?.text ?? "",
+        rounds,
+        title: rounds === 5 && fighters.some((f) => f.rank?.champion),
+        state,
+        period: status.period ?? 0,
+        clock: status.displayClock && status.displayClock !== "-" ? status.displayClock : "",
+        detail: status.type?.shortDetail ?? "",
+        start: comp.startDate ?? comp.date ?? "",
+        broadcast: comp.broadcasts?.[0]?.names?.[0] ?? comp.broadcast ?? "",
+        fighters,
+      } as UfcCardEvent["fights"][number];
+    });
+    return {
+      id: String(ev.id ?? ""),
+      name: ev.name ?? "",
+      short: ev.shortName ?? "",
+      date: ev.date ?? "",
+      venue: [comp0(ev)?.venue?.fullName, comp0(ev)?.venue?.address?.city].filter(Boolean).join(" · "),
+      fights: fights.reverse(),
+    };
+  });
+}
+const comp0 = (ev: J) => ((ev.competitions ?? []) as J[])[0];
+
+// ---------------------------------------------------------------- one fight
+
+const STAT_LABELS: Array<[string, string, string?]> = [
+  ["KD", "Knockdowns"],
+  ["SSL", "Sig. strikes", "SSA"],
+  ["TSL", "Total strikes", "TSA"],
+  ["SGHL", "Head", "SGHA"],
+  ["SGBL", "Body", "SGBA"],
+  ["SGLL", "Legs", "SGLA"],
+  ["TDL", "Takedowns", "TDA"],
+  ["SM", "Sub attempts"],
+  ["RV", "Reversals"],
+];
+
+async function competitorStats(ref: string | undefined) {
+  if (!ref) return new Map<string, string>();
+  const d = await getJson(ref);
+  const map = new Map<string, string>();
+  for (const cat of (d?.splits?.categories ?? []) as J[]) {
+    for (const s of (cat.stats ?? []) as J[]) map.set(String(s.abbreviation ?? "").trim(), String(s.displayValue ?? ""));
+  }
+  return map;
+}
+
+export async function getUfcFight(externalId: string, date: string): Promise<UfcFight | null> {
+  const events = await scoreboardFor(date);
+  const ev = events.find((e) => ((e.competitions ?? []) as J[]).some((c) => String(c.id) === externalId));
+  if (!ev) return null;
+  const card = (await getUfcCard(date)).find((c) => c.id === String(ev.id));
+  const fight = card?.fights.find((f) => f.id === externalId);
+  if (!card || !fight) return null;
+  const base = `${CORE}/leagues/ufc/events/${ev.id}/competitions/${externalId}`;
+  const live = fight.state !== "pre";
+  const ttl = fight.state === "in" ? 10_000 : fight.state === "post" ? 3_600_000 : 300_000;
+  return cached(`fight:${externalId}:${fight.state}`, ttl, async () => {
+    const [status, plays, stats] = await Promise.all([
+      live ? getJson(`${base}/status?lang=en`) : null,
+      live ? getJson(`${base}/plays?lang=en&limit=100`) : null,
+      live
+        ? Promise.all(fight.fighters.map((f) => competitorStats(`${base}/competitors/${f.id}/statistics?lang=en`)))
+        : Promise.resolve([] as Map<string, string>[]),
+    ]);
+    const statRows = stats.length === 2 && stats.some((m) => m.size)
+      ? STAT_LABELS.map(([landed, label, attempted]) => ({
+          label,
+          values: stats.map((m) => (attempted ? `${m.get(landed) ?? "0"}/${m.get(attempted) ?? "0"}` : m.get(landed) ?? "0")),
+          raw: stats.map((m) => Number(m.get(landed) ?? 0)),
+        }))
+      : [];
+    const timeline = ((plays?.items ?? []) as J[]).map((p, i) => ({
+      id: String(p.id ?? i),
+      type: String(p.type?.text ?? ""),
+      round: p.period?.number ?? 0,
+      clock: p.clock?.displayValue && p.clock.displayValue !== "-" ? p.clock.displayValue : "",
+    }));
+    return {
+      ...fight,
+      event: card.name,
+      venue: card.venue,
+      result: status?.result
+        ? {
+            method: status.result.shortDisplayName ?? status.result.displayName ?? "",
+            detail: status.result.displayDescription ?? "",
+            round: status.period ?? null,
+            time: status.displayClock && status.displayClock !== "-" ? status.displayClock : "",
+          }
+        : null,
+      stats: statRows,
+      timeline,
+    };
+  });
+}

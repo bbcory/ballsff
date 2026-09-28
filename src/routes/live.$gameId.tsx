@@ -33,6 +33,7 @@ import { LiveActivityButton } from "@/components/live/live-activity-button";
 import { useGameNeighbors } from "@/lib/scoreboard-order";
 import { gameMomentsQuery } from "@/lib/sports-moments-queries";
 import { GameMoments, InlineMoment } from "@/components/live/sport-moment";
+import { UfcFightCenter } from "@/components/live/ufc";
 import { DEFAULT_SOCCER_COMPETITION, isSoccerCompetition } from "@/lib/soccer-competitions";
 
 export const Route = createFileRoute("/live/$gameId")({
@@ -125,7 +126,6 @@ function GameCenterPage() {
   const [refreshing, setRefreshing] = useState(false);
   const [tab, setTab] = useState<"feed" | "box" | "grades">("feed");
   const [feedView, setFeedView] = useState<"all" | "recent" | "key">("recent");
-  const [fightVisualOpen, setFightVisualOpen] = useState(false);
   const highlights = useMemo(() => topPlays(sport, plays, 60), [sport, plays]);
 
   // Fallback field graphic, drawn from the newest play when the live situation
@@ -322,22 +322,7 @@ function GameCenterPage() {
               />
             </div>
            ) : ufc ? (
-             <section className="mt-2 overflow-hidden rounded-md border border-border/70 bg-card/70 shadow-sm">
-               <button type="button" onClick={() => setFightVisualOpen((open) => !open)} aria-expanded={fightVisualOpen} className="flex min-h-9 w-full items-center gap-2 px-2.5 py-1.5 text-left">
-                 <span className="text-[10px] font-semibold uppercase text-muted-foreground">Fight state</span>
-                 <span className="min-w-0 flex-1 truncate text-[11px] text-muted-foreground">{statusLine}</span>
-                 {fightVisualOpen ? <ChevronUp className="h-4 w-4 text-muted-foreground" /> : <ChevronDown className="h-4 w-4 text-muted-foreground" />}
-               </button>
-               <div className="relative border-y border-border/50 bg-surface-2/60 px-4 py-3">
-                 <div className="mx-auto grid max-w-sm grid-cols-[1fr_auto_1fr] items-center gap-3">
-                   <div className="text-center"><img src={game.away.logo} alt="" className="mx-auto h-12 w-12 rounded-full object-cover" /><p className="mt-1 truncate font-display text-sm uppercase">{game.away.code || game.away.name}</p></div>
-                   <div className="flex h-14 w-14 items-center justify-center rounded-full border-2 border-primary/40 bg-background font-display text-sm text-primary">VS</div>
-                   <div className="text-center"><img src={game.home.logo} alt="" className="mx-auto h-12 w-12 rounded-full object-cover" /><p className="mt-1 truncate font-display text-sm uppercase">{game.home.code || game.home.name}</p></div>
-                 </div>
-                 {fightVisualOpen ? <p className="mt-3 border-t border-border/50 pt-2 text-center text-[12px] leading-relaxed text-muted-foreground">{latest?.text || game.situation || game.statusDetail || "Fight details update as they are published."}</p> : null}
-               </div>
-               <p className="px-2.5 py-1 text-center text-[9px] font-semibold uppercase text-muted-foreground">{fightVisualOpen ? "Tap header to collapse" : "Tap header for full fight state"}</p>
-             </section>
+             <UfcFightCenter gameId={gameId} />
            ) : null}
 
           {/* Before the event starts, picks lead; once live, the feed comes first. */}
@@ -523,7 +508,7 @@ function GameCenterPage() {
                    {shownPlays.length === 0 && unmatchedMoments.length === 0 ? (
                     <p className="rounded-xl border border-border bg-surface-2 p-4 text-sm text-muted-foreground">
                       {ufc
-                        ? "Detailed round-by-round UFC feeds are not available from the public source yet. Fight card and result notes will appear when published."
+                        ? "Round starts, round ends and the result appear in the fight timeline above as they happen."
                         : game.status === "post"
                           ? "No plays were recorded for this game."
                           : "No plays yet."}

@@ -80,11 +80,11 @@ export function LiveBoardExtras({ sport, date, games }: { sport: SportKey; date:
         {graded ? (
           <IfPredict><MiniGamesCard sport={sport} date={date} /></IfPredict>
         ) : (
-          <FeedSection title="Make a call">
+          <IfPredict><FeedSection title="Make a call">
             <p className="border-y border-border/60 py-2 text-[12px] leading-snug text-muted-foreground">
               Open a card and lock a pick before {startEventLabel(sport).toLowerCase()}.
             </p>
-          </FeedSection>
+          </FeedSection></IfPredict>
         )}
       </section>
     </div>
@@ -97,7 +97,7 @@ export function QuietGameCards({ sport }: { sport: SportKey }) {
     <section className="mt-3 grid gap-2 sm:grid-cols-3">
       {[
         { icon: Radio, title: "Watch for", text: sport === "ufc" ? "knockdowns, takedowns and finish swings" : "scoring runs, pressure moments and late-game swings" },
-        { icon: Trophy, title: "Make a call", text: "Lock a pick before the game starts and climb the board" },
+        { icon: Trophy, title: "Follow along", text: "Tap any card for the live feed, stats and moments" },
         { icon: Radio, title: cfg.label, text: `${startEventLabel(sport)} windows, live feed and postgame highlights stay here` },
       ].map((item) => (
         <div key={item.title} className="rounded-xl border border-border bg-surface-2/70 p-3">
