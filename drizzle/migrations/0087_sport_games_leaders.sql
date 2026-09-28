@@ -1,0 +1,1 @@
+ALTER TABLE public.sport_games ADD COLUMN IF NOT EXISTS leaders jsonb NOT NULL DEFAULT '[]'::jsonb;
