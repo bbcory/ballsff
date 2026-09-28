@@ -1,3 +1,4 @@
+import { GameLeaders, MomentumChart, PreviewNotes } from "@/components/live/game-insights";
 import { Fragment, useEffect, useMemo, useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -250,11 +251,9 @@ function GameCenterPage() {
               <Team team={game.home} sport={sport} date={date} />
             </div>
 
-            {(game.situation || game.spread) && (
+            {live && game.situation && (
                 <p className="mt-2 truncate border-t border-border/60 pt-1.5 text-center text-[10px] text-muted-foreground">
-                {live && game.situation
-                  ? game.situation
-                  : [game.spread, game.overUnder ? `O/U ${game.overUnder}` : ""].filter(Boolean).join(" · ")}
+                {game.situation}
               </p>
             )}
 
@@ -335,7 +334,7 @@ function GameCenterPage() {
                 <section className="mt-2 grid grid-cols-2 border-y border-border/60">
                   {[
                     { label: "Venue", value: [preview.venue, preview.location].filter(Boolean).join(" · ") },
-                    { label: ufc ? "Class" : "Line", value: preview.odds },
+                    { label: "Class", value: ufc ? preview.odds : "" },
                     { label: "TV", value: preview.broadcast },
                     {
                       label: startLabel,
@@ -357,6 +356,8 @@ function GameCenterPage() {
                     ))}
                 </section>
               )}
+
+              <PreviewNotes weather={preview.weather ?? ""} injuries={preview.injuries ?? []} />
 
               {preview.probables.length > 0 && (
                 <section className="mt-2 border-t border-border/70 pt-2">
@@ -460,6 +461,18 @@ function GameCenterPage() {
           {game.status !== "pre" && (
             <section className="mt-2">
                <GameMoments moments={moments.data?.moments ?? []} live={live} showRail={false} />
+               {!ufc && (
+                 <GameLeaders leaders={game.leaders ?? []} awayCode={game.away.code} homeCode={game.home.code} live={live} />
+               )}
+               {!ufc && (
+                 <MomentumChart
+                   plays={plays}
+                   homeCode={game.home.code}
+                   awayCode={game.away.code}
+                   homeColor={game.home.color}
+                   awayColor={game.away.color}
+                 />
+               )}
                <div className="mb-3 mt-3 flex items-center justify-between gap-2 border-y border-border/70 bg-surface-2/40 py-1">
                 <div className="flex rounded-md border border-border bg-surface-2 p-0.5">
                   {(hasBBScore(sport) ? (["feed", "box", "grades"] as const) : (["feed", "box"] as const)).map((t) => (

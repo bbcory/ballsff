@@ -58,8 +58,34 @@ export interface SportGame {
   away: TeamSide;
   spread: string;
   overUnder: string;
+  leaders: GameLeader[];
   broadcast: string;
   updatedAt: string;
+}
+
+export interface GameLeader {
+  team: string;
+  label: string;
+  player: string;
+  stat: string;
+  headshot: string;
+}
+
+/** Top performer per team (first category the feed lists: passing, avg…). */
+function packLeaders(teams: EspnCompetitor[]): GameLeader[] {
+  return teams.flatMap((c) =>
+    (c.leaders ?? []).slice(0, 3).flatMap((cat) => {
+      const top = cat.leaders?.[0];
+      if (!top?.athlete?.shortName || !top.displayValue) return [];
+      return [{
+        team: c.team?.abbreviation ?? "",
+        label: cat.shortDisplayName ?? cat.displayName ?? cat.name ?? "",
+        player: top.athlete.shortName,
+        stat: top.displayValue,
+        headshot: top.athlete.headshot ?? "",
+      }];
+    }),
+  );
 }
 
 export interface TeamSide {
@@ -106,6 +132,7 @@ function toGame(r: Row): SportGame {
     away: side(r, "away"),
     spread: (r["spread"] as string) ?? "",
     overUnder: (r["over_under"] as string) ?? "",
+    leaders: Array.isArray(r["leaders"]) ? (r["leaders"] as GameLeader[]) : [],
     broadcast: (r["broadcast"] as string) ?? "",
     updatedAt: r["updated_at"] as string,
   };
@@ -152,6 +179,7 @@ interface EspnCompetitor {
   score?: string;
   winner?: boolean;
   curatedRank?: { current?: number };
+  leaders?: Array<{ name?: string; shortDisplayName?: string; displayName?: string; leaders?: Array<{ displayValue?: string; athlete?: { id?: string; shortName?: string; headshot?: string } }> }>;
   records?: Array<{ type?: string; summary?: string }>;
   team?: {
     abbreviation?: string;
@@ -314,6 +342,7 @@ function eventRows(sport: SportKey, events: EspnEvent[], fallbackDate: string, c
         spread: comp.odds?.[0]?.details ?? "",
         over_under: comp.odds?.[0]?.overUnder != null ? String(comp.odds[0].overUnder) : "",
         broadcast: comp.broadcasts?.[0]?.names?.[0] ?? "",
+        leaders: packLeaders([away, home]),
         updated_at: new Date().toISOString(),
       },
     ];
@@ -1433,13 +1462,16 @@ export interface GamePreview {
   probables: Array<{ team: string; label: string; player: string; detail: string }>;
   lastMeetings: Array<{ date: string; text: string }>;
   teamForm: Array<{ team: string; results: string[] }>;
+  weather: string;
+  injuries: Array<{ team: string; player: string; position: string; status: string }>;
 }
 
 /** Everything worth showing on a game that has not started yet. */
 export async function getGamePreview(sport: SportKey, externalId: string, competition = ""): Promise<GamePreview> {
   if (sport === "ufc") return getUfcPreview(externalId);
   const json = await getJsonAny<{
-    gameInfo?: { venue?: { fullName?: string; address?: { city?: string; state?: string } } };
+    gameInfo?: { venue?: { fullName?: string; address?: { city?: string; state?: string } }; weather?: { temperature?: number; gust?: number; precipitation?: number; displayValue?: string } };
+    injuries?: Array<{ team?: { abbreviation?: string }; injuries?: Array<{ status?: string; athlete?: { shortName?: string; position?: { abbreviation?: string } } }> }>;
     header?: { competitions?: Array<{ broadcasts?: Array<{ media?: { shortName?: string } }> }> };
     pickcenter?: Array<{ details?: string; overUnder?: number; provider?: { name?: string } }>;
     news?: { articles?: Array<{ headline?: string }> };
@@ -1458,14 +1490,31 @@ export async function getGamePreview(sport: SportKey, externalId: string, compet
   }>(mirrors(`${feedPath(sport, competition)}/summary`, `event=${encodeURIComponent(externalId)}`));
 
   const venue = json?.gameInfo?.venue;
-  const odds = json?.pickcenter?.[0];
 
   return {
     venue: venue?.fullName ?? "",
     location: [venue?.address?.city, venue?.address?.state].filter(Boolean).join(", "),
     broadcast: json?.header?.competitions?.[0]?.broadcasts?.[0]?.media?.shortName ?? "",
-    odds: [odds?.details, odds?.overUnder != null ? `O/U ${odds.overUnder}` : ""].filter(Boolean).join(" · "),
+    // No betting lines anywhere in the app.
+    odds: "",
     headlines: (json?.news?.articles ?? []).map((a) => a.headline ?? "").filter(Boolean).slice(0, 4),
+    weather: (() => {
+      const w = json?.gameInfo?.weather;
+      if (!w || w.temperature == null) return "";
+      return [`${w.temperature}°F`, w.displayValue, w.gust ? `gusts ${w.gust} mph` : "", w.precipitation ? `${w.precipitation}% precip` : ""].filter(Boolean).join(" · ");
+    })(),
+    injuries: (json?.injuries ?? []).flatMap((t) =>
+      (t.injuries ?? [])
+        .filter((i) => /out|doubtful|questionable/i.test(i.status ?? ""))
+        .slice(0, 6)
+        .map((i) => ({
+          team: t.team?.abbreviation ?? "",
+          player: i.athlete?.shortName ?? "",
+          position: i.athlete?.position?.abbreviation ?? "",
+          status: i.status ?? "",
+        }))
+        .filter((i) => i.player),
+    ),
     leaders: (json?.leaders ?? []).flatMap((t) =>
       (t.leaders ?? []).slice(0, 3).flatMap((cat) => {
         const top = cat.leaders?.[0];
@@ -1527,6 +1576,8 @@ async function getUfcPreview(externalId: string): Promise<GamePreview> {
     probables: [],
     lastMeetings: [],
     teamForm: [],
+    weather: "",
+    injuries: [],
   };
 }
 

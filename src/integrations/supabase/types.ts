@@ -5626,6 +5626,7 @@ export type Database = {
           home_score: number
           id: string
           is_red_zone: boolean
+          leaders: Json
           over_under: string
           period: number
           period_label: string
@@ -5662,6 +5663,7 @@ export type Database = {
           home_score?: number
           id?: string
           is_red_zone?: boolean
+          leaders?: Json
           over_under?: string
           period?: number
           period_label?: string
@@ -5698,6 +5700,7 @@ export type Database = {
           home_score?: number
           id?: string
           is_red_zone?: boolean
+          leaders?: Json
           over_under?: string
           period?: number
           period_label?: string

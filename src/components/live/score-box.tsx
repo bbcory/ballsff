@@ -32,6 +32,7 @@ export interface ScoreBoxGame {
   spread: string;
   overUnder: string;
   broadcast?: string;
+  leaders?: Array<{ team: string; label: string; player: string; stat: string; headshot: string }>;
   home: ScoreBoxTeam;
   away: ScoreBoxTeam;
 }
@@ -154,15 +155,11 @@ export function ScoreBox({
 
   const homeWin = game.home.score >= game.away.score;
   const accent = (homeWin ? game.home.color : game.away.color) || "";
-  const footer = live && game.situation
-    ? game.situation
-    : [
-        game.spread,
-        game.overUnder ? `O/U ${game.overUnder}` : "",
-        !live && !done ? game.broadcast ?? "" : "",
-      ]
-        .filter(Boolean)
-        .join(" · ");
+  // Top performer per side (first category the league lists). No betting lines.
+  const topLeaders = [game.away.code, game.home.code]
+    .map((code) => (game.leaders ?? []).find((l) => l.team === code))
+    .filter((l): l is NonNullable<typeof l> => Boolean(l));
+  const footer = live && game.situation ? game.situation : !live && !done ? game.broadcast ?? "" : "";
 
   return (
     <Link
@@ -230,6 +227,21 @@ export function ScoreBox({
         />
       </div>
 
+      {topLeaders.length > 0 && game.status !== "pre" && (
+        <div className="mt-0.5 space-y-0.5 border-t border-border/50 pt-1">
+          {topLeaders.map((l) => (
+            <div key={`${l.team}-${l.player}`} className="flex min-w-0 items-center gap-1 text-[9px] leading-tight">
+              {l.headshot ? (
+                <img src={l.headshot} alt="" loading="lazy" className="h-3.5 w-3.5 shrink-0 rounded-full bg-surface object-cover" />
+              ) : (
+                <span className="h-3.5 w-3.5 shrink-0 rounded-full bg-surface" />
+              )}
+              <span className="shrink-0 font-semibold text-foreground">{l.player}</span>
+              <span className="truncate text-muted-foreground">{l.stat}</span>
+            </div>
+          ))}
+        </div>
+      )}
       {footer && (
         <p className="mt-0.5 border-t border-border/50 pt-1 text-[9px] leading-tight text-muted-foreground">{footer}</p>
       )}
