@@ -1141,7 +1141,7 @@ export async function listGamePlays(sport: SportKey, externalId: string, limit =
     .eq("competition", sport === "soccer" ? competition : "")
     .eq("external_game_id", externalId)
     .order("sequence", { ascending: false })
-    .limit(Math.min(300, Math.max(1, limit)));
+    .limit(Math.min(600, Math.max(1, limit)));
   return (data ?? []).map((p) => ({
     sequence: Number(p.sequence),
     period: (p.period as number) ?? 0,
