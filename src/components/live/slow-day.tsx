@@ -4,6 +4,7 @@ import { Link } from "@tanstack/react-router";
 import { FeedSection } from "@/components/live/live-feed-ui";
 import { headshotUrl } from "@/components/live/play-row";
 import { bbLeadersQuery } from "@/lib/bb-leaders-queries";
+import { leagueLeadersQuery } from "@/lib/league-leaders.functions";
 import { hasBBScore } from "@/lib/bb-score";
 import { breakingNewsQuery } from "@/lib/news-queries";
 import { standingsQuery } from "@/lib/sports-scores-queries";
@@ -72,17 +73,20 @@ export function SlowDaySection({
   const teams = sportHasTeamProfiles(sport);
   const newsSport = sport === "nfl" || sport === "nba" ? (sport as "nfl" | "nba") : null;
 
-  const leaders = useQuery({ ...bbLeadersQuery(sport, "season", "average", "", "", 0), enabled: graded });
+  const league = useQuery({ ...leagueLeadersQuery(sport), enabled: teams });
+  const cats = league.data?.categories ?? [];
+  // BB Scores only fill in when the league has no published category leaders.
+  const leaders = useQuery({ ...bbLeadersQuery(sport, "season", "average", "", "", 0), enabled: graded && Boolean(league.data) && cats.length === 0 });
   const standings = useQuery({ ...standingsQuery(sport, competition), enabled: teams });
   const news = useQuery({ ...breakingNewsQuery(4, newsSport ?? "nfl"), enabled: Boolean(newsSport) });
 
-  const topRows = (leaders.data?.rows ?? []).slice(0, 5);
+  const topRows = cats.length ? [] : (leaders.data?.rows ?? []).slice(0, 5);
   const collegeTop = isCollege(sport) ? (standings.data?.ranked ?? []).slice(0, 8) : [];
   const proTop = !isCollege(sport) && teams ? (standings.data?.groups[0]?.teams ?? []).slice(0, 5) : [];
   const headlines = (news.data?.items ?? []).slice(0, 3);
 
-  const blocksReady = topRows.length + collegeTop.length + proTop.length + headlines.length;
-  const waiting = (graded && !leaders.data) || (teams && !standings.data) || (newsSport && !news.data);
+  const blocksReady = cats.length + topRows.length + collegeTop.length + proTop.length + headlines.length;
+  const waiting = (teams && !league.data) || (teams && !standings.data) || (newsSport && !news.data);
 
   if (blocksReady === 0) {
     return waiting ? (
@@ -92,6 +96,48 @@ export function SlowDaySection({
 
   return (
     <div className="mt-3 grid gap-3">
+      {cats.length > 0 && (
+        <FeedSection
+          title="League leaders"
+          action={
+            <Link to="/live/stats/$sport" params={{ sport }}>
+              Full stats
+            </Link>
+          }
+        >
+          <div className="grid grid-cols-2 gap-2">
+            {cats.map((c) => (
+              <div key={c.key} className="min-w-0 rounded-md border border-border/60 bg-surface-2/40 px-2 py-1.5">
+                <p className="mb-1 truncate text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">{c.label}</p>
+                {c.leaders.map((l, i) => (
+                  <Link
+                    key={l.id}
+                    to="/live/player/$sport/$playerId"
+                    params={{ sport, playerId: l.id }}
+                    search={{ date: undefined }}
+                    className="flex min-h-8 min-w-0 items-center gap-1.5 active:opacity-70"
+                  >
+                    <span className="w-2.5 shrink-0 text-[9px] tabular-nums text-muted-foreground">{i + 1}</span>
+                    <img
+                      src={l.headshot || headshotUrl(sport, l.id)}
+                      alt=""
+                      loading="lazy"
+                      width={24}
+                      height={24}
+                      className="h-6 w-6 shrink-0 rounded-full border border-border/60 bg-surface-2 object-cover"
+                    />
+                    <span className="min-w-0 flex-1">
+                      <span className={`block truncate text-[11px] leading-tight ${i === 0 ? "font-semibold" : ""}`}>{l.name}</span>
+                      <span className="block truncate text-[9px] leading-tight text-muted-foreground">{l.team}</span>
+                    </span>
+                    <span className={`shrink-0 text-[12px] tabular-nums ${i === 0 ? "font-bold" : "text-muted-foreground"}`}>{l.value}</span>
+                  </Link>
+                ))}
+              </div>
+            ))}
+          </div>
+        </FeedSection>
+      )}
       {topRows.length > 0 && (
         <FeedSection
           title="Top performers"
