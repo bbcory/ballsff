@@ -50,7 +50,7 @@ export function LiveBoardExtras({ sport, date, games }: { sport: SportKey; date:
       .map((g) => ({
         label: `${teamLabel(g.away)} vs ${teamLabel(g.home)}`,
         value: niceStart(g.startTime),
-        sub: g.broadcast || g.spread || "Upcoming",
+        sub: g.broadcast || "Upcoming",
       }));
   }, [games]);
 
