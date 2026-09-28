@@ -589,6 +589,13 @@
       "when": 1790604195350,
       "tag": "0083_fantasy_live_badges",
       "breakpoints": true
+    },
+    {
+      "idx": 84,
+      "version": "7",
+      "when": 1790604257781,
+      "tag": "0084_hide_predict_badges",
+      "breakpoints": true
     }
   ]
 }
