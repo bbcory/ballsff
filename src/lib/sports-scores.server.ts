@@ -1496,7 +1496,8 @@ export async function getGamePreview(sport: SportKey, externalId: string, compet
     venue: venue?.fullName ?? "",
     location: [venue?.address?.city, venue?.address?.state].filter(Boolean).join(", "),
     broadcast: json?.header?.competitions?.[0]?.broadcasts?.[0]?.media?.shortName ?? "",
-    odds: [odds?.details, odds?.overUnder != null ? `O/U ${odds.overUnder}` : ""].filter(Boolean).join(" · "),
+    // No betting lines anywhere in the app.
+    odds: "",
     headlines: (json?.news?.articles ?? []).map((a) => a.headline ?? "").filter(Boolean).slice(0, 4),
     weather: (() => {
       const w = json?.gameInfo?.weather;
@@ -1576,6 +1577,8 @@ async function getUfcPreview(externalId: string): Promise<GamePreview> {
     probables: [],
     lastMeetings: [],
     teamForm: [],
+    weather: "",
+    injuries: [],
   };
 }
 
