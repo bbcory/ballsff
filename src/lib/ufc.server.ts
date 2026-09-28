@@ -71,8 +71,8 @@ function rankRow(r: J): UfcRank {
   };
 }
 
-export async function getUfcRankings(): Promise<UfcDivision[]> {
-  return cached("rankings", 6 * 3_600_000, async () => {
+async function espnRankings(): Promise<UfcDivision[]> {
+  return cached("espn-rankings", 3_600_000, async () => {
     const data = await getJson(`${SITE}/rankings`);
     const lists = (data?.rankings ?? []) as J[];
     const champs = new Map<string, UfcRank>();
@@ -104,6 +104,114 @@ export async function getUfcRankings(): Promise<UfcDivision[]> {
     }
     // P4P lists first, then men's divisions, then women's.
     return out.sort((a, b) => Number(b.p4p) - Number(a.p4p) || Number(a.gender === "women") - Number(b.gender === "women"));
+  });
+}
+
+// Official UFC.com rankings (the source ESPN mirrors, updated right after events),
+// enriched with ESPN ids for headshots, records and flags. Stored in the database
+// by a scheduled job; the app reads the stored copy.
+const decode = (t: string) =>
+  t.replace(/&#0?39;/g, "'").replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/\s+/g, " ").trim();
+const norm = (t: string) =>
+  t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z]/g, "");
+
+export async function fetchOfficialRankings(): Promise<UfcDivision[]> {
+  const res = await fetch("https://www.ufc.com/rankings", { headers: { "user-agent": "Mozilla/5.0" } });
+  if (!res.ok) throw new Error(`ufc.com ${res.status}`);
+  const html = await res.text();
+  const espn = await espnRankings().catch(() => [] as UfcDivision[]);
+  const byName = new Map<string, UfcRank>();
+  for (const d of espn) for (const r of [...(d.champion ? [d.champion] : []), ...d.ranks]) byName.set(norm(r.name), r);
+  // Anyone ESPN's (older) board lacks: find them via ESPN search + profile.
+  const names = new Set<string>();
+  for (const m of html.matchAll(/<a href="\/athlete\/[^"]*"[^>]*>([^<]+)<\/a>/g)) names.add(decode(m[1] ?? ""));
+  const missing = [...names].filter((n) => n && !byName.has(norm(n)));
+  for (let i = 0; i < missing.length; i += 10) {
+    await Promise.all(missing.slice(i, i + 10).map(async (name) => {
+      const found = await cached(`espn-lookup:${norm(name)}`, 7 * 86_400_000, async () => {
+        const res = await getJson(`https://site.web.api.espn.com/apis/search/v2?query=${encodeURIComponent(name)}&limit=5&type=player`);
+        const hits = ((res?.results ?? []) as J[]).flatMap((r) => (r.contents ?? []) as J[]);
+        const hit = hits.find((h) => h.description === "MMA" && norm(h.displayName ?? "") === norm(name)) ?? hits.find((h) => h.description === "MMA");
+        const id = String(hit?.uid ?? "").match(/a:(\d+)/)?.[1];
+        if (!id) return null;
+        const a = (await getJson(`${COMMON}/athletes/${id}`))?.athlete;
+        const rec = ((a?.statsSummary?.statistics ?? []) as J[]).find((x) => x.name === "wins-losses-draws")?.displayValue;
+        return { id, nickname: a?.nickname ?? "", record: rec ?? "", flag: a?.flag?.href ?? "" };
+      });
+      if (found) byName.set(norm(name), { ...found, name, rank: null, previous: null, trend: "", defenses: 0, headshot: headshotUrl(found.id) });
+    }));
+  }
+  const person = (name: string, rank: number | null, previous: number | null): UfcRank => {
+    const e = byName.get(norm(name));
+    return {
+      id: e?.id ?? `ufc-${norm(name)}`,
+      name,
+      nickname: e?.nickname ?? "",
+      record: e?.record ?? "",
+      rank,
+      previous,
+      trend: previous == null || rank == null ? "" : previous > rank ? "up" : previous < rank ? "down" : "",
+      defenses: e?.defenses ?? 0,
+      headshot: e?.headshot ?? "",
+      flag: e?.flag ?? "",
+    };
+  };
+  const out: UfcDivision[] = [];
+  const seen = new Set<string>();
+  for (const chunk of html.split('view-grouping-header">').slice(1)) {
+    const raw = decode(chunk.slice(0, chunk.indexOf("<")));
+    if (!raw || seen.has(raw)) continue;
+    seen.add(raw);
+    const women = /women/i.test(raw);
+    const p4p = /pound/i.test(raw);
+    const base = p4p ? "Pound for Pound" : raw.replace(/women'?s/i, "").trim();
+    const key = `${women ? "w" : "m"}-${base.toLowerCase().replace(/\s+/g, "-")}`;
+    const champName: string | undefined = chunk.match(/rankings--athlete--champion[\s\S]*?<h5><a[^>]*>([^<]+)<\/a>/)?.[1];
+    const ranks: UfcRank[] = [];
+    for (const m of chunk.matchAll(/weight-class-rank">\s*(\d+)\s*<\/td>[\s\S]*?views-field-title"><a[^>]*>([^<]+)<\/a>[\s\S]*?rank-change">([^<]*)<\/td>/g)) {
+      const rank = Number(m[1]);
+      const ch = decode(m[3] ?? "");
+      const n = Number(ch.match(/(\d+)/)?.[1] ?? 0);
+      const previous = /increase/i.test(ch) ? rank + n : /decrease/i.test(ch) ? rank - n : /nr|new/i.test(ch) ? null : rank;
+      ranks.push(person(decode(m[2] ?? ""), rank, previous));
+    }
+    if (!ranks.length) continue;
+    out.push({
+      key,
+      title: `${women ? "Women's " : ""}${base}`,
+      short: base,
+      limit: espn.find((d) => d.key === key)?.limit ?? "",
+      gender: women ? "women" : "men",
+      p4p,
+      champion: champName && !p4p ? person(decode(champName), 0, 0) : null,
+      ranks,
+    });
+  }
+  if (out.length < 8) throw new Error("ufc.com parse failed");
+  return out.sort((a, b) => Number(b.p4p) - Number(a.p4p) || Number(a.gender === "women") - Number(b.gender === "women"));
+}
+
+export async function syncUfcRankings() {
+  const data = await fetchOfficialRankings();
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { error } = await supabaseAdmin
+    .from("ufc_rankings_snapshot")
+    .upsert({ id: 1, data: data as never, source: "ufc.com", fetched_at: new Date().toISOString() });
+  if (error) throw error;
+  cache.delete("rankings");
+  return { divisions: data.length };
+}
+
+export async function getUfcRankings(): Promise<UfcDivision[]> {
+  return cached("rankings", 10 * 60_000, async () => {
+    try {
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      const { data } = await supabaseAdmin.from("ufc_rankings_snapshot").select("data").eq("id", 1).maybeSingle();
+      if (data?.data && Array.isArray(data.data) && data.data.length) return data.data as unknown as UfcDivision[];
+      return (await syncUfcRankings(), (await supabaseAdmin.from("ufc_rankings_snapshot").select("data").eq("id", 1).maybeSingle()).data?.data as unknown as UfcDivision[]);
+    } catch {
+      return espnRankings();
+    }
   });
 }
 
