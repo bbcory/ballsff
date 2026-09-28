@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { Award, ChevronRight, Flame, Sparkles, Trophy } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { headshotUrl } from "@/components/live/play-row";
 import { Drawer, DrawerContent, DrawerDescription, DrawerHeader, DrawerTitle } from "@/components/ui/drawer";
 import type { SportKey } from "@/lib/sports-config";
 import type { SportMoment } from "@/lib/sports-moments.server";
@@ -49,13 +50,36 @@ export function MomentCard({ moment, compact = false, onOpen }: { moment: SportM
   </button>;
 }
 
+export function InlineMoment({ moment, teamLogo = "" }: { moment: SportMoment; teamLogo?: string }) {
+  const [selected, setSelected] = useState<SportMoment | null>(null);
+  const [imageFailed, setImageFailed] = useState(false);
+  const Icon = iconFor(moment.importance);
+  const image = !imageFailed ? (moment.athleteId ? headshotUrl(moment.sport, moment.athleteId) : teamLogo) : "";
+  return <>
+    <li className={`mb-2 overflow-hidden rounded-md border border-primary/35 bg-primary/5 ${visual[moment.sport]}`}>
+      <button type="button" onClick={() => setSelected(moment)} className="flex w-full items-center gap-3 px-3 py-3 text-left active:bg-primary/10">
+        <span className={`flex size-[52px] shrink-0 items-center justify-center overflow-hidden bg-primary/15 text-primary ${moment.athleteId ? "rounded-full" : "rounded-md"}`}>
+          {image ? <img src={image} alt="" width={52} height={52} loading="lazy" onError={() => setImageFailed(true)} className={`h-full w-full ${moment.athleteId ? "object-cover" : "object-contain p-1.5"}`} /> : <Icon className="h-6 w-6" />}
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="flex items-center gap-1 text-[9px] font-bold uppercase text-primary"><Sparkles className="h-3 w-3" /> Achievement</span>
+          <strong className="mt-0.5 block font-display text-lg uppercase leading-none">{moment.title}</strong>
+          <span className="mt-1 block line-clamp-2 text-[12px] leading-snug text-muted-foreground">{moment.summary}</span>
+        </span>
+        <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
+      </button>
+    </li>
+    <MomentDetail moment={selected} open={Boolean(selected)} onOpenChange={(open) => { if (!open) setSelected(null); }} />
+  </>;
+}
+
 export function MomentRail({ moments, title = "Live moments" }: { moments: SportMoment[]; title?: string }) {
   const [selected, setSelected] = useState<SportMoment | null>(null);
   if (!moments.length) return null;
   return <section className="mb-2"><div className="mb-1.5 flex items-center gap-1.5"><Sparkles className="h-3.5 w-3.5 text-primary" /><h2 className="text-[11px] font-semibold uppercase text-muted-foreground">{title}</h2></div><div className="flex gap-1.5 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">{moments.map((moment) => <MomentCard key={moment.id} moment={moment} compact onOpen={setSelected} />)}</div><MomentDetail moment={selected} open={Boolean(selected)} onOpenChange={(open) => { if (!open) setSelected(null); }} /></section>;
 }
 
-export function GameMoments({ moments, live }: { moments: SportMoment[]; live: boolean }) {
+export function GameMoments({ moments, live, showRail = true }: { moments: SportMoment[]; live: boolean; showRail?: boolean }) {
   const [selected, setSelected] = useState<SportMoment | null>(null);
   const [overlay, setOverlay] = useState<SportMoment | null>(null);
   const initialIds = useRef<Set<string> | null>(null);
@@ -73,7 +97,7 @@ export function GameMoments({ moments, live }: { moments: SportMoment[]; live: b
   const OverlayIcon = overlay ? iconFor(overlay.importance) : Trophy;
   return <>
     {overlay ? <button type="button" onClick={() => { setOverlay(null); setSelected(overlay); }} className={`fixed inset-x-3 top-[calc(var(--safe-top)+4rem)] z-[45] mx-auto flex max-w-md items-center gap-3 overflow-hidden rounded-md border border-primary/50 bg-popover p-3 text-left shadow-[var(--shadow-glow)] animate-[momentReveal_500ms_ease-out] ${visual[overlay.sport]}`}><span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground"><OverlayIcon className="h-6 w-6" /></span><span className="min-w-0"><span className="text-[9px] font-bold uppercase text-primary">Live achievement</span><strong className="block font-display text-xl uppercase leading-none">{overlay.title}</strong><span className="mt-1 block text-[11px] text-muted-foreground">{overlay.summary}</span></span></button> : null}
-    <MomentRail moments={sorted} title="Game moments" />
+     {showRail ? <MomentRail moments={sorted} title="Game moments" /> : null}
     <MomentDetail moment={selected} open={Boolean(selected)} onOpenChange={(open) => { if (!open) setSelected(null); }} />
   </>;
 }

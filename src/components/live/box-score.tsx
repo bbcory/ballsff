@@ -47,7 +47,7 @@ export function BoxScore({ sport, gameId, live, competition = "" }: { sport: Spo
   return (
     <div className="space-y-3">
       {linescore && (
-        <section className="overflow-hidden rounded-2xl border border-border bg-surface-2">
+        <section className="overflow-hidden rounded-md border border-border bg-surface-2">
           <div className="overflow-x-auto">
             <table className="w-full min-w-max text-[12px] tabular-nums">
               <thead>
@@ -66,7 +66,7 @@ export function BoxScore({ sport, gameId, live, competition = "" }: { sport: Spo
                   <tr key={row.team} className="border-t border-border/60">
                     <td className="px-3 py-2">
                       <span className="flex items-center gap-1.5">
-                        {row.logo && <img src={row.logo} alt="" className="h-4 w-4 object-contain" />}
+                         {row.logo && <img src={row.logo} alt="" className="h-6 w-6 object-contain" />}
                         <span className="font-display text-[12px] uppercase">{row.team}</span>
                       </span>
                     </td>

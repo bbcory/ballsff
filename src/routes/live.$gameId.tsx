@@ -1,7 +1,7 @@
-import { useEffect, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { RefreshCw, Star } from "lucide-react";
+import { ChevronDown, ChevronUp, RefreshCw, Star } from "lucide-react";
 
 import { APP_NAME } from "@/lib/app-config";
 import { isSportKey, periodText, sportHasClock, sportHasTeamProfiles, startEventLabel, type SportKey } from "@/lib/sports-config";
@@ -10,7 +10,6 @@ import { topPlays } from "@/lib/play-highlights";
 import { scoreGameQuery, liveSituationQuery } from "@/lib/sports-scores-queries";
 import { SituationPanel } from "@/components/live/situation";
 import { FootballField } from "@/components/live/field-map";
-import { CourtMap, type CourtShot } from "@/components/live/court-map";
 
 import { getScoreGame } from "@/lib/sports-scores.functions";
 import { useGameFeedRealtime } from "@/lib/live-realtime";
@@ -33,7 +32,7 @@ import { GamePager } from "@/components/live/game-pager";
 import { LiveActivityButton } from "@/components/live/live-activity-button";
 import { useGameNeighbors } from "@/lib/scoreboard-order";
 import { gameMomentsQuery } from "@/lib/sports-moments-queries";
-import { GameMoments } from "@/components/live/sport-moment";
+import { GameMoments, InlineMoment } from "@/components/live/sport-moment";
 import { DEFAULT_SOCCER_COMPETITION, isSoccerCompetition } from "@/lib/soccer-competitions";
 
 export const Route = createFileRoute("/live/$gameId")({
@@ -72,11 +71,11 @@ function Team({
   const body = (
     <>
       {team.logo ? (
-        <img src={team.logo} alt="" className="h-10 w-10 object-contain" />
+         <img src={team.logo} alt="" className="h-9 w-9 object-contain" />
       ) : (
-        <span className="h-10 w-10 rounded-full bg-surface-2" />
+         <span className="h-9 w-9 rounded-full bg-surface-2" />
       )}
-      <span className="font-display text-sm uppercase">{team.code}</span>
+       <span className="max-w-full truncate font-display text-sm uppercase">{team.code}</span>
       <span className="text-[10px] text-muted-foreground">{team.record}</span>
     </>
   );
@@ -125,7 +124,8 @@ function GameCenterPage() {
   const latest = plays[0];
   const [refreshing, setRefreshing] = useState(false);
   const [tab, setTab] = useState<"feed" | "box" | "grades">("feed");
-  const [feedView, setFeedView] = useState<"top" | "all">("top");
+  const [feedView, setFeedView] = useState<"all" | "recent" | "key">("recent");
+  const [fightVisualOpen, setFightVisualOpen] = useState(false);
   const highlights = useMemo(() => topPlays(sport, plays), [sport, plays]);
 
   // Fallback field graphic, drawn from the newest play when the live situation
@@ -145,23 +145,23 @@ function GameCenterPage() {
     return spot ? { x: spot.coordX ?? null, y: spot.coordY ?? null } : undefined;
   }, [sport, plays]);
 
-  // Shot chart: every shot the feed placed on the floor, newest first.
-  const shots = useMemo<CourtShot[]>(() => {
-    if (!["nba", "ncaam", "ncaaw"].includes(sport)) return [];
-    return plays
-      .filter((p) => p.shootingPlay && p.coordX != null && p.coordY != null)
-      .slice(0, 60)
-      .map((p) => ({
-        key: p.sequence,
-        x: p.coordX as number,
-        y: p.coordY as number,
-        made: p.shotMade ?? null,
-        team: p.team ?? "",
-        label: p.text,
-      }));
-  }, [sport, plays]);
-
-  const shownPlays = game?.status === "post" && feedView === "top" && highlights.length > 0 ? highlights : plays;
+  const shownPlays = feedView === "key" ? highlights : feedView === "recent" ? plays.slice(0, 12) : plays;
+  const visibleSequences = useMemo(() => new Set(shownPlays.map((play) => play.sequence)), [shownPlays]);
+  const inlineMoments = useMemo(() => {
+    const all = moments.data?.moments ?? [];
+    if (feedView === "key") return all;
+    if (feedView === "recent") return all.filter((moment) => moment.triggerSequence == null || visibleSequences.has(moment.triggerSequence)).slice(0, 6);
+    return all;
+  }, [feedView, moments.data, visibleSequences]);
+  const momentsBySequence = useMemo(() => {
+    const map = new Map<number, typeof inlineMoments>();
+    for (const moment of inlineMoments) {
+      if (moment.triggerSequence == null) continue;
+      map.set(moment.triggerSequence, [...(map.get(moment.triggerSequence) ?? []), moment]);
+    }
+    return map;
+  }, [inlineMoments]);
+  const unmatchedMoments = inlineMoments.filter((moment) => moment.triggerSequence == null || !visibleSequences.has(moment.triggerSequence));
 
 
   const liveStatus = !game
@@ -232,20 +232,20 @@ function GameCenterPage() {
         </p>
       ) : (
         <>
-          <section className="border-b border-border/70 bg-surface-2/45 px-2 py-2.5">
+           <section className="overflow-hidden rounded-md border border-border/70 bg-surface-2/55 px-2 py-2 shadow-sm">
             <div className="flex items-center gap-2">
               <Team team={game.away} sport={sport} date={date} />
               <div className="flex flex-col items-center gap-1">
                 <div className="flex items-baseline gap-3 tabular-nums">
-                  <span className="text-2xl font-semibold">{game.status === "pre" ? "–" : ufc ? (game.away.score > 0 ? "W" : "") : game.away.score}</span>
+                   <span className="text-xl font-semibold">{game.status === "pre" ? "–" : ufc ? (game.away.score > 0 ? "W" : "") : game.away.score}</span>
                   <span className="text-xs text-muted-foreground">{ufc ? "vs" : "@"}</span>
-                  <span className="text-2xl font-semibold">{game.status === "pre" ? "–" : ufc ? (game.home.score > 0 ? "W" : "") : game.home.score}</span>
+                   <span className="text-xl font-semibold">{game.status === "pre" ? "–" : ufc ? (game.home.score > 0 ? "W" : "") : game.home.score}</span>
                 </div>
                 <span className="flex items-center gap-1 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
                   {live && <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-destructive" />}
                   {statusLine}
                 </span>
-                <GameViewers gameId={gameId} size="md" />
+                 <GameViewers gameId={gameId} />
               </div>
               <Team team={game.home} sport={sport} date={date} />
             </div>
@@ -258,7 +258,7 @@ function GameCenterPage() {
               </p>
             )}
 
-            <div className="mt-2 flex gap-1.5">
+             <div className="mt-1.5 flex gap-1.5 border-t border-border/60 pt-1.5">
               {sport !== "ufc" && (
                 <LiveActivityButton
                   sport={sport}
@@ -300,7 +300,7 @@ function GameCenterPage() {
           </section>
 
           {situation.data?.card ? (
-            <div className="mt-1.5">
+             <div className="mt-2">
               <SituationPanel
                 card={situation.data.card}
                 homeCode={game.home.code}
@@ -321,7 +321,24 @@ function GameCenterPage() {
                 label={footballField.label}
               />
             </div>
-          ) : null}
+           ) : ufc ? (
+             <section className="mt-2 overflow-hidden rounded-md border border-border/70 bg-card/70 shadow-sm">
+               <button type="button" onClick={() => setFightVisualOpen((open) => !open)} aria-expanded={fightVisualOpen} className="flex min-h-9 w-full items-center gap-2 px-2.5 py-1.5 text-left">
+                 <span className="text-[10px] font-semibold uppercase text-muted-foreground">Fight state</span>
+                 <span className="min-w-0 flex-1 truncate text-[11px] text-muted-foreground">{statusLine}</span>
+                 {fightVisualOpen ? <ChevronUp className="h-4 w-4 text-muted-foreground" /> : <ChevronDown className="h-4 w-4 text-muted-foreground" />}
+               </button>
+               <div className="relative border-y border-border/50 bg-surface-2/60 px-4 py-3">
+                 <div className="mx-auto grid max-w-sm grid-cols-[1fr_auto_1fr] items-center gap-3">
+                   <div className="text-center"><img src={game.away.logo} alt="" className="mx-auto h-12 w-12 rounded-full object-cover" /><p className="mt-1 truncate font-display text-sm uppercase">{game.away.code || game.away.name}</p></div>
+                   <div className="flex h-14 w-14 items-center justify-center rounded-full border-2 border-primary/40 bg-background font-display text-sm text-primary">VS</div>
+                   <div className="text-center"><img src={game.home.logo} alt="" className="mx-auto h-12 w-12 rounded-full object-cover" /><p className="mt-1 truncate font-display text-sm uppercase">{game.home.code || game.home.name}</p></div>
+                 </div>
+                 {fightVisualOpen ? <p className="mt-3 border-t border-border/50 pt-2 text-center text-[12px] leading-relaxed text-muted-foreground">{latest?.text || game.situation || game.statusDetail || "Fight details update as they are published."}</p> : null}
+               </div>
+               <p className="px-2.5 py-1 text-center text-[9px] font-semibold uppercase text-muted-foreground">{fightVisualOpen ? "Tap header to collapse" : "Tap header for full fight state"}</p>
+             </section>
+           ) : null}
 
           {/* Before the event starts, picks lead; once live, the feed comes first. */}
           {game.status === "pre" && <IfPredict><PredictionPanel sport={sport} gameId={gameId} /></IfPredict>}
@@ -457,8 +474,8 @@ function GameCenterPage() {
 
           {game.status !== "pre" && (
             <section className="mt-2">
-              <GameMoments moments={moments.data?.moments ?? []} live={live} />
-              <div className="mb-2 flex items-center justify-between gap-2">
+               <GameMoments moments={moments.data?.moments ?? []} live={live} showRail={false} />
+               <div className="mb-3 mt-3 flex items-center justify-between gap-2 border-y border-border/70 bg-surface-2/40 py-1">
                 <div className="flex rounded-md border border-border bg-surface-2 p-0.5">
                   {(hasBBScore(sport) ? (["feed", "box", "grades"] as const) : (["feed", "box"] as const)).map((t) => (
                     <button
@@ -473,7 +490,7 @@ function GameCenterPage() {
                     </button>
                   ))}
                 </div>
-                {hasBBScore(sport) && tab === "grades" ? <BBScoreInfo /> : null}
+                 {hasBBScore(sport) && tab === "grades" ? <BBScoreInfo /> : null}
                 {live && (
                   <span className="flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wide text-destructive">
                     <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-destructive" />
@@ -482,59 +499,28 @@ function GameCenterPage() {
                 )}
               </div>
               {tab === "grades" ? (
-                <GameGrades sport={sport} gameId={gameId} live={live} />
+                 <GameGrades sport={sport} gameId={gameId} live={live} />
               ) : tab === "box" ? (
                  <BoxScore sport={sport} gameId={gameId} live={live} competition={activeCompetition} />
               ) : (
-                 <div className={shots.length > 0 ? "md:grid md:grid-cols-[18rem_minmax(0,1fr)] md:items-start md:gap-3" : ""}>
-                   {shots.length > 0 ? (
-                     <section className="mb-2 border-y border-border/60 bg-card/50 px-2 py-2 md:sticky md:top-2 md:mb-0 md:rounded-md md:border">
-                       <div className="grid grid-cols-[minmax(0,3fr)_minmax(7rem,2fr)] items-center gap-2 md:block">
-                         <div className="min-w-0">
-                           <h2 className="mb-1 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
-                             Live shots
-                           </h2>
-                           <CourtMap
-                             shots={shots}
-                             homeCode={game.home.code}
-                             awayCode={game.away.code}
-                             caption={shots[0]?.label ?? ""}
-                           />
-                         </div>
-                         <div className="min-w-0 border-l border-border/60 pl-2 text-center md:mt-2 md:border-l-0 md:border-t md:pl-0 md:pt-2">
-                           <p className="text-[9px] font-semibold uppercase text-muted-foreground">{statusLine}</p>
-                           <div className="mt-1 flex items-center justify-center gap-2 tabular-nums">
-                             <span className="min-w-0 truncate text-[11px] font-semibold uppercase">{game.away.code}</span>
-                             <strong className="text-xl">{game.away.score}</strong>
-                             <span className="text-[10px] text-muted-foreground">–</span>
-                             <strong className="text-xl">{game.home.score}</strong>
-                             <span className="min-w-0 truncate text-[11px] font-semibold uppercase">{game.home.code}</span>
-                           </div>
-                           <p className="mt-1 line-clamp-3 text-[10px] leading-snug text-muted-foreground">
-                             {shots[0]?.label ?? "Waiting for the next shot"}
-                           </p>
-                         </div>
-                       </div>
-                     </section>
-                   ) : null}
-                   <div className="min-w-0">
-                  {game.status === "post" && plays.length > 0 && highlights.length > 0 && (
-                    <div className="mb-2 flex rounded-xl border border-border bg-surface-2 p-0.5">
-                      {(["top", "all"] as const).map((v) => (
+                 <div className="min-w-0">
+                   {plays.length > 0 && (
+                     <div className="mb-3 grid grid-cols-3 rounded-md border border-border bg-surface-2 p-0.5">
+                       {(["all", "recent", "key"] as const).map((v) => (
                         <button
                           key={v}
                           type="button"
                           onClick={() => setFeedView(v)}
-                          className={`h-7 rounded-lg px-3 text-[11px] font-semibold uppercase tracking-wide ${
+                           className={`h-8 rounded px-2 text-[10px] font-semibold uppercase ${
                             feedView === v ? "bg-primary/15 text-primary" : "text-muted-foreground"
                           }`}
                         >
-                          {v === "top" ? "Top plays" : "Every play"}
+                           {v === "all" ? "Every play" : v === "recent" ? "Recent plays" : "Key plays"}
                         </button>
                       ))}
                     </div>
                   )}
-                  {shownPlays.length === 0 ? (
+                   {shownPlays.length === 0 && unmatchedMoments.length === 0 ? (
                     <p className="rounded-xl border border-border bg-surface-2 p-4 text-sm text-muted-foreground">
                       {ufc
                         ? "Detailed round-by-round UFC feeds are not available from the public source yet. Fight card and result notes will appear when published."
@@ -543,21 +529,23 @@ function GameCenterPage() {
                           : "No plays yet."}
                     </p>
                   ) : (
-                    <ol className="overflow-hidden border-y border-border/60">
-                      {shownPlays.map((play) => (
-                        <PlayRow
-                          key={play.sequence}
+                     <ol>
+                       {unmatchedMoments.map((moment) => <InlineMoment key={`moment-${moment.id}`} moment={moment} teamLogo={logoFor(moment.teamCode)} />)}
+                       {shownPlays.map((play) => (
+                         <Fragment key={play.sequence}>
+                         <PlayRow
                           sport={sport}
                           play={play}
                           home={game.home.code}
                           away={game.away.code}
                           logoFor={logoFor}
                           latest={latest?.sequence === play.sequence}
-                        />
+                         />
+                         {(momentsBySequence.get(play.sequence) ?? []).map((moment) => <InlineMoment key={`moment-${moment.id}`} moment={moment} teamLogo={logoFor(moment.teamCode)} />)}
+                         </Fragment>
                       ))}
                     </ol>
                   )}
-                   </div>
                  </div>
               )}
             </section>

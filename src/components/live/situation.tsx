@@ -9,6 +9,7 @@
  */
 
 import { useState } from "react";
+import { ChevronDown, ChevronUp } from "lucide-react";
 
 import type {
   BasketballSituation,
@@ -30,6 +31,7 @@ import {
   currentDrive,
   type FieldPlay,
 } from "@/components/live/field-map";
+import { CourtMap, type CourtShot } from "@/components/live/court-map";
 import { cn } from "@/lib/utils";
 
 /* ------------------------------------------------------------ small parts */
@@ -45,17 +47,22 @@ function Shell({
   right?: React.ReactNode;
   children: React.ReactNode;
 }) {
+  const [expanded, setExpanded] = useState(false);
   return (
-    <section className="border-y border-border/60 bg-card/50 px-2 py-1.5">
+    <section className="overflow-hidden rounded-md border border-border/70 bg-card/70 shadow-sm">
       {/* The header doubles as a stat line so it never costs a row of its own. */}
-      <header className="flex min-h-5 items-center gap-1.5">
+      <header className="flex min-h-9 w-full items-center gap-1.5 px-2.5 py-1.5">
+        <button type="button" onClick={() => setExpanded((value) => !value)} aria-expanded={expanded} className="flex min-w-0 flex-1 items-center gap-1.5 text-left">
         <h2 className="shrink-0 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
           {title}
         </h2>
-        {note ? <span className="truncate text-[11px] text-muted-foreground">{note}</span> : null}
-        {right ? <div className="ml-auto flex shrink-0 items-center gap-1">{right}</div> : null}
+        {note ? <span className="min-w-0 flex-1 truncate text-[11px] text-muted-foreground">{note}</span> : <span className="flex-1" />}
+        {expanded ? <ChevronUp className="h-4 w-4 shrink-0 text-muted-foreground" /> : <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground" />}
+        </button>
+        {right ? <div className="flex shrink-0 items-center gap-1">{right}</div> : null}
       </header>
-      <div className="mt-1">{children}</div>
+      <div className={`border-t border-border/50 px-2.5 py-2 ${expanded ? "[&_.live-visual-detail]:block" : "[&_.live-visual-detail]:hidden"}`}>{children}</div>
+      <p className="border-t border-border/40 px-2.5 py-1 text-center text-[9px] font-semibold uppercase text-muted-foreground">{expanded ? "Tap header to collapse" : "Tap header for full situation"}</p>
     </section>
   );
 }
@@ -287,12 +294,12 @@ function Football({
           homePct={card.winPct}
           homeCode={homeCode ?? "Home"}
           awayCode={awayCode ?? "Away"}
-          className="mt-1"
+          className="live-visual-detail mt-1"
         />
       ) : null}
 
       {drive.length > 1 ? (
-        <div className="mt-1 flex items-end gap-2">
+        <div className="live-visual-detail mt-1 flex items-end gap-2">
           <DriveStrip drive={drive} onPick={(p) => setPicked((cur) => (cur?.sequence === p.sequence ? null : p))} />
           <span className="ml-auto shrink-0 truncate text-[10px] uppercase tracking-wide text-muted-foreground">
             {card.driveStart ? `from ${card.driveStart}` : `${drive.length} plays`}
@@ -300,10 +307,10 @@ function Football({
         </div>
       ) : null}
 
-      {playText ? <p className="mt-1 line-clamp-2 text-[11px] text-foreground/90">{playText}</p> : null}
+      {playText ? <p className="live-visual-detail mt-1 line-clamp-2 text-[11px] text-foreground/90">{playText}</p> : null}
 
       {card.leaders.length ? (
-        <div className="mt-1.5 grid grid-cols-2 gap-x-3 gap-y-0.5 max-[380px]:grid-cols-1">
+        <div className="live-visual-detail mt-1.5 grid grid-cols-2 gap-x-3 gap-y-0.5 max-[380px]:grid-cols-1">
           {card.leaders.slice(0, 2).map((p) => (
             <Chip key={p.id + p.sub} player={p} />
           ))}
@@ -340,7 +347,11 @@ function OnCourtRow({ code, players }: { code: string; players: BasketballSituat
   );
 }
 
-function Basketball({ card }: { card: BasketballSituation }) {
+function Basketball({ card, plays = [], homeCode = "Home", awayCode = "Away" }: { card: BasketballSituation; plays?: FieldPlay[]; homeCode?: string | undefined; awayCode?: string | undefined }) {
+  const shots = plays
+    .filter((play) => play.shootingPlay && play.coordX != null && play.coordY != null)
+    .slice(0, 60)
+    .map<CourtShot>((play) => ({ key: play.sequence, x: play.coordX as number, y: play.coordY as number, made: play.shotMade ?? null, team: play.team, label: play.text }));
   return (
     <Shell
       title="Momentum"
@@ -360,6 +371,7 @@ function Basketball({ card }: { card: BasketballSituation }) {
         </>
       }
     >
+      {shots.length ? <CourtMap shots={shots} homeCode={homeCode ?? "Home"} awayCode={awayCode ?? "Away"} caption={shots[0]?.label ?? ""} /> : null}
       <LineTable
         labels={card.periods.labels}
         rows={[
@@ -368,19 +380,19 @@ function Basketball({ card }: { card: BasketballSituation }) {
         ]}
       />
 
-      <p className="mt-0.5 text-[11px] tabular-nums text-muted-foreground">
+      <p className="live-visual-detail mt-0.5 text-[11px] tabular-nums text-muted-foreground">
         Team fouls {card.fouls.away ?? "-"}/{card.fouls.home ?? "-"}
       </p>
 
       {card.onCourt.away.length || card.onCourt.home.length ? (
-        <div className="mt-1.5 space-y-0.5">
+        <div className="live-visual-detail mt-1.5 space-y-0.5">
           <OnCourtRow code={card.codes.away} players={card.onCourt.away} />
           <OnCourtRow code={card.codes.home} players={card.onCourt.home} />
         </div>
       ) : null}
 
       {card.hot.length ? (
-        <div className="mt-1.5 grid grid-cols-2 gap-x-3 gap-y-0.5 max-[380px]:grid-cols-1">
+        <div className="live-visual-detail mt-1.5 grid grid-cols-2 gap-x-3 gap-y-0.5 max-[380px]:grid-cols-1">
           {card.hot.map((p) => (
             <Chip key={p.id} player={p} />
           ))}
@@ -388,7 +400,7 @@ function Basketball({ card }: { card: BasketballSituation }) {
       ) : null}
 
       {card.foulTrouble.length ? (
-        <p className="mt-1 truncate text-[11px] text-muted-foreground">
+        <p className="live-visual-detail mt-1 truncate text-[11px] text-muted-foreground">
           Foul trouble: {card.foulTrouble.map((p) => `${p.name} (${p.detail})`).join(", ")}
         </p>
       ) : null}
@@ -426,7 +438,7 @@ function Hockey({
       ) : null}
 
       {card.goalies.length ? (
-        <div className="grid grid-cols-2 gap-x-3 gap-y-0.5 max-[380px]:grid-cols-1">
+        <div className="live-visual-detail grid grid-cols-2 gap-x-3 gap-y-0.5 max-[380px]:grid-cols-1">
           {card.goalies.map((g) => (
             <Chip key={g.id} player={g} />
           ))}
@@ -434,7 +446,7 @@ function Hockey({
       ) : null}
 
       {card.shots.labels.length ? (
-        <div className="mt-1.5">
+        <div className="live-visual-detail mt-1.5">
           <LineTable
             labels={card.shots.labels}
             rows={[
@@ -447,7 +459,7 @@ function Hockey({
       ) : null}
 
       {card.penalties.length ? (
-        <ul className="mt-1.5 space-y-0.5 text-[11px]">
+        <ul className="live-visual-detail mt-1.5 space-y-0.5 text-[11px]">
           {card.penalties.map((p, i) => (
             <li key={i} className="truncate">
               <span className="font-semibold text-foreground">{p.team}</span>{" "}
@@ -536,8 +548,8 @@ export function SituationPanel({
           plays={plays}
         />
       );
-    case "basketball":
-      return <Basketball card={card} />;
+     case "basketball":
+       return <Basketball card={card} plays={plays} homeCode={homeCode} awayCode={awayCode} />;
     case "hockey":
       return <Hockey card={card} puck={puck} homeCode={homeCode} awayCode={awayCode} plays={plays} />;
     case "soccer":
