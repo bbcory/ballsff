@@ -454,8 +454,33 @@ function GameCenterPage() {
                  <BoxScore sport={sport} gameId={gameId} live={live} competition={activeCompetition} />
               ) : (
                  <div className="min-w-0">
+                    {situation.data?.card ? (
+                      <div className="mb-2 opacity-90">
+                        <SituationPanel
+                          card={situation.data.card}
+                          homeCode={game.home.code}
+                          awayCode={game.away.code}
+                          puck={puck}
+                          fallbackBallPct={footballField?.ballPct ?? null}
+                          plays={plays}
+                        />
+                      </div>
+                    ) : footballField ? (
+                      <div className="mb-2 border-y border-border/50 bg-card/35 px-2 py-1 opacity-90">
+                        <FootballField
+                          ballPct={footballField.ballPct}
+                          firstDownPct={footballField.firstDownPct}
+                          homeCode={game.home.code}
+                          awayCode={game.away.code}
+                          possession={footballField.team}
+                          label={footballField.label}
+                        />
+                      </div>
+                    ) : ufc ? (
+                      <div className="mb-2 opacity-90"><UfcFightCenter gameId={gameId} /></div>
+                    ) : null}
                    {plays.length > 0 && (
-                     <div className="mb-3 grid grid-cols-3 rounded-md border border-border bg-surface-2 p-0.5">
+                      <div className="mb-2 grid grid-cols-3 rounded-md border border-border bg-surface-2 p-0.5">
                        {(["all", "recent", "key"] as const).map((v) => (
                         <button
                           key={v}
@@ -498,31 +523,6 @@ function GameCenterPage() {
                   )}
                  </div>
               )}
-               {situation.data?.card ? (
-                 <div className="mt-3">
-                   <SituationPanel
-                     card={situation.data.card}
-                     homeCode={game.home.code}
-                     awayCode={game.away.code}
-                     puck={puck}
-                     fallbackBallPct={footballField?.ballPct ?? null}
-                     plays={plays}
-                   />
-                 </div>
-               ) : footballField ? (
-                 <div className="mt-3 border-y border-border/60 bg-card/50 px-2 py-1.5">
-                   <FootballField
-                     ballPct={footballField.ballPct}
-                     firstDownPct={footballField.firstDownPct}
-                     homeCode={game.home.code}
-                     awayCode={game.away.code}
-                     possession={footballField.team}
-                     label={footballField.label}
-                   />
-                 </div>
-               ) : ufc ? (
-                 <div className="mt-3"><UfcFightCenter gameId={gameId} /></div>
-               ) : null}
                {!ufc && (
                  <GameLeaders leaders={game.leaders ?? []} awayCode={game.away.code} homeCode={game.home.code} live={live} />
                )}
