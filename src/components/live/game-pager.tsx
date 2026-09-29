@@ -64,6 +64,7 @@ export function GamePager({
   const enabled = hasPrev || hasNext;
 
   useEffect(() => {
+    if (!activeGameId) return;
     const active = stripRef.current?.querySelector<HTMLElement>(`[data-game-id="${CSS.escape(activeGameId)}"]`);
     active?.scrollIntoView({ behavior: "smooth", block: "nearest", inline: "center" });
   }, [activeGameId, games?.length]);
