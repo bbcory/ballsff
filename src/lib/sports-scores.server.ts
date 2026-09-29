@@ -839,7 +839,7 @@ function leadAthlete(p: EspnPlay) {
   };
 }
 
-type BoxscoreAthlete = { id: string; name: string; shortName: string };
+type BoxscoreAthlete = { id: string; name: string; shortName: string; role?: string };
 
 function normalizedPersonName(value: string) {
   return value
