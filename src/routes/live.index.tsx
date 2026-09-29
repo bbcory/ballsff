@@ -18,7 +18,6 @@ import { getScoreboard, toggleFavoriteTeam } from "@/lib/sports-scores.functions
 import { useScoreboardRealtime } from "@/lib/live-realtime";
 import { useAuth } from "@/lib/auth";
 import { LiveShell } from "@/components/live/live-shell";
-import { ScoreBox } from "@/components/live/score-box";
 import { ScoreSchedule } from "@/components/live/score-schedule";
 import { StandingsTable } from "@/components/live/standings-table";
 import { DateCalendar } from "@/components/live/date-calendar";
