@@ -1,8 +1,8 @@
-import { GameLeaders, MomentumChart, PreviewNotes } from "@/components/live/game-insights";
+import { GameInsightCards, GameLeaders, MomentumChart, PreviewNotes } from "@/components/live/game-insights";
 import { Fragment, useEffect, useMemo, useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ChevronDown, ChevronUp, RefreshCw, Star } from "lucide-react";
+import { ChevronDown, ChevronUp } from "lucide-react";
 
 import { APP_NAME } from "@/lib/app-config";
 import { isSportKey, periodText, sportHasClock, sportHasTeamProfiles, startEventLabel, type SportKey } from "@/lib/sports-config";
@@ -30,7 +30,7 @@ import { DriveHook } from "@/components/predict/drive-hook";
 import { IfPredict } from "@/components/predict/predict-gate";
 import { useWatchGame } from "@/lib/game-presence";
 import { GamePager } from "@/components/live/game-pager";
-import { LiveActivityButton } from "@/components/live/live-activity-button";
+import { GameActions } from "@/components/live/game-actions";
 import { useGameNeighbors } from "@/lib/scoreboard-order";
 import { gameMomentsQuery } from "@/lib/sports-moments-queries";
 import { GameMoments, InlineMoment } from "@/components/live/sport-moment";
@@ -233,7 +233,7 @@ function GameCenterPage() {
         </p>
       ) : (
         <>
-           <section className="overflow-hidden rounded-md border border-border/70 bg-surface-2/55 px-2 py-2 shadow-sm">
+           <section className={`z-20 overflow-hidden rounded-md border border-border/70 bg-surface-2/95 px-2 py-2 shadow-sm backdrop-blur ${live ? "sticky top-[calc(env(safe-area-inset-top)+3.25rem)]" : ""}`}>
             <div className="flex items-center gap-2">
               <Team team={game.away} sport={sport} date={date} />
               <div className="flex flex-col items-center gap-1">
@@ -257,44 +257,20 @@ function GameCenterPage() {
               </p>
             )}
 
-             <div className="mt-1.5 flex gap-1.5 border-t border-border/60 pt-1.5">
-              {sport !== "ufc" && (
-                <LiveActivityButton
-                  sport={sport}
-                   competition={activeCompetition}
-                  externalEventId={gameId}
-                   deepLink={`/live/${encodeURIComponent(gameId)}?sport=${sport}${activeCompetition ? `&competition=${encodeURIComponent(activeCompetition)}` : ""}`}
-                  compact
-                />
-              )}
-              {user && (
-                <button
-                  type="button"
-                  onClick={async () => {
-                    await toggleGameFollow({ data: { gameId, follow: !following } });
-                    await queryClient.invalidateQueries({ queryKey: ["live-follows"] });
-                  }}
-                  className={`flex h-8 flex-1 items-center justify-center gap-1.5 rounded-md border text-[10px] font-semibold uppercase ${
-                    following
-                      ? "border-primary/50 bg-primary/10 text-primary"
-                      : "border-border bg-background text-muted-foreground"
-                  }`}
-                >
-                  <Star className={`h-3.5 w-3.5 ${following ? "fill-current" : ""}`} />
-                  {following ? "Following" : "Follow game"}
-                </button>
-              )}
-              <button
-                type="button"
-                onClick={() => void refreshNow()}
-                aria-label="Refresh this game"
-                className={`flex h-8 items-center justify-center gap-1.5 rounded-md border border-border bg-background px-3 text-[10px] font-semibold uppercase text-muted-foreground ${
-                  user ? "" : "flex-1"
-                }`}
-              >
-                <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? "animate-spin" : ""}`} />
-                {user ? "" : "Refresh"}
-              </button>
+             <div className="mt-1.5 flex justify-end border-t border-border/60 pt-1.5">
+               <GameActions
+                 sport={sport}
+                 competition={activeCompetition}
+                 gameId={gameId}
+                 signedIn={Boolean(user)}
+                 following={following}
+                 refreshing={refreshing}
+                 onRefresh={() => void refreshNow()}
+                 onFollow={() => void (async () => {
+                   await toggleGameFollow({ data: { gameId, follow: !following } });
+                   await queryClient.invalidateQueries({ queryKey: ["live-follows"] });
+                 })()}
+               />
             </div>
           </section>
 
@@ -460,6 +436,13 @@ function GameCenterPage() {
 
           {game.status !== "pre" && (
             <section className="mt-2">
+               {game.status === "post" && highlights[0] ? (
+                 <section className="mb-2 border-y border-border/70 bg-surface-2/45 px-2 py-2">
+                   <p className="text-[10px] font-semibold uppercase text-muted-foreground">Game recap</p>
+                   <p className="mt-0.5 text-sm font-semibold">Decisive moment</p>
+                   <p className="mt-0.5 line-clamp-2 text-[12px] leading-snug text-muted-foreground">{highlights[0].text}</p>
+                 </section>
+               ) : null}
                <GameMoments moments={moments.data?.moments ?? []} live={live} showRail={false} />
                {!ufc && (
                  <GameLeaders leaders={game.leaders ?? []} awayCode={game.away.code} homeCode={game.home.code} live={live} />
@@ -473,6 +456,7 @@ function GameCenterPage() {
                    awayColor={game.away.color}
                  />
                )}
+                {!ufc && <GameInsightCards plays={plays} homeCode={game.home.code} awayCode={game.away.code} live={live} />}
                <div className="mb-3 mt-3 flex items-center justify-between gap-2 border-y border-border/70 bg-surface-2/40 py-1">
                 <div className="flex rounded-md border border-border bg-surface-2 p-0.5">
                   {(hasBBScore(sport) ? (["feed", "box", "grades"] as const) : (["feed", "box"] as const)).map((t) => (

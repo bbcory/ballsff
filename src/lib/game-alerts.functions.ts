@@ -16,7 +16,16 @@ export const getGameAlertPrefs = createServerFn({ method: "GET" })
       .eq("competition", data.competition)
       .eq("external_game_id", data.externalGameId)
       .maybeSingle();
-    return { events: (row?.events as string[] | undefined) ?? null, teamCode: (row?.team_code as string | null) ?? null };
+    const [{ data: device }, { data: notification }] = await Promise.all([
+      context.supabase.from("push_device_tokens").select("id").eq("user_id", context.userId).limit(1).maybeSingle(),
+      context.supabase.from("notification_preferences").select("push_enabled,game_alerts").eq("user_id", context.userId).maybeSingle(),
+    ]);
+    return {
+      events: (row?.events as string[] | undefined) ?? null,
+      teamCode: (row?.team_code as string | null) ?? null,
+      ready: Boolean(device) && notification?.push_enabled !== false && notification?.game_alerts !== false,
+      hasDevice: Boolean(device),
+    };
   });
 
 export const saveGameAlertPrefs = createServerFn({ method: "POST" })

@@ -1244,25 +1244,46 @@ export type Database = {
       }
       game_alert_log: {
         Row: {
+          attempted_at: string
+          attempts: number
+          competition: string
           created_at: string
           external_game_id: string
           id: string
           kind: string
+          last_error: string | null
           ref: string
+          sent_count: number
+          sport: string
+          status: string
         }
         Insert: {
+          attempted_at?: string
+          attempts?: number
+          competition?: string
           created_at?: string
           external_game_id: string
           id?: string
           kind: string
+          last_error?: string | null
           ref?: string
+          sent_count?: number
+          sport?: string
+          status?: string
         }
         Update: {
+          attempted_at?: string
+          attempts?: number
+          competition?: string
           created_at?: string
           external_game_id?: string
           id?: string
           kind?: string
+          last_error?: string | null
           ref?: string
+          sent_count?: number
+          sport?: string
+          status?: string
         }
         Relationships: []
       }
@@ -1301,6 +1322,7 @@ export type Database = {
       }
       game_follows: {
         Row: {
+          competition: string
           created_at: string
           external_game_id: string | null
           id: string
@@ -1309,6 +1331,7 @@ export type Database = {
           user_id: string
         }
         Insert: {
+          competition?: string
           created_at?: string
           external_game_id?: string | null
           id?: string
@@ -1317,6 +1340,7 @@ export type Database = {
           user_id: string
         }
         Update: {
+          competition?: string
           created_at?: string
           external_game_id?: string | null
           id?: string

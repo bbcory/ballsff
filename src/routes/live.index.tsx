@@ -18,7 +18,7 @@ import { getScoreboard, toggleFavoriteTeam } from "@/lib/sports-scores.functions
 import { useScoreboardRealtime } from "@/lib/live-realtime";
 import { useAuth } from "@/lib/auth";
 import { LiveShell } from "@/components/live/live-shell";
-import { ScoreBox } from "@/components/live/score-box";
+import { ScoreSchedule } from "@/components/live/score-schedule";
 import { StandingsTable } from "@/components/live/standings-table";
 import { DateCalendar } from "@/components/live/date-calendar";
 import { LiveBoardExtras, QuietGameCards } from "@/components/live/live-extras";
@@ -368,18 +368,9 @@ function ScoreboardPage() {
             </>
           ) : (
             <>
-               {sport === "ufc" ? <UfcCardList date={day} /> : <div className="grid grid-cols-2 gap-1.5">
-                 {games.map((game) => (
-                   <ScoreBox
-                     key={game.externalId}
-                     game={game}
-                     date={day}
-                     favorite={favorites.includes(game.home.code) || favorites.includes(game.away.code)}
-                     favoriteCodes={favorites}
-                      competition={activeCompetition}
-                   />
-                 ))}
-              </div>}
+               {sport === "ufc" ? <UfcCardList date={day} /> : (
+                 <ScoreSchedule games={games} date={day} favorites={favorites} competition={activeCompetition} />
+               )}
               {hasBBScore(sport) && day ? <TopGrades sport={sport} date={day} /> : null}
               <LiveBoardExtras sport={sport} date={day} games={games} />
               {/* Thin slates leave a lot of open screen, so quietly fill it. */}

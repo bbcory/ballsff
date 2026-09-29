@@ -1,0 +1,52 @@
+import { Radio, CalendarClock, CheckCircle2 } from "lucide-react";
+
+import { ScoreBox, type ScoreBoxGame } from "@/components/live/score-box";
+
+interface Props {
+  games: ScoreBoxGame[];
+  date?: string;
+  favorites: string[];
+  competition?: string;
+}
+
+const GROUPS = [
+  { status: "in", title: "Live now", Icon: Radio, tone: "text-destructive" },
+  { status: "pre", title: "Upcoming", Icon: CalendarClock, tone: "text-primary" },
+  { status: "post", title: "Final", Icon: CheckCircle2, tone: "text-muted-foreground" },
+] as const;
+
+/** A full slate separated by game state so users can scan the day immediately. */
+export function ScoreSchedule({ games, date, favorites, competition = "" }: Props) {
+  return (
+    <div className="space-y-4">
+      {GROUPS.map(({ status, title, Icon, tone }) => {
+        const rows = games.filter((game) => game.status === status);
+        if (rows.length === 0) return null;
+        return (
+          <section key={status} aria-labelledby={`score-group-${status}`}>
+            <div className="mb-1.5 flex items-center gap-1.5 border-b border-border/70 pb-1.5">
+              <Icon className={`h-3.5 w-3.5 ${tone}`} />
+              <h2 id={`score-group-${status}`} className={`text-[11px] font-bold uppercase ${tone}`}>
+                {title}
+              </h2>
+              <span className="text-[10px] tabular-nums text-muted-foreground">{rows.length}</span>
+              {status === "in" && <span className="ml-auto h-1.5 w-1.5 animate-pulse rounded-full bg-destructive" />}
+            </div>
+            <div className="grid grid-cols-2 gap-1.5">
+              {rows.map((game) => (
+                <ScoreBox
+                  key={game.externalId}
+                  game={game}
+                  date={date}
+                  favorite={favorites.includes(game.home.code) || favorites.includes(game.away.code)}
+                  favoriteCodes={favorites}
+                  competition={competition}
+                />
+              ))}
+            </div>
+          </section>
+        );
+      })}
+    </div>
+  );
+}

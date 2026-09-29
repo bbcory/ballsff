@@ -226,6 +226,24 @@ function impactLabel(play: LivePlay) {
   return "";
 }
 
+function resultHeadline(sport: SportKey, play: LivePlay, cue: PlayCue) {
+  const text = play.text.trim();
+  const yards = text.match(/(?:for|gain(?:ed)?(?: of)?)\s+(-?\d+)\s+(?:yards?|yds?)/i)?.[1];
+  if ((sport === "nfl" || sport === "ncaaf") && yards) {
+    const n = Number(yards);
+    if (/pass|complete|reception/i.test(`${play.playType} ${text}`)) return `${Math.abs(n)}-yd completion`;
+    if (/rush|run/i.test(`${play.playType} ${text}`)) return `${Math.abs(n)}-yd run`;
+    return `${Math.abs(n)}-yd gain`;
+  }
+  if ((sport === "nba" || sport === "ncaam" || sport === "ncaaw") && play.shootingPlay) {
+    return play.shotMade ? (play.scoreValue === 3 ? "3-pointer made" : "Basket made") : "Shot missed";
+  }
+  if (sport === "mlb" && play.playType) return play.playType;
+  if ((sport === "nhl" || sport === "soccer") && cue.label !== "Play") return cue.label;
+  const first = text.split(/[.!?]/)[0]?.trim() ?? "";
+  return first.length <= 42 ? first : cue.label;
+}
+
 /** One play in the running feed: who did it, when, and what it did to the score. */
 export function PlayRow({
   sport,
@@ -255,40 +273,40 @@ export function PlayRow({
   const down = (play.downDistance ?? "").replace(/\s+at\s+.*$/i, "").trim();
   const cue = playCue(sport, play);
   const impact = impactLabel(play);
+  const headline = resultHeadline(sport, play, cue);
+  const detailIsHeadline = headline.toLowerCase() === play.text.trim().toLowerCase();
   const canExpand = play.text.length > 72 || Boolean(play.assistName || play.downDistance || play.yardLine);
   const major = play.isScoring || play.isTurnover || /touchdown|goal|home run|knockout|submission|lead change|fourth down|sack|strikeout|power play|penalty|red card|var/i.test(`${play.playType} ${play.text}`);
 
   return (
     <li
-      className={`relative mb-2 overflow-hidden rounded-md border border-l-4 bg-card px-3 py-3 shadow-sm transition-[background-color,border-color,transform] last:mb-0 ${cue.railClass} ${
+      className={`relative mb-2.5 overflow-hidden rounded-md border border-l-[3px] bg-card px-3 py-3.5 shadow-sm transition-[background-color,border-color,transform] last:mb-0 ${cue.railClass} ${
         major ? "border-y-primary/30 border-r-primary/20 bg-surface-2/75" : "border-y-border/70 border-r-border/70"
       } ${
         latest ? "animate-[playFlash_900ms_ease-out_1] bg-primary/5" : ""
       }`}
     >
-      <div className="mb-2 flex min-w-0 items-center gap-1.5 text-[10px] font-semibold uppercase text-muted-foreground">
+      <div className="mb-2.5 flex min-w-0 items-center gap-1.5 text-[10px] font-semibold uppercase text-muted-foreground">
+        <span className="shrink-0 tabular-nums">{away} {play.awayScore}–{play.homeScore} {home}</span>
+        <span aria-hidden>·</span>
+        <span className="shrink-0 tabular-nums">{when}</span>
         {down ? <span className="rounded bg-foreground/10 px-1.5 py-0.5 text-foreground">{down}</span> : null}
         {play.yardLine ? <span className="truncate">@ {play.yardLine}</span> : null}
-        {!down && !play.yardLine ? <span className={`rounded px-1.5 py-0.5 ${cue.labelClass}`}>{cue.label}</span> : null}
-        {impact ? <span className="rounded bg-success/10 px-1.5 py-0.5 text-success">{impact}</span> : null}
-        <span className="ml-auto shrink-0 rounded bg-background/70 px-1.5 py-0.5 tabular-nums">{away} {play.awayScore} · {home} {play.homeScore}</span>
+        <span className={`ml-auto rounded px-1.5 py-0.5 ${cue.labelClass}`}>{cue.label}</span>
       </div>
       <div className="flex gap-3">
         <Face sport={sport} play={play} teamLogo={logoFor(play.team)} cue={cue} />
         <div className="min-w-0 flex-1">
-          <div className="flex min-w-0 items-center gap-1.5">
-            <span className="flex min-w-0 items-center gap-1.5">
-              <span className="truncate text-[13px] font-bold">
-                {play.athleteName || play.team || "—"}
-              </span>
-              <span className={`shrink-0 rounded px-1 py-0.5 text-[8px] font-bold uppercase ${cue.labelClass}`}>{cue.label}</span>
-            </span>
-             <span className="ml-auto shrink-0 text-[10px] tabular-nums text-muted-foreground">{when}</span>
-          </div>
+          <h3 className="truncate text-[19px] font-semibold leading-tight text-foreground">{headline}</h3>
+          <p className="mt-0.5 truncate text-[13px] text-muted-foreground">
+            <span className="font-semibold text-foreground">{play.athleteName || play.team || "—"}</span>
+            {play.athleteRole ? ` · ${play.athleteRole}` : ""}
+            {play.assistName ? ` · Assist: ${play.assistName}` : ""}
+          </p>
           <div className="mt-0.5 flex items-start gap-1">
-            <p className={`min-w-0 flex-1 text-[13px] leading-[1.35rem] text-foreground ${expanded ? "" : "line-clamp-2"}`}>
+            {!detailIsHeadline && <p className={`min-w-0 flex-1 text-[12px] leading-[1.15rem] text-muted-foreground ${expanded ? "" : "line-clamp-2"}`}>
               {play.text}
-            </p>
+            </p>}
             {canExpand ? (
               <Button
                 type="button"
@@ -303,9 +321,10 @@ export function PlayRow({
               </Button>
             ) : null}
           </div>
-           {(play.assistName || latest || expanded) && (
-             <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[9px] font-semibold uppercase text-muted-foreground">
-              {play.assistName ? <span>Assist · {play.assistName}</span> : null}
+           {(impact || latest || expanded || /first down/i.test(play.text)) && (
+              <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[9px] font-semibold uppercase text-muted-foreground">
+               {/first down/i.test(play.text) ? <span className="rounded bg-success/10 px-1.5 py-0.5 text-success">First down</span> : null}
+               {impact ? <span className="rounded bg-primary/10 px-1.5 py-0.5 text-primary">{impact}</span> : null}
                {expanded && play.playType ? <span>{play.playType}</span> : null}
                {expanded && play.athleteRole ? <span>{play.athleteRole}</span> : null}
               {latest ? <span className="rounded bg-primary/15 px-1.5 py-0.5 text-primary">Latest</span> : null}

@@ -171,7 +171,7 @@ function PositionRankingsPanel() {
   return (
     <SectionCard
       title="Player rankings"
-      eyebrow={view === "week" ? (weekly.data?.week ? `Week ${weekly.data.week} · projections + matchups` : "This week") : data?.source === "custom" ? "Rest of season" : "Rest of season · projected"}
+      eyebrow={view === "week" ? (weekly.data?.week ? `Week ${weekly.data.week} · updated ${new Date(weekly.data.publishedAt ?? "").toLocaleDateString(undefined, { month: "short", day: "numeric" })}` : "This week") : data?.source === "custom" ? "Rest of season" : "Rest of season · projected"}
       icon={Star}
       collapsible
       defaultOpen={false}
@@ -196,7 +196,7 @@ function PositionRankingsPanel() {
       {isLoading && <p className="text-sm text-muted-foreground">Loading rankings…</p>}
 
       {!isLoading && !hasAny && (
-        <p className="text-sm text-muted-foreground">No players ranked yet.</p>
+        <p className="text-sm text-muted-foreground">{view === "week" ? "This week's board is updating. Rest-of-season rankings are still available." : "No players ranked yet."}</p>
       )}
 
       {hasAny && (

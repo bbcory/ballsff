@@ -17,3 +17,4 @@
 - Soccer uses one shared sport key with competition-scoped data, queries, preferences, and caches so leagues and cups never mix.
 - Scheduled job endpoints (src/routes/api/public/hooks/*) must use requireJobToken + runJob from src/lib/job-guard.server.ts: token lives in the private job_config table (pg_cron reads it from there), leases in job_locks prevent overlapping runs and record telemetry. Fast paths (refresh-scores, refresh-live) stay single-pass with no internal wait loops; slow work (grading, alerts, reminders, projections) lives in separate staggered jobs.
 - Every sport's box score uses one player-first broadcast layout; sport feeds define categories and columns, while the shared UI owns presentation.
+- Real-game alerts dispatch from shared sport_games/game_plays records and scope dedupe by sport, competition, game, event, and reference so every sport stays isolated and failed sends can retry.

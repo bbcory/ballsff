@@ -617,6 +617,13 @@
       "when": 1790633012952,
       "tag": "0087_sport_games_leaders",
       "breakpoints": true
+    },
+    {
+      "idx": 88,
+      "version": "7",
+      "when": 1790696351624,
+      "tag": "0088_scope_and_track_multisport_game_alerts",
+      "breakpoints": true
     }
   ]
 }
