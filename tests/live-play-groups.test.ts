@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { groupLivePlays, playDetailItems, type LivePlay } from "../src/components/live/play-row";
+import { groupLivePlays, mlbPitchCounts, playSummary, playDetailItems, type LivePlay } from "../src/components/live/play-row";
 
 const play = (sequence: number, text: string, made: boolean): LivePlay => ({
   sequence,
