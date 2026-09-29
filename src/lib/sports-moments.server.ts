@@ -144,6 +144,10 @@ export async function detectSportMoments(sport: SportKey, dates: string[], compe
   }
   for (const gameId of gameIds) candidates.push(...evaluatePlaySequenceMoments(playSnapshots.filter((play) => play.gameId === gameId)));
   for (const raw of scores ?? []) {
+    // ESPN's current MLB summary player blocks can contain season totals rather
+    // than in-game lines. Keep play-triggered MLB moments, but do not generate
+    // misleading stat milestones until an authoritative game line is available.
+    if (sport === "mlb") continue;
     const game = gameMap.get(String(raw.external_game_id));
     if (!game) continue;
     const team = String(raw.team_code ?? "");

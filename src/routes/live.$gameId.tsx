@@ -145,12 +145,17 @@ function GameCenterPage() {
     return spot ? { x: spot.coordX ?? null, y: spot.coordY ?? null } : undefined;
   }, [sport, plays]);
 
-  const shownPlays = useMemo(() => groupLivePlays(sport, feedView === "key" ? highlights : feedView === "recent" ? plays.slice(0, 12) : plays), [feedView, highlights, plays, sport]);
+  const shownPlays = useMemo(() => {
+    const grouped = groupLivePlays(sport, feedView === "key" ? highlights : plays);
+    return feedView === "recent" ? grouped.slice(0, 12) : grouped;
+  }, [feedView, highlights, plays, sport]);
   const momentsBySequence = useMemo(() => {
     const all = moments.data?.moments ?? [];
     const map = new Map<number, typeof all>();
     for (const moment of all) {
-      if (moment.sport === "mlb" && moment.triggerSequence == null && ((moment.ruleId.includes("home-runs") && (moment.statValue ?? 0) > 4) || (moment.ruleId.includes("hits") && (moment.statValue ?? 0) > 9) || (moment.ruleId.includes("strikeouts") && (moment.statValue ?? 0) > 21))) continue;
+      // Existing MLB stat moments may have been built from season-total blocks.
+      // Play-triggered moments are authoritative and remain visible.
+      if (moment.sport === "mlb" && moment.triggerSequence == null) continue;
       const target = moment.triggerSequence == null
         ? plays.find((play) => moment.athleteId && play.athleteId === moment.athleteId && (play.isScoring || play.isTurnover))
           ?? plays.find((play) => moment.athleteId && play.athleteId === moment.athleteId)
