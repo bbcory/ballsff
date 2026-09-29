@@ -69,6 +69,7 @@ Plan: .lovable/plan/multi-sport-fantasy-starting-with-basketball-2026-09-24.md
 ## Sport-aware live play feed
 - [x] Compact data-rich rows with headshots/team marks, sport-specific cues, impact labels, and expandable full descriptions
 - [x] Match abbreviated football play names to roster IDs and backfill finished-game headshots.
+- [ ] Make live play cards update immediately for every sport, including pitch-by-pitch baseball updates.
 ## Live section visual refinement
 - [ ] Compact resilient game scoreboard and controls
 - [ ] Expandable sport visuals for every sport

@@ -122,15 +122,40 @@ interface MlbPlay {
   result?: { event?: string; description?: string; awayScore?: number; homeScore?: number };
   about?: { atBatIndex?: number; halfInning?: string; inning?: number; isScoringPlay?: boolean };
   matchup?: { batter?: { id?: number; fullName?: string }; pitcher?: { id?: number; fullName?: string } };
+  count?: { balls?: number; strikes?: number; outs?: number };
+  playEvents?: Array<{
+    isPitch?: boolean;
+    details?: { description?: string; type?: { description?: string } };
+    count?: { balls?: number; strikes?: number; outs?: number };
+    pitchData?: { startSpeed?: number };
+    pitchNumber?: number;
+  }>;
 }
 
 function mlbPlays(json: { allPlays?: MlbPlay[] }, homeCode: string, awayCode: string): FastPlay[] {
   return (json.allPlays ?? []).flatMap((p) => {
-    const text = p.result?.description ?? "";
     const index = p.about?.atBatIndex;
-    if (!text || index == null) return [];
+    if (index == null) return [];
+    const latestPitch = [...(p.playEvents ?? [])].reverse().find((event) => event.isPitch && event.details?.description);
+    const resultText = p.result?.description?.trim() ?? "";
+    const pitchText = latestPitch?.details?.description?.trim() ?? "";
+    const count = latestPitch?.count ?? p.count;
+    const pitchBits = [
+      latestPitch?.details?.type?.description ?? "",
+      latestPitch?.pitchData?.startSpeed ? `${Math.round(latestPitch.pitchData.startSpeed * 10) / 10} mph` : "",
+      count ? `${count.balls ?? 0}-${count.strikes ?? 0} count` : "",
+    ].filter(Boolean);
+    // Keep one stable card per plate appearance. While it is still underway,
+    // that card changes on every pitch; once complete it becomes the at-bat result.
+    const text = resultText || [pitchText, ...pitchBits].filter(Boolean).join(" · ");
+    if (!text) return [];
     const top = (p.about?.halfInning ?? "") === "top";
     const inning = p.about?.inning ?? 0;
+    const playType = resultText
+      ? p.result?.event ?? "At bat"
+      : latestPitch
+        ? latestPitch.details?.description ?? "Pitch"
+        : "At bat";
     return [
       {
         sequence: index + 1,
@@ -138,7 +163,7 @@ function mlbPlays(json: { allPlays?: MlbPlay[] }, homeCode: string, awayCode: st
         periodLabel: inning ? `${top ? "Top" : "Bot"} ${inning}` : "",
         clock: "",
         team: top ? awayCode : homeCode,
-        playType: p.result?.event ?? "",
+        playType,
         text,
         isScoring: Boolean(p.about?.isScoringPlay) || MLB_SCORING.test(text),
         isTurnover: false,
@@ -269,9 +294,9 @@ export async function fetchFastPlays(
   awayCode: string,
 ): Promise<FastPlay[] | null> {
   if (sport !== "mlb") return null;
-  const json = await getJson<{ allPlays?: MlbPlay[] }>(
-    `https://statsapi.mlb.com/api/v1/game/${encodeURIComponent(feedId)}/playByPlay`,
+  const json = await getJson<{ liveData?: { plays?: { allPlays?: MlbPlay[] } } }>(
+    `https://statsapi.mlb.com/api/v1.1/game/${encodeURIComponent(feedId)}/feed/live`,
     8_000,
   );
-  return json ? mlbPlays(json, homeCode, awayCode) : null;
+  return json ? mlbPlays(json.liveData?.plays ?? {}, homeCode, awayCode) : null;
 }

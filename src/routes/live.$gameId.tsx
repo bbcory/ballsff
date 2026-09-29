@@ -105,7 +105,7 @@ function GameCenterPage() {
   const live = game?.status === "in";
   const moments = useQuery({ ...gameMomentsQuery(sport, gameId, live, activeCompetition), enabled: Boolean(game) && game?.status !== "pre" });
   const situation = useQuery(liveSituationQuery(sport, gameId, game?.status ?? "pre", activeCompetition));
-  useGameFeedRealtime(sport, gameId, Boolean(game) && game?.status !== "post");
+  useGameFeedRealtime(sport, gameId, Boolean(game) && game?.status !== "post", activeCompetition);
   useWatchGame(gameId, sport);
 
   // Swipe between the games of this slate, in scoreboard order.
@@ -517,8 +517,8 @@ function GameCenterPage() {
                   ) : (
                      <ol>
                        {unmatchedMoments.map((moment) => <InlineMoment key={`moment-${moment.id}`} moment={moment} teamLogo={logoFor(moment.teamCode)} />)}
-                       {shownPlays.map((play) => (
-                         <Fragment key={play.sequence}>
+                        {shownPlays.map((play) => (
+                          <Fragment key={`${play.sequence}:${play.homeScore}:${play.awayScore}:${play.text}`}>
                          <PlayRow
                           sport={sport}
                           play={play}
