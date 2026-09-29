@@ -229,9 +229,6 @@ function playCue(sport: SportKey, play: LivePlay): PlayCue {
     if (/offside/.test(words)) return { ...CUES.warning, label: "Offside", Icon: TriangleAlert };
     if (/var/.test(words)) return { ...CUES.neutral, label: "VAR", Icon: Crosshair };
   }
-  if (play.isTurnover || /intercept|fumble|turnover|steal/.test(words)) return CUES.turnover;
-  if (/penalty|foul|violation/.test(words)) return CUES.warning;
-
   if (sport === "nfl" || sport === "ncaaf") {
     if (/sack/.test(words)) return { ...CUES.turnover, label: "Sack", Icon: Shield };
     if (/pass|reception/.test(words)) return { ...CUES.positive, label: "Pass", Icon: ArrowRight };
@@ -249,8 +246,10 @@ function playCue(sport: SportKey, play: LivePlay): PlayCue {
   }
   if (sport === "mlb") {
     if (/strikeout|struck out/.test(words)) return { ...CUES.turnover, label: "Strikeout", Icon: Crosshair };
+    if (/hit by pitch/.test(words)) return { ...CUES.positive, label: "On base", Icon: Zap };
     if (/walk|single|double|triple|hit/.test(words)) return { ...CUES.positive, label: /walk/.test(words) ? "Walk" : "Hit", Icon: Zap };
-    if (/out|flyout|groundout/.test(words)) return { ...CUES.neutral, label: "Out", Icon: CircleDot };
+    if (/out|flyout|groundout|lineout|popout/.test(words)) return { ...CUES.neutral, label: "Out", Icon: CircleDot };
+    if (/ball|called strike|swinging strike|foul/.test(words)) return { ...CUES.neutral, label: "Pitch", Icon: CircleDot };
   }
   if (sport === "nhl") {
     if (/save/.test(words)) return { ...CUES.positive, label: "Save", Icon: Shield };
@@ -262,6 +261,8 @@ function playCue(sport: SportKey, play: LivePlay): PlayCue {
     if (/takedown/.test(words)) return { ...CUES.positive, label: "Takedown", Icon: Footprints };
     if (/strike|punch|kick/.test(words)) return { ...CUES.warning, label: "Strike", Icon: Zap };
   }
+  if (play.isTurnover || /intercept|fumble|turnover|steal/.test(words)) return CUES.turnover;
+  if (/penalty|foul|violation/.test(words)) return CUES.warning;
   return play.playType ? { ...CUES.neutral, label: play.playType } : CUES.neutral;
 }
 

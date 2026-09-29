@@ -156,6 +156,9 @@ export function evaluateStatMoments(s: PlayerStatSnapshot): MomentCandidate[] {
     else if (doubles >= 2) add({ ruleId: "basketball-double-double", title: "Double-double", summary: `${s.athleteName} reached double figures in two categories.`, statLabel: "Double-digit stats", statValue: doubles, importance: 1 });
   }
   if (s.sport === "mlb") {
+    // Some summary feeds expose season totals in the player block. Those are
+    // useful context, but must never be celebrated as one-game achievements.
+    if (n(s.stats, "ab") > 15 || n(s.stats, "h") > 9 || n(s.stats, "hr") > 4 || n(s.stats, "k") > 21) return out;
     const homers = n(s.stats, "hr");
     if (homers >= 2) add({ ruleId: "baseball-home-runs", title: `${homers}-homer game`, summary: `${s.athleteName} has gone deep ${homers} times.`, statLabel: "Home runs", statValue: homers, importance: homers >= 3 ? 3 : 2 });
     const hits = n(s.stats, "h");

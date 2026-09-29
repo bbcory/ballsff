@@ -150,6 +150,7 @@ function GameCenterPage() {
     const all = moments.data?.moments ?? [];
     const map = new Map<number, typeof all>();
     for (const moment of all) {
+      if (moment.sport === "mlb" && moment.triggerSequence == null && ((moment.ruleId.includes("home-runs") && (moment.statValue ?? 0) > 4) || (moment.ruleId.includes("hits") && (moment.statValue ?? 0) > 9) || (moment.ruleId.includes("strikeouts") && (moment.statValue ?? 0) > 21))) continue;
       const target = moment.triggerSequence == null
         ? plays.find((play) => moment.athleteId && play.athleteId === moment.athleteId && (play.isScoring || play.isTurnover))
           ?? plays.find((play) => moment.athleteId && play.athleteId === moment.athleteId)
@@ -276,6 +277,7 @@ function GameCenterPage() {
           </section>
 
           {/* Before the event starts, picks lead; once live, the feed comes first. */}
+          {game.status === "pre" && ufc ? <UfcFightCenter gameId={gameId} /> : null}
           {game.status === "pre" && <IfPredict><PredictionPanel sport={sport} gameId={gameId} /></IfPredict>}
           {game.status === "pre" && <IfPredict><DriveHook sport={sport} /></IfPredict>}
 
