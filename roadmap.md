@@ -82,3 +82,13 @@ Plan: .lovable/plan/multi-sport-fantasy-starting-with-basketball-2026-09-24.md
 - [x] Game screen: live leaders, momentum chart, weather + injury report in preview.
 - [x] Pitch-location tracker (MLB) and shot map (NHL) — already live from official feeds.
 - [x] Player-first broadcast box score shared by every sport, with team comparison after player lines.
+
+## Live scores full experience rework
+- [ ] Rebuild the Scores schedule around clear Live / Upcoming / Final groups with compact cards and stronger live emphasis.
+- [ ] Rework every game state: distinct pregame preview, pinned live situation, and final recap.
+- [ ] Redesign play cards around the event result, game time, score state, situation, player detail, and impact.
+- [ ] Add compact in-feed insight cards for turning points, player trends, team comparison, and game outlook.
+- [ ] Consolidate Follow, Alert me, and Live Activity into one compact game-actions menu.
+- [ ] Repair the empty weekly player rankings and activate the Tuesday 6am ET rebuild.
+- [ ] Diagnose and repair game-specific Alert me delivery end-to-end.
+- [ ] Verify the shared experience across every sport and mobile viewport.
