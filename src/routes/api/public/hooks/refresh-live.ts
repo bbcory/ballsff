@@ -18,7 +18,6 @@ export const Route = createFileRoute("/api/public/hooks/refresh-live")({
           const { currentWeek } = await import("@/lib/lineup.server");
           const { syncGames, anyGameLive } = await import("@/lib/nfl-live.server");
           const { syncLivePlays } = await import("@/lib/live-scores.server");
-          const { dispatchGameAlerts } = await import("@/lib/live-alerts.server");
 
           const body = (await request.json().catch(() => ({}))) as { week?: number };
           const state = await currentWeek();
@@ -31,7 +30,6 @@ export const Route = createFileRoute("/api/public/hooks/refresh-live")({
           const live = await anyGameLive(state.season, week).catch(() => false);
           if (live) {
             await syncLivePlays(state.season, week).catch(() => null);
-            await dispatchGameAlerts(state.season, week).catch(() => null);
           }
 
           return { season: state.season, week, games, live };

@@ -15,13 +15,18 @@ export const Route = createFileRoute("/api/public/hooks/refresh-alerts")({
         const outcome = await runJob("refresh-alerts", 120_000, async () => {
           const { SPORT_KEYS } = await import("@/lib/sports-config");
           const { processLiveActivities } = await import("@/lib/live-activities.server");
+          const { dispatchGameAlerts } = await import("@/lib/live-alerts.server");
           const liveActivities = await processLiveActivities(
             SPORT_KEYS.filter((sport) => sport !== "ufc"),
           ).catch((err) => {
             console.error("[live-activity] sports refresh failed", err);
             return null;
           });
-          return { liveActivities };
+          const gameAlerts = await dispatchGameAlerts().catch((err) => {
+            console.error("[game-alerts] refresh failed", err);
+            return null;
+          });
+          return { liveActivities, gameAlerts };
         });
 
         if (outcome.skipped) {
