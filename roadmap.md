@@ -78,6 +78,7 @@ Plan: .lovable/plan/multi-sport-fantasy-starting-with-basketball-2026-09-24.md
 - [x] Expandable sport visuals for every sport
 - [x] Condensed outcome-first play cards that expose multiple recent plays without dropping detail
 - [x] Broadcast-style newest-play treatment with sport-specific detail rails across every live sport
+- [x] Player stat line on the right edge of live play cards (box-score source, season-total guard, per-sport formats)
 - [x] Restrained sport-specific arrival motion for fresh plays and team logos in the swipe score strip
 - [x] Admin-only replay sampler for every live-play sport animation
 - [x] Every / Recent / Key feed with inline achievements
