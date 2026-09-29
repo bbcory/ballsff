@@ -12,8 +12,8 @@ interface SlateGame {
   period: number;
   periodLabel: string;
   clock: string;
-  home: { code: string; score: number };
-  away: { code: string; score: number };
+  home: { code: string; score: number; logo?: string };
+  away: { code: string; score: number; logo?: string };
 }
 
 function gameStatus(game: SlateGame, sport: SportKey) {
@@ -207,13 +207,23 @@ export function GamePager({
                   }`}
                 >
                   <span className="flex items-center justify-between gap-1 text-[10px] font-semibold tabular-nums">
-                    <span className="truncate">{slateGame.away.code} {sport === "ufc" ? "vs" : "@"} {slateGame.home.code}</span>
+                    <span className="flex min-w-0 items-center gap-1">
+                      {slateGame.away.logo ? <img src={slateGame.away.logo} alt="" className="size-3 shrink-0 object-contain" /> : null}
+                      <span>{slateGame.away.code}</span>
+                      <span className="text-muted-foreground">{sport === "ufc" ? "vs" : "@"}</span>
+                      {slateGame.home.logo ? <img src={slateGame.home.logo} alt="" className="size-3 shrink-0 object-contain" /> : null}
+                      <span>{slateGame.home.code}</span>
+                    </span>
                     {live && <span className="h-1.5 w-1.5 shrink-0 animate-pulse rounded-full bg-destructive" />}
                   </span>
                   <span className={`mt-0.5 flex items-center justify-between gap-1 text-[10px] ${live ? "text-foreground" : "text-muted-foreground"}`}>
                     <span className="truncate font-medium">{gameStatus(slateGame, sport)}</span>
                     {slateGame.status !== "pre" && sport !== "ufc" && (
-                      <span className="shrink-0 font-semibold tabular-nums">{slateGame.away.score}–{slateGame.home.score}</span>
+                      <span className="flex shrink-0 items-center gap-1 font-semibold tabular-nums">
+                        {slateGame.away.logo ? <img src={slateGame.away.logo} alt="" className="size-3 object-contain" /> : null}
+                        {slateGame.away.score}–{slateGame.home.score}
+                        {slateGame.home.logo ? <img src={slateGame.home.logo} alt="" className="size-3 object-contain" /> : null}
+                      </span>
                     )}
                   </span>
                 </Button>

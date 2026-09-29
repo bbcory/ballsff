@@ -254,6 +254,49 @@ body {
   100% { background-color: color-mix(in oklab, var(--primary) 5%, var(--card)); }
 }
 
+@keyframes liveFootballArrival {
+  0% { transform: translateX(-10px); box-shadow: inset 8px 0 0 color-mix(in oklab, var(--success) 75%, transparent); }
+  62% { transform: translateX(2px); }
+  100% { transform: translateX(0); }
+}
+
+@keyframes liveHoopsArrival {
+  0% { transform: translateY(-8px) scale(0.98); }
+  55% { transform: translateY(2px) scale(1.01); }
+  100% { transform: translateY(0) scale(1); }
+}
+
+@keyframes liveBaseballArrival {
+  0% { transform: translateX(12px) rotate(0.35deg); }
+  65% { transform: translateX(-2px) rotate(0); }
+  100% { transform: translateX(0); }
+}
+
+@keyframes liveHockeyArrival {
+  0% { transform: translateX(-14px) skewX(-1deg); filter: brightness(1.3); }
+  70% { transform: translateX(1px) skewX(0); }
+  100% { transform: translateX(0); filter: brightness(1); }
+}
+
+@keyframes liveSoccerArrival {
+  0% { transform: scale(0.97); box-shadow: 0 0 0 0 color-mix(in oklab, var(--success) 50%, transparent); }
+  55% { transform: scale(1.01); box-shadow: 0 0 0 6px color-mix(in oklab, var(--success) 0%, transparent); }
+  100% { transform: scale(1); }
+}
+
+@keyframes liveFightArrival {
+  0% { transform: scale(0.96) rotate(-0.25deg); filter: contrast(1.25); }
+  45% { transform: scale(1.015) rotate(0.15deg); }
+  100% { transform: scale(1) rotate(0); filter: contrast(1); }
+}
+
+.live-play-arrival-nfl, .live-play-arrival-ncaaf { animation: playFlash 900ms ease-out 1, liveFootballArrival 460ms cubic-bezier(0.22, 1, 0.36, 1) 1; }
+.live-play-arrival-nba, .live-play-arrival-ncaam, .live-play-arrival-ncaaw { animation: playFlash 900ms ease-out 1, liveHoopsArrival 520ms cubic-bezier(0.22, 1, 0.36, 1) 1; }
+.live-play-arrival-mlb { animation: playFlash 900ms ease-out 1, liveBaseballArrival 480ms cubic-bezier(0.22, 1, 0.36, 1) 1; }
+.live-play-arrival-nhl { animation: playFlash 900ms ease-out 1, liveHockeyArrival 430ms cubic-bezier(0.22, 1, 0.36, 1) 1; }
+.live-play-arrival-soccer { animation: playFlash 900ms ease-out 1, liveSoccerArrival 560ms ease-out 1; }
+.live-play-arrival-ufc { animation: playFlash 900ms ease-out 1, liveFightArrival 380ms cubic-bezier(0.22, 1, 0.36, 1) 1; }
+
 @keyframes momentReveal {
   0% { opacity: 0; transform: translateY(-1rem) scale(0.94); filter: saturate(1.7); }
   55% { opacity: 1; transform: translateY(0) scale(1.02); }
@@ -298,6 +341,7 @@ body {
 @media (prefers-reduced-motion: reduce) {
   [class*="animate-[badgeShift"] { animation: none !important; }
   [class*="animate-[playFlash"] { animation: none !important; }
+  [class*="live-play-arrival-"] { animation: none !important; }
   [class*="animate-[momentReveal"] { animation: none !important; }
   [class*="animate-[badgeToast"] { animation: none !important; }
   .bb-splash-glyph, .bb-splash-mark, .bb-splash-bar-fill { animation: none !important; }

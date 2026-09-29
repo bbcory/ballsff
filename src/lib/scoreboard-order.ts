@@ -12,8 +12,8 @@ interface OrderableGame {
   period: number;
   periodLabel: string;
   clock: string;
-  home: { code: string; score: number };
-  away: { code: string; score: number };
+  home: { code: string; score: number; logo?: string };
+  away: { code: string; score: number; logo?: string };
 }
 
 /** Favorites first, then live games, then upcoming by start time, finals last. */
