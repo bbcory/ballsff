@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useState } from "react";
 import { UfcLiveTracker } from "@/components/live/ufc-live";
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
