@@ -120,7 +120,7 @@ const MLB_SCORING = /(homer|home run|singles|doubles|triples|scores|grand slam|s
 
 interface MlbPlay {
   result?: { event?: string; description?: string; awayScore?: number; homeScore?: number };
-  about?: { atBatIndex?: number; halfInning?: string; inning?: number; isScoringPlay?: boolean };
+  about?: { atBatIndex?: number; halfInning?: string; inning?: number; isScoringPlay?: boolean; isComplete?: boolean };
   matchup?: { batter?: { id?: number; fullName?: string }; pitcher?: { id?: number; fullName?: string } };
   count?: { balls?: number; strikes?: number; outs?: number };
   playEvents?: Array<{
@@ -137,7 +137,7 @@ function mlbPlays(json: { allPlays?: MlbPlay[] }, homeCode: string, awayCode: st
     const index = p.about?.atBatIndex;
     if (index == null) return [];
     const latestPitch = [...(p.playEvents ?? [])].reverse().find((event) => event.isPitch && event.details?.description);
-    const resultText = p.result?.description?.trim() ?? "";
+    const resultText = p.about?.isComplete ? p.result?.description?.trim() ?? "" : "";
     const pitchText = latestPitch?.details?.description?.trim() ?? "";
     const count = latestPitch?.count ?? p.count;
     const pitchBits = [

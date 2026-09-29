@@ -900,6 +900,7 @@ async function syncFastPlays(sport: SportKey, externalId: string) {
   const season = new Date().getFullYear();
   const rows = plays.map((p) => ({
     sport,
+    competition: "",
     external_game_id: externalId,
     season,
     week: null,
@@ -923,7 +924,7 @@ async function syncFastPlays(sport: SportKey, externalId: string) {
   }));
   const { error } = await db
     .from("game_plays")
-    .upsert(rows, { onConflict: "sport,external_game_id,sequence" })
+    .upsert(rows, { onConflict: "sport,competition,external_game_id,sequence" })
     .select("sequence");
   if (error) {
     console.error("[scores] fast play write failed", error.message);
