@@ -361,6 +361,7 @@ export function PlayRow({
   logoFor,
   latest = false,
   milestones = [],
+  statFor,
 }: {
   sport: SportKey;
   play: LivePlay;
@@ -369,8 +370,11 @@ export function PlayRow({
   logoFor: (code: string) => string;
   latest?: boolean;
   milestones?: PlayMilestone[];
+  /** The athlete's running stat line for this game, shown on the card's right edge. */
+  statFor?: (play: LivePlay) => string;
 }) {
   const [expanded, setExpanded] = useState(false);
+  const statLine = statFor?.(play) ?? "";
   const when = [
     periodText(sport, play.period, play.periodLabel),
     sportHasClock(sport) ? play.clock : "",
@@ -450,6 +454,26 @@ export function PlayRow({
             </div>
           )}
         </div>
+        {statLine ? (
+          <div className={`flex shrink-0 flex-col items-end justify-center border-l border-border/60 ${latest ? "pl-2.5" : "pl-2"}`}>
+            <span className="text-[8px] font-bold uppercase tracking-wide text-muted-foreground">Today</span>
+            <div className={`mt-0.5 space-y-0.5 text-right ${latest ? "text-[11px]" : "text-[9px]"}`}>
+              {statLine
+                .split("·")
+                .slice(0, 3)
+                .map((segment, i) => (
+                  <span
+                    key={i}
+                    className={`block max-w-[96px] truncate font-bold leading-tight tabular-nums ${
+                      i === 0 ? "text-foreground" : "text-muted-foreground"
+                    }`}
+                  >
+                    {segment.trim()}
+                  </span>
+                ))}
+            </div>
+          </div>
+        ) : null}
       </div>
       {latest && detailItems.length > 0 ? (
         <div className={`grid border-t border-border/50 bg-surface-2/60 ${detailItems.length === 1 ? "grid-cols-1" : detailItems.length === 2 ? "grid-cols-2" : "grid-cols-3"}`}>

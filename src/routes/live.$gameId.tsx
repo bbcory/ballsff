@@ -8,7 +8,8 @@ import { APP_NAME } from "@/lib/app-config";
 import { isSportKey, periodText, sportHasClock, sportHasTeamProfiles, startEventLabel, type SportKey } from "@/lib/sports-config";
 import { topPlays } from "@/lib/play-highlights";
 
-import { scoreGameQuery, liveSituationQuery } from "@/lib/sports-scores-queries";
+import { scoreGameQuery, liveSituationQuery, boxScoreQuery } from "@/lib/sports-scores-queries";
+import { buildStatLineIndex, playStatLine } from "@/lib/live-stat-lines";
 import { SituationPanel } from "@/components/live/situation";
 import { FootballField } from "@/components/live/field-map";
 
@@ -165,6 +166,17 @@ function GameCenterPage() {
     }
     return map;
   }, [moments.data, plays]);
+
+  // The box score doubles as the source for each player's running stat line
+  // beside their play cards. Same cached query the box-score tab uses.
+  const boxForStats = useQuery({
+    ...boxScoreQuery(sport, gameId, live, activeCompetition),
+    enabled: Boolean(game) && tab === "feed" && game?.status !== "pre",
+  });
+  const statIndex = useMemo(
+    () => buildStatLineIndex(sport, boxForStats.data?.tables ?? [], game?.status ?? "pre"),
+    [sport, boxForStats.data, game?.status],
+  );
 
 
   const liveStatus = !game
@@ -510,8 +522,9 @@ function GameCenterPage() {
                           home={game.home.code}
                           away={game.away.code}
                           logoFor={logoFor}
-                          latest={latest?.sequence === play.sequence}
-                           milestones={playMoments}
+                           latest={latest?.sequence === play.sequence}
+                            milestones={playMoments}
+                           statFor={(play) => playStatLine(statIndex, play)}
                          />
                          );})}
                     </ol>
