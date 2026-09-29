@@ -1,4 +1,4 @@
-import { GameLeaders, MomentumChart, PreviewNotes } from "@/components/live/game-insights";
+import { GameInsightCards, GameLeaders, MomentumChart, PreviewNotes } from "@/components/live/game-insights";
 import { Fragment, useEffect, useMemo, useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -456,6 +456,7 @@ function GameCenterPage() {
                    awayColor={game.away.color}
                  />
                )}
+                {!ufc && <GameInsightCards plays={plays} homeCode={game.home.code} awayCode={game.away.code} live={live} />}
                <div className="mb-3 mt-3 flex items-center justify-between gap-2 border-y border-border/70 bg-surface-2/40 py-1">
                 <div className="flex rounded-md border border-border bg-surface-2 p-0.5">
                   {(hasBBScore(sport) ? (["feed", "box", "grades"] as const) : (["feed", "box"] as const)).map((t) => (

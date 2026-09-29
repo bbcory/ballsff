@@ -85,8 +85,9 @@ export async function dispatchGameAlerts() {
       continue;
     }
 
-    const { data: recent } = await db.from("game_plays").select("sequence,period,team,play_type,text,is_scoring,is_turnover,home_score,away_score,down_distance,yard_line,drive_id")
-      .eq("sport", g.sport).eq("competition", g.competition).eq("external_game_id", g.external_id).order("sequence", { ascending: false }).limit(20);
+    const recentCutoff = new Date(Date.now() - 5 * 60_000).toISOString();
+    const { data: recent } = await db.from("game_plays").select("sequence,period,team,play_type,text,is_scoring,is_turnover,home_score,away_score,down_distance,yard_line,drive_id,created_at")
+      .eq("sport", g.sport).eq("competition", g.competition).eq("external_game_id", g.external_id).gte("created_at", recentCutoff).order("sequence", { ascending: false }).limit(30);
     const plays = (recent ?? []).reverse();
     for (const p of plays) {
       const text = `${p.play_type ?? ""} ${p.text ?? ""}`.toLowerCase();

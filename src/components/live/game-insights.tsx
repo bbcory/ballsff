@@ -60,6 +60,55 @@ interface MomentumPlay {
   awayScore: number;
 }
 
+interface InsightPlay extends MomentumPlay {
+  text: string;
+  isScoring: boolean;
+  isTurnover: boolean;
+  athleteName?: string;
+  team: string;
+}
+
+/** Small evidence-based reads that break up the feed without inventing analysis. */
+export function GameInsightCards({
+  plays,
+  homeCode,
+  awayCode,
+  live,
+}: {
+  plays: InsightPlay[];
+  homeCode: string;
+  awayCode: string;
+  live: boolean;
+}) {
+  if (plays.length < 3) return null;
+  const chronological = [...plays].sort((a, b) => a.sequence - b.sequence);
+  const latest = chronological[chronological.length - 1];
+  if (!latest) return null;
+  const margin = latest.homeScore - latest.awayScore;
+  const scoring = chronological.filter((play) => play.isScoring);
+  const turningPoint = [...chronological].reverse().find((play) => play.isTurnover) ?? scoring[scoring.length - 1];
+  const recent = chronological.slice(-8);
+  const homeEvents = recent.filter((play) => play.team === homeCode).length;
+  const awayEvents = recent.filter((play) => play.team === awayCode).length;
+  const control = homeEvents === awayEvents ? "The recent action is evenly split." : `${homeEvents > awayEvents ? homeCode : awayCode} has driven more of the recent action.`;
+  const outlook = margin === 0 ? "Level game — the next major moment can swing it." : `${margin > 0 ? homeCode : awayCode} leads by ${Math.abs(margin)}${live ? "; game state now favors protecting that edge." : "."}`;
+  const cards = [
+    turningPoint ? { label: "Why it matters", text: turningPoint.text } : null,
+    { label: "Game control", text: control },
+    { label: live ? "Game outlook" : "Final margin", text: outlook },
+  ].filter((card): card is { label: string; text: string } => Boolean(card));
+  return (
+    <section className="mt-2 grid grid-cols-1 gap-1.5 sm:grid-cols-3" aria-label="Game analysis">
+      {cards.map((card) => (
+        <div key={card.label} className="border-l-2 border-primary bg-surface-2/55 px-2.5 py-2">
+          <p className="text-[9px] font-bold uppercase text-primary">{card.label}</p>
+          <p className="mt-0.5 line-clamp-2 text-[11px] leading-snug text-muted-foreground">{card.text}</p>
+        </div>
+      ))}
+    </section>
+  );
+}
+
 /** Score margin across the game, built from the stored plays. Home above the line. */
 export function MomentumChart({
   plays,
