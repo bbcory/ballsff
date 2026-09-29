@@ -70,6 +70,6 @@ export const ufcFightQuery = (gameId: string) =>
   queryOptions({
     queryKey: ["ufc", "fight", gameId],
     queryFn: () => getUfcFightFn({ data: { gameId } }),
-    staleTime: 8_000,
-    refetchInterval: (q) => (q.state.data?.state === "in" ? 12_000 : q.state.data?.state === "pre" ? 120_000 : false),
+    staleTime: 5_000,
+    refetchInterval: (q) => (q.state.data?.state === "in" ? 7_000 : q.state.data?.state === "pre" ? 120_000 : false),
   });

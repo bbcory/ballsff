@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { UfcLiveTracker } from "@/components/live/ufc-live";
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { ChevronRight, Crown, Minus, TrendingDown, TrendingUp, Trophy } from "lucide-react";
@@ -320,7 +321,6 @@ export function UfcFightCenter({ gameId }: { gameId: string }) {
         </div>
         <div className="border-t border-border/50 px-2 py-2">
           <RoundTracker rounds={fight.rounds} current={fight.result?.round ?? fight.period} state={fight.state} />
-          {fight.state === "in" && <p className="mt-1 text-center text-[11px] font-semibold text-destructive">Round {fight.period}{fight.clock ? ` · ${fight.clock}` : ""}</p>}
         </div>
         {fight.state === "post" && (
           <div className="border-t border-primary/30 bg-primary/10 px-3 py-2 text-center">
@@ -333,6 +333,8 @@ export function UfcFightCenter({ gameId }: { gameId: string }) {
           </div>
         )}
       </section>
+
+      {fight.state === "in" && <UfcLiveTracker fight={fight} />}
 
       {fight.stats.length > 0 && (
         <section className="rounded-md border border-border/70 bg-surface-2/40 px-2.5 py-2">
