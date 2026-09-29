@@ -849,14 +849,26 @@ function normalizedPersonName(value: string) {
     .toLowerCase();
 }
 
+function athleteTextAliases(athlete: BoxscoreAthlete) {
+  const names = [athlete.name, athlete.shortName].filter(Boolean);
+  const aliases = new Set(names.map(normalizedPersonName));
+  for (const name of names) {
+    const parts = name
+      .replace(/\b(jr|sr|ii|iii|iv)\.?$/i, "")
+      .trim()
+      .split(/\s+/)
+      .filter(Boolean);
+    const first = parts[0] ?? "";
+    const last = parts.at(-1) ?? "";
+    if (first && last) aliases.add(normalizedPersonName(`${first[0]}${last}`));
+  }
+  return [...aliases].filter((alias) => alias.length >= 4);
+}
+
 /** Match feeds that only name the player in the play text back to the game roster. */
 function textLeadAthlete(text: string, athletes: BoxscoreAthlete[]) {
   const normalizedText = normalizedPersonName(text);
-  return athletes.find((athlete) => {
-    const full = normalizedPersonName(athlete.name);
-    const short = normalizedPersonName(athlete.shortName);
-    return (full.length >= 5 && normalizedText.includes(full)) || (short.length >= 4 && normalizedText.includes(short));
-  }) ?? null;
+  return athletes.find((athlete) => athleteTextAliases(athlete).some((alias) => normalizedText.includes(alias))) ?? null;
 }
 
 /**
