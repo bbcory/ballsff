@@ -167,7 +167,7 @@ function mlbPlays(json: { allPlays?: MlbPlay[] }, homeCode: string, awayCode: st
     const text = [resultText || activePitch, pitchTrail ? `Pitches: ${pitchTrail}` : "", pitcherTag]
       .filter(Boolean)
       .join(" — ");
-    if (!text) return [];
+    if (!resultText && !activePitch && !pitchTrail) return [];
     const top = (p.about?.halfInning ?? "") === "top";
     const inning = p.about?.inning ?? 0;
     const playType = resultText
