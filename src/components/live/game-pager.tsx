@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 
+import { Button } from "@/components/ui/button";
 import { periodText, sportHasClock, type SportKey } from "@/lib/sports-config";
 
 interface SlateGame {
@@ -55,10 +56,14 @@ export function GamePager({
   onSelect?: (gameId: string) => void;
   children: ReactNode;
 }) {
-  const start = useRef<{ x: number; y: number } | null>(null);
+  const start = useRef<{ x: number; y: number; at: number } | null>(null);
   const axis = useRef<"none" | "x" | "y">("none");
   const [dx, setDx] = useState(0);
   const [animating, setAnimating] = useState(false);
+  const dxRef = useRef(0);
+  const navigating = useRef(false);
+  const pendingDirection = useRef<-1 | 1 | null>(null);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const stripRef = useRef<HTMLDivElement | null>(null);
 
   const enabled = hasPrev || hasNext;
@@ -67,12 +72,68 @@ export function GamePager({
     if (!activeGameId) return;
     const active = stripRef.current?.querySelector<HTMLElement>(`[data-game-id="${CSS.escape(activeGameId)}"]`);
     active?.scrollIntoView({ behavior: "smooth", block: "nearest", inline: "center" });
+
+    const direction = pendingDirection.current;
+    if (direction == null) return;
+
+    const width = Math.max(window.innerWidth, 320);
+    setAnimating(false);
+    dxRef.current = direction * width;
+    setDx(direction * width);
+
+    let secondFrame = 0;
+    const firstFrame = requestAnimationFrame(() => {
+      secondFrame = requestAnimationFrame(() => {
+        setAnimating(true);
+        dxRef.current = 0;
+        setDx(0);
+        timer.current = setTimeout(() => {
+          navigating.current = false;
+          pendingDirection.current = null;
+          setAnimating(false);
+        }, 220);
+      });
+    });
+
+    return () => {
+      cancelAnimationFrame(firstFrame);
+      cancelAnimationFrame(secondFrame);
+    };
   }, [activeGameId, games?.length]);
 
+  useEffect(() => () => {
+    if (timer.current) clearTimeout(timer.current);
+  }, []);
+
+  const moveToGame = (direction: -1 | 1, navigate: () => void) => {
+    if (navigating.current) return;
+    navigating.current = true;
+    pendingDirection.current = direction;
+    setAnimating(true);
+    const width = Math.max(window.innerWidth, 320);
+    dxRef.current = direction * -width;
+    setDx(direction * -width);
+    timer.current = setTimeout(navigate, 155);
+  };
+
+  const goPrev = () => {
+    if (hasPrev) moveToGame(-1, onPrev);
+  };
+
+  const goNext = () => {
+    if (hasNext) moveToGame(1, onNext);
+  };
+
+  const selectGame = (gameId: string) => {
+    if (!onSelect || gameId === activeGameId) return;
+    const targetIndex = games?.findIndex((game) => game.externalId === gameId) ?? -1;
+    moveToGame(targetIndex >= 0 && targetIndex < index ? -1 : 1, () => onSelect(gameId));
+  };
+
   const onTouchStart = (e: React.TouchEvent) => {
-    if (!enabled || e.touches.length !== 1) return;
+    if (!enabled || navigating.current || e.touches.length !== 1) return;
     const t = e.touches[0]!;
-    start.current = { x: t.clientX, y: t.clientY };
+    start.current = { x: t.clientX, y: t.clientY, at: performance.now() };
     axis.current = "none";
     setAnimating(false);
   };
@@ -90,45 +151,58 @@ export function GamePager({
     if (axis.current !== "x") return;
     // Resist swiping past the ends of the slate.
     const blocked = (moveX > 0 && !hasPrev) || (moveX < 0 && !hasNext);
-    setDx(blocked ? moveX * 0.2 : moveX);
+    const nextDx = blocked ? moveX * 0.18 : moveX;
+    dxRef.current = nextDx;
+    setDx(nextDx);
   };
 
   const finish = () => {
-    const moved = dx;
+    const gesture = start.current;
+    const moved = dxRef.current;
+    const elapsed = Math.max(performance.now() - (gesture?.at ?? performance.now()), 1);
+    const velocity = moved / elapsed;
     start.current = null;
     axis.current = "none";
-    setAnimating(true);
-    setDx(0);
-    if (moved <= -60 && hasNext) onNext();
-    else if (moved >= 60 && hasPrev) onPrev();
+    if ((moved <= -56 || velocity <= -0.45) && hasNext) {
+      goNext();
+    } else if ((moved >= 56 || velocity >= 0.45) && hasPrev) {
+      goPrev();
+    } else {
+      setAnimating(true);
+      dxRef.current = 0;
+      setDx(0);
+      timer.current = setTimeout(() => setAnimating(false), 220);
+    }
   };
 
   return (
     <div className="min-w-0">
       {total > 1 && index >= 0 && games && activeGameId && sport && onSelect ? (
-        <div className="sticky top-[calc(var(--safe-top)+3.25rem)] z-30 -mx-3 mb-2 border-y border-border bg-background/95 py-1.5 shadow-sm backdrop-blur">
+        <div data-no-swipe-back className="sticky top-[calc(var(--safe-top)+3.25rem)] z-30 -mx-3 mb-2 border-y border-border bg-background/95 py-1.5 shadow-sm backdrop-blur-md">
           <div className="flex items-center">
-          <button
-            type="button"
+          <Button
+            variant="ghost"
+            size="icon"
             aria-label="Previous game"
             disabled={!hasPrev}
-            onClick={onPrev}
-            className="flex h-12 w-8 shrink-0 items-center justify-center text-muted-foreground disabled:opacity-30 active:bg-surface-2"
+            onClick={goPrev}
+            className="h-12 w-8 shrink-0 rounded-none text-muted-foreground disabled:opacity-30 active:bg-surface-2"
           >
             <ChevronLeft className="h-4 w-4" />
-          </button>
+          </Button>
           <div ref={stripRef} className="flex min-w-0 flex-1 snap-x gap-1.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             {games.map((slateGame) => {
               const active = slateGame.externalId === activeGameId;
               const live = slateGame.status === "in";
               return (
-                <button
+                <Button
                   key={slateGame.externalId}
                   type="button"
+                  variant="ghost"
                   data-game-id={slateGame.externalId}
                   aria-current={active ? "page" : undefined}
-                  onClick={() => onSelect(slateGame.externalId)}
-                  className={`h-12 w-[7.4rem] shrink-0 snap-center border-b-2 px-1.5 text-left transition-colors ${
+                  onClick={() => selectGame(slateGame.externalId)}
+                  className={`block h-12 w-[7.4rem] shrink-0 snap-center rounded-none border-b-2 px-1.5 text-left transition-colors ${
                     active ? "border-primary bg-primary/10" : "border-transparent bg-surface-2/55 active:bg-surface-2"
                   }`}
                 >
@@ -142,26 +216,27 @@ export function GamePager({
                       <span className="shrink-0 font-semibold tabular-nums">{slateGame.away.score}–{slateGame.home.score}</span>
                     )}
                   </span>
-                </button>
+                </Button>
               );
             })}
           </div>
-          <button
-            type="button"
+          <Button
+            variant="ghost"
+            size="icon"
             aria-label="Next game"
             disabled={!hasNext}
-            onClick={onNext}
-            className="flex h-12 w-8 shrink-0 items-center justify-center text-muted-foreground disabled:opacity-30 active:bg-surface-2"
+            onClick={goNext}
+            className="h-12 w-8 shrink-0 rounded-none text-muted-foreground disabled:opacity-30 active:bg-surface-2"
           >
             <ChevronRight className="h-4 w-4" />
-          </button>
+          </Button>
           </div>
         </div>
       ) : total > 1 && index >= 0 ? (
         <div className="mb-2 flex items-center justify-between gap-2 rounded-md border border-border bg-surface-2/50 px-1 py-1">
-          <button type="button" aria-label="Previous game" disabled={!hasPrev} onClick={onPrev} className="flex h-7 w-8 items-center justify-center rounded text-muted-foreground disabled:opacity-30 active:bg-surface-2"><ChevronLeft className="h-4 w-4" /></button>
+          <Button variant="ghost" size="icon" aria-label="Previous game" disabled={!hasPrev} onClick={goPrev} className="h-7 w-8 text-muted-foreground disabled:opacity-30 active:bg-surface-2"><ChevronLeft className="h-4 w-4" /></Button>
           <span className="text-[10px] font-semibold uppercase text-muted-foreground tabular-nums">{index + 1} of {total} · swipe</span>
-          <button type="button" aria-label="Next game" disabled={!hasNext} onClick={onNext} className="flex h-7 w-8 items-center justify-center rounded text-muted-foreground disabled:opacity-30 active:bg-surface-2"><ChevronRight className="h-4 w-4" /></button>
+          <Button variant="ghost" size="icon" aria-label="Next game" disabled={!hasNext} onClick={goNext} className="h-7 w-8 text-muted-foreground disabled:opacity-30 active:bg-surface-2"><ChevronRight className="h-4 w-4" /></Button>
         </div>
       ) : null}
       <div
@@ -170,10 +245,11 @@ export function GamePager({
         onTouchEnd={finish}
         onTouchCancel={finish}
         style={{
-          transform: dx ? `translateX(${dx}px)` : undefined,
-          transition: animating ? "transform 180ms ease-out" : undefined,
+          transform: `translate3d(${dx}px, 0, 0)`,
+          opacity: Math.max(0.72, 1 - Math.abs(dx) / Math.max(typeof window === "undefined" ? 400 : window.innerWidth, 320) * 0.28),
+          transition: animating ? "transform 210ms cubic-bezier(0.22, 1, 0.36, 1), opacity 170ms ease-out" : "none",
         }}
-        className="min-w-0 touch-pan-y"
+        className="min-w-0 touch-pan-y will-change-transform motion-reduce:transform-none motion-reduce:transition-none"
       >
         {children}
       </div>

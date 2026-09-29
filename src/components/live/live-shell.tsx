@@ -38,7 +38,7 @@ export function LiveShell({
 
   return (
     <div className="flex min-h-[100dvh] flex-col bg-background">
-      <div className="sticky top-0 z-20">
+      <div className="sticky top-0 z-40">
         <AppTopBar
           title={title}
           subtitle={subtitle}
@@ -47,7 +47,7 @@ export function LiveShell({
         />
       </div>
 
-      <main className="mx-auto box-border w-full min-w-0 max-w-full flex-1 overflow-x-hidden px-3 pb-[max(2rem,var(--safe-bottom))] pt-2 sm:max-w-3xl">
+      <main className="mx-auto box-border w-full min-w-0 max-w-full flex-1 overflow-x-clip px-3 pb-[max(2rem,var(--safe-bottom))] pt-2 sm:max-w-3xl">
         {children}
       </main>
     </div>
