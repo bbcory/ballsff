@@ -1585,7 +1585,7 @@ export type BoxScoreTable = {
   team: string;
   title: string;
   columns: string[];
-  rows: Array<{ name: string; detail: string; values: string[] }>;
+  rows: Array<{ name: string; detail: string; headshot: string; values: string[] }>;
   totals: string[];
 };
 
@@ -1620,7 +1620,13 @@ export async function getBoxScore(sport: SportKey, externalId: string, competiti
           keys?: string[];
           labels?: string[];
           athletes?: Array<{
-            athlete?: { shortName?: string; displayName?: string; jersey?: string; position?: { abbreviation?: string } };
+            athlete?: {
+              shortName?: string;
+              displayName?: string;
+              jersey?: string;
+              headshot?: { href?: string } | string;
+              position?: { abbreviation?: string };
+            };
             starter?: boolean;
             stats?: string[];
           }>;
@@ -1717,6 +1723,10 @@ export async function getBoxScore(sport: SportKey, externalId: string, competiti
           {
             name,
             detail: [a.athlete?.position?.abbreviation, a.starter ? "ST" : ""].filter(Boolean).join(" "),
+            headshot:
+              typeof a.athlete?.headshot === "string"
+                ? a.athlete.headshot
+                : a.athlete?.headshot?.href ?? "",
             values,
           },
         ];
