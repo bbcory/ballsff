@@ -81,3 +81,4 @@ Plan: .lovable/plan/multi-sport-fantasy-starting-with-basketball-2026-09-24.md
 - [x] Top performers on score cards; betting lines removed from cards and previews.
 - [x] Game screen: live leaders, momentum chart, weather + injury report in preview.
 - [x] Pitch-location tracker (MLB) and shot map (NHL) — already live from official feeds.
+- [x] Player-first broadcast box score shared by every sport, with team comparison after player lines.
