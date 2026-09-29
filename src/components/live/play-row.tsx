@@ -74,7 +74,11 @@ export function groupLivePlays(sport: SportKey, plays: LivePlay[]) {
       && previous.team === play.team
       && (previous.athleteId || previous.athleteName) === (play.athleteId || play.athleteName);
     if (!sameTrip) {
-      grouped.push({ ...play, groupedCount: freeThrow ? 1 : undefined, groupedMade: freeThrow && play.shotMade ? 1 : undefined, groupedSequences: [play.sequence] });
+      grouped.push({
+        ...play,
+        ...(freeThrow ? { groupedCount: 1, groupedMade: play.shotMade ? 1 : 0 } : {}),
+        groupedSequences: [play.sequence],
+      });
       continue;
     }
     previous.groupedCount = (previous.groupedCount ?? 1) + 1;
