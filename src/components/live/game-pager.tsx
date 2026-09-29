@@ -49,10 +49,10 @@ export function GamePager({
   hasNext: boolean;
   onPrev: () => void;
   onNext: () => void;
-  games: SlateGame[];
-  activeGameId: string;
-  sport: SportKey;
-  onSelect: (gameId: string) => void;
+  games?: SlateGame[];
+  activeGameId?: string;
+  sport?: SportKey;
+  onSelect?: (gameId: string) => void;
   children: ReactNode;
 }) {
   const start = useRef<{ x: number; y: number } | null>(null);
@@ -66,7 +66,7 @@ export function GamePager({
   useEffect(() => {
     const active = stripRef.current?.querySelector<HTMLElement>(`[data-game-id="${CSS.escape(activeGameId)}"]`);
     active?.scrollIntoView({ behavior: "smooth", block: "nearest", inline: "center" });
-  }, [activeGameId, games.length]);
+  }, [activeGameId, games?.length]);
 
   const onTouchStart = (e: React.TouchEvent) => {
     if (!enabled || e.touches.length !== 1) return;
@@ -104,7 +104,7 @@ export function GamePager({
 
   return (
     <div className="min-w-0">
-      {total > 1 && index >= 0 && (
+      {total > 1 && index >= 0 && games && activeGameId && sport && onSelect ? (
         <div className="sticky top-[calc(var(--safe-top)+3.25rem)] z-30 -mx-3 mb-2 border-y border-border bg-background/95 py-1.5 shadow-sm backdrop-blur">
           <div className="flex items-center">
           <button
@@ -156,7 +156,13 @@ export function GamePager({
           </button>
           </div>
         </div>
-      )}
+      ) : total > 1 && index >= 0 ? (
+        <div className="mb-2 flex items-center justify-between gap-2 rounded-md border border-border bg-surface-2/50 px-1 py-1">
+          <button type="button" aria-label="Previous game" disabled={!hasPrev} onClick={onPrev} className="flex h-7 w-8 items-center justify-center rounded text-muted-foreground disabled:opacity-30 active:bg-surface-2"><ChevronLeft className="h-4 w-4" /></button>
+          <span className="text-[10px] font-semibold uppercase text-muted-foreground tabular-nums">{index + 1} of {total} · swipe</span>
+          <button type="button" aria-label="Next game" disabled={!hasNext} onClick={onNext} className="flex h-7 w-8 items-center justify-center rounded text-muted-foreground disabled:opacity-30 active:bg-surface-2"><ChevronRight className="h-4 w-4" /></button>
+        </div>
+      ) : null}
       <div
         onTouchStart={onTouchStart}
         onTouchMove={onTouchMove}
