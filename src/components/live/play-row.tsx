@@ -117,11 +117,13 @@ function Face({
   play,
   teamLogo,
   cue,
+  featured,
 }: {
   sport: SportKey;
   play: LivePlay;
   teamLogo: string;
   cue: PlayCue;
+  featured: boolean;
 }) {
   const [playerFailed, setPlayerFailed] = useState(false);
   const [teamFailed, setTeamFailed] = useState(false);
@@ -137,14 +139,14 @@ function Face({
     .toUpperCase();
 
   return (
-    <span className="relative size-10 shrink-0">
-      <span className={`flex size-10 items-center justify-center overflow-hidden border border-border/70 bg-surface-2 text-[10px] font-bold text-muted-foreground ${playerLed ? "rounded-full" : "rounded-md p-1"}`}>
+    <span className={`relative shrink-0 ${featured ? "size-12" : "size-10"}`}>
+      <span className={`flex items-center justify-center overflow-hidden bg-surface-2 text-[10px] font-bold text-muted-foreground ${featured ? "size-12 border-2 border-primary/50 shadow-md" : "size-10 border border-border/70"} ${playerLed ? "rounded-full" : "rounded-md p-1"}`}>
         {src ? (
           <img
             src={src}
             alt=""
-            width={40}
-            height={40}
+            width={featured ? 48 : 40}
+            height={featured ? 48 : 40}
             loading="lazy"
             decoding="async"
             onError={() => {
@@ -157,8 +159,8 @@ function Face({
           initials || "•"
         )}
       </span>
-      <span className={`absolute -bottom-0.5 -right-0.5 flex h-4 w-4 items-center justify-center rounded-full border-2 border-card ${cue.iconClass}`} aria-hidden>
-        <cue.Icon className="h-2.5 w-2.5" strokeWidth={3} />
+      <span className={`absolute -bottom-0.5 -right-0.5 flex items-center justify-center rounded-full border-2 border-card ${featured ? "h-5 w-5" : "h-4 w-4"} ${cue.iconClass}`} aria-hidden>
+        <cue.Icon className={featured ? "h-3 w-3" : "h-2.5 w-2.5"} strokeWidth={3} />
       </span>
     </span>
   );
@@ -329,34 +331,47 @@ export function PlayRow({
   const canExpand = play.text.length > 72 || Boolean(play.assistName || play.downDistance || play.yardLine);
   const major = play.isScoring || play.isTurnover || /touchdown|goal|home run|knockout|submission|lead change|fourth down|sack|strikeout|power play|penalty|red card|var/i.test(`${play.playType} ${play.text}`);
   const topMilestone = [...milestones].sort((a, b) => b.importance - a.importance)[0];
+  const velocity = play.text.match(/(\d{2,3}(?:\.\d)?)\s*mph/i)?.[1];
+  const count = play.text.match(/\b([0-3])-([0-2])\s+count\b/i);
+  const detailItems = [
+    impact ? { label: "Impact", value: impact } : null,
+    velocity ? { label: "Velocity", value: `${velocity} mph` } : null,
+    count ? { label: "Count", value: `${count[1]}–${count[2]}` } : null,
+    play.scoreValue ? { label: "Points", value: `+${play.scoreValue}` } : null,
+    down ? { label: "Situation", value: down } : null,
+    play.yardLine ? { label: "Spot", value: play.yardLine } : null,
+    play.assistName ? { label: "Assist", value: play.assistName } : null,
+  ].filter((item): item is { label: string; value: string } => Boolean(item?.value)).slice(0, 3);
 
   return (
     <li
-      className={`relative mb-1.5 overflow-hidden rounded-md border border-l-[3px] bg-card px-2.5 py-2.5 shadow-sm transition-[background-color,border-color,transform] last:mb-0 ${cue.railClass} ${
+      className={`group relative mb-1.5 overflow-hidden rounded-md border border-l-[3px] bg-card shadow-sm transition-[background-color,border-color,transform] last:mb-0 ${cue.railClass} ${
         major ? "border-y-primary/30 border-r-primary/20 bg-surface-2/75" : "border-y-border/70 border-r-border/70"
       } ${
-        latest ? "animate-[playFlash_900ms_ease-out_1] bg-primary/5" : ""
+        latest ? "animate-[playFlash_900ms_ease-out_1] border-y-primary/40 border-r-primary/30 bg-primary/5 shadow-lg" : ""
       } ${topMilestone ? `moment-${sport === "nfl" || sport === "ncaaf" ? "football" : sport === "nba" || sport === "ncaam" || sport === "ncaaw" ? "basketball" : sport === "mlb" ? "baseball" : sport === "nhl" ? "hockey" : sport}` : ""}`}
     >
       {topMilestone ? (
-        <div className="mb-1.5 flex items-center gap-1.5 border-b border-primary/25 pb-1.5 text-primary">
+        <div className="flex items-center gap-1.5 border-b border-primary/25 bg-primary/10 px-2.5 py-1.5 text-primary">
           <Flame className={`h-4 w-4 shrink-0 ${topMilestone.importance >= 3 ? "animate-pulse" : ""}`} />
           <span className="min-w-0 truncate text-[11px] font-bold uppercase">{topMilestone.title}</span>
           {topMilestone.summary ? <span className="ml-auto hidden max-w-[55%] truncate text-[10px] text-muted-foreground sm:block">{topMilestone.summary}</span> : null}
         </div>
       ) : null}
-      <div className="mb-1.5 flex min-w-0 items-center gap-1 text-[9px] font-semibold uppercase text-muted-foreground">
+      <div className={`flex min-w-0 items-center gap-1 border-b border-border/50 px-2.5 py-1.5 text-[9px] font-semibold uppercase text-muted-foreground ${latest ? "bg-primary/10" : "bg-surface-2/50"}`}>
+        {latest ? <span className="mr-0.5 flex items-center gap-1 text-primary"><span className="size-1.5 rounded-full bg-destructive animate-pulse" />Latest</span> : null}
         <span className="shrink-0 tabular-nums">{away} {play.awayScore}–{play.homeScore} {home}</span>
         <span aria-hidden>·</span>
         <span className="shrink-0 tabular-nums">{when}</span>
-        {down ? <span className="rounded bg-foreground/10 px-1.5 py-0.5 text-foreground">{down}</span> : null}
-        {play.yardLine ? <span className="truncate">@ {play.yardLine}</span> : null}
         <span className={`ml-auto rounded px-1.5 py-0.5 ${cue.labelClass}`}>{cue.label}</span>
       </div>
-      <div className="flex gap-2.5">
-        <Face sport={sport} play={play} teamLogo={logoFor(play.team)} cue={cue} />
+      <div className={`flex gap-2.5 ${latest ? "px-3 py-3" : "px-2.5 py-2.5"}`}>
+        <Face sport={sport} play={play} teamLogo={logoFor(play.team)} cue={cue} featured={latest} />
         <div className="min-w-0 flex-1">
-          <h3 className="truncate text-[16px] font-semibold leading-tight text-foreground">{headline}</h3>
+          <div className="flex min-w-0 items-baseline gap-2">
+            <h3 className={`truncate font-bold uppercase leading-none text-foreground ${latest ? "text-[20px]" : "text-[16px]"}`}>{headline}</h3>
+            {impact ? <span className="shrink-0 text-[10px] font-bold uppercase text-primary">{impact}</span> : null}
+          </div>
           <p className="mt-0.5 truncate text-[12px] text-muted-foreground">
             <span className="font-semibold text-foreground">{play.athleteName || play.team || "—"}</span>
             {play.athleteRole ? ` · ${play.athleteRole}` : ""}
@@ -380,17 +395,25 @@ export function PlayRow({
               </Button>
             ) : null}
           </div>
-           {(impact || latest || expanded || /first down/i.test(play.text)) && (
+           {(!latest && (impact || expanded || /first down/i.test(play.text))) && (
               <div className="mt-1.5 flex flex-wrap items-center gap-1 text-[9px] font-semibold uppercase text-muted-foreground">
                {/first down/i.test(play.text) ? <span className="rounded bg-success/10 px-1.5 py-0.5 text-success">First down</span> : null}
-               {impact ? <span className="rounded bg-primary/10 px-1.5 py-0.5 text-primary">{impact}</span> : null}
                {expanded && play.playType ? <span>{play.playType}</span> : null}
                {expanded && play.athleteRole ? <span>{play.athleteRole}</span> : null}
-              {latest ? <span className="rounded bg-primary/15 px-1.5 py-0.5 text-primary">Latest</span> : null}
             </div>
           )}
         </div>
       </div>
+      {latest && detailItems.length > 0 ? (
+        <div className={`grid border-t border-border/50 bg-surface-2/60 ${detailItems.length === 1 ? "grid-cols-1" : detailItems.length === 2 ? "grid-cols-2" : "grid-cols-3"}`}>
+          {detailItems.map((item, index) => (
+            <div key={`${item.label}-${item.value}`} className={`min-w-0 px-2 py-1.5 text-center ${index > 0 ? "border-l border-border/50" : ""}`}>
+              <span className="block text-[8px] font-bold uppercase text-muted-foreground">{item.label}</span>
+              <span className="block truncate text-[10px] font-bold text-foreground">{item.value}</span>
+            </div>
+          ))}
+        </div>
+      ) : null}
     </li>
   );
 }
