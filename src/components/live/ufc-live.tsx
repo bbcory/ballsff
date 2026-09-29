@@ -61,7 +61,7 @@ function describe(fight: UfcFight, prev: Snapshot, next: Snapshot): Array<Omit<M
     const sig = d("Sig. strikes", i);
     if (sig >= 3) {
       const where = [["Head", "head"], ["Body", "body"], ["Legs", "legs"]]
-        .map(([l, w]) => [d(l, i), w] as const)
+        .map(([l, w]) => [d(l ?? "", i), w] as const)
         .filter(([n]) => n > 0)
         .sort((a, b) => b[0] - a[0])
         .map(([n, w]) => `${n} ${w}`)
@@ -116,7 +116,7 @@ export function UfcLiveTracker({ fight }: { fight: UfcFight }) {
   const { moments, baselines, last } = useFightMoments(fight);
   if (!a || !b) return null;
   const now = last ?? snap(fight);
-  const sig = now["Sig. strikes"] ?? [0, 0];
+  const sig = [now["Sig. strikes"]?.[0] ?? 0, now["Sig. strikes"]?.[1] ?? 0] as const;
   const total = sig[0] + sig[1];
   const pct = total ? (sig[0] / total) * 100 : 50;
 
