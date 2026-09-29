@@ -15,6 +15,7 @@ import { CheckInsPanel } from "@/components/league/check-ins-panel";
 import { EspnRosterSyncPanel } from "@/components/league/espn-roster-sync-panel";
 import { GradeBackfillPanel } from "@/components/league/grade-backfill-panel";
 import { SportsMomentsPanel } from "@/components/admin/sports-moments-panel";
+import { LiveAnimationSampler } from "@/components/admin/live-animation-sampler";
 
 import { ProjectionAccuracyPanel } from "@/components/league/projection-accuracy-panel";
 import { PredictTogglePanel } from "@/components/predict/predict-gate";
@@ -107,6 +108,8 @@ function AdminPage() {
       <ProjectionLearningPanel />
 
       <SportsMomentsPanel />
+
+      <LiveAnimationSampler />
 
 
 
