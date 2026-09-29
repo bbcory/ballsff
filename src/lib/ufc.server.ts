@@ -432,7 +432,7 @@ export async function getUfcFight(externalId: string, date: string): Promise<Ufc
   if (!card || !fight) return null;
   const base = `${CORE}/leagues/ufc/events/${ev.id}/competitions/${externalId}`;
   const live = fight.state !== "pre";
-  const ttl = fight.state === "in" ? 10_000 : fight.state === "post" ? 3_600_000 : 300_000;
+  const ttl = fight.state === "in" ? 6_000 : fight.state === "post" ? 3_600_000 : 300_000;
   return cached(`fight:${externalId}:${fight.state}`, ttl, async () => {
     const [status, plays, stats] = await Promise.all([
       live ? getJson(`${base}/status?lang=en`) : null,
