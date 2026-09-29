@@ -74,9 +74,9 @@ Plan: .lovable/plan/multi-sport-fantasy-starting-with-basketball-2026-09-24.md
 - [x] Move live achievements onto their triggering play card and remove game-screen overlays/standalone rows.
 - [x] Remove standalone momentum and generated “why it matters” analysis from game screens.
 ## Live section visual refinement
-- [ ] Compact resilient game scoreboard and controls
-- [ ] Expandable sport visuals for every sport
-- [ ] Larger expandable play cards with event-dependent imagery
+- [x] Compact resilient game scoreboard and controls
+- [x] Expandable sport visuals for every sport
+- [x] Condensed outcome-first play cards that expose multiple recent plays without dropping detail
 - [x] Every / Recent / Key feed with inline achievements
 - [ ] Consistent polish across Scores, standings, stats, teams, players, and leaderboards
 - [ ] Mobile viewport, build, and runtime verification

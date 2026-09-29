@@ -72,15 +72,14 @@ function Team({
   const body = (
     <>
       {team.logo ? (
-         <img src={team.logo} alt="" className="h-9 w-9 object-contain" />
+         <img src={team.logo} alt="" className="h-6 w-6 object-contain" />
       ) : (
-         <span className="h-9 w-9 rounded-full bg-surface-2" />
+         <span className="h-6 w-6 rounded-full bg-surface-2" />
       )}
-       <span className="max-w-full truncate font-display text-sm uppercase">{team.code}</span>
-      <span className="text-[10px] text-muted-foreground">{team.record}</span>
+       <span className="max-w-full truncate text-xs font-bold uppercase">{team.code}</span>
     </>
   );
-  const className = "flex flex-1 flex-col items-center gap-1 text-center";
+  const className = "flex min-w-0 items-center gap-1.5";
   if (!sportHasTeamProfiles(sport)) return <div className={className}>{body}</div>;
   return (
     <Link to="/live/team/$sport/$teamId" params={{ sport, teamId: team.code }} search={{ date }} className={className}>
@@ -240,31 +239,23 @@ function GameCenterPage() {
         </p>
       ) : (
         <>
-           <section className="z-20 overflow-hidden rounded-md border border-border/70 bg-surface-2/95 px-2 py-2 shadow-sm backdrop-blur">
-            <div className="flex items-center gap-2">
-              <Team team={game.away} sport={sport} date={date} />
-              <div className="flex flex-col items-center gap-1">
-                <div className="flex items-baseline gap-3 tabular-nums">
-                   <span className="text-xl font-semibold">{game.status === "pre" ? "–" : ufc ? (game.away.score > 0 ? "W" : "") : game.away.score}</span>
-                  <span className="text-xs text-muted-foreground">{ufc ? "vs" : "@"}</span>
-                   <span className="text-xl font-semibold">{game.status === "pre" ? "–" : ufc ? (game.home.score > 0 ? "W" : "") : game.home.score}</span>
-                </div>
-                <span className="flex items-center gap-1 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-                  {live && <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-destructive" />}
-                  {statusLine}
-                </span>
-                 <GameViewers gameId={gameId} />
-              </div>
-              <Team team={game.home} sport={sport} date={date} />
-            </div>
-
-            {live && game.situation && (
-                <p className="mt-2 truncate border-t border-border/60 pt-1.5 text-center text-[10px] text-muted-foreground">
-                {game.situation}
-              </p>
-            )}
-
-             <div className="mt-1.5 flex justify-end border-t border-border/60 pt-1.5">
+           <section className="z-20 overflow-hidden rounded-md border border-border/70 bg-surface-2/95 shadow-sm backdrop-blur">
+             <div className="flex min-h-12 items-center gap-2 px-2.5 py-1.5">
+               <div className="flex min-w-0 flex-1 items-center gap-2">
+                 <Team team={game.away} sport={sport} date={date} />
+                 <span className="text-lg font-bold tabular-nums text-foreground">{game.status === "pre" ? "–" : ufc ? (game.away.score > 0 ? "W" : "") : game.away.score}</span>
+               </div>
+               <span className="text-[10px] text-muted-foreground">{ufc ? "vs" : "@"}</span>
+               <div className="flex min-w-0 flex-1 items-center justify-end gap-2">
+                 <span className="text-lg font-bold tabular-nums text-foreground">{game.status === "pre" ? "–" : ufc ? (game.home.score > 0 ? "W" : "") : game.home.score}</span>
+                 <Team team={game.home} sport={sport} date={date} />
+               </div>
+               <div className="ml-1 flex shrink-0 flex-col items-end gap-0.5 border-l border-border/60 pl-2">
+                 <span className={`flex items-center gap-1 text-[9px] font-bold uppercase ${live ? "text-destructive" : "text-muted-foreground"}`}>
+                   {live ? <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-destructive" /> : null}
+                   {statusLine}
+                 </span>
+                 <span className="flex items-center gap-1"><GameViewers gameId={gameId} />
                <GameActions
                  sport={sport}
                  competition={activeCompetition}
@@ -277,8 +268,12 @@ function GameCenterPage() {
                    await toggleGameFollow({ data: { gameId, follow: !following } });
                    await queryClient.invalidateQueries({ queryKey: ["live-follows"] });
                  })()}
+                  iconOnly
                />
+                 </span>
+               </div>
             </div>
+             {live && game.situation ? <p className="truncate border-t border-border/50 px-2.5 py-1 text-center text-[9px] text-muted-foreground">{game.situation}</p> : null}
           </section>
 
           {/* Before the event starts, picks lead; once live, the feed comes first. */}
@@ -425,14 +420,14 @@ function GameCenterPage() {
                    <p className="mt-0.5 line-clamp-2 text-[12px] leading-snug text-muted-foreground">{highlights[0].text}</p>
                  </section>
                ) : null}
-                <div className="mb-3 flex items-center justify-between gap-2 border-y border-border/70 bg-surface-2/40 py-1">
+                 <div className="mb-1.5 flex items-center justify-between gap-2 border-y border-border/70 bg-surface-2/40 py-0.5">
                 <div className="flex rounded-md border border-border bg-surface-2 p-0.5">
                   {(hasBBScore(sport) ? (["feed", "box", "grades"] as const) : (["feed", "box"] as const)).map((t) => (
                     <button
                       key={t}
                       type="button"
                       onClick={() => setTab(t)}
-                      className={`h-7 rounded px-2.5 text-[10px] font-semibold uppercase ${
+                       className={`h-6 rounded px-2 text-[9px] font-semibold uppercase ${
                         tab === t ? "bg-primary/15 text-primary" : "text-muted-foreground"
                       }`}
                     >
@@ -455,7 +450,7 @@ function GameCenterPage() {
               ) : (
                  <div className="min-w-0">
                     {situation.data?.card ? (
-                      <div className="mb-2 opacity-90">
+                       <div className="mb-1.5 opacity-90">
                         <SituationPanel
                           card={situation.data.card}
                           homeCode={game.home.code}
@@ -480,14 +475,14 @@ function GameCenterPage() {
                       <div className="mb-2 opacity-90"><UfcFightCenter gameId={gameId} /></div>
                     ) : null}
                    {plays.length > 0 && (
-                      <div className="mb-2 grid grid-cols-3 rounded-md border border-border bg-surface-2 p-0.5">
+                      <div className="mb-1.5 grid grid-cols-3 border-b border-border bg-surface-2/50">
                        {(["all", "recent", "key"] as const).map((v) => (
                         <button
                           key={v}
                           type="button"
                           onClick={() => setFeedView(v)}
-                           className={`h-8 rounded px-2 text-[10px] font-semibold uppercase ${
-                            feedView === v ? "bg-primary/15 text-primary" : "text-muted-foreground"
+                            className={`h-7 border-b-2 px-2 text-[9px] font-semibold uppercase ${
+                             feedView === v ? "border-primary text-primary" : "border-transparent text-muted-foreground"
                           }`}
                         >
                            {v === "all" ? "Every play" : v === "recent" ? "Recent plays" : "Key plays"}

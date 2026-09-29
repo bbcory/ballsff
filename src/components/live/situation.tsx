@@ -174,18 +174,47 @@ function StrikeZone({ pitches }: { pitches: PitchEvent[] }) {
 }
 
 function Mlb({ card, plays = [] }: { card: MlbSituation; plays?: FieldPlay[] }) {
+  const [expanded, setExpanded] = useState(false);
   const note = [card.half, `${card.outs} out${card.outs === 1 ? "" : "s"}`].filter(Boolean).join(" · ");
   const hits = plays.filter((p) => p.coordX != null && p.coordY != null).slice(0, 18);
   return (
-    <Shell
-      title="At bat"
-      note={note}
-      right={
-        <span className="rounded bg-muted px-1.5 text-[12px] font-semibold tabular-nums leading-5 text-foreground">
-          {card.balls}-{card.strikes}
+    <section className="overflow-hidden rounded-md border border-border/70 bg-card/70 shadow-sm">
+      <button
+        type="button"
+        onClick={() => setExpanded((value) => !value)}
+        aria-expanded={expanded}
+        className="grid min-h-14 w-full grid-cols-[42px_54px_minmax(0,1fr)_34px] items-center gap-2 px-2.5 py-1.5 text-left"
+      >
+        <BaseballField
+          first={Boolean(card.bases.first)}
+          second={Boolean(card.bases.second)}
+          third={Boolean(card.bases.third)}
+          hits={hits}
+          className="size-9"
+        />
+        <span className="flex flex-col items-center border-x border-border/50 px-1">
+          <span className="text-[8px] font-semibold uppercase text-muted-foreground">Count</span>
+          <span className="text-base font-bold tabular-nums leading-5 text-foreground">{card.balls}-{card.strikes}</span>
         </span>
-      }
-    >
+        <span className="min-w-0 space-y-0.5">
+          <span className="flex min-w-0 items-center gap-1 text-[11px] leading-tight">
+            <span className="w-3 shrink-0 text-[9px] font-bold text-muted-foreground">P</span>
+            <span className="truncate font-semibold text-foreground">{card.pitcher?.name || "—"}</span>
+          </span>
+          <span className="flex min-w-0 items-center gap-1 text-[11px] leading-tight">
+            <span className="w-3 shrink-0 text-[9px] font-bold text-primary">B</span>
+            <span className="truncate font-semibold text-primary">{card.batter?.name || "—"}</span>
+          </span>
+          <span className="block truncate text-[9px] text-muted-foreground">{note}</span>
+        </span>
+        <span className="flex flex-col items-center rounded bg-muted/70 py-1">
+          <span className="text-[7px] font-semibold uppercase text-muted-foreground">Outs</span>
+          <span className="text-sm font-bold leading-none text-foreground">{card.outs}</span>
+          {expanded ? <ChevronUp className="mt-0.5 size-3 text-muted-foreground" /> : <ChevronDown className="mt-0.5 size-3 text-muted-foreground" />}
+        </span>
+      </button>
+
+      {expanded ? <div className="border-t border-border/50 px-2.5 py-2">
       <div className="flex items-start gap-2.5">
         <BaseballField
           first={Boolean(card.bases.first)}
@@ -228,7 +257,8 @@ function Mlb({ card, plays = [] }: { card: MlbSituation; plays?: FieldPlay[] }) 
           ))}
         </div>
       ) : null}
-    </Shell>
+      </div> : null}
+    </section>
   );
 }
 
