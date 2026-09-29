@@ -276,6 +276,63 @@ function impactLabel(play: LivePlay) {
   return "";
 }
 
+/** Compact broadcast facts, using only details the sport's feed actually supplies. */
+export function playDetailItems(sport: SportKey, play: LivePlay, impact: string, down: string) {
+  const velocity = play.text.match(/(\d{2,3}(?:\.\d)?)\s*mph/i)?.[1];
+  const count = play.text.match(/\b([0-3])-([0-2])\s+count\b/i);
+  const distance = play.text.match(/\b(\d{2,3})\s*(?:feet|foot|ft)\b/i)?.[1];
+  const words = `${play.playType} ${play.text}`;
+  const details: Array<{ label: string; value: string } | null> = [];
+
+  if (sport === "nfl" || sport === "ncaaf") {
+    details.push(
+      down ? { label: "Down", value: down } : null,
+      play.yardLine ? { label: "Spot", value: play.yardLine } : null,
+      impact ? { label: /first down/i.test(play.text) ? "Result" : "Gain", value: impact } : null,
+    );
+  } else if (basketballSports.has(sport)) {
+    details.push(
+      play.shotDistance ? { label: "Distance", value: `${play.shotDistance} ft` } : null,
+      play.scoreValue ? { label: "Value", value: `${play.scoreValue} pt${play.scoreValue === 1 ? "" : "s"}` } : null,
+      play.assistName ? { label: "Assist", value: play.assistName } : null,
+      play.groupedCount ? { label: "Free throws", value: `${play.groupedMade ?? 0}/${play.groupedCount}` } : null,
+    );
+  } else if (sport === "mlb") {
+    const pitch = words.match(/\b(four-seam|sinker|slider|changeup|curveball|cutter|splitter|sweeper|fastball)\b/i)?.[1];
+    details.push(
+      velocity ? { label: "Velocity", value: `${velocity} mph` } : null,
+      pitch ? { label: "Pitch", value: pitch } : null,
+      count ? { label: "Count", value: `${count[1]}–${count[2]}` } : null,
+    );
+  } else if (sport === "nhl") {
+    const strength = words.match(/\b(power play|short handed|even strength|empty net)\b/i)?.[1];
+    const shot = words.match(/\b(wrist shot|slap shot|snap shot|backhand|tip-in|deflected)\b/i)?.[1];
+    details.push(
+      shot ? { label: "Shot", value: shot } : null,
+      distance || play.shotDistance ? { label: "Distance", value: `${distance ?? play.shotDistance} ft` } : null,
+      strength ? { label: "Strength", value: strength } : null,
+      play.assistName ? { label: "Assist", value: play.assistName } : null,
+    );
+  } else if (sport === "soccer") {
+    const minute = play.clock.match(/\d+(?:\+\d+)?/)?.[0];
+    details.push(
+      minute ? { label: "Minute", value: `${minute}′` } : null,
+      play.assistName ? { label: "Assist", value: play.assistName } : null,
+      /penalty/i.test(words) ? { label: "Type", value: "Penalty" } : null,
+      /free kick/i.test(words) ? { label: "Type", value: "Free kick" } : null,
+    );
+  } else if (sport === "ufc") {
+    const method = words.match(/\b(ko|tko|submission|decision|knockout)\b/i)?.[1];
+    details.push(
+      play.period ? { label: "Round", value: String(play.period) } : null,
+      play.clock ? { label: "Time", value: play.clock } : null,
+      method ? { label: "Method", value: method } : null,
+    );
+  }
+
+  return details.filter((item): item is { label: string; value: string } => Boolean(item?.value)).slice(0, 3);
+}
+
 function resultHeadline(sport: SportKey, play: LivePlay, cue: PlayCue) {
   const text = play.text.trim();
   const yards = text.match(/(?:for|gain(?:ed)?(?: of)?)\s+(-?\d+)\s+(?:yards?|yds?)/i)?.[1];
@@ -331,17 +388,7 @@ export function PlayRow({
   const canExpand = play.text.length > 72 || Boolean(play.assistName || play.downDistance || play.yardLine);
   const major = play.isScoring || play.isTurnover || /touchdown|goal|home run|knockout|submission|lead change|fourth down|sack|strikeout|power play|penalty|red card|var/i.test(`${play.playType} ${play.text}`);
   const topMilestone = [...milestones].sort((a, b) => b.importance - a.importance)[0];
-  const velocity = play.text.match(/(\d{2,3}(?:\.\d)?)\s*mph/i)?.[1];
-  const count = play.text.match(/\b([0-3])-([0-2])\s+count\b/i);
-  const detailItems = [
-    impact ? { label: "Impact", value: impact } : null,
-    velocity ? { label: "Velocity", value: `${velocity} mph` } : null,
-    count ? { label: "Count", value: `${count[1]}–${count[2]}` } : null,
-    play.scoreValue ? { label: "Points", value: `+${play.scoreValue}` } : null,
-    down ? { label: "Situation", value: down } : null,
-    play.yardLine ? { label: "Spot", value: play.yardLine } : null,
-    play.assistName ? { label: "Assist", value: play.assistName } : null,
-  ].filter((item): item is { label: string; value: string } => Boolean(item?.value)).slice(0, 3);
+  const detailItems = playDetailItems(sport, play, impact, down);
 
   return (
     <li

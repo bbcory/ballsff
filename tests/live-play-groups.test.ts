@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { groupLivePlays, type LivePlay } from "../src/components/live/play-row";
+import { groupLivePlays, playDetailItems, type LivePlay } from "../src/components/live/play-row";
 
 const play = (sequence: number, text: string, made: boolean): LivePlay => ({
   sequence,
@@ -38,5 +38,34 @@ describe("live play grouping", () => {
     expect(rows).toHaveLength(1);
     expect(rows[0]?.groupedSequences).toEqual([3]);
     expect(rows[0]?.text).toBe(row.text);
+  });
+});
+
+describe("sport-specific broadcast details", () => {
+  it("shows football situation without baseball labels", () => {
+    const details = playDetailItems("nfl", { ...play(1, "Pass complete for 18 yards"), yardLine: "ATL 24" }, "+18 yds", "3rd & 6");
+    expect(details).toEqual([
+      { label: "Down", value: "3rd & 6" },
+      { label: "Spot", value: "ATL 24" },
+      { label: "Gain", value: "+18 yds" },
+    ]);
+  });
+
+  it("shows basketball shot facts", () => {
+    const details = playDetailItems("nba", { ...play(2, "makes 25-foot three point jumper"), shotDistance: 25, scoreValue: 3, assistName: "D. Mitchell" }, "25 ft", "");
+    expect(details).toEqual([
+      { label: "Distance", value: "25 ft" },
+      { label: "Value", value: "3 pts" },
+      { label: "Assist", value: "D. Mitchell" },
+    ]);
+  });
+
+  it("shows baseball pitch facts", () => {
+    const details = playDetailItems("mlb", { ...play(3, "Four-Seam Fastball 96.3 mph - 1-2 count") }, "", "");
+    expect(details).toEqual([
+      { label: "Velocity", value: "96.3 mph" },
+      { label: "Pitch", value: "Four-Seam" },
+      { label: "Count", value: "1–2" },
+    ]);
   });
 });
