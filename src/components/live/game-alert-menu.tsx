@@ -17,11 +17,13 @@ export function GameAlertMenu({ sport, competition = "", externalGameId, compact
   const [draft, setDraft] = useState<GameAlertEvent[]>([]);
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [ready, setReady] = useState<boolean | null>(null);
+  const [hasDevice, setHasDevice] = useState<boolean | null>(null);
 
   useEffect(() => {
     let live = true;
     void getPrefs({ data: { sport, competition, externalGameId } })
-      .then((r) => { if (live) setSaved((r.events as GameAlertEvent[] | null) ?? null); })
+      .then((r) => { if (live) { setSaved((r.events as GameAlertEvent[] | null) ?? null); setReady(r.ready); setHasDevice(r.hasDevice); } })
       .catch(() => undefined);
     return () => { live = false; };
   }, [getPrefs, sport, competition, externalGameId]);
@@ -63,6 +65,11 @@ export function GameAlertMenu({ sport, competition = "", externalGameId, compact
       </PopoverTrigger>
       <PopoverContent align="end" className="w-64 p-2" onClick={(e) => e.stopPropagation()}>
         <p className="px-2 pb-1 pt-1 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Notify me about</p>
+        {ready === false && (
+          <p className="mx-2 mb-2 rounded-md border border-warning/35 bg-warning/10 px-2 py-1.5 text-[11px] leading-snug text-warning">
+            {hasDevice === false ? "Enable notifications on this phone so these alerts can arrive." : "Game alerts are off in Notification settings."}
+          </p>
+        )}
         <ul>
           {options.map((o) => {
             const checked = draft.includes(o.id);

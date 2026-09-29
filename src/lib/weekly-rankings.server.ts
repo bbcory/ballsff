@@ -133,17 +133,26 @@ export async function readWeeklyRankings() {
     .limit(1)
     .maybeSingle();
   if (!latest) return { season: null, week: null, publishedAt: null, players: [] };
-  const { data } = await db
+  const { data: ranked, error } = await db
     .from("weekly_player_rankings")
-    .select("player_id, position, pos_rank, overall_rank, score, opponent, matchup_grade, espn_pos_rank, player:nfl_players(full_name, nfl_team, headshot_url, injury_status)")
+    .select("player_id, position, pos_rank, overall_rank, score, opponent, matchup_grade, espn_pos_rank")
     .eq("season", latest.season)
     .eq("week", latest.week)
     .order("overall_rank");
+  if (error) throw new Error(error.message);
+  const ids = (ranked ?? []).map((row) => row.player_id);
+  const { data: playerRows, error: playerError } = ids.length > 0
+    ? await db.from("nfl_players").select("id, full_name, nfl_team, headshot_url, injury_status").in("id", ids)
+    : { data: [], error: null };
+  if (playerError) throw new Error(playerError.message);
+  const playerById = new Map((playerRows ?? []).map((player) => [player.id, player]));
   return {
     season: latest.season,
     week: latest.week,
     publishedAt: latest.published_at,
-    players: (data ?? []).map((r: any) => ({
+    players: (ranked ?? []).map((r) => {
+      const player = playerById.get(r.player_id);
+      return ({
       player_id: r.player_id as string,
       position: r.position as string,
       pos_rank: r.pos_rank as number,
@@ -151,10 +160,10 @@ export async function readWeeklyRankings() {
       score: Number(r.score),
       opponent: r.opponent as string,
       matchup_grade: r.matchup_grade as number | null,
-      full_name: r.player?.full_name ?? "",
-      nfl_team: r.player?.nfl_team ?? "",
-      headshot_url: r.player?.headshot_url ?? null,
-      injury_status: r.player?.injury_status ?? "",
-    })),
+      full_name: player?.full_name ?? "",
+      nfl_team: player?.nfl_team ?? "",
+      headshot_url: player?.headshot_url ?? null,
+      injury_status: player?.injury_status ?? "",
+    }); }),
   };
 }
