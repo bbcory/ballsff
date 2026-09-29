@@ -110,7 +110,7 @@ function GameCenterPage() {
 
   // Swipe between the games of this slate, in scoreboard order.
   const navigate = useNavigate();
-  const { index, total, prevId, nextId } = useGameNeighbors(sport, date, gameId, activeCompetition);
+  const { games: slateGames, index, total, prevId, nextId } = useGameNeighbors(sport, date, gameId, activeCompetition);
   const goToGame = (id: string | null) => {
     if (!id) return;
     void navigate({ to: "/live/$gameId", params: { gameId: id }, search: { sport, date, ...(competition ? { competition } : {}) }, replace: true });
@@ -226,6 +226,10 @@ function GameCenterPage() {
         hasNext={Boolean(nextId)}
         onPrev={() => goToGame(prevId)}
         onNext={() => goToGame(nextId)}
+        games={slateGames}
+        activeGameId={gameId}
+        sport={sport}
+        onSelect={goToGame}
       >
       {!game ? (
         <p className="rounded-xl border border-border bg-surface-2 p-4 text-sm text-muted-foreground">
@@ -233,7 +237,7 @@ function GameCenterPage() {
         </p>
       ) : (
         <>
-           <section className={`z-20 overflow-hidden rounded-md border border-border/70 bg-surface-2/95 px-2 py-2 shadow-sm backdrop-blur ${live ? "sticky top-[calc(env(safe-area-inset-top)+3.25rem)]" : ""}`}>
+           <section className="z-20 overflow-hidden rounded-md border border-border/70 bg-surface-2/95 px-2 py-2 shadow-sm backdrop-blur">
             <div className="flex items-center gap-2">
               <Team team={game.away} sport={sport} date={date} />
               <div className="flex flex-col items-center gap-1">

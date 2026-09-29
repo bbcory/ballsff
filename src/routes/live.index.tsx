@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CalendarDays, ChevronDown, RefreshCw } from "lucide-react";
 
 import { APP_NAME } from "@/lib/app-config";
@@ -100,13 +100,14 @@ function ScoreboardPage() {
   // The cache entry is keyed by the requested date, not the resolved one.
   useScoreboardRealtime(sport, keyDate, true);
 
-  // Warm the other leagues so switching is instant.
-  useEffect(() => {
-    for (const s of SPORTS) {
-      if (s.key === sport) continue;
-      if (s.key !== "soccer") void queryClient.prefetchQuery(scoreboardQuery(s.key, ""));
-    }
-  }, [sport, queryClient]);
+  // Keep every sport warm and expose its current live count in the selector.
+  const sportScoreboards = useQueries({
+    queries: SPORTS.map((item) => scoreboardQuery(item.key, "", item.key === "soccer" ? DEFAULT_SOCCER_COMPETITION : "")),
+  });
+  const liveCounts = useMemo(
+    () => Object.fromEntries(SPORTS.map((item, i) => [item.key, sportScoreboards[i]?.data?.games.filter((game) => game.status === "in").length ?? 0])) as Record<SportKey, number>,
+    [sportScoreboards],
+  );
 
   const standings = useQuery({ ...standingsQuery(sport, activeCompetition), enabled: tab === "standings" });
 
@@ -195,9 +196,10 @@ function ScoreboardPage() {
                   </span>
                   <span className="min-w-0 truncate text-[10px] font-bold uppercase leading-tight">
                     {s.label.replace("College ", "C ")}
-                    {s.key === sport && liveCount > 0 && (
-                      <span className="ml-1 rounded-full bg-destructive px-1 text-[8px] text-white tabular-nums">
-                        {liveCount}
+                    {liveCounts[s.key] > 0 && (
+                      <span className="ml-1 inline-flex items-center gap-0.5 rounded-full bg-destructive/15 px-1 text-[8px] text-destructive tabular-nums">
+                        <span className="h-1 w-1 animate-pulse rounded-full bg-destructive" />
+                        {liveCounts[s.key]}
                       </span>
                     )}
                   </span>
