@@ -480,6 +480,21 @@ function normKey(value: string | null | undefined) {
   return (value ?? "").toLowerCase().replace(/[^a-z]/g, "");
 }
 
+const MLB_CODE_ALIASES: Record<string, string> = {
+  az: "ari",
+  cws: "chw",
+  kc: "kcr",
+  sd: "sdp",
+  tb: "tbr",
+  wsh: "wsn",
+  oak: "ath",
+};
+
+function teamCodeKey(sport: SportKey, value: string | null | undefined) {
+  const code = normKey(value);
+  return sport === "mlb" ? (MLB_CODE_ALIASES[code] ?? code) : code;
+}
+
 /**
  * Patch the live fields of a day's games with the league's own feed.
  *
@@ -507,17 +522,21 @@ export async function overlayFastLive(sport: SportKey, date: string) {
   const byKey = new Map<string, string>();
   for (const r of stored) {
     const id = r.external_id as string;
-    byKey.set(`c:${normKey(r.away_code as string)}|${normKey(r.home_code as string)}`, id);
+    byKey.set(`c:${teamCodeKey(sport, r.away_code as string)}|${teamCodeKey(sport, r.home_code as string)}`, id);
     const names = `n:${normKey(r.away_name as string)}|${normKey(r.home_name as string)}`;
     if (!byKey.has(names)) byKey.set(names, id);
   }
 
   const now = new Date().toISOString();
+  const unmatched: string[] = [];
   const patches = fast.flatMap((g) => {
     const id =
-      byKey.get(`c:${normKey(g.awayCode)}|${normKey(g.homeCode)}`) ??
+      byKey.get(`c:${teamCodeKey(sport, g.awayCode)}|${teamCodeKey(sport, g.homeCode)}`) ??
       byKey.get(`n:${normKey(g.awayName)}|${normKey(g.homeName)}`);
-    if (!id) return [];
+    if (!id) {
+      unmatched.push(`${g.awayCode || g.awayName}@${g.homeCode || g.homeName}`);
+      return [];
+    }
     return [
       {
         sport,
@@ -535,6 +554,7 @@ export async function overlayFastLive(sport: SportKey, date: string) {
       },
     ];
   });
+  if (unmatched.length > 0) console.warn(`[scores] unmatched ${sport} fast-feed games`, date, unmatched.join(", "));
   if (patches.length === 0) return 0;
   const { error } = await db.from("sport_games").upsert(patches.map((patch) => ({ ...patch, competition: "" })), { onConflict: "sport,competition,external_id" });
   if (error) {
