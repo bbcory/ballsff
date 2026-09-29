@@ -75,4 +75,3 @@ describe("sport-specific broadcast details", () => {
     expect(playSummary("mlb", { ...play(4, text), playType: "Strikeout" })).toBe("Strikeout · 3 pitches · PC 42");
   });
 });
-});
