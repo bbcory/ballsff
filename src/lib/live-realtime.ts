@@ -9,12 +9,19 @@ import type { SportKey } from "@/lib/sports-config";
  * database, instead of waiting for the next refresh. Polling stays as a
  * fallback.
  */
-export function useGameFeedRealtime(sport: SportKey, gameId: string | undefined, enabled: boolean) {
+export function useGameFeedRealtime(
+  sport: SportKey,
+  gameId: string | undefined,
+  enabled: boolean,
+  competition = "",
+) {
   const queryClient = useQueryClient();
   useEffect(() => {
     if (!gameId || !enabled) return;
-    const key = ["score-game", sport, gameId];
+    const key = ["score-game", sport, competition, gameId];
     const applyPlay = (row: Record<string, unknown>) => {
+      if (row["sport"] !== sport) return;
+      if (sport === "soccer" && (row["competition"] ?? "") !== competition) return;
       queryClient.setQueryData(key, (prev: { game: unknown; plays: Array<{ sequence: number }> } | undefined) => {
         if (!prev) return prev;
         const sequence = Number(row["sequence"]);
@@ -51,7 +58,7 @@ export function useGameFeedRealtime(sport: SportKey, gameId: string | undefined,
       });
     };
     const channel = supabase
-      .channel(`score-game-${sport}-${gameId}`)
+      .channel(`score-game-${sport}-${competition}-${gameId}`)
       .on(
         "postgres_changes",
         { event: "INSERT", schema: "public", table: "game_plays", filter: `external_game_id=eq.${gameId}` },
@@ -67,6 +74,8 @@ export function useGameFeedRealtime(sport: SportKey, gameId: string | undefined,
         { event: "UPDATE", schema: "public", table: "sport_games", filter: `external_id=eq.${gameId}` },
         (payload) => {
           const row = payload.new as Record<string, unknown>;
+          if (row["sport"] !== sport) return;
+          if (sport === "soccer" && (row["competition"] ?? "") !== competition) return;
           queryClient.setQueryData(key, (prev: { game: Record<string, unknown> } | undefined) =>
             prev?.game ? { ...prev, game: mergeGame(prev.game, row) } : prev,
           );
@@ -76,7 +85,7 @@ export function useGameFeedRealtime(sport: SportKey, gameId: string | undefined,
     return () => {
       void supabase.removeChannel(channel);
     };
-  }, [sport, gameId, enabled, queryClient]);
+  }, [sport, competition, gameId, enabled, queryClient]);
 }
 
 /** Copy the live fields of a database row onto the game the screen is showing. */
