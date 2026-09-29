@@ -395,7 +395,7 @@ export function PlayRow({
       className={`group relative mb-1.5 overflow-hidden rounded-md border border-l-[3px] bg-card shadow-sm transition-[background-color,border-color,transform] last:mb-0 ${cue.railClass} ${
         major ? "border-y-primary/30 border-r-primary/20 bg-surface-2/75" : "border-y-border/70 border-r-border/70"
       } ${
-        latest ? "animate-[playFlash_900ms_ease-out_1] border-y-primary/40 border-r-primary/30 bg-primary/5 shadow-lg" : ""
+        latest ? `live-play-arrival live-play-arrival-${sport} animate-[playFlash_900ms_ease-out_1] border-y-primary/40 border-r-primary/30 bg-primary/5 shadow-lg` : ""
       } ${topMilestone ? `moment-${sport === "nfl" || sport === "ncaaf" ? "football" : sport === "nba" || sport === "ncaam" || sport === "ncaaw" ? "basketball" : sport === "mlb" ? "baseball" : sport === "nhl" ? "hockey" : sport}` : ""}`}
     >
       {topMilestone ? (
