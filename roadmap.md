@@ -70,11 +70,14 @@ Plan: .lovable/plan/multi-sport-fantasy-starting-with-basketball-2026-09-24.md
 - [x] Compact data-rich rows with headshots/team marks, sport-specific cues, impact labels, and expandable full descriptions
 - [x] Match abbreviated football play names to roster IDs and backfill finished-game headshots.
 - [x] Make live play cards update immediately for every sport, including pitch-by-pitch baseball updates.
+- [x] Make score + play cards the live-screen priority; group MLB pitches and basketball free throws into stable cards.
+- [x] Move live achievements onto their triggering play card and remove game-screen overlays/standalone rows.
+- [x] Remove standalone momentum and generated “why it matters” analysis from game screens.
 ## Live section visual refinement
 - [ ] Compact resilient game scoreboard and controls
 - [ ] Expandable sport visuals for every sport
 - [ ] Larger expandable play cards with event-dependent imagery
-- [ ] Every / Recent / Key feed with inline achievements
+- [x] Every / Recent / Key feed with inline achievements
 - [ ] Consistent polish across Scores, standings, stats, teams, players, and leaderboards
 - [ ] Mobile viewport, build, and runtime verification
 

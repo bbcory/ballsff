@@ -147,7 +147,17 @@ function mlbPlays(json: { allPlays?: MlbPlay[] }, homeCode: string, awayCode: st
     ].filter(Boolean);
     // Keep one stable card per plate appearance. While it is still underway,
     // that card changes on every pitch; once complete it becomes the at-bat result.
-    const text = resultText || [pitchText, ...pitchBits].filter(Boolean).join(" · ");
+    const pitchTrail = (p.playEvents ?? [])
+      .filter((event) => event.isPitch && event.details?.description)
+      .map((event) => {
+        const speed = event.pitchData?.startSpeed ? ` ${Math.round(event.pitchData.startSpeed)} mph` : "";
+        return `${event.pitchNumber ?? ""} ${event.details?.description ?? ""}${speed}`.trim();
+      })
+      .join(" · ");
+    const activePitch = [pitchText, ...pitchBits].filter(Boolean).join(" · ");
+    const text = resultText
+      ? [resultText, pitchTrail ? `Pitches: ${pitchTrail}` : ""].filter(Boolean).join(" — ")
+      : [activePitch, pitchTrail ? `Pitches: ${pitchTrail}` : ""].filter(Boolean).join(" — ");
     if (!text) return [];
     const top = (p.about?.halfInning ?? "") === "top";
     const inning = p.about?.inning ?? 0;
