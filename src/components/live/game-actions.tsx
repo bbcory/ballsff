@@ -13,6 +13,7 @@ export function GameActions({
   refreshing,
   onFollow,
   onRefresh,
+  iconOnly = false,
 }: {
   sport: string;
   competition?: string;
@@ -22,12 +23,20 @@ export function GameActions({
   refreshing: boolean;
   onFollow: () => void;
   onRefresh: () => void;
+  iconOnly?: boolean;
 }) {
   return (
     <Popover>
       <PopoverTrigger asChild>
-        <Button type="button" variant="outline" size="sm" className="h-8 gap-1.5 text-[10px] uppercase">
-          <MoreHorizontal className="h-4 w-4" /> Actions
+        <Button
+          type="button"
+          variant="outline"
+          size={iconOnly ? "icon" : "sm"}
+          className={iconOnly ? "h-7 w-7" : "h-8 gap-1.5 text-[10px] uppercase"}
+          aria-label="Game actions"
+        >
+          <MoreHorizontal className="h-4 w-4" />
+          {!iconOnly ? "Actions" : null}
         </Button>
       </PopoverTrigger>
       <PopoverContent align="end" className="w-60 p-2">

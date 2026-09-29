@@ -137,14 +137,14 @@ function Face({
     .toUpperCase();
 
   return (
-    <span className="relative size-[52px] shrink-0">
-      <span className={`flex size-[52px] items-center justify-center overflow-hidden border border-border/70 bg-surface-2 text-[11px] font-bold text-muted-foreground ${playerLed ? "rounded-full" : "rounded-md p-1.5"}`}>
+    <span className="relative size-10 shrink-0">
+      <span className={`flex size-10 items-center justify-center overflow-hidden border border-border/70 bg-surface-2 text-[10px] font-bold text-muted-foreground ${playerLed ? "rounded-full" : "rounded-md p-1"}`}>
         {src ? (
           <img
             src={src}
             alt=""
-            width={52}
-            height={52}
+            width={40}
+            height={40}
             loading="lazy"
             decoding="async"
             onError={() => {
@@ -157,8 +157,8 @@ function Face({
           initials || "•"
         )}
       </span>
-      <span className={`absolute -bottom-0.5 -right-0.5 flex h-5 w-5 items-center justify-center rounded-full border-2 border-card ${cue.iconClass}`} aria-hidden>
-        <cue.Icon className="h-3 w-3" strokeWidth={3} />
+      <span className={`absolute -bottom-0.5 -right-0.5 flex h-4 w-4 items-center justify-center rounded-full border-2 border-card ${cue.iconClass}`} aria-hidden>
+        <cue.Icon className="h-2.5 w-2.5" strokeWidth={3} />
       </span>
     </span>
   );
@@ -332,20 +332,20 @@ export function PlayRow({
 
   return (
     <li
-      className={`relative mb-2.5 overflow-hidden rounded-md border border-l-[3px] bg-card px-3 py-3.5 shadow-sm transition-[background-color,border-color,transform] last:mb-0 ${cue.railClass} ${
+      className={`relative mb-1.5 overflow-hidden rounded-md border border-l-[3px] bg-card px-2.5 py-2.5 shadow-sm transition-[background-color,border-color,transform] last:mb-0 ${cue.railClass} ${
         major ? "border-y-primary/30 border-r-primary/20 bg-surface-2/75" : "border-y-border/70 border-r-border/70"
       } ${
         latest ? "animate-[playFlash_900ms_ease-out_1] bg-primary/5" : ""
       } ${topMilestone ? `moment-${sport === "nfl" || sport === "ncaaf" ? "football" : sport === "nba" || sport === "ncaam" || sport === "ncaaw" ? "basketball" : sport === "mlb" ? "baseball" : sport === "nhl" ? "hockey" : sport}` : ""}`}
     >
       {topMilestone ? (
-        <div className="mb-2 flex items-center gap-1.5 border-b border-primary/25 pb-2 text-primary">
+        <div className="mb-1.5 flex items-center gap-1.5 border-b border-primary/25 pb-1.5 text-primary">
           <Flame className={`h-4 w-4 shrink-0 ${topMilestone.importance >= 3 ? "animate-pulse" : ""}`} />
           <span className="min-w-0 truncate text-[11px] font-bold uppercase">{topMilestone.title}</span>
           {topMilestone.summary ? <span className="ml-auto hidden max-w-[55%] truncate text-[10px] text-muted-foreground sm:block">{topMilestone.summary}</span> : null}
         </div>
       ) : null}
-      <div className="mb-2.5 flex min-w-0 items-center gap-1.5 text-[10px] font-semibold uppercase text-muted-foreground">
+      <div className="mb-1.5 flex min-w-0 items-center gap-1 text-[9px] font-semibold uppercase text-muted-foreground">
         <span className="shrink-0 tabular-nums">{away} {play.awayScore}–{play.homeScore} {home}</span>
         <span aria-hidden>·</span>
         <span className="shrink-0 tabular-nums">{when}</span>
@@ -353,17 +353,17 @@ export function PlayRow({
         {play.yardLine ? <span className="truncate">@ {play.yardLine}</span> : null}
         <span className={`ml-auto rounded px-1.5 py-0.5 ${cue.labelClass}`}>{cue.label}</span>
       </div>
-      <div className="flex gap-3">
+      <div className="flex gap-2.5">
         <Face sport={sport} play={play} teamLogo={logoFor(play.team)} cue={cue} />
         <div className="min-w-0 flex-1">
-          <h3 className="truncate text-[19px] font-semibold leading-tight text-foreground">{headline}</h3>
-          <p className="mt-0.5 truncate text-[13px] text-muted-foreground">
+          <h3 className="truncate text-[16px] font-semibold leading-tight text-foreground">{headline}</h3>
+          <p className="mt-0.5 truncate text-[12px] text-muted-foreground">
             <span className="font-semibold text-foreground">{play.athleteName || play.team || "—"}</span>
             {play.athleteRole ? ` · ${play.athleteRole}` : ""}
             {play.assistName ? ` · Assist: ${play.assistName}` : ""}
           </p>
           <div className="mt-0.5 flex items-start gap-1">
-            {!detailIsHeadline && <p className={`min-w-0 flex-1 text-[12px] leading-[1.15rem] text-muted-foreground ${expanded ? "" : "line-clamp-2"}`}>
+            {!detailIsHeadline && <p className={`min-w-0 flex-1 text-[11px] leading-4 text-muted-foreground ${expanded ? "" : "line-clamp-1"}`}>
               {play.text}
             </p>}
             {canExpand ? (
@@ -372,7 +372,7 @@ export function PlayRow({
                 variant="ghost"
                 size="icon"
                 onClick={() => setExpanded((value) => !value)}
-                 className="-mr-1 h-7 w-7 shrink-0 text-muted-foreground"
+                  className="-mr-1 h-6 w-6 shrink-0 text-muted-foreground"
                 aria-label={expanded ? "Show less play detail" : "Show full play detail"}
                 aria-expanded={expanded}
               >
@@ -381,7 +381,7 @@ export function PlayRow({
             ) : null}
           </div>
            {(impact || latest || expanded || /first down/i.test(play.text)) && (
-              <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[9px] font-semibold uppercase text-muted-foreground">
+              <div className="mt-1.5 flex flex-wrap items-center gap-1 text-[9px] font-semibold uppercase text-muted-foreground">
                {/first down/i.test(play.text) ? <span className="rounded bg-success/10 px-1.5 py-0.5 text-success">First down</span> : null}
                {impact ? <span className="rounded bg-primary/10 px-1.5 py-0.5 text-primary">{impact}</span> : null}
                {expanded && play.playType ? <span>{play.playType}</span> : null}
