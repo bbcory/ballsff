@@ -77,6 +77,7 @@ Plan: .lovable/plan/multi-sport-fantasy-starting-with-basketball-2026-09-24.md
 - [x] Compact resilient game scoreboard and controls
 - [x] Expandable sport visuals for every sport
 - [x] Condensed outcome-first play cards that expose multiple recent plays without dropping detail
+- [x] Broadcast-style newest-play treatment with sport-specific detail rails across every live sport
 - [x] Every / Recent / Key feed with inline achievements
 - [ ] Consistent polish across Scores, standings, stats, teams, players, and leaderboards
 - [x] Mobile viewport, build, and runtime verification
