@@ -331,15 +331,16 @@ export function PlayRow({
   const canExpand = play.text.length > 72 || Boolean(play.assistName || play.downDistance || play.yardLine);
   const major = play.isScoring || play.isTurnover || /touchdown|goal|home run|knockout|submission|lead change|fourth down|sack|strikeout|power play|penalty|red card|var/i.test(`${play.playType} ${play.text}`);
   const topMilestone = [...milestones].sort((a, b) => b.importance - a.importance)[0];
+  const velocity = play.text.match(/(\d{2,3}(?:\.\d)?)\s*mph/i)?.[1];
+  const count = play.text.match(/\b([0-3])-([0-2])\s+count\b/i);
   const detailItems = [
     impact ? { label: "Impact", value: impact } : null,
+    velocity ? { label: "Velocity", value: `${velocity} mph` } : null,
+    count ? { label: "Count", value: `${count[1]}–${count[2]}` } : null,
     play.scoreValue ? { label: "Points", value: `+${play.scoreValue}` } : null,
     down ? { label: "Situation", value: down } : null,
     play.yardLine ? { label: "Spot", value: play.yardLine } : null,
     play.assistName ? { label: "Assist", value: play.assistName } : null,
-    play.playType && play.playType.toLowerCase() !== cue.label.toLowerCase()
-      ? { label: "Play", value: play.playType }
-      : null,
   ].filter((item): item is { label: string; value: string } => Boolean(item?.value)).slice(0, 3);
 
   return (
