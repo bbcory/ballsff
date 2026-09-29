@@ -12,7 +12,7 @@
 - Fantasy HUD reads must branch by league sport behind the shared query API, so every sport renders the same dashboard and matchup routes without duplicating UI.
 - League settings, active-league preferences, trade assets, and trade screens stay league-scoped and sport-aware; preserve only the explicitly private ESPN sync exception.
 - Account achievements use one shared badge UI; source is always encoded by shape (fantasy shield, scores circle, predictions hexagon) so badges stay recognizable everywhere.
-- Live play rows use one shared sport-aware cue system so every league gets the same dense feed with sport-specific signals.
+- Live game screens use a compact score rail and expandable sport visual above condensed, sport-aware play cards so multiple plays fit on a phone.
 - Player-led live plays resolve athlete IDs from feed participants or the game roster so headshots appear before team-logo fallbacks.
 - Live sports achievements use one server-authoritative cross-sport catalog and deduplicated persistence; game screens attach them only to triggering play cards, while sport-specific rules stay in the catalog.
 - Soccer uses one shared sport key with competition-scoped data, queries, preferences, and caches so leagues and cups never mix.

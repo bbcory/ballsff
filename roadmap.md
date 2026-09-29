@@ -79,7 +79,7 @@ Plan: .lovable/plan/multi-sport-fantasy-starting-with-basketball-2026-09-24.md
 - [x] Condensed outcome-first play cards that expose multiple recent plays without dropping detail
 - [x] Every / Recent / Key feed with inline achievements
 - [ ] Consistent polish across Scores, standings, stats, teams, players, and leaderboards
-- [ ] Mobile viewport, build, and runtime verification
+- [x] Mobile viewport, build, and runtime verification
 
 ## Scores upgrade (all sports)
 - [x] Viewer-driven refresh with shared in-flight/throttle gate; league fast feed every 3s while live.
