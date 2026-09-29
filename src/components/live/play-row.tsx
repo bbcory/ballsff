@@ -469,8 +469,11 @@ export function PlayRow({
   const cue = playCue(sport, play);
   const impact = impactLabel(play);
   const headline = resultHeadline(sport, play, cue);
-  const detailIsHeadline = headline.toLowerCase() === play.text.trim().toLowerCase();
-  const canExpand = play.text.length > 72 || Boolean(play.assistName || play.downDistance || play.yardLine);
+  const summary = playSummary(sport, play);
+  const mainText = playMainText(play);
+  const pitchTrail = sport === "mlb" ? play.text.match(/Pitches:\s*([^—]+)/)?.[1]?.trim() ?? "" : "";
+  const detailIsHeadline = headline.toLowerCase() === summary.toLowerCase();
+  const canExpand = mainText.trim().toLowerCase() !== summary.toLowerCase() || Boolean(pitchTrail || play.assistName || play.downDistance || play.yardLine);
   const major = play.isScoring || play.isTurnover || /touchdown|goal|home run|knockout|submission|lead change|fourth down|sack|strikeout|power play|penalty|red card|var/i.test(`${play.playType} ${play.text}`);
   const topMilestone = [...milestones].sort((a, b) => b.importance - a.importance)[0];
   const detailItems = playDetailItems(sport, play, impact, down);
