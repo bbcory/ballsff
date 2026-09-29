@@ -8,8 +8,12 @@ interface OrderableGame {
   externalId: string;
   status: string;
   startTime: string | null;
-  home: { code: string };
-  away: { code: string };
+  statusDetail: string;
+  period: number;
+  periodLabel: string;
+  clock: string;
+  home: { code: string; score: number };
+  away: { code: string; score: number };
 }
 
 /** Favorites first, then live games, then upcoming by start time, finals last. */
@@ -41,6 +45,7 @@ export function useGameNeighbors(sport: SportKey, date: string | undefined, game
     const ids = ordered.map((g) => g.externalId);
     const index = ids.indexOf(gameId);
     return {
+      games: ordered,
       ids,
       index,
       total: ids.length,

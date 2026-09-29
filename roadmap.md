@@ -92,3 +92,4 @@ Plan: .lovable/plan/multi-sport-fantasy-starting-with-basketball-2026-09-24.md
 - [x] Repair the empty weekly player rankings and activate the Tuesday 6am ET rebuild.
 - [x] Diagnose and repair game-specific Alert me delivery end-to-end.
 - [x] Verify the shared experience across every sport and mobile viewport.
+- [x] Show per-sport live game counts and a sticky same-day game strip synchronized with swipe navigation.
