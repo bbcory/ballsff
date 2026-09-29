@@ -16,6 +16,6 @@
 - Player-led live plays resolve athlete IDs from feed participants or the game roster so headshots appear before team-logo fallbacks.
 - Live sports achievements use one server-authoritative cross-sport catalog and deduplicated persistence; game screens attach them only to triggering play cards, while sport-specific rules stay in the catalog.
 - Soccer uses one shared sport key with competition-scoped data, queries, preferences, and caches so leagues and cups never mix.
-- Scheduled job endpoints (src/routes/api/public/hooks/*) must use requireJobToken + runJob from src/lib/job-guard.server.ts: token lives in the private job_config table (pg_cron reads it from there), leases in job_locks prevent overlapping runs and record telemetry. Fast paths (refresh-scores, refresh-live) stay single-pass with no internal wait loops; slow work (grading, alerts, reminders, projections) lives in separate staggered jobs.
+- Scheduled job endpoints (src/routes/api/public/hooks/*) use requireJobToken + runJob from src/lib/job-guard.server.ts: private token in job_config, leases in job_locks, single-pass fast paths, staggered slow work.
 - Every sport's box score uses one player-first broadcast layout; sport feeds define categories and columns, while the shared UI owns presentation.
 - Real-game alerts dispatch from shared sport_games/game_plays records and scope dedupe by sport, competition, game, event, and reference so every sport stays isolated and failed sends can retry.
