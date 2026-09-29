@@ -133,9 +133,18 @@ interface MlbPlay {
 }
 
 function mlbPlays(json: { allPlays?: MlbPlay[] }, homeCode: string, awayCode: string): FastPlay[] {
+  // Running pitch count per pitcher, so each card can show how deep he is.
+  const pitcherTotals = new Map<number, number>();
   return (json.allPlays ?? []).flatMap((p) => {
     const index = p.about?.atBatIndex;
     if (index == null) return [];
+    const pitcherId = p.matchup?.pitcher?.id;
+    const atBatPitches = (p.playEvents ?? []).filter((event) => event.isPitch).length;
+    const pitcherTotal = pitcherId ? (pitcherTotals.get(pitcherId) ?? 0) + atBatPitches : 0;
+    if (pitcherId) pitcherTotals.set(pitcherId, pitcherTotal);
+    const pitcherTag = pitcherId && p.matchup?.pitcher?.fullName
+      ? `Pitcher: ${p.matchup.pitcher.fullName} (${pitcherTotal} pitches)`
+      : "";
     const latestPitch = [...(p.playEvents ?? [])].reverse().find((event) => event.isPitch && event.details?.description);
     const resultText = p.about?.isComplete ? p.result?.description?.trim() ?? "" : "";
     const pitchText = latestPitch?.details?.description?.trim() ?? "";
@@ -155,10 +164,10 @@ function mlbPlays(json: { allPlays?: MlbPlay[] }, homeCode: string, awayCode: st
       })
       .join(" · ");
     const activePitch = [pitchText, ...pitchBits].filter(Boolean).join(" · ");
-    const text = resultText
-      ? [resultText, pitchTrail ? `Pitches: ${pitchTrail}` : ""].filter(Boolean).join(" — ")
-      : [activePitch, pitchTrail ? `Pitches: ${pitchTrail}` : ""].filter(Boolean).join(" — ");
-    if (!text) return [];
+    const text = [resultText || activePitch, pitchTrail ? `Pitches: ${pitchTrail}` : "", pitcherTag]
+      .filter(Boolean)
+      .join(" — ");
+    if (!resultText && !activePitch && !pitchTrail) return [];
     const top = (p.about?.halfInning ?? "") === "top";
     const inning = p.about?.inning ?? 0;
     const playType = resultText

@@ -299,10 +299,12 @@ export function playDetailItems(sport: SportKey, play: LivePlay, impact: string,
     );
   } else if (sport === "mlb") {
     const pitch = words.match(/\b(four-seam|sinker|slider|changeup|curveball|cutter|splitter|sweeper|fastball)\b/i)?.[1];
+    const { atBat, pitcherTotal, pitcherName } = mlbPitchCounts(play.text);
     details.push(
       velocity ? { label: "Velocity", value: `${velocity} mph` } : null,
+      count ? { label: "Count", value: `${count[1]}–${count[2]}` } : atBat ? { label: "At-bat", value: `${atBat} pitch${atBat === 1 ? "" : "es"}` } : null,
+      pitcherTotal ? { label: `${pitcherName.split(" ").at(-1) || "Pitcher"} PC`, value: String(pitcherTotal) } : null,
       pitch ? { label: "Pitch", value: pitch } : null,
-      count ? { label: "Count", value: `${count[1]}–${count[2]}` } : null,
     );
   } else if (sport === "nhl") {
     const strength = words.match(/\b(power play|short handed|even strength|empty net)\b/i)?.[1];
@@ -331,6 +333,85 @@ export function playDetailItems(sport: SportKey, play: LivePlay, impact: string,
   }
 
   return details.filter((item): item is { label: string; value: string } => Boolean(item?.value)).slice(0, 3);
+}
+
+/** Baseball pitch counts carried in the league feed's play text. */
+export function mlbPitchCounts(text: string) {
+  const trail = text.match(/Pitches:\s*([^—]+)/)?.[1] ?? "";
+  const atBat = trail ? trail.split("·").filter((s) => s.trim()).length : 0;
+  const pitcher = text.match(/Pitcher:\s*([^(—]+)\((\d+) pitches\)/);
+  return {
+    atBat,
+    pitcherName: pitcher?.[1]?.trim() ?? "",
+    pitcherTotal: pitcher ? Number(pitcher[2]) : 0,
+  };
+}
+
+/** The play text without feed bookkeeping (pitch trail, pitcher tag). */
+export function playMainText(play: LivePlay) {
+  return play.text.split(" — ").filter((part) => !/^(Pitches|Pitcher):/.test(part.trim())).join(" — ").trim() || play.text;
+}
+
+/** A very short "what happened" line: shown collapsed; the full text shows on expand. */
+export function playSummary(sport: SportKey, play: LivePlay) {
+  const words = `${play.playType} ${play.text}`;
+  const main = playMainText(play);
+  const parts: string[] = [];
+  if (sport === "nfl" || sport === "ncaaf") {
+    const yards = main.match(/(?:for|gain(?:ed)?(?: of)?)\s+(-?\d+)\s+(?:yards?|yds?)/i)?.[1];
+    const kind = /sack/i.test(words) ? "Sack"
+      : /intercept/i.test(words) ? "Interception"
+      : /punt/i.test(words) ? "Punt"
+      : /field goal/i.test(words) ? "Field goal"
+      : /kickoff/i.test(words) ? "Kickoff"
+      : /penalty/i.test(words) ? "Penalty"
+      : /incomplete/i.test(words) ? "Incomplete pass"
+      : /pass|complete|reception/i.test(words) ? "Pass"
+      : /rush|run|left end|right end|up the middle|guard|tackle/i.test(words) ? "Rush" : "";
+    if (kind) parts.push(kind);
+    if (yards && kind !== "Penalty") parts.push(`${Number(yards) > 0 ? "+" : ""}${yards} yds`);
+    if (/touchdown/i.test(words)) parts.push("TD");
+    else if (/first down|1st down/i.test(main)) parts.push("1st down");
+    if (/fumble/i.test(words)) parts.push("Fumble");
+    if (/field goal/i.test(words)) parts.push(/good/i.test(main) ? "Good" : /no good|missed/i.test(main) ? "No good" : "");
+  } else if (basketballSports.has(sport)) {
+    if (play.groupedCount) parts.push("Free throws", `${play.groupedMade ?? 0}/${play.groupedCount}`);
+    else if (play.shootingPlay) {
+      parts.push(play.scoreValue === 3 || /three point|3-pt/i.test(words) ? "3PT" : /free throw/i.test(words) ? "FT" : /dunk/i.test(words) ? "Dunk" : /layup/i.test(words) ? "Layup" : "Jumper");
+      if (play.shotDistance) parts.push(`${play.shotDistance} ft`);
+      parts.push(play.shotMade ? "Made" : "Missed");
+    } else {
+      const kind = words.match(/\b(defensive rebound|offensive rebound|rebound|turnover|steal|block|foul|timeout|substitution|jump ball)\b/i)?.[1];
+      if (kind) parts.push(kind.replace(/\b\w/g, (c) => c.toUpperCase()));
+    }
+  } else if (sport === "mlb") {
+    const { atBat, pitcherTotal } = mlbPitchCounts(play.text);
+    if (play.playType) parts.push(play.playType);
+    const rbi = main.match(/scores?/gi)?.length ?? 0;
+    if (rbi && /home run|homer|single|double|triple|walk|sacrifice|grounds|flies/i.test(main)) parts.push(`${rbi} run${rbi === 1 ? "" : "s"} in`);
+    if (atBat) parts.push(`${atBat} pitch${atBat === 1 ? "" : "es"}`);
+    if (pitcherTotal) parts.push(`PC ${pitcherTotal}`);
+  } else if (sport === "nhl") {
+    const kind = words.match(/\b(goal|shot on goal|missed shot|blocked shot|hit|faceoff|giveaway|takeaway|penalty)\b/i)?.[1];
+    const shot = words.match(/\b(wrist|slap|snap|backhand|tip-in|deflected)\b/i)?.[1];
+    if (kind) parts.push(kind.replace(/\b\w/g, (c) => c.toUpperCase()));
+    if (shot) parts.push(shot);
+    const ft = main.match(/\b(\d{1,3})\s*(?:feet|foot|ft)\b/i)?.[1];
+    if (ft) parts.push(`${ft} ft`);
+  } else if (sport === "soccer") {
+    const kind = words.match(/\b(goal|own goal|shot on target|shot off target|save|corner|foul|yellow card|red card|substitution|offside|penalty)\b/i)?.[1];
+    if (kind) parts.push(kind.replace(/\b\w/g, (c) => c.toUpperCase()));
+    if (play.assistName) parts.push(`Assist ${play.assistName.split(" ").at(-1)}`);
+  } else if (sport === "ufc") {
+    const method = words.match(/\b(ko\/tko|tko|ko|submission|decision)\b/i)?.[1];
+    if (method) parts.push(method.toUpperCase());
+    if (play.period) parts.push(`R${play.period}`);
+    if (play.clock) parts.push(play.clock);
+  }
+  const summary = parts.filter(Boolean).join(" · ");
+  if (summary) return summary;
+  const first = main.split(/(?<=[.!?])\s/)[0]?.trim() ?? main;
+  return first.length <= 56 ? first : `${first.slice(0, 53).trimEnd()}…`;
 }
 
 function resultHeadline(sport: SportKey, play: LivePlay, cue: PlayCue) {
@@ -388,8 +469,11 @@ export function PlayRow({
   const cue = playCue(sport, play);
   const impact = impactLabel(play);
   const headline = resultHeadline(sport, play, cue);
-  const detailIsHeadline = headline.toLowerCase() === play.text.trim().toLowerCase();
-  const canExpand = play.text.length > 72 || Boolean(play.assistName || play.downDistance || play.yardLine);
+  const summary = playSummary(sport, play);
+  const mainText = playMainText(play);
+  const pitchTrail = sport === "mlb" ? play.text.match(/Pitches:\s*([^—]+)/)?.[1]?.trim() ?? "" : "";
+  const detailIsHeadline = headline.toLowerCase() === summary.toLowerCase();
+  const canExpand = mainText.trim().toLowerCase() !== summary.toLowerCase() || Boolean(pitchTrail || play.assistName || play.downDistance || play.yardLine);
   const major = play.isScoring || play.isTurnover || /touchdown|goal|home run|knockout|submission|lead change|fourth down|sack|strikeout|power play|penalty|red card|var/i.test(`${play.playType} ${play.text}`);
   const topMilestone = [...milestones].sort((a, b) => b.importance - a.importance)[0];
   const detailItems = playDetailItems(sport, play, impact, down);
@@ -429,9 +513,20 @@ export function PlayRow({
             {play.assistName ? ` · Assist: ${play.assistName}` : ""}
           </p>
           <div className="mt-0.5 flex items-start gap-1">
-            {!detailIsHeadline && <p className={`min-w-0 flex-1 text-[11px] leading-4 text-muted-foreground ${expanded ? "" : "line-clamp-1"}`}>
-              {play.text}
-            </p>}
+            <div className="min-w-0 flex-1 text-[11px] leading-4">
+              {expanded ? (
+                <>
+                  <p className="text-muted-foreground">{mainText}</p>
+                  {pitchTrail ? (
+                    <ol className="mt-1 space-y-0.5 text-[10px] tabular-nums text-muted-foreground">
+                      {pitchTrail.split("·").map((pitch, i) => <li key={i}>{pitch.trim()}</li>)}
+                    </ol>
+                  ) : null}
+                </>
+              ) : !detailIsHeadline ? (
+                <p className="truncate font-semibold text-foreground/85">{summary}</p>
+              ) : null}
+            </div>
             {canExpand ? (
               <Button
                 type="button"

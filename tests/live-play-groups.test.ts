@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { groupLivePlays, playDetailItems, type LivePlay } from "../src/components/live/play-row";
+import { groupLivePlays, mlbPitchCounts, playSummary, playDetailItems, type LivePlay } from "../src/components/live/play-row";
 
 const play = (sequence: number, text: string, made: boolean): LivePlay => ({
   sequence,
@@ -64,8 +64,14 @@ describe("sport-specific broadcast details", () => {
     const details = playDetailItems("mlb", { ...play(3, "Four-Seam Fastball 96.3 mph - 1-2 count") }, "", "");
     expect(details).toEqual([
       { label: "Velocity", value: "96.3 mph" },
-      { label: "Pitch", value: "Four-Seam" },
       { label: "Count", value: "1–2" },
+      { label: "Pitch", value: "Four-Seam" },
     ]);
+  });
+
+  it("shows the pitcher's running pitch count", () => {
+    const text = "Judge strikes out swinging. — Pitches: 1 Ball 97 mph · 2 Foul · 3 Swinging Strike — Pitcher: Tanner Houck (42 pitches)";
+    expect(mlbPitchCounts(text)).toEqual({ atBat: 3, pitcherName: "Tanner Houck", pitcherTotal: 42 });
+    expect(playSummary("mlb", { ...play(4, text), playType: "Strikeout" })).toBe("Strikeout · 3 pitches · PC 42");
   });
 });
