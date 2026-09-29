@@ -13,6 +13,7 @@ const statGridClass = (count: number) =>
 /** The full statistical view of a game, refreshed while it is being played. */
 export function BoxScore({ sport, gameId, live, competition = "" }: { sport: SportKey; gameId: string; live: boolean; competition?: string }) {
   const { data, isPending } = useQuery(boxScoreQuery(sport, gameId, live, competition));
+  const [selectedTeam, setSelectedTeam] = useState("");
 
   if (isPending && !data) {
     return (
@@ -29,7 +30,6 @@ export function BoxScore({ sport, gameId, live, competition = "" }: { sport: Spo
     ...(linescore?.rows.map((row) => row.team) ?? []),
     ...tables.map((table) => table.team),
   ].filter(Boolean)));
-  const [selectedTeam, setSelectedTeam] = useState("");
   const activeTeam = teams.includes(selectedTeam) ? selectedTeam : (teams[0] ?? "");
   const activeTables = activeTeam ? tables.filter((table) => table.team === activeTeam) : tables;
   const activeTeamIndex = teamStats?.columns.indexOf(activeTeam) ?? -1;
