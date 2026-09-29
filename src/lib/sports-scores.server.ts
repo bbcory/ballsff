@@ -839,6 +839,26 @@ function leadAthlete(p: EspnPlay) {
   };
 }
 
+type BoxscoreAthlete = { id: string; name: string; shortName: string };
+
+function normalizedPersonName(value: string) {
+  return value
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9]/gi, "")
+    .toLowerCase();
+}
+
+/** Match feeds that only name the player in the play text back to the game roster. */
+function textLeadAthlete(text: string, athletes: BoxscoreAthlete[]) {
+  const normalizedText = normalizedPersonName(text);
+  return athletes.find((athlete) => {
+    const full = normalizedPersonName(athlete.name);
+    const short = normalizedPersonName(athlete.shortName);
+    return (full.length >= 5 && normalizedText.includes(full)) || (short.length >= 4 && normalizedText.includes(short));
+  }) ?? null;
+}
+
 /**
  * Play-by-play straight from the league's own feed, when it publishes readable
  * play text. Returns false when that path is unavailable so the caller falls
@@ -1038,6 +1058,15 @@ async function runPlaySync(sport: SportKey, externalId: string, competition = ""
   const json = await getJsonAny<{
     plays?: EspnPlay[];
     drives?: { previous?: Array<{ id?: string; team?: { abbreviation?: string }; plays?: EspnPlay[] }>; current?: { id?: string; team?: { abbreviation?: string }; plays?: EspnPlay[] } };
+    boxscore?: {
+      players?: Array<{
+        statistics?: Array<{
+          athletes?: Array<{
+            athlete?: { id?: string; displayName?: string; shortName?: string };
+          }>;
+        }>;
+      }>;
+    };
     header?: {
       season?: { year?: number };
       week?: number;
@@ -1053,6 +1082,21 @@ async function runPlaySync(sport: SportKey, externalId: string, competition = ""
 
   const season = json.header?.season?.year ?? new Date().getFullYear();
   const week = json.header?.week ?? null;
+  const boxscoreAthletes = Array.from(
+    new Map(
+      (json.boxscore?.players ?? [])
+        .flatMap((team) => team.statistics ?? [])
+        .flatMap((group) => group.athletes ?? [])
+        .flatMap(({ athlete }) => {
+          if (!athlete?.id || !athlete.displayName) return [];
+          return [[athlete.id, {
+            id: athlete.id,
+            name: athlete.displayName,
+            shortName: athlete.shortName ?? athlete.displayName,
+          }] as const];
+        }),
+    ).values(),
+  );
 
   const flat: Array<{ play: EspnPlay; driveId: string | null; driveTeam: string }> = [];
   if (json.drives) {
@@ -1075,7 +1119,7 @@ async function runPlaySync(sport: SportKey, externalId: string, competition = ""
     const teamId = p.team?.id ?? p.start?.team?.id ?? "";
     const text = p.text ?? p.shortText ?? "";
     if (!text) return [];
-    const athlete = leadAthlete(p);
+    const athlete = leadAthlete(p) ?? textLeadAthlete(text, boxscoreAthletes);
     return [
       {
         sport,

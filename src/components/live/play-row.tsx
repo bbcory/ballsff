@@ -80,10 +80,11 @@ function Face({
   teamLogo: string;
   cue: PlayCue;
 }) {
-  const [failed, setFailed] = useState(false);
+  const [playerFailed, setPlayerFailed] = useState(false);
+  const [teamFailed, setTeamFailed] = useState(false);
   const playerLed = Boolean(play.athleteId && play.athleteName);
   const playerSrc = playerLed && play.athleteId ? headshotUrl(sport, play.athleteId) : "";
-  const src = !failed ? (playerSrc || teamLogo) : "";
+  const src = playerSrc && !playerFailed ? playerSrc : !teamFailed ? teamLogo : "";
   const initials = (play.athleteName || play.team || "")
     .split(" ")
     .filter(Boolean)
@@ -103,7 +104,10 @@ function Face({
             height={52}
             loading="lazy"
             decoding="async"
-            onError={() => setFailed(true)}
+            onError={() => {
+              if (src === playerSrc) setPlayerFailed(true);
+              else setTeamFailed(true);
+            }}
             className={`h-full w-full ${playerLed ? "object-cover" : "object-contain"}`}
           />
         ) : (
