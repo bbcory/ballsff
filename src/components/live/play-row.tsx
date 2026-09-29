@@ -513,9 +513,20 @@ export function PlayRow({
             {play.assistName ? ` · Assist: ${play.assistName}` : ""}
           </p>
           <div className="mt-0.5 flex items-start gap-1">
-            {!detailIsHeadline && <p className={`min-w-0 flex-1 text-[11px] leading-4 text-muted-foreground ${expanded ? "" : "line-clamp-1"}`}>
-              {play.text}
-            </p>}
+            <div className="min-w-0 flex-1 text-[11px] leading-4">
+              {expanded ? (
+                <>
+                  <p className="text-muted-foreground">{mainText}</p>
+                  {pitchTrail ? (
+                    <ol className="mt-1 space-y-0.5 text-[10px] tabular-nums text-muted-foreground">
+                      {pitchTrail.split("·").map((pitch, i) => <li key={i}>{pitch.trim()}</li>)}
+                    </ol>
+                  ) : null}
+                </>
+              ) : !detailIsHeadline ? (
+                <p className="truncate font-semibold text-foreground/85">{summary}</p>
+              ) : null}
+            </div>
             {canExpand ? (
               <Button
                 type="button"
