@@ -1,5 +1,5 @@
-import { GameInsightCards, GameLeaders, MomentumChart, PreviewNotes } from "@/components/live/game-insights";
-import { Fragment, useEffect, useMemo, useState } from "react";
+import { GameLeaders, PreviewNotes } from "@/components/live/game-insights";
+import { useEffect, useMemo, useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ChevronDown, ChevronUp } from "lucide-react";
@@ -18,7 +18,7 @@ import { myFollowsQuery } from "@/lib/live-scores-queries";
 import { toggleGameFollow } from "@/lib/live-scores.functions";
 import { useAuth } from "@/lib/auth";
 import { LiveShell } from "@/components/live/live-shell";
-import { PlayRow } from "@/components/live/play-row";
+import { groupLivePlays, PlayRow } from "@/components/live/play-row";
 import { BoxScore } from "@/components/live/box-score";
 import { GameGrades } from "@/components/live/game-grades";
 import { BBScoreInfo } from "@/components/live/bb-score-info";
@@ -33,7 +33,6 @@ import { GamePager } from "@/components/live/game-pager";
 import { GameActions } from "@/components/live/game-actions";
 import { useGameNeighbors } from "@/lib/scoreboard-order";
 import { gameMomentsQuery } from "@/lib/sports-moments-queries";
-import { GameMoments, InlineMoment } from "@/components/live/sport-moment";
 import { UfcFightCenter } from "@/components/live/ufc";
 import { DEFAULT_SOCCER_COMPETITION, isSoccerCompetition } from "@/lib/soccer-competitions";
 
@@ -146,23 +145,21 @@ function GameCenterPage() {
     return spot ? { x: spot.coordX ?? null, y: spot.coordY ?? null } : undefined;
   }, [sport, plays]);
 
-  const shownPlays = feedView === "key" ? highlights : feedView === "recent" ? plays.slice(0, 12) : plays;
-  const visibleSequences = useMemo(() => new Set(shownPlays.map((play) => play.sequence)), [shownPlays]);
-  const inlineMoments = useMemo(() => {
-    const all = moments.data?.moments ?? [];
-    if (feedView === "key") return all;
-    if (feedView === "recent") return all.filter((moment) => moment.triggerSequence == null || visibleSequences.has(moment.triggerSequence)).slice(0, 6);
-    return all;
-  }, [feedView, moments.data, visibleSequences]);
+  const shownPlays = useMemo(() => groupLivePlays(sport, feedView === "key" ? highlights : feedView === "recent" ? plays.slice(0, 12) : plays), [feedView, highlights, plays, sport]);
   const momentsBySequence = useMemo(() => {
-    const map = new Map<number, typeof inlineMoments>();
-    for (const moment of inlineMoments) {
-      if (moment.triggerSequence == null) continue;
-      map.set(moment.triggerSequence, [...(map.get(moment.triggerSequence) ?? []), moment]);
+    const all = moments.data?.moments ?? [];
+    const map = new Map<number, typeof all>();
+    for (const moment of all) {
+      const target = moment.triggerSequence == null
+        ? plays.find((play) => moment.athleteId && play.athleteId === moment.athleteId && (play.isScoring || play.isTurnover))
+          ?? plays.find((play) => moment.athleteId && play.athleteId === moment.athleteId)
+          ?? plays.find((play) => moment.teamCode && play.team === moment.teamCode && (play.isScoring || play.isTurnover))
+        : plays.find((play) => play.sequence === moment.triggerSequence);
+      if (!target) continue;
+      map.set(target.sequence, [...(map.get(target.sequence) ?? []), moment]);
     }
     return map;
-  }, [inlineMoments]);
-  const unmatchedMoments = inlineMoments.filter((moment) => moment.triggerSequence == null || !visibleSequences.has(moment.triggerSequence));
+  }, [moments.data, plays]);
 
 
   const liveStatus = !game
@@ -277,32 +274,6 @@ function GameCenterPage() {
                />
             </div>
           </section>
-
-          {situation.data?.card ? (
-             <div className="mt-2">
-              <SituationPanel
-                card={situation.data.card}
-                homeCode={game.home.code}
-                awayCode={game.away.code}
-                puck={puck}
-                fallbackBallPct={footballField?.ballPct ?? null}
-                plays={plays}
-              />
-            </div>
-          ) : footballField ? (
-            <div className="mt-1.5 border-y border-border/60 bg-card/50 px-2 py-1.5">
-              <FootballField
-                ballPct={footballField.ballPct}
-                firstDownPct={footballField.firstDownPct}
-                homeCode={game.home.code}
-                awayCode={game.away.code}
-                possession={footballField.team}
-                label={footballField.label}
-              />
-            </div>
-           ) : ufc ? (
-             <UfcFightCenter gameId={gameId} />
-           ) : null}
 
           {/* Before the event starts, picks lead; once live, the feed comes first. */}
           {game.status === "pre" && <IfPredict><PredictionPanel sport={sport} gameId={gameId} /></IfPredict>}
@@ -447,21 +418,7 @@ function GameCenterPage() {
                    <p className="mt-0.5 line-clamp-2 text-[12px] leading-snug text-muted-foreground">{highlights[0].text}</p>
                  </section>
                ) : null}
-               <GameMoments moments={moments.data?.moments ?? []} live={live} showRail={false} />
-               {!ufc && (
-                 <GameLeaders leaders={game.leaders ?? []} awayCode={game.away.code} homeCode={game.home.code} live={live} />
-               )}
-               {!ufc && (
-                 <MomentumChart
-                   plays={plays}
-                   homeCode={game.home.code}
-                   awayCode={game.away.code}
-                   homeColor={game.home.color}
-                   awayColor={game.away.color}
-                 />
-               )}
-                {!ufc && <GameInsightCards plays={plays} homeCode={game.home.code} awayCode={game.away.code} live={live} />}
-               <div className="mb-3 mt-3 flex items-center justify-between gap-2 border-y border-border/70 bg-surface-2/40 py-1">
+                <div className="mb-3 flex items-center justify-between gap-2 border-y border-border/70 bg-surface-2/40 py-1">
                 <div className="flex rounded-md border border-border bg-surface-2 p-0.5">
                   {(hasBBScore(sport) ? (["feed", "box", "grades"] as const) : (["feed", "box"] as const)).map((t) => (
                     <button
@@ -506,7 +463,7 @@ function GameCenterPage() {
                       ))}
                     </div>
                   )}
-                   {shownPlays.length === 0 && unmatchedMoments.length === 0 ? (
+                    {shownPlays.length === 0 ? (
                     <p className="rounded-xl border border-border bg-surface-2 p-4 text-sm text-muted-foreground">
                       {ufc
                         ? "Round starts, round ends and the result appear in the fight timeline above as they happen."
@@ -515,25 +472,53 @@ function GameCenterPage() {
                           : "No plays yet."}
                     </p>
                   ) : (
-                     <ol>
-                       {unmatchedMoments.map((moment) => <InlineMoment key={`moment-${moment.id}`} moment={moment} teamLogo={logoFor(moment.teamCode)} />)}
-                        {shownPlays.map((play) => (
-                          <Fragment key={`${play.sequence}:${play.homeScore}:${play.awayScore}:${play.text}`}>
+                     <ol aria-label="Live play-by-play">
+                         {shownPlays.map((play) => {
+                           const playMoments = play.groupedSequences.flatMap((sequence) => momentsBySequence.get(sequence) ?? []);
+                           return (
                          <PlayRow
+                           key={`${play.sequence}:${play.homeScore}:${play.awayScore}:${play.text}`}
                           sport={sport}
                           play={play}
                           home={game.home.code}
                           away={game.away.code}
                           logoFor={logoFor}
                           latest={latest?.sequence === play.sequence}
+                           milestones={playMoments}
                          />
-                         {(momentsBySequence.get(play.sequence) ?? []).map((moment) => <InlineMoment key={`moment-${moment.id}`} moment={moment} teamLogo={logoFor(moment.teamCode)} />)}
-                         </Fragment>
-                      ))}
+                         );})}
                     </ol>
                   )}
                  </div>
               )}
+               {situation.data?.card ? (
+                 <div className="mt-3">
+                   <SituationPanel
+                     card={situation.data.card}
+                     homeCode={game.home.code}
+                     awayCode={game.away.code}
+                     puck={puck}
+                     fallbackBallPct={footballField?.ballPct ?? null}
+                     plays={plays}
+                   />
+                 </div>
+               ) : footballField ? (
+                 <div className="mt-3 border-y border-border/60 bg-card/50 px-2 py-1.5">
+                   <FootballField
+                     ballPct={footballField.ballPct}
+                     firstDownPct={footballField.firstDownPct}
+                     homeCode={game.home.code}
+                     awayCode={game.away.code}
+                     possession={footballField.team}
+                     label={footballField.label}
+                   />
+                 </div>
+               ) : ufc ? (
+                 <div className="mt-3"><UfcFightCenter gameId={gameId} /></div>
+               ) : null}
+               {!ufc && (
+                 <GameLeaders leaders={game.leaders ?? []} awayCode={game.away.code} homeCode={game.home.code} live={live} />
+               )}
             </section>
           )}
 

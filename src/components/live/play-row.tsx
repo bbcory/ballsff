@@ -5,6 +5,7 @@ import {
   ChevronUp,
   CircleDot,
   Crosshair,
+  Flame,
   Footprints,
   Goal,
   Hand,
@@ -46,7 +47,42 @@ export interface LivePlay {
   shotDistance?: number | null;
   scoreValue?: number | null;
   assistName?: string;
+  groupedCount?: number;
+  groupedMade?: number;
+}
 
+export interface PlayMilestone {
+  id: string;
+  title: string;
+  summary: string;
+  importance: 1 | 2 | 3;
+}
+
+const basketballSports = new Set<SportKey>(["nba", "ncaam", "ncaaw"]);
+
+/** Keep one readable card for a connected trip to the free-throw line. */
+export function groupLivePlays(sport: SportKey, plays: LivePlay[]) {
+  if (!basketballSports.has(sport)) return plays.map((play) => ({ ...play, groupedSequences: [play.sequence] }));
+  const grouped: Array<LivePlay & { groupedSequences: number[] }> = [];
+  for (const play of plays) {
+    const freeThrow = /free throw/i.test(`${play.playType} ${play.text}`);
+    const previous = grouped[grouped.length - 1];
+    const sameTrip = freeThrow && previous
+      && /free throw/i.test(`${previous.playType} ${previous.text}`)
+      && previous.period === play.period
+      && previous.clock === play.clock
+      && previous.team === play.team
+      && (previous.athleteId || previous.athleteName) === (play.athleteId || play.athleteName);
+    if (!sameTrip) {
+      grouped.push({ ...play, groupedCount: freeThrow ? 1 : undefined, groupedMade: freeThrow && play.shotMade ? 1 : undefined, groupedSequences: [play.sequence] });
+      continue;
+    }
+    previous.groupedCount = (previous.groupedCount ?? 1) + 1;
+    previous.groupedMade = (previous.groupedMade ?? 0) + (play.shotMade ? 1 : 0);
+    previous.groupedSequences.push(play.sequence);
+    previous.text = `${play.text} · ${previous.text}`;
+  }
+  return grouped;
 }
 
 const HEADSHOT_PATH: Partial<Record<SportKey, string>> = {
@@ -243,6 +279,7 @@ function resultHeadline(sport: SportKey, play: LivePlay, cue: PlayCue) {
     return `${Math.abs(n)}-yd gain`;
   }
   if ((sport === "nba" || sport === "ncaam" || sport === "ncaaw") && play.shootingPlay) {
+    if (play.groupedCount && play.groupedCount > 1) return `${play.groupedMade ?? 0} of ${play.groupedCount} free throws`;
     return play.shotMade ? (play.scoreValue === 3 ? "3-pointer made" : "Basket made") : "Shot missed";
   }
   if (sport === "mlb" && play.playType) return play.playType;
@@ -259,6 +296,7 @@ export function PlayRow({
   away,
   logoFor,
   latest = false,
+  milestones = [],
 }: {
   sport: SportKey;
   play: LivePlay;
@@ -266,6 +304,7 @@ export function PlayRow({
   away: string;
   logoFor: (code: string) => string;
   latest?: boolean;
+  milestones?: PlayMilestone[];
 }) {
   const [expanded, setExpanded] = useState(false);
   const when = [
@@ -284,6 +323,7 @@ export function PlayRow({
   const detailIsHeadline = headline.toLowerCase() === play.text.trim().toLowerCase();
   const canExpand = play.text.length > 72 || Boolean(play.assistName || play.downDistance || play.yardLine);
   const major = play.isScoring || play.isTurnover || /touchdown|goal|home run|knockout|submission|lead change|fourth down|sack|strikeout|power play|penalty|red card|var/i.test(`${play.playType} ${play.text}`);
+  const topMilestone = [...milestones].sort((a, b) => b.importance - a.importance)[0];
 
   return (
     <li
@@ -291,8 +331,15 @@ export function PlayRow({
         major ? "border-y-primary/30 border-r-primary/20 bg-surface-2/75" : "border-y-border/70 border-r-border/70"
       } ${
         latest ? "animate-[playFlash_900ms_ease-out_1] bg-primary/5" : ""
-      }`}
+      } ${topMilestone ? `moment-${sport === "nfl" || sport === "ncaaf" ? "football" : sport === "nba" || sport === "ncaam" || sport === "ncaaw" ? "basketball" : sport === "mlb" ? "baseball" : sport === "nhl" ? "hockey" : sport}` : ""}`}
     >
+      {topMilestone ? (
+        <div className="mb-2 flex items-center gap-1.5 border-b border-primary/25 pb-2 text-primary">
+          <Flame className={`h-4 w-4 shrink-0 ${topMilestone.importance >= 3 ? "animate-pulse" : ""}`} />
+          <span className="min-w-0 truncate text-[11px] font-bold uppercase">{topMilestone.title}</span>
+          {topMilestone.summary ? <span className="ml-auto hidden max-w-[55%] truncate text-[10px] text-muted-foreground sm:block">{topMilestone.summary}</span> : null}
+        </div>
+      ) : null}
       <div className="mb-2.5 flex min-w-0 items-center gap-1.5 text-[10px] font-semibold uppercase text-muted-foreground">
         <span className="shrink-0 tabular-nums">{away} {play.awayScore}–{play.homeScore} {home}</span>
         <span aria-hidden>·</span>
