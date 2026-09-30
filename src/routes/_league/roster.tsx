@@ -2,18 +2,17 @@ import { useEffect, useMemo, useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { Check, ChevronDown, LockKeyhole, Pencil, Plus, UserSquare2 } from "lucide-react";
+import { Check, ChevronDown, LockKeyhole, Newspaper, Pencil, Plus } from "lucide-react";
 import { toast } from "sonner";
 
 import { PlayerAvatar } from "@/components/league/player-avatar";
 import { MatchupGradeChip } from "@/components/league/matchup-grade-chip";
 import { LivePlayerMeta, liveRowTone } from "@/components/league/live-player-meta";
-import { SectionCard } from "@/components/league/section-card";
 import { TeamLogo } from "@/components/league/identity";
 import { logAction } from "@/lib/activity";
 import { TeamEditDialog, type EditableTeam } from "@/components/league/team-edit-sheet";
 import { LiveStatusBar } from "@/components/league/live-status-bar";
-import { LineupAlerts } from "@/components/league/lineup-alerts";
+import { lineupAlerts } from "@/components/league/lineup-alerts";
 import { bestLineup } from "@/lib/lineup-fill";
 import { DraftGradePopup } from "@/components/draft/draft-grade-popup";
 
@@ -34,6 +33,7 @@ import { leagueBundleQuery, leagueWatchlistQuery, teamWeekQuery, weekInfoQuery }
 import { rosterAddDrop, saveTeamLineup, setPlayerTradeBlock } from "@/lib/engine.functions";
 import { clearPendingAdd, getPendingAdd, type PendingAdd } from "@/lib/pending-add";
 import type { PlayerRow } from "@/lib/lineup.server";
+import { breakingNewsQuery } from "@/lib/news-queries";
 
 export const Route = createFileRoute("/_league/roster")({
   head: () => ({
@@ -70,6 +70,14 @@ function irEligible(injury: string) {
   return /^(IR|O|OUT|PUP|SUS|SUSPENDED)$/i.test(injury);
 }
 
+function compactTime(iso: string) {
+  const minutes = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60_000));
+  if (!Number.isFinite(minutes) || minutes < 1) return "now";
+  if (minutes < 60) return `${minutes}m`;
+  const hours = Math.round(minutes / 60);
+  return hours < 24 ? `${hours}h` : `${Math.round(hours / 24)}d`;
+}
+
 function FootballRosterPage() {
   const { activeLeagueId, activeLeague } = useActiveLeague();
   const sport = activeLeague?.sport === "nba" ? "nba" : "nfl";
@@ -88,6 +96,7 @@ function FootballRosterPage() {
   const editingOther = Boolean(teamId && teamId !== myTeamId);
   const [week, setWeek] = useState<number | null>(null);
   const [teamEditOpen, setTeamEditOpen] = useState(false);
+  const [expandedPlayerId, setExpandedPlayerId] = useState<string | null>(null);
   const [selectedFreeId, setSelectedFreeId] = useState<string | null>(null);
   const editableTeam = (leagueTeams.find((t) => t.id === teamId) ?? null) as EditableTeam | null;
   const canEditTeam = Boolean(editableTeam && (teamId === myTeamId || isCommish));
@@ -97,6 +106,7 @@ function FootballRosterPage() {
   }, [info.data, week]);
 
   const teamWeek = useQuery(teamWeekQuery(activeLeagueId, teamId, week));
+  const rosterNews = useQuery(breakingNewsQuery(30, sport));
   const [draft, setDraft] = useState<Record<string, string | null>>({});
   const [selectedSlotId, setSelectedSlotId] = useState<string | null>(null);
   const [dropPlayer, setDropPlayer] = useState<PlayerRow | null>(null);
@@ -270,6 +280,32 @@ function FootballRosterPage() {
     { title: "Bench", hint: "Bench players remain available for legal starter spots.", slots: slots.filter((s) => s.slot === "BN") },
     { title: "Injured reserve", hint: "Only Out, IR, PUP or Suspended players are eligible.", slots: slots.filter((s) => s.slot === "IR") },
   ];
+  const starterViews = groups[0]?.slots.map((s) => {
+    const playerId = draft[s.slotId] ?? null;
+    return { slot: s.slot, player: playerId ? playerById.get(playerId) ?? null : null };
+  }) ?? [];
+  const benchPlayers = groups[1]?.slots.flatMap((s) => {
+    const playerId = draft[s.slotId] ?? null;
+    const player = playerId ? playerById.get(playerId) ?? null : null;
+    return player ? [player] : [];
+  }) ?? [];
+  const firstAlert = lineupAlerts(starterViews, benchPlayers)[0] ?? null;
+  const depthPositions = sport === "nba" ? ["G", "F", "C"] : ["QB", "RB", "WR", "TE"];
+  const depth = depthPositions.map((position) => {
+    const players = roster.filter((p) => sport === "nba"
+      ? (position === "G" ? /PG|SG/.test(p.position) : position === "F" ? /SF|PF/.test(p.position) : p.position.includes("C"))
+      : p.position === position);
+    const healthy = players.filter((p) => !/^(O|OUT|IR|D|DOUBTFUL|PUP|SUS|SUSPENDED|NA)$/i.test(p.injury ?? "")).length;
+    return { position, count: players.length, healthy, thin: healthy < (position === "RB" || position === "WR" ? 2 : 1) };
+  });
+  const relevantNews = (rosterNews.data?.items ?? []).filter((item) => {
+    const text = `${item.headline} ${item.summary ?? ""}`.toLowerCase();
+    return roster.some((player) => {
+      const full = player.name.toLowerCase();
+      const last = full.split(/\s+/).at(-1) ?? "";
+      return text.includes(full) || (last.length > 3 && text.includes(last));
+    });
+  }).slice(0, 2);
 
   return (
     <div className="space-y-3">
@@ -302,107 +338,72 @@ function FootballRosterPage() {
         />
       )}
 
-      {editableTeam && (
-        <div className="panel flex items-center gap-3 p-3">
-          <TeamLogo name={editableTeam.name} path={editableTeam.logo_url ?? null} size={48} />
-          <span className="min-w-0 flex-1">
-            <span className="block truncate text-sm font-bold">{editableTeam.name}</span>
-            <span className="block truncate text-[11px] text-muted-foreground">
-              {editableTeam.slogan || "Add a logo and a slogan to make it yours."}
-            </span>
-          </span>
-          {canEditTeam && (
-            <Button size="sm" variant="outline" className="h-9" onClick={() => setTeamEditOpen(true)}>
-              <Pencil className="mr-1.5 h-4 w-4" /> Edit
-            </Button>
-          )}
-        </div>
-      )}
-
-      <SectionCard
-        title={data?.team?.name ?? "My roster"}
-        eyebrow={`Week ${week ?? "—"}`}
-        icon={UserSquare2}
-        weight="hero"
-        action={
-          <label className="relative block">
-            <select value={week ?? ""} onChange={(e) => setWeek(Number(e.target.value))} className="min-h-10 appearance-none rounded-lg border border-border bg-surface-2 py-2 pl-3 pr-8 text-sm" aria-label="Choose week">
+      <section className="overflow-hidden border-y border-border bg-surface-1">
+        <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 px-2 py-2">
+          {editableTeam && <TeamLogo name={editableTeam.name} path={editableTeam.logo_url ?? null} size={36} />}
+          <div className="min-w-0">
+            <div className="flex min-w-0 items-center gap-1.5">
+              <h1 className="truncate text-base font-bold">{data?.team?.name ?? editableTeam?.name ?? "My roster"}</h1>
+              {canEditTeam && (
+                <Button size="icon" variant="ghost" className="h-7 w-7 shrink-0" onClick={() => setTeamEditOpen(true)} aria-label="Edit team">
+                  <Pencil className="h-3.5 w-3.5" />
+                </Button>
+              )}
+            </div>
+            <p className="truncate text-[10px] text-muted-foreground">{editableTeam?.slogan || `Week ${week ?? "—"} lineup`}</p>
+          </div>
+          <label className="relative block shrink-0">
+            <select value={week ?? ""} onChange={(e) => setWeek(Number(e.target.value))} className="h-8 appearance-none rounded-md border border-border bg-surface-2 py-1 pl-2 pr-7 text-xs font-semibold" aria-label="Choose week">
               {Array.from({ length: info.data?.weeks ?? 14 }, (_, i) => i + 1).map((w) => <option key={w} value={w}>Wk {w}</option>)}
             </select>
-            <ChevronDown className="pointer-events-none absolute right-2 top-3 h-4 w-4 text-muted-foreground" />
+            <ChevronDown className="pointer-events-none absolute right-1.5 top-2 h-3.5 w-3.5 text-muted-foreground" />
           </label>
-        }
-      >
+        </div>
+
         {isCommish && leagueTeams.length > 0 ? (
-          <div className="mb-3 space-y-2 rounded-lg border border-border bg-surface-2/60 p-2">
-            <label className="block text-[10px] font-bold uppercase text-muted-foreground" htmlFor="commish-team">
-              Commissioner tools
-            </label>
-            <select
-              id="commish-team"
-              value={teamId ?? ""}
-              onChange={(e) => setPickedTeamId(e.target.value)}
-              className="min-h-10 w-full rounded-lg border border-border bg-surface-1 px-3 text-sm"
-            >
-              {leagueTeams.map((t) => (
-                <option key={t.id} value={t.id}>
-                  {t.name}
-                  {t.id === myTeamId ? " (you)" : ""}
-                </option>
-              ))}
-            </select>
-            <label className="flex items-center gap-2 text-xs">
-              <input type="checkbox" checked={override} onChange={(e) => setOverride(e.target.checked)} className="h-4 w-4" />
-               <span>Override locks (edits after {sport === "nba" ? "tip-off" : "kickoff"} are recorded in league activity)</span>
-            </label>
-          </div>
+          <details className="mx-2 mb-1 rounded-md border border-border bg-surface-2/60">
+            <summary className="cursor-pointer list-none px-2 py-1.5 text-[10px] font-bold uppercase text-muted-foreground [&::-webkit-details-marker]:hidden">Commissioner tools</summary>
+            <div className="space-y-2 border-t border-border p-2">
+              <select id="commish-team" aria-label="Team to edit" value={teamId ?? ""} onChange={(e) => setPickedTeamId(e.target.value)} className="min-h-9 w-full rounded-md border border-border bg-surface-1 px-2 text-xs">
+                {leagueTeams.map((t) => <option key={t.id} value={t.id}>{t.name}{t.id === myTeamId ? " (you)" : ""}</option>)}
+              </select>
+              <label className="flex items-center gap-2 text-[10px] leading-tight">
+                <input type="checkbox" checked={override} onChange={(e) => setOverride(e.target.checked)} className="h-4 w-4" />
+                <span>Override locks after {sport === "nba" ? "tip-off" : "kickoff"}</span>
+              </label>
+            </div>
+          </details>
         ) : null}
         {editingOther ? (
-          <p className="mb-2 text-[11px] font-semibold text-primary">You are editing another team as commissioner.</p>
+          <p className="px-2 pb-1 text-[10px] font-semibold text-primary">Editing another team as commissioner.</p>
         ) : null}
-        <LiveStatusBar
-          live={data?.live}
-          stale={data?.liveStale}
-          syncedAt={data?.liveSyncedAt}
-          refreshing={teamWeek.isFetching}
-          onRefresh={() => teamWeek.refetch()}
-        />
-        <div className="mb-3 grid grid-cols-3 gap-2 text-center">
-          <div className="rounded-lg bg-surface-2/60 py-2">
+        <div className="grid grid-cols-3 border-y border-border/70 text-center">
+          <div className="border-r border-border/70 py-1.5">
             <p className="text-[10px] uppercase text-muted-foreground">Points</p>
-            <p className="text-lg font-bold tabular-nums">{(data?.actual ?? 0).toFixed(1)}</p>
+            <p className="text-base font-bold tabular-nums">{(data?.actual ?? 0).toFixed(1)}</p>
           </div>
-          <div className="rounded-lg bg-surface-2/60 py-2">
+          <div className="border-r border-border/70 py-1.5">
             <p className="text-[10px] uppercase text-muted-foreground">Live proj</p>
-            <p className="text-lg font-bold tabular-nums">{(data?.liveProjected ?? data?.projected ?? 0).toFixed(1)}</p>
+            <p className="text-base font-bold tabular-nums">{(data?.liveProjected ?? data?.projected ?? 0).toFixed(1)}</p>
           </div>
-          <div className="rounded-lg bg-surface-2/60 py-2">
+          <div className="py-1.5">
             <p className="text-[10px] uppercase text-muted-foreground">Yet to play</p>
-            <p className="text-lg font-bold tabular-nums">{data?.yetToPlay ?? 0}</p>
+            <p className="text-base font-bold tabular-nums">{data?.yetToPlay ?? 0}</p>
           </div>
         </div>
 
         {teamWeek.isLoading && <p className="text-sm text-muted-foreground">Loading your roster…</p>}
+        <LiveStatusBar live={data?.live} stale={data?.liveStale} syncedAt={data?.liveSyncedAt} refreshing={teamWeek.isFetching} onRefresh={() => teamWeek.refetch()} />
+        {firstAlert && <p className={`border-b border-border px-2 py-1.5 text-[11px] ${firstAlert.tone === "bad" ? "text-destructive" : firstAlert.tone === "warn" ? "text-warning" : "text-muted-foreground"}`}>{firstAlert.text}</p>}
 
-        <LineupAlerts
-          slots={(data?.slots ?? []).map((s) => {
-            const pid = draft[s.slotId] ?? null;
-            return { slot: s.slot, player: pid ? playerById.get(pid) ?? null : null };
-          })}
-          bench={(data?.slots ?? [])
-            .filter((s) => s.slot === "BN")
-            .flatMap((s) => {
-              const pid = draft[s.slotId] ?? null;
-              const p = pid ? playerById.get(pid) ?? null : null;
-              return p ? [p] : [];
-            })}
-        />
-
-        <div className="space-y-5">
+        <div>
           {groups.map((group) => group.slots.length > 0 && (
-            <section key={group.title} className="border-t-4 border-surface-2 pt-3 first:border-t-0 first:pt-0">
-              <div className="mb-2"><h2 className="text-sm font-bold uppercase">{group.title}</h2><p className="text-[11px] text-muted-foreground">{selectedSlotId ? group.hint : group.title === "Starters" ? "Tap any unlocked player to move them." : group.hint}</p></div>
-              <ul className="space-y-1.5">
+            <details key={group.title} open={group.title === "Starters"} className="group border-b border-border last:border-b-0">
+              <summary className="flex h-8 cursor-pointer list-none items-center justify-between px-2 text-[10px] font-bold uppercase tracking-wide text-muted-foreground [&::-webkit-details-marker]:hidden">
+                <span>{group.title} <span className="font-normal">({group.slots.length})</span></span>
+                <ChevronDown className="h-3.5 w-3.5 transition-transform group-open:rotate-180" />
+              </summary>
+              <ul>
                 {group.slots.map((slot) => {
                   const playerId = draft[slot.slotId];
                   const player = playerId ? playerById.get(playerId) ?? null : null;
@@ -412,20 +413,19 @@ function FootballRosterPage() {
                     : Boolean(selectedSlotId && selectedSlot && canMove(selectedPlayer, slot.slot) && canMove(player, selectedSlot.slot));
                   const locked = playerLocked(player);
                   return (
-                    <li key={slot.slotId}>
-                      <button type="button" onClick={() => chooseSlot(slot.slotId)} disabled={locked && !selected} className={`grid min-h-16 w-full grid-cols-[2.25rem_2.5rem_minmax(0,1fr)_auto] items-center gap-2 rounded-lg border px-2 py-2 text-left transition-colors ${selected ? "border-primary bg-primary/10" : eligible ? "border-primary/60 bg-primary/5" : liveRowTone(player) || "border-border bg-surface-2/60"}`}>
-                        <span className="text-center text-[10px] font-bold uppercase text-muted-foreground">{SLOT_LABEL[slot.slot] ?? slot.slot}</span>
-                        <PlayerAvatar playerId={player?.id} headshot={player?.headshot} name={player?.name ?? "Empty"} position={player?.position} proTeam={player?.nflTeam} size={38} />
-                        <span className="min-w-0"><span className="flex items-center gap-1"><span className="truncate text-sm font-semibold">{player?.name ?? "Empty slot"}</span>{locked && <LockKeyhole className="h-3 w-3 shrink-0 text-muted-foreground" />}</span>{player && <span className="block truncate text-[11px] text-muted-foreground">{player.position} · {player.nflTeam || "FA"} · {player.opponent}</span>}{player && <LivePlayerMeta player={player} interactive={false} />}</span>
-                        <span className="min-w-12 text-right"><span className="block text-sm font-bold tabular-nums">{player?.points.toFixed(1) ?? "—"}</span><span className="flex items-center justify-end gap-1 text-[10px] text-muted-foreground">P {player?.liveProjected.toFixed(1) ?? "—"}{player?.matchupDetail && <MatchupGradeChip detail={player.matchupDetail} interactive={false} />}</span>{eligible && <Check className="ml-auto mt-1 h-3.5 w-3.5 text-primary" />}</span>
-
+                    <li key={slot.slotId} className="border-t border-border/60 first:border-t-0">
+                      <button type="button" onClick={() => { chooseSlot(slot.slotId); if (player && !selectedSlotId && !selectedFreeId) setExpandedPlayerId((id) => id === player.id ? null : player.id); }} disabled={locked && !selected} className={`grid h-11 w-full grid-cols-[1.9rem_1.75rem_minmax(0,1fr)_3.2rem] items-center gap-1.5 border-l-2 px-1.5 text-left transition-colors ${selected ? "border-primary bg-primary/10" : eligible ? "border-primary bg-primary/5" : `${liveRowTone(player)} border-l-transparent`}`}>
+                        <span className="text-center text-[9px] font-bold uppercase text-muted-foreground">{SLOT_LABEL[slot.slot] ?? slot.slot}</span>
+                        <PlayerAvatar playerId={player?.id} headshot={player?.headshot} name={player?.name ?? "Empty"} position={player?.position} proTeam={player?.nflTeam} size={28} />
+                        <span className="min-w-0"><span className="flex min-w-0 items-center gap-1"><span className="truncate text-[13px] font-semibold">{player?.name ?? "Empty slot"}</span>{player?.injury && <span className="shrink-0 rounded bg-warning/15 px-1 text-[8px] font-bold uppercase text-warning">{player.injury}</span>}{locked && <LockKeyhole className="h-3 w-3 shrink-0 text-muted-foreground" />}</span>{player && <span className="block truncate text-[10px] text-muted-foreground">{player.nflTeam || "FA"} · {player.opponent}</span>}{player && <LivePlayerMeta player={player} interactive={false} />}</span>
+                        <span className="text-right"><span className="block text-[13px] font-bold tabular-nums">{player?.points.toFixed(1) ?? "—"}</span><span className="flex items-center justify-end gap-1 text-[9px] text-muted-foreground">P {player?.liveProjected.toFixed(1) ?? "—"}{player?.matchupDetail && <MatchupGradeChip detail={player.matchupDetail} interactive={false} />}</span>{eligible && <Check className="ml-auto h-3 w-3 text-primary" />}</span>
                       </button>
-                      {player && <div className="mt-1 flex justify-end gap-1"><Button variant="ghost" size="sm" onClick={() => openPlayer(player.id)}>Details</Button><Button variant="ghost" size="sm" className={blockedIds.has(player.id) ? "text-primary" : ""} onClick={() => toggleBlock(player.id, !blockedIds.has(player.id))}>{blockedIds.has(player.id) ? "On block" : "Trade block"}</Button><Button variant="ghost" size="sm" className="text-destructive" disabled={locked} onClick={() => setDropPlayer(player)}>Drop</Button></div>}
+                      {player && expandedPlayerId === player.id && <div className="flex justify-end gap-1 border-t border-border/50 bg-surface-2/50 px-2 py-1"><Button variant="ghost" size="sm" className="h-7 text-[11px]" onClick={() => openPlayer(player.id)}>Details</Button><Button variant="ghost" size="sm" className={`h-7 text-[11px] ${blockedIds.has(player.id) ? "text-primary" : ""}`} onClick={() => toggleBlock(player.id, !blockedIds.has(player.id))}>{blockedIds.has(player.id) ? "On block" : "Trade block"}</Button><Button variant="ghost" size="sm" className="h-7 text-[11px] text-destructive" disabled={locked} onClick={() => setDropPlayer(player)}>Drop</Button></div>}
                     </li>
                   );
                 })}
               </ul>
-            </section>
+            </details>
           ))}
         </div>
 
@@ -474,14 +474,22 @@ function FootballRosterPage() {
           </section>
         )}
 
-        <div className="mt-3 flex items-center justify-between gap-2">
-          <Button variant="outline" size="sm" asChild><Link to="/players"><Plus className="mr-1.5 h-4 w-4" /> Add player</Link></Button>
-          <Button variant="outline" size="sm" onClick={applyBestLineup}>Best lineup</Button>
-          <Button onClick={() => save.mutate()} disabled={save.isPending}>
+        <div className="border-t border-border px-2 py-2">
+          <div className="mb-2 flex items-center gap-2 overflow-x-auto">
+            <span className="shrink-0 text-[9px] font-bold uppercase text-muted-foreground">Depth</span>
+            {depth.map((item) => <span key={item.position} className={`shrink-0 rounded border px-1.5 py-0.5 text-[9px] font-semibold ${item.thin ? "border-warning/50 text-warning" : "border-success/40 text-success"}`}>{item.position} {item.healthy}/{item.count}</span>)}
+          </div>
+          {relevantNews.length > 0 && <div className="mb-2 border-t border-border/60 pt-2"><div className="mb-1 flex items-center gap-1 text-[9px] font-bold uppercase text-muted-foreground"><Newspaper className="h-3 w-3" /> Roster news</div>{relevantNews.map((item) => <a key={item.id} href={item.url || undefined} target="_blank" rel="noreferrer" className="grid grid-cols-[minmax(0,1fr)_auto] gap-2 py-1 text-[11px]"><span className="line-clamp-1">{item.headline}</span><span className="text-muted-foreground">{compactTime(item.publishedAt)}</span></a>)}</div>}
+        </div>
+
+        <div className="sticky bottom-[calc(var(--bottom-nav-height,4rem)+env(safe-area-inset-bottom))] z-10 flex items-center justify-between gap-1 border-t border-border bg-surface-1/95 p-2 backdrop-blur">
+          <Button variant="outline" size="sm" className="h-8 px-2 text-[11px]" asChild><Link to="/players"><Plus className="mr-1 h-3.5 w-3.5" /> Add</Link></Button>
+          <Button variant="outline" size="sm" className="h-8 px-2 text-[11px]" onClick={applyBestLineup}>Best lineup</Button>
+          <Button className="h-8 px-3 text-[11px]" onClick={() => save.mutate()} disabled={save.isPending}>
             {save.isPending ? "Saving…" : "Save lineup"}
           </Button>
         </div>
-      </SectionCard>
+      </section>
       <AlertDialog open={Boolean(dropPlayer)} onOpenChange={(open) => !open && setDropPlayer(null)}>
         <AlertDialogContent>
           <AlertDialogHeader><AlertDialogTitle>Drop {dropPlayer?.name}?</AlertDialogTitle><AlertDialogDescription>{pending && teamId === myTeamId ? `${dropPlayer?.name} leaves your roster and ${pending.playerName} is added in his place.` : "This removes the player from your roster and applies your league's waiver rules."}</AlertDialogDescription></AlertDialogHeader>

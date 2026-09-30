@@ -21,6 +21,7 @@ Plan: .lovable/plan/keep-bb-sports-online-under-live-score-load-2026-09-27.md
 - [x] Draft grades explain value, reaches, depth and roster construction.
 - [x] Player matchup insights explain evidence, trend and confidence.
 - [x] Weekly rankings distinguish free agents, other rosters, and each viewer's own team; available players allow one-tap adds.
+- [x] My Team uses a compact headshot-first lineup sheet with all starters together, roster depth, and relevant player news.
 
 ## Draft system overhaul (done except)
 - [x] Live mock rooms (/live-draft): adopt the enriched card visuals used by /draft and /mock-draft.

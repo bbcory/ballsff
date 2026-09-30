@@ -29,7 +29,7 @@ export const Route = createFileRoute("/_league/archive")({
     ],
   }),
   ssr: false,
-  errorComponent: ({ error }) => <div role="alert" className="panel p-5 text-sm">{error.message}</div>,
+  errorComponent: ({ error }) => <div role="alert" className="panel p-5 text-sm">{error instanceof Error ? error.message : "The archive did not load."}</div>,
   notFoundComponent: () => <div className="panel p-5 text-sm">Nothing archived yet.</div>,
   component: ArchivePage,
 });
