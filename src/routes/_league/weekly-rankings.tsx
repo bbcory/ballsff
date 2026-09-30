@@ -10,6 +10,7 @@ import { useActiveLeague } from "@/lib/active-league";
 import { useOpenPlayer } from "@/lib/player-sheet";
 import { PageHeader } from "@/components/league/page-header";
 import { InjuryTag } from "@/components/league/injury-tag";
+import { MINE_ROW, YouTag } from "@/components/league/you-tag";
 import { Button } from "@/components/ui/button";
 import { leagueBundleQuery, playerPoolQuery } from "@/lib/engine-queries";
 import { rosterAddDrop } from "@/lib/engine.functions";
@@ -144,8 +145,9 @@ function WeeklyRankingsPage() {
           const isOpen = open === p.player_id;
           const ownerId = ownerByPlayer.get(p.player_id) ?? null;
           const ownerName = ownerId ? (teamNames.get(ownerId) ?? "Rostered") : null;
+          const isMine = ownerId != null && ownerId === myTeamId;
           return (
-            <li key={p.player_id} className={`relative ${ownerName ? "" : "border-l-2 border-l-success/50 bg-success/[0.04]"}`}>
+            <li key={p.player_id} className={`relative ${isMine ? MINE_ROW : ownerName ? "" : "border-l-2 border-l-success/50 bg-success/[0.04]"}`}>
               <button type="button" onClick={() => setOpen(isOpen ? null : p.player_id)}
                 className="grid w-full grid-cols-[1.5rem_1fr_3rem_2.5rem_1rem] items-center gap-2 px-2 py-2 text-left">
                 <span className="num text-xs font-bold text-muted-foreground">{p.pos_rank}</span>
@@ -155,7 +157,10 @@ function WeeklyRankingsPage() {
                   <span className="min-w-0">
                     <span className="flex items-center gap-1"><span className="truncate text-sm font-semibold">{p.full_name}</span><InjuryTag status={p.injury_status} /></span>
                     <span className="block text-[10px] uppercase text-muted-foreground">{p.nfl_team} · {p.opponent}</span>
-                    <span className={`block truncate text-[10px] font-semibold ${ownerName ? "text-muted-foreground" : "text-success"}`}>{ownerName ?? "Free agent"}</span>
+                    <span className="flex min-w-0 items-center gap-1">
+                      <span className={`truncate text-[10px] font-semibold ${isMine ? "text-primary" : ownerName ? "text-muted-foreground" : "text-success"}`}>{ownerName ?? "Free agent"}</span>
+                      {isMine && <YouTag className="py-0 text-[8px]" />}
+                    </span>
                   </span>
                 </span>
                 <span className="num text-right text-sm font-bold">{p.score.toFixed(1)}</span>
