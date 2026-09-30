@@ -13,7 +13,7 @@ import { gradeTrade } from "@/lib/trade.functions";
 import { suggestPackagesFn } from "@/lib/trade-block.functions";
 import { logAction } from "@/lib/activity";
 import type { LineupImpact, TradeGrade, TradePlayerValue } from "@/lib/trade-value";
-import type { HubPick, HubPlayer, PackageSuggestion, TradeHubData } from "@/lib/trade-block-types";
+import type { PackageSuggestion, TradeHubData } from "@/lib/trade-block-types";
 
 export interface OfferDraft {
   otherTeam: string;
@@ -220,8 +220,8 @@ export function TradeWorkspace({
       <PackageSummary hub={hub} teamA={teamA} teamB={teamB} sideA={sideA} sideB={sideB} picksA={picksA} picksB={picksB} grade={grade} loading={gradeQuery.isFetching} onRemoveA={(id) => onSideAChange(sideA.filter((item) => item !== id))} onRemoveB={(id) => onSideBChange(sideB.filter((item) => item !== id))} onReset={reset} />
 
       <div className="grid gap-3 md:grid-cols-2">
-        {sides.map((side) => (
-          <RosterSelector key={side.key} hub={hub} {...side} />
+        {sides.map(({ key: sideKey, ...side }) => (
+          <RosterSelector key={sideKey} hub={hub} {...side} />
         ))}
       </div>
 
@@ -269,7 +269,7 @@ export function TradeWorkspace({
   );
 }
 
-function PackageSummary({ hub, teamA, teamB, sideA, sideB, picksA, picksB, grade, loading, onRemoveA, onRemoveB, onReset }: { hub: TradeHubData; teamA: string; teamB: string; sideA: string[]; sideB: string[]; picksA: string[]; picksB: string[]; grade?: TradeGrade; loading: boolean; onRemoveA: (id: string) => void; onRemoveB: (id: string) => void; onReset: () => void }) {
+function PackageSummary({ hub, teamA, teamB, sideA, sideB, picksA, picksB, grade, loading, onRemoveA, onRemoveB, onReset }: { hub: TradeHubData; teamA: string; teamB: string; sideA: string[]; sideB: string[]; picksA: string[]; picksB: string[]; grade: TradeGrade | undefined; loading: boolean; onRemoveA: (id: string) => void; onRemoveB: (id: string) => void; onReset: () => void }) {
   const total = Math.max(1, (grade?.a.blended ?? packageTotal(hub, sideA)) + (grade?.b.blended ?? packageTotal(hub, sideB)));
   const share = ((grade?.a.blended ?? packageTotal(hub, sideA)) / total) * 100;
   const verdict = !sideA.length || !sideB.length ? "Build both sides" : loading && !grade ? "Grading…" : grade ? (grade.favors ? `${grade.verdict} · ${teamName(hub, grade.favors === "a" ? teamA : teamB)}` : "Fair · fit decides it") : "Ready to grade";
@@ -296,7 +296,7 @@ function PackageSide({ hub, teamId, ids, picks, onRemove }: { hub: TradeHubData;
   return <div className="min-w-0 p-2.5"><p className="truncate text-[10px] font-bold uppercase">{teamName(hub, teamId)} sends</p><div className="mt-2 flex min-h-11 flex-wrap content-start gap-1.5">{ids.length === 0 && picks.length === 0 ? <span className="self-center text-[11px] text-muted-foreground">Choose players</span> : ids.map((id) => { const player = hub.players.find((item) => item.playerId === id); return player ? <Button key={id} type="button" variant="outline" className="h-8 max-w-full gap-1 rounded-full py-0 pl-1 pr-1.5" onClick={() => onRemove(id)}><PlayerHead name={player.name} headshot={player.headshot} position={player.position} nflTeam={player.nflTeam} size={24} round /><span className="max-w-20 truncate text-[10px]">{player.name.split(" ").at(-1)}</span><X className="h-3 w-3" /></Button> : null; })}{picks.map((id) => <span key={id} className="rounded border border-border px-1.5 py-1 text-[9px]">{hub.picks.find((pick) => pick.pickId === id)?.label ?? "Pick"}</span>)}</div></div>;
 }
 
-function RosterSelector({ hub, key: sideKey, teamId, otherTeamId, ids, picks, search, position, setTeam, setIds, setPicks, setSearch, setPosition, locked }: { hub: TradeHubData; key?: SideKey; teamId: string; otherTeamId: string; ids: string[]; picks: string[]; search: string; position: string; setTeam?: (id: string) => void; setIds: (ids: string[]) => void; setPicks?: (ids: string[]) => void; setSearch: (value: string) => void; setPosition: (value: string) => void; locked: boolean }) {
+function RosterSelector({ hub, teamId, otherTeamId, ids, picks, search, position, setTeam, setIds, setPicks, setSearch, setPosition, locked }: { hub: TradeHubData; teamId: string; otherTeamId: string; ids: string[]; picks: string[]; search: string; position: string; setTeam: ((id: string) => void) | undefined; setIds: (ids: string[]) => void; setPicks: ((ids: string[]) => void) | undefined; setSearch: (value: string) => void; setPosition: (value: string) => void; locked: boolean }) {
   const roster = useMemo(() => hub.players.filter((player) => player.teamId === teamId), [hub.players, teamId]);
   const positions = ["ALL", ...new Set(roster.flatMap((player) => player.position.split("/")))];
   const visible = roster.filter((player) => (position === "ALL" || player.position.split("/").includes(position)) && player.name.toLowerCase().includes(search.trim().toLowerCase())).sort((a, b) => Number(ids.includes(b.playerId)) - Number(ids.includes(a.playerId)) || b.value - a.value || a.name.localeCompare(b.name));
