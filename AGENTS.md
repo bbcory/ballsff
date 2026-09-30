@@ -22,3 +22,5 @@
 - My Team uses one sport-aware lineup sheet: separated rows keep headshots visible, starters stay together, and Bench/IR start open.
 - Waivers use sport-aware assets/claims; pending claims are private to their creator.
 - Account owns shared appearance plus all commissioner/site-admin entry points; League navigation stays member-facing.
+
+- Trade Calculator and Trade Hub share one headshot-first two-roster workspace so selection, grading, and offers stay consistent.

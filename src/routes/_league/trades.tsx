@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
 import { Calculator } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 
 import { useActiveLeague } from "@/lib/active-league";
@@ -84,12 +85,9 @@ function FootballTradeHubPage() {
     <div className="space-y-3">
       <div className="flex items-center justify-between gap-2">
         <h1 className="font-display text-lg uppercase leading-none">Trade hub</h1>
-        <Link
-          to="/trade-calc"
-          className="flex h-8 items-center gap-1.5 rounded-md border border-border bg-surface-2 px-2.5 text-[11px] font-semibold uppercase tracking-widest text-muted-foreground"
-        >
-          <Calculator className="h-3.5 w-3.5" /> Calculator
-        </Link>
+        <Button asChild size="sm" variant="outline" className="h-8 text-[11px] uppercase">
+          <Link to="/trade-calc"><Calculator className="mr-1.5 h-3.5 w-3.5" /> Calculator</Link>
+        </Button>
       </div>
 
       {hub && (
@@ -142,13 +140,9 @@ function FootballTradeHubPage() {
         <div className="space-y-4">
           {hub.myTeamId && (
             <>
-              <button
-                type="button"
-                onClick={() => setBuilderOpen((v) => !v)}
-                className="h-10 w-full rounded-md bg-primary text-[12px] font-bold uppercase tracking-widest text-primary-foreground"
-              >
+              <Button type="button" className="h-10 w-full text-[12px] uppercase" onClick={() => setBuilderOpen((v) => !v)}>
                 {builderOpen ? "Hide offer builder" : "Build an offer"}
-              </button>
+              </Button>
               {builderOpen && (
                 <OfferBuilder
                   leagueId={leagueId}
