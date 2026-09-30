@@ -6,7 +6,6 @@ import { Check, X } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
-import { TradeNewsArchive } from "@/components/league/trade-news-archive";
 import { leagueTradesQuery, leagueTransactionsQuery } from "@/lib/engine-queries";
 import { respondLeagueTrade, voteLeagueTrade } from "@/lib/engine.functions";
 import { logAction } from "@/lib/activity";
@@ -188,7 +187,6 @@ export function OffersTab({ leagueId, hub }: { leagueId: string; hub: TradeHubDa
         )}
       </section>
 
-      <TradeNewsArchive mode="all" limit={6} />
 
       <section>
         <h2 className="mb-2 text-[11px] font-bold uppercase tracking-widest text-muted-foreground">

@@ -13,6 +13,7 @@ import { TeamsTab } from "@/components/trade/teams-tab";
 import { MyBlockTab } from "@/components/trade/my-block-tab";
 import { OffersTab } from "@/components/trade/offers-tab";
 import { OfferBuilder, emptyDraft, type OfferDraft } from "@/components/trade/offer-builder";
+import { TradeNewsArchive } from "@/components/league/trade-news-archive";
 
 
 export const Route = createFileRoute("/_league/trades")({
@@ -36,13 +37,14 @@ export const Route = createFileRoute("/_league/trades")({
   component: FootballTradeHubPage,
 });
 
-type TabKey = "block" | "teams" | "mine" | "offers";
+type TabKey = "block" | "teams" | "mine" | "offers" | "grades";
 
 const TABS: { key: TabKey; label: string }[] = [
   { key: "block", label: "Block" },
   { key: "teams", label: "Teams" },
-  { key: "mine", label: "My block" },
+  { key: "mine", label: "Mine" },
   { key: "offers", label: "Offers" },
+  { key: "grades", label: "Grades" },
 ];
 
 function FootballTradeHubPage() {
@@ -129,6 +131,13 @@ function FootballTradeHubPage() {
         <TeamsTab hub={hub} onOffer={openOffer} onTarget={onTarget} />
       ) : tab === "mine" ? (
         <MyBlockTab leagueId={leagueId} hub={hub} />
+      ) : tab === "grades" ? (
+        <div className="space-y-3">
+          <TradeNewsArchive mode="all" limit={30} />
+          <p className="px-2 text-center text-[11px] text-muted-foreground">
+            Every completed trade in this league, graded for both sides.
+          </p>
+        </div>
       ) : (
         <div className="space-y-4">
           {hub.myTeamId && (
