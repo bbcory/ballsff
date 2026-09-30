@@ -265,7 +265,7 @@ export function OfferBuilder({
             </p>
             <div className="max-h-64 space-y-0.5 overflow-y-auto pr-1">
               {rosterOf(side.teamId).length === 0 ? (
-                <p className="py-6 text-center text-xs text-muted-foreground">No players yet.</p>
+                <p className="py-6 text-center text-xs text-muted-foreground">{side.teamId ? "No players on this roster yet." : "Pick a team to see their roster."}</p>
               ) : (
                 rosterOf(side.teamId).map((p) => {
                   const on = draft[side.key].includes(p.playerId);
