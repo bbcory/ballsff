@@ -59,7 +59,9 @@ function summary(p: P) {
     if (d >= 4) parts.push(`Experts have him lower (${pos}${p.espn_pos_rank}) — we like him more.`.replace("him", p.position === "DEF" ? "them" : "him").replace("him", p.position === "DEF" ? "them" : "him"));
     else if (d <= -4) parts.push(`Experts rank ${p.position === "DEF" ? "them" : "him"} higher (${pos}${p.espn_pos_rank}).`);
   }
-  if (p.injury_status) parts.push(`Injury: ${p.injury_status} — check status before kickoff.`);
+  if (/^doubt/i.test(p.injury_status)) parts.push("Listed doubtful — projected for 0 points.");
+  else if (/^quest/i.test(p.injury_status)) parts.push("Listed questionable — check status before kickoff.");
+  else if (p.injury_status) parts.push(`Injury: ${p.injury_status}.`);
   return parts.join(" ");
 }
 
