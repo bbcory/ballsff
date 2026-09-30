@@ -20,4 +20,4 @@
 - Every sport's box score uses one player-first broadcast layout; sport feeds define categories and columns, while the shared UI owns presentation.
 - Live play cards show the athlete's running game stat line from the box-score query (src/lib/live-stat-lines.ts, last-name matching, season-total guard), not per-play parsing.
 - Real-game alerts dispatch from shared sport_games/game_plays records and scope dedupe by sport, competition, game, event, and reference so every sport stays isolated and failed sends can retry.
-- My Team uses one sport-aware compact lineup sheet: headshots remain visible, starters stay together, and bench/IR collapse below roster depth and news.
+- My Team uses one sport-aware lineup sheet: comfortable separated rows keep headshots visible, starters stay together, and bench/IR collapse below roster depth and news.
