@@ -1,13 +1,17 @@
 import { useEffect, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Swords } from "lucide-react";
-import { TeamLogo } from "@/components/league/identity";
+import { ChevronRight, Swords, TrendingUp, Trophy } from "lucide-react";
 
+import {
+  MatchupBroadcastCard,
+  PinnedMyMatchupCard,
+  StandingsSnapshotCard,
+  TopPerformersSection,
+} from "@/components/league/scores-broadcast";
 import { SectionCard } from "@/components/league/section-card";
 import { useActiveLeague } from "@/lib/active-league";
-import { scoreboardQuery, weekInfoQuery } from "@/lib/engine-queries";
-import { leagueBundleQuery } from "@/lib/engine-queries";
+import { scoreboardQuery, standingsQuery, weekInfoQuery, leagueBundleQuery } from "@/lib/engine-queries";
 
 export const Route = createFileRoute("/_league/scores/")({
   head: () => ({
@@ -23,6 +27,10 @@ export const Route = createFileRoute("/_league/scores/")({
   component: ScoresPage,
 });
 
+function Skeleton({ className = "" }: { className?: string }) {
+  return <div className={`animate-pulse rounded bg-surface-2 ${className}`} aria-hidden />;
+}
+
 function ScoresPage() {
   const { activeLeagueId } = useActiveLeague();
   const queryClient = useQueryClient();
@@ -35,6 +43,8 @@ function ScoresPage() {
   }, [info.data, week]);
 
   const board = useQuery(scoreboardQuery(activeLeagueId, week));
+  const standings = useQuery(standingsQuery(activeLeagueId));
+
   const myTeamId = bundle.data?.myTeamId ?? null;
   const weeks = info.data?.weeks ?? 14;
   const shown = board.data?.week ?? null;
@@ -47,15 +57,32 @@ function ScoresPage() {
     }
   }, [activeLeagueId, week, weeks, queryClient]);
 
+  const myGame = board.data?.games.find((g) => g.home.id === myTeamId || g.away.id === myTeamId) ?? null;
+  const otherGames = myGame
+    ? board.data!.games.filter((g) => g.id !== myGame.id)
+    : (board.data?.games ?? []);
 
   return (
     <div>
-      <SectionCard
-        title={`Week ${week ?? "—"}`}
-        eyebrow="Scoreboard"
-        icon={Swords}
-        weight="hero"
-        action={
+      <section className="panel mb-4 shadow-[var(--shadow-glow)]">
+        <div className="flex items-center justify-between gap-3 px-4 py-3">
+          <div className="flex items-center gap-3">
+            <span className="h-9 w-1 rounded-full bg-primary" aria-hidden />
+            <div className="min-w-0">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
+                Scoreboard
+              </p>
+              <h1 className="font-display flex items-center gap-2 text-2xl uppercase tracking-tight">
+                {week != null ? `Week ${week}` : "Scoreboard"}
+                {board.data?.live && (
+                  <span className="relative inline-flex h-2 w-2" aria-label="Games live now">
+                    <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-accent-foreground opacity-60" />
+                    <span className="relative inline-flex h-2 w-2 rounded-full bg-accent-foreground" />
+                  </span>
+                )}
+              </h1>
+            </div>
+          </div>
           <select
             value={week ?? ""}
             onChange={(e) => setWeek(Number(e.target.value))}
@@ -68,46 +95,65 @@ function ScoresPage() {
               </option>
             ))}
           </select>
-        }
-      >
-        {!board.data && board.isFetching && <p className="text-sm text-muted-foreground">Loading scores…</p>}
-        {board.data && shown !== week && board.isFetching && (
-          <p className="mb-2 text-xs text-muted-foreground">Loading week {week}…</p>
-        )}
-        {board.data && !board.isFetching && (board.data.games.length ?? 0) === 0 && (
-          <p className="text-sm text-muted-foreground">
-            No schedule yet. The commissioner can build one from the commissioner tools.
-          </p>
-        )}
+        </div>
+      </section>
 
+      {!board.data ? (
         <div className="space-y-2">
-          {(board.data?.games ?? []).map((g) => (
-            <Link
-              key={g.id}
-              to="/scores/$week/$home"
-              params={{ week: String(g.week), home: g.home.id }}
-              className="relative block overflow-hidden rounded-lg border border-border bg-surface-2/60 px-3 py-3 shadow-sm before:absolute before:inset-y-0 before:left-0 before:w-1 before:bg-primary"
-            >
-              <div className="mb-2 flex items-center justify-between border-b border-border/60 pb-1.5 text-[10px] font-bold uppercase text-muted-foreground"><span>{g.home.inPlay || g.away.inPlay ? "Live matchup" : g.home.yetToPlay + g.away.yetToPlay === 0 ? "Final" : "Upcoming"}</span><span>{g.home.inPlay + g.away.inPlay} active</span></div>
-              {[g.away, g.home].map((side, i) => (
-                <div key={side.id} className={`flex items-center justify-between gap-2 ${i === 0 ? "mb-1.5" : ""}`}>
-                  <span className="flex min-w-0 items-center gap-2">
-                    <TeamLogo name={side.name} path={side.logo_url ?? null} size={30} />
-                    <span className="truncate text-sm font-medium">{side.name}</span>
-                    {side.id === myTeamId && (
-                      <span className="rounded bg-primary/15 px-1.5 text-[10px] font-bold uppercase text-primary">You</span>
-                    )}
-                  </span>
-                  <span className="flex shrink-0 items-baseline gap-2">
-                    <span className="text-[11px] text-muted-foreground">{(side.liveProjected ?? side.projected).toFixed(1)} proj</span>
-                    <span className="font-display text-lg tabular-nums">{side.actual.toFixed(1)}</span>
-                  </span>
-                </div>
-              ))}
-            </Link>
+          {myTeamId && <Skeleton className="h-44 w-full rounded-xl" />}
+          {[0, 1, 2].map((i) => (
+            <Skeleton key={i} className="h-28 w-full rounded-lg" />
           ))}
         </div>
-      </SectionCard>
+      ) : (
+        <>
+          {shown !== week && board.isFetching && (
+            <p className="mb-2 text-xs text-muted-foreground">Loading week {week}…</p>
+          )}
+          {myGame && (
+            <section className="mb-4">
+              <PinnedMyMatchupCard game={myGame} myTeamId={myTeamId} />
+            </section>
+          )}
+          {myGame && otherGames.length > 0 && (
+            <h2 className="mb-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
+              Other matchups
+            </h2>
+          )}
+          {otherGames.length === 0 && !myGame && (
+            <p className="panel mb-4 px-4 py-3 text-sm text-muted-foreground">
+              No schedule yet. The commissioner can build one from the commissioner tools.
+            </p>
+          )}
+          <div className="space-y-2">
+            {otherGames.map((g) => (
+              <MatchupBroadcastCard key={g.id} game={g} myTeamId={myTeamId} />
+            ))}
+          </div>
+
+          <SectionCard title="Top performers" eyebrow="This week" icon={Flame}>
+            <TopPerformersSection performers={board.data.topPerformers ?? []} />
+          </SectionCard>
+
+          {standings.data?.standings?.length ? (
+            <SectionCard
+              title="Standings"
+              eyebrow="Season"
+              icon={Trophy}
+              action={
+                <Link
+                  to="/"
+                  className="inline-flex items-center gap-0.5 text-xs font-semibold text-primary"
+                >
+                  Full standings <ChevronRight className="h-3.5 w-3.5" />
+                </Link>
+              }
+            >
+              <StandingsSnapshotCard standings={standings.data.standings} games={board.data.games} myTeamId={myTeamId} />
+            </SectionCard>
+          ) : null}
+        </>
+      )}
     </div>
   );
 }
