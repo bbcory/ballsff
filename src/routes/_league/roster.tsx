@@ -338,7 +338,7 @@ function FootballRosterPage() {
         />
       )}
 
-      <section className="overflow-hidden border-y border-border bg-surface-1">
+      <section className="border-y border-border bg-surface-1">
         <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 px-2 py-2">
           {editableTeam && <TeamLogo name={editableTeam.name} path={editableTeam.logo_url ?? null} size={36} />}
           <div className="min-w-0">
@@ -398,8 +398,8 @@ function FootballRosterPage() {
 
         <div>
           {groups.map((group) => group.slots.length > 0 && (
-            <details key={group.title} open={group.title === "Starters"} className="group border-b border-border last:border-b-0">
-              <summary className="flex h-8 cursor-pointer list-none items-center justify-between px-2 text-[10px] font-bold uppercase tracking-wide text-muted-foreground [&::-webkit-details-marker]:hidden">
+            <details key={group.title} open={group.title === "Starters"} className="group border-b-2 border-border last:border-b-0">
+              <summary className="flex h-9 cursor-pointer list-none items-center justify-between bg-surface-2/35 px-2.5 text-[10px] font-bold uppercase tracking-wide text-muted-foreground [&::-webkit-details-marker]:hidden">
                 <span>{group.title} <span className="font-normal">({group.slots.length})</span></span>
                 <ChevronDown className="h-3.5 w-3.5 transition-transform group-open:rotate-180" />
               </summary>
@@ -413,12 +413,12 @@ function FootballRosterPage() {
                     : Boolean(selectedSlotId && selectedSlot && canMove(selectedPlayer, slot.slot) && canMove(player, selectedSlot.slot));
                   const locked = playerLocked(player);
                   return (
-                    <li key={slot.slotId} className="border-t border-border/60 first:border-t-0">
-                      <button type="button" onClick={() => { chooseSlot(slot.slotId); if (player && !selectedSlotId && !selectedFreeId) setExpandedPlayerId((id) => id === player.id ? null : player.id); }} disabled={locked && !selected} className={`grid h-11 w-full grid-cols-[1.9rem_1.75rem_minmax(0,1fr)_3.2rem] items-center gap-1.5 border-l-2 px-1.5 text-left transition-colors ${selected ? "border-primary bg-primary/10" : eligible ? "border-primary bg-primary/5" : `${liveRowTone(player)} border-l-transparent`}`}>
-                        <span className="text-center text-[9px] font-bold uppercase text-muted-foreground">{SLOT_LABEL[slot.slot] ?? slot.slot}</span>
-                        <PlayerAvatar playerId={player?.id} headshot={player?.headshot} name={player?.name ?? "Empty"} position={player?.position} proTeam={player?.nflTeam} size={28} />
-                        <span className="min-w-0"><span className="flex min-w-0 items-center gap-1"><span className="truncate text-[13px] font-semibold">{player?.name ?? "Empty slot"}</span>{player?.injury && <span className="shrink-0 rounded bg-warning/15 px-1 text-[8px] font-bold uppercase text-warning">{player.injury}</span>}{locked && <LockKeyhole className="h-3 w-3 shrink-0 text-muted-foreground" />}</span>{player && <span className="block truncate text-[10px] text-muted-foreground">{player.nflTeam || "FA"} · {player.opponent}</span>}{player && <LivePlayerMeta player={player} interactive={false} />}</span>
-                        <span className="text-right"><span className="block text-[13px] font-bold tabular-nums">{player?.points.toFixed(1) ?? "—"}</span><span className="flex items-center justify-end gap-1 text-[9px] text-muted-foreground">P {player?.liveProjected.toFixed(1) ?? "—"}{player?.matchupDetail && <MatchupGradeChip detail={player.matchupDetail} interactive={false} />}</span>{eligible && <Check className="ml-auto h-3 w-3 text-primary" />}</span>
+                    <li key={slot.slotId} className="border-t border-border first:border-t-0">
+                      <button type="button" onClick={() => { chooseSlot(slot.slotId); if (player && !selectedSlotId && !selectedFreeId) setExpandedPlayerId((id) => id === player.id ? null : player.id); }} disabled={locked && !selected} className={`grid min-h-14 w-full grid-cols-[2rem_2.25rem_minmax(0,1fr)_3.5rem] items-center gap-2 border-l-[3px] px-2 py-1.5 text-left transition-colors ${selected ? "border-primary bg-primary/10" : eligible ? "border-primary bg-primary/5" : `${liveRowTone(player)} border-l-transparent`}`}>
+                        <span className="text-center text-[10px] font-bold uppercase text-muted-foreground">{SLOT_LABEL[slot.slot] ?? slot.slot}</span>
+                        <PlayerAvatar playerId={player?.id} headshot={player?.headshot} name={player?.name ?? "Empty"} position={player?.position} proTeam={player?.nflTeam} size={36} />
+                        <span className="min-w-0"><span className="flex min-w-0 items-center gap-1"><span className="truncate text-sm font-semibold">{player?.name ?? "Empty slot"}</span>{player?.injury && <span className="shrink-0 rounded bg-warning/15 px-1 text-[9px] font-bold uppercase text-warning">{player.injury}</span>}{locked && <LockKeyhole className="h-3 w-3 shrink-0 text-muted-foreground" />}</span>{player && <span className="block truncate text-[11px] text-muted-foreground">{player.nflTeam || "FA"} · {player.opponent}</span>}{player && <LivePlayerMeta player={player} interactive={false} />}</span>
+                        <span className="text-right"><span className="block text-sm font-bold tabular-nums">{player?.points.toFixed(1) ?? "—"}</span><span className="flex items-center justify-end gap-1 text-[10px] text-muted-foreground">P {player?.liveProjected.toFixed(1) ?? "—"}{player?.matchupDetail && <MatchupGradeChip detail={player.matchupDetail} interactive={false} />}</span>{eligible && <Check className="ml-auto h-3.5 w-3.5 text-primary" />}</span>
                       </button>
                       {player && expandedPlayerId === player.id && <div className="flex justify-end gap-1 border-t border-border/50 bg-surface-2/50 px-2 py-1"><Button variant="ghost" size="sm" className="h-7 text-[11px]" onClick={() => openPlayer(player.id)}>Details</Button><Button variant="ghost" size="sm" className={`h-7 text-[11px] ${blockedIds.has(player.id) ? "text-primary" : ""}`} onClick={() => toggleBlock(player.id, !blockedIds.has(player.id))}>{blockedIds.has(player.id) ? "On block" : "Trade block"}</Button><Button variant="ghost" size="sm" className="h-7 text-[11px] text-destructive" disabled={locked} onClick={() => setDropPlayer(player)}>Drop</Button></div>}
                     </li>
@@ -482,10 +482,10 @@ function FootballRosterPage() {
           {relevantNews.length > 0 && <div className="mb-2 border-t border-border/60 pt-2"><div className="mb-1 flex items-center gap-1 text-[9px] font-bold uppercase text-muted-foreground"><Newspaper className="h-3 w-3" /> Roster news</div>{relevantNews.map((item) => <a key={item.id} href={item.url || undefined} target="_blank" rel="noreferrer" className="grid grid-cols-[minmax(0,1fr)_auto] gap-2 py-1 text-[11px]"><span className="line-clamp-1">{item.headline}</span><span className="text-muted-foreground">{compactTime(item.publishedAt)}</span></a>)}</div>}
         </div>
 
-        <div className="sticky bottom-[calc(var(--bottom-nav-height,4rem)+env(safe-area-inset-bottom))] z-10 flex items-center justify-between gap-1 border-t border-border bg-surface-1/95 p-2 backdrop-blur">
-          <Button variant="outline" size="sm" className="h-8 px-2 text-[11px]" asChild><Link to="/players"><Plus className="mr-1 h-3.5 w-3.5" /> Add</Link></Button>
-          <Button variant="outline" size="sm" className="h-8 px-2 text-[11px]" onClick={applyBestLineup}>Best lineup</Button>
-          <Button className="h-8 px-3 text-[11px]" onClick={() => save.mutate()} disabled={save.isPending}>
+        <div className="sticky bottom-0 z-10 grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 border-t-2 border-border bg-surface-1/95 px-2 py-2.5 backdrop-blur">
+          <Button variant="outline" size="sm" className="h-9 px-3 text-xs" asChild><Link to="/players"><Plus className="mr-1 h-3.5 w-3.5" /> Add</Link></Button>
+          <Button variant="outline" size="sm" className="h-9 min-w-0 px-2 text-xs" onClick={applyBestLineup}>Best lineup</Button>
+          <Button className="h-9 px-3 text-xs" onClick={() => save.mutate()} disabled={save.isPending}>
             {save.isPending ? "Saving…" : "Save lineup"}
           </Button>
         </div>
