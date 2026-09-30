@@ -134,7 +134,7 @@ export async function upcomingNflWeek() {
   return { season: state.season, week: done ? state.week + 1 : state.week };
 }
 
-export async function readWeeklyRankings() {
+export async function readWeeklyRankings(leagueId?: string | null) {
   const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
   // Never serve a finished week: build the upcoming week on demand if it's missing.
   const target = await upcomingNflWeek().catch(() => null);
@@ -166,6 +166,9 @@ export async function readWeeklyRankings() {
     : { data: [], error: null };
   if (playerError) throw new Error(playerError.message);
   const playerById = new Map((playerRows ?? []).map((player) => [player.id, player]));
+  // Use the exact projection the league's matchup screen shows (same engine,
+  // same league scoring), so a player's number is identical everywhere.
+  const leagueProj = await leagueProjectionMap(latest.season, latest.week, ids, leagueId ?? null).catch(() => new Map<string, number>());
   const out = /^(out|ir|injured reserve|pup|sus|nfi)/i;
   const doubt = /^doubt/i;
   const list = (ranked ?? []).map((r) => {
@@ -189,8 +192,13 @@ export async function readWeeklyRankings() {
     // Out players never appear; doubtful players project to 0 and sink to the bottom.
     .filter((p) => !out.test(p.injury_status.trim()))
     .map((p) => (doubt.test(p.injury_status.trim()) ? { ...p, score: 0, our_proj: 0, market_proj: 0 } : p));
+  for (const p of list) {
+    const v = leagueProj.get(p.player_id);
+    if (v != null && p.score !== 0) { p.score = Math.round(v * 10) / 10; p.our_proj = p.score; }
+  }
   const doubtful = (p: { injury_status: string }) => doubt.test(p.injury_status.trim());
-  list.sort((a, b) => Number(doubtful(a)) - Number(doubtful(b)) || a.overall_rank - b.overall_rank);
+  // Rank strictly by that projection (it already accounts for the opponent).
+  list.sort((a, b) => Number(doubtful(a)) - Number(doubtful(b)) || b.score - a.score || a.overall_rank - b.overall_rank);
   const posCount = new Map<string, number>();
   const players = list.map((p, i) => {
     const n = (posCount.get(p.position) ?? 0) + 1;
@@ -243,4 +251,33 @@ export async function readNbaWeeklyRankings() {
   const n = new Map<string, number>();
   rows.forEach((r, i) => { r.overall_rank = i + 1; const c = (n.get(r.position) ?? 0) + 1; n.set(r.position, c); r.pos_rank = c; });
   return { season: null, week: null, publishedAt: new Date().toISOString(), startDay: start, endDay: days[6], players: rows.filter((r) => r.pos_rank <= 60) };
+}
+
+/** Same projection path as league matchups: our engine scored with the league's rules, feed as fallback. */
+async function leagueProjectionMap(season: number, week: number, ids: string[], leagueId: string | null) {
+  const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
+  const { appProjections, leagueUsesAppProjections } = await import("./projection.server");
+  const { scoreStatLine, DEFAULT_SCORING } = await import("./scoring");
+  let scoring = { ...DEFAULT_SCORING };
+  if (leagueId) {
+    const { data } = await db.from("league_settings").select("scoring_json").eq("league_id", leagueId).maybeSingle();
+    scoring = { ...DEFAULT_SCORING, ...((data?.scoring_json ?? {}) as object) };
+  }
+  const map = new Map<string, number>();
+  if (!ids.length) return map;
+  const useApp = await leagueUsesAppProjections(leagueId).catch(() => true);
+  const app = useApp ? await appProjections(season, week, scoring, ids).catch(() => new Map()) : new Map();
+  const [{ data: feed }, { data: meta }] = await Promise.all([
+    db.from("player_projections").select("player_id, stats_json").eq("season", season).eq("week", week).in("player_id", ids),
+    db.from("nfl_players").select("id, position").in("id", ids),
+  ]);
+  const posBy = new Map((meta ?? []).map((m) => [m.id, m.position as string]));
+  const feedBy = new Map((feed ?? []).map((r) => [r.player_id, r.stats_json]));
+  for (const id of ids) {
+    const a = app.get(id)?.points ?? 0;
+    const f = scoreStatLine((feedBy.get(id) ?? {}) as never, posBy.get(id) ?? "", scoring);
+    const v = a > 0 ? a : f;
+    if (v > 0) map.set(id, v);
+  }
+  return map;
 }
