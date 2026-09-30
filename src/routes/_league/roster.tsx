@@ -2,18 +2,17 @@ import { useEffect, useMemo, useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { Check, ChevronDown, LockKeyhole, Pencil, Plus, UserSquare2 } from "lucide-react";
+import { Check, ChevronDown, LockKeyhole, Newspaper, Pencil, Plus } from "lucide-react";
 import { toast } from "sonner";
 
 import { PlayerAvatar } from "@/components/league/player-avatar";
 import { MatchupGradeChip } from "@/components/league/matchup-grade-chip";
 import { LivePlayerMeta, liveRowTone } from "@/components/league/live-player-meta";
-import { SectionCard } from "@/components/league/section-card";
 import { TeamLogo } from "@/components/league/identity";
 import { logAction } from "@/lib/activity";
 import { TeamEditDialog, type EditableTeam } from "@/components/league/team-edit-sheet";
 import { LiveStatusBar } from "@/components/league/live-status-bar";
-import { LineupAlerts } from "@/components/league/lineup-alerts";
+import { lineupAlerts } from "@/components/league/lineup-alerts";
 import { bestLineup } from "@/lib/lineup-fill";
 import { DraftGradePopup } from "@/components/draft/draft-grade-popup";
 
@@ -34,6 +33,7 @@ import { leagueBundleQuery, leagueWatchlistQuery, teamWeekQuery, weekInfoQuery }
 import { rosterAddDrop, saveTeamLineup, setPlayerTradeBlock } from "@/lib/engine.functions";
 import { clearPendingAdd, getPendingAdd, type PendingAdd } from "@/lib/pending-add";
 import type { PlayerRow } from "@/lib/lineup.server";
+import { breakingNewsQuery } from "@/lib/news-queries";
 
 export const Route = createFileRoute("/_league/roster")({
   head: () => ({
@@ -70,6 +70,14 @@ function irEligible(injury: string) {
   return /^(IR|O|OUT|PUP|SUS|SUSPENDED)$/i.test(injury);
 }
 
+function compactTime(iso: string) {
+  const minutes = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60_000));
+  if (!Number.isFinite(minutes) || minutes < 1) return "now";
+  if (minutes < 60) return `${minutes}m`;
+  const hours = Math.round(minutes / 60);
+  return hours < 24 ? `${hours}h` : `${Math.round(hours / 24)}d`;
+}
+
 function FootballRosterPage() {
   const { activeLeagueId, activeLeague } = useActiveLeague();
   const sport = activeLeague?.sport === "nba" ? "nba" : "nfl";
@@ -97,6 +105,7 @@ function FootballRosterPage() {
   }, [info.data, week]);
 
   const teamWeek = useQuery(teamWeekQuery(activeLeagueId, teamId, week));
+  const rosterNews = useQuery(breakingNewsQuery(30, sport));
   const [draft, setDraft] = useState<Record<string, string | null>>({});
   const [selectedSlotId, setSelectedSlotId] = useState<string | null>(null);
   const [dropPlayer, setDropPlayer] = useState<PlayerRow | null>(null);
@@ -270,6 +279,32 @@ function FootballRosterPage() {
     { title: "Bench", hint: "Bench players remain available for legal starter spots.", slots: slots.filter((s) => s.slot === "BN") },
     { title: "Injured reserve", hint: "Only Out, IR, PUP or Suspended players are eligible.", slots: slots.filter((s) => s.slot === "IR") },
   ];
+  const starterViews = groups[0]?.slots.map((s) => {
+    const playerId = draft[s.slotId] ?? null;
+    return { slot: s.slot, player: playerId ? playerById.get(playerId) ?? null : null };
+  }) ?? [];
+  const benchPlayers = groups[1]?.slots.flatMap((s) => {
+    const playerId = draft[s.slotId] ?? null;
+    const player = playerId ? playerById.get(playerId) ?? null : null;
+    return player ? [player] : [];
+  }) ?? [];
+  const firstAlert = lineupAlerts(starterViews, benchPlayers)[0] ?? null;
+  const depthPositions = sport === "nba" ? ["G", "F", "C"] : ["QB", "RB", "WR", "TE"];
+  const depth = depthPositions.map((position) => {
+    const players = roster.filter((p) => sport === "nba"
+      ? (position === "G" ? /PG|SG/.test(p.position) : position === "F" ? /SF|PF/.test(p.position) : p.position.includes("C"))
+      : p.position === position);
+    const healthy = players.filter((p) => !/^(O|OUT|IR|D|DOUBTFUL|PUP|SUS|SUSPENDED|NA)$/i.test(p.injury ?? "")).length;
+    return { position, count: players.length, healthy, thin: healthy < (position === "RB" || position === "WR" ? 2 : 1) };
+  });
+  const relevantNews = (rosterNews.data?.items ?? []).filter((item) => {
+    const text = `${item.headline} ${item.summary ?? ""}`.toLowerCase();
+    return roster.some((player) => {
+      const full = player.name.toLowerCase();
+      const last = full.split(/\s+/).at(-1) ?? "";
+      return text.includes(full) || (last.length > 3 && text.includes(last));
+    });
+  }).slice(0, 2);
 
   return (
     <div className="space-y-3">
