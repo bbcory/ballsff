@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { ChevronDown, Flame, Trophy } from "lucide-react";
+import { Link } from "@tanstack/react-router";
+import { ChevronDown } from "lucide-react";
 
 import { TeamLogo } from "@/components/league/identity";
 import { PlayerAvatar } from "@/components/league/player-avatar";
@@ -278,12 +279,24 @@ export function TopPerformersSection({ performers }: { performers: ScoreboardWee
   );
 }
 
+export type StandingsRow = {
+  seed: number;
+  id: string;
+  name: string;
+  abbr?: string | null;
+  logo_url: string | null;
+  wins: number;
+  losses: number;
+  ties: number;
+  pointsFor: number;
+};
+
 export function StandingsSnapshotCard({
   standings,
   games,
   myTeamId,
 }: {
-  standings: Awaited<ReturnType<never extends never ? never : never>> extends never ? never : { seed: number; id: string; name: string; abbr?: string | null; logo_url: string | null; wins: number; losses: number; ties: number; pointsFor: number }[];
+  standings: StandingsRow[];
   games: ScoreboardWeek["games"];
   myTeamId: string | null;
 }) {
@@ -317,4 +330,3 @@ export function StandingsSnapshotCard({
   );
 }
 
-export { Flame, Trophy };
