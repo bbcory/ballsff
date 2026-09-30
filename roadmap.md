@@ -23,6 +23,12 @@ Plan: .lovable/plan/keep-bb-sports-online-under-live-score-load-2026-09-27.md
 - [x] Weekly rankings distinguish free agents, other rosters, and each viewer's own team; available players allow one-tap adds.
 - [x] My Team uses a compact headshot-first lineup sheet with all starters together, roster depth, and relevant player news.
 
+## One-build fantasy experience upgrade
+- [x] Sport-aware rolling/FAAB waivers, private claims, protected processing, and My Team status.
+- [x] Position-chip editing, open Bench/IR, headshots, and safe bottom controls.
+- [x] Players defaults to all players ordered by projection, with ownership and add/claim actions.
+- [x] Shared appearance settings and richer fantasy score cards.
+
 ## Draft system overhaul (done except)
 - [x] Live mock rooms (/live-draft): adopt the enriched card visuals used by /draft and /mock-draft.
 

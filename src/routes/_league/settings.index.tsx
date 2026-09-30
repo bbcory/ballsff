@@ -104,18 +104,18 @@ export function SettingsPage({ scoresMode = false }: { scoresMode?: boolean } = 
           title="Account and profile"
           hint="Display name, password, delete account"
         />}
-        {!scoresMode && <Row
+        <Row
           to={scoresMode ? "/live/settings/notifications" : "/settings/notifications"}
           icon={<Bell className="h-5 w-5" />}
           title="Notifications"
           hint="Trades, waivers, chat, draft and quiet hours"
         />
-        <Row
+        {!scoresMode && <Row
           to="/leagues"
           icon={<Users className="h-5 w-5" />}
           title="Leagues and teams"
           hint={activeLeague?.name ? `Active: ${activeLeague.name}` : "Join or create a league"}
-        />
+        />}
         <Row
           to="/watchlist"
           icon={<Trophy className="h-5 w-5" />}
