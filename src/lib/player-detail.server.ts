@@ -176,10 +176,11 @@ export async function getPlayerDetail(leagueId: string, playerId: string, userId
         .maybeSingle(),
       db.from("teams_v2").select("id, name").eq("league_id", leagueId).eq("owner_user_id", userId).maybeSingle(),
       db
-        .from("league_waiver_players")
+        .from("league_waiver_assets")
         .select("waiver_until")
         .eq("league_id", leagueId)
-        .eq("player_id", playerId)
+        .eq("asset_sport", "nfl")
+        .eq("player_key", playerId)
         .maybeSingle(),
       db
         .from("player_stats")

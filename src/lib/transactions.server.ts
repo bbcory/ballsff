@@ -191,10 +191,11 @@ export async function addDropPlayer(opts: {
     });
     if (error) throw new Error("Could not add that player.");
     await db
-      .from("league_waiver_players")
+      .from("league_waiver_assets")
       .delete()
       .eq("league_id", opts.leagueId)
-      .eq("player_id", opts.addPlayerId);
+      .eq("asset_sport", "nfl")
+      .eq("player_key", opts.addPlayerId);
   }
 
   if (opts.addPlayerId) {
