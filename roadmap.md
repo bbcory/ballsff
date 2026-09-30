@@ -113,3 +113,9 @@ Plan: .lovable/plan/multi-sport-fantasy-starting-with-basketball-2026-09-24.md
 - [x] Show per-sport live game counts and a sticky same-day game strip synchronized with swipe navigation.
 
 - [x] Trade grades: bench/depth players get a ramping depth credit instead of zero (depthCredit in trade-value.ts, applied in NFL + NBA grading)
+
+## Trade calculator and offer builder rework
+Plan: .lovable/plan/trade-calculator-and-offer-builder-rework-2026-09-30.md
+- [ ] Unify Trade Calculator and Trade Hub on one headshot-first two-roster builder.
+- [ ] Add roster search/filtering, selected package summaries, balanced analysis, and safe proposal flow.
+- [ ] Verify football/basketball behavior, mobile fit, tests, and build.
