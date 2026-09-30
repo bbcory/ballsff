@@ -37,7 +37,7 @@ function PlayersPage() {
   const filters = sport === "nba" ? ["ALL", "PG", "SG", "SF", "PF", "C"] : ["ALL", "QB", "RB", "WR", "TE", "K", "DEF"];
   const [filter, setFilter] = useState("ALL");
   const [query, setQuery] = useState("");
-  const [avail, setAvail] = useState<"all" | "free" | "rostered">("all");
+  const [avail, setAvail] = useState<"all" | "free" | "rostered">("free");
   const openPlayer = useOpenPlayer();
   const watchData = useQuery(leagueWatchlistQuery(activeLeagueId));
   const watchQc = useQueryClient();
@@ -98,7 +98,7 @@ function PlayersPage() {
     return map;
   }, [bundle.data]);
 
-  const players = (pool.data?.players ?? []).filter((p) => avail === "free" ? !p.ownedByTeamId : avail === "rostered" ? Boolean(p.ownedByTeamId) : true).sort((a, b) => Number(b.projected ?? 0) - Number(a.projected ?? 0));
+  const players = (pool.data?.players ?? []).filter((p) => avail === "free" ? !p.ownedByTeamId : avail === "rostered" ? Boolean(p.ownedByTeamId) : true).sort((a, b) => avail === "rostered" ? Number(a.rank ?? 9999) - Number(b.rank ?? 9999) : Number(b.projected ?? 0) - Number(a.projected ?? 0));
 
   return (
     <div>
