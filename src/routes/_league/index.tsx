@@ -371,7 +371,7 @@ function HoopsRankingsPanel({ leagueId }: { leagueId: string | null }) {
   ].map((g) => ({ pos: g.pos, players: players.filter((p) => g.match(p.position)).slice(0, 5) }));
   return (
     <SectionCard title="Player rankings" eyebrow="Projected points" icon={Star} collapsible defaultOpen={false} weight="quiet"
-      action={<Link to="/players" className="flex min-h-11 items-center gap-1 text-[11px] font-semibold uppercase tracking-widest text-primary">Full board <ArrowRight className="h-3.5 w-3.5" /></Link>}>
+      action={<Link to="/weekly-rankings" className="flex min-h-11 items-center gap-1 text-[11px] font-semibold uppercase tracking-widest text-primary">This week <ArrowRight className="h-3.5 w-3.5" /></Link>}>
       {isLoading && <p className="text-sm text-muted-foreground">Loading rankings…</p>}
       <div className="grid gap-3 sm:grid-cols-3">
         {groups.map((group) => (
