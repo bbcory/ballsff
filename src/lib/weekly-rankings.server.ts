@@ -254,7 +254,7 @@ export async function readNbaWeeklyRankings() {
 }
 
 /** Same projection path as league matchups: our engine scored with the league's rules, feed as fallback. */
-async function leagueProjectionMap(season: number, week: number, ids: string[], leagueId: string | null) {
+export async function leagueProjectionMap(season: number, week: number, ids: string[], leagueId: string | null) {
   const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
   const { appProjections, leagueUsesAppProjections } = await import("./projection.server");
   const { scoreStatLine } = await import("./scoring");

@@ -483,7 +483,7 @@ export async function getPlayerPool(leagueId: string, opts: { position?: string;
     .eq("is_fantasy", true)
     .eq("is_active", true)
     .order("proj_ppr", { ascending: false, nullsFirst: false })
-    .limit(opts.limit ?? 300);
+    .limit(opts.limit ?? 500);
 
   if (opts.position && opts.position !== "ALL") q = q.eq("position", opts.position);
   if (opts.search?.trim()) q = q.ilike("search_name", `%${opts.search.trim().toLowerCase()}%`);
@@ -494,9 +494,17 @@ export async function getPlayerPool(leagueId: string, opts: { position?: string;
   ]);
 
   const ownerByPlayer = new Map((taken ?? []).map((r) => [r.player_id, r.team_id]));
+  // Next-game projection with this league's scoring, so free agents can be streamed weekly.
+  const wr = await import("./weekly-rankings.server");
+  const target = await wr.upcomingNflWeek().catch(() => null);
+  const ids = (players ?? []).map((p) => p.id);
+  const weekly = target
+    ? await wr.leagueProjectionMap(target.season, target.week, ids, leagueId).catch(() => new Map<string, number>())
+    : new Map<string, number>();
+  const sidelined = /^(out|o|ir|injured|pup|nfi|sus|doubt|d$|inactive)/i;
 
   return {
-    week: state?.week ?? 1,
+    week: target?.week ?? state?.week ?? 1,
     season: state?.season ?? new Date().getFullYear(),
     feedUpdatedAt: sync.lastUpdated,
     feedError: sync.error ?? null,
@@ -507,7 +515,9 @@ export async function getPlayerPool(leagueId: string, opts: { position?: string;
       nflTeam: p.nfl_team,
       injury: p.injury_status || (p.status && p.status !== "Active" ? p.status : ""),
       headshot: p.headshot_url,
-      projected: Number(p.proj_ppr ?? 0),
+      projected: sidelined.test((p.injury_status || "").trim())
+        ? 0
+        : Math.round(Number(weekly.get(p.id) ?? 0) * 10) / 10,
       rank: p.ppr_rank ?? 9999,
       order: i + 1,
       ownedByTeamId: ownerByPlayer.get(p.id) ?? null,
