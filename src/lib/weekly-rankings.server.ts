@@ -146,11 +146,9 @@ export async function readWeeklyRankings() {
     : { data: [], error: null };
   if (playerError) throw new Error(playerError.message);
   const playerById = new Map((playerRows ?? []).map((player) => [player.id, player]));
-  return {
-    season: latest.season,
-    week: latest.week,
-    publishedAt: latest.published_at,
-    players: (ranked ?? []).map((r) => {
+  const out = /^(out|ir|injured reserve|pup|sus|nfi)/i;
+  const doubt = /^doubt/i;
+  const list = (ranked ?? []).map((r) => {
       const player = playerById.get(r.player_id);
       return ({
       player_id: r.player_id as string,
@@ -167,6 +165,17 @@ export async function readWeeklyRankings() {
       nfl_team: player?.nfl_team ?? "",
       headshot_url: player?.headshot_url ?? null,
       injury_status: player?.injury_status ?? "",
-    }); }),
-  };
+    }); })
+    // Out players never appear; doubtful players project to 0 and sink to the bottom.
+    .filter((p) => !out.test(p.injury_status.trim()))
+    .map((p) => (doubt.test(p.injury_status.trim()) ? { ...p, score: 0, our_proj: 0, market_proj: 0 } : p));
+  const doubtful = (p: { injury_status: string }) => doubt.test(p.injury_status.trim());
+  list.sort((a, b) => Number(doubtful(a)) - Number(doubtful(b)) || a.overall_rank - b.overall_rank);
+  const posCount = new Map<string, number>();
+  const players = list.map((p, i) => {
+    const n = (posCount.get(p.position) ?? 0) + 1;
+    posCount.set(p.position, n);
+    return { ...p, overall_rank: i + 1, pos_rank: n };
+  });
+  return { season: latest.season, week: latest.week, publishedAt: latest.published_at, players };
 }
