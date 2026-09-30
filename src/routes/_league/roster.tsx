@@ -361,28 +361,18 @@ function FootballRosterPage() {
         </div>
 
         {isCommish && leagueTeams.length > 0 ? (
-          <div className="mx-2 mb-2 space-y-2 rounded-md border border-border bg-surface-2/60 p-2">
-            <label className="block text-[10px] font-bold uppercase text-muted-foreground" htmlFor="commish-team">
-              Commissioner tools
-            </label>
-            <select
-              id="commish-team"
-              value={teamId ?? ""}
-              onChange={(e) => setPickedTeamId(e.target.value)}
-              className="min-h-10 w-full rounded-lg border border-border bg-surface-1 px-3 text-sm"
-            >
-              {leagueTeams.map((t) => (
-                <option key={t.id} value={t.id}>
-                  {t.name}
-                  {t.id === myTeamId ? " (you)" : ""}
-                </option>
-              ))}
-            </select>
-            <label className="flex items-center gap-2 text-xs">
-              <input type="checkbox" checked={override} onChange={(e) => setOverride(e.target.checked)} className="h-4 w-4" />
-               <span>Override locks (edits after {sport === "nba" ? "tip-off" : "kickoff"} are recorded in league activity)</span>
-            </label>
-          </div>
+          <details className="mx-2 mb-1 rounded-md border border-border bg-surface-2/60">
+            <summary className="cursor-pointer list-none px-2 py-1.5 text-[10px] font-bold uppercase text-muted-foreground [&::-webkit-details-marker]:hidden">Commissioner tools</summary>
+            <div className="space-y-2 border-t border-border p-2">
+              <select id="commish-team" aria-label="Team to edit" value={teamId ?? ""} onChange={(e) => setPickedTeamId(e.target.value)} className="min-h-9 w-full rounded-md border border-border bg-surface-1 px-2 text-xs">
+                {leagueTeams.map((t) => <option key={t.id} value={t.id}>{t.name}{t.id === myTeamId ? " (you)" : ""}</option>)}
+              </select>
+              <label className="flex items-center gap-2 text-[10px] leading-tight">
+                <input type="checkbox" checked={override} onChange={(e) => setOverride(e.target.checked)} className="h-4 w-4" />
+                <span>Override locks after {sport === "nba" ? "tip-off" : "kickoff"}</span>
+              </label>
+            </div>
+          </details>
         ) : null}
         {editingOther ? (
           <p className="px-2 pb-1 text-[10px] font-semibold text-primary">Editing another team as commissioner.</p>
@@ -424,9 +414,9 @@ function FootballRosterPage() {
                   const locked = playerLocked(player);
                   return (
                     <li key={slot.slotId} className="border-t border-border/60 first:border-t-0">
-                      <button type="button" onClick={() => { chooseSlot(slot.slotId); if (player && !selectedSlotId && !selectedFreeId) setExpandedPlayerId((id) => id === player.id ? null : player.id); }} disabled={locked && !selected} className={`grid h-[49px] w-full grid-cols-[1.9rem_2rem_minmax(0,1fr)_3.2rem] items-center gap-1.5 border-l-2 px-1.5 text-left transition-colors ${selected ? "border-primary bg-primary/10" : eligible ? "border-primary bg-primary/5" : `${liveRowTone(player)} border-l-transparent`}`}>
+                      <button type="button" onClick={() => { chooseSlot(slot.slotId); if (player && !selectedSlotId && !selectedFreeId) setExpandedPlayerId((id) => id === player.id ? null : player.id); }} disabled={locked && !selected} className={`grid h-11 w-full grid-cols-[1.9rem_1.75rem_minmax(0,1fr)_3.2rem] items-center gap-1.5 border-l-2 px-1.5 text-left transition-colors ${selected ? "border-primary bg-primary/10" : eligible ? "border-primary bg-primary/5" : `${liveRowTone(player)} border-l-transparent`}`}>
                         <span className="text-center text-[9px] font-bold uppercase text-muted-foreground">{SLOT_LABEL[slot.slot] ?? slot.slot}</span>
-                        <PlayerAvatar playerId={player?.id} headshot={player?.headshot} name={player?.name ?? "Empty"} position={player?.position} proTeam={player?.nflTeam} size={32} />
+                        <PlayerAvatar playerId={player?.id} headshot={player?.headshot} name={player?.name ?? "Empty"} position={player?.position} proTeam={player?.nflTeam} size={28} />
                         <span className="min-w-0"><span className="flex min-w-0 items-center gap-1"><span className="truncate text-[13px] font-semibold">{player?.name ?? "Empty slot"}</span>{player?.injury && <span className="shrink-0 rounded bg-warning/15 px-1 text-[8px] font-bold uppercase text-warning">{player.injury}</span>}{locked && <LockKeyhole className="h-3 w-3 shrink-0 text-muted-foreground" />}</span>{player && <span className="block truncate text-[10px] text-muted-foreground">{player.nflTeam || "FA"} · {player.opponent}</span>}{player && <LivePlayerMeta player={player} interactive={false} />}</span>
                         <span className="text-right"><span className="block text-[13px] font-bold tabular-nums">{player?.points.toFixed(1) ?? "—"}</span><span className="flex items-center justify-end gap-1 text-[9px] text-muted-foreground">P {player?.liveProjected.toFixed(1) ?? "—"}{player?.matchupDetail && <MatchupGradeChip detail={player.matchupDetail} interactive={false} />}</span>{eligible && <Check className="ml-auto h-3 w-3 text-primary" />}</span>
                       </button>
