@@ -130,7 +130,7 @@ export const playerPool = createServerFn({ method: "POST" })
         season: new Date().getFullYear(),
         feedUpdatedAt: null,
         feedError: null,
-        players: players.filter((player) => !position || player.positions.includes(position)).filter((player) => !search || player.name.toLowerCase().includes(search)).slice(0, data.limit ?? 300).map((player, index) => ({ id: player.id, name: player.name, position: player.positions.join("/"), nflTeam: player.team ?? "", injury: player.injury ?? "", headshot: player.headshot, rank: player.rank ?? index + 1, order: index + 1, ownedByTeamId: ownerByPlayer.get(player.id) ?? null })),
+        players: players.filter((player) => !position || player.positions.includes(position)).filter((player) => !search || player.name.toLowerCase().includes(search)).slice(0, data.limit ?? 300).map((player, index) => ({ id: player.id, name: player.name, position: player.positions.join("/"), nflTeam: player.team ?? "", injury: player.injury ?? "", headshot: player.headshot, projected: player.proj, rank: player.rank ?? index + 1, order: index + 1, ownedByTeamId: ownerByPlayer.get(player.id) ?? null })),
       };
     }
     const e = await engine();
@@ -939,7 +939,7 @@ export const leagueWaivers = createServerFn({ method: "POST" })
   .inputValidator((d: { leagueId: string }) => d)
   .handler(async ({ data, context }) => {
     await assertMember(data.leagueId, context.userId);
-    return (await wv()).listClaims(data.leagueId);
+    return (await wv()).listClaims(data.leagueId, context.userId);
   });
 
 export const placeWaiverClaim = createServerFn({ method: "POST" })

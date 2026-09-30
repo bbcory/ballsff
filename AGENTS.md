@@ -9,8 +9,7 @@
 > the editor, so keep the branch in a working state.
 <!-- LOVABLE:END -->
 
-- Fantasy HUD reads must branch by league sport behind the shared query API, so every sport renders the same dashboard and matchup routes without duplicating UI.
-- League settings, active-league preferences, trade assets, and trade screens stay league-scoped and sport-aware; preserve only the explicitly private ESPN sync exception.
+- Fantasy HUD reads branch by league sport behind shared queries; settings, preferences, assets and trades stay league-scoped and sport-aware.
 - Account achievements use one shared badge UI; source is always encoded by shape (fantasy shield, scores circle, predictions hexagon) so badges stay recognizable everywhere.
 - Live game screens use a compact score rail and expandable sport visual above condensed, sport-aware play cards so multiple plays fit on a phone.
 - Player-led live plays resolve athlete IDs from feed participants or the game roster so headshots appear before team-logo fallbacks.
@@ -20,4 +19,6 @@
 - Every sport's box score uses one player-first broadcast layout; sport feeds define categories and columns, while the shared UI owns presentation.
 - Live play cards show the athlete's running game stat line from the box-score query (src/lib/live-stat-lines.ts, last-name matching, season-total guard), not per-play parsing.
 - Real-game alerts dispatch from shared sport_games/game_plays records and scope dedupe by sport, competition, game, event, and reference so every sport stays isolated and failed sends can retry.
-- My Team uses one sport-aware lineup sheet: comfortable separated rows keep headshots visible, starters stay together, and bench/IR collapse below roster depth and news.
+- My Team uses one sport-aware lineup sheet: separated rows keep headshots visible, starters stay together, and Bench/IR start open.
+- Waivers use sport-aware assets/claims; pending claims are private to their creator.
+- Account appearance uses shared curated background and trim presets.

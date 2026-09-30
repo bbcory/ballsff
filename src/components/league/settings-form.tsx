@@ -486,6 +486,12 @@ export function LeagueSettingsForm({
             ))}
           </select>
         </Row>
+        <Row label="Clear time (UTC)">
+          <Input type="time" className={numClass} value={value.waivers.lock_time} onChange={(e) => set({ waivers: { ...value.waivers, lock_time: e.target.value } })} />
+        </Row>
+        <Row label="Weekly adds">
+          <Input type="number" min="0" className={numClass} value={value.waivers.max_acquisitions_per_week ?? 0} onChange={(e) => set({ waivers: { ...value.waivers, max_acquisitions_per_week: num(e.target.value) || null } })} />
+        </Row>
         <Row label="Lineups lock">
           <select
             className={selectClass}

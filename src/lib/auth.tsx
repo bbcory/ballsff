@@ -26,6 +26,7 @@ export type Profile = {
   created_at: string | null;
   banner_path: string | null;
   profile_accent: string;
+  profile_background: string;
   display_density: string;
   favorite_teams: Record<string, string>;
   preferred_sports: string[];
@@ -73,7 +74,7 @@ async function loadProfile(userId: string) {
   const [{ data: profile }, { data: roles }] = await Promise.all([
     supabase
       .from("profiles")
-      .select("user_id, username, display_name, espn_team_id, avatar_path, bio, favorite_nfl_team, location, username_changed_at, created_at, banner_path, profile_accent, display_density, favorite_teams, preferred_sports, featured_players, social_visibility, leagues_visibility, activity_visibility")
+      .select("user_id, username, display_name, espn_team_id, avatar_path, bio, favorite_nfl_team, location, username_changed_at, created_at, banner_path, profile_accent, profile_background, display_density, favorite_teams, preferred_sports, featured_players, social_visibility, leagues_visibility, activity_visibility")
       .eq("user_id", userId)
       .maybeSingle(),
     supabase.from("user_roles").select("role").eq("user_id", userId),

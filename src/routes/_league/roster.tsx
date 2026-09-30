@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { Check, ChevronDown, LockKeyhole, Newspaper, Pencil, Plus } from "lucide-react";
+import { Check, ChevronDown, Clock3, LockKeyhole, Newspaper, Pencil, Plus } from "lucide-react";
 import { toast } from "sonner";
 
 import { PlayerAvatar } from "@/components/league/player-avatar";
@@ -29,7 +29,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { useOpenPlayer } from "@/lib/player-sheet";
 import { useActiveLeague } from "@/lib/active-league";
-import { leagueBundleQuery, leagueWatchlistQuery, teamWeekQuery, weekInfoQuery } from "@/lib/engine-queries";
+import { leagueBundleQuery, leagueWaiversQuery, leagueWatchlistQuery, teamWeekQuery, weekInfoQuery } from "@/lib/engine-queries";
 import { rosterAddDrop, saveTeamLineup, setPlayerTradeBlock } from "@/lib/engine.functions";
 import { clearPendingAdd, getPendingAdd, type PendingAdd } from "@/lib/pending-add";
 import type { PlayerRow } from "@/lib/lineup.server";
@@ -86,6 +86,7 @@ function FootballRosterPage() {
   const qc = useQueryClient();
   const bundle = useQuery(leagueBundleQuery(activeLeagueId));
   const info = useQuery(weekInfoQuery(activeLeagueId));
+  const waivers = useQuery(leagueWaiversQuery(activeLeagueId));
   const role = bundle.data?.role ?? null;
   const isCommish = role === "commissioner" || role === "co_commissioner";
   const leagueTeams = bundle.data?.teams ?? [];
@@ -310,6 +311,19 @@ function FootballRosterPage() {
   return (
     <div className="space-y-3">
       <DraftGradePopup />
+      {teamId === myTeamId && waivers.data && (waivers.data.claims.length > 0 || waivers.data.type !== "none") && (
+        <section className="overflow-hidden rounded-lg border border-primary/35 bg-primary/[0.06]">
+          <div className="flex items-center gap-2 border-b border-primary/20 px-3 py-2">
+            <Clock3 className="h-4 w-4 text-primary" />
+            <div className="min-w-0 flex-1"><h2 className="text-xs font-bold uppercase text-primary">Waiver status</h2><p className="text-[10px] text-muted-foreground">{waivers.data.type === "faab" ? `$${waivers.data.myTeam?.faab ?? 0} FAAB available` : `Priority ${waivers.data.myTeam?.priority ?? "—"}`}</p></div>
+            <Button asChild size="sm" variant="ghost" className="h-7 text-[11px]"><Link to="/players">Add players</Link></Button>
+          </div>
+          <div className="divide-y divide-border/60">
+            {waivers.data.claims.slice(0, 3).map((claim) => <div key={claim.id} className="flex items-center justify-between gap-3 px-3 py-2"><span className="min-w-0"><span className="block truncate text-xs font-semibold">{claim.playerName}</span><span className="block text-[10px] text-muted-foreground">{claim.dropPlayerName ? `Drop ${claim.dropPlayerName}` : "Open roster spot"}</span></span><span className={`shrink-0 text-[10px] font-bold uppercase ${claim.status === "won" ? "text-success" : claim.status === "failed" || claim.status === "lost" ? "text-destructive" : "text-primary"}`}>{claim.status}{waivers.data.type === "faab" && claim.status === "pending" ? ` · $${claim.bid}` : ""}</span></div>)}
+            {waivers.data.claims.length === 0 && <p className="px-3 py-2 text-[11px] text-muted-foreground">No active claims. Pending claims are private to you.</p>}
+          </div>
+        </section>
+      )}
       {pending && teamId === myTeamId && (
         <div className="panel flex items-center gap-3 rounded-lg border border-primary/40 bg-primary/[0.07] px-4 py-3">
           <span className="min-w-0 flex-1 text-sm">
@@ -398,7 +412,7 @@ function FootballRosterPage() {
 
         <div>
           {groups.map((group) => group.slots.length > 0 && (
-            <details key={group.title} open={group.title === "Starters"} className="group border-b-2 border-border last:border-b-0">
+            <details key={group.title} open className="group border-b-2 border-border last:border-b-0">
               <summary className="flex h-9 cursor-pointer list-none items-center justify-between bg-surface-2/35 px-2.5 text-[10px] font-bold uppercase tracking-wide text-muted-foreground [&::-webkit-details-marker]:hidden">
                 <span>{group.title} <span className="font-normal">({group.slots.length})</span></span>
                 <ChevronDown className="h-3.5 w-3.5 transition-transform group-open:rotate-180" />
@@ -415,7 +429,7 @@ function FootballRosterPage() {
                   return (
                     <li key={slot.slotId} className="border-t border-border first:border-t-0">
                       <button type="button" onClick={() => { chooseSlot(slot.slotId); if (player && !selectedSlotId && !selectedFreeId) setExpandedPlayerId((id) => id === player.id ? null : player.id); }} disabled={locked && !selected} className={`grid min-h-14 w-full grid-cols-[2rem_2.25rem_minmax(0,1fr)_3.5rem] items-center gap-2 border-l-[3px] px-2 py-1.5 text-left transition-colors ${selected ? "border-primary bg-primary/10" : eligible ? "border-primary bg-primary/5" : `${liveRowTone(player)} border-l-transparent`}`}>
-                        <span className="text-center text-[10px] font-bold uppercase text-muted-foreground">{SLOT_LABEL[slot.slot] ?? slot.slot}</span>
+                         <span onClick={(event) => { event.stopPropagation(); if (!locked || selected) setSelectedSlotId((current) => current === slot.slotId ? null : slot.slotId); }} className={`flex h-8 items-center justify-center rounded border text-center text-[10px] font-bold uppercase ${selected ? "border-primary bg-primary/15 text-primary" : "border-border bg-surface-2 text-muted-foreground"}`} title="Change this position">{SLOT_LABEL[slot.slot] ?? slot.slot}</span>
                         <PlayerAvatar playerId={player?.id} headshot={player?.headshot} name={player?.name ?? "Empty"} position={player?.position} proTeam={player?.nflTeam} size={36} />
                         <span className="min-w-0"><span className="flex min-w-0 items-center gap-1"><span className="truncate text-sm font-semibold">{player?.name ?? "Empty slot"}</span>{player?.injury && <span className="shrink-0 rounded bg-warning/15 px-1 text-[9px] font-bold uppercase text-warning">{player.injury}</span>}{locked && <LockKeyhole className="h-3 w-3 shrink-0 text-muted-foreground" />}</span>{player && <span className="block truncate text-[11px] text-muted-foreground">{player.nflTeam || "FA"} · {player.opponent}</span>}{player && <LivePlayerMeta player={player} interactive={false} />}</span>
                         <span className="text-right"><span className="block text-sm font-bold tabular-nums">{player?.points.toFixed(1) ?? "—"}</span><span className="flex items-center justify-end gap-1 text-[10px] text-muted-foreground">P {player?.liveProjected.toFixed(1) ?? "—"}{player?.matchupDetail && <MatchupGradeChip detail={player.matchupDetail} interactive={false} />}</span>{eligible && <Check className="ml-auto h-3.5 w-3.5 text-primary" />}</span>
@@ -482,7 +496,7 @@ function FootballRosterPage() {
           {relevantNews.length > 0 && <div className="mb-2 border-t border-border/60 pt-2"><div className="mb-1 flex items-center gap-1 text-[9px] font-bold uppercase text-muted-foreground"><Newspaper className="h-3 w-3" /> Roster news</div>{relevantNews.map((item) => <a key={item.id} href={item.url || undefined} target="_blank" rel="noreferrer" className="grid grid-cols-[minmax(0,1fr)_auto] gap-2 py-1 text-[11px]"><span className="line-clamp-1">{item.headline}</span><span className="text-muted-foreground">{compactTime(item.publishedAt)}</span></a>)}</div>}
         </div>
 
-        <div className="sticky bottom-0 z-10 grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 border-t-2 border-border bg-surface-1/95 px-2 py-2.5 backdrop-blur">
+        <div className="sticky bottom-[calc(4rem+env(safe-area-inset-bottom))] z-10 grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 border-t-2 border-border bg-surface-1/95 px-2 py-2.5 backdrop-blur">
           <Button variant="outline" size="sm" className="h-9 px-3 text-xs" asChild><Link to="/players"><Plus className="mr-1 h-3.5 w-3.5" /> Add</Link></Button>
           <Button variant="outline" size="sm" className="h-9 min-w-0 px-2 text-xs" onClick={applyBestLineup}>Best lineup</Button>
           <Button className="h-9 px-3 text-xs" onClick={() => save.mutate()} disabled={save.isPending}>

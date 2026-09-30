@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Swords } from "lucide-react";
+import { TeamLogo } from "@/components/league/identity";
 
 import { SectionCard } from "@/components/league/section-card";
 import { useActiveLeague } from "@/lib/active-league";
@@ -85,11 +86,13 @@ function ScoresPage() {
               key={g.id}
               to="/scores/$week/$home"
               params={{ week: String(g.week), home: g.home.id }}
-              className="block rounded-xl border border-border bg-surface-2/60 px-3 py-2.5"
+              className="relative block overflow-hidden rounded-lg border border-border bg-surface-2/60 px-3 py-3 shadow-sm before:absolute before:inset-y-0 before:left-0 before:w-1 before:bg-primary"
             >
+              <div className="mb-2 flex items-center justify-between border-b border-border/60 pb-1.5 text-[10px] font-bold uppercase text-muted-foreground"><span>{g.home.inPlay || g.away.inPlay ? "Live matchup" : g.home.yetToPlay + g.away.yetToPlay === 0 ? "Final" : "Upcoming"}</span><span>{g.home.inPlay + g.away.inPlay} active</span></div>
               {[g.away, g.home].map((side, i) => (
                 <div key={side.id} className={`flex items-center justify-between gap-2 ${i === 0 ? "mb-1.5" : ""}`}>
                   <span className="flex min-w-0 items-center gap-2">
+                    <TeamLogo name={side.name} path={side.logo_url ?? null} size={30} />
                     <span className="truncate text-sm font-medium">{side.name}</span>
                     {side.id === myTeamId && (
                       <span className="rounded bg-primary/15 px-1.5 text-[10px] font-bold uppercase text-primary">You</span>

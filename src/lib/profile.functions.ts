@@ -21,6 +21,7 @@ export type ProfileUpdate = {
   allowMessagesFrom?: "friends" | "anyone";
   bannerPath?: string | null;
   profileAccent?: "blue" | "green" | "gold" | "red" | "pink" | "ice";
+  profileBackground?: "midnight" | "carbon" | "stadium";
   displayDensity?: "compact" | "comfortable";
   favoriteTeams?: Record<string, string>;
   preferredSports?: string[];
@@ -94,6 +95,7 @@ export const updateMyProfile = createServerFn({ method: "POST" })
       allow_messages_from?: string;
       banner_path?: string | null;
       profile_accent?: string;
+      profile_background?: string;
       display_density?: string;
       favorite_teams?: Record<string, string>;
       preferred_sports?: string[];
@@ -118,6 +120,7 @@ export const updateMyProfile = createServerFn({ method: "POST" })
     if (data.allowMessagesFrom !== undefined) patch["allow_messages_from"] = data.allowMessagesFrom;
     if (data.bannerPath !== undefined) patch["banner_path"] = data.bannerPath;
     if (data.profileAccent !== undefined) patch["profile_accent"] = data.profileAccent;
+    if (data.profileBackground !== undefined) patch["profile_background"] = data.profileBackground;
     if (data.displayDensity !== undefined) patch["display_density"] = data.displayDensity;
     if (data.favoriteTeams !== undefined) patch["favorite_teams"] = data.favoriteTeams;
     if (data.preferredSports !== undefined) patch["preferred_sports"] = data.preferredSports.slice(0, 10);

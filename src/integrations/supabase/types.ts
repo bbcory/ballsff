@@ -2357,26 +2357,127 @@ export type Database = {
           },
         ]
       }
+      league_waiver_assets: {
+        Row: {
+          asset_sport: string
+          created_at: string
+          id: string
+          league_id: string
+          player_key: string
+          waiver_until: string
+        }
+        Insert: {
+          asset_sport: string
+          created_at?: string
+          id?: string
+          league_id: string
+          player_key: string
+          waiver_until: string
+        }
+        Update: {
+          asset_sport?: string
+          created_at?: string
+          id?: string
+          league_id?: string
+          player_key?: string
+          waiver_until?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "league_waiver_assets_league_id_fkey"
+            columns: ["league_id"]
+            isOneToOne: false
+            referencedRelation: "leagues"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      league_waiver_claims: {
+        Row: {
+          asset_sport: string
+          bid: number
+          created_at: string
+          created_by: string
+          drop_player_key: string | null
+          id: string
+          league_id: string
+          player_key: string
+          processed_at: string | null
+          result_note: string
+          status: string
+          team_id: string
+        }
+        Insert: {
+          asset_sport: string
+          bid?: number
+          created_at?: string
+          created_by: string
+          drop_player_key?: string | null
+          id?: string
+          league_id: string
+          player_key: string
+          processed_at?: string | null
+          result_note?: string
+          status?: string
+          team_id: string
+        }
+        Update: {
+          asset_sport?: string
+          bid?: number
+          created_at?: string
+          created_by?: string
+          drop_player_key?: string | null
+          id?: string
+          league_id?: string
+          player_key?: string
+          processed_at?: string | null
+          result_note?: string
+          status?: string
+          team_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "league_waiver_claims_league_id_fkey"
+            columns: ["league_id"]
+            isOneToOne: false
+            referencedRelation: "leagues"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "league_waiver_claims_team_id_fkey"
+            columns: ["team_id"]
+            isOneToOne: false
+            referencedRelation: "teams_v2"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       league_waiver_players: {
         Row: {
+          asset_sport: string
           created_at: string
           id: string
           league_id: string
           player_id: string
+          player_key: string | null
           waiver_until: string
         }
         Insert: {
+          asset_sport?: string
           created_at?: string
           id?: string
           league_id: string
           player_id: string
+          player_key?: string | null
           waiver_until: string
         }
         Update: {
+          asset_sport?: string
           created_at?: string
           id?: string
           league_id?: string
           player_id?: string
+          player_key?: string | null
           waiver_until?: string
         }
         Relationships: [
@@ -5075,6 +5176,7 @@ export type Database = {
           location: string | null
           preferred_sports: string[]
           profile_accent: string
+          profile_background: string
           social_visibility: string
           terms_accepted_at: string | null
           updated_at: string
@@ -5104,6 +5206,7 @@ export type Database = {
           location?: string | null
           preferred_sports?: string[]
           profile_accent?: string
+          profile_background?: string
           social_visibility?: string
           terms_accepted_at?: string | null
           updated_at?: string
@@ -5133,6 +5236,7 @@ export type Database = {
           location?: string | null
           preferred_sports?: string[]
           profile_accent?: string
+          profile_background?: string
           social_visibility?: string
           terms_accepted_at?: string | null
           updated_at?: string
@@ -7033,39 +7137,48 @@ export type Database = {
       }
       waiver_claims: {
         Row: {
+          asset_sport: string
           bid: number
           created_at: string
           created_by: string | null
           drop_player_id: string | null
+          drop_player_key: string | null
           id: string
           league_id: string
           player_id: string
+          player_key: string | null
           processed_at: string | null
           result_note: string
           status: string
           team_id: string
         }
         Insert: {
+          asset_sport?: string
           bid?: number
           created_at?: string
           created_by?: string | null
           drop_player_id?: string | null
+          drop_player_key?: string | null
           id?: string
           league_id: string
           player_id: string
+          player_key?: string | null
           processed_at?: string | null
           result_note?: string
           status?: string
           team_id: string
         }
         Update: {
+          asset_sport?: string
           bid?: number
           created_at?: string
           created_by?: string | null
           drop_player_id?: string | null
+          drop_player_key?: string | null
           id?: string
           league_id?: string
           player_id?: string
+          player_key?: string | null
           processed_at?: string | null
           result_note?: string
           status?: string
