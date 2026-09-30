@@ -45,6 +45,9 @@ import {
   updateRoomSettings,
 } from "@/lib/mock-room.functions";
 import { cn } from "@/lib/utils";
+import { getMockBoard } from "@/lib/draft-room.functions";
+import type { DraftBoardPlayer } from "@/lib/draft-board.server";
+import { PlayerCard } from "@/components/draft/player-list";
 
 export const Route = createFileRoute("/_league/live-draft")({
   head: () => ({
@@ -426,6 +429,16 @@ function DraftRoom({
   const close = useServerFn(closeRoom);
 
   const { room, seats, picks, board } = state;
+  const mockBoardFn = useServerFn(getMockBoard);
+  const { data: enriched = [] } = useQuery({
+    queryKey: ["mock-board"],
+    queryFn: () => mockBoardFn(),
+    staleTime: 5 * 60 * 1000,
+  });
+  const enrichedByName = useMemo(
+    () => new Map(enriched.map((p) => [p.name.toLowerCase(), p])),
+    [enriched],
+  );
   const isHost = hostKeysFor()[room.id] === claimKey && claimKey.length > 0;
 
   const [mySlot, setMySlot] = useState<number | null>(null);
@@ -838,30 +851,32 @@ function DraftRoom({
 
 
 
-            <ul className="mt-3 max-h-[560px] space-y-1 overflow-y-auto pr-1">
+            <ul className="mt-3 max-h-[560px] space-y-1.5 overflow-y-auto pr-1">
               {listed.map((p) => {
                 const pos = normalizePosition(p.position);
                 return (
                   <li key={p.id}>
-                    <button
-                      disabled={!yourTurn}
-                      onClick={() =>
-                        void act(() =>
-                          pickFn({ data: { roomId: room.id, claimKey, playerName: p.name } }),
-                        )
+                    <PlayerCard
+                      player={
+                        enrichedByName.get(p.name.toLowerCase()) ??
+                        ({
+                          id: String(p.id), name: p.name, position: pos, nflTeam: p.nfl_team ?? "",
+                          injury: "", headshot: null, rank: p.rank, adp: null, proj: 0, vor: 0,
+                          tier: 4, tierLabel: "Depth", bye: null, form: [], rookieLabel: null,
+                        } as DraftBoardPlayer)
                       }
-                      className={cn(
-                        "flex w-full items-center gap-3 rounded-lg border border-border bg-surface-2 px-3 py-2 text-left transition-colors",
-                        yourTurn ? "hover:border-primary hover:bg-primary/10" : "opacity-70",
-                      )}
-                    >
-                      <span className="w-8 text-xs font-bold text-muted-foreground">{p.rank}</span>
-                      <span className="flex-1 truncate text-sm font-semibold">{p.name}</span>
-                      <span className={cn("text-xs font-bold", POS_COLORS[pos] ?? "")}>{pos}</span>
-                      <span className="w-10 text-right text-xs text-muted-foreground">
-                        {p.nfl_team}
-                      </span>
-                    </button>
+                      queued={false}
+                      queueIndex={-1}
+                      myTurn={yourTurn}
+                      onQueueToggle={() => {}}
+                      onDraft={() =>
+                        yourTurn
+                          ? void act(() =>
+                              pickFn({ data: { roomId: room.id, claimKey, playerName: p.name } }),
+                            )
+                          : toast.error("Wait for your pick")
+                      }
+                    />
                   </li>
                 );
               })}
