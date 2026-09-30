@@ -730,8 +730,11 @@ export async function getScoreboard(leagueId: string, week: number) {
     started: boolean;
     yetToPlay: number;
     inPlay: number;
+    top: TopStarter[];
   }
   const totals = new Map<string, Total>();
+  // Every started player, kept around so the board can rank the week's best.
+  const performers: TopStarter[] = [];
   for (const t of teams ?? []) {
     const lineup = (lineups ?? []).find((l) => l.team_id === t.id);
     const roster = rosterMap.get(t.id) ?? [];
@@ -742,6 +745,7 @@ export async function getScoreboard(leagueId: string, week: number) {
     let started = false;
     let yetToPlay = 0;
     let inPlay = 0;
+    const sideStarters: TopStarter[] = [];
     if (lineup) {
       for (const s of slotRows ?? []) {
         if (s.lineup_id !== lineup.id || s.slot_type === "BN" || s.slot_type === "IR" || !s.player_id) continue;
@@ -753,8 +757,20 @@ export async function getScoreboard(leagueId: string, week: number) {
         actual += p.points;
         if (p.gameStatus === "pre") yetToPlay += 1;
         if (p.gameStatus === "in") inPlay += 1;
+        const entry: TopStarter = {
+          id: p.id,
+          name: p.name,
+          position: p.position,
+          team: p.nflTeam,
+          headshot: p.headshot,
+          points: round(p.points),
+          projected: round(p.projected),
+        };
+        sideStarters.push(entry);
+        performers.push(entry);
       }
     }
+    sideStarters.sort((a, b) => b.points - a.points);
     totals.set(t.id, {
       projected: round(projected),
       liveProjected: round(liveProjected),
@@ -762,6 +778,7 @@ export async function getScoreboard(leagueId: string, week: number) {
       started,
       yetToPlay,
       inPlay,
+      top: sideStarters.slice(0, 3),
     });
   }
 
