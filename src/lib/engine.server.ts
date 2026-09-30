@@ -479,10 +479,10 @@ export async function getPlayerPool(leagueId: string, opts: { position?: string;
 
   let q = db
     .from("nfl_players")
-    .select("id, full_name, position, nfl_team, injury_status, status, headshot_url, ppr_rank, years_exp")
+    .select("id, full_name, position, nfl_team, injury_status, status, headshot_url, ppr_rank, proj_ppr, years_exp")
     .eq("is_fantasy", true)
     .eq("is_active", true)
-    .order("ppr_rank", { ascending: true, nullsFirst: false })
+    .order("proj_ppr", { ascending: false, nullsFirst: false })
     .limit(opts.limit ?? 300);
 
   if (opts.position && opts.position !== "ALL") q = q.eq("position", opts.position);
@@ -507,6 +507,7 @@ export async function getPlayerPool(leagueId: string, opts: { position?: string;
       nflTeam: p.nfl_team,
       injury: p.injury_status || (p.status && p.status !== "Active" ? p.status : ""),
       headshot: p.headshot_url,
+      projected: Number(p.proj_ppr ?? 0),
       rank: p.ppr_rank ?? 9999,
       order: i + 1,
       ownedByTeamId: ownerByPlayer.get(p.id) ?? null,
