@@ -624,6 +624,13 @@
       "when": 1790696351624,
       "tag": "0088_scope_and_track_multisport_game_alerts",
       "breakpoints": true
+    },
+    {
+      "idx": 89,
+      "version": "7",
+      "when": 1790798829188,
+      "tag": "0089_sport_aware_waivers_and_profile_background",
+      "breakpoints": true
     }
   ]
 }
