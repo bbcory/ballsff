@@ -178,10 +178,10 @@ function PositionRankingsPanel() {
       weight="quiet"
       action={
         <Link
-          to={isCommish ? "/rank-board" : "/players"}
+          to={view === "week" ? "/weekly-rankings" : isCommish ? "/rank-board" : "/players"}
           className="flex min-h-11 items-center gap-1 text-[11px] font-semibold uppercase tracking-widest text-primary"
         >
-          {isCommish ? "Edit board" : "Full board"} <ArrowRight className="h-3.5 w-3.5" />
+          {view === "week" ? "Full week" : isCommish ? "Edit board" : "Full board"} <ArrowRight className="h-3.5 w-3.5" />
         </Link>
       }
     >

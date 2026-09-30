@@ -135,7 +135,7 @@ export async function readWeeklyRankings() {
   if (!latest) return { season: null, week: null, publishedAt: null, players: [] };
   const { data: ranked, error } = await db
     .from("weekly_player_rankings")
-    .select("player_id, position, pos_rank, overall_rank, score, opponent, matchup_grade, espn_pos_rank")
+    .select("player_id, position, pos_rank, overall_rank, score, opponent, matchup_grade, espn_pos_rank, our_proj, market_proj")
     .eq("season", latest.season)
     .eq("week", latest.week)
     .order("overall_rank");
@@ -160,6 +160,9 @@ export async function readWeeklyRankings() {
       score: Number(r.score),
       opponent: r.opponent as string,
       matchup_grade: r.matchup_grade as number | null,
+      espn_pos_rank: (r.espn_pos_rank as number | null) ?? null,
+      our_proj: r.our_proj == null ? null : Number(r.our_proj),
+      market_proj: r.market_proj == null ? null : Number(r.market_proj),
       full_name: player?.full_name ?? "",
       nfl_team: player?.nfl_team ?? "",
       headshot_url: player?.headshot_url ?? null,

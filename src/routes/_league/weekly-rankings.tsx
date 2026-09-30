@@ -1,0 +1,143 @@
+import { createFileRoute } from "@tanstack/react-router";
+import { useQuery } from "@tanstack/react-query";
+import { useState } from "react";
+import { ChevronDown } from "lucide-react";
+
+import { weeklyRankingsQuery } from "@/lib/weekly-rankings.functions";
+import { useOpenPlayer } from "@/lib/player-sheet";
+import { PageHeader } from "@/components/league/page-header";
+import { InjuryTag } from "@/components/league/injury-tag";
+
+export const Route = createFileRoute("/_league/weekly-rankings")({
+  head: () => ({
+    meta: [
+      { title: "Weekly Player Rankings — BB Sports" },
+      { name: "description", content: "This week's full position rankings with projections, matchup grades and a quick outlook for every player, kickers and defenses included." },
+      { property: "og:title", content: "Weekly Player Rankings — BB Sports" },
+      { property: "og:description", content: "Full weekly rankings by position with projections and matchup grades." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
+    ],
+  }),
+  component: WeeklyRankingsPage,
+});
+
+const POS = ["QB", "RB", "WR", "TE", "K", "DEF"] as const;
+const LABEL: Record<string, string> = { DEF: "D/ST" };
+
+type P = {
+  player_id: string; position: string; pos_rank: number; score: number; opponent: string;
+  matchup_grade: number | null; espn_pos_rank: number | null; our_proj: number | null; market_proj: number | null;
+  full_name: string; nfl_team: string; headshot_url: string | null; injury_status: string;
+};
+
+function gradeInfo(g: number | null) {
+  if (g == null) return { label: "—", word: "unknown", cls: "text-muted-foreground border-border" };
+  if (g <= 3) return { label: g.toFixed(0), word: "easy", cls: "text-success border-success/40 bg-success/10" };
+  if (g >= 8) return { label: g.toFixed(0), word: "tough", cls: "text-destructive border-destructive/40 bg-destructive/10" };
+  return { label: g.toFixed(0), word: "neutral", cls: "text-foreground border-border bg-surface-2" };
+}
+
+function summary(p: P) {
+  const pos = LABEL[p.position] ?? p.position;
+  const g = gradeInfo(p.matchup_grade);
+  const parts: string[] = [];
+  const tier = p.pos_rank <= 3 ? "a top-3 play" : p.pos_rank <= 12 ? "a solid starter" : p.pos_rank <= 24 ? "a flex/streaming option" : "a deep option";
+  parts.push(`${pos}${p.pos_rank} this week — ${tier}.`);
+  if (p.matchup_grade != null) {
+    parts.push(p.position === "DEF"
+      ? `Faces ${p.opponent}, a ${g.word} matchup for a defense.`
+      : `${g.word === "easy" ? "Favorable" : g.word === "tough" ? "Difficult" : "Middle-of-the-road"} matchup ${p.opponent} (${g.label}/10).`);
+  } else parts.push(`Plays ${p.opponent}.`);
+  if (p.our_proj != null && p.market_proj != null) {
+    const d = p.our_proj - p.market_proj;
+    if (Math.abs(d) >= 1.5) parts.push(`Our model is ${d > 0 ? "higher" : "lower"} than the market by ${Math.abs(d).toFixed(1)} pts.`);
+    else parts.push("Our model and the market agree.");
+  }
+  if (p.espn_pos_rank != null) {
+    const d = p.espn_pos_rank - p.pos_rank;
+    if (d >= 4) parts.push(`Experts have him lower (${pos}${p.espn_pos_rank}) — we like him more.`.replace("him", p.position === "DEF" ? "them" : "him").replace("him", p.position === "DEF" ? "them" : "him"));
+    else if (d <= -4) parts.push(`Experts rank ${p.position === "DEF" ? "them" : "him"} higher (${pos}${p.espn_pos_rank}).`);
+  }
+  if (p.injury_status) parts.push(`Injury: ${p.injury_status} — check status before kickoff.`);
+  return parts.join(" ");
+}
+
+function WeeklyRankingsPage() {
+  const { data, isLoading } = useQuery(weeklyRankingsQuery);
+  const [pos, setPos] = useState<(typeof POS)[number]>("QB");
+  const [open, setOpen] = useState<string | null>(null);
+  const openPlayer = useOpenPlayer();
+  const rows = ((data?.players ?? []) as P[]).filter((p) => p.position === pos).sort((a, b) => a.pos_rank - b.pos_rank);
+
+  return (
+    <div className="space-y-3 pb-6">
+      <PageHeader
+        title="Weekly rankings"
+        eyebrow={data?.week ? `Week ${data.week} · updated ${new Date(data.publishedAt ?? "").toLocaleDateString(undefined, { month: "short", day: "numeric" })}` : "This week"}
+      />
+      <div className="sticky top-0 z-10 -mx-1 flex gap-1 overflow-x-auto bg-background/95 px-1 py-1 backdrop-blur">
+        {POS.map((p) => (
+          <button key={p} type="button" onClick={() => { setPos(p); setOpen(null); }}
+            className={`min-h-9 shrink-0 rounded-md px-3 text-[12px] font-bold ${pos === p ? "bg-primary/15 text-foreground" : "text-muted-foreground"}`}>
+            {LABEL[p] ?? p}
+          </button>
+        ))}
+      </div>
+      <div className="grid grid-cols-[1.5rem_1fr_3rem_2.5rem_1rem] gap-2 px-2 text-[10px] font-semibold uppercase text-muted-foreground">
+        <span>#</span><span>Player</span><span className="text-right">Proj</span><span className="text-center">Mtch</span><span />
+      </div>
+      {isLoading && <p className="px-2 text-sm text-muted-foreground">Loading rankings…</p>}
+      {!isLoading && rows.length === 0 && <p className="px-2 text-sm text-muted-foreground">No {LABEL[pos] ?? pos} rankings yet this week.</p>}
+      <ol className="divide-y divide-border rounded-lg border border-border bg-surface">
+        {rows.map((p) => {
+          const g = gradeInfo(p.matchup_grade);
+          const isOpen = open === p.player_id;
+          return (
+            <li key={p.player_id}>
+              <button type="button" onClick={() => setOpen(isOpen ? null : p.player_id)}
+                className="grid w-full grid-cols-[1.5rem_1fr_3rem_2.5rem_1rem] items-center gap-2 px-2 py-2 text-left">
+                <span className="num text-xs font-bold text-muted-foreground">{p.pos_rank}</span>
+                <span className="flex min-w-0 items-center gap-2">
+                  {p.headshot_url ? <img src={p.headshot_url} alt="" loading="lazy" className="h-8 w-8 shrink-0 rounded-full border border-border object-cover" />
+                    : <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full border border-border bg-card text-[9px] font-bold">{p.nfl_team}</span>}
+                  <span className="min-w-0">
+                    <span className="flex items-center gap-1"><span className="truncate text-sm font-semibold">{p.full_name}</span><InjuryTag status={p.injury_status} /></span>
+                    <span className="block text-[10px] uppercase text-muted-foreground">{p.nfl_team} · {p.opponent}</span>
+                  </span>
+                </span>
+                <span className="num text-right text-sm font-bold">{p.score.toFixed(1)}</span>
+                <span className={`mx-auto grid h-6 w-7 place-items-center rounded border text-[11px] font-bold ${g.cls}`}>{g.label}</span>
+                <ChevronDown className={`h-4 w-4 text-muted-foreground transition-transform ${isOpen ? "rotate-180" : ""}`} />
+              </button>
+              {isOpen && (
+                <div className="space-y-2 px-3 pb-3">
+                  <p className="text-[13px] leading-snug text-foreground">{summary(p)}</p>
+                  <div className="grid grid-cols-4 gap-1.5 text-center">
+                    <Stat label="Ranked" value={p.score.toFixed(1)} />
+                    <Stat label="Our proj" value={p.our_proj?.toFixed(1) ?? "—"} />
+                    <Stat label="Market" value={p.market_proj?.toFixed(1) ?? "—"} />
+                    <Stat label="Experts" value={p.espn_pos_rank ? `${LABEL[p.position] ?? p.position}${p.espn_pos_rank}` : "—"} />
+                  </div>
+                  <button type="button" onClick={() => openPlayer(p.player_id)} className="text-[12px] font-semibold text-primary">
+                    Open player card →
+                  </button>
+                </div>
+              )}
+            </li>
+          );
+        })}
+      </ol>
+      <p className="px-2 text-[11px] text-muted-foreground">Matchup: 1 = easiest, 10 = toughest. Rebuilt every Tuesday morning.</p>
+    </div>
+  );
+}
+
+function Stat({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="rounded-md border border-border bg-surface-2 py-1.5">
+      <p className="text-[9px] font-semibold uppercase text-muted-foreground">{label}</p>
+      <p className="num text-sm font-bold">{value}</p>
+    </div>
+  );
+}
