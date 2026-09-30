@@ -831,6 +831,10 @@ export async function getScoreboard(leagueId: string, week: number) {
     }];
   });
 
+  const topPerformers = [...performers]
+    .sort((a, b) => b.points - a.points || b.projected - a.projected)
+    .slice(0, 5);
+
   return {
     week,
     season,
@@ -840,6 +844,7 @@ export async function getScoreboard(leagueId: string, week: number) {
     weeks: await leagueWeeks(leagueId),
     teams: teams ?? [],
     games: scoredGames,
+    topPerformers,
   };
 }
 
