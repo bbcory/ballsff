@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ChevronRight, Swords, TrendingUp, Trophy } from "lucide-react";
+import { ChevronRight, Flame, Trophy } from "lucide-react";
 
 import {
   MatchupBroadcastCard,
