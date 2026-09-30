@@ -31,8 +31,6 @@ export const emptyDraft: OfferDraft = {
   receivePicks: [],
 };
 
-type SideKey = "a" | "b";
-
 type WorkspaceProps = {
   leagueId: string;
   hub: TradeHubData;
