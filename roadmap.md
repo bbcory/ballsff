@@ -102,3 +102,5 @@ Plan: .lovable/plan/multi-sport-fantasy-starting-with-basketball-2026-09-24.md
 - [x] Diagnose and repair game-specific Alert me delivery end-to-end.
 - [x] Verify the shared experience across every sport and mobile viewport.
 - [x] Show per-sport live game counts and a sticky same-day game strip synchronized with swipe navigation.
+
+- [ ] Trade grades: give bench/depth players real (smaller) value instead of zero — discuss approach with user
