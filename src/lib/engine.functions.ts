@@ -939,7 +939,7 @@ export const leagueWaivers = createServerFn({ method: "POST" })
   .inputValidator((d: { leagueId: string }) => d)
   .handler(async ({ data, context }) => {
     await assertMember(data.leagueId, context.userId);
-    return (await wv()).listClaims(data.leagueId);
+    return (await wv()).listClaims(data.leagueId, context.userId);
   });
 
 export const placeWaiverClaim = createServerFn({ method: "POST" })

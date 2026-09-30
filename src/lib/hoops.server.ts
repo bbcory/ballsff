@@ -1211,17 +1211,25 @@ export async function startActiveHoops(leagueId: string, userId: string, teamId:
   return saveHoopsLineup(leagueId, userId, teamId, day, clean);
 }
 
-export async function hoopsAddDrop(leagueId: string, userId: string, teamId: string, addId: string, dropId: string | null) {
+export async function hoopsAddDrop(leagueId: string, userId: string, teamId: string, addId: string, dropId: string | null, viaWaiver = false) {
   const conn = await assertOwnsTeam(leagueId, userId, teamId);
   const b = await leagueBundle(leagueId);
   if (b.state.status !== "active") throw new Error("Free agency opens after the draft.");
   const ros = (await rosters(conn, leagueId)).get(teamId) ?? [];
   const { data: taken } = await conn.from("fantasy_rosters").select("id").eq("league_id", leagueId).eq("player_id", addId).maybeSingle();
   if (taken) throw new Error("Someone already has him.");
+  if (!viaWaiver) {
+    const { isOnWaivers } = await import("./waivers.server");
+    if (await isOnWaivers(leagueId, addId)) throw new Error("That player is on waivers — put in a claim instead.");
+  }
   if (dropId && !ros.includes(dropId)) throw new Error("You don't have the player you're dropping.");
   if (ros.length - (dropId ? 1 : 0) >= rosterCap(b.slots)) throw new Error("Roster full — pick someone to drop.");
-  if (dropId) await conn.from("fantasy_rosters").delete().eq("league_id", leagueId).eq("player_id", dropId);
-  const { error } = await conn.from("fantasy_rosters").insert({ league_id: leagueId, team_id: teamId, player_id: addId, acquired_via: "free_agent" });
+  if (dropId) {
+    await conn.from("fantasy_rosters").delete().eq("league_id", leagueId).eq("player_id", dropId);
+    const { placeOnWaivers } = await import("./waivers.server");
+    await placeOnWaivers(leagueId, dropId);
+  }
+  const { error } = await conn.from("fantasy_rosters").insert({ league_id: leagueId, team_id: teamId, player_id: addId, acquired_via: viaWaiver ? "waiver" : "free_agent" });
   if (error) throw new Error(error.message);
   return { ok: true };
 }
