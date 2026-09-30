@@ -56,6 +56,7 @@ import { Route as LeagueTradesRouteImport } from './routes/_league/trades'
 import { Route as LeagueTrophyRoomRouteImport } from './routes/_league/trophy-room'
 import { Route as LeagueWaiversRouteImport } from './routes/_league/waivers'
 import { Route as LeagueWatchlistRouteImport } from './routes/_league/watchlist'
+import { Route as LeagueWeeklyRankingsRouteImport } from './routes/_league/weekly-rankings'
 import { Route as LiveIndexRouteImport } from './routes/live.index'
 import { Route as LiveGameIdRouteImport } from './routes/live.$gameId'
 import { Route as LiveBbLeadersRouteImport } from './routes/live.bb-leaders'
@@ -344,6 +345,11 @@ const LeagueWaiversRoute = LeagueWaiversRouteImport.update({
 const LeagueWatchlistRoute = LeagueWatchlistRouteImport.update({
   id: '/watchlist',
   path: '/watchlist',
+  getParentRoute: () => LeagueRouteRoute,
+} as any)
+const LeagueWeeklyRankingsRoute = LeagueWeeklyRankingsRouteImport.update({
+  id: '/weekly-rankings',
+  path: '/weekly-rankings',
   getParentRoute: () => LeagueRouteRoute,
 } as any)
 const LiveIndexRoute = LiveIndexRouteImport.update({
@@ -686,6 +692,7 @@ export interface FileRoutesByFullPath {
   '/trophy-room': typeof LeagueTrophyRoomRoute
   '/waivers': typeof LeagueWaiversRoute
   '/watchlist': typeof LeagueWatchlistRoute
+  '/weekly-rankings': typeof LeagueWeeklyRankingsRoute
   '/live/$gameId': typeof LiveGameIdRoute
   '/live/bb-leaders': typeof LiveBbLeadersRoute
   '/live/grades': typeof LiveGradesRoute
@@ -786,6 +793,7 @@ export interface FileRoutesByTo {
   '/trophy-room': typeof LeagueTrophyRoomRoute
   '/waivers': typeof LeagueWaiversRoute
   '/watchlist': typeof LeagueWatchlistRoute
+  '/weekly-rankings': typeof LeagueWeeklyRankingsRoute
   '/live/$gameId': typeof LiveGameIdRoute
   '/live/bb-leaders': typeof LiveBbLeadersRoute
   '/live/grades': typeof LiveGradesRoute
@@ -889,6 +897,7 @@ export interface FileRoutesById {
   '/_league/trophy-room': typeof LeagueTrophyRoomRoute
   '/_league/waivers': typeof LeagueWaiversRoute
   '/_league/watchlist': typeof LeagueWatchlistRoute
+  '/_league/weekly-rankings': typeof LeagueWeeklyRankingsRoute
   '/live/$gameId': typeof LiveGameIdRoute
   '/live/bb-leaders': typeof LiveBbLeadersRoute
   '/live/grades': typeof LiveGradesRoute
@@ -994,6 +1003,7 @@ export interface FileRouteTypes {
     | '/trophy-room'
     | '/waivers'
     | '/watchlist'
+    | '/weekly-rankings'
     | '/live/$gameId'
     | '/live/bb-leaders'
     | '/live/grades'
@@ -1094,6 +1104,7 @@ export interface FileRouteTypes {
     | '/trophy-room'
     | '/waivers'
     | '/watchlist'
+    | '/weekly-rankings'
     | '/live/$gameId'
     | '/live/bb-leaders'
     | '/live/grades'
@@ -1196,6 +1207,7 @@ export interface FileRouteTypes {
     | '/_league/trophy-room'
     | '/_league/waivers'
     | '/_league/watchlist'
+    | '/_league/weekly-rankings'
     | '/live/$gameId'
     | '/live/bb-leaders'
     | '/live/grades'
@@ -1631,6 +1643,13 @@ declare module '@tanstack/react-router' {
       path: '/watchlist'
       fullPath: '/watchlist'
       preLoaderRoute: typeof LeagueWatchlistRouteImport
+      parentRoute: typeof LeagueRouteRoute
+    }
+    '/_league/weekly-rankings': {
+      id: '/_league/weekly-rankings'
+      path: '/weekly-rankings'
+      fullPath: '/weekly-rankings'
+      preLoaderRoute: typeof LeagueWeeklyRankingsRouteImport
       parentRoute: typeof LeagueRouteRoute
     }
     '/live/': {
@@ -2079,6 +2098,7 @@ interface LeagueRouteRouteChildren {
   LeagueTrophyRoomRoute: typeof LeagueTrophyRoomRoute
   LeagueWaiversRoute: typeof LeagueWaiversRoute
   LeagueWatchlistRoute: typeof LeagueWatchlistRoute
+  LeagueWeeklyRankingsRoute: typeof LeagueWeeklyRankingsRoute
   LeagueIndexRoute: typeof LeagueIndexRoute
   LeagueAdminPeopleRoute: typeof LeagueAdminPeopleRoute
   LeagueChatThreadIdRoute: typeof LeagueChatThreadIdRoute
@@ -2131,6 +2151,7 @@ const LeagueRouteRouteChildren: LeagueRouteRouteChildren = {
   LeagueTrophyRoomRoute: LeagueTrophyRoomRoute,
   LeagueWaiversRoute: LeagueWaiversRoute,
   LeagueWatchlistRoute: LeagueWatchlistRoute,
+  LeagueWeeklyRankingsRoute: LeagueWeeklyRankingsRoute,
   LeagueIndexRoute: LeagueIndexRoute,
   LeagueAdminPeopleRoute: LeagueAdminPeopleRoute,
   LeagueChatThreadIdRoute: LeagueChatThreadIdRoute,
