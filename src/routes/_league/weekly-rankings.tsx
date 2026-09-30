@@ -74,7 +74,7 @@ function WeeklyRankingsPage() {
     <div className="space-y-3 pb-6">
       <PageHeader
         title="Weekly rankings"
-        subtitle={data?.week ? `Week ${data.week} · updated ${new Date(data.publishedAt ?? "").toLocaleDateString(undefined, { month: "short", day: "numeric" })}` : "This week"}
+        eyebrow={data?.week ? `Week ${data.week} · updated ${new Date(data.publishedAt ?? "").toLocaleDateString(undefined, { month: "short", day: "numeric" })}` : "This week"}
       />
       <div className="sticky top-0 z-10 -mx-1 flex gap-1 overflow-x-auto bg-background/95 px-1 py-1 backdrop-blur">
         {POS.map((p) => (
