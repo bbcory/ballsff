@@ -3,7 +3,8 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { ChevronDown } from "lucide-react";
 
-import { weeklyRankingsQuery } from "@/lib/weekly-rankings.functions";
+import { weeklyRankingsFor } from "@/lib/weekly-rankings.functions";
+import { useActiveLeague } from "@/lib/active-league";
 import { useOpenPlayer } from "@/lib/player-sheet";
 import { PageHeader } from "@/components/league/page-header";
 import { InjuryTag } from "@/components/league/injury-tag";
@@ -22,7 +23,8 @@ export const Route = createFileRoute("/_league/weekly-rankings")({
   component: WeeklyRankingsPage,
 });
 
-const POS = ["QB", "RB", "WR", "TE", "K", "DEF"] as const;
+const NFL_POS = ["QB", "RB", "WR", "TE", "K", "DEF"];
+const NBA_POS = ["G", "F", "C"];
 const LABEL: Record<string, string> = { DEF: "D/ST" };
 
 type P = {
@@ -48,7 +50,7 @@ function summary(p: P) {
     parts.push(p.position === "DEF"
       ? `Faces ${p.opponent}, a ${g.word} matchup for a defense.`
       : `${g.word === "easy" ? "Favorable" : g.word === "tough" ? "Difficult" : "Middle-of-the-road"} matchup ${p.opponent} (${g.label}/10).`);
-  } else parts.push(`Plays ${p.opponent}.`);
+  } else parts.push(`Schedule: ${p.opponent}.`);
   if (p.our_proj != null && p.market_proj != null) {
     const d = p.our_proj - p.market_proj;
     if (Math.abs(d) >= 1.5) parts.push(`Our model is ${d > 0 ? "higher" : "lower"} than the market by ${Math.abs(d).toFixed(1)} pts.`);
@@ -66,8 +68,12 @@ function summary(p: P) {
 }
 
 function WeeklyRankingsPage() {
-  const { data, isLoading } = useQuery(weeklyRankingsQuery);
-  const [pos, setPos] = useState<(typeof POS)[number]>("QB");
+  const { activeLeague } = useActiveLeague();
+  const isNba = activeLeague?.sport === "nba";
+  const POS = isNba ? NBA_POS : NFL_POS;
+  const { data, isLoading } = useQuery(weeklyRankingsFor(isNba ? "nba" : "nfl"));
+  const [picked, setPos] = useState<string>("");
+  const pos = POS.includes(picked) ? picked : POS[0]!;
   const [open, setOpen] = useState<string | null>(null);
   const openPlayer = useOpenPlayer();
   const rows = ((data?.players ?? []) as P[]).filter((p) => p.position === pos).sort((a, b) => a.pos_rank - b.pos_rank);
@@ -76,7 +82,7 @@ function WeeklyRankingsPage() {
     <div className="space-y-3 pb-6">
       <PageHeader
         title="Weekly rankings"
-        eyebrow={data?.week ? `Week ${data.week} · updated ${new Date(data.publishedAt ?? "").toLocaleDateString(undefined, { month: "short", day: "numeric" })}` : "This week"}
+        eyebrow={isNba ? (data?.startDay ? `Next 7 days · ${fmtDay(data.startDay)}–${fmtDay(data.endDay ?? "")}` : "Next 7 days") : data?.week ? `Week ${data.week} · updated ${new Date(data.publishedAt ?? "").toLocaleDateString(undefined, { month: "short", day: "numeric" })}` : "This week"}
       />
       <div className="sticky top-0 z-10 -mx-1 flex gap-1 overflow-x-auto bg-background/95 px-1 py-1 backdrop-blur">
         {POS.map((p) => (
@@ -87,7 +93,7 @@ function WeeklyRankingsPage() {
         ))}
       </div>
       <div className="grid grid-cols-[1.5rem_1fr_3rem_2.5rem_1rem] gap-2 px-2 text-[10px] font-semibold uppercase text-muted-foreground">
-        <span>#</span><span>Player</span><span className="text-right">Proj</span><span className="text-center">Mtch</span><span />
+        <span>#</span><span>Player</span><span className="text-right">{isNba ? "Wk pts" : "Proj"}</span><span className="text-center">Mtch</span><span />
       </div>
       {isLoading && <p className="px-2 text-sm text-muted-foreground">Loading rankings…</p>}
       {!isLoading && rows.length === 0 && <p className="px-2 text-sm text-muted-foreground">No {LABEL[pos] ?? pos} rankings yet this week.</p>}
@@ -130,9 +136,13 @@ function WeeklyRankingsPage() {
           );
         })}
       </ol>
-      <p className="px-2 text-[11px] text-muted-foreground">Matchup: 1 = easiest, 10 = toughest. Rebuilt every Tuesday morning.</p>
+      <p className="px-2 text-[11px] text-muted-foreground">Matchup: 1 = easiest, 10 = toughest. {isNba ? "Weekly points add up every game in the next 7 days." : "Always ranks the upcoming week."}</p>
     </div>
   );
+}
+
+function fmtDay(d: string) {
+  return d ? new Date(`${d}T12:00:00`).toLocaleDateString(undefined, { month: "short", day: "numeric" }) : "";
 }
 
 function Stat({ label, value }: { label: string; value: string }) {
