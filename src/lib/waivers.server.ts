@@ -29,7 +29,7 @@ function nextClearAt(days: number, weekday: string, time: string) {
   const targetDay = { sun: 0, mon: 1, tue: 2, wed: 3, thu: 4, fri: 5, sat: 6 }[weekday] ?? minimum.getUTCDay();
   const [hours, minutes] = time.split(":").map(Number);
   const result = new Date(minimum);
-  result.setUTCHours(Number.isFinite(hours) ? hours : 3, Number.isFinite(minutes) ? minutes : 0, 0, 0);
+  result.setUTCHours(Number.isFinite(hours) ? (hours ?? 3) : 3, Number.isFinite(minutes) ? (minutes ?? 0) : 0, 0, 0);
   const delta = (targetDay - result.getUTCDay() + 7) % 7;
   result.setUTCDate(result.getUTCDate() + delta);
   if (result.getTime() < minimum.getTime()) result.setUTCDate(result.getUTCDate() + 7);

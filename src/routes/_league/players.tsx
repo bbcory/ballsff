@@ -37,7 +37,7 @@ function PlayersPage() {
   const filters = sport === "nba" ? ["ALL", "PG", "SG", "SF", "PF", "C"] : ["ALL", "QB", "RB", "WR", "TE", "K", "DEF"];
   const [filter, setFilter] = useState("ALL");
   const [query, setQuery] = useState("");
-  const [avail, setAvail] = useState<"all" | "free" | "rostered">("free");
+  const [avail, setAvail] = useState<"all" | "free" | "rostered">("all");
   const openPlayer = useOpenPlayer();
   const watchData = useQuery(leagueWatchlistQuery(activeLeagueId));
   const watchQc = useQueryClient();
@@ -98,9 +98,7 @@ function PlayersPage() {
     return map;
   }, [bundle.data]);
 
-  const players = (pool.data?.players ?? []).filter((p) =>
-    avail === "free" ? !p.ownedByTeamId : avail === "rostered" ? Boolean(p.ownedByTeamId) : true,
-  );
+  const players = (pool.data?.players ?? []).filter((p) => avail === "free" ? !p.ownedByTeamId : avail === "rostered" ? Boolean(p.ownedByTeamId) : true).sort((a, b) => Number(b.projected ?? 0) - Number(a.projected ?? 0));
 
   return (
     <div>
@@ -185,12 +183,12 @@ function PlayersPage() {
                     {injuryInfo(p.injury) ? ` · ${injuryInfo(p.injury)!.label}` : ""}
                   </p>
                 </div>
-                <span className={`shrink-0 text-[11px] ${owner ? "text-muted-foreground" : "font-semibold text-success"}`}>{owner ?? "Free agent"}</span>
+                <span className="shrink-0 text-right"><span className="block text-sm font-bold tabular-nums text-primary">{Number(p.projected ?? 0).toFixed(1)}</span><span className={`block text-[10px] ${owner ? "text-muted-foreground" : "font-semibold text-success"}`}>{owner ?? "Free agent"}</span></span>
               </button>
               {!owner && (
                 <button
                   type="button"
-                  aria-label={`Add ${p.name} to my team`}
+                   aria-label={`Add or claim ${p.name}`}
                   onClick={() => addPlayer(p.id, p.name)}
                   disabled={addingId === p.id}
                   className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-success disabled:opacity-40"

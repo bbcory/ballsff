@@ -1,5 +1,8 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
+import { useServerFn } from "@tanstack/react-start";
+import { toast } from "sonner";
 import {
   Bell,
   ChevronRight,
@@ -17,6 +20,7 @@ import { PageHeader } from "@/components/league/page-header";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/lib/auth";
 import { useActiveLeague } from "@/lib/active-league";
+import { updateMyProfile } from "@/lib/profile.functions";
 
 export const Route = createFileRoute("/_league/settings/")({
   head: () => ({
@@ -60,10 +64,21 @@ function Row({
 }
 
 export function SettingsPage({ scoresMode = false }: { scoresMode?: boolean } = {}) {
-  const { profile, isCommish, signOut } = useAuth();
+  const { profile, isCommish, signOut, refresh } = useAuth();
   const { activeLeague } = useActiveLeague();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const saveAppearance = useServerFn(updateMyProfile);
+  const [background, setBackground] = useState<"midnight" | "carbon" | "stadium">((profile?.profile_background as "midnight" | "carbon" | "stadium") ?? "midnight");
+  const [accent, setAccent] = useState<"blue" | "green" | "gold" | "red" | "pink" | "ice">((profile?.profile_accent as "blue" | "green" | "gold" | "red" | "pink" | "ice") ?? "blue");
+
+  async function chooseAppearance(nextBackground: typeof background, nextAccent: typeof accent) {
+    setBackground(nextBackground); setAccent(nextAccent);
+    document.documentElement.dataset["background"] = nextBackground;
+    document.documentElement.dataset["accent"] = nextAccent;
+    try { await saveAppearance({ data: { profileBackground: nextBackground, profileAccent: nextAccent } }); await refresh(); }
+    catch { toast.error("Could not save that appearance."); }
+  }
 
   async function handleSignOut() {
     await queryClient.cancelQueries();
@@ -83,13 +98,13 @@ export function SettingsPage({ scoresMode = false }: { scoresMode?: boolean } = 
       )}
 
       <section className="panel overflow-hidden p-0">
-        <Row
+        {!scoresMode && <Row
           to="/profile"
           icon={<User className="h-5 w-5" />}
           title="Account and profile"
           hint="Display name, password, delete account"
-        />
-        <Row
+        />}
+        {!scoresMode && <Row
           to={scoresMode ? "/live/settings/notifications" : "/settings/notifications"}
           icon={<Bell className="h-5 w-5" />}
           title="Notifications"
@@ -106,10 +121,18 @@ export function SettingsPage({ scoresMode = false }: { scoresMode?: boolean } = 
           icon={<Trophy className="h-5 w-5" />}
           title="Watchlist"
           hint="Players you're keeping an eye on"
-        />
+        />}
       </section>
 
-      {isCommish && (
+      <section className="panel mt-4 p-4">
+        <div className="mb-3 flex items-center gap-2"><Compass className="h-5 w-5 text-primary" /><div><h2 className="text-sm font-semibold">Appearance</h2><p className="text-[11px] text-muted-foreground">Shared across Fantasy and Scores</p></div></div>
+        <p className="mb-2 text-[10px] font-bold uppercase text-muted-foreground">Background</p>
+        <div className="grid grid-cols-3 gap-2">{(["midnight", "carbon", "stadium"] as const).map((choice) => <Button key={choice} size="sm" variant={background === choice ? "default" : "outline"} onClick={() => void chooseAppearance(choice, accent)} className="capitalize">{choice}</Button>)}</div>
+        <p className="mb-2 mt-4 text-[10px] font-bold uppercase text-muted-foreground">Trim</p>
+        <div className="grid grid-cols-3 gap-2">{(["blue", "green", "gold", "red", "pink", "ice"] as const).map((choice) => <Button key={choice} size="sm" variant={accent === choice ? "default" : "outline"} onClick={() => void chooseAppearance(background, choice)} className="capitalize">{choice}</Button>)}</div>
+      </section>
+
+      {!scoresMode && isCommish && (
         <section className="panel mt-4 overflow-hidden p-0">
           <Row
             to="/commish"
