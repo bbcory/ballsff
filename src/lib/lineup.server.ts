@@ -922,6 +922,7 @@ export async function getMyMatchup(leagueId: string, userId: string, weekArg?: n
     let started = false;
     let yetToPlay = 0;
     let inPlay = 0;
+    const sideStarters: TopStarter[] = [];
     if (lineup) {
       for (const s of slotRows ?? []) {
         if (s.lineup_id !== lineup.id || s.slot_type === "BN" || s.slot_type === "IR" || !s.player_id) continue;
@@ -933,8 +934,18 @@ export async function getMyMatchup(leagueId: string, userId: string, weekArg?: n
         actual += p.points;
         if (p.gameStatus === "pre") yetToPlay += 1;
         if (p.gameStatus === "in") inPlay += 1;
+        sideStarters.push({
+          id: p.id,
+          name: p.name,
+          position: p.position,
+          team: p.nflTeam,
+          headshot: p.headshot,
+          points: round(p.points),
+          projected: round(p.projected),
+        });
       }
     }
+    sideStarters.sort((a, b) => b.points - a.points);
     const final = (finals ?? []).find((f) => f.team_id === teamId);
     const totals = final
       ? {
@@ -960,6 +971,7 @@ export async function getMyMatchup(leagueId: string, userId: string, weekArg?: n
       logo_url: team?.logo_url ?? null,
       owner_user_id: team?.owner_user_id ?? null,
       ...totals,
+      top: sideStarters.slice(0, 3),
     };
   };
 
