@@ -257,7 +257,8 @@ export async function readNbaWeeklyRankings() {
 async function leagueProjectionMap(season: number, week: number, ids: string[], leagueId: string | null) {
   const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
   const { appProjections, leagueUsesAppProjections } = await import("./projection.server");
-  const { scoreStatLine, DEFAULT_SCORING } = await import("./scoring");
+  const { scoreStatLine } = await import("./scoring");
+  const { DEFAULT_SCORING } = await import("./league-settings");
   let scoring = { ...DEFAULT_SCORING };
   if (leagueId) {
     const { data } = await db.from("league_settings").select("scoring_json").eq("league_id", leagueId).maybeSingle();
