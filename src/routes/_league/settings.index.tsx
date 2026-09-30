@@ -116,7 +116,7 @@ export function SettingsPage({ scoresMode = false }: { scoresMode?: boolean } = 
           title="Leagues and teams"
           hint={activeLeague?.name ? `Active: ${activeLeague.name}` : "Join or create a league"}
         />}
-        <Row
+        {!scoresMode && <Row
           to="/watchlist"
           icon={<Trophy className="h-5 w-5" />}
           title="Watchlist"
