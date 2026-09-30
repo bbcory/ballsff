@@ -11,13 +11,11 @@ import {
   LifeBuoy,
   LogOut,
   User,
-  Users,
 } from "lucide-react";
 
 import { PageHeader } from "@/components/league/page-header";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/lib/auth";
-import { useActiveLeague } from "@/lib/active-league";
 import { updateMyProfile } from "@/lib/profile.functions";
 
 export const Route = createFileRoute("/_league/settings/")({
@@ -63,7 +61,6 @@ function Row({
 
 export function SettingsPage({ scoresMode = false }: { scoresMode?: boolean } = {}) {
   const { profile, signOut, refresh } = useAuth();
-  const { activeLeague } = useActiveLeague();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const saveAppearance = useServerFn(updateMyProfile);
