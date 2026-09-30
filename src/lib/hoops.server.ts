@@ -736,11 +736,25 @@ type SharedSide = {
   started: boolean;
   yetToPlay: number;
   inPlay: number;
+  top: TopStarter[];
 };
 
 function sharedSide(team: Team, week: Awaited<ReturnType<typeof teamWeek>>): SharedSide {
   const actual = Math.round(week.points * 100) / 100;
   const liveProjected = Math.round((week.points + week.projRest) * 100) / 100;
+  const top: TopStarter[] = week.rows
+    .filter((row) => row.player)
+    .map((row) => ({
+      id: row.player!.id,
+      name: row.player!.name,
+      position: row.player!.positions.join("/") || "NBA",
+      team: row.player!.team ?? "FA",
+      headshot: row.player!.headshot,
+      points: row.weekPts,
+      projected: 0,
+    }))
+    .sort((a, b) => b.points - a.points)
+    .slice(0, 3);
   return {
     id: team.id,
     name: team.name,
@@ -753,6 +767,7 @@ function sharedSide(team: Team, week: Awaited<ReturnType<typeof teamWeek>>): Sha
     started: week.gamesPlayed > 0,
     yetToPlay: week.yetToPlay,
     inPlay: week.inPlay,
+    top,
   };
 }
 
