@@ -1,0 +1,1 @@
+- Trade Calculator and Trade Hub use the shared headshot-first two-roster workspace so selection, grading, and offers remain consistent.
