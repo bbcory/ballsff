@@ -71,7 +71,7 @@ function WeeklyRankingsPage() {
   const { activeLeague } = useActiveLeague();
   const isNba = activeLeague?.sport === "nba";
   const POS = isNba ? NBA_POS : NFL_POS;
-  const { data, isLoading } = useQuery(weeklyRankingsFor(isNba ? "nba" : "nfl"));
+  const { data, isLoading } = useQuery(weeklyRankingsFor(isNba ? "nba" : "nfl", activeLeague?.id ?? null));
   const [picked, setPos] = useState<string>("");
   const pos = POS.includes(picked) ? picked : POS[0]!;
   const [open, setOpen] = useState<string | null>(null);

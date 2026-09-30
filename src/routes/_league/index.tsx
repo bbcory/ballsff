@@ -11,7 +11,7 @@ import { useCommish } from "@/lib/commish";
 import { useAuth } from "@/lib/auth";
 import { useLeague, useLeagueActions } from "@/lib/league-hooks";
 import { rankingBoardQuery } from "@/lib/rankings-queries";
-import { weeklyRankingsQuery } from "@/lib/weekly-rankings.functions";
+import { weeklyRankingsFor } from "@/lib/weekly-rankings.functions";
 import { myMatchupQuery, playerPoolQuery } from "@/lib/engine-queries";
 import { Deferred } from "@/components/league/deferred";
 import { useOpenPlayer } from "@/lib/player-sheet";
@@ -149,7 +149,8 @@ const POSITIONS = ["QB", "RB", "WR", "TE"] as const;
 function PositionRankingsPanel() {
   const [view, setView] = useState<"ros" | "week">("ros");
   const board = useQuery(rankingBoardQuery);
-  const weekly = useQuery({ ...weeklyRankingsQuery, enabled: view === "week" });
+  const { activeLeague: rankLeague } = useActiveLeague();
+  const weekly = useQuery({ ...weeklyRankingsFor("nfl", rankLeague?.id ?? null), enabled: view === "week" });
   const data = board.data;
   const isLoading = view === "week" ? weekly.isLoading : board.isLoading;
   const { isSiteAdmin: isCommish } = useAuth();
