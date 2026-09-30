@@ -1,13 +1,21 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { ChevronDown } from "lucide-react";
+import { ChevronDown, Plus } from "lucide-react";
+import { useServerFn } from "@tanstack/react-start";
+import { useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
 
 import { weeklyRankingsFor } from "@/lib/weekly-rankings.functions";
 import { useActiveLeague } from "@/lib/active-league";
 import { useOpenPlayer } from "@/lib/player-sheet";
 import { PageHeader } from "@/components/league/page-header";
 import { InjuryTag } from "@/components/league/injury-tag";
+import { Button } from "@/components/ui/button";
+import { leagueBundleQuery, playerPoolQuery } from "@/lib/engine-queries";
+import { rosterAddDrop } from "@/lib/engine.functions";
+import { setPendingAdd } from "@/lib/pending-add";
+import { logAction } from "@/lib/activity";
 
 export const Route = createFileRoute("/_league/weekly-rankings")({
   head: () => ({
@@ -68,15 +76,49 @@ function summary(p: P) {
 }
 
 function WeeklyRankingsPage() {
-  const { activeLeague } = useActiveLeague();
+  const { activeLeague, activeLeagueId } = useActiveLeague();
   const isNba = activeLeague?.sport === "nba";
   const POS = isNba ? NBA_POS : NFL_POS;
   const { data, isLoading } = useQuery(weeklyRankingsFor(isNba ? "nba" : "nfl", activeLeague?.id ?? null));
+  const bundle = useQuery(leagueBundleQuery(activeLeagueId));
+  const pool = useQuery(playerPoolQuery(activeLeagueId, "ALL", ""));
+  const queryClient = useQueryClient();
+  const navigate = useNavigate();
+  const addFn = useServerFn(rosterAddDrop);
   const [picked, setPos] = useState<string>("");
   const pos = POS.includes(picked) ? picked : POS[0]!;
   const [open, setOpen] = useState<string | null>(null);
+  const [addingId, setAddingId] = useState<string | null>(null);
   const openPlayer = useOpenPlayer();
   const rows = ((data?.players ?? []) as P[]).filter((p) => p.position === pos).sort((a, b) => a.pos_rank - b.pos_rank);
+  const ownerByPlayer = new Map((pool.data?.players ?? []).map((player) => [player.id, player.ownedByTeamId]));
+  const teamNames = new Map((bundle.data?.teams ?? []).map((team) => [team.id, team.name]));
+  const myTeamId = bundle.data?.myTeamId ?? null;
+
+  async function addPlayer(player: P) {
+    if (!activeLeagueId || !myTeamId) {
+      toast.error("You do not own a team in this league yet.");
+      return;
+    }
+    setAddingId(player.player_id);
+    try {
+      await addFn({ data: { leagueId: activeLeagueId, teamId: myTeamId, addPlayerId: player.player_id } });
+      logAction("Player added", { player: player.full_name });
+      toast.success(`${player.full_name} added to your team.`);
+      await queryClient.invalidateQueries({ queryKey: ["engine"] });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Could not add that player.";
+      if (/roster is full/i.test(message)) {
+        setPendingAdd({ leagueId: activeLeagueId, playerId: player.player_id, playerName: player.full_name });
+        toast.message(`Your roster is full — drop someone to add ${player.full_name}.`);
+        void navigate({ to: "/roster" });
+      } else {
+        toast.error(message);
+      }
+    } finally {
+      setAddingId(null);
+    }
+  }
 
   return (
     <div className="space-y-3 pb-6">
@@ -101,8 +143,10 @@ function WeeklyRankingsPage() {
         {rows.map((p) => {
           const g = gradeInfo(p.matchup_grade);
           const isOpen = open === p.player_id;
+          const ownerId = ownerByPlayer.get(p.player_id) ?? null;
+          const ownerName = ownerId ? (teamNames.get(ownerId) ?? "Rostered") : null;
           return (
-            <li key={p.player_id}>
+            <li key={p.player_id} className={`relative ${ownerName ? "" : "border-l-2 border-l-success/50 bg-success/[0.04]"}`}>
               <button type="button" onClick={() => setOpen(isOpen ? null : p.player_id)}
                 className="grid w-full grid-cols-[1.5rem_1fr_3rem_2.5rem_1rem] items-center gap-2 px-2 py-2 text-left">
                 <span className="num text-xs font-bold text-muted-foreground">{p.pos_rank}</span>
@@ -112,12 +156,27 @@ function WeeklyRankingsPage() {
                   <span className="min-w-0">
                     <span className="flex items-center gap-1"><span className="truncate text-sm font-semibold">{p.full_name}</span><InjuryTag status={p.injury_status} /></span>
                     <span className="block text-[10px] uppercase text-muted-foreground">{p.nfl_team} · {p.opponent}</span>
+                    <span className={`block truncate text-[10px] font-semibold ${ownerName ? "text-muted-foreground" : "text-success"}`}>{ownerName ?? "Free agent"}</span>
                   </span>
                 </span>
                 <span className="num text-right text-sm font-bold">{p.score.toFixed(1)}</span>
                 <span className={`mx-auto grid h-6 w-7 place-items-center rounded border text-[11px] font-bold ${g.cls}`}>{g.label}</span>
-                <ChevronDown className={`h-4 w-4 text-muted-foreground transition-transform ${isOpen ? "rotate-180" : ""}`} />
+                {ownerName ? <ChevronDown className={`h-4 w-4 text-muted-foreground transition-transform ${isOpen ? "rotate-180" : ""}`} /> : <span />}
               </button>
+              {!ownerName && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  aria-label={`Add ${p.full_name} to my team`}
+                  title={`Add ${p.full_name}`}
+                  disabled={addingId === p.player_id || pool.isLoading}
+                  onClick={() => addPlayer(p)}
+                  className="absolute right-0.5 top-2 h-8 w-8 text-success"
+                >
+                  <Plus className="h-4 w-4" />
+                </Button>
+              )}
               {isOpen && (
                 <div className="space-y-2 px-3 pb-3">
                   <p className="text-[13px] leading-snug text-foreground">{summary(p)}</p>
