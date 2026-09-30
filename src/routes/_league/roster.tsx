@@ -496,7 +496,7 @@ function FootballRosterPage() {
           {relevantNews.length > 0 && <div className="mb-2 border-t border-border/60 pt-2"><div className="mb-1 flex items-center gap-1 text-[9px] font-bold uppercase text-muted-foreground"><Newspaper className="h-3 w-3" /> Roster news</div>{relevantNews.map((item) => <a key={item.id} href={item.url || undefined} target="_blank" rel="noreferrer" className="grid grid-cols-[minmax(0,1fr)_auto] gap-2 py-1 text-[11px]"><span className="line-clamp-1">{item.headline}</span><span className="text-muted-foreground">{compactTime(item.publishedAt)}</span></a>)}</div>}
         </div>
 
-        <div className="sticky bottom-[calc(4rem+env(safe-area-inset-bottom))] z-10 grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 border-t-2 border-border bg-surface-1/95 px-2 py-2.5 backdrop-blur">
+        <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 border-t-2 border-border bg-surface-1 px-2 py-2.5">
           <Button variant="outline" size="sm" className="h-9 px-3 text-xs" asChild><Link to="/players"><Plus className="mr-1 h-3.5 w-3.5" /> Add</Link></Button>
           <Button variant="outline" size="sm" className="h-9 min-w-0 px-2 text-xs" onClick={applyBestLineup}>Best lineup</Button>
           <Button className="h-9 px-3 text-xs" onClick={() => save.mutate()} disabled={save.isPending}>
