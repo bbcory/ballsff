@@ -8,10 +8,9 @@ export const Route = createFileRoute("/api/public/hooks/weekly-rankings")({
         const { requireJobToken, runJob } = await import("@/lib/job-guard.server");
         const denied = await requireJobToken(request);
         if (denied) return denied;
-        const { currentWeek } = await import("@/lib/lineup.server");
-        const { buildWeeklyRankings } = await import("@/lib/weekly-rankings.server");
+        const { buildWeeklyRankings, upcomingNflWeek } = await import("@/lib/weekly-rankings.server");
         const body = (await request.json().catch(() => ({}))) as { season?: number; week?: number };
-        const state = await currentWeek();
+        const state = await upcomingNflWeek();
         const season = body.season ?? state.season;
         const week = body.week ?? state.week;
         const out = await runJob("weekly-rankings", 5 * 60_000, () => buildWeeklyRankings(season, week));

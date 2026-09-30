@@ -123,8 +123,28 @@ export async function buildWeeklyRankings(season: number, week: number) {
   return { saved: out.length };
 }
 
+/** The week rankings should target: the current week until its last game ends, then the next one. */
+export async function upcomingNflWeek() {
+  const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
+  const { currentWeek } = await import("./lineup.server");
+  const state = await currentWeek();
+  const { data: games } = await db.from("nfl_games").select("kickoff").eq("season", state.season).eq("week", state.week);
+  const last = Math.max(0, ...(games ?? []).map((g: any) => new Date(g.kickoff).getTime()));
+  const done = last > 0 && Date.now() > last + 4 * 3600_000;
+  return { season: state.season, week: done ? state.week + 1 : state.week };
+}
+
 export async function readWeeklyRankings() {
   const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
+  // Never serve a finished week: build the upcoming week on demand if it's missing.
+  const target = await upcomingNflWeek().catch(() => null);
+  if (target) {
+    const { count } = await db.from("weekly_player_rankings").select("player_id", { count: "exact", head: true }).eq("season", target.season).eq("week", target.week);
+    if (!count) {
+      const { runJob } = await import("./job-guard.server");
+      await runJob("weekly-rankings", 5 * 60_000, () => buildWeeklyRankings(target.season, target.week)).catch(() => null);
+    }
+  }
   const { data: latest } = await db
     .from("weekly_player_rankings")
     .select("season, week, published_at")
@@ -178,4 +198,49 @@ export async function readWeeklyRankings() {
     return { ...p, overall_rank: i + 1, pos_rank: n };
   });
   return { season: latest.season, week: latest.week, publishedAt: latest.published_at, players };
+}
+
+/** Basketball: next 7 days of daily projections summed into a weekly board (G/F/C). */
+export async function readNbaWeeklyRankings() {
+  const { supabaseAdmin: conn } = await import("@/integrations/supabase/client.server");
+  const { easternDayKey, shiftDate } = await import("./sports-config");
+  const { dailyProjections, posGroup } = await import("./nba-projections.server");
+  const start = easternDayKey();
+  const days = Array.from({ length: 7 }, (_, i) => shiftDate(start, i));
+  const proj = await dailyProjections(conn as never, days);
+  const agg = new Map<string, { fpts: number; games: number; opps: string[]; matchup: number[] }>();
+  for (const [k, v] of proj) {
+    const id = k.slice(k.indexOf("|") + 1);
+    const a = agg.get(id) ?? { fpts: 0, games: 0, opps: [], matchup: [] };
+    a.fpts += v.fpts; a.games += 1; a.opps.push(`${v.home ? "vs" : "@"} ${v.opp}`);
+    if (v.factors?.matchup) a.matchup.push(Number(v.factors.matchup));
+    agg.set(id, a);
+  }
+  const ids = [...agg.keys()];
+  const info: any[] = [];
+  for (let i = 0; i < ids.length; i += 300) {
+    const { data } = await conn.from("fantasy_players").select("id,full_name,team_code,positions,headshot_url,injury_status").in("id", ids.slice(i, i + 300));
+    info.push(...(data ?? []));
+  }
+  const out = /^(out|ir|injured reserve|sus)/i;
+  const doubt = /^doubt/i;
+  const rows = info
+    .filter((p) => !out.test((p.injury_status ?? "").trim()))
+    .map((p) => {
+      const a = agg.get(p.id)!;
+      const m = a.matchup.length ? a.matchup.reduce((x, y) => x + y, 0) / a.matchup.length : null;
+      const grade = m == null ? null : Math.max(1, Math.min(10, Math.round(5.5 - (m - 1) * 45)));
+      const isDoubt = doubt.test((p.injury_status ?? "").trim());
+      const score = isDoubt ? 0 : Math.round(a.fpts * 10) / 10;
+      return {
+        player_id: p.id as string, position: posGroup(p.positions), pos_rank: 0, overall_rank: 0, score,
+        opponent: `${a.games} game${a.games === 1 ? "" : "s"}${a.opps.length ? ` · ${a.opps.slice(0, 4).join(", ")}` : ""}`,
+        matchup_grade: grade, espn_pos_rank: null as number | null, our_proj: score, market_proj: null as number | null,
+        games: a.games, full_name: p.full_name ?? "", nfl_team: p.team_code ?? "", headshot_url: p.headshot_url ?? null, injury_status: p.injury_status ?? "",
+      };
+    })
+    .sort((a, b) => b.score - a.score);
+  const n = new Map<string, number>();
+  rows.forEach((r, i) => { r.overall_rank = i + 1; const c = (n.get(r.position) ?? 0) + 1; n.set(r.position, c); r.pos_rank = c; });
+  return { season: null, week: null, publishedAt: new Date().toISOString(), startDay: start, endDay: days[6], players: rows.filter((r) => r.pos_rank <= 60) };
 }
