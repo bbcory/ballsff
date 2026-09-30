@@ -280,14 +280,14 @@ export function TopPerformersSection({ performers }: { performers: ScoreboardWee
 }
 
 export type StandingsRow = {
-  seed: number;
+  seed?: number;
   id: string;
   name: string;
   abbr?: string | null;
   logo_url: string | null;
   wins: number;
   losses: number;
-  ties: number;
+  ties?: number;
   pointsFor: number;
 };
 

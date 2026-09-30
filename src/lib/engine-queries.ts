@@ -110,7 +110,7 @@ export type MyMatchup = Awaited<ReturnType<typeof myMatchup>>;
 
 export type ScoreboardWeek = Awaited<ReturnType<typeof weekScoreboard>>;
 export type ScoreboardSide = ScoreboardWeek["games"][number]["home"];
-export type TopPerformer = ScoreboardWeek["topPerformers"][number];
+export type TopPerformer = NonNullable<ScoreboardWeek["topPerformers"]>[number];
 
 export const myMatchupQuery = (leagueId: string | null) =>
   queryOptions({

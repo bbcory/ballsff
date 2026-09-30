@@ -809,6 +809,7 @@ export async function getScoreboard(leagueId: string, week: number) {
       started: true,
       yetToPlay: 0,
       inPlay: 0,
+      top: current?.top ?? [],
     });
   }
 
