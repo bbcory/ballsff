@@ -10,16 +10,12 @@ import {
   FileText,
   LifeBuoy,
   LogOut,
-  ShieldCheck,
-  Trophy,
   User,
-  Users,
 } from "lucide-react";
 
 import { PageHeader } from "@/components/league/page-header";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/lib/auth";
-import { useActiveLeague } from "@/lib/active-league";
 import { updateMyProfile } from "@/lib/profile.functions";
 
 export const Route = createFileRoute("/_league/settings/")({
@@ -64,8 +60,7 @@ function Row({
 }
 
 export function SettingsPage({ scoresMode = false }: { scoresMode?: boolean } = {}) {
-  const { profile, isCommish, signOut, refresh } = useAuth();
-  const { activeLeague } = useActiveLeague();
+  const { profile, signOut, refresh } = useAuth();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const saveAppearance = useServerFn(updateMyProfile);
@@ -110,18 +105,6 @@ export function SettingsPage({ scoresMode = false }: { scoresMode?: boolean } = 
           title="Notifications"
           hint="Trades, waivers, chat, draft and quiet hours"
         />
-        {!scoresMode && <Row
-          to="/leagues"
-          icon={<Users className="h-5 w-5" />}
-          title="Leagues and teams"
-          hint={activeLeague?.name ? `Active: ${activeLeague.name}` : "Join or create a league"}
-        />}
-        {!scoresMode && <Row
-          to="/watchlist"
-          icon={<Trophy className="h-5 w-5" />}
-          title="Watchlist"
-          hint="Players you're keeping an eye on"
-        />}
       </section>
 
       <section className="panel mt-4 p-4">
@@ -131,17 +114,6 @@ export function SettingsPage({ scoresMode = false }: { scoresMode?: boolean } = 
         <p className="mb-2 mt-4 text-[10px] font-bold uppercase text-muted-foreground">Trim</p>
         <div className="grid grid-cols-3 gap-2">{(["blue", "green", "gold", "red", "pink", "ice"] as const).map((choice) => <Button key={choice} size="sm" variant={accent === choice ? "default" : "outline"} onClick={() => void chooseAppearance(background, choice)} className="capitalize">{choice}</Button>)}</div>
       </section>
-
-      {!scoresMode && isCommish && (
-        <section className="panel mt-4 overflow-hidden p-0">
-          <Row
-            to="/commish"
-            icon={<ShieldCheck className="h-5 w-5" />}
-            title="Commissioner settings"
-            hint="Scoring, roster, waivers and league rules"
-          />
-        </section>
-      )}
 
       <section className="panel mt-4 overflow-hidden p-0">
         <Row

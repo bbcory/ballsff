@@ -28,6 +28,7 @@ Plan: .lovable/plan/keep-bb-sports-online-under-live-score-load-2026-09-27.md
 - [x] Position-chip editing, open Bench/IR, headshots, and safe bottom controls.
 - [x] Players defaults to all players ordered by projection, with ownership and add/claim actions.
 - [x] Shared appearance settings and richer fantasy score cards.
+- [x] Reduce League navigation; keep commissioner and site-admin entry points in My Account.
 
 ## Draft system overhaul (done except)
 - [x] Live mock rooms (/live-draft): adopt the enriched card visuals used by /draft and /mock-draft.

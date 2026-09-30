@@ -97,7 +97,7 @@ function Secret({
 }
 
 function ProfilePage() {
-  const { user, profile, isCommish, refresh, signOut } = useAuth();
+  const { user, profile, isCommish, isSiteAdmin, refresh, signOut } = useAuth();
   const { activeLeague, activeLeagueId } = useActiveLeague();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -323,7 +323,7 @@ function ProfilePage() {
     <div>
       <PageHeader
         eyebrow="Account"
-        title="Profile"
+        title="My Account"
         description={profile ? `@${profile.username}` : "Your account"}
       />
 
@@ -586,6 +586,15 @@ function ProfilePage() {
           className="panel mt-4 flex items-center gap-2 p-4 text-sm font-semibold"
         >
           <ShieldCheck className="h-4 w-4 text-primary" /> Commissioner Settings
+        </Link>
+      )}
+
+      {isSiteAdmin && (
+        <Link
+          to="/admin"
+          className="panel mt-4 flex items-center gap-2 p-4 text-sm font-semibold"
+        >
+          <ShieldCheck className="h-4 w-4 text-primary" /> Site Admin
         </Link>
       )}
 
