@@ -687,6 +687,17 @@ export function buildSchedule(teamIds: string[], weeks: number): { week: number;
 }
 
 
+/** A starter worth spotlighting: the board shows the best few per side. */
+export type TopStarter = {
+  id: string;
+  name: string;
+  position: string;
+  team: string;
+  headshot: string | null;
+  points: number;
+  projected: number;
+};
+
 /** Every matchup for a week with live totals from starters only. */
 export async function getScoreboard(leagueId: string, week: number) {
   const db = await admin();
