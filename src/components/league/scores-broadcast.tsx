@@ -308,14 +308,14 @@ export function StandingsSnapshotCard({
   const rows = standings.slice(0, 6);
   return (
     <div className="space-y-1">
-      {rows.map((row) => (
+      {rows.map((row, index) => (
         <div
           key={row.id}
           className={`flex items-center gap-2 rounded-lg border px-2 py-1.5 ${
             row.id === myTeamId ? "border-primary/50 bg-primary/5" : "border-border/60 bg-surface-2/40"
           }`}
         >
-          <span className="num w-5 shrink-0 text-right text-xs text-muted-foreground">{row.seed}</span>
+          <span className="num w-5 shrink-0 text-right text-xs text-muted-foreground">{row.seed ?? index + 1}</span>
           <TeamLogo name={row.name} path={row.logo_url ?? null} size={22} />
           <span className="min-w-0 flex-1 truncate text-sm">{row.abbr?.trim() || row.name}</span>
           <span className="num shrink-0 text-xs text-muted-foreground">
