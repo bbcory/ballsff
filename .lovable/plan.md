@@ -5,7 +5,7 @@ Rework My Team into a compact, mobile-first lineup sheet where every starter is 
 
 ## What will change
 - Combine the team identity, week selector, live score, projection, and remaining players into one compact top area.
-- Replace the current roomy starter presentation with the selected precision-density rows: position, player, opponent/status, current score, and projection remain immediately scannable.
+- Replace the current roomy starter presentation with the selected precision-density rows: each starter and bench player keeps their headshot or team mark alongside position, player, opponent/status, current score, and projection.
 - Keep injury, matchup, live-game, and empty-slot warnings visible without adding bulky cards.
 - Move secondary player actions behind row expansion so they do not consume permanent space.
 - Keep Add player, Best lineup, and Save lineup easy to reach in a compact action area.
