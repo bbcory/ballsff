@@ -61,7 +61,16 @@ export function BlockTab({
 
       {listed.length === 0 ? (
         <p className="panel px-4 py-8 text-center text-sm text-muted-foreground">
-          Nobody is listed right now. List your own players under My block.
+          {q || pos !== "ALL" ? (
+            <>No listed players match that. Try another position or clear the search.</>
+          ) : (
+            <>
+              <span className="block font-semibold text-foreground">The block is quiet</span>
+              <span className="mt-1 block">
+                No one has listed a player yet. Put yours up under My block, or check Teams to target anyone directly.
+              </span>
+            </>
+          )}
         </p>
       ) : (
         <div className="panel divide-y divide-border">

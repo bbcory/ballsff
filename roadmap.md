@@ -22,7 +22,7 @@ Plan: .lovable/plan/keep-bb-sports-online-under-live-score-load-2026-09-27.md
 - [x] Player matchup insights explain evidence, trend and confidence.
 
 ## Draft system overhaul (done except)
-- [ ] Live mock rooms (/live-draft): adopt the enriched card visuals used by /draft and /mock-draft.
+- [x] Live mock rooms (/live-draft): adopt the enriched card visuals used by /draft and /mock-draft.
 
 ## Trade hub + universal top bar
 Plan: .lovable/plan/trade-hub-one-universal-top-bar-2026-09-22.md
@@ -30,7 +30,7 @@ Plan: .lovable/plan/trade-hub-one-universal-top-bar-2026-09-22.md
 2. [x] Shared AppTopBar on Fantasy, Scores and Predict; bottom nav Chat → Trades, chat moved to the top bar.
 3. [x] Trade hub at /trades: Block / Teams / My block / Offers tabs, counts strip.
 4. [x] Offer builder: prefill from any player, live fairness grade, balancing package suggestions, picks included.
-5. [ ] Polish pass once the league has real listings (empty-state copy, target rail).
+5. [x] Polish pass once the league has real listings (empty-state copy, target rail).
 
 ## Multi-sport fantasy (basketball first)
 Plan: .lovable/plan/multi-sport-fantasy-starting-with-basketball-2026-09-24.md

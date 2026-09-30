@@ -136,7 +136,7 @@ export function OffersTab({ leagueId, hub }: { leagueId: string; hub: TradeHubDa
           Open offers · {live.length}
         </h2>
         {live.length === 0 ? (
-          <p className="panel px-4 py-8 text-center text-sm text-muted-foreground">No open offers.</p>
+          <p className="panel px-4 py-8 text-center text-sm text-muted-foreground">No open offers. Send one from the block or a team&apos;s roster and it shows up here.</p>
         ) : (
           <div className="space-y-3">
             {live.map((t) => {
@@ -195,7 +195,7 @@ export function OffersTab({ leagueId, hub }: { leagueId: string; hub: TradeHubDa
           Trade history · {done.length}
         </h2>
         {done.length === 0 ? (
-          <p className="panel px-4 py-8 text-center text-sm text-muted-foreground">No completed trades yet.</p>
+          <p className="panel px-4 py-8 text-center text-sm text-muted-foreground">No completed trades yet. Finished deals land here with their grades.</p>
         ) : (
           <div className="space-y-3">
             {done.map((t) => (
@@ -210,7 +210,7 @@ export function OffersTab({ leagueId, hub }: { leagueId: string; hub: TradeHubDa
           Transaction log
         </h2>
         {(log.data?.rows ?? []).length === 0 ? (
-          <p className="panel px-4 py-8 text-center text-sm text-muted-foreground">Nothing has moved yet.</p>
+          <p className="panel px-4 py-8 text-center text-sm text-muted-foreground">No adds, drops or trades yet this season.</p>
         ) : (
           <ul className="panel divide-y divide-border">
             {(log.data?.rows ?? []).map((r) => (
