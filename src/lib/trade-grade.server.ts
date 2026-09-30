@@ -20,6 +20,7 @@ import {
 import { loadPlayerValues, marketValuesByPlayer, normalizeGroup } from "./player-value.server";
 import {
   blendValue,
+  depthCredit,
   verdictFor,
   type LineupImpact,
   type TradeGrade,
@@ -120,7 +121,9 @@ async function computeNbaTradeGrade(data: GradeInput, db: any): Promise<TradeGra
   const describe = (id: string): TradePlayerValue | null => {
     const player: any = poolById.get(id);
     if (!player || !owner.has(id)) return null;
-    const value = dynasty ? (dynastyValues.get(id) ?? 0) : Math.max(0, player.proj - replacement);
+    const value = dynasty
+      ? (dynastyValues.get(id) ?? 0)
+      : Math.max(0, player.proj - replacement) + depthCredit(player.proj, replacement);
     return {
       id,
       name: player.name,
@@ -200,6 +203,7 @@ for (const row of rosterRows) {
   if (!p) continue;
   const group = normalizeGroup(p.position);
   const ros = blended.get(p.id) ?? values.ros.get(p.id) ?? 0;
+  const level = levels[group] ?? 0;
   const list = byTeam.get(row.team_id) ?? [];
   list.push({
     id: p.id,
@@ -207,7 +211,7 @@ for (const row of rosterRows) {
     position: group,
     ros,
     vor: round1(
-      Math.max(0, ros - (levels[group] ?? 0)) *
+      (Math.max(0, ros - level) + depthCredit(ros, level)) *
         (group === "QB" ? qbTradeMultiplier(qbRankOf(p.id), superflex) : 1),
     ),
     boardRank: boardRankByPlayer.get(p.id) ?? 0,
