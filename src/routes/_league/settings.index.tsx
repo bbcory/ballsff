@@ -10,7 +10,6 @@ import {
   FileText,
   LifeBuoy,
   LogOut,
-  ShieldCheck,
   Trophy,
   User,
   Users,
@@ -64,7 +63,7 @@ function Row({
 }
 
 export function SettingsPage({ scoresMode = false }: { scoresMode?: boolean } = {}) {
-  const { profile, isCommish, signOut, refresh } = useAuth();
+  const { profile, signOut, refresh } = useAuth();
   const { activeLeague } = useActiveLeague();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -131,17 +130,6 @@ export function SettingsPage({ scoresMode = false }: { scoresMode?: boolean } = 
         <p className="mb-2 mt-4 text-[10px] font-bold uppercase text-muted-foreground">Trim</p>
         <div className="grid grid-cols-3 gap-2">{(["blue", "green", "gold", "red", "pink", "ice"] as const).map((choice) => <Button key={choice} size="sm" variant={accent === choice ? "default" : "outline"} onClick={() => void chooseAppearance(background, choice)} className="capitalize">{choice}</Button>)}</div>
       </section>
-
-      {!scoresMode && isCommish && (
-        <section className="panel mt-4 overflow-hidden p-0">
-          <Row
-            to="/commish"
-            icon={<ShieldCheck className="h-5 w-5" />}
-            title="Commissioner settings"
-            hint="Scoring, roster, waivers and league rules"
-          />
-        </section>
-      )}
 
       <section className="panel mt-4 overflow-hidden p-0">
         <Row

@@ -18,7 +18,6 @@ import {
   BookOpen,
   ListOrdered,
   ScrollText,
-  Wallet,
   Shield,
   Medal,
   Trophy,
@@ -111,20 +110,11 @@ const SECTIONS: NavSection[] = [
   {
     label: "League",
     items: [
-      { to: "/live", label: "Live Scores", icon: Radio, hint: "Every NFL game, play by play" },
-      { to: "/recap", label: "Weekly Recap", icon: Newspaper, hint: "Posted every Tuesday at midnight" },
       { to: "/waivers", label: "Waivers", icon: Repeat, hint: "Claims and players on waivers" },
-      { to: "/trophy-room", label: "Trophy Room", icon: Medal, hint: "Badges and weekly awards" },
       { to: "/history", label: "History", icon: BookOpen, hint: "Past champions" },
       { to: "/rules", label: "Rules", icon: ScrollText, hint: "The rulebook" },
       { to: "/leagues", label: "Leagues", icon: Plus, hint: "Create or join a league" },
       { to: "/league-settings", label: "Settings", icon: Settings2, hint: "Roster, scoring, draft, waivers, trades" },
-    ],
-  },
-  {
-    label: "Commissioner only",
-    items: [
-      { to: "/commish", label: "Commissioner Settings", icon: Wallet, hint: "Rankings, dues, news, recaps" },
     ],
   },
 ];
@@ -177,35 +167,25 @@ function MenuContext() {
 }
 
 function LeagueLayout() {
-  const { ready, user, profile, isSiteAdmin, signOut } = useAuth();
+  const { ready, user, profile, signOut } = useAuth();
   const navigate = useNavigate();
   const [sheetOpen, setSheetOpen] = useState(false);
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   
   const formulasPublished = useFormulasPublished();
-  const sections: NavSection[] = isSiteAdmin
-    ? [
-        ...SECTIONS,
-        {
-          label: "Site admin",
-          items: [
-            { to: "/admin", label: "Admin", icon: ShieldCheck, hint: "All leagues, board, formulas" },
-          ],
-        },
-      ]
-    : formulasPublished
-      ? SECTIONS.map((sec) =>
-          sec.label === "League"
-            ? {
-                ...sec,
-                items: [
-                  ...sec.items,
-                  { to: "/formulas", label: "How numbers work", icon: Sigma, hint: "Scoring, projections, value" },
-                ],
-              }
-            : sec,
-        )
-      : SECTIONS;
+  const sections: NavSection[] = formulasPublished
+    ? SECTIONS.map((sec) =>
+        sec.label === "League"
+          ? {
+              ...sec,
+              items: [
+                ...sec.items,
+                { to: "/formulas", label: "How numbers work", icon: Sigma, hint: "Scoring, projections, value" },
+              ],
+            }
+          : sec,
+      )
+    : SECTIONS;
 
   useEffect(() => {
     if (ready && !user) void navigate({ to: "/login", replace: true });

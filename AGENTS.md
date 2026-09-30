@@ -21,4 +21,4 @@
 - Real-game alerts dispatch from shared sport_games/game_plays records and scope dedupe by sport, competition, game, event, and reference so every sport stays isolated and failed sends can retry.
 - My Team uses one sport-aware lineup sheet: separated rows keep headshots visible, starters stay together, and Bench/IR start open.
 - Waivers use sport-aware assets/claims; pending claims are private to their creator.
-- Account appearance uses shared curated background and trim presets.
+- Account owns shared appearance plus all commissioner/site-admin entry points; League navigation stays member-facing.
