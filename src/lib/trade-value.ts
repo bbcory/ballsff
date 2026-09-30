@@ -95,3 +95,20 @@ export function blendValue(league: number, market: number, marketWeight: number)
   const w = Math.min(1, Math.max(0, marketWeight));
   return Math.round((league * (1 - w) + market * w) * 10) / 10;
 }
+
+/**
+ * Depth credit for bench players below replacement level.
+ *
+ * Starter value is points above replacement, so anyone at or below replacement
+ * used to be worth exactly zero — even a strong bench piece one injury away
+ * from starting. Depth credit gives those players a small value that ramps up
+ * as they approach starter-worthy: nothing for true roster clutter (under 60%
+ * of replacement), up to ~12% of replacement level for a near-starter. A bench
+ * player can never out-value a marginal starter.
+ */
+export function depthCredit(ros: number, replacement: number): number {
+  if (replacement <= 0 || ros >= replacement) return 0;
+  const floor = replacement * 0.6;
+  if (ros <= floor) return 0;
+  return Math.round((ros - floor) * 0.3 * 10) / 10;
+}
