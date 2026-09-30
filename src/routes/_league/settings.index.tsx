@@ -10,7 +10,6 @@ import {
   FileText,
   LifeBuoy,
   LogOut,
-  Trophy,
   User,
   Users,
 } from "lucide-react";
@@ -109,18 +108,6 @@ export function SettingsPage({ scoresMode = false }: { scoresMode?: boolean } = 
           title="Notifications"
           hint="Trades, waivers, chat, draft and quiet hours"
         />
-        {!scoresMode && <Row
-          to="/leagues"
-          icon={<Users className="h-5 w-5" />}
-          title="Leagues and teams"
-          hint={activeLeague?.name ? `Active: ${activeLeague.name}` : "Join or create a league"}
-        />}
-        {!scoresMode && <Row
-          to="/watchlist"
-          icon={<Trophy className="h-5 w-5" />}
-          title="Watchlist"
-          hint="Players you're keeping an eye on"
-        />}
       </section>
 
       <section className="panel mt-4 p-4">

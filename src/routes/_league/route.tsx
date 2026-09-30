@@ -34,7 +34,6 @@ import {
   UserSquare2,
   Repeat,
   LogOut,
-  Newspaper,
 } from "lucide-react";
 
 import { leagueDataQuery } from "@/lib/league-queries";

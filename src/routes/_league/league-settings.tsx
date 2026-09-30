@@ -58,7 +58,7 @@ function LeagueSettingsPage() {
     <div className="mx-auto max-w-lg space-y-4">
       <PageHeader
         title="League settings"
-        description={isCommish ? "You can change any rule below." : "Your commissioner sets these rules."}
+        description={isCommish ? "Season, roster, scoring, waivers and trades." : "Your commissioner sets these league rules."}
       />
 
       {!isCommish && (

@@ -8,13 +8,6 @@ import {
   type ScoringRules,
 } from "@/lib/league-settings";
 import { Input } from "@/components/ui/input";
-import {
-  FORMAT_LABELS,
-  ORDER_RULE_LABELS,
-  type DynastyRules,
-  type LeagueFormat,
-  type RookieOrderRule,
-} from "@/lib/dynasty";
 import { FANTASY_SPORTS, type FantasySport, type ScoringFormat } from "@/lib/fantasy-sports";
 
 function Section({ title, hint, children }: { title: string; hint?: string; children: React.ReactNode }) {
@@ -107,164 +100,12 @@ export function LeagueSettingsForm({
     { key: "def_pa_46_plus", label: "46+ allowed" },
   ];
 
-  const setDynasty = (patch: Partial<DynastyRules>) => set({ dynasty: { ...value.dynasty, ...patch } });
-  const keeps = value.format !== "redraft";
   const basketball = sport === "nba";
   const slotOrder = basketball ? Object.keys(FANTASY_SPORTS.nba.slotEligibility) : SLOT_ORDER;
 
   return (
     <fieldset disabled={disabled} className="space-y-4">
-      <Section title="League format" hint="Dynasty keeps your whole roster and adds a yearly rookie draft.">
-        <Row label="Format">
-          <select
-            className={selectClass}
-            value={value.format}
-            onChange={(e) => set({ format: e.target.value as LeagueFormat })}
-          >
-            {(Object.keys(FORMAT_LABELS) as LeagueFormat[]).map((f) => (
-              <option key={f} value={f}>{FORMAT_LABELS[f]}</option>
-            ))}
-          </select>
-        </Row>
-
-        {value.format === "keeper" && (
-          <Row label="Players kept each year">
-            <Input
-              type="number"
-              className={numClass}
-              value={value.dynasty.keeperCount}
-              onChange={(e) => setDynasty({ keeperCount: num(e.target.value) })}
-            />
-          </Row>
-        )}
-
-        {keeps && (
-          <>
-            <Row label="Rookie draft rounds">
-              <Input
-                type="number"
-                className={numClass}
-                value={value.dynasty.rookieRounds}
-                onChange={(e) => setDynasty({ rookieRounds: num(e.target.value) })}
-              />
-            </Row>
-            <Row label="Rookie pick clock (hours)">
-              <Input
-                type="number"
-                className={numClass}
-                value={Math.round(value.dynasty.rookieSecondsPerPick / 3600)}
-                onChange={(e) => setDynasty({ rookieSecondsPerPick: Math.max(1, num(e.target.value)) * 3600 })}
-              />
-            </Row>
-            <Row label="Draft order">
-              <select
-                className={selectClass}
-                value={value.dynasty.orderRule}
-                onChange={(e) => setDynasty({ orderRule: e.target.value as RookieOrderRule })}
-              >
-                {(Object.keys(ORDER_RULE_LABELS) as RookieOrderRule[]).map((r) => (
-                  <option key={r} value={r}>{ORDER_RULE_LABELS[r]}</option>
-                ))}
-              </select>
-            </Row>
-            {value.dynasty.orderRule === "lottery" && (
-              <Row label="Worst team's lottery edge">
-                <Input
-                  type="number"
-                  className={numClass}
-                  value={value.dynasty.lotteryWeight}
-                  onChange={(e) => setDynasty({ lotteryWeight: num(e.target.value) })}
-                />
-              </Row>
-            )}
-            <Row label="Future pick years tradeable">
-              <Input
-                type="number"
-                className={numClass}
-                value={value.dynasty.pickYears}
-                onChange={(e) => setDynasty({ pickYears: num(e.target.value) })}
-              />
-            </Row>
-            <Row label="Taxi squad">
-              <input
-                type="checkbox"
-                className="h-5 w-5 accent-[hsl(var(--primary))]"
-                checked={value.dynasty.taxiEnabled}
-                onChange={(e) => setDynasty({ taxiEnabled: e.target.checked })}
-              />
-            </Row>
-            {value.dynasty.taxiEnabled && (
-              <>
-                <Row label="Taxi spots per team">
-                  <Input
-                    type="number"
-                    className={numClass}
-                    value={value.dynasty.taxiSize}
-                    onChange={(e) => setDynasty({ taxiSize: num(e.target.value) })}
-                  />
-                </Row>
-                <Row label="Max NFL seasons to qualify">
-                  <Input
-                    type="number"
-                    className={numClass}
-                    value={value.dynasty.taxiMaxYears}
-                    onChange={(e) => setDynasty({ taxiMaxYears: num(e.target.value) })}
-                  />
-                </Row>
-              </>
-            )}
-            <Row label="Salary contracts">
-              <input
-                type="checkbox"
-                className="h-5 w-5 accent-[hsl(var(--primary))]"
-                checked={value.dynasty.contractsEnabled}
-                onChange={(e) => setDynasty({ contractsEnabled: e.target.checked })}
-              />
-            </Row>
-            {value.dynasty.contractsEnabled && (
-              <>
-                <Row label="Salary cap">
-                  <Input
-                    type="number"
-                    className={numClass}
-                    value={value.dynasty.capTotal}
-                    onChange={(e) => setDynasty({ capTotal: num(e.target.value) })}
-                  />
-                </Row>
-                <Row label="Longest contract (years)">
-                  <Input
-                    type="number"
-                    className={numClass}
-                    value={value.dynasty.maxContractYears}
-                    onChange={(e) => setDynasty({ maxContractYears: num(e.target.value) })}
-                  />
-                </Row>
-                <Row label="Dead money on a cut (%)">
-                  <Input
-                    type="number"
-                    className={numClass}
-                    value={value.dynasty.deadCapPct}
-                    onChange={(e) => setDynasty({ deadCapPct: num(e.target.value) })}
-                  />
-                </Row>
-              </>
-            )}
-          </>
-        )}
-      </Section>
-
-      <Section title="Basics">
-        <Row label="Teams">
-          <select
-            className={selectClass}
-            value={value.teamCount}
-            onChange={(e) => set({ teamCount: num(e.target.value) })}
-          >
-            {[4, 6, 8, 10, 12, 14, 16].map((n) => (
-              <option key={n} value={n}>{n}</option>
-            ))}
-          </select>
-        </Row>
+      <Section title="Season">
         <Row label="Regular season weeks">
           <Input
             type="number"
@@ -411,45 +252,6 @@ export function LeagueSettingsForm({
         ))}
       </Section>
       </>}
-
-      <Section title="Draft">
-        <Row label="Type">
-          <select
-            className={selectClass}
-            value={value.draft.type}
-            onChange={(e) => set({ draft: { ...value.draft, type: e.target.value as never } })}
-          >
-            <option value="snake">Snake</option>
-            <option value="linear">Linear</option>
-          </select>
-        </Row>
-        <Row label="Rounds">
-          <Input
-            type="number"
-            className={numClass}
-            value={value.draft.rounds}
-            onChange={(e) => set({ draft: { ...value.draft, rounds: num(e.target.value) } })}
-          />
-        </Row>
-        <Row label="Seconds per pick">
-          <Input
-            type="number"
-            className={numClass}
-            value={value.draft.seconds_per_pick}
-            onChange={(e) => set({ draft: { ...value.draft, seconds_per_pick: num(e.target.value) } })}
-          />
-        </Row>
-        <Row label="Draft order">
-          <select
-            className={selectClass}
-            value={value.draft.order}
-            onChange={(e) => set({ draft: { ...value.draft, order: e.target.value as never } })}
-          >
-            <option value="random">Randomize</option>
-            <option value="manual">Commissioner sets it</option>
-          </select>
-        </Row>
-      </Section>
 
       <Section title="Waivers & free agents">
         <Row label="Waiver type">
