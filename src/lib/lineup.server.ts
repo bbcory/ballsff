@@ -687,6 +687,17 @@ export function buildSchedule(teamIds: string[], weeks: number): { week: number;
 }
 
 
+/** A starter worth spotlighting: the board shows the best few per side. */
+export type TopStarter = {
+  id: string;
+  name: string;
+  position: string;
+  team: string;
+  headshot: string | null;
+  points: number;
+  projected: number;
+};
+
 /** Every matchup for a week with live totals from starters only. */
 export async function getScoreboard(leagueId: string, week: number) {
   const db = await admin();
@@ -730,8 +741,11 @@ export async function getScoreboard(leagueId: string, week: number) {
     started: boolean;
     yetToPlay: number;
     inPlay: number;
+    top: TopStarter[];
   }
   const totals = new Map<string, Total>();
+  // Every started player, kept around so the board can rank the week's best.
+  const performers: TopStarter[] = [];
   for (const t of teams ?? []) {
     const lineup = (lineups ?? []).find((l) => l.team_id === t.id);
     const roster = rosterMap.get(t.id) ?? [];
@@ -742,6 +756,7 @@ export async function getScoreboard(leagueId: string, week: number) {
     let started = false;
     let yetToPlay = 0;
     let inPlay = 0;
+    const sideStarters: TopStarter[] = [];
     if (lineup) {
       for (const s of slotRows ?? []) {
         if (s.lineup_id !== lineup.id || s.slot_type === "BN" || s.slot_type === "IR" || !s.player_id) continue;
@@ -753,8 +768,20 @@ export async function getScoreboard(leagueId: string, week: number) {
         actual += p.points;
         if (p.gameStatus === "pre") yetToPlay += 1;
         if (p.gameStatus === "in") inPlay += 1;
+        const entry: TopStarter = {
+          id: p.id,
+          name: p.name,
+          position: p.position,
+          team: p.nflTeam,
+          headshot: p.headshot,
+          points: round(p.points),
+          projected: round(p.projected),
+        };
+        sideStarters.push(entry);
+        performers.push(entry);
       }
     }
+    sideStarters.sort((a, b) => b.points - a.points);
     totals.set(t.id, {
       projected: round(projected),
       liveProjected: round(liveProjected),
@@ -762,6 +789,7 @@ export async function getScoreboard(leagueId: string, week: number) {
       started,
       yetToPlay,
       inPlay,
+      top: sideStarters.slice(0, 3),
     });
   }
 
@@ -781,6 +809,7 @@ export async function getScoreboard(leagueId: string, week: number) {
       started: true,
       yetToPlay: 0,
       inPlay: 0,
+      top: current?.top ?? [],
     });
   }
 
@@ -814,6 +843,10 @@ export async function getScoreboard(leagueId: string, week: number) {
     }];
   });
 
+  const topPerformers = [...performers]
+    .sort((a, b) => b.points - a.points || b.projected - a.projected)
+    .slice(0, 5);
+
   return {
     week,
     season,
@@ -823,6 +856,7 @@ export async function getScoreboard(leagueId: string, week: number) {
     weeks: await leagueWeeks(leagueId),
     teams: teams ?? [],
     games: scoredGames,
+    topPerformers,
   };
 }
 
@@ -900,6 +934,7 @@ export async function getMyMatchup(leagueId: string, userId: string, weekArg?: n
     let started = false;
     let yetToPlay = 0;
     let inPlay = 0;
+    const sideStarters: TopStarter[] = [];
     if (lineup) {
       for (const s of slotRows ?? []) {
         if (s.lineup_id !== lineup.id || s.slot_type === "BN" || s.slot_type === "IR" || !s.player_id) continue;
@@ -911,8 +946,18 @@ export async function getMyMatchup(leagueId: string, userId: string, weekArg?: n
         actual += p.points;
         if (p.gameStatus === "pre") yetToPlay += 1;
         if (p.gameStatus === "in") inPlay += 1;
+        sideStarters.push({
+          id: p.id,
+          name: p.name,
+          position: p.position,
+          team: p.nflTeam,
+          headshot: p.headshot,
+          points: round(p.points),
+          projected: round(p.projected),
+        });
       }
     }
+    sideStarters.sort((a, b) => b.points - a.points);
     const final = (finals ?? []).find((f) => f.team_id === teamId);
     const totals = final
       ? {
@@ -938,6 +983,7 @@ export async function getMyMatchup(leagueId: string, userId: string, weekArg?: n
       logo_url: team?.logo_url ?? null,
       owner_user_id: team?.owner_user_id ?? null,
       ...totals,
+      top: sideStarters.slice(0, 3),
     };
   };
 

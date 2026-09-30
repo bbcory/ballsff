@@ -108,6 +108,10 @@ export const scoreboardQuery = (leagueId: string | null, week: number | null) =>
 /** Your own game only — the first thing the home screen asks for. */
 export type MyMatchup = Awaited<ReturnType<typeof myMatchup>>;
 
+export type ScoreboardWeek = Awaited<ReturnType<typeof weekScoreboard>>;
+export type ScoreboardSide = ScoreboardWeek["games"][number]["home"];
+export type TopPerformer = NonNullable<ScoreboardWeek["topPerformers"]>[number];
+
 export const myMatchupQuery = (leagueId: string | null) =>
   queryOptions({
     queryKey: ["engine", "my-matchup", leagueId],

@@ -3,6 +3,7 @@
  * snake draft, daily lineups with tip-off locks, weekly points/category
  * matchups, standings, free agency and trades.
  */
+import type { TopStarter } from "./lineup.server";
 import { espnJson } from "./espn-http.server";
 import {
   FANTASY_SPORTS,
@@ -736,11 +737,25 @@ type SharedSide = {
   started: boolean;
   yetToPlay: number;
   inPlay: number;
+  top: TopStarter[];
 };
 
 function sharedSide(team: Team, week: Awaited<ReturnType<typeof teamWeek>>): SharedSide {
   const actual = Math.round(week.points * 100) / 100;
   const liveProjected = Math.round((week.points + week.projRest) * 100) / 100;
+  const top: TopStarter[] = week.rows
+    .filter((row) => row.player)
+    .map((row) => ({
+      id: row.player!.id,
+      name: row.player!.name,
+      position: row.player!.positions.join("/") || "NBA",
+      team: row.player!.team ?? "FA",
+      headshot: row.player!.headshot,
+      points: row.weekPts,
+      projected: 0,
+    }))
+    .sort((a, b) => b.points - a.points)
+    .slice(0, 3);
   return {
     id: team.id,
     name: team.name,
@@ -753,6 +768,7 @@ function sharedSide(team: Team, week: Awaited<ReturnType<typeof teamWeek>>): Sha
     started: week.gamesPlayed > 0,
     yetToPlay: week.yetToPlay,
     inPlay: week.inPlay,
+    top,
   };
 }
 
@@ -773,6 +789,7 @@ export async function getHoopsScoreboard(leagueId: string, week: number) {
   const { b, poolMap, ros } = await sharedHoopsContext(leagueId);
   const { data: matchups } = await b.conn.from("hoops_matchups").select("week,team_a,team_b").eq("league_id", leagueId).eq("week", week);
   const games = [];
+  const performers: TopStarter[] = [];
   for (const matchup of matchups ?? []) {
     const home = b.teams.find((team) => team.id === matchup.team_a);
     const away = b.teams.find((team) => team.id === matchup.team_b);
@@ -781,6 +798,21 @@ export async function getHoopsScoreboard(leagueId: string, week: number) {
       teamWeek(b, home.id, week, poolMap, ros),
       teamWeek(b, away.id, week, poolMap, ros),
     ]);
+    for (const side of [home, away]) {
+      const weekResult = side === home ? homeWeek : awayWeek;
+      for (const row of weekResult.rows) {
+        if (!row.player || row.weekPts <= 0) continue;
+        performers.push({
+          id: row.player.id,
+          name: row.player.name,
+          position: row.player.positions.join("/") || "NBA",
+          team: row.player.team ?? "FA",
+          headshot: row.player.headshot,
+          points: row.weekPts,
+          projected: 0,
+        });
+      }
+    }
     games.push({ id: `${leagueId}:${week}:${matchup.team_a}`, week, isPlayoff: week > (b.state.weeks as number), home: sharedSide(home, homeWeek), away: sharedSide(away, awayWeek) });
   }
   return {
@@ -792,6 +824,7 @@ export async function getHoopsScoreboard(leagueId: string, week: number) {
     weeks: b.state.weeks as number,
     teams: b.teams,
     games,
+    topPerformers: performers.sort((a, b) => b.points - a.points).slice(0, 5),
   };
 }
 
