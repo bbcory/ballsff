@@ -103,8 +103,10 @@ export async function getTradeHub(leagueId: string, userId: string, role: string
       return [row.id, { id: row.id, name: row.full_name, position: normalizeGroup(row.position), team: row.nfl_team ?? "", headshot: row.headshot_url, injury: row.injury_status ?? "" }] as const;
     }),
   );
+  // A block listing belongs to the team that set it. Once a player is traded
+  // away, the old owner's listing no longer applies, so it drops off.
   const entryBy = new Map(
-    (entriesRes.data ?? []).map((e) => [e.player_id, { status: e.status as BlockStatus, note: e.note ?? "" }]),
+    (entriesRes.data ?? []).map((e) => [`${e.team_id}|${e.player_id}`, { status: e.status as BlockStatus, note: e.note ?? "" }]),
   );
   const targets = (targetsRes.data ?? []).map((t) => ({ teamId: t.team_id, playerId: t.player_id }));
   const targetsByPlayer = new Map<string, string[]>();
@@ -117,7 +119,7 @@ export async function getTradeHub(leagueId: string, userId: string, role: string
   const hubPlayers: HubPlayer[] = spots.flatMap((s) => {
     const info = infoById.get(s.player_id);
     if (!info) return [];
-    const entry = entryBy.get(s.player_id) ?? null;
+    const entry = entryBy.get(`${s.team_id}|${s.player_id}`) ?? null;
     return [
       {
         playerId: s.player_id,
