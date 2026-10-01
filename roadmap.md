@@ -30,6 +30,14 @@ Plan: .lovable/plan/keep-bb-sports-online-under-live-score-load-2026-09-27.md
 - [x] Shared appearance settings and richer fantasy score cards.
 - [x] Reduce League navigation; keep commissioner and site-admin entry points in My Account.
 
+## My Account and role access rework
+Plan: .lovable/plan/my-account-commissioner-access-and-admin-access-rework-2026-10-01.md
+- [x] Rebuild My Account as a balanced identity, current-team, achievement, and settings overview.
+- [x] Move profile, appearance, sports, privacy, notifications, and security into focused screens.
+- [x] Put league settings, commissioner console, team switching, and lock override in one compact My Team menu.
+- [x] Keep Site Admin as one role-protected entry inside My Account only.
+- [ ] Signed-in visual verification at phone and desktop sizes (preview session unavailable).
+
 ## Draft system overhaul (done except)
 - [x] Live mock rooms (/live-draft): adopt the enriched card visuals used by /draft and /mock-draft.
 
