@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { Check, ChevronDown, Clock3, LockKeyhole, Newspaper, Pencil, Plus } from "lucide-react";
+import { Check, ChevronDown, Clock3, LockKeyhole, Newspaper, Pencil, Plus, Settings, ShieldCheck, Users } from "lucide-react";
 import { toast } from "sonner";
 
 import { PlayerAvatar } from "@/components/league/player-avatar";
@@ -27,6 +27,15 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuCheckboxItem,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { useOpenPlayer } from "@/lib/player-sheet";
 import { useActiveLeague } from "@/lib/active-league";
 import { leagueBundleQuery, leagueWaiversQuery, leagueWatchlistQuery, teamWeekQuery, weekInfoQuery } from "@/lib/engine-queries";
@@ -375,18 +384,30 @@ function FootballRosterPage() {
         </div>
 
         {isCommish && leagueTeams.length > 0 ? (
-          <details className="mx-2 mb-1 rounded-md border border-border bg-surface-2/60">
-            <summary className="cursor-pointer list-none px-2 py-1.5 text-[10px] font-bold uppercase text-muted-foreground [&::-webkit-details-marker]:hidden">Commissioner tools</summary>
-            <div className="space-y-2 border-t border-border p-2">
-              <select id="commish-team" aria-label="Team to edit" value={teamId ?? ""} onChange={(e) => setPickedTeamId(e.target.value)} className="min-h-9 w-full rounded-md border border-border bg-surface-1 px-2 text-xs">
-                {leagueTeams.map((t) => <option key={t.id} value={t.id}>{t.name}{t.id === myTeamId ? " (you)" : ""}</option>)}
-              </select>
-              <label className="flex items-center gap-2 text-[10px] leading-tight">
-                <input type="checkbox" checked={override} onChange={(e) => setOverride(e.target.checked)} className="h-4 w-4" />
-                <span>Override locks after {sport === "nba" ? "tip-off" : "kickoff"}</span>
-              </label>
-            </div>
-          </details>
+          <div className="flex items-center justify-between border-t border-border px-2 py-1.5">
+            <p className="text-[10px] font-bold uppercase text-muted-foreground">League commissioner</p>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="outline" size="sm" className="h-8 gap-1.5 text-xs"><ShieldCheck className="h-3.5 w-3.5" />Commissioner<ChevronDown className="h-3.5 w-3.5" /></Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-64">
+                <DropdownMenuLabel>Commissioner tools</DropdownMenuLabel>
+                <DropdownMenuItem asChild><Link to="/league-settings"><Settings />League settings</Link></DropdownMenuItem>
+                <DropdownMenuItem asChild><Link to="/commish"><ShieldCheck />Commissioner console</Link></DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuLabel className="text-[10px] uppercase text-muted-foreground">Edit a roster</DropdownMenuLabel>
+                <div className="px-2 pb-1">
+                  <select aria-label="Team to edit" value={teamId ?? ""} onChange={(e) => setPickedTeamId(e.target.value)} className="min-h-9 w-full rounded-md border border-border bg-surface-1 px-2 text-xs">
+                    {leagueTeams.map((t) => <option key={t.id} value={t.id}>{t.name}{t.id === myTeamId ? " (you)" : ""}</option>)}
+                  </select>
+                </div>
+                <DropdownMenuCheckboxItem checked={override} onCheckedChange={(checked) => setOverride(checked === true)} onSelect={(event) => event.preventDefault()}>
+                  <LockKeyhole />Override {sport === "nba" ? "tip-off" : "kickoff"} locks
+                </DropdownMenuCheckboxItem>
+                {editingOther ? <DropdownMenuItem onSelect={() => setPickedTeamId(myTeamId ?? "")}><Users />Return to my roster</DropdownMenuItem> : null}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
         ) : null}
         {editingOther ? (
           <p className="px-2 pb-1 text-[10px] font-semibold text-primary">Editing another team as commissioner.</p>
