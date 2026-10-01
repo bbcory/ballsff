@@ -45,6 +45,7 @@ import { Route as LeagueProfileRouteImport } from './routes/_league/profile'
 import { Route as LeagueProfileAppearanceRouteImport } from './routes/_league/profile-appearance'
 import { Route as LeagueProfileEditRouteImport } from './routes/_league/profile-edit'
 import { Route as LeagueProfilePrivacyRouteImport } from './routes/_league/profile-privacy'
+import { Route as LeagueProfileSecurityRouteImport } from './routes/_league/profile-security'
 import { Route as LeagueProfileSportsRouteImport } from './routes/_league/profile-sports'
 import { Route as LeagueProjectionAccuracyRouteImport } from './routes/_league/projection-accuracy'
 import { Route as LeagueRankBoardRouteImport } from './routes/_league/rank-board'
@@ -293,6 +294,11 @@ const LeagueProfileEditRoute = LeagueProfileEditRouteImport.update({
 const LeagueProfilePrivacyRoute = LeagueProfilePrivacyRouteImport.update({
   id: '/profile-privacy',
   path: '/profile-privacy',
+  getParentRoute: () => LeagueRouteRoute,
+} as any)
+const LeagueProfileSecurityRoute = LeagueProfileSecurityRouteImport.update({
+  id: '/profile-security',
+  path: '/profile-security',
   getParentRoute: () => LeagueRouteRoute,
 } as any)
 const LeagueProfileSportsRoute = LeagueProfileSportsRouteImport.update({
@@ -705,6 +711,7 @@ export interface FileRoutesByFullPath {
   '/profile-appearance': typeof LeagueProfileAppearanceRoute
   '/profile-edit': typeof LeagueProfileEditRoute
   '/profile-privacy': typeof LeagueProfilePrivacyRoute
+  '/profile-security': typeof LeagueProfileSecurityRoute
   '/profile-sports': typeof LeagueProfileSportsRoute
   '/projection-accuracy': typeof LeagueProjectionAccuracyRoute
   '/rank-board': typeof LeagueRankBoardRoute
@@ -811,6 +818,7 @@ export interface FileRoutesByTo {
   '/profile-appearance': typeof LeagueProfileAppearanceRoute
   '/profile-edit': typeof LeagueProfileEditRoute
   '/profile-privacy': typeof LeagueProfilePrivacyRoute
+  '/profile-security': typeof LeagueProfileSecurityRoute
   '/profile-sports': typeof LeagueProfileSportsRoute
   '/projection-accuracy': typeof LeagueProjectionAccuracyRoute
   '/rank-board': typeof LeagueRankBoardRoute
@@ -918,6 +926,7 @@ export interface FileRoutesById {
   '/_league/profile-appearance': typeof LeagueProfileAppearanceRoute
   '/_league/profile-edit': typeof LeagueProfileEditRoute
   '/_league/profile-privacy': typeof LeagueProfilePrivacyRoute
+  '/_league/profile-security': typeof LeagueProfileSecurityRoute
   '/_league/profile-sports': typeof LeagueProfileSportsRoute
   '/_league/projection-accuracy': typeof LeagueProjectionAccuracyRoute
   '/_league/rank-board': typeof LeagueRankBoardRoute
@@ -1028,6 +1037,7 @@ export interface FileRouteTypes {
     | '/profile-appearance'
     | '/profile-edit'
     | '/profile-privacy'
+    | '/profile-security'
     | '/profile-sports'
     | '/projection-accuracy'
     | '/rank-board'
@@ -1134,6 +1144,7 @@ export interface FileRouteTypes {
     | '/profile-appearance'
     | '/profile-edit'
     | '/profile-privacy'
+    | '/profile-security'
     | '/profile-sports'
     | '/projection-accuracy'
     | '/rank-board'
@@ -1240,6 +1251,7 @@ export interface FileRouteTypes {
     | '/_league/profile-appearance'
     | '/_league/profile-edit'
     | '/_league/profile-privacy'
+    | '/_league/profile-security'
     | '/_league/profile-sports'
     | '/_league/projection-accuracy'
     | '/_league/rank-board'
@@ -1614,6 +1626,13 @@ declare module '@tanstack/react-router' {
       path: '/profile-privacy'
       fullPath: '/profile-privacy'
       preLoaderRoute: typeof LeagueProfilePrivacyRouteImport
+      parentRoute: typeof LeagueRouteRoute
+    }
+    '/_league/profile-security': {
+      id: '/_league/profile-security'
+      path: '/profile-security'
+      fullPath: '/profile-security'
+      preLoaderRoute: typeof LeagueProfileSecurityRouteImport
       parentRoute: typeof LeagueRouteRoute
     }
     '/_league/profile-sports': {
@@ -2163,6 +2182,7 @@ interface LeagueRouteRouteChildren {
   LeagueProfileAppearanceRoute: typeof LeagueProfileAppearanceRoute
   LeagueProfileEditRoute: typeof LeagueProfileEditRoute
   LeagueProfilePrivacyRoute: typeof LeagueProfilePrivacyRoute
+  LeagueProfileSecurityRoute: typeof LeagueProfileSecurityRoute
   LeagueProfileSportsRoute: typeof LeagueProfileSportsRoute
   LeagueProjectionAccuracyRoute: typeof LeagueProjectionAccuracyRoute
   LeagueRankBoardRoute: typeof LeagueRankBoardRoute
@@ -2220,6 +2240,7 @@ const LeagueRouteRouteChildren: LeagueRouteRouteChildren = {
   LeagueProfileAppearanceRoute: LeagueProfileAppearanceRoute,
   LeagueProfileEditRoute: LeagueProfileEditRoute,
   LeagueProfilePrivacyRoute: LeagueProfilePrivacyRoute,
+  LeagueProfileSecurityRoute: LeagueProfileSecurityRoute,
   LeagueProfileSportsRoute: LeagueProfileSportsRoute,
   LeagueProjectionAccuracyRoute: LeagueProjectionAccuracyRoute,
   LeagueRankBoardRoute: LeagueRankBoardRoute,
