@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { depthCredit } from "../src/lib/trade-value";
+import { depthCredit, tradeValueShare } from "../src/lib/trade-value";
 
 describe("depthCredit", () => {
   const level = 100; // replacement level in points
@@ -26,5 +26,17 @@ describe("depthCredit", () => {
 
   it("handles a zero replacement level safely", () => {
     expect(depthCredit(10, 0)).toBe(0);
+  });
+});
+
+describe("tradeValueShare", () => {
+  it("credits each team with the package it receives", () => {
+    expect(tradeValueShare(40, 60)).toEqual({ a: 60, b: 40 });
+  });
+
+  it("always totals 100 and safely handles empty value", () => {
+    const split = tradeValueShare(17, 18);
+    expect(split.a + split.b).toBe(100);
+    expect(tradeValueShare(0, 0)).toEqual({ a: 50, b: 50 });
   });
 });

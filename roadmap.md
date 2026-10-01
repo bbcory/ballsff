@@ -127,3 +127,10 @@ Plan: .lovable/plan/trade-calculator-and-offer-builder-rework-2026-09-30.md
 - [x] Unify Trade Calculator and Trade Hub on one headshot-first two-roster builder.
 - [x] Add roster search/filtering, selected package summaries, balanced analysis, and safe proposal flow.
 - [ ] Verify football/basketball behavior and mobile fit (preview session unavailable); tests and build verified.
+
+## Trade finder percentage and personalized analysis
+Plan: .lovable/plan/trade-finder-percentage-and-personalized-analysis-2026-10-01.md
+- [x] Show complementary received-value percentages while retaining the verdict as secondary context.
+- [x] Add one deal-specific summary and a tailored takeaway for each team.
+- [x] Reuse the enhanced shared grade in Trade Calculator, Trade Hub, and completed-trade stories.
+- [ ] Verify the updated analysis visually with signed-in football and basketball leagues.
