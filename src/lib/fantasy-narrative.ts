@@ -24,6 +24,59 @@ function strongestGroup(players: TradePlayerValue[]) {
   return [...totals].sort((left, right) => right[1] - left[1])[0]?.[0] ?? null;
 }
 
+function topPlayer(players: TradePlayerValue[]) {
+  return [...players].sort((left, right) => right.vor - left.vor)[0] ?? null;
+}
+
+function injuredNames(players: TradePlayerValue[]) {
+  return players.filter((player) => player.injury && !["healthy", "active"].includes(player.injury.toLowerCase()));
+}
+
+export function tradeOverallAnalysis(input: {
+  teamA: string;
+  teamB: string;
+  sentByA: TradePlayerValue[];
+  sentByB: TradePlayerValue[];
+  impactA: LineupImpact;
+  impactB: LineupImpact;
+  verdict: Verdict;
+  favors: "a" | "b" | null;
+  valueShare: { a: number; b: number };
+}) {
+  const receivesA = input.sentByB;
+  const receivesB = input.sentByA;
+  const headA = topPlayer(receivesA);
+  const headB = topPlayer(receivesB);
+  const edgeTeam = input.favors === "a" ? input.teamA : input.favors === "b" ? input.teamB : null;
+  const edgeShare = input.favors === "a" ? input.valueShare.a : input.valueShare.b;
+  const largerLineupGain = input.impactA.deltaPerWeek >= input.impactB.deltaPerWeek
+    ? { team: input.teamA, impact: input.impactA, head: headA }
+    : { team: input.teamB, impact: input.impactB, head: headB };
+
+  if (!edgeTeam) {
+    if (Math.max(input.impactA.deltaPerWeek, input.impactB.deltaPerWeek) >= 1 && largerLineupGain.head) {
+      return `The value lands almost even, but ${largerLineupGain.team} gets the clearer immediate lift: ${largerLineupGain.head.name} helps raise its projected starters by ${oneDecimal(largerLineupGain.impact.deltaPerWeek)} points per week.`;
+    }
+    if (receivesA.length !== receivesB.length) {
+      const consolidator = receivesA.length < receivesB.length ? input.teamA : input.teamB;
+      const depthTeam = consolidator === input.teamA ? input.teamB : input.teamA;
+      return `This is an even-value swap with two different aims: ${consolidator} consolidates around the stronger individual piece, while ${depthTeam} spreads the return across more roster options.`;
+    }
+    return `${input.teamA} and ${input.teamB} are separated by almost no trade value, so the better result comes down to which incoming players earn the more useful weekly roles.`;
+  }
+
+  const favoredHead = input.favors === "a" ? headA : headB;
+  const otherTeam = input.favors === "a" ? input.teamB : input.teamA;
+  const favoredImpact = input.favors === "a" ? input.impactA : input.impactB;
+  if (favoredHead && favoredImpact.deltaPerWeek >= 1) {
+    return `${edgeTeam} owns ${edgeShare}% of the incoming value and lands ${favoredHead.name}, with the deal adding ${oneDecimal(favoredImpact.deltaPerWeek)} projected starter points per week. ${otherTeam} needs the rest of its return to outperform its current roles to close the gap.`;
+  }
+  if (favoredHead) {
+    return `${edgeTeam} takes the value edge at ${edgeShare}%, led by ${favoredHead.name}, even though the trade does not create a major immediate lineup swing. The case for ${otherTeam} rests more on roster fit and how the secondary pieces develop.`;
+  }
+  return `${edgeTeam} receives ${edgeShare}% of the deal's value. ${otherTeam} needs more from the incoming package than the current projections and roles support.`;
+}
+
 export function tradeSideAnalysis(input: {
   teamName: string;
   receives: TradePlayerValue[];
@@ -38,6 +91,7 @@ export function tradeSideAnalysis(input: {
   const incomingStarters = receives.filter((player) => player.role !== "insurance");
   const outgoingStarters = gives.filter((player) => player.role !== "insurance");
   const position = strongestGroup(receives);
+  const injured = injuredNames(receives);
   const lines: string[] = [];
 
   if (impact.deltaPerWeek >= 1) {
@@ -58,6 +112,13 @@ export function tradeSideAnalysis(input: {
     lines.push("It trades one concentrated asset for more lineup options, which helps only if those extra pieces earn usable roles.");
   } else if (receives.length === 1 && gives.length > 1) {
     lines.push("It consolidates depth into one stronger asset, a good bet only if the thinner bench can absorb an injury.");
+  }
+
+
+  if (injured.length === 1) {
+    lines.push(`${injured[0]?.name ?? "The incoming player"} carries a ${injured[0]?.injury} tag, which adds some short-term risk to the return.`);
+  } else if (injured.length > 1) {
+    lines.push(`${joinNames(injured)} arrive with injury tags, so this package has more health risk than its raw value suggests.`);
   }
 
   if (impact.warning) lines.push(impact.warning);

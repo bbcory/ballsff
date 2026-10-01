@@ -70,6 +70,8 @@ export interface TradeGrade {
   a: TradeSideTotals;
   b: TradeSideTotals;
   gap: number;
+  /** Share of all received trade value credited to each team. */
+  valueShare: { a: number; b: number };
   verdict: Verdict;
   favors: "a" | "b" | null;
   impact: { a: LineupImpact; b: LineupImpact };
@@ -81,6 +83,19 @@ export interface TradeGrade {
   hasMarket: boolean;
   hasCustomBoard: boolean;
   analysis: { a: string; b: string; summary: string };
+}
+
+/**
+ * Team A receives side B's package and vice versa. Keep whole-number shares
+ * complementary so the result is easy to scan and always totals 100.
+ */
+export function tradeValueShare(sentByA: number, sentByB: number) {
+  const receivedByA = Math.max(0, sentByB);
+  const receivedByB = Math.max(0, sentByA);
+  const total = receivedByA + receivedByB;
+  if (total <= 0) return { a: 50, b: 50 };
+  const a = Math.round((receivedByA / total) * 100);
+  return { a, b: 100 - a };
 }
 
 export function verdictFor(gap: number): Verdict {

@@ -21,13 +21,14 @@ import { loadPlayerValues, marketValuesByPlayer, normalizeGroup } from "./player
 import {
   blendValue,
   depthCredit,
+  tradeValueShare,
   verdictFor,
   type LineupImpact,
   type TradeGrade,
   type TradePlayerValue,
   type TradeSideTotals,
 } from "./trade-value";
-import { tradeSideAnalysis } from "./fantasy-narrative";
+import { tradeOverallAnalysis, tradeSideAnalysis } from "./fantasy-narrative";
 import { buildValuation, type ValuationPlayer } from "./trade-value-legacy";
 
 export interface GradeInput {
@@ -163,13 +164,13 @@ async function computeNbaTradeGrade(data: GradeInput, db: any): Promise<TradeGra
   const impactA = impact(data.teamAId, a, b);
   const impactB = impact(data.teamBId, b, a);
   return {
-    a, b, gap: Math.round(gap * 1000) / 1000, verdict, favors,
+    a, b, gap: Math.round(gap * 1000) / 1000, valueShare: tradeValueShare(a.blended, b.blended), verdict, favors,
     impact: { a: impactA, b: impactB }, weeksLeft: 1, week: 1, playoffWeeks: [], playoffWeighted: false,
     marketWeight: 0, hasMarket: false, hasCustomBoard: true,
     analysis: {
       a: tradeSideAnalysis({ teamName: a.teamName, receives: b.players, gives: a.players, impact: impactA, verdict, winsValue: favors === "a", playoffWeighted: false }),
       b: tradeSideAnalysis({ teamName: b.teamName, receives: a.players, gives: b.players, impact: impactB, verdict, winsValue: favors === "b", playoffWeighted: false }),
-      summary: verdict === "Fair" ? `The value is close. ${a.teamName} and ${b.teamName} are making different roster bets.` : `${favors === "a" ? a.teamName : b.teamName} has the stronger projected side today.`,
+      summary: tradeOverallAnalysis({ teamA: a.teamName, teamB: b.teamName, sentByA: a.players, sentByB: b.players, impactA, impactB, verdict, favors, valueShare: tradeValueShare(a.blended, b.blended) }),
     },
   };
 }
@@ -409,11 +410,14 @@ const impactFor = (teamId: string, out: string[], incoming: string[]): LineupImp
 };
 
 const favors = gap <= 0.05 || a.blended === b.blended ? null : a.blended > b.blended ? "b" : "a";
+const impactA = impactFor(data.teamAId, data.sendA, data.sendB);
+const impactB = impactFor(data.teamBId, data.sendB, data.sendA);
+const valueShare = tradeValueShare(a.blended, b.blended);
 const analysisA = tradeSideAnalysis({
   teamName: a.teamName,
   receives: b.players,
   gives: a.players,
-  impact: impactFor(data.teamAId, data.sendA, data.sendB),
+  impact: impactA,
   verdict,
   winsValue: favors === "a",
   playoffWeighted,
@@ -422,7 +426,7 @@ const analysisB = tradeSideAnalysis({
   teamName: b.teamName,
   receives: a.players,
   gives: b.players,
-  impact: impactFor(data.teamBId, data.sendB, data.sendA),
+  impact: impactB,
   verdict,
   winsValue: favors === "b",
   playoffWeighted,
@@ -432,11 +436,12 @@ return {
   a,
   b,
   gap: Math.round(gap * 1000) / 1000,
+  valueShare,
   verdict,
   favors,
   impact: {
-    a: impactFor(data.teamAId, data.sendA, data.sendB),
-    b: impactFor(data.teamBId, data.sendB, data.sendA),
+    a: impactA,
+    b: impactB,
   },
   weeksLeft,
   week: values.context.week,
@@ -448,9 +453,7 @@ return {
   analysis: {
     a: analysisA,
     b: analysisB,
-    summary: verdict === "Fair"
-      ? `The value is close. ${a.teamName} and ${b.teamName} are making different roster bets, so lineup fit decides this one.`
-      : `${favors === "a" ? a.teamName : b.teamName} has the stronger side today, and the other roster needs more projection to break right.`,
+    summary: tradeOverallAnalysis({ teamA: a.teamName, teamB: b.teamName, sentByA: a.players, sentByB: b.players, impactA, impactB, verdict, favors, valueShare }),
   },
 };
 }
