@@ -44,6 +44,8 @@ import { Route as LeaguePositionRanksRouteImport } from './routes/_league/positi
 import { Route as LeagueProfileRouteImport } from './routes/_league/profile'
 import { Route as LeagueProfileAppearanceRouteImport } from './routes/_league/profile-appearance'
 import { Route as LeagueProfileEditRouteImport } from './routes/_league/profile-edit'
+import { Route as LeagueProfilePrivacyRouteImport } from './routes/_league/profile-privacy'
+import { Route as LeagueProfileSportsRouteImport } from './routes/_league/profile-sports'
 import { Route as LeagueProjectionAccuracyRouteImport } from './routes/_league/projection-accuracy'
 import { Route as LeagueRankBoardRouteImport } from './routes/_league/rank-board'
 import { Route as LeagueRankingsRouteImport } from './routes/_league/rankings'
@@ -286,6 +288,16 @@ const LeagueProfileAppearanceRoute = LeagueProfileAppearanceRouteImport.update({
 const LeagueProfileEditRoute = LeagueProfileEditRouteImport.update({
   id: '/profile-edit',
   path: '/profile-edit',
+  getParentRoute: () => LeagueRouteRoute,
+} as any)
+const LeagueProfilePrivacyRoute = LeagueProfilePrivacyRouteImport.update({
+  id: '/profile-privacy',
+  path: '/profile-privacy',
+  getParentRoute: () => LeagueRouteRoute,
+} as any)
+const LeagueProfileSportsRoute = LeagueProfileSportsRouteImport.update({
+  id: '/profile-sports',
+  path: '/profile-sports',
   getParentRoute: () => LeagueRouteRoute,
 } as any)
 const LeagueProjectionAccuracyRoute =
@@ -692,6 +704,8 @@ export interface FileRoutesByFullPath {
   '/profile': typeof LeagueProfileRoute
   '/profile-appearance': typeof LeagueProfileAppearanceRoute
   '/profile-edit': typeof LeagueProfileEditRoute
+  '/profile-privacy': typeof LeagueProfilePrivacyRoute
+  '/profile-sports': typeof LeagueProfileSportsRoute
   '/projection-accuracy': typeof LeagueProjectionAccuracyRoute
   '/rank-board': typeof LeagueRankBoardRoute
   '/rankings': typeof LeagueRankingsRoute
@@ -796,6 +810,8 @@ export interface FileRoutesByTo {
   '/profile': typeof LeagueProfileRoute
   '/profile-appearance': typeof LeagueProfileAppearanceRoute
   '/profile-edit': typeof LeagueProfileEditRoute
+  '/profile-privacy': typeof LeagueProfilePrivacyRoute
+  '/profile-sports': typeof LeagueProfileSportsRoute
   '/projection-accuracy': typeof LeagueProjectionAccuracyRoute
   '/rank-board': typeof LeagueRankBoardRoute
   '/rankings': typeof LeagueRankingsRoute
@@ -901,6 +917,8 @@ export interface FileRoutesById {
   '/_league/profile': typeof LeagueProfileRoute
   '/_league/profile-appearance': typeof LeagueProfileAppearanceRoute
   '/_league/profile-edit': typeof LeagueProfileEditRoute
+  '/_league/profile-privacy': typeof LeagueProfilePrivacyRoute
+  '/_league/profile-sports': typeof LeagueProfileSportsRoute
   '/_league/projection-accuracy': typeof LeagueProjectionAccuracyRoute
   '/_league/rank-board': typeof LeagueRankBoardRoute
   '/_league/rankings': typeof LeagueRankingsRoute
@@ -1009,6 +1027,8 @@ export interface FileRouteTypes {
     | '/profile'
     | '/profile-appearance'
     | '/profile-edit'
+    | '/profile-privacy'
+    | '/profile-sports'
     | '/projection-accuracy'
     | '/rank-board'
     | '/rankings'
@@ -1113,6 +1133,8 @@ export interface FileRouteTypes {
     | '/profile'
     | '/profile-appearance'
     | '/profile-edit'
+    | '/profile-privacy'
+    | '/profile-sports'
     | '/projection-accuracy'
     | '/rank-board'
     | '/rankings'
@@ -1217,6 +1239,8 @@ export interface FileRouteTypes {
     | '/_league/profile'
     | '/_league/profile-appearance'
     | '/_league/profile-edit'
+    | '/_league/profile-privacy'
+    | '/_league/profile-sports'
     | '/_league/projection-accuracy'
     | '/_league/rank-board'
     | '/_league/rankings'
@@ -1583,6 +1607,20 @@ declare module '@tanstack/react-router' {
       path: '/profile-edit'
       fullPath: '/profile-edit'
       preLoaderRoute: typeof LeagueProfileEditRouteImport
+      parentRoute: typeof LeagueRouteRoute
+    }
+    '/_league/profile-privacy': {
+      id: '/_league/profile-privacy'
+      path: '/profile-privacy'
+      fullPath: '/profile-privacy'
+      preLoaderRoute: typeof LeagueProfilePrivacyRouteImport
+      parentRoute: typeof LeagueRouteRoute
+    }
+    '/_league/profile-sports': {
+      id: '/_league/profile-sports'
+      path: '/profile-sports'
+      fullPath: '/profile-sports'
+      preLoaderRoute: typeof LeagueProfileSportsRouteImport
       parentRoute: typeof LeagueRouteRoute
     }
     '/_league/projection-accuracy': {
@@ -2124,6 +2162,8 @@ interface LeagueRouteRouteChildren {
   LeagueProfileRoute: typeof LeagueProfileRoute
   LeagueProfileAppearanceRoute: typeof LeagueProfileAppearanceRoute
   LeagueProfileEditRoute: typeof LeagueProfileEditRoute
+  LeagueProfilePrivacyRoute: typeof LeagueProfilePrivacyRoute
+  LeagueProfileSportsRoute: typeof LeagueProfileSportsRoute
   LeagueProjectionAccuracyRoute: typeof LeagueProjectionAccuracyRoute
   LeagueRankBoardRoute: typeof LeagueRankBoardRoute
   LeagueRankingsRoute: typeof LeagueRankingsRoute
@@ -2179,6 +2219,8 @@ const LeagueRouteRouteChildren: LeagueRouteRouteChildren = {
   LeagueProfileRoute: LeagueProfileRoute,
   LeagueProfileAppearanceRoute: LeagueProfileAppearanceRoute,
   LeagueProfileEditRoute: LeagueProfileEditRoute,
+  LeagueProfilePrivacyRoute: LeagueProfilePrivacyRoute,
+  LeagueProfileSportsRoute: LeagueProfileSportsRoute,
   LeagueProjectionAccuracyRoute: LeagueProjectionAccuracyRoute,
   LeagueRankBoardRoute: LeagueRankBoardRoute,
   LeagueRankingsRoute: LeagueRankingsRoute,
