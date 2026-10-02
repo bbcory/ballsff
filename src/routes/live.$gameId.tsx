@@ -30,7 +30,7 @@ import { DriveHook } from "@/components/predict/drive-hook";
 import { IfPredict } from "@/components/predict/predict-gate";
 import { useWatchGame } from "@/lib/game-presence";
 import { GamePager } from "@/components/live/game-pager";
-import { GameActions } from "@/components/live/game-actions";
+import { GameHeader } from "@/components/live/game-header";
 import { useGameNeighbors } from "@/lib/scoreboard-order";
 import { gameMomentsQuery } from "@/lib/sports-moments-queries";
 import { UfcFightCenter } from "@/components/live/ufc";
@@ -60,33 +60,6 @@ export const Route = createFileRoute("/live/$gameId")({
   component: GameCenterPage,
 });
 
-function Team({
-  team,
-  sport,
-  date,
-}: {
-  team: { code: string; name: string; logo: string; record: string; score: number };
-  sport: SportKey;
-  date?: string | undefined;
-}) {
-  const body = (
-    <>
-      {team.logo ? (
-         <img src={team.logo} alt="" className="h-6 w-6 object-contain" />
-      ) : (
-         <span className="h-6 w-6 rounded-full bg-surface-2" />
-      )}
-       <span className="max-w-full truncate text-xs font-bold uppercase">{team.code}</span>
-    </>
-  );
-  const className = "flex min-w-0 items-center gap-1.5";
-  if (!sportHasTeamProfiles(sport)) return <div className={className}>{body}</div>;
-  return (
-    <Link to="/live/team/$sport/$teamId" params={{ sport, teamId: team.code }} search={{ date }} className={className}>
-      {body}
-    </Link>
-  );
-}
 
 function GameCenterPage() {
   const { gameId } = Route.useParams();
