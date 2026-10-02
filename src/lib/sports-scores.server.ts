@@ -863,6 +863,7 @@ export type BoxscoreAthlete = {
   id: string;
   name: string;
   shortName: string;
+  role?: string;
   teamCode?: string;
   statGroup?: string;
 };
@@ -926,9 +927,9 @@ export function textLeadAthlete(
   const preferred = preferredGroups.flatMap((group) =>
     pool.filter((athlete) => athlete.statGroup?.toLowerCase() === group),
   );
-  return preferred.find((athlete) => athleteAppears(offenseText, athlete))
-    ?? pool.find((athlete) => athleteAppears(offenseText, athlete))
-    ?? null;
+  const match = preferred.find((athlete) => athleteAppears(offenseText, athlete))
+    ?? pool.find((athlete) => athleteAppears(offenseText, athlete));
+  return match ? { ...match, role: match.statGroup ?? "" } : null;
 }
 
 /**
