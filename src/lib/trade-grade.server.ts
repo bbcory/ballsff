@@ -432,8 +432,24 @@ const sideFor = (teamId: string, ids: string[]): TradeSideTotals => {
 const a = sideFor(data.teamAId, data.sendA);
 const b = sideFor(data.teamBId, data.sendB);
 
-const max = Math.max(a.blended, b.blended);
-const gap = max > 0 ? Math.abs(a.blended - b.blended) / max : 0;
+/* Bench-spot cost: taking back extra bodies over the limit forces a drop. */
+const spotLimit = rosterCapacity(settings.slots);
+const spotCostFor = (teamId: string, out: string[], incoming: string[]) => {
+  const outSet = new Set(out);
+  const keep = (byTeam.get(teamId) ?? []).filter((p) => !outSet.has(p.id)).map((p) => p.vor);
+  const added = incoming.map((id) => rostered.find((p) => p.id === id)?.vor ?? 0);
+  const before = (byTeam.get(teamId) ?? []).map((p) => p.vor);
+  const afterCost = rosterSpotCost([...keep, ...added], spotLimit);
+  const beforeCost = rosterSpotCost(before, spotLimit);
+  return Math.max(0, afterCost - beforeCost);
+};
+a.spotCost = spotCostFor(data.teamAId, data.sendA, data.sendB);
+b.spotCost = spotCostFor(data.teamBId, data.sendB, data.sendA);
+const netSentByA = Math.max(0, a.blended - (b.spotCost ?? 0));
+const netSentByB = Math.max(0, b.blended - (a.spotCost ?? 0));
+
+const max = Math.max(netSentByA, netSentByB);
+const gap = max > 0 ? Math.abs(netSentByA - netSentByB) / max : 0;
 const verdict = verdictFor(gap);
 
 /* What the deal does to each starting lineup. */
@@ -496,10 +512,10 @@ const impactFor = (teamId: string, out: string[], incoming: string[]): LineupImp
   };
 };
 
-const favors = gap <= 0.05 || a.blended === b.blended ? null : a.blended > b.blended ? "b" : "a";
+const favors = gap <= 0.05 || netSentByA === netSentByB ? null : netSentByA > netSentByB ? "b" : "a";
 const impactA = impactFor(data.teamAId, data.sendA, data.sendB);
 const impactB = impactFor(data.teamBId, data.sendB, data.sendA);
-const valueShare = tradeValueShare(a.blended, b.blended);
+const valueShare = tradeValueShare(netSentByA, netSentByB);
 const analysisA = tradeSideAnalysis({
   teamName: a.teamName,
   receives: b.players,
