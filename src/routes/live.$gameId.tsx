@@ -1,11 +1,10 @@
 import { GameLeaders, PreviewNotes } from "@/components/live/game-insights";
 import { useEffect, useMemo, useState } from "react";
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ChevronDown, ChevronUp } from "lucide-react";
 
 import { APP_NAME } from "@/lib/app-config";
-import { isSportKey, periodText, sportHasClock, sportHasTeamProfiles, startEventLabel, type SportKey } from "@/lib/sports-config";
+import { isSportKey, periodText, sportHasClock, startEventLabel, type SportKey } from "@/lib/sports-config";
 import { topPlays } from "@/lib/play-highlights";
 
 import { scoreGameQuery, liveSituationQuery, boxScoreQuery } from "@/lib/sports-scores-queries";
