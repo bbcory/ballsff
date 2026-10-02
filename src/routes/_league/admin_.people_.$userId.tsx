@@ -40,7 +40,7 @@ function PersonSettings({ userId }: { userId: string }) {
           <div className="flex flex-wrap gap-1.5">
             {data.follows.map((f, i) => (
               <span key={i} className="rounded-full bg-surface-2 px-2 py-0.5 text-[11px] text-muted-foreground">
-                {f.sport} {f.name}{f.alerts ? " 🔔" : ""}
+                {f.sport} {f.name}{f.alerts ? " · alerts" : ""}
               </span>
             ))}
           </div>
