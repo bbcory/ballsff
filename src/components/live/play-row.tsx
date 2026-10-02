@@ -215,6 +215,9 @@ const CUES = {
 function playCue(sport: SportKey, play: LivePlay): PlayCue {
   const words = `${play.playType} ${play.text}`.toLowerCase();
   if (play.isScoring) {
+    if ((sport === "nfl" || sport === "ncaaf") && /touchdown|\btd\b/.test(words)) {
+      return { ...CUES.score, label: "Touchdown", Icon: Trophy };
+    }
     if (sport === "soccer") return { ...CUES.score, label: "Goal", Icon: Goal };
     if (sport === "nhl") return { ...CUES.score, label: "Goal", Icon: Goal };
     if (sport === "mlb" && /home run|homer/.test(words)) return { ...CUES.score, label: "Home run", Icon: Trophy };
@@ -368,9 +371,10 @@ export function playSummary(sport: SportKey, play: LivePlay) {
       : /incomplete/i.test(words) ? "Incomplete pass"
       : /pass|complete|reception/i.test(words) ? "Pass"
       : /rush|run|left end|right end|up the middle|guard|tackle/i.test(words) ? "Rush" : "";
+    const touchdown = /touchdown|\btd\b/i.test(words);
     if (kind) parts.push(kind);
     if (yards && kind !== "Penalty") parts.push(`${Number(yards) > 0 ? "+" : ""}${yards} yds`);
-    if (/touchdown/i.test(words)) parts.push("TD");
+    if (touchdown) parts.push("Touchdown");
     else if (/first down|1st down/i.test(main)) parts.push("1st down");
     if (/fumble/i.test(words)) parts.push("Fumble");
     if (/field goal/i.test(words)) parts.push(/good/i.test(main) ? "Good" : /no good|missed/i.test(main) ? "No good" : "");
@@ -414,9 +418,12 @@ export function playSummary(sport: SportKey, play: LivePlay) {
   return first.length <= 56 ? first : `${first.slice(0, 53).trimEnd()}…`;
 }
 
-function resultHeadline(sport: SportKey, play: LivePlay, cue: PlayCue) {
+export function resultHeadline(sport: SportKey, play: LivePlay, cue: Pick<PlayCue, "label">) {
   const text = play.text.trim();
   const yards = text.match(/(?:for|gain(?:ed)?(?: of)?)\s+(-?\d+)\s+(?:yards?|yds?)/i)?.[1];
+  if ((sport === "nfl" || sport === "ncaaf") && /touchdown|\btd\b/i.test(`${play.playType} ${text}`)) {
+    return "Touchdown";
+  }
   if ((sport === "nfl" || sport === "ncaaf") && yards) {
     const n = Number(yards);
     if (/pass|complete|reception/i.test(`${play.playType} ${text}`)) return `${Math.abs(n)}-yd completion`;
