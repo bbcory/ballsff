@@ -140,12 +140,17 @@ async function computeNbaTradeGrade(data: GradeInput, db: any): Promise<TradeGra
     ? new Map((await dynastyModule.nbaDynastyBoard()).map((p) => [p.id, p.score]))
     : new Map<string, number>();
   const nameOf = (teamId: string) => (teams ?? []).find((team: any) => team.id === teamId)?.name ?? "Team";
+  const rawNba = (player: any): number => {
+    if (dynasty) return dynastyValues.get(player.id) ?? 0;
+    const phase = injuryPhase(player.injury);
+    const avail = phase === "ir" ? 0.55 : phase === "out" ? 0.85 : phase === "doubtful" ? 0.92 : 1;
+    return (Math.max(0, player.proj - replacement) + depthCredit(player.proj, replacement)) * avail;
+  };
+  const nbaMax = pool.filter((p: any) => owner.has(p.id)).reduce((m: number, p: any) => Math.max(m, rawNba(p)), 0);
   const describe = (id: string): TradePlayerValue | null => {
     const player: any = poolById.get(id);
     if (!player || !owner.has(id)) return null;
-    const value = dynasty
-      ? (dynastyValues.get(id) ?? 0)
-      : Math.max(0, player.proj - replacement) + depthCredit(player.proj, replacement);
+    const value = toTradePoints(rawNba(player), nbaMax);
     return {
       id,
       name: player.name,
