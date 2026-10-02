@@ -227,6 +227,45 @@ export async function publishTradeNews(opts: {
   }
 }
 
+/**
+ * Re-grade already-published trade stories with the current engine. Keeps
+ * each story's row, date and placement; only grades and text change.
+ */
+export async function regradeTradeNews(leagueId: string) {
+  const db = await admin();
+  const { data: rows } = await db.from("trade_news").select("id, payload").eq("league_id", leagueId);
+  const results: { id: string; ok: boolean; letters?: string; error?: string }[] = [];
+  for (const row of rows ?? []) {
+    try {
+      const sides = ((row.payload as any)?.sides ?? []) as { teamId: string; gives: { id: string }[] }[];
+      if (sides.length !== 2) throw new Error("bad payload");
+      const grade = await computeTradeGrade({
+        leagueId,
+        teamAId: sides[0]!.teamId,
+        teamBId: sides[1]!.teamId,
+        sendA: sides[0]!.gives.map((p) => p.id),
+        sendB: sides[1]!.gives.map((p) => p.id),
+        restoreSenders: true,
+      });
+      const story = buildStory(grade);
+      await db
+        .from("trade_news")
+        .update({
+          headline: story.headline,
+          summary: story.summary,
+          verdict: story.verdict,
+          favors: story.favors,
+          payload: { ...(row.payload as any), sides: story.sides } as unknown as never,
+        })
+        .eq("id", row.id);
+      results.push({ id: row.id, ok: true, letters: story.sides.map((s) => `${s.teamName} ${s.letter}`).join(" / ") });
+    } catch (err) {
+      results.push({ id: row.id, ok: false, error: err instanceof Error ? err.message : String(err) });
+    }
+  }
+  return results;
+}
+
 export type TradeNewsMode = "promoted" | "archive" | "all";
 
 export async function listTradeNews(leagueId: string, limit = 3, mode: TradeNewsMode = "all"): Promise<TradeNewsStory[]> {
