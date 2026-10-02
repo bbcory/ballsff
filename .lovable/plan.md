@@ -18,7 +18,7 @@ For every player, value is built week by week for the rest of the season, then s
 3. **Start likelihood** per week: chance he'd actually be in a lineup (starter > flex > bench-useful > clutter), based on where his weekly projection ranks league-wide versus starting spots. Bench players get partial credit instead of zero.
 4. **Insurance / handcuff value**: a backup tied to an injury-prone or currently injured starter on the same team gets a contingent value (starter's value x chance he takes over), capped below a marginal starter.
 5. **Time weighting**: near weeks count a bit more (more certain), fantasy playoff weeks count more, weeks after the regular season count 0.
-6. **Injury handling**: Out/IR weeks = 0, Doubtful heavily discounted, Questionable lightly discounted; return weeks pick back up.
+6. **Injury handling**: Out/IR weeks = 0, Doubtful heavily discounted, Questionable lightly discounted. **IR players are never zeroed for the season**: they get an expected return week (from the injury news/designation; default IR = about 4 weeks out), and every week after that counts at full value, slightly discounted for return uncertainty. So an IR player like Jordan Mason keeps "stash value" based on what he'll do once he's back.
 7. **Market blend** stays as a sanity check on the top-end shape (no change in its weight unless you want it).
 
 ## New scale (0 to 10,000-style "trade points")
