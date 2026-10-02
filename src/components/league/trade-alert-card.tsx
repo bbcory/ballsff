@@ -6,6 +6,7 @@ import { useActiveLeague } from "@/lib/active-league";
 import { tradeNewsQuery } from "@/lib/engine-queries";
 import { useOpenPlayer } from "@/lib/player-sheet";
 import { cn } from "@/lib/utils";
+import { ValueGrade } from "@/components/trade/value-grade";
 
 interface NewsPlayer {
   id: string;
@@ -49,11 +50,12 @@ function PlayerChip({ p, onOpen }: { p: NewsPlayer; onOpen: (id: string) => void
       )}
       <span className="min-w-0 flex-1">
         <span className="block truncate text-xs font-semibold">{p.name}</span>
-        <span className="block truncate text-[10px] uppercase tracking-wide text-muted-foreground">
+        <span className="block truncate text-[10px] uppercase text-muted-foreground">
           {p.position}
-          {p.nflTeam ? ` · ${p.nflTeam}` : ""} · {Math.round(p.vor).toLocaleString()} trade pts
+          {p.nflTeam ? ` · ${p.nflTeam}` : ""}
         </span>
       </span>
+      <ValueGrade value={p.vor} compact />
     </button>
   );
 }

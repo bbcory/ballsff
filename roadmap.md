@@ -135,3 +135,10 @@ Plan: .lovable/plan/trade-finder-percentage-and-personalized-analysis-2026-10-01
 - [x] Add one deal-specific summary and a tailored takeaway for each team.
 - [x] Reuse the enhanced shared grade in Trade Calculator, Trade Hub, and completed-trade stories.
 - [ ] Verify the updated analysis visually with signed-in football and basketball leagues.
+
+## Trade Value Grade display
+Plan: .lovable/plan/trade-value-grade-1-99-display-2026-10-02.md
+- [x] Replace exposed trade points with a league-relative 1–99 Value Grade.
+- [x] Add green, yellow, orange, and red grade tiers across trade surfaces.
+- [x] Preserve internal valuation, package grading, fit analysis, and balancing math.
+- [ ] Verify signed-in football and basketball trade screens visually.

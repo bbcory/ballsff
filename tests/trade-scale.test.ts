@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { insuranceValue, rosterSpotCost, toTradePoints, weekValue, weeklyTradeValue } from "../src/lib/trade-scale";
+import { insuranceValue, rosterSpotCost, toTradePoints, tradeValueGrade, weekValue, weeklyTradeValue } from "../src/lib/trade-scale";
 
 const base = { replacement: 10, starterLine: 14, playoff: [false, false, false, false, false, false, false, false] };
 
@@ -46,6 +46,19 @@ describe("scale and roster cost", () => {
     expect(toTradePoints(100, 100)).toBe(10000);
     expect(toTradePoints(2, 100)).toBeGreaterThan(100);
     expect(toTradePoints(0, 100)).toBe(0);
+  });
+
+  it("maps internal values onto a bounded, monotonic 1–99 Value Grade", () => {
+    expect(tradeValueGrade(10000)).toBe(99);
+    expect(tradeValueGrade(0)).toBe(1);
+    expect(tradeValueGrade(5000)).toBeGreaterThan(tradeValueGrade(2500));
+    expect(tradeValueGrade(20000)).toBe(99);
+  });
+
+  it("keeps more separation among elite players", () => {
+    const eliteGap = tradeValueGrade(10000) - tradeValueGrade(9000);
+    const lowGap = tradeValueGrade(2000) - tradeValueGrade(1000);
+    expect(eliteGap).toBeGreaterThan(lowGap);
   });
 
   it("charges the lowest-valued drops when over the limit", () => {

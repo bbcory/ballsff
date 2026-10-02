@@ -9,6 +9,7 @@
  */
 import { computeTradeGrade } from "./trade-grade.server";
 import type { TradeGrade, TradePlayerValue } from "./trade-value";
+import { tradeValueGrade } from "./trade-scale";
 
 async function admin() {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -120,7 +121,7 @@ function sideNote(side: TradeNewsSide): string {
   const bits: string[] = [];
   if (headliner) {
     bits.push(
-      `${side.teamName} lands ${headliner.name} (${headliner.position}${headliner.nflTeam ? ` · ${headliner.nflTeam}` : ""}), worth about ${headliner.vor} points above a replacement ${headliner.position} the rest of the way.`,
+      `${side.teamName} lands ${headliner.name} (${headliner.position}${headliner.nflTeam ? ` · ${headliner.nflTeam}` : ""}), carrying a ${tradeValueGrade(headliner.vor)} Value Grade for the rest of the way.`,
     );
   }
   if (sent) bits.push(`They give up ${list(side.gives)}.`);

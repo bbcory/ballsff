@@ -1,5 +1,5 @@
 /**
- * Week-by-week trade value and the 0-10,000 trade-points scale.
+ * Week-by-week trade value and its internal comparison scale.
  *
  * A player's value is built one remaining week at a time instead of from an
  * averaged rest-of-season total, so a short-term starting role, a bye, an
@@ -8,6 +8,7 @@
  */
 
 export const TRADE_SCALE_MAX = 10000;
+export const VALUE_GRADE_MAX = 99;
 
 export type InjuryPhase = "healthy" | "questionable" | "doubtful" | "out" | "ir";
 
@@ -145,14 +146,24 @@ export function insuranceValue(
 }
 
 /**
- * Put a raw value on the 0-10,000 trade-points scale. The power curve below 1
- * keeps elite gaps large while letting bench differences show up as real
- * numbers instead of rounding to zero.
+ * Normalize raw model value for internal package comparison. The power curve
+ * keeps bench differences available to the grader instead of rounding away.
  */
 export function toTradePoints(value: number, maxValue: number): number {
   if (value <= 0 || maxValue <= 0) return 0;
   const ratio = Math.min(1.2, value / maxValue);
   return Math.round(TRADE_SCALE_MAX * Math.pow(ratio, 0.8));
+}
+
+/**
+ * Convert any league-relative internal value into the public 1–99 Value Grade.
+ * The 1.35 curve deliberately opens more room near the top of the board, where
+ * small differences matter most, while keeping replacement players visible.
+ */
+export function tradeValueGrade(value: number, maxValue = TRADE_SCALE_MAX): number {
+  if (value <= 0 || maxValue <= 0) return 1;
+  const ratio = Math.min(1, value / maxValue);
+  return Math.min(VALUE_GRADE_MAX, Math.max(1, Math.round(1 + 98 * Math.pow(ratio, 1.35))));
 }
 
 /**

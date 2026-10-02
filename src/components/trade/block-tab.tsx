@@ -35,6 +35,7 @@ export function BlockTab({
 
   const blockPicks = hub.picks.filter((p) => p.status && p.status !== "untouchable");
   const shoppingTeams = hub.wants.filter((w) => wantsLine(w));
+  const maxValue = Math.max(1, ...hub.players.map((player) => player.value));
 
   return (
     <div className="space-y-3">
@@ -83,6 +84,7 @@ export function BlockTab({
               canAct={Boolean(hub.myTeamId) && p.teamId !== hub.myTeamId}
               onOffer={() => onOffer(p.teamId, p.playerId)}
               onTarget={() => onTarget(p.playerId)}
+              maxValue={maxValue}
             />
           ))}
         </div>

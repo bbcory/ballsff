@@ -2,6 +2,7 @@ import { Star, ArrowLeftRight } from "lucide-react";
 
 import { PlayerHead, PosChip, InjuryDot } from "@/components/draft/shared";
 import { BLOCK_LABELS, BLOCK_TONE, type HubPlayer } from "@/lib/trade-block-types";
+import { ValueGrade } from "./value-grade";
 
 export function StatusChip({ status }: { status: HubPlayer["status"] }) {
   if (!status) return null;
@@ -22,6 +23,7 @@ export function HubPlayerRow({
   canAct,
   onOffer,
   onTarget,
+  maxValue,
 }: {
   player: HubPlayer;
   ownerName: string;
@@ -29,6 +31,7 @@ export function HubPlayerRow({
   canAct: boolean;
   onOffer: () => void;
   onTarget: () => void;
+  maxValue: number;
 }) {
   return (
     <div className="flex items-center gap-2.5 px-3 py-2">
@@ -55,7 +58,7 @@ export function HubPlayerRow({
       <div className="flex shrink-0 flex-col items-end gap-1">
         <div className="flex items-center gap-1.5">
           <StatusChip status={player.status} />
-          <span className="num text-[13px] font-bold">{Math.round(player.value * 10) / 10}</span>
+          <ValueGrade value={player.value} maxValue={maxValue} compact />
         </div>
         {canAct && (
           <div className="flex items-center gap-1">
