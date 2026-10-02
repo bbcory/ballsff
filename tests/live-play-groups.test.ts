@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { groupLivePlays, mlbPitchCounts, playSummary, playDetailItems, type LivePlay } from "../src/components/live/play-row";
+import { groupLivePlays, mlbPitchCounts, playSummary, playDetailItems, resultHeadline, type LivePlay } from "../src/components/live/play-row";
 
 const play = (sequence: number, text: string, made: boolean): LivePlay => ({
   sequence,
@@ -42,6 +42,21 @@ describe("live play grouping", () => {
 });
 
 describe("sport-specific broadcast details", () => {
+  it("makes a football touchdown the headline instead of the yardage", () => {
+    const touchdown = {
+      ...play(1, "Joe Burrow pass complete to Ja'Marr Chase for 12 yards, TOUCHDOWN", true),
+      playType: "Pass Reception",
+    };
+    expect(resultHeadline("nfl", touchdown, {
+      label: "Touchdown",
+      Icon: () => null,
+      railClass: "",
+      iconClass: "",
+      labelClass: "",
+    })).toBe("Touchdown");
+    expect(playSummary("nfl", touchdown)).toContain("Touchdown");
+  });
+
   it("shows football situation without baseball labels", () => {
     const details = playDetailItems("nfl", { ...play(1, "Pass complete for 18 yards"), yardLine: "ATL 24" }, "+18 yds", "3rd & 6");
     expect(details).toEqual([
