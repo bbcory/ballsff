@@ -7,6 +7,48 @@ import { useAuth } from "@/lib/auth";
 import { adminUserActivityQuery } from "@/lib/admin-activity.functions";
 import { UserAvatar } from "@/components/league/identity";
 import { Button } from "@/components/ui/button";
+import { adminPersonSettingsQuery } from "@/lib/admin-insights.functions";
+
+function PersonSettings({ userId }: { userId: string }) {
+  const { data } = useQuery(adminPersonSettingsQuery(userId));
+  if (!data) return null;
+  return (
+    <div className="panel space-y-3 p-4">
+      <div className="flex items-center justify-between">
+        <p className="text-sm font-bold">Notifications</p>
+        <p className="text-[11px] text-muted-foreground">
+          {data.devices.length ? data.devices.map((d) => d.device).join(", ") : "No device registered"}
+          {data.quietHours ? " · quiet hours" : ""}
+        </p>
+      </div>
+      {!data.hasSettings && <p className="text-xs text-muted-foreground">Never changed their settings, so they're on the defaults.</p>}
+      {data.hasSettings && (
+        <div className="flex flex-wrap gap-1.5">
+          {data.switches.map((s) => (
+            <span
+              key={s.key}
+              className={`rounded-full px-2 py-0.5 text-[11px] ${s.on ? "bg-success/15 text-success" : "bg-surface-2 text-muted-foreground line-through"}`}
+            >
+              {s.label}
+            </span>
+          ))}
+        </div>
+      )}
+      {data.follows.length > 0 && (
+        <div>
+          <p className="mb-1 text-sm font-bold">Follows</p>
+          <div className="flex flex-wrap gap-1.5">
+            {data.follows.map((f, i) => (
+              <span key={i} className="rounded-full bg-surface-2 px-2 py-0.5 text-[11px] text-muted-foreground">
+                {f.sport} {f.name}{f.alerts ? " 🔔" : ""}
+              </span>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
 
 export const Route = createFileRoute("/_league/admin_/people_/$userId")({
   head: () => ({
@@ -112,6 +154,9 @@ function PersonPage() {
           )}
         </div>
       )}
+
+      <PersonSettings userId={userId} />
+
 
       <div className="flex gap-1.5">
         {FILTERS.map((f) => (
