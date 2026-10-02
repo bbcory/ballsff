@@ -841,7 +841,7 @@ function shotDetail(sport: SportKey, p: EspnPlay, text: string) {
 
 
 /** Roles that describe who a play belongs to, best first. */
-const LEAD_ROLES = ["scorer", "rusher", "passer", "receiver", "shooter", "batter", "pitcher"];
+const LEAD_ROLES = ["scorer", "receiver", "rusher", "shooter", "batter", "pitcher", "passer"];
 
 function leadAthlete(p: EspnPlay) {
   const involved = p.athletesInvolved?.[0];
@@ -859,7 +859,14 @@ function leadAthlete(p: EspnPlay) {
   };
 }
 
-type BoxscoreAthlete = { id: string; name: string; shortName: string; role?: string };
+export type BoxscoreAthlete = {
+  id: string;
+  name: string;
+  shortName: string;
+  role?: string;
+  teamCode?: string;
+  statGroup?: string;
+};
 
 function normalizedPersonName(value: string) {
   return value
@@ -885,10 +892,44 @@ function athleteTextAliases(athlete: BoxscoreAthlete) {
   return [...aliases].filter((alias) => alias.length >= 4);
 }
 
-/** Match feeds that only name the player in the play text back to the game roster. */
-function textLeadAthlete(text: string, athletes: BoxscoreAthlete[]) {
+function athleteAppears(text: string, athlete: BoxscoreAthlete) {
   const normalizedText = normalizedPersonName(text);
-  return athletes.find((athlete) => athleteTextAliases(athlete).some((alias) => normalizedText.includes(alias))) ?? null;
+  return athleteTextAliases(athlete).some((alias) => normalizedText.includes(alias));
+}
+
+function footballStatGroups(playType: string, text: string) {
+  const words = `${playType} ${text}`.toLowerCase();
+  if (/intercept|sack|fumble recovery|blocked/.test(words)) return ["defensive"];
+  if (/reception|complete|incomplete|pass/.test(words)) return ["receiving", "passing"];
+  if (/rush|run|scramble|kneel/.test(words)) return ["rushing"];
+  if (/punt return|kickoff return/.test(words)) return ["returns"];
+  if (/field goal|extra point|kickoff|punt/.test(words)) return ["kicking", "punting"];
+  return [];
+}
+
+/**
+ * Match feeds that only name athletes in prose back to the game roster.
+ * Football descriptions put tacklers in parentheses, so offensive plays must
+ * resolve against the possessing team and the text before that defender list.
+ */
+export function textLeadAthlete(
+  text: string,
+  athletes: BoxscoreAthlete[],
+  options: { sport?: SportKey; teamCode?: string; playType?: string } = {},
+) {
+  const football = options.sport === "nfl" || options.sport === "ncaaf";
+  const offenseText = football ? text.replace(/\s+\([^)]*\)\.?\s*$/, "") : text;
+  const teamPool = options.teamCode
+    ? athletes.filter((athlete) => athlete.teamCode === options.teamCode)
+    : athletes;
+  const pool = teamPool.length > 0 ? teamPool : athletes;
+  const preferredGroups = football ? footballStatGroups(options.playType ?? "", offenseText) : [];
+  const preferred = preferredGroups.flatMap((group) =>
+    pool.filter((athlete) => athlete.statGroup?.toLowerCase() === group),
+  );
+  const match = preferred.find((athlete) => athleteAppears(offenseText, athlete))
+    ?? pool.find((athlete) => athleteAppears(offenseText, athlete));
+  return match ? { ...match, role: match.statGroup ?? "" } : null;
 }
 
 /**
@@ -1093,7 +1134,9 @@ async function runPlaySync(sport: SportKey, externalId: string, competition = ""
     drives?: { previous?: Array<{ id?: string; team?: { abbreviation?: string }; plays?: EspnPlay[] }>; current?: { id?: string; team?: { abbreviation?: string }; plays?: EspnPlay[] } };
     boxscore?: {
       players?: Array<{
+        team?: { abbreviation?: string };
         statistics?: Array<{
+          name?: string;
           athletes?: Array<{
             athlete?: { id?: string; displayName?: string; shortName?: string };
           }>;
@@ -1118,14 +1161,16 @@ async function runPlaySync(sport: SportKey, externalId: string, competition = ""
   const boxscoreAthletes = Array.from(
     new Map(
       (json.boxscore?.players ?? [])
-        .flatMap((team) => team.statistics ?? [])
-        .flatMap((group) => group.athletes ?? [])
-        .flatMap(({ athlete }) => {
+        .flatMap((team) => (team.statistics ?? []).map((group) => ({ team, group })))
+        .flatMap(({ team, group }) => (group.athletes ?? []).map((row) => ({ team, group, athlete: row.athlete })))
+        .flatMap(({ team, group, athlete }) => {
           if (!athlete?.id || !athlete.displayName) return [];
-          return [[athlete.id, {
+          return [[`${athlete.id}:${group.name ?? ""}`, {
             id: athlete.id,
             name: athlete.displayName,
             shortName: athlete.shortName ?? athlete.displayName,
+            teamCode: team.team?.abbreviation ?? "",
+            statGroup: group.name ?? "",
           }] as const];
         }),
     ).values(),
@@ -1152,7 +1197,22 @@ async function runPlaySync(sport: SportKey, externalId: string, competition = ""
     const teamId = p.team?.id ?? p.start?.team?.id ?? "";
     const text = p.text ?? p.shortText ?? "";
     if (!text) return [];
-    const athlete = leadAthlete(p) ?? textLeadAthlete(text, boxscoreAthletes);
+    const teamCode = teamById.get(teamId) ?? p.team?.abbreviation ?? driveTeam;
+    const directAthlete = leadAthlete(p);
+    const directDetails = directAthlete?.id
+      ? boxscoreAthletes.find((candidate) => candidate.id === directAthlete.id)
+      : undefined;
+    const athlete = directAthlete
+      ? {
+          ...directAthlete,
+          name: directAthlete.name || directDetails?.name || "",
+          role: directAthlete.role || directDetails?.statGroup || "",
+        }
+      : textLeadAthlete(text, boxscoreAthletes, {
+          sport,
+          teamCode,
+          playType: p.type?.text ?? "",
+        });
     return [
       {
         sport,
@@ -1164,7 +1224,7 @@ async function runPlaySync(sport: SportKey, externalId: string, competition = ""
         period: p.period?.number ?? 0,
         period_label: p.period?.displayValue ?? "",
         clock: p.clock?.displayValue ?? "",
-        team: teamById.get(teamId) ?? p.team?.abbreviation ?? driveTeam,
+        team: teamCode,
         play_type: p.type?.text ?? "",
         text,
         is_scoring: Boolean(p.scoringPlay),

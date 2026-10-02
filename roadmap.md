@@ -86,6 +86,7 @@ Plan: .lovable/plan/multi-sport-fantasy-starting-with-basketball-2026-09-24.md
 ## Sport-aware live play feed
 - [x] Compact data-rich rows with headshots/team marks, sport-specific cues, impact labels, and expandable full descriptions
 - [x] Match abbreviated football play names to roster IDs and backfill finished-game headshots.
+- [x] Keep football receivers/rushers distinct from defenders named later in play descriptions.
 - [x] Make live play cards update immediately for every sport, including pitch-by-pitch baseball updates.
 - [x] Make score + play cards the live-screen priority; group MLB pitches and basketball free throws into stable cards.
 - [x] Move live achievements onto their triggering play card and remove game-screen overlays/standalone rows.

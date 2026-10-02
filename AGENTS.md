@@ -12,7 +12,7 @@
 - Keep fantasy data and UI league-scoped and sport-aware behind shared queries.
 - Achievements share one badge UI; source is encoded by shape and live badges attach only to triggering plays.
 - Live games use a compact score rail, expandable sport visual, and condensed player-first play cards.
-- Resolve play athletes from participants or rosters; prefer headshots, then team logos.
+- Resolve play athletes from participants or team-scoped role-aware roster matching; never treat football tacklers as the offensive play lead.
 - Soccer shares one sport key but scopes data and caches by competition.
 - Scheduled hooks use `requireJobToken` + `runJob`, private tokens, leases, fast passes, and staggered slow work.
 - Box scores share one player-first layout; feeds own sport-specific categories and columns.

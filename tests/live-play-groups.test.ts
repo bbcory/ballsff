@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { groupLivePlays, mlbPitchCounts, playSummary, playDetailItems, resultHeadline, type LivePlay } from "../src/components/live/play-row";
+import { textLeadAthlete, type BoxscoreAthlete } from "../src/lib/sports-scores.server";
 
 const play = (sequence: number, text: string, made: boolean): LivePlay => ({
   sequence,
@@ -82,5 +83,32 @@ describe("sport-specific broadcast details", () => {
     const text = "Judge strikes out swinging. — Pitches: 1 Ball 97 mph · 2 Foul · 3 Swinging Strike — Pitcher: Tanner Houck (42 pitches)";
     expect(mlbPitchCounts(text)).toEqual({ atBat: 3, pitcherName: "Tanner Houck", pitcherTotal: 42 });
     expect(playSummary("mlb", { ...play(4, text), playType: "Strikeout" })).toBe("Strikeout · 3 pitches · PC 42");
+  });
+});
+
+describe("football play athlete matching", () => {
+  const athletes: BoxscoreAthlete[] = [
+    { id: "queen", name: "Patrick Queen", shortName: "P. Queen", teamCode: "PIT", statGroup: "defensive" },
+    { id: "watson", name: "Deshaun Watson", shortName: "D. Watson", teamCode: "CLE", statGroup: "passing" },
+    { id: "concepcion", name: "KC Concepcion", shortName: "K. Concepcion", teamCode: "CLE", statGroup: "receiving" },
+    { id: "judkins", name: "Quinshon Judkins", shortName: "Q. Judkins", teamCode: "CLE", statGroup: "rushing" },
+  ];
+
+  it("uses the receiver instead of a defender named in parentheses", () => {
+    const result = textLeadAthlete(
+      "D.Watson pass short left to K.Concepcion pushed ob at PIT 9 for 5 yards (P.Queen).",
+      athletes,
+      { sport: "nfl", teamCode: "CLE", playType: "Pass Reception" },
+    );
+    expect(result?.id).toBe("concepcion");
+  });
+
+  it("uses the rusher instead of the tackler", () => {
+    const result = textLeadAthlete(
+      "(Shotgun) Q.Judkins right guard to CLV 23 for 2 yards (P.Queen).",
+      athletes,
+      { sport: "nfl", teamCode: "CLE", playType: "Rush" },
+    );
+    expect(result?.id).toBe("judkins");
   });
 });
