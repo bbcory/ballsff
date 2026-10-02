@@ -121,15 +121,34 @@ async function fetchJson<T>(url: string): Promise<T | null> {
   }
 }
 
+/** Map ESPN's official designation onto the short codes our player rows use. */
+function officialCode(status: string): string | null {
+  const s = status.toLowerCase();
+  if (/injured reserve|\bir\b/.test(s)) return "IR";
+  if (/suspen/.test(s)) return "Sus";
+  if (/pup|physically unable/.test(s)) return "PUP";
+  if (/^out\b|ruled out/.test(s)) return "Out";
+  if (/doubtful/.test(s)) return "Doubtful";
+  if (/questionable/.test(s)) return "Questionable";
+  return null;
+}
+
+/** Latest official statuses seen in the injury report, applied after each poll. */
+let pendingStatuses = new Map<string, string>();
+
 async function injuryItems(): Promise<IncomingItem[]> {
   const data = await fetchJson<{ injuries?: EspnInjuryGroup[] }>(INJURY_FEED);
   if (!data?.injuries) return [];
   const out: IncomingItem[] = [];
+  const index = await getNameIndex();
   for (const group of data.injuries) {
     for (const row of group.injuries ?? []) {
       const name = row.athlete?.displayName?.trim();
       const status = (row.status ?? row.type?.description ?? "").trim();
       if (!name || !status) continue;
+      const code = officialCode(status);
+      const exactId = index.byName.get(normalize(name));
+      if (code && exactId) pendingStatuses.set(exactId, code);
       const when = row.date ?? new Date().toISOString();
       const detail = (row.shortComment ?? row.longComment ?? row.details?.detail ?? "").trim();
       const ids = await matchPlayers(name);
@@ -146,6 +165,28 @@ async function injuryItems(): Promise<IncomingItem[]> {
     }
   }
   return out;
+}
+
+/** Write official injury designations straight onto player rows, only where they changed. */
+async function applyOfficialStatuses(db: Awaited<ReturnType<typeof admin>>) {
+  const statuses = pendingStatuses;
+  pendingStatuses = new Map();
+  if (statuses.size === 0) return 0;
+  const ids = [...statuses.keys()];
+  let updated = 0;
+  for (let i = 0; i < ids.length; i += 300) {
+    const { data } = await db
+      .from("nfl_players")
+      .select("id, injury_status")
+      .in("id", ids.slice(i, i + 300));
+    for (const row of data ?? []) {
+      const next = statuses.get(row.id);
+      if (!next || (row.injury_status ?? "") === next) continue;
+      const { error } = await db.from("nfl_players").update({ injury_status: next }).eq("id", row.id);
+      if (!error) updated += 1;
+    }
+  }
+  return updated;
 }
 
 async function headlineItems(): Promise<IncomingItem[]> {
@@ -310,6 +351,7 @@ export async function refreshNews() {
   const db = await admin();
   const groups = await Promise.all([injuryItems(), headlineItems(), googleItems()]);
   const items = groups.flat().filter((item) => item.playerIds.length > 0);
+  const statusesUpdated = await applyOfficialStatuses(db).catch(() => 0);
 
   let stored = 0;
   const fresh: { headline: string; summary: string; playerIds: string[]; severity: string }[] = [];
