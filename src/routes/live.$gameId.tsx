@@ -223,42 +223,24 @@ function GameCenterPage() {
         </p>
       ) : (
         <>
-           <section className="z-20 overflow-hidden rounded-md border border-border/70 bg-surface-2/95 shadow-sm backdrop-blur">
-             <div className="flex min-h-12 items-center gap-2 px-2.5 py-1.5">
-               <div className="flex min-w-0 flex-1 items-center gap-2">
-                 <Team team={game.away} sport={sport} date={date} />
-                 <span className="text-lg font-bold tabular-nums text-foreground">{game.status === "pre" ? "–" : ufc ? (game.away.score > 0 ? "W" : "") : game.away.score}</span>
-               </div>
-               <span className="text-[10px] text-muted-foreground">{ufc ? "vs" : "@"}</span>
-               <div className="flex min-w-0 flex-1 items-center justify-end gap-2">
-                 <span className="text-lg font-bold tabular-nums text-foreground">{game.status === "pre" ? "–" : ufc ? (game.home.score > 0 ? "W" : "") : game.home.score}</span>
-                 <Team team={game.home} sport={sport} date={date} />
-               </div>
-               <div className="ml-1 flex shrink-0 flex-col items-end gap-0.5 border-l border-border/60 pl-2">
-                 <span className={`flex items-center gap-1 text-[9px] font-bold uppercase ${live ? "text-destructive" : "text-muted-foreground"}`}>
-                   {live ? <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-destructive" /> : null}
-                   {statusLine}
-                 </span>
-                 <span className="flex items-center gap-1"><GameViewers gameId={gameId} />
-               <GameActions
-                 sport={sport}
-                 competition={activeCompetition}
-                 gameId={gameId}
-                 signedIn={Boolean(user)}
-                 following={following}
-                 refreshing={refreshing}
-                 onRefresh={() => void refreshNow()}
-                 onFollow={() => void (async () => {
-                   await toggleGameFollow({ data: { gameId, follow: !following } });
-                   await queryClient.invalidateQueries({ queryKey: ["live-follows"] });
-                 })()}
-                  iconOnly
-               />
-                 </span>
-               </div>
-            </div>
-             {live && game.situation ? <p className="truncate border-t border-border/50 px-2.5 py-1 text-center text-[9px] text-muted-foreground">{game.situation}</p> : null}
-          </section>
+           <GameHeader
+             sport={sport}
+             competition={activeCompetition}
+             game={game}
+             statusLine={statusLine}
+             live={live}
+             card={situation.data?.card ?? null}
+             gameId={gameId}
+             signedIn={Boolean(user)}
+             following={following}
+             refreshing={refreshing}
+             onRefresh={() => void refreshNow()}
+             onFollow={() => void (async () => {
+               await toggleGameFollow({ data: { gameId, follow: !following } });
+               await queryClient.invalidateQueries({ queryKey: ["live-follows"] });
+             })()}
+             date={date}
+           />
 
           {/* Before the event starts, picks lead; once live, the feed comes first. */}
           {game.status === "pre" && ufc ? <UfcFightCenter gameId={gameId} /> : null}
