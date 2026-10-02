@@ -30,6 +30,7 @@ export interface GameHeaderSide {
 }
 
 export interface GameHeaderGame {
+  sport: SportKey;
   externalId: string;
   startTime: string | null;
   status: "pre" | "in" | "post";
