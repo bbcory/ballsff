@@ -98,7 +98,32 @@ function PlayersPage() {
     return map;
   }, [bundle.data]);
 
+  // Full unfiltered pool (cached from the default view) powers position ranks in search.
+  const allPool = useQuery(playerPoolQuery(activeLeagueId, "ALL", ""));
+  const posRanks = useMemo(() => {
+    const map = new Map<string, number>();
+    const byPos = new Map<string, { id: string; rank: number }[]>();
+    for (const p of allPool.data?.players ?? []) {
+      const list = byPos.get(p.position) ?? [];
+      list.push({ id: p.id, rank: Number(p.rank ?? 9999) });
+      byPos.set(p.position, list);
+    }
+    for (const list of byPos.values()) {
+      list.sort((a, b) => a.rank - b.rank);
+      list.forEach((p, i) => map.set(p.id, i + 1));
+    }
+    return map;
+  }, [allPool.data]);
+
   const players = (pool.data?.players ?? []).filter((p) => avail === "free" ? !p.ownedByTeamId : avail === "rostered" ? Boolean(p.ownedByTeamId) : true).sort((a, b) => avail === "rostered" ? Number(a.rank ?? 9999) - Number(b.rank ?? 9999) : Number(b.projected ?? 0) - Number(a.projected ?? 0));
+
+  const searching = query.trim().length > 0;
+  const searchHits = useMemo(() => {
+    if (!searching) return [];
+    return [...(pool.data?.players ?? [])]
+      .sort((a, b) => Number(a.rank ?? 9999) - Number(b.rank ?? 9999))
+      .slice(0, 10);
+  }, [pool.data, searching]);
 
   return (
     <div>
@@ -119,6 +144,44 @@ function PlayersPage() {
         <div className="relative">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={`Search any ${sport === "nba" ? "NBA" : "NFL"} player…`} className="h-11 bg-surface-2 pl-9" />
+          {searching && searchHits.length > 0 && (
+            <div className="absolute inset-x-0 top-full z-30 mt-1 overflow-hidden rounded-xl border border-border bg-background shadow-xl">
+              {searchHits.map((p) => {
+                const owner = p.ownedByTeamId ? teamNames.get(p.ownedByTeamId) : null;
+                const posRank = posRanks.get(p.id);
+                return (
+                  <div key={p.id} className="flex items-center border-b border-border/60 last:border-b-0">
+                    <button type="button" onClick={() => openPlayer(p.id)} className="flex min-w-0 flex-1 items-center gap-2.5 px-3 py-2 text-left">
+                      <span className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-full border border-border bg-surface-2">
+                        {p.headshot ? <img src={p.headshot} alt="" loading="lazy" className="h-full w-full object-cover" /> : <span className="text-[9px]">{p.position}</span>}
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <p className="flex items-center gap-1.5">
+                          <span className="min-w-0 truncate text-sm font-semibold">{p.name}</span>
+                          <InjuryTag status={p.injury} />
+                        </p>
+                        <p className="num truncate text-[10px] text-muted-foreground">
+                          #{p.rank ?? "—"} overall{posRank != null ? ` · ${p.position}${posRank}` : ` · ${p.position}`} · {p.nflTeam}
+                        </p>
+                      </div>
+                      <span className={`shrink-0 text-[10px] font-semibold ${owner ? "text-muted-foreground" : "text-success"}`}>{owner ?? "Free agent"}</span>
+                    </button>
+                    {!owner && (
+                      <button
+                        type="button"
+                        aria-label={`Add or claim ${p.name}`}
+                        onClick={() => addPlayer(p.id, p.name)}
+                        disabled={addingId === p.id}
+                        className="flex h-10 w-10 shrink-0 items-center justify-center text-success disabled:opacity-40"
+                      >
+                        <Plus className="h-5 w-5" />
+                      </button>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
         </div>
         <div className="flex flex-wrap gap-1.5">
           {filters.map((pos) => (
