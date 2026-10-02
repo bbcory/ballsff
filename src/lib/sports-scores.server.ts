@@ -1198,11 +1198,21 @@ async function runPlaySync(sport: SportKey, externalId: string, competition = ""
     const text = p.text ?? p.shortText ?? "";
     if (!text) return [];
     const teamCode = teamById.get(teamId) ?? p.team?.abbreviation ?? driveTeam;
-    const athlete = leadAthlete(p) ?? textLeadAthlete(text, boxscoreAthletes, {
-      sport,
-      teamCode,
-      playType: p.type?.text ?? "",
-    });
+    const directAthlete = leadAthlete(p);
+    const directDetails = directAthlete?.id
+      ? boxscoreAthletes.find((candidate) => candidate.id === directAthlete.id)
+      : undefined;
+    const athlete = directAthlete
+      ? {
+          ...directAthlete,
+          name: directAthlete.name || directDetails?.name || "",
+          role: directAthlete.role || directDetails?.statGroup || "",
+        }
+      : textLeadAthlete(text, boxscoreAthletes, {
+          sport,
+          teamCode,
+          playType: p.type?.text ?? "",
+        });
     return [
       {
         sport,
