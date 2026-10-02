@@ -293,7 +293,7 @@ function PackageSummary({ hub, teamA, teamB, sideA, sideB, picksA, picksB, grade
       </div>
       <div className="border-t border-border px-3 py-2">
         <div className="flex h-2 overflow-hidden rounded-full bg-surface-2"><span className="bg-primary transition-[width]" style={{ width: `${grade ? share : 50}%` }} /><span className="flex-1 bg-success/70" /></div>
-        <div className="mt-1 flex justify-between text-[10px] font-semibold text-muted-foreground"><span>{grade ? `${grade.valueShare.b}% received` : `${sideA.length} selected`}</span><span>{grade ? `${grade.valueShare.a}% received` : `${sideB.length} selected`}</span></div>
+        <div className="mt-1 flex justify-between text-[10px] font-semibold text-muted-foreground"><span>{grade ? `${teamName(hub, teamA)} package` : `${sideA.length} selected`}</span><span>{grade ? `${teamName(hub, teamB)} package` : `${sideB.length} selected`}</span></div>
       </div>
     </section>
   );

@@ -146,9 +146,8 @@ export function insuranceValue(
 }
 
 /**
- * Put a raw value on the 0-10,000 trade-points scale. The power curve below 1
- * keeps elite gaps large while letting bench differences show up as real
- * numbers instead of rounding to zero.
+ * Normalize raw model value for internal package comparison. The power curve
+ * keeps bench differences available to the grader instead of rounding away.
  */
 export function toTradePoints(value: number, maxValue: number): number {
   if (value <= 0 || maxValue <= 0) return 0;
