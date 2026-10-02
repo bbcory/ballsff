@@ -13,6 +13,8 @@ import { PageHeader } from "@/components/league/page-header";
 import { UserAvatar } from "@/components/league/identity";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
+import { AdminTabs } from "@/components/admin/admin-shell";
+import { adminPeopleExtrasQuery } from "@/lib/admin-insights.functions";
 
 export const Route = createFileRoute("/_league/admin_/people")({
   head: () => ({
@@ -61,6 +63,9 @@ function PeoplePage() {
     enabled: ready && isSiteAdmin,
   });
   const { data: pulse } = useQuery({ ...adminPulseQuery, enabled: ready && isSiteAdmin });
+  const { data: extras } = useQuery({ ...adminPeopleExtrasQuery, enabled: ready && isSiteAdmin });
+  const [tag, setTag] = useState<string>("all");
+  const users = (data?.users ?? []).filter((u) => tag === "all" || extras?.[u.userId]?.tag === tag);
 
   if (!ready) return null;
   if (!isSiteAdmin) {
@@ -80,6 +85,7 @@ function PeoplePage() {
   return (
     <div className="mx-auto max-w-2xl space-y-4 pb-10">
       <PageHeader title="People & activity" description="Who is using the app, when, and what they do." />
+      <AdminTabs />
 
       <div className="panel p-4">
         <p className="flex items-center gap-2 text-sm font-semibold">
@@ -153,12 +159,19 @@ function PeoplePage() {
           </Button>
         ))}
       </div>
+      <div className="flex gap-1.5 overflow-x-auto">
+        {["all", "Power", "Regular", "Drifting", "Gone quiet", "Never active"].map((t) => (
+          <Button key={t} size="sm" variant={tag === t ? "default" : "outline"} className="shrink-0" onClick={() => setTag(t)}>
+            {t === "all" ? "Everyone" : t}
+          </Button>
+        ))}
+      </div>
 
       {error && <p className="text-sm text-red-400">{error.message}</p>}
 
       <div className="panel divide-y divide-border">
         {isLoading && <p className="px-4 py-6 text-sm text-muted-foreground">Loading…</p>}
-        {(data?.users ?? []).map((u) => (
+        {users.map((u) => (
           <div
             key={u.userId}
             className="flex items-center gap-3 px-3 py-2.5 hover:bg-surface-2"
@@ -179,6 +192,14 @@ function PeoplePage() {
                 @{u.username} · {u.leagues[0] ?? "no league"}
                 {u.leagues.length > 1 ? ` +${u.leagues.length - 1}` : ""}
               </span>
+              {extras?.[u.userId] && (
+                <span className="block truncate text-[10px] text-muted-foreground">
+                  <span className="font-semibold text-foreground">{extras[u.userId]!.tag}</span>
+                  {" · "}{extras[u.userId]!.device}
+                  {" · "}push {extras[u.userId]!.push ? "on" : "off"}
+                  {extras[u.userId]!.favoriteSport ? ` · ${extras[u.userId]!.favoriteSport}` : ""}
+                </span>
+              )}
             </span>
             <span className="shrink-0 text-right">
               <span className="block text-[11px] text-muted-foreground">{timeAgo(u.lastSeenAt)}</span>
@@ -210,7 +231,7 @@ function PeoplePage() {
             ) : <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />}
           </div>
         ))}
-        {!isLoading && (data?.users ?? []).length === 0 && (
+        {!isLoading && users.length === 0 && (
           <p className="px-4 py-6 text-sm text-muted-foreground">Nobody matches that.</p>
         )}
       </div>

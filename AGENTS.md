@@ -21,3 +21,4 @@
 - My Team shares one sport-aware lineup sheet; preserve headshots and open Bench/IR.
 - Waiver assets/claims are sport-aware; pending claims are creator-private.
 - Account owns appearance and commissioner/admin entry points; League stays member-facing.
+- Site Admin insights are aggregate-only rollups in src/lib/admin-insights.server.ts behind has_role admin checks; never expose chat/DM contents — protects member privacy.

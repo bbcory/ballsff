@@ -25,6 +25,54 @@ import { ProjectionEnginePanel } from "@/components/league/projection-engine-pan
 import { PageHeader } from "@/components/league/page-header";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { AdminTabs, Bars, Stat } from "@/components/admin/admin-shell";
+import { adminOverviewQuery } from "@/lib/admin-insights.functions";
+
+function OverviewPanel() {
+  const { data, isLoading } = useQuery(adminOverviewQuery);
+  if (isLoading) return <p className="text-sm text-muted-foreground">Loading overview…</p>;
+  if (!data) return null;
+  return (
+    <section className="panel space-y-3 p-4">
+      <div className="grid grid-cols-4 gap-2">
+        <Stat label="Today" value={data.activeToday} />
+        <Stat label="7 days" value={data.activeWeek} />
+        <Stat label="30 days" value={data.activeMonth} />
+        <Stat label="New 7d" value={data.newWeek} />
+      </div>
+      <div>
+        <p className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+          Daily active people, 30 days · {data.totalUsers} accounts
+        </p>
+        <Bars values={data.daily.map((d) => d.users)} labels={data.daily.map((d) => d.day)} />
+      </div>
+      <div className="grid grid-cols-2 gap-3 text-xs">
+        <div>
+          <p className="mb-1 font-semibold">Top features (7d)</p>
+          {data.topScreens.map((s) => (
+            <p key={s.name} className="flex justify-between text-muted-foreground">
+              <span>{s.name}</span><span className="num">{s.count}</span>
+            </p>
+          ))}
+        </div>
+        <div>
+          <p className="mb-1 font-semibold">Top actions (7d)</p>
+          {data.topActions.length === 0 && <p className="text-muted-foreground">None yet</p>}
+          {data.topActions.map((s) => (
+            <p key={s.name} className="flex justify-between gap-2 text-muted-foreground">
+              <span className="truncate">{s.name}</span><span className="num">{s.count}</span>
+            </p>
+          ))}
+        </div>
+      </div>
+      {data.warnings.length > 0 && (
+        <div className="space-y-1 rounded-lg border border-warning/40 bg-warning/10 p-2 text-xs text-warning">
+          {data.warnings.map((w) => <p key={w}>{w}</p>)}
+        </div>
+      )}
+    </section>
+  );
+}
 
 const adminLeaguesQuery = queryOptions({
   queryKey: ["admin", "leagues"],
@@ -79,7 +127,10 @@ function AdminPage() {
 
   return (
     <div className="mx-auto max-w-2xl space-y-4">
-      <PageHeader title="Site admin" description="Every league on the platform. Read-only unless edit mode is on." />
+      <PageHeader title="Site admin" description="How the app is doing, plus every league and tool." />
+      <AdminTabs />
+      <OverviewPanel />
+      <p className="pt-2 text-xs font-bold uppercase tracking-wide text-muted-foreground">Tools & leagues</p>
 
       <div
         className={`flex items-center justify-between gap-3 rounded-xl border px-4 py-3 ${
