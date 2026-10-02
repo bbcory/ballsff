@@ -395,10 +395,10 @@ export async function suggestPackages(opts: {
       gap: c.gap,
       label:
         Math.abs(c.gap) <= 3
-          ? "Even money"
+          ? "Close match"
           : c.gap > 0
-            ? `You give ${c.gap} more`
-            : `You give ${Math.abs(c.gap)} less`,
+            ? "Slight over"
+            : "Slight under",
     });
     if (out.length >= 4) break;
   }
