@@ -37,6 +37,8 @@ export interface TradePlayerValue {
   offMarket: boolean;
   /** Share of his value that comes from the fantasy playoff weeks. */
   playoffShare: number;
+  /** Where his trade points come from: next week, later weeks, handcuff insurance. */
+  breakdown?: { week: number; ros: number; insurance: number };
 }
 
 export interface TradeSideTotals {
@@ -46,6 +48,8 @@ export interface TradeSideTotals {
   market: number;
   legacy: number;
   blended: number;
+  /** Value this team loses to forced drops when it takes back extra players. */
+  spotCost?: number;
   players: TradePlayerValue[];
 }
 

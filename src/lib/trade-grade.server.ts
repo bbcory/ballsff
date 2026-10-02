@@ -30,6 +30,26 @@ import {
 } from "./trade-value";
 import { tradeOverallAnalysis, tradeSideAnalysis } from "./fantasy-narrative";
 import { buildValuation, type ValuationPlayer } from "./trade-value-legacy";
+import { injuryPhase, insuranceValue, rosterSpotCost, toTradePoints, weeklyTradeValue } from "./trade-scale";
+
+type DepthRow = { id: string; position: string | null; nfl_team: string | null; injury_status: string | null };
+
+/** Every active fantasy player's team, position and injury, for handcuff depth charts. */
+async function allNflDepth(client: any): Promise<DepthRow[]> {
+  const out: DepthRow[] = [];
+  for (let page = 0; page < 10; page += 1) {
+    const { data } = await client
+      .from("nfl_players")
+      .select("id, position, nfl_team, injury_status")
+      .eq("is_fantasy", true)
+      .eq("is_active", true)
+      .range(page * 1000, page * 1000 + 999);
+    const rows = (data ?? []) as DepthRow[];
+    out.push(...rows);
+    if (rows.length < 1000) break;
+  }
+  return out;
+}
 
 export interface GradeInput {
   leagueId: string;
@@ -64,7 +84,7 @@ const settings = await getLeagueSettings(data.leagueId);
 const playoffWeighted = Boolean(data.playoffWeighted);
 const marketWeight = Math.min(0.6, Math.max(0, data.marketWeight ?? 0.25));
 
-const [{ data: teams }, { data: spots }, boardRes, flat, weighted, market] = await Promise.all([
+const [{ data: teams }, { data: spots }, boardRes, flat, weighted, market, depthPool] = await Promise.all([
   supabaseAdmin.from("teams_v2").select("id, name").eq("league_id", data.leagueId),
   supabaseAdmin
     .from("roster_spots")
@@ -77,6 +97,7 @@ const [{ data: teams }, { data: spots }, boardRes, flat, weighted, market] = awa
   loadPlayerValues(settings),
   playoffWeighted ? loadPlayerValues(settings, { playoffWeighted: true }) : null,
   marketValuesByPlayer(),
+  allNflDepth(supabaseAdmin),
 ]);
 
 const values = weighted ?? flat;
@@ -119,12 +140,17 @@ async function computeNbaTradeGrade(data: GradeInput, db: any): Promise<TradeGra
     ? new Map((await dynastyModule.nbaDynastyBoard()).map((p) => [p.id, p.score]))
     : new Map<string, number>();
   const nameOf = (teamId: string) => (teams ?? []).find((team: any) => team.id === teamId)?.name ?? "Team";
+  const rawNba = (player: any): number => {
+    if (dynasty) return dynastyValues.get(player.id) ?? 0;
+    const phase = injuryPhase(player.injury);
+    const avail = phase === "ir" ? 0.55 : phase === "out" ? 0.85 : phase === "doubtful" ? 0.92 : 1;
+    return (Math.max(0, player.proj - replacement) + depthCredit(player.proj, replacement)) * avail;
+  };
+  const nbaMax = pool.filter((p: any) => owner.has(p.id)).reduce((m: number, p: any) => Math.max(m, rawNba(p)), 0);
   const describe = (id: string): TradePlayerValue | null => {
     const player: any = poolById.get(id);
     if (!player || !owner.has(id)) return null;
-    const value = dynasty
-      ? (dynastyValues.get(id) ?? 0)
-      : Math.max(0, player.proj - replacement) + depthCredit(player.proj, replacement);
+    const value = toTradePoints(rawNba(player), nbaMax);
     return {
       id,
       name: player.name,
@@ -195,7 +221,55 @@ rosterRows
   .forEach((p, i) => qbFallbackRank.set(p.id, i + 1));
 const qbRankOf = (id: string) => boardRankByPlayer.get(id) || qbFallbackRank.get(id) || 99;
 
-/* Every rostered player, valued. */
+/* Every rostered player, valued week by week. */
+const weeksLeftCtx = Math.max(1, values.context.weeksLeft);
+const playoffSet = new Set(settings.schedule.playoff_weeks ?? []);
+const playoffFlags = values.weeks.map((w) => playoffSet.has(w));
+const starterLineOf: Record<string, number> = {};
+for (const [position, list] of Object.entries(values.pool)) {
+  const flexShare = ["RB", "WR"].includes(position) ? 0.5 : position === "TE" ? 0.15 : 0;
+  const flexCount = settings.slots.filter((s) => ["FLEX", "WRRB", "SUPERFLEX"].includes(s.slot)).reduce((n, s) => n + s.count, 0);
+  const idx = Math.max(0, Math.round((fixedStarters(settings.slots, position) + flexCount * flexShare) * settings.teamCount) - 1);
+  starterLineOf[position] = (list[Math.min(idx, list.length - 1)] ?? 0) / weeksLeftCtx;
+}
+const rosFor = (id: string) => blended.get(id) ?? values.ros.get(id) ?? 0;
+const weeklyFor = (id: string, position: string, injury: string | null) => {
+  const raw = values.ros.get(id) ?? 0;
+  const ratio = raw > 0 ? rosFor(id) / raw : 1;
+  const map = values.weekly.get(id);
+  return weeklyTradeValue({
+    weekly: values.weeks.map((w) => (map?.has(w) ? map.get(w)! * ratio : null)),
+    healthyRate: (values.healthyRate.get(id) ?? 0) * (ratio || 1),
+    injury,
+    replacement: (levels[position] ?? 0) / weeksLeftCtx,
+    starterLine: starterLineOf[position] ?? 0,
+    playoff: playoffFlags,
+  });
+};
+/* Handcuffs: depth order on each NFL team at each position. */
+const depthOrder = new Map<string, { order: number; leadId: string | null; leadInjury: string | null }>();
+{
+  const groups = new Map<string, { id: string; injury: string | null; ros: number }[]>();
+  for (const p of depthPool) {
+    const position = normalizeGroup(p.position);
+    if (!["QB", "RB", "WR", "TE"].includes(position) || !p.nfl_team) continue;
+    const key = `${p.nfl_team}|${position}`;
+    const list = groups.get(key) ?? [];
+    list.push({ id: p.id, injury: p.injury_status, ros: (values.healthyRate.get(p.id) ?? 0) * 17 + rosFor(p.id) });
+    groups.set(key, list);
+  }
+  for (const list of groups.values()) {
+    list.sort((x, y) => y.ros - x.ros);
+    list.forEach((p, i) => depthOrder.set(p.id, { order: i + 1, leadId: list[0]?.id ?? null, leadInjury: list[0]?.injury ?? null }));
+  }
+}
+const marginalStarterValue = (position: string) => {
+  const line = starterLineOf[position] ?? 0;
+  const repl = (levels[position] ?? 0) / weeksLeftCtx;
+  return Math.max(0, line - repl) * weeksLeftCtx * 0.5;
+};
+const injuryOf = new Map(depthPool.map((p) => [p.id, p.injury_status] as const));
+const rawBreakdown = new Map<string, { week: number; ros: number; insurance: number; expected: number }>();
 const byTeam = new Map<string, ValuedPlayer[]>();
 const meta = new Map<string, RosterRow["nfl_players"]>();
 const teamOf = new Map<string, string>();
@@ -203,18 +277,23 @@ for (const row of rosterRows) {
   const p = row.nfl_players;
   if (!p) continue;
   const group = normalizeGroup(p.position);
-  const ros = blended.get(p.id) ?? values.ros.get(p.id) ?? 0;
-  const level = levels[group] ?? 0;
+  const weekly = weeklyFor(p.id, group, p.injury_status);
+  const depth = depthOrder.get(p.id);
+  let insurance = 0;
+  if (depth && depth.leadId && depth.leadId !== p.id) {
+    const lead = weeklyFor(depth.leadId, group, injuryOf.get(depth.leadId) ?? null);
+    const leadOut = ["out", "ir", "doubtful"].includes(injuryPhase(depth.leadInjury));
+    insurance = insuranceValue(group, depth.order, lead.total, leadOut, marginalStarterValue(group));
+  }
+  const qbMult = group === "QB" ? qbTradeMultiplier(qbRankOf(p.id), superflex) : 1;
+  rawBreakdown.set(p.id, { week: weekly.thisWeek * qbMult, ros: weekly.later * qbMult, insurance: insurance * qbMult, expected: weekly.expectedPoints });
   const list = byTeam.get(row.team_id) ?? [];
   list.push({
     id: p.id,
     name: p.full_name,
     position: group,
-    ros,
-    vor: round1(
-      (Math.max(0, ros - level) + depthCredit(ros, level)) *
-        (group === "QB" ? qbTradeMultiplier(qbRankOf(p.id), superflex) : 1),
-    ),
+    ros: Math.max(rosFor(p.id), weekly.expectedPoints),
+    vor: (weekly.total + insurance) * qbMult,
     boardRank: boardRankByPlayer.get(p.id) ?? 0,
   });
   byTeam.set(row.team_id, list);
@@ -232,6 +311,18 @@ for (const row of rosterRows) {
 }
 
 const rostered = [...byTeam.values()].flat();
+
+/* Onto the 0-10,000 trade-points scale: the league's best asset sets the top. */
+const maxRaw = rostered.reduce((m, p) => Math.max(m, p.vor), 0);
+const breakdownOf = new Map<string, { week: number; ros: number; insurance: number }>();
+for (const p of rostered) {
+  const raw = p.vor;
+  p.vor = toTradePoints(raw, maxRaw);
+  const parts = rawBreakdown.get(p.id);
+  const sum = parts ? parts.week + parts.ros + parts.insurance : 0;
+  const share = (x: number) => (sum > 0 ? Math.round((p.vor * x) / sum) : 0);
+  breakdownOf.set(p.id, parts ? { week: share(parts.week), ros: share(parts.ros), insurance: share(parts.insurance) } : { week: 0, ros: 0, insurance: 0 });
+}
 
 /* Roles on the current roster, for the per-player breakdown. */
 const roleOf = new Map<string, PlayerRole>();
@@ -319,6 +410,7 @@ const describe = (id: string): TradePlayerValue | null => {
     boardRank: valued.boardRank,
     role: roleOf.get(`${owner}:${id}`) ?? "insurance",
     offMarket: marketFlag(valued.boardRank, market.get(id)?.positionRank ?? null),
+    breakdown: breakdownOf.get(id) ?? { week: 0, ros: 0, insurance: 0 },
     playoffShare:
       playoffWeighted && flatRos > 0 ? Math.round((valued.ros / flatRos - 1) * 100) / 100 : 0,
   };
@@ -345,8 +437,24 @@ const sideFor = (teamId: string, ids: string[]): TradeSideTotals => {
 const a = sideFor(data.teamAId, data.sendA);
 const b = sideFor(data.teamBId, data.sendB);
 
-const max = Math.max(a.blended, b.blended);
-const gap = max > 0 ? Math.abs(a.blended - b.blended) / max : 0;
+/* Bench-spot cost: taking back extra bodies over the limit forces a drop. */
+const spotLimit = rosterCapacity(settings.slots);
+const spotCostFor = (teamId: string, out: string[], incoming: string[]) => {
+  const outSet = new Set(out);
+  const keep = (byTeam.get(teamId) ?? []).filter((p) => !outSet.has(p.id)).map((p) => p.vor);
+  const added = incoming.map((id) => rostered.find((p) => p.id === id)?.vor ?? 0);
+  const before = (byTeam.get(teamId) ?? []).map((p) => p.vor);
+  const afterCost = rosterSpotCost([...keep, ...added], spotLimit);
+  const beforeCost = rosterSpotCost(before, spotLimit);
+  return Math.max(0, afterCost - beforeCost);
+};
+a.spotCost = spotCostFor(data.teamAId, data.sendA, data.sendB);
+b.spotCost = spotCostFor(data.teamBId, data.sendB, data.sendA);
+const netSentByA = Math.max(0, a.blended - (b.spotCost ?? 0));
+const netSentByB = Math.max(0, b.blended - (a.spotCost ?? 0));
+
+const max = Math.max(netSentByA, netSentByB);
+const gap = max > 0 ? Math.abs(netSentByA - netSentByB) / max : 0;
 const verdict = verdictFor(gap);
 
 /* What the deal does to each starting lineup. */
@@ -409,10 +517,10 @@ const impactFor = (teamId: string, out: string[], incoming: string[]): LineupImp
   };
 };
 
-const favors = gap <= 0.05 || a.blended === b.blended ? null : a.blended > b.blended ? "b" : "a";
+const favors = gap <= 0.05 || netSentByA === netSentByB ? null : netSentByA > netSentByB ? "b" : "a";
 const impactA = impactFor(data.teamAId, data.sendA, data.sendB);
 const impactB = impactFor(data.teamBId, data.sendB, data.sendA);
-const valueShare = tradeValueShare(a.blended, b.blended);
+const valueShare = tradeValueShare(netSentByA, netSentByB);
 const analysisA = tradeSideAnalysis({
   teamName: a.teamName,
   receives: b.players,

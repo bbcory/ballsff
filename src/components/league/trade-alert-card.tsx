@@ -51,7 +51,7 @@ function PlayerChip({ p, onOpen }: { p: NewsPlayer; onOpen: (id: string) => void
         <span className="block truncate text-xs font-semibold">{p.name}</span>
         <span className="block truncate text-[10px] uppercase tracking-wide text-muted-foreground">
           {p.position}
-          {p.nflTeam ? ` · ${p.nflTeam}` : ""} · {p.vor} VOR
+          {p.nflTeam ? ` · ${p.nflTeam}` : ""} · {Math.round(p.vor).toLocaleString()} trade pts
         </span>
       </span>
     </button>
