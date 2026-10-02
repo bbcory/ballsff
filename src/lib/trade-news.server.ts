@@ -73,8 +73,8 @@ export function letterFor(
 ): { letter: string; score: number } {
   const max = Math.max(valueIn, valueOut, 1);
   const rel = (valueIn - valueOut) / max;
-  const value = Math.tanh(rel / 0.5);
-  const fit = Math.tanh((deltaPerWeek || 0) / 6);
+  const value = Math.tanh(rel / 0.65);
+  const fit = Math.tanh((deltaPerWeek || 0) / 8);
   const z = value * 0.65 + fit * 0.35;
   const table: [number, string][] = [
     [0.5, "A+"],
