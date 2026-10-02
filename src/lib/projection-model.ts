@@ -215,7 +215,7 @@ export interface ProjectionResult {
   };
 }
 
-const OUT_STATUSES = new Set(["OUT", "IR", "PUP", "SUSP", "NA", "DNR", "DOUBTFUL", "COV"]);
+const OUT_STATUSES = new Set(["O", "D", "INACTIVE", "SUS", "SUSPENDED", "OUT", "IR", "PUP", "SUSP", "NA", "DNR", "DOUBTFUL", "COV"]);
 
 export function availabilityMultiplier(status: string): number {
   const s = (status ?? "").toUpperCase().trim();

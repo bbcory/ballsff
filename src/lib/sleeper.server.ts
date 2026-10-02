@@ -103,7 +103,7 @@ export async function syncNflPlayers(force = false): Promise<PlayerSyncResult> {
     .maybeSingle();
 
   const lastUpdated = newest?.updated_at ?? null;
-  const fresh = lastUpdated && Date.now() - new Date(lastUpdated).getTime() < 24 * 60 * 60 * 1000;
+  const fresh = lastUpdated && Date.now() - new Date(lastUpdated).getTime() < 3 * 60 * 60 * 1000;
   if (fresh && !force) return { synced: 0, skipped: true, lastUpdated };
 
   let raw: Record<string, SleeperPlayer>;
