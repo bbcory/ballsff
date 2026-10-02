@@ -59,6 +59,8 @@ export interface GradeInput {
   sendB: string[];
   marketWeight?: number;
   playoffWeighted?: boolean;
+  /** Grade a trade that already happened by moving traded players back first. */
+  restoreSenders?: boolean;
 }
 
 type RosterRow = {
@@ -102,7 +104,15 @@ const [{ data: teams }, { data: spots }, boardRes, flat, weighted, market, depth
 
 const values = weighted ?? flat;
 const teamRows = (teams ?? []) as { id: string; name: string }[];
-const rosterRows = (spots ?? []) as unknown as RosterRow[];
+const rosterRows = ((spots ?? []) as unknown as RosterRow[]).map((row) => {
+  // Re-grading a completed trade: put the traded players back on the team
+  // that sent them so the engine sees the pre-trade rosters.
+  if (!data.restoreSenders || !row.nfl_players) return row;
+  const id = row.nfl_players.id;
+  if (data.sendA.includes(id)) return { ...row, team_id: data.teamAId };
+  if (data.sendB.includes(id)) return { ...row, team_id: data.teamBId };
+  return row;
+});
 const boardRows = (boardRes.data ?? []) as {
   player_id: string;
   position: string;
