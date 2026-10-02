@@ -54,20 +54,39 @@ export interface TradeNewsStory {
 
 const round1 = (n: number) => Math.round(n * 10) / 10;
 
-/** Letter grade from a side's share of the value moving in the deal. */
-function letterFor(net: number, total: number): { letter: string; score: number } {
-  const z = total > 0 ? net / total : 0;
+/**
+ * Letter grade for one side, calibrated like the major public graders
+ * (KeepTradeCut, FantasyCalc, Sleeper/ESPN trade analyzers): most real trades
+ * land in the B/C range and only genuinely lopsided deals reach A+/F.
+ *
+ * Composite of two signals with diminishing returns (tanh), so huge gaps
+ * don't all collapse into the extremes:
+ *  - Value (65%): net value received relative to the bigger package.
+ *    ~10% gap ≈ half a letter, ~25% gap ≈ a full letter tier, ~45%+ ≈ A/D.
+ *  - Lineup fit (35%): change in projected weekly starter points, so a team
+ *    that pays a premium but upgrades its lineup isn't graded like a loser.
+ */
+export function letterFor(
+  valueIn: number,
+  valueOut: number,
+  deltaPerWeek: number,
+): { letter: string; score: number } {
+  const max = Math.max(valueIn, valueOut, 1);
+  const rel = (valueIn - valueOut) / max;
+  const value = Math.tanh(rel / 0.5);
+  const fit = Math.tanh((deltaPerWeek || 0) / 6);
+  const z = value * 0.65 + fit * 0.35;
   const table: [number, string][] = [
-    [0.22, "A+"],
-    [0.15, "A"],
-    [0.1, "A-"],
-    [0.055, "B+"],
-    [0.02, "B"],
-    [-0.02, "B-"],
-    [-0.055, "C+"],
-    [-0.1, "C"],
-    [-0.15, "C-"],
-    [-0.22, "D"],
+    [0.5, "A+"],
+    [0.36, "A"],
+    [0.24, "A-"],
+    [0.13, "B+"],
+    [0.05, "B"],
+    [-0.05, "B-"],
+    [-0.13, "C+"],
+    [-0.24, "C"],
+    [-0.36, "C-"],
+    [-0.5, "D"],
   ];
   const letter = table.find(([cut]) => z >= cut)?.[1] ?? "F";
   return { letter, score: Math.round(z * 1000) / 1000 };
@@ -122,9 +141,8 @@ function buildStory(grade: TradeGrade) {
   const bReceives = aGives;
   const bGives = aReceives;
 
-  const total = grade.a.blended + grade.b.blended;
-  const aGrade = letterFor(grade.b.blended - grade.a.blended, total);
-  const bGrade = letterFor(grade.a.blended - grade.b.blended, total);
+  const aGrade = letterFor(grade.b.blended, grade.a.blended, grade.impact.a.deltaPerWeek);
+  const bGrade = letterFor(grade.a.blended, grade.b.blended, grade.impact.b.deltaPerWeek);
 
   const sides: TradeNewsSide[] = [
     {
