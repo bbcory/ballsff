@@ -1,1 +1,2 @@
 - Trade Calculator and Trade Hub use the shared headshot-first two-roster workspace so selection, grading, and offers remain consistent.
+- Player trade value is displayed only as a league-relative 1–99 Value Grade; internal values remain private for package math.

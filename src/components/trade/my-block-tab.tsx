@@ -7,6 +7,7 @@ import { PlayerHead, PosChip } from "@/components/draft/shared";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { setBlockStatusFn, setPickBlockFn, saveWantsFn } from "@/lib/trade-block.functions";
+import { ValueGrade } from "./value-grade";
 import {
   BLOCK_LABELS,
   BLOCK_TONE,
@@ -24,6 +25,7 @@ export function MyBlockTab({ leagueId, hub }: { leagueId: string; hub: TradeHubD
   const myTeamId = hub.myTeamId;
 
   const mine = hub.players.filter((p) => p.teamId === myTeamId);
+  const maxValue = Math.max(1, ...hub.players.map((player) => player.value));
   const myPicks = hub.picks.filter((p) => p.teamId === myTeamId);
   const myWants = hub.wants.find((w) => w.teamId === myTeamId);
 
@@ -142,7 +144,7 @@ export function MyBlockTab({ leagueId, hub }: { leagueId: string; hub: TradeHubD
                     )}
                   </div>
                 </div>
-                <span className="num shrink-0 text-[13px] font-bold">{Math.round(p.value * 10) / 10}</span>
+                <ValueGrade value={p.value} maxValue={maxValue} compact />
               </div>
               <div className="mt-1.5 flex gap-1.5">
                 {STATUSES.map((s) => {

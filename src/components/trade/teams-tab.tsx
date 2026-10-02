@@ -28,6 +28,7 @@ export function TeamsTab({
   const picks = hub.picks.filter((p) => p.teamId === teamId && p.status && p.status !== "untouchable");
   const myTargets = new Set(hub.targets.filter((t) => t.teamId === hub.myTeamId).map((t) => t.playerId));
   const teamName = (id: string) => hub.teams.find((t) => t.id === id)?.name ?? "Team";
+  const maxValue = Math.max(1, ...hub.players.map((player) => player.value));
   /** Only use a short code when it's a real code, never a bare number. */
   const chipLabel = (t: { name: string; abbr: string }) =>
     /[a-z]/i.test(t.abbr) ? t.abbr : t.name;
@@ -48,6 +49,7 @@ export function TeamsTab({
               canAct={Boolean(hub.myTeamId) && p.status !== "untouchable"}
               onOffer={() => onOffer(p.teamId, p.playerId)}
               onTarget={() => onTarget(p.playerId)}
+              maxValue={maxValue}
             />
           ))}
         </div>
