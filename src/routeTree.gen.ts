@@ -84,7 +84,6 @@ import { Route as LeagueRostersTeamIdRouteImport } from './routes/_league/roster
 import { Route as LeagueScoresIndexRouteImport } from './routes/_league/scores.index'
 import { Route as LeagueSettingsIndexRouteImport } from './routes/_league/settings.index'
 import { Route as LeagueSettingsNotificationsRouteImport } from './routes/_league/settings.notifications'
-import { Route as ApiPublicTmpRegradeRouteImport } from './routes/api/public/tmp-regrade'
 import { Route as LivePostseasonSportRouteImport } from './routes/live.postseason.$sport'
 import { Route as LiveSettingsIndexRouteImport } from './routes/live.settings.index'
 import { Route as LiveSettingsNotificationsRouteImport } from './routes/live.settings.notifications'
@@ -494,11 +493,6 @@ const LeagueSettingsNotificationsRoute =
     path: '/settings/notifications',
     getParentRoute: () => LeagueRouteRoute,
   } as any)
-const ApiPublicTmpRegradeRoute = ApiPublicTmpRegradeRouteImport.update({
-  id: '/api/public/tmp-regrade',
-  path: '/api/public/tmp-regrade',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const LivePostseasonSportRoute = LivePostseasonSportRouteImport.update({
   id: '/live/postseason/$sport',
   path: '/live/postseason/$sport',
@@ -753,7 +747,6 @@ export interface FileRoutesByFullPath {
   '/players/$playerId': typeof LeaguePlayersPlayerIdRoute
   '/rosters/$teamId': typeof LeagueRostersTeamIdRoute
   '/settings/notifications': typeof LeagueSettingsNotificationsRoute
-  '/api/public/tmp-regrade': typeof ApiPublicTmpRegradeRoute
   '/live/postseason/$sport': typeof LivePostseasonSportRoute
   '/live/settings/notifications': typeof LiveSettingsNotificationsRoute
   '/live/stats/$sport': typeof LiveStatsSportRoute
@@ -860,7 +853,6 @@ export interface FileRoutesByTo {
   '/players/$playerId': typeof LeaguePlayersPlayerIdRoute
   '/rosters/$teamId': typeof LeagueRostersTeamIdRoute
   '/settings/notifications': typeof LeagueSettingsNotificationsRoute
-  '/api/public/tmp-regrade': typeof ApiPublicTmpRegradeRoute
   '/live/postseason/$sport': typeof LivePostseasonSportRoute
   '/live/settings/notifications': typeof LiveSettingsNotificationsRoute
   '/live/stats/$sport': typeof LiveStatsSportRoute
@@ -971,7 +963,6 @@ export interface FileRoutesById {
   '/_league/players/$playerId': typeof LeaguePlayersPlayerIdRoute
   '/_league/rosters/$teamId': typeof LeagueRostersTeamIdRoute
   '/_league/settings/notifications': typeof LeagueSettingsNotificationsRoute
-  '/api/public/tmp-regrade': typeof ApiPublicTmpRegradeRoute
   '/live/postseason/$sport': typeof LivePostseasonSportRoute
   '/live/settings/notifications': typeof LiveSettingsNotificationsRoute
   '/live/stats/$sport': typeof LiveStatsSportRoute
@@ -1082,7 +1073,6 @@ export interface FileRouteTypes {
     | '/players/$playerId'
     | '/rosters/$teamId'
     | '/settings/notifications'
-    | '/api/public/tmp-regrade'
     | '/live/postseason/$sport'
     | '/live/settings/notifications'
     | '/live/stats/$sport'
@@ -1189,7 +1179,6 @@ export interface FileRouteTypes {
     | '/players/$playerId'
     | '/rosters/$teamId'
     | '/settings/notifications'
-    | '/api/public/tmp-regrade'
     | '/live/postseason/$sport'
     | '/live/settings/notifications'
     | '/live/stats/$sport'
@@ -1299,7 +1288,6 @@ export interface FileRouteTypes {
     | '/_league/players/$playerId'
     | '/_league/rosters/$teamId'
     | '/_league/settings/notifications'
-    | '/api/public/tmp-regrade'
     | '/live/postseason/$sport'
     | '/live/settings/notifications'
     | '/live/stats/$sport'
@@ -1359,7 +1347,6 @@ export interface RootRouteChildren {
   SupportDeleteAccountRoute: typeof SupportDeleteAccountRoute
   LiveIndexRoute: typeof LiveIndexRoute
   PredictIndexRoute: typeof PredictIndexRoute
-  ApiPublicTmpRegradeRoute: typeof ApiPublicTmpRegradeRoute
   LivePostseasonSportRoute: typeof LivePostseasonSportRoute
   LiveStatsSportRoute: typeof LiveStatsSportRoute
   LiveUfcRankingsRoute: typeof LiveUfcRankingsRoute
@@ -1914,13 +1901,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LeagueSettingsNotificationsRouteImport
       parentRoute: typeof LeagueRouteRoute
     }
-    '/api/public/tmp-regrade': {
-      id: '/api/public/tmp-regrade'
-      path: '/api/public/tmp-regrade'
-      fullPath: '/api/public/tmp-regrade'
-      preLoaderRoute: typeof ApiPublicTmpRegradeRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/live/postseason/$sport': {
       id: '/live/postseason/$sport'
       path: '/live/postseason/$sport'
@@ -2342,7 +2322,6 @@ const rootRouteChildren: RootRouteChildren = {
   SupportDeleteAccountRoute: SupportDeleteAccountRoute,
   LiveIndexRoute: LiveIndexRoute,
   PredictIndexRoute: PredictIndexRoute,
-  ApiPublicTmpRegradeRoute: ApiPublicTmpRegradeRoute,
   LivePostseasonSportRoute: LivePostseasonSportRoute,
   LiveStatsSportRoute: LiveStatsSportRoute,
   LiveUfcRankingsRoute: LiveUfcRankingsRoute,
