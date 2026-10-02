@@ -1,11 +1,10 @@
 import { GameLeaders, PreviewNotes } from "@/components/live/game-insights";
 import { useEffect, useMemo, useState } from "react";
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ChevronDown, ChevronUp } from "lucide-react";
 
 import { APP_NAME } from "@/lib/app-config";
-import { isSportKey, periodText, sportHasClock, sportHasTeamProfiles, startEventLabel, type SportKey } from "@/lib/sports-config";
+import { isSportKey, periodText, sportHasClock, startEventLabel, type SportKey } from "@/lib/sports-config";
 import { topPlays } from "@/lib/play-highlights";
 
 import { scoreGameQuery, liveSituationQuery, boxScoreQuery } from "@/lib/sports-scores-queries";
@@ -26,12 +25,11 @@ import { BBScoreInfo } from "@/components/live/bb-score-info";
 import { hasBBScore } from "@/lib/bb-score";
 import { PredictionPanel } from "@/components/live/prediction-panel";
 import { LiveProps } from "@/components/live/live-props";
-import { GameViewers } from "@/components/live/game-viewers";
 import { DriveHook } from "@/components/predict/drive-hook";
 import { IfPredict } from "@/components/predict/predict-gate";
 import { useWatchGame } from "@/lib/game-presence";
 import { GamePager } from "@/components/live/game-pager";
-import { GameActions } from "@/components/live/game-actions";
+import { GameHeader } from "@/components/live/game-header";
 import { useGameNeighbors } from "@/lib/scoreboard-order";
 import { gameMomentsQuery } from "@/lib/sports-moments-queries";
 import { UfcFightCenter } from "@/components/live/ufc";
@@ -61,33 +59,6 @@ export const Route = createFileRoute("/live/$gameId")({
   component: GameCenterPage,
 });
 
-function Team({
-  team,
-  sport,
-  date,
-}: {
-  team: { code: string; name: string; logo: string; record: string; score: number };
-  sport: SportKey;
-  date?: string | undefined;
-}) {
-  const body = (
-    <>
-      {team.logo ? (
-         <img src={team.logo} alt="" className="h-6 w-6 object-contain" />
-      ) : (
-         <span className="h-6 w-6 rounded-full bg-surface-2" />
-      )}
-       <span className="max-w-full truncate text-xs font-bold uppercase">{team.code}</span>
-    </>
-  );
-  const className = "flex min-w-0 items-center gap-1.5";
-  if (!sportHasTeamProfiles(sport)) return <div className={className}>{body}</div>;
-  return (
-    <Link to="/live/team/$sport/$teamId" params={{ sport, teamId: team.code }} search={{ date }} className={className}>
-      {body}
-    </Link>
-  );
-}
 
 function GameCenterPage() {
   const { gameId } = Route.useParams();
@@ -251,42 +222,24 @@ function GameCenterPage() {
         </p>
       ) : (
         <>
-           <section className="z-20 overflow-hidden rounded-md border border-border/70 bg-surface-2/95 shadow-sm backdrop-blur">
-             <div className="flex min-h-12 items-center gap-2 px-2.5 py-1.5">
-               <div className="flex min-w-0 flex-1 items-center gap-2">
-                 <Team team={game.away} sport={sport} date={date} />
-                 <span className="text-lg font-bold tabular-nums text-foreground">{game.status === "pre" ? "–" : ufc ? (game.away.score > 0 ? "W" : "") : game.away.score}</span>
-               </div>
-               <span className="text-[10px] text-muted-foreground">{ufc ? "vs" : "@"}</span>
-               <div className="flex min-w-0 flex-1 items-center justify-end gap-2">
-                 <span className="text-lg font-bold tabular-nums text-foreground">{game.status === "pre" ? "–" : ufc ? (game.home.score > 0 ? "W" : "") : game.home.score}</span>
-                 <Team team={game.home} sport={sport} date={date} />
-               </div>
-               <div className="ml-1 flex shrink-0 flex-col items-end gap-0.5 border-l border-border/60 pl-2">
-                 <span className={`flex items-center gap-1 text-[9px] font-bold uppercase ${live ? "text-destructive" : "text-muted-foreground"}`}>
-                   {live ? <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-destructive" /> : null}
-                   {statusLine}
-                 </span>
-                 <span className="flex items-center gap-1"><GameViewers gameId={gameId} />
-               <GameActions
-                 sport={sport}
-                 competition={activeCompetition}
-                 gameId={gameId}
-                 signedIn={Boolean(user)}
-                 following={following}
-                 refreshing={refreshing}
-                 onRefresh={() => void refreshNow()}
-                 onFollow={() => void (async () => {
-                   await toggleGameFollow({ data: { gameId, follow: !following } });
-                   await queryClient.invalidateQueries({ queryKey: ["live-follows"] });
-                 })()}
-                  iconOnly
-               />
-                 </span>
-               </div>
-            </div>
-             {live && game.situation ? <p className="truncate border-t border-border/50 px-2.5 py-1 text-center text-[9px] text-muted-foreground">{game.situation}</p> : null}
-          </section>
+           <GameHeader
+             sport={sport}
+             competition={activeCompetition}
+             game={game}
+             statusLine={statusLine}
+             live={live}
+             card={situation.data?.card ?? null}
+             gameId={gameId}
+             signedIn={Boolean(user)}
+             following={following}
+             refreshing={refreshing}
+             onRefresh={() => void refreshNow()}
+             onFollow={() => void (async () => {
+               await toggleGameFollow({ data: { gameId, follow: !following } });
+               await queryClient.invalidateQueries({ queryKey: ["live-follows"] });
+             })()}
+             date={date}
+           />
 
           {/* Before the event starts, picks lead; once live, the feed comes first. */}
           {game.status === "pre" && ufc ? <UfcFightCenter gameId={gameId} /> : null}
