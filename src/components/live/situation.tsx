@@ -298,7 +298,7 @@ function Football({
             </span>
           ) : null}
           {card.downDistance ? (
-            <span className="rounded bg-muted px-1.5 text-[12px] font-semibold leading-5 text-foreground">
+            <span className="rounded bg-muted px-2 text-[14px] font-bold leading-6 text-foreground">
               {card.downDistance}
             </span>
           ) : null}
