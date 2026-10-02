@@ -407,7 +407,7 @@ export async function refreshNews() {
     }
   }
 
-  return { checked: items.length, stored, alerted: fresh.length };
+  return { checked: items.length, stored, alerted: fresh.length, statusesUpdated };
 }
 
 /** Refresh only when the feed has gone stale, so reads stay cheap and current. */
