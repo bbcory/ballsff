@@ -98,7 +98,32 @@ function PlayersPage() {
     return map;
   }, [bundle.data]);
 
+  // Full unfiltered pool (cached from the default view) powers position ranks in search.
+  const allPool = useQuery(playerPoolQuery(activeLeagueId, "ALL", ""));
+  const posRanks = useMemo(() => {
+    const map = new Map<string, number>();
+    const byPos = new Map<string, { id: string; rank: number }[]>();
+    for (const p of allPool.data?.players ?? []) {
+      const list = byPos.get(p.position) ?? [];
+      list.push({ id: p.id, rank: Number(p.rank ?? 9999) });
+      byPos.set(p.position, list);
+    }
+    for (const list of byPos.values()) {
+      list.sort((a, b) => a.rank - b.rank);
+      list.forEach((p, i) => map.set(p.id, i + 1));
+    }
+    return map;
+  }, [allPool.data]);
+
   const players = (pool.data?.players ?? []).filter((p) => avail === "free" ? !p.ownedByTeamId : avail === "rostered" ? Boolean(p.ownedByTeamId) : true).sort((a, b) => avail === "rostered" ? Number(a.rank ?? 9999) - Number(b.rank ?? 9999) : Number(b.projected ?? 0) - Number(a.projected ?? 0));
+
+  const searching = query.trim().length > 0;
+  const searchHits = useMemo(() => {
+    if (!searching) return [];
+    return [...(pool.data?.players ?? [])]
+      .sort((a, b) => Number(a.rank ?? 9999) - Number(b.rank ?? 9999))
+      .slice(0, 10);
+  }, [pool.data, searching]);
 
   return (
     <div>
