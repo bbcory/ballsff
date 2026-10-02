@@ -917,7 +917,7 @@ export function textLeadAthlete(
   options: { sport?: SportKey; teamCode?: string; playType?: string } = {},
 ) {
   const football = options.sport === "nfl" || options.sport === "ncaaf";
-  const offenseText = football ? text.split("(", 1)[0] ?? text : text;
+  const offenseText = football ? text.replace(/\s+\([^)]*\)\.?\s*$/, "") : text;
   const teamPool = options.teamCode
     ? athletes.filter((athlete) => athlete.teamCode === options.teamCode)
     : athletes;
