@@ -75,6 +75,10 @@ import { Route as PredictLeadersRouteImport } from './routes/predict.leaders'
 import { Route as PredictMiniRouteImport } from './routes/predict.mini'
 import { Route as PredictPicksRouteImport } from './routes/predict.picks'
 import { Route as SupportDeleteAccountRouteImport } from './routes/support_.delete-account'
+import { Route as LeagueAdminEngagementRouteImport } from './routes/_league/admin_.engagement'
+import { Route as LeagueAdminHealthRouteImport } from './routes/_league/admin_.health'
+import { Route as LeagueAdminLeaguesRouteImport } from './routes/_league/admin_.leagues'
+import { Route as LeagueAdminNotificationsRouteImport } from './routes/_league/admin_.notifications'
 import { Route as LeagueAdminPeopleRouteImport } from './routes/_league/admin_.people'
 import { Route as LeagueChatThreadIdRouteImport } from './routes/_league/chat_.$threadId'
 import { Route as LeaguePeopleUserIdRouteImport } from './routes/_league/people.$userId'
@@ -447,6 +451,27 @@ const SupportDeleteAccountRoute = SupportDeleteAccountRouteImport.update({
   path: '/support/delete-account',
   getParentRoute: () => rootRouteImport,
 } as any)
+const LeagueAdminEngagementRoute = LeagueAdminEngagementRouteImport.update({
+  id: '/admin_/engagement',
+  path: '/admin/engagement',
+  getParentRoute: () => LeagueRouteRoute,
+} as any)
+const LeagueAdminHealthRoute = LeagueAdminHealthRouteImport.update({
+  id: '/admin_/health',
+  path: '/admin/health',
+  getParentRoute: () => LeagueRouteRoute,
+} as any)
+const LeagueAdminLeaguesRoute = LeagueAdminLeaguesRouteImport.update({
+  id: '/admin_/leagues',
+  path: '/admin/leagues',
+  getParentRoute: () => LeagueRouteRoute,
+} as any)
+const LeagueAdminNotificationsRoute =
+  LeagueAdminNotificationsRouteImport.update({
+    id: '/admin_/notifications',
+    path: '/admin/notifications',
+    getParentRoute: () => LeagueRouteRoute,
+  } as any)
 const LeagueAdminPeopleRoute = LeagueAdminPeopleRouteImport.update({
   id: '/admin_/people',
   path: '/admin/people',
@@ -741,6 +766,10 @@ export interface FileRoutesByFullPath {
   '/support/delete-account': typeof SupportDeleteAccountRoute
   '/live/': typeof LiveIndexRoute
   '/predict/': typeof PredictIndexRoute
+  '/admin/engagement': typeof LeagueAdminEngagementRoute
+  '/admin/health': typeof LeagueAdminHealthRoute
+  '/admin/leagues': typeof LeagueAdminLeaguesRoute
+  '/admin/notifications': typeof LeagueAdminNotificationsRoute
   '/admin/people': typeof LeagueAdminPeopleRoute
   '/chat/$threadId': typeof LeagueChatThreadIdRoute
   '/people/$userId': typeof LeaguePeopleUserIdRoute
@@ -847,6 +876,10 @@ export interface FileRoutesByTo {
   '/': typeof LeagueIndexRoute
   '/live': typeof LiveIndexRoute
   '/predict': typeof PredictIndexRoute
+  '/admin/engagement': typeof LeagueAdminEngagementRoute
+  '/admin/health': typeof LeagueAdminHealthRoute
+  '/admin/leagues': typeof LeagueAdminLeaguesRoute
+  '/admin/notifications': typeof LeagueAdminNotificationsRoute
   '/admin/people': typeof LeagueAdminPeopleRoute
   '/chat/$threadId': typeof LeagueChatThreadIdRoute
   '/people/$userId': typeof LeaguePeopleUserIdRoute
@@ -957,6 +990,10 @@ export interface FileRoutesById {
   '/_league/': typeof LeagueIndexRoute
   '/live/': typeof LiveIndexRoute
   '/predict/': typeof PredictIndexRoute
+  '/_league/admin_/engagement': typeof LeagueAdminEngagementRoute
+  '/_league/admin_/health': typeof LeagueAdminHealthRoute
+  '/_league/admin_/leagues': typeof LeagueAdminLeaguesRoute
+  '/_league/admin_/notifications': typeof LeagueAdminNotificationsRoute
   '/_league/admin_/people': typeof LeagueAdminPeopleRoute
   '/_league/chat_/$threadId': typeof LeagueChatThreadIdRoute
   '/_league/people/$userId': typeof LeaguePeopleUserIdRoute
@@ -1067,6 +1104,10 @@ export interface FileRouteTypes {
     | '/support/delete-account'
     | '/live/'
     | '/predict/'
+    | '/admin/engagement'
+    | '/admin/health'
+    | '/admin/leagues'
+    | '/admin/notifications'
     | '/admin/people'
     | '/chat/$threadId'
     | '/people/$userId'
@@ -1173,6 +1214,10 @@ export interface FileRouteTypes {
     | '/'
     | '/live'
     | '/predict'
+    | '/admin/engagement'
+    | '/admin/health'
+    | '/admin/leagues'
+    | '/admin/notifications'
     | '/admin/people'
     | '/chat/$threadId'
     | '/people/$userId'
@@ -1282,6 +1327,10 @@ export interface FileRouteTypes {
     | '/_league/'
     | '/live/'
     | '/predict/'
+    | '/_league/admin_/engagement'
+    | '/_league/admin_/health'
+    | '/_league/admin_/leagues'
+    | '/_league/admin_/notifications'
     | '/_league/admin_/people'
     | '/_league/chat_/$threadId'
     | '/_league/people/$userId'
@@ -1838,6 +1887,34 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SupportDeleteAccountRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/_league/admin_/engagement': {
+      id: '/_league/admin_/engagement'
+      path: '/admin/engagement'
+      fullPath: '/admin/engagement'
+      preLoaderRoute: typeof LeagueAdminEngagementRouteImport
+      parentRoute: typeof LeagueRouteRoute
+    }
+    '/_league/admin_/health': {
+      id: '/_league/admin_/health'
+      path: '/admin/health'
+      fullPath: '/admin/health'
+      preLoaderRoute: typeof LeagueAdminHealthRouteImport
+      parentRoute: typeof LeagueRouteRoute
+    }
+    '/_league/admin_/leagues': {
+      id: '/_league/admin_/leagues'
+      path: '/admin/leagues'
+      fullPath: '/admin/leagues'
+      preLoaderRoute: typeof LeagueAdminLeaguesRouteImport
+      parentRoute: typeof LeagueRouteRoute
+    }
+    '/_league/admin_/notifications': {
+      id: '/_league/admin_/notifications'
+      path: '/admin/notifications'
+      fullPath: '/admin/notifications'
+      preLoaderRoute: typeof LeagueAdminNotificationsRouteImport
+      parentRoute: typeof LeagueRouteRoute
+    }
     '/_league/admin_/people': {
       id: '/_league/admin_/people'
       path: '/admin/people'
@@ -2200,6 +2277,10 @@ interface LeagueRouteRouteChildren {
   LeagueWatchlistRoute: typeof LeagueWatchlistRoute
   LeagueWeeklyRankingsRoute: typeof LeagueWeeklyRankingsRoute
   LeagueIndexRoute: typeof LeagueIndexRoute
+  LeagueAdminEngagementRoute: typeof LeagueAdminEngagementRoute
+  LeagueAdminHealthRoute: typeof LeagueAdminHealthRoute
+  LeagueAdminLeaguesRoute: typeof LeagueAdminLeaguesRoute
+  LeagueAdminNotificationsRoute: typeof LeagueAdminNotificationsRoute
   LeagueAdminPeopleRoute: typeof LeagueAdminPeopleRoute
   LeagueChatThreadIdRoute: typeof LeagueChatThreadIdRoute
   LeaguePeopleUserIdRoute: typeof LeaguePeopleUserIdRoute
@@ -2258,6 +2339,10 @@ const LeagueRouteRouteChildren: LeagueRouteRouteChildren = {
   LeagueWatchlistRoute: LeagueWatchlistRoute,
   LeagueWeeklyRankingsRoute: LeagueWeeklyRankingsRoute,
   LeagueIndexRoute: LeagueIndexRoute,
+  LeagueAdminEngagementRoute: LeagueAdminEngagementRoute,
+  LeagueAdminHealthRoute: LeagueAdminHealthRoute,
+  LeagueAdminLeaguesRoute: LeagueAdminLeaguesRoute,
+  LeagueAdminNotificationsRoute: LeagueAdminNotificationsRoute,
   LeagueAdminPeopleRoute: LeagueAdminPeopleRoute,
   LeagueChatThreadIdRoute: LeagueChatThreadIdRoute,
   LeaguePeopleUserIdRoute: LeaguePeopleUserIdRoute,
