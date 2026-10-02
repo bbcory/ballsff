@@ -1,0 +1,75 @@
+import { createFileRoute } from "@tanstack/react-router";
+import { useQuery } from "@tanstack/react-query";
+
+import { useAuth } from "@/lib/auth";
+import { adminHealthQuery } from "@/lib/admin-insights.functions";
+import { AdminShell, timeAgo } from "@/components/admin/admin-shell";
+
+export const Route = createFileRoute("/_league/admin_/health")({
+  head: () => ({
+    meta: [
+      { title: "System health — BB Sports Admin" },
+      { name: "description", content: "Background jobs, data freshness and recent errors." },
+      { property: "og:title", content: "System health — BB Sports Admin" },
+      { property: "og:description", content: "Background jobs, data freshness and recent errors." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
+    ],
+  }),
+  component: HealthPage,
+});
+
+function HealthPage() {
+  const { ready, isSiteAdmin } = useAuth();
+  const { data, error, isLoading } = useQuery({ ...adminHealthQuery, enabled: ready && isSiteAdmin, refetchInterval: 30_000 });
+
+  return (
+    <AdminShell title="Health" description="Is everything updating like it should?">
+      {error && <p className="text-sm text-destructive">{error.message}</p>}
+      {isLoading && <p className="text-sm text-muted-foreground">Loading…</p>}
+      {data && (
+        <>
+          <section className="panel divide-y divide-border">
+            <p className="px-3 py-2 text-sm font-bold">Data last updated</p>
+            {data.freshness.map((f) => (
+              <div key={f.label} className="flex justify-between px-3 py-2 text-xs">
+                <span>{f.label}</span>
+                <span className="text-muted-foreground">{timeAgo(f.at)}</span>
+              </div>
+            ))}
+          </section>
+
+          <section className="panel divide-y divide-border">
+            <p className="px-3 py-2 text-sm font-bold">Background jobs</p>
+            {data.jobs.map((j) => (
+              <div key={j.job} className="flex items-center gap-2 px-3 py-2 text-xs">
+                <span className={`h-2 w-2 shrink-0 rounded-full ${j.running ? "bg-primary" : j.ok ? "bg-success" : "bg-destructive"}`} />
+                <span className="min-w-0 flex-1 truncate">{j.job}</span>
+                <span className="shrink-0 text-muted-foreground">
+                  {j.running ? "running" : timeAgo(j.lastRun)}
+                  {j.ms ? ` · ${(j.ms / 1000).toFixed(1)}s` : ""}
+                </span>
+              </div>
+            ))}
+          </section>
+
+          <section className="panel p-4">
+            <p className="text-sm font-bold">Recent failed alerts</p>
+            {data.recentErrors.length === 0 ? (
+              <p className="mt-1 text-xs text-muted-foreground">None.</p>
+            ) : (
+              <div className="mt-2 space-y-2">
+                {data.recentErrors.map((e, i) => (
+                  <div key={i} className="text-xs">
+                    <p className="font-semibold capitalize">{e.what.replace(/_/g, " ")} <span className="font-normal text-muted-foreground">· {timeAgo(e.at)}</span></p>
+                    <p className="text-muted-foreground">{e.error || "No details"}</p>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+        </>
+      )}
+    </AdminShell>
+  );
+}
