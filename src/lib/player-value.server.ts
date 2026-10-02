@@ -75,6 +75,12 @@ export interface PlayerValueInputs {
   /** League-wide sorted value pool per position, for replacement level. */
   pool: Record<string, number[]>;
   context: SeasonContext;
+  /** Raw (unweighted) projected points per remaining week, by player id. */
+  weekly: Map<string, Map<number, number>>;
+  /** Healthy per-game rate from the season projection, by player id. */
+  healthyRate: Map<string, number>;
+  /** Remaining regular-season week numbers, in order. */
+  weeks: number[];
 }
 
 type PoolPlayer = { id: string; position: string; proj_ppr: number | null };
@@ -114,6 +120,7 @@ export async function loadPlayerValues(
     settings.projectionSource === "app" ? await allAppProjections(context.season, context.week).catch(() => []) : [];
   const projections = appRows.length ? appRows : await allProjections(context.season, context.week);
   const weekly = new Map<string, { total: number; weeks: number }>();
+  const byWeek = new Map<string, Map<number, number>>();
   for (const row of projections) {
     const position = positionById.get(row.player_id);
     if (!position) continue;
@@ -131,10 +138,15 @@ export async function loadPlayerValues(
     acc.total += points * weight;
     acc.weeks += weight;
     weekly.set(row.player_id, acc);
+    const perWeek = byWeek.get(row.player_id) ?? new Map<number, number>();
+    perWeek.set(row.week, points);
+    byWeek.set(row.player_id, perWeek);
   }
 
   const ros = new Map<string, number>();
+  const healthyRate = new Map<string, number>();
   for (const p of players) {
+    healthyRate.set(p.id, Number(p.proj_ppr ?? 0) / 17);
     const acc = weekly.get(p.id);
     const perGame = acc && acc.weeks > 0 ? acc.total / acc.weeks : Number(p.proj_ppr ?? 0) / 17;
     ros.set(p.id, Math.max(0, Math.round(perGame * context.weeksLeft * 10) / 10));
@@ -147,7 +159,8 @@ export async function loadPlayerValues(
   }
   for (const list of Object.values(pool)) list.sort((a, b) => b - a);
 
-  return { ros, pool, context };
+  const weeks = Array.from({ length: context.weeksLeft }, (_, i) => context.week + i);
+  return { ros, pool, context, weekly: byWeek, healthyRate, weeks };
 }
 
 /* ---------------- Public market values (sanity check only) ---------------- */

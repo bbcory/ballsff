@@ -15,7 +15,7 @@ export function injuryPhase(status: string | null | undefined): InjuryPhase {
   const s = (status ?? "").toLowerCase();
   if (!s) return "healthy";
   if (s.startsWith("q")) return "questionable";
-  if (s.startsWith("d") && !s.includes("dnr")) return "doubtful";
+  if (s.startsWith("doubt") || s === "d") return "doubtful";
   if (s.includes("ir") || s.includes("reserve") || s.includes("pup") || s.includes("nfi")) return "ir";
   if (s.startsWith("o") || s.includes("sus")) return "out";
   return "healthy";
