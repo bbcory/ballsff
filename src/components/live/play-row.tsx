@@ -418,7 +418,7 @@ export function playSummary(sport: SportKey, play: LivePlay) {
   return first.length <= 56 ? first : `${first.slice(0, 53).trimEnd()}…`;
 }
 
-export function resultHeadline(sport: SportKey, play: LivePlay, cue: PlayCue) {
+export function resultHeadline(sport: SportKey, play: LivePlay, cue: Pick<PlayCue, "label">) {
   const text = play.text.trim();
   const yards = text.match(/(?:for|gain(?:ed)?(?: of)?)\s+(-?\d+)\s+(?:yards?|yds?)/i)?.[1];
   if ((sport === "nfl" || sport === "ncaaf") && /touchdown|\btd\b/i.test(`${play.playType} ${text}`)) {

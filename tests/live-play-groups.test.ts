@@ -47,13 +47,7 @@ describe("sport-specific broadcast details", () => {
       ...play(1, "Joe Burrow pass complete to Ja'Marr Chase for 12 yards, TOUCHDOWN", true),
       playType: "Pass Reception",
     };
-    expect(resultHeadline("nfl", touchdown, {
-      label: "Touchdown",
-      Icon: () => null,
-      railClass: "",
-      iconClass: "",
-      labelClass: "",
-    })).toBe("Touchdown");
+    expect(resultHeadline("nfl", touchdown, { label: "Touchdown" })).toBe("Touchdown");
     expect(playSummary("nfl", touchdown)).toContain("Touchdown");
   });
 
