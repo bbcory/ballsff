@@ -148,14 +148,20 @@ function DetailStrip({
 
   if (card?.kind === "football") {
     const f = card as FootballSituation;
-    left = (
-      <>
-        {f.downDistance ? <BigChip>{f.downDistance}</BigChip> : null}
-        {f.ballSpot ? (
-          <span className="truncate text-[11px] uppercase tracking-wide text-muted-foreground">{f.ballSpot}</span>
-        ) : null}
-      </>
-    );
+    const timeouts = [f.timeouts.away, f.timeouts.home].some((t) => t != null);
+    if (!f.downDistance && !f.ballSpot && !timeouts && game.situation) {
+      // The situation feed has no drive detail yet; the raw string still beats nothing.
+      left = <BigChip>{game.situation}</BigChip>;
+    } else {
+      left = (
+        <>
+          {f.downDistance ? <BigChip>{f.downDistance}</BigChip> : null}
+          {f.ballSpot ? (
+            <span className="truncate text-[11px] uppercase tracking-wide text-muted-foreground">{f.ballSpot}</span>
+          ) : null}
+        </>
+      );
+    }
     right = (
       <>
         {f.isRedZone ? (
@@ -163,9 +169,11 @@ function DetailStrip({
             Red zone
           </span>
         ) : null}
-        <span className="text-[10px] font-semibold uppercase tabular-nums text-muted-foreground">
-          TO {f.timeouts.away ?? "-"}/{f.timeouts.home ?? "-"}
-        </span>
+        {timeouts ? (
+          <span className="text-[10px] font-semibold uppercase tabular-nums text-muted-foreground">
+            TO {f.timeouts.away ?? "-"}/{f.timeouts.home ?? "-"}
+          </span>
+        ) : null}
       </>
     );
   } else if (card?.kind === "mlb") {
