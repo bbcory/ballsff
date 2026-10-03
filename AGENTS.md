@@ -16,6 +16,7 @@
 - Soccer shares one sport key but scopes data and caches by competition.
 - Scheduled hooks use `requireJobToken` + `runJob`, private tokens, leases, fast passes, and staggered slow work.
 - Box scores share one player-first layout; feeds own sport-specific categories and columns.
+- Box-score player rows carry stable athlete IDs and rank by BB Score with sport-aware stat fallbacks.
 - Live stat lines come from box scores with season-total guards, never per-play parsing.
 - Alert dedupe includes sport, competition, game, event, and reference; failed sends remain retryable.
 - My Team shares one sport-aware lineup sheet; preserve headshots and open Bench/IR.
