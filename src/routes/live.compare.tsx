@@ -63,6 +63,7 @@ function ComparePage() {
             </button>
           ))}
         </div>
+        <p className="text-[10px] text-muted-foreground">Seasons are labeled by the year they started — "1995" means the 1995-96 season.</p>
         <div className="grid grid-cols-2 gap-2">
           <Slot sport={search.sport} id={search.a} season={search.as} onPick={(id) => set({ a: id, as: undefined })} onSeason={(as) => set({ as })} onClear={() => set({ a: undefined, as: undefined })} />
           <Slot sport={search.sport} id={search.b} season={search.bs} onPick={(id) => set({ b: id, bs: undefined })} onSeason={(bs) => set({ bs })} onClear={() => set({ b: undefined, bs: undefined })} />
