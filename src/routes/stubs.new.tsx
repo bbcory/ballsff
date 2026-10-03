@@ -14,6 +14,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { SportGlyph } from "@/components/live/sport-glyph";
 import { StubsShell, TeamMark } from "@/components/stubs/stubs-ui";
+import { MatchupFinder } from "@/components/stubs/matchup-finder";
 
 export const Route = createFileRoute("/stubs/new")({
   validateSearch: (s: Record<string, unknown>): { here?: "1" | undefined } => (s["here"] === "1" ? { here: "1" } : {}),
@@ -41,7 +42,8 @@ function LogGame() {
   const [division, setDivision] = useState("");
   const [date, setDate] = useState(here ? easternDayKey() : "");
   const [picked, setPicked] = useState<Found | null>(null);
-  const [manual, setManual] = useState(sport === "other");
+  const [mode, setMode] = useState<"matchup" | "date" | "manual">(here ? "date" : "matchup");
+  const [manual, setManual] = useState(false);
   const [m, setM] = useState({ away: "", home: "", venue: "", awayScore: "", homeScore: "" });
   const [side, setSide] = useState<StubSide>("neutral");
   const [seat, setSeat] = useState("");
@@ -54,7 +56,7 @@ function LogGame() {
   const games = useQuery({
     queryKey: ["stub-find", sport, scope, date],
     queryFn: () => findStubGames({ data: { sport, date, competition: scope } }),
-    enabled: canSearch && !manual,
+    enabled: canSearch && mode === "date",
     staleTime: 5 * 60_000,
   });
   const list = useMemo(() => {
@@ -66,10 +68,11 @@ function LogGame() {
   const chooseSport = (k: string) => {
     setSport(k);
     setPicked(null);
-    setManual(k === "other");
+    setManual(k === "other" || mode === "manual");
   };
 
   const ready = picked ? true : manual && m.home.trim() && m.away.trim() && date;
+
   const homeName = picked?.home.name ?? m.home.trim();
   const awayName = picked?.away.name ?? m.away.trim();
 
@@ -134,21 +137,34 @@ function LogGame() {
         )}
       </Step>
 
-      <Step n={2} title="Date">
-        <Input type="date" value={date} max={easternDayKey(new Date(), 30)} min="1950-01-01" onChange={(e) => { setDate(e.target.value); setPicked(null); }} className="h-11" />
+      <Step n={2} title="Find it by">
+        {sport !== "other" && (
+          <div className="mb-2 grid grid-cols-3 gap-1 rounded-lg bg-surface-2/70 p-1">
+            {(["matchup", "date", "manual"] as const).map((k) => (
+              <button key={k} type="button" onClick={() => { setMode(k); setManual(k === "manual"); setPicked(null); }}
+                className={`h-8 rounded-md text-[10px] font-bold uppercase ${mode === k ? "bg-primary text-primary-foreground" : "text-muted-foreground"}`}>
+                {k === "matchup" ? (sport === "ufc" ? "Fighters" : "Teams") : k === "date" ? "Date" : "Type it in"}
+              </button>
+            ))}
+          </div>
+        )}
+        {(mode !== "matchup" || sport === "other") && (
+          <Input type="date" value={date} max={easternDayKey(new Date(), 30)} min="1950-01-01" onChange={(e) => { setDate(e.target.value); setPicked(null); }} className="h-11" />
+        )}
+        {mode === "matchup" && sport !== "other" && (
+          <p className="text-[10px] text-muted-foreground">Search {sport === "ufc" ? "a fighter and their opponent" : "the teams that played"} — every meeting since 2018 shows up, newest first.</p>
+        )}
       </Step>
 
-      <Step n={3} title="Game" action={sport !== "other" ? (
-        <button type="button" onClick={() => { setManual(!manual); setPicked(null); }} className="text-[10px] font-bold uppercase text-primary">
-          {manual ? "Find it instead" : "Type it in"}
-        </button>
-      ) : null}>
+      <Step n={3} title="Game">
         {manual ? (
           <div className="grid gap-2">
             <div className="grid grid-cols-[1fr_4.5rem] gap-2"><Input placeholder="Away team" value={m.away} onChange={(e) => setM({ ...m, away: e.target.value })} maxLength={80} /><Input placeholder="Score" inputMode="numeric" value={m.awayScore} onChange={(e) => setM({ ...m, awayScore: e.target.value.replace(/\D/g, "") })} /></div>
             <div className="grid grid-cols-[1fr_4.5rem] gap-2"><Input placeholder="Home team" value={m.home} onChange={(e) => setM({ ...m, home: e.target.value })} maxLength={80} /><Input placeholder="Score" inputMode="numeric" value={m.homeScore} onChange={(e) => setM({ ...m, homeScore: e.target.value.replace(/\D/g, "") })} /></div>
             <Input placeholder="Stadium (optional)" value={m.venue} onChange={(e) => setM({ ...m, venue: e.target.value })} maxLength={160} />
           </div>
+        ) : mode === "matchup" && isSportKey(sport) ? (
+          <MatchupFinder sport={sport} competition={scope} picked={picked} onPick={setPicked} />
         ) : !canSearch ? (
           <p className="rounded-lg border border-dashed border-border p-3 text-center text-xs text-muted-foreground">Pick a date to see that day's games.</p>
         ) : games.isLoading ? (
@@ -161,7 +177,7 @@ function LogGame() {
             {list.length === 0 ? (
               <div className="rounded-lg border border-dashed border-border p-3 text-center text-xs text-muted-foreground">
                 No games found that day.
-                <button type="button" onClick={() => setManual(true)} className="ml-1 font-bold text-primary">Type it in</button>
+                <button type="button" onClick={() => { setMode("manual"); setManual(true); }} className="ml-1 font-bold text-primary">Type it in</button>
               </div>
             ) : (
               <div className="max-h-80 space-y-1.5 overflow-y-auto">

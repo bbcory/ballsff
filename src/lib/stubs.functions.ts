@@ -134,3 +134,20 @@ export const findStubGames = createServerFn({ method: "GET" })
     const games = await lookupDayGames(data.sport, data.date, data.competition ?? "");
     return { games };
   });
+
+/** Every game since 2018 for a team (or fighter), optionally only vs one opponent. Newest first. */
+export const findStubMatchups = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { sport: string; competition?: string; teamId: string; opponentId?: string }) => z.object({
+    sport: z.string(), competition: z.string().max(40).optional(),
+    teamId: z.string().regex(/^\d{1,12}$/), opponentId: z.string().regex(/^\d{1,12}$/).optional(),
+  }).parse(d))
+  .handler(async ({ data }) => {
+    const { isSportKey } = await import("@/lib/sports-config");
+    if (!isSportKey(data.sport)) return { games: [] };
+    const m = await import("@/lib/stubs-matchups.server");
+    const games = data.sport === "ufc"
+      ? await m.fighterMatchups(data.teamId, data.opponentId)
+      : await m.teamMatchups(data.sport, data.competition ?? "", data.teamId, data.opponentId);
+    return { games };
+  });
