@@ -1,5 +1,8 @@
 # Open work
 
+## UFC live card ordering
+- [x] Pin an active fight above the card, highlight the next fight between bouts, move completed fights below upcoming fights, and restore main-card-first order when the event ends.
+
 ## Lovable Cloud stability
 Plan: .lovable/plan/keep-bb-sports-online-under-live-score-load-2026-09-27.md
 - [x] Live scores stay near-instant: one-minute single-pass collector; slow work moved to staggered jobs.
