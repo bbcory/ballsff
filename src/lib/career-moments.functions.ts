@@ -25,7 +25,12 @@ export const advanceCareerMoments = createServerFn({ method: "POST" })
     return advanceCareer(data.sport, data.athleteId);
   });
 
-export const getTopPlaysToday = createServerFn({ method: "GET" }).handler(async () => {
-  const { topPlaysToday } = await import("./career-moments.server");
-  return { plays: await topPlaysToday() };
-});
+export const getTopPlaysToday = createServerFn({ method: "GET" })
+  .inputValidator((input: { sport?: string; competition?: string }) => ({
+    sport: isSportKey(input.sport) ? (input.sport as SportKey) : undefined,
+    competition: String(input.competition ?? "").slice(0, 40),
+  }))
+  .handler(async ({ data }) => {
+    const { topPlaysToday } = await import("./career-moments.server");
+    return { plays: await topPlaysToday(data.sport, data.competition) };
+  });

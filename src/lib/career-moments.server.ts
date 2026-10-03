@@ -1,3 +1,4 @@
+import { scopeCompetition } from "./college-divisions";
 import { sportConfig, type SportKey } from "./sports-config";
 import { espnJson, espnJsonAny } from "./espn-http.server";
 import { computeFightScore, computePlayScore, fightMethod, isClutch, sportFamily, stakesFromNote, type PlayStakes } from "./play-score";
