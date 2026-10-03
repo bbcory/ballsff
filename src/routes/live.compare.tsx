@@ -37,6 +37,9 @@ const str = (v: unknown, n: number) => (typeof v === "string" || typeof v === "n
 /** Stats where a smaller number is the better season. */
 const LOWER_BETTER = /^(TO|TOV|PF|ERA|WHIP|GAA|L|BB\/9|INT|FUM|LOST|PIM|GA|BS|HR\/9)$/i;
 
+/** Show every season as its start year: "1995-96" and "1995" both become "1995". */
+const seasonYear = (s: string) => s.match(/\d{4}/)?.[0] ?? s;
+
 function num(v: string | undefined) {
   if (!v) return NaN;
   const first = v.split("-")[0]!.replace(/[%,]/g, "");
@@ -60,6 +63,7 @@ function ComparePage() {
             </button>
           ))}
         </div>
+        <p className="text-[10px] text-muted-foreground">Seasons are labeled by the year they started — "1995" means the 1995-96 season.</p>
         <div className="grid grid-cols-2 gap-2">
           <Slot sport={search.sport} id={search.a} season={search.as} onPick={(id) => set({ a: id, as: undefined })} onSeason={(as) => set({ as })} onClear={() => set({ a: undefined, as: undefined })} />
           <Slot sport={search.sport} id={search.b} season={search.bs} onPick={(id) => set({ b: id, bs: undefined })} onSeason={(bs) => set({ bs })} onClear={() => set({ b: undefined, bs: undefined })} />
@@ -93,7 +97,7 @@ function Slot({ sport, id, season, onPick, onSeason, onClear }: { sport: SportKe
       </div>
       {seasons.length > 0 ? (
         <select value={season ?? ""} onChange={(e) => onSeason(e.target.value)} className="mt-2 w-full rounded-md border border-border bg-surface-2 px-2 py-1 text-[12px] font-semibold">
-          {seasons.map((s) => <option key={s} value={s}>{s}</option>)}
+          {seasons.map((s) => <option key={s} value={s}>{seasonYear(s)}</option>)}
         </select>
       ) : !isLoading && <div className="mt-2 text-[10px] text-muted-foreground">No season stats available.</div>}
     </div>
@@ -154,9 +158,9 @@ function Table({ sport, a, as, b, bs }: { sport: SportKey; a?: string | undefine
   return (
     <div className="overflow-hidden rounded-lg border border-border bg-surface-1">
       <div className="grid grid-cols-[1fr_auto_1fr] items-center border-b border-border bg-surface-2 px-3 py-2 text-[11px] font-bold">
-        <span className="truncate">{pa.profile.name.split(" ").at(-1)} '{as.slice(-2)} <span className="text-muted-foreground">{rowA?.team}</span></span>
+        <span className="truncate">{pa.profile.name.split(" ").at(-1)} '{seasonYear(as).slice(-2)} <span className="text-muted-foreground">{rowA?.team}</span></span>
         <span className="px-2 text-[10px] tabular-nums text-muted-foreground">{winsA}–{winsB}</span>
-        <span className="truncate text-right">{pb.profile.name.split(" ").at(-1)} '{bs.slice(-2)} <span className="text-muted-foreground">{rowB?.team}</span></span>
+        <span className="truncate text-right">{pb.profile.name.split(" ").at(-1)} '{seasonYear(bs).slice(-2)} <span className="text-muted-foreground">{rowB?.team}</span></span>
       </div>
       {graded.map((l) => (
         <div key={l.label} className="grid grid-cols-[1fr_auto_1fr] items-center border-b border-border/50 px-3 py-1.5 text-[13px] tabular-nums last:border-0">
