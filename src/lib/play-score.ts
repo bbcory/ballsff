@@ -10,10 +10,10 @@ export type PlayStakes = { level: 0 | 1 | 2 | 3; elimination?: boolean; label?: 
 export type PlayScoreInput = {
   sport: SportKey;
   text: string;
-  playType?: string;
-  isScoring?: boolean;
-  isTurnover?: boolean;
-  scoreValue?: number | null;
+  playType?: string | undefined;
+  isScoring?: boolean | undefined;
+  isTurnover?: boolean | undefined;
+  scoreValue?: number | null | undefined;
   period: number;
   clock?: string;
   homeScore: number;

@@ -170,7 +170,7 @@ async function gradeGame(sport: SportKey, game: QueueGame): Promise<boolean> {
   // Signature games: aggregate each athlete's plays.
   const byAthlete = new Map<string, Scored[]>();
   for (const s of scored) byAthlete.set(s.athleteId, [...(byAthlete.get(s.athleteId) ?? []), s]);
-  const sig: Array<Record<string, unknown>> = [];
+  const sig: Array<{ sport: string; competition: string; game_id: string; athlete_id: string; athlete_name: string; team_code: string; opponent_code: string; game_date: string; season: number | null; title: string; summary: string; stat_line: string; moment_score: number; stakes_label: string; is_postseason: boolean; tags: string[] }> = [];
   const mult = [1, 1.12, 1.22, 1.35][stakes.level]! + (stakes.elimination && stakes.level ? 0.08 : 0);
   const family = sportFamily(sport);
   for (const [athleteId, list] of byAthlete) {
