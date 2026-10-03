@@ -1,12 +1,12 @@
 import { CareerMoments } from "./career-moments";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { UfcLiveTracker } from "@/components/live/ufc-live";
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { ChevronRight, Crown, Minus, TrendingDown, TrendingUp, Trophy } from "lucide-react";
 
-import { ufcCardQuery, ufcFightQuery, ufcFighterQuery, ufcRankingsQuery } from "@/lib/ufc.functions";
-import { rankLabel, type UfcCardFight, type UfcCardFighter, type UfcFighter, type UfcHistoryFight, type UfcRank, type UfcRankTag } from "@/lib/ufc-types";
+import { gradeUfcFinalFn, ufcCardQuery, ufcFightQuery, ufcFighterQuery, ufcRankingsQuery } from "@/lib/ufc.functions";
+import { rankLabel, type UfcCardFight, type UfcCardFighter, type UfcFight, type UfcFighter, type UfcHistoryFight, type UfcRank, type UfcRankTag } from "@/lib/ufc-types";
 
 // ------------------------------------------------------------------ atoms
 
@@ -273,6 +273,14 @@ export function UfcFightCenter({ gameId }: { gameId: string }) {
   const { data: fight, isLoading } = useQuery(ufcFightQuery(gameId));
   const ids = useMemo(() => fight?.fighters.map((f) => f.id) ?? [], [fight]);
   const [fa, fb] = useTape(ids);
+  // Grade the fight for both fighters the moment it goes final.
+  const gradedRef = useRef("");
+  useEffect(() => {
+    if (fight?.state !== "post" || ids.length !== 2 || gradedRef.current === fight.id) return;
+    gradedRef.current = fight.id;
+    gradeUfcFinalFn({ data: { gameId: fight.id, fighterIds: ids } }).catch(() => {});
+  }, [fight?.state, fight?.id, ids]);
+  const [statTab, setStatTab] = useState<"main" | "target" | "position">("main");
   if (isLoading && !fight) return <div className="mt-2 h-40 animate-pulse rounded-md bg-surface-2/50" />;
   if (!fight) return null;
   const [a, b] = fight.fighters;
@@ -339,17 +347,33 @@ export function UfcFightCenter({ gameId }: { gameId: string }) {
 
       {fight.stats.length > 0 && (
         <section className="rounded-md border border-border/70 bg-surface-2/40 px-2.5 py-2">
-          <h2 className="mb-1.5 text-[10px] font-bold uppercase tracking-wide text-muted-foreground">Fight stats</h2>
+          <div className="mb-1.5 flex items-center gap-2">
+            <h2 className="text-[10px] font-bold uppercase tracking-wide text-muted-foreground">Fight stats</h2>
+            {fight.state === "in" && <span className="text-[9px] text-muted-foreground">updates between rounds</span>}
+            <div className="ml-auto flex rounded-full border border-border/60 p-0.5">
+              {(["main", "target", "position"] as const).map((g) => (
+                <button key={g} onClick={() => setStatTab(g)} className={`rounded-full px-2 py-0.5 text-[9px] font-bold uppercase ${statTab === g ? "bg-primary text-primary-foreground" : "text-muted-foreground"}`}>
+                  {g === "main" ? "Overview" : g === "target" ? "Target" : "Position"}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className="mb-1 flex text-[9px] font-bold uppercase text-muted-foreground">
+            <span className="w-16 truncate">{a.short || a.name.split(" ").slice(-1)[0]}</span>
+            <span className="flex-1" />
+            <span className="w-16 truncate text-right">{b.short || b.name.split(" ").slice(-1)[0]}</span>
+          </div>
           <div className="space-y-1.5">
-            {fight.stats.map((s) => {
+            {fight.stats.filter((s) => (s.group ?? "main") === statTab).map((s) => {
               const total = (s.raw[0] ?? 0) + (s.raw[1] ?? 0);
               const pct = total ? ((s.raw[0] ?? 0) / total) * 100 : 50;
+              const lead = (s.raw[0] ?? 0) === (s.raw[1] ?? 0) ? -1 : (s.raw[0] ?? 0) > (s.raw[1] ?? 0) ? 0 : 1;
               return (
                 <div key={s.label}>
                   <div className="flex items-center text-[11px] tabular-nums">
-                    <span className="w-16 font-semibold">{s.values[0]}</span>
+                    <span className={`w-16 ${lead === 0 ? "font-bold text-foreground" : "text-muted-foreground"}`}>{s.values[0]}</span>
                     <span className="flex-1 text-center text-[10px] uppercase text-muted-foreground">{s.label}</span>
-                    <span className="w-16 text-right font-semibold">{s.values[1]}</span>
+                    <span className={`w-16 text-right ${lead === 1 ? "font-bold text-foreground" : "text-muted-foreground"}`}>{s.values[1]}</span>
                   </div>
                   <div className="mt-0.5 flex h-1.5 overflow-hidden rounded-full bg-background">
                     <span className="bg-primary transition-all" style={{ width: `${pct}%` }} />
@@ -377,25 +401,7 @@ export function UfcFightCenter({ gameId }: { gameId: string }) {
         </section>
       )}
 
-      {fight.timeline.length > 0 && (
-        <section className="rounded-md border border-border/70 bg-surface-2/40 px-2.5 py-2">
-          <h2 className="mb-1.5 text-[10px] font-bold uppercase tracking-wide text-muted-foreground">Fight timeline</h2>
-          <ol className="relative space-y-1 border-l border-border pl-3">
-            {[...fight.timeline].reverse().map((t) => {
-              const big = /winner|over|result/i.test(t.type);
-              return (
-                <li key={t.id} className="relative">
-                  <span className={`absolute -left-[17px] top-1.5 h-2 w-2 rounded-full ${big ? "bg-primary" : "bg-muted-foreground/60"}`} />
-                  <p className={`text-[12px] ${big ? "font-semibold text-foreground" : "text-muted-foreground"}`}>
-                    {t.type.replace(/Kotko/i, "KO/TKO")}
-                    {t.round > 0 && <span className="ml-1 text-[10px] tabular-nums">R{t.round}{t.clock ? ` ${t.clock}` : ""}</span>}
-                  </p>
-                </li>
-              );
-            })}
-          </ol>
-        </section>
-      )}
+      {fight.timeline.length > 0 && <RoundByRound timeline={fight.timeline} live={fight.state === "in"} />}
 
       {[fa, fb].some((f) => f?.history.length) && (
         <section className="grid grid-cols-2 gap-1.5">
@@ -418,6 +424,77 @@ export function UfcFightCenter({ gameId }: { gameId: string }) {
         </section>
       )}
     </div>
+  );
+}
+
+// --------------------------------------------------------------- round by round
+
+const KEY_EVENT = /^(takedown|knockdown|submission attempt|reversal|point deduction|sweep)$/i;
+function RoundByRound({ timeline, live }: { timeline: UfcFight["timeline"]; live: boolean }) {
+  const rounds = useMemo(() => {
+    const map = new Map<number, { events: UfcFight["timeline"]; attempts: number; tds: number; subs: number; kds: number; rev: number; ended: string }>();
+    for (const t of timeline) {
+      if (t.round <= 0) continue;
+      const r = map.get(t.round) ?? { events: [], attempts: 0, tds: 0, subs: 0, kds: 0, rev: 0, ended: "" };
+      const type = t.type.trim();
+      if (/^takedown attempt$/i.test(type)) r.attempts++;
+      else if (/^takedown$/i.test(type)) { r.tds++; r.events.push(t); }
+      else if (/submission/i.test(type)) { r.subs++; r.events.push(t); }
+      else if (/knockdown/i.test(type)) { r.kds++; r.events.push(t); }
+      else if (/reversal/i.test(type)) { r.rev++; r.events.push(t); }
+      else if (/round end/i.test(type)) r.ended = t.clock;
+      else if (KEY_EVENT.test(type)) r.events.push(t);
+      map.set(t.round, r);
+    }
+    return [...map.entries()].sort((x, y) => y[0] - x[0]);
+  }, [timeline]);
+  const result = [...timeline].reverse().find((t) => /winner|result/i.test(t.type));
+  const [open, setOpen] = useState<number | null>(null);
+  if (!rounds.length) return null;
+  return (
+    <section className="rounded-md border border-border/70 bg-surface-2/40">
+      <h2 className="flex items-center border-b border-border/50 px-2.5 py-1.5 text-[10px] font-bold uppercase tracking-wide text-muted-foreground">
+        Round by round
+        {live && <span className="ml-auto flex items-center gap-1 text-primary"><span className="h-1.5 w-1.5 animate-pulse rounded-full bg-primary" />Live</span>}
+      </h2>
+      {result && <p className="border-b border-border/40 px-2.5 py-1.5 text-[12px] font-semibold">{result.type.replace(/Kotko/i, "KO/TKO")}</p>}
+      <ul className="divide-y divide-border/40">
+        {rounds.map(([n, r], i) => {
+          const chips = [
+            r.kds ? `${r.kds} KD` : "",
+            r.tds || r.attempts ? `${r.tds}/${r.tds + r.attempts} TD` : "",
+            r.subs ? `${r.subs} sub att.` : "",
+            r.rev ? `${r.rev} rev.` : "",
+          ].filter(Boolean);
+          const isOpen = open === n || (open === null && i === 0 && live);
+          const current = live && i === 0 && !r.ended;
+          return (
+            <li key={n}>
+              <button onClick={() => setOpen(isOpen ? -1 : n)} className="flex w-full items-center gap-2 px-2.5 py-1.5 text-left">
+                <span className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full border text-[10px] font-bold ${current ? "border-primary text-primary" : "border-border text-muted-foreground"}`}>R{n}</span>
+                <div className="flex min-w-0 flex-1 flex-wrap gap-1">
+                  {chips.length ? chips.map((c) => (
+                    <span key={c} className={`rounded-sm px-1.5 py-0.5 text-[10px] font-semibold tabular-nums ${/KD|sub/.test(c) ? "bg-primary/15 text-primary" : "bg-background text-foreground"}`}>{c}</span>
+                  )) : <span className="text-[11px] text-muted-foreground">Stand-up round</span>}
+                </div>
+                <span className="shrink-0 text-[10px] tabular-nums text-muted-foreground">{current ? "In progress" : r.ended && r.ended !== "0:00" ? `Ended ${r.ended}` : ""}</span>
+                {r.events.length > 0 && <ChevronRight className={`h-3 w-3 shrink-0 text-muted-foreground transition-transform ${isOpen ? "rotate-90" : ""}`} />}
+              </button>
+              {isOpen && r.events.length > 0 && (
+                <ol className="space-y-0.5 pb-1.5 pl-11 pr-2.5">
+                  {[...r.events].reverse().map((t) => (
+                    <li key={t.id} className="flex text-[11px] text-muted-foreground">
+                      <span className="w-10 tabular-nums">{t.clock}</span>
+                      <span className={/knockdown|submission/i.test(t.type) ? "font-semibold text-foreground" : ""}>{t.type}</span>
+                    </li>
+                  ))}
+                </ol>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    </section>
   );
 }
 
