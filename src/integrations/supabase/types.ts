@@ -1709,6 +1709,30 @@ export type Database = {
         }
         Relationships: []
       }
+      graded_games: {
+        Row: {
+          competition: string
+          game_id: string
+          graded_at: string
+          play_count: number
+          sport: string
+        }
+        Insert: {
+          competition?: string
+          game_id: string
+          graded_at?: string
+          play_count?: number
+          sport: string
+        }
+        Update: {
+          competition?: string
+          game_id?: string
+          graded_at?: string
+          play_count?: number
+          sport?: string
+        }
+        Relationships: []
+      }
       history_entries: {
         Row: {
           body: string
@@ -4096,6 +4120,42 @@ export type Database = {
         }
         Relationships: []
       }
+      player_moment_backfill: {
+        Row: {
+          athlete_id: string
+          done: number
+          lease_until: string | null
+          listed_at: string | null
+          queue: Json
+          sport: string
+          status: string
+          total: number
+          updated_at: string
+        }
+        Insert: {
+          athlete_id: string
+          done?: number
+          lease_until?: string | null
+          listed_at?: string | null
+          queue?: Json
+          sport: string
+          status?: string
+          total?: number
+          updated_at?: string
+        }
+        Update: {
+          athlete_id?: string
+          done?: number
+          lease_until?: string | null
+          listed_at?: string | null
+          queue?: Json
+          sport?: string
+          status?: string
+          total?: number
+          updated_at?: string
+        }
+        Relationships: []
+      }
       player_moment_state: {
         Row: {
           athlete_id: string
@@ -5745,6 +5805,78 @@ export type Database = {
           },
         ]
       }
+      scored_plays: {
+        Row: {
+          athlete_id: string
+          athlete_name: string
+          away_score: number | null
+          clock: string
+          competition: string
+          created_at: string
+          game_date: string
+          game_id: string
+          home_score: number | null
+          id: string
+          is_postseason: boolean
+          opponent_code: string
+          period_label: string
+          play_score: number
+          season: number | null
+          sequence: number
+          sport: string
+          stakes_label: string
+          tags: string[]
+          team_code: string
+          text: string
+        }
+        Insert: {
+          athlete_id: string
+          athlete_name?: string
+          away_score?: number | null
+          clock?: string
+          competition?: string
+          created_at?: string
+          game_date: string
+          game_id: string
+          home_score?: number | null
+          id?: string
+          is_postseason?: boolean
+          opponent_code?: string
+          period_label?: string
+          play_score: number
+          season?: number | null
+          sequence: number
+          sport: string
+          stakes_label?: string
+          tags?: string[]
+          team_code?: string
+          text?: string
+        }
+        Update: {
+          athlete_id?: string
+          athlete_name?: string
+          away_score?: number | null
+          clock?: string
+          competition?: string
+          created_at?: string
+          game_date?: string
+          game_id?: string
+          home_score?: number | null
+          id?: string
+          is_postseason?: boolean
+          opponent_code?: string
+          period_label?: string
+          play_score?: number
+          season?: number | null
+          sequence?: number
+          sport?: string
+          stakes_label?: string
+          tags?: string[]
+          team_code?: string
+          text?: string
+        }
+        Relationships: []
+      }
       shop_items: {
         Row: {
           active: boolean
@@ -5793,6 +5925,69 @@ export type Database = {
           rarity?: string
           season_key?: string
           sort?: number
+        }
+        Relationships: []
+      }
+      signature_games: {
+        Row: {
+          athlete_id: string
+          athlete_name: string
+          competition: string
+          created_at: string
+          game_date: string
+          game_id: string
+          id: string
+          is_postseason: boolean
+          moment_score: number
+          opponent_code: string
+          season: number | null
+          sport: string
+          stakes_label: string
+          stat_line: string
+          summary: string
+          tags: string[]
+          team_code: string
+          title: string
+        }
+        Insert: {
+          athlete_id: string
+          athlete_name?: string
+          competition?: string
+          created_at?: string
+          game_date: string
+          game_id: string
+          id?: string
+          is_postseason?: boolean
+          moment_score: number
+          opponent_code?: string
+          season?: number | null
+          sport: string
+          stakes_label?: string
+          stat_line?: string
+          summary?: string
+          tags?: string[]
+          team_code?: string
+          title: string
+        }
+        Update: {
+          athlete_id?: string
+          athlete_name?: string
+          competition?: string
+          created_at?: string
+          game_date?: string
+          game_id?: string
+          id?: string
+          is_postseason?: boolean
+          moment_score?: number
+          opponent_code?: string
+          season?: number | null
+          sport?: string
+          stakes_label?: string
+          stat_line?: string
+          summary?: string
+          tags?: string[]
+          team_code?: string
+          title?: string
         }
         Relationships: []
       }
