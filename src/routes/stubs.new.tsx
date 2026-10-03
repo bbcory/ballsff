@@ -14,6 +14,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { SportGlyph } from "@/components/live/sport-glyph";
 import { StubsShell, TeamMark } from "@/components/stubs/stubs-ui";
+import { MatchupFinder } from "@/components/stubs/matchup-finder";
 
 export const Route = createFileRoute("/stubs/new")({
   validateSearch: (s: Record<string, unknown>): { here?: "1" | undefined } => (s["here"] === "1" ? { here: "1" } : {}),
@@ -41,7 +42,8 @@ function LogGame() {
   const [division, setDivision] = useState("");
   const [date, setDate] = useState(here ? easternDayKey() : "");
   const [picked, setPicked] = useState<Found | null>(null);
-  const [manual, setManual] = useState(sport === "other");
+  const [mode, setMode] = useState<"matchup" | "date" | "manual">(here ? "date" : "matchup");
+  const [manual, setManual] = useState(false);
   const [m, setM] = useState({ away: "", home: "", venue: "", awayScore: "", homeScore: "" });
   const [side, setSide] = useState<StubSide>("neutral");
   const [seat, setSeat] = useState("");
@@ -54,7 +56,7 @@ function LogGame() {
   const games = useQuery({
     queryKey: ["stub-find", sport, scope, date],
     queryFn: () => findStubGames({ data: { sport, date, competition: scope } }),
-    enabled: canSearch && !manual,
+    enabled: canSearch && mode === "date",
     staleTime: 5 * 60_000,
   });
   const list = useMemo(() => {
@@ -66,10 +68,11 @@ function LogGame() {
   const chooseSport = (k: string) => {
     setSport(k);
     setPicked(null);
-    setManual(k === "other");
+    setManual(k === "other" || mode === "manual");
   };
 
   const ready = picked ? true : manual && m.home.trim() && m.away.trim() && date;
+
   const homeName = picked?.home.name ?? m.home.trim();
   const awayName = picked?.away.name ?? m.away.trim();
 
@@ -174,7 +177,7 @@ function LogGame() {
             {list.length === 0 ? (
               <div className="rounded-lg border border-dashed border-border p-3 text-center text-xs text-muted-foreground">
                 No games found that day.
-                <button type="button" onClick={() => setManual(true)} className="ml-1 font-bold text-primary">Type it in</button>
+                <button type="button" onClick={() => { setMode("manual"); setManual(true); }} className="ml-1 font-bold text-primary">Type it in</button>
               </div>
             ) : (
               <div className="max-h-80 space-y-1.5 overflow-y-auto">
