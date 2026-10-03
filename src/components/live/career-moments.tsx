@@ -33,28 +33,31 @@ export function CareerMoments({ sport, athleteId }: { sport: SportKey; athleteId
   const [progress, setProgress] = useState<{ status: string; total: number; done: number } | null>(null);
 
   // Keep grading the career in small batches while the tab is open.
+  const activeKey = useRef("");
   useEffect(() => {
-    let cancelled = false;
-    const step = async () => {
-      if (running.current) return;
-      running.current = true;
+    const myKey = `${sport}:${athleteId}`;
+    activeKey.current = myKey;
+    if (running.current) return () => { activeKey.current = ""; };
+    running.current = true;
+    void (async () => {
       try {
-        for (let i = 0; i < 200 && !cancelled; i++) {
+        for (let i = 0; i < 200; i++) {
           const res = await advanceCareerMoments({ data: { sport, athleteId } });
-          if (cancelled) break;
           setProgress(res);
           void qc.invalidateQueries({ queryKey: ["career-moments", sport, athleteId] });
           if (res.status === "done") break;
           if (res.status === "running") await new Promise((r) => setTimeout(r, 4000));
+          // Strict-mode remounts restore the key; a real unmount clears it.
+          await new Promise((r) => setTimeout(r, 50));
+          if (activeKey.current !== myKey) break;
         }
       } catch {
         /* a failed batch just stops; the next visit resumes */
       } finally {
         running.current = false;
       }
-    };
-    void step();
-    return () => { cancelled = true; };
+    })();
+    return () => { activeKey.current = ""; };
   }, [sport, athleteId, qc]);
 
   const status = progress ?? career.data?.status;
