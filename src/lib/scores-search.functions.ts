@@ -57,3 +57,53 @@ export const searchScores = createServerFn({ method: "GET" })
     }
     return { hits: hits.slice(0, 24) };
   });
+
+const teamDirCache = new Map<string, { at: number; v: Promise<SearchHit[]> }>();
+const DIV_GROUP: Record<string, string> = { "": "80", fcs: "81", d2: "57", d3: "58" };
+
+/** Every team (or UFC fighter) in one sport/competition matching a partial name. Public. */
+export const searchSportEntities = createServerFn({ method: "GET" })
+  .inputValidator((d: { q: string; sport: string; competition?: string }) =>
+    z.object({ q: z.string().trim().min(1).max(60), sport: z.string().max(20), competition: z.string().max(40).optional() }).parse(d))
+  .handler(async ({ data }): Promise<{ hits: SearchHit[] }> => {
+    const { sportConfig } = await import("@/lib/sports-config");
+    const sport = data.sport as SportKey;
+    const q = data.q.toLowerCase();
+    if (sport === "ufc") {
+      const res = await fetch(`https://site.web.api.espn.com/apis/search/v2?query=${encodeURIComponent(data.q)}&limit=50&type=player`).catch(() => null);
+      const body = (await res?.json().catch(() => null)) as any;
+      const hits: SearchHit[] = [];
+      for (const g of body?.results ?? []) for (const c of g.contents ?? []) {
+        if (!String(c.uid ?? "").startsWith("s:3301")) continue;
+        const id = c.uid.match(/~a:(\d+)/)?.[1];
+        if (id && c.displayName) hits.push({ kind: "player", id, sport, competition: "", name: c.displayName, subtitle: c.subtitle ?? "UFC", image: c.image?.defaultDark ?? c.image?.default ?? "" });
+      }
+      return { hits: hits.slice(0, 15) };
+    }
+    const comp = data.competition ?? "";
+    const path = sport === "soccer" && comp ? `soccer/${comp}` : sportConfig(sport).path;
+    const groups = sport === "ncaaf" ? `&groups=${DIV_GROUP[comp] ?? "80"}` : "";
+    const key = path + groups;
+    let entry = teamDirCache.get(key);
+    if (!entry || Date.now() - entry.at > 24 * 3_600_000) {
+      const v = fetch(`https://site.api.espn.com/apis/site/v2/sports/${path}/teams?limit=1000${groups}`)
+        .then((r) => r.json())
+        .then((b: any) => (b?.sports?.[0]?.leagues?.[0]?.teams ?? []).map(({ team: t }: any): SearchHit => ({
+          kind: "team", id: String(t.id), sport, competition: sport === "soccer" ? comp : "",
+          name: t.displayName ?? t.location ?? "", subtitle: [t.abbreviation, t.location].filter(Boolean).join(" · "),
+          image: t.logos?.[0]?.href ?? "",
+        })))
+        .catch(() => [] as SearchHit[]);
+      entry = { at: Date.now(), v };
+      teamDirCache.set(key, entry);
+    }
+    const all = await entry.v;
+    const score = (h: SearchHit) => {
+      const n = h.name.toLowerCase(), s = h.subtitle.toLowerCase();
+      if (n.startsWith(q) || s.startsWith(q)) return 0;
+      if (n.split(/\s+/).some((w) => w.startsWith(q))) return 1;
+      if (n.includes(q) || s.includes(q)) return 2;
+      return 9;
+    };
+    return { hits: all.map((h) => [score(h), h] as const).filter(([s]) => s < 9).sort((a, b) => a[0] - b[0] || a[1].name.localeCompare(b[1].name)).slice(0, 15).map(([, h]) => h) };
+  });

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Check, Loader2, MapPin, Search, User, X } from "lucide-react";
 
-import { searchScores, type SearchHit } from "@/lib/scores-search.functions";
+import { searchSportEntities, type SearchHit } from "@/lib/scores-search.functions";
 import { findStubMatchups } from "@/lib/stubs.functions";
 import type { SportKey } from "@/lib/sports-config";
 import { Input } from "@/components/ui/input";
@@ -74,9 +74,9 @@ export function MatchupFinder({ sport, competition, picked, onPick }: {
   return (
     <div className="space-y-2">
       <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-1.5">
-        <Picker sport={sport} kind={ufc ? "player" : "team"} value={a} onChange={(h) => { setA(h); onPick(null); }} placeholder={ufc ? "Fighter" : "Team"} />
+        <Picker sport={sport} competition={competition} kind={ufc ? "player" : "team"} value={a} onChange={(h) => { setA(h); onPick(null); }} placeholder={ufc ? "Fighter" : "Team"} />
         <span className="text-[10px] font-bold uppercase text-muted-foreground">vs</span>
-        <Picker sport={sport} kind={ufc ? "player" : "team"} value={b} onChange={(h) => { setB(h); onPick(null); }} placeholder={`Any ${ufc ? "opponent" : "opponent"}`} disabled={!a} />
+        <Picker sport={sport} competition={competition} kind={ufc ? "player" : "team"} value={b} onChange={(h) => { setB(h); onPick(null); }} placeholder={`Any ${ufc ? "opponent" : "opponent"}`} disabled={!a} />
       </div>
 
       {!a ? (
@@ -154,19 +154,19 @@ function Chip({ on, onClick, children }: { on: boolean; onClick: () => void; chi
   );
 }
 
-function Picker({ sport, kind, value, onChange, placeholder, disabled }: {
-  sport: SportKey; kind: "team" | "player"; value: SearchHit | null; onChange: (h: SearchHit | null) => void; placeholder: string; disabled?: boolean;
+function Picker({ sport, competition, kind, value, onChange, placeholder, disabled }: {
+  sport: SportKey; competition: string; kind: "team" | "player"; value: SearchHit | null; onChange: (h: SearchHit | null) => void; placeholder: string; disabled?: boolean;
 }) {
   const [text, setText] = useState("");
   const [open, setOpen] = useState(false);
   const term = useDebounced(text.trim());
   const res = useQuery({
-    queryKey: ["scores-search", term.toLowerCase()],
-    queryFn: () => searchScores({ data: { q: term } }),
-    enabled: open && term.length >= 2,
+    queryKey: ["stub-entity-search", sport, competition, term.toLowerCase()],
+    queryFn: () => searchSportEntities({ data: { q: term, sport, competition } }),
+    enabled: open && term.length >= (sport === "ufc" ? 2 : 1),
     staleTime: 10 * 60_000,
   });
-  const hits = (res.data?.hits ?? []).filter((h) => h.sport === sport && h.kind === kind).slice(0, 8);
+  const hits = res.data?.hits ?? [];
 
   if (value) {
     return (
@@ -185,7 +185,7 @@ function Picker({ sport, kind, value, onChange, placeholder, disabled }: {
       <Input value={text} disabled={disabled} onChange={(e) => { setText(e.target.value); setOpen(true); }} onFocus={() => setOpen(true)}
         onBlur={() => setTimeout(() => setOpen(false), 150)} placeholder={placeholder} className="h-10 pl-7 pr-6 text-xs" />
       {res.isFetching && <Loader2 className="absolute right-2 top-3 h-3.5 w-3.5 animate-spin text-primary" />}
-      {open && term.length >= 2 && !res.isFetching && (
+      {open && term.length >= 1 && !res.isFetching && (
         <div className="absolute left-0 right-0 top-11 z-20 max-h-64 min-w-[12rem] overflow-y-auto rounded-lg border border-border bg-popover shadow-lg">
           {hits.length === 0 ? (
             <p className="p-2.5 text-[11px] text-muted-foreground">No matches here.</p>
