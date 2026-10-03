@@ -66,6 +66,7 @@ import { Route as LeagueWeeklyRankingsRouteImport } from './routes/_league/weekl
 import { Route as LiveIndexRouteImport } from './routes/live.index'
 import { Route as LiveGameIdRouteImport } from './routes/live.$gameId'
 import { Route as LiveBbLeadersRouteImport } from './routes/live.bb-leaders'
+import { Route as LiveCompareRouteImport } from './routes/live.compare'
 import { Route as LiveGradesRouteImport } from './routes/live.grades'
 import { Route as LiveLeaderboardRouteImport } from './routes/live.leaderboard'
 import { Route as LiveSettingsRouteImport } from './routes/live.settings'
@@ -409,6 +410,11 @@ const LiveGameIdRoute = LiveGameIdRouteImport.update({
 const LiveBbLeadersRoute = LiveBbLeadersRouteImport.update({
   id: '/live/bb-leaders',
   path: '/live/bb-leaders',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LiveCompareRoute = LiveCompareRouteImport.update({
+  id: '/live/compare',
+  path: '/live/compare',
   getParentRoute: () => rootRouteImport,
 } as any)
 const LiveGradesRoute = LiveGradesRouteImport.update({
@@ -786,6 +792,7 @@ export interface FileRoutesByFullPath {
   '/weekly-rankings': typeof LeagueWeeklyRankingsRoute
   '/live/$gameId': typeof LiveGameIdRoute
   '/live/bb-leaders': typeof LiveBbLeadersRoute
+  '/live/compare': typeof LiveCompareRoute
   '/live/grades': typeof LiveGradesRoute
   '/live/leaderboard': typeof LiveLeaderboardRoute
   '/live/settings': typeof LiveSettingsRouteWithChildren
@@ -900,6 +907,7 @@ export interface FileRoutesByTo {
   '/weekly-rankings': typeof LeagueWeeklyRankingsRoute
   '/live/$gameId': typeof LiveGameIdRoute
   '/live/bb-leaders': typeof LiveBbLeadersRoute
+  '/live/compare': typeof LiveCompareRoute
   '/live/grades': typeof LiveGradesRoute
   '/live/leaderboard': typeof LiveLeaderboardRoute
   '/predict/bank': typeof PredictBankRoute
@@ -1018,6 +1026,7 @@ export interface FileRoutesById {
   '/_league/weekly-rankings': typeof LeagueWeeklyRankingsRoute
   '/live/$gameId': typeof LiveGameIdRoute
   '/live/bb-leaders': typeof LiveBbLeadersRoute
+  '/live/compare': typeof LiveCompareRoute
   '/live/grades': typeof LiveGradesRoute
   '/live/leaderboard': typeof LiveLeaderboardRoute
   '/live/settings': typeof LiveSettingsRouteWithChildren
@@ -1138,6 +1147,7 @@ export interface FileRouteTypes {
     | '/weekly-rankings'
     | '/live/$gameId'
     | '/live/bb-leaders'
+    | '/live/compare'
     | '/live/grades'
     | '/live/leaderboard'
     | '/live/settings'
@@ -1252,6 +1262,7 @@ export interface FileRouteTypes {
     | '/weekly-rankings'
     | '/live/$gameId'
     | '/live/bb-leaders'
+    | '/live/compare'
     | '/live/grades'
     | '/live/leaderboard'
     | '/predict/bank'
@@ -1369,6 +1380,7 @@ export interface FileRouteTypes {
     | '/_league/weekly-rankings'
     | '/live/$gameId'
     | '/live/bb-leaders'
+    | '/live/compare'
     | '/live/grades'
     | '/live/leaderboard'
     | '/live/settings'
@@ -1444,6 +1456,7 @@ export interface RootRouteChildren {
   UnlockRoute: typeof UnlockRoute
   LiveGameIdRoute: typeof LiveGameIdRoute
   LiveBbLeadersRoute: typeof LiveBbLeadersRoute
+  LiveCompareRoute: typeof LiveCompareRoute
   LiveGradesRoute: typeof LiveGradesRoute
   LiveLeaderboardRoute: typeof LiveLeaderboardRoute
   LiveSettingsRoute: typeof LiveSettingsRouteWithChildren
@@ -1881,6 +1894,13 @@ declare module '@tanstack/react-router' {
       path: '/live/bb-leaders'
       fullPath: '/live/bb-leaders'
       preLoaderRoute: typeof LiveBbLeadersRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/live/compare': {
+      id: '/live/compare'
+      path: '/live/compare'
+      fullPath: '/live/compare'
+      preLoaderRoute: typeof LiveCompareRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/live/grades': {
@@ -2507,6 +2527,7 @@ const rootRouteChildren: RootRouteChildren = {
   UnlockRoute: UnlockRoute,
   LiveGameIdRoute: LiveGameIdRoute,
   LiveBbLeadersRoute: LiveBbLeadersRoute,
+  LiveCompareRoute: LiveCompareRoute,
   LiveGradesRoute: LiveGradesRoute,
   LiveLeaderboardRoute: LiveLeaderboardRoute,
   LiveSettingsRoute: LiveSettingsRouteWithChildren,
