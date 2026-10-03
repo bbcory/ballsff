@@ -9,10 +9,10 @@ import { SPORTS, isSportKey, type SportKey } from "@/lib/sports-config";
 import { playerPageQuery } from "@/lib/sports-players-queries";
 import { searchScores, type SearchHit } from "@/lib/scores-search.functions";
 
-type Search = { sport: SportKey; a?: string; as?: string; b?: string; bs?: string };
+type Search = { sport: SportKey; a?: string | undefined; as?: string | undefined; b?: string | undefined; bs?: string | undefined };
 
 export const Route = createFileRoute("/live/compare")({
-  validateSearch: (s: Record<string, unknown>): Search => ({
+  validateSearch: (s: { sport?: unknown; a?: unknown; as?: unknown; b?: unknown; bs?: unknown }): Search => ({
     sport: isSportKey(s.sport) && s.sport !== "ufc" ? (s.sport as SportKey) : "nba",
     a: typeof s.a === "string" ? s.a.slice(0, 24) : undefined,
     as: typeof s.as === "string" ? s.as.slice(0, 20) : undefined,
@@ -68,11 +68,11 @@ function ComparePage() {
   );
 }
 
-function usePlayer(sport: SportKey, id?: string) {
+function usePlayer(sport: SportKey, id?: string | undefined) {
   return useQuery({ ...playerPageQuery(sport, id ?? ""), enabled: Boolean(id) });
 }
 
-function Slot({ sport, id, season, onPick, onSeason, onClear }: { sport: SportKey; id?: string; season?: string; onPick: (id: string) => void; onSeason: (s: string) => void; onClear: () => void }) {
+function Slot({ sport, id, season, onPick, onSeason, onClear }: { sport: SportKey; id?: string | undefined; season?: string | undefined; onPick: (id: string) => void; onSeason: (s: string) => void; onClear: () => void }) {
   const { data, isLoading } = usePlayer(sport, id);
   const page = data?.page;
   const seasons = useMemo(() => [...new Set((page?.career?.rows ?? []).map((r) => r.season))].reverse(), [page]);
@@ -125,7 +125,7 @@ function PlayerPicker({ sport, onPick }: { sport: SportKey; onPick: (id: string)
   );
 }
 
-function Table({ sport, a, as, b, bs }: { sport: SportKey; a?: string; as?: string; b?: string; bs?: string }) {
+function Table({ sport, a, as, b, bs }: { sport: SportKey; a?: string | undefined; as?: string | undefined; b?: string | undefined; bs?: string | undefined }) {
   const pa = usePlayer(sport, a).data?.page;
   const pb = usePlayer(sport, b).data?.page;
   if (!pa?.career || !pb?.career || !as || !bs) {
