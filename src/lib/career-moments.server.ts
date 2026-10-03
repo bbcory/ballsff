@@ -1,0 +1,297 @@
+import { sportConfig, type SportKey } from "./sports-config";
+import { espnJson, espnJsonAny } from "./espn-http.server";
+import { computePlayScore, isClutch, sportFamily, stakesFromNote, type PlayStakes } from "./play-score";
+
+/** Plays below this are not worth keeping in career history. */
+const KEEP_PLAY = 2.5;
+const KEEP_GAME = 4;
+const PASS_GAMES = 6;
+
+async function admin() {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  return supabaseAdmin;
+}
+
+type QueueGame = { id: string; date: string; post: boolean; note: string; team: string; opp: string; stat: string };
+
+function athleteUrls(sport: SportKey, id: string, suffix: string) {
+  const path = `sports/${sportConfig(sport).path}/athletes/${encodeURIComponent(id)}${suffix}`;
+  return [`https://site.web.api.espn.com/apis/common/v3/${path}`, `https://site.api.espn.com/apis/common/v3/${path}`];
+}
+
+const KEY_LABELS: Record<string, string[]> = {
+  basketball: ["PTS", "REB", "AST"],
+  football: ["YDS", "TD", "REC", "SACK", "INT"],
+  baseball: ["H", "HR", "RBI", "K"],
+  hockey: ["G", "A", "SV"],
+  soccer: ["G", "A"],
+  ufc: [],
+};
+
+type GameLog = {
+  labels?: string[];
+  events?: Record<string, { gameDate?: string; eventNote?: string; opponent?: { abbreviation?: string }; team?: { abbreviation?: string } }>;
+  seasonTypes?: Array<{ displayName?: string; categories?: Array<{ events?: Array<{ eventId?: string; stats?: string[] }> }> }>;
+};
+
+async function listCareerGames(sport: SportKey, athleteId: string): Promise<QueueGame[]> {
+  const stats = await espnJsonAny<{ categories?: Array<{ statistics?: Array<{ season?: { year?: number } }> }> }>(athleteUrls(sport, athleteId, "/stats")).catch(() => null);
+  const years = [...new Set((stats?.categories ?? []).flatMap((c) => (c.statistics ?? []).map((s) => s.season?.year ?? 0)).filter((y) => y > 1990))].sort((a, b) => b - a);
+  const seasons = years.length ? years : [0];
+  const out = new Map<string, QueueGame>();
+  const family = sportFamily(sport);
+  for (let i = 0; i < seasons.length; i += 4) {
+    const logs = await Promise.all(seasons.slice(i, i + 4).map((y) => espnJsonAny<GameLog>(athleteUrls(sport, athleteId, `/gamelog${y ? `?season=${y}` : ""}`)).catch(() => null)));
+    for (const log of logs) {
+      if (!log) continue;
+      const labels = log.labels ?? [];
+      for (const st of log.seasonTypes ?? []) {
+        if (/preseason|all-star/i.test(st.displayName ?? "")) continue;
+        const post = /post/i.test(st.displayName ?? "");
+        for (const cat of st.categories ?? []) for (const row of cat.events ?? []) {
+          const id = row.eventId;
+          const ev = id ? log.events?.[id] : undefined;
+          if (!id || !ev || out.has(id)) continue;
+          const stat = KEY_LABELS[family]!.flatMap((l) => {
+            const k = labels.indexOf(l);
+            const v = k >= 0 ? row.stats?.[k] : undefined;
+            return v && v !== "0" && v !== "-" ? [`${v} ${l}`] : [];
+          }).join(" · ");
+          out.set(id, { id, date: (ev.gameDate ?? "").slice(0, 10), post, note: ev.eventNote ?? "", team: ev.team?.abbreviation ?? "", opp: ev.opponent?.abbreviation ?? "", stat });
+        }
+      }
+    }
+  }
+  const games = [...out.values()];
+  const level = (g: QueueGame) => stakesFromNote(g.note, g.post).level;
+  // Playoffs first (biggest stakes, newest), then regular seasons newest first.
+  return games.sort((a, b) => Number(b.post) - Number(a.post) || level(b) - level(a) || b.date.localeCompare(a.date)).slice(0, 1200);
+}
+
+type RawPlay = {
+  id?: string; sequenceNumber?: string; text?: string; type?: { text?: string };
+  period?: { number?: number }; clock?: { displayValue?: string };
+  homeScore?: number; awayScore?: number; scoringPlay?: boolean; scoreValue?: number;
+  team?: { id?: string }; participants?: Array<{ type?: string; athlete?: { id?: string; displayName?: string } }>;
+};
+type Summary = {
+  header?: { competitions?: Array<{ date?: string; competitors?: Array<{ homeAway?: string; team?: { id?: string; abbreviation?: string } }> }> };
+  boxscore?: { players?: Array<{ statistics?: Array<{ athletes?: Array<{ athlete?: { id?: string; displayName?: string } }> }> }> };
+  plays?: RawPlay[];
+  drives?: { previous?: Array<{ plays?: RawPlay[] }> };
+  winprobability?: Array<{ playId?: string; homeWinPercentage?: number }>;
+};
+
+const LEAD_ORDER = ["scorer", "receiver", "rusher", "returner", "interceptor", "passer", "kicker", "batter", "shooter"];
+
+function leadAthlete(sport: SportKey, play: RawPlay) {
+  const parts = (play.participants ?? []).filter((p) => p.athlete?.id && !/tackl|assist|pitcher|goalie|blocked/i.test(p.type ?? ""));
+  if (sportFamily(sport) === "football") {
+    parts.sort((a, b) => {
+      const ia = LEAD_ORDER.indexOf((a.type ?? "").toLowerCase());
+      const ib = LEAD_ORDER.indexOf((b.type ?? "").toLowerCase());
+      return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib);
+    });
+  }
+  return parts[0]?.athlete;
+}
+
+/** Grade one finished game for everyone in it. Returns false when the feed failed. */
+async function gradeGame(sport: SportKey, game: QueueGame): Promise<boolean> {
+  const summary = await espnJson<Summary>(`https://site.api.espn.com/apis/site/v2/sports/${sportConfig(sport).path}/summary?event=${encodeURIComponent(game.id)}`, { timeoutMs: 8000 }).catch(() => null);
+  if (!summary?.header) return false;
+  const comp = summary.header.competitions?.[0];
+  const teams = new Map((comp?.competitors ?? []).map((c) => [c.team?.id ?? "", { code: c.team?.abbreviation ?? "", home: c.homeAway === "home" }]));
+  const names = new Map<string, string>();
+  for (const side of summary.boxscore?.players ?? []) for (const s of side.statistics ?? []) for (const a of s.athletes ?? []) if (a.athlete?.id) names.set(a.athlete.id, a.athlete.displayName ?? "");
+  const plays = summary.plays ?? (summary.drives?.previous ?? []).flatMap((d) => d.plays ?? []);
+  const wp = new Map((summary.winprobability ?? []).map((w) => [w.playId ?? "", w.homeWinPercentage ?? 0.5]));
+  const stakes: PlayStakes = stakesFromNote(game.note, game.post);
+  const gameDate = (comp?.date ?? game.date).slice(0, 10) || game.date;
+  const season = Number(gameDate.slice(0, 4)) || null;
+  const homeCode = [...teams.values()].find((t) => t.home)?.code ?? "";
+  const awayCode = [...teams.values()].find((t) => !t.home)?.code ?? "";
+
+  // Final go-ahead: the scoring play after which the winner never trailed or tied.
+  let winnerSeq = "";
+  {
+    const last = plays[plays.length - 1];
+    const finalMargin = (last?.homeScore ?? 0) - (last?.awayScore ?? 0);
+    if (finalMargin !== 0) {
+      let prevMargin = 0;
+      for (const p of plays) {
+        const m = (p.homeScore ?? 0) - (p.awayScore ?? 0);
+        if (Math.sign(m) === Math.sign(finalMargin) && Math.sign(prevMargin) !== Math.sign(finalMargin)) winnerSeq = p.id ?? p.sequenceNumber ?? "";
+        prevMargin = m;
+      }
+    }
+  }
+
+  type Scored = { seq: number; athleteId: string; name: string; team: string; opp: string; text: string; period: number; clock: string; home: number; away: number; score: number; tags: string[]; clutchPts: number };
+  const scored: Scored[] = [];
+  let prevHome = 0, prevAway = 0, prevWp = 0.5;
+  plays.forEach((p, index) => {
+    const home = p.homeScore ?? prevHome;
+    const away = p.awayScore ?? prevAway;
+    const curWp = wp.get(p.id ?? "") ?? prevWp;
+    const athlete = leadAthlete(sport, p);
+    const team = teams.get(p.team?.id ?? "");
+    const period = p.period?.number ?? 0;
+    const clock = p.clock?.displayValue ?? "";
+    const result = computePlayScore({
+      sport, text: p.text ?? "", playType: p.type?.text, isScoring: p.scoringPlay, scoreValue: p.scoreValue,
+      period, clock, homeScore: home, awayScore: away, prevHome, prevAway,
+      wpSwing: wp.size ? Math.abs(curWp - prevWp) : null, stakes,
+      gameWinner: Boolean(winnerSeq) && (p.id ?? p.sequenceNumber) === winnerSeq && isClutch(sport, period, clock, prevHome - prevAway),
+    });
+    if (athlete?.id && team) {
+      const clutchPts = p.scoringPlay && isClutch(sport, period, clock, prevHome - prevAway) ? (p.scoreValue ?? 1) : 0;
+      scored.push({
+        seq: Number(p.sequenceNumber ?? index), athleteId: athlete.id, name: athlete.displayName || names.get(athlete.id) || "",
+        team: team.code, opp: team.home ? awayCode : homeCode, text: p.text ?? "", period, clock, home, away,
+        score: result.score, tags: result.tags, clutchPts,
+      });
+    }
+    prevHome = home; prevAway = away; prevWp = curWp;
+  });
+
+  const db = await admin();
+  const keep = scored.filter((s) => s.score >= KEEP_PLAY);
+  if (keep.length) {
+    const rows = keep.map((s) => ({
+      sport, competition: "", game_id: game.id, sequence: s.seq, game_date: gameDate, season, athlete_id: s.athleteId,
+      athlete_name: s.name, team_code: s.team, opponent_code: s.opp, text: s.text.slice(0, 400),
+      period_label: periodLabel(sport, s.period), clock: s.clock, home_score: s.home, away_score: s.away,
+      play_score: s.score, stakes_label: stakes.label ?? "", is_postseason: game.post, tags: s.tags,
+    }));
+    await db.from("scored_plays").upsert(rows, { onConflict: "sport,competition,game_id,sequence" });
+  }
+
+  // Signature games: aggregate each athlete's plays.
+  const byAthlete = new Map<string, Scored[]>();
+  for (const s of scored) byAthlete.set(s.athleteId, [...(byAthlete.get(s.athleteId) ?? []), s]);
+  const sig: Array<Record<string, unknown>> = [];
+  const mult = [1, 1.12, 1.22, 1.35][stakes.level]! + (stakes.elimination && stakes.level ? 0.08 : 0);
+  const family = sportFamily(sport);
+  for (const [athleteId, list] of byAthlete) {
+    const top = [...list].sort((a, b) => b.score - a.score).slice(0, 5);
+    const sumTop = top.reduce((t, s) => t + s.score, 0);
+    const clutchPts = list.reduce((t, s) => t + s.clutchPts, 0);
+    const winner = list.some((s) => s.tags.includes("game-winner"));
+    const clutchBar = family === "basketball" ? 8 : family === "football" ? 7 : 2;
+    const raw = (sumTop * 0.28 + (clutchPts >= clutchBar ? 1.5 + clutchPts * 0.08 : 0) + (winner ? 1.5 : 0)) * mult;
+    const score = Math.round(Math.min(10, raw) * 10) / 10;
+    if (score < KEEP_GAME) continue;
+    const first = list[0]!;
+    const round = stakes.label ? stakes.label.replace(/\s*-\s*/, " · ") : "";
+    const title = winner ? "Game-winner" : clutchPts >= clutchBar ? (stakes.level ? "Playoff clutch takeover" : "Clutch takeover") : stakes.level >= 3 ? "Finals performance" : stakes.level ? "Playoff performance" : "Big game";
+    const summaryText = [
+      clutchPts >= clutchBar && family === "basketball" ? `${clutchPts} points in crunch time` : "",
+      winner ? "Scored the go-ahead play that held up" : "",
+      `${list.filter((s) => s.score >= 4).length} big plays vs ${first.opp}`,
+    ].filter(Boolean).join(" · ");
+    sig.push({
+      sport, competition: "", game_id: game.id, athlete_id: athleteId, athlete_name: first.name, team_code: first.team, opponent_code: first.opp,
+      game_date: gameDate, season, title, summary: summaryText, stat_line: "", moment_score: score, stakes_label: round,
+      is_postseason: game.post, tags: [...new Set(list.flatMap((s) => s.tags))],
+    });
+  }
+  if (sig.length) await db.from("signature_games").upsert(sig, { onConflict: "sport,competition,game_id,athlete_id" });
+  await db.from("graded_games").upsert({ sport, competition: "", game_id: game.id, play_count: plays.length, graded_at: new Date().toISOString() }, { onConflict: "sport,competition,game_id" });
+  return true;
+}
+
+function periodLabel(sport: SportKey, period: number) {
+  const fam = sportFamily(sport);
+  if (fam === "baseball") return `Inn ${period}`;
+  if (fam === "hockey") return period > 3 ? "OT" : `P${period}`;
+  if (fam === "basketball") return sport === "ncaam" ? (period > 2 ? "OT" : `H${period}`) : period > 4 ? "OT" : `Q${period}`;
+  if (fam === "football") return period > 4 ? "OT" : `Q${period}`;
+  if (fam === "soccer") return `H${period}`;
+  return `R${period}`;
+}
+
+export type BackfillStatus = { status: string; total: number; done: number };
+
+/** One bounded pass of career grading for a player, guarded by a lease. */
+export async function advanceCareer(sport: SportKey, athleteId: string): Promise<BackfillStatus> {
+  const db = await admin();
+  const now = new Date();
+  const { data: row } = await db.from("player_moment_backfill").select("*").eq("sport", sport).eq("athlete_id", athleteId).maybeSingle();
+  if (row?.status === "done") return { status: "done", total: row.total, done: row.done };
+  if (row?.lease_until && new Date(row.lease_until) > now) return { status: "running", total: row.total, done: row.done };
+  const lease = new Date(now.getTime() + 45_000).toISOString();
+  await db.from("player_moment_backfill").upsert({ sport, athlete_id: athleteId, lease_until: lease, status: "running", updated_at: now.toISOString(), queue: row?.queue ?? [], total: row?.total ?? 0, done: row?.done ?? 0, listed_at: row?.listed_at ?? null }, { onConflict: "sport,athlete_id" });
+
+  let queue = (row?.queue as QueueGame[] | undefined) ?? [];
+  let done = row?.done ?? 0;
+  if (!row?.listed_at) {
+    queue = await listCareerGames(sport, athleteId);
+    done = 0;
+  }
+  // Skip games another player's pass already graded.
+  const slice = queue.slice(done, done + 60);
+  const { data: graded } = slice.length
+    ? await db.from("graded_games").select("game_id").eq("sport", sport).eq("competition", "").in("game_id", slice.map((g) => g.id))
+    : { data: [] };
+  const gradedSet = new Set((graded ?? []).map((g) => g.game_id));
+  const todo: QueueGame[] = [];
+  let cursor = done;
+  while (cursor < queue.length && todo.length < PASS_GAMES && cursor < done + 60) {
+    const g = queue[cursor]!;
+    if (!gradedSet.has(g.id)) todo.push(g);
+    cursor++;
+  }
+  await Promise.all(todo.map((g) => gradeGame(sport, g).catch(() => false)));
+  // Attach this player's own box line to their signature games.
+  for (const g of todo.concat(slice.filter((g) => gradedSet.has(g.id)).slice(0, 20))) {
+    if (g.stat) await db.from("signature_games").update({ stat_line: g.stat }).eq("sport", sport).eq("game_id", g.id).eq("athlete_id", athleteId);
+  }
+  done = cursor;
+  const status = done >= queue.length ? "done" : "pending";
+  await db.from("player_moment_backfill").update({ queue, total: queue.length, done, status, lease_until: null, listed_at: row?.listed_at ?? now.toISOString(), updated_at: new Date().toISOString() }).eq("sport", sport).eq("athlete_id", athleteId);
+  return { status, total: queue.length, done };
+}
+
+export type CareerPlay = { id: string; gameId: string; date: string; text: string; score: number; team: string; opp: string; when: string; stakes: string; post: boolean; tags: string[]; homeScore: number | null; awayScore: number | null };
+export type SignatureGame = { id: string; gameId: string; date: string; title: string; summary: string; statLine: string; score: number; stakes: string; team: string; opp: string; post: boolean; tags: string[] };
+
+export async function readCareer(sport: SportKey, athleteId: string, filter: "all" | "post" | "reg" | "season") {
+  const db = await admin();
+  const season = new Date().getFullYear();
+  let plays = db.from("scored_plays").select("*").eq("sport", sport).eq("athlete_id", athleteId).order("play_score", { ascending: false }).limit(10);
+  let games = db.from("signature_games").select("*").eq("sport", sport).eq("athlete_id", athleteId).order("moment_score", { ascending: false }).limit(10);
+  if (filter === "post") { plays = plays.eq("is_postseason", true); games = games.eq("is_postseason", true); }
+  if (filter === "reg") { plays = plays.eq("is_postseason", false); games = games.eq("is_postseason", false); }
+  if (filter === "season") { plays = plays.gte("game_date", `${season - 1}-08-01`); games = games.gte("game_date", `${season - 1}-08-01`); }
+  const [p, g, b] = await Promise.all([plays, games, db.from("player_moment_backfill").select("status,total,done").eq("sport", sport).eq("athlete_id", athleteId).maybeSingle()]);
+  return {
+    status: (b.data ?? { status: "new", total: 0, done: 0 }) as BackfillStatus,
+    plays: (p.data ?? []).map((r): CareerPlay => ({ id: r.id, gameId: r.game_id, date: r.game_date, text: r.text, score: Number(r.play_score), team: r.team_code, opp: r.opponent_code, when: [r.period_label, r.clock].filter(Boolean).join(" · "), stakes: r.stakes_label, post: r.is_postseason, tags: r.tags ?? [], homeScore: r.home_score, awayScore: r.away_score })),
+    games: (g.data ?? []).map((r): SignatureGame => ({ id: r.id, gameId: r.game_id, date: r.game_date, title: r.title, summary: r.summary, statLine: r.stat_line, score: Number(r.moment_score), stakes: r.stakes_label, team: r.team_code, opp: r.opponent_code, post: r.is_postseason, tags: r.tags ?? [] })),
+  };
+}
+
+export type DayTopPlay = { sport: SportKey; gameId: string; competition: string; athleteId: string; athleteName: string; team: string; text: string; score: number; when: string; tags: string[] };
+
+/** Best plays across every sport in roughly the last day of live action. */
+export async function topPlaysToday(): Promise<DayTopPlay[]> {
+  const db = await admin();
+  const since = new Date(Date.now() - 20 * 3600_000).toISOString();
+  const { data } = await db.from("game_plays")
+    .select("sport,competition,external_game_id,sequence,period,clock,period_label,team,play_type,text,is_scoring,is_turnover,home_score,away_score,score_value,athlete_id,athlete_name")
+    .gte("created_at", since).not("athlete_id", "is", null).or("is_scoring.eq.true,is_turnover.eq.true")
+    .order("created_at", { ascending: false }).limit(2500);
+  const out: DayTopPlay[] = [];
+  for (const r of data ?? []) {
+    const sport = r.sport as SportKey;
+    const sv = r.score_value ?? 0;
+    // Approximate the pre-play score from the play's value.
+    const homeScored = r.is_scoring && sv > 0;
+    const res = computePlayScore({ sport, text: r.text, playType: r.play_type, isScoring: r.is_scoring, isTurnover: r.is_turnover, scoreValue: r.score_value, period: r.period, clock: r.clock, homeScore: r.home_score, awayScore: r.away_score, prevHome: r.home_score, prevAway: r.away_score });
+    void homeScored;
+    if (res.score < 3) continue;
+    out.push({ sport, gameId: r.external_game_id, competition: r.competition, athleteId: r.athlete_id ?? "", athleteName: r.athlete_name ?? "", team: r.team, text: r.text, score: res.score, when: [r.period_label, r.clock].filter(Boolean).join(" · "), tags: res.tags });
+  }
+  return out.sort((a, b) => b.score - a.score).slice(0, 12);
+}
