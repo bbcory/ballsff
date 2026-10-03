@@ -10,7 +10,9 @@ A personal record of games you attended or are at right now. It's its own sectio
 - Built so details are easy to tweak once you've tried it.
 
 ## How you get there
-- A **Stubs** chip on the Scores screen, next to the sport buttons. Back returns you to Scores on the same sport.
+- **Start screen:** a small ticket-shaped "Stubs" tag below the big Fantasy and Scores choices. It looks nothing like those two cards, and one tap takes you straight to Stubs.
+- **Top bar:** the Fantasy / Scores switch becomes three small icon buttons, each still labeled: Fantasy (trophy), Scores (scoreboard) and Stubs (ticket). It shows everywhere the switch appears today.
+- **Coins:** the coin balance leaves the top bar to free up room. It now shows on your profile / My Account.
 - A Stubs row on your profile / My Account, which also shows your games count (only you can see the list).
 - Signed out: you're asked to sign in, then brought back to Stubs.
 
