@@ -31,6 +31,7 @@ import { ScoresGameStats } from "@/components/live/scores-game-stats";
 import { IfPredict } from "@/components/predict/predict-gate";
 import { dayMomentsQuery } from "@/lib/sports-moments-queries";
 import { MomentRail } from "@/components/live/sport-moment";
+import { TopPlaysRail } from "@/components/live/career-moments";
 import { SportGlyph } from "@/components/live/sport-glyph";
 import { UfcCardList, UfcQuietFiller, UfcRankingsView } from "@/components/live/ufc";
 import {
@@ -320,6 +321,7 @@ function ScoreboardPage() {
       ) : (
         <>
           <IfPredict><ScoresGameStats sport={sport} /></IfPredict>
+          <TopPlaysRail />
           <MomentRail moments={moments.data?.moments ?? []} />
           {/* Days + calendar */}
           <div className="mb-2 flex items-center gap-1.5">

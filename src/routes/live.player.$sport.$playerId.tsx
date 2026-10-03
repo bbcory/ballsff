@@ -13,6 +13,7 @@ import { MomentCard, MomentDetail } from "@/components/live/sport-moment";
 import type { SportMoment } from "@/lib/sports-moments.server";
 import { currentPlayerHonors } from "@/lib/player-honors";
 import { PlayerHonorMarks } from "@/components/live/player-honor-marks";
+import { CareerMoments } from "@/components/live/career-moments";
 
 export const Route = createFileRoute("/live/player/$sport/$playerId")({
   validateSearch: (search: { date?: string }) => ({
@@ -321,10 +322,16 @@ function PlayerProfilePage() {
             </section>
           )}
           {tab === "moments" && (
-            <section className="space-y-1.5">
-              {moments.isLoading ? <p className="p-4 text-sm text-muted-foreground">Loading moments…</p> : (moments.data?.moments.length ?? 0) === 0 ? <p className="rounded-xl border border-border bg-surface-2 p-4 text-sm text-muted-foreground">No achievements recorded yet.</p> : moments.data?.moments.map((moment) => <MomentCard key={moment.id} moment={moment} onOpen={setSelectedMoment} />)}
+            <div className="space-y-3">
+              <CareerMoments sport={sport} athleteId={playerId} />
+              {(moments.data?.moments.length ?? 0) > 0 ? (
+                <section className="space-y-1.5">
+                  <h3 className="text-[11px] font-semibold uppercase text-muted-foreground">Recent achievements</h3>
+                  {moments.data?.moments.map((moment) => <MomentCard key={moment.id} moment={moment} onOpen={setSelectedMoment} />)}
+                </section>
+              ) : null}
               <MomentDetail moment={selectedMoment} open={Boolean(selectedMoment)} onOpenChange={(open) => { if (!open) setSelectedMoment(null); }} />
-            </section>
+            </div>
           )}
         </>
       )}
