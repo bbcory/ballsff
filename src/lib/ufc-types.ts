@@ -38,6 +38,8 @@ export type UfcHistoryFight = {
   methodDetail: string;
   round: number | null;
   time: string;
+  /** Scheduled rounds (5 = title fight or main event). */
+  rounds?: number | null;
 };
 
 export type UfcFighter = {

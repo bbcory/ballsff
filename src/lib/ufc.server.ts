@@ -282,6 +282,7 @@ async function historyFight(item: J, fighterId: string): Promise<UfcHistoryFight
     methodDetail: status?.result?.displayDescription ?? "",
     round: status?.period ?? null,
     time: status?.displayClock && status.displayClock !== "-" ? status.displayClock : "",
+    rounds: Number(comp.format?.regulation?.periods ?? 0) || null,
   };
 }
 
