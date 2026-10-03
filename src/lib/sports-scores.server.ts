@@ -1724,7 +1724,7 @@ export type BoxScoreTable = {
   team: string;
   title: string;
   columns: string[];
-  rows: Array<{ athleteId: string; name: string; detail: string; headshot: string; values: string[] }>;
+  rows: Array<{ athleteId: string; name: string; detail: string; headshot: string; starter: boolean; values: string[] }>;
   totals: string[];
 };
 
@@ -1863,7 +1863,8 @@ export async function getBoxScore(sport: SportKey, externalId: string, competiti
           {
             athleteId: a.athlete?.id ?? "",
             name,
-            detail: [a.athlete?.position?.abbreviation, a.starter ? "ST" : ""].filter(Boolean).join(" "),
+            detail: a.athlete?.position?.abbreviation ?? "",
+            starter: Boolean(a.starter),
             headshot:
               typeof a.athlete?.headshot === "string"
                 ? a.athlete.headshot

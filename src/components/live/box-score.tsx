@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
 
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { bbTone, hasBBScore } from "@/lib/bb-score";
@@ -7,6 +8,7 @@ import { gameGradesQuery } from "@/lib/bb-score-queries";
 import { orderBoxScoreRows } from "@/lib/box-score-order";
 import { boxScoreQuery } from "@/lib/sports-scores-queries";
 import type { SportKey } from "@/lib/sports-config";
+import { StarterMark } from "@/components/live/player-honor-marks";
 
 const statGridClass = (count: number) =>
   ["grid-cols-1", "grid-cols-2", "grid-cols-3", "grid-cols-4", "grid-cols-5", "grid-cols-6"][
@@ -146,12 +148,12 @@ export function BoxScore({ sport, gameId, live, competition = "" }: { sport: Spo
                     <div key={`${row.athleteId || row.name}-${rowIndex}`} className={`relative px-3 py-2.5 transition-colors active:bg-surface-2/70 ${rowIndex === 0 ? "bg-primary/[0.035] before:absolute before:inset-y-0 before:left-0 before:w-0.5 before:bg-primary" : ""}`}>
                       <div className="mb-2 flex min-w-0 items-center gap-2 pr-12">
                         <span className="w-3 shrink-0 text-[9px] font-semibold tabular-nums text-muted-foreground">{rowIndex + 1}</span>
-                        <span className={`flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-md border bg-surface font-display text-[11px] text-muted-foreground ${rowIndex === 0 ? "border-primary/35" : "border-border"}`}>
+                        {row.athleteId ? <Link to="/live/player/$sport/$playerId" params={{ sport, playerId: row.athleteId }} className={`flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-md border bg-surface font-display text-[11px] text-muted-foreground ${rowIndex === 0 ? "border-primary/35" : "border-border"}`} aria-label={`Open ${row.name} profile`}>
                           {row.headshot ? <img src={row.headshot} alt="" loading="lazy" className="h-full w-full object-cover object-top" /> : initials(row.name)}
-                        </span>
+                        </Link> : <span className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-md border border-border bg-surface font-display text-[11px] text-muted-foreground">{initials(row.name)}</span>}
                         <span className="min-w-0 flex-1">
-                          <span className="block truncate text-[13px] font-semibold leading-tight text-foreground">{row.name}</span>
-                          {row.detail ? <span className="mt-0.5 block text-[8px] font-semibold uppercase text-muted-foreground">{row.detail}</span> : null}
+                          {row.athleteId ? <Link to="/live/player/$sport/$playerId" params={{ sport, playerId: row.athleteId }} className="block truncate text-[13px] font-semibold leading-tight text-foreground active:text-primary">{row.name}</Link> : <span className="block truncate text-[13px] font-semibold leading-tight text-foreground">{row.name}</span>}
+                          {(row.detail || row.starter) ? <span className="mt-0.5 flex items-center gap-1 text-[8px] font-semibold uppercase text-muted-foreground">{row.detail}{row.starter ? <StarterMark sport={sport} /> : null}</span> : null}
                         </span>
                       </div>
                       {grade ? (
