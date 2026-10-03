@@ -96,6 +96,7 @@ export function StubCard({ stub, fact }: { stub: Stub; fact?: string | undefined
           <div className="mb-2 flex items-center gap-2 text-[9px] font-bold uppercase tracking-wider text-muted-foreground">
             <span className="text-primary">{sportLabel(stub.sport)}</span>
             <span>{stubDate(stub.game_date)}</span>
+            <StageChip stage={stub.stage} />
             {live && <span className="ml-auto flex items-center gap-1 text-destructive"><span className="h-1.5 w-1.5 animate-pulse rounded-full bg-destructive" />Live</span>}
           </div>
           {([["away", stub.away_team, stub.away_code, stub.away_logo, stub.away_color, stub.away_score], ["home", stub.home_team, stub.home_code, stub.home_logo, stub.home_color, stub.home_score]] as const).map(([k, name, code, logo, color, score]) => {
@@ -129,4 +130,20 @@ export function StubCard({ stub, fact }: { stub: Stub; fact?: string | undefined
 
 export function StubSkeleton() {
   return <div className="h-[132px] animate-pulse rounded-xl border border-border/60 bg-surface-2/50" />;
+}
+
+/** Small marker for postseason games and title fights; regular games show nothing. */
+export function StageChip({ stage, className = "" }: { stage?: string | null; className?: string }) {
+  if (!stage) return null;
+  const big = /title|champion|super bowl|world series|final|stanley cup|national championship/i.test(stage);
+  return (
+    <span className={`inline-flex max-w-[11rem] shrink-0 items-center gap-0.5 truncate rounded-full border px-1.5 py-px text-[9px] font-bold uppercase tracking-wide ${big ? "border-warning/50 bg-warning/15 text-warning" : "border-primary/40 bg-primary/10 text-primary"}`.trim() + (className ? ` ${className}` : "")}>
+      {big ? "\u2605 " : ""}{stage}
+    </span>
+  );
+}
+
+/** Choices for typing a game in by hand. */
+export function stageOptions(sport: string) {
+  return sport === "ufc" ? ["", "Title fight", "Main event"] : ["", "Playoffs", "Championship"];
 }
