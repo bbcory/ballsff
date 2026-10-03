@@ -1897,6 +1897,16 @@ export interface DayGame {
   home: TeamSide;
   away: TeamSide;
   leaders: GameLeader[];
+  /** "" for regular season; otherwise a short label like "Playoffs", "Rose Bowl", "Title fight". */
+  stage?: string;
+}
+
+/** Postseason label from a raw league event (season type 3). */
+export function eventStage(ev: any, forcePost = false): string {
+  const type = Number(ev?.season?.type ?? ev?.seasonType?.type ?? ev?.seasonType?.id ?? 0);
+  if (!forcePost && type !== 3) return "";
+  const note = String(ev?.competitions?.[0]?.notes?.[0]?.headline ?? "").trim();
+  return note.slice(0, 60) || "Playoffs";
 }
 
 /**
@@ -1908,8 +1918,10 @@ export async function lookupDayGames(sport: SportKey, date: string, competition 
   const events = await fetchEvents(sport, date.replaceAll("-", ""), selected).catch(() => null);
   if (!events) return [];
   const venues = new Map<string, string>();
+  const stages = new Map<string, string>();
   for (const ev of events) {
     const v = ev.competitions?.[0]?.venue;
+    if (ev.id && sport !== "soccer") stages.set(ev.id, eventStage(ev));
     if (ev.id) venues.set(ev.id, [v?.fullName, v?.address?.city].filter(Boolean).join(" · "));
   }
   return eventRows(sport, events, date, selected).map((raw) => {
@@ -1926,6 +1938,7 @@ export async function lookupDayGames(sport: SportKey, date: string, competition 
       home: g.home,
       away: g.away,
       leaders: g.leaders,
+      stage: stages.get(g.externalId) ?? "",
     };
   });
 }

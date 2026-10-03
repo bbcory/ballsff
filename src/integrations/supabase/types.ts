@@ -65,6 +65,7 @@ export type Database = {
           seat: string | null
           side: string
           sport: string
+          stage: string
           status: string
           updated_at: string
           user_id: string
@@ -91,6 +92,7 @@ export type Database = {
           seat?: string | null
           side?: string
           sport: string
+          stage?: string
           status?: string
           updated_at?: string
           user_id: string
@@ -117,6 +119,7 @@ export type Database = {
           seat?: string | null
           side?: string
           sport?: string
+          stage?: string
           status?: string
           updated_at?: string
           user_id?: string

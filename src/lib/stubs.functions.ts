@@ -31,6 +31,7 @@ const stubInput = z.object({
   seat: z.string().trim().max(80).nullable().default(null),
   note: z.string().trim().max(280).nullable().default(null),
   leaders: z.array(leaderSchema).max(8).default([]),
+  stage: z.string().trim().max(60).default(""),
 });
 
 /** Refresh linked games that weren't final yet from the scores feed. */
@@ -101,6 +102,7 @@ export const updateStub = createServerFn({ method: "POST" })
     side: z.enum(["home", "away", "neutral"]),
     seat: z.string().trim().max(80).nullable(),
     note: z.string().trim().max(280).nullable(),
+    stage: z.string().trim().max(60).optional(),
     venue: z.string().trim().max(160),
     home_score: z.number().int().min(0).max(999).nullable(),
     away_score: z.number().int().min(0).max(999).nullable(),

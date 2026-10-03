@@ -13,7 +13,7 @@ import type { StubSide } from "@/lib/stubs";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { SportGlyph } from "@/components/live/sport-glyph";
-import { StubsShell, TeamMark } from "@/components/stubs/stubs-ui";
+import { StageChip, stageOptions, StubsShell, TeamMark } from "@/components/stubs/stubs-ui";
 import { MatchupFinder } from "@/components/stubs/matchup-finder";
 
 export const Route = createFileRoute("/stubs/new")({
@@ -44,7 +44,7 @@ function LogGame() {
   const [picked, setPicked] = useState<Found | null>(null);
   const [mode, setMode] = useState<"matchup" | "date" | "manual">(here ? "date" : "matchup");
   const [manual, setManual] = useState(false);
-  const [m, setM] = useState({ away: "", home: "", venue: "", awayScore: "", homeScore: "" });
+  const [m, setM] = useState({ away: "", home: "", venue: "", awayScore: "", homeScore: "", stage: "" });
   const [side, setSide] = useState<StubSide>("neutral");
   const [seat, setSeat] = useState("");
   const [note, setNote] = useState("");
@@ -92,13 +92,14 @@ function LogGame() {
             away_score: picked.status === "pre" ? null : picked.away.score,
             status: picked.status, game_date: picked.gameDate || date, venue: picked.venue,
             leaders: picked.leaders.slice(0, 6),
+            stage: picked.stage ?? "",
           }
         : {
             sport, competition: "", game_id: null,
             home_team: m.home.trim(), away_team: m.away.trim(),
             home_score: num(m.homeScore), away_score: num(m.awayScore),
             status: num(m.homeScore) != null && num(m.awayScore) != null ? "post" : "pre",
-            game_date: date, venue: m.venue.trim(),
+            game_date: date, venue: m.venue.trim(), stage: m.stage,
           };
       const res = await createStub({ data: { ...payload, side, seat: seat.trim() || null, note: note.trim() || null } });
       await qc.invalidateQueries({ queryKey: ["stubs"] });
@@ -162,6 +163,14 @@ function LogGame() {
             <div className="grid grid-cols-[1fr_4.5rem] gap-2"><Input placeholder="Away team" value={m.away} onChange={(e) => setM({ ...m, away: e.target.value })} maxLength={80} /><Input placeholder="Score" inputMode="numeric" value={m.awayScore} onChange={(e) => setM({ ...m, awayScore: e.target.value.replace(/\D/g, "") })} /></div>
             <div className="grid grid-cols-[1fr_4.5rem] gap-2"><Input placeholder="Home team" value={m.home} onChange={(e) => setM({ ...m, home: e.target.value })} maxLength={80} /><Input placeholder="Score" inputMode="numeric" value={m.homeScore} onChange={(e) => setM({ ...m, homeScore: e.target.value.replace(/\D/g, "") })} /></div>
             <Input placeholder="Stadium (optional)" value={m.venue} onChange={(e) => setM({ ...m, venue: e.target.value })} maxLength={160} />
+            <div className="grid grid-cols-3 gap-1.5">
+              {stageOptions(sport).map((o) => (
+                <button key={o || "reg"} type="button" onClick={() => setM({ ...m, stage: o })}
+                  className={`h-9 rounded-lg border text-[11px] font-bold ${m.stage === o ? "border-primary bg-primary/12 text-primary" : "border-border bg-surface-2/70 text-muted-foreground"}`}>
+                  {o || (sport === "ufc" ? "Regular fight" : "Regular season")}
+                </button>
+              ))}
+            </div>
           </div>
         ) : mode === "matchup" && isSportKey(sport) ? (
           <MatchupFinder sport={sport} competition={scope} picked={picked} onPick={setPicked} />
@@ -189,6 +198,7 @@ function LogGame() {
                       <TeamMark logo={g.away.logo} code={g.away.code} name={g.away.name} color={g.away.color} size={26} />
                       <div className="min-w-0 flex-1">
                         <p className="truncate text-sm font-semibold">{g.away.name} <span className="text-muted-foreground">@</span> {g.home.name}</p>
+                        {g.stage ? <StageChip stage={g.stage} className="mb-0.5" /> : null}
                         <p className="truncate text-[10px] text-muted-foreground">
                           {g.status === "pre" ? g.statusDetail : `${g.away.score}-${g.home.score} · ${g.status === "in" ? "Live" : "Final"}`}
                           {g.venue ? ` · ${g.venue.split(" · ")[0]}` : ""}

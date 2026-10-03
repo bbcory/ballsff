@@ -4,7 +4,7 @@
  */
 import { espnJson } from "@/lib/espn-http.server";
 import { easternDayKey, sportConfig, type SportKey } from "@/lib/sports-config";
-import type { DayGame } from "@/lib/sports-scores.server";
+import { eventStage, type DayGame } from "@/lib/sports-scores.server";
 
 export const STUBS_FIRST_SEASON = 2018;
 
@@ -48,7 +48,8 @@ export async function teamMatchups(sport: SportKey, competition: string, teamId:
   }
   const pages = await Promise.all(urls.map((u, i) => cachedJson(u, i >= urls.length - 4 ? 30 * 60_000 : 24 * 3_600_000)));
   const byId = new Map<string, DayGame>();
-  for (const page of pages) {
+  for (const [pi, page] of pages.entries()) {
+    const postPage = urls[pi]!.includes("seasontype=3");
     for (const ev of (page?.events ?? []) as J[]) {
       const comp = ev.competitions?.[0];
       const cs = (comp?.competitors ?? []) as J[];
@@ -71,6 +72,7 @@ export async function teamMatchups(sport: SportKey, competition: string, teamId:
         home: teamSide(home),
         away: teamSide(away),
         leaders: [],
+        stage: sport === "soccer" ? "" : eventStage(ev, postPage),
       });
     }
   }
@@ -101,6 +103,7 @@ export async function fighterMatchups(fighterId: string, opponentId?: string): P
         home: { code: "", name: me, logo: profile?.headshot ?? headshotUrl(fighterId), color: "", record: "", rank: null, score: won ? 1 : 0 },
         away: { code: "", name: f.opponent, logo: f.opponentHeadshot, color: "", record: "", rank: null, score: lost ? 1 : 0 },
         leaders: [],
+        stage: f.rounds === 5 ? "5-round fight" : "",
       };
     });
 }

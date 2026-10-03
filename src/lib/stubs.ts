@@ -33,6 +33,7 @@ export interface Stub {
   seat: string | null;
   note: string | null;
   leaders: StubLeader[];
+  stage: string;
   created_at: string;
 }
 
