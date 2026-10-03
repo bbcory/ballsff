@@ -62,8 +62,8 @@ export function MatchupFinder({ sport, competition, picked, onPick }: {
     const p = place.trim().toLowerCase();
     return all.filter((g) => {
       if (year && !g.gameDate.startsWith(year)) return false;
-      if (kind === "big" && !(ufc ? g.stage === "Title fight" : g.stage)) return false;
-      if (kind === "regular" && (ufc ? g.stage === "Title fight" : g.stage)) return false;
+      if (kind === "big" && !g.stage) return false;
+      if (kind === "regular" && g.stage) return false;
       if (p && !g.venue.toLowerCase().includes(p)) return false;
       if (!ufc && a && where !== "any") {
         const homeIsA = g.home.name === a.name || a.name.startsWith(g.home.name);
@@ -72,7 +72,7 @@ export function MatchupFinder({ sport, competition, picked, onPick }: {
       return true;
     });
   }, [all, place, year, where, a, ufc, kind]);
-  const hasBig = all.some((g) => (ufc ? g.stage === "Title fight" : g.stage));
+  const hasBig = all.some((g) => g.stage);
 
   const noun = ufc ? "fighter" : "team";
   return (
@@ -108,7 +108,7 @@ export function MatchupFinder({ sport, competition, picked, onPick }: {
             <div className="flex gap-1">
               {(["all", "regular", "big"] as const).map((k) => (
                 <Chip key={k} on={kind === k} onClick={() => setKind(k)}>
-                  {k === "all" ? "All" : k === "regular" ? (ufc ? "Non-title" : "Regular season") : ufc ? "Title fights" : "Playoffs"}
+                  {k === "all" ? "All" : k === "regular" ? (ufc ? "3-round" : "Regular season") : ufc ? "5-round (titles + mains)" : "Playoffs"}
                 </Chip>
               ))}
             </div>

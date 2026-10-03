@@ -145,5 +145,5 @@ export function StageChip({ stage, className = "" }: { stage?: string | null; cl
 
 /** Choices for typing a game in by hand. */
 export function stageOptions(sport: string) {
-  return sport === "ufc" ? ["", "Title fight", "Main event"] : ["", "Playoffs", "Championship"];
+  return sport === "ufc" ? ["", "Title fight", "5-round fight"] : ["", "Playoffs", "Championship"];
 }

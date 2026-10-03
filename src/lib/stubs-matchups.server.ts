@@ -103,7 +103,7 @@ export async function fighterMatchups(fighterId: string, opponentId?: string): P
         home: { code: "", name: me, logo: profile?.headshot ?? headshotUrl(fighterId), color: "", record: "", rank: null, score: won ? 1 : 0 },
         away: { code: "", name: f.opponent, logo: f.opponentHeadshot, color: "", record: "", rank: null, score: lost ? 1 : 0 },
         leaders: [],
-        stage: f.rounds === 5 ? (/^UFC \d+/i.test(f.event) ? "Title fight" : "Main event") : "",
+        stage: f.rounds === 5 ? "5-round fight" : "",
       };
     });
 }
