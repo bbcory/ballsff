@@ -211,6 +211,9 @@ export type FightScoreInput = {
   time: string;
   scheduledRounds: number | null;
   title: boolean;
+  /** Fight stats for this fighter and the opponent, when the feed has them. */
+  me?: { kd: number; sigLanded: number; tdLanded: number } | null;
+  opp?: { kd: number; sigLanded: number; tdLanded: number } | null;
 };
 
 export function fightMethod(method: string): "ko" | "sub" | "dec" | "split" | "other" {
@@ -240,6 +243,16 @@ export function computeFightScore(input: FightScoreInput): PlayScoreResult {
     v += 2.2 * Math.max(0, 1 - elapsed / (rounds * 300));
     if (input.round === 1 && inRound <= 60) tags.push("first-minute finish");
     else if (input.round === 1) tags.push("first-round finish");
+  }
+  if (input.me && input.opp) {
+    const sigDiff = input.me.sigLanded - input.opp.sigLanded;
+    if (input.opp.kd > 0) { v += 1.1; tags.push("comeback"); }
+    if (input.me.kd >= 2) { v += 0.5; tags.push(`${input.me.kd} knockdowns`); }
+    else if (input.me.kd === 1 && kind !== "ko") v += 0.3;
+    if (sigDiff >= 40) { v += 0.6; tags.push("dominant"); }
+    else if (sigDiff >= 20) v += 0.3;
+    if (input.me.tdLanded >= 4) { v += 0.3; tags.push(`${input.me.tdLanded} takedowns`); }
+    if ((kind === "dec" || kind === "split") && input.me.sigLanded + input.opp.sigLanded >= 200) { v += 0.7; tags.push("war"); }
   }
   if (input.title) { v += 1.8; tags.push("title fight"); }
   else if ((input.scheduledRounds ?? 3) >= 5) { v += 0.6; tags.push("main event"); }

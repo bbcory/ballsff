@@ -40,6 +40,8 @@ export type UfcHistoryFight = {
   time: string;
   /** Scheduled rounds (5 = title fight or main event). */
   rounds?: number | null;
+  /** Feed link for this bout, used to pull fight stats. */
+  compRef?: string;
 };
 
 export type UfcFighter = {
