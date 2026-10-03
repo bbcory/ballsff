@@ -1,42 +1,52 @@
-# Compact starter and current-honor marks
+# Player identity, profiles, and reliable historical games
 
-Add small, sport-aware identity marks to box scores and player/fighter profiles without making rows taller or visually noisy.
+## Goal
+Make every player in live scores feel connected and informative: names and faces open the correct profile, profiles show a Reference-style career record and compact accolades, and small sport-aware status marks add context without making rows crowded. Fix the historical NBA and FCS game paths in the same pass.
 
-## Starter mark
-- Replace the text `ST` in box-score player details with one small outlined circle beside the position.
-- Use the sport's starting-unit number inside the circle: **5** basketball, **11** football and soccer, **9** baseball, and **6** hockey. The accessible label and hover description will say “Starter,” so the number is never the only explanation.
-- Keep the mark at the same visual weight as the current position text. It will not create a new line or change row height.
-- UFC will not receive a starter mark.
+## Build
 
-## Current-honor marks
-- Add one shared compact honor-mark component used in:
-  - player names in box-score rows;
-  - player profile headers;
-  - UFC fighter profile and fight-card identity rows.
-- Cap the visible marks at **two per player**. If more apply, show the highest-priority two and expose the full names in an accessible description/tooltip.
-- Use restrained, recognizable symbols rather than text pills:
-  - crown: current UFC divisional champion;
-  - trophy/star: reigning MVP or equivalent top-player award;
-  - shield: reigning defensive-player award;
-  - star: current-season All-Star selection;
-  - medal: current/reigning all-league team selection, such as All-NBA or All-Pro.
-- Reuse the app's existing surfaces, borders, trim color, sizing, and icon style. No new bright palette, gradients, oversized badges, or extra card height.
+### 1. Make player rows open profiles
+- Turn each box-score headshot and name into one accessible link to that athlete’s existing profile route.
+- Apply the same behavior to team rosters and UFC fighter identity rows where a stable athlete ID exists.
+- Preserve row actions, horizontal stat scrolling, compact spacing, and BB Score sorting.
+- Do not create guessed links when the feed omits an athlete ID.
 
-## Accuracy rules
-- A mark appears only when a trustworthy source identifies the athlete by stable ID, award, sport, and applicable season.
-- “Current” means the active holder: the current UFC champion, a current-season selection after it is announced, or the reigning recipient from the latest completed award cycle until the next recipient is announced.
-- UFC champion status will reuse the current UFC rankings data already powering fighter profiles.
-- For other sports, add a shared sport-aware honors lookup and cache. Only awards with reliable season-aware data will be enabled; missing or ambiguous data renders no mark rather than guessing from news, career history, or name matching.
-- Do not use BB fantasy weekly awards or league championships as real-world player honors.
+### 2. Replace “ST” with a compact starter mark
+- Keep `starter` as structured row data instead of placing “ST” inside the position text.
+- Show one restrained outlined circle beside the position with the sport’s starting-unit number: basketball 5, football and soccer 11, baseball 9, hockey 6; no starter mark for UFC.
+- Give it a full accessible “Starter” label while keeping it visually small enough to add no row height.
 
-## Data and presentation flow
-- Preserve `starter` as its own boolean on each box-score row instead of embedding `ST` into the detail string.
-- Add a compact `honors` list keyed by athlete ID to box-score and player-profile results, fetched once per sport/season and reused from cache rather than making a request per player row.
-- Keep the honor resolver shared and sport-aware so future sports can add mappings without duplicating box-score or profile UI.
-- Honors load independently from core scores and stats; if the honor source is slow or unavailable, the box score and profile still render normally.
+### 3. Add current honor marks without clutter
+- Build one shared, compact honor-mark treatment for box scores, player-profile headers, and UFC fighter identity areas.
+- Show at most two marks beside a player, prioritized as: current UFC champion, reigning MVP/equivalent, reigning defensive-player award, current-season All-Star, current/reigning all-league selection.
+- Use subtle symbols with full labels on interaction: crown, trophy, shield, star, and medal. Reuse the app’s existing dark surfaces, border weight, accent color, typography, and compact spacing.
+- Resolve honors by stable athlete ID, sport, award, and season. Missing or ambiguous data shows nothing; never infer honors from news, names, fantasy achievements, or league championships.
+- Treat “current” precisely: UFC’s active divisional champion, a current-season selection only after announcement, or the reigning winner until the next award is announced.
+
+### 4. Upgrade player profiles
+- Add a compact accolades strip beneath the profile identity, using the structured award history already exposed by the player feed. Group repeated awards with counts and expose seasons without oversized cards.
+- Add a Career Stats view with one row per season, team, regular-season/postseason context, and sport-specific columns similar to Basketball/Football/Baseball Reference.
+- Keep the most important columns frozen/readable on phones and allow only the stat table to scroll horizontally.
+- Include a career-total row when supplied. Load career data and accolades independently so the existing profile, news, and game log remain usable if either feed is delayed.
+- Reuse this data for the small current-honor marks only when its season meaning is reliable.
+
+### 5. Fix historical game loading
+- Make historical game details fall back directly to the event summary when the game is not in the recent local score cache. The tested historical NBA summary still returns complete box-score players, so old games should not wait forever on a recent-game lookup.
+- Add bounded request timeouts and a clear unavailable/retry state instead of an endless loading screen.
+- Preserve the selected college-football division through team profile data, cache keys, schedule links, game links, and summary reads. ETSU links must carry FCS from the team screen just as they already do from Scores.
+- Continue routing all college division values through the existing shared competition helpers so FBS remains backward-compatible and soccer scoping stays isolated.
+
+## Data and technical details
+- Extend box-score rows with `starter: boolean`; retain stable `athleteId` as the only profile-link key.
+- Extend player profile responses with normalized `careerStats`, `careerColumns`, and `accolades`; cache by sport and athlete.
+- Extend team-profile queries and links with normalized `competition`; include it in query keys and server input.
+- Keep the game route’s sport, date, and competition search context intact through retries and tabs.
+- No new database tables or bulk historical game imports: old games remain fetched on demand.
 
 ## Verification
-- Test starter-number selection for every supported team sport and confirm UFC receives none.
-- Test honor priority, the two-mark cap, season validity, stable-ID matching, and no-mark fallbacks.
-- Check representative NBA, NFL, MLB, NHL, college, soccer, and UFC screens at phone width: no wrapping, overlap, horizontal overflow, or row-height increase.
-- Confirm existing BB Score badges, positions, headshots, and the redesigned box-score spacing remain intact.
+- Confirm a box-score name and face both open the same player profile on phone and desktop.
+- Confirm starter circles, honor limits, tooltips/labels, and BB Score badges fit without overlap or horizontal page overflow.
+- Verify at least one NBA, NFL, MLB, NHL, soccer, college, and UFC profile path; absent data must degrade cleanly.
+- Verify a multi-season NBA player renders season rows and compact accolades.
+- Re-test the 2019 OKC–Hawks game box score and an ETSU game opened from the FCS team profile.
+- Run focused tests for starter marks, honor priority/current-season rules, career-row normalization, historical fallback, and competition propagation; then run the full test suite, type check, mobile/desktop browser checks, and final build-health check.
