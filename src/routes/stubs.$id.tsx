@@ -189,7 +189,7 @@ function EditStub({ stub, onDone }: { stub: Stub; onDone: () => void }) {
         </div>
       )}
       <div className="grid grid-cols-3 gap-1.5">
-        {[...new Set([...stageOptions(stub.sport), stage])].slice(0, 3).map((o) => (
+        {(stageOptions(stub.sport).includes(stage) ? stageOptions(stub.sport) : [...stageOptions(stub.sport).slice(0, 2), stage]).map((o) => (
           <button key={o || "reg"} type="button" onClick={() => setStage(o)}
             className={`h-9 truncate rounded-lg border px-1 text-[11px] font-bold ${stage === o ? "border-primary bg-primary/12 text-primary" : "border-border bg-surface-2/70 text-muted-foreground"}`}>
             {o || (stub.sport === "ufc" ? "Regular fight" : "Regular season")}
