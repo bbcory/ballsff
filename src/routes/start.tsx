@@ -95,19 +95,34 @@ function StartPage() {
         </div>
 
         {/* Stubs is an add-on, so it gets a small ticket, not a big card. */}
-        <button
-          type="button"
-          onClick={() => void navigate({ to: "/stubs" })}
-          className="mx-auto mt-4 flex items-stretch overflow-hidden rounded-md border border-primary/50 bg-primary/10 text-primary -rotate-2 transition-transform active:scale-95"
-        >
-          <span className="flex items-center gap-1.5 px-3 py-1.5 text-[11px] font-bold uppercase tracking-[0.2em]">
-            <Ticket className="h-3.5 w-3.5 -rotate-12" />
-            Stubs
-          </span>
-          <span className="border-l-2 border-dashed border-primary/50 px-2 py-1.5 text-[9px] font-semibold uppercase tracking-wider text-primary/80">
-            Games I've been to
-          </span>
-        </button>
+        <div className="mx-auto mt-4 -rotate-2">
+          <div className="flex items-stretch overflow-hidden rounded-md border border-primary/50 bg-primary/10 text-primary transition-transform active:scale-95">
+            <button
+              type="button"
+              onClick={() => void navigate({ to: "/stubs" })}
+              className="flex items-center gap-1.5 px-3 py-1.5"
+            >
+              <Ticket className="h-3.5 w-3.5 -rotate-12" />
+              <span className="text-[11px] font-bold uppercase tracking-[0.2em]">Stubs</span>
+            </button>
+            <button
+              type="button"
+              aria-label={stubsInfoOpen ? "Hide what Stubs is" : "What is Stubs?"}
+              aria-expanded={stubsInfoOpen}
+              onClick={() => setStubsInfoOpen((v) => !v)}
+              className="flex items-center border-l-2 border-dashed border-primary/50 px-2 py-1.5"
+            >
+              <ChevronDown
+                className={`h-3.5 w-3.5 transition-transform duration-200 ${stubsInfoOpen ? "rotate-180" : ""}`}
+              />
+            </button>
+          </div>
+          {stubsInfoOpen && (
+            <p className="mx-auto mt-2 max-w-xs rounded-lg border border-border bg-surface-2 px-3 py-2 text-center text-[11px] leading-snug text-muted-foreground">
+              Your own log of every game you've been to — the score, the stadium and how it turned out.
+            </p>
+          )}
+        </div>
 
         {defaultPick !== "choose" && (
           <p className="mt-3 rounded-xl border border-primary/30 bg-primary/10 px-3 py-2 text-center text-[11px] text-primary">
