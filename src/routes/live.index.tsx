@@ -36,7 +36,6 @@ import { UfcCardList, UfcQuietFiller, UfcRankingsView } from "@/components/live/
 import {
   DEFAULT_SOCCER_COMPETITION,
   featuredSoccerCompetitions,
-  isSoccerCompetition,
   soccerCompetition,
   SOCCER_COMPETITIONS,
 } from "@/lib/soccer-competitions";
