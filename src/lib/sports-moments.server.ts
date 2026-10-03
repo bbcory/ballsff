@@ -1,3 +1,4 @@
+import { scopeCompetition, normalizeCompetition, CFB_DIVISION_GROUPS, isCfbDivision } from "@/lib/college-divisions";
 import type { SportKey } from "./sports-config";
 import {
   MOMENT_DEFINITIONS,
@@ -125,12 +126,12 @@ export async function detectSportMoments(sport: SportKey, dates: string[], compe
   await ensureDefinitions();
   const db = await admin();
   const { data: games } = await db.from("sport_games").select("external_id, game_date, home_code, away_code, status")
-    .eq("sport", sport).eq("competition", sport === "soccer" ? competition : "").in("game_date", dates).in("status", ["in", "post"]);
+    .eq("sport", sport).eq("competition", scopeCompetition(sport, competition)).in("game_date", dates).in("status", ["in", "post"]);
   if (!games?.length) return { detected: 0 };
   const gameIds = games.map((g) => String(g.external_id));
   const gameMap = new Map(games.map((g) => [String(g.external_id), g]));
   const [{ data: plays }, { data: scores }] = await Promise.all([
-    db.from("game_plays").select("*").eq("sport", sport).eq("competition", sport === "soccer" ? competition : "").in("external_game_id", gameIds).order("sequence", { ascending: false }).limit(1500),
+    db.from("game_plays").select("*").eq("sport", sport).eq("competition", scopeCompetition(sport, competition)).in("external_game_id", gameIds).order("sequence", { ascending: false }).limit(1500),
     db.from("player_game_scores").select("*").eq("sport", sport).in("external_game_id", gameIds).limit(5000),
   ]);
   const candidates: MomentCandidate[] = [];
@@ -154,11 +155,11 @@ export async function detectSportMoments(sport: SportKey, dates: string[], compe
     candidates.push(...evaluateStatMoments({ sport, gameId: String(raw.external_game_id), gameDate: String(raw.game_date), season: new Date(String(raw.game_date)).getFullYear(), athleteId: String(raw.athlete_id), athleteName: String(raw.athlete_name), teamCode: team, opponentCode: team === game.home_code ? String(game.away_code) : String(game.home_code), position: String(raw.position ?? ""), stats: (raw.stat_line ?? {}) as Record<string, number>, headline: String(raw.headline ?? ""), isFinal: Boolean(raw.is_final) }));
   }
   await addStreakMoments(sport, candidates);
-  const rows = Array.from(new Map(candidates.map((c) => [momentDedupeKey(c), rowFor(c, sport === "soccer" ? competition : "")])).values());
+  const rows = Array.from(new Map(candidates.map((c) => [momentDedupeKey(c), rowFor(c, scopeCompetition(sport, competition))])).values());
   // A completed game's box score is authoritative. Retire anything removed by
   // an official correction before reactivating the moments that still qualify.
   const finalIds = games.filter((game) => game.status === "post").map((game) => String(game.external_id));
-  if (finalIds.length) await db.from("sport_moments").update({ status: "superseded", updated_at: new Date().toISOString() }).eq("sport", sport).eq("competition", sport === "soccer" ? competition : "").in("external_game_id", finalIds);
+  if (finalIds.length) await db.from("sport_moments").update({ status: "superseded", updated_at: new Date().toISOString() }).eq("sport", sport).eq("competition", scopeCompetition(sport, competition)).in("external_game_id", finalIds);
   if (rows.length) {
     const { error } = await db.from("sport_moments").upsert(rows.map((row) => ({ ...row, status: "active" })), { onConflict: "dedupe_key" });
     if (error) throw error;
@@ -168,7 +169,7 @@ export async function detectSportMoments(sport: SportKey, dates: string[], compe
 
 export async function listGameMoments(sport: SportKey, gameId: string, competition = "") {
   const db = await publicDb();
-  const { data } = await db.from("sport_moments").select("*").eq("sport", sport).eq("competition", sport === "soccer" ? competition : "").eq("external_game_id", gameId).eq("status", "active").order("detected_at", { ascending: false }).limit(50);
+  const { data } = await db.from("sport_moments").select("*").eq("sport", sport).eq("competition", scopeCompetition(sport, competition)).eq("external_game_id", gameId).eq("status", "active").order("detected_at", { ascending: false }).limit(50);
   return (data ?? []).map((row) => toMoment(row as Record<string, unknown>));
 }
 
@@ -180,7 +181,7 @@ export async function listPlayerMoments(sport: SportKey, athleteId: string) {
 
 export async function listDayMoments(sport: SportKey, date: string, competition = "") {
   const db = await publicDb();
-  const { data } = await db.from("sport_moments").select("*").eq("sport", sport).eq("competition", sport === "soccer" ? competition : "").eq("game_date", date).eq("status", "active").order("importance", { ascending: false }).order("detected_at", { ascending: false }).limit(16);
+  const { data } = await db.from("sport_moments").select("*").eq("sport", sport).eq("competition", scopeCompetition(sport, competition)).eq("game_date", date).eq("status", "active").order("importance", { ascending: false }).order("detected_at", { ascending: false }).limit(16);
   return (data ?? []).map((row) => toMoment(row as Record<string, unknown>));
 }
 

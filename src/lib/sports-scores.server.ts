@@ -6,6 +6,7 @@
  * our database, never the upstream feed.
  */
 
+import { scopeCompetition, normalizeCompetition, CFB_DIVISION_GROUPS, isCfbDivision } from "@/lib/college-divisions";
 import { easternDayKey, isCollege, sportConfig, type SportKey } from "./sports-config";
 import { DEFAULT_SOCCER_COMPETITION, isSoccerCompetition } from "./soccer-competitions";
 
@@ -146,7 +147,7 @@ export async function listGames(sport: SportKey, date: string, competition = "")
     .from("sport_games")
     .select("*")
     .eq("sport", sport)
-    .eq("competition", sport === "soccer" ? competition : "")
+    .eq("competition", scopeCompetition(sport, competition))
     .eq("game_date", date);
   return (data ?? [])
     .map((r) => toGame(r as Row))
@@ -165,7 +166,7 @@ export async function getSportGameRow(sport: SportKey, externalId: string, compe
     .from("sport_games")
     .select("*")
     .eq("sport", sport)
-    .eq("competition", sport === "soccer" ? competition : "")
+    .eq("competition", scopeCompetition(sport, competition))
     .eq("external_id", externalId)
     .maybeSingle();
   return data ? toGame(data as Row) : null;
@@ -324,7 +325,7 @@ function eventRows(sport: SportKey, events: EspnEvent[], fallbackDate: string, c
     return [
       {
         sport,
-        competition: sport === "soccer" ? competition : "",
+        competition: scopeCompetition(sport, competition),
         external_id: ev.id,
         game_date: localDateKey(ev.date, fallbackDate),
         start_time: ev.date ?? null,
@@ -454,8 +455,9 @@ async function fetchEvents(sport: SportKey, dates: string, competition = ""): Pr
   if (sport === "ncaam" || sport === "ncaaw") return fetchScoreboard(sport, dates, "50");
   if (sport !== "ncaaf") return fetchScoreboard(sport, dates, undefined, competition);
 
+  const groups = isCfbDivision(competition) ? CFB_DIVISION_GROUPS[competition] : NCAAF_GROUPS;
   const pages = await Promise.all(
-    NCAAF_GROUPS.map((group) => fetchScoreboard(sport, dates, group).catch(() => null)),
+    groups.map((group) => fetchScoreboard(sport, dates, group).catch(() => null)),
   );
   if (pages.every((p) => p === null)) return null;
   const byId = new Map<string, EspnEvent>();
@@ -566,7 +568,7 @@ export async function overlayFastLive(sport: SportKey, date: string) {
 
 /** Pull one league's scoreboard for a day and store it. */
 export async function syncScoreboard(sport: SportKey, date: string, competition = "") {
-  const selected = sport === "soccer" && isSoccerCompetition(competition) ? competition : sport === "soccer" ? DEFAULT_SOCCER_COMPETITION : "";
+  const selected = normalizeCompetition(sport, competition);
   const events = await fetchEvents(sport, date.replaceAll("-", ""), selected);
   if (!events) return { ok: false, games: 0 };
   const rows = eventRows(sport, events, date, selected);
@@ -644,7 +646,7 @@ export async function syncMonth(sport: SportKey, month: string, competition = ""
   const db = await admin();
   await db
     .from("sport_month_sync")
-    .upsert({ sport, competition: sport === "soccer" ? competition : "", month, games: rows.length, synced_at: new Date().toISOString() }, { onConflict: "sport,competition,month" });
+    .upsert({ sport, competition: scopeCompetition(sport, competition), month, games: rows.length, synced_at: new Date().toISOString() }, { onConflict: "sport,competition,month" });
   return { ok: true, games: written };
 }
 
@@ -655,7 +657,7 @@ const MONTH_FRESH_OTHER_MS = 7 * 24 * 60 * 60 * 1000;
 export async function ensureMonths(sport: SportKey, months: string[], competition = "") {
   const db = await admin();
   const wanted = [...new Set(months)];
-  const { data } = await db.from("sport_month_sync").select("month, synced_at").eq("sport", sport).eq("competition", sport === "soccer" ? competition : "").in("month", wanted);
+  const { data } = await db.from("sport_month_sync").select("month, synced_at").eq("sport", sport).eq("competition", scopeCompetition(sport, competition)).in("month", wanted);
   const seen = new Map((data ?? []).map((r) => [r.month as string, new Date(r.synced_at as string).getTime()]));
   const thisMonth = monthKey(easternDayKey());
   for (const month of wanted) {
@@ -673,7 +675,7 @@ export async function listGameDays(sport: SportKey, from: string, to: string, co
     .from("sport_games")
     .select("game_date")
     .eq("sport", sport)
-    .eq("competition", sport === "soccer" ? competition : "")
+    .eq("competition", scopeCompetition(sport, competition))
     .gte("game_date", from)
     .lte("game_date", to)
     .order("game_date");
@@ -697,7 +699,7 @@ export async function resolveBestDate(sport: SportKey, competition = ""): Promis
     .from("sport_games")
     .select("game_date")
     .eq("sport", sport)
-    .eq("competition", sport === "soccer" ? competition : "")
+    .eq("competition", scopeCompetition(sport, competition))
     .gte("game_date", today)
     .order("game_date")
     .limit(1);
@@ -712,7 +714,7 @@ export async function resolveBestDate(sport: SportKey, competition = ""): Promis
       .from("sport_games")
       .select("game_date")
       .eq("sport", sport)
-      .eq("competition", sport === "soccer" ? competition : "")
+      .eq("competition", scopeCompetition(sport, competition))
       .gte("game_date", today)
       .order("game_date")
       .limit(1);
@@ -723,7 +725,7 @@ export async function resolveBestDate(sport: SportKey, competition = ""): Promis
     .from("sport_games")
     .select("game_date")
     .eq("sport", sport)
-    .eq("competition", sport === "soccer" ? competition : "")
+    .eq("competition", scopeCompetition(sport, competition))
     .lt("game_date", today)
     .order("game_date", { ascending: false })
     .limit(1);
@@ -1216,7 +1218,7 @@ async function runPlaySync(sport: SportKey, externalId: string, competition = ""
     return [
       {
         sport,
-        competition: sport === "soccer" ? competition : "",
+        competition: scopeCompetition(sport, competition),
         external_game_id: externalId,
         season,
         week,
@@ -1304,7 +1306,7 @@ export async function listGamePlays(sport: SportKey, externalId: string, limit =
       "sequence, period, period_label, clock, team, play_type, text, is_scoring, is_turnover, home_score, away_score, athlete_id, athlete_name, athlete_role, down_distance, yard_line, start_pct, end_pct, coord_x, coord_y, shooting_play, shot_made, shot_distance, score_value, assist_name",
     )
     .eq("sport", sport)
-    .eq("competition", sport === "soccer" ? competition : "")
+    .eq("competition", scopeCompetition(sport, competition))
     .eq("external_game_id", externalId)
     .order("sequence", { ascending: false })
     .limit(Math.min(600, Math.max(1, limit)));
@@ -1485,7 +1487,7 @@ export async function syncStandings(sport: SportKey, competition = "") {
       const played = wins + losses + ties + otl;
       return {
         sport,
-        competition: sport === "soccer" ? competition : "",
+        competition: scopeCompetition(sport, competition),
         season,
         group_name: g.group,
         parent_group: g.parent,
@@ -1532,7 +1534,7 @@ export async function listStandings(sport: SportKey, competition = "") {
       .from("sport_standings")
       .select("*")
       .eq("sport", sport)
-      .eq("competition", sport === "soccer" ? competition : "")
+      .eq("competition", scopeCompetition(sport, competition))
       .order("group_name")
       .order("position");
     return data ?? [];
@@ -1902,7 +1904,7 @@ export interface DayGame {
  * them. Used by Stubs to find games older than our saved schedule.
  */
 export async function lookupDayGames(sport: SportKey, date: string, competition = ""): Promise<DayGame[]> {
-  const selected = sport === "soccer" ? (isSoccerCompetition(competition) ? competition : DEFAULT_SOCCER_COMPETITION) : "";
+  const selected = normalizeCompetition(sport, competition);
   const events = await fetchEvents(sport, date.replaceAll("-", ""), selected).catch(() => null);
   if (!events) return [];
   const venues = new Map<string, string>();
