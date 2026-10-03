@@ -340,9 +340,9 @@ export async function topPlaysToday(sport?: SportKey, competition = ""): Promise
   const out: DayTopPlay[] = [];
   for (const r of data ?? []) {
     const playSport = r.sport as SportKey;
-    const res = computePlayScore({ sport, text: r.text, playType: r.play_type, isScoring: r.is_scoring, isTurnover: r.is_turnover, scoreValue: r.score_value, period: r.period, clock: r.clock, homeScore: r.home_score, awayScore: r.away_score, prevHome: r.home_score, prevAway: r.away_score });
+    const res = computePlayScore({ sport: playSport, text: r.text, playType: r.play_type, isScoring: r.is_scoring, isTurnover: r.is_turnover, scoreValue: r.score_value, period: r.period, clock: r.clock, homeScore: r.home_score, awayScore: r.away_score, prevHome: r.home_score, prevAway: r.away_score });
     if (res.score < 3) continue;
-    out.push({ sport, gameId: r.external_game_id, competition: r.competition, athleteId: r.athlete_id ?? "", athleteName: r.athlete_name ?? "", team: r.team, text: r.text, score: res.score, when: [r.period_label, r.clock].filter(Boolean).join(" · "), tags: res.tags });
+    out.push({ sport: playSport, gameId: r.external_game_id, competition: r.competition, athleteId: r.athlete_id ?? "", athleteName: r.athlete_name ?? "", team: r.team, text: r.text, score: res.score, when: [r.period_label, r.clock].filter(Boolean).join(" · "), tags: res.tags });
   }
   return out.sort((a, b) => b.score - a.score).slice(0, 12);
 }
