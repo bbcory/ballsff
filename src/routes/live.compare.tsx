@@ -97,7 +97,7 @@ function Slot({ sport, id, season, onPick, onSeason, onClear }: { sport: SportKe
       </div>
       {seasons.length > 0 ? (
         <select value={season ?? ""} onChange={(e) => onSeason(e.target.value)} className="mt-2 w-full rounded-md border border-border bg-surface-2 px-2 py-1 text-[12px] font-semibold">
-          {seasons.map((s) => <option key={s} value={s}>{s}</option>)}
+          {seasons.map((s) => <option key={s} value={s}>{seasonYear(s)}</option>)}
         </select>
       ) : !isLoading && <div className="mt-2 text-[10px] text-muted-foreground">No season stats available.</div>}
     </div>
