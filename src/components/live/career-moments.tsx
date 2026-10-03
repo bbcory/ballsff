@@ -141,9 +141,9 @@ function Empty({ building, what }: { building: boolean; what: string }) {
   return <p className="rounded-lg border border-border bg-surface-2/50 p-3 text-[12px] text-muted-foreground">{building ? `Their ${what} will appear as games are graded.` : `No ${what} found yet.`}</p>;
 }
 
-/** Scores home: best plays across every sport today. */
-export function TopPlaysRail() {
-  const { data } = useQuery({ queryKey: ["top-plays-today"], queryFn: () => getTopPlaysToday(), staleTime: 30_000, refetchInterval: 60_000 });
+/** Scores home: best plays for the league you're looking at. */
+export function TopPlaysRail({ sport, competition = "" }: { sport: SportKey; competition?: string }) {
+  const { data } = useQuery({ queryKey: ["top-plays-today", sport, competition], queryFn: () => getTopPlaysToday({ data: { sport, competition } }), staleTime: 30_000, refetchInterval: 60_000 });
   const plays = data?.plays ?? [];
   if (!plays.length) return null;
   return (

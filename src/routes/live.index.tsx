@@ -326,7 +326,7 @@ function ScoreboardPage() {
       ) : (
         <>
           <IfPredict><ScoresGameStats sport={sport} /></IfPredict>
-          <TopPlaysRail />
+          <TopPlaysRail sport={sport} competition={activeCompetition} />
           <MomentRail moments={moments.data?.moments ?? []} />
           {/* Days + calendar */}
           <div className="mb-2 flex items-center gap-1.5">
