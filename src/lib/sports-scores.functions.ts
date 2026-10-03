@@ -95,11 +95,12 @@ export const getScoreGame = createServerFn({ method: "GET" })
     force: Boolean(input?.force),
   }))
   .handler(async ({ data }) => {
-    const { getSportGameRow, listGamePlays, syncPlays, syncScoreboard, getGamePreview } = await import(
+    const { getSportGameRow, getGameById, listGamePlays, syncPlays, syncScoreboard, getGamePreview } = await import(
       "@/lib/sports-scores.server"
     );
 
     let game = await getSportGameRow(data.sport, data.gameId, data.competition);
+    if (!game) game = await getGameById(data.sport, data.gameId, data.competition).catch(() => null);
     if (game && game.status !== "post") {
       const age = Date.now() - new Date(game.updatedAt).getTime();
       if (data.force || age > (game.status === "in" ? STALE_LIVE_MS : STALE_IDLE_MS)) {

@@ -15,6 +15,7 @@ import { teamPageQuery, teamRosterQuery, playerStatsQuery } from "@/lib/sports-t
 import { LiveShell } from "@/components/live/live-shell";
 import { StatTable } from "@/components/live/stat-table";
 import { FollowButton } from "@/components/live/follow-button";
+import { isScopedCompetition, normalizeCompetition } from "@/lib/college-divisions";
 
 type RosterSort = "group" | "number" | "name" | "position";
 
@@ -27,11 +28,12 @@ const ROSTER_SORTS: { key: RosterSort; label: string }[] = [
 
 
 export const Route = createFileRoute("/live/team/$sport/$teamId")({
-  validateSearch: (search: { date?: string }) => ({
+  validateSearch: (search: { date?: string; competition?: string }) => ({
     date:
       typeof search["date"] === "string" && /^\d{4}-\d{2}-\d{2}$/.test(search["date"])
         ? (search["date"] as string)
         : undefined,
+    ...(isScopedCompetition(search.competition) ? { competition: search.competition } : {}),
   }),
   head: () => ({
     meta: [
@@ -54,14 +56,15 @@ type Tab = (typeof TABS)[number];
 
 function TeamProfilePage() {
   const params = Route.useParams();
-  const { date } = Route.useSearch();
+  const { date, competition } = Route.useSearch();
   const sport: SportKey = isSportKey(params.sport) ? params.sport : "nfl";
   const teamId = params.teamId;
+  const activeCompetition = normalizeCompetition(sport, competition);
 
   const teamCode = teamId;
 
   const hasTeamProfiles = sportHasTeamProfiles(sport);
-  const page = useQuery(teamPageQuery(sport, teamId));
+  const page = useQuery(teamPageQuery(sport, teamId, activeCompetition));
   const profile = page.data?.profile ?? null;
   const deep = page.data?.deep ?? false;
 
@@ -196,7 +199,7 @@ function TeamProfilePage() {
                     <Link
                       to="/live/$gameId"
                       params={{ gameId: profile.nextGame.id }}
-                      search={{ sport, date: undefined }}
+                       search={{ sport, date: undefined, ...(activeCompetition ? { competition: activeCompetition } : {}) }}
                       className="mt-1 block text-[14px] text-primary"
                     >
                       {profile.nextGame.shortName || profile.nextGame.name}
@@ -362,7 +365,7 @@ function TeamProfilePage() {
                         <Link
                           to="/live/$gameId"
                           params={{ gameId: g.id }}
-                          search={{ sport, date: undefined }}
+                           search={{ sport, date: undefined, ...(g.competition ? { competition: g.competition } : {}) }}
                             className="flex min-h-11 items-center gap-2.5 px-3 py-2 active:bg-surface-2"
                         >
                           <span className="w-12 shrink-0 text-[10px] uppercase text-muted-foreground">

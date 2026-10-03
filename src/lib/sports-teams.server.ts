@@ -7,6 +7,7 @@
  */
 import { sportConfig, type SportKey } from "./sports-config";
 import { espnJson } from "./espn-http.server";
+import { normalizeCompetition } from "./college-divisions";
 
 const HOST_FAILED: Record<string, number> = {};
 
@@ -228,10 +229,11 @@ export type TeamScheduleGame = {
   result: string;
   score: string;
   status: "pre" | "in" | "post";
+  competition: string;
 };
 
 /** The team's full season, played and upcoming. */
-export async function getTeamSchedule(sport: SportKey, teamId: string): Promise<TeamScheduleGame[]> {
+export async function getTeamSchedule(sport: SportKey, teamId: string, competition = ""): Promise<TeamScheduleGame[]> {
   const cfg = sportConfig(sport);
   const json = await getJsonAny<{
     team?: { id?: string };
@@ -276,6 +278,7 @@ export async function getTeamSchedule(sport: SportKey, teamId: string): Promise<
         result: status === "post" ? (me?.winner ? "W" : them.winner ? "L" : "T") : "",
         score: status === "pre" ? "" : `${scoreOf(me)}-${scoreOf(them)}`,
         status,
+        competition: normalizeCompetition(sport, competition),
       },
     ];
   });

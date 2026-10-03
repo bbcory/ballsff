@@ -7,6 +7,7 @@
  */
 import { sportConfig, type SportKey } from "./sports-config";
 import { espnJsonAny } from "./espn-http.server";
+import type { PlayerAccolade } from "./player-honors";
 
 function athleteUrls(sport: SportKey, playerId: string, suffix = "") {
   const cfg = sportConfig(sport);
@@ -36,6 +37,8 @@ export type PlayerProfile = {
 };
 
 export type PlayerStatLine = { labels: string[]; values: string[]; title: string };
+export type PlayerCareerRow = { season: string; team: string; values: string[] };
+export type PlayerCareer = { title: string; labels: string[]; rows: PlayerCareerRow[] };
 
 export type PlayerGameRow = {
   gameId: string;
@@ -61,6 +64,8 @@ export type PlayerPage = {
   gameLog: PlayerGameLog;
   news: PlayerNewsRow[];
   nextGame: PlayerNextGame;
+  accolades: PlayerAccolade[];
+  career: PlayerCareer | null;
 };
 
 type RawAthlete = {
@@ -129,6 +134,17 @@ type Overview = {
     links?: { web?: { href?: string } };
   }>;
   nextGame?: { league?: { events?: Array<{ id?: string; shortName?: string; name?: string; date?: string }> } };
+  awards?: Array<{ id?: string; name?: string; displayCount?: string; seasons?: Array<string | number> }>;
+};
+
+type CareerFeed = {
+  teams?: Record<string, { id?: string; abbreviation?: string }>;
+  categories?: Array<{
+    name?: string;
+    displayName?: string;
+    labels?: string[];
+    statistics?: Array<{ teamId?: string; season?: { year?: number; displayName?: string }; stats?: string[] }>;
+  }>;
 };
 
 type GameLogFeed = {
@@ -157,9 +173,10 @@ export async function getPlayerPage(sport: SportKey, playerId: string): Promise<
   const athlete = base?.athlete;
   if (!athlete?.displayName) return null;
 
-  const [overview, log] = await Promise.all([
+  const [overview, log, careerFeed] = await Promise.all([
     espnJsonAny<Overview>(athleteUrls(sport, playerId, "/overview")).catch(() => null),
     espnJsonAny<GameLogFeed>(athleteUrls(sport, playerId, "/gamelog")).catch(() => null),
+    espnJsonAny<CareerFeed>(athleteUrls(sport, playerId, "/stats")).catch(() => null),
   ]);
 
   const split = overview?.statistics?.splits?.[0];
@@ -224,6 +241,21 @@ export async function getPlayerPage(sport: SportKey, playerId: string): Promise<
     .slice(0, 10);
 
   const next = overview?.nextGame?.league?.events?.[0];
+  const accolades: PlayerAccolade[] = (overview?.awards ?? []).flatMap((award) =>
+    award.name
+      ? [{ id: award.id ?? award.name, name: award.name, count: award.displayCount ?? "", seasons: (award.seasons ?? []).map(String) }]
+      : [],
+  );
+  const careerCategory = careerFeed?.categories?.find((category) => category.name === "averages") ?? careerFeed?.categories?.[0];
+  const teamCodes = new Map(Object.values(careerFeed?.teams ?? {}).map((team) => [team.id ?? "", team.abbreviation ?? ""]));
+  const careerRows = (careerCategory?.statistics ?? []).flatMap((row) =>
+    row.season?.displayName && row.stats
+      ? [{ season: row.season.displayName, team: teamCodes.get(row.teamId ?? "") ?? "", values: row.stats }]
+      : [],
+  );
+  const career: PlayerCareer | null = careerRows.length > 0 && (careerCategory?.labels?.length ?? 0) > 0
+    ? { title: careerCategory?.displayName ?? "Career statistics", labels: careerCategory?.labels ?? [], rows: careerRows }
+    : null;
 
   return {
     profile: toProfile(athlete),
@@ -233,5 +265,7 @@ export async function getPlayerPage(sport: SportKey, playerId: string): Promise<
     nextGame: next?.id
       ? { id: next.id, name: next.shortName ?? next.name ?? "", date: next.date ?? "" }
       : null,
+    accolades,
+    career,
   };
 }
