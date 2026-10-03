@@ -229,7 +229,7 @@ async function advanceUfcCareer(athleteId: string): Promise<BackfillStatus> {
     if (f.result === "-") continue;
     const blob = `${f.weightClass} ${f.event} ${f.methodDetail}`;
     const title = /title|championship|belt/i.test(blob) || ((f.rounds ?? 3) >= 5 && /^UFC \d+/i.test(f.event));
-    const res = computeFightScore({ result: f.result, method: f.method, round: f.round, time: f.time, scheduledRounds: f.rounds, title });
+    const res = computeFightScore({ result: f.result, method: f.method, round: f.round ?? null, time: f.time, scheduledRounds: f.rounds ?? null, title });
     const date = (f.date ?? "").slice(0, 10);
     const season = Number(date.slice(0, 4)) || null;
     const opp = f.opponent || "Opponent";
