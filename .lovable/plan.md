@@ -2,6 +2,13 @@
 
 A personal record of games you attended or are at right now. It's its own section with its own loading screen, like Scores and Fantasy, but it's an add-on: it does **not** appear on the "Where do you want to start?" screen and gets no bottom tab.
 
+## Look and feel (inspired by Stat Line)
+- Your games appear as ticket-stub cards, with team logos and colors, a big final score, the date and stadium, and your W/L shown clearly.
+- A clean stats header ("your fan career"): games, record, win %, stadiums, teams seen, and your current streak, plus a simple breakdown by sport and by year.
+- Same dark style as the rest of the app. It follows whatever accent/trim color you pick in Appearance, exactly like Scores and Fantasy.
+- Smooth: a Stubs loading screen when you open it, placeholder cards while it loads, and instant back-and-forth between screens.
+- Built so details are easy to tweak once you've tried it.
+
 ## How you get there
 - A **Stubs** chip on the Scores screen, next to the sport buttons. Back returns you to Scores on the same sport.
 - A Stubs row on your profile / My Account, which also shows your games count (only you can see the list).
