@@ -285,11 +285,7 @@ export async function topPlaysToday(): Promise<DayTopPlay[]> {
   const out: DayTopPlay[] = [];
   for (const r of data ?? []) {
     const sport = r.sport as SportKey;
-    const sv = r.score_value ?? 0;
-    // Approximate the pre-play score from the play's value.
-    const homeScored = r.is_scoring && sv > 0;
     const res = computePlayScore({ sport, text: r.text, playType: r.play_type, isScoring: r.is_scoring, isTurnover: r.is_turnover, scoreValue: r.score_value, period: r.period, clock: r.clock, homeScore: r.home_score, awayScore: r.away_score, prevHome: r.home_score, prevAway: r.away_score });
-    void homeScored;
     if (res.score < 3) continue;
     out.push({ sport, gameId: r.external_game_id, competition: r.competition, athleteId: r.athlete_id ?? "", athleteName: r.athlete_name ?? "", team: r.team, text: r.text, score: res.score, when: [r.period_label, r.clock].filter(Boolean).join(" · "), tags: res.tags });
   }
