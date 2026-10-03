@@ -188,7 +188,7 @@ async function gradeGame(sport: SportKey, game: QueueGame): Promise<boolean> {
     const summaryText = [
       clutchPts >= clutchBar && family === "basketball" ? `${clutchPts} points in crunch time` : "",
       winner ? "Scored the go-ahead play that held up" : "",
-      `${list.filter((s) => s.score >= 4).length} big plays vs ${first.opp}`,
+      (() => { const n = list.filter((s) => s.score >= 4).length; return n ? `${n} big play${n === 1 ? "" : "s"} vs ${first.opp}` : ""; })(),
     ].filter(Boolean).join(" · ");
     sig.push({
       sport, competition: "", game_id: game.id, athlete_id: athleteId, athlete_name: first.name, team_code: first.team, opponent_code: first.opp,
