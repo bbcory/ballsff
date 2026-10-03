@@ -283,6 +283,7 @@ async function historyFight(item: J, fighterId: string): Promise<UfcHistoryFight
     round: status?.period ?? null,
     time: status?.displayClock && status.displayClock !== "-" ? status.displayClock : "",
     rounds: Number(comp.format?.regulation?.periods ?? 0) || null,
+    compRef: compRef.split("?")[0]!.replace("http://", "https://"),
   };
 }
 
@@ -475,7 +476,7 @@ export async function getUfcFight(externalId: string, date: string): Promise<Ufc
 
 /** A fighter's full fight log (most recent first), for Stubs matchup search. */
 export async function getUfcFightLog(id: string, limit = 40): Promise<UfcHistoryFight[]> {
-  return cached(`fightlog2:${id}:${limit}`, 6 * 3_600_000, async () => {
+  return cached(`fightlog3:${id}:${limit}`, 6 * 3_600_000, async () => {
     const log = await getJson(`${CORE}/leagues/ufc/athletes/${id}/eventlog?lang=en&limit=200`);
     const items = ((log?.events?.items ?? []) as J[])
       .filter((item) => item.played)
@@ -484,5 +485,18 @@ export async function getUfcFightLog(id: string, limit = 40): Promise<UfcHistory
       .slice(0, limit);
     const fights = await Promise.all(items.map((x) => historyFight(x.item, id).catch(() => null)));
     return fights.filter(Boolean) as UfcHistoryFight[];
+  });
+}
+
+export type UfcFightStats = { kd: number; sigLanded: number; tdLanded: number; ctrl: number };
+
+/** Per-fighter totals for one bout (knockdowns, significant strikes, takedowns). */
+export async function getUfcFightStats(compRef: string, fighterId: string): Promise<UfcFightStats | null> {
+  return cached(`fstats:${compRef}:${fighterId}`, 24 * 3_600_000, async () => {
+    const d = await getJson(`${compRef}/competitors/${fighterId}/statistics`);
+    const stats = ((d?.splits?.categories ?? []) as J[]).flatMap((c) => (c.stats ?? []) as J[]);
+    if (!stats.length) return null;
+    const v = (n: string) => Number(stats.find((s) => s.name === n)?.value ?? 0) || 0;
+    return { kd: v("knockDowns"), sigLanded: v("sigStrikesLanded"), tdLanded: v("takedownsLanded"), ctrl: v("timeInControl") };
   });
 }

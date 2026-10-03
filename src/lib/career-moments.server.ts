@@ -216,20 +216,26 @@ export type BackfillStatus = { status: string; total: number; done: number };
 /** UFC: grade every fight in one pass (no play-by-play; whole fights are scored). */
 async function advanceUfcCareer(athleteId: string): Promise<BackfillStatus> {
   const db = await admin();
-  const { data: row } = await db.from("player_moment_backfill").select("status,total,done,lease_until").eq("sport", "ufc").eq("athlete_id", athleteId).maybeSingle();
-  if (row?.status === "done") return { status: "done", total: row.total, done: row.done };
+  const { data: row } = await db.from("player_moment_backfill").select("status,total,done,lease_until,updated_at").eq("sport", "ufc").eq("athlete_id", athleteId).maybeSingle();
+  // Re-check finished fighters every 3 hours so new fights show up quickly.
+  const fresh = row?.updated_at && Date.now() - new Date(row.updated_at).getTime() < 3 * 3_600_000;
+  if (row?.status === "done" && fresh) return { status: "done", total: row.total, done: row.done };
   if (row?.lease_until && new Date(row.lease_until) > new Date()) return { status: "running", total: row.total, done: row.done };
   await db.from("player_moment_backfill").upsert({ sport: "ufc", athlete_id: athleteId, lease_until: new Date(Date.now() + 60_000).toISOString(), status: "running", queue: [], total: 0, done: 0, updated_at: new Date().toISOString() }, { onConflict: "sport,athlete_id" });
-  const { getUfcFightLog, getUfcFighter } = await import("./ufc.server");
+  const { getUfcFightLog, getUfcFighter, getUfcFightStats } = await import("./ufc.server");
   const [fights, fighter] = await Promise.all([getUfcFightLog(athleteId, 60), getUfcFighter(athleteId).catch(() => null)]);
   const name = fighter?.name ?? "";
   const plays: Record<string, unknown>[] = [];
   const sig: Record<string, unknown>[] = [];
-  for (const f of fights) {
+  const statPairs = await Promise.all(fights.map(async (f) => f.compRef && f.result !== "-"
+    ? Promise.all([getUfcFightStats(f.compRef, athleteId).catch(() => null), getUfcFightStats(f.compRef, f.opponentId).catch(() => null)])
+    : [null, null] as const));
+  for (const [fi, f] of fights.entries()) {
     if (f.result === "-") continue;
+    const [meStats, oppStats] = statPairs[fi]!;
     const blob = `${f.weightClass} ${f.event} ${f.methodDetail}`;
     const title = /title|championship|belt/i.test(blob) || ((f.rounds ?? 3) >= 5 && /^UFC \d+/i.test(f.event));
-    const res = computeFightScore({ result: f.result, method: f.method, round: f.round ?? null, time: f.time, scheduledRounds: f.rounds ?? null, title });
+    const res = computeFightScore({ result: f.result, method: f.method, round: f.round ?? null, time: f.time, scheduledRounds: f.rounds ?? null, title, me: meStats, opp: oppStats });
     const date = (f.date ?? "").slice(0, 10);
     const season = Number(date.slice(0, 4)) || null;
     const opp = f.opponent || "Opponent";
@@ -243,10 +249,10 @@ async function advanceUfcCareer(athleteId: string): Promise<BackfillStatus> {
     });
     if (f.result === "W" && res.score >= 6) {
       const kind = fightMethod(f.method);
-      const fightTitle = title ? (kind === "ko" || kind === "sub" ? "Title-winning finish" : "Title fight win") : res.tags.includes("first-minute finish") ? "Instant finish" : kind === "ko" ? "Knockout win" : kind === "sub" ? "Submission win" : "Big win";
+      const fightTitle = title ? (kind === "ko" || kind === "sub" ? "Title-winning finish" : "Title fight win") : res.tags.includes("comeback") ? (kind === "ko" || kind === "sub" ? "Comeback finish" : "Comeback win") : res.tags.includes("war") ? "Five-star war" : res.tags.includes("first-minute finish") ? "Instant finish" : kind === "ko" ? "Knockout win" : kind === "sub" ? "Submission win" : "Big win";
       sig.push({
         sport: "ufc", competition: "", game_id: f.id, athlete_id: athleteId, athlete_name: name, team_code: "", opponent_code: opp,
-        game_date: date, season, title: fightTitle, summary: [f.methodDetail || f.method, f.round ? `R${f.round}${f.time ? ` ${f.time}` : ""}` : "", f.weightClass].filter(Boolean).join(" · "),
+        game_date: date, season, title: fightTitle, summary: [f.methodDetail || f.method, f.round ? `R${f.round}${f.time ? ` ${f.time}` : ""}` : "", meStats && oppStats ? `${meStats.sigLanded}-${oppStats.sigLanded} sig. strikes` : "", meStats?.kd ? `${meStats.kd} KD` : "", f.weightClass].filter(Boolean).join(" · "),
         stat_line: f.event, moment_score: res.score, stakes_label: stakes, is_postseason: title, tags: res.tags,
       });
     }
