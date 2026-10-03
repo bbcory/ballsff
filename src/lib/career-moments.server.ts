@@ -216,9 +216,9 @@ export type BackfillStatus = { status: string; total: number; done: number };
 /** UFC: grade every fight in one pass (no play-by-play; whole fights are scored). */
 async function advanceUfcCareer(athleteId: string): Promise<BackfillStatus> {
   const db = await admin();
-  const { data: row } = await db.from("player_moment_backfill").select("status,total,done,lease_until,updated_at").eq("sport", "ufc").eq("athlete_id", athleteId).maybeSingle();
+  const { data: row } = await db.from("player_moment_backfill").select("status,total,done,lease_until,updated_at,listed_at").eq("sport", "ufc").eq("athlete_id", athleteId).maybeSingle();
   // Re-check finished fighters every 3 hours so new fights show up quickly.
-  const fresh = row?.updated_at && Date.now() - new Date(row.updated_at).getTime() < 3 * 3_600_000;
+  const fresh = row?.listed_at && new Date(row.listed_at) > new Date("2026-10-03T21:00:00Z") && row?.updated_at && Date.now() - new Date(row.updated_at).getTime() < 3 * 3_600_000;
   if (row?.status === "done" && fresh) return { status: "done", total: row.total, done: row.done };
   if (row?.lease_until && new Date(row.lease_until) > new Date()) return { status: "running", total: row.total, done: row.done };
   await db.from("player_moment_backfill").upsert({ sport: "ufc", athlete_id: athleteId, lease_until: new Date(Date.now() + 60_000).toISOString(), status: "running", queue: [], total: 0, done: 0, updated_at: new Date().toISOString() }, { onConflict: "sport,athlete_id" });
@@ -234,7 +234,7 @@ async function advanceUfcCareer(athleteId: string): Promise<BackfillStatus> {
     if (f.result === "-") continue;
     const [meStats, oppStats] = statPairs[fi]!;
     const blob = `${f.weightClass} ${f.event} ${f.methodDetail}`;
-    const title = /title|championship|belt/i.test(blob) || ((f.rounds ?? 3) >= 5 && /^UFC \d+/i.test(f.event));
+    const title = f.titleFight ?? /title|championship|belt/i.test(blob);
     const res = computeFightScore({ result: f.result, method: f.method, round: f.round ?? null, time: f.time, scheduledRounds: f.rounds ?? null, title, me: meStats, opp: oppStats });
     const date = (f.date ?? "").slice(0, 10);
     const season = Number(date.slice(0, 4)) || null;

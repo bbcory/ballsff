@@ -274,6 +274,8 @@ async function historyFight(item: J, fighterId: string): Promise<UfcHistoryFight
     opp?.athlete?.$ref ? getJson(opp.athlete.$ref) : null,
     item.event?.$ref ? cached(`ev:${item.event.$ref}`, 24 * 3_600_000, () => getJson(item.event.$ref)) : null,
   ]);
+  const eventId = /events\/(\d+)/.exec(String(item.event?.$ref ?? compRef))?.[1];
+  const titles = eventId ? await eventTitleFights(eventId).catch(() => new Set<string>()) : new Set<string>();
   const played = Boolean(item.played);
   const completed = Boolean(status?.type?.completed);
   const result: UfcHistoryFight["result"] = !played || !completed
@@ -298,6 +300,7 @@ async function historyFight(item: J, fighterId: string): Promise<UfcHistoryFight
     time: status?.displayClock && status.displayClock !== "-" ? status.displayClock : "",
     rounds: Number(comp.format?.regulation?.periods ?? 0) || null,
     compRef: compRef.split("?")[0]!.replace("http://", "https://"),
+    titleFight: titles.has(String(comp.id ?? "")),
   };
 }
 
