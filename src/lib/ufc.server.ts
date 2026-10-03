@@ -512,8 +512,8 @@ export async function getUfcFight(externalId: string, date: string): Promise<Ufc
 }
 
 /** A fighter's full fight log (most recent first), for Stubs matchup search. */
-export async function getUfcFightLog(id: string, limit = 40): Promise<UfcHistoryFight[]> {
-  return cached(`fightlog3:${id}:${limit}`, 6 * 3_600_000, async () => {
+export async function getUfcFightLog(id: string, limit = 40, fresh = false): Promise<UfcHistoryFight[]> {
+  return cached(`fightlog3:${id}:${limit}`, fresh ? 0 : 6 * 3_600_000, async () => {
     const log = await getJson(`${CORE}/leagues/ufc/athletes/${id}/eventlog?lang=en&limit=200`);
     const items = ((log?.events?.items ?? []) as J[])
       .filter((item) => item.played)

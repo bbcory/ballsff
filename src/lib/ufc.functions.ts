@@ -43,6 +43,18 @@ export const getUfcFightFn = createServerFn({ method: "GET" })
     return getUfcFight(data.gameId, date);
   });
 
+/** Grade a just-finished fight for both fighters (idempotent; safe to call repeatedly). */
+export const gradeUfcFinalFn = createServerFn({ method: "POST" })
+  .inputValidator((input: { gameId: string; fighterIds: string[] }) => ({
+    gameId: String(input?.gameId ?? "").replace(/\D/g, ""),
+    fighterIds: (Array.isArray(input?.fighterIds) ? input.fighterIds : []).map((x) => String(x).replace(/\D/g, "")).filter(Boolean).slice(0, 2),
+  }))
+  .handler(async ({ data }) => {
+    if (!data.gameId || data.fighterIds.length !== 2) return { graded: false };
+    const { gradeUfcFight } = await import("./ufc-grade.server");
+    return { graded: await gradeUfcFight(data.gameId, data.fighterIds) };
+  });
+
 export const ufcRankingsQuery = queryOptions({
   queryKey: ["ufc", "rankings"],
   queryFn: () => getUfcRankingsFn(),

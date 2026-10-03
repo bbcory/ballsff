@@ -215,16 +215,16 @@ function periodLabel(sport: SportKey, period: number) {
 export type BackfillStatus = { status: string; total: number; done: number };
 
 /** UFC: grade every fight in one pass (no play-by-play; whole fights are scored). */
-async function advanceUfcCareer(athleteId: string): Promise<BackfillStatus> {
+async function advanceUfcCareer(athleteId: string, force = false): Promise<BackfillStatus> {
   const db = await admin();
   const { data: row } = await db.from("player_moment_backfill").select("status,total,done,lease_until,updated_at,listed_at").eq("sport", "ufc").eq("athlete_id", athleteId).maybeSingle();
   // Re-check finished fighters every 3 hours so new fights show up quickly.
   const fresh = row?.listed_at && new Date(row.listed_at) > new Date("2026-10-03T21:00:00Z") && row?.updated_at && Date.now() - new Date(row.updated_at).getTime() < 3 * 3_600_000;
-  if (row?.status === "done" && fresh) return { status: "done", total: row.total, done: row.done };
+  if (!force && row?.status === "done" && fresh) return { status: "done", total: row.total, done: row.done };
   if (row?.lease_until && new Date(row.lease_until) > new Date()) return { status: "running", total: row.total, done: row.done };
   await db.from("player_moment_backfill").upsert({ sport: "ufc", athlete_id: athleteId, lease_until: new Date(Date.now() + 60_000).toISOString(), status: "running", queue: [], total: 0, done: 0, updated_at: new Date().toISOString() }, { onConflict: "sport,athlete_id" });
   const { getUfcFightLog, getUfcFighter, getUfcFightStats } = await import("./ufc.server");
-  const [fights, fighter] = await Promise.all([getUfcFightLog(athleteId, 60), getUfcFighter(athleteId).catch(() => null)]);
+  const [fights, fighter] = await Promise.all([getUfcFightLog(athleteId, 60, force), getUfcFighter(athleteId).catch(() => null)]);
   const name = fighter?.name ?? "";
   const plays: Record<string, unknown>[] = [];
   const sig: Record<string, unknown>[] = [];
@@ -263,6 +263,26 @@ async function advanceUfcCareer(athleteId: string): Promise<BackfillStatus> {
   if (sig.length) await db.from("signature_games").upsert(sig as never, { onConflict: "sport,competition,game_id,athlete_id" });
   await db.from("player_moment_backfill").update({ status: "done", total: fights.length, done: fights.length, lease_until: null, listed_at: new Date().toISOString(), updated_at: new Date().toISOString() }).eq("sport", "ufc").eq("athlete_id", athleteId);
   return { status: "done", total: fights.length, done: fights.length };
+}
+
+/**
+ * Grade a UFC fight the moment it goes final, for both fighters, so Moments are
+ * ready before anyone opens a profile. Marks the bout in graded_games only once
+ * the fighter's log actually includes it, so a lagging feed retries next time.
+ */
+export async function gradeUfcFinal(fightId: string, fighterIds: string[]): Promise<boolean> {
+  const db = await admin();
+  const { data: done } = await db.from("graded_games").select("game_id").eq("sport", "ufc").eq("competition", "").eq("game_id", fightId).maybeSingle();
+  if (done) return true;
+  const { getUfcFightLog } = await import("./ufc.server");
+  let found = false;
+  for (const id of fighterIds.slice(0, 2)) {
+    await advanceUfcCareer(id, true).catch(() => null);
+    const log = await getUfcFightLog(id, 60).catch(() => []);
+    if (log.some((f) => f.id === fightId && f.result !== "-")) found = true;
+  }
+  if (found) await db.from("graded_games").upsert({ sport: "ufc", competition: "", game_id: fightId, play_count: 1, graded_at: new Date().toISOString() }, { onConflict: "sport,competition,game_id" });
+  return found;
 }
 
 /** One bounded pass of career grading for a player, guarded by a lease. */
