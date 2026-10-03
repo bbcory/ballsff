@@ -6,7 +6,7 @@ import { searchSportEntities, type SearchHit } from "@/lib/scores-search.functio
 import { findStubMatchups } from "@/lib/stubs.functions";
 import type { SportKey } from "@/lib/sports-config";
 import { Input } from "@/components/ui/input";
-import { TeamMark } from "@/components/stubs/stubs-ui";
+import { StageChip, TeamMark } from "@/components/stubs/stubs-ui";
 
 export type MatchupGame = Awaited<ReturnType<typeof findStubMatchups>>["games"][number];
 
@@ -35,8 +35,9 @@ export function MatchupFinder({ sport, competition, picked, onPick }: {
   const [place, setPlace] = useState("");
   const [year, setYear] = useState("");
   const [where, setWhere] = useState<"any" | "home" | "away">("any");
+  const [kind, setKind] = useState<"all" | "regular" | "big">("all");
 
-  useEffect(() => { setA(null); setB(null); setPlace(""); setYear(""); setWhere("any"); }, [sport, competition]);
+  useEffect(() => { setA(null); setB(null); setPlace(""); setYear(""); setWhere("any"); setKind("all"); }, [sport, competition]);
 
   const scope = sport === "soccer" ? (a?.competition || competition) : competition;
   const q = useQuery({
@@ -61,6 +62,8 @@ export function MatchupFinder({ sport, competition, picked, onPick }: {
     const p = place.trim().toLowerCase();
     return all.filter((g) => {
       if (year && !g.gameDate.startsWith(year)) return false;
+      if (kind === "big" && !(ufc ? g.stage === "Title fight" : g.stage)) return false;
+      if (kind === "regular" && (ufc ? g.stage === "Title fight" : g.stage)) return false;
       if (p && !g.venue.toLowerCase().includes(p)) return false;
       if (!ufc && a && where !== "any") {
         const homeIsA = g.home.name === a.name || a.name.startsWith(g.home.name);
@@ -68,7 +71,8 @@ export function MatchupFinder({ sport, competition, picked, onPick }: {
       }
       return true;
     });
-  }, [all, place, year, where, a, ufc]);
+  }, [all, place, year, where, a, ufc, kind]);
+  const hasBig = all.some((g) => (ufc ? g.stage === "Title fight" : g.stage));
 
   const noun = ufc ? "fighter" : "team";
   return (
@@ -100,6 +104,15 @@ export function MatchupFinder({ sport, competition, picked, onPick }: {
               {years.map((y) => <option key={y} value={y}>{y}</option>)}
             </select>
           </div>
+          {hasBig && (
+            <div className="flex gap-1">
+              {(["all", "regular", "big"] as const).map((k) => (
+                <Chip key={k} on={kind === k} onClick={() => setKind(k)}>
+                  {k === "all" ? "All" : k === "regular" ? (ufc ? "Non-title" : "Regular season") : ufc ? "Title fights" : "Playoffs"}
+                </Chip>
+              ))}
+            </div>
+          )}
           {(topPlaces.length > 1 || !ufc) && (
             <div className="-mx-0.5 flex gap-1 overflow-x-auto pb-0.5">
               {!ufc && (["any", "home", "away"] as const).map((w) => (
@@ -125,6 +138,7 @@ export function MatchupFinder({ sport, competition, picked, onPick }: {
                       <p className="truncate text-sm font-semibold">
                         {g.away.name} <span className="text-muted-foreground">{ufc ? "vs" : "@"}</span> {g.home.name}
                       </p>
+                      {g.stage ? <StageChip stage={g.stage} className="mb-0.5" /> : null}
                       <p className="truncate text-[10px] text-muted-foreground">
                         <span className="font-semibold text-foreground/80">{fmtDate(g.gameDate)}</span>
                         {" · "}

@@ -10,7 +10,7 @@ import { deleteStub, getStub, updateStub } from "@/lib/stubs.functions";
 import { stubDate, stubFinal, stubResult, stubWinner, type Stub, type StubSide } from "@/lib/stubs";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { ResultPill, SideChip, sportLabel, StubsShell, TeamMark } from "@/components/stubs/stubs-ui";
+import { ResultPill, SideChip, sportLabel, StageChip, stageOptions, StubsShell, TeamMark } from "@/components/stubs/stubs-ui";
 
 export const Route = createFileRoute("/stubs/$id")({
   head: () => ({
@@ -80,6 +80,7 @@ function StubDetail() {
         <div className="flex items-center justify-center gap-2 border-t border-border/70 bg-surface-2/50 px-4 py-2.5">
           <SideChip side={stub.side} />
           <ResultPill result={result} />
+          <StageChip stage={stub.stage} />
         </div>
       </section>
 
@@ -155,6 +156,7 @@ function EditStub({ stub, onDone }: { stub: Stub; onDone: () => void }) {
   const [seat, setSeat] = useState(stub.seat ?? "");
   const [note, setNote] = useState(stub.note ?? "");
   const [venue, setVenue] = useState(stub.venue);
+  const [stage, setStage] = useState(stub.stage ?? "");
   const [hs, setHs] = useState(stub.home_score?.toString() ?? "");
   const [as, setAs] = useState(stub.away_score?.toString() ?? "");
   const [busy, setBusy] = useState(false);
@@ -163,7 +165,7 @@ function EditStub({ stub, onDone }: { stub: Stub; onDone: () => void }) {
     setBusy(true);
     try {
       const n = (v: string) => (v === "" ? null : Number.parseInt(v, 10));
-      await updateStub({ data: { id: stub.id, side, seat: seat.trim() || null, note: note.trim() || null, venue: venue.trim(), home_score: linked ? stub.home_score : n(hs), away_score: linked ? stub.away_score : n(as) } });
+      await updateStub({ data: { id: stub.id, side, seat: seat.trim() || null, note: note.trim() || null, stage, venue: venue.trim(), home_score: linked ? stub.home_score : n(hs), away_score: linked ? stub.away_score : n(as) } });
       await Promise.all([qc.invalidateQueries({ queryKey: ["stubs"] }), qc.invalidateQueries({ queryKey: ["stub", stub.id] })]);
       toast.success("Saved");
       onDone();
@@ -186,6 +188,14 @@ function EditStub({ stub, onDone }: { stub: Stub; onDone: () => void }) {
           <Input placeholder={`${stub.home_team} score`} inputMode="numeric" value={hs} onChange={(e) => setHs(e.target.value.replace(/\D/g, ""))} />
         </div>
       )}
+      <div className="grid grid-cols-3 gap-1.5">
+        {[...new Set([...stageOptions(stub.sport), stage])].slice(0, 3).map((o) => (
+          <button key={o || "reg"} type="button" onClick={() => setStage(o)}
+            className={`h-9 truncate rounded-lg border px-1 text-[11px] font-bold ${stage === o ? "border-primary bg-primary/12 text-primary" : "border-border bg-surface-2/70 text-muted-foreground"}`}>
+            {o || (stub.sport === "ufc" ? "Regular fight" : "Regular season")}
+          </button>
+        ))}
+      </div>
       <Input placeholder="Stadium" value={venue} onChange={(e) => setVenue(e.target.value)} maxLength={160} />
       <Input placeholder="Seat" value={seat} onChange={(e) => setSeat(e.target.value)} maxLength={80} />
       <textarea value={note} onChange={(e) => setNote(e.target.value.slice(0, 280))} rows={3} placeholder="Note" className="w-full resize-none rounded-md border border-border bg-surface-2 p-2.5 text-sm outline-none focus:border-primary/60" />
