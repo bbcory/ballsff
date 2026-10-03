@@ -29,7 +29,7 @@ export const searchScores = createServerFn({ method: "GET" })
   .inputValidator((d: { q: string }) => z.object({ q: z.string().trim().min(2).max(60) }).parse(d))
   .handler(async ({ data }): Promise<{ hits: SearchHit[] }> => {
     const { isSoccerCompetition } = await import("@/lib/soccer-competitions");
-    const url = `https://site.web.api.espn.com/apis/search/v2?query=${encodeURIComponent(data.q)}&limit=12`;
+    const url = `https://site.web.api.espn.com/apis/search/v2?query=${encodeURIComponent(data.q)}&limit=40`;
     const res = await fetch(url, { headers: { accept: "application/json" } }).catch(() => null);
     if (!res?.ok) return { hits: [] };
     const body = (await res.json().catch(() => null)) as {
@@ -41,7 +41,7 @@ export const searchScores = createServerFn({ method: "GET" })
       for (const c of group.contents ?? []) {
         const slug = c.defaultLeagueSlug ?? "";
         const soccer = isSoccerCompetition(slug);
-        const sport = soccer ? ("soccer" as SportKey) : SLUG_TO_SPORT[slug];
+        const sport = soccer ? ("soccer" as SportKey) : SLUG_TO_SPORT[slug] ?? (String(c.uid ?? "").startsWith("s:3301") ? ("ufc" as SportKey) : undefined);
         const id = c.uid?.match(/~[ta]:(\d+)/)?.[1];
         if (!sport || !id || !c.displayName) continue;
         hits.push({
