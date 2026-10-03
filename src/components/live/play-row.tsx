@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import {
   ArrowRight,
   ChevronDown,
@@ -18,6 +18,8 @@ import {
 
 import { Button } from "@/components/ui/button";
 import { periodText, sportHasClock, type SportKey } from "@/lib/sports-config";
+import { computePlayScore } from "@/lib/play-score";
+import { PlayScoreBadge } from "./career-moments";
 
 export interface LivePlay {
   sequence: number;
@@ -484,6 +486,15 @@ export function PlayRow({
   const major = play.isScoring || play.isTurnover || /touchdown|goal|home run|knockout|submission|lead change|fourth down|sack|strikeout|power play|penalty|red card|var/i.test(`${play.playType} ${play.text}`);
   const topMilestone = [...milestones].sort((a, b) => b.importance - a.importance)[0];
   const detailItems = playDetailItems(sport, play, impact, down);
+  const playScore = useMemo(() => {
+    const sv = play.isScoring ? play.scoreValue ?? 0 : 0;
+    const homeSide = play.team === home;
+    return computePlayScore({
+      sport, text: play.text, playType: play.playType, isScoring: play.isScoring, isTurnover: play.isTurnover,
+      scoreValue: play.scoreValue, period: play.period, clock: play.clock, homeScore: play.homeScore, awayScore: play.awayScore,
+      prevHome: play.homeScore - (homeSide ? sv : 0), prevAway: play.awayScore - (homeSide ? 0 : sv),
+    }).score;
+  }, [sport, play, home]);
 
   return (
     <li
@@ -506,6 +517,7 @@ export function PlayRow({
         <span aria-hidden>·</span>
         <span className="shrink-0 tabular-nums">{when}</span>
         <span className={`ml-auto rounded px-1.5 py-0.5 ${cue.labelClass}`}>{cue.label}</span>
+        {playScore >= 3 ? <PlayScoreBadge score={playScore} className="h-4 text-[10px]" /> : null}
       </div>
       <div className={`flex gap-2.5 ${latest ? "px-3 py-3" : "px-2.5 py-2.5"}`}>
         <Face sport={sport} play={play} teamLogo={logoFor(play.team)} cue={cue} featured={latest} />
