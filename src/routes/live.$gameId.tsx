@@ -64,7 +64,8 @@ function GameCenterPage() {
   const { gameId } = Route.useParams();
   const { sport, competition, date } = Route.useSearch();
   const activeCompetition = normalizeCompetition(sport, competition);
-  const { data } = useQuery(scoreGameQuery(sport, gameId, activeCompetition));
+  const gameQuery = useQuery(scoreGameQuery(sport, gameId, activeCompetition));
+  const { data } = gameQuery;
   const { user } = useAuth();
   const queryClient = useQueryClient();
   const follows = useQuery({ ...myFollowsQuery, enabled: Boolean(user) });
@@ -217,9 +218,10 @@ function GameCenterPage() {
         onSelect={goToGame}
       >
       {!game ? (
-        <p className="rounded-xl border border-border bg-surface-2 p-4 text-sm text-muted-foreground">
-          Loading the game…
-        </p>
+        <div className="rounded-xl border border-border bg-surface-2 p-4 text-sm text-muted-foreground">
+          <p>{gameQuery.isLoading ? "Loading the game…" : "This game is not available right now."}</p>
+          {!gameQuery.isLoading ? <button type="button" onClick={() => void gameQuery.refetch()} className="mt-2 rounded-md border border-border px-3 py-1.5 text-[12px] font-semibold uppercase text-primary">Try again</button> : null}
+        </div>
       ) : (
         <>
            <GameHeader

@@ -16,8 +16,12 @@ export function PlayerHonorMarks({ honors, className = "" }: { honors: PlayerHon
   );
 }
 
+export function starterUnitNumber(sport: string) {
+  return sport === "nba" || sport === "ncaam" || sport === "ncaaw" ? 5 : sport === "mlb" ? 9 : sport === "nhl" ? 6 : sport === "nfl" || sport === "ncaaf" || sport === "soccer" ? 11 : 0;
+}
+
 export function StarterMark({ sport }: { sport: string }) {
-  const number = sport === "nba" || sport === "ncaam" || sport === "ncaaw" ? 5 : sport === "mlb" ? 9 : sport === "nhl" ? 6 : sport === "nfl" || sport === "ncaaf" || sport === "soccer" ? 11 : 0;
+  const number = starterUnitNumber(sport);
   if (!number) return null;
   return <span title="Starter" aria-label="Starter" className="inline-flex h-4 min-w-4 items-center justify-center rounded-full border border-primary/45 px-0.5 text-[8px] font-bold leading-none text-primary">{number}</span>;
 }
