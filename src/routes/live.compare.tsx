@@ -37,6 +37,9 @@ const str = (v: unknown, n: number) => (typeof v === "string" || typeof v === "n
 /** Stats where a smaller number is the better season. */
 const LOWER_BETTER = /^(TO|TOV|PF|ERA|WHIP|GAA|L|BB\/9|INT|FUM|LOST|PIM|GA|BS|HR\/9)$/i;
 
+/** Show every season as its start year: "1995-96" and "1995" both become "1995". */
+const seasonYear = (s: string) => s.match(/\d{4}/)?.[0] ?? s;
+
 function num(v: string | undefined) {
   if (!v) return NaN;
   const first = v.split("-")[0]!.replace(/[%,]/g, "");
