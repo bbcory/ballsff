@@ -2,7 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { isSportKey, type SportKey } from "@/lib/sports-config";
-import { DEFAULT_SOCCER_COMPETITION, isSoccerCompetition } from "@/lib/soccer-competitions";
+import { normalizeCompetition } from "@/lib/college-divisions";
 
 /** Public Live Scores endpoints. Everything here works signed out. */
 
@@ -14,9 +14,7 @@ const STALE_IDLE_MS = 120_000;
 function clean(input: { sport?: string; date?: string; competition?: string }) {
   const sport = (isSportKey(input.sport) ? input.sport : "nfl") as SportKey;
   const date = /^\d{4}-\d{2}-\d{2}$/.test(input.date ?? "") ? input.date! : "";
-  const competition = sport === "soccer" && isSoccerCompetition(input.competition)
-    ? input.competition
-    : sport === "soccer" ? DEFAULT_SOCCER_COMPETITION : "";
+  const competition = normalizeCompetition(sport, input.competition);
   return { sport, date, competition };
 }
 
@@ -216,7 +214,7 @@ export const getLiveSituation = createServerFn({ method: "GET" })
   .inputValidator((input: { sport?: string; competition?: string; gameId?: string; status?: string }) => ({
     sport: (isSportKey(input?.sport) ? input.sport : "nfl") as SportKey,
     gameId: String(input?.gameId ?? ""),
-    competition: isSoccerCompetition(input?.competition) ? input.competition : DEFAULT_SOCCER_COMPETITION,
+    competition: normalizeCompetition(isSportKey(input?.sport) ? input.sport : "nfl", input?.competition),
     status: (["pre", "in", "post"].includes(String(input?.status)) ? input!.status : "in") as
       | "pre"
       | "in"

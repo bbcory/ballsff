@@ -23,3 +23,4 @@
 - Account owns appearance and commissioner/admin entry points; League stays member-facing.
 - Site Admin insights are aggregate-only rollups in src/lib/admin-insights.server.ts behind has_role admin checks; never expose chat/DM contents — protects member privacy.
 - Stubs (attendance log) rows are owner-only via RLS; older games are looked up on demand from the league feed and never backfilled into sport_games — keeps storage and sync jobs small.
+- The sport_games competition column scopes soccer by competition and college football by division (fcs/d2/d3, with FBS as ''); always go through scopeCompetition/normalizeCompetition in src/lib/college-divisions.ts so existing rows keep working.

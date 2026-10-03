@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { APP_NAME } from "@/lib/app-config";
 import { SPORTS, easternDayKey, isSportKey } from "@/lib/sports-config";
 import { DEFAULT_SOCCER_COMPETITION, SOCCER_COMPETITIONS } from "@/lib/soccer-competitions";
+import { CFB_DIVISIONS } from "@/lib/college-divisions";
 import { createStub, findStubGames } from "@/lib/stubs.functions";
 import type { StubSide } from "@/lib/stubs";
 import { Button } from "@/components/ui/button";
@@ -37,6 +38,7 @@ function LogGame() {
   const qc = useQueryClient();
   const [sport, setSport] = useState<string>("nfl");
   const [competition, setCompetition] = useState(DEFAULT_SOCCER_COMPETITION);
+  const [division, setDivision] = useState("");
   const [date, setDate] = useState(here ? easternDayKey() : "");
   const [picked, setPicked] = useState<Found | null>(null);
   const [manual, setManual] = useState(sport === "other");
@@ -47,10 +49,11 @@ function LogGame() {
   const [teamFilter, setTeamFilter] = useState("");
   const [saving, setSaving] = useState(false);
 
+  const scope = sport === "soccer" ? competition : sport === "ncaaf" ? division : "";
   const canSearch = isSportKey(sport) && /^\d{4}-\d{2}-\d{2}$/.test(date);
   const games = useQuery({
-    queryKey: ["stub-find", sport, sport === "soccer" ? competition : "", date],
-    queryFn: () => findStubGames({ data: { sport, date, competition: sport === "soccer" ? competition : "" } }),
+    queryKey: ["stub-find", sport, scope, date],
+    queryFn: () => findStubGames({ data: { sport, date, competition: scope } }),
     enabled: canSearch && !manual,
     staleTime: 5 * 60_000,
   });
@@ -117,6 +120,12 @@ function LogGame() {
             </button>
           ))}
         </div>
+        {sport === "ncaaf" && (
+          <select value={division} onChange={(e) => { setDivision(e.target.value); setPicked(null); }}
+            className="mt-2 h-10 w-full rounded-md border border-border bg-surface-2 px-2 text-sm">
+            {CFB_DIVISIONS.map((d) => <option key={d.id} value={d.id}>{d.label} · {d.long}</option>)}
+          </select>
+        )}
         {sport === "soccer" && (
           <select value={competition} onChange={(e) => { setCompetition(e.target.value); setPicked(null); }}
             className="mt-2 h-10 w-full rounded-md border border-border bg-surface-2 px-2 text-sm">
