@@ -64,32 +64,34 @@ export function CareerMoments({ sport, athleteId }: { sport: SportKey; athleteId
   const building = status && status.status !== "done";
   const plays = career.data?.plays ?? [];
   const games = career.data?.games ?? [];
+  const ufc = sport === "ufc";
+  const label = (k: string, l: string) => (ufc ? ({ post: "Title fights", reg: "Non-title", season: "This year" } as Record<string, string>)[k] ?? l : l);
 
   return (
     <section className="space-y-3">
       <div className="flex gap-1 overflow-x-auto [scrollbar-width:none]">
         {FILTERS.map((f) => (
           <button key={f.key} type="button" onClick={() => setFilter(f.key)} className={`shrink-0 rounded-full border px-2.5 py-1 text-[11px] font-semibold ${filter === f.key ? "border-primary bg-primary/15 text-primary" : "border-border text-muted-foreground"}`}>
-            {f.label}
+            {label(f.key, f.label)}
           </button>
         ))}
       </div>
 
       {building ? (
         <div className="rounded-lg border border-border bg-surface-2/60 px-3 py-2">
-          <p className="flex items-center gap-1.5 text-[11px] font-semibold text-muted-foreground"><Sparkles className="h-3.5 w-3.5 animate-pulse text-primary" />Building career moments… playoffs first</p>
+          <p className="flex items-center gap-1.5 text-[11px] font-semibold text-muted-foreground"><Sparkles className="h-3.5 w-3.5 animate-pulse text-primary" />{ufc ? "Grading every fight…" : "Building career moments… playoffs first"}</p>
           {status.total > 0 ? (
             <>
               <div className="mt-1.5 h-1 overflow-hidden rounded-full bg-border"><div className="h-full bg-primary transition-all" style={{ width: `${Math.round((status.done / status.total) * 100)}%` }} /></div>
-              <p className="mt-1 text-[10px] tabular-nums text-muted-foreground">{status.done} of {status.total} games graded</p>
+              <p className="mt-1 text-[10px] tabular-nums text-muted-foreground">{status.done} of {status.total} {ufc ? "fights" : "games"} graded</p>
             </>
           ) : <p className="mt-1 text-[10px] text-muted-foreground">Finding every game of their career…</p>}
         </div>
       ) : null}
 
       <div>
-        <h3 className="mb-1.5 flex items-center gap-1.5 text-[11px] font-semibold uppercase text-muted-foreground"><Trophy className="h-3.5 w-3.5 text-primary" />Signature games</h3>
-        {games.length === 0 ? <Empty building={Boolean(building)} what="signature games" /> : (
+        <h3 className="mb-1.5 flex items-center gap-1.5 text-[11px] font-semibold uppercase text-muted-foreground"><Trophy className="h-3.5 w-3.5 text-primary" />{ufc ? "Signature fights" : "Signature games"}</h3>
+        {games.length === 0 ? <Empty building={Boolean(building)} what={ufc ? "signature fights" : "signature games"} /> : (
           <ul className="space-y-1.5">
             {games.map((g) => (
               <li key={g.id}>
@@ -97,7 +99,7 @@ export function CareerMoments({ sport, athleteId }: { sport: SportKey; athleteId
                   <PlayScoreBadge score={g.score} className="mt-0.5" />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-[13px] font-bold uppercase leading-tight">{g.title}</span>
-                    <span className="block truncate text-[10px] font-semibold uppercase text-primary">{[g.stakes, `${g.team} vs ${g.opp}`, fmtDate(g.date)].filter(Boolean).join(" · ")}</span>
+                    <span className="block truncate text-[10px] font-semibold uppercase text-primary">{[g.stakes, ufc ? `vs ${g.opp}` : `${g.team} vs ${g.opp}`, fmtDate(g.date)].filter(Boolean).join(" · ")}</span>
                     {g.statLine ? <span className="mt-0.5 block truncate text-[11px] tabular-nums text-foreground">{g.statLine}</span> : null}
                     <span className="block truncate text-[11px] text-muted-foreground">{g.summary}</span>
                   </span>
@@ -109,8 +111,8 @@ export function CareerMoments({ sport, athleteId }: { sport: SportKey; athleteId
       </div>
 
       <div>
-        <h3 className="mb-1.5 flex items-center gap-1.5 text-[11px] font-semibold uppercase text-muted-foreground"><Flame className="h-3.5 w-3.5 text-primary" />Top plays</h3>
-        {plays.length === 0 ? <Empty building={Boolean(building)} what="top plays" /> : (
+        <h3 className="mb-1.5 flex items-center gap-1.5 text-[11px] font-semibold uppercase text-muted-foreground"><Flame className="h-3.5 w-3.5 text-primary" />{ufc ? "Top fights" : "Top plays"}</h3>
+        {plays.length === 0 ? <Empty building={Boolean(building)} what={ufc ? "top fights" : "top plays"} /> : (
           <ol className="space-y-1">
             {plays.map((p, i) => (
               <li key={p.id}>
@@ -119,7 +121,7 @@ export function CareerMoments({ sport, athleteId }: { sport: SportKey; athleteId
                   <span className="min-w-0 flex-1">
                     <span className="line-clamp-2 text-[12px] leading-snug">{p.text}</span>
                     <span className="mt-0.5 block truncate text-[10px] uppercase text-muted-foreground">
-                      {[p.stakes, `vs ${p.opp}`, p.when, fmtDate(p.date)].filter(Boolean).join(" · ")}
+                      {[p.stakes, ufc ? "" : `vs ${p.opp}`, p.when, fmtDate(p.date)].filter(Boolean).join(" · ")}
                     </span>
                     {p.tags.length ? <span className="mt-0.5 flex flex-wrap gap-1">{p.tags.filter((t) => t !== "playoffs").map((t) => <span key={t} className="rounded bg-primary/10 px-1 text-[9px] font-bold uppercase text-primary">{t}</span>)}</span> : null}
                   </span>

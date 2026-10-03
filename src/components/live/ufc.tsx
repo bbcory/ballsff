@@ -1,3 +1,4 @@
+import { CareerMoments } from "./career-moments";
 import { useMemo, useState } from "react";
 import { UfcLiveTracker } from "@/components/live/ufc-live";
 import { Link } from "@tanstack/react-router";
@@ -478,6 +479,11 @@ export function UfcFighterProfile({ id }: { id: string }) {
           ))}
         </dl>
       )}
+
+      <section>
+        <h2 className="mb-1 px-0.5 text-[10px] font-bold uppercase tracking-wide text-muted-foreground">Moments</h2>
+        <CareerMoments sport="ufc" athleteId={f.id} />
+      </section>
 
       <section>
         <h2 className="mb-1 px-0.5 text-[10px] font-bold uppercase tracking-wide text-muted-foreground">Recent fights</h2>
