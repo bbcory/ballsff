@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { BarChart3, Radio, Shield, Sparkles, Ticket, Trophy } from "lucide-react";
+import { BarChart3, ChevronDown, Radio, Shield, Sparkles, Ticket, Trophy } from "lucide-react";
 
 import { APP_NAME } from "@/lib/app-config";
 import { clearEntryDefault, getEntryDefault, setEntryDefault, type EntryDestination } from "@/lib/entry-preference";
