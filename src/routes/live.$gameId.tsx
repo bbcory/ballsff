@@ -33,7 +33,7 @@ import { GameHeader } from "@/components/live/game-header";
 import { useGameNeighbors } from "@/lib/scoreboard-order";
 import { gameMomentsQuery } from "@/lib/sports-moments-queries";
 import { UfcFightCenter } from "@/components/live/ufc";
-import { DEFAULT_SOCCER_COMPETITION, isSoccerCompetition } from "@/lib/soccer-competitions";
+import { isScopedCompetition, normalizeCompetition } from "@/lib/college-divisions";
 
 export const Route = createFileRoute("/live/$gameId")({
   validateSearch: (search: { sport?: string; competition?: string; date?: string }) => ({
@@ -41,7 +41,7 @@ export const Route = createFileRoute("/live/$gameId")({
     date: typeof search["date"] === "string" && /^\d{4}-\d{2}-\d{2}$/.test(search["date"])
       ? (search["date"] as string)
       : undefined,
-    ...(isSoccerCompetition(search.competition) ? { competition: search.competition } : {}),
+    ...(isScopedCompetition(search.competition) ? { competition: search.competition } : {}),
   }),
   head: () => ({
     meta: [
@@ -63,7 +63,7 @@ export const Route = createFileRoute("/live/$gameId")({
 function GameCenterPage() {
   const { gameId } = Route.useParams();
   const { sport, competition, date } = Route.useSearch();
-  const activeCompetition = sport === "soccer" ? (competition ?? DEFAULT_SOCCER_COMPETITION) : "";
+  const activeCompetition = normalizeCompetition(sport, competition);
   const { data } = useQuery(scoreGameQuery(sport, gameId, activeCompetition));
   const { user } = useAuth();
   const queryClient = useQueryClient();

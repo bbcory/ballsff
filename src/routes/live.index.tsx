@@ -1,7 +1,9 @@
 import { useMemo, useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CalendarDays, ChevronDown, RefreshCw } from "lucide-react";
+import { CalendarDays, ChevronDown, RefreshCw, Search } from "lucide-react";
+import { CFB_DIVISIONS, isScopedCompetition, normalizeCompetition } from "@/lib/college-divisions";
+import { ScoresSearch } from "@/components/live/scores-search";
 
 import { APP_NAME } from "@/lib/app-config";
 import {
@@ -45,7 +47,7 @@ export const Route = createFileRoute("/live/")({
     date: typeof search["date"] === "string" && /^\d{4}-\d{2}-\d{2}$/.test(search["date"])
       ? (search["date"] as string)
       : undefined,
-    ...(isSoccerCompetition(search["competition"]) ? { competition: search["competition"] } : {}),
+    ...(isScopedCompetition(search["competition"]) ? { competition: search["competition"] } : {}),
     tab: search["tab"] === "standings" ? ("standings" as const) : ("scores" as const),
   }),
   head: () => ({
@@ -73,6 +75,7 @@ function ScoreboardPage() {
   const [calendarOpen, setCalendarOpen] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [competitionOpen, setCompetitionOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
   // Deliberately not saved: the Top 25 filter resets on every visit.
   const [top25Only, setTop25Only] = useState(false);
 
@@ -94,7 +97,7 @@ function ScoreboardPage() {
 
   // No date in the URL means "let the server pick the right day for this league".
   const keyDate = date ?? "";
-  const activeCompetition = sport === "soccer" ? (competition ?? DEFAULT_SOCCER_COMPETITION) : "";
+  const activeCompetition = normalizeCompetition(sport, competition);
   const { data, isLoading } = useQuery(scoreboardQuery(sport, keyDate, activeCompetition));
   const day = data?.date ?? date ?? "";
   // The cache entry is keyed by the requested date, not the resolved one.
@@ -142,9 +145,10 @@ function ScoreboardPage() {
         sport: next.sport ?? sport,
         date: next.resetDate || next.sport ? undefined : (next.date ?? day),
         tab: next.tab ?? tab,
-        ...((next.sport === "soccer" ? DEFAULT_SOCCER_COMPETITION : next.competition ?? competition)
-          ? { competition: next.sport === "soccer" ? DEFAULT_SOCCER_COMPETITION : next.competition ?? competition }
-          : {}),
+        ...(() => {
+          const c = next.sport ? (next.sport === "soccer" ? DEFAULT_SOCCER_COMPETITION : "") : next.competition ?? competition;
+          return c ? { competition: c } : {};
+        })(),
       }) as never,
       replace: true,
     });
@@ -207,6 +211,23 @@ function ScoreboardPage() {
             ))}
       </div>
 
+      {sport === "ncaaf" && (
+        <div className="mb-2 flex items-center gap-2">
+          <span className="text-[9px] font-bold uppercase tracking-wider text-muted-foreground">Division</span>
+          <div className="relative flex-1">
+            <select
+              aria-label="College football division"
+              value={activeCompetition}
+              onChange={(e) => go({ competition: e.target.value, resetDate: true })}
+              className="h-8 w-full appearance-none rounded-lg border border-border/70 bg-surface-2/75 pl-2.5 pr-8 text-[11px] font-bold uppercase text-foreground"
+            >
+              {CFB_DIVISIONS.map((d) => <option key={d.id} value={d.id}>{d.label} · {d.long}</option>)}
+            </select>
+            <ChevronDown className="pointer-events-none absolute right-2 top-2 h-4 w-4 text-muted-foreground" />
+          </div>
+        </div>
+      )}
+
       {sport === "soccer" && (
         <section className="relative mb-2 rounded-xl border border-border/70 bg-surface-2/60 p-2">
           <button type="button" onClick={() => setCompetitionOpen((open) => !open)} className="flex w-full items-center gap-2 text-left">
@@ -249,6 +270,9 @@ function ScoreboardPage() {
           ))}
         </div>
         <div className="ml-auto flex items-center gap-2.5 pr-1 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+          <button type="button" aria-label="Search teams and players" onClick={() => setSearchOpen(true)} className="flex h-7 w-7 items-center justify-center rounded-md border border-border bg-surface-2 text-foreground">
+            <Search className="h-3.5 w-3.5" />
+          </button>
           {sportHasTeamProfiles(sport) && (
             <Link to="/live/stats/$sport" params={{ sport }} className="active:text-foreground">
               Stats
@@ -400,6 +424,7 @@ function ScoreboardPage() {
           onClose={() => setCalendarOpen(false)}
         />
       )}
+      {searchOpen && <ScoresSearch onClose={() => setSearchOpen(false)} />}
     </LiveShell>
   );
 }
