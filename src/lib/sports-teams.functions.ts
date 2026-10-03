@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 
 import { isSportKey, sportHasTeamProfiles, type SportKey } from "@/lib/sports-config";
+import { normalizeCompetition } from "@/lib/college-divisions";
 
 /** Public team profile and statistics endpoints. All work signed out. */
 
@@ -13,9 +14,10 @@ function cleanId(value: unknown) {
 }
 
 export const getTeamPage = createServerFn({ method: "GET" })
-  .inputValidator((input: { sport?: string; teamId: string }) => ({
+  .inputValidator((input: { sport?: string; teamId: string; competition?: string }) => ({
     sport: cleanSport(input?.sport),
     teamId: cleanId(input?.teamId),
+    competition: normalizeCompetition(cleanSport(input?.sport), input?.competition),
   }))
   .handler(async ({ data }) => {
     const { getTeamProfile, getTeamSchedule, getTeamNews, getTeamInjuries, sportHasDeepTeamStats } =
@@ -27,7 +29,7 @@ export const getTeamPage = createServerFn({ method: "GET" })
     if (!profile) return { profile: null, schedule: [], news: [], injuries: [], deep: false };
 
     const [schedule, news, injuries] = await Promise.all([
-      getTeamSchedule(data.sport, data.teamId).catch(() => []),
+      getTeamSchedule(data.sport, data.teamId, data.competition).catch(() => []),
       getTeamNews(data.sport, data.teamId).catch(() => []),
       getTeamInjuries(data.sport, profile.id, profile.code).catch(() => []),
     ]);

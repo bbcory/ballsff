@@ -9,10 +9,10 @@ import {
 import type { SportKey } from "./sports-config";
 
 /** Team profile: record, schedule, injuries and news. */
-export const teamPageQuery = (sport: SportKey, teamId: string) =>
+export const teamPageQuery = (sport: SportKey, teamId: string, competition = "") =>
   queryOptions({
-    queryKey: ["team-page", sport, teamId],
-    queryFn: () => getTeamPage({ data: { sport, teamId } }),
+    queryKey: ["team-page", sport, competition, teamId],
+    queryFn: () => getTeamPage({ data: { sport, teamId, competition } }),
     staleTime: 5 * 60_000,
     gcTime: 30 * 60_000,
   });

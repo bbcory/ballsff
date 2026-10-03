@@ -172,6 +172,21 @@ export async function getSportGameRow(sport: SportKey, externalId: string, compe
   return data ? toGame(data as Row) : null;
 }
 
+/** Resolve a game directly by event id when it is outside the locally cached schedule. */
+export async function getGameById(sport: SportKey, externalId: string, competition = ""): Promise<SportGame | null> {
+  if (sport === "ufc") return null;
+  const selected = normalizeCompetition(sport, competition);
+  const json = await getJsonAny<{ header?: EspnEvent }>(
+    mirrors(`${feedPath(sport, selected)}/summary`, `event=${encodeURIComponent(externalId)}`),
+    8_000,
+  );
+  const event = json?.header;
+  if (!event?.id || !event.competitions?.length) return null;
+  const gameDate = localDateKey(event.date ?? event.competitions[0]?.date, easternDayKey());
+  const row = eventRows(sport, [event], gameDate, selected)[0];
+  return row ? toGame({ ...(row as Row), updated_at: new Date().toISOString() }) : null;
+}
+
 /* ------------------------------------------------------------------ feed */
 
 interface EspnCompetitor {
