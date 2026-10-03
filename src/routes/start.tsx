@@ -26,6 +26,7 @@ function StartPage() {
   const { ready, user } = useAuth();
   const navigate = useNavigate();
   const [defaultPick, setDefaultPick] = useState<EntryDestination>("choose");
+  const [stubsInfoOpen, setStubsInfoOpen] = useState(false);
 
   const [timedOut, setTimedOut] = useState(false);
 
