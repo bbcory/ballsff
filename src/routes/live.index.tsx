@@ -273,6 +273,11 @@ function ScoreboardPage() {
           <button type="button" aria-label="Search teams and players" onClick={() => setSearchOpen(true)} className="flex h-7 w-7 items-center justify-center rounded-md border border-border bg-surface-2 text-foreground">
             <Search className="h-3.5 w-3.5" />
           </button>
+          {sport !== "ufc" && (
+            <Link to="/live/compare" search={{ sport }} className="active:text-foreground">
+              Compare
+            </Link>
+          )}
           {sportHasTeamProfiles(sport) && (
             <Link to="/live/stats/$sport" params={{ sport }} className="active:text-foreground">
               Stats
