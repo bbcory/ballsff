@@ -327,16 +327,19 @@ export async function readCareer(sport: SportKey, athleteId: string, filter: "al
 export type DayTopPlay = { sport: SportKey; gameId: string; competition: string; athleteId: string; athleteName: string; team: string; text: string; score: number; when: string; tags: string[] };
 
 /** Best plays across every sport in roughly the last day of live action. */
-export async function topPlaysToday(): Promise<DayTopPlay[]> {
+export async function topPlaysToday(sport?: SportKey, competition = ""): Promise<DayTopPlay[]> {
   const db = await admin();
   const since = new Date(Date.now() - 20 * 3600_000).toISOString();
-  const { data } = await db.from("game_plays")
+  let query = db.from("game_plays")
     .select("sport,competition,external_game_id,sequence,period,clock,period_label,team,play_type,text,is_scoring,is_turnover,home_score,away_score,score_value,athlete_id,athlete_name")
-    .gte("created_at", since).not("athlete_id", "is", null).or("is_scoring.eq.true,is_turnover.eq.true")
+    .gte("created_at", since).not("athlete_id", "is", null).or("is_scoring.eq.true,is_turnover.eq.true");
+  // A specific league only sees its own moments.
+  if (sport) query = query.eq("sport", sport).eq("competition", scopeCompetition(sport, competition));
+  const { data } = await query
     .order("created_at", { ascending: false }).limit(2500);
   const out: DayTopPlay[] = [];
   for (const r of data ?? []) {
-    const sport = r.sport as SportKey;
+    const playSport = r.sport as SportKey;
     const res = computePlayScore({ sport, text: r.text, playType: r.play_type, isScoring: r.is_scoring, isTurnover: r.is_turnover, scoreValue: r.score_value, period: r.period, clock: r.clock, homeScore: r.home_score, awayScore: r.away_score, prevHome: r.home_score, prevAway: r.away_score });
     if (res.score < 3) continue;
     out.push({ sport, gameId: r.external_game_id, competition: r.competition, athleteId: r.athlete_id ?? "", athleteName: r.athlete_name ?? "", team: r.team, text: r.text, score: res.score, when: [r.period_label, r.clock].filter(Boolean).join(" · "), tags: res.tags });
