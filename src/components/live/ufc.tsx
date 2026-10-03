@@ -96,7 +96,7 @@ function CardFighter({ f, align, state }: { f: UfcCardFighter; align: "left" | "
   );
 }
 
-function FightRow({ fight }: { fight: UfcCardFight }) {
+function FightRow({ fight, featured }: { fight: UfcCardFight; featured?: "live" | "next" }) {
   const [a, b] = fight.fighters;
   if (!a || !b) return null;
   const winner = fight.fighters.find((f) => f.winner);
@@ -105,9 +105,16 @@ function FightRow({ fight }: { fight: UfcCardFight }) {
       to="/live/$gameId"
       params={{ gameId: fight.id }}
       search={{ sport: "ufc" } as never}
-      className={`block rounded-md border px-2 py-2 active:bg-surface-2 ${fight.state === "in" ? "border-destructive/50 bg-destructive/5" : "border-border/70 bg-surface-2/55"}`}
+      className={`block rounded-md border px-2 py-2 active:bg-surface-2 ${
+        featured === "live"
+          ? "border-destructive/60 bg-destructive/10 ring-1 ring-destructive/20"
+          : featured === "next"
+            ? "border-primary/60 bg-primary/10 ring-1 ring-primary/20"
+            : "border-border/70 bg-surface-2/55"
+      }`}
     >
       <div className="mb-1 flex items-center gap-1.5 text-[9px] font-bold uppercase tracking-wide text-muted-foreground">
+        {featured === "next" && <span className="text-primary">Up next ·</span>}
         <span>{fight.weightClass}</span>
         {fight.title && <span className="flex items-center gap-0.5 text-primary"><Trophy className="h-2.5 w-2.5" />Title</span>}
         <span>· {fight.rounds} rds</span>
@@ -137,7 +144,18 @@ export function UfcCardList({ date }: { date: string }) {
   return (
     <div className="space-y-3">
       {data.map((ev) => {
-        const segments = [...new Set(ev.fights.map((f) => f.segment))];
+        const liveFights = ev.fights.filter((fight) => fight.state === "in");
+        const completedFights = ev.fights.filter((fight) => fight.state === "post");
+        const upcomingFights = ev.fights.filter((fight) => fight.state === "pre");
+        const cardIsBetweenFights = liveFights.length === 0 && completedFights.length > 0 && upcomingFights.length > 0;
+        // The feed arrives in main-event-first display order, so the last
+        // remaining bout is the next chronological fight during an event.
+        const nextFight = cardIsBetweenFights ? upcomingFights.at(-1) : undefined;
+        const cardIsActive = liveFights.length > 0 || cardIsBetweenFights;
+        const regularFights = cardIsActive
+          ? upcomingFights.filter((fight) => fight.id !== nextFight?.id)
+          : ev.fights;
+        const segments = [...new Set(regularFights.map((fight) => fight.segment))];
         return (
           <section key={ev.id}>
             <div className="mb-1.5 flex items-end gap-2 px-0.5">
@@ -147,14 +165,35 @@ export function UfcCardList({ date }: { date: string }) {
               </div>
               <Link to="/live/ufc/rankings" className="shrink-0 text-[10px] font-semibold uppercase text-primary">Rankings</Link>
             </div>
+            {liveFights.length > 0 && (
+              <div className="mb-2">
+                <p className="mb-1 px-0.5 text-[9px] font-bold uppercase tracking-wider text-destructive">Live now</p>
+                <div className="space-y-1.5">
+                  {liveFights.map((fight) => <FightRow key={fight.id} fight={fight} featured="live" />)}
+                </div>
+              </div>
+            )}
+            {nextFight && (
+              <div className="mb-2">
+                <FightRow fight={nextFight} featured="next" />
+              </div>
+            )}
             {segments.map((seg) => (
               <div key={seg} className="mb-2">
                 <p className="mb-1 px-0.5 text-[9px] font-bold uppercase tracking-wider text-muted-foreground">{seg}</p>
                 <div className="space-y-1.5">
-                  {ev.fights.filter((f) => f.segment === seg).map((f) => <FightRow key={f.id} fight={f} />)}
+                  {regularFights.filter((fight) => fight.segment === seg).map((fight) => <FightRow key={fight.id} fight={fight} />)}
                 </div>
               </div>
             ))}
+            {cardIsActive && completedFights.length > 0 && (
+              <div className="mb-2">
+                <p className="mb-1 px-0.5 text-[9px] font-bold uppercase tracking-wider text-muted-foreground">Completed</p>
+                <div className="space-y-1.5">
+                  {completedFights.map((fight) => <FightRow key={fight.id} fight={fight} />)}
+                </div>
+              </div>
+            )}
           </section>
         );
       })}
