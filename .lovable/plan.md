@@ -6,12 +6,15 @@ Turn the current box score into a polished, broadcast-style stat sheet that is e
 ## Design direction
 Use the selected **Elite broadcast dark** direction, adapted to BB Sports rather than copied literally:
 - Keep the existing Bebas Neue and Barlow typography, dark surfaces, and user-selected accent/trim color.
+- Treat the rest of BB Sports as the authority: reuse its established surface depths, border weight, compact radii, icon treatment, and spacing rhythm so this feels upgraded rather than transplanted from another app.
 - Use crisp broadcast hierarchy, shallow layered surfaces, thin accent rails, stronger dividers, and restrained shadows.
 - Avoid neon glow, large gradients, oversized cards, excessive pills, and decorative clutter.
 - Keep number columns stable and aligned so every sport remains readable on a phone.
 
 ## Changes
 1. **Refine the line-score block**
+   - Replace the current crossed score placement: each team’s logo, name/record, and score will occupy one consistent side, so a score never appears beneath or above the opposing team’s logo.
+   - Use a balanced left-team / game-status / right-team arrangement, with both scores aligned on the same horizontal score line and each score visually attached to its own team.
    - Give team logos, abbreviations, period scores, and totals stronger hierarchy.
    - Visually anchor the total column and winning score without duplicating the main game header.
    - Keep horizontal scrolling for sports with many periods or innings.
@@ -36,6 +39,7 @@ Use the selected **Elite broadcast dark** direction, adapted to BB Sports rather
 
 ## Validation
 - Check a completed football game at the app’s phone size and a wider desktop view.
+- Confirm both teams’ scores remain paired with the correct team and logo at narrow and wide sizes.
 - Check at least one high-column sport such as baseball or basketball for clipping and horizontal overflow.
 - Confirm BB Score sorting/badges and all existing box-score data remain unchanged.
 - Confirm reduced-motion behavior, clean loading/empty states, and a successful app build.
