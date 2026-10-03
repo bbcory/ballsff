@@ -1,0 +1,169 @@
+import { useEffect, useMemo, useState } from "react";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { useQuery } from "@tanstack/react-query";
+import { X } from "lucide-react";
+
+import { APP_NAME } from "@/lib/app-config";
+import { LiveShell } from "@/components/live/live-shell";
+import { SPORTS, isSportKey, type SportKey } from "@/lib/sports-config";
+import { playerPageQuery } from "@/lib/sports-players-queries";
+import { searchScores, type SearchHit } from "@/lib/scores-search.functions";
+
+type Search = { sport: SportKey; a?: string; as?: string; b?: string; bs?: string };
+
+export const Route = createFileRoute("/live/compare")({
+  validateSearch: (s: Record<string, unknown>): Search => ({
+    sport: isSportKey(s.sport) && s.sport !== "ufc" ? (s.sport as SportKey) : "nba",
+    a: typeof s.a === "string" ? s.a.slice(0, 24) : undefined,
+    as: typeof s.as === "string" ? s.as.slice(0, 20) : undefined,
+    b: typeof s.b === "string" ? s.b.slice(0, 24) : undefined,
+    bs: typeof s.bs === "string" ? s.bs.slice(0, 20) : undefined,
+  }),
+  head: () => ({
+    meta: [
+      { title: `Compare Player Seasons | ${APP_NAME}` },
+      { name: "description", content: "Put any two player seasons side by side — any year, any sport — and see who comes out ahead stat by stat." },
+      { property: "og:title", content: `Compare Player Seasons | ${APP_NAME}` },
+      { property: "og:description", content: "Side-by-side season stats for any two players in the same sport." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
+    ],
+  }),
+  component: ComparePage,
+});
+
+/** Stats where a smaller number is the better season. */
+const LOWER_BETTER = /^(TO|TOV|PF|ERA|WHIP|GAA|L|BB\/9|INT|FUM|LOST|PIM|GA|BS|HR\/9)$/i;
+
+function num(v: string | undefined) {
+  if (!v) return NaN;
+  const first = v.split("-")[0]!.replace(/[%,]/g, "");
+  return Number(first);
+}
+
+function ComparePage() {
+  const search = Route.useSearch();
+  const navigate = useNavigate({ from: "/live/compare" });
+  const set = (patch: Partial<Search>) => navigate({ search: (s) => ({ ...s, ...patch }), replace: true });
+  const sports = SPORTS.filter((s) => s.key !== "ufc");
+
+  return (
+    <LiveShell title="Compare" back>
+      <div className="space-y-3 px-3 pb-8 pt-2">
+        <div className="flex gap-1.5 overflow-x-auto">
+          {sports.map((s) => (
+            <button key={s.key} type="button" onClick={() => set({ sport: s.key, a: undefined, as: undefined, b: undefined, bs: undefined })}
+              className={`shrink-0 rounded-md border px-2.5 py-1 text-[11px] font-semibold ${search.sport === s.key ? "border-primary bg-primary/15 text-foreground" : "border-border bg-surface-2 text-muted-foreground"}`}>
+              {s.label}
+            </button>
+          ))}
+        </div>
+        <div className="grid grid-cols-2 gap-2">
+          <Slot sport={search.sport} id={search.a} season={search.as} onPick={(id) => set({ a: id, as: undefined })} onSeason={(as) => set({ as })} onClear={() => set({ a: undefined, as: undefined })} />
+          <Slot sport={search.sport} id={search.b} season={search.bs} onPick={(id) => set({ b: id, bs: undefined })} onSeason={(bs) => set({ bs })} onClear={() => set({ b: undefined, bs: undefined })} />
+        </div>
+        <Table sport={search.sport} a={search.a} as={search.as} b={search.b} bs={search.bs} />
+      </div>
+    </LiveShell>
+  );
+}
+
+function usePlayer(sport: SportKey, id?: string) {
+  return useQuery({ ...playerPageQuery(sport, id ?? ""), enabled: Boolean(id) });
+}
+
+function Slot({ sport, id, season, onPick, onSeason, onClear }: { sport: SportKey; id?: string; season?: string; onPick: (id: string) => void; onSeason: (s: string) => void; onClear: () => void }) {
+  const { data, isLoading } = usePlayer(sport, id);
+  const page = data?.page;
+  const seasons = useMemo(() => [...new Set((page?.career?.rows ?? []).map((r) => r.season))].reverse(), [page]);
+  useEffect(() => { if (page && !season && seasons[0]) onSeason(seasons[0]); }, [page, season, seasons]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  if (!id) return <PlayerPicker sport={sport} onPick={onPick} />;
+  return (
+    <div className="rounded-lg border border-border bg-surface-1 p-2">
+      <div className="flex items-start gap-2">
+        {page?.profile.headshot ? <img src={page.profile.headshot} alt="" className="h-10 w-10 shrink-0 rounded-full bg-surface-2 object-cover" /> : <div className="h-10 w-10 shrink-0 rounded-full bg-surface-2" />}
+        <div className="min-w-0 flex-1">
+          <div className="truncate text-[13px] font-bold leading-tight">{page?.profile.name ?? (isLoading ? "Loading…" : "Unknown")}</div>
+          <div className="truncate text-[10px] text-muted-foreground">{[page?.profile.position, page?.profile.team?.code].filter(Boolean).join(" · ")}</div>
+        </div>
+        <button type="button" aria-label="Change player" onClick={onClear} className="text-muted-foreground"><X className="h-3.5 w-3.5" /></button>
+      </div>
+      {seasons.length > 0 ? (
+        <select value={season ?? ""} onChange={(e) => onSeason(e.target.value)} className="mt-2 w-full rounded-md border border-border bg-surface-2 px-2 py-1 text-[12px] font-semibold">
+          {seasons.map((s) => <option key={s} value={s}>{s}</option>)}
+        </select>
+      ) : !isLoading && <div className="mt-2 text-[10px] text-muted-foreground">No season stats available.</div>}
+    </div>
+  );
+}
+
+function PlayerPicker({ sport, onPick }: { sport: SportKey; onPick: (id: string) => void }) {
+  const [q, setQ] = useState("");
+  const [deb, setDeb] = useState("");
+  useEffect(() => { const t = setTimeout(() => setDeb(q.trim()), 250); return () => clearTimeout(t); }, [q]);
+  const { data, isFetching } = useQuery({
+    queryKey: ["compare-search", deb],
+    queryFn: () => searchScores({ data: { q: deb } }),
+    enabled: deb.length >= 2,
+    staleTime: 5 * 60_000,
+  });
+  const hits = (data?.hits ?? []).filter((h: SearchHit) => h.kind === "player" && h.sport === sport).slice(0, 6);
+  return (
+    <div className="rounded-lg border border-dashed border-border bg-surface-1 p-2">
+      <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search player" className="w-full rounded-md border border-border bg-surface-2 px-2 py-1.5 text-[12px] outline-none focus:border-primary" />
+      <div className="mt-1 space-y-0.5">
+        {hits.map((h) => (
+          <button key={h.id} type="button" onClick={() => onPick(h.id)} className="flex w-full items-center gap-1.5 rounded px-1 py-1 text-left active:bg-surface-2">
+            {h.image ? <img src={h.image} alt="" className="h-6 w-6 rounded-full bg-surface-2 object-cover" /> : <div className="h-6 w-6 rounded-full bg-surface-2" />}
+            <span className="min-w-0"><span className="block truncate text-[11px] font-semibold">{h.name}</span><span className="block truncate text-[9px] text-muted-foreground">{h.subtitle}</span></span>
+          </button>
+        ))}
+        {deb.length >= 2 && !isFetching && hits.length === 0 && <div className="px-1 py-1 text-[10px] text-muted-foreground">No players found.</div>}
+      </div>
+    </div>
+  );
+}
+
+function Table({ sport, a, as, b, bs }: { sport: SportKey; a?: string; as?: string; b?: string; bs?: string }) {
+  const pa = usePlayer(sport, a).data?.page;
+  const pb = usePlayer(sport, b).data?.page;
+  if (!pa?.career || !pb?.career || !as || !bs) {
+    return <p className="px-1 pt-4 text-center text-[12px] text-muted-foreground">Pick two players and a season for each to compare.</p>;
+  }
+  // A traded player can have several rows for one season; the last row is the combined/total line.
+  const rowA = pa.career.rows.filter((r) => r.season === as).at(-1);
+  const rowB = pb.career.rows.filter((r) => r.season === bs).at(-1);
+  const labelsB = pb.career.labels;
+  const lines = pa.career.labels.flatMap((label, i) => {
+    const j = labelsB.indexOf(label);
+    return j < 0 ? [] : [{ label, va: rowA?.values[i] ?? "–", vb: rowB?.values[j] ?? "–" }];
+  });
+  let winsA = 0, winsB = 0;
+  const graded = lines.map((l) => {
+    const x = num(l.va), y = num(l.vb);
+    let win: "a" | "b" | null = null;
+    if (Number.isFinite(x) && Number.isFinite(y) && x !== y && !/^(GP|GS|AGE)$/i.test(l.label)) {
+      win = (LOWER_BETTER.test(l.label) ? x < y : x > y) ? "a" : "b";
+      if (win === "a") winsA++; else winsB++;
+    }
+    return { ...l, win };
+  });
+  return (
+    <div className="overflow-hidden rounded-lg border border-border bg-surface-1">
+      <div className="grid grid-cols-[1fr_auto_1fr] items-center border-b border-border bg-surface-2 px-3 py-2 text-[11px] font-bold">
+        <span className="truncate">{pa.profile.name.split(" ").at(-1)} '{as.slice(-2)} <span className="text-muted-foreground">{rowA?.team}</span></span>
+        <span className="px-2 text-[10px] tabular-nums text-muted-foreground">{winsA}–{winsB}</span>
+        <span className="truncate text-right">{pb.profile.name.split(" ").at(-1)} '{bs.slice(-2)} <span className="text-muted-foreground">{rowB?.team}</span></span>
+      </div>
+      {graded.map((l) => (
+        <div key={l.label} className="grid grid-cols-[1fr_auto_1fr] items-center border-b border-border/50 px-3 py-1.5 text-[13px] tabular-nums last:border-0">
+          <span className={l.win === "a" ? "font-bold text-primary" : "text-foreground/80"}>{l.va}</span>
+          <span className="w-16 text-center text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">{l.label}</span>
+          <span className={`text-right ${l.win === "b" ? "font-bold text-primary" : "text-foreground/80"}`}>{l.vb}</span>
+        </div>
+      ))}
+      <div className="px-3 py-1.5 text-[9px] text-muted-foreground">{pa.career.title}</div>
+    </div>
+  );
+}
