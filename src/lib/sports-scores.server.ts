@@ -611,7 +611,7 @@ export async function syncMonth(sport: SportKey, month: string, competition = ""
       const batch = await Promise.all(
         days.slice(i, i + 8).map(async (d) => ({
           day: d,
-          page: await fetchScoreboard(sport, d.replaceAll("-", ""), sport === "ncaaf" ? "80" : "50").catch(() => null),
+          page: await fetchScoreboard(sport, d.replaceAll("-", ""), sport === "ncaaf" ? (isCfbDivision(competition) ? CFB_DIVISION_GROUPS[competition][0] : "80") : "50").catch(() => null),
         })),
       );
       for (const { day, page } of batch) {
@@ -624,7 +624,7 @@ export async function syncMonth(sport: SportKey, month: string, competition = ""
       }
     }
     for (const day of busyDays) {
-      const full = await fetchEvents(sport, day.replaceAll("-", "")).catch(() => null);
+      const full = await fetchEvents(sport, day.replaceAll("-", ""), competition).catch(() => null);
       collected.push(...(full ?? []));
     }
     events = anyOk ? collected : null;

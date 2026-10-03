@@ -1,4 +1,4 @@
-import { scopeCompetition, normalizeCompetition, CFB_DIVISION_GROUPS, isCfbDivision } from "@/lib/college-divisions";
+import { scopeCompetition } from "@/lib/college-divisions";
 import type { SportKey } from "./sports-config";
 import {
   MOMENT_DEFINITIONS,
