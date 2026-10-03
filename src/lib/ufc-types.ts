@@ -110,7 +110,7 @@ export type UfcFight = UfcCardFight & {
   event: string;
   venue: string;
   result: { method: string; detail: string; round: number | null; time: string } | null;
-  stats: Array<{ label: string; values: string[]; raw: number[] }>;
+  stats: Array<{ label: string; group: "main" | "target" | "position"; values: string[]; raw: number[] }>;
   timeline: Array<{ id: string; type: string; round: number; clock: string }>;
 };
 
