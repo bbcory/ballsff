@@ -248,6 +248,20 @@ function streakOf(history: UfcHistoryFight[]): string {
   return `${first}${n}`;
 }
 
+/** Fight IDs the event's fight card labels as title fights ("... - Title Fight"). */
+function eventTitleFights(eventId: string): Promise<Set<string>> {
+  return cached(`titles:${eventId}`, 24 * 3_600_000, async () => {
+    const d = await getJson(`${COMMON}/fightcenter/${eventId}`);
+    const out = new Set<string>();
+    const cards = d?.cards ? (Array.isArray(d.cards) ? d.cards : Object.values(d.cards)) as J[] : [];
+    for (const card of cards) for (const c of (card.competitions ?? []) as J[]) {
+      const labels = [c.note ?? "", ...((c.types ?? []) as J[]).map((t) => t.text ?? "")].join(" ");
+      if (/title/i.test(labels) && !/eliminator/i.test(labels)) out.add(String(c.id));
+    }
+    return out;
+  });
+}
+
 async function historyFight(item: J, fighterId: string): Promise<UfcHistoryFight | null> {
   const compRef = item.competition?.$ref as string | undefined;
   if (!compRef) return null;
