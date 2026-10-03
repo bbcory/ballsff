@@ -198,3 +198,50 @@ export function playScoreTone(score: number) {
   if (score >= 4) return "border-primary/35 bg-primary/10 text-primary";
   return "border-border bg-surface-2 text-muted-foreground";
 }
+
+/**
+ * Fight Score: UFC has no play-by-play, so a whole fight is graded on the
+ * same 0–10 scale. Wins drive the grade; finishes beat decisions, faster
+ * finishes beat later ones, and title / five-round fights carry more weight.
+ */
+export type FightScoreInput = {
+  result: "W" | "L" | "D" | "-";
+  method: string;
+  round: number | null;
+  time: string;
+  scheduledRounds: number | null;
+  title: boolean;
+};
+
+export function fightMethod(method: string): "ko" | "sub" | "dec" | "split" | "other" {
+  const m = method.toLowerCase();
+  if (/ko|tko|knock/.test(m)) return "ko";
+  if (/sub/.test(m)) return "sub";
+  if (/split|majority/.test(m)) return "split";
+  if (/dec/.test(m)) return "dec";
+  return "other";
+}
+
+export function computeFightScore(input: FightScoreInput): PlayScoreResult {
+  const tags: string[] = [];
+  if (input.result === "-") return { score: 0, tags };
+  const kind = fightMethod(input.method);
+  if (input.result !== "W") {
+    const s = input.result === "D" ? 1.5 : 0.5 + (input.title ? 0.5 : 0);
+    return { score: Math.round(s * 10) / 10, tags: input.title ? ["title fight"] : [] };
+  }
+  let v = kind === "ko" ? 5.6 : kind === "sub" ? 5.2 : kind === "dec" ? 3.4 : kind === "split" ? 2.8 : 2.5;
+  if (kind === "ko" || kind === "sub") {
+    tags.push(kind === "ko" ? "ko" : "submission");
+    const rounds = input.scheduledRounds ?? 3;
+    const [mm, ss] = input.time.split(":").map(Number);
+    const inRound = Number.isFinite(mm) ? (mm! * 60 + (ss ?? 0)) : 150;
+    const elapsed = Math.max(0, ((input.round ?? 1) - 1) * 300 + inRound);
+    v += 2.2 * Math.max(0, 1 - elapsed / (rounds * 300));
+    if (input.round === 1 && inRound <= 60) tags.push("first-minute finish");
+    else if (input.round === 1) tags.push("first-round finish");
+  }
+  if (input.title) { v += 1.8; tags.push("title fight"); }
+  else if ((input.scheduledRounds ?? 3) >= 5) { v += 0.6; tags.push("main event"); }
+  return { score: Math.round(Math.min(10, v) * 10) / 10, tags };
+}

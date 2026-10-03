@@ -1,6 +1,6 @@
 import { sportConfig, type SportKey } from "./sports-config";
 import { espnJson, espnJsonAny } from "./espn-http.server";
-import { computePlayScore, isClutch, sportFamily, stakesFromNote, type PlayStakes } from "./play-score";
+import { computeFightScore, computePlayScore, fightMethod, isClutch, sportFamily, stakesFromNote, type PlayStakes } from "./play-score";
 
 /** Plays below this are not worth keeping in career history. */
 const KEEP_PLAY = 2.5;
@@ -213,8 +213,54 @@ function periodLabel(sport: SportKey, period: number) {
 
 export type BackfillStatus = { status: string; total: number; done: number };
 
+/** UFC: grade every fight in one pass (no play-by-play; whole fights are scored). */
+async function advanceUfcCareer(athleteId: string): Promise<BackfillStatus> {
+  const db = await admin();
+  const { data: row } = await db.from("player_moment_backfill").select("status,total,done,lease_until").eq("sport", "ufc").eq("athlete_id", athleteId).maybeSingle();
+  if (row?.status === "done") return { status: "done", total: row.total, done: row.done };
+  if (row?.lease_until && new Date(row.lease_until) > new Date()) return { status: "running", total: row.total, done: row.done };
+  await db.from("player_moment_backfill").upsert({ sport: "ufc", athlete_id: athleteId, lease_until: new Date(Date.now() + 60_000).toISOString(), status: "running", queue: [], total: 0, done: 0, updated_at: new Date().toISOString() }, { onConflict: "sport,athlete_id" });
+  const { getUfcFightLog, getUfcFighter } = await import("./ufc.server");
+  const [fights, fighter] = await Promise.all([getUfcFightLog(athleteId, 60), getUfcFighter(athleteId).catch(() => null)]);
+  const name = fighter?.name ?? "";
+  const plays: Record<string, unknown>[] = [];
+  const sig: Record<string, unknown>[] = [];
+  for (const f of fights) {
+    if (f.result === "-") continue;
+    const blob = `${f.weightClass} ${f.event} ${f.methodDetail}`;
+    const title = /title|championship|belt/i.test(blob) || ((f.rounds ?? 3) >= 5 && /^UFC \d+/i.test(f.event));
+    const res = computeFightScore({ result: f.result, method: f.method, round: f.round ?? null, time: f.time, scheduledRounds: f.rounds ?? null, title });
+    const date = (f.date ?? "").slice(0, 10);
+    const season = Number(date.slice(0, 4)) || null;
+    const opp = f.opponent || "Opponent";
+    const verb = f.result === "W" ? "def." : f.result === "L" ? "lost to" : "drew with";
+    const text = `${verb} ${opp} by ${f.methodDetail || f.method || "decision"}${f.event ? ` · ${f.event}` : ""}`;
+    const stakes = title ? "Title fight" : (f.rounds ?? 3) >= 5 ? "Main event" : "";
+    if (res.score >= KEEP_PLAY) plays.push({
+      sport: "ufc", competition: "", game_id: f.id, sequence: Number(athleteId) % 2_000_000_000, game_date: date, season, athlete_id: athleteId,
+      athlete_name: name, team_code: "", opponent_code: opp, text: text.slice(0, 400), period_label: f.round ? `R${f.round}` : "", clock: f.time,
+      home_score: null, away_score: null, play_score: res.score, stakes_label: stakes, is_postseason: title, tags: res.tags,
+    });
+    if (f.result === "W" && res.score >= 6) {
+      const kind = fightMethod(f.method);
+      const fightTitle = title ? (kind === "ko" || kind === "sub" ? "Title-winning finish" : "Title fight win") : res.tags.includes("first-minute finish") ? "Instant finish" : kind === "ko" ? "Knockout win" : kind === "sub" ? "Submission win" : "Big win";
+      sig.push({
+        sport: "ufc", competition: "", game_id: f.id, athlete_id: athleteId, athlete_name: name, team_code: "", opponent_code: opp,
+        game_date: date, season, title: fightTitle, summary: [f.methodDetail || f.method, f.round ? `R${f.round}${f.time ? ` ${f.time}` : ""}` : "", f.weightClass].filter(Boolean).join(" · "),
+        stat_line: f.event, moment_score: res.score, stakes_label: stakes, is_postseason: title, tags: res.tags,
+      });
+    }
+  }
+  // sequence must be unique per fight row; each fighter gets their own row.
+  if (plays.length) await db.from("scored_plays").upsert(plays as never, { onConflict: "sport,competition,game_id,sequence" });
+  if (sig.length) await db.from("signature_games").upsert(sig as never, { onConflict: "sport,competition,game_id,athlete_id" });
+  await db.from("player_moment_backfill").update({ status: "done", total: fights.length, done: fights.length, lease_until: null, listed_at: new Date().toISOString(), updated_at: new Date().toISOString() }).eq("sport", "ufc").eq("athlete_id", athleteId);
+  return { status: "done", total: fights.length, done: fights.length };
+}
+
 /** One bounded pass of career grading for a player, guarded by a lease. */
 export async function advanceCareer(sport: SportKey, athleteId: string): Promise<BackfillStatus> {
+  if (sport === "ufc") return advanceUfcCareer(athleteId);
   const db = await admin();
   const now = new Date();
   const { data: row } = await db.from("player_moment_backfill").select("*").eq("sport", sport).eq("athlete_id", athleteId).maybeSingle();
