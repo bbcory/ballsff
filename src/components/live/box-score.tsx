@@ -128,7 +128,9 @@ export function BoxScore({ sport, gameId, live, competition = "" }: { sport: Spo
               <section key={`${table.team}-${table.title}-${idx}`} className="border-b border-border/70 last:border-b-0">
                 <div className="flex items-center justify-between border-b border-border/60 bg-surface-2/45 px-2.5 py-1.5">
                   <h3 className="font-display text-[14px] uppercase text-foreground">{table.title}</h3>
-                  <span className="text-[8px] font-semibold uppercase text-muted-foreground">BB ranked</span>
+                  <span className="text-[8px] font-semibold uppercase text-muted-foreground">
+                    {hasBBScore(sport) ? "BB ranked" : "Player stats"}
+                  </span>
                 </div>
                 <div className="divide-y divide-border/60">
                   {orderBoxScoreRows(table.rows, table.columns, table.title, sport, gradeRows).map((row, rowIndex) => {
