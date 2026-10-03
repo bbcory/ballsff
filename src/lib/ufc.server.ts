@@ -420,17 +420,43 @@ const comp0 = (ev: J) => ((ev.competitions ?? []) as J[])[0];
 
 // ---------------------------------------------------------------- one fight
 
-const STAT_LABELS: Array<[string, string, string?]> = [
-  ["KD", "Knockdowns"],
-  ["SSL", "Sig. strikes", "SSA"],
-  ["TSL", "Total strikes", "TSA"],
-  ["SGHL", "Head", "SGHA"],
-  ["SGBL", "Body", "SGBA"],
-  ["SGLL", "Legs", "SGLA"],
-  ["TDL", "Takedowns", "TDA"],
-  ["SM", "Sub attempts"],
-  ["RV", "Reversals"],
-];
+type StatRow = UfcFight["stats"][number];
+const n = (m: Map<string, string>, ...keys: string[]) => keys.reduce((s, k) => s + (Number(m.get(k) ?? 0) || 0), 0);
+const secs = (v: string | undefined) => {
+  const [mm, ss] = String(v ?? "").split(":").map(Number);
+  return (mm || 0) * 60 + (ss || 0);
+};
+/** Fighter-vs-fighter rows. Head/body/legs add distance, clinch and ground strikes together. */
+function buildStatRows(stats: Map<string, string>[]): StatRow[] {
+  const pair = (label: string, group: StatRow["group"], landed: string[], attempted?: string[]): StatRow => ({
+    label,
+    group,
+    values: stats.map((m) => (attempted ? `${n(m, ...landed)}/${n(m, ...attempted)}` : String(n(m, ...landed)))),
+    raw: stats.map((m) => n(m, ...landed)),
+  });
+  const pct = (label: string, landed: string, attempted: string): StatRow => {
+    const vals = stats.map((m) => { const a = n(m, attempted); return a ? Math.round((n(m, landed) / a) * 100) : 0; });
+    return { label, group: "main", values: vals.map((v) => `${v}%`), raw: vals };
+  };
+  const ctrl = stats.map((m) => secs(m.get("TIC")));
+  const rows: StatRow[] = [
+    pair("Knockdowns", "main", ["KD"]),
+    pair("Sig. strikes", "main", ["SSL"], ["SSA"]),
+    pct("Sig. accuracy", "SSL", "SSA"),
+    pair("Takedowns", "main", ["TDL"], ["TDA"]),
+    { label: "Control", group: "main", values: stats.map((m) => m.get("TIC") || "0:00"), raw: ctrl },
+    pair("Sub attempts", "main", ["SM"]),
+    pair("Total strikes", "main", ["TSL"], ["TSA"]),
+    pair("Head", "target", ["SIGDISTHSL", "SCHL", "SGHL"]),
+    pair("Body", "target", ["SIGDISTBSL", "SCBL", "SGBL"]),
+    pair("Legs", "target", ["SIGDISTLSL", "SCLL", "SGLL"]),
+    pair("Distance", "position", ["SIGDISTHSL", "SIGDISTBSL", "SIGDISTLSL"]),
+    pair("Clinch", "position", ["SCHL", "SCBL", "SCLL"]),
+    pair("Ground", "position", ["SGHL", "SGBL", "SGLL"]),
+    pair("Reversals", "main", ["RV"]),
+  ];
+  return rows.filter((r) => r.group !== "main" || r.label === "Knockdowns" || r.label === "Sig. strikes" || r.raw.some((v) => v > 0));
+}
 
 async function competitorStats(ref: string | undefined) {
   if (!ref) return new Map<string, string>();
@@ -460,13 +486,7 @@ export async function getUfcFight(externalId: string, date: string): Promise<Ufc
         ? Promise.all(fight.fighters.map((f) => competitorStats(`${base}/competitors/${f.id}/statistics?lang=en`)))
         : Promise.resolve([] as Map<string, string>[]),
     ]);
-    const statRows = stats.length === 2 && stats.some((m) => m.size)
-      ? STAT_LABELS.map(([landed, label, attempted]) => ({
-          label,
-          values: stats.map((m) => (attempted ? `${m.get(landed) ?? "0"}/${m.get(attempted) ?? "0"}` : m.get(landed) ?? "0")),
-          raw: stats.map((m) => Number(m.get(landed) ?? 0)),
-        }))
-      : [];
+    const statRows = stats.length === 2 && stats.some((m) => m.size) ? buildStatRows(stats) : [];
     const timeline = ((plays?.items ?? []) as J[]).map((p, i) => ({
       id: String(p.id ?? i),
       type: String(p.type?.text ?? ""),
