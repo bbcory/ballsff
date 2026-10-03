@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useServerFn } from "@tanstack/react-start";
 import { Flame, Sparkles, Trophy } from "lucide-react";
 
 import { advanceCareerMoments, getCareerMoments, getTopPlaysToday } from "@/lib/career-moments.functions";
@@ -28,7 +27,6 @@ const fmtDate = (d: string) => (d ? new Date(`${d}T12:00:00Z`).toLocaleDateStrin
 export function CareerMoments({ sport, athleteId }: { sport: SportKey; athleteId: string }) {
   const [filter, setFilter] = useState<(typeof FILTERS)[number]["key"]>("all");
   const qc = useQueryClient();
-  const advance = useServerFn(advanceCareerMoments);
   const key = ["career-moments", sport, athleteId, filter];
   const career = useQuery({ queryKey: key, queryFn: () => getCareerMoments({ data: { sport, athleteId, filter } }), staleTime: 30_000 });
   const running = useRef(false);
@@ -38,11 +36,11 @@ export function CareerMoments({ sport, athleteId }: { sport: SportKey; athleteId
   useEffect(() => {
     let cancelled = false;
     const step = async () => {
-      if (running.current || cancelled) return;
+      if (running.current) return;
       running.current = true;
       try {
         for (let i = 0; i < 200 && !cancelled; i++) {
-          const res = await advance({ data: { sport, athleteId } });
+          const res = await advanceCareerMoments({ data: { sport, athleteId } });
           if (cancelled) break;
           setProgress(res);
           void qc.invalidateQueries({ queryKey: ["career-moments", sport, athleteId] });
@@ -57,7 +55,7 @@ export function CareerMoments({ sport, athleteId }: { sport: SportKey; athleteId
     };
     void step();
     return () => { cancelled = true; };
-  }, [sport, athleteId, advance, qc]);
+  }, [sport, athleteId, qc]);
 
   const status = progress ?? career.data?.status;
   const building = status && status.status !== "done";
