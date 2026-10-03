@@ -53,6 +53,12 @@ function LoginPage() {
   const seedDemo = useServerFn(ensureDemoAccount);
 
   const openPreferredStart = () => {
+    const back = sessionStorage.getItem("bb-after-login");
+    if (back && back.startsWith("/stubs")) {
+      sessionStorage.removeItem("bb-after-login");
+      void navigate({ to: back as "/stubs", replace: true });
+      return;
+    }
     const pref = getEntryDefault();
     if (pref === "live") void navigate({ to: "/live", search: { sport: "nfl", date: undefined, tab: "scores" }, replace: true });
     else if (pref === "fantasy") void navigate({ to: "/", replace: true });

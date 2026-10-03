@@ -7,7 +7,6 @@ import { UserAvatar } from "@/components/league/identity";
 import { WorldToggle } from "@/components/live/world-toggle";
 import { ChatTabBadge } from "@/components/chat/chat-tab-badge";
 import { OnlinePill } from "@/components/league/online-pill";
-import { PointsPill } from "@/components/points-pill";
 
 /**
  * The one header shared by Fantasy, Scores and Predict: world switcher, a
@@ -60,7 +59,6 @@ export function AppTopBar({
         {user ? (
           <div className="flex shrink-0 items-center gap-1.5">
             <OnlinePill />
-            <PointsPill />
             <Link to="/chat" aria-label="Chat" className={`relative ${icon}`} activeProps={{ className: "border-primary/50 text-primary" }}>
               <MessageCircle className="h-4 w-4" />
               <ChatTabBadge />

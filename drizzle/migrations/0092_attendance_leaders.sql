@@ -1,0 +1,1 @@
+ALTER TABLE public.attendance ADD COLUMN leaders jsonb NOT NULL DEFAULT '[]'::jsonb;

@@ -43,6 +43,87 @@ export type Database = {
           },
         ]
       }
+      attendance: {
+        Row: {
+          away_code: string
+          away_color: string
+          away_logo: string
+          away_score: number | null
+          away_team: string
+          competition: string
+          created_at: string
+          game_date: string
+          game_id: string | null
+          home_code: string
+          home_color: string
+          home_logo: string
+          home_score: number | null
+          home_team: string
+          id: string
+          leaders: Json
+          note: string | null
+          seat: string | null
+          side: string
+          sport: string
+          status: string
+          updated_at: string
+          user_id: string
+          venue: string
+        }
+        Insert: {
+          away_code?: string
+          away_color?: string
+          away_logo?: string
+          away_score?: number | null
+          away_team: string
+          competition?: string
+          created_at?: string
+          game_date: string
+          game_id?: string | null
+          home_code?: string
+          home_color?: string
+          home_logo?: string
+          home_score?: number | null
+          home_team: string
+          id?: string
+          leaders?: Json
+          note?: string | null
+          seat?: string | null
+          side?: string
+          sport: string
+          status?: string
+          updated_at?: string
+          user_id: string
+          venue?: string
+        }
+        Update: {
+          away_code?: string
+          away_color?: string
+          away_logo?: string
+          away_score?: number | null
+          away_team?: string
+          competition?: string
+          created_at?: string
+          game_date?: string
+          game_id?: string | null
+          home_code?: string
+          home_color?: string
+          home_logo?: string
+          home_score?: number | null
+          home_team?: string
+          id?: string
+          leaders?: Json
+          note?: string | null
+          seat?: string | null
+          side?: string
+          sport?: string
+          status?: string
+          updated_at?: string
+          user_id?: string
+          venue?: string
+        }
+        Relationships: []
+      }
       auto_recaps: {
         Row: {
           data: Json

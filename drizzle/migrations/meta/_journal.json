@@ -638,6 +638,20 @@
       "when": 1790798893973,
       "tag": "0090_create_shared_waiver_store",
       "breakpoints": true
+    },
+    {
+      "idx": 91,
+      "version": "7",
+      "when": 1791042113483,
+      "tag": "0091_create_attendance",
+      "breakpoints": true
+    },
+    {
+      "idx": 92,
+      "version": "7",
+      "when": 1791042129238,
+      "tag": "0092_attendance_leaders",
+      "breakpoints": true
     }
   ]
 }

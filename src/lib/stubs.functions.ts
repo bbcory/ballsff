@@ -1,0 +1,136 @@
+import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
+
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import type { Stub } from "@/lib/stubs";
+
+const COLS = "*";
+
+const leaderSchema = z.object({
+  team: z.string().max(80), label: z.string().max(80), player: z.string().max(120), stat: z.string().max(120), headshot: z.string().max(500),
+});
+
+const stubInput = z.object({
+  sport: z.string().min(1).max(20),
+  competition: z.string().max(40).default(""),
+  game_id: z.string().max(60).nullable().default(null),
+  home_team: z.string().trim().min(1).max(80),
+  away_team: z.string().trim().min(1).max(80),
+  home_code: z.string().max(12).default(""),
+  away_code: z.string().max(12).default(""),
+  home_logo: z.string().max(500).default(""),
+  away_logo: z.string().max(500).default(""),
+  home_color: z.string().max(12).default(""),
+  away_color: z.string().max(12).default(""),
+  home_score: z.number().int().min(0).max(999).nullable().default(null),
+  away_score: z.number().int().min(0).max(999).nullable().default(null),
+  status: z.enum(["pre", "in", "post"]).default("post"),
+  side: z.enum(["home", "away", "neutral"]),
+  game_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  venue: z.string().trim().max(160).default(""),
+  seat: z.string().trim().max(80).nullable().default(null),
+  note: z.string().trim().max(280).nullable().default(null),
+  leaders: z.array(leaderSchema).max(8).default([]),
+});
+
+/** Refresh linked games that weren't final yet from the scores feed. */
+async function refreshOpen(supabase: any, rows: Stub[]) {
+  const open = rows.filter((r) => r.game_id && r.status !== "post").slice(0, 12);
+  if (!open.length) return rows;
+  const { getSportGameRow, lookupDayGames } = await import("@/lib/sports-scores.server");
+  const { isSportKey } = await import("@/lib/sports-config");
+  const out = new Map(rows.map((r) => [r.id, r]));
+  await Promise.all(open.map(async (r) => {
+    if (!isSportKey(r.sport)) return;
+    let g: { status: "pre" | "in" | "post"; home: { score: number }; away: { score: number }; leaders: unknown[] } | null =
+      await getSportGameRow(r.sport, r.game_id!, r.competition).catch(() => null);
+    if (!g) g = (await lookupDayGames(r.sport, r.game_date, r.competition)).find((d) => d.externalId === r.game_id) ?? null;
+    if (!g) return;
+    const patch = {
+      status: g.status,
+      home_score: g.status === "pre" ? null : g.home.score,
+      away_score: g.status === "pre" ? null : g.away.score,
+      ...(g.leaders.length ? { leaders: g.leaders } : {}),
+    };
+    if (patch.status === r.status && patch.home_score === r.home_score && patch.away_score === r.away_score) return;
+    await supabase.from("attendance").update(patch).eq("id", r.id);
+    out.set(r.id, { ...r, ...patch } as Stub);
+  }));
+  return rows.map((r) => out.get(r.id)!);
+}
+
+export const listStubs = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { data, error } = await context.supabase
+      .from("attendance").select(COLS).eq("user_id", context.userId)
+      .order("game_date", { ascending: false }).order("created_at", { ascending: false });
+    if (error) throw new Error(error.message);
+    return { stubs: await refreshOpen(context.supabase, (data ?? []) as unknown as Stub[]) };
+  });
+
+export const getStub = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { id: string }) => z.object({ id: z.string().uuid() }).parse(d))
+  .handler(async ({ data, context }) => {
+    const { data: row } = await context.supabase.from("attendance").select(COLS).eq("id", data.id).maybeSingle();
+    if (!row) return { stub: null, seenCounts: { home: 0, away: 0 } };
+    const [stub] = await refreshOpen(context.supabase, [row as unknown as Stub]);
+    const { data: all } = await context.supabase.from("attendance").select("home_team,away_team").eq("user_id", context.userId);
+    const count = (name: string) => (all ?? []).filter((r: any) => r.home_team === name || r.away_team === name).length;
+    return { stub: stub!, seenCounts: { home: count(stub!.home_team), away: count(stub!.away_team) } };
+  });
+
+export const createStub = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => stubInput.parse(d))
+  .handler(async ({ data, context }) => {
+    const { data: row, error } = await context.supabase
+      .from("attendance").insert({ ...data, user_id: context.userId } as never).select("id").single();
+    if (error) {
+      if (error.code === "23505") throw new Error("You already logged this game.");
+      throw new Error(error.message);
+    }
+    return { id: (row as { id: string }).id };
+  });
+
+export const updateStub = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({
+    id: z.string().uuid(),
+    side: z.enum(["home", "away", "neutral"]),
+    seat: z.string().trim().max(80).nullable(),
+    note: z.string().trim().max(280).nullable(),
+    venue: z.string().trim().max(160),
+    home_score: z.number().int().min(0).max(999).nullable(),
+    away_score: z.number().int().min(0).max(999).nullable(),
+  }).parse(d))
+  .handler(async ({ data, context }) => {
+    const { id, ...rest } = data;
+    const { error } = await context.supabase.from("attendance").update(rest as never).eq("id", id).eq("user_id", context.userId);
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });
+
+export const deleteStub = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { id: string }) => z.object({ id: z.string().uuid() }).parse(d))
+  .handler(async ({ data, context }) => {
+    const { error } = await context.supabase.from("attendance").delete().eq("id", data.id).eq("user_id", context.userId);
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });
+
+/** A day's games for logging: saved schedule first, then the league feed (any year). */
+export const findStubGames = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { sport: string; date: string; competition?: string }) => z.object({
+    sport: z.string(), date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), competition: z.string().optional(),
+  }).parse(d))
+  .handler(async ({ data }) => {
+    const { isSportKey } = await import("@/lib/sports-config");
+    if (!isSportKey(data.sport)) return { games: [] };
+    const { lookupDayGames } = await import("@/lib/sports-scores.server");
+    const games = await lookupDayGames(data.sport, data.date, data.competition ?? "");
+    return { games };
+  });
