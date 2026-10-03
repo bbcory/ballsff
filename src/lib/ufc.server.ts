@@ -248,6 +248,20 @@ function streakOf(history: UfcHistoryFight[]): string {
   return `${first}${n}`;
 }
 
+/** Fight IDs the event's fight card labels as title fights ("... - Title Fight"). */
+function eventTitleFights(eventId: string): Promise<Set<string>> {
+  return cached(`titles:${eventId}`, 24 * 3_600_000, async () => {
+    const d = await getJson(`${COMMON}/fightcenter/${eventId}`);
+    const out = new Set<string>();
+    const cards = d?.cards ? (Array.isArray(d.cards) ? d.cards : Object.values(d.cards)) as J[] : [];
+    for (const card of cards) for (const c of (card.competitions ?? []) as J[]) {
+      const labels = [c.note ?? "", ...((c.types ?? []) as J[]).map((t) => t.text ?? "")].join(" ");
+      if (/title/i.test(labels) && !/eliminator/i.test(labels)) out.add(String(c.id));
+    }
+    return out;
+  });
+}
+
 async function historyFight(item: J, fighterId: string): Promise<UfcHistoryFight | null> {
   const compRef = item.competition?.$ref as string | undefined;
   if (!compRef) return null;
@@ -260,6 +274,8 @@ async function historyFight(item: J, fighterId: string): Promise<UfcHistoryFight
     opp?.athlete?.$ref ? getJson(opp.athlete.$ref) : null,
     item.event?.$ref ? cached(`ev:${item.event.$ref}`, 24 * 3_600_000, () => getJson(item.event.$ref)) : null,
   ]);
+  const eventId = /events\/(\d+)/.exec(String(item.event?.$ref ?? compRef))?.[1];
+  const titles = eventId ? await eventTitleFights(eventId).catch(() => new Set<string>()) : new Set<string>();
   const played = Boolean(item.played);
   const completed = Boolean(status?.type?.completed);
   const result: UfcHistoryFight["result"] = !played || !completed
@@ -284,6 +300,7 @@ async function historyFight(item: J, fighterId: string): Promise<UfcHistoryFight
     time: status?.displayClock && status.displayClock !== "-" ? status.displayClock : "",
     rounds: Number(comp.format?.regulation?.periods ?? 0) || null,
     compRef: compRef.split("?")[0]!.replace("http://", "https://"),
+    titleFight: titles.has(String(comp.id ?? "")),
   };
 }
 
