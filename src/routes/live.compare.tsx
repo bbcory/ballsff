@@ -14,10 +14,10 @@ type Search = { sport: SportKey; a?: string | undefined; as?: string | undefined
 export const Route = createFileRoute("/live/compare")({
   validateSearch: (s: { sport?: unknown; a?: unknown; as?: unknown; b?: unknown; bs?: unknown }): Search => ({
     sport: isSportKey(s.sport) && s.sport !== "ufc" ? (s.sport as SportKey) : "nba",
-    a: typeof s.a === "string" ? s.a.slice(0, 24) : undefined,
-    as: typeof s.as === "string" ? s.as.slice(0, 20) : undefined,
-    b: typeof s.b === "string" ? s.b.slice(0, 24) : undefined,
-    bs: typeof s.bs === "string" ? s.bs.slice(0, 20) : undefined,
+    a: str(s.a, 24),
+    as: str(s.as, 20),
+    b: str(s.b, 24),
+    bs: str(s.bs, 20),
   }),
   head: () => ({
     meta: [
@@ -31,6 +31,8 @@ export const Route = createFileRoute("/live/compare")({
   }),
   component: ComparePage,
 });
+
+const str = (v: unknown, n: number) => (typeof v === "string" || typeof v === "number" ? String(v).slice(0, n) : undefined);
 
 /** Stats where a smaller number is the better season. */
 const LOWER_BETTER = /^(TO|TOV|PF|ERA|WHIP|GAA|L|BB\/9|INT|FUM|LOST|PIM|GA|BS|HR\/9)$/i;
