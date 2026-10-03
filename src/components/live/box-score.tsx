@@ -64,35 +64,39 @@ export function BoxScore({ sport, gameId, live, competition = "" }: { sport: Spo
   return (
     <div className="space-y-3">
       {linescore && (
-        <section className="overflow-hidden rounded-md border border-border bg-surface-2">
+        <section className="overflow-hidden rounded-md border border-border/80 bg-surface-2 shadow-[var(--shadow-card)]">
+          <div className="flex items-center justify-between border-b border-border/60 bg-card/55 px-3 py-1.5">
+            <span className="font-display text-[13px] uppercase text-foreground">Scoring by period</span>
+            <span className="text-[8px] font-semibold uppercase text-muted-foreground">Official line</span>
+          </div>
           <div className="overflow-x-auto">
             <table className="w-full min-w-max text-[12px] tabular-nums">
               <thead>
-                <tr className="text-[10px] uppercase tracking-wide text-muted-foreground">
+                <tr className="bg-background/25 text-[9px] uppercase text-muted-foreground">
                   <th className="px-3 py-2 text-left font-semibold">Team</th>
                   {linescore.periods.map((p) => (
                     <th key={p} className="w-8 px-1.5 py-2 text-center font-semibold">
                       {p}
                     </th>
                   ))}
-                  <th className="px-3 py-2 text-center font-semibold text-foreground">T</th>
+                  <th className="border-l border-border/60 bg-primary/5 px-3 py-2 text-center font-semibold text-primary">T</th>
                 </tr>
               </thead>
               <tbody>
                 {linescore.rows.map((row) => (
                   <tr key={row.team} className="border-t border-border/60">
-                    <td className="px-3 py-2">
+                    <td className="px-3 py-2.5">
                       <span className="flex items-center gap-1.5">
-                         {row.logo && <img src={row.logo} alt="" className="h-6 w-6 object-contain" />}
-                        <span className="font-display text-[12px] uppercase">{row.team}</span>
+                         {row.logo && <span className="flex h-7 w-7 items-center justify-center rounded bg-background/40"><img src={row.logo} alt="" className="h-6 w-6 object-contain" /></span>}
+                        <span className="font-display text-[14px] uppercase">{row.team}</span>
                       </span>
                     </td>
                     {row.values.map((v, i) => (
-                      <td key={i} className="px-1.5 py-2 text-center text-muted-foreground">
+                      <td key={i} className="px-1.5 py-2.5 text-center text-muted-foreground">
                         {v || "–"}
                       </td>
                     ))}
-                    <td className="px-3 py-2 text-center text-[13px] font-semibold">{row.total}</td>
+                    <td className="border-l border-border/60 bg-primary/5 px-3 py-2.5 text-center font-display text-[17px] text-foreground">{row.total}</td>
                   </tr>
                 ))}
               </tbody>
@@ -102,17 +106,17 @@ export function BoxScore({ sport, gameId, live, competition = "" }: { sport: Spo
       )}
 
       {(tables.length > 0 || teamStats) && (
-        <section className="overflow-hidden rounded-md border border-border bg-surface-2/35">
+        <section className="overflow-hidden rounded-md border border-border/80 bg-card/35 shadow-[var(--shadow-card)]">
           {teams.length > 1 && (
-            <Tabs value={activeTeam} onValueChange={setSelectedTeam} className="border-b border-border/70">
-              <TabsList className="grid h-11 w-full grid-cols-2 rounded-none bg-surface-2 p-0">
+              <Tabs value={activeTeam} onValueChange={setSelectedTeam} className="border-b border-border/70">
+              <TabsList className="grid h-12 w-full grid-cols-2 rounded-none bg-surface-2/80 p-0">
                 {teams.slice(0, 2).map((team) => {
                   const logo = linescore?.rows.find((row) => row.team === team)?.logo;
                   return (
                     <TabsTrigger
                       key={team}
                       value={team}
-                      className="relative h-11 gap-2 rounded-none border-b-2 border-transparent px-3 font-display text-base uppercase shadow-none data-[state=active]:border-primary data-[state=active]:bg-primary/5 data-[state=active]:text-primary data-[state=active]:shadow-none"
+                      className="relative h-12 gap-2 rounded-none border-b-2 border-transparent px-3 font-display text-[17px] uppercase shadow-none data-[state=active]:border-primary data-[state=active]:bg-primary/10 data-[state=active]:text-primary data-[state=active]:shadow-none"
                     >
                       {logo ? <img src={logo} alt="" className="h-6 w-6 object-contain" /> : null}
                       {team}
@@ -126,8 +130,11 @@ export function BoxScore({ sport, gameId, live, competition = "" }: { sport: Spo
           <div>
             {activeTables.map((table, idx) => (
               <section key={`${table.team}-${table.title}-${idx}`} className="border-b border-border/70 last:border-b-0">
-                <div className="flex items-center justify-between border-b border-border/60 bg-surface-2/45 px-2.5 py-1.5">
-                  <h3 className="font-display text-[14px] uppercase text-foreground">{table.title}</h3>
+                <div className="flex items-center justify-between border-b border-border/70 bg-surface-2/55 px-3 py-2">
+                  <span className="flex items-center gap-2">
+                    <span aria-hidden className="h-4 w-0.5 rounded-full bg-primary" />
+                    <h3 className="font-display text-[15px] uppercase text-foreground">{table.title}</h3>
+                  </span>
                   <span className="text-[8px] font-semibold uppercase text-muted-foreground">
                     {hasBBScore(sport) ? "BB ranked" : "Player stats"}
                   </span>
@@ -136,31 +143,31 @@ export function BoxScore({ sport, gameId, live, competition = "" }: { sport: Spo
                   {orderBoxScoreRows(table.rows, table.columns, table.title, sport, gradeRows).map((row, rowIndex) => {
                     const grade = gradeByAthlete.get(row.athleteId);
                     return (
-                    <div key={`${row.athleteId || row.name}-${rowIndex}`} className="relative px-2.5 py-2 transition-colors active:bg-surface-2/70">
-                      <div className="mb-1 flex min-w-0 items-center gap-1.5 pr-11">
-                        <span className="w-3 shrink-0 text-[9px] tabular-nums text-muted-foreground">{rowIndex + 1}</span>
-                        <span className="flex h-7 w-7 shrink-0 items-center justify-center overflow-hidden rounded-full border border-border bg-surface font-display text-[10px] text-muted-foreground">
+                    <div key={`${row.athleteId || row.name}-${rowIndex}`} className={`relative px-3 py-2.5 transition-colors active:bg-surface-2/70 ${rowIndex === 0 ? "bg-primary/[0.035] before:absolute before:inset-y-0 before:left-0 before:w-0.5 before:bg-primary" : ""}`}>
+                      <div className="mb-2 flex min-w-0 items-center gap-2 pr-12">
+                        <span className="w-3 shrink-0 text-[9px] font-semibold tabular-nums text-muted-foreground">{rowIndex + 1}</span>
+                        <span className={`flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-md border bg-surface font-display text-[11px] text-muted-foreground ${rowIndex === 0 ? "border-primary/35" : "border-border"}`}>
                           {row.headshot ? <img src={row.headshot} alt="" loading="lazy" className="h-full w-full object-cover object-top" /> : initials(row.name)}
                         </span>
                         <span className="min-w-0 flex-1">
-                          <span className="block truncate text-[12px] font-semibold leading-tight text-foreground">{row.name}</span>
-                          {row.detail ? <span className="block text-[8px] font-semibold uppercase text-muted-foreground">{row.detail}</span> : null}
+                          <span className="block truncate text-[13px] font-semibold leading-tight text-foreground">{row.name}</span>
+                          {row.detail ? <span className="mt-0.5 block text-[8px] font-semibold uppercase text-muted-foreground">{row.detail}</span> : null}
                         </span>
                       </div>
                       {grade ? (
-                        <span className={`absolute right-2.5 top-2 rounded border px-1.5 py-0.5 text-[11px] font-bold leading-none tabular-nums ${bbTone(grade.score)}`} aria-label={`BB Score ${grade.score}`}>
+                        <span className={`absolute right-3 top-3 rounded border px-1.5 py-1 text-[11px] font-bold leading-none tabular-nums shadow-sm ${bbTone(grade.score)}`} aria-label={`BB Score ${grade.score}`}>
                           {grade.score}
                         </span>
                       ) : null}
                       <dl
-                        className={`grid gap-x-1.5 gap-y-1 pl-[3.15rem] tabular-nums ${statGridClass(table.columns.length)}`}
+                        className={`grid gap-x-1.5 gap-y-2 pl-[3.75rem] tabular-nums ${statGridClass(table.columns.length)}`}
                       >
                         {table.columns.map((column, columnIndex) => (
                           <div key={`${column}-${columnIndex}`} className="min-w-0">
-                            <dd className={`truncate font-semibold leading-none text-foreground ${columnIndex === 0 ? "text-[14px]" : "text-[12px]"}`}>
+                            <dd className={`truncate font-semibold leading-none text-foreground ${columnIndex < 2 ? "text-[14px]" : "text-[12px]"}`}>
                               {row.values[columnIndex] || "–"}
                             </dd>
-                            <dt className="mt-0.5 truncate text-[7px] font-semibold uppercase leading-none text-muted-foreground">
+                            <dt className="mt-1 truncate text-[7px] font-semibold uppercase leading-none text-muted-foreground">
                               {column}
                             </dt>
                           </div>
@@ -170,8 +177,8 @@ export function BoxScore({ sport, gameId, live, competition = "" }: { sport: Spo
                     );
                   })}
                   {table.totals.length > 0 ? (
-                    <div className="bg-background/30 px-3 py-2.5">
-                      <p className="mb-2 text-[10px] font-semibold uppercase text-muted-foreground">Team total</p>
+                    <div className="border-t border-primary/20 bg-primary/[0.035] px-3 py-2.5">
+                      <p className="mb-2 font-display text-[12px] uppercase text-primary">Team total</p>
                       <dl
                         className={`grid gap-x-2 gap-y-1 tabular-nums ${statGridClass(table.columns.length)}`}
                       >
@@ -191,15 +198,16 @@ export function BoxScore({ sport, gameId, live, competition = "" }: { sport: Spo
 
           {teamStats ? (
             <section className="border-t border-border/70">
-              <div className="bg-surface-2/60 px-3 py-2">
+              <div className="flex items-center gap-2 bg-surface-2/60 px-3 py-2">
+                <span aria-hidden className="h-4 w-0.5 rounded-full bg-primary" />
                 <h3 className="font-display text-[15px] uppercase text-foreground">Team comparison</h3>
               </div>
               <div className="divide-y divide-border/60">
                 {teamStats.rows.map((row) => (
-                  <div key={row.label} className="grid grid-cols-[1fr_minmax(7rem,1.5fr)_1fr] items-center gap-2 px-3 py-2.5 text-center tabular-nums">
-                    <span className="text-[14px] font-semibold text-foreground">{row.values[0] || "–"}</span>
+                  <div key={row.label} className="grid grid-cols-[1fr_minmax(7rem,1.5fr)_1fr] items-center gap-2 px-3 py-2.5 text-center tabular-nums odd:bg-background/15">
+                    <span className="font-display text-[16px] text-foreground">{row.values[0] || "–"}</span>
                     <span className="text-[9px] font-semibold uppercase leading-tight text-muted-foreground">{row.label}</span>
-                    <span className="text-[14px] font-semibold text-foreground">{row.values[1] || "–"}</span>
+                    <span className="font-display text-[16px] text-foreground">{row.values[1] || "–"}</span>
                   </div>
                 ))}
               </div>

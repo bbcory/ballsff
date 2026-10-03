@@ -55,7 +55,7 @@ const TinyChip = ({ children }: { children: React.ReactNode }) => (
   </span>
 );
 
-function TeamRow({
+function TeamSide({
   team,
   game,
   align,
@@ -83,19 +83,19 @@ function TeamRow({
   const meta = [team.rank != null ? `#${team.rank}` : "", team.record].filter(Boolean).join(" · ");
 
   const body = (
-    <div className={`flex min-w-0 flex-1 items-center gap-2.5 ${align === "right" ? "flex-row-reverse" : ""}`}>
+    <div className={`flex min-w-0 flex-1 items-center gap-2 ${align === "right" ? "flex-row-reverse" : ""}`}>
       <span
-        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md"
+        className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md border border-border/50 bg-surface"
         style={team.color ? { backgroundColor: `${team.color}1f` } : undefined}
       >
         {team.logo ? (
-          <img src={team.logo} alt="" loading="lazy" className="h-7 w-7 object-contain" />
+          <img src={team.logo} alt="" loading="lazy" className="h-8 w-8 object-contain" />
         ) : (
           <span className="h-6 w-6 rounded-full bg-surface-2" />
         )}
       </span>
       <div className={`min-w-0 flex-1 ${align === "right" ? "text-right" : ""}`}>
-        <p className="truncate font-display text-[15px] font-bold uppercase leading-tight text-foreground">
+        <p className="truncate font-display text-[17px] font-bold uppercase leading-none text-foreground">
           {team.name || team.code}
         </p>
         {meta ? <p className="text-[10px] leading-tight text-muted-foreground">{meta}</p> : null}
@@ -107,7 +107,7 @@ function TeamRow({
       ) : null}
       {hasBall ? <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-primary" aria-label="has possession" /> : null}
       <span
-        className={`shrink-0 text-right font-display text-[26px] font-bold leading-none tabular-nums transition-colors ${
+        className={`shrink-0 font-display text-[34px] font-bold leading-none tabular-nums transition-colors ${
           dimmed ? "text-muted-foreground" : "text-foreground"
         }`}
       >
@@ -122,7 +122,7 @@ function TeamRow({
       to="/live/team/$sport/$teamId"
       params={{ sport: game.sport, teamId: team.code }}
       search={{ date }}
-      className="flex min-w-0 flex-1"
+       className="flex min-w-0 flex-1"
     >
       {body}
     </Link>
@@ -330,8 +330,8 @@ export function GameHeader({
           </span>
         </div>
 
-        <div className="space-y-1.5 px-3 pb-2 pl-4">
-          <TeamRow
+        <div className="grid grid-cols-[minmax(0,1fr)_1px_minmax(0,1fr)] items-center gap-2 px-3 pb-3 pl-4 pt-1">
+          <TeamSide
             team={game.away}
             game={game}
             align="left"
@@ -343,7 +343,8 @@ export function GameHeader({
             hasBall={live && Boolean(game.possession) && game.possession === game.away.code}
             redZone={live && game.isRedZone && game.possession === game.away.code}
           />
-          <TeamRow
+          <span aria-hidden className="h-9 bg-border/60" />
+          <TeamSide
             team={game.home}
             game={game}
             align="right"

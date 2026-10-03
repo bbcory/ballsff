@@ -110,8 +110,8 @@ Plan: .lovable/plan/multi-sport-fantasy-starting-with-basketball-2026-09-24.md
 - [x] Pitch-location tracker (MLB) and shot map (NHL) — already live from official feeds.
 - [x] Player-first broadcast box score shared by every sport, with team comparison after player lines.
 - [x] Rank box-score player sections by live BB Score, show compact inline grades, and use sport-aware fallback ordering.
-- [ ] Restyle box scores with restrained broadcast detail while preserving the site-wide visual system.
-- [ ] Pair each game-header score with its own team in one aligned side-by-side score row.
+- [x] Restyle box scores with restrained broadcast detail while preserving the site-wide visual system.
+- [x] Pair each game-header score with its own team in one aligned side-by-side score row.
 
 ## Live scores full experience rework
 - [x] Rebuild the Scores schedule around clear Live / Upcoming / Final groups with compact cards and stronger live emphasis.
