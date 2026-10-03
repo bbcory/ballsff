@@ -1881,3 +1881,49 @@ export async function getBoxScore(sport: SportKey, externalId: string, competiti
 
   return { linescore, teamStats, tables };
 }
+
+/* ------------------------------------------------ on-demand day lookup */
+
+export interface DayGame {
+  externalId: string;
+  competition: string;
+  gameDate: string;
+  startTime: string | null;
+  status: "pre" | "in" | "post";
+  statusDetail: string;
+  venue: string;
+  home: TeamSide;
+  away: TeamSide;
+  leaders: GameLeader[];
+}
+
+/**
+ * Any day's games, any year, straight from the league feed without storing
+ * them. Used by Stubs to find games older than our saved schedule.
+ */
+export async function lookupDayGames(sport: SportKey, date: string, competition = ""): Promise<DayGame[]> {
+  const selected = sport === "soccer" ? (isSoccerCompetition(competition) ? competition : DEFAULT_SOCCER_COMPETITION) : "";
+  const events = await fetchEvents(sport, date.replaceAll("-", ""), selected).catch(() => null);
+  if (!events) return [];
+  const venues = new Map<string, string>();
+  for (const ev of events) {
+    const v = ev.competitions?.[0]?.venue;
+    if (ev.id) venues.set(ev.id, [v?.fullName, v?.address?.city].filter(Boolean).join(" · "));
+  }
+  return eventRows(sport, events, date, selected).map((raw) => {
+    const r = raw as Row;
+    const g = toGame({ ...r, updated_at: "" });
+    return {
+      externalId: g.externalId,
+      competition: g.competition,
+      gameDate: g.gameDate,
+      startTime: g.startTime,
+      status: g.status,
+      statusDetail: g.statusDetail,
+      venue: venues.get(g.externalId) ?? "",
+      home: g.home,
+      away: g.away,
+      leaders: g.leaders,
+    };
+  });
+}

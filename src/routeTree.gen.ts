@@ -14,6 +14,7 @@ import { Route as LoginRouteImport } from './routes/login'
 import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as ShopRouteImport } from './routes/shop'
 import { Route as StartRouteImport } from './routes/start'
+import { Route as StubsRouteImport } from './routes/stubs'
 import { Route as SupportRouteImport } from './routes/support'
 import { Route as TermsRouteImport } from './routes/terms'
 import { Route as UnlockRouteImport } from './routes/unlock'
@@ -74,6 +75,10 @@ import { Route as PredictHowRouteImport } from './routes/predict.how'
 import { Route as PredictLeadersRouteImport } from './routes/predict.leaders'
 import { Route as PredictMiniRouteImport } from './routes/predict.mini'
 import { Route as PredictPicksRouteImport } from './routes/predict.picks'
+import { Route as StubsIndexRouteImport } from './routes/stubs.index'
+import { Route as StubsIdRouteImport } from './routes/stubs.$id'
+import { Route as StubsNewRouteImport } from './routes/stubs.new'
+import { Route as StubsVenuesRouteImport } from './routes/stubs.venues'
 import { Route as SupportDeleteAccountRouteImport } from './routes/support_.delete-account'
 import { Route as LeagueAdminEngagementRouteImport } from './routes/_league/admin_.engagement'
 import { Route as LeagueAdminHealthRouteImport } from './routes/_league/admin_.health'
@@ -143,6 +148,11 @@ const ShopRoute = ShopRouteImport.update({
 const StartRoute = StartRouteImport.update({
   id: '/start',
   path: '/start',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const StubsRoute = StubsRouteImport.update({
+  id: '/stubs',
+  path: '/stubs',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SupportRoute = SupportRouteImport.update({
@@ -446,6 +456,26 @@ const PredictPicksRoute = PredictPicksRouteImport.update({
   path: '/predict/picks',
   getParentRoute: () => rootRouteImport,
 } as any)
+const StubsIndexRoute = StubsIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => StubsRoute,
+} as any)
+const StubsIdRoute = StubsIdRouteImport.update({
+  id: '/$id',
+  path: '/$id',
+  getParentRoute: () => StubsRoute,
+} as any)
+const StubsNewRoute = StubsNewRouteImport.update({
+  id: '/new',
+  path: '/new',
+  getParentRoute: () => StubsRoute,
+} as any)
+const StubsVenuesRoute = StubsVenuesRouteImport.update({
+  id: '/venues',
+  path: '/venues',
+  getParentRoute: () => StubsRoute,
+} as any)
 const SupportDeleteAccountRoute = SupportDeleteAccountRouteImport.update({
   id: '/support_/delete-account',
   path: '/support/delete-account',
@@ -706,6 +736,7 @@ export interface FileRoutesByFullPath {
   '/privacy': typeof PrivacyRoute
   '/shop': typeof ShopRoute
   '/start': typeof StartRoute
+  '/stubs': typeof StubsRouteWithChildren
   '/support': typeof SupportRoute
   '/terms': typeof TermsRoute
   '/unlock': typeof UnlockRoute
@@ -763,9 +794,13 @@ export interface FileRoutesByFullPath {
   '/predict/leaders': typeof PredictLeadersRoute
   '/predict/mini': typeof PredictMiniRouteWithChildren
   '/predict/picks': typeof PredictPicksRoute
+  '/stubs/$id': typeof StubsIdRoute
+  '/stubs/new': typeof StubsNewRoute
+  '/stubs/venues': typeof StubsVenuesRoute
   '/support/delete-account': typeof SupportDeleteAccountRoute
   '/live/': typeof LiveIndexRoute
   '/predict/': typeof PredictIndexRoute
+  '/stubs/': typeof StubsIndexRoute
   '/admin/engagement': typeof LeagueAdminEngagementRoute
   '/admin/health': typeof LeagueAdminHealthRoute
   '/admin/leagues': typeof LeagueAdminLeaguesRoute
@@ -872,10 +907,14 @@ export interface FileRoutesByTo {
   '/predict/leaders': typeof PredictLeadersRoute
   '/predict/mini': typeof PredictMiniRouteWithChildren
   '/predict/picks': typeof PredictPicksRoute
+  '/stubs/$id': typeof StubsIdRoute
+  '/stubs/new': typeof StubsNewRoute
+  '/stubs/venues': typeof StubsVenuesRoute
   '/support/delete-account': typeof SupportDeleteAccountRoute
   '/': typeof LeagueIndexRoute
   '/live': typeof LiveIndexRoute
   '/predict': typeof PredictIndexRoute
+  '/stubs': typeof StubsIndexRoute
   '/admin/engagement': typeof LeagueAdminEngagementRoute
   '/admin/health': typeof LeagueAdminHealthRoute
   '/admin/leagues': typeof LeagueAdminLeaguesRoute
@@ -929,6 +968,7 @@ export interface FileRoutesById {
   '/privacy': typeof PrivacyRoute
   '/shop': typeof ShopRoute
   '/start': typeof StartRoute
+  '/stubs': typeof StubsRouteWithChildren
   '/support': typeof SupportRoute
   '/terms': typeof TermsRoute
   '/unlock': typeof UnlockRoute
@@ -986,10 +1026,14 @@ export interface FileRoutesById {
   '/predict/leaders': typeof PredictLeadersRoute
   '/predict/mini': typeof PredictMiniRouteWithChildren
   '/predict/picks': typeof PredictPicksRoute
+  '/stubs/$id': typeof StubsIdRoute
+  '/stubs/new': typeof StubsNewRoute
+  '/stubs/venues': typeof StubsVenuesRoute
   '/support_/delete-account': typeof SupportDeleteAccountRoute
   '/_league/': typeof LeagueIndexRoute
   '/live/': typeof LiveIndexRoute
   '/predict/': typeof PredictIndexRoute
+  '/stubs/': typeof StubsIndexRoute
   '/_league/admin_/engagement': typeof LeagueAdminEngagementRoute
   '/_league/admin_/health': typeof LeagueAdminHealthRoute
   '/_league/admin_/leagues': typeof LeagueAdminLeaguesRoute
@@ -1044,6 +1088,7 @@ export interface FileRouteTypes {
     | '/privacy'
     | '/shop'
     | '/start'
+    | '/stubs'
     | '/support'
     | '/terms'
     | '/unlock'
@@ -1101,9 +1146,13 @@ export interface FileRouteTypes {
     | '/predict/leaders'
     | '/predict/mini'
     | '/predict/picks'
+    | '/stubs/$id'
+    | '/stubs/new'
+    | '/stubs/venues'
     | '/support/delete-account'
     | '/live/'
     | '/predict/'
+    | '/stubs/'
     | '/admin/engagement'
     | '/admin/health'
     | '/admin/leagues'
@@ -1210,10 +1259,14 @@ export interface FileRouteTypes {
     | '/predict/leaders'
     | '/predict/mini'
     | '/predict/picks'
+    | '/stubs/$id'
+    | '/stubs/new'
+    | '/stubs/venues'
     | '/support/delete-account'
     | '/'
     | '/live'
     | '/predict'
+    | '/stubs'
     | '/admin/engagement'
     | '/admin/health'
     | '/admin/leagues'
@@ -1266,6 +1319,7 @@ export interface FileRouteTypes {
     | '/privacy'
     | '/shop'
     | '/start'
+    | '/stubs'
     | '/support'
     | '/terms'
     | '/unlock'
@@ -1323,10 +1377,14 @@ export interface FileRouteTypes {
     | '/predict/leaders'
     | '/predict/mini'
     | '/predict/picks'
+    | '/stubs/$id'
+    | '/stubs/new'
+    | '/stubs/venues'
     | '/support_/delete-account'
     | '/_league/'
     | '/live/'
     | '/predict/'
+    | '/stubs/'
     | '/_league/admin_/engagement'
     | '/_league/admin_/health'
     | '/_league/admin_/leagues'
@@ -1380,6 +1438,7 @@ export interface RootRouteChildren {
   PrivacyRoute: typeof PrivacyRoute
   ShopRoute: typeof ShopRoute
   StartRoute: typeof StartRoute
+  StubsRoute: typeof StubsRouteWithChildren
   SupportRoute: typeof SupportRoute
   TermsRoute: typeof TermsRoute
   UnlockRoute: typeof UnlockRoute
@@ -1458,6 +1517,13 @@ declare module '@tanstack/react-router' {
       path: '/start'
       fullPath: '/start'
       preLoaderRoute: typeof StartRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/stubs': {
+      id: '/stubs'
+      path: '/stubs'
+      fullPath: '/stubs'
+      preLoaderRoute: typeof StubsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/support': {
@@ -1879,6 +1945,34 @@ declare module '@tanstack/react-router' {
       fullPath: '/predict/picks'
       preLoaderRoute: typeof PredictPicksRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/stubs/': {
+      id: '/stubs/'
+      path: '/'
+      fullPath: '/stubs/'
+      preLoaderRoute: typeof StubsIndexRouteImport
+      parentRoute: typeof StubsRoute
+    }
+    '/stubs/$id': {
+      id: '/stubs/$id'
+      path: '/$id'
+      fullPath: '/stubs/$id'
+      preLoaderRoute: typeof StubsIdRouteImport
+      parentRoute: typeof StubsRoute
+    }
+    '/stubs/new': {
+      id: '/stubs/new'
+      path: '/new'
+      fullPath: '/stubs/new'
+      preLoaderRoute: typeof StubsNewRouteImport
+      parentRoute: typeof StubsRoute
+    }
+    '/stubs/venues': {
+      id: '/stubs/venues'
+      path: '/venues'
+      fullPath: '/stubs/venues'
+      preLoaderRoute: typeof StubsVenuesRouteImport
+      parentRoute: typeof StubsRoute
     }
     '/support_/delete-account': {
       id: '/support_/delete-account'
@@ -2359,6 +2453,22 @@ const LeagueRouteRouteWithChildren = LeagueRouteRoute._addFileChildren(
   LeagueRouteRouteChildren,
 )
 
+interface StubsRouteChildren {
+  StubsIdRoute: typeof StubsIdRoute
+  StubsNewRoute: typeof StubsNewRoute
+  StubsVenuesRoute: typeof StubsVenuesRoute
+  StubsIndexRoute: typeof StubsIndexRoute
+}
+
+const StubsRouteChildren: StubsRouteChildren = {
+  StubsIdRoute: StubsIdRoute,
+  StubsNewRoute: StubsNewRoute,
+  StubsVenuesRoute: StubsVenuesRoute,
+  StubsIndexRoute: StubsIndexRoute,
+}
+
+const StubsRouteWithChildren = StubsRoute._addFileChildren(StubsRouteChildren)
+
 interface LiveSettingsRouteChildren {
   LiveSettingsNotificationsRoute: typeof LiveSettingsNotificationsRoute
   LiveSettingsIndexRoute: typeof LiveSettingsIndexRoute
@@ -2391,6 +2501,7 @@ const rootRouteChildren: RootRouteChildren = {
   PrivacyRoute: PrivacyRoute,
   ShopRoute: ShopRoute,
   StartRoute: StartRoute,
+  StubsRoute: StubsRouteWithChildren,
   SupportRoute: SupportRoute,
   TermsRoute: TermsRoute,
   UnlockRoute: UnlockRoute,

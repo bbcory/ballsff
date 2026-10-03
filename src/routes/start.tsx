@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { BarChart3, Radio, Shield, Sparkles, Trophy } from "lucide-react";
+import { BarChart3, Radio, Shield, Sparkles, Ticket, Trophy } from "lucide-react";
 
 import { APP_NAME } from "@/lib/app-config";
 import { clearEntryDefault, getEntryDefault, setEntryDefault, type EntryDestination } from "@/lib/entry-preference";
@@ -92,6 +92,21 @@ function StartPage() {
             onOpen={() => open("live")}
           />
         </div>
+
+        {/* Stubs is an add-on, so it gets a small ticket, not a big card. */}
+        <button
+          type="button"
+          onClick={() => void navigate({ to: "/stubs" })}
+          className="mx-auto mt-4 flex items-stretch overflow-hidden rounded-md border border-primary/50 bg-primary/10 text-primary -rotate-2 transition-transform active:scale-95"
+        >
+          <span className="flex items-center gap-1.5 px-3 py-1.5 text-[11px] font-bold uppercase tracking-[0.2em]">
+            <Ticket className="h-3.5 w-3.5 -rotate-12" />
+            Stubs
+          </span>
+          <span className="border-l-2 border-dashed border-primary/50 px-2 py-1.5 text-[9px] font-semibold uppercase tracking-wider text-primary/80">
+            Games I've been to
+          </span>
+        </button>
 
         {defaultPick !== "choose" && (
           <p className="mt-3 rounded-xl border border-primary/30 bg-primary/10 px-3 py-2 text-center text-[11px] text-primary">

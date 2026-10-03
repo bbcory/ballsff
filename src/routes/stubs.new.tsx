@@ -1,0 +1,223 @@
+import { useMemo, useState } from "react";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { Check, Loader2, MapPin, PencilLine, Search } from "lucide-react";
+import { toast } from "sonner";
+
+import { APP_NAME } from "@/lib/app-config";
+import { SPORTS, easternDayKey, isSportKey } from "@/lib/sports-config";
+import { DEFAULT_SOCCER_COMPETITION, SOCCER_COMPETITIONS } from "@/lib/soccer-competitions";
+import { createStub, findStubGames } from "@/lib/stubs.functions";
+import type { StubSide } from "@/lib/stubs";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { SportGlyph } from "@/components/live/sport-glyph";
+import { StubsShell, TeamMark } from "@/components/stubs/stubs-ui";
+
+export const Route = createFileRoute("/stubs/new")({
+  validateSearch: (s: Record<string, unknown>): { here?: "1" | undefined } => (s["here"] === "1" ? { here: "1" } : {}),
+  head: () => ({
+    meta: [
+      { title: `Log a Game — Stubs | ${APP_NAME}` },
+      { name: "description", content: "Add a game you attended to your Stubs log." },
+      { property: "og:title", content: `Log a Game | ${APP_NAME}` },
+      { property: "og:description", content: "Pick the game, say who you were there for, save it." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
+    ],
+  }),
+  component: LogGame,
+});
+
+type Found = Awaited<ReturnType<typeof findStubGames>>["games"][number];
+
+function LogGame() {
+  const { here } = Route.useSearch();
+  const navigate = useNavigate();
+  const qc = useQueryClient();
+  const [sport, setSport] = useState<string>("nfl");
+  const [competition, setCompetition] = useState(DEFAULT_SOCCER_COMPETITION);
+  const [date, setDate] = useState(here ? easternDayKey() : "");
+  const [picked, setPicked] = useState<Found | null>(null);
+  const [manual, setManual] = useState(sport === "other");
+  const [m, setM] = useState({ away: "", home: "", venue: "", awayScore: "", homeScore: "" });
+  const [side, setSide] = useState<StubSide>("neutral");
+  const [seat, setSeat] = useState("");
+  const [note, setNote] = useState("");
+  const [teamFilter, setTeamFilter] = useState("");
+  const [saving, setSaving] = useState(false);
+
+  const canSearch = isSportKey(sport) && /^\d{4}-\d{2}-\d{2}$/.test(date);
+  const games = useQuery({
+    queryKey: ["stub-find", sport, sport === "soccer" ? competition : "", date],
+    queryFn: () => findStubGames({ data: { sport, date, competition: sport === "soccer" ? competition : "" } }),
+    enabled: canSearch && !manual,
+    staleTime: 5 * 60_000,
+  });
+  const list = useMemo(() => {
+    const q = teamFilter.trim().toLowerCase();
+    const all = games.data?.games ?? [];
+    return q ? all.filter((g) => `${g.home.name} ${g.away.name} ${g.home.code} ${g.away.code}`.toLowerCase().includes(q)) : all;
+  }, [games.data, teamFilter]);
+
+  const chooseSport = (k: string) => {
+    setSport(k);
+    setPicked(null);
+    setManual(k === "other");
+  };
+
+  const ready = picked ? true : manual && m.home.trim() && m.away.trim() && date;
+  const homeName = picked?.home.name ?? m.home.trim();
+  const awayName = picked?.away.name ?? m.away.trim();
+
+  const save = async () => {
+    if (!ready || saving) return;
+    setSaving(true);
+    try {
+      const num = (v: string) => (v.trim() === "" ? null : Math.max(0, Math.min(999, Number.parseInt(v, 10) || 0)));
+      const payload = picked
+        ? {
+            sport, competition: picked.competition, game_id: picked.externalId,
+            home_team: picked.home.name, away_team: picked.away.name,
+            home_code: picked.home.code, away_code: picked.away.code,
+            home_logo: picked.home.logo, away_logo: picked.away.logo,
+            home_color: picked.home.color, away_color: picked.away.color,
+            home_score: picked.status === "pre" ? null : picked.home.score,
+            away_score: picked.status === "pre" ? null : picked.away.score,
+            status: picked.status, game_date: picked.gameDate || date, venue: picked.venue,
+            leaders: picked.leaders.slice(0, 6),
+          }
+        : {
+            sport, competition: "", game_id: null,
+            home_team: m.home.trim(), away_team: m.away.trim(),
+            home_score: num(m.homeScore), away_score: num(m.awayScore),
+            status: num(m.homeScore) != null && num(m.awayScore) != null ? "post" : "pre",
+            game_date: date, venue: m.venue.trim(),
+          };
+      const res = await createStub({ data: { ...payload, side, seat: seat.trim() || null, note: note.trim() || null } });
+      await qc.invalidateQueries({ queryKey: ["stubs"] });
+      toast.success("Stub saved");
+      void navigate({ to: "/stubs/$id", params: { id: res.id }, replace: true });
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Couldn't save that game.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <StubsShell title={here ? "I'm here now" : "Log a game"} subtitle="Add it to your stubs" back>
+      <Step n={1} title="Sport">
+        <div className="grid grid-cols-5 gap-1.5">
+          {[...SPORTS.map((s) => ({ key: s.key as string, label: s.label as string })), { key: "other", label: "Other" }].map((s) => (
+            <button key={s.key} type="button" onClick={() => chooseSport(s.key)}
+              className={`flex h-14 flex-col items-center justify-center gap-1 rounded-lg border text-[9px] font-bold uppercase ${sport === s.key ? "border-primary bg-primary/12 text-primary" : "border-border bg-surface-2/70 text-muted-foreground"}`}>
+              {isSportKey(s.key) ? <SportGlyph sport={s.key} className="h-5 w-5" /> : <PencilLine className="h-4 w-4" />}
+              {s.label}
+            </button>
+          ))}
+        </div>
+        {sport === "soccer" && (
+          <select value={competition} onChange={(e) => { setCompetition(e.target.value); setPicked(null); }}
+            className="mt-2 h-10 w-full rounded-md border border-border bg-surface-2 px-2 text-sm">
+            {SOCCER_COMPETITIONS.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
+          </select>
+        )}
+      </Step>
+
+      <Step n={2} title="Date">
+        <Input type="date" value={date} max={easternDayKey(new Date(), 30)} min="1950-01-01" onChange={(e) => { setDate(e.target.value); setPicked(null); }} className="h-11" />
+      </Step>
+
+      <Step n={3} title="Game" action={sport !== "other" ? (
+        <button type="button" onClick={() => { setManual(!manual); setPicked(null); }} className="text-[10px] font-bold uppercase text-primary">
+          {manual ? "Find it instead" : "Type it in"}
+        </button>
+      ) : null}>
+        {manual ? (
+          <div className="grid gap-2">
+            <div className="grid grid-cols-[1fr_4.5rem] gap-2"><Input placeholder="Away team" value={m.away} onChange={(e) => setM({ ...m, away: e.target.value })} maxLength={80} /><Input placeholder="Score" inputMode="numeric" value={m.awayScore} onChange={(e) => setM({ ...m, awayScore: e.target.value.replace(/\D/g, "") })} /></div>
+            <div className="grid grid-cols-[1fr_4.5rem] gap-2"><Input placeholder="Home team" value={m.home} onChange={(e) => setM({ ...m, home: e.target.value })} maxLength={80} /><Input placeholder="Score" inputMode="numeric" value={m.homeScore} onChange={(e) => setM({ ...m, homeScore: e.target.value.replace(/\D/g, "") })} /></div>
+            <Input placeholder="Stadium (optional)" value={m.venue} onChange={(e) => setM({ ...m, venue: e.target.value })} maxLength={160} />
+          </div>
+        ) : !canSearch ? (
+          <p className="rounded-lg border border-dashed border-border p-3 text-center text-xs text-muted-foreground">Pick a date to see that day's games.</p>
+        ) : games.isLoading ? (
+          <div className="space-y-1.5">{[0, 1, 2].map((i) => <div key={i} className="h-14 animate-pulse rounded-lg bg-surface-2/60" />)}</div>
+        ) : (
+          <>
+            {(games.data?.games.length ?? 0) > 4 && (
+              <div className="relative mb-2"><Search className="absolute left-2.5 top-3 h-4 w-4 text-muted-foreground" /><Input placeholder="Filter by team" value={teamFilter} onChange={(e) => setTeamFilter(e.target.value)} className="h-10 pl-8" /></div>
+            )}
+            {list.length === 0 ? (
+              <div className="rounded-lg border border-dashed border-border p-3 text-center text-xs text-muted-foreground">
+                No games found that day.
+                <button type="button" onClick={() => setManual(true)} className="ml-1 font-bold text-primary">Type it in</button>
+              </div>
+            ) : (
+              <div className="max-h-80 space-y-1.5 overflow-y-auto">
+                {list.map((g) => {
+                  const on = picked?.externalId === g.externalId;
+                  return (
+                    <button key={g.externalId} type="button" onClick={() => setPicked(on ? null : g)}
+                      className={`flex w-full items-center gap-2 rounded-lg border px-2.5 py-2 text-left ${on ? "border-primary bg-primary/10" : "border-border bg-surface-2/60"}`}>
+                      <TeamMark logo={g.away.logo} code={g.away.code} name={g.away.name} color={g.away.color} size={26} />
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-sm font-semibold">{g.away.name} <span className="text-muted-foreground">@</span> {g.home.name}</p>
+                        <p className="truncate text-[10px] text-muted-foreground">
+                          {g.status === "pre" ? g.statusDetail : `${g.away.score}-${g.home.score} · ${g.status === "in" ? "Live" : "Final"}`}
+                          {g.venue ? ` · ${g.venue.split(" · ")[0]}` : ""}
+                        </p>
+                      </div>
+                      <TeamMark logo={g.home.logo} code={g.home.code} name={g.home.name} color={g.home.color} size={26} />
+                      {on && <Check className="h-4 w-4 shrink-0 text-primary" />}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </>
+        )}
+      </Step>
+
+      <Step n={4} title="Who were you there for?">
+        <div className="grid grid-cols-3 gap-1.5">
+          {([["away", awayName || "Away"], ["home", homeName || "Home"], ["neutral", "Just there"]] as const).map(([k, label]) => (
+            <button key={k} type="button" onClick={() => setSide(k)}
+              className={`h-12 truncate rounded-lg border px-2 text-xs font-bold ${side === k ? "border-primary bg-primary text-primary-foreground" : "border-border bg-surface-2/70 text-muted-foreground"}`}>
+              {label}
+            </button>
+          ))}
+        </div>
+      </Step>
+
+      <Step n={5} title="Extras (optional)">
+        <div className="grid gap-2">
+          <div className="relative"><MapPin className="absolute left-2.5 top-3 h-4 w-4 text-muted-foreground" /><Input placeholder="Seat — section / row / seat" value={seat} onChange={(e) => setSeat(e.target.value)} maxLength={80} className="h-10 pl-8" /></div>
+          <textarea placeholder="A note about the day" value={note} onChange={(e) => setNote(e.target.value.slice(0, 280))} rows={3}
+            className="w-full resize-none rounded-md border border-border bg-surface-2 p-2.5 text-sm outline-none focus:border-primary/60" />
+          <p className="text-right text-[10px] text-muted-foreground">{note.length}/280</p>
+        </div>
+      </Step>
+
+      <div className="sticky bottom-0 -mx-3 border-t border-border bg-background/95 px-3 pb-[max(0.75rem,var(--safe-bottom))] pt-3 backdrop-blur">
+        <Button className="h-12 w-full text-sm" disabled={!ready || saving} onClick={() => void save()}>
+          {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : "Save stub"}
+        </Button>
+      </div>
+    </StubsShell>
+  );
+}
+
+function Step({ n, title, action, children }: { n: number; title: string; action?: React.ReactNode; children: React.ReactNode }) {
+  return (
+    <section className="mb-3 rounded-xl border border-border bg-surface-1 p-3">
+      <div className="mb-2 flex items-center gap-2">
+        <span className="flex h-5 w-5 items-center justify-center rounded-full bg-primary/15 font-display text-[11px] text-primary">{n}</span>
+        <h2 className="flex-1 text-[11px] font-bold uppercase tracking-wider">{title}</h2>
+        {action}
+      </div>
+      {children}
+    </section>
+  );
+}
