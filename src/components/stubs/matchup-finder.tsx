@@ -41,7 +41,7 @@ export function MatchupFinder({ sport, competition, picked, onPick }: {
   const scope = sport === "soccer" ? (a?.competition || competition) : competition;
   const q = useQuery({
     queryKey: ["stub-matchups", sport, scope, a?.id, b?.id],
-    queryFn: () => findStubMatchups({ data: { sport, competition: scope, teamId: a!.id, opponentId: b?.id } }),
+    queryFn: () => findStubMatchups({ data: { sport, competition: scope, teamId: a!.id, ...(b ? { opponentId: b.id } : {}) } }),
     enabled: !!a,
     staleTime: 30 * 60_000,
   });
