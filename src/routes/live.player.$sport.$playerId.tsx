@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { ExternalLink } from "lucide-react";
+import { Award, ExternalLink } from "lucide-react";
 
 import { APP_NAME } from "@/lib/app-config";
 import { isSportKey, type SportKey } from "@/lib/sports-config";
@@ -11,6 +11,8 @@ import { FollowButton } from "@/components/live/follow-button";
 import { playerMomentsQuery } from "@/lib/sports-moments-queries";
 import { MomentCard, MomentDetail } from "@/components/live/sport-moment";
 import type { SportMoment } from "@/lib/sports-moments.server";
+import { currentPlayerHonors } from "@/lib/player-honors";
+import { PlayerHonorMarks } from "@/components/live/player-honor-marks";
 
 export const Route = createFileRoute("/live/player/$sport/$playerId")({
   validateSearch: (search: { date?: string }) => ({
@@ -35,7 +37,7 @@ export const Route = createFileRoute("/live/player/$sport/$playerId")({
   component: PlayerProfilePage,
 });
 
-const TABS = ["overview", "gamelog", "moments", "news"] as const;
+const TABS = ["overview", "career", "gamelog", "moments", "news"] as const;
 type Tab = (typeof TABS)[number];
 
 function PlayerProfilePage() {
@@ -50,6 +52,7 @@ function PlayerProfilePage() {
   const [tab, setTab] = useState<Tab>("overview");
   const moments = useQuery({ ...playerMomentsQuery(sport, playerId), enabled: tab === "moments" });
   const [selectedMoment, setSelectedMoment] = useState<SportMoment | null>(null);
+  const honors = currentPlayerHonors(sport, page?.accolades ?? []);
 
   return (
     <LiveShell
@@ -85,7 +88,7 @@ function PlayerProfilePage() {
               <span className="h-14 w-14 shrink-0 rounded-full bg-surface-2" />
             )}
             <div className="min-w-0 flex-1">
-              <h2 className="truncate font-display text-lg uppercase leading-tight">{profile.name}</h2>
+              <span className="flex min-w-0 items-center gap-1.5"><h2 className="truncate font-display text-lg uppercase leading-tight">{profile.name}</h2><PlayerHonorMarks honors={honors} /></span>
               <p className="mt-0.5 text-[13px] text-muted-foreground">
                 {[profile.jersey ? `#${profile.jersey}` : "", profile.position].filter(Boolean).join(" · ")}
               </p>
@@ -150,6 +153,15 @@ function PlayerProfilePage() {
                   ))}
               </section>
 
+              {(page?.accolades.length ?? 0) > 0 && (
+                <section className="mt-2 border-y border-border/60 py-2">
+                  <h3 className="mb-1.5 flex items-center gap-1.5 text-[11px] font-semibold uppercase text-muted-foreground"><Award className="h-3.5 w-3.5 text-primary" />Accolades</h3>
+                  <div className="flex gap-1.5 overflow-x-auto pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+                    {page?.accolades.map((award) => <span key={award.id} title={award.seasons.join(", ")} className="shrink-0 rounded border border-border bg-surface-2/70 px-2 py-1 text-[10px]"><strong className="text-primary">{award.count}</strong>{award.count ? " " : ""}{award.name}</span>)}
+                  </div>
+                </section>
+              )}
+
               {page?.season && (
                 <section className="mt-2 overflow-hidden rounded-md border border-border bg-surface-2/50">
                   <h3 className="px-3 py-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
@@ -205,6 +217,20 @@ function PlayerProfilePage() {
                 </section>
               )}
             </>
+          )}
+
+          {tab === "career" && (
+            <section className="overflow-hidden rounded-md border border-border bg-surface-2/50">
+              {!page?.career ? <p className="p-4 text-sm text-muted-foreground">Career statistics are not available for this player.</p> : <>
+                <h3 className="border-b border-border/60 px-3 py-2 text-[11px] font-semibold uppercase text-muted-foreground">{page.career.title}</h3>
+                <div className="overflow-x-auto">
+                  <table className="w-full min-w-max text-[11px] tabular-nums">
+                    <thead><tr className="bg-background/25 text-[9px] uppercase text-muted-foreground"><th className="sticky left-0 z-10 bg-surface-2 px-2.5 py-2 text-left">Season</th><th className="px-2 py-2 text-left">Team</th>{page.career.labels.map((label, index) => <th key={`${label}-${index}`} className="px-2 py-2 text-right">{label}</th>)}</tr></thead>
+                    <tbody>{page.career.rows.map((row, rowIndex) => <tr key={`${row.season}-${row.team}-${rowIndex}`} className="border-t border-border/50"><td className="sticky left-0 z-10 bg-surface-2 px-2.5 py-2 font-semibold text-foreground">{row.season}</td><td className="px-2 py-2 text-muted-foreground">{row.team || "—"}</td>{page.career?.labels.map((_, index) => <td key={index} className="px-2 py-2 text-right">{row.values[index] || "—"}</td>)}</tr>)}</tbody>
+                  </table>
+                </div>
+              </>}
+            </section>
           )}
 
           {tab === "gamelog" && (
