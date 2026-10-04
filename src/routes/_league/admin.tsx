@@ -106,6 +106,8 @@ function AdminPage() {
   const { ready, isSiteAdmin } = useAuth();
   const [editMode, setEditMode] = useState(false);
   const [openId, setOpenId] = useState<string | null>(null);
+  const [openSection, setOpenSection] = useState<string | null>("leagues");
+  const toggle = (id: string) => setOpenSection((cur) => (cur === id ? null : id));
   const { data, error } = useQuery({ ...adminLeaguesQuery, enabled: ready && isSiteAdmin });
 
   if (!ready) return null;
@@ -130,77 +132,139 @@ function AdminPage() {
       <PageHeader title="Site admin" description="How the app is doing, plus every league and tool." />
       <AdminTabs />
       <OverviewPanel />
-      <p className="pt-2 text-xs font-bold uppercase tracking-wide text-muted-foreground">Tools & leagues</p>
-
-      <div
-        className={`flex items-center justify-between gap-3 rounded-xl border px-4 py-3 ${
-          editMode ? "border-amber-500/50 bg-amber-500/10" : "border-border bg-surface-2"
-        }`}
-      >
-        <div className="flex items-center gap-2 text-sm">
-          {editMode ? <ShieldAlert className="h-4 w-4 text-amber-400" /> : <Shield className="h-4 w-4 text-primary" />}
-          <span className={editMode ? "font-semibold text-amber-300" : "text-muted-foreground"}>
-            {editMode ? "Edit mode ON — changes save to other leagues" : "Read-only"}
-          </span>
-        </div>
-        <Button size="sm" variant={editMode ? "default" : "outline"} onClick={() => setEditMode((v) => !v)}>
-          {editMode ? "Exit edit mode" : "Enter edit mode"}
-        </Button>
-      </div>
+      <p className="pt-2 text-xs font-bold uppercase tracking-wide text-muted-foreground">Tools</p>
+      <nav className="sticky top-0 z-10 -mx-1 flex gap-1.5 overflow-x-auto bg-background/95 px-1 py-1.5 backdrop-blur [scrollbar-width:none]">
+        {ADMIN_SECTIONS.map((sec) => (
+          <button
+            key={sec.id}
+            type="button"
+            onClick={() => {
+              setOpenSection(sec.id);
+              requestAnimationFrame(() => document.getElementById(`admin-${sec.id}`)?.scrollIntoView({ behavior: "smooth", block: "start" }));
+            }}
+            className={`shrink-0 rounded-full border px-3 py-1 text-[11px] font-semibold ${
+              openSection === sec.id ? "border-primary bg-primary/15 text-primary" : "border-border bg-surface-2 text-muted-foreground"
+            }`}
+          >
+            {sec.label}
+          </button>
+        ))}
+      </nav>
 
       {error && <p className="text-sm text-red-400">{error.message}</p>}
 
-      <ProjectionEnginePanel />
-
-      <ProjectionAccuracyPanel />
-
-      <PredictTogglePanel />
-
-      <ProjectionLearningPanel />
-
-      <SportsMomentsPanel />
-
-      <LiveAnimationSampler />
-
-
-
-
-      <PointsAdjuster />
-
-      <QuickTestLeague />
-
-      <OwnerTools />
-
-      <div className="panel divide-y divide-border">
-        {leagues.map((l) => (
-          <div key={l.id}>
-            <button
-              type="button"
-              onClick={() => setOpenId((cur) => (cur === l.id ? null : l.id))}
-              className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-surface-2"
-            >
-              <span className="min-w-0 flex-1">
-                <span className="block truncate text-sm font-semibold">
-                  {l.name}
-                  {l.isTest && <span className="ml-2 text-[10px] uppercase text-muted-foreground">test</span>}
-                </span>
-                <span className="block text-[11px] text-muted-foreground">
-                  {l.memberCount} members · {l.teamCount} teams · {l.status}
-                  {l.draftStatus ? ` · draft ${l.draftStatus}` : ""}
-                </span>
-              </span>
-              {openId === l.id ? (
-                <ChevronUp className="h-4 w-4 text-muted-foreground" />
-              ) : (
-                <ChevronDown className="h-4 w-4 text-muted-foreground" />
-              )}
-            </button>
-            {openId === l.id && <LeagueDetail leagueId={l.id} editMode={editMode} />}
+      <AdminSection id="leagues" title="Leagues" blurb={`${leagues.length} leagues · edit mode, test leagues, point fixes`} open={openSection} onToggle={toggle}>
+      <div
+          className={`flex items-center justify-between gap-3 rounded-xl border px-4 py-3 ${
+            editMode ? "border-amber-500/50 bg-amber-500/10" : "border-border bg-surface-2"
+          }`}
+        >
+          <div className="flex items-center gap-2 text-sm">
+            {editMode ? <ShieldAlert className="h-4 w-4 text-amber-400" /> : <Shield className="h-4 w-4 text-primary" />}
+            <span className={editMode ? "font-semibold text-amber-300" : "text-muted-foreground"}>
+              {editMode ? "Edit mode ON — changes save to other leagues" : "Read-only"}
+            </span>
           </div>
-        ))}
-        {leagues.length === 0 && <p className="px-4 py-6 text-sm text-muted-foreground">No leagues yet.</p>}
-      </div>
+          <Button size="sm" variant={editMode ? "default" : "outline"} onClick={() => setEditMode((v) => !v)}>
+            {editMode ? "Exit edit mode" : "Enter edit mode"}
+          </Button>
+        </div>
+  
+  
+        <div className="panel divide-y divide-border">
+          {leagues.map((l) => (
+            <div key={l.id}>
+              <button
+                type="button"
+                onClick={() => setOpenId((cur) => (cur === l.id ? null : l.id))}
+                className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-surface-2"
+              >
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-sm font-semibold">
+                    {l.name}
+                    {l.isTest && <span className="ml-2 text-[10px] uppercase text-muted-foreground">test</span>}
+                  </span>
+                  <span className="block text-[11px] text-muted-foreground">
+                    {l.memberCount} members · {l.teamCount} teams · {l.status}
+                    {l.draftStatus ? ` · draft ${l.draftStatus}` : ""}
+                  </span>
+                </span>
+                {openId === l.id ? (
+                  <ChevronUp className="h-4 w-4 text-muted-foreground" />
+                ) : (
+                  <ChevronDown className="h-4 w-4 text-muted-foreground" />
+                )}
+              </button>
+              {openId === l.id && <LeagueDetail leagueId={l.id} editMode={editMode} />}
+            </div>
+          ))}
+          {leagues.length === 0 && <p className="px-4 py-6 text-sm text-muted-foreground">No leagues yet.</p>}
+        </div>
+  
+        <QuickTestLeague />
+        <PointsAdjuster />
+      </AdminSection>
+
+      <AdminSection id="sync" title="Data & sync" blurb="ESPN roster sync, trade grade backfill, check-ins, moments" open={openSection} onToggle={toggle}>
+        <EspnRosterSyncPanel />
+        <GradeBackfillPanel />
+        <SportsMomentsPanel />
+        <CheckInsPanel />
+      </AdminSection>
+
+      <AdminSection id="projections" title="Projections" blurb="Engine, accuracy and learning" open={openSection} onToggle={toggle}>
+        <ProjectionEnginePanel />
+        <ProjectionAccuracyPanel />
+        <ProjectionLearningPanel />
+      </AdminSection>
+
+      <AdminSection id="rankings" title="Rankings & formulas" blurb="Ranking boards, archive, formulas, BB Score" open={openSection} onToggle={toggle}>
+        <OwnerTools />
+      </AdminSection>
+
+      <AdminSection id="app" title="App features" blurb="Predict toggle and live animations" open={openSection} onToggle={toggle}>
+        <PredictTogglePanel />
+        <LiveAnimationSampler />
+      </AdminSection>
     </div>
+  );
+}
+
+const ADMIN_SECTIONS = [
+  { id: "leagues", label: "Leagues" },
+  { id: "sync", label: "Data & sync" },
+  { id: "projections", label: "Projections" },
+  { id: "rankings", label: "Rankings" },
+  { id: "app", label: "App features" },
+] as const;
+
+function AdminSection({
+  id,
+  title,
+  blurb,
+  open,
+  onToggle,
+  children,
+}: {
+  id: string;
+  title: string;
+  blurb: string;
+  open: string | null;
+  onToggle: (id: string) => void;
+  children: React.ReactNode;
+}) {
+  const isOpen = open === id;
+  return (
+    <section id={`admin-${id}`} className="scroll-mt-14 rounded-xl border border-border bg-surface-1">
+      <button type="button" onClick={() => onToggle(id)} className="flex w-full items-center gap-3 px-4 py-3 text-left">
+        <span className="min-w-0 flex-1">
+          <span className="block text-sm font-bold">{title}</span>
+          <span className="block truncate text-[11px] text-muted-foreground">{blurb}</span>
+        </span>
+        {isOpen ? <ChevronUp className="h-4 w-4 text-muted-foreground" /> : <ChevronDown className="h-4 w-4 text-muted-foreground" />}
+      </button>
+      {isOpen && <div className="space-y-4 border-t border-border p-3">{children}</div>}
+    </section>
   );
 }
 
@@ -369,11 +433,6 @@ function OwnerTools() {
         </Button>
       </div>
 
-      <EspnRosterSyncPanel />
-      <GradeBackfillPanel />
-
-
-      <CheckInsPanel />
     </div>
   );
 }
