@@ -68,10 +68,23 @@ export function GamePager({
 
   const enabled = hasPrev || hasNext;
 
+  // Keep the selected game centered in the strip — also once the slate loads
+  // or reorders (live games move up), not just when the game changes.
+  const stripKey = (games ?? []).map((g) => g.externalId).join(",");
+  const centeredOnce = useRef(false);
+  useEffect(() => {
+    const strip = stripRef.current;
+    if (!activeGameId || !strip) return;
+    const active = strip.querySelector<HTMLElement>(`[data-game-id="${CSS.escape(activeGameId)}"]`);
+    if (!active) return;
+    const left = active.offsetLeft - strip.offsetLeft - (strip.clientWidth - active.offsetWidth) / 2;
+    strip.scrollTo({ left: Math.max(0, left), behavior: centeredOnce.current ? "smooth" : "auto" });
+    centeredOnce.current = true;
+  }, [activeGameId, stripKey]);
+
   useEffect(() => {
     if (!activeGameId) return;
-    const active = stripRef.current?.querySelector<HTMLElement>(`[data-game-id="${CSS.escape(activeGameId)}"]`);
-    active?.scrollIntoView({ behavior: "smooth", block: "nearest", inline: "center" });
+
 
     const direction = pendingDirection.current;
     if (direction == null) return;
