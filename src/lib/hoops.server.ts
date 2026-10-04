@@ -189,33 +189,62 @@ export async function syncNbaDay(day: string) {
       { onConflict: "game_id" },
     );
     if (state === "pre") continue;
-    const sum = await espnJson<any>(`${BASE}/summary?event=${ev.id}`);
-    const rows: any[] = [];
-    for (const side of sum?.boxscore?.players ?? []) {
-      const code = side.team?.abbreviation ?? "";
-      const block = side.statistics?.[0];
-      const labels: string[] = block?.labels ?? [];
-      for (const a of block?.athletes ?? []) {
-        if (!a.stats?.length) continue;
-        rows.push({
-          sport: "nba",
-          player_id: String(a.athlete?.id),
-          game_id: String(ev.id),
-          game_date: day,
-          team_code: code,
-          opp_code: code === home ? away : home,
-          stats: parseBox(labels, a.stats),
-          final: state === "post",
-          updated_at: new Date().toISOString(),
-        });
-      }
-    }
-    if (rows.length) {
-      await conn.from("fantasy_player_games").upsert(rows, { onConflict: "sport,player_id,game_id" });
-      lines += rows.length;
-    }
+    lines += await syncNbaEvent(conn, String(ev.id), day, home, away, state);
   }
   return { games: events.length, lines };
+}
+
+/** One game's box score -> fantasy_player_games (same feed Scores uses). */
+async function syncNbaEvent(conn: Awaited<ReturnType<typeof db>>, id: string, day: string, home: string, away: string, state: string) {
+  const sum = await espnJson<any>(`${BASE}/summary?event=${id}`);
+  const liveState = sum?.header?.competitions?.[0]?.status?.type?.state ?? state;
+  const rows: any[] = [];
+  for (const side of sum?.boxscore?.players ?? []) {
+    const code = side.team?.abbreviation ?? "";
+    const block = side.statistics?.[0];
+    const labels: string[] = block?.labels ?? [];
+    for (const a of block?.athletes ?? []) {
+      if (!a.stats?.length) continue;
+      rows.push({
+        sport: "nba",
+        player_id: String(a.athlete?.id),
+        game_id: id,
+        game_date: day,
+        team_code: code,
+        opp_code: code === home ? away : home,
+        stats: parseBox(labels, a.stats),
+        final: liveState === "post",
+        updated_at: new Date().toISOString(),
+      });
+    }
+  }
+  if (rows.length) await conn.from("fantasy_player_games").upsert(rows, { onConflict: "sport,player_id,game_id" });
+  if (liveState !== state) await conn.from("hoops_game_times").update({ state: liveState }).eq("game_id", id);
+  return rows.length;
+}
+
+let nbaLiveLast = 0;
+let nbaLiveFlight: Promise<unknown> | null = null;
+/**
+ * Fast path while games are on: refresh only today's in-progress games so
+ * matchup points move with the Scores box score instead of waiting for cron.
+ */
+export function syncNbaLive() {
+  if (nbaLiveFlight) return nbaLiveFlight;
+  if (Date.now() - nbaLiveLast < 8_000) return Promise.resolve(null);
+  nbaLiveLast = Date.now();
+  nbaLiveFlight = (async () => {
+    const conn = await db();
+    const day = easternDayKey();
+    const { data } = await conn.from("hoops_game_times").select("game_id,game_date,starts_at,home_code,away_code,state").in("game_date", [day, shiftDate(day, -1)]);
+    const now = Date.now();
+    const live = (data ?? []).filter((g: any) => g.state === "in" || (g.state === "pre" && g.starts_at && new Date(g.starts_at).getTime() <= now));
+    for (const g of live) {
+      await syncNbaEvent(conn, g.game_id, g.game_date, g.home_code, g.away_code, g.state).catch(() => 0);
+    }
+    return live.length;
+  })().finally(() => (nbaLiveFlight = null));
+  return nbaLiveFlight;
 }
 
 /** Cron entry: yesterday + today (live), plus the next 7 days of tip times. */
@@ -1089,6 +1118,7 @@ export async function getHoopsHub(leagueId: string, userId: string, opts: { day?
 
   // Lineup for the selected day.
   const teamId = opts.viewTeamId ?? myTeam?.id ?? b.teams[0]!.id;
+  if (day === easternDayKey()) void syncNbaLive().catch(() => null);
   const sched = await gamesOn(b.conn, [day]);
   const dayGames = sched.get(day) ?? new Map();
   const roster = (ros.get(teamId) ?? []).map((id) => poolMap.get(id)).filter(Boolean) as HoopsPlayer[];

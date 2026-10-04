@@ -158,6 +158,7 @@ let lastRun = 0;
 let inFlight: Promise<unknown> | null = null;
 
 /** Pull live box scores for in-progress (and just-finished) games of a week. */
+export { ensureLinked };
 export function syncLiveFantasyStats(season: number, week: number) {
   if (inFlight) return inFlight;
   if (Date.now() - lastRun < MIN_INTERVAL_MS) return Promise.resolve({ skipped: true });
@@ -166,8 +167,58 @@ export function syncLiveFantasyStats(season: number, week: number) {
   return inFlight;
 }
 
+const norm = (n: string) => n.toLowerCase().replace(/\b(jr|sr|ii|iii|iv|v)\b/g, "").replace(/[^a-z]/g, "");
+
+/**
+ * Fallback link by team roster + name for players the main player list
+ * hasn't tagged with a live-feed ID yet (common for rookies and newer stars).
+ */
+export async function linkByRoster(db: Awaited<ReturnType<typeof admin>>) {
+  const { data: missing } = await db
+    .from("nfl_players")
+    .select("id, full_name, nfl_team")
+    .is("espn_id", null)
+    .neq("position", "DEF")
+    .neq("nfl_team", "FA")
+    .eq("is_active", true);
+  if (!missing?.length) return 0;
+  const teams = await fetch("https://site.api.espn.com/apis/site/v2/sports/football/nfl/teams", {
+    headers: { "user-agent": "Mozilla/5.0" },
+  }).then((r) => r.json()).catch(() => null);
+  const byKey = new Map<string, string>();
+  for (const t of teams?.sports?.[0]?.leagues?.[0]?.teams ?? []) {
+    const code = canonicalTeamCode(t.team?.abbreviation ?? "");
+    const roster = await fetch(`https://site.api.espn.com/apis/site/v2/sports/football/nfl/teams/${t.team.id}/roster`, {
+      headers: { "user-agent": "Mozilla/5.0" },
+    }).then((r) => r.json()).catch(() => null);
+    for (const grp of roster?.athletes ?? []) for (const a of grp.items ?? []) byKey.set(`${code}:${norm(a.fullName ?? "")}`, String(a.id));
+  }
+  let n = 0;
+  for (const p of missing) {
+    const id = byKey.get(`${canonicalTeamCode(p.nfl_team)}:${norm(p.full_name)}`);
+    if (!id) continue;
+    await db.from("nfl_players").update({ espn_id: id }).eq("id", p.id);
+    n++;
+  }
+  return n;
+}
+
+let linkChecked = false;
+/** Make sure players are linked to the live feed (one-time per server). */
+async function ensureLinked(db: Awaited<ReturnType<typeof admin>>) {
+  if (linkChecked) return;
+  linkChecked = true;
+  const { count } = await db.from("nfl_players").select("id", { count: "exact", head: true }).not("espn_id", "is", null);
+  if ((count ?? 0) < 500) {
+    const { syncNflPlayers } = await import("./sleeper.server");
+    await syncNflPlayers(true).catch(() => null);
+  }
+  await linkByRoster(db).catch(() => 0);
+}
+
 async function run(season: number, week: number) {
   const db = await admin();
+  await ensureLinked(db);
   const recent = new Date(Date.now() - 30 * 60_000).toISOString();
   const { data: games } = await db
     .from("nfl_games")

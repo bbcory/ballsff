@@ -141,7 +141,7 @@ export async function syncNflPlayers(force = false): Promise<PlayerSyncResult> {
       search_rank: p.search_rank ?? null,
       is_active: p.active !== false,
       is_fantasy: true,
-      espn_id: p.espn_id != null ? String(p.espn_id) : null,
+      ...(p.espn_id != null ? { espn_id: String(p.espn_id) } : {}),
       updated_at: now,
     });
   }
@@ -149,7 +149,7 @@ export async function syncNflPlayers(force = false): Promise<PlayerSyncResult> {
   for (let i = 0; i < rows.length; i += 500) {
     const { error } = await db
       .from("nfl_players")
-      .upsert(rows.slice(i, i + 500) as never, { onConflict: "external_source,external_id" });
+      .upsert(rows.slice(i, i + 500) as never, { onConflict: "external_source,external_id", defaultToNull: false });
     if (error) throw new Error(error.message);
   }
 
