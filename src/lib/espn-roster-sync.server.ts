@@ -219,14 +219,29 @@ export async function applyEspnRosters(leagueId: string, userId: string) {
     if (error) throw new Error(error.message);
   }
 
+  // A player can only sit on one roster per league. Two ESPN names can match
+  // the same player, and a player can still be held by a team ESPN didn't map,
+  // so keep one add per player and clear any leftover spot before inserting.
+  const seenAdd = new Set<string>();
   const inserts = plan.teams.flatMap((team) =>
-    team.adds.map((a) => ({
-      league_id: leagueId,
-      team_id: team.teamId,
-      player_id: a.playerId,
-      acquisition: "commissioner",
-    })),
+    team.adds
+      .filter((a) => (seenAdd.has(a.playerId) ? false : (seenAdd.add(a.playerId), true)))
+      .map((a) => ({
+        league_id: leagueId,
+        team_id: team.teamId,
+        player_id: a.playerId,
+        acquisition: "commissioner",
+      })),
   );
+  const addIds = inserts.map((r) => r.player_id);
+  for (let i = 0; i < addIds.length; i += 200) {
+    const { error } = await db
+      .from("roster_spots")
+      .delete()
+      .eq("league_id", leagueId)
+      .in("player_id", addIds.slice(i, i + 200));
+    if (error) throw new Error(error.message);
+  }
   for (let i = 0; i < inserts.length; i += 400) {
     const { error } = await db.from("roster_spots").insert(inserts.slice(i, i + 400));
     if (error) throw new Error(error.message);
