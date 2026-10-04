@@ -128,7 +128,7 @@ export function ScoresSearch({ onClose }: { onClose: () => void }) {
   );
 }
 
-function Group({ title, hits, onPick }: { title: string; hits: SearchHit[]; onPick: () => void }) {
+function Group({ title, hits, onPick }: { title: string; hits: SearchHit[]; onPick: (h: SearchHit) => void }) {
   if (!hits.length) return null;
   return (
     <section className="mb-4">
