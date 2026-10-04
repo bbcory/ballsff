@@ -149,12 +149,12 @@ function Group({ title, hits, onPick }: { title: string; hits: SearchHit[]; onPi
           );
           const cls = "flex items-center gap-3 border-b border-border/60 px-3 py-2.5 last:border-b-0 active:bg-surface-2";
           if (h.kind === "team") {
-            return <Link key={`t${h.sport}${h.id}`} to="/live/team/$sport/$teamId" params={{ sport: h.sport, teamId: h.id }} search={{ date: undefined }} onClick={onPick} className={cls}>{body}</Link>;
+            return <Link key={`t${h.sport}${h.id}`} to="/live/team/$sport/$teamId" params={{ sport: h.sport, teamId: h.id }} search={{ date: undefined }} onClick={() => onPick(h)} className={cls}>{body}</Link>;
           }
           if (h.sport === "ufc") {
-            return <Link key={`p${h.id}`} to="/live/ufc/fighter/$id" params={{ id: h.id }} onClick={onPick} className={cls}>{body}</Link>;
+            return <Link key={`p${h.id}`} to="/live/ufc/fighter/$id" params={{ id: h.id }} onClick={() => onPick(h)} className={cls}>{body}</Link>;
           }
-          return <Link key={`p${h.sport}${h.id}`} to="/live/player/$sport/$playerId" params={{ sport: h.sport, playerId: h.id }} search={{ date: undefined }} onClick={onPick} className={cls}>{body}</Link>;
+          return <Link key={`p${h.sport}${h.id}`} to="/live/player/$sport/$playerId" params={{ sport: h.sport, playerId: h.id }} search={{ date: undefined }} onClick={() => onPick(h)} className={cls}>{body}</Link>;
         })}
       </div>
     </section>
