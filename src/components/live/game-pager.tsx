@@ -72,9 +72,16 @@ export function GamePager({
   // or reorders (live games move up), not just when the game changes.
   const stripKey = (games ?? []).map((g) => g.externalId).join(",");
   const centeredOnce = useRef(false);
+  const lastCenteredId = useRef<string | undefined>(undefined);
+  const stripTouchedAt = useRef(0);
   useEffect(() => {
     const strip = stripRef.current;
     if (!activeGameId || !strip) return;
+    // Don't yank the strip away while the user is scrolling it themselves;
+    // only re-center on a slate refresh if they haven't touched it recently.
+    const sameGame = lastCenteredId.current === activeGameId;
+    if (sameGame && performance.now() - stripTouchedAt.current < 4000) return;
+    lastCenteredId.current = activeGameId;
     const active = strip.querySelector<HTMLElement>(`[data-game-id="${CSS.escape(activeGameId)}"]`);
     if (!active) return;
     const sr = strip.getBoundingClientRect();
@@ -120,6 +127,11 @@ export function GamePager({
     if (timer.current) clearTimeout(timer.current);
   }, []);
 
+  const failsafe = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => {
+    if (failsafe.current) clearTimeout(failsafe.current);
+  }, []);
+
   const moveToGame = (direction: -1 | 1, navigate: () => void) => {
     if (navigating.current) return;
     navigating.current = true;
@@ -129,6 +141,18 @@ export function GamePager({
     dxRef.current = direction * -width;
     setDx(direction * -width);
     timer.current = setTimeout(navigate, 155);
+    // If the game never changes (slow load, same game, interrupted animation),
+    // unlock and slide the card back so swiping can't get stuck.
+    if (failsafe.current) clearTimeout(failsafe.current);
+    failsafe.current = setTimeout(() => {
+      if (!navigating.current) return;
+      navigating.current = false;
+      pendingDirection.current = null;
+      setAnimating(true);
+      dxRef.current = 0;
+      setDx(0);
+      setTimeout(() => setAnimating(false), 220);
+    }, 900);
   };
 
   const goPrev = () => {
@@ -205,7 +229,13 @@ export function GamePager({
           >
             <ChevronLeft className="h-4 w-4" />
           </Button>
-          <div ref={stripRef} className="flex min-w-0 flex-1 snap-x gap-1.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          <div
+            ref={stripRef}
+            onTouchStart={() => { stripTouchedAt.current = performance.now(); }}
+            onTouchMove={() => { stripTouchedAt.current = performance.now(); }}
+            onScroll={() => { if (performance.now() - stripTouchedAt.current < 1500) stripTouchedAt.current = performance.now(); }}
+            className="flex min-w-0 flex-1 snap-x snap-proximity gap-1.5 overflow-x-auto overscroll-x-contain touch-pan-x [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          >
             {games.map((slateGame) => {
               const active = slateGame.externalId === activeGameId;
               const live = slateGame.status === "in";
