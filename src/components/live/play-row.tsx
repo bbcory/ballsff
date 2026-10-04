@@ -433,6 +433,9 @@ export function resultHeadline(sport: SportKey, play: LivePlay, cue: Pick<PlayCu
     if (/sack/i.test(all)) return yards ? `Sacked for ${Math.abs(Number(yards))} yds` : "Sack";
     if (/intercept/i.test(all)) return "Interception";
     if (/incomplete/i.test(all)) return "Incomplete";
+    // The feed sometimes posts a catch before its yardage; the same card
+    // updates in place once the yards arrive.
+    if (!yards && /pass (?:complete|short|deep)|\bcomplete\b|reception/i.test(all)) return "Completion";
   }
   if ((sport === "nfl" || sport === "ncaaf") && yards) {
     const n = Number(yards);

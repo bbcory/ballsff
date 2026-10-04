@@ -117,7 +117,7 @@ export const getScoreGame = createServerFn({ method: "GET" })
     if (game && game.status !== "pre") {
       const { gated } = await import("@/lib/refresh-gate.server");
       // Finished games only need their plays collected once in a while.
-      await gated(`plays:${data.sport}:${data.gameId}`, game.status === "in" ? 4_000 : 10 * 60_000, () =>
+      await gated(`plays:${data.sport}:${data.gameId}`, game.status === "in" ? (data.sport === "nfl" || data.sport === "ncaaf" ? 2_500 : 4_000) : 10 * 60_000, () =>
         syncPlays(data.sport, data.gameId, data.competition),
       );
     }
