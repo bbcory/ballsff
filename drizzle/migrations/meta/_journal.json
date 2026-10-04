@@ -673,6 +673,13 @@
       "when": 1791128921349,
       "tag": "0095_migration",
       "breakpoints": true
+    },
+    {
+      "idx": 96,
+      "version": "7",
+      "when": 1791136374287,
+      "tag": "0096_fantasy_live_stats_source",
+      "breakpoints": true
     }
   ]
 }

@@ -118,6 +118,12 @@ async function ensureWeekData(season: number, week: number) {
       if (!stats.data && week <= nowWeek) void syncWeekStats(season, week).catch(() => null);
       if (!projections.data) void syncWeekProjections(season, week).catch(() => null);
     }
+    // Live games: fantasy points come from the same box scores as Scores.
+    if (live) {
+      void import("./fantasy-live.server")
+        .then((m) => m.syncLiveFantasyStats(season, week))
+        .catch(() => null);
+    }
     return { live, stale: live && health.stale, lastSyncedAt: health.lastSyncedAt };
   });
 }

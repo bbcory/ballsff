@@ -3794,6 +3794,7 @@ export type Database = {
         Row: {
           adp_ppr: number | null
           age: number | null
+          espn_id: string | null
           external_id: string
           external_source: string
           first_name: string
@@ -3818,6 +3819,7 @@ export type Database = {
         Insert: {
           adp_ppr?: number | null
           age?: number | null
+          espn_id?: string | null
           external_id: string
           external_source?: string
           first_name?: string
@@ -3842,6 +3844,7 @@ export type Database = {
         Update: {
           adp_ppr?: number | null
           age?: number | null
+          espn_id?: string | null
           external_id?: string
           external_source?: string
           first_name?: string
@@ -4445,6 +4448,7 @@ export type Database = {
           pts_std: number
           season: number
           season_type: string
+          source: string
           stats_json: Json
           updated_at: string
           week: number
@@ -4457,6 +4461,7 @@ export type Database = {
           pts_std?: number
           season: number
           season_type?: string
+          source?: string
           stats_json?: Json
           updated_at?: string
           week: number
@@ -4469,6 +4474,7 @@ export type Database = {
           pts_std?: number
           season?: number
           season_type?: string
+          source?: string
           stats_json?: Json
           updated_at?: string
           week?: number
