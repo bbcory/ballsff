@@ -512,6 +512,8 @@ export function PlayRow({
         major ? "border-y-primary/30 border-r-primary/20 bg-surface-2/75" : "border-y-border/70 border-r-border/70"
       } ${
         latest ? `live-play-arrival live-play-arrival-${sport} animate-[playFlash_900ms_ease-out_1] border-y-primary/40 border-r-primary/30 bg-primary/5 shadow-lg` : ""
+      } ${
+        latest && playScore >= 6 ? "big-play-glow" : ""
       } ${topMilestone ? `moment-${sport === "nfl" || sport === "ncaaf" ? "football" : sport === "nba" || sport === "ncaam" || sport === "ncaaw" ? "basketball" : sport === "mlb" ? "baseball" : sport === "nhl" ? "hockey" : sport}` : ""}`}
     >
       {topMilestone ? (
@@ -527,7 +529,7 @@ export function PlayRow({
         <span aria-hidden>·</span>
         <span className="shrink-0 tabular-nums">{when}</span>
         <span className={`ml-auto rounded px-1.5 py-0.5 ${cue.labelClass}`}>{cue.label}</span>
-        {playScore >= 3 ? <PlayScoreBadge score={playScore} className="h-4 text-[10px]" /> : null}
+        {playScore >= 3 ? <PlayScoreBadge score={playScore} className={`h-4 text-[10px] ${latest && playScore >= 6 ? "big-play-badge" : ""}`} /> : null}
       </div>
       <div className={`flex gap-2.5 ${latest ? "px-3 py-3" : "px-2.5 py-2.5"}`}>
         <Face sport={sport} play={play} teamLogo={logoFor(play.team)} cue={cue} featured={latest} />
