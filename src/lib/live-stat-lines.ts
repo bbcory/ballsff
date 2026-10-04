@@ -173,22 +173,82 @@ export function buildStatLineIndex(
       const name = lastName(row.name);
       if (!name) continue;
       const entry: StatEntry = { line, priority };
+      const cat = tableCategory(title);
       put(`${table.team}|${name}`, entry);
       put(`${table.team}|${name}|${isPitching ? "pitch" : "bat"}`, entry);
+      if (cat) {
+        put(`${table.team}|${name}|cat:${cat}`, entry);
+        put(`${name}|cat:${cat}`, entry);
+      }
       put(name, entry);
     }
   }
   return index;
 }
 
+/** Normalized stat category of a box-score table, shared across sports. */
+function tableCategory(title: string): string {
+  const t = title.toLowerCase();
+  if (/pitch/.test(t)) return "pitch";
+  if (/bat|hitt/.test(t)) return "bat";
+  if (/pass/.test(t)) return "pass";
+  if (/rush/.test(t)) return "rush";
+  if (/receiv/.test(t)) return "rec";
+  if (/defens|tackl/.test(t)) return "def";
+  if (/kick(?!.*return)/.test(t)) return "kick";
+  if (/punt(?!.*return)/.test(t)) return "punt";
+  if (/return/.test(t)) return "ret";
+  if (/goalie|goalkeep|goaltend/.test(t)) return "goalie";
+  if (/skater|forward|defense/.test(t)) return "skater";
+  return "";
+}
+
+const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+/**
+ * Which stat category this play is about for the lead athlete, so a running
+ * back's catch shows his receiving line, not his rushing line.
+ */
+function playCategory(play: { athleteName?: string; athleteRole?: string; text?: string; playType?: string }, name: string): string {
+  const role = (play.athleteRole ?? "").toLowerCase();
+  if (/pitch/.test(role)) return "pitch";
+  if (/bat|hitter/.test(role)) return "bat";
+  if (/goalie|goalkeep|goaltend/.test(role)) return "goalie";
+  if (/receiv|catch|target/.test(role)) return "rec";
+  if (/rush|carr|runner/.test(role)) return "rush";
+  if (/pass|quarterback/.test(role)) return "pass";
+  if (/kick/.test(role)) return "kick";
+  if (/punt/.test(role)) return "punt";
+  if (/return/.test(role)) return "ret";
+
+  const text = (play.text ?? "").toLowerCase();
+  const type = (play.playType ?? "").toLowerCase();
+  const n = escapeRe(name);
+  if (/field goal|extra point|kickoff/.test(type + " " + text) && new RegExp(`${n}[^.]*(field goal|extra point|kicks)`).test(text)) return "kick";
+  if (/punt/.test(type) && new RegExp(`${n}[^.]*punts`).test(text)) return "punt";
+  if (/sack/.test(type + " " + text) && new RegExp(`${n}[^.]*sacked`).test(text)) return "pass";
+  if (/pass|reception|interception/.test(type + " " + text)) {
+    // "X pass ... to Y" — the receiver comes after "to".
+    if (new RegExp(`\\bto\\s+(?:[a-z'-]+\\s+){0,2}[a-z.'-]*${n}`).test(text)) return "rec";
+    if (new RegExp(`${n}[^.]*\\bpass`).test(text)) return "pass";
+  }
+  if (/rush|run/.test(type) || /\b(left|right) (end|tackle|guard)\b|up the middle|scrambles|\brush/.test(text)) return "rush";
+  return "";
+}
+
 export function playStatLine(
   index: Map<string, StatEntry>,
-  play: { team?: string; athleteName?: string; athleteRole?: string },
+  play: { team?: string; athleteName?: string; athleteRole?: string; text?: string; playType?: string },
 ): string {
   if (!play.athleteName) return "";
   const name = lastName(play.athleteName);
   if (!name) return "";
   const teamKey = play.team ? `${play.team}|` : "";
+  const cat = playCategory(play, name);
+  if (cat) {
+    const hit = (teamKey && index.get(`${teamKey}${name}|cat:${cat}`)) || index.get(`${name}|cat:${cat}`);
+    if (hit) return hit.line;
+  }
   const isPitcher = /pitch/i.test(play.athleteRole ?? "");
   if (teamKey) {
     if (isPitcher && index.has(`${teamKey}${name}|pitch`)) return index.get(`${teamKey}${name}|pitch`)!.line;
