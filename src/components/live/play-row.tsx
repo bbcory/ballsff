@@ -566,6 +566,11 @@ export function PlayRow({
   const major = play.isScoring || play.isTurnover || /touchdown|goal|home run|knockout|submission|lead change|fourth down|sack|strikeout|power play|penalty|red card|var/i.test(`${play.playType} ${play.text}`);
   const topMilestone = [...milestones].sort((a, b) => b.importance - a.importance)[0];
   const detailItems = playDetailItems(sport, play, impact, down);
+  // Passing touchdowns credit both ends of the throw on the card.
+  const tdPair =
+    (sport === "nfl" || sport === "ncaaf") && /touchdown|\btd\b/i.test(`${play.playType} ${play.text}`)
+      ? passingTouchdownPair(play)
+      : null;
   const playScore = useMemo(() => {
     const sv = play.isScoring ? play.scoreValue ?? 0 : 0;
     const homeSide = play.team === home;
