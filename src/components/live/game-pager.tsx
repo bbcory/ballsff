@@ -77,7 +77,9 @@ export function GamePager({
     if (!activeGameId || !strip) return;
     const active = strip.querySelector<HTMLElement>(`[data-game-id="${CSS.escape(activeGameId)}"]`);
     if (!active) return;
-    const left = active.offsetLeft - strip.offsetLeft - (strip.clientWidth - active.offsetWidth) / 2;
+    const sr = strip.getBoundingClientRect();
+    const ar = active.getBoundingClientRect();
+    const left = strip.scrollLeft + (ar.left - sr.left) - (sr.width - ar.width) / 2;
     strip.scrollTo({ left: Math.max(0, left), behavior: centeredOnce.current ? "smooth" : "auto" });
     centeredOnce.current = true;
   }, [activeGameId, stripKey]);
