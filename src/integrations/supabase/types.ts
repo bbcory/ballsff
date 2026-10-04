@@ -3142,6 +3142,7 @@ export type Database = {
           home_win_pct: number
           id: string
           league_id: string
+          lineup: Json | null
           week: number
         }
         Insert: {
@@ -3155,6 +3156,7 @@ export type Database = {
           home_win_pct: number
           id?: string
           league_id: string
+          lineup?: Json | null
           week: number
         }
         Update: {
@@ -3168,6 +3170,7 @@ export type Database = {
           home_win_pct?: number
           id?: string
           league_id?: string
+          lineup?: Json | null
           week?: number
         }
         Relationships: []
