@@ -475,6 +475,8 @@ export function resultHeadline(sport: SportKey, play: LivePlay, cue: Pick<PlayCu
     // The feed sometimes posts a catch before its yardage; the same card
     // updates in place once the yards arrive.
     if (!yards && /pass (?:complete|short|deep)|\bcomplete\b|reception/i.test(all)) return "Completion";
+    if (/no gain|for 0 y/i.test(all)) return /pass|complete|reception/i.test(all) ? "Completion, no gain" : "No gain";
+    if (!yards && /rush|run|up the middle|left end|right end|tackle|guard/i.test(all)) return "Run";
   }
   if ((sport === "nfl" || sport === "ncaaf") && yards) {
     const n = Number(yards);
@@ -490,8 +492,10 @@ export function resultHeadline(sport: SportKey, play: LivePlay, cue: Pick<PlayCu
   }
   if (sport === "mlb" && play.playType) return play.playType;
   if ((sport === "nhl" || sport === "soccer") && cue.label !== "Play") return cue.label;
-  const first = text.split(/[.!?]/)[0]?.trim() ?? "";
-  return first.length <= 42 ? first : cue.label;
+  // Split on real sentence ends only — names like "T.Henderson" or "C.J."
+  // used to leave a one-letter headline.
+  const first = text.replace(/^\([^)]*\)\s*/, "").split(/(?<![A-Z]|\b[A-Z][a-z])[.!?](?=\s|$)/)[0]?.trim() ?? "";
+  return first.length >= 4 && first.length <= 42 ? first : cue.label;
 }
 
 /** One play in the running feed: who did it, when, and what it did to the score. */
