@@ -455,6 +455,17 @@ export function playSummary(sport: SportKey, play: LivePlay) {
   return first.length <= 56 ? first : `${first.slice(0, 53).trimEnd()}…`;
 }
 
+/** Passing touchdowns: feeds write "<receiver> N Yd pass from <passer> (…)". */
+export function passingTouchdownPair(play: LivePlay): { receiver: string; passer: string } | null {
+  const match = play.text.match(
+    /([A-Za-z.'\- ]{2,40}?)\s+\d+\s*[Yy]d\s+pass\s+from\s+([A-Za-z.'\- ]+?)(?:\s*\(|\s+—|\.\s|,\s*|$)/i,
+  );
+  const receiver = match?.[1]?.trim();
+  const passer = match?.[2]?.trim();
+  if (!receiver || !passer) return null;
+  return { receiver, passer };
+}
+
 export function resultHeadline(sport: SportKey, play: LivePlay, cue: Pick<PlayCue, "label">) {
   const text = play.text.trim();
   const yards = text.match(/(?:for|gain(?:ed)?(?: of)?)\s+(-?\d+)\s+(?:yards?|yds?)/i)?.[1];
@@ -555,6 +566,11 @@ export function PlayRow({
   const major = play.isScoring || play.isTurnover || /touchdown|goal|home run|knockout|submission|lead change|fourth down|sack|strikeout|power play|penalty|red card|var/i.test(`${play.playType} ${play.text}`);
   const topMilestone = [...milestones].sort((a, b) => b.importance - a.importance)[0];
   const detailItems = playDetailItems(sport, play, impact, down);
+  // Passing touchdowns credit both ends of the throw on the card.
+  const tdPair =
+    (sport === "nfl" || sport === "ncaaf") && /touchdown|\btd\b/i.test(`${play.playType} ${play.text}`)
+      ? passingTouchdownPair(play)
+      : null;
   const playScore = useMemo(() => {
     const sv = play.isScoring ? play.scoreValue ?? 0 : 0;
     const homeSide = play.team === home;
@@ -597,11 +613,19 @@ export function PlayRow({
             <h3 className={`truncate font-bold uppercase leading-none text-foreground ${latest ? "text-[20px]" : "text-[16px]"} ${latest && playScore >= 7 ? "big-play-headline" : ""}`}>{headline}</h3>
             {impact ? <span className="shrink-0 text-[10px] font-bold uppercase text-primary">{impact}</span> : null}
           </div>
-          <p className="mt-0.5 truncate text-[12px] text-muted-foreground">
-            <span className="font-semibold text-foreground">{play.athleteName || play.team || "—"}</span>
-            {play.athleteRole ? ` · ${play.athleteRole}` : ""}
-            {play.assistName ? ` · Assist: ${play.assistName}` : ""}
-          </p>
+          {tdPair ? (
+            <div className="mt-0.5 flex min-w-0 items-baseline gap-1 text-[11px] text-muted-foreground">
+              <span className="min-w-0 truncate font-semibold text-foreground">{tdPair.receiver}</span>
+              <span className="shrink-0 font-bold text-primary/80" aria-hidden>/</span>
+              <span className="min-w-0 truncate font-semibold text-muted-foreground">{tdPair.passer}</span>
+            </div>
+          ) : (
+            <p className="mt-0.5 truncate text-[12px] text-muted-foreground">
+              <span className="font-semibold text-foreground">{play.athleteName || play.team || "—"}</span>
+              {play.athleteRole ? ` · ${play.athleteRole}` : ""}
+              {play.assistName ? ` · Assist: ${play.assistName}` : ""}
+            </p>
+          )}
           <div className="mt-0.5 flex items-start gap-1">
             <div className="min-w-0 flex-1 text-[11px] leading-4">
               {expanded ? (
