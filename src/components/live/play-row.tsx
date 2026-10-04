@@ -276,6 +276,21 @@ function playCue(sport: SportKey, play: LivePlay): PlayCue {
   return play.playType ? { ...CUES.neutral, label: play.playType } : CUES.neutral;
 }
 
+/** The specific penalty call, who it's on, and the yardage, from the feed's play text. */
+export function penaltyCall(text: string) {
+  if (!/penalt/i.test(text)) return null;
+  const known = text.match(/\b(defensive |offensive |pass interference|face mask|facemask|holding|false start|encroachment|offsides?|delay of game|unnecessary roughness|unsportsmanlike conduct|roughing the (?:passer|kicker|punter)|illegal (?:block|contact|formation|motion|shift|hands|use of hands|forward pass|man downfield|blindside block)|clipping|chop block|intentional grounding|personal foul|tripping|horse ?collar|taunting|neutral zone infraction|ineligible (?:receiver )?downfield|kick catch interference|fair catch interference|running into the kicker|leverage|leaping|low block|targeting|disqualification)\b/i)?.[0];
+  const call = known
+    ? known.replace(/\b\w/g, (c) => c.toUpperCase()).replace(/\bOf\b|\bThe\b|\bInto\b|\bOn\b/g, (m) => m.toLowerCase())
+    : null;
+  const on = text.match(/penalty on ([^,.;]+)/i)?.[1]?.trim() ?? null;
+  const yards = text.match(/(\d+)\s*[-\s]yard penalt|penalt[^.]*?(\d+)\s*(?:yards?|yds?)/i);
+  const penYards = yards ? Number(yards[1] ?? yards[2]) : null;
+  const declined = /declined/i.test(text);
+  const noPlay = /no play/i.test(text);
+  return { call, on, yards: penYards, declined, noPlay };
+}
+
 function impactLabel(play: LivePlay) {
   const yards = play.text.match(/(?:for|gain(?:ed)?(?: of)?)\s+(-?\d+)\s+(?:yards?|yds?)/i)?.[1];
   if (yards) return `${Number(yards) > 0 ? "+" : ""}${yards} yds`;
