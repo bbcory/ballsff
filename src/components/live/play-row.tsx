@@ -458,7 +458,7 @@ export function playSummary(sport: SportKey, play: LivePlay) {
 /** Passing touchdowns: feeds write "<receiver> N Yd pass from <passer> (…)". */
 export function passingTouchdownPair(play: LivePlay): { receiver: string; passer: string } | null {
   const match = play.text.match(
-    /([A-Za-z.'\- ]{2,40}?)\s+\d+\s*[Yy]d\s+pass\s+from\s+([A-Za-z.'\- ]+?)(?:\s*\(|\s+—|\.\s|$)/i,
+    /([A-Za-z.'\- ]{2,40}?)\s+\d+\s*[Yy]d\s+pass\s+from\s+([A-Za-z.'\- ]+?)(?:\s*\(|\s+—|\.\s|,\s*|$)/i,
   );
   const receiver = match?.[1]?.trim();
   const passer = match?.[2]?.trim();
