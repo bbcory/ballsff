@@ -1,5 +1,5 @@
 import { PointsAdjuster } from "@/components/admin/points-adjuster";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useActiveLeague } from "@/lib/active-league";
 import { queryOptions, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -251,11 +251,11 @@ function AdminSection({
   blurb: string;
   open: string | null;
   onToggle: (id: string) => void;
-  children: React.ReactNode;
+  children: ReactNode;
 }) {
   const isOpen = open === id;
   return (
-    <section id={`admin-${id}`} className="scroll-mt-14 rounded-xl border border-border bg-surface-1">
+    <section id={`admin-${id}`} className="scroll-mt-14 rounded-xl panel">
       <button type="button" onClick={() => onToggle(id)} className="flex w-full items-center gap-3 px-4 py-3 text-left">
         <span className="min-w-0 flex-1">
           <span className="block text-sm font-bold">{title}</span>
