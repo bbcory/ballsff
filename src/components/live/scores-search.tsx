@@ -42,6 +42,7 @@ function rememberHit(hit: SearchHit) {
 /** Full-screen search for any team or player across every Scores sport. */
 export function ScoresSearch({ onClose }: { onClose: () => void }) {
   const [q, setQ] = useState("");
+  const [recent, setRecent] = useState<SearchHit[]>(() => readRecent());
   const input = useRef<HTMLInputElement>(null);
   const term = useDebounced(q.trim());
   useEffect(() => {
@@ -61,6 +62,20 @@ export function ScoresSearch({ onClose }: { onClose: () => void }) {
   const hits = term.length >= 2 ? res.data?.hits ?? [] : [];
   const teams = hits.filter((h) => h.kind === "team");
   const players = hits.filter((h) => h.kind === "player");
+
+  const pick = (h: SearchHit) => {
+    rememberHit(h);
+    setRecent(readRecent());
+    onClose();
+  };
+  const clearRecent = () => {
+    try {
+      localStorage.removeItem(RECENT_KEY);
+    } catch {
+      /* storage unavailable */
+    }
+    setRecent([]);
+  };
 
   return (
     <div className="fixed inset-0 z-50 flex flex-col bg-background/98 backdrop-blur-md">
