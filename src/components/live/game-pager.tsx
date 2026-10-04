@@ -90,7 +90,6 @@ export function GamePager({
       if (!strip) return;
       const active = strip.querySelector<HTMLElement>(`[data-game-id="${CSS.escape(activeGameId)}"]`);
       if (!active) return;
-      lastCenteredId.current = activeGameId;
       const sr = strip.getBoundingClientRect();
       const ar = active.getBoundingClientRect();
       const max = Math.max(0, strip.scrollWidth - strip.clientWidth);
@@ -100,6 +99,7 @@ export function GamePager({
       if (!centeredOnce.current || reduce || Math.abs(target - from) < 2) {
         strip.scrollLeft = target;
         centeredOnce.current = true;
+        lastCenteredId.current = activeGameId;
         return;
       }
       centeredOnce.current = true;
@@ -114,7 +114,7 @@ export function GamePager({
         const eased = 1 - Math.pow(1 - t, 3);
         strip.scrollLeft = from + (target - from) * eased;
         if (t < 1) anim = requestAnimationFrame(step);
-        else { restoreSnap?.(); restoreSnap = null; }
+        else { restoreSnap?.(); restoreSnap = null; lastCenteredId.current = activeGameId; }
       };
       anim = requestAnimationFrame(step);
     });
