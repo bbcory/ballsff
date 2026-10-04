@@ -80,6 +80,7 @@ interface SleeperPlayer {
   age?: number | null;
   search_rank?: number | null;
   active?: boolean;
+  espn_id?: string | number | null;
 }
 
 export interface PlayerSyncResult {
@@ -140,6 +141,7 @@ export async function syncNflPlayers(force = false): Promise<PlayerSyncResult> {
       search_rank: p.search_rank ?? null,
       is_active: p.active !== false,
       is_fantasy: true,
+      espn_id: p.espn_id != null ? String(p.espn_id) : null,
       updated_at: now,
     });
   }
@@ -302,18 +304,24 @@ async function writeGrain(
   const existing = new Map<string, string>();
   const { data: current } = (await db
     .from(table)
-    .select(`player_id, ${pointsColumn}`)
+    .select(`player_id, ${pointsColumn}${isProj ? "" : ", source, updated_at"}`)
     .eq("season", season)
     .eq("week", week)
     .eq("season_type", "regular")) as unknown as { data: Array<Record<string, unknown>> | null };
+  // Live box-score rows written in the last 10 minutes are fresher than this
+  // feed; leave them until their game has been quiet for a while.
+  const freshLive = new Set<string>();
   for (const r of current ?? []) {
+    if (r["source"] === "live" && Date.now() - new Date(String(r["updated_at"])).getTime() < 10 * 60_000) {
+      freshLive.add(String(r["player_id"]));
+    }
     existing.set(String(r["player_id"]), fingerprint(Number(r[pointsColumn] ?? 0)));
   }
 
   const now = new Date().toISOString();
   const rows = ids.flatMap((extId) => {
     const ourId = idMap.get(extId);
-    if (!ourId) return [];
+    if (!ourId || freshLive.has(ourId)) return [];
     const s = raw[extId] ?? {};
     if (existing.has(ourId) && existing.get(ourId) === fingerprint(s["pts_ppr"] ?? 0)) return [];
     const base = {
@@ -327,7 +335,7 @@ async function writeGrain(
     return [
       isProj
         ? { ...base, proj_std: s["pts_std"] ?? 0, proj_half_ppr: s["pts_half_ppr"] ?? 0, proj_ppr: s["pts_ppr"] ?? 0 }
-        : { ...base, pts_std: s["pts_std"] ?? 0, pts_half_ppr: s["pts_half_ppr"] ?? 0, pts_ppr: s["pts_ppr"] ?? 0 },
+        : { ...base, source: "official", pts_std: s["pts_std"] ?? 0, pts_half_ppr: s["pts_half_ppr"] ?? 0, pts_ppr: s["pts_ppr"] ?? 0 },
     ];
   });
 
