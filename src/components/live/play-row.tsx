@@ -463,6 +463,12 @@ export function resultHeadline(sport: SportKey, play: LivePlay, cue: Pick<PlayCu
   }
   if (sport === "nfl" || sport === "ncaaf") {
     const all = `${play.playType} ${text}`;
+    const pen = penaltyCall(all);
+    if (pen) {
+      const call = pen.call ?? "Penalty";
+      if (pen.declined) return `${call} — declined`;
+      return pen.yards ? `${call} — ${pen.yards} yds` : call;
+    }
     if (/sack/i.test(all)) return yards ? `Sacked for ${Math.abs(Number(yards))} yds` : "Sack";
     if (/intercept/i.test(all)) return "Interception";
     if (/incomplete/i.test(all)) return "Incomplete";
