@@ -149,7 +149,7 @@ export async function syncNflPlayers(force = false): Promise<PlayerSyncResult> {
   for (let i = 0; i < rows.length; i += 500) {
     const { error } = await db
       .from("nfl_players")
-      .upsert(rows.slice(i, i + 500) as never, { onConflict: "external_source,external_id" });
+      .upsert(rows.slice(i, i + 500) as never, { onConflict: "external_source,external_id", defaultToNull: false });
     if (error) throw new Error(error.message);
   }
 
