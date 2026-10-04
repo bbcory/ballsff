@@ -132,7 +132,7 @@ function Group({ title, hits, onPick }: { title: string; hits: SearchHit[]; onPi
   if (!hits.length) return null;
   return (
     <section className="mb-4">
-      <h3 className="mb-1.5 px-1 text-[10px] font-bold uppercase tracking-[0.2em] text-muted-foreground">{title}</h3>
+      {title ? <h3 className="mb-1.5 px-1 text-[10px] font-bold uppercase tracking-[0.2em] text-muted-foreground">{title}</h3> : null}
       <div className="overflow-hidden rounded-xl border border-border bg-surface-1">
         {hits.map((h) => {
           const body = (
