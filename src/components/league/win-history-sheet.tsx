@@ -66,6 +66,40 @@ function kickoffMarks(from: number, to: number) {
   return marks;
 }
 
+type Mark = [string, string, number, number, string];
+
+function fmt(n: number) {
+  const r = Math.round(n * 10) / 10;
+  return `${r >= 0 ? "+" : ""}${r.toFixed(1)}`;
+}
+
+/** Who moved between two readings, and the most likely reason. */
+function diffLineups(before: Mark[] | null, after: Mark[] | null, team: string, side: "mine" | "them") {
+  if (!before || !after) return [];
+  const was = new Map(before.map((m) => [m[0], m]));
+  const now = new Map(after.map((m) => [m[0], m]));
+  const out: { id: string; name: string; reason: string; delta: number | null; side: "mine" | "them"; weight: number }[] = [];
+  for (const m of after) {
+    const old = was.get(m[0]);
+    if (!old) {
+      out.push({ id: m[0], name: m[1], reason: `moved into ${team}'s lineup`, delta: m[2], side, weight: 99 });
+      continue;
+    }
+    const delta = m[2] - old[2];
+    const scored = m[3] - old[3];
+    const injuryChanged = (old[4] || "") !== (m[4] || "");
+    if (Math.abs(delta) < 0.2 && !injuryChanged) continue;
+    let reason = "projection updated";
+    if (injuryChanged) reason = m[4] ? `listed ${m[4]}` : `${old[4]} tag cleared`;
+    else if (Math.abs(scored) >= 0.1) reason = `scored ${fmt(scored)} pts in his game`;
+    out.push({ id: m[0], name: m[1], reason, delta, side, weight: Math.abs(delta) });
+  }
+  for (const m of before) {
+    if (!now.has(m[0])) out.push({ id: m[0], name: m[1], reason: `taken out of ${team}'s lineup`, delta: -m[2], side, weight: 98 });
+  }
+  return out.sort((a, b) => b.weight - a.weight);
+}
+
 /**
  * One line for the whole matchup: the middle is a coin flip, above the middle
  * the top team is winning the projection, below it the bottom team is.
@@ -98,6 +132,8 @@ export function WinHistorySheet({
       edge: pct - 50,
       mine: Number((mineIsHome ? p.homeProjected : p.awayProjected).toFixed(1)),
       them: Number((mineIsHome ? p.awayProjected : p.homeProjected).toFixed(1)),
+      mineLineup: p.lineup ? (mineIsHome ? p.lineup.h : p.lineup.a) : null,
+      themLineup: p.lineup ? (mineIsHome ? p.lineup.a : p.lineup.h) : null,
     };
   });
 
@@ -113,6 +149,13 @@ export function WinHistorySheet({
 
   const activeIndex = scrub == null ? points.length - 1 : Math.min(points.length - 1, Math.max(0, scrub));
   const active = points[activeIndex];
+
+  const prev = activeIndex > 0 ? points[activeIndex - 1] : undefined;
+  const changes = active && prev ? [
+    ...diffLineups(prev.mineLineup, active.mineLineup, mineLabel, "mine"),
+    ...diffLineups(prev.themLineup, active.themLineup, themLabel, "them"),
+  ] : [];
+  const sideMove = active && prev ? { mine: active.mine - prev.mine, them: active.them - prev.them } : null;
 
   const swing = first && last ? last.pct - first.pct : 0;
   const peak = points.reduce((hi, p) => Math.max(hi, p.pct), 0);
@@ -266,6 +309,39 @@ export function WinHistorySheet({
                 <span>{last ? axisLabel(last.t, 999) : ""}</span>
               </div>
             </div>
+
+            {prev && active && (
+              <div className="rounded-xl bg-surface-2 px-3 py-2">
+                <p className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">
+                  What changed since {axisLabel(prev.t, 0)}
+                </p>
+                {active.mineLineup == null || prev.mineLineup == null ? (
+                  <p className="mt-1 text-[11px] text-muted-foreground">
+                    {sideMove && (Math.abs(sideMove.mine) >= 0.1 || Math.abs(sideMove.them) >= 0.1)
+                      ? `${mineLabel} ${fmt(sideMove.mine)} · ${themLabel} ${fmt(sideMove.them)}. Player detail is saved from now on, so newer readings will show who moved.`
+                      : "No change in either projection."}
+                  </p>
+                ) : changes.length === 0 ? (
+                  <p className="mt-1 text-[11px] text-muted-foreground">No player projections moved.</p>
+                ) : (
+                  <ul className="mt-1 space-y-1">
+                    {changes.slice(0, 8).map((c) => (
+                      <li key={c.side + c.id} className="flex items-baseline justify-between gap-2 text-[11px]">
+                        <span className="min-w-0 truncate">
+                          <span className={c.side === "mine" ? "font-semibold text-chart-1" : "font-semibold text-chart-5"}>{c.name}</span>
+                          <span className="text-muted-foreground"> · {c.reason}</span>
+                        </span>
+                        {c.delta != null && (
+                          <span className={`shrink-0 tabular-nums font-semibold ${c.delta >= 0 ? "text-success" : "text-destructive"}`}>
+                            {fmt(c.delta)}
+                          </span>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            )}
 
             <div className="grid grid-cols-4 gap-2 text-center">
               {[
