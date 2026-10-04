@@ -308,11 +308,20 @@ export function playDetailItems(sport: SportKey, play: LivePlay, impact: string,
   const details: Array<{ label: string; value: string } | null> = [];
 
   if (sport === "nfl" || sport === "ncaaf") {
-    details.push(
-      down ? { label: "Down", value: down } : null,
-      play.yardLine ? { label: "Spot", value: play.yardLine } : null,
-      impact ? { label: /first down/i.test(play.text) ? "Result" : "Gain", value: impact } : null,
-    );
+    const pen = penaltyCall(words);
+    if (pen) {
+      details.push(
+        pen.call ? { label: "Call", value: pen.call } : null,
+        pen.on ? { label: "On", value: pen.on } : null,
+        pen.declined ? { label: "Result", value: "Declined" } : pen.yards ? { label: "Yards", value: `${pen.yards} yds` } : null,
+      );
+    } else {
+      details.push(
+        down ? { label: "Down", value: down } : null,
+        play.yardLine ? { label: "Spot", value: play.yardLine } : null,
+        impact ? { label: /first down/i.test(play.text) ? "Result" : "Gain", value: impact } : null,
+      );
+    }
   } else if (basketballSports.has(sport)) {
     details.push(
       play.shotDistance ? { label: "Distance", value: `${play.shotDistance} ft` } : null,
