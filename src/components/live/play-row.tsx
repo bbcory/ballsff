@@ -481,6 +481,12 @@ export function resultHeadline(sport: SportKey, play: LivePlay, cue: Pick<PlayCu
   if ((sport === "nfl" || sport === "ncaaf") && yards) {
     const n = Number(yards);
     const all = `${play.playType} ${text}`;
+    if (/field goal/i.test(all)) {
+      if (/no good|missed|blocked/i.test(all)) return `${n}-yd field goal no good`;
+      return /good/i.test(all) ? `${n}-yd field goal good` : `${n}-yd field goal`;
+    }
+    if (/punt/i.test(all)) return `${n}-yd punt`;
+    if (/kickoff/i.test(all)) return `${n}-yd kickoff`;
     if (n < 0) return `${Math.abs(n)}-yd loss`;
     if (/pass|complete|reception/i.test(all)) return `${n}-yd completion`;
     if (/rush|run/i.test(all)) return `${n}-yd run`;
