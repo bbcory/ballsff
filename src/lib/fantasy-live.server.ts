@@ -181,7 +181,7 @@ async function run(season: number, week: number) {
   for (const g of games) {
     try {
       const res = await fetch(`${SUMMARY}?event=${encodeURIComponent(g.external_id)}`, {
-        headers: { accept: "application/json" },
+        headers: { accept: "application/json", "user-agent": "Mozilla/5.0" },
         signal: AbortSignal.timeout(8_000),
       });
       if (!res.ok) continue;
