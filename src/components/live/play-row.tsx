@@ -390,23 +390,31 @@ export function playSummary(sport: SportKey, play: LivePlay) {
   const main = playMainText(play);
   const parts: string[] = [];
   if (sport === "nfl" || sport === "ncaaf") {
-    const yards = main.match(/(?:for|gain(?:ed)?(?: of)?)\s+(-?\d+)\s+(?:yards?|yds?)/i)?.[1];
-    const kind = /sack/i.test(words) ? "Sack"
-      : /intercept/i.test(words) ? "Interception"
-      : /punt/i.test(words) ? "Punt"
-      : /field goal/i.test(words) ? "Field goal"
-      : /kickoff/i.test(words) ? "Kickoff"
-      : /penalty/i.test(words) ? "Penalty"
-      : /incomplete/i.test(words) ? "Incomplete"
-      : /pass|complete|reception/i.test(words) ? "Pass"
-      : /rush|run|left end|right end|up the middle|guard|tackle/i.test(words) ? "Rush" : "";
-    const touchdown = /touchdown|\btd\b/i.test(words);
-    if (kind) parts.push(kind);
-    if (yards && kind !== "Penalty") parts.push(`${Number(yards) > 0 ? "+" : ""}${yards} yds`);
-    if (touchdown) parts.push("Touchdown");
-    else if (/first down|1st down/i.test(main)) parts.push("1st down");
-    if (/fumble/i.test(words)) parts.push("Fumble");
-    if (/field goal/i.test(words)) parts.push(/good/i.test(main) ? "Good" : /no good|missed/i.test(main) ? "No good" : "");
+    const pen = penaltyCall(words);
+    if (pen) {
+      parts.push(pen.call ?? "Penalty");
+      if (pen.on) parts.push(`on ${pen.on}`);
+      if (pen.declined) parts.push("Declined");
+      else if (pen.yards) parts.push(`${pen.yards} yds`);
+      if (pen.noPlay) parts.push("No play");
+    } else {
+      const yards = main.match(/(?:for|gain(?:ed)?(?: of)?)\s+(-?\d+)\s+(?:yards?|yds?)/i)?.[1];
+      const kind = /sack/i.test(words) ? "Sack"
+        : /intercept/i.test(words) ? "Interception"
+        : /punt/i.test(words) ? "Punt"
+        : /field goal/i.test(words) ? "Field goal"
+        : /kickoff/i.test(words) ? "Kickoff"
+        : /incomplete/i.test(words) ? "Incomplete"
+        : /pass|complete|reception/i.test(words) ? "Pass"
+        : /rush|run|left end|right end|up the middle|guard|tackle/i.test(words) ? "Rush" : "";
+      const touchdown = /touchdown|\btd\b/i.test(words);
+      if (kind) parts.push(kind);
+      if (yards) parts.push(`${Number(yards) > 0 ? "+" : ""}${yards} yds`);
+      if (touchdown) parts.push("Touchdown");
+      else if (/first down|1st down/i.test(main)) parts.push("1st down");
+      if (/fumble/i.test(words)) parts.push("Fumble");
+      if (/field goal/i.test(words)) parts.push(/good/i.test(main) ? "Good" : /no good|missed/i.test(main) ? "No good" : "");
+    }
   } else if (basketballSports.has(sport)) {
     if (play.groupedCount) parts.push("Free throws", `${play.groupedMade ?? 0}/${play.groupedCount}`);
     else if (play.shootingPlay) {
