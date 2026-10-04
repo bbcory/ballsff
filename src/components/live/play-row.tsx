@@ -237,6 +237,7 @@ function playCue(sport: SportKey, play: LivePlay): PlayCue {
     if (/var/.test(words)) return { ...CUES.neutral, label: "VAR", Icon: Crosshair };
   }
   if (sport === "nfl" || sport === "ncaaf") {
+    if (/penalt/i.test(words)) return { ...CUES.warning, label: "Penalty", Icon: TriangleAlert };
     if (/sack/.test(words)) return { ...CUES.turnover, label: "Sack", Icon: Shield };
     if (/intercept/.test(words)) return { ...CUES.turnover, label: "Interception", Icon: Shield };
     if (/incomplete/.test(words)) return { ...CUES.neutral, label: "Incomplete", Icon: CircleDot };
