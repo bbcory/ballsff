@@ -158,6 +158,7 @@ let lastRun = 0;
 let inFlight: Promise<unknown> | null = null;
 
 /** Pull live box scores for in-progress (and just-finished) games of a week. */
+export { ensureLinked };
 export function syncLiveFantasyStats(season: number, week: number) {
   if (inFlight) return inFlight;
   if (Date.now() - lastRun < MIN_INTERVAL_MS) return Promise.resolve({ skipped: true });
@@ -166,8 +167,21 @@ export function syncLiveFantasyStats(season: number, week: number) {
   return inFlight;
 }
 
+let linkChecked = false;
+/** Make sure players are linked to the live feed (one-time per server). */
+async function ensureLinked(db: Awaited<ReturnType<typeof admin>>) {
+  if (linkChecked) return;
+  linkChecked = true;
+  const { count } = await db.from("nfl_players").select("id", { count: "exact", head: true }).not("espn_id", "is", null);
+  if ((count ?? 0) < 500) {
+    const { syncNflPlayers } = await import("./sleeper.server");
+    await syncNflPlayers(true).catch(() => null);
+  }
+}
+
 async function run(season: number, week: number) {
   const db = await admin();
+  await ensureLinked(db);
   const recent = new Date(Date.now() - 30 * 60_000).toISOString();
   const { data: games } = await db
     .from("nfl_games")

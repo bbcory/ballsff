@@ -118,6 +118,9 @@ async function ensureWeekData(season: number, week: number) {
       if (!stats.data && week <= nowWeek) void syncWeekStats(season, week).catch(() => null);
       if (!projections.data) void syncWeekProjections(season, week).catch(() => null);
     }
+    void import("./fantasy-live.server")
+      .then(async (m) => m.ensureLinked((await import("@/integrations/supabase/client.server")).supabaseAdmin))
+      .catch(() => null);
     // Live games: fantasy points come from the same box scores as Scores.
     if (live) {
       void import("./fantasy-live.server")

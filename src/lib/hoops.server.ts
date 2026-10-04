@@ -236,12 +236,11 @@ export function syncNbaLive() {
   nbaLiveFlight = (async () => {
     const conn = await db();
     const day = easternDayKey();
-    const { data } = await conn.from("hoops_game_times").select("game_id,starts_at,home_code,away_code,state").in("game_date", [day, shiftDate(day, -1)]);
+    const { data } = await conn.from("hoops_game_times").select("game_id,game_date,starts_at,home_code,away_code,state").in("game_date", [day, shiftDate(day, -1)]);
     const now = Date.now();
     const live = (data ?? []).filter((g: any) => g.state === "in" || (g.state === "pre" && g.starts_at && new Date(g.starts_at).getTime() <= now));
     for (const g of live) {
-      const gameDay = (data ?? []).find((x: any) => x.game_id === g.game_id) ? day : day;
-      await syncNbaEvent(conn, g.game_id, gameDay, g.home_code, g.away_code, g.state).catch(() => 0);
+      await syncNbaEvent(conn, g.game_id, g.game_date, g.home_code, g.away_code, g.state).catch(() => 0);
     }
     return live.length;
   })().finally(() => (nbaLiveFlight = null));
