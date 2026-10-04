@@ -608,11 +608,19 @@ export function PlayRow({
             <h3 className={`truncate font-bold uppercase leading-none text-foreground ${latest ? "text-[20px]" : "text-[16px]"} ${latest && playScore >= 7 ? "big-play-headline" : ""}`}>{headline}</h3>
             {impact ? <span className="shrink-0 text-[10px] font-bold uppercase text-primary">{impact}</span> : null}
           </div>
-          <p className="mt-0.5 truncate text-[12px] text-muted-foreground">
-            <span className="font-semibold text-foreground">{play.athleteName || play.team || "—"}</span>
-            {play.athleteRole ? ` · ${play.athleteRole}` : ""}
-            {play.assistName ? ` · Assist: ${play.assistName}` : ""}
-          </p>
+          {tdPair ? (
+            <div className="mt-0.5 flex min-w-0 items-baseline gap-1 text-[11px] text-muted-foreground">
+              <span className="min-w-0 truncate font-semibold text-foreground">{tdPair.receiver}</span>
+              <span className="shrink-0 font-bold text-primary/80" aria-hidden>/</span>
+              <span className="min-w-0 truncate font-semibold text-muted-foreground">{tdPair.passer}</span>
+            </div>
+          ) : (
+            <p className="mt-0.5 truncate text-[12px] text-muted-foreground">
+              <span className="font-semibold text-foreground">{play.athleteName || play.team || "—"}</span>
+              {play.athleteRole ? ` · ${play.athleteRole}` : ""}
+              {play.assistName ? ` · Assist: ${play.assistName}` : ""}
+            </p>
+          )}
           <div className="mt-0.5 flex items-start gap-1">
             <div className="min-w-0 flex-1 text-[11px] leading-4">
               {expanded ? (
