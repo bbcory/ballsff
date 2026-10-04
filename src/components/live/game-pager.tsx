@@ -75,20 +75,54 @@ export function GamePager({
   const lastCenteredId = useRef<string | undefined>(undefined);
   const stripTouchedAt = useRef(0);
   useEffect(() => {
-    const strip = stripRef.current;
-    if (!activeGameId || !strip) return;
+    if (!activeGameId) return;
     // Don't yank the strip away while the user is scrolling it themselves;
     // only re-center on a slate refresh if they haven't touched it recently.
     const sameGame = lastCenteredId.current === activeGameId;
     if (sameGame && performance.now() - stripTouchedAt.current < 4000) return;
-    lastCenteredId.current = activeGameId;
-    const active = strip.querySelector<HTMLElement>(`[data-game-id="${CSS.escape(activeGameId)}"]`);
-    if (!active) return;
-    const sr = strip.getBoundingClientRect();
-    const ar = active.getBoundingClientRect();
-    const left = strip.scrollLeft + (ar.left - sr.left) - (sr.width - ar.width) / 2;
-    strip.scrollTo({ left: Math.max(0, left), behavior: centeredOnce.current ? "smooth" : "auto" });
-    centeredOnce.current = true;
+
+    let raf = 0;
+    let anim = 0;
+    let restoreSnap: (() => void) | null = null;
+    // Wait a frame so the new highlight is laid out before measuring.
+    raf = requestAnimationFrame(() => {
+      const strip = stripRef.current;
+      if (!strip) return;
+      const active = strip.querySelector<HTMLElement>(`[data-game-id="${CSS.escape(activeGameId)}"]`);
+      if (!active) return;
+      const sr = strip.getBoundingClientRect();
+      const ar = active.getBoundingClientRect();
+      const max = Math.max(0, strip.scrollWidth - strip.clientWidth);
+      const target = Math.min(max, Math.max(0, strip.scrollLeft + (ar.left - sr.left) - (sr.width - ar.width) / 2));
+      const from = strip.scrollLeft;
+      const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+      if (!centeredOnce.current || reduce || Math.abs(target - from) < 2) {
+        strip.scrollLeft = target;
+        centeredOnce.current = true;
+        lastCenteredId.current = activeGameId;
+        return;
+      }
+      centeredOnce.current = true;
+      // Animate by hand: native smooth scrolling is often dropped by iOS
+      // web views when scroll-snap or leftover momentum is in play.
+      const prevSnap = strip.style.scrollSnapType;
+      strip.style.scrollSnapType = "none";
+      restoreSnap = () => { strip.style.scrollSnapType = prevSnap; };
+      const startAt = performance.now();
+      const step = (now: number) => {
+        const t = Math.min(1, (now - startAt) / 260);
+        const eased = 1 - Math.pow(1 - t, 3);
+        strip.scrollLeft = from + (target - from) * eased;
+        if (t < 1) anim = requestAnimationFrame(step);
+        else { restoreSnap?.(); restoreSnap = null; lastCenteredId.current = activeGameId; }
+      };
+      anim = requestAnimationFrame(step);
+    });
+    return () => {
+      cancelAnimationFrame(raf);
+      cancelAnimationFrame(anim);
+      restoreSnap?.();
+    };
   }, [activeGameId, stripKey]);
 
   useEffect(() => {
