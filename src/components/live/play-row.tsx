@@ -238,6 +238,8 @@ function playCue(sport: SportKey, play: LivePlay): PlayCue {
   }
   if (sport === "nfl" || sport === "ncaaf") {
     if (/sack/.test(words)) return { ...CUES.turnover, label: "Sack", Icon: Shield };
+    if (/intercept/.test(words)) return { ...CUES.turnover, label: "Interception", Icon: Shield };
+    if (/incomplete/.test(words)) return { ...CUES.neutral, label: "Incomplete", Icon: CircleDot };
     if (/pass|reception/.test(words)) return { ...CUES.positive, label: "Pass", Icon: ArrowRight };
     if (/rush|run/.test(words)) return { ...CUES.positive, label: "Rush", Icon: Footprints };
   }
@@ -370,7 +372,7 @@ export function playSummary(sport: SportKey, play: LivePlay) {
       : /field goal/i.test(words) ? "Field goal"
       : /kickoff/i.test(words) ? "Kickoff"
       : /penalty/i.test(words) ? "Penalty"
-      : /incomplete/i.test(words) ? "Incomplete pass"
+      : /incomplete/i.test(words) ? "Incomplete"
       : /pass|complete|reception/i.test(words) ? "Pass"
       : /rush|run|left end|right end|up the middle|guard|tackle/i.test(words) ? "Rush" : "";
     const touchdown = /touchdown|\btd\b/i.test(words);
@@ -426,11 +428,19 @@ export function resultHeadline(sport: SportKey, play: LivePlay, cue: Pick<PlayCu
   if ((sport === "nfl" || sport === "ncaaf") && /touchdown|\btd\b/i.test(`${play.playType} ${text}`)) {
     return "Touchdown";
   }
+  if (sport === "nfl" || sport === "ncaaf") {
+    const all = `${play.playType} ${text}`;
+    if (/sack/i.test(all)) return yards ? `Sacked for ${Math.abs(Number(yards))} yds` : "Sack";
+    if (/intercept/i.test(all)) return "Interception";
+    if (/incomplete/i.test(all)) return "Incomplete";
+  }
   if ((sport === "nfl" || sport === "ncaaf") && yards) {
     const n = Number(yards);
-    if (/pass|complete|reception/i.test(`${play.playType} ${text}`)) return `${Math.abs(n)}-yd completion`;
-    if (/rush|run/i.test(`${play.playType} ${text}`)) return `${Math.abs(n)}-yd run`;
-    return `${Math.abs(n)}-yd gain`;
+    const all = `${play.playType} ${text}`;
+    if (n < 0) return `${Math.abs(n)}-yd loss`;
+    if (/pass|complete|reception/i.test(all)) return `${n}-yd completion`;
+    if (/rush|run/i.test(all)) return `${n}-yd run`;
+    return `${n}-yd gain`;
   }
   if ((sport === "nba" || sport === "ncaam" || sport === "ncaaw") && play.shootingPlay) {
     if (play.groupedCount && play.groupedCount > 1) return `${play.groupedMade ?? 0} of ${play.groupedCount} free throws`;
