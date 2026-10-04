@@ -455,6 +455,17 @@ export function playSummary(sport: SportKey, play: LivePlay) {
   return first.length <= 56 ? first : `${first.slice(0, 53).trimEnd()}…`;
 }
 
+/** Passing touchdowns: feeds write "<receiver> N Yd pass from <passer> (…)". */
+export function passingTouchdownPair(play: LivePlay): { receiver: string; passer: string } | null {
+  const match = play.text.match(
+    /([A-Za-z.'\- ]{2,40}?)\s+\d+\s*[Yy]d\s+pass\s+from\s+([A-Za-z.'\- ]+?)(?:\s*\(|\s+—|\.\s|$)/i,
+  );
+  const receiver = match?.[1]?.trim();
+  const passer = match?.[2]?.trim();
+  if (!receiver || !passer) return null;
+  return { receiver, passer };
+}
+
 export function resultHeadline(sport: SportKey, play: LivePlay, cue: Pick<PlayCue, "label">) {
   const text = play.text.trim();
   const yards = text.match(/(?:for|gain(?:ed)?(?: of)?)\s+(-?\d+)\s+(?:yards?|yds?)/i)?.[1];
