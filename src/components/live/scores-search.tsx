@@ -100,13 +100,27 @@ export function ScoresSearch({ onClose }: { onClose: () => void }) {
       </div>
       <div className="mx-auto w-full max-w-3xl flex-1 overflow-y-auto px-3 pb-[max(1.5rem,var(--safe-bottom))] pt-3">
         {term.length < 2 ? (
-          <p className="mt-10 text-center text-sm text-muted-foreground">Teams and players from every sport in Scores, college included.</p>
+          recent.length > 0 ? (
+            <section className="mb-4">
+              <div className="mb-1.5 flex items-center justify-between px-1">
+                <h3 className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.2em] text-muted-foreground">
+                  <Clock className="h-3 w-3" /> Recent
+                </h3>
+                <button type="button" onClick={clearRecent} className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground active:text-foreground">
+                  Clear
+                </button>
+              </div>
+              <Group title="" hits={recent} onPick={pick} />
+            </section>
+          ) : (
+            <p className="mt-10 text-center text-sm text-muted-foreground">Teams and players from every sport in Scores, college included.</p>
+          )
         ) : hits.length === 0 && !res.isFetching ? (
           <p className="mt-10 text-center text-sm text-muted-foreground">No teams or players match "{term}".</p>
         ) : (
           <>
-            <Group title="Teams" hits={teams} onPick={onClose} />
-            <Group title="Players" hits={players} onPick={onClose} />
+            <Group title="Teams" hits={teams} onPick={pick} />
+            <Group title="Players" hits={players} onPick={pick} />
           </>
         )}
       </div>
