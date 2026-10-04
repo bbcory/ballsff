@@ -477,6 +477,13 @@ export function resultHeadline(sport: SportKey, play: LivePlay, cue: Pick<PlayCu
     if (!yards && /pass (?:complete|short|deep)|\bcomplete\b|reception/i.test(all)) return "Completion";
     if (/no gain|for 0 y/i.test(all)) return /pass|complete|reception/i.test(all) ? "Completion, no gain" : "No gain";
     if (!yards && /rush|run|up the middle|left end|right end|tackle|guard/i.test(all)) return "Run";
+    if (/field goal/i.test(all)) {
+      if (/no good|missed|blocked/i.test(all)) return "Field goal no good";
+      return /good/i.test(all) ? "Field goal good" : "Field goal";
+    }
+    if (/punt/i.test(all)) return "Punt";
+    if (/kickoff/i.test(all)) return "Kickoff";
+    if (/extra point/i.test(all)) return /good/i.test(all) ? "Extra point good" : "Extra point no good";
   }
   if ((sport === "nfl" || sport === "ncaaf") && yards) {
     const n = Number(yards);
