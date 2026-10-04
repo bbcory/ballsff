@@ -141,7 +141,7 @@ export async function syncNflPlayers(force = false): Promise<PlayerSyncResult> {
       search_rank: p.search_rank ?? null,
       is_active: p.active !== false,
       is_fantasy: true,
-      espn_id: p.espn_id != null ? String(p.espn_id) : null,
+      ...(p.espn_id != null ? { espn_id: String(p.espn_id) } : {}),
       updated_at: now,
     });
   }
