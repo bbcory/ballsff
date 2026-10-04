@@ -229,7 +229,7 @@ function playCategory(play: { athleteName?: string; athleteRole?: string; text?:
   if (/sack/.test(type + " " + text) && new RegExp(`${n}[^.]*sacked`).test(text)) return "pass";
   if (/pass|reception|interception/.test(type + " " + text)) {
     // "X pass ... to Y" — the receiver comes after "to".
-    if (new RegExp(`\\bto\\s+(?:[a-z.'-]+\\s+){0,2}${n}`).test(text)) return "rec";
+    if (new RegExp(`\\bto\\s+(?:[a-z'-]+\\s+){0,2}[a-z.'-]*${n}`).test(text)) return "rec";
     if (new RegExp(`${n}[^.]*\\bpass`).test(text)) return "pass";
   }
   if (/rush|run/.test(type) || /\b(left|right) (end|tackle|guard)\b|up the middle|scrambles|\brush/.test(text)) return "rush";
