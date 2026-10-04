@@ -1,0 +1,1 @@
+ALTER TABLE public.matchup_win_history ADD COLUMN IF NOT EXISTS lineup jsonb;

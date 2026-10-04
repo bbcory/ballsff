@@ -40,6 +40,7 @@ export function captureGapMs(now = new Date()) {
 
 interface BoardSide extends WinSide {
   id: string;
+  lineup?: [string, string, number, number, string][];
 }
 
 interface BoardGame {
@@ -74,6 +75,7 @@ export async function recordWinHistory(leagueId: string, week: number, games: Bo
       away_actual: g.away.actual,
       home_projected: g.home.liveProjected,
       away_projected: g.away.liveProjected,
+      lineup: g.home.lineup || g.away.lineup ? { h: g.home.lineup ?? [], a: g.away.lineup ?? [] } : null,
     }));
 
   if (rows.length) await db.from("matchup_win_history").insert(rows);
@@ -87,6 +89,7 @@ export interface WinHistoryPoint {
   awayActual: number;
   homeProjected: number;
   awayProjected: number;
+  lineup: { h: [string, string, number, number, string][]; a: [string, string, number, number, string][] } | null;
 }
 
 /** The full timeline for one matchup, oldest first. */
@@ -94,7 +97,7 @@ export async function getWinHistory(leagueId: string, week: number, homeTeamId: 
   const db = await admin();
   const { data } = await db
     .from("matchup_win_history")
-    .select("captured_at, home_win_pct, home_actual, away_actual, home_projected, away_projected")
+    .select("captured_at, home_win_pct, home_actual, away_actual, home_projected, away_projected, lineup")
     .eq("league_id", leagueId)
     .eq("week", week)
     .eq("home_team_id", homeTeamId)
@@ -108,6 +111,7 @@ export async function getWinHistory(leagueId: string, week: number, homeTeamId: 
     awayActual: Number(r.away_actual),
     homeProjected: Number(r.home_projected),
     awayProjected: Number(r.away_projected),
+    lineup: (r.lineup as WinHistoryPoint["lineup"]) ?? null,
   }));
 }
 
