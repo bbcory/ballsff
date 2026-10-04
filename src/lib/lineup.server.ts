@@ -690,6 +690,9 @@ export function buildSchedule(teamIds: string[], weeks: number): { week: number;
 
 
 /** A starter worth spotlighting: the board shows the best few per side. */
+/** Compact per-starter reading kept with each win-chance snapshot: [id, name, liveProjected, points, injury]. */
+export type LineupMark = [string, string, number, number, string];
+
 export type TopStarter = {
   id: string;
   name: string;
@@ -744,6 +747,7 @@ export async function getScoreboard(leagueId: string, week: number) {
     yetToPlay: number;
     inPlay: number;
     top: TopStarter[];
+    lineup?: LineupMark[];
   }
   const totals = new Map<string, Total>();
   // Every started player, kept around so the board can rank the week's best.
@@ -759,6 +763,7 @@ export async function getScoreboard(leagueId: string, week: number) {
     let yetToPlay = 0;
     let inPlay = 0;
     const sideStarters: TopStarter[] = [];
+    const marks: LineupMark[] = [];
     if (lineup) {
       for (const s of slotRows ?? []) {
         if (s.lineup_id !== lineup.id || s.slot_type === "BN" || s.slot_type === "IR" || !s.player_id) continue;
@@ -770,6 +775,7 @@ export async function getScoreboard(leagueId: string, week: number) {
         actual += p.points;
         if (p.gameStatus === "pre") yetToPlay += 1;
         if (p.gameStatus === "in") inPlay += 1;
+        marks.push([p.id, p.name, round(p.liveProjected), round(p.points), p.injury ?? ""]);
         const entry: TopStarter = {
           id: p.id,
           name: p.name,
@@ -792,6 +798,7 @@ export async function getScoreboard(leagueId: string, week: number) {
       yetToPlay,
       inPlay,
       top: sideStarters.slice(0, 3),
+      lineup: marks,
     });
   }
 
