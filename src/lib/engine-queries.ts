@@ -79,8 +79,8 @@ export const weekInfoQuery = (leagueId: string | null) =>
     staleTime: 5 * 60_000,
   });
 
-/** Poll every 12s while NFL games are being played, otherwise back off. */
-const livePoll = (data: { live?: boolean } | undefined) => (data?.live ? 12_000 : 120_000);
+/** Poll every 10s while NFL games are being played, otherwise back off. */
+const livePoll = (data: { live?: boolean } | undefined) => (data?.live ? 10_000 : 120_000);
 
 
 export const teamWeekQuery = (leagueId: string | null, teamId: string | null, week: number | null) =>
