@@ -535,7 +535,7 @@ export function PlayRow({
         <Face sport={sport} play={play} teamLogo={logoFor(play.team)} cue={cue} featured={latest} />
         <div className="min-w-0 flex-1">
           <div className="flex min-w-0 items-baseline gap-2">
-            <h3 className={`truncate font-bold uppercase leading-none text-foreground ${latest ? "text-[20px]" : "text-[16px]"}`}>{headline}</h3>
+            <h3 className={`truncate font-bold uppercase leading-none text-foreground ${latest ? "text-[20px]" : "text-[16px]"} ${latest && playScore >= 7 ? "big-play-headline" : ""}`}>{headline}</h3>
             {impact ? <span className="shrink-0 text-[10px] font-bold uppercase text-primary">{impact}</span> : null}
           </div>
           <p className="mt-0.5 truncate text-[12px] text-muted-foreground">
