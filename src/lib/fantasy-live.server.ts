@@ -1,0 +1,250 @@
+/**
+ * Live fantasy stats from the same game feed the Scores section uses.
+ *
+ * While NFL games are in progress, each game's box score is turned into the
+ * fantasy stat keys league scoring reads (stats_json) and written to
+ * player_stats with source = 'live'. The slower official feed still runs and
+ * takes over once a game has been final for a while, so stat corrections win.
+ */
+import { canonicalTeamCode } from "./nfl-team-codes";
+
+const SUMMARY = "https://site.api.espn.com/apis/site/v2/sports/football/nfl/summary";
+const MIN_INTERVAL_MS = 8_000;
+
+async function admin() {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  return supabaseAdmin;
+}
+
+type Stats = Record<string, number>;
+
+interface BoxCategory {
+  name?: string;
+  keys?: string[];
+  athletes?: Array<{ athlete?: { id?: string; displayName?: string; lastName?: string }; stats?: string[] }>;
+}
+interface Summary {
+  boxscore?: { players?: Array<{ team?: { abbreviation?: string }; statistics?: BoxCategory[] }> };
+  header?: { competitions?: Array<{ status?: { type?: { state?: string } }; competitors?: Array<{ homeAway?: string; score?: string; team?: { abbreviation?: string } }> }> };
+  scoringPlays?: Array<{ text?: string; team?: { abbreviation?: string }; type?: { text?: string } }>;
+}
+
+function num(v: string | undefined) {
+  const n = Number(String(v ?? "").replace(/[^0-9.-]/g, ""));
+  return Number.isFinite(n) ? n : 0;
+}
+function pair(v: string | undefined): [number, number] {
+  const [a, b] = String(v ?? "").split("/");
+  return [num(a), num(b)];
+}
+function add(s: Stats, key: string, v: number) {
+  if (v) s[key] = (s[key] ?? 0) + v;
+}
+
+/** Map one game's box score into per-athlete and per-team fantasy stat lines. */
+export function boxToFantasyStats(json: Summary) {
+  const athletes = new Map<string, Stats>();
+  const kickers = new Map<string, { id: string; last: string }[]>();
+  const teamDef = new Map<string, Stats>();
+  const get = (id: string) => {
+    let s = athletes.get(id);
+    if (!s) athletes.set(id, (s = {}));
+    return s;
+  };
+
+  for (const side of json.boxscore?.players ?? []) {
+    const team = canonicalTeamCode(side.team?.abbreviation ?? "");
+    const def = teamDef.get(team) ?? {};
+    teamDef.set(team, def);
+    for (const cat of side.statistics ?? []) {
+      const keys = cat.keys ?? [];
+      const at = (row: string[] | undefined, k: string) => row?.[keys.indexOf(k)];
+      for (const a of cat.athletes ?? []) {
+        const id = a.athlete?.id;
+        if (!id) continue;
+        const r = a.stats;
+        const s = get(id);
+        switch (cat.name) {
+          case "passing": {
+            const [cmp, att] = pair(at(r, "completions/passingAttempts"));
+            add(s, "pass_cmp", cmp);
+            add(s, "pass_att", att);
+            add(s, "pass_yd", num(at(r, "passingYards")));
+            add(s, "pass_td", num(at(r, "passingTouchdowns")));
+            add(s, "pass_int", num(at(r, "interceptions")));
+            break;
+          }
+          case "rushing":
+            add(s, "rush_att", num(at(r, "rushingAttempts")));
+            add(s, "rush_yd", num(at(r, "rushingYards")));
+            add(s, "rush_td", num(at(r, "rushingTouchdowns")));
+            break;
+          case "receiving":
+            add(s, "rec", num(at(r, "receptions")));
+            add(s, "rec_yd", num(at(r, "receivingYards")));
+            add(s, "rec_td", num(at(r, "receivingTouchdowns")));
+            add(s, "rec_tgt", num(at(r, "receivingTargets")));
+            break;
+          case "fumbles":
+            add(s, "fum_lost", num(at(r, "fumblesLost")));
+            add(def, "fum_rec", num(at(r, "fumblesRecovered")));
+            break;
+          case "defensive":
+            add(def, "sack", num(at(r, "sacks")));
+            add(def, "def_td", num(at(r, "defensiveTouchdowns")));
+            break;
+          case "interceptions":
+            add(def, "def_int", num(at(r, "interceptions")));
+            break;
+          case "kickReturns":
+            add(def, "st_td", num(at(r, "kickReturnTouchdowns")));
+            break;
+          case "puntReturns":
+            add(def, "st_td", num(at(r, "puntReturnTouchdowns")));
+            break;
+          case "kicking": {
+            const [xpm, xpa] = pair(at(r, "extraPointsMade/extraPointAttempts"));
+            const [fgm, fga] = pair(at(r, "fieldGoalsMade/fieldGoalAttempts"));
+            add(s, "xpm", xpm);
+            add(s, "xpmiss", xpa - xpm);
+            add(s, "fgm", fgm);
+            add(s, "fgmiss", fga - fgm);
+            const list = kickers.get(team) ?? [];
+            list.push({ id, last: (a.athlete?.lastName ?? a.athlete?.displayName?.split(" ").pop() ?? "").toLowerCase() });
+            kickers.set(team, list);
+            break;
+          }
+        }
+      }
+    }
+  }
+
+  // Field-goal distance buckets come from the scoring summary.
+  for (const sp of json.scoringPlays ?? []) {
+    const m = /(\d+)\s*Yd\s*Field Goal/i.exec(sp.text ?? "");
+    if (!m) continue;
+    const team = canonicalTeamCode(sp.team?.abbreviation ?? "");
+    const list = kickers.get(team) ?? [];
+    const k = list.find((x) => x.last && (sp.text ?? "").toLowerCase().includes(x.last)) ?? list[0];
+    if (!k) continue;
+    const d = Number(m[1]);
+    const bucket = d < 20 ? "fgm_0_19" : d < 30 ? "fgm_20_29" : d < 40 ? "fgm_30_39" : d < 50 ? "fgm_40_49" : d < 60 ? "fgm_50_59" : "fgm_60p";
+    add(get(k.id), bucket, 1);
+  }
+
+  // Points allowed = opponent's score.
+  const comps = json.header?.competitions?.[0]?.competitors ?? [];
+  for (const c of comps) {
+    const team = canonicalTeamCode(c.team?.abbreviation ?? "");
+    const opp = comps.find((o) => o !== c);
+    const def = teamDef.get(team) ?? {};
+    def["pts_allow"] = num(opp?.score);
+    teamDef.set(team, def);
+  }
+  return { athletes, teamDef, state: json.header?.competitions?.[0]?.status?.type?.state ?? "" };
+}
+
+function basePoints(s: Stats) {
+  const g = (k: string) => s[k] ?? 0;
+  const std =
+    g("pass_yd") / 25 + g("pass_td") * 4 - g("pass_int") * 2 +
+    g("rush_yd") / 10 + g("rush_td") * 6 + g("rec_yd") / 10 + g("rec_td") * 6 - g("fum_lost") * 2 +
+    g("xpm") + (g("fgm_0_19") + g("fgm_20_29") + g("fgm_30_39")) * 3 + g("fgm_40_49") * 4 + (g("fgm_50_59") + g("fgm_60p")) * 5;
+  const r = (v: number) => Math.round(v * 100) / 100;
+  return { pts_std: r(std), pts_half_ppr: r(std + g("rec") * 0.5), pts_ppr: r(std + g("rec")) };
+}
+
+let lastRun = 0;
+let inFlight: Promise<unknown> | null = null;
+
+/** Pull live box scores for in-progress (and just-finished) games of a week. */
+export function syncLiveFantasyStats(season: number, week: number) {
+  if (inFlight) return inFlight;
+  if (Date.now() - lastRun < MIN_INTERVAL_MS) return Promise.resolve({ skipped: true });
+  lastRun = Date.now();
+  inFlight = run(season, week).finally(() => (inFlight = null));
+  return inFlight;
+}
+
+async function run(season: number, week: number) {
+  const db = await admin();
+  const recent = new Date(Date.now() - 30 * 60_000).toISOString();
+  const { data: games } = await db
+    .from("nfl_games")
+    .select("external_id, status, updated_at")
+    .eq("season", season)
+    .eq("week", week)
+    .or(`status.eq.in,and(status.eq.post,updated_at.gte.${recent})`);
+  if (!games?.length) return { games: 0, written: 0 };
+
+  let written = 0;
+  for (const g of games) {
+    try {
+      const res = await fetch(`${SUMMARY}?event=${encodeURIComponent(g.external_id)}`, {
+        headers: { accept: "application/json" },
+        signal: AbortSignal.timeout(8_000),
+      });
+      if (!res.ok) continue;
+      const parsed = boxToFantasyStats((await res.json()) as Summary);
+      written += await writeLive(db, season, week, parsed);
+    } catch {
+      /* one bad game shouldn't block the others */
+    }
+  }
+  return { games: games.length, written };
+}
+
+async function writeLive(
+  db: Awaited<ReturnType<typeof admin>>,
+  season: number,
+  week: number,
+  parsed: ReturnType<typeof boxToFantasyStats>,
+) {
+  const espnIds = [...parsed.athletes.keys()];
+  const teams = [...parsed.teamDef.keys()].filter(Boolean);
+  const idMap = new Map<string, string>();
+  for (let i = 0; i < espnIds.length; i += 500) {
+    const { data } = await db.from("nfl_players").select("id, espn_id").in("espn_id", espnIds.slice(i, i + 500));
+    for (const r of data ?? []) if (r.espn_id) idMap.set(r.espn_id, r.id);
+  }
+  const defMap = new Map<string, string>();
+  if (teams.length) {
+    const { data } = await db.from("nfl_players").select("id, nfl_team").eq("position", "DEF").in("nfl_team", teams);
+    for (const r of data ?? []) defMap.set(r.nfl_team, r.id);
+  }
+
+  const lines = new Map<string, Stats>();
+  for (const [eid, s] of parsed.athletes) {
+    const id = idMap.get(eid);
+    if (id) lines.set(id, s);
+  }
+  for (const [team, s] of parsed.teamDef) {
+    const id = defMap.get(team);
+    if (id) lines.set(id, s);
+  }
+  const ids = [...lines.keys()];
+  if (!ids.length) return 0;
+
+  // Never overwrite a finished game's official correction.
+  const { data: existing } = await db
+    .from("player_stats")
+    .select("player_id, source, stats_json")
+    .eq("season", season)
+    .eq("week", week)
+    .eq("season_type", "regular")
+    .in("player_id", ids);
+  const prev = new Map((existing ?? []).map((r) => [r.player_id, r]));
+
+  const now = new Date().toISOString();
+  const rows = ids.flatMap((id) => {
+    const s = lines.get(id)!;
+    const p = prev.get(id);
+    if (p?.source === "official" && parsed.state === "post") return [];
+    if (p && JSON.stringify(p.stats_json) === JSON.stringify(s)) return [];
+    return [{ player_id: id, season, week, season_type: "regular", stats_json: s as never, ...basePoints(s), source: "live", updated_at: now }];
+  });
+  for (let i = 0; i < rows.length; i += 500) {
+    await db.from("player_stats").upsert(rows.slice(i, i + 500) as never, { onConflict: "player_id,season,week,season_type" });
+  }
+  return rows.length;
+}
