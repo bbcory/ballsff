@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { Loader2, Search, User, X } from "lucide-react";
+import { Clock, Loader2, Search, User, X } from "lucide-react";
 
 import { searchScores, type SearchHit } from "@/lib/scores-search.functions";
 import { SPORTS } from "@/lib/sports-config";
@@ -16,6 +16,28 @@ function useDebounced(value: string, ms = 250) {
 }
 
 const label = (k: string) => SPORTS.find((s) => s.key === k)?.label ?? k.toUpperCase();
+
+const RECENT_KEY = "scores-search-recent";
+const RECENT_MAX = 5;
+
+function readRecent(): SearchHit[] {
+  try {
+    const raw = localStorage.getItem(RECENT_KEY);
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed.slice(0, RECENT_MAX) : [];
+  } catch {
+    return [];
+  }
+}
+
+function rememberHit(hit: SearchHit) {
+  try {
+    const next = [hit, ...readRecent().filter((h) => !(h.kind === hit.kind && h.sport === hit.sport && h.id === hit.id))].slice(0, RECENT_MAX);
+    localStorage.setItem(RECENT_KEY, JSON.stringify(next));
+  } catch {
+    /* storage unavailable */
+  }
+}
 
 /** Full-screen search for any team or player across every Scores sport. */
 export function ScoresSearch({ onClose }: { onClose: () => void }) {
