@@ -247,8 +247,11 @@ const weeklyFor = (id: string, position: string, injury: string | null) => {
   const raw = values.ros.get(id) ?? 0;
   const ratio = raw > 0 ? rosFor(id) / raw : 1;
   const map = values.weekly.get(id);
+  // Weeks without a projection row use the player's current per-game outlook,
+  // not his stale preseason rate — otherwise in-season risers get undervalued.
+  const perGame = rosFor(id) / weeksLeftCtx;
   return weeklyTradeValue({
-    weekly: values.weeks.map((w) => (map?.has(w) ? map.get(w)! * ratio : null)),
+    weekly: values.weeks.map((w) => (map?.has(w) ? map.get(w)! * ratio : perGame > 0.1 ? perGame : null)),
     healthyRate: (values.healthyRate.get(id) ?? 0) * (ratio || 1),
     injury,
     replacement: (levels[position] ?? 0) / weeksLeftCtx,
