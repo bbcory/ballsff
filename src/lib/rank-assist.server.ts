@@ -70,14 +70,20 @@ export async function buildRankAssist(conn: Db) {
       .lt("week", week + LOOKAHEAD)
       .range(f, t),
   );
-  const next4 = new Map<string, number>();
+  // Average per game played (bye weeks and not-yet-published weeks don't count
+  // against a player), scaled back to a four-week total for display.
+  const sums = new Map<string, { pts: number; n: number }>();
   const thisWeek = new Map<string, number>();
   for (const m of market) {
     const v = Number(m.proj_ppr ?? 0);
     if (!(v > 0)) continue;
-    next4.set(m.player_id, (next4.get(m.player_id) ?? 0) + v);
+    const s = sums.get(m.player_id) ?? { pts: 0, n: 0 };
+    s.pts += v; s.n += 1;
+    sums.set(m.player_id, s);
     if (m.week === week) thisWeek.set(m.player_id, v);
   }
+  const next4 = new Map<string, number>();
+  for (const [id, s] of sums) next4.set(id, (s.pts / s.n) * LOOKAHEAD);
 
   // Player pool: everyone Sleeper projects, best first per position.
   const ids = [...next4.keys()];
