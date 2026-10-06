@@ -9,6 +9,9 @@ export const Route = createFileRoute("/api/public/hooks/rebuild-projections")({
   server: {
     handlers: {
       POST: async ({ request }) => {
+        const { requireJobToken } = await import("@/lib/job-guard.server");
+        const denied = await requireJobToken(request);
+        if (denied) return denied;
         const { currentWeek } = await import("@/lib/lineup.server");
         const { buildUsageWeek } = await import("@/lib/usage.server");
         const { rebuildProjections } = await import("@/lib/projection.server");
