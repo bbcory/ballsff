@@ -110,11 +110,12 @@ function fitCalibration(pairs: Pair[]): { stretch: number; bias: number } {
   // Confidence grows with sample size; 200 pairs gets close to the raw fit.
   const trust = Math.min(1, n / 200);
   const slope = 1 + (rawSlope - 1) * trust;
-  const stretch = Math.min(1.6, Math.max(0.6, slope));
+  // Narrow band: wide stretches flattened big games and fed the low bias.
+  const stretch = Math.min(1.15, Math.max(0.9, slope));
   const intercept = my - rawSlope * mx;
   // Re-express intercept around the model's own pivot.
   const rawBias = intercept + (rawSlope - stretch) * PIVOT;
-  const bias = Math.min(6, Math.max(-6, rawBias * trust));
+  const bias = Math.min(1.5, Math.max(-1.5, rawBias * trust));
   return { stretch: round(stretch), bias: round(bias) };
 }
 
@@ -140,7 +141,8 @@ export interface LearnResult {
  */
 export async function learnFromWeeks(season: number, throughWeek: number): Promise<LearnResult> {
   const weeks = await finishedWeeks(season, throughWeek);
-  if (!weeks.length) return { season, week: throughWeek + 1, weeksUsed: [], positions: [] };
+  // One week is too little to learn from without overfitting.
+  if (weeks.length < 2) return { season, week: throughWeek + 1, weeksUsed: [], positions: [] };
 
   const current = await loadParams(season, throughWeek);
 
