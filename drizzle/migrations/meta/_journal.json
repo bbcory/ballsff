@@ -680,6 +680,20 @@
       "when": 1791136374287,
       "tag": "0096_fantasy_live_stats_source",
       "breakpoints": true
+    },
+    {
+      "idx": 97,
+      "version": "7",
+      "when": 1791290517761,
+      "tag": "0097_player_rank_snapshots",
+      "breakpoints": true
+    },
+    {
+      "idx": 98,
+      "version": "7",
+      "when": 1791290727819,
+      "tag": "0098_projection_anchor_weight",
+      "breakpoints": true
     }
   ]
 }

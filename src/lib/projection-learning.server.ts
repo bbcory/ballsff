@@ -24,7 +24,8 @@ const SCORED_FLOOR = 3;
 const MIN_SAMPLE = 25;
 const PIVOT = 8;
 
-const PRIOR_GRID = [2, 3.5, 5, 7];
+const PRIOR_GRID = [1.5, 3, 5];
+const ANCHOR_GRID = [0.5, 0.65, 0.8, 0.9];
 const MATCHUP_GRID = [0.2, 0.4, 0.6];
 const TOTAL_GRID = [0.6, 1, 1.4];
 
@@ -154,7 +155,9 @@ export async function learnFromWeeks(season: number, throughWeek: number): Promi
   for (const priorStrength of PRIOR_GRID) {
     for (const matchupWeight of MATCHUP_GRID) {
       for (const totalWeight of TOTAL_GRID) {
-        candidates.push({ priorStrength, matchupWeight, totalWeight, bias: 0, stretch: 1 });
+        for (const anchorWeight of ANCHOR_GRID) {
+          candidates.push({ priorStrength, matchupWeight, totalWeight, anchorWeight, bias: 0, stretch: 1 });
+        }
       }
     }
   }
