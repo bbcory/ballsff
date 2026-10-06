@@ -66,7 +66,7 @@ export function BadgeChip({
       <BadgeMark
         name={def?.name ?? badge.badge_slug}
         tier={def?.tier ?? "common"}
-        source={(badge.source === "scores" || badge.source === "predict" ? badge.source : "fantasy") as BadgeSource}
+        source={(badge.source === "scores" || badge.source === "predict" || badge.source === "stubs" ? badge.source : "fantasy") as BadgeSource}
         icon={def?.icon}
         size="chip"
       />

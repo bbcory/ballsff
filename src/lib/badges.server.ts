@@ -195,5 +195,38 @@ export async function evaluateBadges(userId: string): Promise<string[]> {
     if ((drafted ?? 0) > 0) await add("ff_draft");
   }
 
+  /* ------------------------------------------------------------ stubs */
+  const { data: stubs } = await db
+    .from("attendance")
+    .select("sport, venue, stage, status, side, home_score, away_score, created_at, game_date")
+    .eq("user_id", userId)
+    .limit(2000);
+  const all = (stubs ?? []) as any[];
+  if (all.length) await add("st_first");
+  for (const [slug, need] of [["st_10", 10], ["st_25", 25], ["st_50", 50], ["st_100", 100]] as const) {
+    await bump(db, userId, slug, all.length);
+    if (all.length >= need) await add(slug, `${all.length} games`);
+  }
+  const venues = new Set(all.map((s) => (s.venue ?? "").trim().toLowerCase()).filter(Boolean));
+  await bump(db, userId, "st_venues5", venues.size);
+  if (venues.size >= 5) await add("st_venues5", `${venues.size} venues`);
+  const sports = new Set(all.map((s) => s.sport));
+  await bump(db, userId, "st_sports3", sports.size);
+  if (sports.size >= 3) await add("st_sports3", `${sports.size} sports`);
+  if (all.some((s) => /playoff|championship|final|bowl/i.test(s.stage ?? ""))) await add("st_playoff");
+  if (all.some((s) => s.sport === "ufc" && /title/i.test(s.stage ?? ""))) await add("st_title");
+  // Live check-in: logged while the game was in progress, on game day.
+  if (all.some((s) => s.status === "in" || (s.game_date && String(s.created_at ?? "").slice(0, 10) === s.game_date))) await add("st_live");
+  // Home team winning streak among games you picked a side for, oldest first.
+  let streak = 0, best = 0;
+  for (const s of [...all].sort((a, b) => String(a.game_date).localeCompare(String(b.game_date)))) {
+    if (s.side === "neutral" || s.home_score == null || s.away_score == null) continue;
+    const mine = s.side === "home" ? s.home_score - s.away_score : s.away_score - s.home_score;
+    streak = mine > 0 ? streak + 1 : 0;
+    best = Math.max(best, streak);
+  }
+  await bump(db, userId, "st_lucky3", best);
+  if (best >= 3) await add("st_lucky3", `${best} straight wins`);
+
   return fresh;
 }

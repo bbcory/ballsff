@@ -92,7 +92,11 @@ export const createStub = createServerFn({ method: "POST" })
       if (error.code === "23505") throw new Error("You already logged this game.");
       throw new Error(error.message);
     }
-    return { id: (row as { id: string }).id };
+    const { awardStub } = await import("@/lib/stubs-rewards.server");
+    const reward = await awardStub(context.userId, data).catch(() => ({ coins: 0, reason: "error" }));
+    const { evaluateBadges } = await import("@/lib/badges.server");
+    const badges = await evaluateBadges(context.userId).catch(() => [] as string[]);
+    return { id: (row as { id: string }).id, coins: reward.coins, rewardReason: reward.reason, badges };
   });
 
 export const updateStub = createServerFn({ method: "POST" })
@@ -118,8 +122,14 @@ export const deleteStub = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: { id: string }) => z.object({ id: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
+    const { data: old } = await context.supabase.from("attendance")
+      .select("sport, game_id, game_date, home_team, away_team").eq("id", data.id).eq("user_id", context.userId).maybeSingle();
     const { error } = await context.supabase.from("attendance").delete().eq("id", data.id).eq("user_id", context.userId);
     if (error) throw new Error(error.message);
+    if (old) {
+      const { reverseStub } = await import("@/lib/stubs-rewards.server");
+      await reverseStub(context.userId, old as never).catch(() => undefined);
+    }
     return { ok: true };
   });
 

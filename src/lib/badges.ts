@@ -1,7 +1,7 @@
 /** Badge tiers: shared look and ordering for the case, showcase and reveals. */
 
 export type BadgeTier = "common" | "rare" | "epic" | "legendary" | "iconic";
-export type BadgeSource = "fantasy" | "scores" | "predict";
+export type BadgeSource = "fantasy" | "scores" | "predict" | "stubs";
 
 export const TIERS: BadgeTier[] = ["common", "rare", "epic", "legendary", "iconic"];
 
@@ -64,17 +64,20 @@ export const SOURCE_LABEL: Record<BadgeSource, string> = {
   fantasy: "Fantasy",
   scores: "Scores",
   predict: "Predict",
+  stubs: "Stubs",
 };
 
 export const SOURCE_SHAPE: Record<BadgeSource, string> = {
   fantasy: "Shield",
   scores: "Circle",
   predict: "Hexagon",
+  stubs: "Ticket",
 };
 
 export function sourceShapeClass(source: BadgeSource) {
   if (source === "fantasy") return "[clip-path:polygon(50%_0%,92%_17%,84%_75%,50%_100%,16%_75%,8%_17%)]";
   if (source === "predict") return "[clip-path:polygon(25%_7%,75%_7%,100%_50%,75%_93%,25%_93%,0%_50%)]";
+  if (source === "stubs") return "rounded-md";
   return "rounded-full";
 }
 
