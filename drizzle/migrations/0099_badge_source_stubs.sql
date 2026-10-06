@@ -1,0 +1,2 @@
+ALTER TABLE public.badge_catalog DROP CONSTRAINT badge_catalog_source_check;
+ALTER TABLE public.badge_catalog ADD CONSTRAINT badge_catalog_source_check CHECK (source IN ('fantasy','scores','predict','stubs'));

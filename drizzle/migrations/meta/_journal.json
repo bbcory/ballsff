@@ -694,6 +694,13 @@
       "when": 1791290727819,
       "tag": "0098_projection_anchor_weight",
       "breakpoints": true
+    },
+    {
+      "idx": 99,
+      "version": "7",
+      "when": 1791291447109,
+      "tag": "0099_badge_source_stubs",
+      "breakpoints": true
     }
   ]
 }
