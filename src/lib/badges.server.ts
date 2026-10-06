@@ -218,12 +218,12 @@ export async function evaluateBadges(userId: string): Promise<string[]> {
   // Live check-in: logged while the game was in progress, on game day.
   if (all.some((s) => s.status === "in" || (s.game_date && String(s.created_at ?? "").slice(0, 10) === s.game_date))) await add("st_live");
   // Home team winning streak among games you picked a side for, oldest first.
-  let streak = 0, best = 0;
+  let run = 0, best = 0;
   for (const s of [...all].sort((a, b) => String(a.game_date).localeCompare(String(b.game_date)))) {
     if (s.side === "neutral" || s.home_score == null || s.away_score == null) continue;
     const mine = s.side === "home" ? s.home_score - s.away_score : s.away_score - s.home_score;
-    streak = mine > 0 ? streak + 1 : 0;
-    best = Math.max(best, streak);
+    run = mine > 0 ? run + 1 : 0;
+    best = Math.max(best, run);
   }
   await bump(db, userId, "st_lucky3", best);
   if (best >= 3) await add("st_lucky3", `${best} straight wins`);
