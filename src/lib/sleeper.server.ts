@@ -118,8 +118,14 @@ export async function syncNflPlayers(force = false): Promise<PlayerSyncResult> {
   const rows: Array<Record<string, unknown>> = [];
 
   for (const p of Object.values(raw)) {
-    const pos = (p.position || p.fantasy_positions?.[0] || "").toUpperCase();
-    if (!FANTASY_POSITIONS.includes(pos as (typeof FANTASY_POSITIONS)[number])) continue;
+    // Two-way players (e.g. Travis Hunter, listed "DB" with fantasy_positions
+    // [DB, WR]) take their first fantasy-eligible position instead of being dropped.
+    const isFantasy = (x: string) => FANTASY_POSITIONS.includes(x as (typeof FANTASY_POSITIONS)[number]);
+    const listed = (p.position || "").toUpperCase();
+    const pos = isFantasy(listed)
+      ? listed
+      : ((p.fantasy_positions ?? []).map((x) => (x ?? "").toUpperCase()).find(isFantasy) ?? "");
+    if (!pos) continue;
     const name = p.full_name || `${p.first_name ?? ""} ${p.last_name ?? ""}`.trim();
     if (!name) continue;
 
