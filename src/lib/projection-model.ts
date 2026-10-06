@@ -50,7 +50,7 @@ export const DEFAULT_MODEL_PARAMS: ModelParams = {
   totalWeight: 1,
   bias: 0,
   stretch: 1,
-  anchorWeight: 0.75,
+  anchorWeight: 0.9,
 };
 
 /** Calibration turns around this score, so quiet weeks aren't dragged negative. */
@@ -323,7 +323,7 @@ export function projectPlayerWeek(input: ProjectInput): ProjectionResult {
   let afterAnchor = afterWeather;
   const anchor = input.anchorPoints;
   if (anchor != null && anchor > 0 && afterWeather > 0) {
-    const edge = clamp(afterWeather / Math.max(0.5, basePoints), 0.7, 1.35);
+    const edge = clamp(afterWeather / Math.max(0.5, basePoints), 0.88, 1.15);
     const w = clamp(params.anchorWeight, 0, 1);
     const target = w * anchor * edge + (1 - w) * afterWeather;
     const mult = clamp(target / afterWeather, 0.4, 3);

@@ -25,7 +25,7 @@ const MIN_SAMPLE = 25;
 const PIVOT = 8;
 
 const PRIOR_GRID = [1.5, 3, 5];
-const ANCHOR_GRID = [0.5, 0.65, 0.8, 0.9];
+const ANCHOR_GRID = [0.7, 0.85, 0.95];
 const MATCHUP_GRID = [0.2, 0.4, 0.6];
 const TOTAL_GRID = [0.6, 1, 1.4];
 
