@@ -24,7 +24,8 @@ const SCORED_FLOOR = 3;
 const MIN_SAMPLE = 25;
 const PIVOT = 8;
 
-const PRIOR_GRID = [2, 3.5, 5, 7];
+const PRIOR_GRID = [1.5, 3, 5];
+const ANCHOR_GRID = [0.7, 0.85, 0.95];
 const MATCHUP_GRID = [0.2, 0.4, 0.6];
 const TOTAL_GRID = [0.6, 1, 1.4];
 
@@ -109,11 +110,12 @@ function fitCalibration(pairs: Pair[]): { stretch: number; bias: number } {
   // Confidence grows with sample size; 200 pairs gets close to the raw fit.
   const trust = Math.min(1, n / 200);
   const slope = 1 + (rawSlope - 1) * trust;
-  const stretch = Math.min(1.6, Math.max(0.6, slope));
+  // Narrow band: wide stretches flattened big games and fed the low bias.
+  const stretch = Math.min(1.15, Math.max(0.9, slope));
   const intercept = my - rawSlope * mx;
   // Re-express intercept around the model's own pivot.
   const rawBias = intercept + (rawSlope - stretch) * PIVOT;
-  const bias = Math.min(6, Math.max(-6, rawBias * trust));
+  const bias = Math.min(1.5, Math.max(-1.5, rawBias * trust));
   return { stretch: round(stretch), bias: round(bias) };
 }
 
@@ -139,7 +141,8 @@ export interface LearnResult {
  */
 export async function learnFromWeeks(season: number, throughWeek: number): Promise<LearnResult> {
   const weeks = await finishedWeeks(season, throughWeek);
-  if (!weeks.length) return { season, week: throughWeek + 1, weeksUsed: [], positions: [] };
+  // One week is too little to learn from without overfitting.
+  if (weeks.length < 2) return { season, week: throughWeek + 1, weeksUsed: [], positions: [] };
 
   const current = await loadParams(season, throughWeek);
 
@@ -154,7 +157,9 @@ export async function learnFromWeeks(season: number, throughWeek: number): Promi
   for (const priorStrength of PRIOR_GRID) {
     for (const matchupWeight of MATCHUP_GRID) {
       for (const totalWeight of TOTAL_GRID) {
-        candidates.push({ priorStrength, matchupWeight, totalWeight, bias: 0, stretch: 1 });
+        for (const anchorWeight of ANCHOR_GRID) {
+          candidates.push({ priorStrength, matchupWeight, totalWeight, anchorWeight, bias: 0, stretch: 1 });
+        }
       }
     }
   }

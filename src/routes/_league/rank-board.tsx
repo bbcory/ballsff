@@ -302,13 +302,13 @@ function RankBoardEditor() {
         <button className="flex w-full items-center justify-between text-left" onClick={() => setAutoOpen((v) => !v)}>
           <span className="flex items-center gap-2 text-sm font-bold"><Wand2 className="h-4 w-4 text-primary" /> Auto-rank</span>
           <span className="text-[11px] text-muted-foreground">
-            {assist.isLoading ? "Loading references…" : assist.data?.espnOk ? `ESPN + projections + production · wk ${assist.data.week}` : "Projections + production"}
+            {assist.isLoading ? "Loading references…" : assist.data?.sourceOk ? `Sleeper + our engine + production · wk ${assist.data.week}` : "Projections + production"}
           </span>
         </button>
         {autoOpen && (
           <div className="mt-3 space-y-2">
             <p className="text-xs text-muted-foreground">
-              Blends ESPN's expert consensus, our rest-of-season projections and actual fantasy points per game (weighted more as the season goes on). Injured players slide down. Nothing is live until you hit Save.
+              Blends Sleeper's projections for the next four weeks, our engine's projection for this week and actual fantasy points per game (weighted more as the season goes on). Refreshes every week, arrows show movement since last week. Injured players slide down. Nothing is live until you hit Save.
             </p>
             <Button size="sm" variant="secondary" className="w-full justify-start" disabled={!assist.data} onClick={() => autoRank(["K", "DEF"], {}, true)}>
               Kickers & defenses — fully automatic
@@ -399,7 +399,7 @@ function SortableRow({
   onRemove,
   reference,
 }: {
-  reference?: { espnPosRank: number | null; enginePosRank: number; ppg: number | null } | undefined;
+  reference?: { sleeperPosRank: number | null; enginePosRank: number; engineMove: number | null; ppg: number | null } | undefined;
   player: BoardPlayer;
   index: number;
   displayRank: number;
@@ -469,8 +469,15 @@ function SortableRow({
         </span>
         {reference && (
           <span className="mt-0.5 flex gap-2 text-[10px] font-semibold tabular-nums text-muted-foreground">
-            <span>ESPN {reference.espnPosRank ? `${player.position}${reference.espnPosRank}` : "—"}</span>
-            <span className="text-primary">Engine {player.position}{reference.enginePosRank}</span>
+            <span>Sleeper {reference.sleeperPosRank ? `${player.position}${reference.sleeperPosRank}` : "—"}</span>
+            <span className="text-primary">
+              Engine {player.position}{reference.enginePosRank}
+              {reference.engineMove ? (
+                <span className={reference.engineMove > 0 ? "ml-0.5 text-success" : "ml-0.5 text-destructive"}>
+                  {reference.engineMove > 0 ? `▲${reference.engineMove}` : `▼${-reference.engineMove}`}
+                </span>
+              ) : null}
+            </span>
             <span>{reference.ppg != null ? `${reference.ppg} ppg` : "no games"}</span>
           </span>
         )}

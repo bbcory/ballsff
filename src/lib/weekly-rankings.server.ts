@@ -3,11 +3,10 @@
  *   - our own projection for the week (player_projections_app)
  *   - the market projection for the week (player_projections, Sleeper-fed)
  *   - matchup difficulty (defense-vs-position grade, 1 easy .. 10 hard)
- *   - ESPN's expert position ranks
+ *   - Sleeper's weekly position ranks (refreshed every week)
  * Built Tuesday morning and stored so the screen loads instantly.
  * Rest-of-season rankings (ranking_board_entries) are untouched.
  */
-import { fetchEspnPlayerCatalog } from "./espn-players.server";
 
 const POS = ["QB", "RB", "WR", "TE", "K", "DEF"] as const;
 const DEPTH: Record<string, number> = { QB: 40, RB: 70, WR: 90, TE: 35, K: 32, DEF: 32 };
@@ -18,8 +17,6 @@ const norm = (p: string | null | undefined) => {
   if (x === "PK") return "K";
   return x;
 };
-const nameKey = (name: string, pos: string) =>
-  `${name.toLowerCase().replace(/jr\.?|sr\.?|iii|ii|iv/g, "").replace(/[^a-z]/g, "")}|${pos}`;
 
 export async function buildWeeklyRankings(season: number, week: number) {
   const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
@@ -51,12 +48,11 @@ export async function buildWeeklyRankings(season: number, week: number) {
       )
     ).flatMap((r: any) => r.data ?? []),
   });
-  const [ours, market, { data: games }, grades, espn] = await Promise.all([
+  const [ours, market, { data: games }, grades] = await Promise.all([
     many<{ player_id: string; points_ppr: number }>("player_projections_app", "player_id, points_ppr"),
     many<{ player_id: string; proj_ppr: number }>("player_projections", "player_id, proj_ppr"),
     db.from("nfl_games").select("home_team, away_team").eq("season", season).eq("week", week),
     getGradeTable(season, undefined, week).catch(() => null),
-    fetchEspnPlayerCatalog(week).catch(() => null),
   ]);
 
   const ourBy = new Map((ours.data ?? []).map((r) => [r.player_id, r]));
@@ -66,11 +62,13 @@ export async function buildWeeklyRankings(season: number, week: number) {
     opp.set(g.home_team.toUpperCase(), { team: g.away_team.toUpperCase(), home: true });
     opp.set(g.away_team.toUpperCase(), { team: g.home_team.toUpperCase(), home: false });
   }
+  // Sleeper's own position rank for this week, from its weekly projection.
   const espnBy = new Map<string, number>();
-  for (const e of espn?.players ?? []) {
-    const pos = norm(e.position);
-    const k = pos === "DEF" ? `def|${(e.proTeam ?? "").toUpperCase()}` : nameKey(e.name, pos);
-    if (e.posRank > 0 && !espnBy.has(k)) espnBy.set(k, e.posRank);
+  for (const pos of POS) {
+    players
+      .filter((p) => norm(p.position) === pos && (mktBy.get(p.id) ?? 0) > 0)
+      .sort((a, b) => (mktBy.get(b.id) ?? 0) - (mktBy.get(a.id) ?? 0))
+      .forEach((p, i) => espnBy.set(p.id, i + 1));
   }
 
   type Row = {
@@ -94,7 +92,7 @@ export async function buildWeeklyRankings(season: number, week: number) {
     rows.push({
       player_id: p.id, position: pos, opponent: `${o.home ? "vs" : "@"} ${o.team}`, matchup_grade: grade,
       our_proj: our, market_proj: mkt,
-      espn_pos_rank: espnBy.get(pos === "DEF" ? `def|${team}` : nameKey(p.full_name, pos)) ?? null,
+      espn_pos_rank: espnBy.get(p.id) ?? null,
       adj, score: 0, pos_rank: 0,
     });
   }

@@ -14,6 +14,9 @@ export const Route = createFileRoute("/api/public/hooks/weekly-rankings")({
         const season = body.season ?? state.season;
         const week = body.week ?? state.week;
         const out = await runJob("weekly-rankings", 5 * 60_000, () => buildWeeklyRankings(season, week));
+        // Snapshot the admin board's Sleeper/engine ranks so movement arrows have a baseline.
+        const { snapshotRankAssist } = await import("@/lib/rank-assist.server");
+        await snapshotRankAssist().catch(() => null);
         return new Response(JSON.stringify({ ok: true, season, week, ...out }), {
           headers: { "Content-Type": "application/json" },
         });

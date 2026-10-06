@@ -4376,6 +4376,36 @@ export type Database = {
           },
         ]
       }
+      player_rank_snapshots: {
+        Row: {
+          created_at: string
+          engine_rank: number | null
+          player_id: string
+          position: string
+          season: number
+          source_rank: number | null
+          week: number
+        }
+        Insert: {
+          created_at?: string
+          engine_rank?: number | null
+          player_id: string
+          position?: string
+          season: number
+          source_rank?: number | null
+          week: number
+        }
+        Update: {
+          created_at?: string
+          engine_rank?: number | null
+          player_id?: string
+          position?: string
+          season?: number
+          source_rank?: number | null
+          week?: number
+        }
+        Relationships: []
+      }
       player_ranking_snapshots: {
         Row: {
           created_at: string
@@ -5464,6 +5494,7 @@ export type Database = {
       projection_model_params: {
         Row: {
           accepted: boolean
+          anchor_weight: number
           baseline_mae: number | null
           bias: number
           created_at: string
@@ -5480,6 +5511,7 @@ export type Database = {
         }
         Insert: {
           accepted?: boolean
+          anchor_weight?: number
           baseline_mae?: number | null
           bias?: number
           created_at?: string
@@ -5496,6 +5528,7 @@ export type Database = {
         }
         Update: {
           accepted?: boolean
+          anchor_weight?: number
           baseline_mae?: number | null
           bias?: number
           created_at?: string

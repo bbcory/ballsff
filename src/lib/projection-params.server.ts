@@ -34,6 +34,7 @@ function toParams(row: Record<string, unknown>): StoredParams {
     totalWeight: Number(row["total_weight"] ?? DEFAULT_MODEL_PARAMS.totalWeight),
     bias: Number(row["bias"] ?? 0),
     stretch: Number(row["stretch"] ?? 1),
+    anchorWeight: Number(row["anchor_weight"] ?? DEFAULT_MODEL_PARAMS.anchorWeight),
     windowWeeks: Number(row["window_weeks"] ?? 0),
     sampleSize: Number(row["sample_size"] ?? 0),
     baselineMae: row["baseline_mae"] === null || row["baseline_mae"] === undefined ? null : Number(row["baseline_mae"]),
@@ -70,6 +71,7 @@ export async function loadParams(season: number, week: number): Promise<Map<stri
       totalWeight: row.totalWeight,
       bias: row.bias,
       stretch: row.stretch,
+      anchorWeight: row.anchorWeight,
     });
   }
   return out;
@@ -99,6 +101,7 @@ export async function saveParams(rows: StoredParams[]): Promise<void> {
       total_weight: r.totalWeight,
       bias: r.bias,
       stretch: r.stretch,
+      anchor_weight: r.anchorWeight,
       window_weeks: r.windowWeeks,
       sample_size: r.sampleSize,
       baseline_mae: r.baselineMae,

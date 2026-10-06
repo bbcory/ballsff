@@ -60,23 +60,32 @@ async function priorPointsByPlayer(season: number, week: number) {
   return prior;
 }
 
+/**
+ * Recent stat lines straight from the weekly stats table. (The usage table only
+ * fills when its job runs; reading the source means a missed job can never
+ * leave the model thinking everyone sat out.)
+ */
 async function observedByPlayer(season: number, week: number) {
   const db = await admin();
   const from = Math.max(1, week - LOOKBACK_WEEKS);
   const observed = new Map<string, ObservedWeek[]>();
   for (let page = 0; page < 30; page += 1) {
     const { data } = await db
-      .from("player_usage_weekly")
-      .select("player_id, week, stats_json, played")
+      .from("player_stats")
+      .select("player_id, week, stats_json")
       .eq("season", season)
+      .eq("season_type", "regular")
       .gte("week", from)
       .lt("week", week)
       .range(page * 1000, page * 1000 + 999);
     const batch = data ?? [];
     for (const row of batch) {
-      if (!row.played) continue;
+      const stats = (row.stats_json ?? {}) as StatLine;
+      const gp = Number(stats["gp"] ?? 0);
+      const snaps = Number(stats["off_snp"] ?? 0) + Number(stats["def_snp"] ?? 0) + Number(stats["st_snp"] ?? 0);
+      if (!(gp > 0 || snaps > 0)) continue;
       const list = observed.get(row.player_id) ?? [];
-      list.push({ week: row.week, stats: (row.stats_json ?? {}) as StatLine });
+      list.push({ week: row.week, stats });
       observed.set(row.player_id, list);
     }
     if (batch.length < 1000) break;
@@ -112,6 +121,8 @@ export interface WeekInputs {
     opponent: string;
     injuryStatus: string;
     priorPoints: number;
+    /** Sleeper's weekly projection, when it has one. */
+    anchorPoints: number | null;
     role: number;
     matchupRatio: number | null;
     impliedTotal: number | null;
@@ -243,7 +254,10 @@ export async function gatherWeekInputs(season: number, week: number): Promise<We
       opponent,
       injuryStatus: player.injury_status,
       priorPoints: priorFor(player),
-      role: roleFactor(player),
+      anchorPoints: prior.get(player.id) ?? null,
+      // Sleeper's weekly number already prices in depth chart and role; only
+      // players it doesn't project fall back to our own depth-chart guess.
+      role: prior.has(player.id) ? 1 : roleFactor(player),
       matchupRatio: allowed && average ? allowed / average : null,
       impliedTotal: teamOdds?.implied ?? null,
       spread: teamOdds?.spread ?? null,
@@ -271,6 +285,7 @@ export function projectFromInputs(
       observed: player.observed,
       throughWeek: inputs.week - 1,
       params: params?.get(player.position),
+      anchorPoints: player.anchorPoints,
       context: {
         matchupRatio: player.matchupRatio,
         impliedTotal: player.impliedTotal,

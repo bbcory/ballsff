@@ -16,7 +16,7 @@
 import { DEFAULT_SCORING } from "./league-settings";
 import { scoreStatLine, type StatLine } from "./scoring";
 
-export const PROJECTION_MODEL_VERSION = "proj-v1.1";
+export const PROJECTION_MODEL_VERSION = "proj-v2.0";
 
 export type Confidence = "low" | "medium" | "high";
 
@@ -36,6 +36,12 @@ export interface ModelParams {
   bias: number;
   /** Stretch around the pivot: >1 opens the gap between big games and quiet ones. */
   stretch: number;
+  /**
+   * How much the market projection (Sleeper's weekly number) anchors the result.
+   * 0 = pure model, 1 = pure market. Our edges (matchup, totals, weather, usage)
+   * are applied on top of the anchored number.
+   */
+  anchorWeight: number;
 }
 
 export const DEFAULT_MODEL_PARAMS: ModelParams = {
@@ -44,6 +50,7 @@ export const DEFAULT_MODEL_PARAMS: ModelParams = {
   totalWeight: 1,
   bias: 0,
   stretch: 1,
+  anchorWeight: 0.9,
 };
 
 /** Calibration turns around this score, so quiet weeks aren't dragged negative. */
@@ -204,6 +211,8 @@ export interface ProjectionResult {
     matchup: number;
     gameScript: number;
     weather: number;
+    /** What anchoring to the market projection added or removed. */
+    market?: number;
     availability: number;
     /** What the learned weekly correction added or removed. */
     calibration?: number;
@@ -233,6 +242,8 @@ export interface ProjectInput {
   context: GameContext;
   /** Learned dials for this position. Defaults are the shipped starting point. */
   params?: Partial<ModelParams> | undefined;
+  /** Market (Sleeper) weekly projection, already role- and usage-aware. */
+  anchorPoints?: number | null | undefined;
 }
 
 /** Full model for one player-week. Returns a stat line plus the reasoning. */
@@ -306,6 +317,20 @@ export function projectPlayerWeek(input: ProjectInput): ProjectionResult {
   }
   const afterWeather = neutralPoints(line, position);
 
+  // Stage 3b: market anchor. The outside projection already knows the depth
+  // chart and role; we keep our context edges by carrying the same relative
+  // lift on top of it instead of replacing it.
+  let afterAnchor = afterWeather;
+  const anchor = input.anchorPoints;
+  if (anchor != null && anchor > 0 && afterWeather > 0) {
+    const edge = clamp(afterWeather / Math.max(0.5, basePoints), 0.88, 1.15);
+    const w = clamp(params.anchorWeight, 0, 1);
+    const target = w * anchor * edge + (1 - w) * afterWeather;
+    const mult = clamp(target / afterWeather, 0.4, 3);
+    line = multiplyLine(line, mult, ["pts_allow"]);
+    afterAnchor = neutralPoints(line, position);
+  }
+
   // Stage 4: can he even play, and is the role really his?
   const role = clamp(context.playProbability ?? 1, 0, 1);
   const avail = context.bye ? 0 : availabilityMultiplier(context.injuryStatus) * role;
@@ -348,7 +373,8 @@ export function projectPlayerWeek(input: ProjectInput): ProjectionResult {
       matchup: round2(afterMatchup - basePoints),
       gameScript: round2(afterScript - afterMatchup),
       weather: round2(afterWeather - afterScript),
-      availability: round2(rawPoints - afterWeather),
+      market: round2(afterAnchor - afterWeather),
+      availability: round2(rawPoints - afterAnchor),
       calibration: round2(finalPoints - rawPoints),
       total: round2(Math.max(0, finalPoints)),
       priorWeight: round2(priorWeight),

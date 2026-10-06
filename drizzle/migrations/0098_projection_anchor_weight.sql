@@ -1,0 +1,1 @@
+ALTER TABLE public.projection_model_params ADD COLUMN IF NOT EXISTS anchor_weight numeric NOT NULL DEFAULT 0.55;
