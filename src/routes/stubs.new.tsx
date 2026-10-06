@@ -103,7 +103,16 @@ function LogGame() {
           };
       const res = await createStub({ data: { ...payload, side, seat: seat.trim() || null, note: note.trim() || null } });
       await qc.invalidateQueries({ queryKey: ["stubs"] });
-      toast.success("Stub saved");
+      const capNote: Record<string, string> = {
+        daily_cap: "Coins are limited to one game a day.",
+        weekly_cap: "You've hit this week's coin limit.",
+        repeat: "This game already paid out coins.",
+        old: "Older games don't earn coins.",
+      };
+      toast.success(
+        res.coins > 0 ? `Stub saved · +${res.coins} coins` : "Stub saved",
+        res.coins > 0 ? (res.badges.length ? { description: "New badge unlocked!" } : undefined) : capNote[res.rewardReason] ? { description: capNote[res.rewardReason] } : undefined,
+      );
       void navigate({ to: "/stubs/$id", params: { id: res.id }, replace: true });
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Couldn't save that game.");
