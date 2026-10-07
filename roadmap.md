@@ -1,12 +1,15 @@
 # Open work
 
 ## Full-season College Football fantasy
-- [ ] Extend shared fantasy systems with FBS-only college data and league-scoped rules; no duplicate engine.
-- [ ] Fit College Football in the existing top sport selector without cramped labels.
-- [ ] Stable player identities, conference/team/position filters, commissioner pool and player corrections.
-- [ ] College scoring, optional Team Offense, 16-player rosters, kickoff locks and slate-aware FAAB.
-- [ ] College calendar, configurable playoffs/championship/bowls, shared drafts/trades/pulse/rankings/awards.
-- [ ] Honest new-league empty states; verify isolation, scoring, locks and shared sport regressions.
+- [x] FBS-only asset schema, stable athlete identities, league-scoped commissioner corrections and pool/filter service.
+- [x] College registry and compact overflow sport selector with separate mobile league picker (CFB remains unavailable).
+- [x] College half-PPR/default roster rules, optional-slot cap, scoring/parser and kickoff helper tests.
+- [ ] Verify/import the complete current FBS pool and production stats; finish missing Team Offense turnovers/result/conversion attribution.
+- [ ] Integrate generic weekly asset references into shared drafts, queues, rosters, lineups, transactions and tradable picks without weakening NFL identity constraints.
+- [ ] Persist Team Offense scoring separately; finish pre-draft rule confirmation and actual kickoff enforcement.
+- [ ] College weekly calendar, slate-aware FAAB, live scoring, projections, matchups/Pulse, rankings, standings, awards and college empty states.
+- [ ] Enable CFB only after full shared-flow regressions pass; signed-in visual checks currently require an approved app account.
+- [x] Foundation checks: 20 focused tests passed; latest app build OK. Public browser check reached splash only, not signed-in screens.
 
 ## Fantasy hockey + baseball (full parity)
 Plan: .lovable/plan/fantasy-baseball-fantasy-hockey-full-parity-2026-10-07.md
