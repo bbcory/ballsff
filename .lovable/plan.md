@@ -1,0 +1,46 @@
+# Shareable box score graphics
+
+## Goal
+Add polished square graphics that can be opened from the Box Score tab, saved as PNGs, or shared directly to another app. Support both a full-game recap and an individual-player stat card while keeping one recognizable BB Sports visual system across every sport.
+
+## Experience
+- Add a compact share icon beside the Box Score controls and an image action on each player row.
+- Open a bottom sheet with **Game** and **Player** choices, a true preview of the square image, and **Share** / **Save image** actions.
+- Keep the graphic at a consistent 1080×1080 size using the existing broadcast-charcoal look, team colors as restrained accents, BB Sports branding, large readable scores, and no interactive screen controls inside the image.
+- Generate the image from the currently loaded game and box-score data so opening and sharing stays fast and does not create permanent stored copies.
+
+## Graphic content
+### Shared structure
+- Matchup identity, team/fighter marks, final or live score, game status, date, competition, and concise BB Sports footer.
+- Clear information hierarchy with enough spacing for long team and player names.
+- Live graphics receive a visible “LIVE” state and timestamp so a changing score is not mistaken for a final.
+
+### Game graphic
+- **Football:** score by quarter plus passing, rushing, and receiving leaders.
+- **Basketball:** score by quarter/half plus points, rebounds, and assists leaders.
+- **Baseball:** inning line score with runs/hits/errors when available, plus top hitter and pitcher.
+- **Hockey:** period scoring plus goals/assists/saves leaders.
+- **Soccer:** score, scorers/key performers, and a few compact team stats such as possession and shots when available.
+- **UFC:** winner, method/result, round/status, weight class/event context, and compact fight detail available from the fight feed.
+- When a feed omits a field, collapse that area rather than showing empty labels or invented data.
+
+### Player graphic
+- Player headshot, name, team, position/detail, game result, BB Score when supported, and that sport/category’s most relevant stat line.
+- Use the exact selected box-score row rather than recomputing statistics.
+- For UFC, use a fighter result card instead of a team-sport stat row; omit unsupported round statistics.
+
+## Sharing and saving
+- Render the selected design to a PNG in the browser with cross-origin-safe handling for logos and headshots and graceful initials/logo fallbacks.
+- Use the phone’s native share sheet when file sharing is supported, including iOS and compatible Android WebViews.
+- Always provide a direct PNG download fallback for browsers or wrappers that cannot share files.
+- Treat special Median/Apple setup as an optional fallback only if device testing shows the native share sheet cannot accept the generated file; the first version should not require an App Store capability or permanent cloud storage.
+- Show clear generating, success, cancellation, and failure states without blocking the live box score.
+
+## Technical details
+- Build a shared, sport-aware graphic data adapter so the visual renderer does not duplicate feed rules.
+- Create one reusable square graphic renderer with game and player variants.
+- Pass the already-loaded game metadata into Box Score and reuse its existing box-score query/cache.
+- Keep all generation client-side and lazy-load any rendering dependency so normal game and box-score performance is unchanged.
+- Mark the preview sheet as excluded from game-swipe navigation.
+- Add focused tests for sport-specific field selection, missing-data fallbacks, live/final labeling, and filename generation.
+- Verify game and player graphics for each sport family, long names, missing images, iOS-sized and Android-sized viewports, native sharing where available, and download fallback.
