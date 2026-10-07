@@ -282,7 +282,9 @@ async function leagueBundle(leagueId: string) {
   const def = FANTASY_SPORTS[sport];
   let state = hl;
   if (!state) {
-    const { data } = await conn.from("hoops_leagues").insert({ league_id: leagueId }).select("*").single();
+    // Season length: hockey and baseball run longer regular seasons than basketball.
+    const weeks = league.sport === "nhl" ? 22 : league.sport === "mlb" ? 24 : 20;
+    const { data } = await conn.from("hoops_leagues").insert({ league_id: leagueId, weeks }).select("*").single();
     state = data;
   }
   const slotsRaw = settings?.roster_slots_json;
