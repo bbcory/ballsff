@@ -48,9 +48,9 @@ export function BasketballSubstitutions({ sport, plays }: { sport: SportKey; pla
         ))}
       </ol>
       {!expanded && hiddenCount > 0 ? (
-        <button type="button" className="w-full border-t border-border/50 px-2.5 py-1 text-[9px] font-semibold uppercase text-primary" onClick={() => setExpanded(true)}>
+        <Button type="button" variant="ghost" className="h-7 w-full rounded-none border-t border-border/50 px-2.5 text-[9px] font-semibold uppercase text-primary" onClick={() => setExpanded(true)}>
           {hiddenCount} more
-        </button>
+        </Button>
       ) : null}
     </section>
   );
