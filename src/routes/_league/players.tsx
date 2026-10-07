@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { createFileRoute, useNavigate } from '@tanstack/react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Plus, RefreshCw, Search, Star, SlidersHorizontal, TrendingUp, ArrowUp, ArrowDown } from 'lucide-react';
@@ -43,6 +43,8 @@ function PickupBoard({ leagueId, sport, isCommish }: { leagueId: string | null; 
   const [health, setHealth] = useState('any');
   const [watchOnly, setWatchOnly] = useState(false);
   const [filtersOpen, setFiltersOpen] = useState(false);
+  const [visibleCount, setVisibleCount] = useState(50);
+  useEffect(() => setVisibleCount(50), [position, query, status, sort, health, watchOnly]);
   const [addingId, setAddingId] = useState<string | null>(null);
   const openPlayer = useOpenPlayer();
   const navigate = useNavigate();
@@ -125,7 +127,7 @@ function PickupBoard({ leagueId, sport, isCommish }: { leagueId: string | null; 
     </div>;
   }
   return <div>
-    <PageHeader eyebrow={`${leagueAbbr(sport)} · ${activeLeagueLabel(bundle.data)}`} title="Players" action={isCommish && sport === 'nfl' ? <Button variant="ghost" size="icon" title="Refresh players" aria-label="Refresh players" disabled={refresh.isPending} onClick={() => refresh.mutate()}><RefreshCw className={refresh.isPending ? 'animate-spin' : ''} /></Button> : null} />
+    <PageHeader eyebrow={`${leagueAbbr(sport)} · Pickup board`} title="Players" action={isCommish && sport === 'nfl' ? <Button variant="ghost" size="icon" title="Refresh players" aria-label="Refresh players" disabled={refresh.isPending} onClick={() => refresh.mutate()}><RefreshCw className={refresh.isPending ? 'animate-spin' : ''} /></Button> : null} />
     <div className="sticky top-0 z-20 flex gap-2 border-b border-border bg-background py-3">
       <div className="relative min-w-0 flex-1"><Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" /><Input value={query} aria-label="Search players" onChange={e => setQuery(e.target.value)} placeholder="Player or team…" className="h-11 bg-surface-2 pl-9" /></div>
       <Button variant={activeCount ? 'secondary' : 'outline'} className="h-11 px-3" onClick={() => setFiltersOpen(true)}><SlidersHorizontal /> Filters{activeCount > 0 ? ` (${activeCount})` : ''}</Button>
@@ -137,17 +139,17 @@ function PickupBoard({ leagueId, sport, isCommish }: { leagueId: string | null; 
     <div className="flex items-center justify-between gap-2 pb-1 pt-4"><h2 className="text-sm font-semibold">{watchOnly ? 'Watchlist' : status === 'available' ? 'Available players' : status === 'rostered' ? 'Rostered players' : 'All players'} <span className="ml-1 text-xs font-normal text-muted-foreground">{players.length}</span></h2><span className="text-[10px] text-muted-foreground">{position !== 'ALL' ? `${position} · ` : ''}{({ projection: 'Projection', rank: 'Rank', roster: 'Roster %', rising: 'Rising' } as Record<string, string>)[sort]}</span></div>
     <p className="mb-1 text-[10px] text-muted-foreground">{market.data?.updatedAt ? `ESPN roster % · ${market.data.stale ? 'last saved' : 'updated'} ${new Date(market.data.updatedAt).toLocaleDateString()} · change in percentage points` : 'ESPN roster % · — where unavailable'}</p>
     {pool.data?.feedError && <p className="py-2 text-xs text-muted-foreground">Player feed is stale — last saved data shown.</p>}
-    {pool.isLoading ? <p className="py-12 text-center text-sm text-muted-foreground">Loading players…</p> : pool.isError ? <div className="py-10 text-center"><p className="mb-3 text-sm text-muted-foreground">Could not load players.</p><Button variant="outline" onClick={() => pool.refetch()}>Retry</Button></div> : !players.length ? <div className="py-10 text-center"><p className="mb-3 text-sm text-muted-foreground">No players match these filters.</p><Button variant="outline" onClick={() => { reset(); setQuery(''); }}>Reset filters</Button></div> : players.map(p => row(p))}
+    {pool.isLoading ? <p className="py-12 text-center text-sm text-muted-foreground">Loading players…</p> : pool.isError ? <div className="py-10 text-center"><p className="mb-3 text-sm text-muted-foreground">Could not load players.</p><Button variant="outline" onClick={() => pool.refetch()}>Retry</Button></div> : !players.length ? <div className="py-10 text-center"><p className="mb-3 text-sm text-muted-foreground">No players match these filters.</p><Button variant="outline" onClick={() => { reset(); setQuery(''); }}>Reset filters</Button></div> : players.slice(0, visibleCount).map(p => row(p))}
+    {players.length > visibleCount && <Button variant="outline" className="my-4 w-full" onClick={() => setVisibleCount(n => n + 50)}>Show more players</Button>}
     <Sheet open={filtersOpen} onOpenChange={setFiltersOpen}><SheetContent side="bottom" className="max-h-[85dvh] overflow-y-auto pb-10"><SheetHeader><SheetTitle>Player filters</SheetTitle><SheetDescription>{leagueAbbr(sport)} · {players.length} matching players</SheetDescription></SheetHeader>
       <div className="mt-5 space-y-5">
-        <fieldset><legend className="mb-2 text-xs font-semibold text-muted-foreground">Roster status</legend><div className="flex flex-wrap gap-2">{[['available', 'Available'], ['all', 'All'], ['rostered', 'Rostered']].map(([v, label]) => <Button key={v} size="sm" variant={status === v ? 'default' : 'outline'} onClick={() => setStatus(v)}>{label}</Button>)}</div></fieldset>
+        <fieldset><legend className="mb-2 text-xs font-semibold text-muted-foreground">Roster status</legend><div className="flex flex-wrap gap-2">{([['available', 'Available'], ['all', 'All'], ['rostered', 'Rostered']] as const).map(([v, label]) => <Button key={v} size="sm" variant={status === v ? 'default' : 'outline'} onClick={() => setStatus(v)}>{label}</Button>)}</div></fieldset>
         <fieldset><legend className="mb-2 text-xs font-semibold text-muted-foreground">Position</legend><div className="flex flex-wrap gap-2">{positionFilters(sport).map(v => <Button key={v} size="sm" variant={position === v ? 'default' : 'outline'} onClick={() => setPosition(v)}>{v === 'ALL' ? 'Any' : v === 'DEF' ? 'D/ST' : v}</Button>)}</div></fieldset>
         <label className="block text-xs font-semibold text-muted-foreground">Sort by<select aria-label="Sort players" className="mt-2 h-11 w-full rounded-md border border-border bg-surface-2 px-3 text-sm text-foreground" value={sort} onChange={e => setSort(e.target.value)}><option value="projection">Highest projection</option><option value="rank">Best rank</option><option value="roster">Most rostered</option><option value="rising">Largest roster increase</option></select></label>
-        <fieldset><legend className="mb-2 text-xs font-semibold text-muted-foreground">Injury status</legend><div className="flex gap-2">{[['any', 'Any'], ['healthy', 'Healthy'], ['injured', 'Injured']].map(([v, label]) => <Button key={v} size="sm" variant={health === v ? 'default' : 'outline'} onClick={() => setHealth(v)}>{label}</Button>)}</div></fieldset>
+        <fieldset><legend className="mb-2 text-xs font-semibold text-muted-foreground">Injury status</legend><div className="flex gap-2">{([['any', 'Any'], ['healthy', 'Healthy'], ['injured', 'Injured']] as const).map(([v, label]) => <Button key={v} size="sm" variant={health === v ? 'default' : 'outline'} onClick={() => setHealth(v)}>{label}</Button>)}</div></fieldset>
         <label className="flex items-center gap-3 text-sm"><input type="checkbox" className="h-4 w-4 accent-primary" checked={watchOnly} onChange={e => setWatchOnly(e.target.checked)} />Watchlist only</label>
         <div className="flex gap-2"><Button variant="outline" className="flex-1" onClick={reset}>Reset</Button><Button className="flex-1" onClick={() => setFiltersOpen(false)}>Show players</Button></div>
       </div>
     </SheetContent></Sheet>
   </div>;
 }
-function activeLeagueLabel(_bundle: unknown) { return 'Pickup board'; }

@@ -12,12 +12,15 @@ export const marketRoster = createServerFn({ method: 'POST' })
     const { readMarketRoster } = await import('./market-roster.server');
     const market = await readMarketRoster(league.sport ?? 'nfl');
     if (league.sport !== 'nfl' && league.sport) return market;
-    const { data: links, error: linkError } = await context.supabase.from('nfl_players').select('id,espn_id').eq('is_fantasy', true).eq('is_active', true).limit(5000);
-    if (linkError) return { ...market, players: {} };
     const players: typeof market.players = {};
-    for (const row of links ?? []) {
-      const entry = row.espn_id ? market.players[row.espn_id] : undefined;
-      if (entry) players[row.id] = entry;
+    for (let offset = 0; offset < 5000; offset += 1000) {
+      const { data: links, error: linkError } = await context.supabase.from('nfl_players').select('id,espn_id').eq('is_fantasy', true).eq('is_active', true).order('id').range(offset, offset + 999);
+      if (linkError) return { ...market, players: {} };
+      for (const row of links ?? []) {
+        const entry = row.espn_id ? market.players[row.espn_id] : undefined;
+        if (entry) players[row.id] = entry;
+      }
+      if (!links || links.length < 1000) break;
     }
     return { ...market, players };
   });
