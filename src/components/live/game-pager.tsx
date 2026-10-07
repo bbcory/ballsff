@@ -205,6 +205,13 @@ export function GamePager({
 
   const onTouchStart = (e: React.TouchEvent) => {
     if (!enabled || navigating.current || e.touches.length !== 1) return;
+    // Swipes inside the box score (or any sideways-scrolling area) belong to
+    // that area, never to game-to-game paging.
+    const target = e.target instanceof Element ? e.target : null;
+    if (target?.closest("[data-no-game-swipe], .overflow-x-auto, .overflow-x-scroll")) {
+      start.current = null;
+      return;
+    }
     const t = e.touches[0]!;
     start.current = { x: t.clientX, y: t.clientY, at: performance.now() };
     axis.current = "none";
