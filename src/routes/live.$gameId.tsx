@@ -422,7 +422,7 @@ function GameCenterPage() {
               {tab === "grades" ? (
                  <GameGrades sport={sport} gameId={gameId} live={live} />
               ) : tab === "box" ? (
-                 <BoxScore sport={sport} gameId={gameId} live={live} competition={activeCompetition} />
+                 <BoxScore sport={sport} gameId={gameId} live={live} game={game} competition={activeCompetition} />
               ) : (
                  <div className="min-w-0">
                     {situation.data?.card ? (

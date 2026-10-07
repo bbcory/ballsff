@@ -116,6 +116,7 @@ Plan: .lovable/plan/multi-sport-fantasy-starting-with-basketball-2026-09-24.md
 - [x] Rank box-score player sections by live BB Score, show compact inline grades, and use sport-aware fallback ordering.
 - [x] Restyle box scores with restrained broadcast detail while preserving the site-wide visual system.
 - [x] Pair each game-header score with its own team in one aligned side-by-side score row.
+- [x] Add square, saveable/shareable game and player box-score graphics with complete sport-specific stat lines and uncluttered BB Sports styling.
 
 ## Live scores full experience rework
 - [x] Rebuild the Scores schedule around clear Live / Upcoming / Final groups with compact cards and stronger live emphasis.
