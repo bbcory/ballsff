@@ -2,7 +2,11 @@
 interface AthleteLine { athlete?: { id?: string }; stats?: string[] }
 interface Category { name?: string; keys?: string[]; athletes?: AthleteLine[]; totals?: string[] }
 export interface CollegeBoxscore {
-  boxscore?: { players?: { team?: { id?: string }; statistics?: Category[] }[] };
+  header?: { competitions?: { status?: { type?: { completed?: boolean } }; competitors?: { team?: { id?: string }; winner?: boolean }[] }[] };
+  boxscore?: {
+    players?: { team?: { id?: string }; statistics?: Category[] }[];
+    teams?: { team?: { id?: string }; statistics?: { name?: string; displayValue?: string }[] }[];
+  };
 }
 const KEYS: Record<string, Record<string, string>> = {
   passing: { passingYards: "pass_yd", passingTouchdowns: "pass_td", interceptions: "pass_int" },
@@ -42,6 +46,8 @@ export function parseCollegePlayerStats(payload: CollegeBoxscore) {
 
 /** Use offensive category totals, not final scores or return/defensive touchdowns. */
 export function parseCollegeTeamStats(payload: CollegeBoxscore) {
+  const competition = payload.header?.competitions?.[0];
+  const completed = competition?.status?.type?.completed === true;
   return (payload.boxscore?.players ?? []).flatMap((side) => {
     if (!side.team?.id) return [];
     const stats: Record<string, number> = {};
@@ -65,6 +71,11 @@ export function parseCollegeTeamStats(payload: CollegeBoxscore) {
       }
     }
     if (passingTd !== null && rushingTd !== null) stats['offensive_td'] = passingTd + rushingTd;
+    const teamStats = payload.boxscore?.teams?.find((team) => team.team?.id === side.team?.id)?.statistics;
+    const turnovers = numeric(teamStats?.find((stat) => stat.name === "turnovers")?.displayValue);
+    if (turnovers !== null) stats['turnover'] = turnovers;
+    const result = competition?.competitors?.find((team) => team.team?.id === side.team?.id);
+    if (completed && typeof result?.winner === "boolean") stats['win'] = result.winner ? 1 : 0;
     return [{ schoolId: side.team.id, stats }];
   });
 }
