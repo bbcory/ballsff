@@ -1,5 +1,6 @@
 import { espnJson } from "./espn-http.server";
 import { COLLEGE_POSITIONS } from "./college-fantasy";
+import { collegeCalendarRows, type CollegeCalendarEvent } from "./college-calendar";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
 
@@ -71,4 +72,20 @@ export async function refreshCollegeRoster(conn: Db, schoolId: string) {
   const { error } = await conn.from("weekly_fantasy_assets").upsert(rows, { onConflict: "sport,kind,source_id" });
   if (error) throw error;
   return { schoolId, players: byId.size };
+}
+
+/** School-scoped schedule avoids the scoreboard's 25-game cap. */
+export async function refreshCollegeSchoolCalendar(conn: Db, schoolId: string, season: number) {
+  const { data: schools, error } = await conn.from("college_schools").select("id");
+  if (error) throw error;
+  const verified = new Set((schools ?? []).map((s) => s.id));
+  if (!verified.has(schoolId)) throw new Error("A verified FBS school is required.");
+  const payload = await espnJson<{ events?: CollegeCalendarEvent[] }>(`${BASE}/teams/${encodeURIComponent(schoolId)}/schedule?season=${season}&seasontype=2`);
+  if (!Array.isArray(payload?.events)) throw new Error("College schedule feed unavailable.");
+  const rows = collegeCalendarRows(payload.events, verified, season).map((row) => ({ ...row, updated_at: new Date().toISOString() }));
+  if (rows.length) {
+    const { error: writeError } = await conn.from("weekly_fantasy_games").upsert(rows, { onConflict: "sport,game_id" });
+    if (writeError) throw writeError;
+  }
+  return { schoolId, season, updated: rows.length, skipped: payload.events.length - rows.length };
 }
