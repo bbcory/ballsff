@@ -54,11 +54,24 @@ export function BoxScore({ sport, gameId, live, game, competition = "" }: { spor
   );
 
   if (!linescore && !teamStats && tables.length === 0) {
+    if (sport === "ufc") return (
+      <div className="space-y-3" data-no-game-swipe data-no-swipe-back>
+        <section className="border-y border-border/70 bg-surface-2/45 px-3 py-3">
+          <div className="flex items-center justify-between gap-3">
+            <span><span className="block font-display text-[17px] uppercase text-foreground">Fight graphics</span><span className="block text-[9px] font-semibold uppercase text-muted-foreground">Square · ready to share</span></span>
+            <Button type="button" size="sm" variant="outline" onClick={() => { setSharePlayerId(null); setShareOpen(true); }}><Image />Fight graphic</Button>
+          </div>
+          <div className="mt-3 grid grid-cols-2 gap-2">
+            {[{ id: "ufc-away", side: game.away }, { id: "ufc-home", side: game.home }].map(({ id, side }) => <Button key={id} type="button" variant="secondary" className="min-w-0 justify-start" onClick={() => { setSharePlayerId(id); setShareOpen(true); }}><Image /><span className="truncate">{side.name || side.code}</span></Button>)}
+          </div>
+        </section>
+        <p className="px-3 text-sm text-muted-foreground">Detailed public round stats are not reliably published yet.</p>
+        <BoxScoreShare sport={sport} game={game} linescore={null} tables={[]} playerId={sharePlayerId} open={shareOpen} onOpenChange={setShareOpen} />
+      </div>
+    );
     return (
       <p className="rounded-xl border border-border bg-surface-2 p-4 text-sm text-muted-foreground">
-        {sport === "ufc"
-          ? "Basic UFC fight card and results are available here; detailed public round stats are not reliably published yet."
-          : "No box score yet for this game."}
+        No box score yet for this game.
       </p>
     );
   }

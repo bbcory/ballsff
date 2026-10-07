@@ -61,6 +61,10 @@ export function playerForGraphic(sport: SportKey, tables: GraphicTable[], athlet
     seen.add(key);
     return [{ label, value, group: table.title }];
   })).sort((a, b) => (PRIORITY[b.label] ?? 0) - (PRIORITY[a.label] ?? 0));
+  const repeated = new Set(stats.filter((stat, index) => stats.some((other, otherIndex) => otherIndex !== index && other.label === stat.label)).map((stat) => stat.label));
+  const namedStats = stats.map((stat) => repeated.has(stat.label)
+    ? { ...stat, label: `${stat.group.replace(/ing$/i, "").slice(0, 5).toUpperCase()} ${stat.label}` }
+    : stat);
 
   return {
     athleteId,
@@ -68,7 +72,7 @@ export function playerForGraphic(sport: SportKey, tables: GraphicTable[], athlet
     detail: first.row.detail,
     headshot: first.row.headshot,
     team: first.table.team,
-    stats: stats.slice(0, LIMITS[sport]),
+    stats: namedStats.slice(0, LIMITS[sport]),
   };
 }
 

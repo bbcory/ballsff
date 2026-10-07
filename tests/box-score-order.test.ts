@@ -54,4 +54,13 @@ describe("box score share graphics", () => {
   it("creates a portable filename", () => {
     expect(graphicFilename("player", "401234", "Shai Gilgeous-Alexander")).toBe("bb-sports-401234-shai-gilgeous-alexander.png");
   });
+
+  it("labels repeated football stats by category", () => {
+    const player = playerForGraphic("nfl", [
+      { team: "BUF", title: "Passing", columns: ["YDS", "TD"], rows: [{ athleteId: "a", name: "Josh Allen", detail: "QB", headshot: "", values: ["240", "2"] }] },
+      { team: "BUF", title: "Rushing", columns: ["YDS", "TD"], rows: [{ athleteId: "a", name: "Josh Allen", detail: "QB", headshot: "", values: ["48", "1"] }] },
+    ], "a");
+    expect(player?.stats.map((stat) => stat.label)).toContain("PASS YDS");
+    expect(player?.stats.map((stat) => stat.label)).toContain("RUSH YDS");
+  });
 });

@@ -153,7 +153,21 @@ async function renderGraphic({ sport, game, linescore, player }: { sport: SportK
 }
 
 export function BoxScoreShare({ sport, game, linescore, tables, playerId, open, onOpenChange }: { sport: SportKey; game: ShareGame; linescore: Linescore; tables: GraphicTable[]; playerId: string | null; open: boolean; onOpenChange: (open: boolean) => void }) {
-  const player = useMemo(() => playerId ? playerForGraphic(sport, tables, playerId) : null, [playerId, sport, tables]);
+  const player = useMemo(() => {
+    if (!playerId) return null;
+    const tablePlayer = playerForGraphic(sport, tables, playerId);
+    if (tablePlayer) return tablePlayer;
+    if (sport !== "ufc") return null;
+    const side = playerId === "ufc-away" ? game.away : game.home;
+    return {
+      athleteId: playerId,
+      name: side.name || side.code,
+      detail: game.statusDetail,
+      headshot: side.logo,
+      team: sportConfig(sport).label,
+      stats: game.leaders.filter((leader) => leader.team === side.code).map((leader) => ({ label: leader.label, value: leader.stat, group: "Fight" })).slice(0, 9),
+    };
+  }, [game, playerId, sport, tables]);
   const [url, setUrl] = useState("");
   const [blob, setBlob] = useState<Blob | null>(null);
   const [busy, setBusy] = useState(false);
