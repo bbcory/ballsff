@@ -1,5 +1,13 @@
 # Open work
 
+## Full-season College Football fantasy
+- [ ] Extend shared fantasy systems with FBS-only college data and league-scoped rules; no duplicate engine.
+- [ ] Fit College Football in the existing top sport selector without cramped labels.
+- [ ] Stable player identities, conference/team/position filters, commissioner pool and player corrections.
+- [ ] College scoring, optional Team Offense, 16-player rosters, kickoff locks and slate-aware FAAB.
+- [ ] College calendar, configurable playoffs/championship/bowls, shared drafts/trades/pulse/rankings/awards.
+- [ ] Honest new-league empty states; verify isolation, scoring, locks and shared sport regressions.
+
 ## Fantasy hockey + baseball (full parity)
 Plan: .lovable/plan/fantasy-baseball-fantasy-hockey-full-parity-2026-10-07.md
 - [x] Registry, positions, slots, default points for hockey and baseball.
