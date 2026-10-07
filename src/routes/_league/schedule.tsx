@@ -13,7 +13,7 @@ import { validateRivalryPairs } from "@/lib/rivalry-week";
 import { RivalryBanner } from "@/components/league/rivalry-banner";
 
 export const Route = createFileRoute("/_league/schedule")({
-  validateSearch: (search: Record<string, unknown>) => ({ rivalry: Number(search.rivalry) || undefined }),
+  validateSearch: (search: Record<string, unknown>) => ({ rivalry: Number(search["rivalry"]) || undefined }),
   head: () => ({
     meta: [
       { title: "Schedule — BB Sports" },

@@ -637,11 +637,11 @@ export const leagueSchedule = createServerFn({ method: "POST" })
     ]);
     let games: { id: string; week: number; home_team_id: string; away_team_id: string; is_playoff: boolean }[];
     if (sport === "nba") {
-      const { data } = await supabaseAdmin.from("hoops_matchups").select("week, team_a, team_b").eq("league_id", data.leagueId).order("week");
-      games = (data ?? []).filter((game) => Boolean(game.team_b)).map((game) => ({ id: `${data.leagueId}:${game.week}:${game.team_a}`, week: game.week, home_team_id: game.team_a, away_team_id: game.team_b ?? "", is_playoff: false }));
+      const { data: hoopGames } = await supabaseAdmin.from("hoops_matchups").select("week, team_a, team_b").eq("league_id", data.leagueId).order("week");
+      games = (hoopGames ?? []).filter((game) => Boolean(game.team_b)).map((game) => ({ id: `${data.leagueId}:${game.week}:${game.team_a}`, week: game.week, home_team_id: game.team_a, away_team_id: game.team_b ?? "", is_playoff: false }));
     } else {
-      const { data } = await supabaseAdmin.from("schedule_matchups").select("id, week, home_team_id, away_team_id, is_playoff").eq("league_id", data.leagueId).order("week");
-      games = data ?? [];
+      const { data: footballGames } = await supabaseAdmin.from("schedule_matchups").select("id, week, home_team_id, away_team_id, is_playoff").eq("league_id", data.leagueId).order("week");
+      games = footballGames ?? [];
     }
     const settings = await e.getLeagueSettings(data.leagueId);
     return { games, teams: teams ?? [], rivalry: settings.schedule.rivalry };
