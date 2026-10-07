@@ -25,8 +25,9 @@ Add polished square graphics that can be opened from the Box Score tab, saved as
 - When a feed omits a field, collapse that area rather than showing empty labels or invented data.
 
 ### Player graphic
-- Player headshot, name, team, position/detail, game result, BB Score when supported, and that sport/category’s most relevant stat line.
-- Use the exact selected box-score row rather than recomputing statistics.
+- Player headshot, name, team, position/detail, game result, and BB Score when supported.
+- Show a complete but compact sport-specific game line, not a single headline stat. Basketball includes points, rebounds, assists, steals, blocks, turnovers, and shooting figures/percentages when recorded; zero or unavailable categories are omitted. Football combines every relevant category the player contributed to (for example passing plus rushing, or rushing plus receiving) while specialists retain their kicking, return, or defensive line. Baseball separates hitting and pitching, hockey includes scoring and goalie detail, soccer includes the available attacking/discipline line, and UFC uses the available fight result/stat detail.
+- Merge the selected player’s rows across box-score categories by stable athlete ID, preserving the feed’s values rather than recomputing statistics.
 - For UFC, use a fighter result card instead of a team-sport stat row; omit unsupported round statistics.
 
 ## Sharing and saving
@@ -42,5 +43,5 @@ Add polished square graphics that can be opened from the Box Score tab, saved as
 - Pass the already-loaded game metadata into Box Score and reuse its existing box-score query/cache.
 - Keep all generation client-side and lazy-load any rendering dependency so normal game and box-score performance is unchanged.
 - Mark the preview sheet as excluded from game-swipe navigation.
-- Add focused tests for sport-specific field selection, missing-data fallbacks, live/final labeling, and filename generation.
+- Add focused tests for multi-category player-line merging, sport-specific field selection, zero/empty-stat omission, missing-data fallbacks, live/final labeling, and filename generation.
 - Verify game and player graphics for each sport family, long names, missing images, iOS-sized and Android-sized viewports, native sharing where available, and download fallback.
