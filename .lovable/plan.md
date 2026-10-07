@@ -7,12 +7,15 @@ Add polished square graphics that can be opened from the Box Score tab, saved as
 - Add a compact share icon beside the Box Score controls and an image action on each player row.
 - Open a bottom sheet with **Game** and **Player** choices, a true preview of the square image, and **Share** / **Save image** actions.
 - Keep the graphic at a consistent 1080×1080 size using the existing broadcast-charcoal look, team colors as restrained accents, BB Sports branding, large readable scores, and no interactive screen controls inside the image.
+- Match the app’s established Bebas Neue/Barlow typography, compact broadcast labels, layered charcoal surfaces, thin accent rails, restrained shadows, and squared card geometry so the result unmistakably belongs to BB Sports.
+- Use a balanced modular grid with generous safe margins, deliberate gaps, and strict text limits; detail stays rich, but sections never collide, overlap, or read as cluttered.
 - Generate the image from the currently loaded game and box-score data so opening and sharing stays fast and does not create permanent stored copies.
 
 ## Graphic content
 ### Shared structure
 - Matchup identity, team/fighter marks, final or live score, game status, date, competition, and concise BB Sports footer.
 - Clear information hierarchy with enough spacing for long team and player names.
+- Prioritize the score or player identity first, then group secondary stats into clearly separated bands instead of filling every open area.
 - Live graphics receive a visible “LIVE” state and timestamp so a changing score is not mistaken for a final.
 
 ### Game graphic
@@ -40,8 +43,9 @@ Add polished square graphics that can be opened from the Box Score tab, saved as
 ## Technical details
 - Build a shared, sport-aware graphic data adapter so the visual renderer does not duplicate feed rules.
 - Create one reusable square graphic renderer with game and player variants.
+- Create a dedicated preview at the exact square composition so users see spacing, cropping, and every included stat before saving.
 - Pass the already-loaded game metadata into Box Score and reuse its existing box-score query/cache.
 - Keep all generation client-side and lazy-load any rendering dependency so normal game and box-score performance is unchanged.
 - Mark the preview sheet as excluded from game-swipe navigation.
 - Add focused tests for multi-category player-line merging, sport-specific field selection, zero/empty-stat omission, missing-data fallbacks, live/final labeling, and filename generation.
-- Verify game and player graphics for each sport family, long names, missing images, iOS-sized and Android-sized viewports, native sharing where available, and download fallback.
+- Verify game and player graphics for each sport family, dense multi-stat lines, long names, missing images, iOS-sized and Android-sized viewports, native sharing where available, and download fallback; visually inspect exported PNGs for crowding, clipping, overlap, contrast, and edge safety.
