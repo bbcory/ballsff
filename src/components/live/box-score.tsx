@@ -59,7 +59,7 @@ export function BoxScore({ sport, gameId, live, competition = "" }: { sport: Spo
   }
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4" data-no-game-swipe data-no-swipe-back>
       {linescore && (
         <section className="overflow-hidden rounded-md border border-border/70 bg-card shadow-[var(--shadow-card)]">
           <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 border-b border-border/60 px-3 py-2.5">
