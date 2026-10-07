@@ -4,12 +4,14 @@
 - [x] FBS-only asset schema, stable athlete identities, league-scoped commissioner corrections and pool/filter service.
 - [x] College registry and compact overflow sport selector with separate mobile league picker (CFB remains unavailable).
 - [x] College half-PPR/default roster rules, optional-slot cap, scoring/parser and kickoff helper tests.
-- [ ] Verify/import the complete current FBS pool and production stats; finish missing Team Offense turnovers/result/conversion attribution.
+- [x] Separate persisted Team Offense scoring; explicit team turnovers and final winner parsing; verified-game box-score ingestion.
+- [x] School-scoped regular-season calendar adapter with Week Zero, FBS checks and no inferred kickoff/week.
+- [ ] Verify/import the complete current FBS pool and production stats; finish two-point scorer attribution and postseason classification.
 - [ ] Integrate generic weekly asset references into shared drafts, queues, rosters, lineups, transactions and tradable picks without weakening NFL identity constraints.
-- [ ] Persist Team Offense scoring separately; finish pre-draft rule confirmation and actual kickoff enforcement.
+- [ ] Finish pre-draft rule confirmation and actual kickoff enforcement.
 - [ ] College weekly calendar, slate-aware FAAB, live scoring, projections, matchups/Pulse, rankings, standings, awards and college empty states.
 - [ ] Enable CFB only after full shared-flow regressions pass; signed-in visual checks currently require an approved app account.
-- [x] Foundation checks: 20 focused tests passed; latest app build OK. Public browser check reached splash only, not signed-in screens.
+- [x] Foundation checks: college scoring/calendar and shared sport tests passed; latest app build OK. Public browser check reached splash only, not signed-in screens.
 
 ## Fantasy hockey + baseball (full parity)
 Plan: .lovable/plan/fantasy-baseball-fantasy-hockey-full-parity-2026-10-07.md

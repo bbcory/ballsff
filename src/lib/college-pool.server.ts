@@ -5,12 +5,13 @@ import type { Database } from "@/integrations/supabase/types";
 interface Filters { conference?: string | undefined; schoolId?: string | undefined; position?: string | undefined; search?: string | undefined; limit?: number | undefined }
 /** League-scoped corrections and pool restrictions precede all filters/ranking. */
 export async function loadCollegePool(conn: SupabaseClient<Database>, leagueId: string, filters: Filters = {}) {
-  const [{ data: league }, { data: settings }, { data: schools }, { data: overrides }] = await Promise.all([
+  const [{ data: league, error: leagueError }, { data: settings, error: settingsError }, { data: schools, error: schoolsError }, { data: overrides, error: overridesError }] = await Promise.all([
     conn.from("leagues").select("sport").eq("id", leagueId).single(),
     conn.from("league_settings").select("college_json,scoring_json,roster_slots_json").eq("league_id", leagueId).single(),
     conn.from("college_schools").select("*"),
     conn.from("weekly_asset_overrides").select("*").eq("league_id", leagueId),
   ]);
+  if (leagueError || settingsError || schoolsError || overridesError) throw new Error("College pool unavailable; please retry.");
   if (league?.sport !== "ncaaf" || !settings) throw new Error("College league required.");
   const rules = normalizeCollegeRules(settings.college_json);
   const schoolMap = new Map((schools ?? []).map((s) => [s.id, s]));
