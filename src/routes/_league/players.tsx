@@ -1,278 +1,153 @@
-import { useMemo, useState } from "react";
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Plus, RefreshCw, Search, Star } from "lucide-react";
-import { useServerFn } from "@tanstack/react-start";
-import { toast } from "sonner";
+import { useMemo, useState } from 'react';
+import { createFileRoute, useNavigate } from '@tanstack/react-router';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Plus, RefreshCw, Search, Star, SlidersHorizontal, TrendingUp, ArrowUp, ArrowDown } from 'lucide-react';
+import { useServerFn } from '@tanstack/react-start';
+import { toast } from 'sonner';
+import { PageHeader } from '@/components/league/page-header';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from '@/components/ui/sheet';
+import { useActiveLeague } from '@/lib/active-league';
+import { leagueBundleQuery, leagueWatchlistQuery, playerPoolQuery } from '@/lib/engine-queries';
+import { refreshPlayerFeed, rosterAddDrop, toggleWatchPlayer } from '@/lib/engine.functions';
+import { marketRoster } from '@/lib/market-roster.functions';
+import { risingAvailable } from '@/lib/market-roster';
+import { setPendingAdd } from '@/lib/pending-add';
+import { useOpenPlayer } from '@/lib/player-sheet';
+import { logAction } from '@/lib/activity';
+import { InjuryTag } from '@/components/league/injury-tag';
+import { injuryInfo } from '@/lib/injury';
+import { leagueAbbr, positionFilters, isDailySport } from '@/lib/fantasy-sports';
 
-import { PageHeader } from "@/components/league/page-header";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { useActiveLeague } from "@/lib/active-league";
-import { leagueBundleQuery, leagueWatchlistQuery, playerPoolQuery } from "@/lib/engine-queries";
-import { refreshPlayerFeed, rosterAddDrop, toggleWatchPlayer } from "@/lib/engine.functions";
-import { setPendingAdd } from "@/lib/pending-add";
-import { useOpenPlayer } from "@/lib/player-sheet";
-import { logAction } from "@/lib/activity";
-import { InjuryTag } from "@/components/league/injury-tag";
-import { injuryInfo } from "@/lib/injury";
-import { leagueAbbr, positionFilters } from "@/lib/fantasy-sports";
-
-export const Route = createFileRoute("/_league/players")({
-  head: () => ({
-    meta: [
-      { title: "Players — BB Sports" },
-      { name: "description", content: "Search players, see who is rostered in your league, and check injuries and ranks." },
-      { property: "og:title", content: "Players — BB Sports" },
-      { property: "og:description", content: "Search every player and see who is available in your league." },
-      { property: "og:type", content: "website" },
-      { name: "twitter:card", content: "summary" },
-    ],
-  }),
-  component: PlayersPage,
+export const Route = createFileRoute('/_league/players')({
+  head: () => ({ meta: [
+    { title: 'Available Players & Rising Pickups — BB Sports' },
+    { name: 'description', content: 'Find available fantasy pickups with projections, rankings, ESPN roster percentages and recent market movement.' },
+    { property: 'og:title', content: 'Available Players & Rising Pickups — BB Sports' },
+    { property: 'og:description', content: 'A league-specific pickup board with market ownership, rising players and compact filters.' },
+    { property: 'og:type', content: 'website' }, { name: 'twitter:card', content: 'summary' },
+  ] }), component: PlayersPage,
 });
 
 function PlayersPage() {
   const { activeLeagueId, activeLeague, isCommish } = useActiveLeague();
-  const sport = activeLeague?.sport ?? "nfl";
-  const filters = positionFilters(sport);
-  const [filter, setFilter] = useState("ALL");
-  const [query, setQuery] = useState("");
-  const [avail, setAvail] = useState<"all" | "free" | "rostered">("free");
-  const openPlayer = useOpenPlayer();
-  const watchData = useQuery(leagueWatchlistQuery(activeLeagueId));
-  const watchQc = useQueryClient();
-  const watchFn = useServerFn(toggleWatchPlayer);
-  const watchedIds = new Set((watchData.data?.watchlist ?? []).map((w) => w.playerId));
-  async function toggleWatch(playerId: string) {
-    if (!activeLeagueId) return;
-    try {
-      await watchFn({ data: { leagueId: activeLeagueId, playerId } });
-      await watchQc.invalidateQueries({ queryKey: ["engine", "watchlist", activeLeagueId] });
-    } catch {
-      toast.error("Could not update your watchlist.");
-    }
-  }
-
-  const bundle = useQuery(leagueBundleQuery(activeLeagueId));
-  const pool = useQuery(playerPoolQuery(activeLeagueId, filter, query));
-  const qc = useQueryClient();
-
-  const refresh = useMutation({
-    mutationFn: () => refreshPlayerFeed({ data: { leagueId: activeLeagueId! } }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["engine", "pool"] }),
-  });
-
-  const navigate = useNavigate();
-  const addFn = useServerFn(rosterAddDrop);
+  // Remount controls when leagues change; never carry a baseball position into football.
+  return <PickupBoard key={activeLeagueId ?? 'none'} leagueId={activeLeagueId} sport={activeLeague?.sport ?? 'nfl'} isCommish={isCommish} />;
+}
+function PickupBoard({ leagueId, sport, isCommish }: { leagueId: string | null; sport: string; isCommish: boolean }) {
+  const [position, setPosition] = useState('ALL');
+  const [query, setQuery] = useState('');
+  const [status, setStatus] = useState('available');
+  const [sort, setSort] = useState('projection');
+  const [health, setHealth] = useState('any');
+  const [watchOnly, setWatchOnly] = useState(false);
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [addingId, setAddingId] = useState<string | null>(null);
-  const myTeamId = bundle.data?.myTeamId ?? null;
-
+  const openPlayer = useOpenPlayer();
+  const navigate = useNavigate();
+  const qc = useQueryClient();
+  const watchFn = useServerFn(toggleWatchPlayer);
+  const addFn = useServerFn(rosterAddDrop);
+  const marketFn = useServerFn(marketRoster);
+  const bundle = useQuery(leagueBundleQuery(leagueId));
+  const watch = useQuery(leagueWatchlistQuery(leagueId));
+  // One complete pool; local filters/search do not repeatedly hit the player feeds.
+  const pool = useQuery(playerPoolQuery(leagueId, 'ALL', '', 5000));
+  const market = useQuery({ queryKey: ['market-roster', leagueId, sport], enabled: Boolean(leagueId), staleTime: 60 * 60 * 1000, retry: 1,
+    queryFn: () => { if (!leagueId) throw new Error('Choose a league'); return marketFn({ data: { leagueId } }); } });
+  const refresh = useMutation({ mutationFn: () => { if (!leagueId) throw new Error('Choose a league'); return refreshPlayerFeed({ data: { leagueId } }); },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['engine', 'pool'] }), onError: () => toast.error('Could not refresh players.') });
+  const watchedIds = new Set((watch.data?.watchlist ?? []).map(w => w.playerId));
+  const ownership = market.data?.players ?? {};
+  const all = pool.data?.players ?? [];
+  const teamNames = useMemo(() => new Map((bundle.data?.teams ?? []).map(t => [t.id, t.name])), [bundle.data]);
+  const movers = risingAvailable(all, ownership);
+  const activeCount = Number(position !== 'ALL') + Number(status !== 'available') + Number(sort !== 'projection') + Number(health !== 'any') + Number(watchOnly);
+  const players = all.filter(p => {
+    const injured = Boolean(injuryInfo(p.injury));
+    return (status === 'all' || (status === 'available' ? !p.ownedByTeamId : Boolean(p.ownedByTeamId)))
+      && (position === 'ALL' || p.position.split('/').includes(position))
+      && (!query.trim() || `${p.name} ${p.nflTeam}`.toLowerCase().includes(query.trim().toLowerCase()))
+      && (!watchOnly || watchedIds.has(p.id))
+      && (health === 'any' || (health === 'healthy' ? !injured : injured));
+  }).sort((a, b) => {
+    if (sort === 'rank') return Number(a.rank ?? 9999) - Number(b.rank ?? 9999);
+    if (sort === 'roster') return (ownership[b.id]?.rostered ?? -1) - (ownership[a.id]?.rostered ?? -1);
+    if (sort === 'rising') return (ownership[b.id]?.change ?? -Infinity) - (ownership[a.id]?.change ?? -Infinity);
+    return Number(b.projected ?? 0) - Number(a.projected ?? 0);
+  });
+  function reset() { setPosition('ALL'); setStatus('available'); setSort('projection'); setHealth('any'); setWatchOnly(false); }
+  async function toggleWatch(id: string) {
+    if (!leagueId) return;
+    try { await watchFn({ data: { leagueId, playerId: id } }); await qc.invalidateQueries({ queryKey: ['engine', 'watchlist', leagueId] }); }
+    catch { toast.error('Could not update your watchlist.'); }
+  }
   async function addPlayer(playerId: string, playerName: string) {
-    if (!activeLeagueId || !myTeamId) {
-      toast.error("You do not own a team in this league yet.");
-      return;
-    }
+    const teamId = bundle.data?.myTeamId;
+    if (!leagueId || !teamId) { toast.error('You do not own a team in this league yet.'); return; }
     setAddingId(playerId);
     try {
-      await addFn({ data: { leagueId: activeLeagueId, teamId: myTeamId, addPlayerId: playerId } });
-      logAction("Player added", { player: playerName });
-      toast.success(`${playerName} added to your team.`);
-      await qc.invalidateQueries({ queryKey: ["engine"] });
+      await addFn({ data: { leagueId, teamId, addPlayerId: playerId } });
+      logAction('Player added', { player: playerName }); toast.success(`${playerName} added to your team.`);
+      await qc.invalidateQueries({ queryKey: ['engine'] });
     } catch (e) {
-      const message = e instanceof Error ? e.message : "Could not add that player.";
+      const message = e instanceof Error ? e.message : 'Could not add that player.';
       if (/roster is full/i.test(message)) {
-        setPendingAdd({ leagueId: activeLeagueId, playerId, playerName });
-        toast.message(`Your roster is full — drop someone to add ${playerName}.`);
-        void navigate({ to: "/roster" });
-        return;
-      }
-      toast.error(message);
-    } finally {
-      setAddingId(null);
-    }
+        setPendingAdd({ leagueId, playerId, playerName }); toast.message(`Your roster is full — drop someone to add ${playerName}.`); void navigate({ to: '/roster' });
+      } else toast.error(message);
+    } finally { setAddingId(null); }
   }
-
-  const teamNames = useMemo(() => {
-    const map = new Map<string, string>();
-    for (const t of bundle.data?.teams ?? []) map.set(t.id, t.name);
-    return map;
-  }, [bundle.data]);
-
-  // Full unfiltered pool (cached from the default view) powers position ranks in search.
-  const allPool = useQuery(playerPoolQuery(activeLeagueId, "ALL", ""));
-  const posRanks = useMemo(() => {
-    const map = new Map<string, number>();
-    const byPos = new Map<string, { id: string; rank: number }[]>();
-    for (const p of allPool.data?.players ?? []) {
-      const list = byPos.get(p.position) ?? [];
-      list.push({ id: p.id, rank: Number(p.rank ?? 9999) });
-      byPos.set(p.position, list);
-    }
-    for (const list of byPos.values()) {
-      list.sort((a, b) => a.rank - b.rank);
-      list.forEach((p, i) => map.set(p.id, i + 1));
-    }
-    return map;
-  }, [allPool.data]);
-
-  const players = (pool.data?.players ?? []).filter((p) => avail === "free" ? !p.ownedByTeamId : avail === "rostered" ? Boolean(p.ownedByTeamId) : true).sort((a, b) => avail === "rostered" ? Number(a.rank ?? 9999) - Number(b.rank ?? 9999) : Number(b.projected ?? 0) - Number(a.projected ?? 0));
-
-  const searching = query.trim().length > 0;
-  const searchHits = useMemo(() => {
-    if (!searching) return [];
-    return [...(pool.data?.players ?? [])]
-      .sort((a, b) => Number(a.rank ?? 9999) - Number(b.rank ?? 9999))
-      .slice(0, 10);
-  }, [pool.data, searching]);
-
-  return (
-    <div>
-      <PageHeader
-        eyebrow={`${leagueAbbr(sport)} player board`}
-        title="Players"
-        description={`Live ${leagueAbbr(sport)} player pool with league availability.`}
-        action={
-          isCommish ? (
-            <Button size="sm" variant="outline" onClick={() => refresh.mutate()} disabled={refresh.isPending || sport !== "nfl"}>
-              <RefreshCw className={`mr-1.5 h-3.5 w-3.5 ${refresh.isPending ? "animate-spin" : ""}`} /> Refresh pool
-            </Button>
-          ) : null
-        }
-      />
-
-      <div className="sticky top-0 z-20 mb-3 space-y-2 border-b border-border bg-background py-2">
-        <div className="relative">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-          <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={`Search any ${leagueAbbr(sport)} player…`} className="h-11 bg-surface-2 pl-9" />
-          {searching && searchHits.length > 0 && (
-            <div className="absolute inset-x-0 top-full z-30 mt-1 overflow-hidden rounded-xl border border-border bg-background shadow-xl">
-              {searchHits.map((p) => {
-                const owner = p.ownedByTeamId ? teamNames.get(p.ownedByTeamId) : null;
-                const posRank = posRanks.get(p.id);
-                return (
-                  <div key={p.id} className="flex items-center border-b border-border/60 last:border-b-0">
-                    <button type="button" onClick={() => openPlayer(p.id)} className="flex min-w-0 flex-1 items-center gap-2.5 px-3 py-2 text-left">
-                      <span className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-full border border-border bg-surface-2">
-                        {p.headshot ? <img src={p.headshot} alt="" loading="lazy" className="h-full w-full object-cover" /> : <span className="text-[9px]">{p.position}</span>}
-                      </span>
-                      <div className="min-w-0 flex-1">
-                        <p className="flex items-center gap-1.5">
-                          <span className="min-w-0 truncate text-sm font-semibold">{p.name}</span>
-                          <InjuryTag status={p.injury} />
-                        </p>
-                        <p className="num truncate text-[10px] text-muted-foreground">
-                          #{p.rank ?? "—"} overall{posRank != null ? ` · ${p.position}${posRank}` : ` · ${p.position}`} · {p.nflTeam}
-                        </p>
-                      </div>
-                      <span className={`shrink-0 text-[10px] font-semibold ${owner ? "text-muted-foreground" : "text-success"}`}>{owner ?? "Free agent"}</span>
-                    </button>
-                    {!owner && (
-                      <button
-                        type="button"
-                        aria-label={`Add or claim ${p.name}`}
-                        onClick={() => addPlayer(p.id, p.name)}
-                        disabled={addingId === p.id}
-                        className="flex h-10 w-10 shrink-0 items-center justify-center text-success disabled:opacity-40"
-                      >
-                        <Plus className="h-5 w-5" />
-                      </button>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-          )}
-        </div>
-        <div className="flex flex-wrap gap-1.5">
-          {filters.map((pos) => (
-            <button
-              key={pos}
-              onClick={() => setFilter(pos)}
-              className={`min-h-9 rounded-lg border px-3 text-xs font-semibold uppercase tracking-widest transition-colors ${
-                filter === pos ? "border-primary/60 bg-primary/15 text-primary" : "border-border bg-surface text-muted-foreground"
-              }`}
-            >
-              {pos === "DEF" ? "D/ST" : pos}
-            </button>
-          ))}
-        </div>
-        <div className="flex gap-1.5">
-          {([
-            ["free", "Free agents"],
-            ["all", "All"],
-            ["rostered", "Rostered"],
-          ] as const).map(([key, label]) => (
-            <button
-              key={key}
-              onClick={() => setAvail(key)}
-              className={`min-h-9 flex-1 rounded-lg border px-3 text-xs font-semibold uppercase tracking-widest transition-colors ${
-                avail === key ? "border-primary/60 bg-primary/15 text-primary" : "border-border bg-surface text-muted-foreground"
-              }`}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
+  type Player = (typeof all)[number];
+  function row(p: Player, rising = false) {
+    const entry = ownership[p.id];
+    const change = entry?.change;
+    return <div key={p.id} className="flex items-center gap-1 border-b border-border/60 py-3 last:border-0">
+      <Button variant="ghost" onClick={() => openPlayer(p.id)} className="h-auto min-w-0 flex-1 justify-start gap-2.5 whitespace-normal p-0 text-left hover:bg-transparent">
+        <span className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-full border border-border bg-surface-2">
+          {p.headshot ? <img src={p.headshot} alt="" loading="lazy" className="h-full w-full object-cover" /> : <span className="text-xs text-muted-foreground">{p.position}</span>}
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="flex flex-wrap items-center gap-x-1.5"><span className="text-sm font-semibold leading-tight">{p.name}</span><InjuryTag status={p.injury} /></span>
+          <span className="mt-0.5 block text-[11px] text-muted-foreground">{p.position} · {p.nflTeam || '—'} · Rank {p.rank && p.rank < 9999 ? p.rank : '—'}</span>
+          <span className="mt-1 flex flex-wrap items-center gap-x-2 text-[11px] tabular-nums">
+            <span className="text-muted-foreground">{entry ? `${entry.rostered.toFixed(1)}% rostered` : 'Roster % —'}</span>
+            {change != null && change !== 0 && <span className={`inline-flex items-center gap-0.5 font-semibold ${change > 0 ? 'text-success' : 'text-destructive'}`}>{change > 0 ? <ArrowUp className="!h-3 !w-3" /> : <ArrowDown className="!h-3 !w-3" />}{Math.abs(change).toFixed(1)} pp</span>}
+            {p.ownedByTeamId && <span className="text-muted-foreground">{teamNames.get(p.ownedByTeamId) ?? 'Rostered'}</span>}
+          </span>
+        </span>
+      </Button>
+      <div className="w-12 shrink-0 text-right"><div className="text-sm font-bold tabular-nums text-primary">{Number(p.projected ?? 0).toFixed(1)}</div><div className="text-[9px] text-muted-foreground">{isDailySport(sport) ? 'Proj / game' : 'Proj / week'}</div></div>
+      <div className="flex shrink-0 flex-col">
+        {!p.ownedByTeamId && <Button variant="ghost" size="icon" className="h-8 w-8 text-success" title={`Add or claim ${p.name}`} aria-label={`Add or claim ${p.name}`} disabled={addingId === p.id || !bundle.data?.myTeamId} onClick={() => addPlayer(p.id, p.name)}><Plus /></Button>}
+        {!rising && <Button variant="ghost" size="icon" className="h-8 w-8" title={watchedIds.has(p.id) ? 'Remove from watchlist' : 'Watch player'} aria-label={`${watchedIds.has(p.id) ? 'Unwatch' : 'Watch'} ${p.name}`} onClick={() => toggleWatch(p.id)}><Star className={watchedIds.has(p.id) ? 'fill-primary text-primary' : 'text-muted-foreground'} /></Button>}
       </div>
-
-      {pool.data?.feedError && (
-        <p className="mb-3 rounded-lg border border-border bg-surface px-3 py-2 text-xs text-muted-foreground">
-          Player feed is stale — showing the last saved copy.
-        </p>
-      )}
-
-      {pool.isLoading ? (
-        <p className="panel px-6 py-14 text-center text-sm text-muted-foreground">Loading the player pool…</p>
-      ) : players.length === 0 ? (
-        <p className="panel px-6 py-14 text-center text-sm text-muted-foreground">No players match that search.</p>
-      ) : (
-        <div className="panel divide-y divide-border overflow-hidden rounded-lg">
-          {players.map((p, i) => {
-            const owner = p.ownedByTeamId ? teamNames.get(p.ownedByTeamId) : null;
-            return (
-              <div key={p.id} className="flex items-center">
-              <button type="button" onClick={() => openPlayer(p.id)} className={`flex min-w-0 flex-1 items-center gap-3 px-3 py-2.5 text-left ${owner ? "" : "border-l-2 border-l-success/50 bg-success/[0.05]"}`}>
-                <span className="num w-6 text-right text-xs text-muted-foreground">{i + 1}</span>
-                <span className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full border border-border bg-surface-2">
-                  {p.headshot ? <img src={p.headshot} alt="" loading="lazy" className="h-full w-full object-cover" /> : <span className="text-[10px]">{p.position}</span>}
-                </span>
-                <div className="min-w-0 flex-1">
-                  <p className="flex items-center gap-1.5">
-                    <span className="min-w-0 truncate text-sm font-semibold">{p.name}</span>
-                    <InjuryTag status={p.injury} />
-                  </p>
-                  <p className="truncate text-[11px] text-muted-foreground">
-                    {p.position} · {p.nflTeam}
-                    {injuryInfo(p.injury) ? ` · ${injuryInfo(p.injury)!.label}` : ""}
-                  </p>
-                </div>
-                <span className="shrink-0 text-right"><span className="block text-sm font-bold tabular-nums text-primary">{Number(p.projected ?? 0).toFixed(1)}</span><span className={`block text-[10px] ${owner ? "text-muted-foreground" : "font-semibold text-success"}`}>{owner ?? "Free agent"}</span></span>
-              </button>
-              {!owner && (
-                <button
-                  type="button"
-                   aria-label={`Add or claim ${p.name}`}
-                  onClick={() => addPlayer(p.id, p.name)}
-                  disabled={addingId === p.id}
-                  className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-success disabled:opacity-40"
-                >
-                  <Plus className="h-5 w-5" />
-                </button>
-              )}
-              <button
-                type="button"
-                aria-label={watchedIds.has(p.id) ? `Remove ${p.name} from watchlist` : `Add ${p.name} to watchlist`}
-                onClick={() => toggleWatch(p.id)}
-                className="flex h-11 w-11 shrink-0 items-center justify-center"
-              >
-                <Star className={`h-4 w-4 ${watchedIds.has(p.id) ? "fill-primary text-primary" : "text-muted-foreground"}`} />
-              </button>
-              </div>
-            );
-          })}
-        </div>
-      )}
+    </div>;
+  }
+  return <div>
+    <PageHeader eyebrow={`${leagueAbbr(sport)} · ${activeLeagueLabel(bundle.data)}`} title="Players" action={isCommish && sport === 'nfl' ? <Button variant="ghost" size="icon" title="Refresh players" aria-label="Refresh players" disabled={refresh.isPending} onClick={() => refresh.mutate()}><RefreshCw className={refresh.isPending ? 'animate-spin' : ''} /></Button> : null} />
+    <div className="sticky top-0 z-20 flex gap-2 border-b border-border bg-background py-3">
+      <div className="relative min-w-0 flex-1"><Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" /><Input value={query} aria-label="Search players" onChange={e => setQuery(e.target.value)} placeholder="Player or team…" className="h-11 bg-surface-2 pl-9" /></div>
+      <Button variant={activeCount ? 'secondary' : 'outline'} className="h-11 px-3" onClick={() => setFiltersOpen(true)}><SlidersHorizontal /> Filters{activeCount > 0 ? ` (${activeCount})` : ''}</Button>
     </div>
-  );
+    {!query.trim() && status === 'available' && !watchOnly && <section className="border-b border-border pb-2 pt-4">
+      <div className="flex items-center justify-between"><h2 className="flex items-center gap-2 text-sm font-semibold"><TrendingUp className="h-4 w-4 text-success" /> Rising pickups</h2><span className="text-[10px] text-muted-foreground">ESPN · recent change</span></div>
+      {market.isLoading ? <p className="py-5 text-xs text-muted-foreground">Loading roster trends…</p> : movers.length ? movers.map(p => row(p, true)) : <p className="py-4 text-xs text-muted-foreground">{market.isError || !market.data?.updatedAt ? 'Market roster trends are unavailable right now.' : 'No available players with positive market movement.'}</p>}
+    </section>}
+    <div className="flex items-center justify-between gap-2 pb-1 pt-4"><h2 className="text-sm font-semibold">{watchOnly ? 'Watchlist' : status === 'available' ? 'Available players' : status === 'rostered' ? 'Rostered players' : 'All players'} <span className="ml-1 text-xs font-normal text-muted-foreground">{players.length}</span></h2><span className="text-[10px] text-muted-foreground">{position !== 'ALL' ? `${position} · ` : ''}{({ projection: 'Projection', rank: 'Rank', roster: 'Roster %', rising: 'Rising' } as Record<string, string>)[sort]}</span></div>
+    <p className="mb-1 text-[10px] text-muted-foreground">{market.data?.updatedAt ? `ESPN roster % · ${market.data.stale ? 'last saved' : 'updated'} ${new Date(market.data.updatedAt).toLocaleDateString()} · change in percentage points` : 'ESPN roster % · — where unavailable'}</p>
+    {pool.data?.feedError && <p className="py-2 text-xs text-muted-foreground">Player feed is stale — last saved data shown.</p>}
+    {pool.isLoading ? <p className="py-12 text-center text-sm text-muted-foreground">Loading players…</p> : pool.isError ? <div className="py-10 text-center"><p className="mb-3 text-sm text-muted-foreground">Could not load players.</p><Button variant="outline" onClick={() => pool.refetch()}>Retry</Button></div> : !players.length ? <div className="py-10 text-center"><p className="mb-3 text-sm text-muted-foreground">No players match these filters.</p><Button variant="outline" onClick={() => { reset(); setQuery(''); }}>Reset filters</Button></div> : players.map(p => row(p))}
+    <Sheet open={filtersOpen} onOpenChange={setFiltersOpen}><SheetContent side="bottom" className="max-h-[85dvh] overflow-y-auto pb-10"><SheetHeader><SheetTitle>Player filters</SheetTitle><SheetDescription>{leagueAbbr(sport)} · {players.length} matching players</SheetDescription></SheetHeader>
+      <div className="mt-5 space-y-5">
+        <fieldset><legend className="mb-2 text-xs font-semibold text-muted-foreground">Roster status</legend><div className="flex flex-wrap gap-2">{[['available', 'Available'], ['all', 'All'], ['rostered', 'Rostered']].map(([v, label]) => <Button key={v} size="sm" variant={status === v ? 'default' : 'outline'} onClick={() => setStatus(v)}>{label}</Button>)}</div></fieldset>
+        <fieldset><legend className="mb-2 text-xs font-semibold text-muted-foreground">Position</legend><div className="flex flex-wrap gap-2">{positionFilters(sport).map(v => <Button key={v} size="sm" variant={position === v ? 'default' : 'outline'} onClick={() => setPosition(v)}>{v === 'ALL' ? 'Any' : v === 'DEF' ? 'D/ST' : v}</Button>)}</div></fieldset>
+        <label className="block text-xs font-semibold text-muted-foreground">Sort by<select aria-label="Sort players" className="mt-2 h-11 w-full rounded-md border border-border bg-surface-2 px-3 text-sm text-foreground" value={sort} onChange={e => setSort(e.target.value)}><option value="projection">Highest projection</option><option value="rank">Best rank</option><option value="roster">Most rostered</option><option value="rising">Largest roster increase</option></select></label>
+        <fieldset><legend className="mb-2 text-xs font-semibold text-muted-foreground">Injury status</legend><div className="flex gap-2">{[['any', 'Any'], ['healthy', 'Healthy'], ['injured', 'Injured']].map(([v, label]) => <Button key={v} size="sm" variant={health === v ? 'default' : 'outline'} onClick={() => setHealth(v)}>{label}</Button>)}</div></fieldset>
+        <label className="flex items-center gap-3 text-sm"><input type="checkbox" className="h-4 w-4 accent-primary" checked={watchOnly} onChange={e => setWatchOnly(e.target.checked)} />Watchlist only</label>
+        <div className="flex gap-2"><Button variant="outline" className="flex-1" onClick={reset}>Reset</Button><Button className="flex-1" onClick={() => setFiltersOpen(false)}>Show players</Button></div>
+      </div>
+    </SheetContent></Sheet>
+  </div>;
 }
+function activeLeagueLabel(_bundle: unknown) { return 'Pickup board'; }
