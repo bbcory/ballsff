@@ -31,6 +31,7 @@ import {
 import { tradeOverallAnalysis, tradeSideAnalysis } from "./fantasy-narrative";
 import { buildValuation, type ValuationPlayer } from "./trade-value-legacy";
 import { injuryPhase, insuranceValue, rosterSpotCost, toTradePoints, weeklyTradeValue } from "./trade-scale";
+import { isDailySport, type DailySport } from "./fantasy-sports";
 
 type DepthRow = { id: string; position: string | null; nfl_team: string | null; injury_status: string | null };
 
@@ -80,7 +81,7 @@ const round1 = (n: number) => Math.round(n * 10) / 10;
 export async function computeTradeGrade(data: GradeInput): Promise<TradeGrade> {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const { data: league } = await supabaseAdmin.from("leagues").select("sport").eq("id", data.leagueId).maybeSingle();
-  if (league?.sport === "nba") return computeNbaTradeGrade(data, supabaseAdmin);
+  if (isDailySport(league?.sport)) return computeNbaTradeGrade(data, supabaseAdmin, league!.sport as DailySport);
 
 const settings = await getLeagueSettings(data.leagueId);
 const playoffWeighted = Boolean(data.playoffWeighted);
@@ -138,7 +139,7 @@ async function computeNbaTradeGrade(data: GradeInput, db: any): Promise<TradeGra
   const [{ data: teams }, { data: roster }, pool] = await Promise.all([
     db.from("teams_v2").select("id, name").eq("league_id", data.leagueId),
     db.from("fantasy_rosters").select("team_id, player_id").eq("league_id", data.leagueId),
-    loadPool(db, FANTASY_SPORTS.nba.defaultPoints),
+    loadPool(db, FANTASY_SPORTS[sport].defaultPoints, sport),
   ]);
   const poolById = new Map(pool.map((player: any) => [player.id, player]));
   const owner = new Map((roster ?? []).map((row: any) => [row.player_id, row.team_id]));
@@ -147,7 +148,9 @@ async function computeNbaTradeGrade(data: GradeInput, db: any): Promise<TradeGra
   const dynastyModule = await import("./dynasty-rank.server");
   const dynasty = await dynastyModule.isDynastyLeague(data.leagueId);
   const dynastyValues = dynasty
-    ? new Map((await dynastyModule.nbaDynastyBoard()).map((p) => [p.id, p.score]))
+    ? sport === "nba"
+      ? new Map((await dynastyModule.nbaDynastyBoard()).map((p) => [p.id, p.score]))
+      : new Map(pool.map((p: any) => [p.id, Math.round(((await import("./hoops.server")).dynastyScore(p)) * 10) / 10]))
     : new Map<string, number>();
   const nameOf = (teamId: string) => (teams ?? []).find((team: any) => team.id === teamId)?.name ?? "Team";
   const rawNba = (player: any): number => {

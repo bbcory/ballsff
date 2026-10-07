@@ -7,6 +7,7 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { getDraftState, getDraftQueue } from "./engine.server";
 import { getEnrichedBoard } from "./draft-board.server";
 import { buildDraftRecap, type RecapTeam } from "./draft-recap.server";
+import { isDailySport, type DailySport } from "./fantasy-sports";
 
 async function admin() {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -62,7 +63,7 @@ export interface DraftRoomState {
   isDynasty: boolean;
   now: string;
   /** Which sport's engine runs this room. Screens are identical; only rules differ. */
-  sport?: "nfl" | "nba";
+  sport?: "nfl" | "nba" | "nhl" | "mlb";
   /** Starting lineup slots for the Team tab (defaults to football's). */
   slots?: { label: string; accepts: string[] }[];
   /** Position filters for the Players tab (defaults to football's). */
@@ -74,7 +75,7 @@ export const getDraftRoom = createServerFn({ method: "POST" })
   .inputValidator((d: { leagueId: string }) => d)
   .handler(async ({ data, context }): Promise<DraftRoomState> => {
     const { data: lg } = await (await admin()).from("leagues").select("sport").eq("id", data.leagueId).maybeSingle();
-    if (lg?.sport === "nba") {
+    if (isDailySport(lg?.sport)) {
       const { getHoopsDraftRoom } = await import("./hoops.server");
       return (await getHoopsDraftRoom(data.leagueId, context.userId)) as unknown as DraftRoomState;
     }
