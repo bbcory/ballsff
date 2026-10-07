@@ -7842,6 +7842,10 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      set_rivalry_matchups: {
+        Args: { _league_id: string; _pairs: Json; _week: number }
+        Returns: number
+      }
       shop_buy: {
         Args: { _item: string; _league?: string; _uid: string }
         Returns: Json
