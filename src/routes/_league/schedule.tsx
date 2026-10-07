@@ -1,21 +1,25 @@
+import { useEffect, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CalendarDays } from "lucide-react";
+import { CalendarDays, Swords } from "lucide-react";
 import { toast } from "sonner";
 
 import { SectionCard } from "@/components/league/section-card";
 import { Button } from "@/components/ui/button";
 import { useActiveLeague } from "@/lib/active-league";
-import { leagueBundleQuery, scheduleQuery } from "@/lib/engine-queries";
-import { buildSchedule } from "@/lib/engine.functions";
+import { leagueBundleQuery, scheduleQuery, weekInfoQuery } from "@/lib/engine-queries";
+import { buildSchedule, saveRivalryMatchups } from "@/lib/engine.functions";
+import { validateRivalryPairs } from "@/lib/rivalry-week";
+import { RivalryBanner } from "@/components/league/rivalry-banner";
 
 export const Route = createFileRoute("/_league/schedule")({
+  validateSearch: (search: Record<string, unknown>) => ({ rivalry: Number(search["rivalry"]) || undefined }),
   head: () => ({
     meta: [
       { title: "Schedule — BB Sports" },
-      { name: "description", content: "Full regular-season fantasy football schedule for every team in the league." },
+      { name: "description", content: "Full regular-season fantasy schedule for every team in the league." },
       { property: "og:title", content: "Schedule — BB Sports" },
-      { property: "og:description", content: "Full regular-season fantasy football schedule for every team in the league." },
+      { property: "og:description", content: "Full regular-season fantasy schedule for every team in the league." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],
@@ -28,7 +32,13 @@ function SchedulePage() {
   const qc = useQueryClient();
   const schedule = useQuery(scheduleQuery(activeLeagueId));
   const bundle = useQuery(leagueBundleQuery(activeLeagueId));
+  const weekInfo = useQuery(weekInfoQuery(activeLeagueId));
+  const { rivalry: requestedRivalry } = Route.useSearch();
   const myTeamId = bundle.data?.myTeamId ?? null;
+  const rivalry = schedule.data?.rivalry;
+  const rivalryWeek = rivalry?.enabled ? rivalry.week : null;
+  const [editing, setEditing] = useState(false);
+  const [pairs, setPairs] = useState<{ homeTeamId: string; awayTeamId: string }[]>([]);
 
   const build = useMutation({
     mutationFn: () => buildSchedule({ data: { leagueId: activeLeagueId! } }),
@@ -41,6 +51,33 @@ function SchedulePage() {
 
   const teams = new Map((schedule.data?.teams ?? []).map((t) => [t.id, t.name]));
   const weeks = [...new Set((schedule.data?.games ?? []).map((g) => g.week))].sort((a, b) => a - b);
+
+  useEffect(() => {
+    if (!rivalryWeek || !schedule.data) return;
+    const current = schedule.data.games.filter((game) => game.week === rivalryWeek).map((game) => ({ homeTeamId: game.home_team_id, awayTeamId: game.away_team_id }));
+    setPairs(current.length ? current : Array.from({ length: Math.floor(schedule.data.teams.length / 2) }, (_, index) => ({
+      homeTeamId: schedule.data?.teams[index * 2]?.id ?? "",
+      awayTeamId: schedule.data?.teams[index * 2 + 1]?.id ?? "",
+    })));
+    if (requestedRivalry === rivalryWeek) setEditing(true);
+  }, [rivalryWeek, requestedRivalry, schedule.data]);
+
+  const saveRivalry = useMutation({
+    mutationFn: async () => {
+      if (!activeLeagueId || !rivalryWeek) throw new Error("Rivalry Week is not enabled.");
+      const validation = validateRivalryPairs(schedule.data?.teams.map((team) => team.id) ?? [], pairs);
+      if (validation) throw new Error(validation);
+      return saveRivalryMatchups({ data: { leagueId: activeLeagueId, week: rivalryWeek, pairs } });
+    },
+    onSuccess: () => {
+      toast.success("Rivalry matchups saved.");
+      setEditing(false);
+      void qc.invalidateQueries({ queryKey: ["engine"] });
+    },
+    onError: (error: Error) => toast.error(error.message),
+  });
+
+  const rivalryLocked = rivalryWeek != null && weekInfo.data != null && rivalryWeek <= weekInfo.data.week;
 
   return (
     <SectionCard
@@ -56,6 +93,42 @@ function SchedulePage() {
         ) : null
       }
     >
+      {rivalry?.enabled && rivalryWeek && (
+        <div className="mb-3 space-y-2">
+          <RivalryBanner name={rivalry.name} />
+          <div className="flex items-center justify-between gap-3 rounded-lg border border-border bg-surface-2/60 px-3 py-2">
+            <div>
+              <p className="text-xs font-semibold">Week {rivalryWeek}</p>
+              <p className="text-[11px] text-muted-foreground">{rivalryLocked ? "Matchups are locked." : "Pair every team with its rival."}</p>
+            </div>
+            {isCommish && !rivalryLocked && (
+              <Button size="sm" variant="outline" onClick={() => setEditing((value) => !value)}>
+                <Swords /> {editing ? "Close" : "Edit"}
+              </Button>
+            )}
+          </div>
+          {isCommish && editing && !rivalryLocked && (
+            <div className="space-y-2 rounded-lg border border-warning/35 bg-warning/5 p-3">
+              {pairs.map((pair, index) => (
+                <div key={index} className="grid grid-cols-[1fr_auto_1fr] items-center gap-2">
+                  <select aria-label={`Rivalry ${index + 1} home team`} className="h-10 min-w-0 rounded-md border border-border bg-surface-2 px-2 text-sm" value={pair.homeTeamId} onChange={(event) => setPairs((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, homeTeamId: event.target.value } : item))}>
+                    <option value="">Team</option>
+                    {(schedule.data?.teams ?? []).map((team) => <option key={team.id} value={team.id}>{team.name}</option>)}
+                  </select>
+                  <span className="text-[10px] font-bold uppercase text-warning">vs</span>
+                  <select aria-label={`Rivalry ${index + 1} away team`} className="h-10 min-w-0 rounded-md border border-border bg-surface-2 px-2 text-sm" value={pair.awayTeamId} onChange={(event) => setPairs((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, awayTeamId: event.target.value } : item))}>
+                    <option value="">Team</option>
+                    {(schedule.data?.teams ?? []).map((team) => <option key={team.id} value={team.id}>{team.name}</option>)}
+                  </select>
+                </div>
+              ))}
+              <Button className="w-full" onClick={() => saveRivalry.mutate()} disabled={saveRivalry.isPending}>
+                {saveRivalry.isPending ? "Saving…" : "Save every rivalry matchup"}
+              </Button>
+            </div>
+          )}
+        </div>
+      )}
       {weeks.length === 0 && (
         <p className="text-sm text-muted-foreground">
           No schedule yet.{isCommish ? " Tap Build to create one." : " The commissioner has not built one."}
@@ -64,7 +137,10 @@ function SchedulePage() {
       <div className="space-y-3">
         {weeks.map((w) => (
           <div key={w}>
-            <p className="mb-1 text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">Week {w}</p>
+            <div className="mb-1 flex items-center justify-between gap-2">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">Week {w}</p>
+              {rivalryWeek === w && <RivalryBanner name={rivalry?.name} compact />}
+            </div>
             <div className="space-y-1">
               {(schedule.data?.games ?? [])
                 .filter((g) => g.week === w)

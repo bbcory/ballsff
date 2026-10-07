@@ -11,7 +11,8 @@ import {
 } from "@/components/league/scores-broadcast";
 import { SectionCard } from "@/components/league/section-card";
 import { useActiveLeague } from "@/lib/active-league";
-import { scoreboardQuery, standingsQuery, weekInfoQuery, leagueBundleQuery } from "@/lib/engine-queries";
+import { scoreboardQuery, standingsQuery, weekInfoQuery, leagueBundleQuery, leagueSettingsQuery } from "@/lib/engine-queries";
+import { RivalryBanner } from "@/components/league/rivalry-banner";
 
 export const Route = createFileRoute("/_league/scores/")({
   head: () => ({
@@ -36,6 +37,7 @@ function ScoresPage() {
   const queryClient = useQueryClient();
   const info = useQuery(weekInfoQuery(activeLeagueId));
   const bundle = useQuery(leagueBundleQuery(activeLeagueId));
+  const settings = useQuery(leagueSettingsQuery(activeLeagueId));
   const [week, setWeek] = useState<number | null>(null);
 
   useEffect(() => {
@@ -48,6 +50,8 @@ function ScoresPage() {
   const myTeamId = bundle.data?.myTeamId ?? null;
   const weeks = info.data?.weeks ?? 14;
   const shown = board.data?.week ?? null;
+  const rivalry = settings.data?.settings.schedule.rivalry;
+  const isRivalryWeek = Boolean(rivalry?.enabled && rivalry.week === week);
 
   // Warm the neighbouring weeks so stepping through the season feels instant.
   useEffect(() => {
@@ -97,6 +101,7 @@ function ScoresPage() {
           </select>
         </div>
       </section>
+      {isRivalryWeek && <div className="mb-4"><RivalryBanner name={rivalry?.name} /></div>}
 
       {!board.data ? (
         <div className="space-y-2">
@@ -112,7 +117,7 @@ function ScoresPage() {
           )}
           {myGame && (
             <section className="mb-4">
-              <PinnedMyMatchupCard game={myGame} myTeamId={myTeamId} />
+              <PinnedMyMatchupCard game={myGame} myTeamId={myTeamId} {...(isRivalryWeek && rivalry?.name ? { rivalryName: rivalry.name } : {})} />
             </section>
           )}
           {myGame && otherGames.length > 0 && (
@@ -127,7 +132,7 @@ function ScoresPage() {
           )}
           <div className="space-y-2">
             {otherGames.map((g) => (
-              <MatchupBroadcastCard key={g.id} game={g} myTeamId={myTeamId} />
+              <MatchupBroadcastCard key={g.id} game={g} myTeamId={myTeamId} {...(isRivalryWeek && rivalry?.name ? { rivalryName: rivalry.name } : {})} />
             ))}
           </div>
 

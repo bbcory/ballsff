@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Lock } from "lucide-react";
@@ -76,6 +76,12 @@ function LeagueSettingsPage() {
       />
 
       {status && <p className="text-sm text-muted-foreground">{status}</p>}
+
+      {isCommish && data?.settings.schedule.rivalry.enabled && (
+        <Button asChild variant="outline" className="h-11 w-full">
+          <Link to="/schedule" search={{ rivalry: data.settings.schedule.rivalry.week }}>Edit rivalry matchups</Link>
+        </Button>
+      )}
 
       {isCommish && (
         <Button className="h-11 w-full" onClick={submit} disabled={busy}>
