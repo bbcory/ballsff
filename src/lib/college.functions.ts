@@ -30,7 +30,7 @@ export const correctCollegePlayer = createServerFn({ method: "POST" })
 /** Explicit admin-only bounded imports; no public page-load seeding. */
 export const refreshCollegeData = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((data) => z.object({ offset: z.number().int().min(0).max(2000).default(0), schoolId: z.string().regex(/^\d+$/).optional(), gameId: z.string().regex(/^\d+$/).optional() }).parse(data))
+  .inputValidator((data) => z.object({ offset: z.number().int().min(0).max(2000).default(0), schoolId: z.string().regex(/^\d+$/).optional(), gameId: z.string().regex(/^\d+$/).optional(), season: z.number().int().min(2018).max(2100).optional() }).parse(data))
   .handler(async ({ data, context }) => {
     const { data: allowed } = await context.supabase.rpc("has_role", { _user_id: context.userId, _role: "admin" });
     if (!allowed) throw new Error("Site admin access required.");
@@ -41,5 +41,6 @@ export const refreshCollegeData = createServerFn({ method: "POST" })
       const { refreshCollegeGameStats } = await import("./college-stats.server");
       return refreshCollegeGameStats(supabaseAdmin, data.gameId);
     }
+    if (data.schoolId && data.season) return feed.refreshCollegeSchoolCalendar(supabaseAdmin, data.schoolId, data.season);
     return data.schoolId ? feed.refreshCollegeRoster(supabaseAdmin, data.schoolId) : feed.refreshCollegeSchoolBatch(supabaseAdmin, data.offset);
   });

@@ -2,7 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
 import { espnJson } from "./espn-http.server";
 import { parseCollegePlayerStats, parseCollegeTeamStats, type CollegeBoxscore } from "./college-boxscore";
-import { normalizeCollegeRules, scoreCollegeStats } from "./college-fantasy";
+import { normalizeCollegeRules, scoreCollegeStats, COLLEGE_POINTS } from "./college-fantasy";
 
 type Db = SupabaseClient<Database>;
 
@@ -45,7 +45,10 @@ export async function collegeGamePoints(conn: Db, leagueId: string, gameId: stri
   if (settingsError || linesError || league?.sport !== "ncaaf" || !settings) throw new Error("College game scores unavailable.");
   const college = normalizeCollegeRules(settings.college_json);
   const scoring = settings.scoring_json && typeof settings.scoring_json === "object" && !Array.isArray(settings.scoring_json) ? settings.scoring_json : {};
-  const playerWeights = Object.fromEntries(Object.entries(scoring).filter((entry): entry is [string, number] => typeof entry[1] === "number" && Number.isFinite(entry[1])));
+  const playerWeights = Object.fromEntries(Object.entries(COLLEGE_POINTS).map(([key, fallback]) => {
+    const stored = scoring[key];
+    return [key, typeof stored === "number" && Number.isFinite(stored) ? stored : fallback];
+  }));
   return (lines ?? []).map((line) => {
     const stats = line.stats && typeof line.stats === "object" && !Array.isArray(line.stats) ? Object.fromEntries(Object.entries(line.stats).filter((entry): entry is [string, number] => typeof entry[1] === "number" && Number.isFinite(entry[1]))) : {};
     return { assetId: line.asset_id, stats, points: scoreCollegeStats(stats, line.weekly_fantasy_assets?.kind === "team_offense" ? college.teamScoring : playerWeights) };
