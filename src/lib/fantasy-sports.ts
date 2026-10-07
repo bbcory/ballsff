@@ -73,11 +73,107 @@ const NBA: FantasySportDef = {
   statLabels: { pts: "PTS", reb: "REB", ast: "AST", stl: "STL", blk: "BLK", tpm: "3PM", to: "TO", fgm: "FGM", fga: "FGA", ftm: "FTM", fta: "FTA", min: "MIN" },
 };
 
+const NHL_SKATERS = ["C", "LW", "RW", "D"];
+const NHL: FantasySportDef = {
+  key: "nhl",
+  label: "Hockey",
+  available: true,
+  dailyLineups: true,
+  positions: ["C", "LW", "RW", "D", "G"],
+  slotEligibility: {
+    C: ["C"],
+    LW: ["LW"],
+    RW: ["RW"],
+    D: ["D"],
+    G: ["G"],
+    UTIL: NHL_SKATERS,
+    BN: ["C", "LW", "RW", "D", "G"],
+    IR: ["C", "LW", "RW", "D", "G"],
+  },
+  defaultSlots: [
+    { slot: "C", count: 2 },
+    { slot: "LW", count: 2 },
+    { slot: "RW", count: 2 },
+    { slot: "D", count: 4 },
+    { slot: "G", count: 2 },
+    { slot: "UTIL", count: 1 },
+    { slot: "BN", count: 5 },
+    { slot: "IR", count: 2 },
+  ],
+  defaultPoints: { g: 3, a: 2, pm: 0.5, sog: 0.4, hit: 0.3, blk: 0.5, w: 4, ga: -2, sv: 0.2, so: 3 },
+  defaultCategories: ["g", "a", "pm", "sog", "hit", "blk", "w", "sv", "so"],
+  categories: [
+    { key: "g", label: "G" },
+    { key: "a", label: "A" },
+    { key: "pm", label: "+/-" },
+    { key: "sog", label: "SOG" },
+    { key: "hit", label: "HIT" },
+    { key: "blk", label: "BLK" },
+    { key: "w", label: "W" },
+    { key: "sv", label: "SV" },
+    { key: "so", label: "SO" },
+    { key: "ga", label: "GA", lowerWins: true },
+  ],
+  statLabels: { g: "G", a: "A", pm: "+/-", sog: "SOG", hit: "HIT", blk: "BLK", pim: "PIM", w: "W", ga: "GA", sv: "SV", so: "SO", min: "TOI" },
+};
+
+const MLB_HITTERS = ["C", "1B", "2B", "3B", "SS", "OF", "DH"];
+const MLB: FantasySportDef = {
+  key: "mlb",
+  label: "Baseball",
+  available: true,
+  dailyLineups: true,
+  positions: ["C", "1B", "2B", "3B", "SS", "OF", "DH", "SP", "RP"],
+  slotEligibility: {
+    C: ["C"],
+    "1B": ["1B"],
+    "2B": ["2B"],
+    "3B": ["3B"],
+    SS: ["SS"],
+    OF: ["OF"],
+    UTIL: MLB_HITTERS,
+    SP: ["SP"],
+    RP: ["RP"],
+    P: ["SP", "RP"],
+    BN: [...MLB_HITTERS, "SP", "RP"],
+    IR: [...MLB_HITTERS, "SP", "RP"],
+  },
+  defaultSlots: [
+    { slot: "C", count: 1 },
+    { slot: "1B", count: 1 },
+    { slot: "2B", count: 1 },
+    { slot: "3B", count: 1 },
+    { slot: "SS", count: 1 },
+    { slot: "OF", count: 3 },
+    { slot: "UTIL", count: 2 },
+    { slot: "SP", count: 2 },
+    { slot: "RP", count: 2 },
+    { slot: "P", count: 3 },
+    { slot: "BN", count: 5 },
+    { slot: "IR", count: 3 },
+  ],
+  defaultPoints: { r: 1, b1: 1, b2: 2, b3: 3, hr: 4, rbi: 1, bb: 1, sb: 2, k: -0.5, ip: 3, pk: 1, w: 5, l: -3, sv: 5, hld: 3, er: -2, ha: -1, pbb: -1 },
+  defaultCategories: ["r", "hr", "rbi", "sb", "avg", "w", "sv", "pk", "era", "whip"],
+  categories: [
+    { key: "r", label: "R" },
+    { key: "hr", label: "HR" },
+    { key: "rbi", label: "RBI" },
+    { key: "sb", label: "SB" },
+    { key: "avg", label: "AVG", ratio: { made: "h", att: "ab" } },
+    { key: "w", label: "W" },
+    { key: "sv", label: "SV" },
+    { key: "pk", label: "K" },
+    { key: "era", label: "ERA", lowerWins: true },
+    { key: "whip", label: "WHIP", lowerWins: true },
+  ],
+  statLabels: { r: "R", h: "H", ab: "AB", b1: "1B", b2: "2B", b3: "3B", hr: "HR", rbi: "RBI", bb: "BB", sb: "SB", k: "K", ip: "IP", pk: "K", w: "W", l: "L", sv: "SV", hld: "HLD", er: "ER", ha: "H", pbb: "BB" },
+};
+
 const soon = (key: FantasySport, label: string): FantasySportDef => ({
   key,
   label,
   available: false,
-  dailyLineups: key === "mlb" || key === "nhl",
+  dailyLineups: false,
   positions: [],
   slotEligibility: {},
   defaultSlots: [],
@@ -90,12 +186,29 @@ const soon = (key: FantasySport, label: string): FantasySportDef => ({
 export const FANTASY_SPORTS: Record<FantasySport, FantasySportDef> = {
   nfl: { ...soon("nfl", "Football"), available: true, dailyLineups: false },
   nba: NBA,
-  mlb: soon("mlb", "Baseball"),
+  mlb: MLB,
   ncaaf: soon("ncaaf", "College FB"),
-  nhl: soon("nhl", "Hockey"),
+  nhl: NHL,
 };
 
-export const FANTASY_SPORT_ORDER: FantasySport[] = ["nfl", "nba", "mlb", "ncaaf", "nhl"];
+export const FANTASY_SPORT_ORDER: FantasySport[] = ["nfl", "nba", "nhl", "mlb", "ncaaf"];
+
+/** Sports that run on the shared daily-lineup engine (basketball, hockey, baseball). */
+export type DailySport = "nba" | "nhl" | "mlb";
+export const DAILY_SPORTS: DailySport[] = ["nba", "nhl", "mlb"];
+export function isDailySport(v: unknown): v is DailySport {
+  return v === "nba" || v === "nhl" || v === "mlb";
+}
+
+/** Short noun used in copy ("basketball league", "hockey league"). */
+export function sportNoun(sport: string | null | undefined) {
+  return sport === "nba" ? "basketball" : sport === "nhl" ? "hockey" : sport === "mlb" ? "baseball" : "football";
+}
+
+/** Slots that never count toward the score. */
+export function isReserveSlot(slot: string) {
+  return slot === "BN" || slot === "IR";
+}
 
 export function isFantasySport(v: unknown): v is FantasySport {
   return typeof v === "string" && v in FANTASY_SPORTS;
