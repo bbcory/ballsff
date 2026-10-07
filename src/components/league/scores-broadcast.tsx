@@ -7,6 +7,7 @@ import { PlayerAvatar } from "@/components/league/player-avatar";
 import { WinBar } from "@/components/league/win-bar";
 import type { ScoreboardSide, ScoreboardWeek, TopPerformer } from "@/lib/engine-queries";
 import { winChance } from "@/lib/win-probability";
+import { RivalryBanner } from "@/components/league/rivalry-banner";
 
 function statusFor(a: ScoreboardSide, b: ScoreboardSide) {
   if (a.inPlay > 0 || b.inPlay > 0) return "live" as const;
@@ -149,11 +150,12 @@ function StarterRows({ side }: { side: ScoreboardSide }) {
 }
 
 /** Pinned, slightly richer card for your own matchup. */
-export function PinnedMyMatchupCard({ game, myTeamId }: { game: ScoreboardWeek["games"][number]; myTeamId: string | null }) {
+export function PinnedMyMatchupCard({ game, myTeamId, rivalryName }: { game: ScoreboardWeek["games"][number]; myTeamId: string | null; rivalryName?: string }) {
   const chance = winChance(game.home, game.away);
   return (
     <div className="relative overflow-hidden rounded-xl border border-primary/40 bg-surface-2/70 p-3 shadow-sm">
       <span className="absolute inset-y-0 left-0 w-1 bg-primary" aria-hidden />
+      {rivalryName && <div className="mb-2"><RivalryBanner name={rivalryName} compact /></div>}
       <div className="mb-2 flex items-center justify-between gap-2">
         <span className="text-[10px] font-bold uppercase tracking-[0.18em] text-muted-foreground">
           Your matchup
@@ -186,11 +188,12 @@ export function PinnedMyMatchupCard({ game, myTeamId }: { game: ScoreboardWeek["
 }
 
 /** Compact card with an in-place expand for win bar + leaders. */
-export function MatchupBroadcastCard({ game, myTeamId }: { game: ScoreboardWeek["games"][number]; myTeamId: string | null }) {
+export function MatchupBroadcastCard({ game, myTeamId, rivalryName }: { game: ScoreboardWeek["games"][number]; myTeamId: string | null; rivalryName?: string }) {
   const [open, setOpen] = useState(false);
   const chance = winChance(game.home, game.away);
   return (
     <div className="relative overflow-hidden rounded-lg border border-border bg-surface-2/60 shadow-sm before:absolute before:inset-y-0 before:left-0 before:w-1 before:bg-primary">
+      {rivalryName && <div className="px-3 pt-2"><RivalryBanner name={rivalryName} compact /></div>}
       <div className="flex items-center justify-between gap-2 px-3 pt-2 pb-1 text-[10px] font-bold uppercase tracking-widest text-muted-foreground">
         <span>{statusPill(game.home, game.away)}</span>
         <button

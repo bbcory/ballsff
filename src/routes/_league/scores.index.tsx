@@ -117,7 +117,7 @@ function ScoresPage() {
           )}
           {myGame && (
             <section className="mb-4">
-              <PinnedMyMatchupCard game={myGame} myTeamId={myTeamId} />
+              <PinnedMyMatchupCard game={myGame} myTeamId={myTeamId} rivalryName={isRivalryWeek ? rivalry?.name : undefined} />
             </section>
           )}
           {myGame && otherGames.length > 0 && (
@@ -132,7 +132,7 @@ function ScoresPage() {
           )}
           <div className="space-y-2">
             {otherGames.map((g) => (
-              <MatchupBroadcastCard key={g.id} game={g} myTeamId={myTeamId} />
+              <MatchupBroadcastCard key={g.id} game={g} myTeamId={myTeamId} rivalryName={isRivalryWeek ? rivalry?.name : undefined} />
             ))}
           </div>
 
