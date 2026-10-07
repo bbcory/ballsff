@@ -1,5 +1,7 @@
 /** Client-safe fantasy sport registry. Football keeps its existing engine; other sports read from here. */
 
+import { COLLEGE_DEFAULT_SLOTS, COLLEGE_POINTS, COLLEGE_POSITIONS } from "./college-fantasy";
+
 export type FantasySport = "nfl" | "nba" | "mlb" | "ncaaf" | "nhl";
 export type ScoringFormat = "points" | "categories";
 
@@ -187,7 +189,17 @@ export const FANTASY_SPORTS: Record<FantasySport, FantasySportDef> = {
   nfl: { ...soon("nfl", "Football"), available: true, dailyLineups: false },
   nba: NBA,
   mlb: MLB,
-  ncaaf: soon("ncaaf", "College FB"),
+  ncaaf: {
+    key: "ncaaf", label: "College Football", available: false, dailyLineups: false,
+    positions: COLLEGE_POSITIONS,
+    slotEligibility: {
+      QB: ["QB"], RB: ["RB"], WR: ["WR"], TE: ["TE"], FLEX: ["RB", "WR", "TE"],
+      SUPERFLEX: COLLEGE_POSITIONS, TEAM_OFFENSE: ["TEAM_OFFENSE"], BN: [...COLLEGE_POSITIONS, "TEAM_OFFENSE"],
+    },
+    defaultSlots: COLLEGE_DEFAULT_SLOTS, defaultPoints: COLLEGE_POINTS,
+    defaultCategories: [], categories: [],
+    statLabels: { pass_yd: "Pass yards", pass_td: "Pass TD", pass_int: "Interceptions", rush_yd: "Rush yards", rush_td: "Rush TD", rec: "Receptions", rec_yd: "Receiving yards", rec_td: "Receiving TD", fum_lost: "Lost fumbles", conversion: "Two-point conversions" },
+  },
   nhl: NHL,
 };
 
@@ -268,6 +280,7 @@ export function compareCategories(sport: FantasySport, keys: string[], a: StatLi
 
 /** Position filter chips for player lists ("ALL" first). Football keeps its own list. */
 export function positionFilters(sport: string | null | undefined): string[] {
+  if (sport === "ncaaf") return ["ALL", ...COLLEGE_POSITIONS, "TEAM_OFFENSE"];
   if (sport === "nba") return ["ALL", "PG", "SG", "SF", "PF", "C"];
   if (sport === "nhl") return ["ALL", "C", "LW", "RW", "D", "G"];
   if (sport === "mlb") return ["ALL", "C", "1B", "2B", "3B", "SS", "OF", "SP", "RP"];
@@ -281,5 +294,5 @@ export function startWord(sport: string | null | undefined) {
 
 /** Pro league short name shown on player boards. */
 export function leagueAbbr(sport: string | null | undefined) {
-  return sport === "nba" ? "NBA" : sport === "nhl" ? "NHL" : sport === "mlb" ? "MLB" : "NFL";
+  return sport === "ncaaf" ? "CFB" : sport === "nba" ? "NBA" : sport === "nhl" ? "NHL" : sport === "mlb" ? "MLB" : "NFL";
 }

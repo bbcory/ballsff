@@ -10,6 +10,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { FANTASY_SPORTS, isDailySport, sportNoun, startWord, type FantasySport, type ScoringFormat } from "@/lib/fantasy-sports";
 import { Switch } from "@/components/ui/switch";
+import { collegeSlots, COLLEGE_SLOTS, COLLEGE_TEAM_POINTS, normalizeCollegeRules } from "@/lib/college-fantasy";
 
 function Section({ title, hint, children }: { title: string; hint?: string; children: React.ReactNode }) {
   return (
@@ -61,7 +62,9 @@ export function LeagueSettingsForm({
     const rest = value.slots.filter((s) => s.slot !== slot);
     const next = count > 0 ? [...rest, { slot, count }] : rest;
     next.sort((a, b) => SLOT_ORDER.indexOf(a.slot) - SLOT_ORDER.indexOf(b.slot));
-    set({ slots: next });
+    if (sport === "ncaaf") {
+      try { set({ slots: collegeSlots(next), college: { ...normalizeCollegeRules(value.college), draftConfirmed: false } }); } catch { return; }
+    } else set({ slots: next });
   };
 
   const scoringFields: { key: keyof ScoringRules; label: string; step?: number }[] = [
@@ -102,8 +105,9 @@ export function LeagueSettingsForm({
   ];
 
   const basketball = isDailySport(sport);
-  const def = FANTASY_SPORTS[basketball ? sport : "nba"];
-  const slotOrder = basketball ? Object.keys(def.slotEligibility) : SLOT_ORDER;
+  const college = sport === "ncaaf";
+  const def = FANTASY_SPORTS[basketball || college ? sport : "nba"];
+  const slotOrder = college ? COLLEGE_SLOTS : basketball ? Object.keys(def.slotEligibility) : SLOT_ORDER;
   const PITCH = ["ip", "pk", "w", "l", "sv", "hld", "er", "ha", "pbb"];
   const GOALIE = ["w", "ga", "sv", "so"];
   const pointLabel = (key: string) => {
@@ -116,6 +120,15 @@ export function LeagueSettingsForm({
 
   return (
     <fieldset disabled={disabled} className="space-y-4">
+      {college && <Section title="College rules">
+        <Row label="Eligible schools">
+          <select className={selectClass} value={normalizeCollegeRules(value.college).pool} onChange={(e) => set({ college: { ...normalizeCollegeRules(value.college), pool: e.target.value === "power_four" ? "power_four" : "fbs", draftConfirmed: false } })}>
+            <option value="fbs">All FBS</option><option value="power_four">Power Four + Notre Dame</option>
+          </select>
+        </Row>
+        <Row label="Conference championships"><Switch aria-label="Include conference championships" checked={normalizeCollegeRules(value.college).championshipWeek} onCheckedChange={(championshipWeek) => set({ college: { ...normalizeCollegeRules(value.college), championshipWeek, draftConfirmed: false } })} /></Row>
+        <Row label="Bowl period"><Switch aria-label="Include bowl period" checked={normalizeCollegeRules(value.college).bowlWeek} onCheckedChange={(bowlWeek) => set({ college: { ...normalizeCollegeRules(value.college), bowlWeek, draftConfirmed: false } })} /></Row>
+      </Section>}
       <Section title="Season">
         <Row label="Regular season weeks">
           <Input
@@ -194,7 +207,12 @@ export function LeagueSettingsForm({
         ))}
       </Section>
 
-      {basketball ? (
+      {college ? <Section title="College scoring">
+        {Object.keys(def.defaultPoints).map((key) => <Row key={key} label={def.statLabels[key] ?? key}>
+          <Input type="number" step="0.01" className={numClass} value={Number((value.scoring as unknown as Record<string, number>)[key] ?? def.defaultPoints[key])} onChange={(e) => set({ scoring: { ...value.scoring, [key]: num(e.target.value), preset: "custom" }, college: { ...normalizeCollegeRules(value.college), draftConfirmed: false } })} />
+        </Row>)}
+        {slotCount("TEAM_OFFENSE") > 0 && <div className="space-y-2 border-t border-border pt-3"><h3 className="text-sm font-semibold">Team Offense</h3>{Object.keys(COLLEGE_TEAM_POINTS).map((key) => <Row key={key} label={({ team_rush_yd: "Team rush yards", team_rec_yd: "Team receiving yards", team_pass_yd: "Team passing yards", offensive_td: "Offensive touchdowns", field_goal: "Field goals", win: "Win", turnover: "Turnovers" } as Record<string, string>)[key] ?? key}><Input type="number" step="0.01" className={numClass} value={normalizeCollegeRules(value.college).teamScoring?.[key] ?? COLLEGE_TEAM_POINTS[key]} onChange={(e) => set({ college: { ...normalizeCollegeRules(value.college), draftConfirmed: false, teamScoring: { ...normalizeCollegeRules(value.college).teamScoring, [key]: num(e.target.value) } } })} /></Row>)}</div>}
+      </Section> : basketball ? (
         <Section title={scoringFormat === "categories" ? "Categories" : "Scoring"} hint={scoringFormat === "categories" ? "Choose the categories counted in each weekly matchup." : `Set the points awarded for each ${sportNoun(sport)} stat.`}>
           {scoringFormat === "categories" ? (
             <div className="grid grid-cols-3 gap-2">
@@ -317,7 +335,7 @@ export function LeagueSettingsForm({
             />
           </Row>
         )}
-        <Row label="Waiver clears">
+        {!college && <><Row label="Waiver clears">
           <select
             className={selectClass}
             value={value.waivers.lock_weekday}
@@ -333,6 +351,8 @@ export function LeagueSettingsForm({
         <Row label="Clear time (UTC)">
           <Input type="time" className={numClass} value={value.waivers.lock_time} onChange={(e) => set({ waivers: { ...value.waivers, lock_time: e.target.value } })} />
         </Row>
+        </>}
+        {college && <Row label="Waiver clears"><span className="text-xs text-muted-foreground">After the final slate game</span></Row>}
         <Row label="Weekly adds">
           <Input type="number" min="0" className={numClass} value={value.waivers.max_acquisitions_per_week ?? 0} onChange={(e) => set({ waivers: { ...value.waivers, max_acquisitions_per_week: num(e.target.value) || null } })} />
         </Row>
@@ -343,8 +363,8 @@ export function LeagueSettingsForm({
             onChange={(e) => set({ lockLineupsAt: e.target.value as never })}
           >
             <option value="nfl_game_start">{`Per player ${startWord(sport)}`}</option>
-            <option value="first_kickoff">{basketball ? "First game of the day" : "First game of the week"}</option>
-            <option value="weekly_time">Set weekly time</option>
+            {!college && <><option value="first_kickoff">{basketball ? "First game of the day" : "First game of the week"}</option>
+            <option value="weekly_time">Set weekly time</option></>}
           </select>
         </Row>
       </Section>

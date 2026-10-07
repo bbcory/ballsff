@@ -463,6 +463,36 @@ export type Database = {
         }
         Relationships: []
       }
+      college_schools: {
+        Row: {
+          code: string
+          conference: string
+          division: string
+          id: string
+          logo_url: string | null
+          name: string
+          updated_at: string
+        }
+        Insert: {
+          code: string
+          conference: string
+          division?: string
+          id: string
+          logo_url?: string | null
+          name: string
+          updated_at?: string
+        }
+        Update: {
+          code?: string
+          conference?: string
+          division?: string
+          id?: string
+          logo_url?: string | null
+          name?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       content_reports: {
         Row: {
           body_snapshot: string | null
@@ -2187,6 +2217,7 @@ export type Database = {
       league_settings: {
         Row: {
           categories_json: Json | null
+          college_json: Json
           draft_json: Json
           dynasty_json: Json | null
           league_id: string
@@ -2204,6 +2235,7 @@ export type Database = {
         }
         Insert: {
           categories_json?: Json | null
+          college_json?: Json
           draft_json?: Json
           dynasty_json?: Json | null
           league_id: string
@@ -2221,6 +2253,7 @@ export type Database = {
         }
         Update: {
           categories_json?: Json | null
+          college_json?: Json
           draft_json?: Json
           dynasty_json?: Json | null
           league_id?: string
@@ -7563,6 +7596,62 @@ export type Database = {
           },
         ]
       }
+      weekly_asset_overrides: {
+        Row: {
+          asset_id: string
+          league_id: string
+          position: string | null
+          school_id: string | null
+          updated_at: string
+          updated_by: string
+        }
+        Insert: {
+          asset_id: string
+          league_id: string
+          position?: string | null
+          school_id?: string | null
+          updated_at?: string
+          updated_by: string
+        }
+        Update: {
+          asset_id?: string
+          league_id?: string
+          position?: string | null
+          school_id?: string | null
+          updated_at?: string
+          updated_by?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "weekly_asset_overrides_asset_id_fkey"
+            columns: ["asset_id"]
+            isOneToOne: false
+            referencedRelation: "weekly_fantasy_assets"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "weekly_asset_overrides_league_id_fkey"
+            columns: ["league_id"]
+            isOneToOne: false
+            referencedRelation: "leagues"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "weekly_asset_overrides_school_id_fkey"
+            columns: ["school_id"]
+            isOneToOne: false
+            referencedRelation: "college_schools"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "weekly_asset_overrides_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["user_id"]
+          },
+        ]
+      }
       weekly_awards: {
         Row: {
           created_at: string
@@ -7601,6 +7690,155 @@ export type Database = {
           week?: number
         }
         Relationships: []
+      }
+      weekly_fantasy_assets: {
+        Row: {
+          active: boolean
+          class_year: string | null
+          headshot_url: string | null
+          id: string
+          kind: string
+          name: string
+          position: string
+          school_id: string
+          source_id: string
+          sport: string
+          status: string | null
+          updated_at: string
+        }
+        Insert: {
+          active?: boolean
+          class_year?: string | null
+          headshot_url?: string | null
+          id?: string
+          kind: string
+          name: string
+          position: string
+          school_id: string
+          source_id: string
+          sport: string
+          status?: string | null
+          updated_at?: string
+        }
+        Update: {
+          active?: boolean
+          class_year?: string | null
+          headshot_url?: string | null
+          id?: string
+          kind?: string
+          name?: string
+          position?: string
+          school_id?: string
+          source_id?: string
+          sport?: string
+          status?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "weekly_fantasy_assets_school_id_fkey"
+            columns: ["school_id"]
+            isOneToOne: false
+            referencedRelation: "college_schools"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      weekly_fantasy_games: {
+        Row: {
+          away_school_id: string
+          game_id: string
+          home_school_id: string
+          kickoff: string | null
+          period_kind: string
+          season: number
+          sport: string
+          state: string
+          updated_at: string
+          week: number
+        }
+        Insert: {
+          away_school_id: string
+          game_id: string
+          home_school_id: string
+          kickoff?: string | null
+          period_kind?: string
+          season: number
+          sport: string
+          state?: string
+          updated_at?: string
+          week: number
+        }
+        Update: {
+          away_school_id?: string
+          game_id?: string
+          home_school_id?: string
+          kickoff?: string | null
+          period_kind?: string
+          season?: number
+          sport?: string
+          state?: string
+          updated_at?: string
+          week?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "weekly_fantasy_games_away_school_id_fkey"
+            columns: ["away_school_id"]
+            isOneToOne: false
+            referencedRelation: "college_schools"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "weekly_fantasy_games_home_school_id_fkey"
+            columns: ["home_school_id"]
+            isOneToOne: false
+            referencedRelation: "college_schools"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      weekly_fantasy_stats: {
+        Row: {
+          asset_id: string
+          game_id: string
+          source: string
+          sport: string
+          stats: Json
+          updated_at: string
+        }
+        Insert: {
+          asset_id: string
+          game_id: string
+          source?: string
+          sport?: string
+          stats?: Json
+          updated_at?: string
+        }
+        Update: {
+          asset_id?: string
+          game_id?: string
+          source?: string
+          sport?: string
+          stats?: Json
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "weekly_fantasy_stats_asset_id_fkey"
+            columns: ["asset_id"]
+            isOneToOne: false
+            referencedRelation: "weekly_fantasy_assets"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "weekly_fantasy_stats_sport_game_id_fkey"
+            columns: ["sport", "game_id"]
+            isOneToOne: false
+            referencedRelation: "weekly_fantasy_games"
+            referencedColumns: ["sport", "game_id"]
+          },
+        ]
       }
       weekly_player_rankings: {
         Row: {

@@ -722,6 +722,13 @@
       "when": 1791409367956,
       "tag": "0102_daily_rank_board",
       "breakpoints": true
+    },
+    {
+      "idx": 103,
+      "version": "7",
+      "when": 1791411816751,
+      "tag": "0103_college_fantasy_foundation",
+      "breakpoints": true
     }
   ]
 }

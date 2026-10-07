@@ -11,6 +11,7 @@ import {
 } from "./dynasty";
 import { FANTASY_SPORTS, type FantasySport, type ScoringFormat } from "./fantasy-sports";
 import { DEFAULT_RIVALRY_WEEK, normalizeRivalryWeek, type RivalryWeekSettings } from "./rivalry-week";
+import { collegeSlots, COLLEGE_DEFAULT_SLOTS, COLLEGE_POINTS, DEFAULT_COLLEGE_RULES, normalizeCollegeRules, type CollegeRules } from "./college-fantasy";
 
 export interface SlotDef {
   slot: string;
@@ -29,6 +30,7 @@ export const SLOT_LABELS: Record<string, string> = {
   K: "Kicker",
   BN: "Bench",
   IR: "Injured reserve",
+  TEAM_OFFENSE: "Team Offense",
 };
 
 export const SLOT_ORDER = ["QB", "RB", "WR", "TE", "FLEX", "SUPERFLEX", "WRRB", "DEF", "K", "BN", "IR"];
@@ -188,6 +190,7 @@ export const DEFAULT_SCHEDULE: ScheduleRules = {
 export type ProjectionSource = "app" | "feed";
 
 export interface LeagueSettings {
+  college?: CollegeRules;
   format: LeagueFormat;
   dynasty: DynastyRules;
   teamCount: number;
@@ -234,10 +237,12 @@ export function normalizeSettings(row: {
   dynasty_json?: unknown;
   league_format?: string | null;
   categories_json?: unknown;
+  college_json?: unknown;
 } | null): LeagueSettings {
   const slots = Array.isArray(row?.roster_slots_json) ? (row!.roster_slots_json as SlotDef[]) : DEFAULT_SLOTS;
   const scoring = { ...DEFAULT_SCORING, ...(typeof row?.scoring_json === "object" ? row!.scoring_json : {}) } as ScoringRules;
   return {
+    college: normalizeCollegeRules(row?.college_json),
     format: normalizeFormat(row?.dynasty_json, row?.league_format ?? null),
     dynasty: normalizeDynasty(row?.dynasty_json),
     teamCount: row?.team_count ?? 10,
@@ -261,6 +266,7 @@ export function normalizeSettings(row: {
 export function settingsToRow(s: LeagueSettings) {
   const json = (v: unknown) => v as never;
   return {
+    college_json: json(normalizeCollegeRules(s.college)),
     team_count: s.teamCount,
     roster_slots_json: json(s.slots),
     scoring_json: json(s.scoring),
@@ -281,6 +287,16 @@ export function settingsForSport(
   scoringFormat: ScoringFormat = "points",
   base: LeagueSettings = DEFAULT_SETTINGS,
 ): LeagueSettings {
+  if (sport === "ncaaf") return {
+    ...base,
+    college: { ...DEFAULT_COLLEGE_RULES },
+    slots: collegeSlots(COLLEGE_DEFAULT_SLOTS),
+    scoring: { ...base.scoring, ...COLLEGE_POINTS, pass_2pt: 0, rush_rec_2pt: 2, rec_te_bonus: 0, preset: "half_ppr" } as ScoringRules,
+    categories: [], lockLineupsAt: "nfl_game_start", weekLockTime: null,
+    draft: { ...base.draft, type: "snake", rounds: 16 },
+    waivers: { ...base.waivers, type: "faab" },
+    schedule: { ...base.schedule, playoff_teams: 4, regular_season_weeks: 12, playoff_weeks: [13, 14] },
+  };
   if (sport !== "nba" && sport !== "nhl" && sport !== "mlb") return base;
   const def = FANTASY_SPORTS[sport];
   return {
