@@ -19,7 +19,6 @@ import { easternDayKey, shiftDate } from "./sports-config";
 import { currentSeason, espnBase, headshotFor, mapPositions as feedPositions, parseSummary, probablesFrom, rosterAthletes, seasonAverages, seasonStartFloor } from "./daily-feeds.server";
 
 type Db = { from: (t: string) => any };
-const NBA = FANTASY_SPORTS.nba;
 const BASE = "https://site.api.espn.com/apis/site/v2/sports/basketball/nba";
 
 export async function db(): Promise<Db> {
