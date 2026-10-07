@@ -1,5 +1,10 @@
 # Open work
 
+## Pickup-first Players and market ownership
+- [ ] External, sport-keyed roster percentages and verified recent movement, cached across leagues.
+- [ ] Available-first Players redesign, top three rising available players, compact roster/position/sort/watchlist/injury filters.
+- [ ] Regression tests and signed-in screen checks.
+
 ## Full-season College Football fantasy
 - [x] FBS-only asset schema, stable athlete identities, league-scoped commissioner corrections and pool/filter service.
 - [x] College registry and compact overflow sport selector with separate mobile league picker (CFB remains unavailable).
