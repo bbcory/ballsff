@@ -93,6 +93,7 @@ Plan: .lovable/plan/multi-sport-fantasy-starting-with-basketball-2026-09-24.md
 - [x] Make live play cards update immediately for every sport, including pitch-by-pitch baseball updates.
 - [x] Make score + play cards the live-screen priority; group MLB pitches and basketball free throws into stable cards.
 - [x] Move live achievements onto their triggering play card and remove game-screen overlays/standalone rows.
+- [x] Keep play wording readable, move basketball substitutions into a lineup strip, and rebuild box scores as aligned stat tables.
 - [x] Remove standalone momentum and generated “why it matters” analysis from game screens.
 ## Live section visual refinement
 - [x] Compact resilient game scoreboard and controls
