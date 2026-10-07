@@ -91,6 +91,21 @@ export function groupLivePlays(sport: SportKey, plays: LivePlay[]) {
   return grouped;
 }
 
+export function isBasketballSubstitution(sport: SportKey, play: LivePlay) {
+  if (!basketballSports.has(sport)) return false;
+  return /\bsubstitut|enters? (?:the )?game|checks? in|replaces?\b/i.test(`${play.playType} ${play.text}`);
+}
+
+export function splitBasketballSubstitutions(sport: SportKey, plays: LivePlay[]) {
+  const substitutions: LivePlay[] = [];
+  const action: LivePlay[] = [];
+  for (const play of plays) {
+    if (isBasketballSubstitution(sport, play)) substitutions.push(play);
+    else action.push(play);
+  }
+  return { substitutions, action };
+}
+
 const HEADSHOT_PATH: Partial<Record<SportKey, string>> = {
   nfl: "nfl/players/full",
   ncaaf: "college-football/players/full",
@@ -594,7 +609,7 @@ export function PlayRow({
       {topMilestone ? (
         <div className="flex items-center gap-1.5 border-b border-primary/25 bg-primary/10 px-2.5 py-1.5 text-primary">
           <Flame className={`h-4 w-4 shrink-0 ${topMilestone.importance >= 3 ? "animate-pulse" : ""}`} />
-          <span className="min-w-0 truncate text-[11px] font-bold uppercase">{topMilestone.title}</span>
+          <span className="min-w-0 break-words text-[11px] font-bold uppercase leading-tight">{topMilestone.title}</span>
           {topMilestone.summary ? <span className="ml-auto hidden max-w-[55%] truncate text-[10px] text-muted-foreground sm:block">{topMilestone.summary}</span> : null}
         </div>
       ) : null}
@@ -606,11 +621,11 @@ export function PlayRow({
         <span className={`ml-auto rounded px-1.5 py-0.5 ${cue.labelClass}`}>{cue.label}</span>
         {playScore >= 3 ? <PlayScoreBadge score={playScore} className={`h-4 text-[10px] ${latest ? "big-play-badge" : ""}`} /> : null}
       </div>
-      <div className={`flex gap-2.5 ${latest ? "px-3 py-3" : "px-2.5 py-2.5"}`}>
+      <div className={`grid grid-cols-[auto_minmax(0,1fr)] gap-2.5 sm:grid-cols-[auto_minmax(0,1fr)_auto] ${latest ? "px-3 py-3" : "px-2.5 py-2.5"}`}>
         <Face sport={sport} play={play} teamLogo={logoFor(play.team)} cue={cue} featured={latest} />
         <div className="min-w-0 flex-1">
-          <div className="flex min-w-0 items-baseline gap-2">
-            <h3 className={`truncate font-bold uppercase leading-none text-foreground ${latest ? "text-[20px]" : "text-[16px]"} ${latest && playScore >= 7 ? "big-play-headline" : ""}`}>{headline}</h3>
+          <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1">
+            <h3 className={`min-w-0 break-words font-bold uppercase leading-[1.05] text-foreground ${latest ? "text-[20px]" : "text-[16px]"} ${latest && playScore >= 7 ? "big-play-headline" : ""}`}>{headline}</h3>
             {impact ? <span className="shrink-0 text-[10px] font-bold uppercase text-primary">{impact}</span> : null}
           </div>
           {tdPair ? (
@@ -620,7 +635,7 @@ export function PlayRow({
               <span className="min-w-0 truncate font-semibold text-muted-foreground">{tdPair.passer}</span>
             </div>
           ) : (
-            <p className="mt-0.5 truncate text-[12px] text-muted-foreground">
+            <p className="mt-0.5 break-words text-[12px] leading-4 text-muted-foreground">
               <span className="font-semibold text-foreground">{play.athleteName || play.team || "—"}</span>
               {play.athleteRole ? ` · ${play.athleteRole}` : ""}
               {play.assistName ? ` · Assist: ${play.assistName}` : ""}
@@ -638,7 +653,7 @@ export function PlayRow({
                   ) : null}
                 </>
               ) : !detailIsHeadline ? (
-                <p className="truncate font-semibold text-foreground/85">{summary}</p>
+                <p className="line-clamp-2 break-words font-semibold text-foreground/85">{summary}</p>
               ) : null}
             </div>
             {canExpand ? (
@@ -664,16 +679,16 @@ export function PlayRow({
           )}
         </div>
         {statLine ? (
-          <div className={`flex shrink-0 flex-col items-end justify-center border-l border-border/60 ${latest ? "pl-2.5" : "pl-2"}`}>
+          <div className={`col-start-2 flex min-w-0 flex-col border-t border-border/50 pt-1.5 sm:col-start-auto sm:row-start-auto sm:shrink-0 sm:items-end sm:justify-center sm:border-l sm:border-t-0 sm:pt-0 ${latest ? "sm:pl-2.5" : "sm:pl-2"}`}>
             <span className="text-[8px] font-bold uppercase tracking-wide text-muted-foreground">Today</span>
-            <div className={`mt-0.5 space-y-0.5 text-right ${latest ? "text-[11px]" : "text-[9px]"}`}>
+            <div className={`mt-0.5 flex min-w-0 flex-wrap gap-x-2 gap-y-0.5 sm:block sm:space-y-0.5 sm:text-right ${latest ? "text-[11px]" : "text-[9px]"}`}>
               {statLine
                 .split("·")
                 .slice(0, 3)
                 .map((segment, i) => (
                   <span
                     key={i}
-                    className={`block max-w-[96px] truncate font-bold leading-tight tabular-nums ${
+                    className={`block break-words font-bold leading-tight tabular-nums sm:max-w-[112px] ${
                       i === 0 ? "text-foreground" : "text-muted-foreground"
                     }`}
                   >

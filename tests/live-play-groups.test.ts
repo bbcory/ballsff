@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { groupLivePlays, mlbPitchCounts, playSummary, playDetailItems, resultHeadline, type LivePlay } from "../src/components/live/play-row";
+import { groupLivePlays, mlbPitchCounts, playSummary, playDetailItems, resultHeadline, splitBasketballSubstitutions, type LivePlay } from "../src/components/live/play-row";
 import { textLeadAthlete, type BoxscoreAthlete } from "../src/lib/sports-scores.server";
 
 const play = (sequence: number, text: string, made: boolean): LivePlay => ({
@@ -39,6 +39,13 @@ describe("live play grouping", () => {
     expect(rows).toHaveLength(1);
     expect(rows[0]?.groupedSequences).toEqual([3]);
     expect(rows[0]?.text).toBe(row.text);
+  });
+
+  it("separates basketball substitutions from action without affecting other sports", () => {
+    const substitution = { ...play(9, "J. Allen enters the game for E. Mobley", false), playType: "Substitution" };
+    const shot = { ...play(8, "D. Mitchell makes 20-foot jumper", true), playType: "Jump Shot" };
+    expect(splitBasketballSubstitutions("nba", [substitution, shot])).toEqual({ substitutions: [substitution], action: [shot] });
+    expect(splitBasketballSubstitutions("soccer", [substitution])).toEqual({ substitutions: [], action: [substitution] });
   });
 });
 
