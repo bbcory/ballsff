@@ -59,7 +59,7 @@ export function DraftRoom({ leagueId }: { leagueId: string }) {
   });
 
   // Same room for every sport — basketball just routes actions to its own engine.
-  const nba = data?.sport === "nba";
+  const nba = data?.sport === "nba" || data?.sport === "nhl" || data?.sport === "mlb";
   const makePickFn = (a: { data: { leagueId: string; teamId: string; playerId: string } }) =>
     nba ? hoopsFn({ data: { leagueId, action: { kind: "pick", playerId: a.data.playerId } } }) : makePickFnNfl(a);
   const autopickFn = (a: { data: { leagueId: string; teamId: string } }) =>

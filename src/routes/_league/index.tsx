@@ -39,6 +39,7 @@ import { Button } from "@/components/ui/button";
 import { ConfirmButton } from "@/components/league/confirm-button";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
+import { isDailySport } from "@/lib/fantasy-sports";
 
 
 export const Route = createFileRoute("/_league/")({
@@ -74,7 +75,8 @@ function FootballDashboard() {
 
   // Before a league has drafted, the home tab is the draft hub instead of rosters and standings.
   const preDraft = activeLeague?.status === "setup" || activeLeague?.status === "drafting";
-  const isNba = activeLeague?.sport === "nba";
+  const sport = activeLeague?.sport ?? "nfl";
+  const isNba = isDailySport(sport);
   useFantasyRewards(activeLeagueId);
   if (preDraft) return <DraftHub />;
 
@@ -87,7 +89,7 @@ function FootballDashboard() {
 
         <TradeAlertCard mode="promoted" />
 
-        <BreakingNews sport={isNba ? "nba" : "nfl"} />
+        {sport !== "ncaaf" && <BreakingNews sport={sport} />}
       </Deferred>
 
       <Deferred ready={ready}>
@@ -101,7 +103,7 @@ function FootballDashboard() {
       <Deferred ready={ready}>
         <EngineComposite />
 
-        {isNba ? <HoopsRankingsPanel leagueId={activeLeagueId} /> : <PositionRankingsPanel />}
+        {isNba ? <HoopsRankingsPanel leagueId={activeLeagueId} sport={sport} /> : <PositionRankingsPanel />}
 
         {!isNba && <ProjectionAccuracyCard />}
       </Deferred>
@@ -361,15 +363,28 @@ function DashboardSwitch() {
 }
 
 /** Basketball's "Player rankings": top five guards, forwards and centers by projection. */
-function HoopsRankingsPanel({ leagueId }: { leagueId: string | null }) {
+function HoopsRankingsPanel({ leagueId, sport }: { leagueId: string | null; sport: string }) {
   const { data, isLoading } = useQuery(playerPoolQuery(leagueId, "ALL", ""));
   const openPlayer = useOpenPlayer();
   const players = data?.players ?? [];
-  const groups = [
-    { pos: "G", match: (p: string) => /PG|SG|\bG\b/.test(p) },
-    { pos: "F", match: (p: string) => /SF|PF|\bF\b/.test(p) },
-    { pos: "C", match: (p: string) => /\bC\b/.test(p) },
-  ].map((g) => ({ pos: g.pos, players: players.filter((p) => g.match(p.position)).slice(0, 5) }));
+  const has = (p: string, list: string[]) => p.split("/").some((x) => list.includes(x));
+  const groups = (sport === "nhl"
+    ? [
+        { pos: "F", match: (p: string) => has(p, ["C", "LW", "RW"]) },
+        { pos: "D", match: (p: string) => has(p, ["D"]) },
+        { pos: "G", match: (p: string) => has(p, ["G"]) },
+      ]
+    : sport === "mlb"
+      ? [
+          { pos: "Bats", match: (p: string) => has(p, ["C", "1B", "2B", "3B", "SS", "OF", "DH"]) },
+          { pos: "SP", match: (p: string) => has(p, ["SP"]) },
+          { pos: "RP", match: (p: string) => has(p, ["RP"]) && !has(p, ["SP"]) },
+        ]
+      : [
+          { pos: "G", match: (p: string) => /PG|SG|\bG\b/.test(p) },
+          { pos: "F", match: (p: string) => /SF|PF|\bF\b/.test(p) },
+          { pos: "C", match: (p: string) => /\bC\b/.test(p) },
+        ]).map((g) => ({ pos: g.pos, players: players.filter((p) => g.match(p.position)).slice(0, 5) }));
   return (
     <SectionCard title="Player rankings" eyebrow="Projected points" icon={Star} collapsible defaultOpen={false} weight="quiet"
       action={<Link to="/weekly-rankings" className="flex min-h-11 items-center gap-1 text-[11px] font-semibold uppercase tracking-widest text-primary">This week <ArrowRight className="h-3.5 w-3.5" /></Link>}>

@@ -17,7 +17,7 @@ function timeAgo(iso: string) {
 }
 
 /** Live league-wide injury and news wire. Drag the handle down to hide it, up to bring it back. */
-export function BreakingNews({ limit = 8, sport = "nfl" }: { limit?: number; sport?: "nfl" | "nba" }) {
+export function BreakingNews({ limit = 8, sport = "nfl" }: { limit?: number; sport?: "nfl" | "nba" | "nhl" | "mlb" }) {
   const { data, isFetching, refetch, dataUpdatedAt } = useQuery(breakingNewsQuery(limit, sport));
   const [open, setOpen] = useState(true);
   const dragStart = useRef<number | null>(null);

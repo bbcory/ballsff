@@ -43,6 +43,7 @@ import { rosterAddDrop, saveTeamLineup, setPlayerTradeBlock } from "@/lib/engine
 import { clearPendingAdd, getPendingAdd, type PendingAdd } from "@/lib/pending-add";
 import type { PlayerRow } from "@/lib/lineup.server";
 import { breakingNewsQuery } from "@/lib/news-queries";
+import { canFill, isDailySport, startWord, type DailySport } from "@/lib/fantasy-sports";
 
 export const Route = createFileRoute("/_league/roster")({
   head: () => ({
@@ -60,15 +61,11 @@ export const Route = createFileRoute("/_league/roster")({
 
 const SLOT_LABEL: Record<string, string> = { DEF: "D/ST", BN: "BE", IR: "IR" };
 
-function slotAccepts(slot: string, position: string, sport: "nfl" | "nba") {
+function slotAccepts(slot: string, position: string, sport: "nfl" | DailySport) {
   if (slot === "BN") return true;
-  if (sport === "nba") {
-    const positions = position.split("/");
-    if (slot === "UTIL") return true;
-    if (slot === "G") return positions.some((p) => p === "PG" || p === "SG");
-    if (slot === "F") return positions.some((p) => p === "SF" || p === "PF");
+  if (isDailySport(sport)) {
     if (slot === "IR") return true;
-    return positions.includes(slot);
+    return canFill(sport, slot, position.split("/"));
   }
   if (slot === "FLEX") return ["RB", "WR", "TE"].includes(position);
   if (slot === "IR") return true;
@@ -89,7 +86,7 @@ function compactTime(iso: string) {
 
 function FootballRosterPage() {
   const { activeLeagueId, activeLeague } = useActiveLeague();
-  const sport = activeLeague?.sport === "nba" ? "nba" : "nfl";
+  const sport: "nfl" | DailySport = isDailySport(activeLeague?.sport) ? activeLeague!.sport as DailySport : "nfl";
   const openPlayer = useOpenPlayer();
   const navigate = useNavigate();
   const qc = useQueryClient();
@@ -300,11 +297,15 @@ function FootballRosterPage() {
     return player ? [player] : [];
   }) ?? [];
   const firstAlert = lineupAlerts(starterViews, benchPlayers)[0] ?? null;
-  const depthPositions = sport === "nba" ? ["G", "F", "C"] : ["QB", "RB", "WR", "TE"];
+  const depthPositions = sport === "nba" ? ["G", "F", "C"] : sport === "nhl" ? ["F", "D", "G"] : sport === "mlb" ? ["IF", "OF", "SP", "RP"] : ["QB", "RB", "WR", "TE"];
   const depth = depthPositions.map((position) => {
-    const players = roster.filter((p) => sport === "nba"
-      ? (position === "G" ? /PG|SG/.test(p.position) : position === "F" ? /SF|PF/.test(p.position) : p.position.includes("C"))
-      : p.position === position);
+    const players = roster.filter((p) => {
+      const pos = p.position.split("/");
+      if (sport === "nba") return position === "G" ? /PG|SG/.test(p.position) : position === "F" ? /SF|PF/.test(p.position) : pos.includes("C");
+      if (sport === "nhl") return position === "G" ? pos.includes("G") : position === "D" ? pos.includes("D") : pos.some((x) => ["C", "LW", "RW"].includes(x));
+      if (sport === "mlb") return position === "OF" ? pos.includes("OF") : position === "SP" ? pos.includes("SP") : position === "RP" ? pos.includes("RP") && !pos.includes("SP") : pos.some((x) => ["C", "1B", "2B", "3B", "SS", "DH"].includes(x));
+      return p.position === position;
+    });
     const healthy = players.filter((p) => !/^(O|OUT|IR|D|DOUBTFUL|PUP|SUS|SUSPENDED|NA)$/i.test(p.injury ?? "")).length;
     return { position, count: players.length, healthy, thin: healthy < (position === "RB" || position === "WR" ? 2 : 1) };
   });
@@ -402,7 +403,7 @@ function FootballRosterPage() {
                   </select>
                 </div>
                 <DropdownMenuCheckboxItem checked={override} onCheckedChange={(checked) => setOverride(checked === true)} onSelect={(event) => event.preventDefault()}>
-                  <LockKeyhole />Override {sport === "nba" ? "tip-off" : "kickoff"} locks
+                  <LockKeyhole />Override {startWord(sport)} locks
                 </DropdownMenuCheckboxItem>
                 {editingOther ? <DropdownMenuItem onSelect={() => setPickedTeamId(myTeamId ?? "")}><Users />Return to my roster</DropdownMenuItem> : null}
               </DropdownMenuContent>

@@ -1,5 +1,13 @@
 # Open work
 
+## Fantasy hockey + baseball (full parity)
+Plan: .lovable/plan/fantasy-baseball-fantasy-hockey-full-parity-2026-10-07.md
+- [x] Registry, positions, slots, default points for hockey and baseball.
+- [x] Shared daily engine generalized; hockey/baseball feeds (rosters, box scores, season stats, probable pitchers).
+- [x] Draft, My Team, Players, waivers, trades, rankings, dynasty, matchup, pulse, scoreboard, rivalry, news, admin boards, test leagues.
+- [x] Scheduled refresh jobs (skip when no league plays the sport); tests.
+- [ ] Validate live hockey scoring during real games; baseball live scoring waits for spring.
+
 ## Rivalry week
 - [x] Add a sport-aware rivalry period setting for commissioners in every fantasy league.
 - [x] Let commissioners edit that period's matchups without duplicating or omitting teams.

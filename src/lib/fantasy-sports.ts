@@ -265,3 +265,21 @@ export function compareCategories(sport: FantasySport, keys: string[], a: StatLi
   const losses = results.filter((r) => r.winner === "b").length;
   return { results, wins, losses, ties: results.length - wins - losses };
 }
+
+/** Position filter chips for player lists ("ALL" first). Football keeps its own list. */
+export function positionFilters(sport: string | null | undefined): string[] {
+  if (sport === "nba") return ["ALL", "PG", "SG", "SF", "PF", "C"];
+  if (sport === "nhl") return ["ALL", "C", "LW", "RW", "D", "G"];
+  if (sport === "mlb") return ["ALL", "C", "1B", "2B", "3B", "SS", "OF", "SP", "RP"];
+  return ["ALL", "QB", "RB", "WR", "TE", "K", "DEF"];
+}
+
+/** What a game start is called, for lock copy. */
+export function startWord(sport: string | null | undefined) {
+  return sport === "nba" ? "tip-off" : sport === "nhl" ? "puck drop" : sport === "mlb" ? "first pitch" : "kickoff";
+}
+
+/** Pro league short name shown on player boards. */
+export function leagueAbbr(sport: string | null | undefined) {
+  return sport === "nba" ? "NBA" : sport === "nhl" ? "NHL" : sport === "mlb" ? "MLB" : "NFL";
+}

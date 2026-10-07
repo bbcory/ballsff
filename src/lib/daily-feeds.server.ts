@@ -285,8 +285,14 @@ export async function seasonAverages(s: DailySport, season: number): Promise<Map
       const per = (x: number) => (x ?? 0) / gp;
       const line: StatLine = { ip: per(inningsValue(p.innings)), ha: per(p.hits), er: per(p.earnedRuns), pbb: per(p.walks), pk: per(p.strikeouts), w: per(p.wins), l: per(p.losses), sv: per(p.saves), hld: per(p.holds), gs: per(p.gamesStarted) };
       const cur = out.get(r.id);
-      // Two-way players keep both halves.
-      out.set(r.id, cur ? { gp: Math.max(cur.gp, gp), avg: { ...cur.avg, ...line } } : { gp, avg: line });
+      if (!cur) { out.set(r.id, { gp, avg: line }); continue; }
+      // Position players who mopped up an inning don't get pitching value.
+      if (gp < 5) continue;
+      // Two-way players: spread pitching over all games played so one day is one line.
+      const scale = gp / Math.max(gp, cur.gp);
+      const spread: StatLine = {};
+      for (const [k, v] of Object.entries(line)) spread[k] = v * scale;
+      out.set(r.id, { gp: Math.max(cur.gp, gp), avg: { ...cur.avg, ...spread } });
     }
     return out;
   }

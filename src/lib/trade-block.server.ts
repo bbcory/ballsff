@@ -40,8 +40,8 @@ async function valueMap(leagueId: string, sport: "nfl" | DailySport, dynasty: bo
         const { nbaDynastyBoard } = await import("./dynasty-rank.server");
         return new Map((await nbaDynastyBoard()).map((player) => [player.id, player.score]));
       }
-      const replacement = pool[Math.min(pool.length - 1, 100)]?.proj ?? 0;
-      return new Map(pool.map((player) => [player.id, Math.round(Math.max(0, player.proj - replacement) * 10) / 10]));
+      const replacement = pool[Math.min(pool.length - 1, 100)]?.value ?? 0;
+      return new Map(pool.map((player) => [player.id, Math.round(Math.max(0, player.value - replacement) * 10) / 10]));
     }
     const settings = await getLeagueSettings(leagueId);
     const { ros, pool } = await loadPlayerValues(settings);

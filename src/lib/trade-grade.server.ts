@@ -133,7 +133,8 @@ for (const row of boardRows) {
   byPosition.set(position, list);
 }
 
-async function computeNbaTradeGrade(data: GradeInput, db: any): Promise<TradeGrade> {
+async function computeNbaTradeGrade(data: GradeInput, db: any, sport: DailySport = "nba"): Promise<TradeGrade> {
+  const { dynastyScore } = await import("./hoops.server");
   const { FANTASY_SPORTS } = await import("./fantasy-sports");
   const { loadPool } = await import("./hoops.server");
   const [{ data: teams }, { data: roster }, pool] = await Promise.all([
@@ -143,21 +144,21 @@ async function computeNbaTradeGrade(data: GradeInput, db: any): Promise<TradeGra
   ]);
   const poolById = new Map(pool.map((player: any) => [player.id, player]));
   const owner = new Map((roster ?? []).map((row: any) => [row.player_id, row.team_id]));
-  const ordered = [...pool].sort((a: any, b: any) => b.proj - a.proj);
-  const replacement = ordered[Math.min(ordered.length - 1, Math.max(0, (teams ?? []).length * 12))]?.proj ?? 0;
+  const ordered = [...pool].sort((a: any, b: any) => b.value - a.value);
+  const replacement = ordered[Math.min(ordered.length - 1, Math.max(0, (teams ?? []).length * 12))]?.value ?? 0;
   const dynastyModule = await import("./dynasty-rank.server");
   const dynasty = await dynastyModule.isDynastyLeague(data.leagueId);
   const dynastyValues = dynasty
     ? sport === "nba"
       ? new Map((await dynastyModule.nbaDynastyBoard()).map((p) => [p.id, p.score]))
-      : new Map(pool.map((p: any) => [p.id, Math.round(((await import("./hoops.server")).dynastyScore(p)) * 10) / 10]))
+      : new Map(pool.map((p: any) => [p.id, Math.round(dynastyScore(p) * 10) / 10]))
     : new Map<string, number>();
   const nameOf = (teamId: string) => (teams ?? []).find((team: any) => team.id === teamId)?.name ?? "Team";
   const rawNba = (player: any): number => {
     if (dynasty) return dynastyValues.get(player.id) ?? 0;
     const phase = injuryPhase(player.injury);
     const avail = phase === "ir" ? 0.55 : phase === "out" ? 0.85 : phase === "doubtful" ? 0.92 : 1;
-    return (Math.max(0, player.proj - replacement) + depthCredit(player.proj, replacement)) * avail;
+    return (Math.max(0, player.value - replacement) + depthCredit(player.value, replacement)) * avail;
   };
   const nbaMax = pool.filter((p: any) => owner.has(p.id)).reduce((m: number, p: any) => Math.max(m, rawNba(p)), 0);
   const describe = (id: string): TradePlayerValue | null => {

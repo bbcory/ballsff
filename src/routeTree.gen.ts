@@ -109,6 +109,7 @@ import { Route as ApiPublicHooksBackfillHistoryRouteImport } from './routes/api/
 import { Route as ApiPublicHooksProcessWaiversRouteImport } from './routes/api/public/hooks/process-waivers'
 import { Route as ApiPublicHooksRebuildProjectionsRouteImport } from './routes/api/public/hooks/rebuild-projections'
 import { Route as ApiPublicHooksRefreshAlertsRouteImport } from './routes/api/public/hooks/refresh-alerts'
+import { Route as ApiPublicHooksRefreshDailySportRouteImport } from './routes/api/public/hooks/refresh-daily-sport'
 import { Route as ApiPublicHooksRefreshDvpRouteImport } from './routes/api/public/hooks/refresh-dvp'
 import { Route as ApiPublicHooksRefreshGradingRouteImport } from './routes/api/public/hooks/refresh-grading'
 import { Route as ApiPublicHooksRefreshLiveRouteImport } from './routes/api/public/hooks/refresh-live'
@@ -636,6 +637,12 @@ const ApiPublicHooksRefreshAlertsRoute =
     path: '/api/public/hooks/refresh-alerts',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicHooksRefreshDailySportRoute =
+  ApiPublicHooksRefreshDailySportRouteImport.update({
+    id: '/api/public/hooks/refresh-daily-sport',
+    path: '/api/public/hooks/refresh-daily-sport',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicHooksRefreshDvpRoute =
   ApiPublicHooksRefreshDvpRouteImport.update({
     id: '/api/public/hooks/refresh-dvp',
@@ -836,6 +843,7 @@ export interface FileRoutesByFullPath {
   '/api/public/hooks/process-waivers': typeof ApiPublicHooksProcessWaiversRoute
   '/api/public/hooks/rebuild-projections': typeof ApiPublicHooksRebuildProjectionsRoute
   '/api/public/hooks/refresh-alerts': typeof ApiPublicHooksRefreshAlertsRoute
+  '/api/public/hooks/refresh-daily-sport': typeof ApiPublicHooksRefreshDailySportRoute
   '/api/public/hooks/refresh-dvp': typeof ApiPublicHooksRefreshDvpRoute
   '/api/public/hooks/refresh-grading': typeof ApiPublicHooksRefreshGradingRoute
   '/api/public/hooks/refresh-live': typeof ApiPublicHooksRefreshLiveRoute
@@ -951,6 +959,7 @@ export interface FileRoutesByTo {
   '/api/public/hooks/process-waivers': typeof ApiPublicHooksProcessWaiversRoute
   '/api/public/hooks/rebuild-projections': typeof ApiPublicHooksRebuildProjectionsRoute
   '/api/public/hooks/refresh-alerts': typeof ApiPublicHooksRefreshAlertsRoute
+  '/api/public/hooks/refresh-daily-sport': typeof ApiPublicHooksRefreshDailySportRoute
   '/api/public/hooks/refresh-dvp': typeof ApiPublicHooksRefreshDvpRoute
   '/api/public/hooks/refresh-grading': typeof ApiPublicHooksRefreshGradingRoute
   '/api/public/hooks/refresh-live': typeof ApiPublicHooksRefreshLiveRoute
@@ -1071,6 +1080,7 @@ export interface FileRoutesById {
   '/api/public/hooks/process-waivers': typeof ApiPublicHooksProcessWaiversRoute
   '/api/public/hooks/rebuild-projections': typeof ApiPublicHooksRebuildProjectionsRoute
   '/api/public/hooks/refresh-alerts': typeof ApiPublicHooksRefreshAlertsRoute
+  '/api/public/hooks/refresh-daily-sport': typeof ApiPublicHooksRefreshDailySportRoute
   '/api/public/hooks/refresh-dvp': typeof ApiPublicHooksRefreshDvpRoute
   '/api/public/hooks/refresh-grading': typeof ApiPublicHooksRefreshGradingRoute
   '/api/public/hooks/refresh-live': typeof ApiPublicHooksRefreshLiveRoute
@@ -1191,6 +1201,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/process-waivers'
     | '/api/public/hooks/rebuild-projections'
     | '/api/public/hooks/refresh-alerts'
+    | '/api/public/hooks/refresh-daily-sport'
     | '/api/public/hooks/refresh-dvp'
     | '/api/public/hooks/refresh-grading'
     | '/api/public/hooks/refresh-live'
@@ -1306,6 +1317,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/process-waivers'
     | '/api/public/hooks/rebuild-projections'
     | '/api/public/hooks/refresh-alerts'
+    | '/api/public/hooks/refresh-daily-sport'
     | '/api/public/hooks/refresh-dvp'
     | '/api/public/hooks/refresh-grading'
     | '/api/public/hooks/refresh-live'
@@ -1425,6 +1437,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/process-waivers'
     | '/api/public/hooks/rebuild-projections'
     | '/api/public/hooks/refresh-alerts'
+    | '/api/public/hooks/refresh-daily-sport'
     | '/api/public/hooks/refresh-dvp'
     | '/api/public/hooks/refresh-grading'
     | '/api/public/hooks/refresh-live'
@@ -1476,6 +1489,7 @@ export interface RootRouteChildren {
   ApiPublicHooksProcessWaiversRoute: typeof ApiPublicHooksProcessWaiversRoute
   ApiPublicHooksRebuildProjectionsRoute: typeof ApiPublicHooksRebuildProjectionsRoute
   ApiPublicHooksRefreshAlertsRoute: typeof ApiPublicHooksRefreshAlertsRoute
+  ApiPublicHooksRefreshDailySportRoute: typeof ApiPublicHooksRefreshDailySportRoute
   ApiPublicHooksRefreshDvpRoute: typeof ApiPublicHooksRefreshDvpRoute
   ApiPublicHooksRefreshGradingRoute: typeof ApiPublicHooksRefreshGradingRoute
   ApiPublicHooksRefreshLiveRoute: typeof ApiPublicHooksRefreshLiveRoute
@@ -2197,6 +2211,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicHooksRefreshAlertsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/hooks/refresh-daily-sport': {
+      id: '/api/public/hooks/refresh-daily-sport'
+      path: '/api/public/hooks/refresh-daily-sport'
+      fullPath: '/api/public/hooks/refresh-daily-sport'
+      preLoaderRoute: typeof ApiPublicHooksRefreshDailySportRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/hooks/refresh-dvp': {
       id: '/api/public/hooks/refresh-dvp'
       path: '/api/public/hooks/refresh-dvp'
@@ -2547,6 +2568,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicHooksProcessWaiversRoute: ApiPublicHooksProcessWaiversRoute,
   ApiPublicHooksRebuildProjectionsRoute: ApiPublicHooksRebuildProjectionsRoute,
   ApiPublicHooksRefreshAlertsRoute: ApiPublicHooksRefreshAlertsRoute,
+  ApiPublicHooksRefreshDailySportRoute: ApiPublicHooksRefreshDailySportRoute,
   ApiPublicHooksRefreshDvpRoute: ApiPublicHooksRefreshDvpRoute,
   ApiPublicHooksRefreshGradingRoute: ApiPublicHooksRefreshGradingRoute,
   ApiPublicHooksRefreshLiveRoute: ApiPublicHooksRefreshLiveRoute,

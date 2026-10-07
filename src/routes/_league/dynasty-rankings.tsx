@@ -6,6 +6,7 @@ import { useState } from "react";
 import { PageHeader } from "@/components/league/page-header";
 import { getDynastyRankings } from "@/lib/rankings.functions";
 import { cn } from "@/lib/utils";
+import { positionFilters } from "@/lib/fantasy-sports";
 
 export const Route = createFileRoute("/_league/dynasty-rankings")({
   head: () => ({
@@ -23,7 +24,7 @@ export const Route = createFileRoute("/_league/dynasty-rankings")({
 
 function DynastyRankingsPage() {
   const fn = useServerFn(getDynastyRankings);
-  const [sport, setSport] = useState<"nfl" | "nba">("nfl");
+  const [sport, setSport] = useState<"nfl" | "nba" | "nhl" | "mlb">("nfl");
   const [sf, setSf] = useState(false);
   const [pos, setPos] = useState("ALL");
   const q = useQuery({
@@ -31,7 +32,7 @@ function DynastyRankingsPage() {
     queryFn: () => fn({ data: { sport, superflex: sf } }),
     staleTime: 10 * 60_000,
   });
-  const positions = sport === "nfl" ? ["ALL", "QB", "RB", "WR", "TE"] : ["ALL", "PG", "SG", "SF", "PF", "C"];
+  const positions = sport === "nfl" ? ["ALL", "QB", "RB", "WR", "TE"] : positionFilters(sport);
   const rows = (q.data?.rows ?? []).filter((r) => pos === "ALL" || r.position.split("/").includes(pos)).slice(0, 200);
 
   const chip = (on: boolean) =>
@@ -45,12 +46,14 @@ function DynastyRankingsPage() {
         description={
           sport === "nfl"
             ? "60% dynasty trade market, 40% our age-curve model. Age and years of prime left matter more than this season."
-            : "Our model: projected fantasy value carried over five seasons on the NBA age curve."
+            : sport === "nba" ? "Our model: projected fantasy value carried over five seasons on the NBA age curve." : "Our model: current production weighted toward younger players who have more prime years left."
         }
       />
       <div className="mb-2 flex gap-1 overflow-x-auto no-scrollbar">
         <button className={chip(sport === "nfl")} onClick={() => { setSport("nfl"); setPos("ALL"); }}>Football</button>
         <button className={chip(sport === "nba")} onClick={() => { setSport("nba"); setPos("ALL"); }}>Basketball</button>
+        <button className={chip(sport === "nhl")} onClick={() => { setSport("nhl"); setPos("ALL"); }}>Hockey</button>
+        <button className={chip(sport === "mlb")} onClick={() => { setSport("mlb"); setPos("ALL"); }}>Baseball</button>
         {sport === "nfl" && <button className={chip(sf)} onClick={() => setSf((v) => !v)}>Superflex</button>}
       </div>
       <div className="mb-3 flex gap-1 overflow-x-auto no-scrollbar">

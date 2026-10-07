@@ -149,3 +149,33 @@ export async function isDynastyLeague(leagueId: string) {
   const { data } = await conn.from("leagues").select("league_format").eq("id", leagueId).maybeSingle();
   return data?.league_format === "dynasty";
 }
+
+/** Hockey / baseball dynasty board: production carried forward on a simple age curve. */
+export async function dailyDynastyBoard(sport: "nhl" | "mlb"): Promise<DynastyRankRow[]> {
+  const hit = cache.get(sport);
+  if (hit && Date.now() - hit.at < TTL) return hit.rows;
+  const { loadPool, dynastyScore } = await import("./hoops.server");
+  const { FANTASY_SPORTS } = await import("./fantasy-sports");
+  const pool = await loadPool(await db(), FANTASY_SPORTS[sport].defaultPoints, sport);
+  const scored = pool
+    .map((p) => ({ p, score: dynastyScore(p), mult: p.proj > 0 ? dynastyScore(p) / p.proj : 1 }))
+    .filter((r) => r.score > 0)
+    .sort((a, b) => b.score - a.score);
+  const max = Math.max(1, scored[0]?.score ?? 1);
+  const out: DynastyRankRow[] = scored.slice(0, 400).map((r, i) => ({
+    id: r.p.id,
+    name: r.p.name,
+    position: r.p.positions.join("/"),
+    team: r.p.team,
+    age: r.p.age,
+    headshot: r.p.headshot,
+    redraftRank: r.p.rank,
+    dynastyRank: i + 1,
+    score: Math.round((r.score / max) * 1000) / 10,
+    market: null,
+    model: Math.round(r.score * 10) / 10,
+    ageMult: Math.round(r.mult * 100) / 100,
+  }));
+  cache.set(sport, { at: Date.now(), rows: out });
+  return out;
+}

@@ -17,10 +17,7 @@ export const startHoopsDraftFn = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d) => z.object({ leagueId: id, rounds: z.number().int().optional(), seconds: z.number().int().optional() }).parse(d))
   .handler(async ({ data, context }) => {
-    const { startHoopsDraft, syncNbaPlayers } = await import("./hoops.server");
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { count } = await supabaseAdmin.from("fantasy_players").select("id", { count: "exact", head: true }).eq("sport", "nba").eq("active", true);
-    if (!count || count < 100) await syncNbaPlayers();
+    const { startHoopsDraft } = await import("./hoops.server");
     return startHoopsDraft(data.leagueId, context.userId, data);
   });
 

@@ -379,7 +379,7 @@ function LeagueDetail({ leagueId, editMode }: { leagueId: string; editMode: bool
 const OWNER_LINKS = [
   { to: "/admin/people", label: "People & activity", icon: Users, blurb: "Every account — and add anyone to a league." },
   { to: "/rank-board", label: "Player ranking board", icon: ListOrdered, blurb: "Your master overall and positional order." },
-  { to: "/nba-rank-board", label: "Basketball ranking board", icon: ListOrdered, blurb: "Your basketball order — every basketball draft room uses it." },
+  { to: "/nba-rank-board", label: "Basketball · hockey · baseball boards", icon: ListOrdered, blurb: "Your draft order for each daily sport — every draft room in that sport uses it." },
   { to: "/archive", label: "Rankings archive", icon: Archive, blurb: "Saved boards and past power ranking weeks." },
   { to: "/formulas", label: "Formulas & trade logic", icon: Sigma, blurb: "How every number on the site is produced." },
   { to: "/bb-score", label: "BB Score internals", icon: Gauge, blurb: "Private weights, curve anchors and the talking points." },
@@ -444,7 +444,7 @@ function QuickTestLeague() {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const { switchLeague } = useActiveLeague();
-  const [sport, setSport] = useState<"nfl" | "nba">("nfl");
+  const [sport, setSport] = useState<"nfl" | "nba" | "nhl" | "mlb">("nfl");
   const [format, setFormat] = useState<"redraft" | "dynasty">("redraft");
   const [scoring, setScoring] = useState<"points" | "categories">("points");
   const [busy, setBusy] = useState(false);
@@ -481,10 +481,12 @@ function QuickTestLeague() {
       <div className="flex flex-wrap gap-1.5">
         <button type="button" className={chip(sport === "nfl")} onClick={() => setSport("nfl")}>Football</button>
         <button type="button" className={chip(sport === "nba")} onClick={() => setSport("nba")}>Basketball</button>
+        <button type="button" className={chip(sport === "nhl")} onClick={() => setSport("nhl")}>Hockey</button>
+        <button type="button" className={chip(sport === "mlb")} onClick={() => setSport("mlb")}>Baseball</button>
         <span className="w-2" />
         <button type="button" className={chip(format === "redraft")} onClick={() => setFormat("redraft")}>Redraft</button>
         <button type="button" className={chip(format === "dynasty")} onClick={() => setFormat("dynasty")}>Dynasty</button>
-        {sport === "nba" && (
+        {sport !== "nfl" && (
           <>
             <span className="w-2" />
             <button type="button" className={chip(scoring === "points")} onClick={() => setScoring("points")}>Points</button>

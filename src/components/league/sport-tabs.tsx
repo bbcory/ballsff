@@ -1,16 +1,16 @@
 import { useNavigate, useRouterState } from "@tanstack/react-router";
 import { useActiveLeague } from "@/lib/active-league";
-import { FANTASY_SPORTS, type FantasySport } from "@/lib/fantasy-sports";
+import { isDailySport, leagueAbbr, type FantasySport } from "@/lib/fantasy-sports";
 import { LeagueSwitcher } from "@/components/league/league-switcher";
 
-const TABS: FantasySport[] = ["nfl", "nba"];
+const TABS: FantasySport[] = ["nfl", "nba", "nhl", "mlb"];
 
 /** Football | Basketball switch at the top of Fantasy. Opens your most recent league in that sport, or that sport's start screen. */
 export function SportTabs() {
   const { leagues, activeLeague, switchLeague } = useActiveLeague();
   const navigate = useNavigate();
   const loc = useRouterState({ select: (st) => ({ path: st.location.pathname, sport: (st.location.search as { sport?: string }).sport }) });
-  const onStart = loc.path === "/leagues" && (loc.sport === "nba" || loc.sport === "nfl");
+  const onStart = loc.path === "/leagues" && (loc.sport === "nfl" || isDailySport(loc.sport));
   const current: FantasySport = onStart ? (loc.sport as FantasySport) : (activeLeague?.sport ?? "nfl");
 
 
@@ -40,11 +40,11 @@ export function SportTabs() {
                 if (on && !onStart) return;
                 go(sport);
               }}
-              className={`flex h-7 items-center gap-1 rounded-full px-3 text-[11px] font-semibold uppercase ${
+              className={`flex h-7 items-center gap-1 rounded-full px-2.5 text-[11px] font-semibold uppercase ${
                 on ? "bg-primary text-primary-foreground" : "bg-surface-2 text-muted-foreground"
               }`}
             >
-              {FANTASY_SPORTS[sport].label}
+              {leagueAbbr(sport)}
               {count > 0 && !on && <span className="text-[9px] opacity-70">{count}</span>}
             </button>
           );

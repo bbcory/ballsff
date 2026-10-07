@@ -281,16 +281,16 @@ export function settingsForSport(
   scoringFormat: ScoringFormat = "points",
   base: LeagueSettings = DEFAULT_SETTINGS,
 ): LeagueSettings {
-  if (sport !== "nba") return base;
-  const def = FANTASY_SPORTS.nba;
+  if (sport !== "nba" && sport !== "nhl" && sport !== "mlb") return base;
+  const def = FANTASY_SPORTS[sport];
   return {
     ...base,
     slots: def.defaultSlots,
     scoring: { ...base.scoring, ...def.defaultPoints, preset: "custom" } as ScoringRules,
     categories: scoringFormat === "categories" ? def.defaultCategories : [],
     lockLineupsAt: "nfl_game_start",
-    draft: { ...base.draft, rounds: 12 },
-    schedule: { ...base.schedule, regular_season_weeks: 19 },
+    draft: { ...base.draft, rounds: def.defaultSlots.filter((x) => x.slot !== "IR").reduce((n, x) => n + x.count, 0) },
+    schedule: { ...base.schedule, regular_season_weeks: sport === "nba" ? 19 : sport === "nhl" ? 22 : 24 },
   };
 }
 

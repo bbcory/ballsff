@@ -19,16 +19,21 @@ export interface NbaBoardRow {
 }
 
 /** Published basketball board + reference numbers. Readable by any signed-in member. */
-export const getNbaRankBoard = createServerFn({ method: "POST" }).handler(async () => {
+const sportArg = z.object({ sport: z.enum(["nba", "nhl", "mlb"]).default("nba") });
+const boardTable = (sport: string) => (sport === "nba" ? "nba_rank_board" : "daily_rank_board");
+
+export const getNbaRankBoard = createServerFn({ method: "POST" })
+  .inputValidator((d) => sportArg.parse(d ?? {}))
+  .handler(async ({ data }) => {
   await requireMember();
   const conn = (await db()) as never;
-  const { loadPool, nbaBoardRanks } = await import("./hoops.server");
-  const { nbaDynastyBoard } = await import("./dynasty-rank.server");
+  const { loadPool, boardRanks } = await import("./hoops.server");
+  const { nbaDynastyBoard, dailyDynastyBoard } = await import("./dynasty-rank.server");
   const { FANTASY_SPORTS } = await import("./fantasy-sports");
   const [pool, board, dyn] = await Promise.all([
-    loadPool(conn, FANTASY_SPORTS.nba.defaultPoints as Record<string, number>),
-    nbaBoardRanks(conn),
-    nbaDynastyBoard(),
+    loadPool(conn, FANTASY_SPORTS[data.sport].defaultPoints as Record<string, number>, data.sport),
+    boardRanks(conn, data.sport),
+    data.sport === "nba" ? nbaDynastyBoard() : dailyDynastyBoard(data.sport),
   ]);
   const dynRank = new Map(dyn.map((r) => [r.id, r.dynastyRank]));
   const rows: NbaBoardRow[] = pool.slice(0, 400).map((p) => ({
@@ -55,23 +60,28 @@ export const getNbaRankBoard = createServerFn({ method: "POST" }).handler(async 
 
 /** Site admin only: save the full ordered board. */
 export const saveNbaRankBoard = createServerFn({ method: "POST" })
-  .inputValidator((d) => z.object({ ids: z.array(z.string().min(1)).max(500) }).parse(d))
+  .inputValidator((d) => z.object({ ids: z.array(z.string().min(1)).max(500), sport: z.enum(["nba", "nhl", "mlb"]).default("nba") }).parse(d))
   .handler(async ({ data }) => {
     await requireSiteAdmin();
     const conn = (await db()) as any;
-    await conn.from("nba_rank_board").delete().neq("player_id", "");
-    const rows = data.ids.map((id, i) => ({ player_id: id, rank: i + 1, updated_at: new Date().toISOString() }));
+    const t = boardTable(data.sport);
+    if (data.sport === "nba") await conn.from(t).delete().neq("player_id", "");
+    else await conn.from(t).delete().eq("sport", data.sport);
+    const rows = data.ids.map((id, i) => ({ player_id: id, rank: i + 1, updated_at: new Date().toISOString(), ...(data.sport === "nba" ? {} : { sport: data.sport }) }));
     if (rows.length) {
-      const { error } = await conn.from("nba_rank_board").insert(rows);
+      const { error } = await conn.from(t).insert(rows);
       if (error) throw new Error(error.message);
     }
     return { ok: true, count: rows.length };
   });
 
 /** Site admin only: clear the board (draft rooms fall back to the engine). */
-export const resetNbaRankBoard = createServerFn({ method: "POST" }).handler(async () => {
+export const resetNbaRankBoard = createServerFn({ method: "POST" })
+  .inputValidator((d) => sportArg.parse(d ?? {}))
+  .handler(async ({ data }) => {
   await requireSiteAdmin();
   const conn = (await db()) as any;
-  await conn.from("nba_rank_board").delete().neq("player_id", "");
+  if (data.sport === "nba") await conn.from("nba_rank_board").delete().neq("player_id", "");
+  else await conn.from("daily_rank_board").delete().eq("sport", data.sport);
   return { ok: true };
 });
