@@ -4,6 +4,11 @@ import { collegeCalendarRows, type CollegeCalendarEvent } from "../src/lib/colle
 const game: CollegeCalendarEvent = { id: "1", date: "2026-08-22T19:00Z", season: { year: 2026, type: 2 }, week: { number: 0 }, status: { type: { state: "pre", name: "STATUS_SCHEDULED" } }, competitions: [{ competitors: [{ homeAway: "home", team: { id: "87" } }, { homeAway: "away", team: { id: "333" } }] }] };
 const schools = new Set(["87", "333"]);
 describe("college calendar normalization", () => {
+  it("accepts the school schedule's nested status and explicit requested season type", () => {
+    const scheduled = { ...game, season: { year: 2026 }, status: {}, competitions: [{ ...game.competitions?.[0], status: { type: { state: "post", name: "STATUS_FINAL" } } }] };
+    expect(collegeCalendarRows([scheduled], schools, 2026, 2)[0]?.state).toBe("post");
+    expect(collegeCalendarRows([scheduled], schools, 2026)).toEqual([]);
+  });
   it("retains feed season and Week Zero", () => {
     expect(collegeCalendarRows([game], schools, 2026)[0]).toMatchObject({ week: 0, season: 2026, state: "pre", home_school_id: "87" });
   });

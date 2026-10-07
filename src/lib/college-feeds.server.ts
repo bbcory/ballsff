@@ -23,10 +23,10 @@ type Db = SupabaseClient<Database>;
 export async function refreshCollegeSchoolBatch(conn: Db, offset = 0, limit = 12) {
   const season = new Date().getUTCFullYear();
   const payload = await espnJson<{ items?: { $ref?: string }[]; count?: number }>(`https://sports.core.api.espn.com/v2/sports/football/leagues/college-football/seasons/${season}/types/2/groups/80/teams?limit=1000`);
-  const list = payload?.items?.flatMap((item) => {
+  const list = [...new Set(payload?.items?.flatMap((item) => {
     const id = item.$ref?.match(/\/teams\/(\d+)(?:\?|$)/)?.[1];
     return id ? [id] : [];
-  });
+  }) ?? [])];
   if (!list?.length) throw new Error("College school feed unavailable.");
   const batch = list.slice(Math.max(0, offset), Math.max(0, offset) + Math.min(20, Math.max(1, limit)));
   let imported = 0;
@@ -82,7 +82,7 @@ export async function refreshCollegeSchoolCalendar(conn: Db, schoolId: string, s
   if (!verified.has(schoolId)) throw new Error("A verified FBS school is required.");
   const payload = await espnJson<{ events?: CollegeCalendarEvent[] }>(`${BASE}/teams/${encodeURIComponent(schoolId)}/schedule?season=${season}&seasontype=2`);
   if (!Array.isArray(payload?.events)) throw new Error("College schedule feed unavailable.");
-  const rows = collegeCalendarRows(payload.events, verified, season).map((row) => ({ ...row, updated_at: new Date().toISOString() }));
+  const rows = collegeCalendarRows(payload.events, verified, season, 2).map((row) => ({ ...row, updated_at: new Date().toISOString() }));
   if (rows.length) {
     const { error: writeError } = await conn.from("weekly_fantasy_games").upsert(rows, { onConflict: "sport,game_id" });
     if (writeError) throw writeError;
