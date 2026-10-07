@@ -1,7 +1,9 @@
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
+import { Image } from "lucide-react";
 
+import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { bbTone, hasBBScore } from "@/lib/bb-score";
 import { gameGradesQuery } from "@/lib/bb-score-queries";
@@ -9,6 +11,7 @@ import { orderBoxScoreRows } from "@/lib/box-score-order";
 import { boxScoreQuery } from "@/lib/sports-scores-queries";
 import type { SportKey } from "@/lib/sports-config";
 import { StarterMark } from "@/components/live/player-honor-marks";
+import { BoxScoreShare, type ShareGame } from "@/components/live/box-score-share";
 
 function initials(name: string) {
   return name
@@ -20,10 +23,12 @@ function initials(name: string) {
 }
 
 /** The full statistical view of a game, refreshed while it is being played. */
-export function BoxScore({ sport, gameId, live, competition = "" }: { sport: SportKey; gameId: string; live: boolean; competition?: string }) {
+export function BoxScore({ sport, gameId, live, game, competition = "" }: { sport: SportKey; gameId: string; live: boolean; game: ShareGame; competition?: string }) {
   const { data, isPending } = useQuery(boxScoreQuery(sport, gameId, live, competition));
   const grades = useQuery({ ...gameGradesQuery(sport, gameId, live), enabled: hasBBScore(sport) });
   const [selectedTeam, setSelectedTeam] = useState("");
+  const [shareOpen, setShareOpen] = useState(false);
+  const [sharePlayerId, setSharePlayerId] = useState<string | null>(null);
 
   if (isPending && !data) {
     return (
@@ -60,6 +65,15 @@ export function BoxScore({ sport, gameId, live, competition = "" }: { sport: Spo
 
   return (
     <div className="space-y-4" data-no-game-swipe data-no-swipe-back>
+      <div className="flex items-center justify-between gap-3 border-y border-border/70 bg-surface-2/40 px-3 py-2">
+        <span>
+          <span className="block font-display text-[17px] uppercase text-foreground">Box score graphics</span>
+          <span className="block text-[9px] font-semibold uppercase text-muted-foreground">Square · ready to share</span>
+        </span>
+        <Button type="button" size="sm" variant="outline" onClick={() => { setSharePlayerId(null); setShareOpen(true); }} aria-label="Create game box score graphic">
+          <Image />Game graphic
+        </Button>
+      </div>
       {linescore && (
         <section className="overflow-hidden rounded-md border border-border/70 bg-card shadow-[var(--shadow-card)]">
           <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 border-b border-border/60 px-3 py-2.5">
@@ -162,7 +176,10 @@ export function BoxScore({ sport, gameId, live, competition = "" }: { sport: Spo
                             {row.athleteId ? <Link to="/live/player/$sport/$playerId" params={{ sport, playerId: row.athleteId }} search={{ date: undefined }} className="line-clamp-2 break-words text-[12px] font-semibold leading-tight text-foreground active:text-primary">{row.name}</Link> : <span className="line-clamp-2 break-words text-[12px] font-semibold leading-tight text-foreground">{row.name}</span>}
                             {(row.detail || row.starter) ? <span className="mt-0.5 flex items-center gap-1 text-[8px] font-semibold uppercase text-muted-foreground">{row.detail}{row.starter ? <StarterMark sport={sport} /> : null}</span> : null}
                           </span>
-                          {grade ? <span className={`shrink-0 rounded border px-1 py-0.5 text-[10px] font-bold leading-none ${bbTone(grade.score)}`} aria-label={`BB Score ${grade.score}`}>{grade.score}</span> : null}
+                           <span className="flex shrink-0 items-center gap-1">
+                             {grade ? <span className={`rounded border px-1 py-0.5 text-[10px] font-bold leading-none ${bbTone(grade.score)}`} aria-label={`BB Score ${grade.score}`}>{grade.score}</span> : null}
+                             {row.athleteId ? <Button type="button" size="icon" variant="ghost" className="h-7 w-7" aria-label={`Create ${row.name} box score graphic`} onClick={() => { setSharePlayerId(row.athleteId); setShareOpen(true); }}><Image /></Button> : null}
+                           </span>
                         </div>
                       </td>
                       {table.columns.map((column, columnIndex) => (
@@ -203,6 +220,7 @@ export function BoxScore({ sport, gameId, live, competition = "" }: { sport: Spo
           ) : null}
         </section>
       )}
+      <BoxScoreShare sport={sport} game={game} linescore={linescore} tables={tables} playerId={sharePlayerId} open={shareOpen} onOpenChange={setShareOpen} />
     </div>
   );
 }

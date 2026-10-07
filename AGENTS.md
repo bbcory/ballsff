@@ -18,6 +18,7 @@
 - Box scores share one sticky player-identity stat-table layout; feeds own sport-specific categories and columns.
 - Basketball substitutions live in a compact lineup-change strip above action plays, not individual play cards.
 - Box-score player rows carry stable athlete IDs and rank by BB Score with sport-aware stat fallbacks.
+- Share graphics are generated client-side from loaded box-score data; player cards merge every relevant category by stable athlete ID and omit empty stats.
 - Player profiles normalize career seasons and real-world accolades from public feeds; current honor marks require stable athlete IDs and season-aware evidence.
 - Live stat lines come from box scores with season-total guards, never per-play parsing.
 - Alert dedupe includes sport, competition, game, event, and reference; failed sends remain retryable.
