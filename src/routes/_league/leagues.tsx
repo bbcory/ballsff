@@ -15,6 +15,7 @@ import { TeamLogo } from "@/components/league/identity";
 import { TeamEditDialog, type EditableTeam } from "@/components/league/team-edit-sheet";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { FANTASY_SPORTS, isDailySport, sportNoun, startWord, type DailySport } from "@/lib/fantasy-sports";
 
 export const Route = createFileRoute("/_league/leagues")({
   head: () => ({
@@ -41,12 +42,13 @@ function LeaguesPage() {
   const [teamName, setTeamName] = useState("");
   const [settings, setSettings] = useState<LeagueSettings>(DEFAULT_SETTINGS);
   const [showSettings, setShowSettings] = useState(false);
-  const initialSport = typeof window !== "undefined" && new URLSearchParams(window.location.search).get("sport") === "nba" ? "nba" : "nfl";
-  const [sport, setSport] = useState<"nfl" | "nba">(initialSport);
+  const requestedSport = typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("sport") : null;
+  const initialSport: "nfl" | DailySport = isDailySport(requestedSport) ? requestedSport : "nfl";
+  const [sport, setSport] = useState<"nfl" | DailySport>(initialSport);
   const activeLeagueCtx = useActiveLeague();
   const searchSport = useRouterState({ select: (st) => (st.location.search as { sport?: string }).sport });
   useEffect(() => {
-    if (searchSport === "nba" || searchSport === "nfl") {
+    if (searchSport === "nfl" || isDailySport(searchSport)) {
       setSport(searchSport);
       document.getElementById("create-league")?.scrollIntoView({ behavior: "smooth", block: "start" });
     }
@@ -96,7 +98,7 @@ function LeaguesPage() {
 
   const leagues = (data?.leagues ?? []).filter((l) => ((l as { sport?: string }).sport ?? "nfl") === sport);
   const activeLeagueIdForSport = activeLeagueCtx.activeLeagueId;
-  const sportName = sport === "nba" ? "Basketball" : "Football";
+  const sportName = FANTASY_SPORTS[sport].label;
 
   return (
     <div className="mx-auto max-w-lg space-y-4">
@@ -145,7 +147,7 @@ function LeaguesPage() {
         <div className="panel space-y-3 p-4">
           <div className="flex items-center gap-2">
             <Plus className="h-4 w-4 text-primary" />
-            <h2 className="text-sm font-bold uppercase tracking-wide">Create a {sport === "nba" ? "basketball" : "football"} league</h2>
+            <h2 className="text-sm font-bold uppercase tracking-wide">Create a {sportNoun(sport)} league</h2>
           </div>
           <Input
             value={name}
@@ -161,7 +163,7 @@ function LeaguesPage() {
             className="h-11 bg-surface-2"
             maxLength={40}
           />
-          {sport === "nba" && (
+          {isDailySport(sport) && (
             <div className="space-y-1.5">
               <div className="grid grid-cols-2 gap-1.5">
                 {(["points", "categories"] as const).map((f) => (
@@ -172,7 +174,7 @@ function LeaguesPage() {
                 ))}
               </div>
               <p className="text-[11px] text-muted-foreground">
-                {format === "points" ? "Head-to-head points per stat." : "Win PTS, REB, AST, STL, BLK, 3PM, FG%, FT% and TO each week."} Daily lineups lock at each player's tip-off.
+                {format === "points" ? "Head-to-head points per stat." : `Win ${FANTASY_SPORTS[sport].defaultCategories.map((k) => FANTASY_SPORTS[sport].categories.find((c) => c.key === k)?.label ?? k).join(", ")} each week.`} Daily lineups lock at each player's {startWord(sport)}.
               </p>
               <div className="grid grid-cols-2 gap-1.5">
                 {(["redraft", "dynasty"] as const).map((f) => (
@@ -188,7 +190,7 @@ function LeaguesPage() {
           <p className="text-[11px] text-muted-foreground">
             {sport === "nfl"
               ? `${settings.teamCount} teams · ${scoringLabel(settings.scoring)} · ${settings.draft.type === "snake" ? "Snake" : "Linear"} draft · ${starterCount(settings.slots)} starters. You become the commissioner.`
-              : "10 teams · Snake draft · 10 starters with daily lineups. You become the commissioner."}
+              : `10 teams · Snake draft · ${FANTASY_SPORTS[sport].defaultSlots.filter((x) => x.slot !== "BN" && x.slot !== "IR").reduce((n, x) => n + x.count, 0)} starters with daily lineups. You become the commissioner.`}
           </p>
           {sport === "nfl" && (
             <Button

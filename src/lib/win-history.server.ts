@@ -125,14 +125,25 @@ export async function sweepWinHistory() {
   const lineups = await import("./lineup.server");
   const { data: leagues } = await db
     .from("leagues")
-    .select("id, status")
-    .in("status", ["in_season", "drafting", "playoffs"]);
+    .select("id, status, sport")
+    .in("status", ["in_season", "drafting", "playoffs", "active"]);
 
   const gap = captureGapMs();
   const out: { leagueId: string; week: number; saved: number }[] = [];
 
   for (const league of leagues ?? []) {
     try {
+      // Basketball, hockey and baseball: same win-chance timeline from the daily engine's scoreboard.
+      if (league.sport === "nba" || league.sport === "nhl" || league.sport === "mlb") {
+        const h = await import("./hoops.server");
+        const info = await h.getHoopsWeekInfo(league.id);
+        const board = await h.getHoopsScoreboard(league.id, info.week);
+        if (!board.games.length) continue;
+        const { saved } = await recordWinHistory(league.id, info.week, board.games as never, gap);
+        out.push({ leagueId: league.id, week: info.week, saved });
+        continue;
+      }
+      if (league.status === "active") continue;
       const [{ week }, weeks] = await Promise.all([lineups.currentWeek(), lineups.leagueWeeks(league.id)]);
       const target = Math.max(1, Math.min(week, weeks));
       const board = await lineups.getScoreboard(league.id, target);

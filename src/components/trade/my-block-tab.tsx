@@ -14,6 +14,7 @@ import {
   type BlockStatus,
   type TradeHubData,
 } from "@/lib/trade-block-types";
+import { positionFilters } from "@/lib/fantasy-sports";
 
 const STATUSES: BlockStatus[] = ["shopping", "listening", "untouchable"];
 /** Your own shop window: what you'll move, what you won't, what you want. */
@@ -32,7 +33,7 @@ export function MyBlockTab({ leagueId, hub }: { leagueId: string; hub: TradeHubD
   const [positions, setPositions] = useState<string[]>(myWants?.positions ?? []);
   const [note, setNote] = useState(myWants?.note ?? "");
   const [busy, setBusy] = useState(false);
-  const positionOptions = hub.sport === "nba" ? ["PG", "SG", "SF", "PF", "C"] : ["QB", "RB", "WR", "TE", "K", "DEF"];
+  const positionOptions = positionFilters(hub.sport).slice(1);
 
   useEffect(() => {
     setPositions(myWants?.positions ?? []);
@@ -108,7 +109,7 @@ export function MyBlockTab({ leagueId, hub }: { leagueId: string; hub: TradeHubD
         <Input
           value={note}
           onChange={(e) => setNote(e.target.value)}
-          placeholder={hub.sport === "nba" ? "e.g. need assists and steals, open to a package" : "e.g. need a starting running back, will pay up"}
+          placeholder={hub.sport === "nba" ? "e.g. need assists and steals, open to a package" : hub.sport === "nhl" ? "e.g. need a goalie, open to a package" : hub.sport === "mlb" ? "e.g. need starting pitching and steals" : "e.g. need a starting running back, will pay up"}
           className="h-10 bg-surface-2"
         />
         <Button size="sm" className="mt-2" disabled={busy} onClick={submitWants}>

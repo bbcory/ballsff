@@ -639,6 +639,27 @@ export type Database = {
           },
         ]
       }
+      daily_rank_board: {
+        Row: {
+          player_id: string
+          rank: number
+          sport: string
+          updated_at: string
+        }
+        Insert: {
+          player_id: string
+          rank: number
+          sport: string
+          updated_at?: string
+        }
+        Update: {
+          player_id?: string
+          rank?: number
+          sport?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       dm_messages: {
         Row: {
           attachment: Json | null

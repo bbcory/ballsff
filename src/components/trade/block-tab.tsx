@@ -3,6 +3,7 @@ import { useMemo, useState } from "react";
 import { HubPlayerRow } from "./hub-bits";
 import { wantsLine, type TradeHubData } from "@/lib/trade-block-types";
 import { Input } from "@/components/ui/input";
+import { positionFilters } from "@/lib/fantasy-sports";
 
 /** Everyone available across the league, best players first. */
 export function BlockTab({
@@ -16,7 +17,7 @@ export function BlockTab({
 }) {
   const [pos, setPos] = useState("ALL");
   const [q, setQ] = useState("");
-  const positions = hub.sport === "nba" ? ["ALL", "PG", "SG", "SF", "PF", "C"] : ["ALL", "QB", "RB", "WR", "TE", "K", "DEF"];
+  const positions = positionFilters(hub.sport);
 
   const teamName = (id: string) => hub.teams.find((t) => t.id === id)?.name ?? "Team";
   const myTargets = useMemo(

@@ -16,6 +16,7 @@ import { useOpenPlayer } from "@/lib/player-sheet";
 import { logAction } from "@/lib/activity";
 import { InjuryTag } from "@/components/league/injury-tag";
 import { injuryInfo } from "@/lib/injury";
+import { leagueAbbr, positionFilters } from "@/lib/fantasy-sports";
 
 export const Route = createFileRoute("/_league/players")({
   head: () => ({
@@ -33,8 +34,8 @@ export const Route = createFileRoute("/_league/players")({
 
 function PlayersPage() {
   const { activeLeagueId, activeLeague, isCommish } = useActiveLeague();
-  const sport = activeLeague?.sport === "nba" ? "nba" : "nfl";
-  const filters = sport === "nba" ? ["ALL", "PG", "SG", "SF", "PF", "C"] : ["ALL", "QB", "RB", "WR", "TE", "K", "DEF"];
+  const sport = activeLeague?.sport ?? "nfl";
+  const filters = positionFilters(sport);
   const [filter, setFilter] = useState("ALL");
   const [query, setQuery] = useState("");
   const [avail, setAvail] = useState<"all" | "free" | "rostered">("free");
@@ -128,12 +129,12 @@ function PlayersPage() {
   return (
     <div>
       <PageHeader
-        eyebrow={`${sport === "nba" ? "NBA" : "NFL"} player board`}
+        eyebrow={`${leagueAbbr(sport)} player board`}
         title="Players"
-        description={`Live ${sport === "nba" ? "NBA" : "NFL"} player pool with league availability.`}
+        description={`Live ${leagueAbbr(sport)} player pool with league availability.`}
         action={
           isCommish ? (
-            <Button size="sm" variant="outline" onClick={() => refresh.mutate()} disabled={refresh.isPending || sport === "nba"}>
+            <Button size="sm" variant="outline" onClick={() => refresh.mutate()} disabled={refresh.isPending || sport !== "nfl"}>
               <RefreshCw className={`mr-1.5 h-3.5 w-3.5 ${refresh.isPending ? "animate-spin" : ""}`} /> Refresh pool
             </Button>
           ) : null
@@ -143,7 +144,7 @@ function PlayersPage() {
       <div className="sticky top-0 z-20 mb-3 space-y-2 border-b border-border bg-background py-2">
         <div className="relative">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-          <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={`Search any ${sport === "nba" ? "NBA" : "NFL"} player…`} className="h-11 bg-surface-2 pl-9" />
+          <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={`Search any ${leagueAbbr(sport)} player…`} className="h-11 bg-surface-2 pl-9" />
           {searching && searchHits.length > 0 && (
             <div className="absolute inset-x-0 top-full z-30 mt-1 overflow-hidden rounded-xl border border-border bg-background shadow-xl">
               {searchHits.map((p) => {

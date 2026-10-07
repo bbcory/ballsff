@@ -11,22 +11,24 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { getNbaRankBoard, resetNbaRankBoard, saveNbaRankBoard, type NbaBoardRow } from "@/lib/nba-rankings.functions";
 import { cn } from "@/lib/utils";
+import { positionFilters, sportNoun } from "@/lib/fantasy-sports";
+import { z } from "zod";
 
 export const Route = createFileRoute("/_league/nba-rank-board")({
   head: () => ({
     meta: [
-      { title: "Basketball Ranking Board — BB Sports" },
-      { name: "description", content: "The site owner's basketball player rankings, with engine and dynasty reference ranks." },
-      { property: "og:title", content: "Basketball Ranking Board — BB Sports" },
-      { property: "og:description", content: "Basketball player rankings used by every basketball draft room." },
+      { title: "Fantasy Ranking Board — BB Sports" },
+      { name: "description", content: "The site owner's basketball, hockey and baseball player rankings, with engine and dynasty reference ranks." },
+      { property: "og:title", content: "Fantasy Ranking Board — BB Sports" },
+      { property: "og:description", content: "Player rankings used by every basketball, hockey and baseball draft room." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],
   }),
+  validateSearch: (s) => z.object({ sport: z.enum(["nba", "nhl", "mlb"]).optional() }).parse(s),
   component: NbaRankBoardPage,
 });
 
-const POS = ["ALL", "PG", "SG", "SF", "PF", "C"] as const;
 const DEPTH = 60;
 
 function NbaRankBoardPage() {
@@ -37,7 +39,7 @@ function NbaRankBoardPage() {
         <div className="panel p-6">
           <Shield className="h-5 w-5 text-primary" />
           <h1 className="mt-4 text-xl font-extrabold">Site admin only</h1>
-          <p className="mt-1 text-sm text-muted-foreground">This basketball ranking board belongs to the platform owner.</p>
+          <p className="mt-1 text-sm text-muted-foreground">This ranking board belongs to the platform owner.</p>
         </div>
       </div>
     );
@@ -47,13 +49,18 @@ function NbaRankBoardPage() {
 
 function Editor() {
   const qc = useQueryClient();
+  const sport = Route.useSearch().sport ?? "nba";
+  const navigate = Route.useNavigate();
+  const POS = positionFilters(sport);
+  const noun = sportNoun(sport);
+  const label = noun.charAt(0).toUpperCase() + noun.slice(1);
   const load = useServerFn(getNbaRankBoard);
   const save = useServerFn(saveNbaRankBoard);
   const reset = useServerFn(resetNbaRankBoard);
-  const q = useQuery({ queryKey: ["nba-rank-board"], queryFn: () => load() });
+  const q = useQuery({ queryKey: ["nba-rank-board", sport], queryFn: () => load({ data: { sport } }) });
   const [order, setOrder] = useState<string[]>([]);
   const [dirty, setDirty] = useState(false);
-  const [pos, setPos] = useState<(typeof POS)[number]>("ALL");
+  const [pos, setPos] = useState<string>("ALL");
   const [search, setSearch] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -88,13 +95,13 @@ function Editor() {
   };
   const doSave = async () => {
     setBusy(true);
-    try { await save({ data: { ids: order } }); toast.success("Basketball rankings published"); await qc.invalidateQueries({ queryKey: ["nba-rank-board"] }); }
+    try { await save({ data: { ids: order, sport } }); toast.success(`${label} rankings published`); await qc.invalidateQueries({ queryKey: ["nba-rank-board"] }); }
     catch (e) { toast.error(e instanceof Error ? e.message : "Couldn't save"); }
     finally { setBusy(false); }
   };
   const doReset = async () => {
-    if (!confirm("Clear the basketball board? Draft rooms will fall back to the engine.")) return;
-    await reset(); await qc.invalidateQueries({ queryKey: ["nba-rank-board"] }); toast.success("Board cleared");
+    if (!confirm(`Clear the ${noun} board? Draft rooms will fall back to the engine.`)) return;
+    await reset({ data: { sport } }); await qc.invalidateQueries({ queryKey: ["nba-rank-board"] }); toast.success("Board cleared");
   };
 
   const visible = order.filter((id) => pos === "ALL" || byId.get(id)?.positions.includes(pos));
@@ -102,7 +109,12 @@ function Editor() {
 
   return (
     <div className="space-y-3 pb-24">
-      <PageHeader title="Basketball Ranking Board" description="Only you can edit. Every basketball draft room lists players in this order." />
+      <PageHeader title={`${label} Ranking Board`} description={`Only you can edit. Every ${noun} draft room lists players in this order.`} />
+      <div className="flex gap-1.5">
+        {(["nba", "nhl", "mlb"] as const).map((s) => (
+          <button key={s} type="button" onClick={() => void navigate({ search: { sport: s } })} className={cn("h-8 rounded-full px-3 text-xs font-semibold", s === sport ? "bg-primary text-primary-foreground" : "bg-surface-2 text-muted-foreground")}>{s === "nba" ? "Basketball" : s === "nhl" ? "Hockey" : "Baseball"}</button>
+        ))}
+      </div>
       <div className="panel space-y-2 p-3">
         <div className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-widest text-muted-foreground"><Wand2 className="h-3.5 w-3.5" /> Auto-rank</div>
         <div className="grid grid-cols-2 gap-2">

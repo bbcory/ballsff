@@ -4,7 +4,7 @@ import { myLeaguesQuery } from "./engine-queries";
 import { setScopeLeague } from "./league-scope";
 import { setActiveLeague } from "./engine.functions";
 import { BrandSplash } from "@/components/brand-splash";
-import type { FantasySport, ScoringFormat } from "./fantasy-sports";
+import { isDailySport, type FantasySport, type ScoringFormat } from "./fantasy-sports";
 
 const STORAGE_KEY = "bb-active-league";
 
@@ -60,7 +60,7 @@ export function ActiveLeagueProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (leagues.length === 0) return;
     const preferredSport = typeof window === "undefined" ? null : window.localStorage.getItem("bb-active-sport");
-    const sportStored = preferredSport === "nba" || preferredSport === "nfl"
+    const sportStored = preferredSport === "nfl" || isDailySport(preferredSport)
       ? window.localStorage.getItem(`${STORAGE_KEY}-${preferredSport}`)
       : null;
     const stored = sportStored ?? (typeof window === "undefined" ? null : window.localStorage.getItem(STORAGE_KEY));
@@ -102,7 +102,7 @@ export function ActiveLeagueProvider({ children }: { children: ReactNode }) {
           window.localStorage.setItem("bb-active-sport", sport);
         }
         const sport = leagues.find((l) => l.id === id)?.sport ?? "nfl";
-        void setActiveLeague({ data: { leagueId: id, sport: sport === "nba" ? "nba" : "nfl" } });
+        void setActiveLeague({ data: { leagueId: id, sport } });
       },
     };
   }, [leagues, activeId, leaguesQuery.isLoading]);

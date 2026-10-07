@@ -83,7 +83,7 @@ export async function createLeague(
   if (sport !== "nfl") {
     const def = FANTASY_SPORTS[sport];
     Object.assign(row, {
-      roster_slots_json: safe.slots.some((slot) => slot.slot in def.slotEligibility) ? safe.slots : def.defaultSlots,
+      roster_slots_json: safe.slots.some((slot) => slot.slot !== "BN" && slot.slot !== "IR" && slot.slot in def.slotEligibility) && safe.slots.every((slot) => slot.slot in def.slotEligibility) ? safe.slots : def.defaultSlots,
       scoring_json: Object.keys(def.defaultPoints).some((k) => k in (safe.scoring as unknown as Record<string, number>)) ? safe.scoring : def.defaultPoints,
       categories_json: scoringFormat === "categories" ? (safe.categories.length ? safe.categories : def.defaultCategories) : [],
     });
@@ -162,7 +162,7 @@ function sanitizeSettingsForSport(input: LeagueSettings, sport: FantasySport): L
     .filter((x) => x.slot in def.slotEligibility)
     .map((x) => ({ slot: x.slot, count: Math.min(12, Math.max(0, Math.floor(x.count) || 0)) }))
     .filter((x) => x.count > 0);
-  if (!s.slots.length) s.slots = def.defaultSlots;
+  if (!s.slots.some((x) => x.slot !== "BN" && x.slot !== "IR")) s.slots = def.defaultSlots;
   s.categories = s.categories.filter((key) => def.categories.some((category) => category.key === key));
   if (!s.categories.length) s.categories = def.defaultCategories;
   s.draft.rounds = Math.min(30, Math.max(1, Math.floor(s.draft.rounds) || 12));

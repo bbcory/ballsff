@@ -293,7 +293,7 @@ export const autoTeamPositionRanks = createServerFn({ method: "POST" })
     await requireMember();
     const supabase = await db();
     const { data: lg } = await supabase.from("leagues").select("sport").eq("id", data.leagueId).maybeSingle();
-    if (lg?.sport === "nba") return (await import("./hoops.server")).getHoopsTeamRanks(data.leagueId);
+    if (lg?.sport === "nba" || lg?.sport === "nhl" || lg?.sport === "mlb") return (await import("./hoops.server")).getHoopsTeamRanks(data.leagueId);
     const settings = await getLeagueSettings(data.leagueId);
 
     const [{ data: teams }, { data: spots }, boardRes, values, market] = await Promise.all([
@@ -423,10 +423,10 @@ export const getRankAssist = createServerFn({ method: "POST" }).handler(async ()
 
 /** Dynasty rankings (football or basketball) — readable by any signed-in league member. */
 export const getDynastyRankings = createServerFn({ method: "POST" })
-  .inputValidator((d: { sport: "nfl" | "nba"; superflex?: boolean }) => ({ sport: d.sport === "nba" ? "nba" as const : "nfl" as const, superflex: !!d.superflex }))
+  .inputValidator((d: { sport: "nfl" | "nba" | "nhl" | "mlb"; superflex?: boolean }) => ({ sport: (["nba", "nhl", "mlb"].includes(d.sport) ? d.sport : "nfl") as "nfl" | "nba" | "nhl" | "mlb", superflex: !!d.superflex }))
   .handler(async ({ data }) => {
     await requireMember();
-    const { nflDynastyBoard, nbaDynastyBoard } = await import("./dynasty-rank.server");
-    const rows = data.sport === "nba" ? await nbaDynastyBoard() : await nflDynastyBoard({ superflex: data.superflex });
+    const { nflDynastyBoard, nbaDynastyBoard, dailyDynastyBoard } = await import("./dynasty-rank.server");
+    const rows = data.sport === "nba" ? await nbaDynastyBoard() : data.sport === "nhl" || data.sport === "mlb" ? await dailyDynastyBoard(data.sport) : await nflDynastyBoard({ superflex: data.superflex });
     return { sport: data.sport, rows: rows.slice(0, 300) };
   });

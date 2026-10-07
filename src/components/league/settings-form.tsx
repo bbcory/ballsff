@@ -8,7 +8,7 @@ import {
   type ScoringRules,
 } from "@/lib/league-settings";
 import { Input } from "@/components/ui/input";
-import { FANTASY_SPORTS, type FantasySport, type ScoringFormat } from "@/lib/fantasy-sports";
+import { FANTASY_SPORTS, isDailySport, sportNoun, startWord, type FantasySport, type ScoringFormat } from "@/lib/fantasy-sports";
 import { Switch } from "@/components/ui/switch";
 
 function Section({ title, hint, children }: { title: string; hint?: string; children: React.ReactNode }) {
@@ -101,8 +101,18 @@ export function LeagueSettingsForm({
     { key: "def_pa_46_plus", label: "46+ allowed" },
   ];
 
-  const basketball = sport === "nba";
-  const slotOrder = basketball ? Object.keys(FANTASY_SPORTS.nba.slotEligibility) : SLOT_ORDER;
+  const basketball = isDailySport(sport);
+  const def = FANTASY_SPORTS[basketball ? sport : "nba"];
+  const slotOrder = basketball ? Object.keys(def.slotEligibility) : SLOT_ORDER;
+  const PITCH = ["ip", "pk", "w", "l", "sv", "hld", "er", "ha", "pbb"];
+  const GOALIE = ["w", "ga", "sv", "so"];
+  const pointLabel = (key: string) => {
+    const label = def.statLabels[key] ?? key.toUpperCase();
+    if (sport === "mlb" && PITCH.includes(key)) return `Pitching ${label}`;
+    if (sport === "mlb") return `Batting ${label}`;
+    if (sport === "nhl" && GOALIE.includes(key)) return `Goalie ${label}`;
+    return label;
+  };
 
   return (
     <fieldset disabled={disabled} className="space-y-4">
@@ -185,10 +195,10 @@ export function LeagueSettingsForm({
       </Section>
 
       {basketball ? (
-        <Section title={scoringFormat === "categories" ? "Categories" : "Scoring"} hint={scoringFormat === "categories" ? "Choose the categories counted in each weekly matchup." : "Set the points awarded for each basketball stat."}>
+        <Section title={scoringFormat === "categories" ? "Categories" : "Scoring"} hint={scoringFormat === "categories" ? "Choose the categories counted in each weekly matchup." : `Set the points awarded for each ${sportNoun(sport)} stat.`}>
           {scoringFormat === "categories" ? (
             <div className="grid grid-cols-3 gap-2">
-              {FANTASY_SPORTS.nba.categories.map((category) => {
+              {def.categories.map((category) => {
                 const on = value.categories.includes(category.key);
                 return (
                   <button key={category.key} type="button" onClick={() => set({ categories: on ? value.categories.filter((key) => key !== category.key) : [...value.categories, category.key] })} className={`h-9 rounded-md border text-xs font-semibold ${on ? "border-primary bg-primary/15 text-primary" : "border-border bg-surface-2 text-muted-foreground"}`}>
@@ -198,8 +208,8 @@ export function LeagueSettingsForm({
               })}
             </div>
           ) : (
-            Object.entries(FANTASY_SPORTS.nba.statLabels).filter(([key]) => key !== "min").map(([key, label]) => (
-              <Row key={key} label={label}>
+            Object.keys(def.defaultPoints).map((key) => (
+              <Row key={key} label={pointLabel(key)}>
                 <Input type="number" step="0.1" className={numClass} value={Number((value.scoring as unknown as Record<string, number>)[key] ?? 0)} onChange={(e) => setScoring({ [key]: num(e.target.value) } as Partial<ScoringRules>)} />
               </Row>
             ))
@@ -332,7 +342,7 @@ export function LeagueSettingsForm({
             value={value.lockLineupsAt}
             onChange={(e) => set({ lockLineupsAt: e.target.value as never })}
           >
-            <option value="nfl_game_start">{basketball ? "Per player tip-off" : "Per player kickoff"}</option>
+            <option value="nfl_game_start">{`Per player ${startWord(sport)}`}</option>
             <option value="first_kickoff">{basketball ? "First game of the day" : "First game of the week"}</option>
             <option value="weekly_time">Set weekly time</option>
           </select>
