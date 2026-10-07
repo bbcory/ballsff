@@ -10,6 +10,7 @@ import {
   type LeagueFormat,
 } from "./dynasty";
 import { FANTASY_SPORTS, type FantasySport, type ScoringFormat } from "./fantasy-sports";
+import { DEFAULT_RIVALRY_WEEK, normalizeRivalryWeek, type RivalryWeekSettings } from "./rivalry-week";
 
 export interface SlotDef {
   slot: string;
@@ -172,6 +173,7 @@ export interface ScheduleRules {
   playoff_teams: number;
   playoff_weeks: number[];
   tiebreaker: "points_for" | "head_to_head" | "points_against";
+  rivalry: RivalryWeekSettings;
 }
 
 export const DEFAULT_SCHEDULE: ScheduleRules = {
@@ -179,6 +181,7 @@ export const DEFAULT_SCHEDULE: ScheduleRules = {
   playoff_teams: 6,
   playoff_weeks: [15, 16, 17],
   tiebreaker: "points_for",
+  rivalry: DEFAULT_RIVALRY_WEEK,
 };
 
 /** Which projection numbers a league shows. "feed" keeps the old behaviour. */
@@ -243,7 +246,11 @@ export function normalizeSettings(row: {
     draft: { ...DEFAULT_DRAFT, ...(typeof row?.draft_json === "object" ? row!.draft_json : {}) },
     waivers: { ...DEFAULT_WAIVERS, ...(typeof row?.waiver_json === "object" ? row!.waiver_json : {}) },
     trades: { ...DEFAULT_TRADES, ...(typeof row?.trade_json === "object" ? row!.trade_json : {}) },
-    schedule: { ...DEFAULT_SCHEDULE, ...(typeof row?.schedule_json === "object" ? row!.schedule_json : {}) },
+    schedule: (() => {
+      const stored = typeof row?.schedule_json === "object" && row.schedule_json ? row.schedule_json as Partial<ScheduleRules> : {};
+      const merged = { ...DEFAULT_SCHEDULE, ...stored };
+      return { ...merged, rivalry: normalizeRivalryWeek(stored.rivalry, merged.regular_season_weeks) };
+    })(),
     lockLineupsAt: (row?.lock_lineups_at as LeagueSettings["lockLineupsAt"]) ?? "nfl_game_start",
     weekLockTime: row?.week_lock_time ?? null,
     projectionSource: row?.projection_source === "feed" ? "feed" : "app",

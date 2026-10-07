@@ -630,11 +630,49 @@ export const leagueSchedule = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     await assertMember(data.leagueId, context.userId);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const [{ data: games }, { data: teams }] = await Promise.all([
-      supabaseAdmin.from("schedule_matchups").select("id, week, home_team_id, away_team_id, is_playoff").eq("league_id", data.leagueId).order("week"),
+    const sport = await leagueSport(data.leagueId);
+    const gamesQuery = sport === "nba"
+      ? supabaseAdmin.from("hoops_matchups").select("week, team_a, team_b").eq("league_id", data.leagueId).order("week")
+      : supabaseAdmin.from("schedule_matchups").select("id, week, home_team_id, away_team_id, is_playoff").eq("league_id", data.leagueId).order("week");
+    const [{ data: rawGames }, { data: teams }, e] = await Promise.all([
+      gamesQuery,
       supabaseAdmin.from("teams_v2").select("id, name, abbr, owner_user_id").eq("league_id", data.leagueId).order("draft_slot"),
+      engine(),
     ]);
-    return { games: games ?? [], teams: teams ?? [] };
+    const games = sport === "nba"
+      ? (rawGames ?? []).map((game) => ({ id: `${data.leagueId}:${game.week}:${game.team_a}`, week: game.week, home_team_id: game.team_a, away_team_id: game.team_b ?? "", is_playoff: false }))
+      : rawGames ?? [];
+    const settings = await e.getLeagueSettings(data.leagueId);
+    return { games, teams: teams ?? [], rivalry: settings.schedule.rivalry };
+  });
+
+export const saveRivalryMatchups = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { leagueId: string; week: number; pairs: { homeTeamId: string; awayTeamId: string }[] }) => d)
+  .handler(async ({ data, context }) => {
+    const role = await assertMember(data.leagueId, context.userId);
+    if (role !== "commissioner" && role !== "co_commissioner") throw new Error("Commissioner only.");
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const [{ data: teams }, e] = await Promise.all([
+      supabaseAdmin.from("teams_v2").select("id").eq("league_id", data.leagueId),
+      engine(),
+    ]);
+    const settings = await e.getLeagueSettings(data.leagueId);
+    if (!settings.schedule.rivalry.enabled || settings.schedule.rivalry.week !== data.week) throw new Error("Save the Rivalry Week setting first.");
+    const { validateRivalryPairs } = await import("./rivalry-week");
+    const validation = validateRivalryPairs((teams ?? []).map((team) => team.id), data.pairs);
+    if (validation) throw new Error(validation);
+    const info = (await leagueSport(data.leagueId)) === "nba"
+      ? await (await import("./hoops.server")).getHoopsWeekInfo(data.leagueId)
+      : await (await lineups()).currentWeek();
+    if (data.week <= info.week) throw new Error("Rivalry matchups lock when that scoring period starts.");
+    const { data: count, error } = await context.supabase.rpc("set_rivalry_matchups", {
+      _league_id: data.leagueId,
+      _week: data.week,
+      _pairs: data.pairs,
+    });
+    if (error) throw error;
+    return { games: count ?? data.pairs.length };
   });
 
 export const buildSchedule = createServerFn({ method: "POST" })

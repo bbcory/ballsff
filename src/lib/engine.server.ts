@@ -135,6 +135,8 @@ export function sanitizeSettings(input: LeagueSettings): LeagueSettings {
   s.trades.review_hours = Math.min(168, Math.max(0, Math.floor(s.trades.review_hours) || 0));
   s.schedule.regular_season_weeks = Math.min(17, Math.max(4, Math.floor(s.schedule.regular_season_weeks) || 14));
   s.schedule.playoff_teams = Math.min(s.teamCount, Math.max(2, Math.floor(s.schedule.playoff_teams) || 6));
+  s.schedule.rivalry.week = Math.min(s.schedule.regular_season_weeks, Math.max(1, Math.floor(s.schedule.rivalry.week) || 1));
+  s.schedule.rivalry.name = s.schedule.rivalry.name.trim().slice(0, 32) || "Rivalry Week";
   return s;
 }
 
@@ -168,6 +170,8 @@ function sanitizeSettingsForSport(input: LeagueSettings, sport: FantasySport): L
   s.trades.review_hours = Math.min(168, Math.max(0, Math.floor(s.trades.review_hours) || 0));
   s.schedule.regular_season_weeks = Math.min(24, Math.max(4, Math.floor(s.schedule.regular_season_weeks) || 19));
   s.schedule.playoff_teams = Math.min(s.teamCount, Math.max(2, Math.floor(s.schedule.playoff_teams) || 6));
+  s.schedule.rivalry.week = Math.min(s.schedule.regular_season_weeks, Math.max(1, Math.floor(s.schedule.rivalry.week) || 1));
+  s.schedule.rivalry.name = s.schedule.rivalry.name.trim().slice(0, 32) || "Rivalry Week";
   return s;
 }
 

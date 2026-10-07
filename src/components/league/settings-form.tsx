@@ -9,6 +9,9 @@ import {
 } from "@/lib/league-settings";
 import { Input } from "@/components/ui/input";
 import { FANTASY_SPORTS, type FantasySport, type ScoringFormat } from "@/lib/fantasy-sports";
+import { Switch } from "@/components/ui/switch";
+import { Button } from "@/components/ui/button";
+import { Link } from "@tanstack/react-router";
 
 function Section({ title, hint, children }: { title: string; hint?: string; children: React.ReactNode }) {
   return (
@@ -133,6 +136,40 @@ export function LeagueSettingsForm({
             <option value="points_against">Points against</option>
           </select>
         </Row>
+        <div className="border-t border-border pt-3">
+          <Row label="Rivalry Week">
+            <Switch
+              checked={value.schedule.rivalry.enabled}
+              onCheckedChange={(enabled) => set({ schedule: { ...value.schedule, rivalry: { ...value.schedule.rivalry, enabled } } })}
+              aria-label="Enable Rivalry Week"
+            />
+          </Row>
+          {value.schedule.rivalry.enabled && (
+            <div className="mt-2 space-y-2 rounded-lg border border-warning/35 bg-warning/10 p-3">
+              <Row label="Scoring period">
+                <Input
+                  type="number"
+                  min={1}
+                  max={value.schedule.regular_season_weeks}
+                  className={numClass}
+                  value={value.schedule.rivalry.week}
+                  onChange={(e) => set({ schedule: { ...value.schedule, rivalry: { ...value.schedule.rivalry, week: Math.max(1, num(e.target.value)) } } })}
+                />
+              </Row>
+              <Row label="Event name">
+                <Input
+                  maxLength={32}
+                  className="h-9 w-40 bg-surface-2 text-right text-sm"
+                  value={value.schedule.rivalry.name}
+                  onChange={(e) => set({ schedule: { ...value.schedule, rivalry: { ...value.schedule.rivalry, name: e.target.value } } })}
+                />
+              </Row>
+              <Button asChild type="button" size="sm" variant="outline" className="w-full">
+                <Link to="/schedule" search={{ rivalry: value.schedule.rivalry.week }}>Edit rivalry matchups</Link>
+              </Button>
+            </div>
+          )}
+        </div>
       </Section>
 
       <Section
