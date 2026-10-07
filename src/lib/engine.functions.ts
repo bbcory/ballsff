@@ -631,17 +631,18 @@ export const leagueSchedule = createServerFn({ method: "POST" })
     await assertMember(data.leagueId, context.userId);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const sport = await leagueSport(data.leagueId);
-    const gamesQuery = sport === "nba"
-      ? supabaseAdmin.from("hoops_matchups").select("week, team_a, team_b").eq("league_id", data.leagueId).order("week")
-      : supabaseAdmin.from("schedule_matchups").select("id, week, home_team_id, away_team_id, is_playoff").eq("league_id", data.leagueId).order("week");
-    const [{ data: rawGames }, { data: teams }, e] = await Promise.all([
-      gamesQuery,
+    const [{ data: teams }, e] = await Promise.all([
       supabaseAdmin.from("teams_v2").select("id, name, abbr, owner_user_id").eq("league_id", data.leagueId).order("draft_slot"),
       engine(),
     ]);
-    const games = sport === "nba"
-      ? (rawGames ?? []).map((game) => ({ id: `${data.leagueId}:${game.week}:${game.team_a}`, week: game.week, home_team_id: game.team_a, away_team_id: game.team_b ?? "", is_playoff: false }))
-      : rawGames ?? [];
+    let games: { id: string; week: number; home_team_id: string; away_team_id: string; is_playoff: boolean }[];
+    if (sport === "nba") {
+      const { data } = await supabaseAdmin.from("hoops_matchups").select("week, team_a, team_b").eq("league_id", data.leagueId).order("week");
+      games = (data ?? []).filter((game) => Boolean(game.team_b)).map((game) => ({ id: `${data.leagueId}:${game.week}:${game.team_a}`, week: game.week, home_team_id: game.team_a, away_team_id: game.team_b ?? "", is_playoff: false }));
+    } else {
+      const { data } = await supabaseAdmin.from("schedule_matchups").select("id, week, home_team_id, away_team_id, is_playoff").eq("league_id", data.leagueId).order("week");
+      games = data ?? [];
+    }
     const settings = await e.getLeagueSettings(data.leagueId);
     return { games, teams: teams ?? [], rivalry: settings.schedule.rivalry };
   });

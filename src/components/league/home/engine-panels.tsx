@@ -25,9 +25,11 @@ import {
   scoreboardQuery,
   standingsQuery,
   weekInfoQuery,
+  leagueSettingsQuery,
 } from "@/lib/engine-queries";
 import { autoTeamRanksQuery } from "@/lib/rankings-queries";
 import { setGameOfWeek } from "@/lib/engine.functions";
+import { RivalryBanner } from "@/components/league/rivalry-banner";
 
 function fmt(n: number) {
   return n.toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
@@ -50,6 +52,7 @@ function useHomeData() {
 export function EngineHero() {
   const { activeLeagueId } = useActiveLeague();
   const mq = useQuery(myMatchupQuery(activeLeagueId));
+  const settings = useQuery(leagueSettingsQuery(activeLeagueId));
   const game = mq.data?.game ?? null;
   const myTeamId = mq.data?.myTeamId ?? null;
   const week = mq.data?.week ?? null;
@@ -106,6 +109,8 @@ export function EngineHero() {
   const them = game.home.id === myTeamId ? game.away : game.home;
   const diff = mine.actual - them.actual;
   const chance = winChance(mine, them);
+  const rivalry = settings.data?.settings.schedule.rivalry;
+  const isRivalryWeek = Boolean(rivalry?.enabled && rivalry.week === week);
 
   const recordFor = (id: string) => {
     const row = (standings.data?.standings ?? []).find((t) => t.id === id);
@@ -114,7 +119,8 @@ export function EngineHero() {
 
   return (
     <>
-    <Link to="/scores/$week/$home" params={{ week: String(game.week), home: game.home.id }} className="panel mb-4 block p-4 transition-colors active:bg-surface-2" aria-label={`Open ${mine.name} versus ${them.name} matchup`}>
+    <Link to="/scores/$week/$home" params={{ week: String(game.week), home: game.home.id }} className={`panel relative mb-4 block overflow-hidden p-4 transition-colors active:bg-surface-2 ${isRivalryWeek ? "border-warning/50 shadow-[0_0_0_1px_color-mix(in_oklab,var(--warning)_25%,transparent)]" : ""}`} aria-label={`Open ${mine.name} versus ${them.name} matchup`}>
+      {isRivalryWeek && <div className="mb-3"><RivalryBanner name={rivalry?.name} /></div>}
       <div className="flex items-center justify-between gap-3">
         <span className="text-[11px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">
           Week {week}
@@ -251,6 +257,7 @@ export function EngineLeaguePulse() {
   const canPick = role === "commissioner" || role === "co_commissioner";
   const games = board.data?.games ?? [];
   const gotw = useQuery(gameOfWeekQuery(activeLeagueId, week));
+  const settings = useQuery(leagueSettingsQuery(activeLeagueId));
   const [picking, setPicking] = useState(false);
   const save = useMutation({
     mutationFn: (homeTeamId: string | null) => setGameOfWeek({ data: { leagueId: activeLeagueId!, week: week!, homeTeamId } }),
@@ -264,6 +271,8 @@ export function EngineLeaguePulse() {
   const featured = games.find((g) => g.home.id === gotw.data?.homeTeamId) ?? null;
   const leaders = games.flatMap((g) => [g.home, g.away]).sort((a, b) => b.actual - a.actual);
   const leader = leaders[0];
+  const rivalry = settings.data?.settings.schedule.rivalry;
+  const isRivalryWeek = Boolean(rivalry?.enabled && rivalry.week === week);
 
   return (
     <SectionCard
@@ -276,6 +285,7 @@ export function EngineLeaguePulse() {
         </Link>
       }
     >
+      {isRivalryWeek && <div className="mb-2"><RivalryBanner name={rivalry?.name} compact /></div>}
       {games.length === 0 ? (
         <p className="text-sm text-muted-foreground">No games scheduled for this week yet.</p>
       ) : (
