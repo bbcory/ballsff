@@ -1122,7 +1122,7 @@ export async function getHoopsHub(leagueId: string, userId: string, opts: { day?
   const sched = await gamesOn(b.conn, [day], b.sport);
   const dayGames = sched.get(day) ?? new Map();
   const roster = (ros.get(teamId) ?? []).map((id) => poolMap.get(id)).filter(Boolean) as HoopsPlayer[];
-  const { lineup, saved } = await lineupFor(b.conn, leagueId, teamId, day, b.slots, roster, new Set(dayGames.keys(, b.sport)));
+  const { lineup, saved } = await lineupFor(b.conn, leagueId, teamId, day, b.slots, roster, new Set(dayGames.keys()), b.sport);
   const { data: dayLines } = roster.length
     ? await b.conn.from("fantasy_player_games").select("player_id,stats,final").eq("sport", b.sport).eq("game_date", day).in("player_id", roster.map((p) => p.id))
     : { data: [] };
