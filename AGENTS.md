@@ -36,6 +36,6 @@
 - Daily-sport player rankings sort by `value` (per-game projection × sample reliability × how often the player plays) while lineups and daily projections use per-game `proj` — keeps starters, relievers, goalies and hitters comparable.
 - Master ranking boards can auto-follow per sport via site_settings key auto_rank_boards (src/lib/auto-rank.server.ts), rewritten by the Tuesday weekly-rankings job; off unless the admin enables it — manual boards stay authoritative by default.
 - College fantasy uses weekly sport adapters and distinct player/team assets with stable source IDs; keep availability gated until shared draft, transaction, lineup and calendar paths are verified, preventing NFL data leakage.
-- College formula, eligibility, missing-stat handling and individual kickoff checks live in a client-safe shared rules module; feed ingestion cannot override league-specific commissioner corrections.
+- College rules share scoring/eligibility/locks; Team Offense weights persist separately in college rules, preventing player-score fallback. Feeds preserve commissioner overrides.
 - College schools must pass season-specific FBS membership plus explicit FBS conference-parent checks; the generic ESPN team endpoint ignores group filters and would leak lower divisions.
 - Fantasy navigation derives its sport list from the availability registry and separates the league picker on narrow screens so labels remain readable as sports are added.

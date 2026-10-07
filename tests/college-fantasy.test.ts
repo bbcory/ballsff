@@ -1,8 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { collegeSlots, collegePoolIncludes, collegeKickoffLocked, scoreCollegeStats, COLLEGE_DEFAULT_SLOTS, COLLEGE_TEAM_POINTS } from "../src/lib/college-fantasy";
+import { collegeSlots, collegePoolIncludes, collegeKickoffLocked, scoreCollegeStats, normalizeCollegeRules, COLLEGE_DEFAULT_SLOTS, COLLEGE_TEAM_POINTS } from "../src/lib/college-fantasy";
 import { canFill, isDailySport, positionFilters } from "../src/lib/fantasy-sports";
 
 describe("college fantasy rules", () => {
+  it("persists separate team scoring and rejects nonfinite weights", () => {
+    const rules = normalizeCollegeRules({ teamScoring: { win: 5, turnover: NaN, offensive_td: 0 } });
+    expect(rules.teamScoring?.win).toBe(5);
+    expect(rules.teamScoring?.turnover).toBe(-2);
+    expect(rules.teamScoring?.offensive_td).toBe(0);
+  });
   it("keeps optional slots inside sixteen assets", () => {
     const slots = collegeSlots([...COLLEGE_DEFAULT_SLOTS, { slot: "SUPERFLEX", count: 1 }, { slot: "TEAM_OFFENSE", count: 1 }]);
     expect(slots.reduce((n, s) => n + s.count, 0)).toBe(16);

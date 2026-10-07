@@ -5,6 +5,7 @@ export interface CollegeRules {
   championshipWeek: boolean;
   bowlWeek: boolean;
   draftConfirmed: boolean;
+  teamScoring?: Record<string, number>;
 }
 export const DEFAULT_COLLEGE_RULES: CollegeRules = {
   pool: "fbs", championshipWeek: true, bowlWeek: false, draftConfirmed: false,
@@ -32,6 +33,10 @@ export function normalizeCollegeRules(value: unknown): CollegeRules {
     championshipWeek: v.championshipWeek !== false,
     bowlWeek: v.bowlWeek === true,
     draftConfirmed: v.draftConfirmed === true,
+    teamScoring: Object.fromEntries(Object.entries(COLLEGE_TEAM_POINTS).map(([key, fallback]) => {
+      const stored = v.teamScoring?.[key];
+      return [key, typeof stored === "number" && Number.isFinite(stored) ? stored : fallback];
+    })),
   };
 }
 /** Optional starters consume bench capacity, never expand the sixteen-asset roster. */
