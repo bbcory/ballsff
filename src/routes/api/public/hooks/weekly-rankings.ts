@@ -17,7 +17,10 @@ export const Route = createFileRoute("/api/public/hooks/weekly-rankings")({
         // Snapshot the admin board's Sleeper/engine ranks so movement arrows have a baseline.
         const { snapshotRankAssist } = await import("@/lib/rank-assist.server");
         await snapshotRankAssist().catch(() => null);
-        return new Response(JSON.stringify({ ok: true, season, week, ...out }), {
+        // Sports where the admin turned on auto-follow get their master board rewritten.
+        const { runEnabledAutoRanks } = await import("@/lib/auto-rank.server");
+        const autoBoards = await runEnabledAutoRanks().catch((err) => ({ error: String(err) }));
+        return new Response(JSON.stringify({ ok: true, season, week, ...out, autoBoards }), {
           headers: { "Content-Type": "application/json" },
         });
       },
