@@ -5,6 +5,7 @@
  */
 import { getLeagueSettings } from "./engine.server";
 import { currentWeek } from "./lineup.server";
+import { isDailySport, type DailySport } from "./fantasy-sports";
 
 async function admin() {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -22,14 +23,14 @@ export interface PlayerLite {
 async function leagueSport(leagueId: string) {
   const db = await admin();
   const { data } = await db.from("leagues").select("sport").eq("id", leagueId).maybeSingle();
-  return data?.sport === "nba" ? "nba" : "nfl";
+  return (isDailySport(data?.sport) ? data!.sport : "nfl") as "nfl" | DailySport;
 }
 
-async function playersByIds(ids: string[], sport: "nfl" | "nba" = "nfl"): Promise<Map<string, PlayerLite>> {
+async function playersByIds(ids: string[], sport: "nfl" | DailySport = "nfl"): Promise<Map<string, PlayerLite>> {
   if (ids.length === 0) return new Map();
   const db = await admin();
-  if (sport === "nba") {
-    const { data } = await db.from("fantasy_players").select("id, full_name, positions, team_code").eq("sport", "nba").in("id", ids);
+  if (isDailySport(sport)) {
+    const { data } = await db.from("fantasy_players").select("id, full_name, positions, team_code").eq("sport", sport).in("id", ids);
     return new Map((data ?? []).map((p) => [p.id, { id: p.id, name: p.full_name, position: p.positions?.[0] ?? "UTIL", nflTeam: p.team_code ?? "" }]));
   }
   const { data } = await db.from("nfl_players").select("id, full_name, position, nfl_team").in("id", ids);
@@ -286,7 +287,7 @@ export interface TradeSide {
 async function assertOwnsPicks(leagueId: string, teamId: string, pickIds: string[]) {
   if (pickIds.length === 0) return;
   const db = await admin();
-  if ((await leagueSport(leagueId)) === "nba") {
+  if (isDailySport(await leagueSport(leagueId))) {
     const { data } = await db.from("hoops_draft_picks").select("id").eq("league_id", leagueId).eq("owner_team", teamId).eq("used", false).in("id", pickIds);
     if ((data ?? []).length !== pickIds.length) throw new Error("One of those picks is no longer available to trade.");
     return;
@@ -302,7 +303,7 @@ async function assertOwnsPicks(leagueId: string, teamId: string, pickIds: string
   if ((data ?? []).length !== pickIds.length) throw new Error("One of those picks is no longer available to trade.");
 }
 
-function tradeItemRows(tradeId: string, leagueId: string, from: TradeSide, to: TradeSide, sport: "nfl" | "nba") {
+function tradeItemRows(tradeId: string, leagueId: string, from: TradeSide, to: TradeSide, sport: "nfl" | DailySport) {
   const side = (a: TradeSide, b: TradeSide) => [
     ...a.playerIds.map((playerId) => ({
       trade_id: tradeId,
@@ -354,7 +355,7 @@ async function assertTradesOpen(leagueId: string) {
 async function assertOwnsAll(leagueId: string, teamId: string, playerIds: string[]) {
   if (playerIds.length === 0) return;
   const db = await admin();
-  const table = (await leagueSport(leagueId)) === "nba" ? "fantasy_rosters" : "roster_spots";
+  const table = isDailySport(await leagueSport(leagueId)) ? "fantasy_rosters" : "roster_spots";
   const { data } = await db
     .from(table)
     .select("player_id")
@@ -493,7 +494,7 @@ async function executeTrade(leagueId: string, tradeId: string, userId: string | 
   }
 
   for (const item of playerItems) {
-    if (sport === "nba") {
+    if (isDailySport(sport)) {
       await db.from("fantasy_rosters").update({ team_id: item.to_team_id, acquired_via: "trade" }).eq("league_id", leagueId).eq("player_id", item.player_id);
     } else {
       await db.from("roster_spots").update({ team_id: item.to_team_id, acquisition: "trade" }).eq("league_id", leagueId).eq("player_id", item.player_id);
@@ -509,7 +510,7 @@ async function executeTrade(leagueId: string, tradeId: string, userId: string | 
 
   // Dynasty picks change hands, keeping a trail of who owned them before.
   for (const item of pickItems) {
-    if (sport === "nba") {
+    if (isDailySport(sport)) {
       await db.from("hoops_draft_picks").update({ owner_team: item.to_team_id }).eq("league_id", leagueId).eq("id", item.pick_id);
       continue;
     }
@@ -767,7 +768,7 @@ export async function listTrades(leagueId: string) {
   });
   const pickMap = new Map<string, { season: number; round: number; slot?: number | null }>();
   if (itemPickIds.length) {
-    const { data: pickRows } = sport === "nba"
+    const { data: pickRows } = isDailySport(sport)
       ? await db.from("hoops_draft_picks").select("id, season, round").in("id", itemPickIds)
       : await db.from("dynasty_pick_assets").select("id, season, round, slot").in("id", itemPickIds);
     for (const pick of pickRows ?? []) pickMap.set(pick.id, pick);

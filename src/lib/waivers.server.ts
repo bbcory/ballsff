@@ -9,8 +9,9 @@
  */
 import { getLeagueSettings } from "./engine.server";
 import { addDropPlayer } from "./transactions.server";
+import { isDailySport, type DailySport } from "./fantasy-sports";
 
-type WaiverSport = "nfl" | "nba";
+type WaiverSport = "nfl" | DailySport;
 
 async function admin() {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -21,7 +22,7 @@ async function admin() {
 async function leagueSport(leagueId: string): Promise<WaiverSport> {
   const db = await admin();
   const { data } = await db.from("leagues").select("sport").eq("id", leagueId).maybeSingle();
-  return data?.sport === "nba" ? "nba" : "nfl";
+  return isDailySport(data?.sport) ? data!.sport as DailySport : "nfl";
 }
 
 function nextClearAt(days: number, weekday: string, time: string) {
@@ -141,8 +142,8 @@ export async function cancelClaim(claimId: string, userId: string) {
 async function playerMeta(sport: WaiverSport, ids: string[]) {
   const db = await admin();
   if (!ids.length) return new Map<string, { name: string; position: string; team: string; headshot: string | null }>();
-  if (sport === "nba") {
-    const { data } = await db.from("fantasy_players").select("id, full_name, positions, team_code, headshot_url").eq("sport", "nba").in("id", ids);
+  if (isDailySport(sport)) {
+    const { data } = await db.from("fantasy_players").select("id, full_name, positions, team_code, headshot_url").eq("sport", sport).in("id", ids);
     return new Map((data ?? []).map((p) => [p.id, { name: p.full_name, position: (p.positions ?? []).join("/"), team: p.team_code ?? "", headshot: p.headshot_url }]));
   }
   const { data } = await db.from("nfl_players").select("id, full_name, position, nfl_team, headshot_url").in("id", ids);
@@ -264,7 +265,7 @@ export async function processWaivers(leagueId: string) {
           continue;
         }
         try {
-          if (sport === "nba") {
+          if (isDailySport(sport)) {
             const { hoopsAddDrop } = await import("./hoops.server");
             await hoopsAddDrop(leagueId, claim.created_by, claim.team_id, claim.player_key, claim.drop_player_key, true);
           } else {

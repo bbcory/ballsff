@@ -84,7 +84,7 @@ export async function createLeague(
     const def = FANTASY_SPORTS[sport];
     Object.assign(row, {
       roster_slots_json: safe.slots.some((slot) => slot.slot in def.slotEligibility) ? safe.slots : def.defaultSlots,
-      scoring_json: "pts" in (safe.scoring as unknown as Record<string, number>) ? safe.scoring : def.defaultPoints,
+      scoring_json: Object.keys(def.defaultPoints).some((k) => k in (safe.scoring as unknown as Record<string, number>)) ? safe.scoring : def.defaultPoints,
       categories_json: scoringFormat === "categories" ? (safe.categories.length ? safe.categories : def.defaultCategories) : [],
     });
   }
@@ -1005,7 +1005,7 @@ export async function createQuickTestLeague(
 ) {
   const { DEFAULT_SETTINGS } = await import("./league-settings");
   const stamp = new Date().toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: "America/New_York" });
-  const label = `${opts.sport === "nba" ? "Hoops" : "Football"} test · ${stamp}`;
+  const label = `${FANTASY_SPORTS[opts.sport].label} test · ${stamp}`;
   const settings = { ...DEFAULT_SETTINGS, format: opts.format, teamCount: opts.teams };
   const { leagueId } = await createLeague(userId, label, settings as LeagueSettings, {
     teamName: "My Test Team",
@@ -1014,7 +1014,7 @@ export async function createQuickTestLeague(
   });
   const db = await admin();
   await db.from("leagues").update({ is_test_league: true }).eq("id", leagueId);
-  if (opts.sport === "nba") {
+  if (opts.sport === "nba" || opts.sport === "nhl" || opts.sport === "mlb") {
     const { quickDraftHoops } = await import("./hoops.server");
     await quickDraftHoops(leagueId, userId);
   } else {

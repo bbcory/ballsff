@@ -5,6 +5,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { isDailySport, type DailySport } from "./fantasy-sports";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
@@ -57,7 +58,7 @@ export const claimFantasyRewards = createServerFn({ method: "POST" })
 
     let week = 1;
     const results: { teamId: string; opp: string | null; pts: number }[] = [];
-    if (league.sport === "nba") {
+    if (isDailySport(league.sport)) {
       const h = await import("./hoops.server");
       week = (await h.getHoopsWeekInfo(data.leagueId)).week;
       if (week > 1) {
