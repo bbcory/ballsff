@@ -9,7 +9,7 @@
 > the editor, so keep the branch in a working state.
 <!-- LOVABLE:END -->
 
-- Keep fantasy data and UI league-scoped and sport-aware behind shared queries.
+- Fantasy stays league/sport-scoped. Public roster trends use a durable sport cache + lease; match NFL by ESPN links, daily sports by feed IDs, never names.
 - Achievements share one badge UI; source is encoded by shape and live badges attach only to triggering plays.
 - Live games use a compact score rail, expandable sport visual, and condensed player-first play cards.
 - Resolve play athletes from participants or team-scoped role-aware roster matching; never treat football tacklers as the offensive play lead.
@@ -38,4 +38,4 @@
 - College fantasy uses weekly sport adapters and distinct player/team assets with stable source IDs; keep availability gated until shared draft, transaction, lineup and calendar paths are verified, preventing NFL data leakage.
 - College rules share scoring/eligibility/locks; Team Offense weights persist separately in college rules, preventing player-score fallback. Feeds preserve commissioner overrides.
 - College schools must pass season-specific FBS membership plus explicit FBS conference-parent checks; the generic ESPN team endpoint ignores group filters and would leak lower divisions.
-- Fantasy navigation derives its sport list from the availability registry and separates the league picker on narrow screens so labels remain readable as sports are added.
+- Fantasy navigation uses the availability registry; narrow screens separate league pickers so sports stay readable.

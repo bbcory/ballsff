@@ -1218,6 +1218,30 @@ export type Database = {
         }
         Relationships: []
       }
+      fantasy_market_roster_cache: {
+        Row: {
+          fetched_at: string
+          players: Json
+          retry_after: string
+          source: string
+          sport: string
+        }
+        Insert: {
+          fetched_at?: string
+          players?: Json
+          retry_after?: string
+          source?: string
+          sport: string
+        }
+        Update: {
+          fetched_at?: string
+          players?: Json
+          retry_after?: string
+          source?: string
+          sport?: string
+        }
+        Relationships: []
+      }
       fantasy_player_games: {
         Row: {
           final: boolean

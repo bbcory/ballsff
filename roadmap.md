@@ -1,5 +1,11 @@
 # Open work
 
+## Pickup-first Players and market ownership
+- [x] ESPN roster percentages and recent percentage-point movement for NFL/NBA/NHL/MLB; sport-keyed six-hour cache and failed-feed backoff. CFB external market unsupported, never fabricated.
+- [x] Available-first Players redesign, three rising available players, roster/position/sort/watchlist/injury filters, local search and incremental rendering.
+- [x] Full regression suite: 120 tests passed; latest app build OK; public Players access correctly reached sign-in without runtime errors.
+- [ ] Signed-in Players visual/action check: blocked by absent preview session; self-session mint found no matching account. User must sign in in preview or approve a named account.
+
 ## Full-season College Football fantasy
 - [x] FBS-only asset schema, stable athlete identities, league-scoped commissioner corrections and pool/filter service.
 - [x] College registry and compact overflow sport selector with separate mobile league picker (CFB remains unavailable).
@@ -55,7 +61,7 @@ Plan: .lovable/plan/keep-bb-sports-online-under-live-score-load-2026-09-27.md
 ## One-build fantasy experience upgrade
 - [x] Sport-aware rolling/FAAB waivers, private claims, protected processing, and My Team status.
 - [x] Position-chip editing, open Bench/IR, headshots, and safe bottom controls.
-- [x] Players defaults to all players ordered by projection, with ownership and add/claim actions.
+- [x] Players defaults to available players ordered by projection, with market ownership and add/claim actions.
 - [x] Shared appearance settings and richer fantasy score cards.
 - [x] Reduce League navigation; keep commissioner and site-admin entry points in My Account.
 

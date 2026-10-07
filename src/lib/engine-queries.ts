@@ -36,10 +36,13 @@ export const leagueBundleQuery = (leagueId: string | null) =>
     staleTime: 30_000,
   });
 
-export const playerPoolQuery = (leagueId: string | null, position: string, search: string) =>
+export const playerPoolQuery = (leagueId: string | null, position: string, search: string, limit = 300) =>
   queryOptions({
-    queryKey: ["engine", "pool", leagueId, position, search],
-    queryFn: () => playerPool({ data: { leagueId: leagueId!, position, search, limit: 300 } }),
+    queryKey: ["engine", "pool", leagueId, position, search, limit],
+    queryFn: () => {
+      if (!leagueId) throw new Error("Choose a league first.");
+      return playerPool({ data: { leagueId, position, search, limit } });
+    },
     enabled: Boolean(leagueId),
     staleTime: 60_000,
   });
