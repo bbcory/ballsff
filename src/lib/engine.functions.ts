@@ -3,7 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import type { Database } from "@/integrations/supabase/types";
 import type { LeagueSettings } from "./league-settings";
-import { isDailySport } from "./fantasy-sports";
+import { FANTASY_SPORTS, isFantasySport, isDailySport } from "./fantasy-sports";
 
 async function engine() {
   return await import("./engine.server");
@@ -27,7 +27,8 @@ export const createLeague = createServerFn({ method: "POST" })
   .inputValidator((d: { name: string; settings: LeagueSettings; teamName?: string; sport?: string; scoringFormat?: string }) => d)
   .handler(async ({ data, context }) => {
     const e = await engine();
-    const sport = isDailySport(data.sport) ? data.sport : "nfl";
+    const sport = data.sport ?? "nfl";
+    if (!isFantasySport(sport) || !FANTASY_SPORTS[sport].available) throw new Error("This fantasy sport is not available yet.");
     const scoringFormat = data.scoringFormat === "categories" ? "categories" : "points";
     return e.createLeague(context.userId, data.name, data.settings, { teamName: data.teamName ?? "", sport, scoringFormat });
   });

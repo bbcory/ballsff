@@ -4,6 +4,7 @@ import { FANTASY_SPORTS, isFantasySport, type FantasySport, type ScoringFormat }
  * Sleeper supplies players/stats only; it never owns league state.
  */
 import { clampDynasty } from "./dynasty";
+import { collegeSlots, normalizeCollegeRules } from "./college-fantasy";
 import { syncNflPlayers, syncNflState, syncSeasonRanks } from "./sleeper.server";
 import {
   DEFAULT_SLOTS,
@@ -53,11 +54,13 @@ export async function createLeague(
   options?: { teamName?: string; sport?: FantasySport; scoringFormat?: ScoringFormat },
 ) {
   const db = await admin();
-  const sport: FantasySport = options?.sport && isFantasySport(options.sport) && FANTASY_SPORTS[options.sport].available ? options.sport : "nfl";
+  const requestedSport = options?.sport ?? "nfl";
+  if (!isFantasySport(requestedSport) || !FANTASY_SPORTS[requestedSport].available) throw new Error("This fantasy sport is not available yet.");
+  const sport: FantasySport = requestedSport;
   const scoringFormat: ScoringFormat = sport !== "nfl" && options?.scoringFormat === "categories" ? "categories" : "points";
   const clean = name.trim().slice(0, 60);
   if (clean.length < 2) throw new Error("Give the league a name.");
-  const safe = sanitizeSettings(settings);
+  const safe = sanitizeSettingsForSport(settings, sport);
   const count = safe.teamCount;
 
   const { data: league, error } = await db
@@ -155,6 +158,7 @@ function sanitizeSettingsForSport(input: LeagueSettings, sport: FantasySport): L
     lock_lineups_at: input.lockLineupsAt,
     week_lock_time: input.weekLockTime,
     dynasty_json: { format: input.format, ...input.dynasty },
+    college_json: input.college,
   });
   s.teamCount = Math.min(16, Math.max(4, Math.floor(s.teamCount) || 10));
   if (s.teamCount % 2 === 1) s.teamCount += 1;
@@ -172,6 +176,16 @@ function sanitizeSettingsForSport(input: LeagueSettings, sport: FantasySport): L
   s.schedule.playoff_teams = Math.min(s.teamCount, Math.max(2, Math.floor(s.schedule.playoff_teams) || 6));
   s.schedule.rivalry.week = Math.min(s.schedule.regular_season_weeks, Math.max(1, Math.floor(s.schedule.rivalry.week) || 1));
   s.schedule.rivalry.name = s.schedule.rivalry.name.trim().slice(0, 32) || "Rivalry Week";
+  if (sport === "ncaaf") {
+    s.slots = collegeSlots(s.slots);
+    s.college = normalizeCollegeRules(input.college);
+    s.categories = [];
+    s.draft.type = "snake";
+    s.draft.rounds = s.slots.reduce((n, slot) => n + slot.count, 0);
+    s.lockLineupsAt = "nfl_game_start";
+    s.weekLockTime = null;
+    s.scoring.pass_2pt = 0;
+  }
   return s;
 }
 
