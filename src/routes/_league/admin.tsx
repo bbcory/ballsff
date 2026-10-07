@@ -1,3 +1,4 @@
+import { getAutoRankSettings, setAutoRank } from "@/lib/auto-rank.functions";
 import { PointsAdjuster } from "@/components/admin/points-adjuster";
 import { useState, type ReactNode } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
@@ -219,6 +220,7 @@ function AdminPage() {
       </AdminSection>
 
       <AdminSection id="rankings" title="Rankings & formulas" blurb="Ranking boards, archive, formulas, BB Score" open={openSection} onToggle={toggle}>
+        <AutoRankPanel />
         <OwnerTools />
       </AdminSection>
 
@@ -384,6 +386,69 @@ const OWNER_LINKS = [
   { to: "/formulas", label: "Formulas & trade logic", icon: Sigma, blurb: "How every number on the site is produced." },
   { to: "/bb-score", label: "BB Score internals", icon: Gauge, blurb: "Private weights, curve anchors and the talking points." },
 ] as const;
+
+const AUTO_LABELS = [
+  { sport: "nfl", label: "Football", how: "Sleeper market + engine + production" },
+  { sport: "nba", label: "Basketball", how: "Engine season value" },
+  { sport: "nhl", label: "Hockey", how: "Engine season value" },
+  { sport: "mlb", label: "Baseball", how: "Engine season value" },
+] as const;
+
+function AutoRankPanel() {
+  const queryClient = useQueryClient();
+  const load = useServerFn(getAutoRankSettings);
+  const save = useServerFn(setAutoRank);
+  const { data } = useQuery({ queryKey: ["auto-rank"], queryFn: () => load() });
+  const [busy, setBusy] = useState<string | null>(null);
+  return (
+    <div className="panel space-y-3 p-4">
+      <div>
+        <p className="text-sm font-semibold">Auto-update my rankings</p>
+        <p className="text-xs text-muted-foreground">
+          When on, that sport's ranking board rewrites itself every Tuesday morning to follow the market. Turning one on updates it right away and replaces your manual order.
+        </p>
+      </div>
+      <div className="divide-y divide-border/60">
+        {AUTO_LABELS.map((s) => {
+          const on = Boolean(data?.enabled?.[s.sport]);
+          const ran = data?.ran?.[s.sport];
+          return (
+            <div key={s.sport} className="flex items-center justify-between gap-3 py-2.5">
+              <div className="min-w-0">
+                <p className="text-sm font-semibold">{s.label}</p>
+                <p className="text-[11px] text-muted-foreground">
+                  {s.how}
+                  {on && ran ? ` · updated ${new Date(ran.at).toLocaleDateString("en-US", { month: "short", day: "numeric" })} (${ran.count} players)` : ""}
+                </p>
+              </div>
+              <Button
+                size="sm"
+                variant={on ? "default" : "outline"}
+                disabled={busy !== null}
+                onClick={async () => {
+                  if (!on && !window.confirm(`Replace your ${s.label.toLowerCase()} rankings with the auto board? It will keep updating weekly.`)) return;
+                  setBusy(s.sport);
+                  try {
+                    const next = await save({ data: { sport: s.sport, enabled: !on } });
+                    queryClient.setQueryData(["auto-rank"], next);
+                    queryClient.invalidateQueries();
+                    toast.success(on ? `${s.label}: auto-update off` : `${s.label} rankings updated`);
+                  } catch (e) {
+                    toast.error(e instanceof Error ? e.message : "Couldn't update");
+                  } finally {
+                    setBusy(null);
+                  }
+                }}
+              >
+                {busy === s.sport ? "Updating…" : on ? "On" : "Off"}
+              </Button>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
 
 function OwnerTools() {
   const queryClient = useQueryClient();
