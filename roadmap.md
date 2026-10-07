@@ -1,5 +1,10 @@
 # Open work
 
+## Rivalry week
+- [ ] Add a sport-aware rivalry period setting for commissioners in every fantasy league.
+- [ ] Let commissioners edit that period's matchups without duplicating or omitting teams.
+- [ ] Give the league home screen and weekly matchup area a distinctive rivalry-week treatment.
+
 ## UFC live card ordering
 - [x] Pin an active fight above the card, highlight the next fight between bouts, move completed fights below upcoming fights, and restore main-card-first order when the event ends.
 
