@@ -18,7 +18,8 @@ import { myFollowsQuery } from "@/lib/live-scores-queries";
 import { toggleGameFollow } from "@/lib/live-scores.functions";
 import { useAuth } from "@/lib/auth";
 import { LiveShell } from "@/components/live/live-shell";
-import { groupLivePlays, PlayRow } from "@/components/live/play-row";
+import { groupLivePlays, PlayRow, splitBasketballSubstitutions } from "@/components/live/play-row";
+import { BasketballSubstitutions } from "@/components/live/basketball-substitutions";
 import { BoxScore } from "@/components/live/box-score";
 import { GameGrades } from "@/components/live/game-grades";
 import { BBScoreInfo } from "@/components/live/bb-score-info";
@@ -117,10 +118,18 @@ function GameCenterPage() {
     return spot ? { x: spot.coordX ?? null, y: spot.coordY ?? null } : undefined;
   }, [sport, plays]);
 
+  const separatedPlays = useMemo(() => splitBasketballSubstitutions(sport, plays), [plays, sport]);
+  const shownSubstitutions = useMemo(
+    () => feedView === "key" ? [] : separatedPlays.substitutions,
+    [feedView, separatedPlays.substitutions],
+  );
   const shownPlays = useMemo(() => {
-    const grouped = groupLivePlays(sport, feedView === "key" ? highlights : plays);
+    const source = feedView === "key"
+      ? splitBasketballSubstitutions(sport, highlights).action
+      : separatedPlays.action;
+    const grouped = groupLivePlays(sport, source);
     return feedView === "recent" ? grouped.slice(0, 12) : grouped;
-  }, [feedView, highlights, plays, sport]);
+  }, [feedView, highlights, separatedPlays.action, sport]);
   const momentsBySequence = useMemo(() => {
     const all = moments.data?.moments ?? [];
     const map = new Map<number, typeof all>();
@@ -441,7 +450,7 @@ function GameCenterPage() {
                     ) : ufc ? (
                       <div className="mb-2 opacity-90"><UfcFightCenter gameId={gameId} /></div>
                     ) : null}
-                   {plays.length > 0 && (
+                    {plays.length > 0 && (
                       <div className="mb-1.5 grid grid-cols-3 border-b border-border bg-surface-2/50">
                        {(["all", "recent", "key"] as const).map((v) => (
                         <button
@@ -457,7 +466,8 @@ function GameCenterPage() {
                       ))}
                     </div>
                   )}
-                    {shownPlays.length === 0 ? (
+                    <BasketballSubstitutions sport={sport} plays={shownSubstitutions} />
+                     {shownPlays.length === 0 ? (
                     <p className="rounded-xl border border-border bg-surface-2 p-4 text-sm text-muted-foreground">
                       {ufc
                         ? "Round starts, round ends and the result appear in the fight timeline above as they happen."
@@ -477,7 +487,7 @@ function GameCenterPage() {
                           home={game.home.code}
                           away={game.away.code}
                           logoFor={logoFor}
-                           latest={latest?.sequence === play.sequence}
+                           latest={separatedPlays.action[0]?.sequence === play.sequence}
                             milestones={playMoments}
                            statFor={(play) => playStatLine(statIndex, play)}
                          />

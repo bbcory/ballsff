@@ -47,6 +47,11 @@ describe("live play grouping", () => {
     expect(splitBasketballSubstitutions("nba", [substitution, shot])).toEqual({ substitutions: [substitution], action: [shot] });
     expect(splitBasketballSubstitutions("soccer", [substitution])).toEqual({ substitutions: [], action: [substitution] });
   });
+
+  it("recognizes basketball check-ins even when the feed does not label them as substitutions", () => {
+    const checkIn = { ...play(7, "Sam Hauser checks in for Jayson Tatum", false), playType: "Roster Change" };
+    expect(splitBasketballSubstitutions("nba", [checkIn]).substitutions).toEqual([checkIn]);
+  });
 });
 
 describe("sport-specific broadcast details", () => {
