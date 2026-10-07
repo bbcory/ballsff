@@ -1821,6 +1821,8 @@ export type Database = {
           game_date: string
           game_id: string
           home_code: string
+          probables: string[]
+          sport: string
           starts_at: string
           state: string
         }
@@ -1829,6 +1831,8 @@ export type Database = {
           game_date: string
           game_id: string
           home_code: string
+          probables?: string[]
+          sport?: string
           starts_at: string
           state?: string
         }
@@ -1837,6 +1841,8 @@ export type Database = {
           game_date?: string
           game_id?: string
           home_code?: string
+          probables?: string[]
+          sport?: string
           starts_at?: string
           state?: string
         }
