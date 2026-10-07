@@ -10,8 +10,6 @@ import {
 import { Input } from "@/components/ui/input";
 import { FANTASY_SPORTS, type FantasySport, type ScoringFormat } from "@/lib/fantasy-sports";
 import { Switch } from "@/components/ui/switch";
-import { Button } from "@/components/ui/button";
-import { Link } from "@tanstack/react-router";
 
 function Section({ title, hint, children }: { title: string; hint?: string; children: React.ReactNode }) {
   return (
@@ -164,9 +162,6 @@ export function LeagueSettingsForm({
                   onChange={(e) => set({ schedule: { ...value.schedule, rivalry: { ...value.schedule.rivalry, name: e.target.value } } })}
                 />
               </Row>
-              <Button asChild type="button" size="sm" variant="outline" className="w-full">
-                <Link to="/schedule" search={{ rivalry: value.schedule.rivalry.week }}>Edit rivalry matchups</Link>
-              </Button>
             </div>
           )}
         </div>
