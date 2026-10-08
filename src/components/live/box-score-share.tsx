@@ -167,9 +167,6 @@ export async function renderGraphic({ sport, game, linescore, player }: { sport:
       text(leader.stat, x, y + 63, 21, muted, 445, body);
     });
   }
-  rule(1005);
-  text("BALLSFF.COM", 64, 1043, 18, muted, 430, body);
-  ctx.textAlign = "right"; text("THE GAME. THE NUMBERS.", 1016, 1043, 18, muted, 500, body); ctx.textAlign = "left";
   for (const bitmap of [awayLogo, homeLogo, headshot]) bitmap?.close();
   return await new Promise<Blob>((resolve, reject) => canvas.toBlob((blob) => blob ? resolve(blob) : reject(new Error("Could not create image")), "image/png"));
 }
