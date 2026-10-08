@@ -485,10 +485,10 @@ let nbaCache: { at: number; rows: FeedRow[] } | null = null;
 /** Basketball headlines and injury notes straight from the public ESPN feed (cached 5 minutes). */
 const sportNewsCache = new Map<string, { at: number; rows: FeedRow[] }>();
 /** ESPN headlines for hockey / baseball (same shape as basketball). */
-export async function latestSportNews(sport: "nhl" | "mlb", limit = 15): Promise<FeedRow[]> {
+export async function latestSportNews(sport: "nhl" | "mlb" | "ncaaf", limit = 15): Promise<FeedRow[]> {
   const hit = sportNewsCache.get(sport);
   if (hit && Date.now() - hit.at < 5 * 60_000) return hit.rows.slice(0, limit);
-  const path = sport === "nhl" ? "hockey/nhl" : "baseball/mlb";
+  const path = sport === "nhl" ? "hockey/nhl" : sport === "ncaaf" ? "football/college-football" : "baseball/mlb";
   try {
     const res = await fetch(`https://site.api.espn.com/apis/site/v2/sports/${path}/news?limit=50`);
     const json = (await res.json()) as { articles?: any[] };

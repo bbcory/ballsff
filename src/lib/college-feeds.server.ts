@@ -85,7 +85,13 @@ export async function refreshCollegeSchoolCalendar(conn: Db, schoolId: string, s
   if (!verified.has(schoolId)) throw new Error("A verified FBS school is required.");
   const payload = await espnJson<{ events?: CollegeCalendarEvent[] }>(`${BASE}/teams/${encodeURIComponent(schoolId)}/schedule?season=${season}&seasontype=2`);
   if (!Array.isArray(payload?.events)) throw new Error("College schedule feed unavailable.");
-  const rows = collegeCalendarRows(payload.events, verified, season, 2).map((row) => ({ ...row, updated_at: new Date().toISOString() }));
+  // Bowl/playoff games live in a separate postseason schedule; missing is fine (most teams have none).
+  const post = await espnJson<{ events?: CollegeCalendarEvent[] }>(`${BASE}/teams/${encodeURIComponent(schoolId)}/schedule?season=${season}&seasontype=3`).catch(() => null);
+  const rows = [
+    ...collegeCalendarRows(payload.events, verified, season, 2),
+    ...collegeCalendarRows(post?.events ?? [], verified, season, 3),
+  ].map((row) => ({ ...row, updated_at: new Date().toISOString() }));
+  payload.events = [...payload.events, ...(post?.events ?? [])];
   if (rows.length) {
     const { error: writeError } = await conn.from("weekly_fantasy_games").upsert(rows, { onConflict: "sport,game_id" });
     if (writeError) throw writeError;
