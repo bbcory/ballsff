@@ -1638,9 +1638,12 @@ export async function simulateRestOfHoopsDraft(leagueId: string) {
   const taken = new Set(((await b.conn.from("fantasy_rosters").select("player_id").eq("league_id", leagueId)).data ?? []).map((r: any) => r.player_id));
   const total = s.draft_order.length * s.rounds;
   let made = 0;
+  const teamOffense = new Set<string>();
+  if (b.sport === "ncaaf") for (const [team, ids] of await rosters(b.conn, leagueId)) if (ids.some((id) => id.startsWith("T"))) teamOffense.add(team);
   while (s.current_pick < total) {
     const onClock = teamForPick(s.draft_order, s.current_pick);
-    const best = ordered.find((p) => !taken.has(p.id))?.id;
+    const best = ordered.find((p) => !taken.has(p.id) && !(b.sport === "ncaaf" && p.id.startsWith("T") && teamOffense.has(onClock)))?.id;
+    if (best?.startsWith("T") && b.sport === "ncaaf") teamOffense.add(onClock);
     if (!best) break;
     taken.add(best);
     s = await recordPick({ ...b, state: s }, onClock, best, true, s);
