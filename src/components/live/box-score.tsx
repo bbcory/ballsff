@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { Image } from "lucide-react";
+import { Image, Share2 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -78,13 +78,10 @@ export function BoxScore({ sport, gameId, live, game, competition = "" }: { spor
 
   return (
     <div className="space-y-4" data-no-game-swipe data-no-swipe-back>
-      <div className="flex items-center justify-between gap-3 border-y border-border/70 bg-surface-2/40 px-3 py-2">
-        <span>
-          <span className="block font-display text-[17px] uppercase text-foreground">Box score graphics</span>
-          <span className="block text-[9px] font-semibold uppercase text-muted-foreground">Square · ready to share</span>
-        </span>
-        <Button type="button" size="sm" variant="outline" onClick={() => { setSharePlayerId(null); setShareOpen(true); }} aria-label="Create game box score graphic">
-          <Image />Game graphic
+      <div className="flex items-center justify-between gap-3 px-1">
+        <span className="text-[10px] font-semibold uppercase text-muted-foreground">Tap a player for his share card</span>
+        <Button type="button" size="sm" variant="ghost" className="h-7 px-2 text-[11px]" onClick={() => { setSharePlayerId(null); setShareOpen(true); }}>
+          <Share2 />Share game
         </Button>
       </div>
       {linescore && (
@@ -165,50 +162,42 @@ export function BoxScore({ sport, gameId, live, game, competition = "" }: { spor
                     {hasBBScore(sport) ? "BB ranked" : "Player stats"}
                   </span>
                 </div>
-                <div className="overflow-x-auto">
-                  <table className="w-full min-w-max border-collapse tabular-nums">
-                    <thead>
-                      <tr className="border-b border-border/60 bg-background/20 text-[9px] font-semibold uppercase text-muted-foreground">
-                        <th className="sticky left-0 z-20 w-44 min-w-44 bg-card px-3 py-2 text-left">Player</th>
-                        {table.columns.map((column, columnIndex) => (
-                          <th key={`${column}-${columnIndex}`} className="min-w-14 px-2 py-2 text-center">{column}</th>
-                        ))}
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-border/60">
-                  {orderedRows.map((row, rowIndex) => {
-                    const grade = gradeByAthlete.get(row.athleteId);
-                    return (
-                    <tr key={`${row.athleteId || row.name}-${rowIndex}`} className={rowIndex === 0 ? "bg-primary/[0.035]" : ""}>
-                      <td className={`sticky left-0 z-10 w-44 min-w-44 border-r border-border/50 px-3 py-2 ${rowIndex === 0 ? "bg-surface-2" : "bg-card"}`}>
-                        <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2">
-                          {row.athleteId ? <Link to="/live/player/$sport/$playerId" params={{ sport, playerId: row.athleteId }} search={{ date: undefined }} className={`flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-full border bg-surface font-display text-[10px] text-muted-foreground ${rowIndex === 0 ? "border-primary/35" : "border-border"}`} aria-label={`Open ${row.name} profile`}>
-                            {row.headshot ? <img src={row.headshot} alt="" loading="lazy" className="h-full w-full object-cover object-top" /> : initials(row.name)}
-                          </Link> : <span className="flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-full border border-border bg-surface font-display text-[10px] text-muted-foreground">{initials(row.name)}</span>}
-                          <span className="min-w-0">
-                            {row.athleteId ? <Link to="/live/player/$sport/$playerId" params={{ sport, playerId: row.athleteId }} search={{ date: undefined }} className="line-clamp-2 break-words text-[12px] font-semibold leading-tight text-foreground active:text-primary">{row.name}</Link> : <span className="line-clamp-2 break-words text-[12px] font-semibold leading-tight text-foreground">{row.name}</span>}
-                            {(row.detail || row.starter) ? <span className="mt-0.5 flex items-center gap-1 text-[8px] font-semibold uppercase text-muted-foreground">{row.detail}{row.starter ? <StarterMark sport={sport} /> : null}</span> : null}
-                          </span>
-                           <span className="flex shrink-0 items-center gap-1">
-                             {grade ? <span className={`rounded border px-1 py-0.5 text-[10px] font-bold leading-none ${bbTone(grade.score)}`} aria-label={`BB Score ${grade.score}`}>{grade.score}</span> : null}
-                             {row.athleteId ? <Button type="button" size="icon" variant="ghost" className="h-7 w-7" aria-label={`Create ${row.name} box score graphic`} onClick={() => { setSharePlayerId(row.athleteId); setShareOpen(true); }}><Image /></Button> : null}
-                           </span>
+                <div className="overflow-x-auto overscroll-x-contain">
+                  <div className="min-w-max divide-y divide-border/50">
+                    {table.totals.length > 0 ? (
+                      <div className="flex items-stretch bg-primary/[0.05]">
+                        <div className="sticky left-0 z-10 flex w-16 shrink-0 items-center justify-center bg-surface-2">
+                          {linescore?.rows.find((r) => r.team === table.team)?.logo ? <img src={linescore?.rows.find((r) => r.team === table.team)?.logo} alt="" className="h-9 w-9 object-contain" /> : <span className="font-display text-[14px] text-primary">{table.team}</span>}
                         </div>
-                      </td>
-                      {table.columns.map((column, columnIndex) => (
-                        <td key={`${column}-${columnIndex}`} className={`min-w-14 px-2 py-3 text-center font-semibold text-foreground ${columnIndex < 2 ? "text-[13px]" : "text-[12px]"}`}>{row.values[columnIndex] || "–"}</td>
-                      ))}
-                    </tr>
-                    );
-                  })}
-                  {table.totals.length > 0 ? (
-                    <tr className="border-t border-primary/25 bg-primary/[0.045]">
-                      <td className="sticky left-0 z-10 border-r border-primary/20 bg-surface-2 px-3 py-2 font-display text-[12px] uppercase text-primary">Team total</td>
-                      {table.columns.map((column, columnIndex) => <td key={`${column}-${columnIndex}`} className="px-2 py-2 text-center text-[12px] font-bold text-foreground">{table.totals[columnIndex] || "–"}</td>)}
-                    </tr>
-                  ) : null}
-                    </tbody>
-                  </table>
+                        <div className="py-2 pr-3">
+                          <span className="sticky left-16 block text-[11px] font-semibold uppercase text-primary">{table.team} · Team</span>
+                          <StatLine columns={table.columns} values={table.totals} />
+                        </div>
+                      </div>
+                    ) : null}
+                    {orderedRows.map((row, rowIndex) => {
+                      const grade = gradeByAthlete.get(row.athleteId);
+                      const openShare = () => { if (!row.athleteId) return; setSharePlayerId(row.athleteId); setShareOpen(true); };
+                      return (
+                        <div key={`${row.athleteId || row.name}-${rowIndex}`} role={row.athleteId ? "button" : undefined} tabIndex={row.athleteId ? 0 : undefined} onClick={openShare} onKeyDown={(e) => { if (e.key === "Enter") openShare(); }} aria-label={row.athleteId ? `Open ${row.name} box score card` : undefined} className={`flex cursor-pointer items-stretch transition-colors active:bg-primary/10 ${rowIndex === 0 ? "bg-primary/[0.03]" : ""}`}>
+                          <div className={`sticky left-0 z-10 flex w-16 shrink-0 items-center justify-center ${rowIndex === 0 ? "bg-surface-2" : "bg-card"}`}>
+                            {row.athleteId ? <Link onClick={(e) => e.stopPropagation()} to="/live/player/$sport/$playerId" params={{ sport, playerId: row.athleteId }} search={{ date: undefined }} className={`flex size-11 items-center justify-center overflow-hidden rounded-full border bg-surface font-display text-[12px] text-muted-foreground ${rowIndex === 0 ? "border-primary/40" : "border-border"}`} aria-label={`Open ${row.name} profile`}>
+                              {row.headshot ? <img src={row.headshot} alt="" loading="lazy" className="h-full w-full object-cover object-top" /> : initials(row.name)}
+                            </Link> : <span className="flex size-11 items-center justify-center rounded-full border border-border bg-surface font-display text-[12px] text-muted-foreground">{initials(row.name)}</span>}
+                          </div>
+                          <div className="py-2 pr-3">
+                            <span className="sticky left-16 flex max-w-[calc(100vw-5rem)] items-center gap-1.5 text-[12px] leading-tight">
+                              {row.athleteId ? <Link onClick={(e) => e.stopPropagation()} to="/live/player/$sport/$playerId" params={{ sport, playerId: row.athleteId }} search={{ date: undefined }} className="truncate font-semibold text-foreground active:text-primary">{row.name}</Link> : <span className="truncate font-semibold text-foreground">{row.name}</span>}
+                              {row.detail ? <span className="shrink-0 text-[10px] font-semibold uppercase text-muted-foreground">· {row.detail}</span> : null}
+                              {row.starter ? <span className="shrink-0"><StarterMark sport={sport} /></span> : null}
+                              {grade ? <span className={`shrink-0 rounded border px-1 py-0.5 text-[10px] font-bold leading-none ${bbTone(grade.score)}`} aria-label={`BB Score ${grade.score}`}>{grade.score}</span> : null}
+                            </span>
+                            <StatLine columns={table.columns} values={row.values} />
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
                 </div>
               </section>
             );})}
@@ -234,6 +223,24 @@ export function BoxScore({ sport, gameId, live, game, competition = "" }: { spor
         </section>
       )}
       <BoxScoreShare sport={sport} game={game} linescore={linescore} tables={tables} playerId={sharePlayerId} open={shareOpen} onOpenChange={setShareOpen} />
+    </div>
+  );
+}
+
+
+function StatLine({ columns, values }: { columns: string[]; values: string[] }) {
+  return (
+    <div className="mt-1 flex gap-3 tabular-nums">
+      {columns.map((column, i) => {
+        const v = values[i] || "–";
+        const tone = column === "+/-" && /^\+?[1-9]/.test(v) ? "text-success" : column === "+/-" && v.startsWith("-") && v !== "-" ? "text-destructive" : "text-foreground";
+        return (
+          <span key={`${column}-${i}`} className="flex min-w-[2.4rem] flex-col">
+            <span className={`font-display text-[20px] leading-none ${tone}`}>{v}</span>
+            <span className="mt-0.5 text-[9px] font-semibold uppercase text-muted-foreground">{column}</span>
+          </span>
+        );
+      })}
     </div>
   );
 }
