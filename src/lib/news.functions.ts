@@ -5,9 +5,11 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 /** Latest breaking NFL headlines and injury notes (refreshes itself when stale). */
 export const breakingNews = createServerFn({ method: "GET" })
   .inputValidator((input: { limit?: number; sport?: "nfl" | "nba" | "nhl" | "mlb" | "ncaaf" } | undefined) =>
-    z.object({ limit: z.number().int().min(1).max(50).optional(), sport: z.enum(["nfl", "nba", "nhl", "mlb"]).optional() }).parse(input ?? {}),
+    z.object({ limit: z.number().int().min(1).max(50).optional(), sport: z.enum(["nfl", "nba", "nhl", "mlb", "ncaaf"]).optional() }).parse(input ?? {}),
   )
   .handler(async ({ data }) => {
+    // No verified college news feed yet: show nothing rather than NFL headlines.
+    if (data.sport === "ncaaf") return { items: [], checkedAt: new Date().toISOString() };
     if (data.sport === "nhl" || data.sport === "mlb") {
       const { latestSportNews } = await import("./news.server");
       return { items: await latestSportNews(data.sport, data.limit ?? 15), checkedAt: new Date().toISOString() };
