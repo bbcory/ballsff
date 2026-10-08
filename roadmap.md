@@ -12,7 +12,8 @@
 - [x] College half-PPR/default roster rules, optional-slot cap, scoring/parser and kickoff helper tests.
 - [x] Separate persisted Team Offense scoring; explicit team turnovers and final winner parsing; verified-game box-score ingestion.
 - [x] School-scoped regular-season calendar adapter with Week Zero, FBS checks and no inferred kickoff/week.
-- [ ] Verify/import the complete current FBS pool and production stats; finish two-point scorer attribution and postseason classification.
+- [x] Imported full 2026 FBS pool: 138 schools (Sun Belt divisional nesting fixed), skill-position players + Team Offense assets, 2026 regular-season schedules.
+- [ ] Backfill 2026 production stats per completed game; two-point scorer attribution and postseason classification; recurring roster/schedule refresh job.
 - [ ] Integrate generic weekly asset references into shared drafts, queues, rosters, lineups, transactions and tradable picks without weakening NFL identity constraints.
 - [ ] Finish pre-draft rule confirmation and actual kickoff enforcement.
 - [ ] College weekly calendar, slate-aware FAAB, live scoring, projections, matchups/Pulse, rankings, standings, awards and college empty states.
