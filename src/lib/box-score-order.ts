@@ -43,14 +43,6 @@ export function orderBasketballColumns(columns: string[]): number[] {
   return columns.map((_, index) => index).sort((a, b) => rank(columns[a]) - rank(columns[b]));
 }
 
-/** Permute columns, values and totals together for a reordered box score. */
-export function applyColumnOrder<T>(columns: string[], values: (values: string[]) => string[][], order: number[]) {
-  return {
-    columns: order.map((index) => columns[index]),
-    rows: values(columns).map((row) => order.map((index) => row[index])),
-  };
-}
-
 /** Pick the most useful fallback column when a live BB Score has not arrived. */
 export function boxScoreFallbackColumn(sport: SportKey, title: string, columns: string[]) {
   if (sport === "nba" || sport === "ncaam" || sport === "ncaaw" || sport === "nhl") {
