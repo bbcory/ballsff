@@ -10,6 +10,8 @@ export const Route = createFileRoute("/live/settings/")({
       { name: "description", content: "Manage your BB Sports account and Scores preferences." },
       { property: "og:title", content: "Scores Settings — BB Sports" },
       { property: "og:description", content: "Manage your account and Scores preferences." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
     ],
   }),
   component: LiveSettingsPage,
