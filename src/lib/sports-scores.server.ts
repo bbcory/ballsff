@@ -1845,15 +1845,20 @@ export async function getBoxScore(sport: SportKey, externalId: string, competiti
     const label = s.label ?? s.name ?? "";
     if (label && !labels.includes(label)) labels.push(label);
   }
+  const basketball = sport === "nba" || sport === "ncaam" || sport === "ncaaw";
+  const teamLabelOrder = basketball ? orderBasketballColumns(labels) : labels.map((_, i) => i);
   const teamStats = labels.length
     ? {
         columns: useTeams.map((t) => t.team?.abbreviation ?? ""),
-        rows: labels.map((label) => ({
-          label,
-          values: useTeams.map(
-            (t) => (t.statistics ?? []).find((s) => (s.label ?? s.name) === label)?.displayValue ?? "—",
-          ),
-        })),
+        rows: teamLabelOrder.map((labelIndex) => {
+          const label = labels[labelIndex] ?? "";
+          return {
+            label,
+            values: useTeams.map(
+              (t) => (t.statistics ?? []).find((s) => (s.label ?? s.name) === label)?.displayValue ?? "—",
+            ),
+          };
+        }),
       }
     : null;
 
