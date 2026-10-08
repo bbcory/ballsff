@@ -349,7 +349,20 @@ async function leagueBundle(leagueId: string) {
   }
   const categories: string[] = Array.isArray(settings?.categories_json) && settings.categories_json.some((k: string) => def.categories.some((c) => c.key === k)) ? settings.categories_json : def.defaultCategories;
   const isDynasty = league.league_format === "dynasty" || league.league_format === "keeper";
-  return { conn, league, sport, def, teams: (teams ?? []) as Team[], state, slots, weights, categories, format: league.scoring_format as "points" | "categories", isDynasty };
+  // College eligibility: Team Offense only when the league starts one; Power Four pools exclude other schools.
+  let eligible: ((p: { team: string | null; positions: string[] }) => boolean) | null = null;
+  if (sport === "ncaaf") {
+    const { normalizeCollegeRules, collegePoolIncludes } = await import("./college-fantasy");
+    const rules = normalizeCollegeRules(settings?.college_json);
+    const teamOffense = slots.some((x) => x.slot === "TEAM_OFFENSE" && x.count > 0);
+    let codes: Set<string> | null = null;
+    if (rules.pool === "power_four") {
+      const { data: schools } = await conn.from("college_schools").select("id,code,conference,division");
+      codes = new Set((schools ?? []).filter((x: any) => collegePoolIncludes("power_four", x.division, x.conference, x.id)).map((x: any) => x.code));
+    }
+    eligible = (p) => (teamOffense || !p.positions.includes("TEAM_OFFENSE")) && (!codes || codes.has(p.team ?? ""));
+  }
+  return { conn, league, sport, def, teams: (teams ?? []) as Team[], state, slots, weights, categories, format: league.scoring_format as "points" | "categories", isDynasty, eligible };
 }
 
 type Bundle = Awaited<ReturnType<typeof leagueBundle>>;
@@ -358,6 +371,7 @@ type Bundle = Awaited<ReturnType<typeof leagueBundle>>;
 
 /** Order the pool the way the draft room should list it: rookies-only for rookie drafts, dynasty value for dynasty startups, otherwise the admin's published basketball board, then projection. */
 async function draftPool(b: Bundle, pool: HoopsPlayer[]): Promise<HoopsPlayer[]> {
+  if (b.eligible) pool = pool.filter(b.eligible);
   if (b.isDynasty && b.sport === "nba") {
     const { nbaDynastyBoard } = await import("./dynasty-rank.server");
     const order = new Map((await nbaDynastyBoard()).map((r) => [r.id, r.dynastyRank]));
@@ -660,6 +674,10 @@ export async function makeHoopsPick(leagueId: string, userId: string, playerId: 
     if (fp?.experience !== 0) throw new Error("Only rookies can be taken in the rookie draft.");
   }
   await assertTeamOffenseLimit(b, onClock, playerId, null);
+  if (b.eligible) {
+    const { data: fp } = await b.conn.from("fantasy_players").select("team_code,positions").eq("sport", b.sport).eq("id", playerId).maybeSingle();
+    if (!fp || !b.eligible({ team: fp.team_code, positions: fp.positions ?? [] })) throw new Error("That player isn't eligible in this league.");
+  }
   const after = await recordPick({ ...b, state: s }, onClock, playerId, false, s);
   await advanceDraft({ ...b, state: after });
   return { ok: true };
@@ -1377,6 +1395,10 @@ export async function hoopsAddDrop(leagueId: string, userId: string, teamId: str
   if (dropId && !ros.includes(dropId)) throw new Error("You don't have the player you're dropping.");
   if (ros.length - (dropId ? 1 : 0) >= rosterCap(b.slots)) throw new Error("Roster full — pick someone to drop.");
   await assertTeamOffenseLimit(b, teamId, addId, dropId);
+  if (b.eligible) {
+    const { data: fp } = await conn.from("fantasy_players").select("team_code,positions").eq("sport", b.sport).eq("id", addId).maybeSingle();
+    if (!fp || !b.eligible({ team: fp.team_code, positions: fp.positions ?? [] })) throw new Error("That player isn't eligible in this league.");
+  }
   if (dropId) {
     await conn.from("fantasy_rosters").delete().eq("league_id", leagueId).eq("player_id", dropId);
     const { placeOnWaivers } = await import("./waivers.server");
