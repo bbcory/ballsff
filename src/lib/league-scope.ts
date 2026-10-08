@@ -46,6 +46,8 @@ function keyLeagues(key: readonly unknown[]): string[] {
 /** Placeholder that keeps the previous screen only if it belongs to the league on screen now. */
 export function sameLeaguePlaceholder<T>(prev: T | undefined, prevQuery?: { queryKey: readonly unknown[] }) {
   if (prev === undefined || !prevQuery) return prev;
+  const sports = keySports(prevQuery.queryKey);
+  if (currentSport && sports.length > 0 && !sports.includes(currentSport)) return undefined;
   const leagues = keyLeagues(prevQuery.queryKey);
   if (leagues.length === 0) return prev;
   return leagues.every((l) => l === currentLeagueId) ? prev : undefined;
