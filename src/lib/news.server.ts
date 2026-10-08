@@ -537,5 +537,5 @@ export async function latestNbaNews(limit = 15): Promise<FeedRow[]> {
       nbaCache = { at: Date.now(), rows: nbaCache?.rows ?? [] };
     }
   }
-  return nbaCache.rows.slice(0, limit);
+  return mergeFeeds(nbaCache.rows, await blueskyNewsFor("nba", limit), limit);
 }
