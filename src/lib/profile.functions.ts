@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { appearanceSchema, type ProfileAccent, type ProfileBackground } from "./appearance";
 import {
   normalizeUsername,
   tidyUsername,
@@ -20,8 +21,8 @@ export type ProfileUpdate = {
   hidePublicPicks?: boolean;
   allowMessagesFrom?: "friends" | "anyone";
   bannerPath?: string | null;
-  profileAccent?: "blue" | "green" | "gold" | "red" | "pink" | "ice";
-  profileBackground?: "midnight" | "carbon" | "stadium";
+  profileAccent?: ProfileAccent;
+  profileBackground?: ProfileBackground;
   displayDensity?: "compact" | "comfortable";
   favoriteTeams?: Record<string, string>;
   preferredSports?: string[];
@@ -68,7 +69,7 @@ export const acceptTerms = createServerFn({ method: "POST" })
 
 export const updateMyProfile = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: ProfileUpdate) => d)
+  .inputValidator((d: ProfileUpdate) => ({ ...d, ...appearanceSchema.parse(d) }))
   .handler(async ({ data, context }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const userId = context.userId;
