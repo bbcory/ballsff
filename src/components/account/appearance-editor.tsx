@@ -17,7 +17,8 @@ export function AppearanceEditor() {
   async function saveChoice() {
     setBusy(true);
     try {
-      await save({ data: appearanceSchema.parse(choice) });
+      appearanceSchema.parse(choice);
+      await save({ data: choice });
       await refresh();
       toast.success("Appearance saved.");
     } catch { toast.error("Could not save your appearance. Try again."); }
