@@ -190,26 +190,31 @@ export const FANTASY_SPORTS: Record<FantasySport, FantasySportDef> = {
   nba: NBA,
   mlb: MLB,
   ncaaf: {
-    key: "ncaaf", label: "College Football", available: false, dailyLineups: false,
-    positions: COLLEGE_POSITIONS,
+    key: "ncaaf", label: "College Football", available: true, dailyLineups: true,
+    positions: [...COLLEGE_POSITIONS, "TEAM_OFFENSE"],
     slotEligibility: {
       QB: ["QB"], RB: ["RB"], WR: ["WR"], TE: ["TE"], FLEX: ["RB", "WR", "TE"],
       SUPERFLEX: COLLEGE_POSITIONS, TEAM_OFFENSE: ["TEAM_OFFENSE"], BN: [...COLLEGE_POSITIONS, "TEAM_OFFENSE"],
+      IR: [...COLLEGE_POSITIONS],
     },
-    defaultSlots: COLLEGE_DEFAULT_SLOTS, defaultPoints: COLLEGE_POINTS,
+    // Player and Team Offense stats use disjoint keys, so one weight map scores both.
+    defaultSlots: COLLEGE_DEFAULT_SLOTS, defaultPoints: { ...COLLEGE_POINTS, ...COLLEGE_TEAM_POINTS },
     defaultCategories: [], categories: [],
-    statLabels: { pass_yd: "Pass yards", pass_td: "Pass TD", pass_int: "Interceptions", rush_yd: "Rush yards", rush_td: "Rush TD", rec: "Receptions", rec_yd: "Receiving yards", rec_td: "Receiving TD", fum_lost: "Lost fumbles", conversion: "Two-point conversions" },
+    statLabels: { pass_yd: "PYD", pass_td: "PTD", pass_int: "INT", rush_yd: "RYD", rush_td: "RTD", rec: "REC", rec_yd: "RECYD", rec_td: "RECTD", fum_lost: "FUM", conversion: "2PT", team_pass_yd: "PYD", team_rush_yd: "RYD", offensive_td: "TD", field_goal: "FG", win: "W", turnover: "TO" },
   },
   nhl: NHL,
 };
 
 export const FANTASY_SPORT_ORDER: FantasySport[] = ["nfl", "nba", "nhl", "mlb", "ncaaf"];
 
-/** Sports that run on the shared daily-lineup engine (basketball, hockey, baseball). */
-export type DailySport = "nba" | "nhl" | "mlb";
-export const DAILY_SPORTS: DailySport[] = ["nba", "nhl", "mlb"];
+/**
+ * Sports that run on the shared lineup engine (text player IDs, per-game kickoff locks, weekly matchups).
+ * College football rides it too: one game a week per school makes per-game locks equal kickoff locks.
+ */
+export type DailySport = "nba" | "nhl" | "mlb" | "ncaaf";
+export const DAILY_SPORTS: DailySport[] = ["nba", "nhl", "mlb", "ncaaf"];
 export function isDailySport(v: unknown): v is DailySport {
-  return v === "nba" || v === "nhl" || v === "mlb";
+  return v === "nba" || v === "nhl" || v === "mlb" || v === "ncaaf";
 }
 
 /** Short noun used in copy ("basketball league", "hockey league"). */
