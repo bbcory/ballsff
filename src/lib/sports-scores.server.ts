@@ -9,6 +9,7 @@
 import { scopeCompetition, normalizeCompetition, CFB_DIVISION_GROUPS, isCfbDivision } from "@/lib/college-divisions";
 import { easternDayKey, isCollege, sportConfig, type SportKey } from "./sports-config";
 import { DEFAULT_SOCCER_COMPETITION, isSoccerCompetition } from "./soccer-competitions";
+import { orderBasketballColumns } from "./box-score-order";
 
 
 /**
@@ -1845,15 +1846,20 @@ export async function getBoxScore(sport: SportKey, externalId: string, competiti
     const label = s.label ?? s.name ?? "";
     if (label && !labels.includes(label)) labels.push(label);
   }
+  const basketball = sport === "nba" || sport === "ncaam" || sport === "ncaaw";
+  const teamLabelOrder = basketball ? orderBasketballColumns(labels) : labels.map((_, i) => i);
   const teamStats = labels.length
     ? {
         columns: useTeams.map((t) => t.team?.abbreviation ?? ""),
-        rows: labels.map((label) => ({
-          label,
-          values: useTeams.map(
-            (t) => (t.statistics ?? []).find((s) => (s.label ?? s.name) === label)?.displayValue ?? "—",
-          ),
-        })),
+        rows: teamLabelOrder.map((labelIndex) => {
+          const label = labels[labelIndex] ?? "";
+          return {
+            label,
+            values: useTeams.map(
+              (t) => (t.statistics ?? []).find((s) => (s.label ?? s.name) === label)?.displayValue ?? "—",
+            ),
+          };
+        }),
       }
     : null;
 
@@ -1867,11 +1873,13 @@ export async function getBoxScore(sport: SportKey, externalId: string, competiti
   for (const group of groups) {
     const team = group.team?.abbreviation ?? "";
     for (const block of group.statistics ?? []) {
-      const columns = block.labels ?? block.keys ?? [];
+      const rawColumns = block.labels ?? block.keys ?? [];
+      const order = basketball ? orderBasketballColumns(rawColumns) : rawColumns.map((_, index) => index);
+      const columns = order.map((index) => rawColumns[index] ?? "");
       const rows = (block.athletes ?? []).flatMap((a) => {
         const name = a.athlete?.shortName ?? a.athlete?.displayName ?? "";
         if (!name) return [];
-        const values = a.stats ?? [];
+        const values = order.map((index) => a.stats?.[index] ?? "");
         // Players with no recorded line in this category add nothing.
         if (values.every((v) => !v || v === "0" || v === "--")) return [];
         return [
@@ -1894,7 +1902,7 @@ export async function getBoxScore(sport: SportKey, externalId: string, competiti
         title: block.text ?? block.name ?? "",
         columns,
         rows,
-        totals: block.totals ?? [],
+        totals: order.map((index) => block.totals?.[index] ?? ""),
       });
     }
   }

@@ -31,7 +31,7 @@ const LIMITS: Record<SportKey, number> = {
 };
 
 const PRIORITY: Record<string, number> = {
-  PTS: 100, REB: 99, AST: 98, STL: 97, BLK: 96, TO: 95, "FG%": 94, FG: 93, "3P%": 92, "3PT": 91, "FT%": 90,
+  PTS: 100, REB: 99, AST: 98, STL: 97, BLK: 96, "FG%": 95, FG: 94, "3P%": 93, "3PT": 92, "FT%": 91, TO: 90,
   YDS: 88, TD: 87, "C/ATT": 86, REC: 85, CAR: 84, TGT: 83, INT: 82, SACKS: 81,
   G: 80, A: 79, SOG: 78, SV: 77, "SV%": 76, H: 75, R: 74, RBI: 73, HR: 72, ERA: 71, IP: 70,
 };

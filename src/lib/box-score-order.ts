@@ -28,6 +28,21 @@ function columnIndex(columns: string[], patterns: RegExp[]) {
   return -1;
 }
 
+/**
+ * Basketball column order: production first (PTS REB AST STL BLK), then the
+ * shooting stats, then rebounds detail, +/- and turnovers last. Unknown
+ * columns keep their feed order after the known ones.
+ */
+const BASKETBALL_RANKS = ["MIN", "PTS", "REB", "AST", "STL", "BLK", "FG", "FG%", "3PT", "3P%", "FT", "FT%", "OREB", "DREB", "+/-", "TO"];
+
+export function orderBasketballColumns(columns: string[]): number[] {
+  const rank = (label: string) => {
+    const index = BASKETBALL_RANKS.indexOf(label.trim().toUpperCase().replace(/\s+/g, ""));
+    return index >= 0 ? index : BASKETBALL_RANKS.length + columns.indexOf(label);
+  };
+  return columns.map((_, index) => index).sort((a, b) => rank(columns[a] ?? "") - rank(columns[b] ?? ""));
+}
+
 /** Pick the most useful fallback column when a live BB Score has not arrived. */
 export function boxScoreFallbackColumn(sport: SportKey, title: string, columns: string[]) {
   if (sport === "nba" || sport === "ncaam" || sport === "ncaaw" || sport === "nhl") {

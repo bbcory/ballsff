@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { boxScoreFallbackColumn, orderBoxScoreRows } from "../src/lib/box-score-order";
+import { boxScoreFallbackColumn, orderBasketballColumns, orderBoxScoreRows } from "../src/lib/box-score-order";
 import { graphicFilename, playerForGraphic, statHasValue } from "../src/lib/box-score-graphic";
 
 const row = (athleteId: string, values: string[]) => ({ athleteId, values });
@@ -31,6 +31,27 @@ describe("box score player order", () => {
   it("preserves feed order when scores and fallback values tie", () => {
     const rows = [row("a", ["12"]), row("b", ["12"]), row("c", ["12"])];
     expect(orderBoxScoreRows(rows, ["PTS"], "Game", "nba", []).map((item) => item.athleteId)).toEqual(["a", "b", "c"]);
+  });
+});
+
+describe("basketball box score column order", () => {
+  it("orders production stats, then shooting, then turnovers last", () => {
+    // The exact column order the ESPN feed delivers for basketball.
+    const order = orderBasketballColumns(["MIN", "FG", "3PT", "FT", "OREB", "DREB", "REB", "AST", "STL", "BLK", "TO", "+/-", "PTS"]);
+    const columns = order.map((index) => ["MIN", "FG", "3PT", "FT", "OREB", "DREB", "REB", "AST", "STL", "BLK", "TO", "+/-", "PTS"][index]);
+    expect(columns).toEqual(["MIN", "PTS", "REB", "AST", "STL", "BLK", "FG", "3PT", "FT", "OREB", "DREB", "+/-", "TO"]);
+  });
+
+  it("groups shooting percentages with the shooting stats", () => {
+    const order = orderBasketballColumns(["FG", "FG%", "3PT", "3P%", "FT", "FT%", "REB", "PTS", "TO"]);
+    const columns = order.map((index) => ["FG", "FG%", "3PT", "3P%", "FT", "FT%", "REB", "PTS", "TO"][index]);
+    expect(columns).toEqual(["PTS", "REB", "FG", "FG%", "3PT", "3P%", "FT", "FT%", "TO"]);
+  });
+
+  it("keeps unknown columns after the known ones in feed order", () => {
+    const order = orderBasketballColumns(["MIN", "PTS", "PF", "REB", "TO"]);
+    const columns = order.map((index) => ["MIN", "PTS", "PF", "REB", "TO"][index]);
+    expect(columns).toEqual(["MIN", "PTS", "REB", "TO", "PF"]);
   });
 });
 
