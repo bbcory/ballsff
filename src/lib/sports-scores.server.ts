@@ -9,6 +9,7 @@
 import { scopeCompetition, normalizeCompetition, CFB_DIVISION_GROUPS, isCfbDivision } from "@/lib/college-divisions";
 import { easternDayKey, isCollege, sportConfig, type SportKey } from "./sports-config";
 import { DEFAULT_SOCCER_COMPETITION, isSoccerCompetition } from "./soccer-competitions";
+import { orderBasketballColumns } from "./box-score-order";
 
 
 /**
