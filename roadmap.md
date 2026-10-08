@@ -14,7 +14,8 @@
 - [x] School-scoped regular-season calendar adapter with Week Zero, FBS checks and no inferred kickoff/week.
 - [x] Imported full 2026 FBS pool: 138 schools (Sun Belt divisional nesting fixed), skill-position players + Team Offense assets, 2026 regular-season schedules.
 - [x] Backfilled 2026 stats for all 274 played games (5,787 lines) via refresh-college job (bounded, skips with no college league).
-- [ ] Two-point scorer attribution, postseason classification, cron schedule for refresh-college and roster/schedule refresh.
+- [x] Hourly Thu–Sun refresh-college schedule (self-skips without a college league).
+- [ ] Two-point scorer attribution (needs ID-based participant evidence, no name matching), postseason classification, roster/schedule refresh schedule.
 - [ ] Integrate generic weekly asset references into shared drafts, queues, rosters, lineups, transactions and tradable picks without weakening NFL identity constraints.
 - [ ] Finish pre-draft rule confirmation and actual kickoff enforcement.
 - [ ] College weekly calendar, slate-aware FAAB, live scoring, projections, matchups/Pulse, rankings, standings, awards and college empty states.
