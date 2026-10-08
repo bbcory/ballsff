@@ -36,8 +36,11 @@ export async function refreshCollegeSchoolBatch(conn: Db, offset = 0, limit = 12
     await Promise.all(batch.slice(i, i + 2).map(async (id) => {
       const detail = await espnJson<{ team?: FeedTeam }>(`${BASE}/teams/${encodeURIComponent(id)}`);
       if (!detail?.team?.groups) { failed++; return; }
-      if (detail.team.groups.parent?.id !== "80") return;
-      const conference = CONFERENCES[detail.team.groups.id];
+      // Divisional conferences (e.g. Sun Belt East/West) nest one level deeper under an FBS conference.
+      const parentId = detail.team.groups.parent?.id;
+      const confId = parentId === "80" ? detail.team.groups.id : parentId && CONFERENCES[parentId] ? parentId : null;
+      if (!confId) return;
+      const conference = CONFERENCES[confId];
       if (!conference) { failed++; return; }
       const team = detail.team;
       const { error } = await conn.from("college_schools").upsert({
