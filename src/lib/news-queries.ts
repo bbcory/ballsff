@@ -1,7 +1,7 @@
 import { queryOptions } from "@tanstack/react-query";
 import { breakingNews, playerNewsFeed } from "./news.functions";
 
-export const breakingNewsQuery = (limit = 15, sport: "nfl" | "nba" | "nhl" | "mlb" = "nfl") =>
+export const breakingNewsQuery = (limit = 15, sport: "nfl" | "nba" | "nhl" | "mlb" | "ncaaf" = "nfl") =>
   queryOptions({
     queryKey: ["news", "breaking", sport, limit],
     queryFn: () => breakingNews({ data: { limit, sport } }),

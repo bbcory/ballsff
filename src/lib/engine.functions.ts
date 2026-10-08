@@ -493,7 +493,7 @@ async function lineups() {
 async function leagueSport(leagueId: string) {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const { data } = await supabaseAdmin.from("leagues").select("sport").eq("id", leagueId).maybeSingle();
-  return (data?.sport ?? "nfl") as "nfl" | "nba" | "nhl" | "mlb";
+  return (data?.sport ?? "nfl") as "nfl" | "nba" | "nhl" | "mlb" | "ncaaf";
 }
 
 async function assertTeamOwner(leagueId: string, teamId: string, userId: string, role: string) {

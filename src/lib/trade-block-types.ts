@@ -46,7 +46,7 @@ export interface HubWant {
 }
 
 export interface TradeHubData {
-  sport: "nfl" | "nba" | "nhl" | "mlb";
+  sport: "nfl" | "nba" | "nhl" | "mlb" | "ncaaf";
   myTeamId: string | null;
   isCommish: boolean;
   dynasty: boolean;

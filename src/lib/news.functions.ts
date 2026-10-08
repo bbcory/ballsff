@@ -4,7 +4,7 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
 /** Latest breaking NFL headlines and injury notes (refreshes itself when stale). */
 export const breakingNews = createServerFn({ method: "GET" })
-  .inputValidator((input: { limit?: number; sport?: "nfl" | "nba" | "nhl" | "mlb" } | undefined) =>
+  .inputValidator((input: { limit?: number; sport?: "nfl" | "nba" | "nhl" | "mlb" | "ncaaf" } | undefined) =>
     z.object({ limit: z.number().int().min(1).max(50).optional(), sport: z.enum(["nfl", "nba", "nhl", "mlb"]).optional() }).parse(input ?? {}),
   )
   .handler(async ({ data }) => {

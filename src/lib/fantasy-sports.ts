@@ -1,6 +1,6 @@
 /** Client-safe fantasy sport registry. Football keeps its existing engine; other sports read from here. */
 
-import { COLLEGE_DEFAULT_SLOTS, COLLEGE_POINTS, COLLEGE_POSITIONS } from "./college-fantasy";
+import { COLLEGE_DEFAULT_SLOTS, COLLEGE_POINTS, COLLEGE_POSITIONS, COLLEGE_TEAM_POINTS } from "./college-fantasy";
 
 export type FantasySport = "nfl" | "nba" | "mlb" | "ncaaf" | "nhl";
 export type ScoringFormat = "points" | "categories";
