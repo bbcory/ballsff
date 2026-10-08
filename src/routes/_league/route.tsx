@@ -196,13 +196,18 @@ function LeagueLayout() {
   // The draft room is a full-screen surface: no app header, no bottom nav.
   const isDraftRoom = pathname === "/draft";
 
-  const pendingChooser = !!ready && !!user && pathname === "/" && launchNeedsChooser();
+  // Latch the redirect: marking the launch as asked flips launchNeedsChooser()
+  // to false, so without this the screen behind would paint for a frame.
+  const [redirecting, setRedirecting] = useState(false);
+  const pendingChooser =
+    redirecting || (!!ready && !!user && pathname === "/" && launchNeedsChooser());
 
   useEffect(() => {
-    if (!pendingChooser) return;
+    if (!pendingChooser || redirecting) return;
+    setRedirecting(true);
     markLaunchAsked();
     void navigate({ to: "/start", replace: true });
-  }, [pendingChooser, navigate]);
+  }, [pendingChooser, redirecting, navigate]);
 
   useEffect(() => {
     setSheetOpen(false);
