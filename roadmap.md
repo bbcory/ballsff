@@ -14,12 +14,11 @@
 - [x] School-scoped regular-season calendar adapter with Week Zero, FBS checks and no inferred kickoff/week.
 - [x] Imported full 2026 FBS pool: 138 schools (Sun Belt divisional nesting fixed), skill-position players + Team Offense assets, 2026 regular-season schedules.
 - [x] Backfilled 2026 stats for all 274 played games (5,787 lines) via refresh-college job (bounded, skips with no college league).
-- [x] Hourly Thu–Sun refresh-college schedule (self-skips without a college league).
-- [ ] Two-point scorer attribution (needs ID-based participant evidence, no name matching), postseason classification, roster/schedule refresh schedule.
-- [ ] Integrate generic weekly asset references into shared drafts, queues, rosters, lineups, transactions and tradable picks without weakening NFL identity constraints.
-- [ ] Finish pre-draft rule confirmation and actual kickoff enforcement.
-- [ ] College weekly calendar, slate-aware FAAB, live scoring, projections, matchups/Pulse, rankings, standings, awards and college empty states.
-- [ ] Enable CFB only after full shared-flow regressions pass; signed-in visual checks currently require an approved app account.
+- [x] CFB on the shared lineup engine: drafts, queues, rosters, lineups with kickoff locks, add/drop, waivers, trades, matchups, standings; hourly Thu–Sun feed + Monday pool refresh.
+- [x] Commissioner confirmation before draft; Power Four pool; Team Offense only with a slot, max one per roster; 16-player cap.
+- [x] Private test league passed (create, blocked unconfirmed draft, full draft, add/drop, Team Offense limit, trade, cleanup). CFB enabled.
+- [ ] Two-point scorer attribution (needs ID-based evidence), bowl/championship period classification, college news feed.
+- [ ] Signed-in phone visual check: requires preview sign-in.
 - [x] Foundation checks: college scoring/calendar and shared sport tests passed; latest app build OK. Public browser check reached splash only, not signed-in screens.
 
 ## Fantasy hockey + baseball (full parity)
