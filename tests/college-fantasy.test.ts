@@ -35,8 +35,10 @@ describe("college fantasy rules", () => {
     expect(collegeKickoffLocked(null, "pre", now)).toBe(false);
     expect(collegeKickoffLocked("2026-10-09T23:00:00Z", "postponed", now)).toBe(false);
   });
-  it("never makes college daily or allows kicker/defense eligibility", () => {
-    expect(isDailySport("ncaaf")).toBe(false);
+  it("runs college on the shared lineup engine without kicker/defense eligibility", () => {
+    expect(isDailySport("ncaaf")).toBe(true);
+    expect(canFill("ncaaf", "TEAM_OFFENSE", ["TEAM_OFFENSE"])).toBe(true);
+    expect(canFill("ncaaf", "FLEX", ["TEAM_OFFENSE"])).toBe(false);
     expect(canFill("ncaaf", "FLEX", ["QB"])).toBe(false);
     expect(canFill("ncaaf", "SUPERFLEX", ["QB"])).toBe(true);
     expect(positionFilters("ncaaf")).not.toContain("DEF");
