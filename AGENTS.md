@@ -35,7 +35,7 @@
 - Basketball, hockey and baseball share one sport-keyed daily-lineup engine (src/lib/hoops.server.ts + per-sport feed adapters in src/lib/daily-feeds.server.ts, `hoops_*`/`fantasy_*` tables keyed by league or sport); UI branches use isDailySport + the fantasy-sports registry, never sport === "nba" — adding a daily sport means a registry entry and a feed adapter, not a new engine.
 - Daily-sport player rankings sort by `value` (per-game projection × sample reliability × how often the player plays) while lineups and daily projections use per-game `proj` — keeps starters, relievers, goalies and hitters comparable.
 - Master ranking boards can auto-follow per sport via site_settings key auto_rank_boards (src/lib/auto-rank.server.ts), rewritten by the Tuesday weekly-rankings job; off unless the admin enables it — manual boards stay authoritative by default.
-- College fantasy uses weekly sport adapters and distinct player/team assets with stable source IDs; keep availability gated until shared draft, transaction, lineup and calendar paths are verified, preventing NFL data leakage.
+- College fantasy runs on the shared lineup engine: FBS assets mirror into fantasy_players (Team Offense IDs "T"-prefixed); eligibility lives in the bundle — avoids NFL UUID keys.
 - College rules share scoring/eligibility/locks; Team Offense weights persist separately in college rules, preventing player-score fallback. Feeds preserve commissioner overrides.
 - College schools must pass season-specific FBS membership plus explicit FBS conference-parent checks; the generic ESPN team endpoint ignores group filters and would leak lower divisions.
 - Fantasy navigation uses the availability registry; narrow screens separate league pickers so sports stay readable.
