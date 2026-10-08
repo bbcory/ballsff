@@ -184,4 +184,8 @@ Plan: .lovable/plan/trade-value-grade-1-99-display-2026-10-02.md
 - [x] Add green, yellow, orange, and red grade tiers across trade surfaces.
 - [x] Preserve internal valuation, package grading, fit analysis, and balancing math.
 - [ ] Verify signed-in football and basketball trade screens visually.
-- [ ] Rework share/box-score graphic: squished image+text layout, truncated stat labels ("ATLAN YDS" bug)
+- [x] Rework share/box-score graphic: squished image+text layout, truncated stat labels ("ATLAN YDS" bug)
+
+## Share graphic visual enhancement
+- [x] Replace boxed layout with player-first sports-poster composition, large aspect-preserving portraits, compact score rail, and open stat columns; redesign game reports to match.
+- [ ] Verify exported player and game graphics in the browser.

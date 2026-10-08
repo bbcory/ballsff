@@ -51,7 +51,7 @@ async function image(url: string) {
   }
 }
 
-async function renderGraphic({ sport, game, linescore, player }: { sport: SportKey; game: ShareGame; linescore: Linescore; player: GraphicPlayer | null }) {
+export async function renderGraphic({ sport, game, linescore, player }: { sport: SportKey; game: ShareGame; linescore: Linescore; player: GraphicPlayer | null }) {
   await document.fonts.ready;
   const canvas = document.createElement("canvas");
   canvas.width = 1080;
@@ -59,110 +59,118 @@ async function renderGraphic({ sport, game, linescore, player }: { sport: SportK
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new Error("Image generation is unavailable");
   const bg = cssColor("--background", "#11151c");
-  const card = cssColor("--card", "#1b222c");
   const surface = cssColor("--surface-2", "#242d39");
   const fg = cssColor("--foreground", "#f2f5f7");
   const muted = cssColor("--muted-foreground", "#98a2b3");
   const primary = cssColor("--primary", "#3b82f6");
   const danger = cssColor("--destructive", "#ef4444");
-  ctx.fillStyle = bg;
-  ctx.fillRect(0, 0, 1080, 1080);
-  ctx.fillStyle = primary;
-  ctx.fillRect(0, 0, 1080, 12);
-
-  ctx.fillStyle = fg;
-  ctx.font = "700 50px 'Bebas Neue', sans-serif";
-  ctx.fillText("BB SPORTS", 64, 86);
-  ctx.fillStyle = game.status === "in" ? danger : muted;
-  ctx.font = "700 22px 'Barlow', sans-serif";
-  ctx.textAlign = "right";
-  ctx.fillText(game.status === "in" ? `LIVE · ${new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}` : game.status === "post" ? "FINAL" : game.statusDetail || "SCHEDULED", 1016, 76);
-  ctx.textAlign = "left";
-
-  ctx.fillStyle = card;
-  roundRect(ctx, 48, 118, 984, 302, 18);
-  const [awayLogo, homeLogo] = await Promise.all([image(game.away.logo), image(game.home.logo)]);
-  const sides = [{ side: game.away, logo: awayLogo, x: 96 }, { side: game.home, logo: homeLogo, x: 584 }];
-  for (const { side, logo, x } of sides) {
-    if (logo) ctx.drawImage(logo, x, 160, 108, 108);
-    else {
-      ctx.fillStyle = surface;
-      ctx.beginPath(); ctx.arc(x + 54, 214, 54, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = fg; ctx.font = "700 34px 'Bebas Neue', sans-serif"; ctx.textAlign = "center"; ctx.fillText(side.code.slice(0, 4), x + 54, 226); ctx.textAlign = "left";
-    }
-    ctx.fillStyle = fg;
-    ctx.font = "700 104px 'Bebas Neue', sans-serif";
-    ctx.fillText(game.status === "pre" ? "–" : String(side.score), x + 132, 253);
-    const name = side.name || side.code;
-    fit(ctx, name.toUpperCase(), 380, 38, "'Bebas Neue', sans-serif");
-    ctx.fillText(name.toUpperCase(), x, 330);
-    ctx.fillStyle = muted; ctx.font = "600 22px 'Barlow', sans-serif"; ctx.fillText(side.code, x, 364);
-  }
-  ctx.fillStyle = primary; ctx.fillRect(530, 166, 3, 198);
-
+  const display = "'Bebas Neue', sans-serif";
+  const body = "'Barlow', sans-serif";
+  const text = (value: string, x: number, y: number, size: number, color = fg, max = 952, family = display) => {
+    ctx.fillStyle = color;
+    fit(ctx, value, max, size, family);
+    ctx.fillText(value, x, y);
+  };
+  const rule = (y: number, x = 64, width = 952) => {
+    ctx.fillStyle = surface; ctx.fillRect(x, y, width, 2);
+  };
+  const contain = (bitmap: ImageBitmap, x: number, y: number, width: number, height: number) => {
+    const scale = Math.min(width / bitmap.width, height / bitmap.height);
+    const w = bitmap.width * scale; const h = bitmap.height * scale;
+    ctx.drawImage(bitmap, x + (width - w) / 2, y + (height - h) / 2, w, h);
+  };
   const date = new Date(`${game.gameDate}T12:00:00`).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
-  ctx.fillStyle = muted; ctx.font = "600 20px 'Barlow', sans-serif"; ctx.textAlign = "center";
-  ctx.fillText(`${sportConfig(sport).label.toUpperCase()} · ${date}`, 540, 398); ctx.textAlign = "left";
+  const status = game.status === "in" ? "LIVE" : game.status === "post" ? "FINAL" : game.statusDetail || "SCHEDULED";
+  const [awayLogo, homeLogo, headshot] = await Promise.all([image(game.away.logo), image(game.home.logo), image(player?.headshot ?? "")]);
+  ctx.fillStyle = bg; ctx.fillRect(0, 0, 1080, 1080);
+  ctx.fillStyle = primary; ctx.fillRect(64, 55, 6, 43);
+  text("BB SPORTS", 87, 95, 48);
+  ctx.textAlign = "right";
+  text(sportConfig(sport).label.toUpperCase(), 1016, 80, 22, muted, 440, body);
+  text(date.toUpperCase(), 1016, 109, 18, muted, 440, body);
+  ctx.textAlign = "left";
+  rule(138);
 
   if (player) {
-    ctx.fillStyle = card; roundRect(ctx, 48, 444, 984, 492, 18);
-    const headshot = await image(player.headshot);
-    if (headshot) {
-      // Cover-fit the headshot so faces are never squished.
-      const scale = Math.max(224 / headshot.width, 224 / headshot.height);
-      const w = headshot.width * scale; const h = headshot.height * scale;
-      ctx.save(); ctx.beginPath(); ctx.roundRect(76, 480, 224, 224, 14); ctx.clip();
-      ctx.drawImage(headshot, 76 + (224 - w) / 2, 480 + (224 - h) / 2, w, h); ctx.restore();
-    } else {
-      ctx.fillStyle = surface; roundRect(ctx, 76, 480, 224, 224, 14);
-      ctx.fillStyle = fg; ctx.font = "700 72px 'Bebas Neue', sans-serif"; ctx.textAlign = "center";
-      ctx.fillText(player.name.split(/\s+/).map((part) => part[0] ?? "").slice(-2).join(""), 188, 620); ctx.textAlign = "left";
+    // A full-size, aspect-preserving portrait replaces the small boxed avatar.
+    ctx.save(); ctx.beginPath(); ctx.rect(492, 157, 588, 487); ctx.clip();
+    const teamLogo = player.team === game.home.code || player.team === game.home.name ? homeLogo : awayLogo;
+    if (teamLogo) {
+      ctx.globalAlpha = 0.09; contain(teamLogo, 530, 170, 490, 450); ctx.globalAlpha = 1;
     }
-    ctx.fillStyle = primary; ctx.font = "700 20px 'Barlow', sans-serif"; ctx.fillText("PLAYER BOX SCORE", 332, 506);
-    ctx.fillStyle = fg; fit(ctx, player.name.toUpperCase(), 680, 55, "'Bebas Neue', sans-serif"); ctx.fillText(player.name.toUpperCase(), 332, 566);
-    ctx.fillStyle = muted; ctx.font = "600 23px 'Barlow', sans-serif"; ctx.fillText([player.team, player.detail].filter(Boolean).join(" · "), 332, 604);
-
-    // Stat tiles: at most two rows that always fit inside the card (724..916).
+    if (headshot) contain(headshot, 492, 164, 588, 480);
+    else {
+      text(player.name.split(/\s+/).map((part) => part[0] ?? "").slice(-2).join(""), 650, 480, 180, muted, 350);
+    }
+    ctx.restore();
+    text("PLAYER PERFORMANCE", 64, 195, 19, primary, 430, body);
+    const parts = player.name.trim().split(/\s+/);
+    const surname = parts.length > 1 ? parts.slice(1).join(" ") : parts[0] ?? "";
+    const firstName = parts.length > 1 ? parts[0] ?? "" : "";
+    text(firstName.toUpperCase(), 64, 288, 68, fg, 425);
+    text(surname.toUpperCase(), 64, 389, 104, fg, 425);
+    text([player.team, player.detail].filter(Boolean).join(" / ").toUpperCase(), 67, 438, 23, muted, 410, body);
+    ctx.fillStyle = primary; ctx.fillRect(64, 471, 72, 5);
+    // A compact score rail keeps the player, not the matchup, as the focal point.
+    rule(645);
+    const sides = [{ side: game.away, logo: awayLogo, x: 64 }, { side: game.home, logo: homeLogo, x: 470 }];
+    for (const { side, logo, x } of sides) {
+      if (logo) contain(logo, x, 672, 52, 52);
+      text(side.code, x + 67, 708, 30, fg, 170);
+      text(game.status === "pre" ? "–" : String(side.score), x + 252, 714, 46, fg, 100);
+    }
+    ctx.textAlign = "right"; text(status.toUpperCase(), 1016, 704, 20, game.status === "in" ? danger : primary, 140, body); ctx.textAlign = "left";
+    rule(748);
     const stats = player.stats.slice(0, 10);
     const rows = stats.length > 5 ? 2 : 1;
-    const columns = Math.ceil(stats.length / rows);
-    const gap = 14;
-    const statW = (956 - 76 - gap * (columns - 1)) / columns;
-    const tileH = (186 - gap * (rows - 1)) / rows;
-    stats.forEach((stat, index) => {
-      const col = index % columns; const row = Math.floor(index / columns);
-      const x = 76 + col * (statW + gap); const y = 724 + row * (tileH + gap);
-      ctx.fillStyle = surface; roundRect(ctx, x, y, statW, tileH, 10);
-      ctx.fillStyle = fg;
-      fit(ctx, stat.value, statW - 28, Math.round(tileH * 0.44), "'Bebas Neue', sans-serif");
-      ctx.fillText(stat.value, x + 14, y + tileH * 0.48);
-      ctx.fillStyle = muted;
-      fit(ctx, stat.label, statW - 28, Math.min(17, Math.round(tileH * 0.2)), "'Barlow', sans-serif");
-      ctx.fillText(stat.label, x + 14, y + tileH * 0.82);
+    const columns = Math.max(1, Math.ceil(stats.length / rows));
+    const cellW = 952 / columns;
+    stats.forEach((stat, i) => {
+      const col = i % columns; const row = Math.floor(i / columns);
+      const x = 64 + col * cellW; const y = 780 + row * 113;
+      if (col > 0) { ctx.fillStyle = surface; ctx.fillRect(x - 18, y, 2, 78); }
+      text(stat.value, x, y + 53, rows === 1 ? 66 : 56, i === 0 ? primary : fg, cellW - 34);
+      text(stat.label, x + 1, y + 82, 18, muted, cellW - 34, body);
     });
   } else {
-    ctx.fillStyle = card; roundRect(ctx, 48, 444, 984, 492, 18);
-    ctx.fillStyle = fg; ctx.font = "700 34px 'Bebas Neue', sans-serif"; ctx.fillText("GAME SNAPSHOT", 76, 500);
+    text("GAME REPORT", 64, 193, 21, primary, 600, body);
+    ctx.textAlign = "right"; text(status.toUpperCase(), 1016, 193, 21, game.status === "in" ? danger : primary, 300, body); ctx.textAlign = "left";
+    const sides = [{ side: game.away, logo: awayLogo, center: 295 }, { side: game.home, logo: homeLogo, center: 785 }];
+    for (const { side, logo, center } of sides) {
+      if (logo) contain(logo, center - 66, 223, 132, 132);
+      ctx.textAlign = "center";
+      text(game.status === "pre" ? "–" : String(side.score), center, 496, 158, fg, 350);
+      text((side.name || side.code).toUpperCase(), center, 550, 38, fg, 424);
+      ctx.textAlign = "left";
+    }
+    ctx.textAlign = "center"; text("—", 540, 432, 40, muted, 60); ctx.textAlign = "left";
+    rule(587);
     if (linescore?.periods.length) {
       const labels = [...linescore.periods, "T"];
-      const cellW = Math.min(100, 600 / labels.length);
-      ctx.font = "700 18px 'Barlow', sans-serif"; ctx.fillStyle = muted;
-      labels.forEach((label, i) => ctx.fillText(label, 400 + i * cellW, 500));
+      const cellW = 710 / labels.length;
+      ctx.textAlign = "center";
+      labels.forEach((label, i) => text(label, 306 + (i + 0.5) * cellW, 626, 18, muted, cellW - 6, body));
       linescore.rows.slice(0, 2).forEach((row, r) => {
-        const y = 556 + r * 70; ctx.fillStyle = fg; ctx.font = "700 30px 'Bebas Neue', sans-serif"; ctx.fillText(row.team, 78, y);
-        [...row.values, row.total].forEach((value, i) => { ctx.font = "700 25px 'Barlow', sans-serif"; ctx.fillText(value || "–", 400 + i * cellW, y); });
+        const y = 670 + r * 43;
+        ctx.textAlign = "left"; text(row.team, 64, y, 25, fg, 225);
+        ctx.textAlign = "center";
+        [...row.values, row.total].slice(0, labels.length).forEach((value, i) => text(value || "–", 306 + (i + 0.5) * cellW, y, 25, i === labels.length - 1 ? primary : fg, cellW - 6, body));
       });
+      ctx.textAlign = "left";
     }
-    ctx.fillStyle = primary; ctx.fillRect(76, 684, 928, 2);
-    const leaders = game.leaders.slice(0, 6);
-    leaders.forEach((leader, index) => {
-      const col = index % 2; const row = Math.floor(index / 2); const x = 76 + col * 470; const y = 738 + row * 68;
-      ctx.fillStyle = muted; ctx.font = "700 15px 'Barlow', sans-serif"; ctx.fillText(`${leader.team} · ${leader.label}`.toUpperCase(), x, y);
-      ctx.fillStyle = fg; ctx.font = "700 24px 'Barlow', sans-serif"; ctx.fillText(`${leader.player}  ${leader.stat}`.slice(0, 35), x, y + 29);
+    rule(741);
+    const leaders = game.leaders.slice(0, 4);
+    leaders.forEach((leader, i) => {
+      const x = 64 + (i % 2) * 490; const y = 781 + Math.floor(i / 2) * 101;
+      text(`${leader.team} / ${leader.label}`.toUpperCase(), x, y, 17, primary, 445, body);
+      text(leader.player, x, y + 35, 31, fg, 445, body);
+      text(leader.stat, x, y + 63, 21, muted, 445, body);
     });
   }
-  ctx.fillStyle = muted; ctx.font = "600 18px 'Barlow', sans-serif"; ctx.fillText("BB SPORTS", 64, 1018);
-  ctx.textAlign = "right"; ctx.fillText("FANTASY · LIVE SCORES", 1016, 1018); ctx.textAlign = "left";
+  rule(1005);
+  text("BALLSFF.COM", 64, 1043, 18, muted, 430, body);
+  ctx.textAlign = "right"; text("THE GAME. THE NUMBERS.", 1016, 1043, 18, muted, 500, body); ctx.textAlign = "left";
+  for (const bitmap of [awayLogo, homeLogo, headshot]) bitmap?.close();
   return await new Promise<Blob>((resolve, reject) => canvas.toBlob((blob) => blob ? resolve(blob) : reject(new Error("Could not create image")), "image/png"));
 }
 
