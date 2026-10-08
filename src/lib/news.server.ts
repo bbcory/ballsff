@@ -484,10 +484,13 @@ export async function newsForPlayer(playerId: string, limit = 10): Promise<FeedR
 let nbaCache: { at: number; rows: FeedRow[] } | null = null;
 /** Basketball headlines and injury notes straight from the public ESPN feed (cached 5 minutes). */
 const sportNewsCache = new Map<string, { at: number; rows: FeedRow[] }>();
-/** ESPN headlines for hockey / baseball (same shape as basketball). */
+/** ESPN headlines for hockey / baseball / college, merged with curated Bluesky follows. */
 export async function latestSportNews(sport: "nhl" | "mlb" | "ncaaf", limit = 15): Promise<FeedRow[]> {
+  const { blueskyNewsFor, mergeFeeds } = await import("./bluesky-news.server");
   const hit = sportNewsCache.get(sport);
-  if (hit && Date.now() - hit.at < 5 * 60_000) return hit.rows.slice(0, limit);
+  if (hit && Date.now() - hit.at < 5 * 60_000) {
+    return mergeFeeds(hit.rows, await blueskyNewsFor(sport, limit), limit);
+  }
   const path = sport === "nhl" ? "hockey/nhl" : sport === "ncaaf" ? "football/college-football" : "baseball/mlb";
   try {
     const res = await fetch(`https://site.api.espn.com/apis/site/v2/sports/${path}/news?limit=50`);
@@ -505,13 +508,14 @@ export async function latestSportNews(sport: "nhl" | "mlb" | "ncaaf", limit = 15
       };
     }).filter((r) => r.headline);
     sportNewsCache.set(sport, { at: Date.now(), rows });
-    return rows.slice(0, limit);
+    return mergeFeeds(rows, await blueskyNewsFor(sport, limit), limit);
   } catch {
-    return (hit?.rows ?? []).slice(0, limit);
+    return mergeFeeds(hit?.rows ?? [], await blueskyNewsFor(sport, limit), limit);
   }
 }
 
 export async function latestNbaNews(limit = 15): Promise<FeedRow[]> {
+  const { blueskyNewsFor, mergeFeeds } = await import("./bluesky-news.server");
   if (!nbaCache || Date.now() - nbaCache.at > 5 * 60_000) {
     try {
       const res = await fetch("https://site.api.espn.com/apis/site/v2/sports/basketball/nba/news?limit=50");
@@ -533,5 +537,5 @@ export async function latestNbaNews(limit = 15): Promise<FeedRow[]> {
       nbaCache = { at: Date.now(), rows: nbaCache?.rows ?? [] };
     }
   }
-  return nbaCache.rows.slice(0, limit);
+  return mergeFeeds(nbaCache.rows, await blueskyNewsFor("nba", limit), limit);
 }

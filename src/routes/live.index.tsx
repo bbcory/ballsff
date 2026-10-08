@@ -297,9 +297,6 @@ function ScoreboardPage() {
               Bracket
             </Link>
           )}
-          <Link to="/live/wire" className="active:text-foreground">
-            Wire
-          </Link>
         </div>
       </div>
 

@@ -85,3 +85,14 @@ describe("box score share graphics", () => {
     expect(player?.stats.map((stat) => stat.label)).toContain("RUSH YDS");
   });
 });
+describe("share graphic repeated labels", () => {
+  it("never mangles unknown group names into stat labels", () => {
+    const player = playerForGraphic("nfl", [
+      { team: "ATL", title: "Atlanta", columns: ["YDS", "AVG"], rows: [{ athleteId: "b", name: "Brian Robinson Jr.", detail: "RB", headshot: "", values: ["62", "4.4"] }] },
+      { team: "ATL", title: "Rushing", columns: ["YDS", "LONG"], rows: [{ athleteId: "b", name: "Brian Robinson Jr.", detail: "RB", headshot: "", values: ["62", "11"] }] },
+    ], "b");
+    const labels = player?.stats.map((stat) => stat.label) ?? [];
+    expect(labels.some((label) => label.startsWith("ATLAN"))).toBe(false);
+    expect(new Set(labels).size).toBe(labels.length);
+  });
+});
