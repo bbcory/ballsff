@@ -25,7 +25,7 @@ export const Route = createFileRoute("/_league/nba-rank-board")({
       { name: "twitter:card", content: "summary" },
     ],
   }),
-  validateSearch: (s) => z.object({ sport: z.enum(["nba", "nhl", "mlb"]).optional() }).parse(s),
+  validateSearch: (s) => z.object({ sport: z.enum(["nba", "nhl", "mlb", "ncaaf"]).optional() }).parse(s),
   component: NbaRankBoardPage,
 });
 
@@ -111,7 +111,7 @@ function Editor() {
     <div className="space-y-3 pb-24">
       <PageHeader title={`${label} Ranking Board`} description={`Only you can edit. Every ${noun} draft room lists players in this order.`} />
       <div className="flex gap-1.5">
-        {(["nba", "nhl", "mlb"] as const).map((s) => (
+        {(["nba", "nhl", "mlb", "ncaaf"] as const).map((s) => (
           <button key={s} type="button" onClick={() => void navigate({ search: { sport: s } })} className={cn("h-8 rounded-full px-3 text-xs font-semibold", s === sport ? "bg-primary text-primary-foreground" : "bg-surface-2 text-muted-foreground")}>{s === "nba" ? "Basketball" : s === "nhl" ? "Hockey" : "Baseball"}</button>
         ))}
       </div>

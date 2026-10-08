@@ -151,7 +151,7 @@ export async function isDynastyLeague(leagueId: string) {
 }
 
 /** Hockey / baseball dynasty board: production carried forward on a simple age curve. */
-export async function dailyDynastyBoard(sport: "nhl" | "mlb"): Promise<DynastyRankRow[]> {
+export async function dailyDynastyBoard(sport: "nhl" | "mlb" | "ncaaf"): Promise<DynastyRankRow[]> {
   const hit = cache.get(sport);
   if (hit && Date.now() - hit.at < TTL) return hit.rows;
   const { loadPool, dynastyScore } = await import("./hoops.server");

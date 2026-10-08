@@ -128,6 +128,8 @@ export function LeagueSettingsForm({
         </Row>
         <Row label="Conference championships"><Switch aria-label="Include conference championships" checked={normalizeCollegeRules(value.college).championshipWeek} onCheckedChange={(championshipWeek) => set({ college: { ...normalizeCollegeRules(value.college), championshipWeek, draftConfirmed: false } })} /></Row>
         <Row label="Bowl period"><Switch aria-label="Include bowl period" checked={normalizeCollegeRules(value.college).bowlWeek} onCheckedChange={(bowlWeek) => set({ college: { ...normalizeCollegeRules(value.college), bowlWeek, draftConfirmed: false } })} /></Row>
+        <Row label="Pool, roster and scoring confirmed"><Switch aria-label="Confirm college pool, roster and scoring" checked={normalizeCollegeRules(value.college).draftConfirmed} onCheckedChange={(draftConfirmed) => set({ college: { ...normalizeCollegeRules(value.college), draftConfirmed } })} /></Row>
+        <p className="text-xs text-muted-foreground">Required before the draft can start. Changing any college rule clears it.</p>
       </Section>}
       <Section title="Season">
         <Row label="Regular season weeks">

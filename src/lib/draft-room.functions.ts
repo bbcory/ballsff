@@ -63,7 +63,7 @@ export interface DraftRoomState {
   isDynasty: boolean;
   now: string;
   /** Which sport's engine runs this room. Screens are identical; only rules differ. */
-  sport?: "nfl" | "nba" | "nhl" | "mlb";
+  sport?: "nfl" | "nba" | "nhl" | "mlb" | "ncaaf";
   /** Starting lineup slots for the Team tab (defaults to football's). */
   slots?: { label: string; accepts: string[] }[];
   /** Position filters for the Players tab (defaults to football's). */

@@ -19,7 +19,7 @@ export interface NbaBoardRow {
 }
 
 /** Published basketball board + reference numbers. Readable by any signed-in member. */
-const sportArg = z.object({ sport: z.enum(["nba", "nhl", "mlb"]).default("nba") });
+const sportArg = z.object({ sport: z.enum(["nba", "nhl", "mlb", "ncaaf"]).default("nba") });
 const boardTable = (sport: string) => (sport === "nba" ? "nba_rank_board" : "daily_rank_board");
 
 export const getNbaRankBoard = createServerFn({ method: "POST" })
@@ -60,7 +60,7 @@ export const getNbaRankBoard = createServerFn({ method: "POST" })
 
 /** Site admin only: save the full ordered board. */
 export const saveNbaRankBoard = createServerFn({ method: "POST" })
-  .inputValidator((d) => z.object({ ids: z.array(z.string().min(1)).max(500), sport: z.enum(["nba", "nhl", "mlb"]).default("nba") }).parse(d))
+  .inputValidator((d) => z.object({ ids: z.array(z.string().min(1)).max(500), sport: z.enum(["nba", "nhl", "mlb", "ncaaf"]).default("nba") }).parse(d))
   .handler(async ({ data }) => {
     await requireSiteAdmin();
     const conn = (await db()) as any;

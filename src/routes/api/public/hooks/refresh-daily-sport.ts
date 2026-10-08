@@ -13,7 +13,7 @@ export const Route = createFileRoute("/api/public/hooks/refresh-daily-sport")({
         if (denied) return denied;
         const url = new URL(request.url);
         const sport = url.searchParams.get("sport");
-        if (sport !== "nhl" && sport !== "mlb") return new Response(JSON.stringify({ ok: false, error: "sport must be nhl or mlb" }), { status: 400 });
+        if (sport !== "nhl" && sport !== "mlb" && sport !== "ncaaf") return new Response(JSON.stringify({ ok: false, error: "sport must be nhl, mlb or ncaaf" }), { status: 400 });
         const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
         const { count } = await supabaseAdmin.from("leagues").select("id", { count: "exact", head: true }).eq("sport", sport);
         if (!count) return new Response(JSON.stringify({ ok: true, skipped: "no leagues" }), { headers: { "Content-Type": "application/json" } });
