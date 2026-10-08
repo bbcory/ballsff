@@ -119,12 +119,14 @@ async function renderGraphic({ sport, game, linescore, player }: { sport: SportK
     ctx.fillStyle = muted; ctx.font = "600 23px 'Barlow', sans-serif"; ctx.fillText([player.team, player.detail].filter(Boolean).join(" · "), 332, 604);
     const columns = player.stats.length <= 8 ? 4 : 5;
     const statW = 916 / columns;
-    player.stats.forEach((stat, index) => {
+    player.stats.slice(0, columns * 3).forEach((stat, index) => {
       const col = index % columns; const row = Math.floor(index / columns);
-      const x = 78 + col * statW; const y = 758 + row * 104;
-      ctx.fillStyle = surface; roundRect(ctx, x, y, statW - 14, 86, 10);
-      ctx.fillStyle = fg; ctx.font = "700 35px 'Bebas Neue', sans-serif"; ctx.fillText(stat.value, x + 16, y + 39);
-      ctx.fillStyle = muted; ctx.font = "700 16px 'Barlow', sans-serif"; ctx.fillText(stat.label, x + 16, y + 67);
+      const rows = Math.max(1, Math.ceil(player.stats.length / columns));
+      const tileH = Math.min(86, (180 - (rows - 1) * 10) / rows);
+      const x = 78 + col * statW; const y = 734 + row * (tileH + 10);
+      ctx.fillStyle = surface; roundRect(ctx, x, y, statW - 14, tileH, 10);
+      ctx.fillStyle = fg; ctx.font = `700 ${Math.round(tileH * 0.4)}px 'Bebas Neue', sans-serif`; ctx.fillText(stat.value, x + 16, y + tileH * 0.46);
+      ctx.fillStyle = muted; ctx.font = `700 ${Math.round(Math.min(16, tileH * 0.19))}px 'Barlow', sans-serif`; ctx.fillText(stat.label, x + 16, y + tileH * 0.8);
     });
   } else {
     ctx.fillStyle = card; roundRect(ctx, 48, 444, 984, 492, 18);
@@ -147,8 +149,8 @@ async function renderGraphic({ sport, game, linescore, player }: { sport: SportK
       ctx.fillStyle = fg; ctx.font = "700 24px 'Barlow', sans-serif"; ctx.fillText(`${leader.player}  ${leader.stat}`.slice(0, 35), x, y + 29);
     });
   }
-  ctx.fillStyle = muted; ctx.font = "600 18px 'Barlow', sans-serif"; ctx.fillText("BALLSFF.COM", 64, 1024);
-  ctx.textAlign = "right"; ctx.fillText("FANTASY · LIVE SCORES", 1016, 1024);
+  ctx.fillStyle = muted; ctx.font = "600 18px 'Barlow', sans-serif"; ctx.fillText("BB SPORTS", 64, 1018);
+  ctx.textAlign = "right"; ctx.fillText("FANTASY · LIVE SCORES", 1016, 1018); ctx.textAlign = "left";
   return await new Promise<Blob>((resolve, reject) => canvas.toBlob((blob) => blob ? resolve(blob) : reject(new Error("Could not create image")), "image/png"));
 }
 
