@@ -1756,7 +1756,7 @@ export function dayAdjusted(sport: DailySport, p: HoopsPlayer, game: { probables
 }
 
 /** Hockey / baseball "this week" rankings: every game in the next 7 days, scored with default points. */
-export async function readDailyWeeklyRankings(sport: "nhl" | "mlb") {
+export async function readDailyWeeklyRankings(sport: "nhl" | "mlb" | "ncaaf") {
   const conn = await db();
   const def = FANTASY_SPORTS[sport];
   const start = easternDayKey();
