@@ -1901,7 +1901,7 @@ export async function getBoxScore(sport: SportKey, externalId: string, competiti
         title: block.text ?? block.name ?? "",
         columns,
         rows,
-        totals: block.totals ?? [],
+        totals: order.map((index) => block.totals?.[index] ?? ""),
       });
     }
   }
