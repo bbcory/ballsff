@@ -188,4 +188,4 @@ Plan: .lovable/plan/trade-value-grade-1-99-display-2026-10-02.md
 
 ## Share graphic visual enhancement
 - [x] Replace boxed layout with player-first sports-poster composition, large aspect-preserving portraits, compact score rail, and open stat columns; redesign game reports to match.
-- [ ] Verify exported player and game graphics in the browser.
+- [x] Verify exported player and game graphics in the browser: 1080-square exports rendered with no runtime errors; existing 12 box-score tests passed and build OK.
