@@ -538,8 +538,11 @@ async function advanceDraft(b: Bundle, pool?: HoopsPlayer[]) {
     const onClock = teamForPick(s.draft_order, s.current_pick);
     const q: string[] = ((s.queues ?? {}) as Record<string, string[]>)[onClock] ?? [];
     const okIds = new Set(ordered.map((p) => p.id));
-    const fromQueue = q.find((id) => !taken.has(id) && okIds.has(id));
-    const best = fromQueue ?? ordered.find((p) => !taken.has(p.id))?.id;
+    // College: never autopick a second Team Offense onto one roster.
+    const hasTeamOffense = b.sport === "ncaaf" && ((await rosters(conn, league.id)).get(onClock) ?? []).some((id) => id.startsWith("T"));
+    const allowed = (id: string) => !taken.has(id) && okIds.has(id) && !(hasTeamOffense && id.startsWith("T"));
+    const fromQueue = q.find(allowed);
+    const best = fromQueue ?? ordered.find((p) => allowed(p.id))?.id;
     if (!best) break;
     s = await recordPick({ ...b, state: s }, onClock, best, true, s);
   }
