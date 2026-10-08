@@ -134,12 +134,11 @@ async function renderGraphic({ sport, game, linescore, player }: { sport: SportK
       const x = 76 + col * (statW + gap); const y = 724 + row * (tileH + gap);
       ctx.fillStyle = surface; roundRect(ctx, x, y, statW, tileH, 10);
       ctx.fillStyle = fg;
-      const valueSize = fit(ctx, stat.value, statW - 28, Math.round(tileH * 0.44), "'Bebas Neue', sans-serif");
+      fit(ctx, stat.value, statW - 28, Math.round(tileH * 0.44), "'Bebas Neue', sans-serif");
       ctx.fillText(stat.value, x + 14, y + tileH * 0.48);
       ctx.fillStyle = muted;
       fit(ctx, stat.label, statW - 28, Math.min(17, Math.round(tileH * 0.2)), "'Barlow', sans-serif");
       ctx.fillText(stat.label, x + 14, y + tileH * 0.82);
-      void valueSize;
     });
   } else {
     ctx.fillStyle = card; roundRect(ctx, 48, 444, 984, 492, 18);
