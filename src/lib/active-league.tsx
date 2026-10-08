@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { myLeaguesQuery } from "./engine-queries";
-import { setScopeLeague } from "./league-scope";
+import { setScopeLeague, setScopeSport } from "./league-scope";
 import { setActiveLeague } from "./engine.functions";
 import { BrandSplash } from "@/components/brand-splash";
 import { isDailySport, type FantasySport, type ScoringFormat } from "./fantasy-sports";
@@ -78,6 +78,7 @@ export function ActiveLeagueProvider({ children }: { children: ReactNode }) {
   const value = useMemo<Ctx>(() => {
     const active = leagues.find((l) => l.id === activeId) ?? null;
     setScopeLeague(activeId, leagues.map((l) => l.id));
+    setScopeSport(active?.sport ?? null);
     return {
       leagues,
       activeLeagueId: activeId,
