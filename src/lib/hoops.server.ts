@@ -317,7 +317,7 @@ async function leagueBundle(leagueId: string) {
   const conn = await db();
   const [{ data: league }, { data: settings }, { data: teams }, { data: hl }] = await Promise.all([
     conn.from("leagues").select("id,name,sport,scoring_format,status,league_format").eq("id", leagueId).single(),
-    conn.from("league_settings").select("roster_slots_json,scoring_json,categories_json").eq("league_id", leagueId).maybeSingle(),
+    conn.from("league_settings").select("roster_slots_json,scoring_json,categories_json,college_json").eq("league_id", leagueId).maybeSingle(),
     conn.from("teams_v2").select("id,name,abbr,logo_url,owner_user_id,draft_slot").eq("league_id", leagueId).order("created_at"),
     conn.from("hoops_leagues").select("*").eq("league_id", leagueId).maybeSingle(),
   ]);
@@ -333,10 +333,20 @@ async function leagueBundle(leagueId: string) {
   }
   const slotsRaw = settings?.roster_slots_json;
   const slots: { slot: string; count: number }[] = Array.isArray(slotsRaw) && slotsRaw.length ? slotsRaw : def.defaultSlots;
-  const weights: Record<string, number> =
+  let weights: Record<string, number> =
     settings?.scoring_json && typeof settings.scoring_json === "object" && Object.keys(def.defaultPoints).some((k) => k in settings.scoring_json)
       ? settings.scoring_json
       : def.defaultPoints;
+  if (sport === "ncaaf") {
+    // College: player weights from scoring, Team Offense weights persisted separately in college rules.
+    const { normalizeCollegeRules } = await import("./college-fantasy");
+    const player: Record<string, number> = {};
+    for (const [k, v] of Object.entries(def.defaultPoints)) {
+      const stored = (weights as Record<string, unknown>)[k];
+      player[k] = typeof stored === "number" && Number.isFinite(stored) ? stored : v;
+    }
+    weights = { ...player, ...(normalizeCollegeRules(settings?.college_json).teamScoring ?? {}) };
+  }
   const categories: string[] = Array.isArray(settings?.categories_json) && settings.categories_json.some((k: string) => def.categories.some((c) => c.key === k)) ? settings.categories_json : def.defaultCategories;
   const isDynasty = league.league_format === "dynasty" || league.league_format === "keeper";
   return { conn, league, sport, def, teams: (teams ?? []) as Team[], state, slots, weights, categories, format: league.scoring_format as "points" | "categories", isDynasty };
