@@ -1,8 +1,5 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
-import { useServerFn } from "@tanstack/react-start";
-import { toast } from "sonner";
 import {
   Bell,
   ChevronRight,
@@ -16,7 +13,7 @@ import {
 import { PageHeader } from "@/components/league/page-header";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/lib/auth";
-import { updateMyProfile } from "@/lib/profile.functions";
+import { AppearanceEditor } from "@/components/account/appearance-editor";
 
 export const Route = createFileRoute("/_league/settings/")({
   head: () => ({
@@ -26,6 +23,8 @@ export const Route = createFileRoute("/_league/settings/")({
         name: "description",
         content: "Account, team, notifications and league preferences for BB Sports.",
       },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
       { property: "og:title", content: "Settings — BB Sports" },
       { property: "og:description", content: "Manage your BB Sports account and alerts." },
     ],
@@ -60,21 +59,9 @@ function Row({
 }
 
 export function SettingsPage({ scoresMode = false }: { scoresMode?: boolean } = {}) {
-  const { profile, signOut, refresh } = useAuth();
+  const { profile, signOut } = useAuth();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const saveAppearance = useServerFn(updateMyProfile);
-  const [background, setBackground] = useState<"midnight" | "carbon" | "stadium">((profile?.profile_background as "midnight" | "carbon" | "stadium") ?? "midnight");
-  const [accent, setAccent] = useState<"blue" | "green" | "gold" | "red" | "pink" | "ice">((profile?.profile_accent as "blue" | "green" | "gold" | "red" | "pink" | "ice") ?? "blue");
-
-  async function chooseAppearance(nextBackground: typeof background, nextAccent: typeof accent) {
-    setBackground(nextBackground); setAccent(nextAccent);
-    document.documentElement.dataset["background"] = nextBackground;
-    document.documentElement.dataset["accent"] = nextAccent;
-    try { await saveAppearance({ data: { profileBackground: nextBackground, profileAccent: nextAccent } }); await refresh(); }
-    catch { toast.error("Could not save that appearance."); }
-  }
-
   async function handleSignOut() {
     await queryClient.cancelQueries();
     queryClient.clear();
@@ -109,10 +96,7 @@ export function SettingsPage({ scoresMode = false }: { scoresMode?: boolean } = 
 
       <section className="panel mt-4 p-4">
         <div className="mb-3 flex items-center gap-2"><Compass className="h-5 w-5 text-primary" /><div><h2 className="text-sm font-semibold">Appearance</h2><p className="text-[11px] text-muted-foreground">Shared across Fantasy and Scores</p></div></div>
-        <p className="mb-2 text-[10px] font-bold uppercase text-muted-foreground">Background</p>
-        <div className="grid grid-cols-3 gap-2">{(["midnight", "carbon", "stadium"] as const).map((choice) => <Button key={choice} size="sm" variant={background === choice ? "default" : "outline"} onClick={() => void chooseAppearance(choice, accent)} className="capitalize">{choice}</Button>)}</div>
-        <p className="mb-2 mt-4 text-[10px] font-bold uppercase text-muted-foreground">Trim</p>
-        <div className="grid grid-cols-3 gap-2">{(["blue", "green", "gold", "red", "pink", "ice"] as const).map((choice) => <Button key={choice} size="sm" variant={accent === choice ? "default" : "outline"} onClick={() => void chooseAppearance(background, choice)} className="capitalize">{choice}</Button>)}</div>
+        <AppearanceEditor />
       </section>
 
       <section className="panel mt-4 overflow-hidden p-0">
