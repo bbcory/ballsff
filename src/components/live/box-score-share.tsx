@@ -108,25 +108,38 @@ async function renderGraphic({ sport, game, linescore, player }: { sport: SportK
     ctx.fillStyle = card; roundRect(ctx, 48, 444, 984, 492, 18);
     const headshot = await image(player.headshot);
     if (headshot) {
-      ctx.save(); ctx.beginPath(); ctx.roundRect(76, 480, 224, 224, 14); ctx.clip(); ctx.drawImage(headshot, 76, 480, 224, 224); ctx.restore();
+      // Cover-fit the headshot so faces are never squished.
+      const scale = Math.max(224 / headshot.width, 224 / headshot.height);
+      const w = headshot.width * scale; const h = headshot.height * scale;
+      ctx.save(); ctx.beginPath(); ctx.roundRect(76, 480, 224, 224, 14); ctx.clip();
+      ctx.drawImage(headshot, 76 + (224 - w) / 2, 480 + (224 - h) / 2, w, h); ctx.restore();
     } else {
       ctx.fillStyle = surface; roundRect(ctx, 76, 480, 224, 224, 14);
       ctx.fillStyle = fg; ctx.font = "700 72px 'Bebas Neue', sans-serif"; ctx.textAlign = "center";
       ctx.fillText(player.name.split(/\s+/).map((part) => part[0] ?? "").slice(-2).join(""), 188, 620); ctx.textAlign = "left";
     }
     ctx.fillStyle = primary; ctx.font = "700 20px 'Barlow', sans-serif"; ctx.fillText("PLAYER BOX SCORE", 332, 506);
-    ctx.fillStyle = fg; fit(ctx, player.name.toUpperCase(), 650, 55, "'Bebas Neue', sans-serif"); ctx.fillText(player.name.toUpperCase(), 332, 566);
+    ctx.fillStyle = fg; fit(ctx, player.name.toUpperCase(), 680, 55, "'Bebas Neue', sans-serif"); ctx.fillText(player.name.toUpperCase(), 332, 566);
     ctx.fillStyle = muted; ctx.font = "600 23px 'Barlow', sans-serif"; ctx.fillText([player.team, player.detail].filter(Boolean).join(" · "), 332, 604);
-    const columns = player.stats.length <= 8 ? 4 : 5;
-    const statW = 916 / columns;
-    player.stats.slice(0, columns * 3).forEach((stat, index) => {
+
+    // Stat tiles: at most two rows that always fit inside the card (724..916).
+    const stats = player.stats.slice(0, 10);
+    const rows = stats.length > 5 ? 2 : 1;
+    const columns = Math.ceil(stats.length / rows);
+    const gap = 14;
+    const statW = (956 - 76 - gap * (columns - 1)) / columns;
+    const tileH = (186 - gap * (rows - 1)) / rows;
+    stats.forEach((stat, index) => {
       const col = index % columns; const row = Math.floor(index / columns);
-      const rows = Math.max(1, Math.ceil(player.stats.length / columns));
-      const tileH = Math.min(86, (180 - (rows - 1) * 10) / rows);
-      const x = 78 + col * statW; const y = 734 + row * (tileH + 10);
-      ctx.fillStyle = surface; roundRect(ctx, x, y, statW - 14, tileH, 10);
-      ctx.fillStyle = fg; ctx.font = `700 ${Math.round(tileH * 0.4)}px 'Bebas Neue', sans-serif`; ctx.fillText(stat.value, x + 16, y + tileH * 0.46);
-      ctx.fillStyle = muted; ctx.font = `700 ${Math.round(Math.min(16, tileH * 0.19))}px 'Barlow', sans-serif`; ctx.fillText(stat.label, x + 16, y + tileH * 0.8);
+      const x = 76 + col * (statW + gap); const y = 724 + row * (tileH + gap);
+      ctx.fillStyle = surface; roundRect(ctx, x, y, statW, tileH, 10);
+      ctx.fillStyle = fg;
+      const valueSize = fit(ctx, stat.value, statW - 28, Math.round(tileH * 0.44), "'Bebas Neue', sans-serif");
+      ctx.fillText(stat.value, x + 14, y + tileH * 0.48);
+      ctx.fillStyle = muted;
+      fit(ctx, stat.label, statW - 28, Math.min(17, Math.round(tileH * 0.2)), "'Barlow', sans-serif");
+      ctx.fillText(stat.label, x + 14, y + tileH * 0.82);
+      void valueSize;
     });
   } else {
     ctx.fillStyle = card; roundRect(ctx, 48, 444, 984, 492, 18);
