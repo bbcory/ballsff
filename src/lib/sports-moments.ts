@@ -205,19 +205,13 @@ export function evaluatePlaySequenceMoments(plays: PlaySnapshot[]): MomentCandid
   if (!plays.some((play) => ["nba", "ncaam", "ncaaw"].includes(play.sport))) return [];
   const ordered = [...plays].sort((a, b) => a.sequence - b.sequence);
   const out: MomentCandidate[] = [];
-  let previousHome: number | null = null;
+  let previousHome = 0;
   let previousAway = 0;
   let runSide: "home" | "away" | "" = "";
   let runTeam = "";
   let runPoints = 0;
   let celebrated = false;
   for (const play of ordered) {
-    // The first play we see is a baseline: plays may be a partial window, not tip-off.
-    if (previousHome == null) {
-      previousHome = play.homeScore;
-      previousAway = play.awayScore;
-      continue;
-    }
     const homeDelta = play.homeScore - previousHome;
     const awayDelta = play.awayScore - previousAway;
     previousHome = play.homeScore;

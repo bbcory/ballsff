@@ -35,4 +35,13 @@ describe("sports moments", () => {
     expect(moments).toHaveLength(1);
     expect(moments[0]?.title).toBe("12-0 run");
   });
+  it("ignores score jumps from a partial play window", () => {
+    const base = { sport: "nba" as const, gameId: "g", gameDate: "2026-09-26", season: 2026, period: 4, periodLabel: "Q4", clock: "5:00", athleteId: "", athleteName: "", playType: "shot", text: "Made basket", isScoring: true, isTurnover: false };
+    const plays = [
+      { ...base, sequence: 1, teamCode: "MIN", homeScore: 90, awayScore: 85 },
+      { ...base, sequence: 2, teamCode: "MIN", homeScore: 92, awayScore: 85 },
+      { ...base, sequence: 3, teamCode: "IND", homeScore: 92, awayScore: 88 },
+    ];
+    expect(evaluatePlaySequenceMoments(plays)).toHaveLength(0);
+  });
 });
