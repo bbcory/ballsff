@@ -70,6 +70,7 @@ import { Route as LiveCompareRouteImport } from './routes/live.compare'
 import { Route as LiveGradesRouteImport } from './routes/live.grades'
 import { Route as LiveLeaderboardRouteImport } from './routes/live.leaderboard'
 import { Route as LiveSettingsRouteImport } from './routes/live.settings'
+import { Route as LiveWireRouteImport } from './routes/live.wire'
 import { Route as PredictIndexRouteImport } from './routes/predict.index'
 import { Route as PredictBankRouteImport } from './routes/predict.bank'
 import { Route as PredictHowRouteImport } from './routes/predict.how'
@@ -432,6 +433,11 @@ const LiveLeaderboardRoute = LiveLeaderboardRouteImport.update({
 const LiveSettingsRoute = LiveSettingsRouteImport.update({
   id: '/live/settings',
   path: '/live/settings',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LiveWireRoute = LiveWireRouteImport.update({
+  id: '/live/wire',
+  path: '/live/wire',
   getParentRoute: () => rootRouteImport,
 } as any)
 const PredictIndexRoute = PredictIndexRouteImport.update({
@@ -810,6 +816,7 @@ export interface FileRoutesByFullPath {
   '/live/grades': typeof LiveGradesRoute
   '/live/leaderboard': typeof LiveLeaderboardRoute
   '/live/settings': typeof LiveSettingsRouteWithChildren
+  '/live/wire': typeof LiveWireRoute
   '/predict/bank': typeof PredictBankRoute
   '/predict/how': typeof PredictHowRoute
   '/predict/leaders': typeof PredictLeadersRoute
@@ -926,6 +933,7 @@ export interface FileRoutesByTo {
   '/live/compare': typeof LiveCompareRoute
   '/live/grades': typeof LiveGradesRoute
   '/live/leaderboard': typeof LiveLeaderboardRoute
+  '/live/wire': typeof LiveWireRoute
   '/predict/bank': typeof PredictBankRoute
   '/predict/how': typeof PredictHowRoute
   '/predict/leaders': typeof PredictLeadersRoute
@@ -1048,6 +1056,7 @@ export interface FileRoutesById {
   '/live/grades': typeof LiveGradesRoute
   '/live/leaderboard': typeof LiveLeaderboardRoute
   '/live/settings': typeof LiveSettingsRouteWithChildren
+  '/live/wire': typeof LiveWireRoute
   '/predict/bank': typeof PredictBankRoute
   '/predict/how': typeof PredictHowRoute
   '/predict/leaders': typeof PredictLeadersRoute
@@ -1171,6 +1180,7 @@ export interface FileRouteTypes {
     | '/live/grades'
     | '/live/leaderboard'
     | '/live/settings'
+    | '/live/wire'
     | '/predict/bank'
     | '/predict/how'
     | '/predict/leaders'
@@ -1287,6 +1297,7 @@ export interface FileRouteTypes {
     | '/live/compare'
     | '/live/grades'
     | '/live/leaderboard'
+    | '/live/wire'
     | '/predict/bank'
     | '/predict/how'
     | '/predict/leaders'
@@ -1408,6 +1419,7 @@ export interface FileRouteTypes {
     | '/live/grades'
     | '/live/leaderboard'
     | '/live/settings'
+    | '/live/wire'
     | '/predict/bank'
     | '/predict/how'
     | '/predict/leaders'
@@ -1486,6 +1498,7 @@ export interface RootRouteChildren {
   LiveGradesRoute: typeof LiveGradesRoute
   LiveLeaderboardRoute: typeof LiveLeaderboardRoute
   LiveSettingsRoute: typeof LiveSettingsRouteWithChildren
+  LiveWireRoute: typeof LiveWireRoute
   PredictBankRoute: typeof PredictBankRoute
   PredictHowRoute: typeof PredictHowRoute
   PredictLeadersRoute: typeof PredictLeadersRoute
@@ -1950,6 +1963,13 @@ declare module '@tanstack/react-router' {
       path: '/live/settings'
       fullPath: '/live/settings'
       preLoaderRoute: typeof LiveSettingsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/live/wire': {
+      id: '/live/wire'
+      path: '/live/wire'
+      fullPath: '/live/wire'
+      preLoaderRoute: typeof LiveWireRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/predict/': {
@@ -2573,6 +2593,7 @@ const rootRouteChildren: RootRouteChildren = {
   LiveGradesRoute: LiveGradesRoute,
   LiveLeaderboardRoute: LiveLeaderboardRoute,
   LiveSettingsRoute: LiveSettingsRouteWithChildren,
+  LiveWireRoute: LiveWireRoute,
   PredictBankRoute: PredictBankRoute,
   PredictHowRoute: PredictHowRoute,
   PredictLeadersRoute: PredictLeadersRoute,
