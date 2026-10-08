@@ -2,6 +2,7 @@ import { Link, useRouterState } from "@tanstack/react-router";
 import { Radio, Sparkles, Ticket, Trophy } from "lucide-react";
 
 import { usePredictEnabled } from "@/lib/predict-flag";
+import { useActiveLeague } from "@/lib/active-league";
 
 /** Switches between Fantasy, Scores, Stubs (and Predict when on). Icon + label. */
 export function WorldToggle({ compact = false }: { compact?: boolean }) {
@@ -11,6 +12,8 @@ export function WorldToggle({ compact = false }: { compact?: boolean }) {
   const stubs = pathname.startsWith("/stubs");
   const fantasy = !scores && !predict && !stubs;
   const showPredict = usePredictEnabled();
+  // Scores opens on the sport of the fantasy league you are in.
+  const scoresSport = useActiveLeague().activeLeague?.sport ?? "nfl";
 
   const base = `flex flex-col items-center justify-center rounded-md font-bold uppercase leading-none transition-colors ${
     compact ? "h-8 w-9 gap-0.5 text-[7px] tracking-tight" : "h-9 w-11 gap-0.5 text-[8px]"
@@ -28,7 +31,7 @@ export function WorldToggle({ compact = false }: { compact?: boolean }) {
       <Link
         to="/live"
         aria-label="Scores"
-        search={{ sport: "nfl" as const, date: undefined, tab: "scores" as const }}
+        search={{ sport: scoresSport, date: undefined, tab: "scores" as const }}
         className={`${base} ${scores ? on : off}`}
       >
         <Radio className={ic} />
