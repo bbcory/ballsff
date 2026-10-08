@@ -578,12 +578,19 @@ export async function startHoopsDraft(leagueId: string, userId: string, opts: { 
   const b = await leagueBundle(leagueId);
   if (b.state.status !== "predraft") throw new Error("The draft already started.");
   if (b.teams.length < 2) throw new Error("You need at least 2 teams.");
+  if (b.sport === "ncaaf") {
+    // The commissioner must confirm the player pool, roster and scoring before a college draft opens.
+    const { data: cs } = await b.conn.from("league_settings").select("college_json").eq("league_id", leagueId).maybeSingle();
+    const { normalizeCollegeRules } = await import("./college-fantasy");
+    if (!normalizeCollegeRules(cs?.college_json).draftConfirmed) throw new Error("Confirm the player pool, roster and scoring in league settings before starting the draft.");
+  }
   await ensurePlayerPool(b.sport);
   const slotted = (b.teams as (Team & { draft_slot?: number | null })[]).filter((t) => t.draft_slot != null);
   const order = slotted.length === b.teams.length
     ? [...slotted].sort((x, y) => (x.draft_slot ?? 0) - (y.draft_slot ?? 0)).map((t) => t.id)
     : [...b.teams.map((t) => t.id)].sort(() => Math.random() - 0.5);
-  const rounds = Math.min(30, Math.max(1, opts.rounds ?? rosterCap(b.slots) - 2));
+  const reserve = b.slots.filter((x) => x.slot === "IR").reduce((n, x) => n + x.count, 0);
+  const rounds = Math.min(30, Math.max(1, opts.rounds ?? rosterCap(b.slots) - reserve));
   const seconds = Math.min(300, Math.max(30, opts.seconds ?? 90));
   await b.conn.from("hoops_leagues").update({
     status: "drafting",
