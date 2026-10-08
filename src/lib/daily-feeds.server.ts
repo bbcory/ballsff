@@ -4,16 +4,33 @@
  */
 import { espnJson } from "./espn-http.server";
 import { FANTASY_SPORTS, type DailySport, type StatLine } from "./fantasy-sports";
+import { parseCollegePlayerStats, parseCollegeTeamStats, type CollegeBoxscore } from "./college-boxscore";
+
+/** Team Offense assets share the pool with players, so their IDs are prefixed to never collide with athlete IDs. */
+export const collegeTeamAssetId = (schoolId: string) => `T${schoolId}`;
+
+/** College box score → player lines plus one Team Offense line per school (explicit stats only). */
+function parseCollegeSummary(sum: any): ParsedLine[] {
+  const payload = sum as CollegeBoxscore & { boxscore?: { players?: { team?: { id?: string; abbreviation?: string } }[] } };
+  const codes = new Map<string, string>();
+  for (const side of payload?.boxscore?.players ?? []) if (side.team?.id) codes.set(side.team.id, (side.team as { abbreviation?: string }).abbreviation ?? "");
+  const out: ParsedLine[] = parseCollegePlayerStats(payload).filter((l) => Object.keys(l.stats).length).map((l) => ({ playerId: l.sourceId, code: codes.get(l.schoolId) ?? "", stats: l.stats }));
+  for (const t of parseCollegeTeamStats(payload)) if (Object.keys(t.stats).length) out.push({ playerId: collegeTeamAssetId(t.schoolId), code: codes.get(t.schoolId) ?? "", stats: t.stats });
+  return out;
+}
 
 export const ESPN_PATH: Record<DailySport, string> = {
   nba: "basketball/nba",
   nhl: "hockey/nhl",
   mlb: "baseball/mlb",
+  ncaaf: "football/college-football",
 };
 export const espnBase = (s: DailySport) => `https://site.api.espn.com/apis/site/v2/sports/${ESPN_PATH[s]}`;
 
 /** Season key the stats feed uses: NBA/NHL seasons are named by the year they end; MLB by the calendar year. */
 export function currentSeason(s: DailySport, now = new Date()) {
+  // College seasons are named by the fall they start (bowls in January belong to the prior year).
+  if (s === "ncaaf") return now.getMonth() <= 1 ? now.getFullYear() - 1 : now.getFullYear();
   if (s === "mlb") return now.getMonth() >= 10 ? now.getFullYear() + 1 : now.getFullYear();
   return now.getMonth() >= 8 ? now.getFullYear() + 1 : now.getFullYear();
 }
@@ -22,6 +39,8 @@ export function currentSeason(s: DailySport, now = new Date()) {
 export function seasonStartFloor(s: DailySport, now = new Date()) {
   if (s === "nba") return "2026-10-19";
   if (s === "nhl") return "2026-10-05";
+  // Week Zero: the Monday before the first college Saturday.
+  if (s === "ncaaf") return "2026-08-24";
   // Baseball: the opening week of next season when drafting in the offseason.
   const y = now.getMonth() >= 9 ? now.getFullYear() + 1 : now.getFullYear();
   return `${y}-03-29`;
@@ -31,6 +50,7 @@ export function mapPositions(s: DailySport, abbr: string | undefined): string[] 
   const a = (abbr ?? "").toUpperCase();
   const out = new Set<string>();
   const def = FANTASY_SPORTS[s];
+  if (s === "ncaaf") return def.positions.includes(a) ? [a] : ["WR"];
   for (const part of a.split(/[-/]/)) {
     if (s === "nba") {
       if (part === "G") ["PG", "SG"].forEach((p) => out.add(p));
@@ -60,7 +80,8 @@ export function rosterAthletes(roster: any): any[] {
 }
 
 export function headshotFor(s: DailySport, id: string, a?: any) {
-  return a?.headshot?.href ?? `https://a.espncdn.com/i/headshots/${s}/players/full/${id}.png`;
+  const path = s === "ncaaf" ? "college-football" : s;
+  return a?.headshot?.href ?? `https://a.espncdn.com/i/headshots/${path}/players/full/${id}.png`;
 }
 
 /* ------------------------------ Box scores ------------------------------ */
@@ -122,6 +143,7 @@ export interface ParsedLine { playerId: string; code: string; stats: StatLine }
 
 /** One finished-or-live game summary → per-player fantasy stat lines. */
 export function parseSummary(s: DailySport, sum: any): ParsedLine[] {
+  if (s === "ncaaf") return parseCollegeSummary(sum);
   const players: any[] = sum?.boxscore?.players ?? [];
   const byId = new Map<string, ParsedLine>();
   const put = (id: string, code: string, stats: StatLine) => {

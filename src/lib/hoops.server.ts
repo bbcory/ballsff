@@ -16,7 +16,7 @@ import {
   type StatLine,
 } from "./fantasy-sports";
 import { easternDayKey, shiftDate } from "./sports-config";
-import { currentSeason, espnBase, headshotFor, mapPositions as feedPositions, parseSummary, probablesFrom, rosterAthletes, seasonAverages, seasonStartFloor } from "./daily-feeds.server";
+import { collegeTeamAssetId, currentSeason, espnBase, headshotFor, mapPositions as feedPositions, parseSummary, probablesFrom, rosterAthletes, seasonAverages, seasonStartFloor } from "./daily-feeds.server";
 
 type Db = { from: (t: string) => any };
 const BASE = "https://site.api.espn.com/apis/site/v2/sports/basketball/nba";
@@ -45,8 +45,47 @@ function injuryFrom(a: any): string | null {
   return s ? s : null;
 }
 
+/**
+ * College pool comes from the verified FBS asset import (weekly_fantasy_assets), never a raw ESPN team list,
+ * so lower divisions can't leak in. Season averages come from this season's stored box scores.
+ */
+async function syncCollegePlayers(conn: Db) {
+  const [assets, schools] = await Promise.all([
+    paged<any>((f, t) => conn.from("weekly_fantasy_assets").select("source_id,kind,name,school_id,position,class_year,status,headshot_url,active").eq("sport", "ncaaf").range(f, t)),
+    paged<any>((f, t) => conn.from("college_schools").select("id,code,logo_url").eq("division", "fbs").range(f, t)),
+  ]);
+  const school = new Map(schools.map((s: any) => [s.id, s]));
+  const season = currentSeason("ncaaf");
+  const games = await paged<any>((f, t) => conn.from("fantasy_player_games").select("player_id,stats").eq("sport", "ncaaf").gte("game_date", `${season}-08-01`).range(f, t));
+  const byPlayer = new Map<string, StatLine[]>();
+  for (const g of games) (byPlayer.get(g.player_id) ?? byPlayer.set(g.player_id, []).get(g.player_id)!).push(g.stats);
+  const rows = assets.flatMap((a: any) => {
+    const sc = school.get(a.school_id);
+    if (!sc) return [];
+    const id = a.kind === "team_offense" ? collegeTeamAssetId(a.school_id) : a.source_id;
+    const lines = byPlayer.get(id) ?? [];
+    const tot = sumStats(lines);
+    const avg: StatLine = {};
+    for (const k of Object.keys(tot)) avg[k] = tot[k]! / Math.max(1, lines.length);
+    return [{
+      sport: "ncaaf", id, full_name: a.name, team_code: sc.code, team_id: a.school_id,
+      positions: a.kind === "team_offense" ? ["TEAM_OFFENSE"] : [a.position],
+      jersey: null, headshot_url: a.kind === "team_offense" ? sc.logo_url : headshotFor("ncaaf", a.source_id, a.headshot_url ? { headshot: { href: a.headshot_url } } : undefined),
+      injury_status: a.status && !/active/i.test(a.status) ? a.status : null,
+      age: null, experience: null, active: a.active !== false,
+      season_avg: avg, games_played: lines.length, updated_at: new Date().toISOString(),
+    }];
+  });
+  for (let i = 0; i < rows.length; i += 500) {
+    const { error } = await conn.from("fantasy_players").upsert(rows.slice(i, i + 500), { onConflict: "sport,id" });
+    if (error) throw new Error(error.message);
+  }
+  return { players: rows.length, averaged: rows.filter((r: any) => r.games_played > 0).length };
+}
+
 export async function syncDailyPlayers(sport: DailySport) {
   const conn = await db();
+  if (sport === "ncaaf") return syncCollegePlayers(conn);
   const BASE_URL = espnBase(sport);
   const teams = await espnJson<any>(`${BASE_URL}/teams`);
   const list: any[] = teams?.sports?.[0]?.leagues?.[0]?.teams ?? [];
@@ -163,7 +202,9 @@ async function syncSeasonAverages(conn: Db) {
 /** Pull the scoreboard (start times) and box scores for one Eastern day. */
 export async function syncDailyDay(sport: DailySport, day: string) {
   const conn = await db();
-  const sb = await espnJson<any>(`${espnBase(sport)}/scoreboard?dates=${day.replace(/-/g, "")}`);
+  // College: FBS group with a high limit, otherwise the scoreboard only lists ranked games.
+  const extra = sport === "ncaaf" ? "&groups=80&limit=300" : "";
+  const sb = await espnJson<any>(`${espnBase(sport)}/scoreboard?dates=${day.replace(/-/g, "")}${extra}`);
   const events: any[] = sb?.events ?? [];
   let lines = 0;
   for (const ev of events) {
@@ -286,7 +327,7 @@ async function leagueBundle(leagueId: string) {
   let state = hl;
   if (!state) {
     // Season length: hockey and baseball run longer regular seasons than basketball.
-    const weeks = league.sport === "nhl" ? 22 : league.sport === "mlb" ? 24 : 20;
+    const weeks = league.sport === "nhl" ? 22 : league.sport === "mlb" ? 24 : league.sport === "ncaaf" ? 14 : 20;
     const { data } = await conn.from("hoops_leagues").insert({ league_id: leagueId, weeks }).select("*").single();
     state = data;
   }
@@ -598,9 +639,17 @@ export async function makeHoopsPick(leagueId: string, userId: string, playerId: 
     const { data: fp } = await b.conn.from("fantasy_players").select("experience").eq("sport", b.sport).eq("id", playerId).maybeSingle();
     if (fp?.experience !== 0) throw new Error("Only rookies can be taken in the rookie draft.");
   }
+  await assertTeamOffenseLimit(b, onClock, playerId, null);
   const after = await recordPick({ ...b, state: s }, onClock, playerId, false, s);
   await advanceDraft({ ...b, state: after });
   return { ok: true };
+}
+
+/** College rosters may hold at most one Team Offense. */
+async function assertTeamOffenseLimit(b: Bundle, teamId: string, addId: string, dropId: string | null) {
+  if (b.sport !== "ncaaf" || !addId.startsWith("T")) return;
+  const ros = ((await rosters(b.conn, b.league.id)).get(teamId) ?? []).filter((id) => id !== dropId);
+  if (ros.some((id) => id.startsWith("T"))) throw new Error("A roster can hold only one Team Offense.");
 }
 
 /* ------------------------------ Weeks, lineups, scoring ------------------------------ */
@@ -1307,6 +1356,7 @@ export async function hoopsAddDrop(leagueId: string, userId: string, teamId: str
   }
   if (dropId && !ros.includes(dropId)) throw new Error("You don't have the player you're dropping.");
   if (ros.length - (dropId ? 1 : 0) >= rosterCap(b.slots)) throw new Error("Roster full — pick someone to drop.");
+  await assertTeamOffenseLimit(b, teamId, addId, dropId);
   if (dropId) {
     await conn.from("fantasy_rosters").delete().eq("league_id", leagueId).eq("player_id", dropId);
     const { placeOnWaivers } = await import("./waivers.server");
@@ -1621,6 +1671,13 @@ export async function getHoopsTeamRanks(leagueId: string) {
 /** Position rooms used by roster rankings and the trade tools. */
 export function rankGroups(sport: DailySport): { groups: string[]; groupOf: (positions: string[]) => string; depth: Record<string, number> } {
   const HIT = ["C", "1B", "2B", "3B", "SS", "OF", "DH"];
+  if (sport === "ncaaf") {
+    return {
+      groups: ["QB", "RB", "WR", "TE", "TEAM"],
+      groupOf: (pos) => (pos.includes("TEAM_OFFENSE") ? "TEAM" : pos.find((x) => ["QB", "RB", "WR", "TE"].includes(x)) ?? "WR"),
+      depth: { QB: 1, RB: 2, WR: 3, TE: 1, TEAM: 1 },
+    };
+  }
   if (sport === "nhl") {
     return {
       groups: ["F", "D", "G"],
@@ -1731,6 +1788,8 @@ export async function ensurePlayerPool(sport: DailySport) {
 export function playValue(sport: DailySport, p: { proj: number; gp: number; positions: string[] }) {
   if (sport === "nba") return p.proj;
   const gp = Math.max(0, p.gp);
+  // College: one game a week, so a couple of games is already a meaningful sample.
+  if (sport === "ncaaf") return p.proj * (gp / (gp + 2));
   if (sport === "nhl") {
     if (p.positions.includes("G")) {
       const share = Math.min(1, gp / 58);
