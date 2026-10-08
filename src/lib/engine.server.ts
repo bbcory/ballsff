@@ -167,6 +167,10 @@ function sanitizeSettingsForSport(input: LeagueSettings, sport: FantasySport): L
     .map((x) => ({ slot: x.slot, count: Math.min(12, Math.max(0, Math.floor(x.count) || 0)) }))
     .filter((x) => x.count > 0);
   if (!s.slots.some((x) => x.slot !== "BN" && x.slot !== "IR")) s.slots = def.defaultSlots;
+  if (sport === "ncaaf") {
+    // College rosters cap at sixteen; optional starters consume bench spots.
+    try { s.slots = collegeSlots(s.slots); } catch { s.slots = def.defaultSlots; }
+  }
   s.categories = s.categories.filter((key) => def.categories.some((category) => category.key === key));
   if (!s.categories.length) s.categories = def.defaultCategories;
   s.draft.rounds = Math.min(30, Math.max(1, Math.floor(s.draft.rounds) || 12));
