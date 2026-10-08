@@ -40,7 +40,7 @@ export function orderBasketballColumns(columns: string[]): number[] {
     const index = BASKETBALL_RANKS.indexOf(label.trim().toUpperCase().replace(/\s+/g, ""));
     return index >= 0 ? index : BASKETBALL_RANKS.length + columns.indexOf(label);
   };
-  return columns.map((_, index) => index).sort((a, b) => rank(columns[a]) - rank(columns[b]));
+  return columns.map((_, index) => index).sort((a, b) => rank(columns[a] ?? "") - rank(columns[b] ?? ""));
 }
 
 /** Pick the most useful fallback column when a live BB Score has not arrived. */

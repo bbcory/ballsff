@@ -1875,7 +1875,7 @@ export async function getBoxScore(sport: SportKey, externalId: string, competiti
     for (const block of group.statistics ?? []) {
       const rawColumns = block.labels ?? block.keys ?? [];
       const order = basketball ? orderBasketballColumns(rawColumns) : rawColumns.map((_, index) => index);
-      const columns = order.map((index) => rawColumns[index]);
+      const columns = order.map((index) => rawColumns[index] ?? "");
       const rows = (block.athletes ?? []).flatMap((a) => {
         const name = a.athlete?.shortName ?? a.athlete?.displayName ?? "";
         if (!name) return [];
