@@ -62,9 +62,27 @@ export function playerForGraphic(sport: SportKey, tables: GraphicTable[], athlet
     return [{ label, value, group: table.title }];
   })).sort((a, b) => (PRIORITY[b.label] ?? 0) - (PRIORITY[a.label] ?? 0));
   const repeated = new Set(stats.filter((stat, index) => stats.some((other, otherIndex) => otherIndex !== index && other.label === stat.label)).map((stat) => stat.label));
-  const namedStats = stats.map((stat) => repeated.has(stat.label)
-    ? { ...stat, label: `${stat.group.replace(/ing$/i, "").slice(0, 5).toUpperCase()} ${stat.label}` }
-    : stat);
+  // Repeated labels (YDS, TD, AVG…) get a real category prefix; groups without a
+  // known prefix keep the plain label and later duplicates are dropped below.
+  const GROUP_PREFIX: Record<string, string> = {
+    rushing: "RUSH", receiving: "REC", passing: "PASS", defense: "DEF", tackling: "DEF",
+    kicking: "KICK", punting: "PUNT", returns: "RET", fumbles: "FUM", interceptions: "DEF",
+    batting: "BAT", pitching: "PITCH", fielding: "FIELD", baserunning: "RUN",
+    scoring: "SCOR", goaltending: "GOAL", penalties: "PEN",
+  };
+  const usedLabels = new Set<string>();
+  const namedStats = stats.flatMap((stat) => {
+    if (!repeated.has(stat.label)) {
+      if (usedLabels.has(stat.label)) return [];
+      usedLabels.add(stat.label);
+      return [stat];
+    }
+    const prefix = GROUP_PREFIX[stat.group.trim().toLowerCase()];
+    const label = prefix ? `${prefix} ${stat.label}` : stat.label;
+    if (usedLabels.has(label)) return [];
+    usedLabels.add(label);
+    return [{ ...stat, label }];
+  });
 
   return {
     athleteId,
