@@ -328,7 +328,7 @@ async function leagueBundle(leagueId: string) {
   if (!state) {
     // Season length: hockey and baseball run longer regular seasons than basketball.
     // College: 14 regular weeks, plus conference-championship and bowl weeks when the league opts in.
-    const cfb = league.sport === "ncaaf" ? normalizeCollegeRules(settings?.college_json) : null;
+    const cfb = league.sport === "ncaaf" ? (await import("./college-fantasy")).normalizeCollegeRules(settings?.college_json) : null;
     const weeks = league.sport === "nhl" ? 22 : league.sport === "mlb" ? 24 : cfb ? 14 + (cfb.championshipWeek ? 1 : 0) + (cfb.bowlWeek ? 1 : 0) : 20;
     const { data } = await conn.from("hoops_leagues").insert({ league_id: leagueId, weeks }).select("*").single();
     state = data;
