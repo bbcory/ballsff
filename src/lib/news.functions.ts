@@ -8,9 +8,7 @@ export const breakingNews = createServerFn({ method: "GET" })
     z.object({ limit: z.number().int().min(1).max(50).optional(), sport: z.enum(["nfl", "nba", "nhl", "mlb", "ncaaf"]).optional() }).parse(input ?? {}),
   )
   .handler(async ({ data }) => {
-    // No verified college news feed yet: show nothing rather than NFL headlines.
-    if (data.sport === "ncaaf") return { items: [], checkedAt: new Date().toISOString() };
-    if (data.sport === "nhl" || data.sport === "mlb") {
+    if (data.sport === "nhl" || data.sport === "mlb" || data.sport === "ncaaf") {
       const { latestSportNews } = await import("./news.server");
       return { items: await latestSportNews(data.sport, data.limit ?? 15), checkedAt: new Date().toISOString() };
     }

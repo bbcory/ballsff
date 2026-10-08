@@ -12,10 +12,13 @@ describe("college calendar normalization", () => {
   it("retains feed season and Week Zero", () => {
     expect(collegeCalendarRows([game], schools, 2026)[0]).toMatchObject({ week: 0, season: 2026, state: "pre", home_school_id: "87" });
   });
-  it("rejects unknown schools, wrong seasons and unclassified postseason", () => {
+  it("rejects unknown schools and wrong seasons", () => {
     expect(collegeCalendarRows([game], new Set(["87"]), 2026)).toEqual([]);
     expect(collegeCalendarRows([game], schools, 2025)).toEqual([]);
-    expect(collegeCalendarRows([{ ...game, season: { year: 2026, type: 3 } }], schools, 2026)).toEqual([]);
+  });
+  it("marks bowls as week 16 and week 15 as championship week", () => {
+    expect(collegeCalendarRows([{ ...game, season: { year: 2026, type: 3 }, week: { number: 1 } }], schools, 2026)[0]).toMatchObject({ week: 16, period_kind: "bowl" });
+    expect(collegeCalendarRows([{ ...game, week: { number: 15 } }], schools, 2026)[0]).toMatchObject({ week: 15, period_kind: "championship" });
   });
   it("does not infer kickoff, week or game state", () => {
     expect(collegeCalendarRows([{ ...game, date: "bad" }, { ...game, week: {} }, { ...game, status: {} }], schools, 2026)).toEqual([]);

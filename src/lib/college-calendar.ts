@@ -16,11 +16,13 @@ export function collegeCalendarRows(events: CollegeCalendarEvent[], verifiedScho
     const week = event.week?.number;
     const year = event.season?.year;
     const date = side?.date ?? event.date;
-    // Unknown postseason kinds must be classified by calendar evidence before ingestion.
-    if (!event.id || !home || !away || !verifiedSchools.has(home) || !verifiedSchools.has(away) || year !== expectedSeason || (event.season?.type ?? requestedSeasonType) !== 2 || typeof week !== "number" || !Number.isInteger(week) || week < 0 || !date || !Number.isFinite(Date.parse(date))) return [];
+    // Feed season type: 2 = regular (week 15+ = conference championships), 3 = bowls/playoff (stored as week 16).
+    const seasonType = event.season?.type ?? requestedSeasonType;
+    if (!event.id || !home || !away || !verifiedSchools.has(home) || !verifiedSchools.has(away) || year !== expectedSeason || (seasonType !== 2 && seasonType !== 3) || typeof week !== "number" || !Number.isInteger(week) || week < 0 || !date || !Number.isFinite(Date.parse(date))) return [];
     const type = event.status?.type ?? side?.status?.type;
     const state = /POSTPONED/.test(type?.name ?? "") ? "postponed" : /CANCELED/.test(type?.name ?? "") ? "canceled" : type?.state;
     if (!state || !["pre", "in", "post", "postponed", "canceled"].includes(state)) return [];
-    return [{ sport: "ncaaf", game_id: event.id, season: year, week, period_kind: "regular", home_school_id: home, away_school_id: away, kickoff: new Date(date).toISOString(), state }];
+    const periodKind = seasonType === 3 ? "bowl" : week >= 15 ? "championship" : "regular";
+    return [{ sport: "ncaaf", game_id: event.id, season: year, week: seasonType === 3 ? 16 : week, period_kind: periodKind, home_school_id: home, away_school_id: away, kickoff: new Date(date).toISOString(), state }];
   });
 }
