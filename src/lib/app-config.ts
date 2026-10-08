@@ -6,7 +6,7 @@ export const APP_CONFIG = {
   appName: "BB Sports",
   legalName: "Cory Rines",
   supportEmail: "cory.rines@outlook.com",
-  websiteUrl: "https://ballsff.com",
+  websiteUrl: "https://bbsports.app",
   jurisdiction: "State of Tennessee, United States",
   supportPath: "/support",
   privacyPath: "/privacy",
