@@ -205,26 +205,41 @@ export function evaluatePlaySequenceMoments(plays: PlaySnapshot[]): MomentCandid
   if (!plays.some((play) => ["nba", "ncaam", "ncaaw"].includes(play.sport))) return [];
   const ordered = [...plays].sort((a, b) => a.sequence - b.sequence);
   const out: MomentCandidate[] = [];
-  let previousHome = 0;
+  let previousHome: number | null = null;
   let previousAway = 0;
+  let runSide: "home" | "away" | "" = "";
   let runTeam = "";
   let runPoints = 0;
   let celebrated = false;
   for (const play of ordered) {
-    const homeDelta = Math.max(0, play.homeScore - previousHome);
-    const awayDelta = Math.max(0, play.awayScore - previousAway);
+    // The first play we see is a baseline: plays may be a partial window, not tip-off.
+    if (previousHome == null) {
+      previousHome = play.homeScore;
+      previousAway = play.awayScore;
+      continue;
+    }
+    const homeDelta = play.homeScore - previousHome;
+    const awayDelta = play.awayScore - previousAway;
     previousHome = play.homeScore;
     previousAway = play.awayScore;
-    const points = Math.max(homeDelta, awayDelta);
-    if (!points || !play.teamCode) continue;
-    if (play.teamCode !== runTeam) {
-      runTeam = play.teamCode;
+    if (homeDelta <= 0 && awayDelta <= 0) continue;
+    // A jump bigger than one possession (or both sides moving) means missing plays — restart.
+    if (homeDelta > 4 || awayDelta > 4 || (homeDelta > 0 && awayDelta > 0)) {
+      runSide = ""; runTeam = ""; runPoints = 0; celebrated = false;
+      continue;
+    }
+    const side = homeDelta > 0 ? "home" : "away";
+    const points = side === "home" ? homeDelta : awayDelta;
+    if (side !== runSide) {
+      runSide = side;
+      runTeam = play.teamCode || "";
       runPoints = points;
       celebrated = false;
     } else {
       runPoints += points;
+      if (!runTeam && play.teamCode) runTeam = play.teamCode;
     }
-    if (runPoints < 12 || celebrated) continue;
+    if (!runTeam || runPoints < 12 || celebrated) continue;
     celebrated = true;
     out.push({
       ruleId: "basketball-run", sport: play.sport, gameId: play.gameId, gameDate: play.gameDate,
