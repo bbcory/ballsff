@@ -554,8 +554,8 @@ export async function getPlayerPool(leagueId: string, opts: { position?: string;
   );
 
   return {
-    week: target?.week ?? state?.week ?? 1,
-    season: state?.season ?? new Date().getFullYear(),
+    week,
+    season,
     feedUpdatedAt: sync.lastUpdated,
     feedError: sync.error ?? null,
     players: (players ?? []).map((p, i) => ({
