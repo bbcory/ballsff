@@ -8,7 +8,7 @@ import { myLeaguesQuery, teamOwnersQuery } from "@/lib/engine-queries";
 import { useActiveLeague } from "@/lib/active-league";
 import { assignTeamOwner, claimTeam, createLeague, deleteLeague, joinLeague, transferCommissioner } from "@/lib/engine.functions";
 import { useAuth } from "@/lib/auth";
-import { DEFAULT_SETTINGS, scoringLabel, starterCount, type LeagueSettings } from "@/lib/league-settings";
+import { DEFAULT_SETTINGS, settingsForSport, scoringLabel, starterCount, type LeagueSettings } from "@/lib/league-settings";
 import { LeagueSettingsForm } from "@/components/league/settings-form";
 import { PageHeader } from "@/components/league/page-header";
 import { TeamLogo } from "@/components/league/identity";
@@ -54,6 +54,10 @@ function LeaguesPage() {
     }
   }, [searchSport]);
   const [format, setFormat] = useState<"points" | "categories">("points");
+  // Each sport starts from its own defaults; switching sport or format resets them.
+  useEffect(() => {
+    setSettings((prev) => ({ ...settingsForSport(sport, format), teamCount: prev.teamCount }));
+  }, [sport, format]);
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState<"create" | "join" | null>(null);
   const [error, setError] = useState("");
@@ -190,9 +194,20 @@ function LeaguesPage() {
           <p className="text-[11px] text-muted-foreground">
             {sport === "nfl"
               ? `${settings.teamCount} teams · ${scoringLabel(settings.scoring)} · ${settings.draft.type === "snake" ? "Snake" : "Linear"} draft · ${starterCount(settings.slots)} starters. You become the commissioner.`
-              : `10 teams · Snake draft · ${FANTASY_SPORTS[sport].defaultSlots.filter((x) => x.slot !== "BN" && x.slot !== "IR").reduce((n, x) => n + x.count, 0)} starters with daily lineups. You become the commissioner.`}
+              : `${settings.teamCount} teams · ${settings.draft.type === "snake" ? "Snake" : "Linear"} draft · ${starterCount(settings.slots)} starters with daily lineups. You become the commissioner.`}
           </p>
-          {sport === "nfl" && (
+          <div className="flex items-center justify-between gap-3">
+            <span className="text-sm font-semibold">League size</span>
+            <select
+              aria-label="Number of teams"
+              value={settings.teamCount}
+              onChange={(e) => setSettings({ ...settings, teamCount: Number(e.target.value), schedule: { ...settings.schedule, playoff_teams: Math.min(settings.schedule.playoff_teams, Number(e.target.value)) } })}
+              className="h-10 rounded-md border border-border bg-surface-2 px-2 text-sm"
+            >
+              {[4, 6, 8, 10, 12, 14, 16].map((n) => <option key={n} value={n}>{n} teams</option>)}
+            </select>
+          </div>
+          {(
             <Button
               type="button"
               variant="outline"
