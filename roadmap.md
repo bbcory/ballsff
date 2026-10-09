@@ -1,5 +1,12 @@
 # Open work
 
+## Admin-awarded profile honors
+- [x] Separate honor storage with admin-only grants/removal and safe member reads; live RLS policies inspected.
+- [x] Five detailed honors including Day One; compact My Account/member profile icons with tap details, browser-rendered artwork checked with no phone overflow.
+- [x] Admin honor gallery, member selection and grant/remove controls; also available from Admin People details.
+- [x] Four permission/catalog regression tests passed; current app build OK.
+- [ ] Signed-in award/removal persistence check: blocked by unavailable preview session; self-session mint found no matching account. Requires preview sign-in.
+
 ## Badge case upgrade
 - [x] Upgrade shared badge marks and tier finishes; preserve earning rules.
 - [x] Separate owned/locked badges and clarify showcase selection.

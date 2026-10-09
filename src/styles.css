@@ -566,3 +566,24 @@ body {
 .badge-ticket-shape { clip-path: polygon(0 0, 100% 0, 100% 36%, 88% 42%, 88% 58%, 100% 64%, 100% 100%, 0 100%, 0 64%, 12% 58%, 12% 42%, 0 36%); border-radius: 4px; }
 .badge-card-owned { border-color: color-mix(in oklab, var(--badge-metal) 35%, var(--border)); background: linear-gradient(105deg, color-mix(in oklab, var(--badge-metal) 8%, var(--card)), var(--card) 70%); }
 @media (prefers-reduced-motion: reduce) { .badge-foil-motion { animation: none; } }
+
+/* Profile honors are independent insignia, not achievement badge finishes. */
+:root {
+  --honor-gold: oklch(0.84 0.13 87);
+  --honor-ice: oklch(0.82 0.10 220);
+  --honor-jade: oklch(0.80 0.12 164);
+  --honor-coral: oklch(0.78 0.14 27);
+  --honor-pearl: oklch(0.91 0.028 290);
+}
+.honor-gold { --honor-metal: var(--honor-gold); }
+.honor-ice { --honor-metal: var(--honor-ice); }
+.honor-jade { --honor-metal: var(--honor-jade); }
+.honor-coral { --honor-metal: var(--honor-coral); }
+.honor-pearl { --honor-metal: var(--honor-pearl); }
+.honor-label { color: var(--honor-metal); }
+.honor-stop-light { stop-color: color-mix(in oklab, var(--honor-metal) 45%, var(--foreground)); }
+.honor-stop-main { stop-color: var(--honor-metal); }
+.honor-stop-dark { stop-color: color-mix(in oklab, var(--honor-metal) 72%, var(--surface)); }
+.honor-mark { filter: drop-shadow(0 1px 1px var(--surface)); }
+.honor-number { font: 700 25px var(--font-sans); }
+.honor-gallery-item { background: var(--surface); }

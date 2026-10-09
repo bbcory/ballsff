@@ -10,6 +10,7 @@ import { PageHeader } from "@/components/league/page-header";
 import { Button } from "@/components/ui/button";
 import { BadgeShowcase } from "@/components/badges/badge-bits";
 import { getMemberBadges } from "@/lib/badges.functions";
+import { ProfileHonors } from "@/components/honors/profile-honors";
 
 const memberQuery = (userId: string) => queryOptions({
   queryKey: ["member-profile", userId],
@@ -55,7 +56,7 @@ function MemberProfilePage() {
         <div className="px-4 pb-4">
           <div className="-mt-9 flex items-end gap-3">
             <UserAvatar name={profile.displayName} path={profile.avatarPath} size={76} className="border-4 border-card" />
-            <div className="min-w-0 flex-1 pb-1"><h1 className="truncate text-xl">{profile.displayName}</h1><p className="text-xs text-muted-foreground">@{profile.username}</p></div>
+            <div className="min-w-0 flex-1 pb-1"><div className="flex flex-wrap items-center gap-1"><h1 className="min-w-0 truncate text-xl">{profile.displayName}</h1><ProfileHonors userId={userId} /></div><p className="text-xs text-muted-foreground">@{profile.username}</p></div>
             {!relationship.self && <Button size="sm" variant={relationship.following ? "outline" : "default"} onClick={async () => { await toggle({ data: { userId, follow: !relationship.following } }); await queryClient.invalidateQueries({ queryKey: ["member-profile", userId] }); }}>{relationship.following ? "Following" : "Follow"}</Button>}
           </div>
           {profile.bio && <p className="mt-3 text-sm">{profile.bio}</p>}
