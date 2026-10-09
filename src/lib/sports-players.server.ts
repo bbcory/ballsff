@@ -94,6 +94,26 @@ type RawAthlete = {
   };
 };
 
+
+function getHistoricalTeam(sport: string, teamId: string, code: string, season: string) {
+  const year = parseInt(season.match(/\d{4}/)?.[0] ?? "0");
+  let res = code;
+  if (sport === "nba") {
+    if (teamId === "25") res = year < 2008 ? "SEA" : "OKC";
+    else if (teamId === "17") res = year < 2012 ? "NJN" : "BKN";
+    else if (teamId === "3") res = year < 2002 ? "CHH" : year < 2013 ? "NOH" : "NOP";
+    else if (teamId === "29") res = year < 2001 ? "VAN" : "MEM";
+  } else if (sport === "nfl") {
+    if (teamId === "10") res = year < 1997 ? "HOU" : "TEN";
+    else if (teamId === "11") res = year < 1984 ? "BAL" : "IND";
+    else if (teamId === "14") res = year < 1995 ? "RAM" : year <= 2015 ? "STL" : "LAR";
+    else if (teamId === "24") res = year < 2017 ? "SDG" : "LAC";
+  } else if (sport === "mlb") {
+    if (teamId === "20") res = year < 2005 ? "MON" : "WSH";
+  }
+  return res || code;
+}
+
 function toProfile(a: RawAthlete, sport: SportKey): PlayerProfile {
   const team = a.team;
   const logo = team?.logos?.find((l) => (l.rel ?? []).includes("default"))?.href ?? team?.logos?.[0]?.href ?? "";
