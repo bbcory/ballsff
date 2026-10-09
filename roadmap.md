@@ -2,7 +2,7 @@
 
 ## Compare historical identity
 - [x] Selected-season teams and slug-based historical abbreviations.
-- [ ] Restore available retired-player portraits and verify comparisons.
+- [x] Archived portrait fallback; verified Jordan 1996 Chicago and Durant 2008 Oklahoma City in signed-in Compare, with regression tests.
 
 ## Pickup-first Players and market ownership
 - [x] ESPN roster percentages and recent percentage-point movement for NFL/NBA/NHL/MLB; sport-keyed six-hour cache and failed-feed backoff. CFB external market unsupported, never fabricated.

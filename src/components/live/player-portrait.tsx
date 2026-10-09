@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import type { SportKey } from "@/lib/sports-config";
 
 /** ESPN's legacy archive retains portraits missing from retired athlete profiles. */
-export function PlayerPortrait({ sport, id, headshot, name }: { sport: SportKey; id: string; headshot?: string; name: string }) {
+export function PlayerPortrait({ sport, id, headshot, name }: { sport: SportKey; id: string; headshot?: string | undefined; name: string }) {
   const [index, setIndex] = useState(0);
   useEffect(() => setIndex(0), [sport, id, headshot]);
   const folder = sport === "ncaam" || sport === "ncaaw" ? "mens-college-basketball" : sport === "ncaaf" ? "college-football" : sport;
