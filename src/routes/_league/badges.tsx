@@ -13,7 +13,10 @@ import { setShowcase } from "@/lib/badges.functions";
 import { SOURCE_LABEL, sortByPrestige, tierStyle, type BadgeSource, type BadgeView } from "@/lib/badges";
 
 export const Route = createFileRoute("/_league/badges")({
-  validateSearch: (search: Record<string, unknown>): { source?: BadgeSource } => ({ source: search.source === "stubs" || search.source === "fantasy" || search.source === "scores" || search.source === "predict" ? search.source : undefined }),
+  validateSearch: (search: Record<string, unknown>): { source?: BadgeSource } => {
+    const source = search['source'];
+    return source === "stubs" || source === "fantasy" || source === "scores" || source === "predict" ? { source } : {};
+  },
   head: () => ({ meta: [
     { title: "Badge Case — BB Sports" },
     { name: "description", content: "Collect, explore and equip Fantasy, Scores and Stubs achievements." },
