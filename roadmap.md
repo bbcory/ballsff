@@ -1,5 +1,9 @@
 # Open work
 
+## Compare historical identity
+- [x] Selected-season teams and slug-based historical abbreviations.
+- [ ] Restore available retired-player portraits and verify comparisons.
+
 ## Pickup-first Players and market ownership
 - [x] ESPN roster percentages and recent percentage-point movement for NFL/NBA/NHL/MLB; sport-keyed six-hour cache and failed-feed backoff. CFB external market unsupported, never fabricated.
 - [x] Available-first Players redesign, three rising available players, roster/position/sort/watchlist/injury filters, local search and incremental rendering.
