@@ -568,6 +568,8 @@ export async function getPlayerPool(leagueId: string, opts: { position?: string;
       projected: sidelined.test((p.injury_status || "").trim())
         ? 0
         : Math.round(Number(weekly.get(p.id) ?? 0) * 10) / 10,
+      scored: scoredByPlayer.get(p.id) ?? null,
+      played: playedTeam.get(p.nfl_team) ?? false,
       rank: p.ppr_rank ?? 9999,
       order: i + 1,
       ownedByTeamId: ownerByPlayer.get(p.id) ?? null,
