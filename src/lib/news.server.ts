@@ -488,11 +488,12 @@ const sportNewsCache = new Map<string, { at: number; rows: FeedRow[] }>();
 export async function latestSportNews(sport: import("./sports-config").SportKey, limit = 15, competition = ""): Promise<FeedRow[]> {
   const { sportConfig } = await import("./sports-config");
   const { normalizeCompetition } = await import("./college-divisions");
+  const { isEditorialSportsNews } = await import("./scores-news-filter");
   const scope = normalizeCompetition(sport, competition);
   const key = `${sport}:${scope}`;
   const { blueskyNewsFor, mergeFeeds } = await import("./bluesky-news.server");
   const wireSport = sport === "nfl" || sport === "nba" || sport === "nhl" || sport === "mlb" || sport === "ncaaf" || sport === "soccer" ? sport : null;
-  const wire = () => wireSport ? blueskyNewsFor(wireSport, limit) : Promise.resolve([]);
+  const wire = async () => wireSport ? (await blueskyNewsFor(wireSport, 30)).filter(isEditorialSportsNews) : [];
   const hit = sportNewsCache.get(key);
   if (hit && Date.now() - hit.at < 5 * 60_000) {
     return mergeFeeds(hit.rows, await wire(), limit);
@@ -513,7 +514,7 @@ export async function latestSportNews(sport: import("./sports-config").SportKey,
         publishedAt: a.published ?? new Date().toISOString(),
         source: "ESPN",
       };
-    }).filter((r) => r.headline);
+    }).filter((r) => r.headline && isEditorialSportsNews(r));
     sportNewsCache.set(key, { at: Date.now(), rows });
     return mergeFeeds(rows, await wire(), limit);
   } catch {

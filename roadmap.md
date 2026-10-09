@@ -1,8 +1,8 @@
 # Open work
 
 ## Sport-specific Scores news
-- [ ] Replace bottom trending games with one clean sport-scoped news section across all Scores sports; remove duplicate thin-slate headlines.
-- [ ] Verify feed scope and Scores rendering.
+- [x] Replace bottom trending games with one clean sport-scoped news section across all Scores sports; remove duplicate thin-slate headlines.
+- [x] Verify sport/competition scope with regression tests; standalone news presentation checked with real NFL/NBA/CFB headlines and no runtime errors. Full signed-in navigation remains unavailable without preview sign-in.
 
 ## Compare historical identity
 - [x] Selected-season teams and slug-based historical abbreviations.

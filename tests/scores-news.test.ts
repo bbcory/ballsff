@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { latestSportNews } from "@/lib/news.server";
+import { isEditorialSportsNews } from "@/lib/scores-news-filter";
 
 vi.mock("@/lib/bluesky-news.server", () => ({
   blueskyNewsFor: vi.fn(async () => []),
@@ -9,6 +10,11 @@ vi.mock("@/lib/bluesky-news.server", () => ({
 afterEach(() => vi.unstubAllGlobals());
 
 describe("Scores news sport isolation", () => {
+  it("excludes gambling promotions but keeps regular fantasy and injury stories", () => {
+    expect(isEditorialSportsNews({ headline: "Week 5 DraftKings tournament lineup", summary: "" })).toBe(false);
+    expect(isEditorialSportsNews({ headline: "NBA betting picks", summary: "" })).toBe(false);
+    expect(isEditorialSportsNews({ headline: "Fantasy football injury updates", summary: "Latest practice reports" })).toBe(true);
+  });
   it.each([
     ["nfl", "football/nfl"],
     ["ncaaf", "football/college-football"],
