@@ -7,6 +7,7 @@ import { useAuth } from "@/lib/auth";
 const TABS = [
   { to: "/admin", label: "Overview" },
   { to: "/admin/people", label: "People" },
+  { to: "/admin/honors", label: "Honors" },
   { to: "/admin/engagement", label: "Engagement" },
   { to: "/admin/notifications", label: "Notifications" },
   { to: "/admin/leagues", label: "Leagues" },

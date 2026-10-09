@@ -8,6 +8,8 @@ import { adminUserActivityQuery } from "@/lib/admin-activity.functions";
 import { UserAvatar } from "@/components/league/identity";
 import { Button } from "@/components/ui/button";
 import { adminPersonSettingsQuery } from "@/lib/admin-insights.functions";
+import { AdminHonorEditor } from "@/components/honors/admin-honor-editor";
+import { ProfileHonors } from "@/components/honors/profile-honors";
 
 function PersonSettings({ userId }: { userId: string }) {
   const { data } = useQuery(adminPersonSettingsQuery(userId));
@@ -122,7 +124,7 @@ function PersonPage() {
       <div className="panel flex items-center gap-3 p-4">
         <UserAvatar name={profile?.displayName ?? "—"} path={profile?.avatarPath ?? null} size={44} />
         <div className="min-w-0">
-          <p className="truncate text-lg font-extrabold">{profile?.displayName ?? "—"}</p>
+          <div className="flex flex-wrap items-center gap-1"><p className="truncate text-lg font-extrabold">{profile?.displayName ?? "—"}</p><ProfileHonors userId={userId} /></div>
           <p className="truncate text-xs text-muted-foreground">@{profile?.username ?? ""}</p>
         </div>
       </div>
@@ -156,6 +158,7 @@ function PersonPage() {
       )}
 
       <PersonSettings userId={userId} />
+      <AdminHonorEditor userId={userId} name={profile?.displayName ?? "Member"} />
 
 
       <div className="flex gap-1.5">
