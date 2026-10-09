@@ -33,9 +33,10 @@
 - Live fantasy points (NFL via src/lib/fantasy-live.server.ts, NBA via syncNbaLive in hoops.server.ts) come from the Scores box-score feed (src/lib/fantasy-live.server.ts, player_stats.source='live', players linked via nfl_players.espn_id); the official stats feed overwrites once rows go quiet so corrections win — one source keeps fantasy and Scores in sync.
 - Rivalry Week metadata lives in shared league settings while its pairings replace that sport's existing schedule rows atomically — this preserves scoring, standings, and sport parity.
 - Basketball, hockey and baseball share one sport-keyed daily-lineup engine (src/lib/hoops.server.ts + per-sport feed adapters in src/lib/daily-feeds.server.ts, `hoops_*`/`fantasy_*` tables keyed by league or sport); UI branches use isDailySport + the fantasy-sports registry, never sport === "nba" — adding a daily sport means a registry entry and a feed adapter, not a new engine.
-- Daily-sport player rankings sort by `value` (per-game projection × sample reliability × how often the player plays) while lineups and daily projections use per-game `proj` — keeps starters, relievers, goalies and hitters comparable.
+- Daily rankings use `value` (projection × reliability × frequency); lineups use per-game `proj` to keep player roles comparable.
 - Master ranking boards can auto-follow per sport via site_settings key auto_rank_boards (src/lib/auto-rank.server.ts), rewritten by the Tuesday weekly-rankings job; off unless the admin enables it — manual boards stay authoritative by default.
 - College fantasy runs on the shared lineup engine: FBS assets mirror into fantasy_players (Team Offense IDs "T"-prefixed); eligibility lives in the bundle — avoids NFL UUID keys.
 - College rules share scoring/eligibility/locks; Team Offense weights persist separately in college rules, preventing player-score fallback. Feeds preserve commissioner overrides.
-- College schools must pass season-specific FBS membership plus explicit FBS conference-parent checks; the generic ESPN team endpoint ignores group filters and would leak lower divisions.
-- Fantasy navigation uses the availability registry; narrow screens separate league pickers so sports stay readable.
+- College schools require season-specific FBS membership and FBS conference parents; ESPN's generic team endpoint ignores group filters and leaks lower divisions.
+- Fantasy navigation uses the availability registry and separate narrow-screen league pickers for readability.
+- Scores uses one sport/competition-keyed bottom news feed, separate from NFL alerts, to prevent cross-sport and duplicate headlines.

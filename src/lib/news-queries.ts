@@ -1,5 +1,16 @@
 import { queryOptions } from "@tanstack/react-query";
-import { breakingNews, playerNewsFeed } from "./news.functions";
+import { breakingNews, playerNewsFeed, scoresNews } from "./news.functions";
+import type { SportKey } from "./sports-config";
+
+export const scoresNewsQuery = (sport: SportKey, competition = "") =>
+  queryOptions({
+    queryKey: ["news", "scores", sport, competition],
+    queryFn: () => scoresNews({ data: { sport, competition } }),
+    placeholderData: () => undefined,
+    staleTime: 60_000,
+    refetchInterval: 60_000,
+    refetchIntervalInBackground: false,
+  });
 
 export const breakingNewsQuery = (limit = 15, sport: "nfl" | "nba" | "nhl" | "mlb" | "ncaaf" = "nfl") =>
   queryOptions({
