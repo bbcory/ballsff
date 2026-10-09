@@ -39,3 +39,17 @@ export function savedAppearance(profile?: { profile_accent?: string; profile_bac
     displayDensity: profile?.display_density === "comfortable" ? "comfortable" as const : "compact" as const,
   };
 }
+
+export const APPEARANCE_CACHE_KEY = "bb-saved-appearance";
+
+// Executes in the document head before paint; only cosmetic values are cached.
+export const APPEARANCE_BOOT_SCRIPT = `(() => {
+  try {
+    const saved = JSON.parse(localStorage.getItem(${JSON.stringify(APPEARANCE_CACHE_KEY)}) || "null");
+    if (!saved) return;
+    const root = document.documentElement;
+    if (${JSON.stringify(TRIM_OPTIONS.map(o => o.id))}.includes(saved.profileAccent)) root.dataset.accent = saved.profileAccent;
+    if (${JSON.stringify(BACKGROUND_OPTIONS.map(o => o.id))}.includes(saved.profileBackground)) root.dataset.background = saved.profileBackground;
+    if (["compact", "comfortable"].includes(saved.displayDensity)) root.dataset.density = saved.displayDensity;
+  } catch {}
+})();`;

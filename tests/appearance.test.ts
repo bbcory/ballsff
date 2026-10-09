@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { APPEARANCE_PRESETS, BACKGROUND_OPTIONS, TRIM_OPTIONS, appearanceSchema, savedAppearance } from "../src/lib/appearance";
+import { APPEARANCE_BOOT_SCRIPT, APPEARANCE_CACHE_KEY, APPEARANCE_PRESETS, BACKGROUND_OPTIONS, TRIM_OPTIONS, appearanceSchema, savedAppearance } from "../src/lib/appearance";
 
 describe("appearance choices", () => {
   it("accepts every offered palette and preset", () => {
@@ -17,5 +17,19 @@ describe("appearance choices", () => {
   });
   it("falls back safely for unknown saved choices", () => {
     expect(savedAppearance({ profile_accent: "invalid", profile_background: "invalid" })).toEqual({ profileAccent: "blue", profileBackground: "midnight", displayDensity: "compact" });
+  });
+  it("restores saved colors synchronously before account loading", () => {
+    const root = { dataset: {} as Record<string, string> };
+    const storage = { getItem: (key: string) => key === APPEARANCE_CACHE_KEY ? JSON.stringify({ profileAccent: "mint", profileBackground: "forest", displayDensity: "comfortable" }) : null };
+    new Function("localStorage", "document", APPEARANCE_BOOT_SCRIPT)(storage, { documentElement: root });
+    expect(root.dataset).toEqual({ accent: "mint", background: "forest", density: "comfortable" });
+  });
+  it("ignores corrupt, unsupported or unavailable cached colors", () => {
+    for (const value of ["broken json", JSON.stringify({ profileAccent: "invalid", profileBackground: "invalid", displayDensity: "invalid" })]) {
+      const root = { dataset: {} };
+      new Function("localStorage", "document", APPEARANCE_BOOT_SCRIPT)({ getItem: () => value }, { documentElement: root });
+      expect(root.dataset).toEqual({});
+    }
+    expect(() => new Function("localStorage", "document", APPEARANCE_BOOT_SCRIPT)({ getItem: () => { throw new Error("Blocked"); } }, {})).not.toThrow();
   });
 });

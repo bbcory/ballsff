@@ -5,6 +5,7 @@ import {
   createRootRouteWithContext,
   HeadContent,
   Scripts,
+  ScriptOnce,
   type ErrorComponentProps,
 } from "@tanstack/react-router";
 import { type ReactNode } from "react";
@@ -16,6 +17,7 @@ import { MedianNative } from "@/components/median-native";
 import { ActivityTracker } from "@/lib/activity";
 import { AppError } from "@/components/app-error";
 import { ProfileAppearance } from "@/components/profile-appearance";
+import { APPEARANCE_BOOT_SCRIPT } from "@/lib/appearance";
 import { SwipeBackNavigator } from "@/components/swipe-back";
 
 function NotFoundComponent() {
@@ -78,8 +80,9 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
 
 function RootShell({ children }: { children: ReactNode }) {
   return (
-    <html lang="en" className="dark">
+    <html lang="en" className="dark" suppressHydrationWarning>
       <head>
+        <ScriptOnce>{APPEARANCE_BOOT_SCRIPT}</ScriptOnce>
         <HeadContent />
       </head>
       <body>
