@@ -101,7 +101,7 @@ function PickupBoard({ leagueId, sport, isCommish }: { leagueId: string | null; 
     } finally { setAddingId(null); }
   }
   type Player = (typeof all)[number];
-  function row(p: Player, rising = false) {
+  function row(p: Player) {
     const entry = ownership[p.id];
     const change = entry?.change;
     return <div key={p.id} className="flex items-center gap-1 border-b border-border/60 py-3 last:border-0">
@@ -122,7 +122,7 @@ function PickupBoard({ leagueId, sport, isCommish }: { leagueId: string | null; 
       <div className="w-12 shrink-0 text-right"><div className="text-sm font-bold tabular-nums text-primary">{Number(p.projected ?? 0).toFixed(1)}</div><div className="text-[9px] text-muted-foreground">{isDailySport(sport) ? 'Proj / game' : 'Proj / week'}</div></div>
       <div className="flex shrink-0 flex-col">
         {!p.ownedByTeamId && <Button variant="ghost" size="icon" className="h-8 w-8 text-success" title={`Add or claim ${p.name}`} aria-label={`Add or claim ${p.name}`} disabled={addingId === p.id || !bundle.data?.myTeamId} onClick={() => addPlayer(p.id, p.name)}><Plus /></Button>}
-        {!rising && <Button variant="ghost" size="icon" className="h-8 w-8" title={watchedIds.has(p.id) ? 'Remove from watchlist' : 'Watch player'} aria-label={`${watchedIds.has(p.id) ? 'Unwatch' : 'Watch'} ${p.name}`} onClick={() => toggleWatch(p.id)}><Star className={watchedIds.has(p.id) ? 'fill-primary text-primary' : 'text-muted-foreground'} /></Button>}
+        <Button variant="ghost" size="icon" className="h-8 w-8" title={watchedIds.has(p.id) ? 'Remove from watchlist' : 'Watch player'} aria-label={`${watchedIds.has(p.id) ? 'Unwatch' : 'Watch'} ${p.name}`} onClick={() => toggleWatch(p.id)}><Star className={watchedIds.has(p.id) ? 'fill-primary text-primary' : 'text-muted-foreground'} /></Button>
       </div>
     </div>;
   }
