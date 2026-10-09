@@ -13,6 +13,7 @@ import { setShowcase } from "@/lib/badges.functions";
 import { SOURCE_LABEL, sortByPrestige, tierStyle, type BadgeSource, type BadgeView } from "@/lib/badges";
 
 export const Route = createFileRoute("/_league/badges")({
+  validateSearch: (search: Record<string, unknown>): { source?: BadgeSource } => ({ source: search.source === "stubs" || search.source === "fantasy" || search.source === "scores" || search.source === "predict" ? search.source : undefined }),
   head: () => ({ meta: [
     { title: "Badge Case — BB Sports" },
     { name: "description", content: "Collect, explore and equip Fantasy, Scores and Stubs achievements." },
@@ -26,7 +27,8 @@ export const Route = createFileRoute("/_league/badges")({
 function BadgeCasePage() {
   const qc = useQueryClient();
   const { data, isLoading, isError, refetch } = useQuery(badgeCaseQuery());
-  const [source, setSource] = useState<BadgeSource | "all">("all");
+  const initial = Route.useSearch();
+  const [source, setSource] = useState<BadgeSource | "all">(initial.source ?? "all");
   const [ownership, setOwnership] = useState<"all" | "owned" | "locked">("all");
   const [search, setSearch] = useState("");
   const [picking, setPicking] = useState(false);
