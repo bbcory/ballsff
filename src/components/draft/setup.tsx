@@ -1,10 +1,15 @@
 /** Pre-draft state: order, rounds, clock — folded into the room itself. */
 import { useEffect, useState } from "react";
 import { ArrowDown, ArrowUp } from "lucide-react";
+import { Link } from "@tanstack/react-router";
+import { useQuery } from "@tanstack/react-query";
+
+import { useActiveLeague } from "@/lib/active-league";
+import { leagueSettingsQuery } from "@/lib/engine-queries";
 
 import type { DraftRoomTeam } from "@/lib/draft-room.functions";
 
-const SECONDS_CHOICES = [30, 45, 60, 90, 120];
+const SECONDS_CHOICES = [30, 45, 60, 90, 120, 180, 300];
 
 export function DraftSetup({
   teams,
@@ -29,6 +34,16 @@ export function DraftSetup({
   const [order, setOrder] = useState<string[]>(initial);
   const [rounds, setRounds] = useState(15);
   const [seconds, setSeconds] = useState(90);
+
+  const { activeLeagueId } = useActiveLeague();
+  const { data: settingsData } = useQuery(leagueSettingsQuery(activeLeagueId));
+  // Start from the league's saved draft rules instead of fixed numbers.
+  useEffect(() => {
+    const d = settingsData?.settings?.draft;
+    if (!d) return;
+    setRounds(d.rounds);
+    setSeconds(d.seconds_per_pick);
+  }, [settingsData]);
 
   useEffect(() => setOrder(initial), [teams]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -99,6 +114,12 @@ export function DraftSetup({
         <p className="mt-3 rounded-xl border border-border bg-surface-2 px-3 py-2.5 text-xs text-muted-foreground">
           Rookie draft order follows traded picks automatically. The commissioner opens the room.
         </p>
+      )}
+
+      {isCommish && (
+        <Link to="/league-settings" className="mt-3 block rounded-xl border border-border bg-surface-2 px-3 py-2.5 text-xs font-semibold text-primary">
+          {teams.length} teams — change league size, scoring and roster in League settings →
+        </Link>
       )}
 
       <section className="mt-3">
