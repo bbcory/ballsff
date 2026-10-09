@@ -88,6 +88,7 @@ function PickupBoard({ leagueId, sport, isCommish }: { leagueId: string | null; 
   async function addPlayer(playerId: string, playerName: string) {
     const teamId = bundle.data?.myTeamId;
     if (!leagueId || !teamId) { toast.error('You do not own a team in this league yet.'); return; }
+    if (all.find(p => p.id === playerId)?.played) { toast.error(`${playerName} already played this week — locked until next week.`); return; }
     setAddingId(playerId);
     try {
       await addFn({ data: { leagueId, teamId, addPlayerId: playerId } });
