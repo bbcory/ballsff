@@ -10,7 +10,7 @@
 <!-- LOVABLE:END -->
 
 - Fantasy stays league/sport-scoped. Public roster trends use a durable sport cache + lease; match NFL by ESPN links, daily sports by feed IDs, never names.
-- Achievements share one badge UI; source is encoded by shape and live badges attach only to triggering plays.
+- Badges share token finishes, source shapes and ownership groups; live marks attach only to triggering plays — parity.
 - Live games use a compact score rail, expandable sport visual, and condensed player-first play cards.
 - Resolve play athletes from participants or team-scoped role-aware roster matching; never treat football tacklers as the offensive play lead.
 - Soccer shares one sport key but scopes data and caches by competition.

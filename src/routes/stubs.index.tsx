@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { ChevronRight, MapPin, Plus, Radio, Ticket } from "lucide-react";
+import { ChevronRight, MapPin, Plus, Radio, Ticket, Medal } from "lucide-react";
 
 import { APP_NAME } from "@/lib/app-config";
 import { recordText, stubResult, stubStats, stubWinner, teamKey, type Stub } from "@/lib/stubs";
@@ -84,6 +84,8 @@ function StubsHome() {
         <Button asChild className="h-11"><Link to="/stubs/new" search={{ here: undefined }}><Plus className="mr-1.5 h-4 w-4" />Log a game</Link></Button>
         <Button asChild variant="outline" className="h-11 border-primary/40 text-primary"><Link to="/stubs/new" search={{ here: "1" }}><Radio className="mr-1.5 h-4 w-4" />I'm here now</Link></Button>
       </div>
+
+      <Button asChild variant="ghost" className="mt-2 h-10 w-full justify-between"><Link to="/badges" search={{ source: "stubs" }}><span className="flex items-center gap-2"><Medal className="h-4 w-4 text-primary" />Stubs badges</span><ChevronRight className="h-4 w-4" /></Link></Button>
 
       {live.length > 0 && <p className="mt-4 flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-destructive"><span className="h-1.5 w-1.5 animate-pulse rounded-full bg-destructive" />You're at a game right now</p>}
 

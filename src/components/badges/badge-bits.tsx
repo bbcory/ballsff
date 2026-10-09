@@ -2,6 +2,11 @@ import { useCallback, useEffect, useState, type ElementType } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Award,
+  Check,
+  MapPin,
+  Ticket,
+  Globe,
+  Calendar,
   BarChart3,
   Crown,
   Flame,
@@ -38,6 +43,11 @@ const ICONS: Record<string, ElementType> = {
   target: Target,
   trophy: Trophy,
   zap: Zap,
+  ticket: Ticket,
+  map: MapPin,
+  "map-pin": MapPin,
+  globe: Globe,
+  calendar: Calendar,
 };
 
 const SIZE = {
@@ -66,24 +76,24 @@ export function BadgeMark({
   className?: string;
 }) {
   const style = tierStyle(tier);
-  const Icon = locked ? Lock : ICONS[icon ?? ""] ?? (source === "fantasy" ? Shield : source === "scores" ? Radio : Target);
+  const Icon = ICONS[icon ?? ""] ?? (source === "stubs" ? Ticket : source === "fantasy" ? Shield : source === "scores" ? Radio : Target);
   return (
     <span
-      className={`relative inline-flex shrink-0 items-center justify-center border-2 ${SIZE[size]} ${sourceShapeClass(source)} ${
-        locked ? "border-border/70 bg-surface-2 text-muted-foreground" : `${style.ring} ${style.fill} ${style.glow} ${style.text}`
+      className={`relative inline-flex shrink-0 items-center justify-center p-[2px] ${SIZE[size]} ${sourceShapeClass(source)} ${
+        locked ? "bg-border text-muted-foreground" : `badge-mark-shell ${style.ring} ${style.glow} ${style.text}`
       } ${className}`}
       title={`${name} · ${SOURCE_LABEL[source]} · ${style.label}`}
       aria-label={`${name}, ${SOURCE_LABEL[source]} ${style.label} badge${locked ? ", locked" : ""}`}
     >
-      <Icon className={size === "reveal" ? "h-14 w-14" : size === "large" ? "h-9 w-9" : size === "chip" ? "h-3.5 w-3.5" : "h-6 w-6"} aria-hidden />
-      {!locked && (tier === "legendary" || tier === "iconic") ? (
-        <span className="pointer-events-none absolute inset-1 border border-current/20 [clip-path:inherit]" aria-hidden />
-      ) : null}
+      <span className={`relative flex h-full w-full items-center justify-center ${sourceShapeClass(source)} ${locked ? "bg-surface-2" : `badge-mark-face ${style.fill}`}`}>
+        <span className={`absolute inset-[12%] border border-current/20 ${sourceShapeClass(source)}`} aria-hidden />
+        <Icon className={`relative ${size === "reveal" ? "!h-14 !w-14" : size === "large" ? "!h-9 !w-9" : size === "chip" ? "!h-3.5 !w-3.5" : "!h-6 !w-6"}`} strokeWidth={1.6} aria-hidden />
+      </span>
     </span>
   );
 }
 
-export function BadgeCard({ badge, onPick }: { badge: BadgeView; onPick?: () => void }) {
+export function BadgeCard({ badge, onPick, selecting = false, selected = false, selectionFull = false }: { badge: BadgeView; onPick?: () => void; selecting?: boolean; selected?: boolean; selectionFull?: boolean }) {
   const style = tierStyle(badge.tier);
   const earned = Boolean(badge.earnedAt);
   const pct = badge.goal > 1 ? Math.min(100, Math.round((badge.progress / badge.goal) * 100)) : earned ? 100 : 0;
@@ -92,15 +102,19 @@ export function BadgeCard({ badge, onPick }: { badge: BadgeView; onPick?: () => 
       type="button"
       variant="ghost"
       onClick={onPick}
-      className="h-auto min-h-[4.75rem] w-full justify-start gap-3 rounded-lg border border-border/70 bg-surface-2 p-3 text-left"
+      disabled={selecting && (!earned || (selectionFull && !selected))}
+      aria-pressed={selecting ? selected : undefined}
+      className={`h-auto min-h-[6rem] w-full justify-start gap-3 whitespace-normal rounded-lg border p-3 text-left disabled:opacity-100 ${style.text} ${earned ? "badge-card-owned" : "border-dashed border-border bg-surface/40"} ${selected ? "ring-2 ring-primary" : ""}`}
     >
       <BadgeMark name={badge.name} tier={badge.tier} source={badge.source} locked={!earned} size="small" icon={badge.icon} />
       <span className="min-w-0 flex-1">
-        <span className="flex items-center gap-1.5">
-          <span className="truncate text-[13px] font-semibold text-foreground">{badge.name}</span>
-          <span className="shrink-0 text-[9px] font-semibold uppercase text-muted-foreground">{SOURCE_LABEL[badge.source]}</span>
+        <span className="mb-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[9px] font-bold uppercase">
+          <span className={earned ? "text-success" : "text-muted-foreground"}>{earned ? <Check className="mr-1 inline !h-3 !w-3" /> : <Lock className="mr-1 inline !h-3 !w-3" />}{selected ? "Equipped" : earned ? "Owned" : "Locked"}</span>
+          <span className={style.text}>{style.label}</span>
+          <span className="text-muted-foreground">{SOURCE_LABEL[badge.source]}</span>
         </span>
-        <span className="block truncate text-[11px] font-normal text-muted-foreground">
+        <span className="block text-[13px] font-semibold leading-snug text-foreground">{badge.name}</span>
+        <span className="mt-0.5 block text-[11px] font-normal leading-snug text-muted-foreground">
           {earned ? badge.detail || badge.description : badge.hint || badge.description}
         </span>
         {!earned && badge.goal > 1 ? (
@@ -112,7 +126,7 @@ export function BadgeCard({ badge, onPick }: { badge: BadgeView; onPick?: () => 
           </span>
         ) : null}
       </span>
-      <span className={`shrink-0 text-[9px] font-semibold uppercase ${style.text}`}>{style.label}</span>
+      {selecting && earned ? <span className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border ${selected ? "border-primary bg-primary text-primary-foreground" : "border-border"}`}>{selected && <Check className="!h-3 !w-3" />}</span> : null}
     </Button>
   );
 }
@@ -126,8 +140,8 @@ export function BadgeShowcase({ badges, empty = "No badges pinned yet." }: { bad
       {badges.map((badge) => (
         <div key={badge.slug} className="flex min-w-0 flex-col items-center gap-1.5 rounded-lg bg-surface/60 px-1 py-2">
           <BadgeMark name={badge.name} tier={badge.tier} source={badge.source} size="medium" icon={badge.icon} />
-          <span className="w-full truncate text-center text-[10px] font-semibold">{badge.name}</span>
-          <span className="text-[8px] font-semibold uppercase text-muted-foreground">{SOURCE_LABEL[badge.source]}</span>
+          <span className="w-full text-center text-[10px] font-semibold leading-tight">{badge.name}</span>
+          <span className={`text-[8px] font-semibold uppercase ${tierStyle(badge.tier).text}`}>{tierStyle(badge.tier).label} · {SOURCE_LABEL[badge.source]}</span>
         </div>
       ))}
     </div>
