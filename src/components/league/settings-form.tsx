@@ -27,10 +27,10 @@ function Section({ title, hint, children }: { title: string; hint?: string; chil
 
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <label className="flex items-center justify-between gap-3 py-1">
+    <div className="flex items-center justify-between gap-3 py-1">
       <span className="text-sm text-foreground">{label}</span>
       <span className="shrink-0">{children}</span>
-    </label>
+    </div>
   );
 }
 
@@ -70,7 +70,7 @@ function NumberField({
   const commit = (n: number) => onChange({ target: { value: String(clamp(n)) } });
   return (
     <span className="flex items-center overflow-hidden rounded-md border border-border bg-surface-2">
-      <button type="button" aria-label="Decrease" className="h-9 w-8 text-base font-bold text-muted-foreground active:bg-surface-3 disabled:opacity-40" disabled={value <= lo} onClick={() => commit(value - inc)}>−</button>
+      <button type="button" aria-label="Decrease" className="h-9 w-8 text-base font-bold text-muted-foreground active:bg-muted disabled:opacity-40" disabled={value <= lo} onClick={() => commit(value - inc)}>−</button>
       <input
         inputMode={decimals ? "decimal" : "numeric"}
         className="num h-9 w-14 bg-transparent text-center text-sm text-foreground outline-none"
@@ -88,7 +88,7 @@ function NumberField({
           else setText(String(value));
         }}
       />
-      <button type="button" aria-label="Increase" className="h-9 w-8 text-base font-bold text-muted-foreground active:bg-surface-3 disabled:opacity-40" disabled={value >= hi} onClick={() => commit(value + inc)}>+</button>
+      <button type="button" aria-label="Increase" className="h-9 w-8 text-base font-bold text-muted-foreground active:bg-muted disabled:opacity-40" disabled={value >= hi} onClick={() => commit(value + inc)}>+</button>
     </span>
   );
 }
@@ -188,7 +188,7 @@ export function LeagueSettingsForm({
       <Section title="League & draft" hint="League size adds or removes open teams. Claimed teams are never removed.">
         <Row label="Teams">
           <span className="flex items-center gap-1">
-            {[4, 6, 8, 10, 12, 14, 16].length > 0 && (
+            {(
               <select
                 className={selectClass}
                 value={value.teamCount}
