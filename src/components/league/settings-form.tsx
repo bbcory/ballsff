@@ -7,6 +7,7 @@ import {
   type LeagueSettings,
   type ScoringRules,
 } from "@/lib/league-settings";
+import { useEffect, useState } from "react";
 import { Input } from "@/components/ui/input";
 import { FANTASY_SPORTS, isDailySport, sportNoun, startWord, type FantasySport, type ScoringFormat } from "@/lib/fantasy-sports";
 import { Switch } from "@/components/ui/switch";
@@ -38,6 +39,59 @@ const selectClass =
 const numClass = "h-9 w-20 bg-surface-2 text-right text-sm";
 /** Reception values leagues can pick from. */
 const REC_OPTIONS = [0, 0.5, 1, 1.25, 1.5, 2];
+
+/**
+ * Phone-friendly number control: typing is free-form (clearing the box no
+ * longer snaps to 0), the value commits when valid, and −/+ buttons step it.
+ */
+function NumberField({
+  value,
+  onChange,
+  min,
+  max,
+  step,
+}: {
+  value: number;
+  onChange: (e: { target: { value: string } }) => void;
+  min?: number | string;
+  max?: number | string;
+  step?: number | string;
+}) {
+  const [text, setText] = useState(String(value));
+  const [focused, setFocused] = useState(false);
+  useEffect(() => {
+    if (!focused) setText(String(value));
+  }, [value, focused]);
+  const lo = min === undefined ? -Infinity : Number(min);
+  const hi = max === undefined ? Infinity : Number(max);
+  const inc = Number(step ?? 1) || 1;
+  const decimals = (String(inc).split(".")[1] ?? "").length;
+  const clamp = (n: number) => Math.min(hi, Math.max(lo, Number(n.toFixed(decimals))));
+  const commit = (n: number) => onChange({ target: { value: String(clamp(n)) } });
+  return (
+    <span className="flex items-center overflow-hidden rounded-md border border-border bg-surface-2">
+      <button type="button" aria-label="Decrease" className="h-9 w-8 text-base font-bold text-muted-foreground active:bg-surface-3 disabled:opacity-40" disabled={value <= lo} onClick={() => commit(value - inc)}>−</button>
+      <input
+        inputMode={decimals ? "decimal" : "numeric"}
+        className="num h-9 w-14 bg-transparent text-center text-sm text-foreground outline-none"
+        value={text}
+        onFocus={() => setFocused(true)}
+        onChange={(e) => {
+          setText(e.target.value);
+          const n = Number(e.target.value);
+          if (e.target.value.trim() !== "" && Number.isFinite(n) && n >= lo && n <= hi) onChange({ target: { value: String(n) } });
+        }}
+        onBlur={() => {
+          setFocused(false);
+          const n = Number(text);
+          if (text.trim() !== "" && Number.isFinite(n)) commit(n);
+          else setText(String(value));
+        }}
+      />
+      <button type="button" aria-label="Increase" className="h-9 w-8 text-base font-bold text-muted-foreground active:bg-surface-3 disabled:opacity-40" disabled={value >= hi} onClick={() => commit(value + inc)}>+</button>
+    </span>
+  );
+}
 
 export function LeagueSettingsForm({
   value,
@@ -131,14 +185,47 @@ export function LeagueSettingsForm({
         <Row label="Pool, roster and scoring confirmed"><Switch aria-label="Confirm college pool, roster and scoring" checked={normalizeCollegeRules(value.college).draftConfirmed} onCheckedChange={(draftConfirmed) => set({ college: { ...normalizeCollegeRules(value.college), draftConfirmed } })} /></Row>
         <p className="text-xs text-muted-foreground">Required before the draft can start. Changing any college rule clears it.</p>
       </Section>}
+      <Section title="League & draft" hint="League size adds or removes open teams. Claimed teams are never removed.">
+        <Row label="Teams">
+          <span className="flex items-center gap-1">
+            {[4, 6, 8, 10, 12, 14, 16].length > 0 && (
+              <select
+                className={selectClass}
+                value={value.teamCount}
+                onChange={(e) => {
+                  const teamCount = Number(e.target.value);
+                  set({ teamCount, schedule: { ...value.schedule, playoff_teams: Math.min(value.schedule.playoff_teams, teamCount) } });
+                }}
+              >
+                {[4, 6, 8, 10, 12, 14, 16].map((n) => <option key={n} value={n}>{n} teams</option>)}
+              </select>
+            )}
+          </span>
+        </Row>
+        <Row label="Draft type">
+          <select className={selectClass} value={value.draft.type} disabled={college} onChange={(e) => set({ draft: { ...value.draft, type: e.target.value === "linear" ? "linear" : "snake" } })}>
+            <option value="snake">Snake</option>
+            <option value="linear">Linear</option>
+          </select>
+        </Row>
+        {!college && <Row label="Draft rounds">
+          <NumberField min={1} max={30} value={value.draft.rounds} onChange={(e) => set({ draft: { ...value.draft, rounds: Math.max(1, num(e.target.value)) } })} />
+        </Row>}
+        <Row label="Seconds per pick">
+          <select className={selectClass} value={value.draft.seconds_per_pick} onChange={(e) => set({ draft: { ...value.draft, seconds_per_pick: Number(e.target.value) } })}>
+            {[30, 45, 60, 90, 120, 180, 300].map((n) => <option key={n} value={n}>{n < 120 ? `${n}s` : `${n / 60} min`}</option>)}
+          </select>
+        </Row>
+      </Section>
+
       <Section title="Season">
         <Row label="Regular season weeks">
-          <NumberField value={value.schedule.regular_season_weeks}
+          <NumberField min={4} value={value.schedule.regular_season_weeks}
             onChange={(e) => set({ schedule: { ...value.schedule, regular_season_weeks: num(e.target.value) } })}
           />
         </Row>
         <Row label="Playoff teams">
-          <NumberField value={value.schedule.playoff_teams}
+          <NumberField min={2} max={value.teamCount} value={value.schedule.playoff_teams}
             onChange={(e) => set({ schedule: { ...value.schedule, playoff_teams: num(e.target.value) } })}
           />
         </Row>
@@ -265,10 +352,8 @@ export function LeagueSettingsForm({
         </Row>
         {scoringFields.map((f) => (
           <Row key={f.key} label={f.label}>
-            <Input
-              type="number"
+            <NumberField
               step={f.step ?? 1}
-              className={numClass}
               value={value.scoring[f.key] as number}
               onChange={(e) => setScoring({ [f.key]: num(e.target.value) } as Partial<ScoringRules>)}
             />
