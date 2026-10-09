@@ -24,7 +24,7 @@ export interface TierStyle {
 /** Flat outline at the bottom, animated foil at the top. */
 export const TIER_STYLE: Record<BadgeTier, TierStyle> = Object.fromEntries(
   TIERS.map((tier) => [tier, {
-    label: tier[0].toUpperCase() + tier.slice(1),
+    label: tier.charAt(0).toUpperCase() + tier.slice(1),
     ring: `badge-tier-${tier} badge-tier-ring`,
     fill: `badge-tier-fill${tier === "legendary" || tier === "iconic" ? " badge-foil-motion" : ""}`,
     text: `badge-tier-${tier} badge-tier-text`,
