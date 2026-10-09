@@ -264,6 +264,14 @@ export async function leagueProjectionMap(season: number, week: number, ids: str
   }
   const map = new Map<string, number>();
   if (!ids.length) return map;
+  // Large pools overflow the request URL for `.in(...)` filters; score in chunks.
+  if (ids.length > 200) {
+    for (let i = 0; i < ids.length; i += 200) {
+      const part = await leagueProjectionMap(season, week, ids.slice(i, i + 200), leagueId);
+      for (const [k, v] of part) map.set(k, v);
+    }
+    return map;
+  }
   const useApp = await leagueUsesAppProjections(leagueId).catch(() => true);
   const app = useApp ? await appProjections(season, week, scoring, ids).catch(() => new Map()) : new Map();
   const [{ data: feed }, { data: meta }] = await Promise.all([
