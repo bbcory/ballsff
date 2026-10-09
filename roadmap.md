@@ -1,5 +1,9 @@
 # Open work
 
+## Sport-specific Scores news
+- [ ] Replace bottom trending games with one clean sport-scoped news section across all Scores sports; remove duplicate thin-slate headlines.
+- [ ] Verify feed scope and Scores rendering.
+
 ## Compare historical identity
 - [x] Selected-season teams and slug-based historical abbreviations.
 - [x] Archived portrait fallback; verified Jordan 1996 Chicago and Durant 2008 Oklahoma City in signed-in Compare, with regression tests.

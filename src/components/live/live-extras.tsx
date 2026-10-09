@@ -1,4 +1,3 @@
-import { useMemo } from "react";
 import { Radio, Trophy } from "lucide-react";
 
 import { MiniGamesCard } from "@/components/live/mini-games-card";
@@ -22,61 +21,14 @@ type MiniGame = {
   away: MiniTeam;
 };
 
-function niceStart(iso: string | null) {
-  if (!iso) return "TBD";
-  return new Date(iso).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
-}
-
-function teamLabel(team: MiniTeam) {
-  return team.code || team.name;
-}
-
 export function LiveBoardExtras({ sport, date, games }: { sport: SportKey; date: string; games: MiniGame[] }) {
   const graded = hasBBScore(sport);
-
-  const trending = useMemo(() => {
-    const live = games.filter((g) => g.status === "in");
-    if (live.length) {
-      return live
-        .flatMap((g) => [
-          { label: teamLabel(g.away), value: String(g.away.score), sub: `${teamLabel(g.home)} ${g.home.score}` },
-          { label: teamLabel(g.home), value: String(g.home.score), sub: `${teamLabel(g.away)} ${g.away.score}` },
-        ])
-        .sort((a, b) => Number(b.value) - Number(a.value))
-        .slice(0, 4);
-    }
-    return games
-      .slice(0, 4)
-      .map((g) => ({
-        label: `${teamLabel(g.away)} vs ${teamLabel(g.home)}`,
-        value: niceStart(g.startTime),
-        sub: g.broadcast || "Upcoming",
-      }));
-  }, [games]);
 
   return (
     <div className="mt-3 grid w-0 min-w-full max-w-full gap-3">
       {graded && <IfPredict><PickFive sport={sport} date={date} /></IfPredict>}
 
-      <section className="grid gap-3 sm:grid-cols-2">
-        <FeedSection title="Trending">
-          <div className="grid grid-cols-2 border-y border-border/60">
-            {trending.length === 0 ? (
-              <p className="text-sm text-muted-foreground">No movement yet.</p>
-            ) : (
-              trending.map((row) => (
-                <div key={`${row.label}-${row.value}`} className="flex min-w-0 items-center justify-between gap-2 border-b border-border/50 px-2 py-1.5 odd:border-r">
-                  <span className="min-w-0 flex-1 truncate text-sm font-semibold">{row.label}</span>
-                  <span className="shrink-0 text-right">
-                    <span className="block text-sm font-bold tabular-nums">{row.value}</span>
-                    <span className="block max-w-[7rem] truncate text-[10px] text-muted-foreground">{row.sub}</span>
-                  </span>
-                </div>
-              ))
-            )}
-          </div>
-        </FeedSection>
-
+      <section>
         {graded ? (
           <IfPredict><MiniGamesCard sport={sport} date={date} /></IfPredict>
         ) : (
