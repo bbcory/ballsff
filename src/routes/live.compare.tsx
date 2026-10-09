@@ -5,6 +5,7 @@ import { X } from "lucide-react";
 
 import { APP_NAME } from "@/lib/app-config";
 import { LiveShell } from "@/components/live/live-shell";
+import { PlayerPortrait } from "@/components/live/player-portrait";
 import { SPORTS, isSportKey, type SportKey } from "@/lib/sports-config";
 import { playerPageQuery } from "@/lib/sports-players-queries";
 import { selectedSeasonTeam } from "@/lib/player-season-identity";
@@ -56,10 +57,8 @@ function seasonOptions(career: Career | null) {
   if (!career) return [];
   const bySeason = new Map<string, { team: string; values: string[] }>();
   for (const r of career.rows) {
-    const prev = bySeason.get(r.season);
     // Last row per season is the combined line; keep listing every team played for.
-    const teams = prev ? [...new Set([...prev.team.split("/").filter(Boolean), r.team].filter(Boolean))] : [r.team].filter(Boolean);
-    bySeason.set(r.season, { team: teams.slice(0, 2).join("/"), values: r.values });
+    bySeason.set(r.season, { team: selectedSeasonTeam(career.rows, r.season), values: r.values });
   }
   const key = KEY_STATS.find(([l]) => career.labels.includes(l));
   const ki = key ? career.labels.indexOf(key[0]) : -1;
@@ -123,7 +122,7 @@ function Slot({ sport, id, season, onPick, onSeason, onClear }: { sport: SportKe
   return (
     <div className="rounded-lg border border-border bg-surface-1 p-2">
       <div className="flex items-start gap-2">
-        {page?.profile.headshot ? <img src={page.profile.headshot} alt="" className="h-10 w-10 shrink-0 rounded-full bg-surface-2 object-cover" /> : <div className="h-10 w-10 shrink-0 rounded-full bg-surface-2" />}
+        <PlayerPortrait key={`${sport}:${id}`} sport={sport} id={id} headshot={page?.profile.headshot} name={page?.profile.name ?? ""} />
         <div className="min-w-0 flex-1">
           <div className="truncate text-[13px] font-bold leading-tight">{page?.profile.name ?? (isLoading ? "Loading…" : "Unknown")}</div>
           <div className="truncate text-[10px] text-muted-foreground">{[page?.profile.position, teamCode].filter(Boolean).join(" · ")}</div>
