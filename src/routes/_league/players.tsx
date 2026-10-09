@@ -101,7 +101,7 @@ function PickupBoard({ leagueId, sport, isCommish }: { leagueId: string | null; 
     } finally { setAddingId(null); }
   }
   type Player = (typeof all)[number];
-  function row(p: Player, rising = false) {
+  function row(p: Player) {
     const entry = ownership[p.id];
     const change = entry?.change;
     return <div key={p.id} className="flex items-center gap-1 border-b border-border/60 py-3 last:border-0">
@@ -122,8 +122,34 @@ function PickupBoard({ leagueId, sport, isCommish }: { leagueId: string | null; 
       <div className="w-12 shrink-0 text-right"><div className="text-sm font-bold tabular-nums text-primary">{Number(p.projected ?? 0).toFixed(1)}</div><div className="text-[9px] text-muted-foreground">{isDailySport(sport) ? 'Proj / game' : 'Proj / week'}</div></div>
       <div className="flex shrink-0 flex-col">
         {!p.ownedByTeamId && <Button variant="ghost" size="icon" className="h-8 w-8 text-success" title={`Add or claim ${p.name}`} aria-label={`Add or claim ${p.name}`} disabled={addingId === p.id || !bundle.data?.myTeamId} onClick={() => addPlayer(p.id, p.name)}><Plus /></Button>}
-        {!rising && <Button variant="ghost" size="icon" className="h-8 w-8" title={watchedIds.has(p.id) ? 'Remove from watchlist' : 'Watch player'} aria-label={`${watchedIds.has(p.id) ? 'Unwatch' : 'Watch'} ${p.name}`} onClick={() => toggleWatch(p.id)}><Star className={watchedIds.has(p.id) ? 'fill-primary text-primary' : 'text-muted-foreground'} /></Button>}
+        <Button variant="ghost" size="icon" className="h-8 w-8" title={watchedIds.has(p.id) ? 'Remove from watchlist' : 'Watch player'} aria-label={`${watchedIds.has(p.id) ? 'Unwatch' : 'Watch'} ${p.name}`} onClick={() => toggleWatch(p.id)}><Star className={watchedIds.has(p.id) ? 'fill-primary text-primary' : 'text-muted-foreground'} /></Button>
       </div>
+    </div>;
+  }
+  // Rising pickups keep every fact from the full row, but on two tight lines instead of three.
+  function risingRow(p: Player) {
+    const entry = ownership[p.id];
+    const change = entry?.change;
+    return <div key={p.id} className="flex items-center gap-2 border-b border-border/60 py-1.5 last:border-0">
+      <Button variant="ghost" onClick={() => openPlayer(p.id)} className="h-auto min-w-0 flex-1 justify-start gap-2 whitespace-normal p-0 text-left hover:bg-transparent">
+        <span className="flex h-7 w-7 shrink-0 items-center justify-center overflow-hidden rounded-full border border-border bg-surface-2">
+          {p.headshot ? <img src={p.headshot} alt="" loading="lazy" className="h-full w-full object-cover" /> : <span className="text-[9px] text-muted-foreground">{p.position}</span>}
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="flex items-center gap-1.5">
+            <span className="truncate text-[13px] font-semibold leading-tight">{p.name}</span>
+            <InjuryTag status={p.injury} />
+            <span className="shrink-0 text-[10px] text-muted-foreground">{p.position} · {p.nflTeam || '—'}</span>
+          </span>
+          <span className="block truncate text-[10px] leading-tight tabular-nums text-muted-foreground">
+            {entry ? `${entry.rostered.toFixed(1)}% rostered` : 'Roster % —'}
+            {change != null && change !== 0 && <span className={`ml-1 font-semibold ${change > 0 ? 'text-success' : 'text-destructive'}`}>{change > 0 ? '+' : '−'}{Math.abs(change).toFixed(1)} pp</span>}
+            <span className="ml-1">Rank {p.rank && p.rank < 9999 ? p.rank : '—'}</span>
+          </span>
+        </span>
+      </Button>
+      <div className="w-9 shrink-0 text-right text-[13px] font-bold tabular-nums leading-tight text-primary">{Number(p.projected ?? 0).toFixed(1)}</div>
+      {!p.ownedByTeamId && <Button variant="ghost" size="icon" className="h-7 w-7 shrink-0 text-success" title={`Add or claim ${p.name}`} aria-label={`Add or claim ${p.name}`} disabled={addingId === p.id || !bundle.data?.myTeamId} onClick={() => addPlayer(p.id, p.name)}><Plus /></Button>}
     </div>;
   }
   return <div>
@@ -132,9 +158,9 @@ function PickupBoard({ leagueId, sport, isCommish }: { leagueId: string | null; 
       <div className="relative min-w-0 flex-1"><Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" /><Input value={query} aria-label="Search players" onChange={e => setQuery(e.target.value)} placeholder="Player or team…" className="h-11 bg-surface-2 pl-9" /></div>
       <Button variant={activeCount ? 'secondary' : 'outline'} className="h-11 px-3" onClick={() => setFiltersOpen(true)}><SlidersHorizontal /> Filters{activeCount > 0 ? ` (${activeCount})` : ''}</Button>
     </div>
-    {!query.trim() && status === 'available' && !watchOnly && <section className="border-b border-border pb-2 pt-4">
-      <div className="flex items-center justify-between"><h2 className="flex items-center gap-2 text-sm font-semibold"><TrendingUp className="h-4 w-4 text-success" /> Rising pickups</h2><span className="text-[10px] text-muted-foreground">ESPN · recent change</span></div>
-      {market.isLoading ? <p className="py-5 text-xs text-muted-foreground">Loading roster trends…</p> : movers.length ? movers.map(p => row(p, true)) : <p className="py-4 text-xs text-muted-foreground">{market.isError || !market.data?.updatedAt ? 'Market roster trends are unavailable right now.' : 'No available players with positive market movement.'}</p>}
+    {!query.trim() && status === 'available' && !watchOnly && <section className="border-b border-border pb-1 pt-3">
+      <div className="flex items-center justify-between"><h2 className="flex items-center gap-1.5 text-[13px] font-semibold"><TrendingUp className="h-3.5 w-3.5 text-success" /> Rising pickups</h2><span className="text-[10px] text-muted-foreground">ESPN roster % · {isDailySport(sport) ? 'proj / game' : 'proj / week'}</span></div>
+      {market.isLoading ? <p className="py-3 text-xs text-muted-foreground">Loading roster trends…</p> : movers.length ? movers.map(p => risingRow(p)) : <p className="py-3 text-xs text-muted-foreground">{market.isError || !market.data?.updatedAt ? 'Market roster trends are unavailable right now.' : 'No available players with positive market movement.'}</p>}
     </section>}
     <div className="flex items-center justify-between gap-2 pb-1 pt-4"><h2 className="text-sm font-semibold">{watchOnly ? 'Watchlist' : status === 'available' ? 'Available players' : status === 'rostered' ? 'Rostered players' : 'All players'} <span className="ml-1 text-xs font-normal text-muted-foreground">{players.length}</span></h2><span className="text-[10px] text-muted-foreground">{position !== 'ALL' ? `${position} · ` : ''}{({ projection: 'Projection', rank: 'Rank', roster: 'Roster %', rising: 'Rising' } as Record<string, string>)[sort]}</span></div>
     <p className="mb-1 text-[10px] text-muted-foreground">{market.data?.updatedAt ? `ESPN roster % · ${market.data.stale ? 'last saved' : 'updated'} ${new Date(market.data.updatedAt).toLocaleDateString()} · change in percentage points` : 'ESPN roster % · — where unavailable'}</p>
