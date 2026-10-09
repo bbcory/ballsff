@@ -5422,6 +5422,41 @@ export type Database = {
         }
         Relationships: []
       }
+      profile_honors: {
+        Row: {
+          citation: string
+          granted_at: string
+          granted_by: string
+          honor_key: string
+          revoked_at: string | null
+          user_id: string
+        }
+        Insert: {
+          citation?: string
+          granted_at?: string
+          granted_by: string
+          honor_key: string
+          revoked_at?: string | null
+          user_id: string
+        }
+        Update: {
+          citation?: string
+          granted_at?: string
+          granted_by?: string
+          honor_key?: string
+          revoked_at?: string | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "profile_honors_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["user_id"]
+          },
+        ]
+      }
       profiles: {
         Row: {
           activity_visibility: string
