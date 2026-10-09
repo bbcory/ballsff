@@ -1,5 +1,10 @@
 # Open work
 
+## Badge case upgrade
+- [ ] Upgrade shared badge marks and tier finishes; preserve earning rules.
+- [ ] Separate owned/locked badges and clarify showcase selection.
+- [ ] Add Stubs filter and verify the case.
+
 ## Sport-specific Scores news
 - [x] Replace bottom trending games with one clean sport-scoped news section across all Scores sports; remove duplicate thin-slate headlines.
 - [x] Verify sport/competition scope with regression tests; standalone news presentation checked with real NFL/NBA/CFB headlines and no runtime errors. Full signed-in navigation remains unavailable without preview sign-in.
