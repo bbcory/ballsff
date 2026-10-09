@@ -525,6 +525,34 @@ export async function getPlayerPool(leagueId: string, opts: { position?: string;
     : new Map<string, number>();
   const sidelined = /^(out|o|ir|injured|pup|nfi|sus|doubt|d$|inactive)/i;
 
+  // Points already scored this week (ESPN-style: played players keep their
+  // projection sort but show what they put up) plus who has already played,
+  // so a started game can no longer be picked up.
+  const season = target?.season ?? state?.season ?? new Date().getFullYear();
+  const week = target?.week ?? state?.week ?? 1;
+  const [{ scoreStatLine }, { DEFAULT_SCORING }, { gameStateByTeam }] = await Promise.all([
+    import("./scoring"),
+    import("./league-settings"),
+    import("./nfl-live.server"),
+  ]);
+  const [{ data: ls }, { data: weekStats }, games] = await Promise.all([
+    db.from("league_settings").select("scoring_json").eq("league_id", leagueId).maybeSingle(),
+    ids.length
+      ? db.from("player_stats").select("player_id, stats_json").eq("season", season).eq("week", week).in("player_id", ids)
+      : Promise.resolve({ data: [] as { player_id: string; stats_json: unknown }[] }),
+    gameStateByTeam(season, week).catch(() => new Map()),
+  ]);
+  const scoring = { ...DEFAULT_SCORING, ...((ls?.scoring_json ?? {}) as object) };
+  const scoredByPlayer = new Map(
+    (weekStats ?? []).map((r) => {
+      const pos = (players ?? []).find((p) => p.id === r.player_id)?.position ?? "";
+      return [r.player_id, Math.round(scoreStatLine(r.stats_json as Record<string, number>, pos, scoring) * 10) / 10] as const;
+    }),
+  );
+  const playedTeam = new Map(
+    [...games.entries()].map(([team, g]) => [team, g.status === "in" || g.status === "post"] as const),
+  );
+
   return {
     week: target?.week ?? state?.week ?? 1,
     season: state?.season ?? new Date().getFullYear(),
