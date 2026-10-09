@@ -484,16 +484,24 @@ export async function newsForPlayer(playerId: string, limit = 10): Promise<FeedR
 let nbaCache: { at: number; rows: FeedRow[] } | null = null;
 /** Basketball headlines and injury notes straight from the public ESPN feed (cached 5 minutes). */
 const sportNewsCache = new Map<string, { at: number; rows: FeedRow[] }>();
-/** ESPN headlines for hockey / baseball / college, merged with curated Bluesky follows. */
-export async function latestSportNews(sport: "nhl" | "mlb" | "ncaaf", limit = 15): Promise<FeedRow[]> {
+/** ESPN sport/competition headlines merged with existing curated Bluesky follows. */
+export async function latestSportNews(sport: import("./sports-config").SportKey, limit = 15, competition = ""): Promise<FeedRow[]> {
+  const { sportConfig } = await import("./sports-config");
+  const { normalizeCompetition } = await import("./college-divisions");
+  const { isEditorialSportsNews } = await import("./scores-news-filter");
+  const scope = normalizeCompetition(sport, competition);
+  const key = `${sport}:${scope}`;
   const { blueskyNewsFor, mergeFeeds } = await import("./bluesky-news.server");
-  const hit = sportNewsCache.get(sport);
+  const wireSport = sport === "nfl" || sport === "nba" || sport === "nhl" || sport === "mlb" || sport === "ncaaf" || sport === "soccer" ? sport : null;
+  const wire = async () => wireSport ? (await blueskyNewsFor(wireSport, 30)).filter(isEditorialSportsNews) : [];
+  const hit = sportNewsCache.get(key);
   if (hit && Date.now() - hit.at < 5 * 60_000) {
-    return mergeFeeds(hit.rows, await blueskyNewsFor(sport, limit), limit);
+    return mergeFeeds(hit.rows, await wire(), limit);
   }
-  const path = sport === "nhl" ? "hockey/nhl" : sport === "ncaaf" ? "football/college-football" : "baseball/mlb";
+  const path = sport === "soccer" ? `soccer/${scope}` : sportConfig(sport).path;
   try {
     const res = await fetch(`https://site.api.espn.com/apis/site/v2/sports/${path}/news?limit=50`);
+    if (!res.ok) throw new Error("News feed unavailable");
     const json = (await res.json()) as { articles?: any[] };
     const rows = (json.articles ?? []).map((a, i): FeedRow => {
       const text = `${a.headline ?? ""} ${a.description ?? ""}`.toLowerCase();
@@ -506,11 +514,11 @@ export async function latestSportNews(sport: "nhl" | "mlb" | "ncaaf", limit = 15
         publishedAt: a.published ?? new Date().toISOString(),
         source: "ESPN",
       };
-    }).filter((r) => r.headline);
-    sportNewsCache.set(sport, { at: Date.now(), rows });
-    return mergeFeeds(rows, await blueskyNewsFor(sport, limit), limit);
+    }).filter((r) => r.headline && isEditorialSportsNews(r));
+    sportNewsCache.set(key, { at: Date.now(), rows });
+    return mergeFeeds(rows, await wire(), limit);
   } catch {
-    return mergeFeeds(hit?.rows ?? [], await blueskyNewsFor(sport, limit), limit);
+    return mergeFeeds(hit?.rows ?? [], await wire(), limit);
   }
 }
 

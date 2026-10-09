@@ -1,6 +1,17 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { SPORT_KEYS, type SportKey } from "./sports-config";
+
+/** Public Scores headlines, separate from NFL's player-alert pipeline. */
+export const scoresNews = createServerFn({ method: "GET" })
+  .inputValidator((input: { sport: SportKey; competition?: string }) =>
+    z.object({ sport: z.enum(SPORT_KEYS as [SportKey, ...SportKey[]]), competition: z.string().max(80).optional() }).parse(input),
+  )
+  .handler(async ({ data }) => {
+    const { latestSportNews } = await import("./news.server");
+    return { items: await latestSportNews(data.sport, 6, data.competition ?? "") };
+  });
 
 /** Latest breaking NFL headlines and injury notes (refreshes itself when stale). */
 export const breakingNews = createServerFn({ method: "GET" })

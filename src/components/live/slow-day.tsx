@@ -6,7 +6,6 @@ import { headshotUrl } from "@/components/live/play-row";
 import { bbLeadersQuery } from "@/lib/bb-leaders-queries";
 import { leagueLeadersQuery } from "@/lib/league-leaders.functions";
 import { hasBBScore } from "@/lib/bb-score";
-import { breakingNewsQuery } from "@/lib/news-queries";
 import { standingsQuery } from "@/lib/sports-scores-queries";
 import { isCollege, sportHasTeamProfiles, type SportKey } from "@/lib/sports-config";
 
@@ -33,15 +32,6 @@ interface RankedTeam {
   logo: string;
   rank: number;
   record: string;
-}
-
-function timeAgo(iso: string) {
-  const mins = Math.round((Date.now() - new Date(iso).getTime()) / 60_000);
-  if (!Number.isFinite(mins)) return "";
-  if (mins < 1) return "just now";
-  if (mins < 60) return `${mins}m ago`;
-  const hours = Math.round(mins / 60);
-  return hours < 24 ? `${hours}h ago` : `${Math.round(hours / 24)}d ago`;
 }
 
 function fmtScore(n: number) {
@@ -71,22 +61,18 @@ export function SlowDaySection({
 }) {
   const graded = hasBBScore(sport);
   const teams = sportHasTeamProfiles(sport);
-  const newsSport = sport === "nfl" || sport === "nba" ? (sport as "nfl" | "nba") : null;
 
   const league = useQuery({ ...leagueLeadersQuery(sport), enabled: teams });
   const cats = league.data?.categories ?? [];
   // BB Scores only fill in when the league has no published category leaders.
   const leaders = useQuery({ ...bbLeadersQuery(sport, "season", "average", "", "", 0), enabled: graded && Boolean(league.data) && cats.length === 0 });
   const standings = useQuery({ ...standingsQuery(sport, competition), enabled: teams });
-  const news = useQuery({ ...breakingNewsQuery(4, newsSport ?? "nfl"), enabled: Boolean(newsSport) });
 
   const topRows = cats.length ? [] : (leaders.data?.rows ?? []).slice(0, 5);
   const collegeTop = isCollege(sport) ? (standings.data?.ranked ?? []).slice(0, 8) : [];
   const proTop = !isCollege(sport) && teams ? (standings.data?.groups[0]?.teams ?? []).slice(0, 5) : [];
-  const headlines = (news.data?.items ?? []).slice(0, 3);
-
-  const blocksReady = cats.length + topRows.length + collegeTop.length + proTop.length + headlines.length;
-  const waiting = (teams && !league.data) || (teams && !standings.data) || (newsSport && !news.data);
+  const blocksReady = cats.length + topRows.length + collegeTop.length + proTop.length;
+  const waiting = (teams && !league.data) || (teams && !standings.data);
 
   if (blocksReady === 0) {
     return waiting ? (
@@ -239,27 +225,6 @@ export function SlowDaySection({
         </FeedSection>
       )}
 
-      {headlines.length > 0 && (
-        <FeedSection title="Headlines">
-          <div className="border-y border-border/60">
-            {headlines.map((item) => (
-              <a
-                key={item.id}
-                href={item.url || undefined}
-                target="_blank"
-                rel="noreferrer"
-                className="block border-b border-border/50 px-1 py-2 last:border-b-0 active:bg-surface-2"
-              >
-                <p className="line-clamp-2 text-[13px] font-semibold leading-snug">{item.headline}</p>
-                <p className="mt-0.5 text-[10px] uppercase tracking-wide text-muted-foreground">
-                  {item.severity === "injury" ? "Injury · " : ""}
-                  {timeAgo(item.publishedAt)}
-                </p>
-              </a>
-            ))}
-          </div>
-        </FeedSection>
-      )}
     </div>
   );
 }
