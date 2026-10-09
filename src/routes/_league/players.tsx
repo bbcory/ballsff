@@ -119,9 +119,15 @@ function PickupBoard({ leagueId, sport, isCommish }: { leagueId: string | null; 
           </span>
         </span>
       </Button>
-      <div className="w-12 shrink-0 text-right"><div className="text-sm font-bold tabular-nums text-primary">{Number(p.projected ?? 0).toFixed(1)}</div><div className="text-[9px] text-muted-foreground">{isDailySport(sport) ? 'Proj / game' : 'Proj / week'}</div></div>
+      <div className="w-12 shrink-0 text-right">
+        <div className="text-sm font-bold tabular-nums text-primary">{Number(p.projected ?? 0).toFixed(1)}</div>
+        <div className="text-[9px] text-muted-foreground">{isDailySport(sport) ? 'Proj / game' : 'Proj / week'}</div>
+        {p.played && p.scored != null && <div className="mt-0.5 text-[11px] font-bold tabular-nums text-foreground">{Number(p.scored).toFixed(1)}<span className="ml-0.5 text-[8px] font-semibold uppercase text-muted-foreground">scored</span></div>}
+      </div>
       <div className="flex shrink-0 flex-col">
-        {!p.ownedByTeamId && <Button variant="ghost" size="icon" className="h-8 w-8 text-success" title={`Add or claim ${p.name}`} aria-label={`Add or claim ${p.name}`} disabled={addingId === p.id || !bundle.data?.myTeamId} onClick={() => addPlayer(p.id, p.name)}><Plus /></Button>}
+        {!p.ownedByTeamId && (p.played
+          ? <span className="grid h-8 w-8 place-items-center text-[8px] font-bold uppercase text-muted-foreground" title={`${p.name} already played this week`}>Done</span>
+          : <Button variant="ghost" size="icon" className="h-8 w-8 text-success" title={`Add or claim ${p.name}`} aria-label={`Add or claim ${p.name}`} disabled={addingId === p.id || !bundle.data?.myTeamId} onClick={() => addPlayer(p.id, p.name)}><Plus /></Button>)}
         <Button variant="ghost" size="icon" className="h-8 w-8" title={watchedIds.has(p.id) ? 'Remove from watchlist' : 'Watch player'} aria-label={`${watchedIds.has(p.id) ? 'Unwatch' : 'Watch'} ${p.name}`} onClick={() => toggleWatch(p.id)}><Star className={watchedIds.has(p.id) ? 'fill-primary text-primary' : 'text-muted-foreground'} /></Button>
       </div>
     </div>;
