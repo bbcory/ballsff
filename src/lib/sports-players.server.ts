@@ -8,6 +8,7 @@
 import { sportConfig, type SportKey } from "./sports-config";
 import { espnJsonAny } from "./espn-http.server";
 import type { PlayerAccolade } from "./player-honors";
+import { careerTeamCode } from "./player-season-identity";
 
 function athleteUrls(sport: SportKey, playerId: string, suffix = "") {
   const cfg = sportConfig(sport);
@@ -93,6 +94,7 @@ type RawAthlete = {
   };
 };
 
+
 function toProfile(a: RawAthlete): PlayerProfile {
   const team = a.team;
   const logo = team?.logos?.find((l) => (l.rel ?? []).includes("default"))?.href ?? team?.logos?.[0]?.href ?? "";
@@ -143,7 +145,7 @@ type CareerFeed = {
     name?: string;
     displayName?: string;
     labels?: string[];
-    statistics?: Array<{ teamId?: string; season?: { year?: number; displayName?: string }; stats?: string[] }>;
+    statistics?: Array<{ teamId?: string; teamSlug?: string; season?: { year?: number; displayName?: string }; stats?: string[] }>;
   }>;
 };
 
@@ -247,10 +249,9 @@ export async function getPlayerPage(sport: SportKey, playerId: string): Promise<
       : [],
   );
   const careerCategory = careerFeed?.categories?.find((category) => category.name === "averages") ?? careerFeed?.categories?.[0];
-  const teamCodes = new Map(Object.values(careerFeed?.teams ?? {}).map((team) => [team.id ?? "", team.abbreviation ?? ""]));
   const careerRows = (careerCategory?.statistics ?? []).flatMap((row) =>
     row.season?.displayName && row.stats
-      ? [{ season: row.season.displayName, team: teamCodes.get(row.teamId ?? "") ?? "", values: row.stats }]
+      ? [{ season: row.season.displayName, team: careerTeamCode(careerFeed?.teams ?? {}, row), values: row.stats }]
       : [],
   );
   const career: PlayerCareer | null = careerRows.length > 0 && (careerCategory?.labels?.length ?? 0) > 0

@@ -5,8 +5,10 @@ import { X } from "lucide-react";
 
 import { APP_NAME } from "@/lib/app-config";
 import { LiveShell } from "@/components/live/live-shell";
+import { PlayerPortrait } from "@/components/live/player-portrait";
 import { SPORTS, isSportKey, type SportKey } from "@/lib/sports-config";
 import { playerPageQuery } from "@/lib/sports-players-queries";
+import { selectedSeasonTeam } from "@/lib/player-season-identity";
 import { searchScores, type SearchHit } from "@/lib/scores-search.functions";
 
 type Search = { sport: SportKey; a?: string | undefined; as?: string | undefined; b?: string | undefined; bs?: string | undefined };
@@ -42,39 +44,21 @@ const seasonYear = (s: string) => s.match(/\d{4}/)?.[0] ?? s;
 
 function num(v: string | undefined) {
   if (!v) return NaN;
-  const first = v.split("-")[0]!.replace(/[%,]/g, "");
+  const first = (v.split("-")[0] ?? "").replace(/[%,]/g, "");
   return Number(first);
 }
 
 type Career = NonNullable<NonNullable<Awaited<ReturnType<NonNullable<ReturnType<typeof playerPageQuery>["queryFn"]>>>["page"]>["career"]>;
-type Page = NonNullable<Awaited<ReturnType<NonNullable<ReturnType<typeof playerPageQuery>["queryFn"]>>>["page"]>;
 
 /** Key stat used to flag best/worst seasons in the dropdown, by priority. */
 const KEY_STATS: Array<[string, boolean]> = [["PTS", false], ["YDS", false], ["OPS", false], ["HR", false], ["ERA", true], ["P", false], ["G", false]];
-
-/** Historic players show the team they played the most games for; current players keep their current team. */
-function displayTeam(page: Page) {
-  const rows = page.career?.rows ?? [];
-  const lastYear = Number(seasonYear(rows.at(-1)?.season ?? "")) || 0;
-  if (!rows.length || lastYear >= new Date().getFullYear() - 1) return page.profile.team?.code ?? rows.at(-1)?.team ?? "";
-  const gpIdx = page.career!.labels.findIndex((l) => /^GP$/i.test(l));
-  const totals = new Map<string, number>();
-  for (const r of rows) {
-    if (!r.team) continue;
-    const gp = gpIdx >= 0 ? num(r.values[gpIdx]) : 1;
-    totals.set(r.team, (totals.get(r.team) ?? 0) + (Number.isFinite(gp) ? gp : 1));
-  }
-  return [...totals].sort((x, y) => y[1] - x[1])[0]?.[0] ?? page.profile.team?.code ?? "";
-}
 
 function seasonOptions(career: Career | null) {
   if (!career) return [];
   const bySeason = new Map<string, { team: string; values: string[] }>();
   for (const r of career.rows) {
-    const prev = bySeason.get(r.season);
     // Last row per season is the combined line; keep listing every team played for.
-    const teams = prev ? [...new Set([...prev.team.split("/").filter(Boolean), r.team].filter(Boolean))] : [r.team].filter(Boolean);
-    bySeason.set(r.season, { team: teams.slice(0, 2).join("/"), values: r.values });
+    bySeason.set(r.season, { team: selectedSeasonTeam(career.rows, r.season), values: r.values });
   }
   const key = KEY_STATS.find(([l]) => career.labels.includes(l));
   const ki = key ? career.labels.indexOf(key[0]) : -1;
@@ -132,13 +116,13 @@ function Slot({ sport, id, season, onPick, onSeason, onClear }: { sport: SportKe
   const opts = useMemo(() => seasonOptions(page?.career ?? null), [page]);
   const seasons = opts.map((o) => o.season);
   const value = season && seasons.includes(season) ? season : seasons[0] ?? "";
-  const teamCode = page ? displayTeam(page) : "";
+  const teamCode = selectedSeasonTeam(page?.career?.rows ?? [], value);
 
   if (!id) return <PlayerPicker sport={sport} onPick={onPick} />;
   return (
     <div className="rounded-lg border border-border bg-surface-1 p-2">
       <div className="flex items-start gap-2">
-        {page?.profile.headshot ? <img src={page.profile.headshot} alt="" className="h-10 w-10 shrink-0 rounded-full bg-surface-2 object-cover" /> : <div className="h-10 w-10 shrink-0 rounded-full bg-surface-2" />}
+        <PlayerPortrait key={`${sport}:${id}`} sport={sport} id={id} headshot={page?.profile.headshot} name={page?.profile.name ?? ""} />
         <div className="min-w-0 flex-1">
           <div className="truncate text-[13px] font-bold leading-tight">{page?.profile.name ?? (isLoading ? "Loading…" : "Unknown")}</div>
           <div className="truncate text-[10px] text-muted-foreground">{[page?.profile.position, teamCode].filter(Boolean).join(" · ")}</div>
@@ -210,9 +194,9 @@ function Table({ sport, a, as, b, bs }: { sport: SportKey; a?: string | undefine
   return (
     <div className="overflow-hidden rounded-lg border border-border bg-surface-1">
       <div className="grid grid-cols-[1fr_auto_1fr] items-center border-b border-border bg-surface-2 px-3 py-2 text-[11px] font-bold">
-        <span className="truncate">{pa.profile.name.split(" ").at(-1)} '{seasonYear(sa).slice(-2)} <span className="text-muted-foreground">{rowA?.team}</span></span>
+        <span className="truncate">{pa.profile.name.split(" ").at(-1)} '{seasonYear(sa).slice(-2)} <span className="text-muted-foreground">{selectedSeasonTeam(pa.career.rows, sa)}</span></span>
         <span className="px-2 text-[10px] tabular-nums text-muted-foreground">{winsA}–{winsB}</span>
-        <span className="truncate text-right">{pb.profile.name.split(" ").at(-1)} '{seasonYear(sb).slice(-2)} <span className="text-muted-foreground">{rowB?.team}</span></span>
+        <span className="truncate text-right">{pb.profile.name.split(" ").at(-1)} '{seasonYear(sb).slice(-2)} <span className="text-muted-foreground">{selectedSeasonTeam(pb.career.rows, sb)}</span></span>
       </div>
       {graded.map((l) => (
         <div key={l.label} className="grid grid-cols-[1fr_auto_1fr] items-center border-b border-border/50 px-3 py-1.5 text-[13px] tabular-nums last:border-0">
