@@ -1,5 +1,11 @@
 # Open work
 
+## Admin-awarded profile honors
+- [ ] Separate honor storage with admin-only grants/removal and safe member reads.
+- [ ] Detailed Day One and community honor icons; compact profile display and touch details.
+- [ ] Admin honor gallery, member selection and grant/remove controls.
+- [ ] Verify permissions, display and grant flow.
+
 ## Badge case upgrade
 - [x] Upgrade shared badge marks and tier finishes; preserve earning rules.
 - [x] Separate owned/locked badges and clarify showcase selection.
