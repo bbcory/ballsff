@@ -94,7 +94,7 @@ type RawAthlete = {
   };
 };
 
-function toProfile(a: RawAthlete): PlayerProfile {
+function toProfile(a: RawAthlete, sport: SportKey): PlayerProfile {
   const team = a.team;
   const logo = team?.logos?.find((l) => (l.rel ?? []).includes("default"))?.href ?? team?.logos?.[0]?.href ?? "";
   const injury = a.injuries?.[0]?.status ?? "";
@@ -104,7 +104,7 @@ function toProfile(a: RawAthlete): PlayerProfile {
     firstName: a.firstName ?? "",
     jersey: a.jersey ?? "",
     position: a.position?.abbreviation ?? a.position?.displayName ?? "",
-    headshot: a.headshot?.href ?? "",
+    headshot: a.headshot?.href || (a.id ? `https://a.espncdn.com/i/headshots/${sport.replace("ncaaf", "college-football")}/players/full/${a.id}.png` : ""),
     height: a.displayHeight ?? "",
     weight: a.displayWeight ?? "",
     age: a.age != null ? String(a.age) : "",
@@ -258,7 +258,7 @@ export async function getPlayerPage(sport: SportKey, playerId: string): Promise<
     : null;
 
   return {
-    profile: toProfile(athlete),
+    profile: toProfile(athlete, sport),
     season,
     gameLog: { labels: log?.labels ?? [], rows },
     news,
