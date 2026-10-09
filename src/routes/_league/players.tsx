@@ -126,6 +126,32 @@ function PickupBoard({ leagueId, sport, isCommish }: { leagueId: string | null; 
       </div>
     </div>;
   }
+  // Rising pickups keep every fact from the full row, but on two tight lines instead of three.
+  function risingRow(p: Player) {
+    const entry = ownership[p.id];
+    const change = entry?.change;
+    return <div key={p.id} className="flex items-center gap-2 border-b border-border/60 py-1.5 last:border-0">
+      <Button variant="ghost" onClick={() => openPlayer(p.id)} className="h-auto min-w-0 flex-1 justify-start gap-2 whitespace-normal p-0 text-left hover:bg-transparent">
+        <span className="flex h-7 w-7 shrink-0 items-center justify-center overflow-hidden rounded-full border border-border bg-surface-2">
+          {p.headshot ? <img src={p.headshot} alt="" loading="lazy" className="h-full w-full object-cover" /> : <span className="text-[9px] text-muted-foreground">{p.position}</span>}
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="flex items-center gap-1.5">
+            <span className="truncate text-[13px] font-semibold leading-tight">{p.name}</span>
+            <InjuryTag status={p.injury} />
+            <span className="shrink-0 text-[10px] text-muted-foreground">{p.position} · {p.nflTeam || '—'}</span>
+          </span>
+          <span className="block truncate text-[10px] leading-tight tabular-nums text-muted-foreground">
+            {entry ? `${entry.rostered.toFixed(1)}% rostered` : 'Roster % —'}
+            {change != null && change !== 0 && <span className={`ml-1 font-semibold ${change > 0 ? 'text-success' : 'text-destructive'}`}>{change > 0 ? '+' : '−'}{Math.abs(change).toFixed(1)} pp</span>}
+            <span className="ml-1">Rank {p.rank && p.rank < 9999 ? p.rank : '—'}</span>
+          </span>
+        </span>
+      </Button>
+      <div className="w-9 shrink-0 text-right text-[13px] font-bold tabular-nums leading-tight text-primary">{Number(p.projected ?? 0).toFixed(1)}</div>
+      {!p.ownedByTeamId && <Button variant="ghost" size="icon" className="h-7 w-7 shrink-0 text-success" title={`Add or claim ${p.name}`} aria-label={`Add or claim ${p.name}`} disabled={addingId === p.id || !bundle.data?.myTeamId} onClick={() => addPlayer(p.id, p.name)}><Plus /></Button>}
+    </div>;
+  }
   return <div>
     <PageHeader eyebrow={`${leagueAbbr(sport)} · Pickup board`} title="Players" action={isCommish && sport === 'nfl' ? <Button variant="ghost" size="icon" title="Refresh players" aria-label="Refresh players" disabled={refresh.isPending} onClick={() => refresh.mutate()}><RefreshCw className={refresh.isPending ? 'animate-spin' : ''} /></Button> : null} />
     <div className="sticky top-0 z-20 flex gap-2 border-b border-border bg-background py-3">
