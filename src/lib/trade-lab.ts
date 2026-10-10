@@ -293,7 +293,7 @@ export function spearman(a: number[], b: number[]): number | null {
   };
   const ra = rank(a.slice(0, n));
   const rb = rank(b.slice(0, n));
-  const d2 = ra.reduce((s, r, i) => s + (r - rb[i]) ** 2, 0);
+  const d2 = ra.reduce((s, r, i) => s + (r - rb[i]!) ** 2, 0);
   return Math.round((1 - (6 * d2) / (n * (n * n - 1))) * 100) / 100;
 }
 

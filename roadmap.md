@@ -218,3 +218,6 @@ Plan: .lovable/plan/trade-value-grade-1-99-display-2026-10-02.md
 
 - [ ] Admin-only Big Balls Trade Lab + Rankings Gap Report (plan pending approval)
 - [ ] Brainstorm trade calculator calculator/UX improvements with user (awaiting picks)
+
+## Admin Trade Lab + Rank Gaps
+- [x] Built private Big Balls Trade Lab (independent values, ranges, playoff weighting, team fit, win/playoff odds, bye clashes, scarcity, sell/buy flags, make-it-fair, counter helper, finder, saved deals, share card, history) and Rankings Gap Report; tests pass.
