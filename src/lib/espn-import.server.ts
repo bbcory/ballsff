@@ -86,23 +86,15 @@ export async function mapEspnTeams(leagueId: string, league?: EspnLeague) {
         set.add(norm(name));
         ourPlayers.set(s.team_id, set);
       }
-      const takenEspn = new Set<number>();
-      for (const team of leftover) {
-        const ours = ourPlayers.get(team.id);
-        if (!ours || ours.size === 0) continue;
-        let best: { id: number; score: number } | null = null;
-        for (const e of espnLeft) {
-          if (takenEspn.has(e.id)) continue;
-          const shared = e.roster.filter((r) => ours.has(norm(r.name))).length;
-          const score = shared / Math.max(ours.size, e.roster.length, 1);
-          if (!best || score > best.score) best = { id: e.id, score };
-        }
-        if (best && best.score >= 0.5) {
-          map.set(best.id, team.id);
-          takenEspn.add(best.id);
-          const i = unmatched.indexOf(team.name);
-          if (i >= 0) unmatched.splice(i, 1);
-        }
+      const paired = pairByRosterOverlap(
+        leftover.map((t) => ({ id: t.id, players: ourPlayers.get(t.id) ?? new Set<string>() })),
+        espnLeft.map((e) => ({ id: e.id, players: e.roster.map((r) => r.name) })),
+      );
+      for (const [espnId, teamId] of paired) {
+        map.set(espnId, teamId);
+        const name = leftover.find((t) => t.id === teamId)?.name;
+        const i = name ? unmatched.indexOf(name) : -1;
+        if (i >= 0) unmatched.splice(i, 1);
       }
     }
   }
