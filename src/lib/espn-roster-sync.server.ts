@@ -91,7 +91,7 @@ export async function previewEspnRosters(leagueId: string): Promise<RosterSyncPl
   const league = await fetchEspnLeague();
   if (league.error) throw new Error(league.error);
 
-  const { map, unmatched: unmatchedTeams } = await mapEspnTeams(leagueId);
+  const { map, unmatched: unmatchedTeams } = await mapEspnTeams(leagueId, league);
   if (map.size === 0) throw new Error("No teams could be matched to ESPN by name.");
 
   // The player pool is far bigger than one page, so read it in chunks —
