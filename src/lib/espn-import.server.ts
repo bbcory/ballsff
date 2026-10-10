@@ -84,7 +84,7 @@ export async function importEspnSeason(leagueId: string) {
   const league = await fetchEspnLeague();
   if (league.error) throw new Error(league.error);
 
-  const { map, unmatched } = await mapEspnTeams(leagueId);
+  const { map, unmatched } = await mapEspnTeams(leagueId, league);
   if (map.size === 0) throw new Error("No teams could be matched to ESPN by name.");
 
   const games: { league_id: string; week: number; home_team_id: string; away_team_id: string; is_playoff: boolean }[] = [];
@@ -148,7 +148,7 @@ export async function importEspnSeason(leagueId: string) {
 export async function espnRecordCheck(leagueId: string) {
   const league = await fetchEspnLeague();
   if (league.error) throw new Error(league.error);
-  const { map } = await mapEspnTeams(leagueId);
+  const { map } = await mapEspnTeams(leagueId, league);
   return league.teams.map((t) => ({
     espnTeamId: t.id,
     teamId: map.get(t.id) ?? null,
