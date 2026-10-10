@@ -10,8 +10,12 @@ async function admin() {
   return supabaseAdmin;
 }
 
-/** Match our engine teams to ESPN teams through the legacy teams table (by name). */
-export async function mapEspnTeams(leagueId: string) {
+/**
+ * Match our engine teams to ESPN teams through the legacy teams table (by name).
+ * Teams renamed after the original import fall back to roster overlap: the
+ * ESPN team sharing the most players with our roster is the same team.
+ */
+export async function mapEspnTeams(leagueId: string, league?: EspnLeague) {
   const db = await admin();
   const [{ data: engineTeams }, { data: legacy }] = await Promise.all([
     db.from("teams_v2").select("id, name").eq("league_id", leagueId),
@@ -24,10 +28,53 @@ export async function mapEspnTeams(leagueId: string) {
   }
   const map = new Map<number, string>();
   const unmatched: string[] = [];
+  const leftover: { id: string; name: string }[] = [];
   for (const t of engineTeams ?? []) {
     const espnId = byName.get(norm(t.name));
-    if (espnId === undefined) unmatched.push(t.name);
-    else map.set(espnId, t.id);
+    if (espnId === undefined) {
+      unmatched.push(t.name);
+      leftover.push(t);
+    } else map.set(espnId, t.id);
+  }
+
+  // Renamed teams: pair each leftover with the unmatched ESPN team whose
+  // roster overlaps ours the most. Require a clear majority of shared players
+  // so a coincidence can never silently merge two different teams.
+  if (leftover.length > 0 && league && !league.error) {
+    const espnLeft = league.teams.filter((t) => !map.has(t.id));
+    if (espnLeft.length > 0) {
+      const { data: spots } = await db
+        .from("roster_spots")
+        .select("team_id, nfl_players(full_name)")
+        .eq("league_id", leagueId)
+        .in("team_id", leftover.map((t) => t.id));
+      const ourPlayers = new Map<string, Set<string>>();
+      for (const s of spots ?? []) {
+        const name = s.nfl_players?.full_name;
+        if (!name) continue;
+        const set = ourPlayers.get(s.team_id) ?? new Set<string>();
+        set.add(norm(name));
+        ourPlayers.set(s.team_id, set);
+      }
+      const takenEspn = new Set<number>();
+      for (const team of leftover) {
+        const ours = ourPlayers.get(team.id);
+        if (!ours || ours.size === 0) continue;
+        let best: { id: number; score: number } | null = null;
+        for (const e of espnLeft) {
+          if (takenEspn.has(e.id)) continue;
+          const shared = e.roster.filter((r) => ours.has(norm(r.name))).length;
+          const score = shared / Math.max(ours.size, e.roster.length, 1);
+          if (!best || score > best.score) best = { id: e.id, score };
+        }
+        if (best && best.score >= 0.5) {
+          map.set(best.id, team.id);
+          takenEspn.add(best.id);
+          const i = unmatched.indexOf(team.name);
+          if (i >= 0) unmatched.splice(i, 1);
+        }
+      }
+    }
   }
   return { map, unmatched };
 }
