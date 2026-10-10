@@ -3,7 +3,7 @@
  * After this runs the league is fully self-contained: schedule_matchups and
  * team_week_scores hold the real matchups, scores and records.
  */
-import { fetchEspnLeague } from "./espn.server";
+import { fetchEspnLeague, type EspnLeague } from "./espn.server";
 
 async function admin() {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
