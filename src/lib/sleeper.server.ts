@@ -75,6 +75,7 @@ interface SleeperPlayer {
   team?: string | null;
   status?: string | null;
   injury_status?: string | null;
+  injury_body_part?: string | null;
   number?: number | null;
   years_exp?: number | null;
   age?: number | null;
@@ -82,6 +83,9 @@ interface SleeperPlayer {
   active?: boolean;
   espn_id?: string | number | null;
 }
+
+export { resolveInjuryStatus } from "./injury-status";
+import { resolveInjuryStatus } from "./injury-status";
 
 export interface PlayerSyncResult {
   synced: number;
@@ -139,7 +143,7 @@ export async function syncNflPlayers(force = false): Promise<PlayerSyncResult> {
       position: pos,
       nfl_team: (p.team ?? "FA").toUpperCase(),
       status: p.status ?? "",
-      injury_status: p.injury_status ?? "",
+      injury_status: resolveInjuryStatus(p),
       headshot_url: pos === "DEF" ? null : `https://sleepercdn.com/content/nfl/players/${p.player_id}.jpg`,
       number: p.number ?? null,
       years_exp: p.years_exp ?? null,
