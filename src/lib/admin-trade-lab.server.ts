@@ -1,0 +1,265 @@
+/**
+ * Private admin Trade Lab + Rankings Gap Report (server-only).
+ *
+ * The lab's value source is independent of the hand-made rankings board: it
+ * blends our projection engine, the public market and real production, all in
+ * Big Balls scoring. ranking_board_entries is read ONLY by the gap report.
+ */
+import { getLeagueSettings } from "./engine.server";
+import { loadPlayerValues, marketValuesByPlayer, normalizeGroup } from "./player-value.server";
+import { replacementLevels } from "./player-value";
+import { scoreStatLine, type StatLine } from "./scoring";
+import { injuryPhase, toTradePoints } from "./trade-scale";
+import {
+  confidenceBand,
+  consensusRank,
+  labBlend,
+  marketSignal,
+  pickValue,
+  rankGap,
+  spearman,
+  usageTrend,
+  type GapRow,
+  type LabAsset,
+  type LabBoard,
+  type LabTeam,
+} from "./trade-lab";
+
+const FEATURED_FALLBACK_LEAGUE_ID = "f1d20746-4f05-4f58-b75b-8d45d309b832";
+const round1 = (n: number) => Math.round(n * 10) / 10;
+
+async function admin() {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  return supabaseAdmin;
+}
+
+export async function bigBallsLeagueId(): Promise<string> {
+  const db = await admin();
+  const { data } = await db.from("site_settings").select("value").eq("key", "featured_league_id").maybeSingle();
+  return ((data?.value ?? {}) as { leagueId?: string | null }).leagueId ?? FEATURED_FALLBACK_LEAGUE_ID;
+}
+
+type Roster = { team_id: string; nfl_players: { id: string; full_name: string; position: string | null; nfl_team: string | null; headshot_url: string | null; injury_status: string | null } | null };
+
+async function seasonStats(season: number, ids: string[]) {
+  const db = await admin();
+  const out: { player_id: string; week: number; stats_json: unknown }[] = [];
+  for (let i = 0; i < ids.length; i += 200) {
+    const { data } = await db
+      .from("player_stats")
+      .select("player_id, week, stats_json")
+      .eq("season", season)
+      .eq("season_type", "regular")
+      .in("player_id", ids.slice(i, i + 200));
+    out.push(...((data ?? []) as typeof out));
+  }
+  return out;
+}
+
+export async function buildLabBoard(): Promise<LabBoard> {
+  const db = await admin();
+  const leagueId = await bigBallsLeagueId();
+  const settings = await getLeagueSettings(leagueId);
+  const { getStandings } = await import("./lineup.server");
+
+  const [{ data: league }, { data: spots }, values, market, standings, picksRes, rankRes] = await Promise.all([
+    db.from("leagues").select("name").eq("id", leagueId).maybeSingle(),
+    db.from("roster_spots").select("team_id, nfl_players(id, full_name, position, nfl_team, headshot_url, injury_status)").eq("league_id", leagueId),
+    loadPlayerValues(settings),
+    marketValuesByPlayer(),
+    getStandings(leagueId).catch(() => null),
+    db.from("dynasty_pick_assets").select("id, current_team_id, original_team_id, season, round").eq("league_id", leagueId).eq("voided", false).is("used_player_id", null),
+    db.from("weekly_player_rankings").select("player_id, pos_rank, matchup_grade, week").order("week", { ascending: false }).limit(2000),
+  ]);
+
+  const ctx = values.context;
+  const weeks = values.weeks;
+  const playoffWeeks = settings.schedule.playoff_weeks ?? [];
+  const levels = replacementLevels(values.pool, settings.slots, settings.teamCount) as Record<string, number>;
+  const latestWeek = (rankRes.data ?? [])[0]?.week;
+  const modelRows = new Map((rankRes.data ?? []).filter((r: any) => r.week === latestWeek).map((r: any) => [r.player_id, r]));
+
+  const rostered = ((spots ?? []) as unknown as Roster[]).filter((r) => r.nfl_players);
+  const ownedIds = new Set(rostered.map((r) => r.nfl_players!.id));
+
+  // Top free agents by projected rest-of-season points, for what-if adds.
+  const faIds = [...values.ros.entries()].filter(([id]) => !ownedIds.has(id)).sort((a, b) => b[1] - a[1]).slice(0, 60).map(([id]) => id);
+  const { data: faRows } = await db.from("nfl_players").select("id, full_name, position, nfl_team, headshot_url, injury_status").in("id", faIds.length ? faIds : ["00000000-0000-0000-0000-000000000000"]);
+
+  const people = [
+    ...rostered.map((r) => ({ teamId: r.team_id as string | null, p: r.nfl_players! })),
+    ...((faRows ?? []) as Roster["nfl_players"][]).map((p) => ({ teamId: null as string | null, p: p! })),
+  ];
+  const stats = await seasonStats(ctx.season, people.map((x) => x.p.id));
+  const statsBy = new Map<string, { week: number; s: StatLine & Record<string, number> }[]>();
+  for (const row of stats) statsBy.set(row.player_id, [...(statsBy.get(row.player_id) ?? []), { week: row.week, s: (row.stats_json ?? {}) as never }]);
+
+  const marketMax = Math.max(1, ...[...market.values()].map((m) => m.value));
+  const raw = people.map(({ teamId, p }) => {
+    const pos = normalizeGroup(p.position);
+    const ros = values.ros.get(p.id) ?? 0;
+    const repl = levels[pos] ?? 0;
+    const perWeekRepl = ctx.weeksLeft > 0 ? repl / ctx.weeksLeft : 0;
+    const games = (statsBy.get(p.id) ?? []).filter((g) => Number(g.s.gp ?? 1) > 0).sort((a, b) => a.week - b.week);
+    const pts = games.map((g) => scoreStatLine(g.s, pos, settings.scoring));
+    const ppg = pts.length ? pts.reduce((a, b) => a + b, 0) / pts.length : null;
+    const usage = games.slice(-4).map((g) => Number(g.s.rush_att ?? 0) + Number(g.s.rec_tgt ?? 0) + (pos === "QB" ? Number(g.s.pass_att ?? 0) / 4 : 0));
+    const byWeek: Record<number, number> = {};
+    const wk = values.weekly.get(p.id);
+    for (const w of weeks) byWeek[w] = round1(wk?.get(w) ?? 0);
+    const modelVor = Math.max(0, ros - repl);
+    const prodVor = ppg === null || pts.length < 2 ? null : Math.max(0, (ppg - perWeekRepl) * ctx.weeksLeft);
+    const m = market.get(p.id);
+    return { teamId, p, pos, ros, modelVor, prodVor, market: m, ppg, usage, byWeek, games: pts.length };
+  });
+  const maxVor = Math.max(1, ...raw.map((r) => r.modelVor));
+
+  const assets: LabAsset[] = raw.map((r) => {
+    const model = toTradePoints(r.modelVor, maxVor);
+    const mkt = r.market ? Math.round((r.market.value / marketMax) * 10000) : null;
+    const prod = r.prodVor === null ? null : toTradePoints(r.prodVor, maxVor);
+    const phase = injuryPhase(r.p.injury_status);
+    const injuryRisk = phase === "ir" || phase === "out" ? "high" : phase === "doubtful" || phase === "questionable" ? "medium" : "low";
+    const value = labBlend(model, mkt, prod);
+    const disagreement = mkt === null ? 0.1 : Math.min(0.25, Math.abs(model - mkt) / Math.max(1, model + mkt));
+    const vol = 0.12 + (injuryRisk === "high" ? 0.2 : injuryRisk === "medium" ? 0.08 : 0) + (r.games < 3 ? 0.08 : 0) + disagreement;
+    const band = confidenceBand(value, vol);
+    const playoffPts = playoffWeeks.reduce((s, w) => s + (r.byWeek[w] ?? 0), 0);
+    const totalPts = Object.values(r.byWeek).reduce((a, b) => a + b, 0);
+    const modelRow = modelRows.get(r.p.id) as { pos_rank?: number; matchup_grade?: number } | undefined;
+    return {
+      id: r.p.id,
+      kind: r.teamId ? "player" : "fa",
+      teamId: r.teamId,
+      name: r.p.full_name,
+      position: r.pos,
+      nflTeam: r.p.nfl_team ?? "",
+      headshot: r.p.headshot_url,
+      injury: r.p.injury_status ?? "",
+      value: Math.round(value),
+      low: band.low,
+      high: band.high,
+      playoffValue: totalPts > 0 ? Math.round(value * (playoffPts / totalPts)) : 0,
+      weekly: round1(ctx.weeksLeft ? r.ros / ctx.weeksLeft : 0),
+      byWeek: r.byWeek,
+      ppg: r.ppg === null ? null : round1(r.ppg),
+      trend: usageTrend(r.usage),
+      usage: r.usage.map(round1),
+      modelRank: modelRow?.pos_rank ?? null,
+      marketRank: r.market?.positionRank ?? null,
+      signal: marketSignal(modelRow?.pos_rank ?? null, r.market?.positionRank ?? null),
+      injuryRisk,
+      schedule: Math.round(Number(modelRow?.matchup_grade ?? 50)),
+    } satisfies LabAsset;
+  });
+
+  const standingRows = (standings?.standings ?? []) as any[];
+  const teams: LabTeam[] = standingRows.map((t) => ({ id: t.id, name: t.name, wins: t.wins, losses: t.losses, ties: t.ties, pointsFor: t.pointsFor, seed: t.seed }));
+  const seedOf = new Map(teams.map((t) => [t.id, t.seed]));
+  const nameOf = new Map(teams.map((t) => [t.id, t.name]));
+  for (const pk of (picksRes.data ?? []) as any[]) {
+    const seed = seedOf.get(pk.original_team_id ?? pk.current_team_id) ?? Math.ceil(teams.length / 2);
+    const v = pickValue(pk.round, seed, teams.length || settings.teamCount);
+    const band = confidenceBand(v, 0.3);
+    assets.push({
+      id: `pick:${pk.id}`, kind: "pick", teamId: pk.current_team_id, name: `${pk.season} Round ${pk.round}`,
+      position: "PICK", nflTeam: nameOf.get(pk.original_team_id) ? `via ${nameOf.get(pk.original_team_id)}` : "", headshot: null, injury: "",
+      value: v, low: band.low, high: band.high, playoffValue: 0, weekly: 0, byWeek: {}, ppg: null, trend: "flat", usage: [],
+      modelRank: null, marketRank: null, signal: null, injuryRisk: "low", schedule: 50,
+    });
+  }
+
+  return {
+    leagueId, leagueName: league?.name ?? "Big Balls", week: ctx.week, weeksLeft: ctx.weeksLeft,
+    playoffWeeks, playoffTeams: settings.schedule.playoff_teams ?? 6, slots: settings.slots, teams,
+    assets: assets.sort((a, b) => b.value - a.value),
+  };
+}
+
+/** Re-grade every completed league trade with today's lab values plus points scored since. */
+export async function tradeHistory(board: LabBoard) {
+  const db = await admin();
+  const { data: trades } = await db.from("trades").select("id, team_a_id, team_b_id, resolved_at, status").eq("league_id", board.leagueId).eq("status", "accepted").order("resolved_at", { ascending: false }).limit(25);
+  const ids = (trades ?? []).map((t) => t.id);
+  if (!ids.length) return [];
+  const { data: items } = await db.from("trade_items").select("trade_id, from_team_id, to_team_id, player_id, label").in("trade_id", ids);
+  const valueOf = new Map(board.assets.map((a) => [a.id, a]));
+  const teamName = new Map(board.teams.map((t) => [t.id, t.name]));
+  return (trades ?? []).map((t) => {
+    const mine = (items ?? []).filter((i) => i.trade_id === t.id);
+    const side = (teamId: string) => {
+      const got = mine.filter((i) => i.to_team_id === teamId);
+      const value = got.reduce((s, i) => s + (i.player_id ? valueOf.get(i.player_id)?.value ?? 0 : 0), 0);
+      return { teamId, team: teamName.get(teamId) ?? "Team", received: got.map((i) => i.label), value };
+    };
+    const a = side(t.team_a_id);
+    const b = side(t.team_b_id);
+    const winner = Math.abs(a.value - b.value) < Math.max(a.value, b.value) * 0.05 ? null : a.value > b.value ? a.team : b.team;
+    return { id: t.id, date: t.resolved_at, a, b, winner };
+  });
+}
+
+/* ------------------------------ Rankings gaps ----------------------------- */
+
+export async function rankGapReport() {
+  const db = await admin();
+  const { data: entries } = await db.from("ranking_board_entries").select("player_id, position, position_rank").order("overall_rank").limit(800);
+  const list = (entries ?? []) as { player_id: string; position: string; position_rank: number }[];
+  if (!list.length) return { rows: [] as GapRow[], week: null as number | null, accuracy: null as number | null };
+  const ids = list.map((e) => e.player_id);
+
+  const chunk = async <T,>(fn: (slice: string[]) => PromiseLike<{ data: T[] | null }>) => {
+    const out: T[] = [];
+    for (let i = 0; i < ids.length; i += 200) out.push(...(((await fn(ids.slice(i, i + 200))).data ?? []) as T[]));
+    return out;
+  };
+  const { data: latest } = await db.from("weekly_player_rankings").select("week, season").order("season", { ascending: false }).order("week", { ascending: false }).limit(1).maybeSingle();
+  const [players, weekly, market] = await Promise.all([
+    chunk<any>((s) => db.from("nfl_players").select("id, full_name, position, nfl_team, search_rank").in("id", s)),
+    latest ? chunk<any>((s) => db.from("weekly_player_rankings").select("player_id, pos_rank, espn_pos_rank").eq("season", latest.season).eq("week", latest.week).in("player_id", s)) : Promise.resolve([]),
+    chunk<any>((s) => db.from("market_values").select("player_id, position_rank").in("player_id", s)),
+  ]);
+
+  // Sleeper positional rank from its overall search rank, across the whole position.
+  const positions = [...new Set(list.map((e) => normalizeGroup(e.position)))];
+  const sleeperRank = new Map<string, number>();
+  for (const pos of positions) {
+    const { data } = await db.from("nfl_players").select("id, position").eq("is_active", true).eq("is_fantasy", true).in("position", pos === "DEF" ? ["DEF", "DST"] : [pos]).not("search_rank", "is", null).order("search_rank").limit(150);
+    (data ?? []).forEach((p, i) => sleeperRank.set(p.id, i + 1));
+  }
+  const pById = new Map(players.map((p) => [p.id, p]));
+  const wById = new Map(weekly.map((w) => [w.player_id, w]));
+  const mById = new Map(market.map((m) => [m.player_id, m]));
+
+  const rows: GapRow[] = list.map((e) => {
+    const p = pById.get(e.player_id);
+    const w = wById.get(e.player_id);
+    const model = w?.pos_rank ?? null;
+    const espn = w?.espn_pos_rank ?? null;
+    const sleeper = sleeperRank.get(e.player_id) ?? null;
+    const mkt = mById.get(e.player_id)?.position_rank ?? null;
+    const consensus = consensusRank([model, espn, sleeper, mkt]);
+    return {
+      playerId: e.player_id, name: p?.full_name ?? "Player", position: normalizeGroup(e.position), team: p?.nfl_team ?? "",
+      yours: e.position_rank, model, sleeper, espn, market: mkt, consensus, gap: rankGap(e.position_rank, consensus),
+    };
+  });
+
+  // Accuracy: your positional order vs actual points per game so far this season.
+  let accuracy: number | null = null;
+  if (latest && latest.week >= 4) {
+    const stats = await chunk<any>((s) => db.from("player_stats").select("player_id, pts_half_ppr").eq("season", latest.season).eq("season_type", "regular").in("player_id", s));
+    const ppg = new Map<string, { t: number; n: number }>();
+    for (const r of stats) { const a = ppg.get(r.player_id) ?? { t: 0, n: 0 }; a.t += Number(r.pts_half_ppr ?? 0); a.n += 1; ppg.set(r.player_id, a); }
+    const scores: number[] = [];
+    for (const pos of positions) {
+      const ranked = rows.filter((r) => r.position === pos && ppg.has(r.playerId));
+      const actualOrder = [...ranked].sort((a, b) => ppg.get(b.playerId)!.t / ppg.get(b.playerId)!.n - ppg.get(a.playerId)!.t / ppg.get(a.playerId)!.n);
+      const actualRank = new Map(actualOrder.map((r, i) => [r.playerId, i + 1]));
+      const c = spearman(ranked.map((r) => r.yours), ranked.map((r) => actualRank.get(r.playerId)!));
+      if (c !== null) scores.push(c);
+    }
+    accuracy = scores.length ? Math.round((scores.reduce((a, b) => a + b, 0) / scores.length) * 100) / 100 : null;
+  }
+  return { rows, week: latest?.week ?? null, accuracy };
+}
