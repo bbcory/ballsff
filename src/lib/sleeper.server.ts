@@ -75,6 +75,7 @@ interface SleeperPlayer {
   team?: string | null;
   status?: string | null;
   injury_status?: string | null;
+  injury_body_part?: string | null;
   number?: number | null;
   years_exp?: number | null;
   age?: number | null;
