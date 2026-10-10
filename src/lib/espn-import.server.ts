@@ -10,6 +10,36 @@ async function admin() {
   return supabaseAdmin;
 }
 
+const normName = (s: string) => s.trim().toLowerCase().replace(/\s+/g, " ");
+
+/**
+ * Pair renamed teams by roster overlap: each of our teams gets the ESPN team
+ * sharing the most players, but only when at least half the players match, so
+ * a coincidence can never silently merge two different teams. Pure — tested.
+ */
+export function pairByRosterOverlap(
+  ours: { id: string; players: Set<string> }[],
+  espn: { id: number; players: string[] }[],
+): Map<number, string> {
+  const out = new Map<number, string>();
+  const taken = new Set<number>();
+  for (const team of ours) {
+    if (team.players.size === 0) continue;
+    let best: { id: number; score: number } | null = null;
+    for (const e of espn) {
+      if (taken.has(e.id)) continue;
+      const shared = e.players.filter((p) => team.players.has(normName(p))).length;
+      const score = shared / Math.max(team.players.size, e.players.length, 1);
+      if (!best || score > best.score) best = { id: e.id, score };
+    }
+    if (best && best.score >= 0.5) {
+      out.set(best.id, team.id);
+      taken.add(best.id);
+    }
+  }
+  return out;
+}
+
 /**
  * Match our engine teams to ESPN teams through the legacy teams table (by name).
  * Teams renamed after the original import fall back to roster overlap: the
