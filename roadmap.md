@@ -215,3 +215,6 @@ Plan: .lovable/plan/trade-value-grade-1-99-display-2026-10-02.md
 - [x] Expand coordinated background and trim palettes; preserve current choices.
 - [x] Share the appearance editor across Account, Fantasy settings and Scores settings, with previews, presets and reliable saving.
 - [x] Verify option validation and phone-size appearance editing.
+
+- [ ] Admin-only Big Balls Trade Lab + Rankings Gap Report (plan pending approval)
+- [ ] Brainstorm trade calculator calculator/UX improvements with user (awaiting picks)
