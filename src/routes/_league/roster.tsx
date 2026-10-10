@@ -182,6 +182,10 @@ function FootballRosterPage() {
           addPlayerId: pending && teamId === myTeamId ? pending.playerId : null,
         },
       }),
+    onMutate: (playerId) => {
+      // Show the drop instantly; the refetch after success reconciles the rest.
+      removePlayerFromTeamWeekCache(qc, activeLeagueId, teamId, playerId);
+    },
     onSuccess: () => {
       toast.success(pending ? `Dropped and added ${pending.playerName}.` : "Player dropped.");
       if (pending) {
@@ -190,7 +194,10 @@ function FootballRosterPage() {
       }
       void qc.invalidateQueries({ queryKey: ["engine"] });
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => {
+      void qc.invalidateQueries({ queryKey: ["engine", "teamweek", activeLeagueId, teamId] });
+      toast.error(e.message);
+    },
   });
 
   if (!teamId) {
