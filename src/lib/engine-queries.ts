@@ -8,6 +8,30 @@ import { getGameOfWeek, featuredLeague, leagueWatchlist, leaguePlayoffs, leagueP
 import { getTradeNews } from "./trade.functions";
 import { leagueRecap, leagueRecapList } from "./recap.functions";
 
+type TeamWeekShape = {
+  slots?: { slotId: string; slot: string; index: number; player: { id: string } | null }[] | null;
+  unassigned?: { id: string }[] | null;
+};
+
+/** Instantly pull a dropped player out of every cached team-week view so the
+ *  roster updates the moment the drop is confirmed, not after the refetch. */
+export function removePlayerFromTeamWeekCache(
+  qc: QueryClient,
+  leagueId: string | null | undefined,
+  teamId: string | null | undefined,
+  playerId: string | null | undefined,
+) {
+  if (!leagueId || !teamId || !playerId) return;
+  qc.setQueriesData<TeamWeekShape>({ queryKey: ["engine", "teamweek", leagueId, teamId] }, (old) => {
+    if (!old || !Array.isArray(old.slots)) return old;
+    return {
+      ...old,
+      slots: old.slots.map((s) => (s.player?.id === playerId ? { ...s, player: null } : s)),
+      unassigned: (old.unassigned ?? []).filter((p) => p.id !== playerId),
+    };
+  });
+}
+
 export const featuredLeagueQuery = queryOptions({
   queryKey: ["engine", "featured-league"],
   queryFn: () => featuredLeague(),
