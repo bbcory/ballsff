@@ -1,0 +1,21 @@
+/**
+ * Sleeper blanks injury_status when a player is released or listed only by
+ * roster status, so injured free agents (e.g. Tyreek Hill after an ACL) look
+ * healthy. Fall back to roster status and the still-present injury body part.
+ */
+export function resolveInjuryStatus(p: {
+  team?: string | null;
+  status?: string | null;
+  injury_status?: string | null;
+  injury_body_part?: string | null;
+}): string {
+  const tag = (p.injury_status ?? "").trim();
+  if (tag && !/^NA$/i.test(tag)) return tag;
+  const status = (p.status ?? "").trim();
+  if (/injured reserve/i.test(status)) return "IR";
+  if (/physically unable/i.test(status)) return "PUP";
+  if (/non.?football/i.test(status)) return "NFI";
+  if (/suspend/i.test(status)) return "Sus";
+  if (!p.team && (p.injury_body_part ?? "").trim()) return "Out";
+  return tag;
+}
