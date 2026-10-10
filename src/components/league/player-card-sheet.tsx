@@ -7,7 +7,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
-import { leagueBundleQuery, playerDetailQuery } from "@/lib/engine-queries";
+import { leagueBundleQuery, playerDetailQuery, removePlayerFromTeamWeekCache } from "@/lib/engine-queries";
 import { commishMovePlayer, placeWaiverClaim, rosterAddDrop } from "@/lib/engine.functions";
 import { gradeLabel, gradeTone } from "@/lib/grade-tone";
 import { MatchupGradeChip } from "./matchup-grade-chip";
