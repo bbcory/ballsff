@@ -1,0 +1,420 @@
+import { useEffect, useMemo, useState } from "react";
+import { createFileRoute } from "@tanstack/react-router";
+import { useQuery } from "@tanstack/react-query";
+import { ArrowDown, ArrowRight, ArrowUp, Bookmark, Share2, Trash2, X } from "lucide-react";
+
+import { useAuth } from "@/lib/auth";
+import { AdminShell, Stat } from "@/components/admin/admin-shell";
+import { Button } from "@/components/ui/button";
+import { valueGradeTone } from "@/components/trade/value-grade";
+import { cn } from "@/lib/utils";
+import { tradeLabQuery } from "@/lib/admin-trade-lab.functions";
+import {
+  bestLineup,
+  findPackages,
+  labVerdict,
+  makeItFair,
+  playoffOdds,
+  scarcityPremium,
+  shortWeeks,
+  timingLine,
+  tradeValueGrade,
+  weeklyWinChance,
+  type LabAsset,
+  type LabBoard,
+} from "@/lib/trade-lab";
+
+export const Route = createFileRoute("/_league/admin_/trade-lab")({
+  head: () => ({
+    meta: [
+      { title: "Trade Lab — BB Sports Admin" },
+      { name: "description", content: "Private Big Balls trade lab with independent values, ranges and team-fit analysis." },
+      { property: "og:title", content: "Trade Lab — BB Sports Admin" },
+      { property: "og:description", content: "Private Big Balls trade lab with independent values and team-fit analysis." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
+    ],
+  }),
+  component: TradeLabPage,
+});
+
+type Saved = { id: string; label: string; a: string; b: string; sendA: string[]; sendB: string[]; addA: string[]; addB: string[] };
+const SAVE_KEY = "bb-trade-lab-saved";
+
+function TradeLabPage() {
+  const { ready, isSiteAdmin } = useAuth();
+  const { data, error, isLoading } = useQuery({ ...tradeLabQuery, enabled: ready && isSiteAdmin });
+  const [tab, setTab] = useState<"build" | "finder" | "history">("build");
+  return (
+    <AdminShell title="Trade Lab" description="Big Balls only. Independent values — your rankings board is never used here.">
+      {error && <p className="text-sm text-destructive">{error.message}</p>}
+      {isLoading && <div className="h-60 animate-pulse rounded-lg bg-surface-2" />}
+      {data && (
+        <>
+          <div className="flex gap-1.5">
+            {(["build", "finder", "history"] as const).map((t) => (
+              <button key={t} onClick={() => setTab(t)} className={cn("rounded-md border px-3 py-1 text-xs font-semibold", tab === t ? "border-primary bg-primary text-primary-foreground" : "border-border bg-surface-1 text-muted-foreground")}>
+                {t === "build" ? "Build" : t === "finder" ? "Trade finder" : "Trade history"}
+              </button>
+            ))}
+          </div>
+          {tab === "build" && <Builder board={data.board} />}
+          {tab === "finder" && <Finder board={data.board} />}
+          {tab === "history" && <History rows={data.history} />}
+        </>
+      )}
+    </AdminShell>
+  );
+}
+
+function useTeamsDefault(board: LabBoard) {
+  const [a, setA] = useState(board.teams[0]?.id ?? "");
+  const [b, setB] = useState(board.teams[1]?.id ?? "");
+  return { a, b, setA, setB };
+}
+
+function Builder({ board }: { board: LabBoard }) {
+  const { a, b, setA, setB } = useTeamsDefault(board);
+  const [sendA, setSendA] = useState<string[]>([]);
+  const [sendB, setSendB] = useState<string[]>([]);
+  const [addA, setAddA] = useState<string[]>([]);
+  const [addB, setAddB] = useState<string[]>([]);
+  const [playoff, setPlayoff] = useState(true);
+  const [saved, setSaved] = useState<Saved[]>([]);
+  useEffect(() => {
+    try { setSaved(JSON.parse(localStorage.getItem(SAVE_KEY) ?? "[]")); } catch { /* ignore */ }
+  }, []);
+  const persist = (next: Saved[]) => { setSaved(next); localStorage.setItem(SAVE_KEY, JSON.stringify(next)); };
+
+  const byId = useMemo(() => new Map(board.assets.map((x) => [x.id, x])), [board]);
+  const val = (x: LabAsset) => (playoff ? x.value + x.playoffValue * 0.5 : x.value);
+  const result = useMemo(() => grade(board, { a, b, sendA, sendB, addA, addB }, val), [board, a, b, sendA, sendB, addA, addB, playoff]);
+  const fas = board.assets.filter((x) => x.kind === "fa").slice(0, 40);
+
+  const toggle = (list: string[], set: (v: string[]) => void, id: string) => set(list.includes(id) ? list.filter((x) => x !== id) : [...list, id]);
+  const load = (s: Saved) => { setA(s.a); setB(s.b); setSendA(s.sendA); setSendB(s.sendB); setAddA(s.addA); setAddB(s.addB); };
+  const nameA = board.teams.find((t) => t.id === a)?.name ?? "Team A";
+  const nameB = board.teams.find((t) => t.id === b)?.name ?? "Team B";
+
+  return (
+    <div className="space-y-3">
+      <div className="flex items-center justify-between rounded-lg border border-border bg-surface-1 px-3 py-2 text-xs">
+        <span className="text-muted-foreground">Week {board.week} · {board.weeksLeft} weeks left · playoffs wk {board.playoffWeeks.join(", ")}</span>
+        <label className="flex items-center gap-1.5 font-semibold"><input type="checkbox" checked={playoff} onChange={(e) => setPlayoff(e.target.checked)} /> Playoff weighting</label>
+      </div>
+
+      <div className="grid gap-3 md:grid-cols-2">
+        {([
+          { id: a, set: (v: string) => { setA(v); setSendA([]); setAddA([]); }, send: sendA, setSend: setSendA, add: addA, setAdd: setAddA, other: b },
+          { id: b, set: (v: string) => { setB(v); setSendB([]); setAddB([]); }, send: sendB, setSend: setSendB, add: addB, setAdd: setAddB, other: a },
+        ]).map((s, i) => (
+          <section key={i} className="panel space-y-2 p-3">
+            <select value={s.id} onChange={(e) => s.set(e.target.value)} className="w-full rounded-md border border-border bg-surface-2 px-2 py-1.5 text-sm font-bold">
+              {board.teams.filter((t) => t.id !== s.other).map((t) => <option key={t.id} value={t.id}>{t.name} ({t.wins}-{t.losses})</option>)}
+            </select>
+            <p className="text-[10px] font-bold uppercase text-muted-foreground">Sends</p>
+            <div className="max-h-72 space-y-1 overflow-y-auto">
+              {board.assets.filter((x) => x.teamId === s.id).map((x) => (
+                <AssetRow key={x.id} asset={x} value={val(x)} selected={s.send.includes(x.id)} onClick={() => toggle(s.send, s.setSend, x.id)} />
+              ))}
+            </div>
+            <details>
+              <summary className="cursor-pointer text-[11px] font-semibold text-primary">What-if: also add a free agent</summary>
+              <div className="mt-1 max-h-48 space-y-1 overflow-y-auto">
+                {fas.map((x) => <AssetRow key={x.id} asset={x} value={val(x)} selected={s.add.includes(x.id)} onClick={() => toggle(s.add, s.setAdd, x.id)} />)}
+              </div>
+            </details>
+          </section>
+        ))}
+      </div>
+
+      {result && (
+        <>
+          <section className="panel space-y-3 p-3">
+            <div className="flex items-start justify-between gap-2">
+              <div>
+                <p className="text-[10px] font-bold uppercase text-primary">Verdict</p>
+                <p className="text-lg font-extrabold">{result.verdict}{result.favors ? ` · ${result.favors === "a" ? nameA : nameB}` : ""}</p>
+                <p className="text-xs text-muted-foreground">{timingLine(nameA, nameB, result.impactA.delta - result.impactB.delta, result.playoffDelta)}</p>
+              </div>
+              <div className="flex gap-1">
+                <Button size="icon" variant="outline" className="h-8 w-8" aria-label="Save deal" onClick={() => persist([{ id: crypto.randomUUID(), label: `${nameA} ↔ ${nameB} (${result.share.a}/${result.share.b})`, a, b, sendA, sendB, addA, addB }, ...saved].slice(0, 12))}><Bookmark className="h-4 w-4" /></Button>
+                <Button size="icon" variant="outline" className="h-8 w-8" aria-label="Share card" onClick={() => void shareCard(nameA, nameB, result, byId)}><Share2 className="h-4 w-4" /></Button>
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              {[{ n: nameA, s: result.recvA, pct: result.share.a }, { n: nameB, s: result.recvB, pct: result.share.b }].map((x) => (
+                <div key={x.n} className="rounded-lg bg-surface-2 p-2">
+                  <p className="truncate text-xs font-bold">{x.n} receives</p>
+                  <p className="num text-xl font-black">{x.pct}%</p>
+                  <p className="text-[10px] text-muted-foreground">Range {Math.round(x.s.low)}–{Math.round(x.s.high)} · likely {Math.round(x.s.likely)}</p>
+                </div>
+              ))}
+            </div>
+            {result.fair && (
+              <p className="rounded-md border border-primary/30 bg-primary/10 px-2 py-1.5 text-xs">
+                <b>Make it fair:</b> {result.fair.to} should also get <b>{byId.get(result.fair.id)?.name}</b> from {result.fair.from}.
+                <button className="ml-2 font-bold text-primary underline" onClick={() => result.fair!.fromA ? setSendA([...sendA, result.fair!.id]) : setSendB([...sendB, result.fair!.id])}>Add it</button>
+              </p>
+            )}
+            {result.counter && <p className="text-xs text-muted-foreground"><b>Counter-offer helper:</b> if you're {result.counter.team}, ask for {result.counter.names} to even it up.</p>}
+          </section>
+
+          <div className="grid gap-3 md:grid-cols-2">
+            {[{ n: nameA, imp: result.impactA }, { n: nameB, imp: result.impactB }].map(({ n, imp }) => (
+              <section key={n} className="panel space-y-2 p-3 text-xs">
+                <p className="text-sm font-bold">{n} — team fit</p>
+                <div className="grid grid-cols-3 gap-1.5">
+                  <Stat label="Lineup/wk" value={<Delta v={imp.delta} />} />
+                  <Stat label="Win %" value={<span>{imp.winAfter}<Delta v={imp.winAfter - imp.winBefore} small /></span>} />
+                  <Stat label="Playoff %" value={<span>{imp.oddsAfter}<Delta v={imp.oddsAfter - imp.oddsBefore} small /></span>} />
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <LineupCol title="Before" rows={imp.before} byId={byId} changed={imp.changedOut} />
+                  <LineupCol title="After" rows={imp.after} byId={byId} changed={imp.changedIn} />
+                </div>
+                {imp.short.length > 0 && <p className="text-warning">Short-handed in week {imp.short.map((s) => `${s.week} (${s.filled}/${s.needed})`).join(", ")}.</p>}
+                {imp.scarcity.map((s) => <p key={s} className="text-destructive">{s}</p>)}
+              </section>
+            ))}
+          </div>
+
+          <section className="panel divide-y divide-border">
+            <p className="px-3 py-2 text-sm font-bold">Player breakdown</p>
+            {[...sendA, ...sendB, ...addA, ...addB].map((id) => byId.get(id)).filter(Boolean).map((x) => <Breakdown key={x!.id} asset={x!} />)}
+          </section>
+        </>
+      )}
+
+      {saved.length > 0 && (
+        <section className="panel divide-y divide-border">
+          <p className="px-3 py-2 text-sm font-bold">Saved deals — tap to compare</p>
+          {saved.map((s) => {
+            const r = grade(board, s, val);
+            return (
+              <div key={s.id} className="flex items-center justify-between gap-2 px-3 py-2 text-xs">
+                <button className="min-w-0 flex-1 truncate text-left font-semibold" onClick={() => load(s)}>{s.label}</button>
+                <span className="text-muted-foreground">{r ? `${r.verdict} · ${r.share.a}/${r.share.b}` : "—"}</span>
+                <button aria-label="Delete" onClick={() => persist(saved.filter((x) => x.id !== s.id))}><Trash2 className="h-3.5 w-3.5 text-muted-foreground" /></button>
+              </div>
+            );
+          })}
+        </section>
+      )}
+    </div>
+  );
+}
+
+type Deal = { a: string; b: string; sendA: string[]; sendB: string[]; addA: string[]; addB: string[] };
+
+function grade(board: LabBoard, d: Deal, val: (x: LabAsset) => number) {
+  if (!d.a || !d.b || (!d.sendA.length && !d.sendB.length)) return null;
+  const byId = new Map(board.assets.map((x) => [x.id, x]));
+  const sum = (ids: string[], k: "low" | "likely" | "high") => ids.reduce((s, id) => {
+    const x = byId.get(id); if (!x) return s;
+    const v = val(x); return s + (k === "likely" ? v : k === "low" ? v * (x.low / Math.max(1, x.value)) : v * (x.high / Math.max(1, x.value)));
+  }, 0);
+  const pack = (ids: string[]) => ({ low: sum(ids, "low"), likely: sum(ids, "likely"), high: sum(ids, "high") });
+  const recvA = pack(d.sendB);
+  const recvB = pack(d.sendA);
+  const total = recvA.likely + recvB.likely;
+  const shareA = total > 0 ? Math.round((recvA.likely / total) * 100) : 50;
+  const gapShare = total > 0 ? Math.abs(recvA.likely - recvB.likely) / Math.max(recvA.likely, recvB.likely) : 0;
+  const verdict = labVerdict(gapShare);
+  const favors = verdict === "Fair" ? null : recvA.likely > recvB.likely ? "a" : "b";
+
+  const avgLineup = (() => {
+    const totals = board.teams.map((t) => bestLineup(board.assets.filter((x) => x.teamId === t.id && x.kind === "player").map((x) => ({ id: x.id, position: x.position, points: x.weekly })), board.slots).total);
+    return totals.reduce((a, b) => a + b, 0) / Math.max(1, totals.length);
+  })();
+  const seeds = [...board.teams].sort((x, y) => x.seed - y.seed);
+  const cutoff = seeds[Math.min(seeds.length - 1, board.playoffTeams - 1)];
+  const remaining = Math.max(0, board.weeksLeft - board.playoffWeeks.length);
+  const cutoffWins = cutoff ? cutoff.wins + remaining * 0.5 : 0;
+  const weeks = Object.keys(board.assets.find((x) => x.kind === "player")?.byWeek ?? {}).map(Number);
+
+  const impact = (teamId: string, sent: string[], got: string[], adds: string[]) => {
+    const team = board.teams.find((t) => t.id === teamId);
+    const rosterBefore = board.assets.filter((x) => x.teamId === teamId && x.kind === "player");
+    const rosterAfter = [...rosterBefore.filter((x) => !sent.includes(x.id)), ...[...got, ...adds].map((id) => byId.get(id)!).filter((x) => x && x.kind !== "pick")];
+    const lu = (r: LabAsset[]) => bestLineup(r.map((x) => ({ id: x.id, position: x.position, points: x.weekly })), board.slots);
+    const before = lu(rosterBefore);
+    const after = lu(rosterAfter);
+    const winBefore = weeklyWinChance(before.total, avgLineup);
+    const winAfter = weeklyWinChance(after.total, avgLineup);
+    const wins = team?.wins ?? 0;
+    const scarcity: string[] = [];
+    for (const s of board.slots.filter((x) => ["QB", "RB", "WR", "TE"].includes(x.slot))) {
+      const cnt = (r: { slot: string }[]) => r.filter((x) => x.slot === s.slot).length;
+      const prem = scarcityPremium(cnt(before.starters), cnt(after.starters), s.count);
+      if (prem > 0) scarcity.push(`Can't fill every ${s.slot} slot after this — thin-position penalty of ${Math.round(prem * 100)}%.`);
+    }
+    const beforeIds = new Set(before.starters.map((x) => x.id));
+    const afterIds = new Set(after.starters.map((x) => x.id));
+    const playoffPts = (r: LabAsset[]) => board.playoffWeeks.reduce((s, w) => s + bestLineup(r.map((x) => ({ id: x.id, position: x.position, points: x.byWeek[w] ?? 0 })), board.slots).total, 0);
+    return {
+      delta: Math.round((after.total - before.total) * 10) / 10,
+      winBefore, winAfter,
+      oddsBefore: playoffOdds(wins, remaining, winBefore, cutoffWins),
+      oddsAfter: playoffOdds(wins, remaining, winAfter, cutoffWins),
+      before: before.starters, after: after.starters,
+      changedOut: new Set([...beforeIds].filter((id) => !afterIds.has(id))),
+      changedIn: new Set([...afterIds].filter((id) => !beforeIds.has(id))),
+      short: shortWeeks(rosterAfter, board.slots, weeks).filter((s) => !shortWeeks(rosterBefore, board.slots, [s.week]).length),
+      scarcity,
+      playoffGain: playoffPts(rosterAfter) - playoffPts(rosterBefore),
+    };
+  };
+  const impactA = impact(d.a, d.sendA, d.sendB, d.addA);
+  const impactB = impact(d.b, d.sendB, d.sendA, d.addB);
+
+  // Balance: the side receiving less gets one more piece from the other roster.
+  const gap = Math.abs(recvA.likely - recvB.likely);
+  const shortA = recvA.likely < recvB.likely; // A receives less → B adds
+  const fromTeam = shortA ? d.b : d.a;
+  const used = new Set([...d.sendA, ...d.sendB]);
+  const candidates = board.assets.filter((x) => x.teamId === fromTeam && !used.has(x.id)).map((x) => ({ id: x.id, value: val(x) }));
+  const pick = verdict === "Fair" ? null : makeItFair(gap, candidates);
+  const nameOf = (id: string) => board.teams.find((t) => t.id === id)?.name ?? "Team";
+  const fair = pick ? { id: pick.id, fromA: !shortA, from: nameOf(fromTeam), to: nameOf(shortA ? d.a : d.b) } : null;
+  const counterPkgs = verdict === "Fair" ? [] : findPackages(gap, candidates, 1);
+  const counter = counterPkgs[0] ? { team: nameOf(shortA ? d.a : d.b), names: counterPkgs[0].ids.map((id) => byId.get(id)?.name).join(" + ") } : null;
+
+  return {
+    recvA, recvB, share: { a: shareA, b: 100 - shareA }, verdict, favors, impactA, impactB, fair, counter,
+    playoffDelta: Math.round((impactA.playoffGain - impactB.playoffGain) * 10) / 10,
+  };
+}
+
+function Delta({ v, small }: { v: number; small?: boolean }) {
+  const r = Math.round(v * 10) / 10;
+  return <span className={cn(small ? "ml-1 text-[10px]" : "", r > 0 ? "text-success" : r < 0 ? "text-destructive" : "text-muted-foreground")}>{r > 0 ? "+" : ""}{r}</span>;
+}
+
+function TrendIcon({ t }: { t: LabAsset["trend"] }) {
+  if (t === "up") return <ArrowUp className="h-3 w-3 text-success" />;
+  if (t === "down") return <ArrowDown className="h-3 w-3 text-destructive" />;
+  return <ArrowRight className="h-3 w-3 text-muted-foreground" />;
+}
+
+function GradeChip({ value }: { value: number }) {
+  const g = tradeValueGrade(value);
+  return <span className={cn("num inline-flex h-7 min-w-8 items-center justify-center rounded-md border px-1.5 text-xs font-black", valueGradeTone(g))}>{g}</span>;
+}
+
+function AssetRow({ asset, value, selected, onClick }: { asset: LabAsset; value: number; selected: boolean; onClick: () => void }) {
+  return (
+    <button onClick={onClick} className={cn("flex w-full items-center gap-2 rounded-md border px-2 py-1 text-left", selected ? "border-primary bg-primary/10" : "border-transparent hover:bg-surface-2")}>
+      <GradeChip value={value} />
+      <span className="min-w-0 flex-1">
+        <span className="flex items-center gap-1 truncate text-xs font-semibold">{asset.name}<TrendIcon t={asset.trend} />{asset.injury && <span className="text-[9px] text-destructive">{asset.injury}</span>}</span>
+        <span className="block text-[10px] text-muted-foreground">{asset.position} {asset.nflTeam} {asset.kind !== "pick" && `· ${asset.weekly}/wk`}</span>
+      </span>
+      {asset.signal && <span className={cn("rounded px-1 text-[9px] font-bold uppercase", asset.signal === "sell-high" ? "bg-warning/15 text-warning" : "bg-success/15 text-success")}>{asset.signal === "sell-high" ? "Sell high" : "Buy low"}</span>}
+      {selected && <X className="h-3 w-3 text-primary" />}
+    </button>
+  );
+}
+
+function LineupCol({ title, rows, byId, changed }: { title: string; rows: { slot: string; id: string; points: number }[]; byId: Map<string, LabAsset>; changed: Set<string> }) {
+  return (
+    <div>
+      <p className="text-[10px] font-bold uppercase text-muted-foreground">{title}</p>
+      {rows.map((r) => (
+        <p key={r.slot + r.id} className={cn("flex justify-between gap-1 truncate text-[11px]", changed.has(r.id) && "font-bold text-primary")}>
+          <span className="truncate"><span className="text-muted-foreground">{r.slot} </span>{byId.get(r.id)?.name.split(" ").slice(-1)[0]}</span><span className="num">{r.points}</span>
+        </p>
+      ))}
+    </div>
+  );
+}
+
+function Breakdown({ asset }: { asset: LabAsset }) {
+  return (
+    <div className="space-y-1 px-3 py-2 text-xs">
+      <div className="flex items-center gap-2">
+        <GradeChip value={asset.value} />
+        <span className="flex-1 font-bold">{asset.name} <span className="font-normal text-muted-foreground">{asset.position} {asset.nflTeam}</span></span>
+        <span className="text-[10px] text-muted-foreground">Range {tradeValueGrade(asset.low)}–{tradeValueGrade(asset.high)}</span>
+      </div>
+      {asset.kind !== "pick" && (
+        <div className="grid grid-cols-3 gap-1 text-[10px] text-muted-foreground sm:grid-cols-6">
+          <span>Season value <b className="text-foreground">{asset.value}</b></span>
+          <span>Playoff value <b className="text-foreground">{asset.playoffValue}</b></span>
+          <span>PPG <b className="text-foreground">{asset.ppg ?? "—"}</b></span>
+          <span className="flex items-center gap-0.5">Usage <TrendIcon t={asset.trend} /> <b className="text-foreground">{asset.usage.join("·") || "—"}</b></span>
+          <span>Injury risk <b className={cn(asset.injuryRisk === "high" ? "text-destructive" : asset.injuryRisk === "medium" ? "text-warning" : "text-success")}>{asset.injuryRisk}</b></span>
+          <span>Next matchup <b className="text-foreground">{asset.schedule}</b></span>
+          <span className="col-span-3">Model rank {asset.modelRank ?? "—"} · Market rank {asset.marketRank ?? "—"}{asset.signal && ` → ${asset.signal === "sell-high" ? "market likes him more than we do (sell high)" : "market is lower than our model (buy low)"}`}</span>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function Finder({ board }: { board: LabBoard }) {
+  const { a, b, setA, setB } = useTeamsDefault(board);
+  const [target, setTarget] = useState("");
+  const byId = new Map(board.assets.map((x) => [x.id, x]));
+  const t = byId.get(target);
+  const pkgs = t ? findPackages(t.value, board.assets.filter((x) => x.teamId === a).map((x) => ({ id: x.id, value: x.value })), 6) : [];
+  return (
+    <section className="panel space-y-2 p-3 text-xs">
+      <p className="text-sm font-bold">Who do you want?</p>
+      <div className="grid grid-cols-2 gap-2">
+        <select value={a} onChange={(e) => setA(e.target.value)} className="rounded-md border border-border bg-surface-2 px-2 py-1.5">{board.teams.map((x) => <option key={x.id} value={x.id}>From: {x.name}</option>)}</select>
+        <select value={b} onChange={(e) => { setB(e.target.value); setTarget(""); }} className="rounded-md border border-border bg-surface-2 px-2 py-1.5">{board.teams.filter((x) => x.id !== a).map((x) => <option key={x.id} value={x.id}>Target team: {x.name}</option>)}</select>
+      </div>
+      <select value={target} onChange={(e) => setTarget(e.target.value)} className="w-full rounded-md border border-border bg-surface-2 px-2 py-1.5">
+        <option value="">Pick a player…</option>
+        {board.assets.filter((x) => x.teamId === b).map((x) => <option key={x.id} value={x.id}>{x.name} ({x.position}) — {tradeValueGrade(x.value)}</option>)}
+      </select>
+      {t && (pkgs.length ? pkgs.map((p, i) => (
+        <div key={i} className="flex justify-between rounded-md bg-surface-2 px-2 py-1.5">
+          <span>{p.ids.map((id) => byId.get(id)?.name).join(" + ")}</span>
+          <span className={cn("num", p.diff >= 0 ? "text-success" : "text-warning")}>{p.diff > 0 ? "+" : ""}{p.diff}%</span>
+        </div>
+      )) : <p className="text-muted-foreground">No realistic package within 12% on this roster.</p>)}
+    </section>
+  );
+}
+
+function History({ rows }: { rows: { id: string; date: string | null; a: { team: string; received: string[]; value: number }; b: { team: string; received: string[]; value: number }; winner: string | null }[] }) {
+  if (!rows.length) return <p className="panel p-4 text-sm text-muted-foreground">No completed Big Balls trades yet.</p>;
+  return (
+    <section className="panel divide-y divide-border">
+      <p className="px-3 py-2 text-sm font-bold">Past trades, re-graded with today's values</p>
+      {rows.map((r) => (
+        <div key={r.id} className="space-y-0.5 px-3 py-2 text-xs">
+          <p className="font-bold">{r.winner ? `${r.winner} won it` : "Still even"} <span className="font-normal text-muted-foreground">· {r.date ? new Date(r.date).toLocaleDateString() : ""}</span></p>
+          <p><b>{r.a.team}</b> got {r.a.received.join(", ") || "—"} <span className="text-muted-foreground">({r.a.value})</span></p>
+          <p><b>{r.b.team}</b> got {r.b.received.join(", ") || "—"} <span className="text-muted-foreground">({r.b.value})</span></p>
+        </div>
+      ))}
+    </section>
+  );
+}
+
+async function shareCard(nameA: string, nameB: string, r: NonNullable<ReturnType<typeof grade>>, byId: Map<string, LabAsset>) {
+  void byId;
+  const c = document.createElement("canvas");
+  c.width = 1080; c.height = 1080;
+  const g = c.getContext("2d")!;
+  const css = getComputedStyle(document.documentElement);
+  const tone = (v: string, f: string) => (css.getPropertyValue(v).trim() ? `hsl(${css.getPropertyValue(v).trim()})` : f);
+  g.fillStyle = tone("--background", "#0b1220"); g.fillRect(0, 0, 1080, 1080);
+  g.fillStyle = tone("--primary", "#3b82f6"); g.font = "900 54px system-ui"; g.fillText("TRADE LAB", 80, 140);
+  g.fillStyle = tone("--foreground", "#ffffff"); g.font = "800 72px system-ui"; g.fillText(r.verdict, 80, 260);
+  g.font = "700 46px system-ui";
+  g.fillText(`${nameA}: ${r.share.a}%`, 80, 420);
+  g.fillText(`${nameB}: ${r.share.b}%`, 80, 500);
+  g.font = "500 36px system-ui"; g.fillStyle = tone("--muted-foreground", "#9aa4b2");
+  g.fillText(timingLine(nameA, nameB, r.impactA.delta - r.impactB.delta, r.playoffDelta), 80, 620);
+  const blob = await new Promise<Blob | null>((res) => c.toBlob(res, "image/png"));
+  if (!blob) return;
+  const file = new File([blob], "trade-lab.png", { type: "image/png" });
+  if (navigator.canShare?.({ files: [file] })) { await navigator.share({ files: [file] }).catch(() => undefined); return; }
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a"); link.href = url; link.download = "trade-lab.png"; link.click();
+  URL.revokeObjectURL(url);
+}
