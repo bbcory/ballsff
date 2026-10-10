@@ -12,6 +12,8 @@ const TABS = [
   { to: "/admin/notifications", label: "Notifications" },
   { to: "/admin/leagues", label: "Leagues" },
   { to: "/admin/health", label: "Health" },
+  { to: "/admin/trade-lab", label: "Trade Lab" },
+  { to: "/admin/rank-gaps", label: "Rank Gaps" },
 ] as const;
 
 export function AdminTabs() {
