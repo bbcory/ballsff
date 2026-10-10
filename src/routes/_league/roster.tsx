@@ -38,7 +38,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { useOpenPlayer } from "@/lib/player-sheet";
 import { useActiveLeague } from "@/lib/active-league";
-import { leagueBundleQuery, leagueWaiversQuery, leagueWatchlistQuery, teamWeekQuery, weekInfoQuery } from "@/lib/engine-queries";
+import { leagueBundleQuery, leagueWaiversQuery, leagueWatchlistQuery, removePlayerFromTeamWeekCache, teamWeekQuery, weekInfoQuery } from "@/lib/engine-queries";
 import { rosterAddDrop, saveTeamLineup, setPlayerTradeBlock } from "@/lib/engine.functions";
 import { clearPendingAdd, getPendingAdd, type PendingAdd } from "@/lib/pending-add";
 import type { PlayerRow } from "@/lib/lineup.server";
@@ -182,6 +182,10 @@ function FootballRosterPage() {
           addPlayerId: pending && teamId === myTeamId ? pending.playerId : null,
         },
       }),
+    onMutate: (playerId) => {
+      // Show the drop instantly; the refetch after success reconciles the rest.
+      removePlayerFromTeamWeekCache(qc, activeLeagueId, teamId, playerId);
+    },
     onSuccess: () => {
       toast.success(pending ? `Dropped and added ${pending.playerName}.` : "Player dropped.");
       if (pending) {
@@ -190,7 +194,10 @@ function FootballRosterPage() {
       }
       void qc.invalidateQueries({ queryKey: ["engine"] });
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => {
+      void qc.invalidateQueries({ queryKey: ["engine", "teamweek", activeLeagueId, teamId] });
+      toast.error(e.message);
+    },
   });
 
   if (!teamId) {

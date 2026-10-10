@@ -7,7 +7,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
-import { leagueBundleQuery, playerDetailQuery } from "@/lib/engine-queries";
+import { leagueBundleQuery, playerDetailQuery, removePlayerFromTeamWeekCache } from "@/lib/engine-queries";
 import { commishMovePlayer, placeWaiverClaim, rosterAddDrop } from "@/lib/engine.functions";
 import { gradeLabel, gradeTone } from "@/lib/grade-tone";
 import { MatchupGradeChip } from "./matchup-grade-chip";
@@ -79,6 +79,7 @@ export function PlayerCardSheet({
       rosterAddDrop({ data: { leagueId: leagueId!, teamId: d!.owner!.id, dropPlayerId: playerId! } }),
     onSuccess: () => {
       toast.success(`${d?.player.name} dropped.`);
+      removePlayerFromTeamWeekCache(qc, leagueId, d?.owner?.id, playerId);
       refresh();
       onOpenChange(false);
     },
