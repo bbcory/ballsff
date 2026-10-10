@@ -79,6 +79,7 @@ export function PlayerCardSheet({
       rosterAddDrop({ data: { leagueId: leagueId!, teamId: d!.owner!.id, dropPlayerId: playerId! } }),
     onSuccess: () => {
       toast.success(`${d?.player.name} dropped.`);
+      removePlayerFromTeamWeekCache(qc, leagueId, d?.owner?.id, playerId);
       refresh();
       onOpenChange(false);
     },

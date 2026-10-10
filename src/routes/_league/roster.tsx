@@ -38,7 +38,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { useOpenPlayer } from "@/lib/player-sheet";
 import { useActiveLeague } from "@/lib/active-league";
-import { leagueBundleQuery, leagueWaiversQuery, leagueWatchlistQuery, teamWeekQuery, weekInfoQuery } from "@/lib/engine-queries";
+import { leagueBundleQuery, leagueWaiversQuery, leagueWatchlistQuery, removePlayerFromTeamWeekCache, teamWeekQuery, weekInfoQuery } from "@/lib/engine-queries";
 import { rosterAddDrop, saveTeamLineup, setPlayerTradeBlock } from "@/lib/engine.functions";
 import { clearPendingAdd, getPendingAdd, type PendingAdd } from "@/lib/pending-add";
 import type { PlayerRow } from "@/lib/lineup.server";
