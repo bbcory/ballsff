@@ -3,15 +3,49 @@
  * After this runs the league is fully self-contained: schedule_matchups and
  * team_week_scores hold the real matchups, scores and records.
  */
-import { fetchEspnLeague } from "./espn.server";
+import { fetchEspnLeague, type EspnLeague } from "./espn.server";
 
 async function admin() {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   return supabaseAdmin;
 }
 
-/** Match our engine teams to ESPN teams through the legacy teams table (by name). */
-export async function mapEspnTeams(leagueId: string) {
+const normName = (s: string) => s.trim().toLowerCase().replace(/\s+/g, " ");
+
+/**
+ * Pair renamed teams by roster overlap: each of our teams gets the ESPN team
+ * sharing the most players, but only when at least half the players match, so
+ * a coincidence can never silently merge two different teams. Pure — tested.
+ */
+export function pairByRosterOverlap(
+  ours: { id: string; players: Set<string> }[],
+  espn: { id: number; players: string[] }[],
+): Map<number, string> {
+  const out = new Map<number, string>();
+  const taken = new Set<number>();
+  for (const team of ours) {
+    if (team.players.size === 0) continue;
+    let best: { id: number; score: number } | null = null;
+    for (const e of espn) {
+      if (taken.has(e.id)) continue;
+      const shared = e.players.filter((p) => team.players.has(normName(p))).length;
+      const score = shared / Math.max(team.players.size, e.players.length, 1);
+      if (!best || score > best.score) best = { id: e.id, score };
+    }
+    if (best && best.score >= 0.5) {
+      out.set(best.id, team.id);
+      taken.add(best.id);
+    }
+  }
+  return out;
+}
+
+/**
+ * Match our engine teams to ESPN teams through the legacy teams table (by name).
+ * Teams renamed after the original import fall back to roster overlap: the
+ * ESPN team sharing the most players with our roster is the same team.
+ */
+export async function mapEspnTeams(leagueId: string, league?: EspnLeague) {
   const db = await admin();
   const [{ data: engineTeams }, { data: legacy }] = await Promise.all([
     db.from("teams_v2").select("id, name").eq("league_id", leagueId),
@@ -24,10 +58,45 @@ export async function mapEspnTeams(leagueId: string) {
   }
   const map = new Map<number, string>();
   const unmatched: string[] = [];
+  const leftover: { id: string; name: string }[] = [];
   for (const t of engineTeams ?? []) {
     const espnId = byName.get(norm(t.name));
-    if (espnId === undefined) unmatched.push(t.name);
-    else map.set(espnId, t.id);
+    if (espnId === undefined) {
+      unmatched.push(t.name);
+      leftover.push(t);
+    } else map.set(espnId, t.id);
+  }
+
+  // Renamed teams: pair each leftover with the unmatched ESPN team whose
+  // roster overlaps ours the most. Require a clear majority of shared players
+  // so a coincidence can never silently merge two different teams.
+  if (leftover.length > 0 && league && !league.error) {
+    const espnLeft = league.teams.filter((t) => !map.has(t.id));
+    if (espnLeft.length > 0) {
+      const { data: spots } = await db
+        .from("roster_spots")
+        .select("team_id, nfl_players(full_name)")
+        .eq("league_id", leagueId)
+        .in("team_id", leftover.map((t) => t.id));
+      const ourPlayers = new Map<string, Set<string>>();
+      for (const s of spots ?? []) {
+        const name = s.nfl_players?.full_name;
+        if (!name) continue;
+        const set = ourPlayers.get(s.team_id) ?? new Set<string>();
+        set.add(norm(name));
+        ourPlayers.set(s.team_id, set);
+      }
+      const paired = pairByRosterOverlap(
+        leftover.map((t) => ({ id: t.id, players: ourPlayers.get(t.id) ?? new Set<string>() })),
+        espnLeft.map((e) => ({ id: e.id, players: e.roster.map((r) => r.name) })),
+      );
+      for (const [espnId, teamId] of paired) {
+        map.set(espnId, teamId);
+        const name = leftover.find((t) => t.id === teamId)?.name;
+        const i = name ? unmatched.indexOf(name) : -1;
+        if (i >= 0) unmatched.splice(i, 1);
+      }
+    }
   }
   return { map, unmatched };
 }
@@ -37,7 +106,7 @@ export async function importEspnSeason(leagueId: string) {
   const league = await fetchEspnLeague();
   if (league.error) throw new Error(league.error);
 
-  const { map, unmatched } = await mapEspnTeams(leagueId);
+  const { map, unmatched } = await mapEspnTeams(leagueId, league);
   if (map.size === 0) throw new Error("No teams could be matched to ESPN by name.");
 
   const games: { league_id: string; week: number; home_team_id: string; away_team_id: string; is_playoff: boolean }[] = [];
@@ -101,7 +170,7 @@ export async function importEspnSeason(leagueId: string) {
 export async function espnRecordCheck(leagueId: string) {
   const league = await fetchEspnLeague();
   if (league.error) throw new Error(league.error);
-  const { map } = await mapEspnTeams(leagueId);
+  const { map } = await mapEspnTeams(leagueId, league);
   return league.teams.map((t) => ({
     espnTeamId: t.id,
     teamId: map.get(t.id) ?? null,
