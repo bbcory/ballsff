@@ -152,7 +152,7 @@ export function bestLineup(players: { id: string; position: string; points: numb
   }
   for (const s of flex) {
     for (let i = 0; i < s.count; i += 1) {
-      const p = pool.find((x) => !used.has(x.id) && FLEX_OK[s.slot].includes(x.position));
+      const p = pool.find((x) => !used.has(x.id) && FLEX_OK[s.slot]!.includes(x.position));
       if (p) { used.add(p.id); starters.push({ slot: s.slot, id: p.id, points: p.points }); }
     }
   }
@@ -230,10 +230,10 @@ export function findPackages(targetValue: number, roster: { id: string; value: n
     if (Math.abs(diff) <= 0.12) out.push({ ids, value, diff: Math.round(diff * 1000) / 10 });
   };
   for (let i = 0; i < pool.length; i += 1) {
-    push([pool[i].id]);
+    push([pool[i]!.id]);
     for (let j = i + 1; j < pool.length; j += 1) {
-      push([pool[i].id, pool[j].id]);
-      for (let k = j + 1; k < pool.length; k += 1) push([pool[i].id, pool[j].id, pool[k].id]);
+      push([pool[i]!.id, pool[j]!.id]);
+      for (let k = j + 1; k < pool.length; k += 1) push([pool[i]!.id, pool[j]!.id, pool[k]!.id]);
     }
   }
   return out.sort((a, b) => a.ids.length - b.ids.length || Math.abs(a.diff) - Math.abs(b.diff)).slice(0, limit);

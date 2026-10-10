@@ -100,10 +100,10 @@ export async function buildLabBoard(): Promise<LabBoard> {
     const ros = values.ros.get(p.id) ?? 0;
     const repl = levels[pos] ?? 0;
     const perWeekRepl = ctx.weeksLeft > 0 ? repl / ctx.weeksLeft : 0;
-    const games = (statsBy.get(p.id) ?? []).filter((g) => Number(g.s.gp ?? 1) > 0).sort((a, b) => a.week - b.week);
+    const games = (statsBy.get(p.id) ?? []).filter((g) => Number(g.s["gp"] ?? 1) > 0).sort((a, b) => a.week - b.week);
     const pts = games.map((g) => scoreStatLine(g.s, pos, settings.scoring));
     const ppg = pts.length ? pts.reduce((a, b) => a + b, 0) / pts.length : null;
-    const usage = games.slice(-4).map((g) => Number(g.s.rush_att ?? 0) + Number(g.s.rec_tgt ?? 0) + (pos === "QB" ? Number(g.s.pass_att ?? 0) / 4 : 0));
+    const usage = games.slice(-4).map((g) => Number(g.s["rush_att"] ?? 0) + Number(g.s["rec_tgt"] ?? 0) + (pos === "QB" ? Number(g.s["pass_att"] ?? 0) / 4 : 0));
     const byWeek: Record<number, number> = {};
     const wk = values.weekly.get(p.id);
     for (const w of weeks) byWeek[w] = round1(wk?.get(w) ?? 0);
