@@ -7,7 +7,7 @@
  */
 import { getLeagueSettings } from "./engine.server";
 import { loadPlayerValues, marketValuesByPlayer, normalizeGroup } from "./player-value.server";
-import { replacementLevels } from "./player-value";
+import { qbTradeMultiplier, replacementLevels } from "./player-value";
 import { scoreStatLine, type StatLine } from "./scoring";
 import { injuryPhase, toTradePoints } from "./trade-scale";
 import {
