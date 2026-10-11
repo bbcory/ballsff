@@ -2,25 +2,16 @@ import { useServerFn } from "@tanstack/react-start";
 import { useQueryClient } from "@tanstack/react-query";
 import { hideChatThread } from "@/lib/chat-hide.functions";
 import { SwipeThreadRow } from "@/components/chat/swipe-thread-row";
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { Check, MessagesSquare, Plus, Search, UserPlus, Users } from "lucide-react";
+import { Check, MessagesSquare, Plus, Users } from "lucide-react";
 import { toast } from "sonner";
 
 import { useAuth } from "@/lib/auth";
-import { useActiveLeague } from "@/lib/active-league";
-import { openDmThread, useLeagueChatMembers } from "@/lib/chat-members";
 import { createGroupThread, useChatThreads, useLeagueRooms } from "@/lib/chat-threads";
-import {
-  canMessage,
-  removeFriend,
-  searchPeople,
-  sendFriendRequest,
-  useFriends,
-  useRefreshFriends,
-  type Person,
-} from "@/lib/friends";
-import { useLeaguePresence } from "@/lib/presence";
+import { useFriends, type Person } from "@/lib/friends";
+import { FriendsDirectory } from "@/components/account/friends-directory";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { UserAvatar } from "@/components/league/identity";
 import { PageHeader } from "@/components/league/page-header";
 import { Button } from "@/components/ui/button";
@@ -68,20 +59,12 @@ function ChatListPage() {
     <div className="mx-auto max-w-2xl space-y-4">
       <PageHeader title="Chats" description="League rooms, friends and group chats." />
 
-      <div className="grid grid-cols-2 gap-1 rounded-xl border border-border bg-surface-2 p-1">
-        {(["leagues", "friends"] as const).map((key) => (
-          <button
-            key={key}
-            type="button"
-            onClick={() => setTab(key)}
-            className={`rounded-lg px-3 py-2 text-[12px] font-semibold uppercase tracking-wide ${
-              tab === key ? "bg-primary text-primary-foreground" : "text-muted-foreground"
-            }`}
-          >
-            {key === "leagues" ? "Leagues" : "Friends"}
-          </button>
-        ))}
-      </div>
+      <Tabs value={tab} onValueChange={value => setTab(value as "leagues" | "friends")}>
+        <TabsList className="grid h-11 w-full grid-cols-2">
+          <TabsTrigger value="leagues">Leagues</TabsTrigger>
+          <TabsTrigger value="friends">Friends & messages</TabsTrigger>
+        </TabsList>
+      </Tabs>
 
       {tab === "leagues" ? (
         <div className="panel divide-y divide-border">
@@ -121,66 +104,12 @@ function ChatListPage() {
 function FriendsTab({ threads }: { threads: ReturnType<typeof useChatThreads>["data"] & object }) {
   const { user } = useAuth();
   const navigate = useNavigate();
-  const { activeLeagueId } = useActiveLeague();
-  const leagueMates = useLeagueChatMembers(activeLeagueId);
   const friendsQuery = useFriends(user?.id ?? null);
-  const refreshFriends = useRefreshFriends(user?.id ?? null);
-  const { isOnline } = useLeaguePresence();
-  const [term, setTerm] = useState("");
-  const [results, setResults] = useState<Person[] | null>(null);
-  const [busy, setBusy] = useState(false);
   const [groupOpen, setGroupOpen] = useState(false);
-
-  const state = friendsQuery.data;
-  const friends = state?.friends ?? [];
-  const friendIds = state?.friendIds ?? new Set<string>();
-
-  const suggestions = useMemo(
-    () =>
-      leagueMates
-        .filter((m) => m.userId !== user?.id && !friendIds.has(m.userId))
-        .filter((m) => !(state?.followingIds ?? new Set<string>()).has(m.userId))
-        .slice(0, 6),
-    [leagueMates, friendIds, state, user?.id],
-  );
-
-  async function runSearch() {
-    if (!user) return;
-    setBusy(true);
-    try {
-      setResults(await searchPeople(term, user.id));
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function add(otherId: string) {
-    if (!user) return;
-    try {
-      await sendFriendRequest(user.id, otherId);
-      toast.success("Following.");
-      refreshFriends();
-    } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Could not follow them.");
-    }
-  }
+  const friends = friendsQuery.data?.friends ?? [];
 
   const hideThread = useServerFn(hideChatThread);
   const queryClient = useQueryClient();
-
-  async function openDm(person: Person) {
-    if (!user) return;
-    if (!canMessage(person, friendIds)) {
-      toast.error(`${person.name} only takes messages from friends.`);
-      return;
-    }
-    const threadId = await openDmThread(user.id, person.userId);
-    if (!threadId) {
-      toast.error("Couldn't open that conversation.");
-      return;
-    }
-    void navigate({ to: "/chat/$threadId", params: { threadId } });
-  }
 
   return (
     <div className="space-y-4">
@@ -218,121 +147,11 @@ function FriendsTab({ threads }: { threads: ReturnType<typeof useChatThreads>["d
         </div>
       )}
 
-      <div className="flex gap-2">
-        <div className="relative flex-1">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-          <Input
-            value={term}
-            onChange={(e) => setTerm(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") void runSearch();
-            }}
-            placeholder="Find people by username"
-            className="h-11 bg-surface-2 pl-9"
-          />
-        </div>
-        <Button className="h-11" disabled={busy || term.trim().length < 2} onClick={() => void runSearch()}>
-          Search
-        </Button>
+      <div className="flex items-center justify-between border-b border-border pb-3">
+        <h2 className="text-sm font-semibold">Messages</h2>
+        <Button size="sm" variant="outline" onClick={() => setGroupOpen(true)} disabled={friends.length === 0}><Plus />New group</Button>
       </div>
-
-      {results && (
-        <div className="panel divide-y divide-border">
-          {results.map((person) => (
-            <PersonRow
-              key={person.userId}
-              person={person}
-              right={
-                friendIds.has(person.userId) ? (
-                  <Button size="sm" variant="outline" onClick={() => void openDm(person)}>
-                    Message
-                  </Button>
-                ) : (
-                  <Button size="sm" variant="outline" onClick={() => void add(person.userId)}>
-                    <UserPlus className="mr-1 h-3.5 w-3.5" /> Follow
-                  </Button>
-                )
-              }
-            />
-          ))}
-          {results.length === 0 && (
-            <p className="px-4 py-5 text-sm text-muted-foreground">Nobody matched that name.</p>
-          )}
-        </div>
-      )}
-
-      <Section
-        title={`Friends${friends.length ? ` · ${friends.length}` : ""}`}
-        action={
-          <Button size="sm" variant="outline" onClick={() => setGroupOpen(true)} disabled={friends.length === 0}>
-            <Plus className="mr-1 h-3.5 w-3.5" /> Group
-          </Button>
-        }
-      >
-        {friends.map((person) => (
-          <PersonRow
-            key={person.userId}
-            person={person}
-            online={isOnline(person.userId)}
-            onClick={() => void openDm(person)}
-            right={
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  void (async () => {
-                    if (!user) return;
-                    await removeFriend(user.id, person.userId);
-                    refreshFriends();
-                  })();
-                }}
-                className="text-[11px] uppercase text-muted-foreground"
-              >
-                Remove
-              </button>
-            }
-          />
-        ))}
-        {friends.length === 0 && (
-          <p className="px-4 py-5 text-sm text-muted-foreground">
-            No friends yet. Add a leaguemate below or search for someone.
-          </p>
-        )}
-      </Section>
-
-      {(state?.following ?? []).filter((person) => !friendIds.has(person.userId)).length > 0 && (
-        <Section title="Following">
-          {(state?.following ?? []).filter((person) => !friendIds.has(person.userId)).map((person) => (
-            <PersonRow
-              key={person.userId}
-              person={person}
-              right={<span className="text-[11px] uppercase text-muted-foreground">Following</span>}
-            />
-          ))}
-        </Section>
-      )}
-
-      {suggestions.length > 0 && (
-        <Section title="From your leagues">
-          {suggestions.map((mate) => (
-            <PersonRow
-              key={mate.userId}
-              person={{
-                userId: mate.userId,
-                name: mate.name,
-                username: mate.teamName ?? "",
-                avatarPath: null,
-                allowMessagesFrom: "friends",
-              }}
-              right={
-                <Button size="sm" variant="outline" onClick={() => void add(mate.userId)}>
-                  <UserPlus className="mr-1 h-3.5 w-3.5" /> Follow
-                </Button>
-              }
-            />
-          ))}
-        </Section>
-      )}
+      <FriendsDirectory />
 
       <NewGroupDialog
         open={groupOpen}
@@ -344,62 +163,6 @@ function FriendsTab({ threads }: { threads: ReturnType<typeof useChatThreads>["d
         }}
       />
     </div>
-  );
-}
-
-function Section({
-  title,
-  action,
-  children,
-}: {
-  title: string;
-  action?: React.ReactNode;
-  children: React.ReactNode;
-}) {
-  return (
-    <div className="space-y-2">
-      <div className="flex items-center justify-between gap-2 px-1">
-        <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
-          {title}
-        </p>
-        {action}
-      </div>
-      <div className="panel divide-y divide-border">{children}</div>
-    </div>
-  );
-}
-
-function PersonRow({
-  person,
-  right,
-  onClick,
-  online,
-}: {
-  person: Person;
-  right?: React.ReactNode;
-  onClick?: () => void;
-  online?: boolean;
-}) {
-  const Wrapper = onClick ? "button" : "div";
-  return (
-    <Wrapper
-      {...(onClick ? { type: "button" as const, onClick } : {})}
-      className="flex w-full items-center gap-3 px-4 py-3 text-left"
-    >
-      <span className="relative">
-        <UserAvatar name={person.name} path={person.avatarPath} size={38} />
-        {online && (
-          <span className="absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full border-2 border-background bg-emerald-500" />
-        )}
-      </span>
-      <span className="min-w-0 flex-1">
-        <span className="block truncate text-sm font-semibold">{person.name}</span>
-        {person.username && (
-          <span className="block truncate text-[12px] text-muted-foreground">{person.username}</span>
-        )}
-      </span>
-      {right}
-    </Wrapper>
   );
 }
 
