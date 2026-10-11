@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef } from "react";
 import type { DraftPickRow } from "@/lib/engine.server";
 import type { DraftRoomTeam } from "@/lib/draft-room.functions";
 import { pickInRound, PosChip } from "./shared";
+import { ManagerLink } from "@/components/account/manager-link";
 
 export function DraftGrid({
   teams,
@@ -61,6 +62,7 @@ export function DraftGrid({
               >
                 <span className="num w-4 shrink-0 text-[10px] text-muted-foreground">{(team.draftSlot ?? ti + 1)}</span>
                 <span className="min-w-0 flex-1 truncate text-[11px] font-semibold leading-tight">{team.name}</span>
+                <ManagerLink teamId={team.id}/>
               </div>
               {Array.from({ length: rounds }, (_, r) => {
                 const round = r + 1;

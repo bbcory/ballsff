@@ -8,6 +8,7 @@ import { WinBar } from "@/components/league/win-bar";
 import type { ScoreboardSide, ScoreboardWeek, TopPerformer } from "@/lib/engine-queries";
 import { winChance } from "@/lib/win-probability";
 import { RivalryBanner } from "@/components/league/rivalry-banner";
+import { ManagerLink } from "@/components/account/manager-link";
 
 function statusFor(a: ScoreboardSide, b: ScoreboardSide) {
   if (a.inPlay > 0 || b.inPlay > 0) return "live" as const;
@@ -74,6 +75,7 @@ function SideRow({
       <span className="flex min-w-0 items-center gap-2">
         <TeamLogo name={side.name} path={side.logo_url ?? null} size={big ? 32 : 28} />
         <span className={`truncate ${big ? "text-sm" : "text-sm"} font-medium`}>{side.name}</span>
+        <ManagerLink teamId={side.id}/>
         {you && (
           <span className="rounded bg-primary/15 px-1.5 text-[10px] font-bold uppercase text-primary">You</span>
         )}

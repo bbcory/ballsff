@@ -15,6 +15,7 @@ import { logAction } from "@/lib/activity";
 import type { LineupImpact, TradeGrade, TradePlayerValue } from "@/lib/trade-value";
 import type { PackageSuggestion, TradeHubData } from "@/lib/trade-block-types";
 import { ValueGrade } from "./value-grade";
+import { ManagerLink } from "@/components/account/manager-link";
 
 export interface OfferDraft {
   otherTeam: string;

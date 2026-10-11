@@ -47,7 +47,7 @@ function MemberProfilePage() {
   const blocked = useBlockedUsers(Boolean(user));
   const queryClient = useQueryClient();
   const toggle = useServerFn(toggleMemberFollow);
-  const query = useQuery({ ...memberQuery(userId), queryKey: ["member-profile", user?.id, userId] });
+  const query = useQuery({ ...memberQuery(userId), queryKey: ["member-profile", user?.id ?? "signed-out", userId] });
   const { data, error, isLoading } = query;
   const memberBadges = useQuery(memberBadgesQuery(userId));
   const [tab, setTab] = useState<"friends" | "followers" | "following">("friends");
