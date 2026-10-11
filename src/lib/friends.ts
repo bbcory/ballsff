@@ -22,7 +22,14 @@ export type FriendState = {
   followingIds: Set<string>;
 };
 
-const EMPTY: FriendState = { friends: [], followers: [], following: [], friendIds: new Set(), followerIds: new Set(), followingIds: new Set() };
+const EMPTY: FriendState = {
+  friends: [],
+  followers: [],
+  following: [],
+  friendIds: new Set(),
+  followerIds: new Set(),
+  followingIds: new Set(),
+};
 
 export async function loadPeople(ids: string[]): Promise<Map<string, Person>> {
   const map = new Map<string, Person>();
@@ -55,23 +62,42 @@ export function useFriends(userId: string | null) {
     staleTime: 15_000,
     queryFn: async (): Promise<FriendState> => {
       if (!userId) return EMPTY;
-      const { data, error } = await supabase.from("user_follows").select("follower_id, followed_id").or(`follower_id.eq.${userId},followed_id.eq.${userId}`);
+      const { data, error } = await supabase
+        .from("user_follows")
+        .select("follower_id, followed_id")
+        .or(`follower_id.eq.${userId},followed_id.eq.${userId}`);
       if (error) throw new Error("Could not load connections.");
       const rows = data ?? [];
-      const followerIds = new Set(rows.filter((r) => r.followed_id === userId).map((r) => r.follower_id));
-      const followingIds = new Set(rows.filter((r) => r.follower_id === userId).map((r) => r.followed_id));
+      const followerIds = new Set(
+        rows.filter((r) => r.followed_id === userId).map((r) => r.follower_id),
+      );
+      const followingIds = new Set(
+        rows.filter((r) => r.follower_id === userId).map((r) => r.followed_id),
+      );
       const otherIds = Array.from(new Set([...followerIds, ...followingIds]));
       const people = await loadPeople(otherIds);
 
-      const resolve = (id: string) => { const person = people.get(id); return person ? [person] : []; };
-      const friends = otherIds.filter((id) => followerIds.has(id) && followingIds.has(id)).flatMap(resolve);
+      const resolve = (id: string) => {
+        const person = people.get(id);
+        return person ? [person] : [];
+      };
+      const friends = otherIds
+        .filter((id) => followerIds.has(id) && followingIds.has(id))
+        .flatMap(resolve);
       const followers = Array.from(followerIds).flatMap(resolve);
       const following = Array.from(followingIds).flatMap(resolve);
       const byName = (a: Person, b: Person) => a.name.localeCompare(b.name);
       friends.sort(byName);
       followers.sort(byName);
       following.sort(byName);
-      return { friends, followers, following, friendIds: new Set(friends.map((f) => f.userId)), followerIds, followingIds };
+      return {
+        friends,
+        followers,
+        following,
+        friendIds: new Set(friends.map((f) => f.userId)),
+        followerIds,
+        followingIds,
+      };
     },
   });
 }
@@ -87,8 +113,13 @@ export function useRefreshFriends(userId: string | null) {
 }
 
 export async function sendFriendRequest(meId: string, otherId: string) {
-  const { error } = await supabase.from("user_follows").insert({ follower_id: meId, followed_id: otherId });
-  if (error) throw new Error(error.message.includes("duplicate") ? "You're already following them." : error.message);
+  const { error } = await supabase
+    .from("user_follows")
+    .insert({ follower_id: meId, followed_id: otherId });
+  if (error)
+    throw new Error(
+      error.message.includes("duplicate") ? "You're already following them." : error.message,
+    );
 }
 
 export async function respondToRequest(meId: string, otherId: string, accept: boolean) {
@@ -100,7 +131,11 @@ export async function respondToRequest(meId: string, otherId: string, accept: bo
 }
 
 export async function removeFriend(meId: string, otherId: string) {
-  const { error } = await supabase.from("user_follows").delete().eq("follower_id", meId).eq("followed_id", otherId);
+  const { error } = await supabase
+    .from("user_follows")
+    .delete()
+    .eq("follower_id", meId)
+    .eq("followed_id", otherId);
   if (error) throw new Error(error.message);
 }
 
@@ -122,9 +157,18 @@ export async function searchPeople(term: string, meId: string): Promise<Person[]
 }
 
 export async function discoverPeople(leagueId: string | null): Promise<Person[]> {
-  const { data, error } = await supabase.rpc("social_people", { term: "", ...(leagueId ? { league: leagueId } : {}) });
+  const { data, error } = await supabase.rpc("social_people", {
+    term: "",
+    ...(leagueId ? { league: leagueId } : {}),
+  });
   if (error) throw new Error("Could not load suggestions.");
-  return (data ?? []).map(row => ({ userId: row.user_id, name: row.display_name || row.username || "Member", username: row.username ?? "", avatarPath: row.avatar_path, allowMessagesFrom: row.allow_messages_from === "anyone" ? "anyone" : "friends" }));
+  return (data ?? []).map((row) => ({
+    userId: row.user_id,
+    name: row.display_name || row.username || "Member",
+    username: row.username ?? "",
+    avatarPath: row.avatar_path,
+    allowMessagesFrom: row.allow_messages_from === "anyone" ? "anyone" : "friends",
+  }));
 }
 
 /** You can start a conversation with friends, or anyone who opened their inbox. */

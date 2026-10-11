@@ -60,9 +60,13 @@ export function DraftGrid({
                   team.id === myTeamId ? "text-primary" : ""
                 }`}
               >
-                <span className="num w-4 shrink-0 text-[10px] text-muted-foreground">{(team.draftSlot ?? ti + 1)}</span>
-                <span className="min-w-0 flex-1 truncate text-[11px] font-semibold leading-tight">{team.name}</span>
-                <ManagerLink teamId={team.id}/>
+                <span className="num w-4 shrink-0 text-[10px] text-muted-foreground">
+                  {team.draftSlot ?? ti + 1}
+                </span>
+                <span className="min-w-0 flex-1 truncate text-[11px] font-semibold leading-tight">
+                  {team.name}
+                </span>
+                <ManagerLink teamId={team.id} />
               </div>
               {Array.from({ length: rounds }, (_, r) => {
                 const round = r + 1;
