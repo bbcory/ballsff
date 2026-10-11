@@ -1,5 +1,9 @@
 # Open work
 
+## Recognizable special-teams plays
+- [ ] Clarify kickoffs/punts with separate kick and return outcomes; check field goals and extra points without changing scoring or feeds.
+- [ ] Run special-teams regression tests and check the rendered cards.
+
 ## Expanded social experience
 - [x] Approved integrated social plan using the user's resolved choices.
 - [x] Shared mutual-follow connections, request inbox, profile links, privacy-aware discovery and conversation search.
