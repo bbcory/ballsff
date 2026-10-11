@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { groupLivePlays, mlbPitchCounts, playSummary, playDetailItems, resultHeadline, splitBasketballSubstitutions, type LivePlay } from "../src/components/live/play-row";
+import { groupLivePlays, isFirstDownPlay, mlbPitchCounts, playSummary, playDetailItems, resultHeadline, splitBasketballSubstitutions, type LivePlay } from "../src/components/live/play-row";
 import { textLeadAthlete, type BoxscoreAthlete } from "../src/lib/sports-scores.server";
 
 const play = (sequence: number, text: string, made: boolean): LivePlay => ({
@@ -55,6 +55,23 @@ describe("live play grouping", () => {
 });
 
 describe("sport-specific broadcast details", () => {
+  it("recognizes confirmed first downs in NFL and college football", () => {
+    const row = { ...play(1, "Pass complete for 18 yards, FIRST DOWN"), playType: "Pass Reception" };
+    expect(isFirstDownPlay("nfl", row)).toBe(true);
+    expect(isFirstDownPlay("ncaaf", { ...row, text: "Run for 12 yards, 1st down" })).toBe(true);
+    expect(isFirstDownPlay("nba", row)).toBe(false);
+  });
+
+  it("does not mistake pre-play downs or nullified results for first downs", () => {
+    const row = { ...play(1, "Run for 3 yards"), playType: "Rush", downDistance: "1st & 10" };
+    expect(isFirstDownPlay("nfl", row)).toBe(false);
+    for (const text of ["First down. No play", "Short of the first down", "Not a first down", "First down overturned"]) {
+      expect(isFirstDownPlay("nfl", { ...row, text })).toBe(false);
+    }
+    expect(isFirstDownPlay("nfl", { ...row, text: "FIRST DOWN", isTurnover: true })).toBe(false);
+    expect(isFirstDownPlay("nfl", { ...row, text: "FIRST DOWN, touchdown", isScoring: true })).toBe(false);
+  });
+
   it("makes a football touchdown the headline instead of the yardage", () => {
     const touchdown = {
       ...play(1, "Joe Burrow pass complete to Ja'Marr Chase for 12 yards, TOUCHDOWN", true),
