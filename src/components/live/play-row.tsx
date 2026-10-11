@@ -19,6 +19,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { periodText, sportHasClock, type SportKey } from "@/lib/sports-config";
 import { computePlayScore } from "@/lib/play-score";
+import { specialTeamsPlay } from "@/lib/special-teams";
 import { PlayScoreBadge } from "./career-moments";
 
 export interface LivePlay {
@@ -231,6 +232,12 @@ const CUES = {
 
 function playCue(sport: SportKey, play: LivePlay): PlayCue {
   const words = `${play.playType} ${play.text}`.toLowerCase();
+  const kick = sport === "nfl" || sport === "ncaaf" ? specialTeamsPlay(play.playType, play.text) : null;
+  if (kick) {
+    const base = /touchdown|^Good$/i.test(kick.outcome) ? CUES.score
+      : /blocked|fumble|muffed|no good/i.test(kick.outcome) ? CUES.turnover : CUES.neutral;
+    return { ...base, label: kick.kind, Icon: kick.kind === "Kickoff" || kick.kind === "Punt" ? Footprints : Goal };
+  }
   if (play.isScoring) {
     if ((sport === "nfl" || sport === "ncaaf") && /touchdown|\btd\b/.test(words)) {
       return { ...CUES.score, label: "Touchdown", Icon: Trophy };
@@ -323,6 +330,12 @@ export function playDetailItems(sport: SportKey, play: LivePlay, impact: string,
   const details: Array<{ label: string; value: string } | null> = [];
 
   if (sport === "nfl" || sport === "ncaaf") {
+    const kick = specialTeamsPlay(play.playType, play.text);
+    if (kick) return [
+      { label: "Result", value: kick.outcome },
+      ...(kick.kickDistance ? [{ label: "Kick", value: `${kick.kickDistance} yds` }] : []),
+      ...(kick.spot ? [{ label: "Spot", value: kick.spot }] : []),
+    ];
     const pen = penaltyCall(words);
     if (pen) {
       details.push(
@@ -405,6 +418,8 @@ export function playSummary(sport: SportKey, play: LivePlay) {
   const main = playMainText(play);
   const parts: string[] = [];
   if (sport === "nfl" || sport === "ncaaf") {
+    const kick = specialTeamsPlay(play.playType, play.text);
+    if (kick) return `${kick.kind} · ${kick.summary}`;
     const pen = penaltyCall(words);
     if (pen) {
       parts.push(pen.call ?? "Penalty");
@@ -483,6 +498,8 @@ export function passingTouchdownPair(play: LivePlay): { receiver: string; passer
 
 export function resultHeadline(sport: SportKey, play: LivePlay, cue: Pick<PlayCue, "label">) {
   const text = play.text.trim();
+  const kick = sport === "nfl" || sport === "ncaaf" ? specialTeamsPlay(play.playType, text) : null;
+  if (kick) return `${kick.kickDistance ? `${kick.kickDistance}-yd ` : ""}${kick.kind.toLowerCase()}${kick.kind === "Field goal" || kick.kind === "Extra point" ? ` — ${kick.outcome.toLowerCase()}` : ""}`;
   const yards = text.match(/(?:for|gain(?:ed)?(?: of)?)\s+(-?\d+)\s+(?:yards?|yds?)/i)?.[1];
   if ((sport === "nfl" || sport === "ncaaf") && /touchdown|\btd\b/i.test(`${play.playType} ${text}`)) {
     return "Touchdown";
@@ -571,7 +588,8 @@ export function PlayRow({
   // chip, so it is trimmed here rather than repeated.
   const down = (play.downDistance ?? "").replace(/\s+at\s+.*$/i, "").trim();
   const cue = playCue(sport, play);
-  const impact = impactLabel(play);
+  const special = sport === "nfl" || sport === "ncaaf" ? specialTeamsPlay(play.playType, play.text) : null;
+  const impact = special ? "" : impactLabel(play);
   const headline = resultHeadline(sport, play, cue);
   const summary = playSummary(sport, play);
   const mainText = playMainText(play);
@@ -636,11 +654,22 @@ export function PlayRow({
             </div>
           ) : (
             <p className="mt-0.5 break-words text-[12px] leading-4 text-muted-foreground">
-              <span className="font-semibold text-foreground">{play.athleteName || play.team || "—"}</span>
+              <span className="font-semibold text-foreground">{special?.kicker || play.athleteName || play.team || "—"}</span>
               {play.athleteRole ? ` · ${play.athleteRole}` : ""}
               {play.assistName ? ` · Assist: ${play.assistName}` : ""}
             </p>
           )}
+          {special && (special.kind === "Kickoff" || special.kind === "Punt") ? (
+            <div className="mt-2 flex min-w-0 items-start gap-2 border-t border-border/60 pt-2">
+              <ArrowRight className="mt-0.5 size-3.5 shrink-0 text-primary" aria-hidden />
+              <div className="min-w-0">
+                <span className="block text-[8px] font-bold uppercase text-muted-foreground">{special.isReturn ? "Return" : "Kick result"}</span>
+                <p className={`break-words text-[13px] font-bold leading-4 ${/touchdown/i.test(special.outcome) ? "text-success" : /fumble|muff|blocked/i.test(special.outcome) ? "text-destructive" : "text-foreground"}`}>{special.outcome}</p>
+                {special.returner || special.spot ? <p className="mt-0.5 break-words text-[11px] text-muted-foreground">{[special.returner, special.spot ? `at ${special.spot}` : ""].filter(Boolean).join(" · ")}</p> : null}
+                {/penalt/i.test(play.text) ? <p className="mt-0.5 text-[11px] font-semibold text-warning">{penaltyCall(play.text)?.call || "Penalty on play"}{penaltyCall(play.text)?.declined ? " · Declined" : ""}</p> : null}
+              </div>
+            </div>
+          ) : null}
           <div className="mt-0.5 flex items-start gap-1">
             <div className="min-w-0 flex-1 text-[11px] leading-4">
               {expanded ? (
@@ -652,7 +681,7 @@ export function PlayRow({
                     </ol>
                   ) : null}
                 </>
-              ) : !detailIsHeadline ? (
+              ) : !detailIsHeadline && !special ? (
                 <p className="line-clamp-2 break-words font-semibold text-foreground/85">{summary}</p>
               ) : null}
             </div>
@@ -699,7 +728,7 @@ export function PlayRow({
           </div>
         ) : null}
       </div>
-      {latest && detailItems.length > 0 ? (
+      {latest && !special && detailItems.length > 0 ? (
         <div className={`grid border-t border-border/50 bg-surface-2/60 ${detailItems.length === 1 ? "grid-cols-1" : detailItems.length === 2 ? "grid-cols-2" : "grid-cols-3"}`}>
           {detailItems.map((item, index) => (
             <div key={`${item.label}-${item.value}`} className={`min-w-0 px-2 py-1.5 text-center ${index > 0 ? "border-l border-border/50" : ""}`}>
