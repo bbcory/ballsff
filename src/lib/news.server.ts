@@ -130,6 +130,8 @@ function officialCode(status: string): string | null {
   if (/^out\b|ruled out/.test(s)) return "Out";
   if (/doubtful/.test(s)) return "Doubtful";
   if (/questionable/.test(s)) return "Questionable";
+  // Upgraded to active (e.g. after a pregame workout) clears the tag.
+  if (/^(active|probable|available)\b/.test(s)) return "";
   return null;
 }
 
@@ -148,7 +150,7 @@ async function injuryItems(): Promise<IncomingItem[]> {
       if (!name || !status) continue;
       const code = officialCode(status);
       const exactId = index.byName.get(normalize(name));
-      if (code && exactId) pendingStatuses.set(exactId, code);
+      if (code !== null && exactId) pendingStatuses.set(exactId, code);
       const when = row.date ?? new Date().toISOString();
       const detail = (row.shortComment ?? row.longComment ?? row.details?.detail ?? "").trim();
       const ids = await matchPlayers(name);
@@ -181,7 +183,7 @@ async function applyOfficialStatuses(db: Awaited<ReturnType<typeof admin>>) {
       .in("id", ids.slice(i, i + 300));
     for (const row of data ?? []) {
       const next = statuses.get(row.id);
-      if (!next || (row.injury_status ?? "") === next) continue;
+      if (next === undefined || (row.injury_status ?? "") === next) continue;
       const { error } = await db.from("nfl_players").update({ injury_status: next }).eq("id", row.id);
       if (!error) updated += 1;
     }
