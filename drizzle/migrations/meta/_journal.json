@@ -757,6 +757,20 @@
       "when": 1791689450850,
       "tag": "0107_social_permission_hardening",
       "breakpoints": true
+    },
+    {
+      "idx": 108,
+      "version": "7",
+      "when": 1791716303194,
+      "tag": "0108_social_activity_and_group_privacy",
+      "breakpoints": true
+    },
+    {
+      "idx": 109,
+      "version": "7",
+      "when": 1791716363999,
+      "tag": "0109_social_profile_scoped_reads",
+      "breakpoints": true
     }
   ]
 }

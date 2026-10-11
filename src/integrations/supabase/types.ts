@@ -8325,6 +8325,7 @@ export type Database = {
       }
       snapshot_crowns: { Args: never; Returns: number }
       social_blocked: { Args: { a: string; b: string }; Returns: boolean }
+      social_last_seen: { Args: { member_id: string }; Returns: string }
       social_people: {
         Args: { league?: string; term?: string }
         Returns: {
@@ -8334,6 +8335,20 @@ export type Database = {
           reason: string
           user_id: string
           username: string
+        }[]
+      }
+      social_profile_connections: {
+        Args: { member_id: string }
+        Returns: {
+          followed_id: string
+          follower_id: string
+        }[]
+      }
+      social_profile_leagues: {
+        Args: { member_id: string }
+        Returns: {
+          league_name: string
+          member_role: string
         }[]
       }
       social_request: {

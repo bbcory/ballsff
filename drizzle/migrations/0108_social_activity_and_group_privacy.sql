@@ -1,0 +1,10 @@
+REVOKE SELECT ON public.profiles FROM authenticated;
+GRANT SELECT(user_id,username,username_key,display_name,espn_team_id,created_at,updated_at,avatar_path,bio,favorite_nfl_team,location,username_changed_at,terms_accepted_at,username_locked,hide_profile_details,hide_public_picks,allow_messages_from,banner_path,profile_accent,display_density,favorite_teams,preferred_sports,featured_players,social_visibility,leagues_visibility,activity_visibility,profile_background) ON public.profiles TO authenticated;
+CREATE OR REPLACE FUNCTION public.social_last_seen(member_id uuid) RETURNS timestamptz LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public AS $$ SELECT last_seen_at FROM profiles WHERE user_id=member_id AND auth.uid() IS NOT NULL AND NOT social_blocked(auth.uid(),member_id) AND (auth.uid()=member_id OR activity_visibility='public' OR (activity_visibility='friends' AND are_friends(auth.uid(),member_id))); $$;
+REVOKE ALL ON FUNCTION public.social_last_seen(uuid) FROM PUBLIC; GRANT EXECUTE ON FUNCTION public.social_last_seen(uuid) TO authenticated;
+CREATE OR REPLACE FUNCTION public.social_dm_guard() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=public AS $$ DECLARE t dm_threads; BEGIN SELECT * INTO t FROM dm_threads WHERE id=NEW.thread_id; IF t.kind='dm' AND social_blocked(t.user_low,t.user_high) THEN RAISE EXCEPTION 'Conversation unavailable.'; END IF; RETURN NEW; END; $$;
+ALTER POLICY "Read own dms" ON public.dm_messages USING(social_thread_visible(thread_id,auth.uid()) AND NOT social_blocked(auth.uid(),user_id));
+REVOKE UPDATE ON public.social_events FROM authenticated; GRANT UPDATE(read_at) ON public.social_events TO authenticated;
+ALTER TABLE public.game_conversations DROP CONSTRAINT game_conversations_reply_to_id_fkey;
+ALTER TABLE public.game_conversations ADD CONSTRAINT game_conversations_reply_to_id_fkey FOREIGN KEY(reply_to_id) REFERENCES public.game_conversations(id) ON DELETE SET NULL;
+ALTER POLICY game_reaction_read ON public.game_conversation_reactions USING(NOT social_blocked(auth.uid(),user_id) AND EXISTS(SELECT 1 FROM game_conversations m WHERE m.id=message_id));

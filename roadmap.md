@@ -1,10 +1,11 @@
 # Open work
 
 ## Expanded social experience
-- [ ] Plan the integrated people, profiles, messages and Scores social experience using the user's resolved choices.
-- [ ] Implement mutual-follow connections, message requests, profile entry points and richer discovery on existing shared flows.
-- [ ] Add sport/competition-scoped game conversations and permission-aware friends watching.
-- [ ] Verify privacy, blocking, request permissions, cross-app navigation and signed-in phone workflows.
+- [x] Approved integrated social plan using the user's resolved choices.
+- [x] Shared mutual-follow connections, request inbox, profile links, privacy-aware discovery and conversation search.
+- [x] Sport/competition/game-scoped conversations, replies/reactions and opt-in expiring friends watching.
+- [x] Privacy/block/request regression tests and live RLS review; public navigation checked without runtime errors.
+- [ ] Signed-in two-account follow/request/accept/decline/block and phone workflows: blocked by unavailable authorized preview sessions.
 
 ## Admin-awarded profile honors
 - [x] Separate honor storage with admin-only grants/removal and safe member reads; live RLS policies inspected.
