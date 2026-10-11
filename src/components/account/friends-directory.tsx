@@ -13,11 +13,14 @@ import { Input } from "@/components/ui/input";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
+import { ContactMember } from "@/components/account/contact-member";
+import { useBlockedUsers } from "@/lib/moderation";
 
 type View = "friends" | "followers" | "following" | "discover";
 
 export function FriendsDirectory() {
   const { user } = useAuth();
+  const blocked = useBlockedUsers(Boolean(user));
   const navigate = useNavigate();
   const { activeLeagueId } = useActiveLeague();
   const leagueMates = useLeagueChatMembers(activeLeagueId);
@@ -43,7 +46,7 @@ export function FriendsDirectory() {
   const suggestions: Person[] = leagueMates
     .filter(m => m.userId !== user?.id && !state?.followingIds.has(m.userId))
     .map(m => ({ userId: m.userId, name: m.name, username: m.teamName ?? "", avatarPath: null, allowMessagesFrom: "friends" }));
-  const people = isSearching ? search.data ?? [] : view === "discover" ? suggestions : state?.[view] ?? [];
+  const people = (isSearching ? search.data ?? [] : view === "discover" ? suggestions : state?.[view] ?? []).filter(person => !blocked.isBlocked(person.userId));
   const loading = isSearching ? search.isFetching || term.trim() !== debounced : query.isLoading;
 
   async function changeFollow(person: Person, follow: boolean) {
@@ -104,7 +107,7 @@ export function FriendsDirectory() {
               <UserAvatar name={person.name} path={person.avatarPath} size={42} />
               <span className="min-w-0"><span className="block truncate text-sm font-semibold">{person.name}</span>{person.username && <span className="block truncate text-xs text-muted-foreground">{view === "discover" && !isSearching ? person.username : `@${person.username}`}</span>}<span className={`block text-[10px] ${mutual ? "text-primary" : "text-muted-foreground"}`}>{mutual ? "Friends" : followsYou ? "Follows you" : following ? "Following" : ""}</span></span>
             </Link>
-            {mayMessage && <Button variant="ghost" size="icon" aria-label={`Message ${person.name}`} title="Message" disabled={pending !== null} onClick={() => void message(person)}><MessageCircle /></Button>}
+            <ContactMember userId={person.userId} name={person.name} compact />
             <Button variant={following ? "outline" : "default"} size="sm" className="min-w-20 px-2" disabled={pending !== null} onClick={() => following ? setUnfollow(person) : void changeFollow(person, true)}>
               {pending === person.userId ? <LoaderCircle className="animate-spin motion-reduce:animate-none" /> : following ? <Check /> : <UserPlus />}
               {following ? "Following" : followsYou ? "Follow back" : "Follow"}

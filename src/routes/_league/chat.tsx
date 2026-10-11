@@ -11,6 +11,7 @@ import { useAuth } from "@/lib/auth";
 import { createGroupThread, useChatThreads, useLeagueRooms } from "@/lib/chat-threads";
 import { useFriends, type Person } from "@/lib/friends";
 import { FriendsDirectory } from "@/components/account/friends-directory";
+import { SocialInbox } from "@/components/account/social-inbox";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { UserAvatar } from "@/components/league/identity";
 import { PageHeader } from "@/components/league/page-header";
@@ -51,7 +52,7 @@ function timeAgo(iso: string | null) {
 function ChatListPage() {
   const { user } = useAuth();
   const navigate = useNavigate();
-  const [tab, setTab] = useState<"leagues" | "friends">("leagues");
+  const [tab, setTab] = useState<"leagues" | "friends" | "requests">("friends");
   const rooms = useLeagueRooms(user?.id ?? null);
   const threads = useChatThreads(user?.id ?? null);
 
@@ -59,10 +60,11 @@ function ChatListPage() {
     <div className="mx-auto max-w-2xl space-y-4">
       <PageHeader title="Chats" description="League rooms, friends and group chats." />
 
-      <Tabs value={tab} onValueChange={value => setTab(value as "leagues" | "friends")}>
-        <TabsList className="grid h-11 w-full grid-cols-2">
+      <Tabs value={tab} onValueChange={value => setTab(value as "leagues" | "friends" | "requests")}>
+        <TabsList className="grid h-11 w-full grid-cols-3">
           <TabsTrigger value="leagues">Leagues</TabsTrigger>
           <TabsTrigger value="friends">Friends & messages</TabsTrigger>
+          <TabsTrigger value="requests">Requests</TabsTrigger>
         </TabsList>
       </Tabs>
 
@@ -94,7 +96,7 @@ function ChatListPage() {
             </p>
           )}
         </div>
-      ) : (
+      ) : tab === "requests" ? <SocialInbox /> : (
         <FriendsTab threads={threads.data ?? []} />
       )}
     </div>

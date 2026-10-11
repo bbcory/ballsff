@@ -1,8 +1,5 @@
 /**
- * Friend system: request, accept, remove, search, and who may message whom.
- *
- * Friendships are stored once per pair (user_low < user_high) so there is a
- * single row per relationship no matter who sent the request.
+ * Directed follows; reciprocal connections are friends.
  */
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 
@@ -30,10 +27,11 @@ const EMPTY: FriendState = { friends: [], followers: [], following: [], friendId
 export async function loadPeople(ids: string[]): Promise<Map<string, Person>> {
   const map = new Map<string, Person>();
   if (ids.length === 0) return map;
-  const { data } = await supabase
+  const { data, error } = await supabase
     .from("profiles")
     .select("user_id, display_name, username, avatar_path, allow_messages_from")
     .in("user_id", ids);
+  if (error) throw new Error("Could not load member identities.");
   for (const row of data ?? []) {
     map.set(row.user_id, {
       userId: row.user_id,
@@ -57,16 +55,18 @@ export function useFriends(userId: string | null) {
     staleTime: 15_000,
     queryFn: async (): Promise<FriendState> => {
       if (!userId) return EMPTY;
-      const { data } = await supabase.from("user_follows").select("follower_id, followed_id");
+      const { data, error } = await supabase.from("user_follows").select("follower_id, followed_id").or(`follower_id.eq.${userId},followed_id.eq.${userId}`);
+      if (error) throw new Error("Could not load connections.");
       const rows = data ?? [];
       const followerIds = new Set(rows.filter((r) => r.followed_id === userId).map((r) => r.follower_id));
       const followingIds = new Set(rows.filter((r) => r.follower_id === userId).map((r) => r.followed_id));
       const otherIds = Array.from(new Set([...followerIds, ...followingIds]));
       const people = await loadPeople(otherIds);
 
-      const friends = otherIds.filter((id) => followerIds.has(id) && followingIds.has(id)).flatMap((id) => people.get(id) ? [people.get(id)!] : []);
-      const followers = Array.from(followerIds).flatMap((id) => people.get(id) ? [people.get(id)!] : []);
-      const following = Array.from(followingIds).flatMap((id) => people.get(id) ? [people.get(id)!] : []);
+      const resolve = (id: string) => { const person = people.get(id); return person ? [person] : []; };
+      const friends = otherIds.filter((id) => followerIds.has(id) && followingIds.has(id)).flatMap(resolve);
+      const followers = Array.from(followerIds).flatMap(resolve);
+      const following = Array.from(followingIds).flatMap(resolve);
       const byName = (a: Person, b: Person) => a.name.localeCompare(b.name);
       friends.sort(byName);
       followers.sort(byName);
@@ -80,6 +80,9 @@ export function useRefreshFriends(userId: string | null) {
   const qc = useQueryClient();
   return () => {
     void qc.invalidateQueries({ queryKey: friendsQueryKey(userId) });
+    void qc.invalidateQueries({ queryKey: ["member-profile"] });
+    void qc.invalidateQueries({ queryKey: ["contact-state"] });
+    void qc.invalidateQueries({ queryKey: ["people-search"] });
   };
 }
 
@@ -103,13 +106,14 @@ export async function removeFriend(meId: string, otherId: string) {
 
 /** Username / display-name search across the whole site. */
 export async function searchPeople(term: string, meId: string): Promise<Person[]> {
-  const q = term.trim();
+  const q = term.trim().replace(/[%,().\\]/g, "").slice(0, 60);
   if (q.length < 2) return [];
-  const { data } = await supabase
+  const { data, error } = await supabase
     .from("profiles")
     .select("user_id, display_name, username, avatar_path, allow_messages_from")
     .or(`username.ilike.%${q}%,display_name.ilike.%${q}%`)
     .limit(20);
+  if (error) throw new Error("Could not search people.");
   return (data ?? [])
     .filter((row) => row.user_id !== meId)
     .map((row) => ({

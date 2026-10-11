@@ -1,4 +1,5 @@
 import { GameLeaders, PreviewNotes } from "@/components/live/game-insights";
+import { GameSocial } from "@/components/live/game-social";
 import { useEffect, useMemo, useState } from "react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -504,6 +505,7 @@ function GameCenterPage() {
 
           {game.status === "in" && <IfPredict><LiveProps sport={sport} gameId={gameId} /></IfPredict>}
           {game.status !== "pre" && <IfPredict><PredictionPanel sport={sport} gameId={gameId} /></IfPredict>}
+          <GameSocial key={`${sport}:${activeCompetition}:${gameId}`} sport={sport} competition={activeCompetition} gameId={gameId} />
         </>
       )}
       </GamePager>

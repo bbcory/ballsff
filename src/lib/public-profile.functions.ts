@@ -1,16 +1,20 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { z } from "zod";
+import { visibleSocial } from "@/lib/social-rules";
 
 type Visibility = "public" | "friends" | "private";
 
 function maySee(scope: Visibility, self: boolean, friends: boolean) {
-  return self || scope === "public" || (scope === "friends" && friends);
+  return visibleSocial(scope, self, friends);
 }
 
 export const getMemberProfile = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: { userId: string }) => ({ userId: String(input.userId).slice(0, 40) }))
+  .inputValidator((input: { userId: string }) => z.object({ userId: z.string().uuid() }).parse(input))
   .handler(async ({ data, context }) => {
+    const { data: blocked, error: blockError } = await context.supabase.rpc("social_blocked", { a: context.userId, b: data.userId });
+    if (blockError || blocked) throw new Error("Profile unavailable.");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: profile, error } = await context.supabase
       .from("profiles")
@@ -26,7 +30,7 @@ export const getMemberProfile = createServerFn({ method: "GET" })
     const socialVisibility = (profile.social_visibility ?? "friends") as Visibility;
     const leaguesVisibility = (profile.leagues_visibility ?? "friends") as Visibility;
     const activityVisibility = (profile.activity_visibility ?? "friends") as Visibility;
-    const { data: follows } = await supabaseAdmin
+    const { data: follows } = await context.supabase
       .from("user_follows")
       .select("follower_id, followed_id")
       .or(`follower_id.eq.${data.userId},followed_id.eq.${data.userId}`);
@@ -36,10 +40,10 @@ export const getMemberProfile = createServerFn({ method: "GET" })
     const friendIds = followers.filter((id) => followingSet.has(id));
     const visibleIds = maySee(socialVisibility, self, friends) ? Array.from(new Set([...followers, ...following])) : [];
     const { data: people } = visibleIds.length
-      ? await supabaseAdmin.from("profiles").select("user_id, username, display_name, avatar_path").in("user_id", visibleIds)
+      ? await context.supabase.from("profiles").select("user_id, username, display_name, avatar_path").in("user_id", visibleIds)
       : { data: [] };
     const personById = new Map((people ?? []).map((row) => [row.user_id, row]));
-    const mapPeople = (ids: string[]) => ids.flatMap((id) => personById.get(id) ? [personById.get(id)] : []);
+    const mapPeople = (ids: string[]) => ids.flatMap((id) => { const person = personById.get(id); return person ? [person] : []; });
     const { data: leagues } = maySee(leaguesVisibility, self, friends)
       ? await supabaseAdmin.from("league_members").select("league_id, role, leagues(name)").eq("user_id", data.userId).eq("status", "active")
       : { data: [] };
@@ -64,9 +68,9 @@ export const getMemberProfile = createServerFn({ method: "GET" })
         followers: mapPeople(followers),
         following: mapPeople(following),
         friends: mapPeople(friendIds),
-        followerCount: followers.length,
-        followingCount: following.length,
-        friendCount: friendIds.length,
+        followerCount: maySee(socialVisibility, self, friends) ? followers.length : null,
+        followingCount: maySee(socialVisibility, self, friends) ? following.length : null,
+        friendCount: maySee(socialVisibility, self, friends) ? friendIds.length : null,
       },
       leagues: leagues ?? [],
       relationship: { self, friends, following: viewerFollows },
@@ -75,7 +79,7 @@ export const getMemberProfile = createServerFn({ method: "GET" })
 
 export const toggleMemberFollow = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: { userId: string; follow: boolean }) => ({ userId: String(input.userId).slice(0, 40), follow: Boolean(input.follow) }))
+  .inputValidator((input: { userId: string; follow: boolean }) => z.object({ userId: z.string().uuid(), follow: z.boolean() }).parse(input))
   .handler(async ({ data, context }) => {
     if (data.userId === context.userId) throw new Error("You cannot follow yourself.");
     const query = data.follow

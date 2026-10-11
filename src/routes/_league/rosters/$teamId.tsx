@@ -9,6 +9,7 @@ import { PageHeader } from "@/components/league/page-header";
 import { NflTeamLogo, PlayerAvatar } from "@/components/league/player-avatar";
 import { Button } from "@/components/ui/button";
 import { InjuryTag } from "@/components/league/injury-tag";
+import { ContactMember } from "@/components/account/contact-member";
 
 export const Route = createFileRoute("/_league/rosters/$teamId")({
   head: () => ({
@@ -17,6 +18,8 @@ export const Route = createFileRoute("/_league/rosters/$teamId")({
       { name: "description", content: "Full current roster for this league team." },
       { property: "og:title", content: "Team Roster — BB Sports" },
       { property: "og:description", content: "Full current roster for this league team." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
     ],
   }),
   component: TeamPage,
@@ -53,6 +56,7 @@ function TeamPage() {
         description={team?.owner_user_id ? "Claimed team" : "This team is still open"}
       />
 
+      {team?.owner_user_id && <div className="mb-4 flex items-center justify-between gap-2 border-b border-border pb-3"><Button asChild variant="outline" size="sm"><Link to="/people/$userId" params={{userId:team.owner_user_id}}>Manager profile</Link></Button><ContactMember userId={team.owner_user_id} name={team.name}/></div>}
       <section className="panel overflow-hidden">
         <div className="border-b border-border px-5 py-3">
           <h2 className="text-sm font-bold uppercase tracking-widest text-muted-foreground">

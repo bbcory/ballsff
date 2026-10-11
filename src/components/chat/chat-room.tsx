@@ -1,4 +1,5 @@
 import { TauntButton } from "@/components/taunt-button";
+import { Link } from "@tanstack/react-router";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowDown, Ban, CornerUpLeft, Flag, ImagePlus, Send, Sticker, Trash2, X } from "lucide-react";
@@ -332,7 +333,7 @@ export function ChatRoomView({
                   <div className={`max-w-[78%] ${mine ? "items-end" : "items-start"} flex flex-col`}>
                     {!grouped && (
                       <span className="mb-0.5 flex max-w-full items-center gap-1 px-1 text-[11px] font-semibold uppercase text-muted-foreground">
-                        <span className="truncate">{mine ? "You" : m.displayName}{m.teamName ? ` · ${m.teamName}` : ""}</span>
+                        <Link to="/people/$userId" params={{ userId: m.userId }} className="truncate hover:text-primary">{mine ? "You" : m.displayName}{m.teamName ? ` · ${m.teamName}` : ""}</Link>
                         {(badgeShowcases.data?.[m.userId] ?? []).slice(0, 3).map((badge) => (
                           <BadgeMark key={badge.slug} name={badge.name} tier={badge.tier} source={badge.source} icon={badge.icon} size="chip" />
                         ))}
