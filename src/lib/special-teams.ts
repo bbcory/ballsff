@@ -10,7 +10,8 @@ export function specialTeamsPlay(playType: string, text: string) {
   const blocked = /block(?:ed)?/i.test(text);
   const kickDistance = text.match(/(?:kicks?(?: off)?|punts?|kickoff)\s+(?:for\s+)?(\d+)\s*(?:yards?|yds?)/i)?.[1]
     ?? (kind === "Field goal" ? text.match(/\b(\d+)\s*[- ]\s*(?:yards?|yds?)\s*(?:field goal|fg)/i)?.[1] : undefined);
-  const kicker = text.match(/^\s*(?:\([^)]*\)\s*)?(.+?)\s+(?:kicks?(?: off)?|punts?)\b/i)?.[1]?.trim() ?? "";
+  const kicker = text.match(/^\s*(?:\([^)]*\)\s*)?(.+?)\s+(?:kicks?(?: off)?|punts?)\b/i)?.[1]?.trim()
+    ?? text.match(/^\s*(.+?)\s+\d+\s*[- ]\s*(?:yards?|yds?)\s*field goal/i)?.[1]?.trim() ?? "";
   if (kind === "Field goal" || kind === "Extra point") {
     const outcome = noPlay ? "No play" : blocked ? "Blocked"
       : /no good|not good|miss(?:ed|es)?|wide (?:left|right)|short\b|failed/i.test(text) ? "No good"

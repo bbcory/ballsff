@@ -35,6 +35,18 @@ describe("football special-teams facts", () => {
   it("recognizes blocked kicks", () => {
     expect(specialTeamsPlay("Punt", "A.Cole punt is blocked by J.Smith.")?.outcome).toBe("Blocked");
   });
+  it("distinguishes a downed punt from a return", () => {
+    expect(specialTeamsPlay("Punt", "A.Cole punts 51 yards to KC 8, downed by LV.")?.outcome).toBe("Downed");
+  });
+  it("recognizes a kick out of bounds", () => {
+    expect(specialTeamsPlay("Kickoff", "J.Tucker kicks 60 yards, out of bounds at KC 5.")?.outcome).toBe("Out of bounds");
+  });
+  it("does not count a nullified return as the result", () => {
+    expect(specialTeamsPlay("Punt", "A.Cole punts 51 yards. Return for 15 yards. PENALTY, No Play.")?.outcome).toBe("No play");
+  });
+  it("reports a made extra point", () => {
+    expect(specialTeamsPlay("Extra Point", "J.Elliott extra point is GOOD.")?.outcome).toBe("Good");
+  });
   it("shows the onside recovery", () => {
     expect(specialTeamsPlay("Kickoff", "Onside kick recovered by DAL at DAL 45.")?.outcome).toBe("Recovered by DAL at DAL 45");
   });
