@@ -35,4 +35,4 @@
 - Scores uses one sport/competition-keyed bottom news feed, separate from NFL alerts, to prevent cross-sport and duplicate headlines.
 - Profile honors are separate cosmetic storage/insignia; server admin checks and admin-only RLS guard awards/removal, keeping recognition out of badge cases and permissions.
 
-- Account/Chat share FriendsDirectory and ContactMember; scoped game conversations and expiring friend presence use RLS to unify privacy.
+- Account/Chat share FriendsDirectory and ContactMember; scoped game conversations and expiring friend presence use RLS for privacy.
