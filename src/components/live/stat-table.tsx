@@ -46,6 +46,7 @@ export function StatTable({
   rows,
   linkTeams = false,
   perGameOf,
+  highlightId,
   emptyText = "No statistics yet.",
 }: {
   sport: SportKey;
@@ -53,6 +54,8 @@ export function StatTable({
   rows: StatRow[];
   linkTeams?: boolean;
   perGameOf?: string;
+  /** Row to highlight and scroll to — e.g. arriving from a player profile. */
+  highlightId?: string;
   emptyText?: string;
 }) {
   const usable = useMemo(
@@ -187,8 +190,14 @@ export function StatTable({
               </tr>
             </thead>
             <tbody>
-              {shown.map((r, rowIndex) => (
-                <tr key={`${r.id}-${rowIndex}`} className="group border-t border-border/60 even:bg-background/20">
+               {shown.map((r, rowIndex) => (
+                <tr
+                  key={`${r.id}-${rowIndex}`}
+                  ref={highlightId && r.id === highlightId ? (el) => el?.scrollIntoView({ block: "center" }) : undefined}
+                  className={`group border-t border-border/60 even:bg-background/20 ${
+                    highlightId && r.id === highlightId ? "bg-primary/15 even:bg-primary/15" : ""
+                  }`}
+                >
                   <td className="sticky left-0 z-10 bg-surface-2 px-3 py-2 group-even:bg-background">
                     <span className="flex items-center gap-2">
                       <span className="w-4 shrink-0 text-[10px] text-muted-foreground">{rowIndex + 1}</span>
