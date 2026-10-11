@@ -38,6 +38,7 @@ import {
 
 import { leagueDataQuery } from "@/lib/league-queries";
 import { useAuth } from "@/lib/auth";
+import { useCommish } from "@/lib/commish";
 import { useFormulasPublished } from "@/lib/site-settings";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { AppTopBar } from "@/components/app-top-bar";
@@ -172,7 +173,8 @@ function LeagueLayout() {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   
   const formulasPublished = useFormulasPublished();
-  const sections: NavSection[] = formulasPublished
+  const commissioner = useCommish();
+  let sections: NavSection[] = formulasPublished
     ? SECTIONS.map((sec) =>
         sec.label === "League"
           ? {
@@ -185,6 +187,21 @@ function LeagueLayout() {
           : sec,
       )
     : SECTIONS;
+  // Commissioner entry point in the menu — only for commissioners of the
+  // active league (the role check lives in useCommish; the lock applies too).
+  if (commissioner) {
+    sections = sections.map((sec) =>
+      sec.label === "League"
+        ? {
+            ...sec,
+            items: [
+              { to: "/commish", label: "Commissioner", icon: ShieldCheck, hint: "Dues, trades, rules, news, awards" },
+              ...sec.items,
+            ],
+          }
+        : sec,
+    );
+  }
 
   useEffect(() => {
     if (ready && !user) void navigate({ to: "/login", replace: true });
