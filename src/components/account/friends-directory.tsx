@@ -157,12 +157,20 @@ export function FriendsDirectory() {
               </div>
             ))}
           </div>
-        ) : query.isError || (isSearching && search.isError) || (view === "discover" && discovery.isError) ? (
+        ) : query.isError ||
+          (isSearching && search.isError) ||
+          (view === "discover" && discovery.isError) ? (
           <div className="py-6 text-center">
             <p className="text-sm text-muted-foreground">Couldn't load people.</p>
             <Button
               variant="ghost"
-              onClick={() => void (isSearching ? search.refetch() : view === "discover" ? discovery.refetch() : query.refetch())}
+              onClick={() =>
+                void (isSearching
+                  ? search.refetch()
+                  : view === "discover"
+                    ? discovery.refetch()
+                    : query.refetch())
+              }
             >
               Try again
             </Button>

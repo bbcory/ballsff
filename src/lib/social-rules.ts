@@ -1,7 +1,12 @@
 export const INTRODUCTION_LIMIT = 500;
 export const GAME_MESSAGE_LIMIT = 1000;
 export const WATCH_MINUTES = 15;
-export function contactAllowed(mutual: boolean, openInbox: boolean, accepted: boolean, blocked: boolean) {
+export function contactAllowed(
+  mutual: boolean,
+  openInbox: boolean,
+  accepted: boolean,
+  blocked: boolean,
+) {
   return !blocked && (mutual || openInbox || accepted);
 }
 export function visibleSocial(scope: string, self: boolean, mutual: boolean, blocked = false) {

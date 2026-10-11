@@ -22,9 +22,15 @@ export const Route = createFileRoute("/_league/scores/$week/$home")({
   head: () => ({
     meta: [
       { title: "Matchup — BB Sports" },
-      { name: "description", content: "Head-to-head fantasy matchup with starters, bench and live points." },
+      {
+        name: "description",
+        content: "Head-to-head fantasy matchup with starters, bench and live points.",
+      },
       { property: "og:title", content: "Matchup — BB Sports" },
-      { property: "og:description", content: "Head-to-head fantasy matchup with starters, bench and live points." },
+      {
+        property: "og:description",
+        content: "Head-to-head fantasy matchup with starters, bench and live points.",
+      },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],
@@ -55,13 +61,21 @@ function MatchupDetail() {
     };
   }, [board.data, home]);
   const goTo = (homeId: string) =>
-    navigate({ to: "/scores/$week/$home", params: { week: weekParam, home: homeId }, replace: true });
+    navigate({
+      to: "/scores/$week/$home",
+      params: { week: weekParam, home: homeId },
+      replace: true,
+    });
 
   const homeWeek = useQuery(teamWeekQuery(activeLeagueId, home, week));
   const awayWeek = useQuery(teamWeekQuery(activeLeagueId, awayId, week));
 
-  const homeStarters = (homeWeek.data?.slots ?? []).filter((s) => s.slot !== "BN" && s.slot !== "IR");
-  const awayStarters = (awayWeek.data?.slots ?? []).filter((s) => s.slot !== "BN" && s.slot !== "IR");
+  const homeStarters = (homeWeek.data?.slots ?? []).filter(
+    (s) => s.slot !== "BN" && s.slot !== "IR",
+  );
+  const awayStarters = (awayWeek.data?.slots ?? []).filter(
+    (s) => s.slot !== "BN" && s.slot !== "IR",
+  );
   const homeBench = (homeWeek.data?.slots ?? []).filter((s) => s.slot === "BN" || s.slot === "IR");
   const awayBench = (awayWeek.data?.slots ?? []).filter((s) => s.slot === "BN" || s.slot === "IR");
 
@@ -102,96 +116,116 @@ function MatchupDetail() {
         onPrev={() => pager.prevId && goTo(pager.prevId)}
         onNext={() => pager.nextId && goTo(pager.nextId)}
       >
-      <section className="panel mb-3 overflow-hidden">
-        <div className="flex items-center justify-between gap-2 border-b border-border bg-surface-2/60 px-3 py-2">
-          <Link to="/scores" className="inline-flex min-h-8 items-center gap-1 text-sm text-muted-foreground">
-            <ChevronLeft className="h-4 w-4" /> Scoreboard
-          </Link>
-          <span className="flex shrink-0 items-center gap-1.5">
-            <button
-              type="button"
-              onClick={() => {
-                board.refetch();
-                homeWeek.refetch();
-                awayWeek.refetch();
-              }}
-              aria-label="Refresh scores"
-              className="flex h-8 w-8 items-center justify-center rounded-lg border border-border bg-surface-2 text-muted-foreground"
+        <section className="panel mb-3 overflow-hidden">
+          <div className="flex items-center justify-between gap-2 border-b border-border bg-surface-2/60 px-3 py-2">
+            <Link
+              to="/scores"
+              className="inline-flex min-h-8 items-center gap-1 text-sm text-muted-foreground"
             >
-              <RefreshCw className={`h-3.5 w-3.5 ${board.isFetching || homeWeek.isFetching || awayWeek.isFetching ? "animate-spin" : ""}`} />
-            </button>
-            {game && activeLeagueId && (
-              <LiveActivityButton
-                sport="fantasy"
-                leagueId={activeLeagueId}
-                matchupId={game.id}
-                deepLink={`/scores/${week}/${home}`}
-                compact
-              />
-            )}
-          </span>
-        </div>
-
-        {chance && (
-          <div className="px-3 py-2.5">
-            <WinBar
-              chance={chance}
-              mineLabel={awayName}
-              themLabel={homeName}
-              onOpenHistory={() => setHistoryOpen(true)}
-            />
-            <WinHistorySheet
-              open={historyOpen}
-              onOpenChange={setHistoryOpen}
-              leagueId={activeLeagueId}
-              week={week}
-              homeTeamId={home}
-              mineIsHome={false}
-              mineLabel={awayName}
-              themLabel={homeName}
-            />
+              <ChevronLeft className="h-4 w-4" /> Scoreboard
+            </Link>
+            <span className="flex shrink-0 items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => {
+                  board.refetch();
+                  homeWeek.refetch();
+                  awayWeek.refetch();
+                }}
+                aria-label="Refresh scores"
+                className="flex h-8 w-8 items-center justify-center rounded-lg border border-border bg-surface-2 text-muted-foreground"
+              >
+                <RefreshCw
+                  className={`h-3.5 w-3.5 ${board.isFetching || homeWeek.isFetching || awayWeek.isFetching ? "animate-spin" : ""}`}
+                />
+              </button>
+              {game && activeLeagueId && (
+                <LiveActivityButton
+                  sport="fantasy"
+                  leagueId={activeLeagueId}
+                  matchupId={game.id}
+                  deepLink={`/scores/${week}/${home}`}
+                  compact
+                />
+              )}
+            </span>
           </div>
-        )}
-      </section>
 
-      <section className="panel mb-3 overflow-hidden">
-        <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 px-3 py-2">
-          {sides.map(({ data, board: side }, i) => {
-            const right = i === 1;
-            const name = data?.team?.name ?? side?.name ?? "—";
-            const actual = data?.actual ?? side?.actual ?? 0;
-            const proj = data?.liveProjected ?? side?.liveProjected ?? 0;
-            const left = (side?.yetToPlay ?? 0) + (side?.inPlay ?? 0);
-            return (
-              <div key={i} className={`min-w-0 ${right ? "text-right" : ""}`}>
-                <span className={`flex items-center gap-1.5 ${right ? "flex-row-reverse" : ""}`}>
-                  <TeamLogo name={name} path={data?.team?.logo_url ?? side?.logo_url ?? null} size={22} />
-                  <span className="min-w-0 truncate text-[12px] font-semibold leading-tight">{name}</span>
-                  {side && <ManagerLink teamId={side.id} />}
-                </span>
-                <p className="mt-1 font-display text-2xl leading-none tabular-nums">{actual.toFixed(1)}</p>
-                <p className="mt-0.5 truncate text-[10px] text-muted-foreground">
-                  Proj {proj.toFixed(1)} · {left > 0 ? `${left} left` : "done"}
-                </p>
-              </div>
-            );
-          }).flatMap((node, i) =>
-            i === 0
-              ? [
-                  node,
-                  <span key="vs" className="text-[10px] font-bold uppercase text-muted-foreground">
-                    vs
-                  </span>,
-                ]
-              : [node],
+          {chance && (
+            <div className="px-3 py-2.5">
+              <WinBar
+                chance={chance}
+                mineLabel={awayName}
+                themLabel={homeName}
+                onOpenHistory={() => setHistoryOpen(true)}
+              />
+              <WinHistorySheet
+                open={historyOpen}
+                onOpenChange={setHistoryOpen}
+                leagueId={activeLeagueId}
+                week={week}
+                homeTeamId={home}
+                mineIsHome={false}
+                mineLabel={awayName}
+                themLabel={homeName}
+              />
+            </div>
           )}
-        </div>
-      </section>
+        </section>
 
-      <MatchupSection title="Starters" away={awayStarters} home={homeStarters} />
-      <div className="mt-2">
-        <MatchupSection title="Bench & IR" away={awayBench} home={homeBench} bench />
-      </div>
+        <section className="panel mb-3 overflow-hidden">
+          <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 px-3 py-2">
+            {sides
+              .map(({ data, board: side }, i) => {
+                const right = i === 1;
+                const name = data?.team?.name ?? side?.name ?? "—";
+                const actual = data?.actual ?? side?.actual ?? 0;
+                const proj = data?.liveProjected ?? side?.liveProjected ?? 0;
+                const left = (side?.yetToPlay ?? 0) + (side?.inPlay ?? 0);
+                return (
+                  <div key={i} className={`min-w-0 ${right ? "text-right" : ""}`}>
+                    <span
+                      className={`flex items-center gap-1.5 ${right ? "flex-row-reverse" : ""}`}
+                    >
+                      <TeamLogo
+                        name={name}
+                        path={data?.team?.logo_url ?? side?.logo_url ?? null}
+                        size={22}
+                      />
+                      <span className="min-w-0 truncate text-[12px] font-semibold leading-tight">
+                        {name}
+                      </span>
+                      {side && <ManagerLink teamId={side.id} />}
+                    </span>
+                    <p className="mt-1 font-display text-2xl leading-none tabular-nums">
+                      {actual.toFixed(1)}
+                    </p>
+                    <p className="mt-0.5 truncate text-[10px] text-muted-foreground">
+                      Proj {proj.toFixed(1)} · {left > 0 ? `${left} left` : "done"}
+                    </p>
+                  </div>
+                );
+              })
+              .flatMap((node, i) =>
+                i === 0
+                  ? [
+                      node,
+                      <span
+                        key="vs"
+                        className="text-[10px] font-bold uppercase text-muted-foreground"
+                      >
+                        vs
+                      </span>,
+                    ]
+                  : [node],
+              )}
+          </div>
+        </section>
+
+        <MatchupSection title="Starters" away={awayStarters} home={homeStarters} />
+        <div className="mt-2">
+          <MatchupSection title="Bench & IR" away={awayBench} home={homeBench} bench />
+        </div>
       </GamePager>
     </div>
   );
@@ -264,7 +298,11 @@ function PlayerCell({ entry, align }: { entry: Entry; align: "left" | "right" })
         <span className="flex shrink-0 flex-col items-end leading-tight tabular-nums">
           <strong className="text-[13px] text-foreground">{p.points.toFixed(1)}</strong>
           <span className="flex items-center gap-0.5 text-[9px] text-muted-foreground">
-            {p.matchupDetail && <span className="origin-right scale-75"><MatchupGradeChip detail={p.matchupDetail} /></span>}
+            {p.matchupDetail && (
+              <span className="origin-right scale-75">
+                <MatchupGradeChip detail={p.matchupDetail} />
+              </span>
+            )}
             P {p.liveProjected.toFixed(1)}
           </span>
         </span>

@@ -18,18 +18,16 @@ import { UserAvatar } from "@/components/league/identity";
 import { PageHeader } from "@/components/league/page-header";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
 export const Route = createFileRoute("/_league/chat")({
   head: () => ({
     meta: [
       { title: "Chats — BB Sports" },
-      { name: "description", content: "Your league chats, friends and group messages in one place." },
+      {
+        name: "description",
+        content: "Your league chats, friends and group messages in one place.",
+      },
       { property: "og:title", content: "Chats — BB Sports" },
       { property: "og:description", content: "League chats, direct messages and friends." },
       { property: "og:type", content: "website" },
@@ -56,17 +54,27 @@ function ChatListPage() {
   const [tab, setTab] = useState<"leagues" | "friends" | "requests">("friends");
   const rooms = useLeagueRooms(user?.id ?? null);
   const threads = useChatThreads(user?.id ?? null);
-  const inbox = useQuery({ queryKey: ["social-inbox", user?.id], queryFn: () => getSocialInbox(), enabled: Boolean(user), refetchInterval: 30000 });
+  const inbox = useQuery({
+    queryKey: ["social-inbox", user?.id],
+    queryFn: () => getSocialInbox(),
+    enabled: Boolean(user),
+    refetchInterval: 30000,
+  });
 
   return (
     <div className="mx-auto max-w-2xl space-y-4">
       <PageHeader title="Chats" description="League rooms, friends and group chats." />
 
-      <Tabs value={tab} onValueChange={value => setTab(value as "leagues" | "friends" | "requests")}>
+      <Tabs
+        value={tab}
+        onValueChange={(value) => setTab(value as "leagues" | "friends" | "requests")}
+      >
         <TabsList className="grid h-11 w-full grid-cols-3">
           <TabsTrigger value="leagues">Leagues</TabsTrigger>
           <TabsTrigger value="friends">People</TabsTrigger>
-          <TabsTrigger value="requests">Requests {inbox.data?.requests.length ? `(${inbox.data.requests.length})` : ""}</TabsTrigger>
+          <TabsTrigger value="requests">
+            Requests {inbox.data?.requests.length ? `(${inbox.data.requests.length})` : ""}
+          </TabsTrigger>
         </TabsList>
       </Tabs>
 
@@ -86,9 +94,13 @@ function ChatListPage() {
               </span>
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-sm font-semibold">{room.name}</span>
-                <span className="block truncate text-[12px] text-muted-foreground">{room.preview}</span>
+                <span className="block truncate text-[12px] text-muted-foreground">
+                  {room.preview}
+                </span>
               </span>
-              <span className="text-[11px] text-muted-foreground">{timeAgo(room.lastMessageAt)}</span>
+              <span className="text-[11px] text-muted-foreground">
+                {timeAgo(room.lastMessageAt)}
+              </span>
             </button>
           ))}
           {rooms.isLoading && <p className="px-4 py-6 text-sm text-muted-foreground">Loading…</p>}
@@ -98,7 +110,9 @@ function ChatListPage() {
             </p>
           )}
         </div>
-      ) : tab === "requests" ? <SocialInbox /> : (
+      ) : tab === "requests" ? (
+        <SocialInbox />
+      ) : (
         <FriendsTab threads={threads.data ?? []} />
       )}
     </div>
@@ -118,44 +132,73 @@ function FriendsTab({ threads }: { threads: ReturnType<typeof useChatThreads>["d
 
   return (
     <div className="space-y-4">
-      {threads.length > 0 && <Input aria-label="Search conversations" placeholder="Search conversations" value={search} onChange={e => setSearch(e.target.value)} />}
+      {threads.length > 0 && (
+        <Input
+          aria-label="Search conversations"
+          placeholder="Search conversations"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+        />
+      )}
       {threads.length > 0 && (
         <div className="panel divide-y divide-border">
-          {threads.filter(thread => `${thread.title} ${thread.preview}`.toLowerCase().includes(search.toLowerCase())).map((thread) => (
-            <SwipeThreadRow
-              key={thread.id}
-              title={thread.title}
-              onOpen={() => void navigate({ to: "/chat/$threadId", params: { threadId: thread.id } })}
-              onDelete={async () => {
-                try {
-                  await hideThread({ data: { threadId: thread.id } });
-                  toast.success("Chat deleted.");
-                  void queryClient.invalidateQueries({ queryKey: ["chat", "threads"] });
-                } catch (e) {
-                  toast.error(e instanceof Error ? e.message : "Couldn't delete that chat.");
+          {threads
+            .filter((thread) =>
+              `${thread.title} ${thread.preview}`.toLowerCase().includes(search.toLowerCase()),
+            )
+            .map((thread) => (
+              <SwipeThreadRow
+                key={thread.id}
+                title={thread.title}
+                onOpen={() =>
+                  void navigate({ to: "/chat/$threadId", params: { threadId: thread.id } })
                 }
-              }}
-            >
-              {thread.kind === "group" ? (
-                <span className="flex h-10 w-10 items-center justify-center rounded-full bg-primary/15 text-primary">
-                  <Users className="h-4.5 w-4.5" />
+                onDelete={async () => {
+                  try {
+                    await hideThread({ data: { threadId: thread.id } });
+                    toast.success("Chat deleted.");
+                    void queryClient.invalidateQueries({ queryKey: ["chat", "threads"] });
+                  } catch (e) {
+                    toast.error(e instanceof Error ? e.message : "Couldn't delete that chat.");
+                  }
+                }}
+              >
+                {thread.kind === "group" ? (
+                  <span className="flex h-10 w-10 items-center justify-center rounded-full bg-primary/15 text-primary">
+                    <Users className="h-4.5 w-4.5" />
+                  </span>
+                ) : (
+                  <UserAvatar
+                    name={thread.title}
+                    path={thread.members[0]?.avatarPath ?? null}
+                    size={40}
+                  />
+                )}
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-sm font-semibold">{thread.title}</span>
+                  <span className="block truncate text-[12px] text-muted-foreground">
+                    {thread.preview}
+                  </span>
                 </span>
-              ) : (
-                <UserAvatar name={thread.title} path={thread.members[0]?.avatarPath ?? null} size={40} />
-              )}
-              <span className="min-w-0 flex-1">
-                <span className="block truncate text-sm font-semibold">{thread.title}</span>
-                <span className="block truncate text-[12px] text-muted-foreground">{thread.preview}</span>
-              </span>
-              <span className="text-[11px] text-muted-foreground">{timeAgo(thread.lastMessageAt)}</span>
-            </SwipeThreadRow>
-          ))}
+                <span className="text-[11px] text-muted-foreground">
+                  {timeAgo(thread.lastMessageAt)}
+                </span>
+              </SwipeThreadRow>
+            ))}
         </div>
       )}
 
       <div className="flex items-center justify-between border-b border-border pb-3">
         <h2 className="text-sm font-semibold">Messages</h2>
-        <Button size="sm" variant="outline" onClick={() => setGroupOpen(true)} disabled={friends.length === 0}><Plus />New group</Button>
+        <Button
+          size="sm"
+          variant="outline"
+          onClick={() => setGroupOpen(true)}
+          disabled={friends.length === 0}
+        >
+          <Plus />
+          New group
+        </Button>
       </div>
       <FriendsDirectory />
 

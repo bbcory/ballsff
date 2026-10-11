@@ -1,12 +1,5 @@
 <!-- LOVABLE:BEGIN -->
-> [!IMPORTANT]
-> This project is connected to [Lovable](https://lovable.dev). Avoid rewriting
-> published git history — force pushing, or rebasing/amending/squashing commits
-> that are already pushed — as it rewrites history on Lovable's side and the
-> user will likely lose their project history.
->
-> Commits you push to the connected branch sync back to Lovable and show up in
-> the editor, so keep the branch in a working state.
+> Preserve published git history; keep the synced branch working.
 <!-- LOVABLE:END -->
 
 - Fantasy stays league/sport-scoped. Public roster trends use a durable sport cache + lease; match NFL by ESPN links, daily sports by feed IDs, never names.
@@ -27,7 +20,7 @@
 - Account owns appearance/admin; League stays member-facing. Share one validated editor and restore cosmetic device cache before paint, reconciling after auth to avoid flashes.
 - Site Admin insights are aggregate-only rollups in src/lib/admin-insights.server.ts behind has_role admin checks; never expose chat/DM contents — protects member privacy.
 - Stubs (attendance log) rows are owner-only via RLS; older games are looked up on demand from the league feed and never backfilled into sport_games — keeps storage and sync jobs small.
-- The sport_games competition column scopes soccer by competition and college football by division (fcs/d2/d3, with FBS as ''); always go through scopeCompetition/normalizeCompetition in src/lib/college-divisions.ts so existing rows keep working.
+- sport_games competition scopes soccer and CFB divisions (fcs/d2/d3; FBS=''); use scopeCompetition/normalizeCompetition in college-divisions.ts for legacy rows.
 - Play Score (src/lib/play-score.ts) is the single 0-10 per-play grader used by live cards, the daily rail and career history; career grading stores only notable plays in scored_plays/signature_games and tracks per-game grading in graded_games (never sport_games) — keeps storage small and Stubs' no-backfill rule intact.
 - UFC Moments grade whole fights via computeFightScore (no play-by-play in the feed); one scored_plays row per fighter per fight with sequence derived from athlete id so both fighters fit the unique key.
 - Live fantasy uses the Scores box-score feed: NFL fantasy-live.server.ts, NBA syncNbaLive in hoops.server.ts; player_stats.source='live', linked by nfl_players.espn_id. Official stats overwrite quiet rows so corrections win.

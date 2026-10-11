@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { contactAllowed, validIntroduction, visibleSocial, sameGame, WATCH_MINUTES } from "../src/lib/social-rules";
+import {
+  contactAllowed,
+  validIntroduction,
+  visibleSocial,
+  sameGame,
+  WATCH_MINUTES,
+} from "../src/lib/social-rules";
 describe("social privacy and requests", () => {
   it("mutual friends message immediately", () => {
     expect(contactAllowed(true, false, false, false)).toBe(true);

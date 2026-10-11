@@ -175,5 +175,10 @@ export async function discoverPeople(leagueId: string | null): Promise<Person[]>
 
 /** You can start a conversation with friends, or anyone who opened their inbox. */
 export function canMessage(person: Person, friendIds: Set<string>) {
-  return contactAllowed(friendIds.has(person.userId), person.allowMessagesFrom === "anyone", false, false);
+  return contactAllowed(
+    friendIds.has(person.userId),
+    person.allowMessagesFrom === "anyone",
+    false,
+    false,
+  );
 }
