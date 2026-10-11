@@ -8325,6 +8325,17 @@ export type Database = {
       }
       snapshot_crowns: { Args: never; Returns: number }
       social_blocked: { Args: { a: string; b: string }; Returns: boolean }
+      social_people: {
+        Args: { league?: string; term?: string }
+        Returns: {
+          allow_messages_from: string
+          avatar_path: string
+          display_name: string
+          reason: string
+          user_id: string
+          username: string
+        }[]
+      }
       social_request: {
         Args: { introduction: string; other_id: string }
         Returns: string
@@ -8332,6 +8343,10 @@ export type Database = {
       social_respond: {
         Args: { accept: boolean; request_id: string }
         Returns: string
+      }
+      social_thread_visible: {
+        Args: { tid: string; uid: string }
+        Returns: boolean
       }
     }
     Enums: {

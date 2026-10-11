@@ -750,6 +750,13 @@
       "when": 1791689183228,
       "tag": "0106_social_requests_game_conversations",
       "breakpoints": true
+    },
+    {
+      "idx": 107,
+      "version": "7",
+      "when": 1791689450850,
+      "tag": "0107_social_permission_hardening",
+      "breakpoints": true
     }
   ]
 }
