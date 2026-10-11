@@ -72,16 +72,14 @@ export const postGameMessage = createServerFn({ method: "POST" })
       .parse(input),
   )
   .handler(async ({ data, context }) => {
-    const { error } = await context.supabase
-      .from("game_conversations")
-      .insert({
-        sport: data.sport,
-        competition: data.competition,
-        game_id: data.gameId,
-        user_id: context.userId,
-        body: data.body,
-        reply_to_id: data.replyTo ?? null,
-      });
+    const { error } = await context.supabase.from("game_conversations").insert({
+      sport: data.sport,
+      competition: data.competition,
+      game_id: data.gameId,
+      user_id: context.userId,
+      body: data.body,
+      reply_to_id: data.replyTo ?? null,
+    });
     if (error) throw new Error("Could not post. Please wait a moment and try again.");
     return { ok: true };
   });
@@ -92,14 +90,12 @@ export const setGameWatching = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     const { error } = data.watching
-      ? await context.supabase
-          .from("game_watching")
-          .upsert({
-            user_id: context.userId,
-            sport: data.sport,
-            competition: data.competition,
-            game_id: data.gameId,
-          })
+      ? await context.supabase.from("game_watching").upsert({
+          user_id: context.userId,
+          sport: data.sport,
+          competition: data.competition,
+          game_id: data.gameId,
+        })
       : await context.supabase
           .from("game_watching")
           .delete()
