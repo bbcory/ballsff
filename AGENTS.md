@@ -30,7 +30,7 @@
 - The sport_games competition column scopes soccer by competition and college football by division (fcs/d2/d3, with FBS as ''); always go through scopeCompetition/normalizeCompetition in src/lib/college-divisions.ts so existing rows keep working.
 - Play Score (src/lib/play-score.ts) is the single 0-10 per-play grader used by live cards, the daily rail and career history; career grading stores only notable plays in scored_plays/signature_games and tracks per-game grading in graded_games (never sport_games) — keeps storage small and Stubs' no-backfill rule intact.
 - UFC Moments grade whole fights via computeFightScore (no play-by-play in the feed); one scored_plays row per fighter per fight with sequence derived from athlete id so both fighters fit the unique key.
-- Live fantasy points (NFL via src/lib/fantasy-live.server.ts, NBA via syncNbaLive in hoops.server.ts) come from the Scores box-score feed (src/lib/fantasy-live.server.ts, player_stats.source='live', players linked via nfl_players.espn_id); the official stats feed overwrites once rows go quiet so corrections win — one source keeps fantasy and Scores in sync.
+- Live fantasy uses the Scores box-score feed: NFL fantasy-live.server.ts, NBA syncNbaLive in hoops.server.ts; player_stats.source='live', linked by nfl_players.espn_id. Official stats overwrite quiet rows so corrections win.
 - Rivalry Week metadata lives in shared league settings while its pairings replace that sport's existing schedule rows atomically — this preserves scoring, standings, and sport parity.
 - Daily sports share hoops.server.ts and daily-feeds.server.ts with sport-keyed tables; UI uses isDailySport and the registry, never NBA-only branches, so adding sports needs adapters, not engines.
 - Daily rankings use `value` (projection × reliability × frequency); lineups use per-game `proj` to keep player roles comparable.
@@ -42,4 +42,4 @@
 - Scores uses one sport/competition-keyed bottom news feed, separate from NFL alerts, to prevent cross-sport and duplicate headlines.
 - Profile honors are separate cosmetic storage/insignia; server admin checks and admin-only RLS guard awards/removal, keeping recognition out of badge cases and permissions.
 
-- Friends management shares FriendsDirectory between My Account and Chat, reusing directed follows and existing messaging permissions so both entry points stay consistent.
+- My Account and Chat share FriendsDirectory, directed follows and messaging permissions to keep connections consistent.
