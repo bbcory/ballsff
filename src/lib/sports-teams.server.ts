@@ -685,6 +685,18 @@ export async function getPlayerStats(opts: {
     if (prior && hasCompetitiveNumbers(prior)) base = prior;
   }
 
+  // "Take me to this player's spot": page through the board until he appears.
+  if (opts.playerId && !opts.teamId && !base.rows.some((r) => r.id === opts.playerId)) {
+    for (let page = 2; page <= Math.min(base.pages, 12); page++) {
+      const next = await fetchAthleteStats(opts.sport, build(base.season, opts.sort).replace(/page=\d+/, `page=${page}`));
+      if (!next || next.rows.length === 0) break;
+      if (next.rows.some((r) => r.id === opts.playerId)) {
+        base = { ...next, season: base.season, seasonLabel: base.seasonLabel, isCurrentSeason: base.isCurrentSeason };
+        break;
+      }
+    }
+  }
+
   const sorts = CATEGORY_SORTS[opts.sport] ?? {};
   const categoryTables = await Promise.all(
     base.categories.map(async (category) => {
