@@ -347,6 +347,7 @@ function TeamProfilePage() {
                   <Link
                     to="/live/stats/$sport"
                     params={{ sport }}
+                    search={{ player: undefined }}
                     className="block rounded-xl border border-border bg-surface-2/70 p-3 text-center text-[12px] font-semibold uppercase tracking-wide text-primary"
                   >
                     League leaders
