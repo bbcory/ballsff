@@ -85,7 +85,7 @@ export function FriendsDirectory() {
     <Tabs value={view} onValueChange={value => { setView(value as View); setTerm(""); }}>
       <TabsList className="grid h-12 w-full grid-cols-4 bg-surface-2">
         {(["friends", "followers", "following", "discover"] as const).map(key => <TabsTrigger key={key} value={key} className="h-10 min-w-0 flex-col gap-0 px-1 text-[11px]">
-          <span>{key === "discover" ? "Discover" : key[0].toUpperCase() + key.slice(1)}</span>
+          <span>{({ friends: "Friends", followers: "Followers", following: "Following", discover: "Discover" })[key]}</span>
           {key !== "discover" && <span className="text-[10px] tabular-nums text-muted-foreground">{state?.[key].length ?? "–"}</span>}
         </TabsTrigger>)}
       </TabsList>
