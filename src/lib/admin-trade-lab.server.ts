@@ -112,11 +112,22 @@ export async function buildLabBoard(): Promise<LabBoard> {
     const m = market.get(p.id);
     return { teamId, p, pos, ros, modelVor, prodVor, market: m, ppg, usage, byWeek, games: pts.length };
   });
+  // One-QB leagues: only one QB starts, so his gross-point surplus overstates
+  // what he's worth in a trade. Apply the shared QB trade curve to every
+  // signal (model, production, market) — markets often price QBs superflex-style.
+  const superflex = settings.slots.some((s) => s.slot === "SUPERFLEX" && s.count > 0);
+  const qbRank = new Map(raw.filter((r) => r.pos === "QB").sort((a, b) => b.modelVor - a.modelVor).map((r, i) => [r.p.id, i + 1]));
+  const qbMult = (r: (typeof raw)[number]) => (r.pos === "QB" ? qbTradeMultiplier(qbRank.get(r.p.id) ?? 99, superflex) : 1);
+  for (const r of raw) {
+    const m = qbMult(r);
+    r.modelVor *= m;
+    if (r.prodVor !== null) r.prodVor *= m;
+  }
   const maxVor = Math.max(1, ...raw.map((r) => r.modelVor));
 
   const assets: LabAsset[] = raw.map((r) => {
     const model = toTradePoints(r.modelVor, maxVor);
-    const mkt = r.market ? Math.round((r.market.value / marketMax) * 10000) : null;
+    const mkt = r.market ? Math.round((r.market.value / marketMax) * 10000 * qbMult(r)) : null;
     const prod = r.prodVor === null ? null : toTradePoints(r.prodVor, maxVor);
     const phase = injuryPhase(r.p.injury_status);
     const injuryRisk = phase === "ir" || phase === "out" ? "high" : phase === "doubtful" || phase === "questionable" ? "medium" : "low";
