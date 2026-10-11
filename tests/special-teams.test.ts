@@ -5,6 +5,8 @@ describe("football special-teams facts", () => {
   it("separates kickoff distance from returned yards", () => {
     const row = specialTeamsPlay("Kickoff", "H.Butker kicks 65 yards. X.Worthy returns for 24 yards to KC 29.");
     expect(row?.returnYards).toBe("24");
+    expect(row?.kickDistance).toBe("65");
+    expect(row?.kicker).toBe("H.Butker");
     expect(row?.outcome).toBe("24-yd return");
     expect(row?.spot).toBe("KC 29");
   });
