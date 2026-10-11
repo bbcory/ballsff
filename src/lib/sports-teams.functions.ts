@@ -55,12 +55,13 @@ export const getTeamRosterList = createServerFn({ method: "GET" })
   });
 
 export const getPlayerStatTable = createServerFn({ method: "GET" })
-  .inputValidator((input: { sport?: string; teamId?: string; season?: number; page?: number; limit?: number }) => ({
+  .inputValidator((input: { sport?: string; teamId?: string; season?: number; page?: number; limit?: number; playerId?: string }) => ({
     sport: cleanSport(input?.sport),
     teamId: input?.teamId ? cleanId(input.teamId) : undefined,
     season: Number.isFinite(input?.season) ? Number(input?.season) : undefined,
     page: Math.min(Math.max(Number(input?.page ?? 1) || 1, 1), 40),
     limit: Math.min(Math.max(Number(input?.limit ?? 50) || 50, 10), 100),
+    playerId: input?.playerId ? cleanId(input.playerId) : undefined,
   }))
   .handler(async ({ data }) => {
     if (data.sport === "ufc") return { season: new Date().getFullYear(), seasonLabel: "UFC", isCurrentSeason: true, categories: [], rows: [], pages: 1 };
@@ -71,6 +72,7 @@ export const getPlayerStatTable = createServerFn({ method: "GET" })
       ...(data.season ? { season: data.season } : {}),
       page: data.page,
       limit: data.limit,
+      ...(data.playerId ? { playerId: data.playerId } : {}),
     });
   });
 

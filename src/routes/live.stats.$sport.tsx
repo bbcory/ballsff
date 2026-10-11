@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { ChevronLeft, ChevronRight } from "lucide-react";
@@ -10,6 +10,8 @@ import { LiveShell } from "@/components/live/live-shell";
 import { StatTable } from "@/components/live/stat-table";
 
 export const Route = createFileRoute("/live/stats/$sport")({
+  validateSearch: (search: { player?: string }): { player?: string } =>
+    typeof search["player"] === "string" && search["player"] ? { player: search["player"] } : {},
   head: () => ({
     meta: [
       { title: `Stats Hub | ${APP_NAME}` },
@@ -28,6 +30,7 @@ export const Route = createFileRoute("/live/stats/$sport")({
 
 function StatsHubPage() {
   const params = Route.useParams();
+  const { player } = Route.useSearch();
   const navigate = useNavigate();
   const sport: SportKey = isSportKey(params.sport) ? params.sport : "nfl";
 
@@ -35,9 +38,22 @@ function StatsHubPage() {
   const [page, setPage] = useState(1);
 
   const hasTeamStats = sportHasTeamProfiles(sport);
-  const players = useQuery(playerStatsQuery(sport, { page, enabled: hasTeamStats && mode === "players" }));
+  const players = useQuery(
+    playerStatsQuery(sport, {
+      page,
+      ...(mode === "players" && player ? { playerId: player } : {}),
+      enabled: hasTeamStats && mode === "players",
+    }),
+  );
   const teams = useQuery(teamStatsQuery(sport, undefined, hasTeamStats && mode === "teams"));
   const table = mode === "players" ? players.data : teams.data;
+
+  // Arriving from a player profile: jump the pager to the page he's on.
+  const playersPage = players.data && "page" in players.data ? players.data.page : undefined;
+  useEffect(() => {
+    if (player && playersPage && playersPage !== page) setPage(playersPage);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [player, playersPage]);
 
   return (
     <LiveShell title="Stats" subtitle={table?.seasonLabel || undefined} back backSearch={{ sport }}>
@@ -90,6 +106,7 @@ function StatsHubPage() {
             rows={table?.rows ?? []}
             linkTeams={mode === "teams"}
             perGameOf="general"
+            highlightId={mode === "players" ? player : undefined}
             emptyText="No statistics published for this league yet."
           />
         )}

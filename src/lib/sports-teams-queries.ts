@@ -37,10 +37,10 @@ export const teamRosterQuery = (sport: SportKey, teamId: string, enabled: boolea
 /** Player statistics, league-wide or for one team. */
 export const playerStatsQuery = (
   sport: SportKey,
-  opts: { teamId?: string; season?: number; page?: number; enabled?: boolean } = {},
+  opts: { teamId?: string; season?: number; page?: number; enabled?: boolean; playerId?: string } = {},
 ) =>
   queryOptions({
-    queryKey: ["player-stats", sport, opts.teamId ?? "league", opts.season ?? 0, opts.page ?? 1],
+    queryKey: ["player-stats", sport, opts.teamId ?? "league", opts.season ?? 0, opts.page ?? 1, opts.playerId ?? ""],
     queryFn: () =>
       getPlayerStatTable({
         data: {
@@ -49,6 +49,7 @@ export const playerStatsQuery = (
           ...(opts.season ? { season: opts.season } : {}),
           page: opts.page ?? 1,
           limit: opts.teamId ? 100 : 50,
+          ...(opts.playerId ? { playerId: opts.playerId } : {}),
         },
       }),
     staleTime: 5 * 60_000,
