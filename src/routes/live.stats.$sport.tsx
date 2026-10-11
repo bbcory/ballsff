@@ -10,6 +10,9 @@ import { LiveShell } from "@/components/live/live-shell";
 import { StatTable } from "@/components/live/stat-table";
 
 export const Route = createFileRoute("/live/stats/$sport")({
+  validateSearch: (search: { player?: string }) => ({
+    player: typeof search["player"] === "string" && search["player"] ? (search["player"] as string) : undefined,
+  }),
   head: () => ({
     meta: [
       { title: `Stats Hub | ${APP_NAME}` },
@@ -28,6 +31,7 @@ export const Route = createFileRoute("/live/stats/$sport")({
 
 function StatsHubPage() {
   const params = Route.useParams();
+  const { player } = Route.useSearch();
   const navigate = useNavigate();
   const sport: SportKey = isSportKey(params.sport) ? params.sport : "nfl";
 
@@ -35,7 +39,9 @@ function StatsHubPage() {
   const [page, setPage] = useState(1);
 
   const hasTeamStats = sportHasTeamProfiles(sport);
-  const players = useQuery(playerStatsQuery(sport, { page, enabled: hasTeamStats && mode === "players" }));
+  const players = useQuery(
+    playerStatsQuery(sport, { page, playerId: mode === "players" ? player : undefined, enabled: hasTeamStats && mode === "players" }),
+  );
   const teams = useQuery(teamStatsQuery(sport, undefined, hasTeamStats && mode === "teams"));
   const table = mode === "players" ? players.data : teams.data;
 
@@ -90,6 +96,7 @@ function StatsHubPage() {
             rows={table?.rows ?? []}
             linkTeams={mode === "teams"}
             perGameOf="general"
+            highlightId={mode === "players" ? player : undefined}
             emptyText="No statistics published for this league yet."
           />
         )}
