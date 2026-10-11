@@ -18,7 +18,7 @@ export const getMemberProfile = createServerFn({ method: "GET" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: profile, error } = await context.supabase
       .from("profiles")
-      .select("user_id, username, display_name, avatar_path, banner_path, bio, location, created_at, profile_accent, favorite_teams, featured_players, social_visibility, leagues_visibility, activity_visibility, last_seen_at")
+      .select("user_id, username, display_name, avatar_path, banner_path, bio, location, created_at, profile_accent, favorite_teams, featured_players, social_visibility, leagues_visibility, activity_visibility")
       .eq("user_id", data.userId)
       .maybeSingle();
     if (error || !profile) throw new Error("Profile not found.");
@@ -27,6 +27,7 @@ export const getMemberProfile = createServerFn({ method: "GET" })
       ? { data: true }
       : await context.supabase.rpc("are_friends", { _a: context.userId, _b: data.userId });
     const friends = Boolean(friend);
+    const { data: lastSeen } = await context.supabase.rpc("social_last_seen", { member_id: data.userId });
     const socialVisibility = (profile.social_visibility ?? "friends") as Visibility;
     const leaguesVisibility = (profile.leagues_visibility ?? "friends") as Visibility;
     const activityVisibility = (profile.activity_visibility ?? "friends") as Visibility;
@@ -61,7 +62,7 @@ export const getMemberProfile = createServerFn({ method: "GET" })
         accent: profile.profile_accent,
         favoriteTeams: profile.favorite_teams as Record<string, string>,
         featuredPlayers: profile.featured_players as Array<{ sport: string; id: string; name: string; team?: string }>,
-        lastSeenAt: maySee(activityVisibility, self, friends) ? profile.last_seen_at : null,
+        lastSeenAt: maySee(activityVisibility, self, friends) ? lastSeen : null,
       },
       social: {
         visible: maySee(socialVisibility, self, friends),

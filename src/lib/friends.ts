@@ -4,6 +4,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { supabase } from "@/integrations/supabase/client";
+import { contactAllowed } from "@/lib/social-rules";
 
 export type Person = {
   userId: string;
@@ -174,5 +175,5 @@ export async function discoverPeople(leagueId: string | null): Promise<Person[]>
 
 /** You can start a conversation with friends, or anyone who opened their inbox. */
 export function canMessage(person: Person, friendIds: Set<string>) {
-  return friendIds.has(person.userId) || person.allowMessagesFrom === "anyone";
+  return contactAllowed(friendIds.has(person.userId), person.allowMessagesFrom === "anyone", false, false);
 }

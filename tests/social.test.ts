@@ -1,6 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { validIntroduction, visibleSocial, sameGame, WATCH_MINUTES } from "../src/lib/social-rules";
+import { contactAllowed, validIntroduction, visibleSocial, sameGame, WATCH_MINUTES } from "../src/lib/social-rules";
 describe("social privacy and requests", () => {
+  it("mutual friends message immediately", () => {
+    expect(contactAllowed(true, false, false, false)).toBe(true);
+  });
+  it("nonfriends require recipient acceptance", () => {
+    expect(contactAllowed(false, false, false, false)).toBe(false);
+    expect(contactAllowed(false, false, true, false)).toBe(true);
+  });
+  it("blocking overrides friendship and acceptance", () => {
+    expect(contactAllowed(true, true, true, true)).toBe(false);
+  });
   it("limits a request to one nonempty 500-character introduction", () => {
     expect(validIntroduction("a".repeat(500))).toBe(true);
     expect(validIntroduction("a".repeat(501))).toBe(false);
