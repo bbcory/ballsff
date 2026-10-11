@@ -706,6 +706,16 @@ export async function getPlayerStats(opts: {
     }
   });
 
+  // College offense is blank in this feed; fall back to the leaders board.
+  if (opts.sport === "ncaaf" && !opts.teamId) {
+    const hasOffense = [...merged.values()].some((r) => r.values["passing"] || r.values["receiving"] || r.values["rushing"]);
+    if (!hasOffense) {
+      const { getCollegeLeaderTable } = await import("./college-leaders.server");
+      const leaders = await getCollegeLeaderTable(base.season);
+      if (leaders) return leaders;
+    }
+  }
+
   return shapeStatTable(
     {
       ...base,
