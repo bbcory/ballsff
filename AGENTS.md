@@ -1,5 +1,5 @@
 <!-- LOVABLE:BEGIN -->
-> Preserve published git history; keep the synced branch working.
+> Preserve git history; keep the synced branch working.
 <!-- LOVABLE:END -->
 
 - Fantasy stays league/sport-scoped. Public roster trends use a durable sport cache + lease; match NFL by ESPN links, daily sports by feed IDs, never names.
