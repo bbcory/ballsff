@@ -2,7 +2,7 @@
 
 ## Distinct first downs
 - [x] Add a clear arrow/First down marker beside the result and a matching rail for NFL/CFB, including the latest play.
-- [ ] Run first-down regressions and verify the updated cards.
+- [x] First-down and special-teams regressions passed (29 tests); preview build OK.
 
 ## Recognizable special-teams plays
 - [x] Clarify kickoffs/punts with separate kick and return outcomes; check field goals and extra points without changing scoring or feeds.
