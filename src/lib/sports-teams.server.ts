@@ -655,6 +655,7 @@ export async function getPlayerStats(opts: {
   page?: number;
   limit?: number;
   sort?: string;
+  playerId?: string;
 }): Promise<StatTable> {
   const empty: StatTable = {
     season: opts.season ?? new Date().getFullYear(),
