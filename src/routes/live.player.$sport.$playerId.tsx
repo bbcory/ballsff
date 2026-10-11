@@ -165,9 +165,19 @@ function PlayerProfilePage() {
 
               {page?.season && (
                 <section className="mt-2 overflow-hidden rounded-md border border-border bg-surface-2/50">
-                  <h3 className="px-3 py-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-                    {page.season.title}
-                  </h3>
+                  <Link
+                    to="/live/stats/$sport"
+                    params={{ sport }}
+                    search={{ player: profile.id || playerId }}
+                    className="flex items-center justify-between px-3 py-2"
+                  >
+                    <h3 className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                      {page.season.title}
+                    </h3>
+                    <span className="text-[10px] font-semibold uppercase tracking-wide text-primary">
+                      League ranks ›
+                    </span>
+                  </Link>
                   <div className="overflow-x-auto">
                     <table className="w-full min-w-max text-[12px] tabular-nums">
                       <thead>

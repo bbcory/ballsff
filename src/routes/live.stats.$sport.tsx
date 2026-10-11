@@ -45,6 +45,12 @@ function StatsHubPage() {
   const teams = useQuery(teamStatsQuery(sport, undefined, hasTeamStats && mode === "teams"));
   const table = mode === "players" ? players.data : teams.data;
 
+  // Arriving from a player profile: jump the pager to the page he's on.
+  useEffect(() => {
+    if (player && players.data?.page && players.data.page !== page) setPage(players.data.page);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [player, players.data?.page]);
+
   return (
     <LiveShell title="Stats" subtitle={table?.seasonLabel || undefined} back backSearch={{ sport }}>
       <div className="flex gap-1 overflow-x-auto border-y border-border/60 p-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
