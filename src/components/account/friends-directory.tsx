@@ -1,12 +1,11 @@
 import { useEffect, useState } from "react";
-import { Link, useNavigate } from "@tanstack/react-router";
+import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { Check, LoaderCircle, MessageCircle, Search, Settings2, UserPlus, Users, X } from "lucide-react";
+import { Check, LoaderCircle, Search, Settings2, UserPlus, Users, X } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/lib/auth";
 import { useActiveLeague } from "@/lib/active-league";
-import { openDmThread, useLeagueChatMembers } from "@/lib/chat-members";
-import { canMessage, removeFriend, searchPeople, sendFriendRequest, useFriends, useRefreshFriends, type Person } from "@/lib/friends";
+import { discoverPeople, removeFriend, searchPeople, sendFriendRequest, useFriends, useRefreshFriends, type Person } from "@/lib/friends";
 import { UserAvatar } from "@/components/league/identity";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -21,9 +20,8 @@ type View = "friends" | "followers" | "following" | "discover";
 export function FriendsDirectory() {
   const { user } = useAuth();
   const blocked = useBlockedUsers(Boolean(user));
-  const navigate = useNavigate();
   const { activeLeagueId } = useActiveLeague();
-  const leagueMates = useLeagueChatMembers(activeLeagueId);
+  const discovery = useQuery({ queryKey: ["people-discovery", user?.id, activeLeagueId], queryFn: () => discoverPeople(activeLeagueId), enabled: Boolean(user), staleTime: 30_000 });
   const query = useFriends(user?.id ?? null);
   const refresh = useRefreshFriends(user?.id ?? null);
   const [view, setView] = useState<View>("friends");
@@ -43,11 +41,9 @@ export function FriendsDirectory() {
   });
   const state = query.data;
   const isSearching = term.trim().length >= 2;
-  const suggestions: Person[] = leagueMates
-    .filter(m => m.userId !== user?.id && !state?.followingIds.has(m.userId))
-    .map(m => ({ userId: m.userId, name: m.name, username: m.teamName ?? "", avatarPath: null, allowMessagesFrom: "friends" }));
+  const suggestions = discovery.data ?? [];
   const people = (isSearching ? search.data ?? [] : view === "discover" ? suggestions : state?.[view] ?? []).filter(person => !blocked.isBlocked(person.userId));
-  const loading = isSearching ? search.isFetching || term.trim() !== debounced : query.isLoading;
+  const loading = isSearching ? search.isFetching || term.trim() !== debounced : view === "discover" ? discovery.isLoading : query.isLoading;
 
   async function changeFollow(person: Person, follow: boolean) {
     if (!user || pending) return;
@@ -60,18 +56,6 @@ export function FriendsDirectory() {
       toast.success(follow ? `Following ${person.name}.` : `Unfollowed ${person.name}.`);
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Could not update this connection.");
-    } finally { setPending(null); }
-  }
-
-  async function message(person: Person) {
-    if (!user || pending) return;
-    setPending(person.userId);
-    try {
-      const threadId = await openDmThread(user.id, person.userId);
-      if (!threadId) throw new Error("Couldn't open that conversation.");
-      void navigate({ to: "/chat/$threadId", params: { threadId } });
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Couldn't open that conversation.");
     } finally { setPending(null); }
   }
 
@@ -101,7 +85,6 @@ export function FriendsDirectory() {
           const mutual = state?.friendIds.has(person.userId) ?? false;
           const following = state?.followingIds.has(person.userId) ?? false;
           const followsYou = state?.followerIds.has(person.userId) ?? false;
-          const mayMessage = canMessage(person, state?.friendIds ?? new Set());
           return <div key={person.userId} className="flex min-h-20 items-center gap-2 py-3">
             <Link to="/people/$userId" params={{ userId: person.userId }} className="flex min-w-0 flex-1 items-center gap-3" aria-label={`View ${person.name}'s profile`}>
               <UserAvatar name={person.name} path={person.avatarPath} size={42} />

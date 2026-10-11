@@ -352,6 +352,7 @@ export function GameSocial({
               <div className="flex items-center justify-between text-xs text-muted-foreground">
                 Replying to {reply.name}
                 <Button
+                  type="button"
                   variant="ghost"
                   size="icon"
                   aria-label="Cancel reply"

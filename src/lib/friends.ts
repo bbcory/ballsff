@@ -106,13 +106,9 @@ export async function removeFriend(meId: string, otherId: string) {
 
 /** Username / display-name search across the whole site. */
 export async function searchPeople(term: string, meId: string): Promise<Person[]> {
-  const q = term.trim().replace(/[%,().\\]/g, "").slice(0, 60);
+  const q = term.trim().slice(0, 60);
   if (q.length < 2) return [];
-  const { data, error } = await supabase
-    .from("profiles")
-    .select("user_id, display_name, username, avatar_path, allow_messages_from")
-    .or(`username.ilike.%${q}%,display_name.ilike.%${q}%`)
-    .limit(20);
+  const { data, error } = await supabase.rpc("social_people", { term: q });
   if (error) throw new Error("Could not search people.");
   return (data ?? [])
     .filter((row) => row.user_id !== meId)
@@ -123,6 +119,12 @@ export async function searchPeople(term: string, meId: string): Promise<Person[]
       avatarPath: row.avatar_path,
       allowMessagesFrom: (row.allow_messages_from as Person["allowMessagesFrom"]) ?? "friends",
     }));
+}
+
+export async function discoverPeople(leagueId: string | null): Promise<Person[]> {
+  const { data, error } = await supabase.rpc("social_people", { term: "", ...(leagueId ? { league: leagueId } : {}) });
+  if (error) throw new Error("Could not load suggestions.");
+  return (data ?? []).map(row => ({ userId: row.user_id, name: row.display_name || row.username || "Member", username: row.username ?? "", avatarPath: row.avatar_path, allowMessagesFrom: row.allow_messages_from === "anyone" ? "anyone" : "friends" }));
 }
 
 /** You can start a conversation with friends, or anyone who opened their inbox. */
