@@ -31,6 +31,7 @@ import { Route as LeagueDraftRecapRouteImport } from './routes/_league/draft-rec
 import { Route as LeagueDynastyRouteImport } from './routes/_league/dynasty'
 import { Route as LeagueDynastyRankingsRouteImport } from './routes/_league/dynasty-rankings'
 import { Route as LeagueFormulasRouteImport } from './routes/_league/formulas'
+import { Route as LeagueFriendsRouteImport } from './routes/_league/friends'
 import { Route as LeagueHistoryRouteImport } from './routes/_league/history'
 import { Route as LeagueLeagueSettingsRouteImport } from './routes/_league/league-settings'
 import { Route as LeagueLeaguesRouteImport } from './routes/_league/leagues'
@@ -239,6 +240,11 @@ const LeagueDynastyRankingsRoute = LeagueDynastyRankingsRouteImport.update({
 const LeagueFormulasRoute = LeagueFormulasRouteImport.update({
   id: '/formulas',
   path: '/formulas',
+  getParentRoute: () => LeagueRouteRoute,
+} as any)
+const LeagueFriendsRoute = LeagueFriendsRouteImport.update({
+  id: '/friends',
+  path: '/friends',
   getParentRoute: () => LeagueRouteRoute,
 } as any)
 const LeagueHistoryRoute = LeagueHistoryRouteImport.update({
@@ -790,6 +796,7 @@ export interface FileRoutesByFullPath {
   '/dynasty': typeof LeagueDynastyRoute
   '/dynasty-rankings': typeof LeagueDynastyRankingsRoute
   '/formulas': typeof LeagueFormulasRoute
+  '/friends': typeof LeagueFriendsRoute
   '/history': typeof LeagueHistoryRoute
   '/league-settings': typeof LeagueLeagueSettingsRoute
   '/leagues': typeof LeagueLeaguesRoute
@@ -911,6 +918,7 @@ export interface FileRoutesByTo {
   '/dynasty': typeof LeagueDynastyRoute
   '/dynasty-rankings': typeof LeagueDynastyRankingsRoute
   '/formulas': typeof LeagueFormulasRoute
+  '/friends': typeof LeagueFriendsRoute
   '/history': typeof LeagueHistoryRoute
   '/league-settings': typeof LeagueLeagueSettingsRoute
   '/leagues': typeof LeagueLeaguesRoute
@@ -1034,6 +1042,7 @@ export interface FileRoutesById {
   '/_league/dynasty': typeof LeagueDynastyRoute
   '/_league/dynasty-rankings': typeof LeagueDynastyRankingsRoute
   '/_league/formulas': typeof LeagueFormulasRoute
+  '/_league/friends': typeof LeagueFriendsRoute
   '/_league/history': typeof LeagueHistoryRoute
   '/_league/league-settings': typeof LeagueLeagueSettingsRoute
   '/_league/leagues': typeof LeagueLeaguesRoute
@@ -1160,6 +1169,7 @@ export interface FileRouteTypes {
     | '/dynasty'
     | '/dynasty-rankings'
     | '/formulas'
+    | '/friends'
     | '/history'
     | '/league-settings'
     | '/leagues'
@@ -1281,6 +1291,7 @@ export interface FileRouteTypes {
     | '/dynasty'
     | '/dynasty-rankings'
     | '/formulas'
+    | '/friends'
     | '/history'
     | '/league-settings'
     | '/leagues'
@@ -1403,6 +1414,7 @@ export interface FileRouteTypes {
     | '/_league/dynasty'
     | '/_league/dynasty-rankings'
     | '/_league/formulas'
+    | '/_league/friends'
     | '/_league/history'
     | '/_league/league-settings'
     | '/_league/leagues'
@@ -1713,6 +1725,13 @@ declare module '@tanstack/react-router' {
       path: '/formulas'
       fullPath: '/formulas'
       preLoaderRoute: typeof LeagueFormulasRouteImport
+      parentRoute: typeof LeagueRouteRoute
+    }
+    '/_league/friends': {
+      id: '/_league/friends'
+      path: '/friends'
+      fullPath: '/friends'
+      preLoaderRoute: typeof LeagueFriendsRouteImport
       parentRoute: typeof LeagueRouteRoute
     }
     '/_league/history': {
@@ -2457,6 +2476,7 @@ interface LeagueRouteRouteChildren {
   LeagueDynastyRoute: typeof LeagueDynastyRoute
   LeagueDynastyRankingsRoute: typeof LeagueDynastyRankingsRoute
   LeagueFormulasRoute: typeof LeagueFormulasRoute
+  LeagueFriendsRoute: typeof LeagueFriendsRoute
   LeagueHistoryRoute: typeof LeagueHistoryRoute
   LeagueLeagueSettingsRoute: typeof LeagueLeagueSettingsRoute
   LeagueLeaguesRoute: typeof LeagueLeaguesRoute
@@ -2522,6 +2542,7 @@ const LeagueRouteRouteChildren: LeagueRouteRouteChildren = {
   LeagueDynastyRoute: LeagueDynastyRoute,
   LeagueDynastyRankingsRoute: LeagueDynastyRankingsRoute,
   LeagueFormulasRoute: LeagueFormulasRoute,
+  LeagueFriendsRoute: LeagueFriendsRoute,
   LeagueHistoryRoute: LeagueHistoryRoute,
   LeagueLeagueSettingsRoute: LeagueLeagueSettingsRoute,
   LeagueLeaguesRoute: LeagueLeaguesRoute,

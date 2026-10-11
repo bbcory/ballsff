@@ -221,3 +221,8 @@ Plan: .lovable/plan/trade-value-grade-1-99-display-2026-10-02.md
 
 ## Admin Trade Lab + Rank Gaps
 - [x] Built private Big Balls Trade Lab (independent values, ranges, playoff weighting, team fit, win/playoff odds, bye clashes, scarcity, sell/buy flags, make-it-fair, counter helper, finder, saved deals, share card, history) and Rankings Gap Report; tests pass.
+
+## Friends refresh
+- [x] Modernize friends, followers, following and discovery; share between Chat and My Account.
+- [x] Public route opens correctly and redirects to sign-in without runtime errors.
+- [ ] Signed-in search/actions and phone visual check: requires preview sign-in.
