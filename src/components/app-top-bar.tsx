@@ -40,7 +40,7 @@ export function AppTopBar({
               <ArrowLeft className="h-4 w-4" />
             </button>
           ) : (
-            <Link to={backTo!} aria-label="Back" className={icon}>
+            <Link to={backTo ?? "/start"} aria-label="Back" className={icon}>
               <ArrowLeft className="h-4 w-4" />
             </Link>
           ))}
@@ -59,7 +59,7 @@ export function AppTopBar({
         {user ? (
           <div className="flex shrink-0 items-center gap-1.5">
             <OnlinePill />
-            <Link to="/chat" aria-label="Chat" className={`relative ${icon}`} activeProps={{ className: "border-primary/50 text-primary" }}>
+            <Link to="/chat" aria-label="People and messages" title="People and messages" className={`relative ${icon}`} activeProps={{ className: "border-primary/50 text-primary" }}>
               <MessageCircle className="h-4 w-4" />
               <ChatTabBadge />
             </Link>
