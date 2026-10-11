@@ -321,6 +321,15 @@ function impactLabel(play: LivePlay) {
   return "";
 }
 
+/** Only mark a confirmed result, never the pre-play down or a nullified gain. */
+export function isFirstDownPlay(sport: SportKey, play: LivePlay) {
+  if (sport !== "nfl" && sport !== "ncaaf") return false;
+  if (play.isScoring || play.isTurnover || specialTeamsPlay(play.playType, play.text)) return false;
+  const result = `${play.playType} ${play.text}`;
+  if (/no play|nullified|overturned|short of (?:the )?(?:first down|line to gain)|(?:no|not a) first down/i.test(result)) return false;
+  return /\b(?:first[ -]down|1st[ -]down)\b/i.test(result);
+}
+
 /** Compact broadcast facts, using only details the sport's feed actually supplies. */
 export function playDetailItems(sport: SportKey, play: LivePlay, impact: string, down: string) {
   const velocity = play.text.match(/(\d{2,3}(?:\.\d)?)\s*mph/i)?.[1];
@@ -589,6 +598,7 @@ export function PlayRow({
   const down = (play.downDistance ?? "").replace(/\s+at\s+.*$/i, "").trim();
   const cue = playCue(sport, play);
   const special = sport === "nfl" || sport === "ncaaf" ? specialTeamsPlay(play.playType, play.text) : null;
+  const firstDown = isFirstDownPlay(sport, play);
   const impact = special ? "" : impactLabel(play);
   const headline = resultHeadline(sport, play, cue);
   const summary = playSummary(sport, play);
@@ -622,7 +632,7 @@ export function PlayRow({
         latest ? `live-play-arrival live-play-arrival-${sport} animate-[playFlash_900ms_ease-out_1] border-y-primary/40 border-r-primary/30 bg-primary/5 shadow-lg` : ""
       } ${
         latest && playScore >= 7 ? "big-play-glow-major" : latest && playScore >= 5 ? "big-play-glow" : ""
-      } ${topMilestone ? `moment-${sport === "nfl" || sport === "ncaaf" ? "football" : sport === "nba" || sport === "ncaam" || sport === "ncaaw" ? "basketball" : sport === "mlb" ? "baseball" : sport === "nhl" ? "hockey" : sport}` : ""}`}
+      } ${firstDown ? "border-l-success border-y-success/30 border-r-success/30" : ""} ${topMilestone ? `moment-${sport === "nfl" || sport === "ncaaf" ? "football" : sport === "nba" || sport === "ncaam" || sport === "ncaaw" ? "basketball" : sport === "mlb" ? "baseball" : sport === "nhl" ? "hockey" : sport}` : ""}`}
     >
       {topMilestone ? (
         <div className="flex items-center gap-1.5 border-b border-primary/25 bg-primary/10 px-2.5 py-1.5 text-primary">
@@ -644,6 +654,11 @@ export function PlayRow({
         <div className="min-w-0 flex-1">
           <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1">
             <h3 className={`min-w-0 break-words font-bold uppercase leading-[1.05] text-foreground ${latest ? "text-[20px]" : "text-[16px]"} ${latest && playScore >= 7 ? "big-play-headline" : ""}`}>{headline}</h3>
+            {firstDown ? (
+              <span className="inline-flex shrink-0 items-center gap-1 rounded border border-success/40 bg-success/15 px-1.5 py-1 text-[10px] font-bold uppercase leading-none text-success">
+                <ArrowRight className="size-3.5" aria-hidden />First down
+              </span>
+            ) : null}
             {impact ? <span className="shrink-0 text-[10px] font-bold uppercase text-primary">{impact}</span> : null}
           </div>
           {tdPair ? (
@@ -699,9 +714,8 @@ export function PlayRow({
               </Button>
             ) : null}
           </div>
-           {(!latest && (impact || expanded || /first down/i.test(play.text))) && (
+           {(!latest && expanded) && (
               <div className="mt-1.5 flex flex-wrap items-center gap-1 text-[9px] font-semibold uppercase text-muted-foreground">
-               {/first down/i.test(play.text) ? <span className="rounded bg-success/10 px-1.5 py-0.5 text-success">First down</span> : null}
                {expanded && play.playType ? <span>{play.playType}</span> : null}
                {expanded && play.athleteRole ? <span>{play.athleteRole}</span> : null}
             </div>

@@ -4,7 +4,7 @@
 
 - Fantasy stays league/sport-scoped. Public roster trends use a durable sport cache + lease; match NFL by ESPN links, daily sports by feed IDs, never names.
 - Badges share token finishes, source shapes and ownership groups; live marks attach only to triggering plays — parity.
-- Live cards use special-teams.ts for kick/return facts within one event — preserves IDs and grading.
+- Live cards share kick/return facts and confirmed first-down detection; never infer results from pre-play downs — preserves event identity.
 - Resolve play athletes from participants or team-scoped role-aware roster matching; never treat football tacklers as the offensive play lead.
 - Soccer shares one sport key but scopes data and caches by competition.
 - Scheduled hooks use `requireJobToken` + `runJob`, private tokens, leases, fast passes, and staggered slow work.
