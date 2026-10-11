@@ -743,6 +743,13 @@
       "when": 1791580387560,
       "tag": "0105_profile_honors",
       "breakpoints": true
+    },
+    {
+      "idx": 106,
+      "version": "7",
+      "when": 1791689183228,
+      "tag": "0106_social_requests_game_conversations",
+      "breakpoints": true
     }
   ]
 }
