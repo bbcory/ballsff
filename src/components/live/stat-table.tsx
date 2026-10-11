@@ -55,7 +55,7 @@ export function StatTable({
   linkTeams?: boolean;
   perGameOf?: string;
   /** Row to highlight and scroll to — e.g. arriving from a player profile. */
-  highlightId?: string;
+  highlightId?: string | undefined;
   emptyText?: string;
 }) {
   const usable = useMemo(
