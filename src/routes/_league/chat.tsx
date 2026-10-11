@@ -1,5 +1,6 @@
 import { useServerFn } from "@tanstack/react-start";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { getSocialInbox } from "@/lib/social.functions";
 import { hideChatThread } from "@/lib/chat-hide.functions";
 import { SwipeThreadRow } from "@/components/chat/swipe-thread-row";
 import { useState } from "react";
@@ -55,6 +56,7 @@ function ChatListPage() {
   const [tab, setTab] = useState<"leagues" | "friends" | "requests">("friends");
   const rooms = useLeagueRooms(user?.id ?? null);
   const threads = useChatThreads(user?.id ?? null);
+  const inbox = useQuery({ queryKey: ["social-inbox", user?.id], queryFn: () => getSocialInbox(), enabled: Boolean(user), refetchInterval: 30000 });
 
   return (
     <div className="mx-auto max-w-2xl space-y-4">
@@ -63,8 +65,8 @@ function ChatListPage() {
       <Tabs value={tab} onValueChange={value => setTab(value as "leagues" | "friends" | "requests")}>
         <TabsList className="grid h-11 w-full grid-cols-3">
           <TabsTrigger value="leagues">Leagues</TabsTrigger>
-          <TabsTrigger value="friends">Friends & messages</TabsTrigger>
-          <TabsTrigger value="requests">Requests</TabsTrigger>
+          <TabsTrigger value="friends">People</TabsTrigger>
+          <TabsTrigger value="requests">Requests {inbox.data?.requests.length ? `(${inbox.data.requests.length})` : ""}</TabsTrigger>
         </TabsList>
       </Tabs>
 
@@ -108,6 +110,7 @@ function FriendsTab({ threads }: { threads: ReturnType<typeof useChatThreads>["d
   const navigate = useNavigate();
   const friendsQuery = useFriends(user?.id ?? null);
   const [groupOpen, setGroupOpen] = useState(false);
+  const [search, setSearch] = useState("");
   const friends = friendsQuery.data?.friends ?? [];
 
   const hideThread = useServerFn(hideChatThread);
@@ -115,9 +118,10 @@ function FriendsTab({ threads }: { threads: ReturnType<typeof useChatThreads>["d
 
   return (
     <div className="space-y-4">
+      {threads.length > 0 && <Input aria-label="Search conversations" placeholder="Search conversations" value={search} onChange={e => setSearch(e.target.value)} />}
       {threads.length > 0 && (
         <div className="panel divide-y divide-border">
-          {threads.map((thread) => (
+          {threads.filter(thread => `${thread.title} ${thread.preview}`.toLowerCase().includes(search.toLowerCase())).map((thread) => (
             <SwipeThreadRow
               key={thread.id}
               title={thread.title}

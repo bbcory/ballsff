@@ -109,6 +109,7 @@ export function useRefreshFriends(userId: string | null) {
     void qc.invalidateQueries({ queryKey: ["member-profile"] });
     void qc.invalidateQueries({ queryKey: ["contact-state"] });
     void qc.invalidateQueries({ queryKey: ["people-search"] });
+    void qc.invalidateQueries({ queryKey: ["people-discovery"] });
   };
 }
 

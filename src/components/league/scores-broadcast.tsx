@@ -367,6 +367,7 @@ export function StandingsSnapshotCard({
           </span>
           <TeamLogo name={row.name} path={row.logo_url ?? null} size={22} />
           <span className="min-w-0 flex-1 truncate text-sm">{row.abbr?.trim() || row.name}</span>
+          <ManagerLink teamId={row.id} />
           <span className="num shrink-0 text-xs text-muted-foreground">
             {row.wins}-{row.losses}
           </span>

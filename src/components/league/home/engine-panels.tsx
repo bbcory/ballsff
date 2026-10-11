@@ -30,6 +30,7 @@ import {
 import { autoTeamRanksQuery } from "@/lib/rankings-queries";
 import { setGameOfWeek } from "@/lib/engine.functions";
 import { RivalryBanner } from "@/components/league/rivalry-banner";
+import { ManagerLink } from "@/components/account/manager-link";
 
 function fmt(n: number) {
   return n.toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
@@ -402,6 +403,7 @@ export function EngineStandings() {
                 <span className="flex min-w-0 items-center gap-2">
                   <span className="w-5 text-right text-xs text-muted-foreground">{i + 1}</span>
                   <span className="truncate">{t.name}</span>
+                  <ManagerLink teamId={t.id} />
                   <TitleChip itemId={showcases.data?.[t.owner_user_id ?? ""]?.title} />
                 </span>
                 <span className="shrink-0 tabular-nums text-xs text-muted-foreground">

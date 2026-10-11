@@ -157,12 +157,12 @@ export function FriendsDirectory() {
               </div>
             ))}
           </div>
-        ) : query.isError || (isSearching && search.isError) ? (
+        ) : query.isError || (isSearching && search.isError) || (view === "discover" && discovery.isError) ? (
           <div className="py-6 text-center">
             <p className="text-sm text-muted-foreground">Couldn't load people.</p>
             <Button
               variant="ghost"
-              onClick={() => void (isSearching ? search.refetch() : query.refetch())}
+              onClick={() => void (isSearching ? search.refetch() : view === "discover" ? discovery.refetch() : query.refetch())}
             >
               Try again
             </Button>
@@ -179,7 +179,7 @@ export function FriendsDirectory() {
                     ? "No followers yet"
                     : view === "following"
                       ? "You're not following anyone yet"
-                      : "You're caught up with your league"}
+                      : "No suggestions right now"}
             </p>
             {view !== "discover" && !isSearching && (
               <Button variant="outline" size="sm" onClick={() => setView("discover")}>

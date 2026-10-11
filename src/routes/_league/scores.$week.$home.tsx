@@ -16,6 +16,7 @@ import { winChance } from "@/lib/win-probability";
 import { WinHistorySheet } from "@/components/league/win-history-sheet";
 import { LiveActivityButton } from "@/components/live/live-activity-button";
 import { GamePager } from "@/components/live/game-pager";
+import { ManagerLink } from "@/components/account/manager-link";
 
 export const Route = createFileRoute("/_league/scores/$week/$home")({
   head: () => ({
@@ -166,6 +167,7 @@ function MatchupDetail() {
                 <span className={`flex items-center gap-1.5 ${right ? "flex-row-reverse" : ""}`}>
                   <TeamLogo name={name} path={data?.team?.logo_url ?? side?.logo_url ?? null} size={22} />
                   <span className="min-w-0 truncate text-[12px] font-semibold leading-tight">{name}</span>
+                  {side && <ManagerLink teamId={side.id} />}
                 </span>
                 <p className="mt-1 font-display text-2xl leading-none tabular-nums">{actual.toFixed(1)}</p>
                 <p className="mt-0.5 truncate text-[10px] text-muted-foreground">
