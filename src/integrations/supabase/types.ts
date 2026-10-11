@@ -8337,6 +8337,20 @@ export type Database = {
           username: string
         }[]
       }
+      social_profile_connections: {
+        Args: { member_id: string }
+        Returns: {
+          followed_id: string
+          follower_id: string
+        }[]
+      }
+      social_profile_leagues: {
+        Args: { member_id: string }
+        Returns: {
+          league_name: string
+          member_role: string
+        }[]
+      }
       social_request: {
         Args: { introduction: string; other_id: string }
         Returns: string
