@@ -188,6 +188,19 @@ async function applyOfficialStatuses(db: Awaited<ReturnType<typeof admin>>) {
       if (!error) updated += 1;
     }
   }
+  // A status change (e.g. Questionable → Active) changes a player's outlook,
+  // so recalculate this week's projections right away instead of waiting for
+  // the next scheduled rebuild.
+  if (updated > 0) {
+    try {
+      const { currentWeek } = await import("./lineup.server");
+      const { rebuildProjections } = await import("./projection.server");
+      const { season, week } = await currentWeek();
+      await rebuildProjections(season, week);
+    } catch {
+      // A failed rebuild must not lose the status updates themselves.
+    }
+  }
   return updated;
 }
 
