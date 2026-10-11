@@ -36,8 +36,7 @@ export function useLeagueRooms(userId: string | null) {
         .eq("user_id", userId)
         .eq("status", "active");
 
-      const rooms: LeagueRoom[] = [];
-      for (const row of memberships ?? []) {
+      const rooms: LeagueRoom[] = await Promise.all((memberships ?? []).map(async (row) => {
         const league = row.leagues as { name: string } | null;
         const { data: last } = await supabase
           .from("chat_messages")
@@ -46,13 +45,13 @@ export function useLeagueRooms(userId: string | null) {
           .order("created_at", { ascending: false })
           .limit(1)
           .maybeSingle();
-        rooms.push({
+        return {
           leagueId: row.league_id,
           name: league?.name ?? "League",
           lastMessageAt: last?.created_at ?? null,
           preview: last ? `${last.display_name}: ${last.body || "sent an attachment"}` : "No messages yet",
-        });
-      }
+        };
+      }));
       rooms.sort((a, b) => (b.lastMessageAt ?? "").localeCompare(a.lastMessageAt ?? ""));
       return rooms;
     },
@@ -90,8 +89,7 @@ export function useChatThreads(userId: string | null) {
       memberIds.delete(userId);
       const people = await loadPeople([...memberIds]);
 
-      const out: ChatThread[] = [];
-      for (const row of rows) {
+      const out: ChatThread[] = await Promise.all(rows.map(async (row): Promise<ChatThread> => {
         const ids =
           row.kind === "group"
             ? (participants ?? []).filter((p) => p.thread_id === row.id).map((p) => p.user_id)
@@ -109,7 +107,7 @@ export function useChatThreads(userId: string | null) {
           .limit(1)
           .maybeSingle();
 
-        out.push({
+        return {
           id: row.id,
           kind: row.kind === "group" ? "group" : "dm",
           title:
@@ -121,8 +119,8 @@ export function useChatThreads(userId: string | null) {
           preview: last
             ? `${row.kind === "group" ? `${last.display_name}: ` : ""}${last.body || "sent an attachment"}`
             : "No messages yet",
-        });
-      }
+        };
+      }));
       const hiddenAt = new Map(
         (participants ?? []).filter((p) => p.user_id === userId && p.hidden_at).map((p) => [p.thread_id, p.hidden_at as string]),
       );

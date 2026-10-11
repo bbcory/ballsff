@@ -16,6 +16,8 @@ export const Route = createFileRoute("/_league/rosters/")({
       { name: "description", content: "Every team's current roster in your fantasy football league." },
       { property: "og:title", content: "Rosters — BB Sports" },
       { property: "og:description", content: "Browse every roster and jump into any team." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
     ],
   }),
   component: RostersPage,

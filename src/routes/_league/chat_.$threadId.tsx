@@ -90,7 +90,7 @@ function ThreadPage() {
             <ArrowLeft className="h-4 w-4" />
           </Link>
           <div className="min-w-0">
-            <h1 className="truncate font-display text-2xl uppercase leading-none">{title}</h1>
+            {others.length === 1 && others[0] ? <Link to="/people/$userId" params={{ userId: others[0].userId }} className="truncate font-display text-xl uppercase leading-none hover:text-primary">{title}</Link> : <h1 className="truncate font-display text-xl uppercase leading-none">{title}</h1>}
             <p className="mt-1 text-[11px] uppercase tracking-wide text-muted-foreground">{subtitle}</p>
           </div>
         </div>

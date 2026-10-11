@@ -135,7 +135,7 @@ function LeaderboardPage() {
                   <span className="w-5 shrink-0 text-center text-[12px] font-semibold tabular-nums text-muted-foreground">
                     {i + 1}
                   </span>
-                  <span className="min-w-0 flex-1 truncate text-[14px]">{r.name}</span>
+                  <Link to="/people/$userId" params={{userId:r.userId}} className="min-w-0 flex-1 truncate text-[14px] hover:text-primary">{r.name}</Link>
                   <span className="shrink-0 text-[11px] tabular-nums text-muted-foreground">
                     {r.days} {r.days === 1 ? "day" : "days"} · best {r.best}
                   </span>
@@ -274,7 +274,7 @@ function LeaderboardPage() {
                   <span className="w-5 shrink-0 text-center text-[12px] font-semibold tabular-nums text-muted-foreground">
                     {i + 1}
                   </span>
-                  <span className="min-w-0 flex-1 truncate text-[14px]">{r.name}</span>
+                  <Link to="/people/$userId" params={{userId:r.userId}} className="min-w-0 flex-1 truncate text-[14px] hover:text-primary">{r.name}</Link>
                   <span className="shrink-0 text-[11px] tabular-nums text-muted-foreground">
                     {r.correct}/{r.decided}
                   </span>
@@ -302,7 +302,7 @@ function LeaderboardPage() {
                   <span className="w-5 shrink-0 text-center text-[12px] font-semibold tabular-nums text-muted-foreground">
                     {i + 1}
                   </span>
-                  <span className="min-w-0 flex-1 truncate text-[14px]">{r.name}</span>
+                  <Link to="/people/$userId" params={{userId:r.userId}} className="min-w-0 flex-1 truncate text-[14px] hover:text-primary">{r.name}</Link>
                   <span className="shrink-0 text-[11px] tabular-nums text-muted-foreground">
                     {r.streak > 0 ? `${r.streak} streak` : ""}
                   </span>

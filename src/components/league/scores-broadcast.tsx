@@ -8,6 +8,7 @@ import { WinBar } from "@/components/league/win-bar";
 import type { ScoreboardSide, ScoreboardWeek, TopPerformer } from "@/lib/engine-queries";
 import { winChance } from "@/lib/win-probability";
 import { RivalryBanner } from "@/components/league/rivalry-banner";
+import { ManagerLink } from "@/components/account/manager-link";
 
 function statusFor(a: ScoreboardSide, b: ScoreboardSide) {
   if (a.inPlay > 0 || b.inPlay > 0) return "live" as const;
@@ -74,8 +75,11 @@ function SideRow({
       <span className="flex min-w-0 items-center gap-2">
         <TeamLogo name={side.name} path={side.logo_url ?? null} size={big ? 32 : 28} />
         <span className={`truncate ${big ? "text-sm" : "text-sm"} font-medium`}>{side.name}</span>
+        <ManagerLink teamId={side.id} />
         {you && (
-          <span className="rounded bg-primary/15 px-1.5 text-[10px] font-bold uppercase text-primary">You</span>
+          <span className="rounded bg-primary/15 px-1.5 text-[10px] font-bold uppercase text-primary">
+            You
+          </span>
         )}
       </span>
       <span className="flex shrink-0 items-baseline gap-2">
@@ -150,12 +154,24 @@ function StarterRows({ side }: { side: ScoreboardSide }) {
 }
 
 /** Pinned, slightly richer card for your own matchup. */
-export function PinnedMyMatchupCard({ game, myTeamId, rivalryName }: { game: ScoreboardWeek["games"][number]; myTeamId: string | null; rivalryName?: string }) {
+export function PinnedMyMatchupCard({
+  game,
+  myTeamId,
+  rivalryName,
+}: {
+  game: ScoreboardWeek["games"][number];
+  myTeamId: string | null;
+  rivalryName?: string;
+}) {
   const chance = winChance(game.home, game.away);
   return (
     <div className="relative overflow-hidden rounded-xl border border-primary/40 bg-surface-2/70 p-3 shadow-sm">
       <span className="absolute inset-y-0 left-0 w-1 bg-primary" aria-hidden />
-      {rivalryName && <div className="mb-2"><RivalryBanner name={rivalryName} compact /></div>}
+      {rivalryName && (
+        <div className="mb-2">
+          <RivalryBanner name={rivalryName} compact />
+        </div>
+      )}
       <div className="mb-2 flex items-center justify-between gap-2">
         <span className="text-[10px] font-bold uppercase tracking-[0.18em] text-muted-foreground">
           Your matchup
@@ -167,7 +183,12 @@ export function PinnedMyMatchupCard({ game, myTeamId, rivalryName }: { game: Sco
         <SideRow side={game.away} other={game.home} you={game.away.id === myTeamId} big />
       </div>
       <div className="mt-2 border-t border-border/60 pt-2">
-        <WinBar chance={chance} mineLabel={game.home.abbr || game.home.name} themLabel={game.away.abbr || game.away.name} compact />
+        <WinBar
+          chance={chance}
+          mineLabel={game.home.abbr || game.home.name}
+          themLabel={game.away.abbr || game.away.name}
+          compact
+        />
       </div>
       <div className="mt-2 grid gap-2 border-t border-border/60 pt-2 sm:grid-cols-2">
         <div>
@@ -188,12 +209,24 @@ export function PinnedMyMatchupCard({ game, myTeamId, rivalryName }: { game: Sco
 }
 
 /** Compact card with an in-place expand for win bar + leaders. */
-export function MatchupBroadcastCard({ game, myTeamId, rivalryName }: { game: ScoreboardWeek["games"][number]; myTeamId: string | null; rivalryName?: string }) {
+export function MatchupBroadcastCard({
+  game,
+  myTeamId,
+  rivalryName,
+}: {
+  game: ScoreboardWeek["games"][number];
+  myTeamId: string | null;
+  rivalryName?: string;
+}) {
   const [open, setOpen] = useState(false);
   const chance = winChance(game.home, game.away);
   return (
     <div className="relative overflow-hidden rounded-lg border border-border bg-surface-2/60 shadow-sm before:absolute before:inset-y-0 before:left-0 before:w-1 before:bg-primary">
-      {rivalryName && <div className="px-3 pt-2"><RivalryBanner name={rivalryName} compact /></div>}
+      {rivalryName && (
+        <div className="px-3 pt-2">
+          <RivalryBanner name={rivalryName} compact />
+        </div>
+      )}
       <div className="flex items-center justify-between gap-2 px-3 pt-2 pb-1 text-[10px] font-bold uppercase tracking-widest text-muted-foreground">
         <span>{statusPill(game.home, game.away)}</span>
         <button
@@ -228,7 +261,12 @@ export function MatchupBroadcastCard({ game, myTeamId, rivalryName }: { game: Sc
       </Link>
       {open && (
         <div className="space-y-2 border-t border-border/60 bg-surface/40 px-3 py-2">
-          <WinBar chance={chance} mineLabel={game.home.abbr || game.home.name} themLabel={game.away.abbr || game.away.name} compact />
+          <WinBar
+            chance={chance}
+            mineLabel={game.home.abbr || game.home.name}
+            themLabel={game.away.abbr || game.away.name}
+            compact
+          />
           <div>
             <p className="mb-1 text-[10px] font-bold uppercase tracking-widest text-muted-foreground">
               {game.home.abbr || game.home.name} leaders
@@ -247,17 +285,21 @@ export function MatchupBroadcastCard({ game, myTeamId, rivalryName }: { game: Sc
   );
 }
 
-export function TopPerformersSection({ performers }: { performers: ScoreboardWeek["topPerformers"] }) {
+export function TopPerformersSection({
+  performers,
+}: {
+  performers: ScoreboardWeek["topPerformers"];
+}) {
   if (!performers?.length) {
-    return (
-      <p className="text-sm text-muted-foreground">No starters recorded for this week yet.</p>
-    );
+    return <p className="text-sm text-muted-foreground">No starters recorded for this week yet.</p>;
   }
   return (
     <ol className="space-y-1.5">
       {performers.map((performer: TopPerformer, index) => (
         <li key={performer.id} className="flex items-center gap-2.5">
-          <span className="num w-4 shrink-0 text-right text-xs text-muted-foreground">{index + 1}</span>
+          <span className="num w-4 shrink-0 text-right text-xs text-muted-foreground">
+            {index + 1}
+          </span>
           <PlayerAvatar
             playerId={performer.id}
             headshot={performer.headshot}
@@ -315,12 +357,17 @@ export function StandingsSnapshotCard({
         <div
           key={row.id}
           className={`flex items-center gap-2 rounded-lg border px-2 py-1.5 ${
-            row.id === myTeamId ? "border-primary/50 bg-primary/5" : "border-border/60 bg-surface-2/40"
+            row.id === myTeamId
+              ? "border-primary/50 bg-primary/5"
+              : "border-border/60 bg-surface-2/40"
           }`}
         >
-          <span className="num w-5 shrink-0 text-right text-xs text-muted-foreground">{row.seed ?? index + 1}</span>
+          <span className="num w-5 shrink-0 text-right text-xs text-muted-foreground">
+            {row.seed ?? index + 1}
+          </span>
           <TeamLogo name={row.name} path={row.logo_url ?? null} size={22} />
           <span className="min-w-0 flex-1 truncate text-sm">{row.abbr?.trim() || row.name}</span>
+          <ManagerLink teamId={row.id} />
           <span className="num shrink-0 text-xs text-muted-foreground">
             {row.wins}-{row.losses}
           </span>
@@ -332,4 +379,3 @@ export function StandingsSnapshotCard({
     </div>
   );
 }
-

@@ -1,12 +1,27 @@
 import { useEffect, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { ArrowLeftRight, Check, ChevronDown, RotateCcw, Search, Send, Sparkles, X } from "lucide-react";
+import {
+  ArrowLeftRight,
+  Check,
+  ChevronDown,
+  RotateCcw,
+  Search,
+  Send,
+  Sparkles,
+  X,
+} from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { InjuryTag, PlayerHead, PosChip } from "@/components/draft/shared";
 import { proposeLeagueTrade } from "@/lib/engine.functions";
 import { gradeTrade } from "@/lib/trade.functions";
@@ -15,6 +30,7 @@ import { logAction } from "@/lib/activity";
 import type { LineupImpact, TradeGrade, TradePlayerValue } from "@/lib/trade-value";
 import type { PackageSuggestion, TradeHubData } from "@/lib/trade-block-types";
 import { ValueGrade } from "./value-grade";
+import { ManagerLink } from "@/components/account/manager-link";
 
 export interface OfferDraft {
   otherTeam: string;
@@ -119,7 +135,8 @@ export function TradeWorkspace({
 
   const gradeQuery = useQuery({
     queryKey: ["trade-workspace-grade", leagueId, teamA, teamB, sideA, sideB],
-    queryFn: () => gradeFn({ data: { leagueId, teamAId: teamA, teamBId: teamB, sendA: sideA, sendB: sideB } }),
+    queryFn: () =>
+      gradeFn({ data: { leagueId, teamAId: teamA, teamBId: teamB, sendA: sideA, sendB: sideB } }),
     enabled: Boolean(teamA && teamB && teamA !== teamB && bothPlayers),
     staleTime: 60_000,
   });
@@ -224,7 +241,20 @@ export function TradeWorkspace({
 
   return (
     <div className="space-y-3">
-      <PackageSummary hub={hub} teamA={teamA} teamB={teamB} sideA={sideA} sideB={sideB} picksA={picksA} picksB={picksB} grade={grade} loading={gradeQuery.isFetching} onRemoveA={(id) => onSideAChange(sideA.filter((item) => item !== id))} onRemoveB={(id) => onSideBChange(sideB.filter((item) => item !== id))} onReset={reset} />
+      <PackageSummary
+        hub={hub}
+        teamA={teamA}
+        teamB={teamB}
+        sideA={sideA}
+        sideB={sideB}
+        picksA={picksA}
+        picksB={picksB}
+        grade={grade}
+        loading={gradeQuery.isFetching}
+        onRemoveA={(id) => onSideAChange(sideA.filter((item) => item !== id))}
+        onRemoveB={(id) => onSideBChange(sideB.filter((item) => item !== id))}
+        onReset={reset}
+      />
 
       <div className="grid gap-3 md:grid-cols-2">
         {sides.map(({ key: sideKey, ...side }) => (
@@ -234,18 +264,38 @@ export function TradeWorkspace({
 
       {ideas.length > 0 && (
         <section className="rounded-lg border border-primary/35 bg-primary/[0.06] p-3">
-          <h2 className="mb-2 flex items-center gap-1.5 text-[11px] font-bold uppercase text-primary"><Sparkles className="h-3.5 w-3.5" /> Packages that balance it</h2>
+          <h2 className="mb-2 flex items-center gap-1.5 text-[11px] font-bold uppercase text-primary">
+            <Sparkles className="h-3.5 w-3.5" /> Packages that balance it
+          </h2>
           <div className="space-y-1.5">
             {ideas.map((idea) => (
-              <Button key={idea.playerIds.join("|")} type="button" variant="outline" className="h-auto w-full justify-between px-2.5 py-2" onClick={() => onSideAChange([...new Set([...sideA, ...idea.playerIds])])}>
+              <Button
+                key={idea.playerIds.join("|")}
+                type="button"
+                variant="outline"
+                className="h-auto w-full justify-between px-2.5 py-2"
+                onClick={() => onSideAChange([...new Set([...sideA, ...idea.playerIds])])}
+              >
                 <span className="flex min-w-0 items-center gap-1.5">
                   {idea.playerIds.slice(0, 3).map((id) => {
                     const player = hub.players.find((item) => item.playerId === id);
-                    return player ? <PlayerHead key={id} name={player.name} headshot={player.headshot} position={player.position} nflTeam={player.nflTeam} size={26} round /> : null;
+                    return player ? (
+                      <PlayerHead
+                        key={id}
+                        name={player.name}
+                        headshot={player.headshot}
+                        position={player.position}
+                        nflTeam={player.nflTeam}
+                        size={26}
+                        round
+                      />
+                    ) : null;
                   })}
                   <span className="truncate text-xs">{idea.names.join(" + ")}</span>
                 </span>
-                <span className="shrink-0 text-[9px] uppercase text-muted-foreground">{idea.label}</span>
+                <span className="shrink-0 text-[9px] uppercase text-muted-foreground">
+                  {idea.label}
+                </span>
               </Button>
             ))}
           </div>
@@ -257,99 +307,587 @@ export function TradeWorkspace({
       )}
 
       <details className="rounded-lg border border-border bg-surface-1">
-        <summary className="flex min-h-10 cursor-pointer list-none items-center justify-between px-3 text-xs font-semibold [&::-webkit-details-marker]:hidden">How this grade works <ChevronDown className="h-4 w-4 text-muted-foreground" /></summary>
-        <p className="border-t border-border px-3 py-2.5 text-[11px] leading-relaxed text-muted-foreground">The grade uses this league’s scoring, rest-of-season projections, replacement value, your rankings, public market context, and the players who would actually enter each starting lineup. Each player receives a league-relative Value Grade from 1–99, with the league’s most valuable player set at 99. Short-term starters, handcuffs and players returning from IR keep real value. Taking back extra players over the roster limit still accounts for whoever would have to be dropped.</p>
+        <summary className="flex min-h-10 cursor-pointer list-none items-center justify-between px-3 text-xs font-semibold [&::-webkit-details-marker]:hidden">
+          How this grade works <ChevronDown className="h-4 w-4 text-muted-foreground" />
+        </summary>
+        <p className="border-t border-border px-3 py-2.5 text-[11px] leading-relaxed text-muted-foreground">
+          The grade uses this league’s scoring, rest-of-season projections, replacement value, your
+          rankings, public market context, and the players who would actually enter each starting
+          lineup. Each player receives a league-relative Value Grade from 1–99, with the league’s
+          most valuable player set at 99. Short-term starters, handcuffs and players returning from
+          IR keep real value. Taking back extra players over the roster limit still accounts for
+          whoever would have to be dropped.
+        </p>
       </details>
 
       {canPropose ? (
         <section className="rounded-lg border border-border bg-surface-1 p-3">
           <h2 className="text-xs font-bold uppercase">Final review</h2>
-          <p className="mt-0.5 text-[11px] text-muted-foreground">The offer will go to {teamName(hub, userIsA ? teamB : teamA)}.</p>
-          <Input value={note} onChange={(event) => setNote(event.target.value)} placeholder="Add a note (optional)" className="mt-2 h-10 bg-surface-2" />
-          {!completePackage && <p className="mt-2 text-[11px] text-warning">Choose at least one player or pick from each team.</p>}
-          <Button className="mt-2 w-full" disabled={busy || !completePackage} onClick={() => void sendOffer()}><Send className="mr-1.5 h-4 w-4" />{busy ? "Sending…" : "Send offer"}</Button>
+          <p className="mt-0.5 text-[11px] text-muted-foreground">
+            The offer will go to {teamName(hub, userIsA ? teamB : teamA)}.
+          </p>
+          <Input
+            value={note}
+            onChange={(event) => setNote(event.target.value)}
+            placeholder="Add a note (optional)"
+            className="mt-2 h-10 bg-surface-2"
+          />
+          {!completePackage && (
+            <p className="mt-2 text-[11px] text-warning">
+              Choose at least one player or pick from each team.
+            </p>
+          )}
+          <Button
+            className="mt-2 w-full"
+            disabled={busy || !completePackage}
+            onClick={() => void sendOffer()}
+          >
+            <Send className="mr-1.5 h-4 w-4" />
+            {busy ? "Sending…" : "Send offer"}
+          </Button>
         </section>
       ) : (
-        <p className="rounded-lg border border-border bg-surface-1 px-3 py-2.5 text-center text-[11px] text-muted-foreground">Comparison only — include your team to turn this package into an offer.</p>
+        <p className="rounded-lg border border-border bg-surface-1 px-3 py-2.5 text-center text-[11px] text-muted-foreground">
+          Comparison only — include your team to turn this package into an offer.
+        </p>
       )}
     </div>
   );
 }
 
-function PackageSummary({ hub, teamA, teamB, sideA, sideB, picksA, picksB, grade, loading, onRemoveA, onRemoveB, onReset }: { hub: TradeHubData; teamA: string; teamB: string; sideA: string[]; sideB: string[]; picksA: string[]; picksB: string[]; grade: TradeGrade | undefined; loading: boolean; onRemoveA: (id: string) => void; onRemoveB: (id: string) => void; onReset: () => void }) {
-  const total = Math.max(1, (grade?.a.blended ?? packageTotal(hub, sideA)) + (grade?.b.blended ?? packageTotal(hub, sideB)));
+function PackageSummary({
+  hub,
+  teamA,
+  teamB,
+  sideA,
+  sideB,
+  picksA,
+  picksB,
+  grade,
+  loading,
+  onRemoveA,
+  onRemoveB,
+  onReset,
+}: {
+  hub: TradeHubData;
+  teamA: string;
+  teamB: string;
+  sideA: string[];
+  sideB: string[];
+  picksA: string[];
+  picksB: string[];
+  grade: TradeGrade | undefined;
+  loading: boolean;
+  onRemoveA: (id: string) => void;
+  onRemoveB: (id: string) => void;
+  onReset: () => void;
+}) {
+  const total = Math.max(
+    1,
+    (grade?.a.blended ?? packageTotal(hub, sideA)) + (grade?.b.blended ?? packageTotal(hub, sideB)),
+  );
   const share = ((grade?.a.blended ?? packageTotal(hub, sideA)) / total) * 100;
-  const verdict = !sideA.length || !sideB.length ? "Build both sides" : loading && !grade ? "Grading…" : grade ? grade.verdict : "Ready to grade";
+  const verdict =
+    !sideA.length || !sideB.length
+      ? "Build both sides"
+      : loading && !grade
+        ? "Grading…"
+        : grade
+          ? grade.verdict
+          : "Ready to grade";
   return (
     <section className="overflow-hidden rounded-lg border border-border bg-surface-1">
       <div className="flex items-center justify-between border-b border-border px-3 py-2">
-        <div><p className="text-[9px] font-bold uppercase text-muted-foreground">Trade value split</p>{grade ? <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5"><h2 className="text-base font-bold tabular-nums text-primary">{teamName(hub, teamA)} {grade.valueShare.a}%</h2><span className="text-[10px] font-bold uppercase text-muted-foreground">{verdict}</span><h2 className="text-base font-bold tabular-nums text-success">{teamName(hub, teamB)} {grade.valueShare.b}%</h2></div> : <h2 className="text-sm font-bold">{verdict}</h2>}</div>
-        <Button type="button" variant="ghost" size="icon" className="h-8 w-8" onClick={onReset} aria-label="Reset trade"><RotateCcw className="h-4 w-4" /></Button>
+        <div>
+          <p className="text-[9px] font-bold uppercase text-muted-foreground">Trade value split</p>
+          {grade ? (
+            <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+              <h2 className="text-base font-bold tabular-nums text-primary">
+                {teamName(hub, teamA)} {grade.valueShare.a}%
+              </h2>
+              <span className="text-[10px] font-bold uppercase text-muted-foreground">
+                {verdict}
+              </span>
+              <h2 className="text-base font-bold tabular-nums text-success">
+                {teamName(hub, teamB)} {grade.valueShare.b}%
+              </h2>
+            </div>
+          ) : (
+            <h2 className="text-sm font-bold">{verdict}</h2>
+          )}
+        </div>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          className="h-8 w-8"
+          onClick={onReset}
+          aria-label="Reset trade"
+        >
+          <RotateCcw className="h-4 w-4" />
+        </Button>
       </div>
       <div className="grid grid-cols-[minmax(0,1fr)_2rem_minmax(0,1fr)] items-stretch">
+        <ManagerLink teamId={teamA} />
         <PackageSide hub={hub} teamId={teamA} ids={sideA} picks={picksA} onRemove={onRemoveA} />
-        <div className="flex items-center justify-center border-x border-border bg-surface-2"><ArrowLeftRight className="h-4 w-4 text-muted-foreground" /></div>
+        <div className="flex items-center justify-center border-x border-border bg-surface-2">
+          <ArrowLeftRight className="h-4 w-4 text-muted-foreground" />
+        </div>
+        <ManagerLink teamId={teamB} />
         <PackageSide hub={hub} teamId={teamB} ids={sideB} picks={picksB} onRemove={onRemoveB} />
       </div>
       <div className="border-t border-border px-3 py-2">
-        <div className="flex h-2 overflow-hidden rounded-full bg-surface-2"><span className="bg-primary transition-[width]" style={{ width: `${grade ? share : 50}%` }} /><span className="flex-1 bg-success/70" /></div>
-        <div className="mt-1 flex justify-between text-[10px] font-semibold text-muted-foreground"><span>{grade ? `${teamName(hub, teamA)} package` : `${sideA.length} selected`}</span><span>{grade ? `${teamName(hub, teamB)} package` : `${sideB.length} selected`}</span></div>
+        <div className="flex h-2 overflow-hidden rounded-full bg-surface-2">
+          <span
+            className="bg-primary transition-[width]"
+            style={{ width: `${grade ? share : 50}%` }}
+          />
+          <span className="flex-1 bg-success/70" />
+        </div>
+        <div className="mt-1 flex justify-between text-[10px] font-semibold text-muted-foreground">
+          <span>{grade ? `${teamName(hub, teamA)} package` : `${sideA.length} selected`}</span>
+          <span>{grade ? `${teamName(hub, teamB)} package` : `${sideB.length} selected`}</span>
+        </div>
       </div>
     </section>
   );
 }
 
-function PackageSide({ hub, teamId, ids, picks, onRemove }: { hub: TradeHubData; teamId: string; ids: string[]; picks: string[]; onRemove: (id: string) => void }) {
-  return <div className="min-w-0 p-2.5"><p className="truncate text-[10px] font-bold uppercase">{teamName(hub, teamId)} sends</p><div className="mt-2 flex min-h-11 flex-wrap content-start gap-1.5">{ids.length === 0 && picks.length === 0 ? <span className="self-center text-[11px] text-muted-foreground">Choose players</span> : ids.map((id) => { const player = hub.players.find((item) => item.playerId === id); return player ? <Button key={id} type="button" variant="outline" className="h-8 max-w-full gap-1 rounded-full py-0 pl-1 pr-1.5" onClick={() => onRemove(id)}><PlayerHead name={player.name} headshot={player.headshot} position={player.position} nflTeam={player.nflTeam} size={24} round /><span className="max-w-20 truncate text-[10px]">{player.name.split(" ").at(-1)}</span><X className="h-3 w-3" /></Button> : null; })}{picks.map((id) => <span key={id} className="rounded border border-border px-1.5 py-1 text-[9px]">{hub.picks.find((pick) => pick.pickId === id)?.label ?? "Pick"}</span>)}</div></div>;
+function PackageSide({
+  hub,
+  teamId,
+  ids,
+  picks,
+  onRemove,
+}: {
+  hub: TradeHubData;
+  teamId: string;
+  ids: string[];
+  picks: string[];
+  onRemove: (id: string) => void;
+}) {
+  return (
+    <div className="min-w-0 p-2.5">
+      <p className="truncate text-[10px] font-bold uppercase">{teamName(hub, teamId)} sends</p>
+      <div className="mt-2 flex min-h-11 flex-wrap content-start gap-1.5">
+        {ids.length === 0 && picks.length === 0 ? (
+          <span className="self-center text-[11px] text-muted-foreground">Choose players</span>
+        ) : (
+          ids.map((id) => {
+            const player = hub.players.find((item) => item.playerId === id);
+            return player ? (
+              <Button
+                key={id}
+                type="button"
+                variant="outline"
+                className="h-8 max-w-full gap-1 rounded-full py-0 pl-1 pr-1.5"
+                onClick={() => onRemove(id)}
+              >
+                <PlayerHead
+                  name={player.name}
+                  headshot={player.headshot}
+                  position={player.position}
+                  nflTeam={player.nflTeam}
+                  size={24}
+                  round
+                />
+                <span className="max-w-20 truncate text-[10px]">
+                  {player.name.split(" ").at(-1)}
+                </span>
+                <X className="h-3 w-3" />
+              </Button>
+            ) : null;
+          })
+        )}
+        {picks.map((id) => (
+          <span key={id} className="rounded border border-border px-1.5 py-1 text-[9px]">
+            {hub.picks.find((pick) => pick.pickId === id)?.label ?? "Pick"}
+          </span>
+        ))}
+      </div>
+    </div>
+  );
 }
 
-function RosterSelector({ hub, teamId, otherTeamId, ids, picks, search, position, setTeam, setIds, setPicks, setSearch, setPosition, locked }: { hub: TradeHubData; teamId: string; otherTeamId: string; ids: string[]; picks: string[]; search: string; position: string; setTeam: ((id: string) => void) | undefined; setIds: (ids: string[]) => void; setPicks: ((ids: string[]) => void) | undefined; setSearch: (value: string) => void; setPosition: (value: string) => void; locked: boolean }) {
-  const roster = useMemo(() => hub.players.filter((player) => player.teamId === teamId), [hub.players, teamId]);
+function RosterSelector({
+  hub,
+  teamId,
+  otherTeamId,
+  ids,
+  picks,
+  search,
+  position,
+  setTeam,
+  setIds,
+  setPicks,
+  setSearch,
+  setPosition,
+  locked,
+}: {
+  hub: TradeHubData;
+  teamId: string;
+  otherTeamId: string;
+  ids: string[];
+  picks: string[];
+  search: string;
+  position: string;
+  setTeam: ((id: string) => void) | undefined;
+  setIds: (ids: string[]) => void;
+  setPicks: ((ids: string[]) => void) | undefined;
+  setSearch: (value: string) => void;
+  setPosition: (value: string) => void;
+  locked: boolean;
+}) {
+  const roster = useMemo(
+    () => hub.players.filter((player) => player.teamId === teamId),
+    [hub.players, teamId],
+  );
   const maxValue = Math.max(1, ...hub.players.map((player) => player.value));
   const positions = ["ALL", ...new Set(roster.flatMap((player) => player.position.split("/")))];
-  const visible = roster.filter((player) => (position === "ALL" || player.position.split("/").includes(position)) && player.name.toLowerCase().includes(search.trim().toLowerCase())).sort((a, b) => Number(ids.includes(b.playerId)) - Number(ids.includes(a.playerId)) || b.value - a.value || a.name.localeCompare(b.name));
-  const toggle = (id: string) => setIds(ids.includes(id) ? ids.filter((item) => item !== id) : [...ids, id]);
+  const visible = roster
+    .filter(
+      (player) =>
+        (position === "ALL" || player.position.split("/").includes(position)) &&
+        player.name.toLowerCase().includes(search.trim().toLowerCase()),
+    )
+    .sort(
+      (a, b) =>
+        Number(ids.includes(b.playerId)) - Number(ids.includes(a.playerId)) ||
+        b.value - a.value ||
+        a.name.localeCompare(b.name),
+    );
+  const toggle = (id: string) =>
+    setIds(ids.includes(id) ? ids.filter((item) => item !== id) : [...ids, id]);
   return (
     <section className="overflow-hidden rounded-lg border border-border bg-surface-1">
       <div className="border-b border-border p-3">
         <div className="flex items-center gap-2">
-          {locked ? <div className="flex h-10 min-w-0 flex-1 items-center rounded-md border border-border bg-surface-2 px-3 text-sm font-semibold"><span className="truncate">{teamName(hub, teamId)}</span></div> : <Select value={teamId} onValueChange={(value) => setTeam?.(value)}><SelectTrigger className="h-10 min-w-0 flex-1 bg-surface-2"><SelectValue /></SelectTrigger><SelectContent>{hub.teams.filter((team) => team.id !== otherTeamId).map((team) => <SelectItem key={team.id} value={team.id}>{team.name}</SelectItem>)}</SelectContent></Select>}
-          <span className="shrink-0 text-right"><span className="block text-sm font-bold tabular-nums">{ids.length}</span><span className="block text-[9px] uppercase text-muted-foreground">selected</span></span>
+          {locked ? (
+            <div className="flex h-10 min-w-0 flex-1 items-center rounded-md border border-border bg-surface-2 px-3 text-sm font-semibold">
+              <span className="truncate">{teamName(hub, teamId)}</span>
+            </div>
+          ) : (
+            <Select value={teamId} onValueChange={(value) => setTeam?.(value)}>
+              <SelectTrigger className="h-10 min-w-0 flex-1 bg-surface-2">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {hub.teams
+                  .filter((team) => team.id !== otherTeamId)
+                  .map((team) => (
+                    <SelectItem key={team.id} value={team.id}>
+                      {team.name}
+                    </SelectItem>
+                  ))}
+              </SelectContent>
+            </Select>
+          )}
+          <span className="shrink-0 text-right">
+            <span className="block text-sm font-bold tabular-nums">{ids.length}</span>
+            <span className="block text-[9px] uppercase text-muted-foreground">selected</span>
+          </span>
         </div>
-        <div className="relative mt-2"><Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" /><Input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Find a player" className="h-9 bg-surface-2 pl-8 text-xs" /></div>
-        <div className="mt-2 flex gap-1 overflow-x-auto pb-0.5">{positions.map((item) => <Button key={item} type="button" size="sm" variant={position === item ? "default" : "outline"} className="h-7 shrink-0 px-2 text-[10px]" onClick={() => setPosition(item)}>{item === "DEF" ? "D/ST" : item}</Button>)}</div>
+        <div className="relative mt-2">
+          <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+          <Input
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+            placeholder="Find a player"
+            className="h-9 bg-surface-2 pl-8 text-xs"
+          />
+        </div>
+        <div className="mt-2 flex gap-1 overflow-x-auto pb-0.5">
+          {positions.map((item) => (
+            <Button
+              key={item}
+              type="button"
+              size="sm"
+              variant={position === item ? "default" : "outline"}
+              className="h-7 shrink-0 px-2 text-[10px]"
+              onClick={() => setPosition(item)}
+            >
+              {item === "DEF" ? "D/ST" : item}
+            </Button>
+          ))}
+        </div>
       </div>
       <div className="max-h-[22rem] divide-y divide-border overflow-y-auto">
-        {visible.length === 0 ? <p className="px-3 py-8 text-center text-xs text-muted-foreground">No players match this filter.</p> : visible.map((player) => { const selected = ids.includes(player.playerId); const untouchable = player.status === "untouchable"; return <Button key={player.playerId} type="button" variant="ghost" className={`grid h-auto min-h-14 w-full grid-cols-[2.5rem_minmax(0,1fr)_auto] gap-2 rounded-none border-l-[3px] px-2 py-1.5 text-left ${selected ? "border-l-primary bg-primary/10" : "border-l-transparent"}`} onClick={() => toggle(player.playerId)}><PlayerHead name={player.name} headshot={player.headshot} position={player.position} nflTeam={player.nflTeam} size={38} round /><span className="min-w-0"><span className="flex items-center gap-1"><span className="truncate text-[13px] font-semibold">{player.name}</span>{player.injury && <InjuryTag status={player.injury} />}</span><span className="flex items-center gap-1.5 text-[10px] text-muted-foreground"><PosChip position={player.position} /><span>{player.nflTeam || "FA"}</span>{untouchable && <span className="font-bold uppercase text-destructive">Untouchable</span>}</span></span><span className="flex items-center gap-1"><ValueGrade value={player.value} maxValue={maxValue} compact />{selected && <Check className="h-3 w-3 text-primary" />}</span></Button>; })}
+        {visible.length === 0 ? (
+          <p className="px-3 py-8 text-center text-xs text-muted-foreground">
+            No players match this filter.
+          </p>
+        ) : (
+          visible.map((player) => {
+            const selected = ids.includes(player.playerId);
+            const untouchable = player.status === "untouchable";
+            return (
+              <Button
+                key={player.playerId}
+                type="button"
+                variant="ghost"
+                className={`grid h-auto min-h-14 w-full grid-cols-[2.5rem_minmax(0,1fr)_auto] gap-2 rounded-none border-l-[3px] px-2 py-1.5 text-left ${selected ? "border-l-primary bg-primary/10" : "border-l-transparent"}`}
+                onClick={() => toggle(player.playerId)}
+              >
+                <PlayerHead
+                  name={player.name}
+                  headshot={player.headshot}
+                  position={player.position}
+                  nflTeam={player.nflTeam}
+                  size={38}
+                  round
+                />
+                <span className="min-w-0">
+                  <span className="flex items-center gap-1">
+                    <span className="truncate text-[13px] font-semibold">{player.name}</span>
+                    {player.injury && <InjuryTag status={player.injury} />}
+                  </span>
+                  <span className="flex items-center gap-1.5 text-[10px] text-muted-foreground">
+                    <PosChip position={player.position} />
+                    <span>{player.nflTeam || "FA"}</span>
+                    {untouchable && (
+                      <span className="font-bold uppercase text-destructive">Untouchable</span>
+                    )}
+                  </span>
+                </span>
+                <span className="flex items-center gap-1">
+                  <ValueGrade value={player.value} maxValue={maxValue} compact />
+                  {selected && <Check className="h-3 w-3 text-primary" />}
+                </span>
+              </Button>
+            );
+          })
+        )}
       </div>
-      {hub.dynasty && hub.picks.some((pick) => pick.teamId === teamId) && <div className="border-t border-border p-2.5"><p className="mb-1.5 text-[9px] font-bold uppercase text-muted-foreground">Draft picks</p><div className="flex flex-wrap gap-1.5">{hub.picks.filter((pick) => pick.teamId === teamId).map((pick) => <Button key={pick.pickId} type="button" size="sm" variant={picks.includes(pick.pickId) ? "default" : "outline"} className="h-7 text-[10px]" onClick={() => setPicks?.(picks.includes(pick.pickId) ? picks.filter((id) => id !== pick.pickId) : [...picks, pick.pickId])}>{pick.label}</Button>)}</div></div>}
+      {hub.dynasty && hub.picks.some((pick) => pick.teamId === teamId) && (
+        <div className="border-t border-border p-2.5">
+          <p className="mb-1.5 text-[9px] font-bold uppercase text-muted-foreground">Draft picks</p>
+          <div className="flex flex-wrap gap-1.5">
+            {hub.picks
+              .filter((pick) => pick.teamId === teamId)
+              .map((pick) => (
+                <Button
+                  key={pick.pickId}
+                  type="button"
+                  size="sm"
+                  variant={picks.includes(pick.pickId) ? "default" : "outline"}
+                  className="h-7 text-[10px]"
+                  onClick={() =>
+                    setPicks?.(
+                      picks.includes(pick.pickId)
+                        ? picks.filter((id) => id !== pick.pickId)
+                        : [...picks, pick.pickId],
+                    )
+                  }
+                >
+                  {pick.label}
+                </Button>
+              ))}
+          </div>
+        </div>
+      )}
     </section>
   );
 }
 
-function TradeAnalysis({ grade, openPlayer, setOpenPlayer }: { grade: TradeGrade; openPlayer: string | null; setOpenPlayer: (id: string | null) => void }) {
-  return <section className="overflow-hidden rounded-lg border border-border bg-surface-1"><div className="border-b border-border p-3"><p className="text-[9px] font-bold uppercase text-primary">Deal read</p><p className="mt-1 text-xs leading-relaxed text-foreground">{grade.analysis.summary}</p></div><div className="grid md:grid-cols-2">{([grade.a, grade.b] as const).map((side, index) => <div key={side.teamId} className={index === 1 ? "border-t border-border md:border-l md:border-t-0" : ""}><div className="border-b border-border p-3"><p className="text-[10px] font-bold uppercase">{side.teamName} takeaway</p><p className="mt-1 text-[11px] leading-relaxed text-muted-foreground">{index === 0 ? grade.analysis.a : grade.analysis.b}</p></div><ImpactSummary impact={index === 0 ? grade.impact.a : grade.impact.b} /><div className="border-y border-border bg-surface-2/60 px-3 py-2"><p className="text-[9px] font-bold uppercase text-muted-foreground">Value check</p><p className="mt-0.5 text-[11px] text-foreground">League fit, public market, and the blended model are included in every Value Grade below.</p></div><div className="divide-y divide-border">{side.players.map((player) => <PlayerValueRow key={player.id} player={player} open={openPlayer === player.id} onToggle={() => setOpenPlayer(openPlayer === player.id ? null : player.id)} />)}</div></div>)}</div></section>;
+function TradeAnalysis({
+  grade,
+  openPlayer,
+  setOpenPlayer,
+}: {
+  grade: TradeGrade;
+  openPlayer: string | null;
+  setOpenPlayer: (id: string | null) => void;
+}) {
+  return (
+    <section className="overflow-hidden rounded-lg border border-border bg-surface-1">
+      <div className="border-b border-border p-3">
+        <p className="text-[9px] font-bold uppercase text-primary">Deal read</p>
+        <p className="mt-1 text-xs leading-relaxed text-foreground">{grade.analysis.summary}</p>
+      </div>
+      <div className="grid md:grid-cols-2">
+        {([grade.a, grade.b] as const).map((side, index) => (
+          <div
+            key={side.teamId}
+            className={index === 1 ? "border-t border-border md:border-l md:border-t-0" : ""}
+          >
+            <div className="border-b border-border p-3">
+              <p className="text-[10px] font-bold uppercase">{side.teamName} takeaway</p>
+              <p className="mt-1 text-[11px] leading-relaxed text-muted-foreground">
+                {index === 0 ? grade.analysis.a : grade.analysis.b}
+              </p>
+            </div>
+            <ImpactSummary impact={index === 0 ? grade.impact.a : grade.impact.b} />
+            <div className="border-y border-border bg-surface-2/60 px-3 py-2">
+              <p className="text-[9px] font-bold uppercase text-muted-foreground">Value check</p>
+              <p className="mt-0.5 text-[11px] text-foreground">
+                League fit, public market, and the blended model are included in every Value Grade
+                below.
+              </p>
+            </div>
+            <div className="divide-y divide-border">
+              {side.players.map((player) => (
+                <PlayerValueRow
+                  key={player.id}
+                  player={player}
+                  open={openPlayer === player.id}
+                  onToggle={() => setOpenPlayer(openPlayer === player.id ? null : player.id)}
+                />
+              ))}
+            </div>
+          </div>
+        ))}
+      </div>
+    </section>
+  );
 }
 
 function ImpactSummary({ impact }: { impact: LineupImpact }) {
   const up = impact.deltaPerWeek >= 0;
-  return <div className="min-w-0 p-3"><p className="truncate text-[10px] font-bold uppercase">Lineup impact</p><p className={`text-lg font-bold tabular-nums ${up ? "text-success" : "text-destructive"}`}>{up ? "+" : ""}{impact.deltaPerWeek.toFixed(1)} <span className="text-[9px] font-normal uppercase">pts/wk</span></p><p className="text-[10px] text-muted-foreground">Starters {impact.beforePerWeek.toFixed(1)} → {impact.afterPerWeek.toFixed(1)}</p>{impact.warning && <p className="mt-1 text-[10px] text-warning">{impact.warning}</p>}</div>;
+  return (
+    <div className="min-w-0 p-3">
+      <p className="truncate text-[10px] font-bold uppercase">Lineup impact</p>
+      <p className={`text-lg font-bold tabular-nums ${up ? "text-success" : "text-destructive"}`}>
+        {up ? "+" : ""}
+        {impact.deltaPerWeek.toFixed(1)}{" "}
+        <span className="text-[9px] font-normal uppercase">pts/wk</span>
+      </p>
+      <p className="text-[10px] text-muted-foreground">
+        Starters {impact.beforePerWeek.toFixed(1)} → {impact.afterPerWeek.toFixed(1)}
+      </p>
+      {impact.warning && <p className="mt-1 text-[10px] text-warning">{impact.warning}</p>}
+    </div>
+  );
 }
 
-function PlayerValueRow({ player, open, onToggle }: { player: TradePlayerValue; open: boolean; onToggle: () => void }) {
-  const parts = player.breakdown ? [{label:"This week",value:player.breakdown.week},{label:"Rest of season",value:player.breakdown.ros},{label:"Insurance",value:player.breakdown.insurance}].filter((item) => item.value > 0) : [];
+function PlayerValueRow({
+  player,
+  open,
+  onToggle,
+}: {
+  player: TradePlayerValue;
+  open: boolean;
+  onToggle: () => void;
+}) {
+  const parts = player.breakdown
+    ? [
+        { label: "This week", value: player.breakdown.week },
+        { label: "Rest of season", value: player.breakdown.ros },
+        { label: "Insurance", value: player.breakdown.insurance },
+      ].filter((item) => item.value > 0)
+    : [];
   const total = parts.reduce((sum, item) => sum + item.value, 0);
-  return <div><Button type="button" variant="ghost" className="grid h-auto min-h-14 w-full grid-cols-[2.5rem_minmax(0,1fr)_auto] gap-2 rounded-none px-2.5 py-1.5 text-left" onClick={onToggle}><PlayerHead name={player.name} headshot={player.headshot} position={player.position} nflTeam={player.nflTeam} size={38} round /><span className="min-w-0"><span className="block truncate text-[13px] font-semibold">{player.name}</span><span className="flex items-center gap-1 text-[10px] text-muted-foreground"><PosChip position={player.position} /><span>{player.role === "insurance" ? "Depth" : player.role}</span>{player.boardRank ? <span>· #{player.boardRank}</span> : null}</span></span><span className="flex items-center gap-1"><ValueGrade value={player.vor} compact /><ChevronDown className={`h-3.5 w-3.5 text-muted-foreground transition-transform ${open ? "rotate-180" : ""}`} /></span></Button>{open && <dl className="grid grid-cols-2 gap-x-3 gap-y-1 border-t border-border bg-surface-2/50 px-3 py-2 text-[10px]">{parts.length > 0 && <div className="col-span-2 mb-1 flex flex-wrap gap-1">{parts.map((item) => <span key={item.label} className="rounded bg-muted px-1.5 py-0.5 font-semibold text-foreground">{item.label} · {contributionLabel(item.value, total)}</span>)}</div>}<dt className="text-muted-foreground">Expected points left</dt><dd className="text-right font-semibold">{player.ros.toFixed(1)}</dd><dt className="text-muted-foreground">Replacement level</dt><dd className="text-right font-semibold">{player.replacement.toFixed(1)}</dd><dt className="text-muted-foreground">Market agreement</dt><dd className="text-right font-semibold">{player.offMarket ? "Different view" : "Aligned"}</dd>{player.injury && <><dt className="text-muted-foreground">Status</dt><dd className="text-right font-semibold">{player.injury}</dd></>}</dl>}</div>;
+  return (
+    <div>
+      <Button
+        type="button"
+        variant="ghost"
+        className="grid h-auto min-h-14 w-full grid-cols-[2.5rem_minmax(0,1fr)_auto] gap-2 rounded-none px-2.5 py-1.5 text-left"
+        onClick={onToggle}
+      >
+        <PlayerHead
+          name={player.name}
+          headshot={player.headshot}
+          position={player.position}
+          nflTeam={player.nflTeam}
+          size={38}
+          round
+        />
+        <span className="min-w-0">
+          <span className="block truncate text-[13px] font-semibold">{player.name}</span>
+          <span className="flex items-center gap-1 text-[10px] text-muted-foreground">
+            <PosChip position={player.position} />
+            <span>{player.role === "insurance" ? "Depth" : player.role}</span>
+            {player.boardRank ? <span>· #{player.boardRank}</span> : null}
+          </span>
+        </span>
+        <span className="flex items-center gap-1">
+          <ValueGrade value={player.vor} compact />
+          <ChevronDown
+            className={`h-3.5 w-3.5 text-muted-foreground transition-transform ${open ? "rotate-180" : ""}`}
+          />
+        </span>
+      </Button>
+      {open && (
+        <dl className="grid grid-cols-2 gap-x-3 gap-y-1 border-t border-border bg-surface-2/50 px-3 py-2 text-[10px]">
+          {parts.length > 0 && (
+            <div className="col-span-2 mb-1 flex flex-wrap gap-1">
+              {parts.map((item) => (
+                <span
+                  key={item.label}
+                  className="rounded bg-muted px-1.5 py-0.5 font-semibold text-foreground"
+                >
+                  {item.label} · {contributionLabel(item.value, total)}
+                </span>
+              ))}
+            </div>
+          )}
+          <dt className="text-muted-foreground">Expected points left</dt>
+          <dd className="text-right font-semibold">{player.ros.toFixed(1)}</dd>
+          <dt className="text-muted-foreground">Replacement level</dt>
+          <dd className="text-right font-semibold">{player.replacement.toFixed(1)}</dd>
+          <dt className="text-muted-foreground">Market agreement</dt>
+          <dd className="text-right font-semibold">
+            {player.offMarket ? "Different view" : "Aligned"}
+          </dd>
+          {player.injury && (
+            <>
+              <dt className="text-muted-foreground">Status</dt>
+              <dd className="text-right font-semibold">{player.injury}</dd>
+            </>
+          )}
+        </dl>
+      )}
+    </div>
+  );
 }
 
 /** Trade Hub wrapper: the user's team is fixed on the left. */
-export function OfferBuilder({ leagueId, myTeamId, hub, draft, setDraft, onSent }: { leagueId: string; myTeamId: string; hub: TradeHubData | undefined; draft: OfferDraft; setDraft: (next: OfferDraft) => void; onSent: () => void }) {
+export function OfferBuilder({
+  leagueId,
+  myTeamId,
+  hub,
+  draft,
+  setDraft,
+  onSent,
+}: {
+  leagueId: string;
+  myTeamId: string;
+  hub: TradeHubData | undefined;
+  draft: OfferDraft;
+  setDraft: (next: OfferDraft) => void;
+  onSent: () => void;
+}) {
   useEffect(() => {
     if (!draft.otherTeam && hub?.teams.length) {
       const opponent = hub.teams.find((team) => team.id !== myTeamId);
       if (opponent) setDraft({ ...draft, otherTeam: opponent.id });
     }
   }, [draft, hub?.teams, myTeamId, setDraft]);
-  if (!hub || !draft.otherTeam) return <p className="rounded-lg border border-border bg-surface-1 px-4 py-10 text-center text-sm text-muted-foreground">Loading the trade builder…</p>;
-  return <TradeWorkspace leagueId={leagueId} hub={hub} teamA={myTeamId} teamB={draft.otherTeam} sideA={draft.send} sideB={draft.receive} picksA={draft.sendPicks} picksB={draft.receivePicks} lockTeamA onTeamBChange={(teamId) => setDraft({ ...draft, otherTeam: teamId, receive: [], receivePicks: [] })} onSideAChange={(ids) => setDraft({ ...draft, send: ids })} onSideBChange={(ids) => setDraft({ ...draft, receive: ids })} onPicksAChange={(ids) => setDraft({ ...draft, sendPicks: ids })} onPicksBChange={(ids) => setDraft({ ...draft, receivePicks: ids })} onSent={onSent} />;
+  if (!hub || !draft.otherTeam)
+    return (
+      <p className="rounded-lg border border-border bg-surface-1 px-4 py-10 text-center text-sm text-muted-foreground">
+        Loading the trade builder…
+      </p>
+    );
+  return (
+    <TradeWorkspace
+      leagueId={leagueId}
+      hub={hub}
+      teamA={myTeamId}
+      teamB={draft.otherTeam}
+      sideA={draft.send}
+      sideB={draft.receive}
+      picksA={draft.sendPicks}
+      picksB={draft.receivePicks}
+      lockTeamA
+      onTeamBChange={(teamId) =>
+        setDraft({ ...draft, otherTeam: teamId, receive: [], receivePicks: [] })
+      }
+      onSideAChange={(ids) => setDraft({ ...draft, send: ids })}
+      onSideBChange={(ids) => setDraft({ ...draft, receive: ids })}
+      onPicksAChange={(ids) => setDraft({ ...draft, sendPicks: ids })}
+      onPicksBChange={(ids) => setDraft({ ...draft, receivePicks: ids })}
+      onSent={onSent}
+    />
+  );
 }

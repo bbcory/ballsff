@@ -37,7 +37,7 @@ export function useBlockedUsers(enabled = true) {
         .upsert({ user_id: me, blocked_user_id: userId });
       if (error) throw new Error("Couldn't block that person.");
     },
-    onSuccess: () => void qc.invalidateQueries({ queryKey: ["blocked-users"] }),
+    onSuccess: () => { void qc.invalidateQueries({ queryKey: ["blocked-users"] }); for (const key of ["friends", "people-search", "member-profile", "contact-state", "social-inbox", "game-social", "chat"]) void qc.invalidateQueries({queryKey:[key]}); },
   });
 
   const unblock = useMutation({
@@ -48,7 +48,7 @@ export function useBlockedUsers(enabled = true) {
         .eq("blocked_user_id", userId);
       if (error) throw new Error("Couldn't unblock that person.");
     },
-    onSuccess: () => void qc.invalidateQueries({ queryKey: ["blocked-users"] }),
+    onSuccess: () => { void qc.invalidateQueries({ queryKey: ["blocked-users"] }); for (const key of ["friends", "member-profile", "contact-state", "social-inbox", "game-social", "chat"]) void qc.invalidateQueries({queryKey:[key]}); },
   });
 
   const isBlocked = useCallback(

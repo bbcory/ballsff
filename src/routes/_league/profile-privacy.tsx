@@ -6,5 +6,91 @@ import { useAuth } from "@/lib/auth";
 import { updateMyProfile } from "@/lib/profile.functions";
 import { PageHeader } from "@/components/league/page-header";
 import { Button } from "@/components/ui/button";
-export const Route=createFileRoute("/_league/profile-privacy")({head:()=>({meta:[{title:"Profile Privacy — BB Sports"},{name:"description",content:"Control who can see your BB Sports profile activity."},{property:"og:title",content:"Profile Privacy — BB Sports"},{property:"og:description",content:"Control your profile visibility."},{property:"og:type",content:"website"},{name:"twitter:card",content:"summary"}]}),component:PrivacyPage});
-type Visibility="public"|"friends"|"private";function PrivacyPage(){const {profile,refresh}=useAuth();const save=useServerFn(updateMyProfile);const [social,setSocial]=useState<Visibility>("friends"),[leagues,setLeagues]=useState<Visibility>("friends"),[activity,setActivity]=useState<Visibility>("friends"),[busy,setBusy]=useState(false);useEffect(()=>{setSocial(profile?.social_visibility??"friends");setLeagues(profile?.leagues_visibility??"friends");setActivity(profile?.activity_visibility??"friends")},[profile]);async function submit(){setBusy(true);try{await save({data:{socialVisibility:social,leaguesVisibility:leagues,activityVisibility:activity}});await refresh();toast.success("Privacy saved")}catch{toast.error("Could not save privacy.")}finally{setBusy(false)}}return <div className="mx-auto max-w-lg pb-6"><PageHeader eyebrow="My Account" title="Privacy" description="Choose who can see each part of your profile."/><section className="overflow-hidden rounded-lg border border-border bg-surface-1">{[["Friends, followers & following",social,setSocial],["League memberships",leagues,setLeagues],["Activity status",activity,setActivity]].map(([label,value,setter])=><label key={label as string} className="flex min-h-16 items-center justify-between gap-3 border-b border-border px-3 last:border-0"><span className="text-sm font-semibold">{label as string}</span><select value={value as Visibility} onChange={e=>(setter as React.Dispatch<React.SetStateAction<Visibility>>)(e.target.value as Visibility)} className="h-9 rounded-md border border-input bg-background px-2 text-xs"><option value="public">Public</option><option value="friends">Friends</option><option value="private">Private</option></select></label>)}<div className="p-3"><Button className="h-11 w-full" disabled={busy} onClick={()=>void submit()}>{busy?"Saving…":"Save privacy"}</Button></div></section></div>}
+import { BlockedMembers } from "@/components/account/blocked-members";
+export const Route = createFileRoute("/_league/profile-privacy")({
+  head: () => ({
+    meta: [
+      { title: "Profile Privacy — BB Sports" },
+      { name: "description", content: "Control who can see your BB Sports profile activity." },
+      { property: "og:title", content: "Profile Privacy — BB Sports" },
+      { property: "og:description", content: "Control your profile visibility." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
+    ],
+  }),
+  component: PrivacyPage,
+});
+type Visibility = "public" | "friends" | "private";
+function PrivacyPage() {
+  const { profile, refresh } = useAuth();
+  const save = useServerFn(updateMyProfile);
+  const [social, setSocial] = useState<Visibility>("public"),
+    [leagues, setLeagues] = useState<Visibility>("friends"),
+    [activity, setActivity] = useState<Visibility>("friends"),
+    [busy, setBusy] = useState(false);
+  useEffect(() => {
+    setSocial(profile?.social_visibility ?? "public");
+    setLeagues(profile?.leagues_visibility ?? "friends");
+    setActivity(profile?.activity_visibility ?? "friends");
+  }, [profile]);
+  async function submit() {
+    setBusy(true);
+    try {
+      await save({
+        data: {
+          socialVisibility: social,
+          leaguesVisibility: leagues,
+          activityVisibility: activity,
+        },
+      });
+      await refresh();
+      toast.success("Privacy saved");
+    } catch {
+      toast.error("Could not save privacy.");
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <div className="mx-auto max-w-lg pb-6">
+      <PageHeader
+        eyebrow="My Account"
+        title="Privacy"
+        description="Choose who can see each part of your profile."
+      />
+      <section className="overflow-hidden rounded-lg border border-border bg-surface-1">
+        {[
+          ["Friends, followers & following", social, setSocial],
+          ["League memberships", leagues, setLeagues],
+          ["Activity status", activity, setActivity],
+        ].map(([label, value, setter]) => (
+          <label
+            key={label as string}
+            className="flex min-h-16 items-center justify-between gap-3 border-b border-border px-3 last:border-0"
+          >
+            <span className="text-sm font-semibold">{label as string}</span>
+            <select
+              value={value as Visibility}
+              onChange={(e) =>
+                (setter as React.Dispatch<React.SetStateAction<Visibility>>)(
+                  e.target.value as Visibility,
+                )
+              }
+              className="h-9 rounded-md border border-input bg-background px-2 text-xs"
+            >
+              <option value="public">Public</option>
+              <option value="friends">Friends</option>
+              <option value="private">Private</option>
+            </select>
+          </label>
+        ))}
+        <div className="p-3">
+          <Button className="h-11 w-full" disabled={busy} onClick={() => void submit()}>
+            {busy ? "Saving…" : "Save privacy"}
+          </Button>
+        </div>
+      </section>
+      <BlockedMembers />
+    </div>
+  );
+}

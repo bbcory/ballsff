@@ -1479,6 +1479,73 @@ export type Database = {
         }
         Relationships: []
       }
+      game_conversation_reactions: {
+        Row: {
+          emoji: string
+          message_id: string
+          user_id: string
+        }
+        Insert: {
+          emoji: string
+          message_id: string
+          user_id: string
+        }
+        Update: {
+          emoji?: string
+          message_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "game_conversation_reactions_message_id_fkey"
+            columns: ["message_id"]
+            isOneToOne: false
+            referencedRelation: "game_conversations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      game_conversations: {
+        Row: {
+          body: string
+          competition: string
+          created_at: string
+          game_id: string
+          id: string
+          reply_to_id: string | null
+          sport: string
+          user_id: string
+        }
+        Insert: {
+          body: string
+          competition?: string
+          created_at?: string
+          game_id: string
+          id?: string
+          reply_to_id?: string | null
+          sport: string
+          user_id: string
+        }
+        Update: {
+          body?: string
+          competition?: string
+          created_at?: string
+          game_id?: string
+          id?: string
+          reply_to_id?: string | null
+          sport?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "game_conversations_reply_to_id_fkey"
+            columns: ["reply_to_id"]
+            isOneToOne: false
+            referencedRelation: "game_conversations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       game_follows: {
         Row: {
           competition: string
@@ -1740,6 +1807,30 @@ export type Database = {
           prop_key?: string
           result?: string
           selection?: string
+          sport?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      game_watching: {
+        Row: {
+          competition: string
+          expires_at: string
+          game_id: string
+          sport: string
+          user_id: string
+        }
+        Insert: {
+          competition?: string
+          expires_at?: string
+          game_id: string
+          sport: string
+          user_id: string
+        }
+        Update: {
+          competition?: string
+          expires_at?: string
+          game_id?: string
           sport?: string
           user_id?: string
         }
@@ -3256,6 +3347,33 @@ export type Database = {
           league_id?: string
           lineup?: Json | null
           week?: number
+        }
+        Relationships: []
+      }
+      message_requests: {
+        Row: {
+          body: string
+          created_at: string
+          id: string
+          recipient_id: string
+          sender_id: string
+          status: string
+        }
+        Insert: {
+          body: string
+          created_at?: string
+          id?: string
+          recipient_id: string
+          sender_id: string
+          status?: string
+        }
+        Update: {
+          body?: string
+          created_at?: string
+          id?: string
+          recipient_id?: string
+          sender_id?: string
+          status?: string
         }
         Relationships: []
       }
@@ -6170,6 +6288,33 @@ export type Database = {
         }
         Relationships: []
       }
+      social_events: {
+        Row: {
+          actor_id: string
+          created_at: string
+          id: string
+          kind: string
+          read_at: string | null
+          user_id: string
+        }
+        Insert: {
+          actor_id: string
+          created_at?: string
+          id?: string
+          kind: string
+          read_at?: string | null
+          user_id: string
+        }
+        Update: {
+          actor_id?: string
+          created_at?: string
+          id?: string
+          kind?: string
+          read_at?: string | null
+          user_id?: string
+        }
+        Relationships: []
+      }
       sport_games: {
         Row: {
           away_code: string
@@ -8179,6 +8324,30 @@ export type Database = {
         Returns: boolean
       }
       snapshot_crowns: { Args: never; Returns: number }
+      social_blocked: { Args: { a: string; b: string }; Returns: boolean }
+      social_people: {
+        Args: { league?: string; term?: string }
+        Returns: {
+          allow_messages_from: string
+          avatar_path: string
+          display_name: string
+          reason: string
+          user_id: string
+          username: string
+        }[]
+      }
+      social_request: {
+        Args: { introduction: string; other_id: string }
+        Returns: string
+      }
+      social_respond: {
+        Args: { accept: boolean; request_id: string }
+        Returns: string
+      }
+      social_thread_visible: {
+        Args: { tid: string; uid: string }
+        Returns: boolean
+      }
     }
     Enums: {
       app_role: "commish" | "member" | "admin"
