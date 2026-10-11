@@ -288,9 +288,9 @@ function PackageSummary({ hub, teamA, teamB, sideA, sideB, picksA, picksB, grade
         <Button type="button" variant="ghost" size="icon" className="h-8 w-8" onClick={onReset} aria-label="Reset trade"><RotateCcw className="h-4 w-4" /></Button>
       </div>
       <div className="grid grid-cols-[minmax(0,1fr)_2rem_minmax(0,1fr)] items-stretch">
-        <PackageSide hub={hub} teamId={teamA} ids={sideA} picks={picksA} onRemove={onRemoveA} />
+        <ManagerLink teamId={teamA}/><PackageSide hub={hub} teamId={teamA} ids={sideA} picks={picksA} onRemove={onRemoveA} />
         <div className="flex items-center justify-center border-x border-border bg-surface-2"><ArrowLeftRight className="h-4 w-4 text-muted-foreground" /></div>
-        <PackageSide hub={hub} teamId={teamB} ids={sideB} picks={picksB} onRemove={onRemoveB} />
+        <ManagerLink teamId={teamB}/><PackageSide hub={hub} teamId={teamB} ids={sideB} picks={picksB} onRemove={onRemoveB} />
       </div>
       <div className="border-t border-border px-3 py-2">
         <div className="flex h-2 overflow-hidden rounded-full bg-surface-2"><span className="bg-primary transition-[width]" style={{ width: `${grade ? share : 50}%` }} /><span className="flex-1 bg-success/70" /></div>
