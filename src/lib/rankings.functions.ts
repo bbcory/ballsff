@@ -112,8 +112,11 @@ async function projectionBoard(): Promise<BoardPlayer[]> {
     }),
   );
   const merged = batches.flat();
-  merged.sort((a, b) => Number(b.proj_ppr ?? 0) - Number(a.proj_ppr ?? 0));
-  return withPositionRanks(merged.map((r, i) => toBoardPlayer(r, i + 1)));
+  const { overallValueOrder } = await import("./overall-board");
+  const ordered = overallValueOrder(
+    merged.map((r) => ({ row: r, position: normalizePosition(r.position), points: Number(r.proj_ppr ?? 0) })),
+  ).map((x) => x.row);
+  return withPositionRanks(ordered.map((r, i) => toBoardPlayer(r, i + 1)));
 }
 
 /** Saved board when one exists, otherwise the projection board. */
@@ -223,6 +226,8 @@ export const saveRankingBoard = createServerFn({ method: "POST" })
         };
       });
 
+    const { backupCurrentBoard } = await import("./rank-backups.server");
+    await backupCurrentBoard("Before save");
     await supabase.from("ranking_board_entries").delete().gte("overall_rank", 0);
     const { error } = await supabase.from("ranking_board_entries").insert(rows);
     if (error) throw new Error(error.message);
@@ -250,8 +255,30 @@ export const saveRankingBoard = createServerFn({ method: "POST" })
 export const resetRankingBoard = createServerFn({ method: "POST" }).handler(async () => {
   await requireSiteAdmin();
   const supabase = await db();
+  const { backupCurrentBoard } = await import("./rank-backups.server");
+  await backupCurrentBoard("Before reset");
   await supabase.from("ranking_board_entries").delete().gte("overall_rank", 0);
   return { ok: true };
+});
+
+/** Recent versions of the board, newest first, with player details for restoring. */
+export const listBoardBackups = createServerFn({ method: "POST" }).handler(async () => {
+  await requireSiteAdmin();
+  const { readBackups } = await import("./rank-backups.server");
+  const list = await readBackups();
+  const supabase = await db();
+  const ids = [...new Set(list.flatMap((b) => b.players.map((p) => p.player_id)))];
+  const byId = new Map<string, PlayerRow>();
+  for (let i = 0; i < ids.length; i += 200) {
+    const { data } = await supabase.from("nfl_players").select(PLAYER_COLUMNS).in("id", ids.slice(i, i + 200));
+    for (const r of (data ?? []) as PlayerRow[]) byId.set(r.id, r);
+  }
+  return list.map((b) => {
+    const players = b.players
+      .filter((p) => byId.has(p.player_id))
+      .map((p, i) => toBoardPlayer(byId.get(p.player_id)!, i + 1, { note: p.note }));
+    return { at: b.at, reason: b.reason, players: withPositionRanks(players) };
+  });
 });
 
 /* ---------------- Automatic team position rankings ---------------- */
