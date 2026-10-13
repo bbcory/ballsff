@@ -112,13 +112,13 @@ function playerExtras(ids: string[]) {
 function recentForm(season: number, currentWeek: number, ids: string[]) {
   return cached(`form:${season}:${currentWeek}`, 5 * 60 * 1000, async () => {
     const out = new Map<string, number[]>();
-    if (ids.length === 0 || currentWeek <= 1) return out;
+    if (ids.length === 0 || currentWeek < 1) return out;
     const conn = await db();
     const { data } = await conn
       .from("player_stats")
       .select("player_id, week, pts_ppr")
       .eq("season", season)
-      .lt("week", currentWeek)
+      .lte("week", currentWeek).neq("source", "live")
       .in("player_id", ids.slice(0, 400))
       .order("week", { ascending: false });
     for (const row of data ?? []) {

@@ -106,7 +106,7 @@ export async function buildRankAssist(conn: Db) {
   const poolIds = players.map((p) => p.id);
 
   const [stats, ours, prevSnap] = await Promise.all([
-    paged<any>((f, t) => conn.from("player_stats").select("player_id, week, pts_ppr").eq("season", season).lt("week", week).in("player_id", poolIds).range(f, t)),
+    paged<any>((f, t) => conn.from("player_stats").select("player_id, week, pts_ppr").eq("season", season).lte("week", week).neq("source", "live").in("player_id", poolIds).range(f, t)),
     paged<any>((f, t) => conn.from("player_projections_app").select("player_id, points_ppr").eq("season", season).eq("week", week).in("player_id", poolIds).range(f, t)),
     paged<any>((f, t) => conn.from("player_rank_snapshots").select("player_id, source_rank, engine_rank").eq("season", season).eq("week", week - 1).range(f, t)),
   ]);
