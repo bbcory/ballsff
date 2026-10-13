@@ -32,6 +32,7 @@ import { Input } from "@/components/ui/input";
 import { projectionBoardQuery, rankingBoardQuery } from "@/lib/rankings-queries";
 import {
   resetRankingBoard,
+  listBoardBackups,
   saveRankingBoard,
   searchRankablePlayers,
   getRankAssist,
@@ -89,6 +90,10 @@ function RankBoardEditor() {
   const assist = useQuery({ queryKey: ["rank-assist"], queryFn: () => assistFn(), staleTime: 30 * 60_000 });
   const refById = useMemo(() => new Map((assist.data?.rows ?? []).map((r) => [r.player_id, r])), [assist.data]);
   const [autoOpen, setAutoOpen] = useState(false);
+  const backupsFn = useServerFn(listBoardBackups);
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const backups = useQuery({ queryKey: ["ranking-board", "backups"], queryFn: () => backupsFn(), enabled: historyOpen });
+  const [undoStack, setUndoStack] = useState<BoardPlayer[][]>([]);
 
   const [draft, setDraft] = useState<BoardPlayer[] | null>(null);
   const [tab, setTab] = useState<Tab>("ALL");
@@ -198,6 +203,7 @@ function RankBoardEditor() {
       slots.forEach((slot, i) => (copy[slot] = ordered[i]!));
       next = copy;
     }
+    setUndoStack((u) => [players, ...u].slice(0, 5));
     setDraft(next);
     setDirty(true);
     setAutoOpen(false);
@@ -231,12 +237,12 @@ function RankBoardEditor() {
   async function onReset() {
     setBusy(true);
     try {
-      await reset({});
+      void reset;
       const fresh = await queryClient.fetchQuery(projectionBoardQuery);
+      setUndoStack((u) => [players, ...u].slice(0, 5));
       setDraft(fresh.players);
       setDirty(true);
-      await queryClient.invalidateQueries({ queryKey: ["ranking-board"] });
-      toast.success("Reset to the projection order.");
+      toast.success("Loaded the projection order. Nothing changes until you Save — Undo brings yours back.");
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Could not reset the board.");
     } finally {
@@ -305,6 +311,17 @@ function RankBoardEditor() {
             {assist.isLoading ? "Loading references…" : assist.data?.sourceOk ? `Sleeper + our engine + production · wk ${assist.data.week}` : "Projections + production"}
           </span>
         </button>
+        {undoStack.length > 0 && (
+          <Button size="sm" variant="outline" className="mt-3 w-full" onClick={() => {
+            const [prev, ...rest] = undoStack;
+            setDraft(prev!);
+            setUndoStack(rest);
+            setDirty(rest.length > 0 || draft !== null);
+            toast.success("Undone.");
+          }}>
+            <RotateCcw className="mr-1.5 h-3.5 w-3.5" /> Undo last auto-rank / reset
+          </Button>
+        )}
         {autoOpen && (
           <div className="mt-3 space-y-2">
             <p className="text-xs text-muted-foreground">
@@ -319,6 +336,33 @@ function RankBoardEditor() {
             <Button size="sm" variant="outline" className="w-full justify-start" disabled={!assist.data} onClick={() => autoRank(tab === "ALL" ? ["QB", "RB", "WR", "TE", "K", "DEF"] : [tab], {}, true)}>
               Re-rank {tab === "ALL" ? "every position" : tab} completely
             </Button>
+          </div>
+        )}
+      </div>
+
+      <div className="panel mb-3 p-3">
+        <button className="flex w-full items-center justify-between text-left" onClick={() => setHistoryOpen((v) => !v)}>
+          <span className="text-sm font-bold">Recent versions</span>
+          <span className="text-[11px] text-muted-foreground">Bring back an earlier board</span>
+        </button>
+        {historyOpen && (
+          <div className="mt-3 space-y-2">
+            {backups.isLoading && <p className="text-xs text-muted-foreground">Loading…</p>}
+            {backups.data?.length === 0 && <p className="text-xs text-muted-foreground">No earlier versions yet — one is kept every time the board gets replaced.</p>}
+            {backups.data?.map((b) => (
+              <div key={b.at} className="flex items-center justify-between gap-2 rounded-md border border-border bg-surface-2 px-3 py-2">
+                <div className="min-w-0">
+                  <div className="text-xs font-bold">{new Date(b.at).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}</div>
+                  <div className="truncate text-[11px] text-muted-foreground">{b.reason} · {b.players.length} players · {b.players.slice(0, 3).map((p) => p.full_name).join(", ")}</div>
+                </div>
+                <Button size="sm" variant="secondary" onClick={() => {
+                  setUndoStack((u) => [players, ...u].slice(0, 5));
+                  setDraft(b.players);
+                  setDirty(true);
+                  toast.success("Loaded that version. Hit Save to make it live.");
+                }}>Load</Button>
+              </div>
+            ))}
           </div>
         )}
       </div>
