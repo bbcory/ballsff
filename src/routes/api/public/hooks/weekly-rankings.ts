@@ -13,6 +13,9 @@ export const Route = createFileRoute("/api/public/hooks/weekly-rankings")({
         const state = await upcomingNflWeek();
         const season = body.season ?? state.season;
         const week = body.week ?? state.week;
+        // Refresh public advanced stats (EPA, shares) first so values use them.
+        const { importNflAdvanced } = await import("@/lib/nfl-advanced.server");
+        const advanced = await importNflAdvanced(season).catch((err) => ({ error: String(err) }));
         const out = await runJob("weekly-rankings", 5 * 60_000, () => buildWeeklyRankings(season, week));
         // Snapshot the admin board's Sleeper/engine ranks so movement arrows have a baseline.
         const { snapshotRankAssist } = await import("@/lib/rank-assist.server");
@@ -20,7 +23,7 @@ export const Route = createFileRoute("/api/public/hooks/weekly-rankings")({
         // Sports where the admin turned on auto-follow get their master board rewritten.
         const { runEnabledAutoRanks } = await import("@/lib/auto-rank.server");
         const autoBoards = await runEnabledAutoRanks().catch((err) => ({ error: String(err) }));
-        return new Response(JSON.stringify({ ok: true, season, week, ...out, autoBoards }), {
+        return new Response(JSON.stringify({ ok: true, season, week, ...out, autoBoards, advanced }), {
           headers: { "Content-Type": "application/json" },
         });
       },
