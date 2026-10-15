@@ -1,0 +1,32 @@
+# Make player values reflect context, not just this season's box scores
+
+Ja'Marr Chase (47, about 3 points above Garrett Wilson) and Ashton Jeanty (well outside the top 10 RBs) show the same problem. Right now the value treats every game as equally meaningful. It doesn't know when a player left in the first quarter, how much he's being used compared with how much he's scored, or how good his QB and offense are. The fix gives the model that context. The exact cause of Chase's 47 still has to be confirmed, so step 1 is checking it.
+
+## Step 1 — Confirm what's dragging them down (before changing numbers)
+- Print a full breakdown for Chase, Jeanty, Wilson, JSN and Puka: preseason expectation, the game-by-game points used, injury discount, schedule factor, and the final value.
+- Confirm whether Chase's concussion game (left in Q1) counts as a full game with almost no points. That's the likely main cause, but it isn't confirmed yet.
+
+## Step 2 — Context the model will learn
+1. **Partial games don't count against a player.** A game he left early with injury, or was ejected from, is dropped or counted only for the snaps he played. One cut-short game will no longer pull down a top WR's average.
+2. **Preseason talent holds on longer for proven stars.** Players with a long track record (several seasons of strong per-game production) trust their baseline longer. Rookies and unproven players still move quickly on what they've actually done. A Chase-type player won't drop from top 3 to WR15 after 5 games, two of them affected by injury.
+3. **Usage counts more than touchdowns.** Touchdowns come back toward what a player's usage predicts. A heavy-carry, red-zone back with zero TDs (Jeanty) is projected as the scorer his workload suggests, not the one his box scores show so far.
+4. **Offense and QB quality.** Projections get a lift or cut from the team's expected scoring and the QB's efficiency. An elite QB-WR pair is credited for that.
+5. **Upside counts for something.** Players who regularly win weeks get a modest bonus for their ceiling, on top of their average.
+6. **Injuries that heal.** Injuries that are improving (like Jeanty's) get a discount that shrinks over the coming weeks, not a flat cut for the rest of the season.
+7. **Remaining schedule.** This already exists. It will be checked so that easy schedules actually move the value.
+
+## Step 3 — Sanity checks against the market
+- Every player's value is compared with consensus rest-of-season rankings. Anyone off by a large gap is flagged in the Rank Gaps report and Fantasy HQ with a short "why we differ" note: injury game removed, TD-light, usage, schedule.
+- Targets for the test: Chase in the top 4–6 WRs and clearly above Wilson, Jeanty in about the RB7–14 range, and QBs still kept in check (your 1-QB adjustment stays).
+
+## Step 4 — Show the reasoning
+- In the player detail sheet (Fantasy HQ and the trade tools), a "Why this value" section lists each factor and how much it added or subtracted.
+
+## Scope
+Applies to the shared projection engine, so the member Trade Hub, Players screen and your private Lab all improve. Your manual rankings are still not used by the Lab.
+
+## Technical notes
+- `projection-model.ts`: per-player `priorStrength` from career games and production, a partial-game filter (snap share or early exit, using injury news timestamps), TD-regression term from carries and targets inside the 10 and red zone, team implied-total and QB-efficiency multiplier, ceiling term.
+- `trade-scale.ts`: injury recovery curve replaces the flat `RETURN_UNCERTAINTY`, plus a small boom premium.
+- Diagnostic script, then tests in `tests/` for: partial game excluded, veteran prior retention, TD regression, Chase above Wilson using fixture data.
+- Rebuild projections and values after deploying.
