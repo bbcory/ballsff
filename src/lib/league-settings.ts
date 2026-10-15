@@ -144,15 +144,18 @@ export interface WaiverRules {
   waiver_days: number;
   lock_weekday: string;
   lock_time: string;
+  /** Daily New York time claims process, "HH:MM". */
+  process_time: string;
   max_acquisitions_per_week: number | null;
 }
 
 export const DEFAULT_WAIVERS: WaiverRules = {
   type: "rolling",
   faab_budget: 100,
-  waiver_days: 2,
-  lock_weekday: "wed",
-  lock_time: "03:00",
+  waiver_days: 1,
+  lock_weekday: "tue",
+  lock_time: "06:00",
+  process_time: "06:00",
   max_acquisitions_per_week: null,
 };
 
@@ -249,7 +252,10 @@ export function normalizeSettings(row: {
     slots: slots.length ? slots : DEFAULT_SLOTS,
     scoring,
     draft: { ...DEFAULT_DRAFT, ...(typeof row?.draft_json === "object" ? row!.draft_json : {}) },
-    waivers: { ...DEFAULT_WAIVERS, ...(typeof row?.waiver_json === "object" ? row!.waiver_json : {}) },
+    waivers: (() => {
+      const w = { ...DEFAULT_WAIVERS, ...(typeof row?.waiver_json === "object" ? row!.waiver_json : {}) } as WaiverRules;
+      return { ...w, waiver_days: Math.min(3, Math.max(0, Math.round(Number(w.waiver_days) || 0))), process_time: w.process_time || "06:00" };
+    })(),
     trades: { ...DEFAULT_TRADES, ...(typeof row?.trade_json === "object" ? row!.trade_json : {}) },
     schedule: (() => {
       const stored = typeof row?.schedule_json === "object" && row.schedule_json ? row.schedule_json as Partial<ScheduleRules> : {};

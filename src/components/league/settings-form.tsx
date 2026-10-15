@@ -401,23 +401,21 @@ export function LeagueSettingsForm({
             />
           </Row>
         )}
-        {!college && <><Row label="Waiver clears">
+        {value.waivers.type !== "none" && <Row label="Dropped players wait">
           <select
             className={selectClass}
-            value={value.waivers.lock_weekday}
-            onChange={(e) => set({ waivers: { ...value.waivers, lock_weekday: e.target.value } })}
+            value={String(value.waivers.waiver_days ?? 1)}
+            onChange={(e) => set({ waivers: { ...value.waivers, waiver_days: Number(e.target.value) } })}
           >
-            {["tue", "wed", "thu"].map((d) => (
-              <option key={d} value={d}>
-                {d === "tue" ? "Tuesday" : d === "wed" ? "Wednesday" : "Thursday"}
-              </option>
+            {[0, 1, 2, 3].map((d) => (
+              <option key={d} value={d}>{d === 0 ? "No wait" : `${d} day${d === 1 ? "" : "s"}`}</option>
             ))}
           </select>
-        </Row>
-        <Row label="Clear time (UTC)">
-          <Input type="time" className={numClass} value={value.waivers.lock_time} onChange={(e) => set({ waivers: { ...value.waivers, lock_time: e.target.value } })} />
-        </Row>
-        </>}
+        </Row>}
+        {!college && value.waivers.type !== "none" && <Row label="Claims process daily (ET)">
+          <Input type="time" className={numClass} value={value.waivers.process_time ?? "06:00"} onChange={(e) => set({ waivers: { ...value.waivers, process_time: e.target.value } })} />
+        </Row>}
+        {!college && <Row label="Game-day lock"><span className="text-xs text-muted-foreground">Players go on waivers at kickoff until Tue 6:00 AM ET</span></Row>}
         {college && <Row label="Waiver clears"><span className="text-xs text-muted-foreground">After the final slate game</span></Row>}
         <Row label="Weekly adds">
           <NumberField min="0" value={value.waivers.max_acquisitions_per_week ?? 0} onChange={(e) => set({ waivers: { ...value.waivers, max_acquisitions_per_week: num(e.target.value) || null } })} />

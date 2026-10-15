@@ -1015,7 +1015,7 @@ export const processWaiversNow = createServerFn({ method: "POST" })
     const role = await assertMember(data.leagueId, context.userId).catch(() => "");
     const isCommish = role === "commissioner" || role === "co_commissioner";
     if (!isCommish) await assertSiteAdmin(context.supabase, context.userId);
-    return (await wv()).processWaivers(data.leagueId);
+    return (await wv()).processWaivers(data.leagueId, { force: true });
   });
 
 /* ---------- Watchlist + trade block ---------- */
