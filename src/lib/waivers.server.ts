@@ -26,33 +26,46 @@ async function leagueSport(leagueId: string): Promise<WaiverSport> {
   return isDailySport(data?.sport) ? data!.sport as DailySport : "nfl";
 }
 
-function nextClearAt(days: number, weekday: string, time: string) {
-  const minimum = new Date(Date.now() + Math.max(0, days) * 86_400_000);
-  const targetDay = { sun: 0, mon: 1, tue: 2, wed: 3, thu: 4, fri: 5, sat: 6 }[weekday] ?? minimum.getUTCDay();
-  const [hours, minutes] = time.split(":").map(Number);
-  const result = new Date(minimum);
-  result.setUTCHours(Number.isFinite(hours) ? (hours ?? 3) : 3, Number.isFinite(minutes) ? (minutes ?? 0) : 0, 0, 0);
-  const delta = (targetDay - result.getUTCDay() + 7) % 7;
-  result.setUTCDate(result.getUTCDate() + delta);
-  if (result.getTime() < minimum.getTime()) result.setUTCDate(result.getUTCDate() + 7);
-  return result;
-}
-
 export async function waiverClearTime(leagueId: string) {
   const settings = await getLeagueSettings(leagueId);
-  const days = Math.max(0, settings.waivers.waiver_days ?? 2);
   return {
-    iso: nextClearAt(days, settings.waivers.lock_weekday, settings.waivers.lock_time).toISOString(),
+    iso: dropClearAt(new Date(), settings.waivers.waiver_days ?? 1, settings.waivers.process_time ?? "06:00").toISOString(),
     type: settings.waivers.type,
   };
 }
 
+/**
+ * ESPN-style game lock: once an NFL player's game for this week has kicked off,
+ * he can only be claimed, and waivers on him clear Tuesday 6:00 AM New York.
+ * Returns the clear time, or null when his game hasn't started.
+ */
+export async function gameLockedUntil(sport: WaiverSport, playerId: string) {
+  if (sport !== "nfl") return null;
+  const db = await admin();
+  const { data: p } = await db.from("nfl_players").select("nfl_team").eq("id", playerId).maybeSingle();
+  if (!p?.nfl_team) return null;
+  const now = new Date();
+  const clear = gameLockClearAt(now);
+  const weekStart = new Date(clear.getTime() - 7 * 86_400_000).toISOString();
+  const { data: games } = await db
+    .from("nfl_games")
+    .select("id")
+    .or(`home_team.eq.${p.nfl_team},away_team.eq.${p.nfl_team}`)
+    .gte("kickoff", weekStart)
+    .lte("kickoff", now.toISOString())
+    .limit(1);
+  return games?.length ? clear.toISOString() : null;
+}
+
 /** Put a dropped player on waivers unless the league runs without waivers. */
 export async function placeOnWaivers(leagueId: string, playerId: string) {
-  const { iso, type } = await waiverClearTime(leagueId);
+  const { iso: dropIso, type } = await waiverClearTime(leagueId);
   if (type === "none") return;
   const db = await admin();
   const sport = await leagueSport(leagueId);
+  const lock = await gameLockedUntil(sport, playerId);
+  const iso = lock && lock > dropIso ? lock : dropIso;
+  if (new Date(iso).getTime() <= Date.now()) return;
   await db
     .from("league_waiver_assets")
     .upsert({ league_id: leagueId, asset_sport: sport, player_key: playerId, waiver_until: iso }, { onConflict: "league_id,asset_sport,player_key" });
@@ -69,7 +82,12 @@ export async function isOnWaivers(leagueId: string, playerId: string) {
     .eq("asset_sport", sport)
     .eq("player_key", playerId)
     .maybeSingle();
-  return Boolean(data && new Date(data.waiver_until).getTime() > Date.now());
+  if (data && new Date(data.waiver_until).getTime() > Date.now()) return true;
+  const lock = await gameLockedUntil(sport, playerId);
+  if (!lock) return false;
+  // Record the lock so the waivers screen lists him and the Tuesday run settles claims.
+  await db.from("league_waiver_assets").upsert({ league_id: leagueId, asset_sport: sport, player_key: playerId, waiver_until: lock }, { onConflict: "league_id,asset_sport,player_key" });
+  return true;
 }
 
 async function myTeam(leagueId: string, userId: string) {
@@ -97,10 +115,12 @@ export async function placeClaim(opts: {
   const sport = await leagueSport(opts.leagueId);
   if (settings.waivers.type === "none") throw new Error("This league does not use waivers.");
 
-  const bid = settings.waivers.type === "faab" ? Math.max(0, Math.round(opts.bid ?? 0)) : 0;
-  if (settings.waivers.type === "faab" && bid > Number(team.faab_balance ?? 0)) {
-    throw new Error("That bid is more than your remaining budget.");
+  const bid = settings.waivers.type === "faab" ? Math.round(opts.bid ?? 0) : 0;
+  if (settings.waivers.type === "faab" && !validBid(bid, Number(team.faab_balance ?? 0))) {
+    throw new Error(bid < 0 ? "Bids can't be negative." : "That bid is more than your remaining budget.");
   }
+  // Make sure game-locked players are recorded so the claim waits for the right run.
+  await isOnWaivers(opts.leagueId, opts.playerId);
 
   const { data: existing } = await db
     .from("league_waiver_claims")
