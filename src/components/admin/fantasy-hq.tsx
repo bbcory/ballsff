@@ -336,7 +336,7 @@ type Who = "mine" | "rostered" | "fa" | "all";
 export function Playoffs({ board, extras, model, teamId }: { board: LabBoard; extras: HqExtras; model: HqModel; teamId: string }) {
   const [who, setWho] = usePref<Who>("po-who", "mine");
   const [pos, setPos] = usePref<Pos>("po-pos", "ALL");
-  const [sort, setSort] = usePref<"total" | "schedule">("po-sort", "total");
+  const [sort, setSort] = usePref<"strength" | "total" | "schedule">("po-sort2", "strength");
   const pool = board.assets.filter((a) => a.kind !== "pick")
     .filter((a) => who === "mine" ? a.teamId === teamId : who === "rostered" ? Boolean(a.teamId) : who === "fa" ? !a.teamId : true)
     .filter((a) => pos === "ALL" || a.position === pos);
