@@ -176,6 +176,9 @@ export async function addDropPlayer(opts: {
       if (await w.isOnWaivers(opts.leagueId, opts.addPlayerId)) {
         throw new Error("That player is on waivers — put in a claim instead.");
       }
+      if (await w.gameLockedUntil("nfl", opts.addPlayerId)) {
+        throw new Error("His game has already started — he can't be added until next week.");
+      }
     }
     const limit = await rosterLimit(opts.leagueId);
     const { count } = await db
