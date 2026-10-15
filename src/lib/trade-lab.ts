@@ -36,6 +36,12 @@ export interface LabAsset {
   injuryRisk: "low" | "medium" | "high";
   /** Rest-of-season matchup ease, 0 (hard) – 100 (easy); 50 = neutral. */
   schedule: number;
+  floor?: number | null;
+  ceiling?: number | null;
+  boomRate?: number | null;
+  bustRate?: number | null;
+  /** Last five scored games, oldest first. */
+  recent?: number[];
 }
 
 export interface LabTeam {
@@ -45,7 +51,9 @@ export interface LabTeam {
   losses: number;
   ties: number;
   pointsFor: number;
+  pointsAgainst?: number;
   seed: number;
+  ownerUserId?: string | null;
 }
 
 export interface LabBoard {
@@ -58,6 +66,11 @@ export interface LabBoard {
   slots: { slot: string; count: number }[];
   teams: LabTeam[];
   assets: LabAsset[];
+  season?: number;
+  regularWeeks?: number;
+  deadlineWeek?: number | null;
+  waiverType?: string;
+  faabBudget?: number;
 }
 
 const round1 = (n: number) => Math.round(n * 10) / 10;
