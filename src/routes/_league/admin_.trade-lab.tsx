@@ -8,7 +8,7 @@ import { AdminShell, Stat } from "@/components/admin/admin-shell";
 import { Button } from "@/components/ui/button";
 import { valueGradeTone } from "@/components/trade/value-grade";
 import { cn } from "@/lib/utils";
-import { tradeLabQuery } from "@/lib/admin-trade-lab.functions";
+import { getTradeLab, tradeLabQuery } from "@/lib/admin-trade-lab.functions";
 import { BestTrades, Briefing, GlobalSearch, HqHeader, HqPlayerProvider, League, Matchup, MyTeam, Players, Playoffs, useHqModel, Waivers } from "@/components/admin/fantasy-hq";
 import {
   bestLineup,
@@ -62,7 +62,7 @@ function TradeLabPage() {
   );
 }
 
-function Hub({ data, refresh, refreshing }: { data: Awaited<ReturnType<typeof tradeLabQuery.queryFn>>; refresh: () => void; refreshing: boolean }) {
+function Hub({ data, refresh, refreshing }: { data: Awaited<ReturnType<typeof getTradeLab>>; refresh: () => void; refreshing: boolean }) {
   const { board, extras } = data;
   const [teamId, setTeamId] = useState(extras.myTeamId ?? board.teams[0]?.id ?? "");
   const [tab, setTabRaw] = useState<Tab>("briefing");

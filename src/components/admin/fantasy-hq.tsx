@@ -245,7 +245,7 @@ export function Briefing({ board, extras, model, teamId, go }: { board: LabBoard
   );
 }
 
-function MoveRow({ label, text, gain, onClick }: { label: string; text: string; gain?: number; onClick: () => void }) {
+function MoveRow({ label, text, gain, onClick }: { label: string; text: string; gain?: number | undefined; onClick: () => void }) {
   return (
     <button type="button" onClick={onClick} className="flex w-full items-center gap-2 rounded-md bg-surface-2 px-2 py-2 text-left">
       <span className="w-14 shrink-0 text-[10px] font-black uppercase text-primary">{label}</span>
