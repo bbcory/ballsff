@@ -3824,6 +3824,81 @@ export type Database = {
         }
         Relationships: []
       }
+      nfl_advanced_weekly: {
+        Row: {
+          air_yards_share: number | null
+          attempts: number | null
+          carries: number | null
+          cpoe: number | null
+          explosive: number | null
+          fantasy_ppr: number | null
+          opponent: string | null
+          pass_epa: number | null
+          player_id: string
+          rec_epa: number | null
+          rec_tds: number | null
+          receptions: number | null
+          rush_epa: number | null
+          rush_tds: number | null
+          season: number
+          stats_json: Json
+          target_share: number | null
+          targets: number | null
+          team: string | null
+          updated_at: string
+          week: number
+          wopr: number | null
+        }
+        Insert: {
+          air_yards_share?: number | null
+          attempts?: number | null
+          carries?: number | null
+          cpoe?: number | null
+          explosive?: number | null
+          fantasy_ppr?: number | null
+          opponent?: string | null
+          pass_epa?: number | null
+          player_id: string
+          rec_epa?: number | null
+          rec_tds?: number | null
+          receptions?: number | null
+          rush_epa?: number | null
+          rush_tds?: number | null
+          season: number
+          stats_json?: Json
+          target_share?: number | null
+          targets?: number | null
+          team?: string | null
+          updated_at?: string
+          week: number
+          wopr?: number | null
+        }
+        Update: {
+          air_yards_share?: number | null
+          attempts?: number | null
+          carries?: number | null
+          cpoe?: number | null
+          explosive?: number | null
+          fantasy_ppr?: number | null
+          opponent?: string | null
+          pass_epa?: number | null
+          player_id?: string
+          rec_epa?: number | null
+          rec_tds?: number | null
+          receptions?: number | null
+          rush_epa?: number | null
+          rush_tds?: number | null
+          season?: number
+          stats_json?: Json
+          target_share?: number | null
+          targets?: number | null
+          team?: string | null
+          updated_at?: string
+          week?: number
+          wopr?: number | null
+        }
+        Relationships: []
+      }
       nfl_dvp: {
         Row: {
           adjusted_score: number | null
