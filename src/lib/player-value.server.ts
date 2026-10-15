@@ -294,6 +294,14 @@ async function loadContextRates(
       cpoeN: cp.reduce((n, r) => n + Number(r.attempts ?? 0), 0),
     });
   }
+  const ngs = new Map<string, { avg_separation: number | null; yac_over_expected: number | null; ryoe_per_att: number | null; targets: number | null; rush_attempts: number | null }>();
+  {
+    const { data } = await supabase
+      .from("nfl_ngs_season")
+      .select("player_id, avg_separation, yac_over_expected, ryoe_per_att, targets, rush_attempts")
+      .eq("season", context.season);
+    for (const r of data ?? []) ngs.set(r.player_id, r as never);
+  }
   const signalsFor = (id: string): AdvancedSignals | undefined => {
     const rows = adv.get(id);
     if (!rows?.length) return undefined;
@@ -308,6 +316,7 @@ async function loadContextRates(
       qbEpaPerPlay: qb ? qb.epa / qb.att : null,
       qbCpoe: qb && qb.cpoeN > 0 ? qb.cpoe / qb.cpoeN : null,
       explosiveRate: opp > 0 ? rows.reduce((n, r) => n + Number(r.explosive ?? 0), 0) / opp : null,
+      ...ngsSignals(positionById.get(id) ?? "", ngs.get(id)),
     };
   };
 
@@ -434,4 +443,17 @@ export async function marketValuesByPlayer(): Promise<
     if (rows.length < 1000) break;
   }
   return out;
+}
+
+function ngsSignals(
+  position: string,
+  n: { avg_separation: number | null; yac_over_expected: number | null; ryoe_per_att: number | null; targets: number | null; rush_attempts: number | null } | undefined,
+): Partial<AdvancedSignals> {
+  if (!n) return {};
+  if (position === "RB") return { ryoePerAtt: n.ryoe_per_att == null ? null : Number(n.ryoe_per_att), ngsVolume: n.rush_attempts ?? 0 };
+  return {
+    separation: n.avg_separation == null ? null : Number(n.avg_separation),
+    yacOverExpected: n.yac_over_expected == null ? null : Number(n.yac_over_expected),
+    ngsVolume: n.targets ?? 0,
+  };
 }

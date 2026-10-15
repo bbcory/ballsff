@@ -99,6 +99,14 @@ export interface AdvancedSignals {
   qbCpoe?: number | null;
   /** Share of touches gaining 10+ yards. */
   explosiveRate?: number | null;
+  /** Next Gen Stats: average yards of separation at the catch point/throw. */
+  separation?: number | null;
+  /** Next Gen Stats: yards after catch over expected, per reception. */
+  yacOverExpected?: number | null;
+  /** Next Gen Stats: rush yards over expected per carry. */
+  ryoePerAtt?: number | null;
+  /** Sample behind the NGS lines (targets for receivers, carries for backs). */
+  ngsVolume?: number | null;
   games?: number;
 }
 
@@ -137,7 +145,26 @@ export function advancedMultiplier(
     const pct = clamp(0.25 * (adv.qbEpaPerPlay - QB_EPA_PIVOT) + 0.3 * cpoe, -0.05, 0.05);
     add(pct >= 0 ? "Quarterback play lifts him" : "Quarterback play holds him back", pct);
   }
-  return { mult: clamp(mult, 0.88, 1.14), factors };
+  // Next Gen Stats tracking signals, trusted by their own sample size.
+  const vol = adv.ngsVolume ?? 0;
+  if ((position === "WR" || position === "TE") && vol > 0) {
+    const t = vol / (vol + 30);
+    const pivot = position === "WR" ? 2.9 : 3.1;
+    if (adv.separation != null) {
+      const pct = clamp(0.03 * (adv.separation - pivot), -0.03, 0.03) * t;
+      add(pct >= 0 ? "Gets open (separation)" : "Struggles to separate", pct / Math.max(trust, 0.01));
+    }
+    if (adv.yacOverExpected != null) {
+      const pct = clamp(0.012 * adv.yacOverExpected, -0.02, 0.02) * t;
+      add(pct >= 0 ? "Creates after the catch" : "Little after the catch", pct / Math.max(trust, 0.01));
+    }
+  }
+  if (position === "RB" && vol > 0 && adv.ryoePerAtt != null) {
+    const t = vol / (vol + 60);
+    const pct = clamp(0.03 * adv.ryoePerAtt, -0.03, 0.03) * t;
+    add(pct >= 0 ? "Beats expected rushing yards" : "Below expected rushing yards", pct / Math.max(trust, 0.01));
+  }
+  return { mult: clamp(mult, 0.86, 1.16), factors };
 }
 
 export function contextRate(input: {

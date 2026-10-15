@@ -140,5 +140,73 @@ export async function importNflAdvanced(season: number): Promise<{ saved: number
     });
     if (error) throw new Error(error.message);
   }
-  return { saved: rows.length, unmatched };
+  const ngs = await importNextGenStats(season, espnByGsis, ours).catch((err) => {
+    console.error("[ngs] import failed", err);
+    return 0;
+  });
+  return { saved: rows.length, unmatched, ngs } as { saved: number; unmatched: number };
+}
+
+async function fetchGzCsv(url: string): Promise<Record<string, string>[]> {
+  const res = await fetch(url, { headers: { "user-agent": "Mozilla/5.0 BBSports" } });
+  if (!res.ok || !res.body) throw new Error(`ngs ${res.status} ${url}`);
+  const text = await new Response(res.body.pipeThrough(new DecompressionStream("gzip"))).text();
+  return parseCsv(text);
+}
+
+/**
+ * Next Gen Stats season-to-date lines (week 0 rows): receiver separation,
+ * cushion and YAC over expected, rusher yards over expected, QB time to throw.
+ * Matched by gsis id → ESPN id, never by name.
+ */
+export async function importNextGenStats(
+  season: number,
+  espnByGsis: Map<string, string>,
+  ours: Map<string, string>,
+): Promise<number> {
+  const base = `${BASE}/nextgen_stats`;
+  const [rec, rush, pass] = await Promise.all([
+    fetchGzCsv(`${base}/ngs_receiving.csv.gz`),
+    fetchGzCsv(`${base}/ngs_rushing.csv.gz`),
+    fetchGzCsv(`${base}/ngs_passing.csv.gz`),
+  ]);
+  const byId = new Map<string, Record<string, unknown>>();
+  const row = (r: Record<string, string>) => {
+    if (r["season"] !== String(season) || r["season_type"] !== "REG" || r["week"] !== "0") return null;
+    const espn = espnByGsis.get(r["player_gsis_id"] ?? "");
+    const id = espn ? ours.get(espn) : undefined;
+    if (!id) return null;
+    const cur = byId.get(id) ?? { player_id: id, season, position: r["player_position"] || null, team: r["team_abbr"] || null };
+    byId.set(id, cur);
+    return cur;
+  };
+  for (const r of rec) {
+    const o = row(r);
+    if (!o) continue;
+    o.targets = num(r["targets"]);
+    o.avg_separation = num(r["avg_separation"]);
+    o.avg_cushion = num(r["avg_cushion"]);
+    o.yac_over_expected = num(r["avg_yac_above_expectation"]);
+  }
+  for (const r of rush) {
+    const o = row(r);
+    if (!o) continue;
+    o.rush_attempts = num(r["rush_attempts"]);
+    o.ryoe_per_att = num(r["rush_yards_over_expected_per_att"]);
+  }
+  for (const r of pass) {
+    const o = row(r);
+    if (!o) continue;
+    o.pass_attempts = num(r["attempts"]);
+    o.time_to_throw = num(r["avg_time_to_throw"]);
+    o.aggressiveness = num(r["aggressiveness"]);
+    o.cpoe = num(r["completion_percentage_above_expectation"]);
+  }
+  const rows = [...byId.values()].map((r) => ({ ...r, updated_at: new Date().toISOString() }));
+  const db = await admin();
+  for (let i = 0; i < rows.length; i += 500) {
+    const { error } = await db.from("nfl_ngs_season").upsert(rows.slice(i, i + 500) as never, { onConflict: "player_id,season" });
+    if (error) throw new Error(error.message);
+  }
+  return rows.length;
 }
