@@ -74,6 +74,15 @@ export function playoffRow(a: LabAsset, board: LabBoard, extras: HqExtras) {
   };
 }
 
+/**
+ * Playoff outlook blending talent and schedule: projected playoff points,
+ * nudged up to ±20% by schedule ease (0-100). An easy slate can't lift a
+ * weak player past a clearly better one.
+ */
+export function playoffStrength(po: { total: number; schedule: number }): number {
+  return round1(po.total * (0.8 + 0.4 * (po.schedule / 100)));
+}
+
 /* ------------------------------ Team report ------------------------------ */
 
 const GROUPS = ["QB", "RB", "WR", "TE", "FLEX", "K", "DEF"] as const;
