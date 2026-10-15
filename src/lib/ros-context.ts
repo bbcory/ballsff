@@ -145,7 +145,7 @@ export function contextRate(input: {
   priorRate: number;
   games: ContextGame[];
   throughWeek: number;
-  advanced?: AdvancedSignals;
+  advanced?: AdvancedSignals | undefined;
 }): ContextRate {
   const { position, priorRate } = input;
   const factors: ContextFactor[] = [];
