@@ -60,7 +60,7 @@ async function fetchText(url: string): Promise<string> {
 }
 
 /** Import every regular-season week of a season. Safe to re-run. */
-export async function importNflAdvanced(season: number): Promise<{ saved: number; unmatched: number }> {
+export async function importNflAdvanced(season: number): Promise<{ saved: number; unmatched: number; ngs: number }> {
   const db = await admin();
   const [weekCsv, playersCsv] = await Promise.all([
     fetchText(`${BASE}/stats_player/stats_player_week_${season}.csv`),
@@ -144,7 +144,7 @@ export async function importNflAdvanced(season: number): Promise<{ saved: number
     console.error("[ngs] import failed", err);
     return 0;
   });
-  return { saved: rows.length, unmatched, ngs } as { saved: number; unmatched: number };
+  return { saved: rows.length, unmatched, ngs };
 }
 
 async function fetchGzCsv(url: string): Promise<Record<string, string>[]> {
