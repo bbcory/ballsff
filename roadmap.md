@@ -241,3 +241,9 @@ Plan: .lovable/plan/trade-value-grade-1-99-display-2026-10-02.md
 - [x] Modernize friends, followers, following and discovery; share between Chat and My Account.
 - [x] Public route opens correctly and redirects to sign-in without runtime errors.
 - [ ] Signed-in search/actions and phone visual check: requires preview sign-in.
+
+## Player values in context (Oct 15)
+- [x] Season-in-context rate: cut-short games dropped, TD regression to usage, star baselines held longer, ceiling premium (src/lib/ros-context.ts)
+- [ ] Public play-by-play import (EPA, CPOE, success rate, red-zone/goal-line shares) for QB-context and efficiency terms — next pass
+- [ ] "Why this value" factor list in player sheets (factors already computed)
+- [ ] Healing-injury recovery curve in trade-scale
