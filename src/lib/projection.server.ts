@@ -322,6 +322,32 @@ export async function rebuildProjections(season: number, week: number): Promise<
   const [inputs, params] = await Promise.all([gatherWeekInputs(season, week), loadParams(season, week)]);
   const projected = projectFromInputs(inputs, params);
 
+  // Season-in-context outlook (cut-short games, TD regression, usage, NGS)
+  // moves each weekly level; matchup and availability shape stays intact.
+  try {
+    const [{ seasonContextRates }, { DEFAULT_SETTINGS }, { contextAdjustedWeekly }] = await Promise.all([
+      import("./player-value.server"),
+      import("./league-settings"),
+      import("./ros-context"),
+    ]);
+    const rates = await seasonContextRates(DEFAULT_SETTINGS, season, week);
+    for (const row of projected) {
+      const ctx = rates.get(row.playerId);
+      if (!ctx || row.points <= 0) continue;
+      const next = contextAdjustedWeekly(row.points, ctx.rate, ctx.healthyGames);
+      const ratio = next / row.points;
+      if (Math.abs(ratio - 1) < 0.005) continue;
+      const stats: Record<string, number> = {};
+      for (const [k, v] of Object.entries(row.stats as Record<string, number>))
+        stats[k] = typeof v === "number" && k !== "gp" ? Math.round(v * ratio * 100) / 100 : v;
+      row.stats = stats as never;
+      (row.contributions as unknown as Record<string, number>)["context"] = Math.round((next - row.points) * 100) / 100;
+      row.points = next;
+    }
+  } catch (err) {
+    console.error("[projections] context blend skipped", err);
+  }
+
   const now = new Date().toISOString();
   const rows = projected.map((row) => ({
     player_id: row.playerId,

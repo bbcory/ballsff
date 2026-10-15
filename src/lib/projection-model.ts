@@ -16,7 +16,7 @@
 import { DEFAULT_SCORING } from "./league-settings";
 import { scoreStatLine, type StatLine } from "./scoring";
 
-export const PROJECTION_MODEL_VERSION = "proj-v2.0";
+export const PROJECTION_MODEL_VERSION = "proj-v2.1";
 
 export type Confidence = "low" | "medium" | "high";
 

@@ -46,3 +46,16 @@ describe("next gen stats signals", () => {
     expect(ngsMult("RB", { games: 5, ryoePerAtt: 2, ngsVolume: 0 }).mult).toBe(1);
   });
 });
+
+import { contextAdjustedWeekly } from "@/lib/ros-context";
+describe("weekly projections follow context", () => {
+  it("lifts a weekly projection toward a higher context outlook", () => {
+    expect(contextAdjustedWeekly(12.5, 16.2, 5)).toBeGreaterThan(12.5);
+  });
+  it("keeps bye/out weeks at zero", () => {
+    expect(contextAdjustedWeekly(0, 18, 5)).toBe(0);
+  });
+  it("caps the swing at 30%", () => {
+    expect(contextAdjustedWeekly(10, 40, 10)).toBe(13);
+  });
+});
