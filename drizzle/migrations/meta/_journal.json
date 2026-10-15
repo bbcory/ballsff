@@ -792,6 +792,13 @@
       "when": 1792079543727,
       "tag": "0112_migration",
       "breakpoints": true
+    },
+    {
+      "idx": 113,
+      "version": "7",
+      "when": 1792087048778,
+      "tag": "0113_lock_private_and_admin_data",
+      "breakpoints": true
     }
   ]
 }
