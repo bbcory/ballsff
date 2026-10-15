@@ -244,6 +244,6 @@ Plan: .lovable/plan/trade-value-grade-1-99-display-2026-10-02.md
 
 ## Player values in context (Oct 15)
 - [x] Season-in-context rate: cut-short games dropped, TD regression to usage, star baselines held longer, ceiling premium (src/lib/ros-context.ts)
-- [ ] Public play-by-play import (EPA, CPOE, success rate, red-zone/goal-line shares) for QB-context and efficiency terms — next pass
+- [x] Public play-by-play import (nflverse weekly: EPA, CPOE, target/air-yards share, WOPR) feeding values; refreshed in the Tuesday job
 - [ ] "Why this value" factor list in player sheets (factors already computed)
 - [ ] Healing-injury recovery curve in trade-scale
