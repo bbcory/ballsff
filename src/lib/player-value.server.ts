@@ -237,7 +237,6 @@ async function loadContextRates(
   }
   return out;
 }
-}
 
 /* ---------------- Public market values (sanity check only) ---------------- */
 
