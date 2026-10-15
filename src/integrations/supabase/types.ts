@@ -4028,6 +4028,60 @@ export type Database = {
         }
         Relationships: []
       }
+      nfl_ngs_season: {
+        Row: {
+          aggressiveness: number | null
+          avg_cushion: number | null
+          avg_separation: number | null
+          cpoe: number | null
+          pass_attempts: number | null
+          player_id: string
+          position: string | null
+          rush_attempts: number | null
+          ryoe_per_att: number | null
+          season: number
+          targets: number | null
+          team: string | null
+          time_to_throw: number | null
+          updated_at: string
+          yac_over_expected: number | null
+        }
+        Insert: {
+          aggressiveness?: number | null
+          avg_cushion?: number | null
+          avg_separation?: number | null
+          cpoe?: number | null
+          pass_attempts?: number | null
+          player_id: string
+          position?: string | null
+          rush_attempts?: number | null
+          ryoe_per_att?: number | null
+          season: number
+          targets?: number | null
+          team?: string | null
+          time_to_throw?: number | null
+          updated_at?: string
+          yac_over_expected?: number | null
+        }
+        Update: {
+          aggressiveness?: number | null
+          avg_cushion?: number | null
+          avg_separation?: number | null
+          cpoe?: number | null
+          pass_attempts?: number | null
+          player_id?: string
+          position?: string | null
+          rush_attempts?: number | null
+          ryoe_per_att?: number | null
+          season?: number
+          targets?: number | null
+          team?: string | null
+          time_to_throw?: number | null
+          updated_at?: string
+          yac_over_expected?: number | null
+        }
+        Relationships: []
+      }
       nfl_player_weeks: {
         Row: {
           external_id: string

@@ -33,3 +33,16 @@ describe("ros context", () => {
     expect(chase.rate - wilson.rate).toBeGreaterThan(3);
   });
 });
+
+import { advancedMultiplier as ngsMult } from "@/lib/ros-context";
+describe("next gen stats signals", () => {
+  it("rewards separation and YAC over expected for receivers", () => {
+    const up = ngsMult("WR", { games: 5, separation: 3.8, yacOverExpected: 1.5, ngsVolume: 45 });
+    const down = ngsMult("WR", { games: 5, separation: 2.0, yacOverExpected: -1.5, ngsVolume: 45 });
+    expect(up.mult).toBeGreaterThan(1);
+    expect(down.mult).toBeLessThan(1);
+  });
+  it("ignores NGS with no sample", () => {
+    expect(ngsMult("RB", { games: 5, ryoePerAtt: 2, ngsVolume: 0 }).mult).toBe(1);
+  });
+});
