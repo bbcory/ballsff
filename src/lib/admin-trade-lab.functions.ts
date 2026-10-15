@@ -14,8 +14,12 @@ export const getTradeLab = createServerFn({ method: "GET" })
     await assertOwner(context.userId, context.supabase as never);
     const lab = await import("./admin-trade-lab.server");
     const board = await lab.buildLabBoard();
-    const history = await lab.tradeHistory(board).catch(() => []);
-    return { board, history };
+    const { buildHqExtras } = await import("./fantasy-hq.server");
+    const [history, extras] = await Promise.all([
+      lab.tradeHistory(board).catch(() => []),
+      buildHqExtras(board, context.userId),
+    ]);
+    return { board, history, extras, updatedAt: new Date().toISOString() };
   });
 
 export const getRankGaps = createServerFn({ method: "GET" })
