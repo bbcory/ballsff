@@ -325,7 +325,9 @@ async function writeGrain(
     if (r["source"] === "live" && Date.now() - new Date(String(r["updated_at"])).getTime() < 10 * 60_000) {
       freshLive.add(String(r["player_id"]));
     }
-    existing.set(String(r["player_id"]), fingerprint(Number(r[pointsColumn] ?? 0)));
+    // Only an official row can be "already up to date"; a live row with the same
+    // points must still be replaced so the final stat line and source land.
+    if (isProj || r["source"] !== "live") existing.set(String(r["player_id"]), fingerprint(Number(r[pointsColumn] ?? 0)));
   }
 
   const now = new Date().toISOString();
