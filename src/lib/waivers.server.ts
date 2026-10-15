@@ -10,6 +10,7 @@
 import { getLeagueSettings } from "./engine.server";
 import { addDropPlayer } from "./transactions.server";
 import { isDailySport, type DailySport } from "./fantasy-sports";
+import { dropClearAt, gameLockClearAt, isProcessDue, orderClaims, rotatePriority, validBid } from "./waiver-rules";
 
 type WaiverSport = "nfl" | DailySport;
 
@@ -209,20 +210,26 @@ export async function listClaims(leagueId: string, userId: string) {
  * Settle every claim whose player has cleared the waiver period.
  * Safe to run repeatedly; it only touches due players.
  */
-export async function processWaivers(leagueId: string) {
+export async function processWaivers(leagueId: string, opts: { force?: boolean } = {}) {
   const db = await admin();
   const settings = await getLeagueSettings(leagueId);
   const sport = await leagueSport(leagueId);
   if (settings.waivers.type === "none") return { processed: 0, awarded: 0 };
 
-  const nowIso = new Date().toISOString();
-  const { data: due } = await db
+  const now = new Date();
+  const nowIso = now.toISOString();
+  if (!opts.force) {
+    const { data: ls } = await db.from("league_settings").select("waivers_processed_at").eq("league_id", leagueId).maybeSingle();
+    if (!isProcessDue(now, settings.waivers.process_time ?? "06:00", ls?.waivers_processed_at ?? null)) return { processed: 0, awarded: 0 };
+  }
+
+  const { data: assets } = await db
     .from("league_waiver_assets")
-    .select("player_key")
+    .select("player_key, waiver_until")
     .eq("league_id", leagueId)
-    .eq("asset_sport", sport)
-    .lte("waiver_until", nowIso);
-  const duePlayers = (due ?? []).map((d) => d.player_key);
+    .eq("asset_sport", sport);
+  const stillLocked = new Set((assets ?? []).filter((a) => new Date(a.waiver_until).getTime() > now.getTime()).map((a) => a.player_key));
+  const duePlayers = (assets ?? []).filter((a) => !stillLocked.has(a.player_key)).map((a) => a.player_key);
 
   const { data: pending } = await db
     .from("league_waiver_claims")
@@ -232,38 +239,35 @@ export async function processWaivers(leagueId: string) {
     .eq("status", "pending")
     .order("created_at");
 
-  const claimable = (pending ?? []).filter((c) => duePlayers.includes(c.player_key) || !duePlayers.length);
-  const targets = duePlayers.length ? duePlayers : [...new Set(claimable.map((c) => c.player_key))];
+  // Only players whose own waiver time has passed are settled; locked ones wait for their run.
+  const claimable = (pending ?? []).filter((c) => !stillLocked.has(c.player_key));
+  const targets = [...new Set([...claimable.map((c) => c.player_key), ...duePlayers])];
 
   const { data: teams } = await db
     .from("teams_v2")
     .select("id, name, waiver_priority, faab_balance")
     .eq("league_id", leagueId);
-  const teamById = new Map((teams ?? []).map((t) => [t.id, t]));
+  let priority = new Map((teams ?? []).map((t, i) => [t.id, t.waiver_priority ?? i + 1]));
+  const budget = new Map((teams ?? []).map((t) => [t.id, Number(t.faab_balance ?? 0)]));
+  const isFaab = settings.waivers.type === "faab";
 
   let awarded = 0;
-  // Collected so owners can be told how their claims went once everything settles.
   const outcomes: { teamId: string; playerId: string; won: boolean; bid?: number | null; dropPlayerId?: string | null }[] = [];
+  const usedDrops = new Set<string>();
   for (const playerId of targets) {
     const claims = claimable.filter((c) => c.player_key === playerId);
     if (claims.length) {
-      const sorted = [...claims].sort((a, b) => {
-        if (settings.waivers.type === "faab" && Number(b.bid) !== Number(a.bid)) return Number(b.bid) - Number(a.bid);
-        const pa = teamById.get(a.team_id)?.waiver_priority ?? 99;
-        const pb = teamById.get(b.team_id)?.waiver_priority ?? 99;
-        return pa - pb;
-      });
-
-      let winnerId: string | null = null;
+      const sorted = orderClaims(claims, settings.waivers.type, priority);
+      let winner: (typeof sorted)[number] | null = null;
       for (const claim of sorted) {
-        if (winnerId) {
-          await db
-            .from("league_waiver_claims")
-            .update({ status: "lost", result_note: "Another team had the better claim.", processed_at: nowIso })
-            .eq("id", claim.id);
-          outcomes.push({ teamId: claim.team_id, playerId: claim.player_key, won: false });
-          continue;
-        }
+        if (winner) continue;
+        const bid = Number(claim.bid ?? 0);
+        const fail = async (note: string) => {
+          await db.from("league_waiver_claims").update({ status: "failed", result_note: note, processed_at: nowIso }).eq("id", claim.id);
+          outcomes.push({ teamId: claim.team_id, playerId, won: false });
+        };
+        if (isFaab && bid > (budget.get(claim.team_id) ?? 0)) { await fail("Bid was more than the remaining budget."); continue; }
+        if (claim.drop_player_key && usedDrops.has(`${claim.team_id}:${claim.drop_player_key}`)) { await fail("The drop player was already used by an earlier claim."); continue; }
         try {
           if (isDailySport(sport)) {
             const { hoopsAddDrop } = await import("./hoops.server");
@@ -271,48 +275,41 @@ export async function processWaivers(leagueId: string) {
           } else {
             await addDropPlayer({ leagueId, teamId: claim.team_id, userId: claim.created_by, addPlayerId: claim.player_key, dropPlayerId: claim.drop_player_key, viaWaiver: true });
           }
-          winnerId = claim.team_id;
+          winner = claim;
+          if (claim.drop_player_key) usedDrops.add(`${claim.team_id}:${claim.drop_player_key}`);
           awarded += 1;
-          outcomes.push({ teamId: claim.team_id, playerId: claim.player_key, won: true, bid: settings.waivers.type === "faab" ? Number(claim.bid ?? 0) : null, dropPlayerId: claim.drop_player_key ?? null });
-          await db
-            .from("league_waiver_claims")
-            .update({ status: "won", result_note: "Claim awarded.", processed_at: nowIso })
-            .eq("id", claim.id);
-
-          const winner = teamById.get(claim.team_id);
-          if (settings.waivers.type === "faab") {
-            await db
-              .from("teams_v2")
-              .update({ faab_balance: Math.max(0, Number(winner?.faab_balance ?? 0) - Number(claim.bid ?? 0)) })
-              .eq("id", claim.team_id);
+          outcomes.push({ teamId: claim.team_id, playerId, won: true, bid: isFaab ? bid : null, dropPlayerId: claim.drop_player_key ?? null });
+          await db.from("league_waiver_claims").update({ status: "won", result_note: isFaab ? `Won for $${bid}.` : "Claim awarded.", processed_at: nowIso }).eq("id", claim.id);
+          if (isFaab) {
+            const left = Math.max(0, (budget.get(claim.team_id) ?? 0) - bid);
+            budget.set(claim.team_id, left);
+            await db.from("teams_v2").update({ faab_balance: left }).eq("id", claim.team_id);
           } else {
-            const maxPriority = (teams ?? []).length;
-            const oldPriority = winner?.waiver_priority ?? maxPriority;
-            for (const t of teams ?? []) {
-              if (t.id === claim.team_id) continue;
-              if ((t.waiver_priority ?? maxPriority) > oldPriority) {
-                await db
-                  .from("teams_v2")
-                  .update({ waiver_priority: (t.waiver_priority ?? maxPriority) - 1 })
-                  .eq("id", t.id);
-              }
-            }
-            await db.from("teams_v2").update({ waiver_priority: maxPriority }).eq("id", claim.team_id);
+            priority = rotatePriority(priority, claim.team_id);
+            for (const [id, p] of priority) await db.from("teams_v2").update({ waiver_priority: p }).eq("id", id);
           }
         } catch (err) {
-          await db
-            .from("league_waiver_claims")
-            .update({
-              status: "failed",
-              result_note: err instanceof Error ? err.message : "Claim could not be processed.",
-              processed_at: nowIso,
-            })
-            .eq("id", claim.id);
+          await fail(err instanceof Error ? err.message : "Claim could not be processed.");
+        }
+      }
+      if (winner) {
+        const winBid = Number(winner.bid ?? 0);
+        const winName = teams?.find((t) => t.id === winner!.team_id)?.name ?? "another team";
+        for (const claim of sorted) {
+          if (claim.id === winner.id) continue;
+          const { data: cur } = await db.from("league_waiver_claims").select("status").eq("id", claim.id).maybeSingle();
+          if (cur?.status !== "pending") continue;
+          await db.from("league_waiver_claims").update({
+            status: "lost",
+            result_note: isFaab ? `Your $${Number(claim.bid ?? 0)} bid lost to ${winName} ($${winBid}).` : `${winName} had higher waiver priority.`,
+            processed_at: nowIso,
+          }).eq("id", claim.id);
+          outcomes.push({ teamId: claim.team_id, playerId, won: false });
         }
       }
     }
 
-    await db.from("league_waiver_assets").delete().eq("league_id", leagueId).eq("asset_sport", sport).eq("player_key", playerId);
+    await db.from("league_waiver_assets").delete().eq("league_id", leagueId).eq("asset_sport", sport).eq("player_key", playerId).lte("waiver_until", nowIso);
   }
 
   await db.from("league_settings").update({ waivers_processed_at: nowIso }).eq("league_id", leagueId);
