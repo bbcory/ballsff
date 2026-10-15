@@ -1,3 +1,4 @@
+import { injuryInfo } from "@/lib/injury";
 /**
  * Private Fantasy HQ screens (site admin only). Everything is computed on the
  * device from the lab board + schedule extras.
@@ -442,14 +443,20 @@ export function Waivers({ board, extras, model, teamId }: { board: LabBoard; ext
   const drop = dropCandidate(model.roster, board);
   const budget = extras.waiver[teamId]?.faab ?? 0;
   const faab = board.waiverType === "faab";
-  const rows = model.fas.filter((a) => pos === "ALL" || a.position === pos).map((a) => {
+  const outNow = (a: LabAsset) => injuryInfo(a.injury)?.out ?? false;
+  const stashes = model.fas.filter((a) => outNow(a) && a.playoffValue > 0 && (pos === "ALL" || a.position === pos)).sort((x, y) => y.playoffValue - x.playoffValue).slice(0, 5);
+  let kd = 0;
+  const rows = model.fas.filter((a) => (pos === "ALL" || a.position === pos) && !outNow(a)).map((a) => {
     const gain = lineupGain(model.roster, board, [a], drop ? [drop.id] : []);
     const ros = lineupGain(model.roster, board, [a], drop ? [drop.id] : [], (x) => x.weekly + playoffRow(x, board, extras).total / 3);
     return { a, gain, ros, bid: faabRange(Math.max(gain, ros / 2), budget, board.weeksLeft) };
-  }).sort((x, y) => y.ros - x.ros).slice(0, 40);
-  const breakouts = model.fas.filter((a) => a.trend === "up" && a.weekly > 4).slice(0, 6);
+  }).sort((x, y) => y.ros - x.ros)
+    // Streamers only matter when they beat yours — show at most two of each in the full list.
+    .filter((r) => pos !== "ALL" || !["K", "DEF"].includes(r.a.position) || (r.gain > 0.5 && kd++ < 2))
+    .slice(0, 40);
+  const breakouts = model.fas.filter((a) => !outNow(a) && !["K", "DEF"].includes(a.position) && a.trend === "up" && a.weekly > 4).slice(0, 6);
   const nextWeek = board.week + 1;
-  const early = model.fas.map((a) => ({ a, s: weekSlot(extras, a.nflTeam, nextWeek) })).filter((x) => x.s && matchupScore(extras.grades[`${x.s.opp}:${x.a.position}`]) >= 75 && x.a.weekly > 5).slice(0, 6);
+  const early = model.fas.filter((a) => !outNow(a)).map((a) => ({ a, s: weekSlot(extras, a.nflTeam, nextWeek) })).filter((x) => x.s && matchupScore(extras.grades[`${x.s.opp}:${x.a.position}`]) >= 75 && x.a.weekly > 5).slice(0, 6);
   const order = board.teams.map((t) => ({ t, w: extras.waiver[t.id] })).sort((a, b) => faab ? (b.w?.faab ?? 0) - (a.w?.faab ?? 0) : (a.w?.priority ?? 99) - (b.w?.priority ?? 99));
   const top = rows[0];
 
@@ -471,6 +478,12 @@ export function Waivers({ board, extras, model, teamId }: { board: LabBoard; ext
         </div>
         {drop && <p className="mt-2 text-[11px] text-muted-foreground">Gains assume you drop <b>{drop.name}</b>, your lowest-value bench player.</p>}
       </Panel>
+      {stashes.length > 0 && (
+        <Panel title="Injured stashes (IR / out now)">
+          <div className="divide-y divide-border">{stashes.map((a) => <PlayerLine key={a.id} a={a} sub={<>Out now · {a.playoffValue} playoff value</>} />)}</div>
+          <p className="mt-2 text-[11px] text-muted-foreground">Kept out of the main list. Only worth it if you have an open IR spot.</p>
+        </Panel>
+      )}
       <div className="grid gap-3 md:grid-cols-2">
         <Panel title="Breakouts (usage rising)">
           {breakouts.length ? <div className="divide-y divide-border">{breakouts.map((a) => <PlayerLine key={a.id} a={a} right={<Trend t={a.trend} />} />)}</div> : <p className="text-sm text-muted-foreground">None right now.</p>}

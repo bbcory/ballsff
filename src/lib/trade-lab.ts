@@ -320,3 +320,10 @@ export function gapSummary(rows: GapRow[]) {
     return { position, count: list.length, avgGap: avg, agreement: corr };
   });
 }
+
+/** Trade-value share kept by streamable positions (K/DEF are replaceable off waivers every week). */
+export function streamerMultiplier(position: string): number {
+  if (position === "K") return 0.25;
+  if (position === "DEF" || position === "DST") return 0.4;
+  return 1;
+}
