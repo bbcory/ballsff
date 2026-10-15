@@ -1,0 +1,1 @@
+- Fantasy HQ (admin Trade Lab hub): server ships one lab board + extras (fantasy-hq.server.ts); all grades, sims and suggestions are pure client math in src/lib/fantasy-hq.ts — keeps it testable and one fetch.

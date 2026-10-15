@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowDown, ArrowRight, ArrowUp, Bookmark, Share2, Trash2, X } from "lucide-react";
 
@@ -8,7 +8,8 @@ import { AdminShell, Stat } from "@/components/admin/admin-shell";
 import { Button } from "@/components/ui/button";
 import { valueGradeTone } from "@/components/trade/value-grade";
 import { cn } from "@/lib/utils";
-import { tradeLabQuery } from "@/lib/admin-trade-lab.functions";
+import { getTradeLab, tradeLabQuery } from "@/lib/admin-trade-lab.functions";
+import { BestTrades, Briefing, GlobalSearch, HqHeader, HqPlayerProvider, League, Matchup, MyTeam, Players, Playoffs, useHqModel, Waivers } from "@/components/admin/fantasy-hq";
 import {
   bestLineup,
   findPackages,
@@ -27,7 +28,7 @@ import {
 export const Route = createFileRoute("/_league/admin_/trade-lab")({
   head: () => ({
     meta: [
-      { title: "Trade Lab — BB Sports Admin" },
+      { title: "Fantasy HQ — BB Sports Admin" },
       { name: "description", content: "Private Big Balls trade lab with independent values, ranges and team-fit analysis." },
       { property: "og:title", content: "Trade Lab — BB Sports Admin" },
       { property: "og:description", content: "Private Big Balls trade lab with independent values and team-fit analysis." },
@@ -41,40 +42,79 @@ export const Route = createFileRoute("/_league/admin_/trade-lab")({
 type Saved = { id: string; label: string; a: string; b: string; sendA: string[]; sendB: string[]; addA: string[]; addB: string[] };
 const SAVE_KEY = "bb-trade-lab-saved";
 
+type Tab = "briefing" | "team" | "trade" | "playoffs" | "waivers" | "matchup" | "league" | "players" | "history";
+const TABS: { id: Tab; label: string }[] = [
+  { id: "briefing", label: "Briefing" }, { id: "team", label: "My Team" }, { id: "trade", label: "Trade Machine" },
+  { id: "playoffs", label: "Playoffs" }, { id: "waivers", label: "Waivers" }, { id: "matchup", label: "Matchup" },
+  { id: "league", label: "League" }, { id: "players", label: "Players" }, { id: "history", label: "Trade history" },
+];
+type Preset = { b: string; sendA: string[]; sendB: string[]; n: number } | null;
+
 function TradeLabPage() {
   const { ready, isSiteAdmin } = useAuth();
-  const { data, error, isLoading } = useQuery({ ...tradeLabQuery, enabled: ready && isSiteAdmin });
-  const [tab, setTab] = useState<"build" | "finder" | "history">("build");
+  const { data, error, isLoading, refetch, isFetching } = useQuery({ ...tradeLabQuery, enabled: ready && isSiteAdmin });
   return (
-    <AdminShell title="Trade Lab" description="Big Balls only. Independent values — your rankings board is never used here.">
+    <AdminShell title="Fantasy HQ" description="Big Balls only, private to you. Independent values — your rankings board is never used here.">
       {error && <p className="text-sm text-destructive">{error.message}</p>}
       {isLoading && <div className="h-60 animate-pulse rounded-lg bg-surface-2" />}
-      {data && (
-        <>
-          <div className="flex gap-1.5">
-            {(["build", "finder", "history"] as const).map((t) => (
-              <button key={t} onClick={() => setTab(t)} className={cn("rounded-md border px-3 py-1 text-xs font-semibold", tab === t ? "border-primary bg-primary text-primary-foreground" : "border-border bg-surface-1 text-muted-foreground")}>
-                {t === "build" ? "Build" : t === "finder" ? "Trade finder" : "Trade history"}
-              </button>
-            ))}
-          </div>
-          {tab === "build" && <Builder board={data.board} />}
-          {tab === "finder" && <Finder board={data.board} />}
-          {tab === "history" && <History rows={data.history} />}
-        </>
-      )}
+      {data && <Hub data={data} refresh={() => void refetch()} refreshing={isFetching} />}
     </AdminShell>
   );
 }
 
-function useTeamsDefault(board: LabBoard) {
-  const [a, setA] = useState(board.teams[0]?.id ?? "");
-  const [b, setB] = useState(board.teams[1]?.id ?? "");
+function Hub({ data, refresh, refreshing }: { data: Awaited<ReturnType<typeof getTradeLab>>; refresh: () => void; refreshing: boolean }) {
+  const { board, extras } = data;
+  const [teamId, setTeamId] = useState(extras.myTeamId ?? board.teams[0]?.id ?? "");
+  const [tab, setTabRaw] = useState<Tab>("briefing");
+  useEffect(() => { const t = localStorage.getItem("bb-hq:tab") as Tab | null; if (t && TABS.some((x) => x.id === t)) setTabRaw(t); }, []);
+  const setTab = (t: Tab) => { setTabRaw(t); localStorage.setItem("bb-hq:tab", t); window.scrollTo({ top: 0 }); };
+  const [preset, setPreset] = useState<Preset>(null);
+  const model = useHqModel(board, extras, teamId);
+  const props = { board, extras, model, teamId };
+  return (
+    <HqPlayerProvider board={board} extras={extras}>
+      <div className="space-y-3">
+        <HqHeader board={board} model={model} teamId={teamId} setTeamId={setTeamId} updatedAt={data.updatedAt} />
+        <div className="flex items-center gap-2">
+          <div className="min-w-0 flex-1"><GlobalSearch board={board} /></div>
+          <Button size="sm" variant="outline" disabled={refreshing} onClick={refresh}>{refreshing ? "Updating…" : "Refresh"}</Button>
+        </div>
+        <nav className="-mx-3 flex gap-1.5 overflow-x-auto px-3 pb-1" aria-label="Fantasy HQ sections">
+          {TABS.map((t) => (
+            <button key={t.id} onClick={() => setTab(t.id)} className={cn("shrink-0 rounded-full border px-3 py-1 text-xs font-semibold", tab === t.id ? "border-primary bg-primary text-primary-foreground" : "border-border bg-surface-1 text-muted-foreground")}>{t.label}</button>
+          ))}
+          <Link to="/admin/rank-gaps" className="shrink-0 rounded-full border border-border bg-surface-1 px-3 py-1 text-xs font-semibold text-muted-foreground">Rank Gaps ›</Link>
+        </nav>
+        {tab === "briefing" && <Briefing {...props} go={(t) => setTab(t as Tab)} />}
+        {tab === "team" && <MyTeam {...props} />}
+        {tab === "trade" && (
+          <>
+            <BestTrades board={board} model={model} teamId={teamId} onLoad={(b, give, get) => setPreset({ b, sendA: give, sendB: get, n: Date.now() })} />
+            <Builder board={board} myTeamId={teamId} preset={preset} />
+            <Finder board={board} myTeamId={teamId} />
+          </>
+        )}
+        {tab === "playoffs" && <Playoffs {...props} />}
+        {tab === "waivers" && <Waivers {...props} />}
+        {tab === "matchup" && <Matchup {...props} />}
+        {tab === "league" && <League {...props} history={data.history as never} />}
+        {tab === "players" && <Players board={board} extras={extras} teamId={teamId} />}
+        {tab === "history" && <History rows={data.history} />}
+      </div>
+    </HqPlayerProvider>
+  );
+}
+
+function useTeamsDefault(board: LabBoard, mine?: string) {
+  const first = mine ?? board.teams[0]?.id ?? "";
+  const [a, setA] = useState(first);
+  const [b, setB] = useState(board.teams.find((t) => t.id !== first)?.id ?? "");
+  useEffect(() => { if (mine) { setA(mine); setB((cur) => (cur === mine ? board.teams.find((t) => t.id !== mine)?.id ?? "" : cur)); } }, [mine, board]);
   return { a, b, setA, setB };
 }
 
-function Builder({ board }: { board: LabBoard }) {
-  const { a, b, setA, setB } = useTeamsDefault(board);
+function Builder({ board, myTeamId, preset }: { board: LabBoard; myTeamId?: string; preset?: Preset }) {
+  const { a, b, setA, setB } = useTeamsDefault(board, myTeamId);
   const [sendA, setSendA] = useState<string[]>([]);
   const [sendB, setSendB] = useState<string[]>([]);
   const [addA, setAddA] = useState<string[]>([]);
@@ -84,6 +124,12 @@ function Builder({ board }: { board: LabBoard }) {
   useEffect(() => {
     try { setSaved(JSON.parse(localStorage.getItem(SAVE_KEY) ?? "[]")); } catch { /* ignore */ }
   }, []);
+  useEffect(() => {
+    if (!preset) return;
+    if (myTeamId) setA(myTeamId);
+    setB(preset.b); setSendA(preset.sendA); setSendB(preset.sendB); setAddA([]); setAddB([]);
+    window.scrollTo({ top: 400, behavior: "smooth" });
+  }, [preset?.n]);
   const persist = (next: Saved[]) => { setSaved(next); localStorage.setItem(SAVE_KEY, JSON.stringify(next)); };
 
   const byId = useMemo(() => new Map(board.assets.map((x) => [x.id, x])), [board]);
@@ -352,8 +398,8 @@ function Breakdown({ asset }: { asset: LabAsset }) {
   );
 }
 
-function Finder({ board }: { board: LabBoard }) {
-  const { a, b, setA, setB } = useTeamsDefault(board);
+function Finder({ board, myTeamId }: { board: LabBoard; myTeamId?: string }) {
+  const { a, b, setA, setB } = useTeamsDefault(board, myTeamId);
   const [target, setTarget] = useState("");
   const byId = new Map(board.assets.map((x) => [x.id, x]));
   const t = byId.get(target);

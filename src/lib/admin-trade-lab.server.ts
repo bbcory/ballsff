@@ -33,6 +33,19 @@ async function admin() {
   return supabaseAdmin;
 }
 
+/** Floor/ceiling (20th/80th percentile games), boom/bust rate vs the projection. */
+function gameSpread(pts: number[], weekly: number) {
+  if (pts.length < 2) return { floor: null, ceiling: null, boomRate: null, bustRate: null };
+  const s = [...pts].sort((a, b) => a - b);
+  const q = (f: number) => s[Math.min(s.length - 1, Math.max(0, Math.round(f * (s.length - 1))))]!;
+  const base = weekly || pts.reduce((a, b) => a + b, 0) / pts.length;
+  return {
+    floor: round1(q(0.2)), ceiling: round1(q(0.8)),
+    boomRate: Math.round((pts.filter((p) => p >= base * 1.4).length / pts.length) * 100),
+    bustRate: Math.round((pts.filter((p) => p <= base * 0.6).length / pts.length) * 100),
+  };
+}
+
 export async function bigBallsLeagueId(): Promise<string> {
   const db = await admin();
   const { data } = await db.from("site_settings").select("value").eq("key", "featured_league_id").maybeSingle();
@@ -83,7 +96,7 @@ export async function buildLabBoard(): Promise<LabBoard> {
   const ownedIds = new Set(rostered.map((r) => r.nfl_players!.id));
 
   // Top free agents by projected rest-of-season points, for what-if adds.
-  const faIds = [...values.ros.entries()].filter(([id]) => !ownedIds.has(id)).sort((a, b) => b[1] - a[1]).slice(0, 60).map(([id]) => id);
+  const faIds = [...values.ros.entries()].filter(([id]) => !ownedIds.has(id)).sort((a, b) => b[1] - a[1]).slice(0, 150).map(([id]) => id);
   const { data: faRows } = await db.from("nfl_players").select("id, full_name, position, nfl_team, headshot_url, injury_status").in("id", faIds.length ? faIds : ["00000000-0000-0000-0000-000000000000"]);
 
   const people = [
@@ -110,7 +123,7 @@ export async function buildLabBoard(): Promise<LabBoard> {
     const modelVor = Math.max(0, ros - repl);
     const prodVor = ppg === null || pts.length < 2 ? null : Math.max(0, (ppg - perWeekRepl) * ctx.weeksLeft);
     const m = market.get(p.id);
-    return { teamId, p, pos, ros, modelVor, prodVor, market: m, ppg, usage, byWeek, games: pts.length };
+    return { teamId, p, pos, ros, modelVor, prodVor, market: m, ppg, usage, byWeek, games: pts.length, pts };
   });
   // One-QB leagues: only one QB starts, so his gross-point surplus overstates
   // what he's worth in a trade. Apply the shared QB trade curve to every
@@ -161,11 +174,13 @@ export async function buildLabBoard(): Promise<LabBoard> {
       signal: marketSignal(modelRow?.pos_rank ?? null, r.market?.positionRank ?? null),
       injuryRisk,
       schedule: Math.round(Number(modelRow?.matchup_grade ?? 50)),
+      ...gameSpread(r.pts, ctx.weeksLeft ? r.ros / ctx.weeksLeft : 0),
+      recent: r.pts.slice(-5).map(round1),
     } satisfies LabAsset;
   });
 
   const standingRows = (standings?.standings ?? []) as any[];
-  const teams: LabTeam[] = standingRows.map((t) => ({ id: t.id, name: t.name, wins: t.wins, losses: t.losses, ties: t.ties, pointsFor: t.pointsFor, seed: t.seed }));
+  const teams: LabTeam[] = standingRows.map((t) => ({ id: t.id, name: t.name, wins: t.wins, losses: t.losses, ties: t.ties, pointsFor: t.pointsFor, pointsAgainst: t.pointsAgainst ?? 0, seed: t.seed, ownerUserId: t.owner_user_id ?? null }));
   const seedOf = new Map(teams.map((t) => [t.id, t.seed]));
   const nameOf = new Map(teams.map((t) => [t.id, t.name]));
   for (const pk of (picksRes.data ?? []) as any[]) {
@@ -183,6 +198,7 @@ export async function buildLabBoard(): Promise<LabBoard> {
   return {
     leagueId, leagueName: league?.name ?? "Big Balls", week: ctx.week, weeksLeft: ctx.weeksLeft,
     playoffWeeks, playoffTeams: settings.schedule.playoff_teams ?? 6, slots: settings.slots, teams,
+    season: ctx.season, regularWeeks: settings.schedule.regular_season_weeks ?? 14, deadlineWeek: settings.trades.deadline_week ?? null, waiverType: settings.waivers.type, faabBudget: settings.waivers.faab_budget ?? 100,
     assets: assets.sort((a, b) => b.value - a.value),
   };
 }
