@@ -785,6 +785,13 @@
       "when": 1792078268117,
       "tag": "0111_nfl_advanced_weekly",
       "breakpoints": true
+    },
+    {
+      "idx": 112,
+      "version": "7",
+      "when": 1792079543727,
+      "tag": "0112_migration",
+      "breakpoints": true
     }
   ]
 }
