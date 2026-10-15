@@ -341,7 +341,7 @@ export async function rebuildProjections(season: number, week: number): Promise<
       for (const [k, v] of Object.entries(row.stats as Record<string, number>))
         stats[k] = typeof v === "number" && k !== "gp" ? Math.round(v * ratio * 100) / 100 : v;
       row.stats = stats as never;
-      (row.contributions as Record<string, number>)["context"] = Math.round((next - row.points) * 100) / 100;
+      (row.contributions as unknown as Record<string, number>)["context"] = Math.round((next - row.points) * 100) / 100;
       row.points = next;
     }
   } catch (err) {
