@@ -7,6 +7,7 @@
 import type { LeagueSettings } from "./league-settings";
 import { scoreStatLine, type StatLine } from "./scoring";
 import { db } from "./session.server";
+import { contextRate, type ContextGame, type ContextRate } from "./ros-context";
 
 export function normalizeGroup(raw: string | null | undefined): string {
   const p = (raw ?? "").toUpperCase();
@@ -81,6 +82,8 @@ export interface PlayerValueInputs {
   healthyRate: Map<string, number>;
   /** Remaining regular-season week numbers, in order. */
   weeks: number[];
+  /** Season-in-context outlook and its reasons, by player id. */
+  contextRates: Map<string, ContextRate>;
 }
 
 type PoolPlayer = { id: string; position: string; proj_ppr: number | null };
