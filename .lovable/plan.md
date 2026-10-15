@@ -13,6 +13,7 @@ Ja'Marr Chase (47, about 3 points above Garrett Wilson) and Ashton Jeanty (well 
 4. **Offense and QB quality.** Projections get a lift or cut from the team's expected scoring and the QB's efficiency. An elite QB-WR pair is credited for that.
 5. **Upside counts for something.** Players who regularly win weeks get a modest bonus for their ceiling, on top of their average.
 6. **Injuries that heal.** Injuries that are improving (like Jeanty's) get a discount that shrinks over the coming weeks, not a flat cut for the rest of the season.
+6b. **Back from injury means back.** Once a player has returned and played a full, healthy game (Jayden Daniels: non-throwing arm, 36 points in his first game back), the injury discount and "missed games" drag go away. His healthy pre-injury level is restored, not averaged together with the games he missed or was hurt in.
 7. **Remaining schedule.** This already exists. It will be checked so that easy schedules actually move the value.
 
 ## Step 3 — Sanity checks against the market
