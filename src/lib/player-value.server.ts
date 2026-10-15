@@ -7,7 +7,7 @@
 import type { LeagueSettings } from "./league-settings";
 import { scoreStatLine, type StatLine } from "./scoring";
 import { db } from "./session.server";
-import { contextRate, type ContextGame, type ContextRate } from "./ros-context";
+import { contextRate, type AdvancedSignals, type ContextGame, type ContextRate } from "./ros-context";
 
 export function normalizeGroup(raw: string | null | undefined): string {
   const p = (raw ?? "").toUpperCase();
@@ -184,6 +184,22 @@ export async function loadPlayerValues(
   return { ros, pool, context, weekly: byWeek, healthyRate, weeks, contextRates };
 }
 
+type AdvRow = {
+  player_id: string;
+  week: number;
+  team: string | null;
+  attempts: number | null;
+  carries: number | null;
+  targets: number | null;
+  wopr: number | null;
+  pass_epa: number | null;
+  rush_epa: number | null;
+  rec_epa: number | null;
+  cpoe: number | null;
+  explosive: number | null;
+  stats_json: unknown;
+};
+
 /** Completed official games this season, turned into context rates. */
 async function loadContextRates(
   players: PoolPlayer[],
@@ -224,6 +240,77 @@ async function loadContextRates(
     }
     if (rows.length < 1000) break;
   }
+  // Public play-by-play: fills weeks our official feed missed and supplies
+  // share / EPA / QB-context signals.
+  const adv = new Map<string, AdvRow[]>();
+  for (let page = 0; page < 10; page += 1) {
+    const { data } = await supabase
+      .from("nfl_advanced_weekly")
+      .select("player_id, week, team, attempts, carries, targets, wopr, pass_epa, rush_epa, rec_epa, cpoe, explosive, stats_json")
+      .eq("season", context.season)
+      .lte("week", context.week)
+      .range(page * 1000, page * 1000 + 999);
+    const rows = (data ?? []) as unknown as AdvRow[];
+    for (const r of rows) {
+      const list = adv.get(r.player_id) ?? [];
+      list.push(r);
+      adv.set(r.player_id, list);
+    }
+    if (rows.length < 1000) break;
+  }
+  for (const [id, rows] of adv) {
+    const position = positionById.get(id);
+    if (!position || !["QB", "RB", "WR", "TE"].includes(position)) continue;
+    const list = games.get(id) ?? [];
+    const have = new Set(list.map((g) => g.week));
+    for (const r of rows) {
+      if (have.has(r.week)) continue;
+      const s = (r.stats_json ?? {}) as StatLine;
+      list.push({
+        week: r.week,
+        points: scoreStatLine(s, position, settings.scoring),
+        opportunities: position === "QB" ? Number(r.attempts) + Number(r.carries) : Number(r.carries) + Number(r.targets),
+        rushAttempts: Number(r.carries),
+        targets: Number(r.targets),
+        touchdowns: Number(s["rush_td"] ?? 0) + Number(s["rec_td"] ?? 0),
+      });
+    }
+    if (list.length) games.set(id, list);
+  }
+  // Each team's main passer this season.
+  const qbByTeam = new Map<string, { att: number; epa: number; cpoe: number; cpoeN: number }>();
+  for (const [id, rows] of adv) {
+    if (positionById.get(id) !== "QB") continue;
+    const att = rows.reduce((n, r) => n + Number(r.attempts ?? 0), 0);
+    const team = rows[rows.length - 1]?.team;
+    if (!team || att < 30) continue;
+    const prev = qbByTeam.get(team);
+    if (prev && prev.att >= att) continue;
+    const cp = rows.filter((r) => r.cpoe != null);
+    qbByTeam.set(team, {
+      att,
+      epa: rows.reduce((n, r) => n + Number(r.pass_epa ?? 0), 0),
+      cpoe: cp.reduce((n, r) => n + Number(r.cpoe) * Number(r.attempts ?? 0), 0),
+      cpoeN: cp.reduce((n, r) => n + Number(r.attempts ?? 0), 0),
+    });
+  }
+  const signalsFor = (id: string): AdvancedSignals | undefined => {
+    const rows = adv.get(id);
+    if (!rows?.length) return undefined;
+    const opp = rows.reduce((n, r) => n + Number(r.targets ?? 0) + Number(r.carries ?? 0), 0);
+    const epa = rows.reduce((n, r) => n + Number(r.rec_epa ?? 0) + Number(r.rush_epa ?? 0), 0);
+    const wo = rows.filter((r) => r.wopr != null);
+    const qb = qbByTeam.get(rows[rows.length - 1]?.team ?? "");
+    return {
+      games: rows.length,
+      wopr: wo.length ? wo.reduce((n, r) => n + Number(r.wopr), 0) / wo.length : null,
+      epaPerOpportunity: opp > 0 ? epa / opp : null,
+      qbEpaPerPlay: qb ? qb.epa / qb.att : null,
+      qbCpoe: qb && qb.cpoeN > 0 ? qb.cpoe / qb.cpoeN : null,
+      explosiveRate: opp > 0 ? rows.reduce((n, r) => n + Number(r.explosive ?? 0), 0) / opp : null,
+    };
+  };
+
   const out = new Map<string, ContextRate>();
   for (const p of players) {
     const list = games.get(p.id);
@@ -235,6 +322,7 @@ async function loadContextRates(
         priorRate: Number(p.proj_ppr ?? 0) / 17,
         games: list,
         throughWeek: context.week,
+        advanced: signalsFor(p.id),
       }),
     );
   }
