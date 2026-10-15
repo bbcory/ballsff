@@ -10,7 +10,7 @@ import { cn } from "@/lib/utils";
 import { tradeValueGrade, type LabAsset, type LabBoard } from "@/lib/trade-lab";
 import {
   bestTradesFor, changesSince, closeCalls, dropCandidate, faabRange, leagueReports, letter, lineupGain, matchupScore,
-  matchupWinChance, playoffRow, rosterOf, simulateSeason, snapshotOf, strengthOfSchedule, teamTakeaways, tiers, tone,
+  matchupWinChance, playoffRow, playoffStrength, rosterOf, simulateSeason, snapshotOf, strengthOfSchedule, teamTakeaways, tiers, tone,
   tradeCall, weekProjection, weekSlot, type HqExtras, type Snapshot,
 } from "@/lib/fantasy-hq";
 
@@ -336,12 +336,12 @@ type Who = "mine" | "rostered" | "fa" | "all";
 export function Playoffs({ board, extras, model, teamId }: { board: LabBoard; extras: HqExtras; model: HqModel; teamId: string }) {
   const [who, setWho] = usePref<Who>("po-who", "mine");
   const [pos, setPos] = usePref<Pos>("po-pos", "ALL");
-  const [sort, setSort] = usePref<"total" | "schedule">("po-sort", "total");
+  const [sort, setSort] = usePref<"strength" | "total" | "schedule">("po-sort2", "strength");
   const pool = board.assets.filter((a) => a.kind !== "pick")
     .filter((a) => who === "mine" ? a.teamId === teamId : who === "rostered" ? Boolean(a.teamId) : who === "fa" ? !a.teamId : true)
     .filter((a) => pos === "ALL" || a.position === pos);
   const rows = pool.map((a) => ({ a, po: playoffRow(a, board, extras) })).filter((r) => r.po.total > 0 || who === "mine")
-    .sort((x, y) => sort === "schedule" ? y.po.schedule - x.po.schedule : y.po.total - x.po.total).slice(0, 80);
+    .sort((x, y) => sort === "schedule" ? y.po.schedule - x.po.schedule : sort === "total" ? y.po.total - x.po.total : playoffStrength(y.po) - playoffStrength(x.po)).slice(0, 80);
 
   const streams = board.playoffWeeks.map((w) => ({
     w,
@@ -352,20 +352,20 @@ export function Playoffs({ board, extras, model, teamId }: { board: LabBoard; ex
   const mySim = model.sim.get(teamId);
   const likelySeed = mySim ? Math.round(mySim.avgSeed) : null;
   const mine = rosterOf(board, teamId).map((a) => ({ a, po: playoffRow(a, board, extras) }));
-  const best = [...mine].sort((a, b) => b.po.schedule - a.po.schedule)[0];
+  const best = [...mine].sort((a, b) => playoffStrength(b.po) - playoffStrength(a.po))[0];
   const worst = [...mine].filter((x) => x.a.weekly > 8).sort((a, b) => a.po.schedule - b.po.schedule)[0];
 
   return (
     <div className="space-y-3">
       <Takeaway>
-        Fantasy playoffs: weeks {board.playoffWeeks.join(", ")}. {best ? `${best.a.name} has your best schedule.` : ""} {worst && worst.po.schedule < 40 ? `${worst.a.name}'s is tough — consider selling before then.` : ""}
+        Fantasy playoffs: weeks {board.playoffWeeks.join(", ")}. {best ? `${best.a.name} has your best playoff outlook.` : ""} {worst && worst.po.schedule < 40 ? `${worst.a.name}'s is tough — consider selling before then.` : ""}
       </Takeaway>
 
       <Panel title="Playoff matchups">
         <div className="mb-2 space-y-1.5">
           <Pills value={who} onChange={setWho} options={[{ id: "mine", label: "My players" }, { id: "rostered", label: "Rostered" }, { id: "fa", label: "Free agents" }, { id: "all", label: "Everyone" }]} />
           <Pills value={pos} onChange={setPos} options={posOptions} />
-          <Pills value={sort} onChange={setSort} options={[{ id: "total", label: "Sort: playoff points" }, { id: "schedule", label: "Sort: easiest schedule" }]} />
+          <Pills value={sort} onChange={setSort} options={[{ id: "strength", label: "Sort: skill + schedule" }, { id: "total", label: "Sort: playoff points" }, { id: "schedule", label: "Schedule only" }]} />
         </div>
         <div className="-mx-3 overflow-x-auto">
           <table className="w-full min-w-[520px] text-xs">

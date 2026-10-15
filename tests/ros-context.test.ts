@@ -59,3 +59,10 @@ describe("weekly projections follow context", () => {
     expect(contextAdjustedWeekly(10, 40, 10)).toBe(13);
   });
 });
+
+import { playoffStrength } from "@/lib/fantasy-hq";
+describe("playoff strength", () => {
+  it("a weak player with an easy schedule stays below a strong one with an average schedule", () => {
+    expect(playoffStrength({ total: 30, schedule: 95 })).toBeLessThan(playoffStrength({ total: 50, schedule: 50 }));
+  });
+});
