@@ -143,12 +143,30 @@ export async function loadPlayerValues(
     byWeek.set(row.player_id, perWeek);
   }
 
+  // Season-in-context outlook: cut-short games dropped, TDs regressed to usage,
+  // proven players' baselines held longer, ceiling credited.
+  const contextRates = await loadContextRates(players, positionById, settings, context).catch(
+    () => new Map<string, ContextRate>(),
+  );
+
   const ros = new Map<string, number>();
   const healthyRate = new Map<string, number>();
   for (const p of players) {
-    healthyRate.set(p.id, Number(p.proj_ppr ?? 0) / 17);
+    const seasonRate = Number(p.proj_ppr ?? 0) / 17;
+    const ctx = contextRates.get(p.id);
+    const rate = ctx ? ctx.rate : seasonRate;
+    healthyRate.set(p.id, rate);
+    // Beyond next week the weekly feed is a short-horizon number; lean half on
+    // the season-in-context rate so one quiet stretch can't define a player.
+    const perWeek = byWeek.get(p.id);
+    if (perWeek && ctx) {
+      for (const [w, pts] of perWeek) {
+        if (w > context.week && pts > 0) perWeek.set(w, Math.round((0.5 * pts + 0.5 * rate) * 10) / 10);
+      }
+    }
     const acc = weekly.get(p.id);
-    const perGame = acc && acc.weeks > 0 ? acc.total / acc.weeks : Number(p.proj_ppr ?? 0) / 17;
+    const feedPerGame = acc && acc.weeks > 0 ? acc.total / acc.weeks : rate;
+    const perGame = ctx ? 0.4 * feedPerGame + 0.6 * rate : feedPerGame;
     ros.set(p.id, Math.max(0, Math.round(perGame * context.weeksLeft * 10) / 10));
   }
 
@@ -160,7 +178,65 @@ export async function loadPlayerValues(
   for (const list of Object.values(pool)) list.sort((a, b) => b - a);
 
   const weeks = Array.from({ length: context.weeksLeft }, (_, i) => context.week + i);
-  return { ros, pool, context, weekly: byWeek, healthyRate, weeks };
+  return { ros, pool, context, weekly: byWeek, healthyRate, weeks, contextRates };
+}
+
+/** Completed official games this season, turned into context rates. */
+async function loadContextRates(
+  players: PoolPlayer[],
+  positionById: Map<string, string>,
+  settings: LeagueSettings,
+  context: SeasonContext,
+): Promise<Map<string, ContextRate>> {
+  const supabase = await db();
+  const games = new Map<string, ContextGame[]>();
+  for (let page = 0; page < 30; page += 1) {
+    const { data } = await supabase
+      .from("player_stats")
+      .select("player_id, week, stats_json, source")
+      .eq("season", context.season)
+      .eq("season_type", "regular")
+      .lte("week", context.week)
+      .range(page * 1000, page * 1000 + 999);
+    const rows = (data ?? []) as { player_id: string; week: number; stats_json: unknown; source: string | null }[];
+    for (const row of rows) {
+      if (row.source === "live") continue;
+      const position = positionById.get(row.player_id);
+      if (!position || !["QB", "RB", "WR", "TE"].includes(position)) continue;
+      const s = (row.stats_json ?? {}) as StatLine & Record<string, number>;
+      const att = Number(s["rush_att"] ?? 0);
+      const tgt = Number(s["rec_tgt"] ?? 0);
+      const pass = Number(s["pass_att"] ?? 0);
+      if (!(Number(s["gp"] ?? 0) > 0 || att + tgt + pass > 0)) continue;
+      const list = games.get(row.player_id) ?? [];
+      list.push({
+        week: row.week,
+        points: scoreStatLine(s, position, settings.scoring),
+        opportunities: position === "QB" ? pass + att : att + tgt,
+        rushAttempts: att,
+        targets: tgt,
+        touchdowns: Number(s["rush_td"] ?? 0) + Number(s["rec_td"] ?? 0),
+      });
+      games.set(row.player_id, list);
+    }
+    if (rows.length < 1000) break;
+  }
+  const out = new Map<string, ContextRate>();
+  for (const p of players) {
+    const list = games.get(p.id);
+    if (!list?.length) continue;
+    out.set(
+      p.id,
+      contextRate({
+        position: positionById.get(p.id) ?? "",
+        priorRate: Number(p.proj_ppr ?? 0) / 17,
+        games: list,
+        throughWeek: context.week,
+      }),
+    );
+  }
+  return out;
+}
 }
 
 /* ---------------- Public market values (sanity check only) ---------------- */
