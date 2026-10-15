@@ -32,6 +32,9 @@ export interface ContextRate {
   rate: number;
   healthyGames: number;
   droppedWeeks: number[];
+  /** 20th / 80th percentile of healthy games. */
+  floor: number;
+  ceiling: number;
   factors: ContextFactor[];
 }
 
@@ -84,16 +87,70 @@ export function tdRegressedPoints(position: string, game: ContextGame, tdPoints 
   return Math.max(0, game.points + (target - game.touchdowns) * tdPoints);
 }
 
+/** Season-level advanced signals from public play-by-play. All optional. */
+export interface AdvancedSignals {
+  /** Weighted opportunity rating: 1.5 x target share + 0.7 x air-yards share. */
+  wopr?: number | null;
+  /** Rushing + receiving EPA per opportunity (targets + carries). */
+  epaPerOpportunity?: number | null;
+  /** His team's main passer, EPA per pass attempt. */
+  qbEpaPerPlay?: number | null;
+  /** His team's main passer, completion % over expected. */
+  qbCpoe?: number | null;
+  /** Share of touches gaining 10+ yards. */
+  explosiveRate?: number | null;
+  games?: number;
+}
+
+/** Typical values for a fantasy starter, the point advanced signals pivot on. */
+const WOPR_PIVOT: Record<string, number> = { WR: 0.45, TE: 0.32, RB: 0.18 };
+const EPA_PIVOT: Record<string, number> = { WR: 0.2, TE: 0.15, RB: -0.05 };
+const QB_EPA_PIVOT = 0.05;
+
+/**
+ * Bounded multiplier from advanced signals. Each signal is shrunk toward
+ * neutral by sample size so three games of EPA can't swing a value much.
+ */
+export function advancedMultiplier(
+  position: string,
+  adv: AdvancedSignals | undefined,
+): { mult: number; factors: { label: string; pct: number }[] } {
+  const factors: { label: string; pct: number }[] = [];
+  if (!adv || position === "QB") return { mult: 1, factors };
+  const trust = (adv.games ?? 0) / ((adv.games ?? 0) + 4);
+  let mult = 1;
+  const add = (label: string, pct: number) => {
+    const p = pct * trust;
+    if (Math.abs(p) >= 0.005) factors.push({ label, pct: Math.round(p * 1000) / 10 });
+    mult *= 1 + p;
+  };
+  if (adv.wopr != null && WOPR_PIVOT[position] != null) {
+    const pct = clamp(0.3 * (adv.wopr - WOPR_PIVOT[position]!), -0.06, 0.06);
+    add(pct >= 0 ? "Commands a big share of looks" : "Thin share of looks", pct);
+  }
+  if (adv.epaPerOpportunity != null && EPA_PIVOT[position] != null) {
+    const pct = clamp(0.12 * (adv.epaPerOpportunity - EPA_PIVOT[position]!), -0.04, 0.04);
+    add(pct >= 0 ? "Efficient with his touches (EPA)" : "Inefficient so far (EPA)", pct);
+  }
+  if ((position === "WR" || position === "TE") && adv.qbEpaPerPlay != null) {
+    const cpoe = adv.qbCpoe != null ? clamp(adv.qbCpoe / 100, -0.05, 0.05) : 0;
+    const pct = clamp(0.25 * (adv.qbEpaPerPlay - QB_EPA_PIVOT) + 0.3 * cpoe, -0.05, 0.05);
+    add(pct >= 0 ? "Quarterback play lifts him" : "Quarterback play holds him back", pct);
+  }
+  return { mult: clamp(mult, 0.88, 1.14), factors };
+}
+
 export function contextRate(input: {
   position: string;
   priorRate: number;
   games: ContextGame[];
   throughWeek: number;
+  advanced?: AdvancedSignals;
 }): ContextRate {
   const { position, priorRate } = input;
   const factors: ContextFactor[] = [];
   if (!["QB", "RB", "WR", "TE"].includes(position) || input.games.length === 0) {
-    return { rate: priorRate, healthyGames: input.games.length, droppedWeeks: [], factors };
+    return { rate: priorRate, healthyGames: input.games.length, droppedWeeks: [], floor: 0, ceiling: 0, factors };
   }
 
   const dropped = partialGameWeeks(input.games);
@@ -120,11 +177,16 @@ export function contextRate(input: {
   const boom = clamp(0.1 * (percentile(pts, 0.8) - observedRaw), 0, 1.5);
   rate += boom;
 
+  const adv = advancedMultiplier(position, input.advanced);
+  const beforeAdv = rate;
+  rate *= adv.mult;
+  for (const f of adv.factors) factors.push({ label: f.label, points: r1((beforeAdv * f.pct) / 100) });
+
   if (dropped.length) factors.push({ label: `Ignored ${dropped.length} cut-short game${dropped.length > 1 ? "s" : ""}`, points: r1((observedRaw - rawAll) * w) });
   if (Math.abs(observed - observedRaw) >= 0.3)
     factors.push({ label: observed > observedRaw ? "Touchdowns due based on usage" : "Touchdown luck priced out", points: r1((observed - observedRaw) * w) });
   factors.push({ label: `Preseason baseline kept at ${Math.round((1 - w) * 100)}%`, points: r1((priorRate - observed) * (1 - w)) });
   if (boom >= 0.2) factors.push({ label: "Ceiling premium", points: r1(boom) });
 
-  return { rate: Math.max(0, r1(rate)), healthyGames: healthy.length, droppedWeeks: dropped, factors };
+  return { rate: Math.max(0, r1(rate)), healthyGames: healthy.length, droppedWeeks: dropped, floor: r1(percentile(pts, 0.2)), ceiling: r1(percentile(pts, 0.8)), factors };
 }
