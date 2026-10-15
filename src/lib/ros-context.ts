@@ -217,3 +217,16 @@ export function contextRate(input: {
 
   return { rate: Math.max(0, r1(rate)), healthyGames: healthy.length, droppedWeeks: dropped, floor: r1(percentile(pts, 0.2)), ceiling: r1(percentile(pts, 0.8)), factors };
 }
+
+/**
+ * Pull a weekly projection toward the season-in-context outlook. The weekly
+ * number keeps its matchup/injury/game-script shape; the context rate moves
+ * its level. Zero (bye, out) stays zero. Ratio bounded to avoid wild swings.
+ */
+export function contextAdjustedWeekly(weeklyPoints: number, contextPerGame: number, healthyGames: number): number {
+  if (weeklyPoints <= 0 || contextPerGame <= 0 || healthyGames <= 0) return weeklyPoints;
+  const w = 0.45 * (healthyGames / (healthyGames + 2));
+  const target = weeklyPoints * (1 - w) + contextPerGame * w;
+  const ratio = clamp(target / weeklyPoints, 0.8, 1.3);
+  return Math.round(weeklyPoints * ratio * 100) / 100;
+}

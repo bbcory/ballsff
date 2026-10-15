@@ -457,3 +457,29 @@ function ngsSignals(
     ngsVolume: n.targets ?? 0,
   };
 }
+
+/**
+ * Season-in-context per-game outlook (PPR) using only games before `week`,
+ * so weekly projections never see the week they project.
+ */
+export async function seasonContextRates(
+  settings: LeagueSettings,
+  season: number,
+  week: number,
+): Promise<Map<string, ContextRate>> {
+  const supabase = await db();
+  const players: PoolPlayer[] = [];
+  for (let page = 0; page < 10; page += 1) {
+    const { data } = await supabase
+      .from("nfl_players")
+      .select("id, position, proj_ppr")
+      .eq("is_fantasy", true)
+      .eq("is_active", true)
+      .range(page * 1000, page * 1000 + 999);
+    const rows = (data ?? []) as PoolPlayer[];
+    players.push(...rows);
+    if (rows.length < 1000) break;
+  }
+  const positionById = new Map(players.map((p) => [p.id, normalizeGroup(p.position)] as const));
+  return loadContextRates(players, positionById, settings, { season, week: Math.max(0, week - 1), weeksLeft: 1 });
+}
