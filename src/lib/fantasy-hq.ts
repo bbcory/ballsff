@@ -287,9 +287,10 @@ export function bestTradesFor(board: LabBoard, myId: string, limit = 12): TradeI
     if (t.id === myId) continue;
     const theirs = rosterOf(board, t.id);
     for (const target of theirs) {
+      if (target.position === "K" || target.position === "DEF") continue; // stream these off waivers
       const gainIfAdd = lineupGain(mine, board, [target]);
       if (gainIfAdd < 1) continue;
-      const pool = mine.filter((a) => a.value < target.value * 1.3).map((a) => ({ id: a.id, value: a.value }));
+      const pool = mine.filter((a) => a.value < target.value * 1.3 && a.position !== "K" && a.position !== "DEF").map((a) => ({ id: a.id, value: a.value }));
       for (const pkg of findPackages(target.value, pool, 3)) {
         const give = pkg.ids;
         const giveAssets = mine.filter((a) => give.includes(a.id));

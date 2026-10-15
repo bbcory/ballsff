@@ -36,3 +36,12 @@ describe("trade lab math", () => {
     expect(r.total).toBe(36);
   });
 });
+
+import { streamerMultiplier } from "../src/lib/trade-lab";
+describe("streamable positions", () => {
+  it("kickers keep 25% and defenses 40% of trade surplus", () => {
+    expect(streamerMultiplier("K")).toBe(0.25);
+    expect(streamerMultiplier("DEF")).toBe(0.4);
+    expect(streamerMultiplier("WR")).toBe(1);
+  });
+});

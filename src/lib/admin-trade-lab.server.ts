@@ -8,6 +8,7 @@
 import { getLeagueSettings } from "./engine.server";
 import { loadPlayerValues, marketValuesByPlayer, normalizeGroup } from "./player-value.server";
 import { qbTradeMultiplier, replacementLevels } from "./player-value";
+import { streamerMultiplier } from "./trade-lab";
 import { scoreStatLine, type StatLine } from "./scoring";
 import { injuryPhase, toTradePoints } from "./trade-scale";
 import {
@@ -130,7 +131,9 @@ export async function buildLabBoard(): Promise<LabBoard> {
   // signal (model, production, market) — markets often price QBs superflex-style.
   const superflex = settings.slots.some((s) => s.slot === "SUPERFLEX" && s.count > 0);
   const qbRank = new Map(raw.filter((r) => r.pos === "QB").sort((a, b) => b.modelVor - a.modelVor).map((r, i) => [r.p.id, i + 1]));
-  const qbMult = (r: (typeof raw)[number]) => (r.pos === "QB" ? qbTradeMultiplier(qbRank.get(r.p.id) ?? 99, superflex) : 1);
+  // Kickers and defenses are streamed week to week, so the waiver wire nearly
+  // matches what you'd trade for — keep their surplus small.
+  const qbMult = (r: (typeof raw)[number]) => (r.pos === "QB" ? qbTradeMultiplier(qbRank.get(r.p.id) ?? 99, superflex) : streamerMultiplier(r.pos));
   for (const r of raw) {
     const m = qbMult(r);
     r.modelVor *= m;

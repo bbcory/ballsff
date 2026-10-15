@@ -319,7 +319,7 @@ function grade(board: LabBoard, d: Deal, val: (x: LabAsset) => number) {
   const shortA = recvA.likely < recvB.likely; // A receives less → B adds
   const fromTeam = shortA ? d.b : d.a;
   const used = new Set([...d.sendA, ...d.sendB]);
-  const candidates = board.assets.filter((x) => x.teamId === fromTeam && !used.has(x.id)).map((x) => ({ id: x.id, value: val(x) }));
+  const candidates = board.assets.filter((x) => x.teamId === fromTeam && !used.has(x.id) && x.position !== "K" && x.position !== "DEF").map((x) => ({ id: x.id, value: val(x) }));
   const pick = verdict === "Fair" ? null : makeItFair(gap, candidates);
   const nameOf = (id: string) => board.teams.find((t) => t.id === id)?.name ?? "Team";
   const fair = pick ? { id: pick.id, fromA: !shortA, from: nameOf(fromTeam), to: nameOf(shortA ? d.a : d.b) } : null;
