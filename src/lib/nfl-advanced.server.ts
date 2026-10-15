@@ -183,24 +183,24 @@ export async function importNextGenStats(
   for (const r of rec) {
     const o = row(r);
     if (!o) continue;
-    o.targets = num(r["targets"]);
-    o.avg_separation = num(r["avg_separation"]);
-    o.avg_cushion = num(r["avg_cushion"]);
-    o.yac_over_expected = num(r["avg_yac_above_expectation"]);
+    o["targets"] = num(r["targets"]);
+    o["avg_separation"] = num(r["avg_separation"]);
+    o["avg_cushion"] = num(r["avg_cushion"]);
+    o["yac_over_expected"] = num(r["avg_yac_above_expectation"]);
   }
   for (const r of rush) {
     const o = row(r);
     if (!o) continue;
-    o.rush_attempts = num(r["rush_attempts"]);
-    o.ryoe_per_att = num(r["rush_yards_over_expected_per_att"]);
+    o["rush_attempts"] = num(r["rush_attempts"]);
+    o["ryoe_per_att"] = num(r["rush_yards_over_expected_per_att"]);
   }
   for (const r of pass) {
     const o = row(r);
     if (!o) continue;
-    o.pass_attempts = num(r["attempts"]);
-    o.time_to_throw = num(r["avg_time_to_throw"]);
-    o.aggressiveness = num(r["aggressiveness"]);
-    o.cpoe = num(r["completion_percentage_above_expectation"]);
+    o["pass_attempts"] = num(r["attempts"]);
+    o["time_to_throw"] = num(r["avg_time_to_throw"]);
+    o["aggressiveness"] = num(r["aggressiveness"]);
+    o["cpoe"] = num(r["completion_percentage_above_expectation"]);
   }
   const rows = [...byId.values()].map((r) => ({ ...r, updated_at: new Date().toISOString() }));
   const db = await admin();
