@@ -27,7 +27,7 @@
 - Rivalry Week metadata lives in shared league settings while its pairings replace that sport's existing schedule rows atomically — this preserves scoring, standings, and sport parity.
 - Daily sports share hoops.server.ts and daily-feeds.server.ts with sport-keyed tables; UI uses isDailySport and the registry, never NBA-only branches, so adding sports needs adapters, not engines.
 - Daily rankings use `value` (projection × reliability × frequency); lineups use per-game `proj` to keep player roles comparable.
-- Master ranking boards can auto-follow per sport via site_settings key auto_rank_boards (src/lib/auto-rank.server.ts), rewritten by the Tuesday weekly-rankings job; off unless the admin enables it — manual boards stay authoritative by default.
+- Master ranking boards can auto-follow per sport (site_settings auto_rank_boards, src/lib/auto-rank.server.ts), rewritten by the Tuesday rankings job; off by default — manual boards stay authoritative.
 - College fantasy runs on the shared lineup engine: FBS assets mirror into fantasy_players (Team Offense IDs "T"-prefixed); eligibility lives in the bundle — avoids NFL UUID keys.
 - College rules share scoring/eligibility/locks; Team Offense weights persist separately in college rules, preventing player-score fallback. Feeds preserve commissioner overrides.
 - College schools require season-specific FBS membership and FBS conference parents; ESPN's generic team endpoint ignores group filters and leaks lower divisions.
