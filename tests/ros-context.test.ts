@@ -1,0 +1,35 @@
+import { describe, expect, it } from "vitest";
+import { contextRate, partialGameWeeks, priorStrength, tdRegressedPoints, type ContextGame } from "../src/lib/ros-context";
+
+const g = (week: number, points: number, targets: number, rushAttempts = 0, touchdowns = 0): ContextGame => ({
+  week,
+  points,
+  targets,
+  rushAttempts,
+  opportunities: targets + rushAttempts,
+  touchdowns,
+});
+
+describe("ros context", () => {
+  it("drops a game the player was knocked out of early", () => {
+    expect(partialGameWeeks([g(1, 3.2, 2), g(2, 26.5, 9), g(3, 24.8, 12), g(4, 20, 10)])).toEqual([1]);
+  });
+
+  it("does not drop a normal quiet game", () => {
+    expect(partialGameWeeks([g(1, 9, 8), g(2, 26.5, 9), g(3, 24.8, 12)])).toEqual([]);
+  });
+
+  it("proven stars keep their baseline longer than fringe players", () => {
+    expect(priorStrength("WR", 18.3)).toBeGreaterThan(priorStrength("WR", 9));
+  });
+
+  it("a heavy-usage back with no touchdowns is credited for expected scores", () => {
+    expect(tdRegressedPoints("RB", g(1, 10, 6, 21, 0))).toBeGreaterThan(10);
+  });
+
+  it("an elite WR with one cut-short game stays well above a mid WR", () => {
+    const chase = contextRate({ position: "WR", priorRate: 18.3, throughWeek: 6, games: [g(1, 3.2, 2), g(2, 26.5, 9), g(3, 24.8, 12)] });
+    const wilson = contextRate({ position: "WR", priorRate: 13.2, throughWeek: 6, games: [g(1, 13.9, 7), g(2, 16.7, 7), g(3, 26.7, 12), g(4, 5.7, 4), g(5, 23.4, 11)] });
+    expect(chase.rate - wilson.rate).toBeGreaterThan(3);
+  });
+});
