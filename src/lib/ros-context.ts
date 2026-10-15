@@ -126,5 +126,5 @@ export function contextRate(input: {
   factors.push({ label: `Preseason baseline kept at ${Math.round((1 - w) * 100)}%`, points: r1((priorRate - observed) * (1 - w)) });
   if (boom >= 0.2) factors.push({ label: "Ceiling premium", points: r1(boom) });
 
-  return { rate: Math.max(0, r1(rate * 10) / 10), healthyGames: healthy.length, droppedWeeks: dropped, factors };
+  return { rate: Math.max(0, r1(rate)), healthyGames: healthy.length, droppedWeeks: dropped, factors };
 }
