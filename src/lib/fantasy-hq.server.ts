@@ -20,7 +20,7 @@ async function espnWeek(season: number, week: number) {
   const hit = espnCache.get(key);
   if (hit && Date.now() - hit.at < 6 * 3600_000) return hit.games;
   try {
-    const res = await fetch(`https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard?seasontype=2&week=${week}&dates=${season}`);
+    const res = await fetch(`https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard?seasontype=2&week=${week}&dates=${season}`, { headers: { accept: "application/json", "user-agent": "Mozilla/5.0 (compatible; BBSports/1.0)" } });
     if (!res.ok) return [];
     const body = (await res.json()) as { events?: { date: string; competitions?: { competitors?: { homeAway: string; team?: { abbreviation?: string } }[] }[] }[] };
     const games = (body.events ?? []).flatMap((e) => {
