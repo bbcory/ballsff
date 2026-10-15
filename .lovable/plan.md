@@ -23,6 +23,21 @@ Ja'Marr Chase (47, about 3 points above Garrett Wilson) and Ashton Jeanty (well 
 ## Step 4 — Show the reasoning
 - In the player detail sheet (Fantasy HQ and the trade tools), a "Why this value" section lists each factor and how much it added or subtracted.
 
+## Step 2b — Your advanced formulas (added on top)
+The projection is rebuilt the way your formulas describe: expected opportunity first, then efficiency, then context.
+- **Core:** (expected touches x yards per touch) + (expected red-zone looks x TD rate for that role) + (expected receptions x PPR bonus).
+- **Volume:** implied team total x the player's share of team touches. The spread moves rush share toward favorites and pass share toward teams expected to trail.
+- **Opportunity shares:** snap, target, carry, air-yards, red-zone and goal-line share, weighted toward recent games.
+- **Efficiency, pulled back toward normal:** yards per route run, explosive-play rate, success rate, aDOT and fantasy points over expectation.
+- **TD regression:** actual TDs minus the TDs a player's red-zone looks and field position predict. This is the main Jeanty fix.
+- **QB context:** the passer's EPA per play and completion % over expected lift his receivers (Chase).
+- **Matchup:** points the opponent allows to the position divided by the league average, recent games weighted more, plus EPA allowed.
+- **Situational:** home/road, short week or coming off a bye, and wind/rain for outdoor games.
+- **Floor/ceiling:** 20th and 80th percentile of the player's recent similar games, shown with the value.
+- **Injury-adjusted snaps:** only healthy games count toward a player's normal snap share.
+
+**Data:** We already collect snaps, targets, carries, red-zone work and air yards. EPA, completion % over expected, success rate and expected yards will come from free public NFL play-by-play data, updated weekly. Charting-only stats (routes run, broken tackles, yards after contact, drops, contested catches) have no reliable free source. Those are estimated from what we have (routes from snaps x team pass rate) or left out, and are never made up.
+
 ## Scope
 Applies to the shared projection engine, so the member Trade Hub, Players screen and your private Lab all improve. Your manual rankings are still not used by the Lab.
 
