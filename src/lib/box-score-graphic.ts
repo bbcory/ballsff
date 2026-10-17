@@ -36,12 +36,59 @@ const PRIORITY: Record<string, number> = {
   G: 80, A: 79, SOG: 78, SV: 77, "SV%": 76, H: 75, R: 74, RBI: 73, HR: 72, ERA: 71, IP: 70,
 };
 
+/** Category keywords matched inside feed titles such as "Ohio State Receiving". */
+const CATEGORIES: Array<[RegExp, string]> = [
+  [/kick\s*return/i, "KR"], [/punt\s*return/i, "PR"], [/return/i, "RET"],
+  [/passing/i, "PASS"], [/rushing/i, "RUSH"], [/receiving/i, "REC"],
+  [/intercept/i, "INT"], [/defen|tackl/i, "DEF"], [/fumble/i, "FUM"],
+  [/kicking/i, "KICK"], [/punting/i, "PUNT"],
+  [/batting|hitting/i, "BAT"], [/pitching/i, "PITCH"], [/fielding/i, "FIELD"], [/baserunning/i, "RUN"],
+  [/goalie|goaltend/i, "GOAL"], [/skater|scoring/i, "SCOR"], [/penalt/i, "PEN"],
+];
+
+export function graphicCategory(title: string): string {
+  return CATEGORIES.find(([re]) => re.test(title))?.[1] ?? "";
+}
+
+/** Within a football category, the stats worth showing first. */
+const FOOTBALL_COLUMN: Record<string, number> = {
+  YDS: 10, TD: 9, REC: 8, CAR: 8, "C/ATT": 8, INT: 7, TOT: 8, SACKS: 9, TFL: 7, FG: 9, XP: 6, PTS: 6,
+  SOLO: 5, PD: 5, "QB HUR": 4, TGT: 6, AVG: 3, LONG: 2, QBR: 4, NO: 4, LOST: 3,
+};
+
+const num = (value: string) => {
+  const n = Number(String(value).split(/[-/]/)[0]);
+  return Number.isFinite(n) ? n : 0;
+};
+
+/** How much a football category says about this player's game (bigger = shown first). */
+function footballGroupWeight(category: string, columns: string[], values: string[]) {
+  const get = (label: string) => {
+    const i = columns.findIndex((c) => c.trim().toUpperCase() === label);
+    return i >= 0 ? num(values[i] ?? "") : 0;
+  };
+  const tds = get("TD") * 25;
+  switch (category) {
+    case "PASS": return Math.abs(get("YDS")) * 0.6 + tds;
+    case "RUSH": case "REC": return Math.abs(get("YDS")) + tds + (category === "REC" ? get("REC") * 3 : get("CAR"));
+    case "KR": case "PR": case "RET": return Math.abs(get("YDS")) * 0.5 + tds;
+    case "DEF": return get("TOT") * 8 + get("SACKS") * 25 + get("TFL") * 10 + tds;
+    case "INT": return get("INT") * 40 + tds;
+    case "KICK": return get("PTS") * 4;
+    case "PUNT": return get("NO") * 2;
+    case "FUM": return 1;
+    default: return 0;
+  }
+}
+
 export function statHasValue(value: string) {
   const clean = value.trim().toLowerCase();
   if (!clean || clean === "-" || clean === "–" || clean === "n/a") return false;
   if (/^0(?:\.0+)?%?$/.test(clean) || /^0(?:\.0+)?[-/]0(?:\.0+)?$/.test(clean)) return false;
   return true;
 }
+
+type Raw = GraphicStat & { category: string; weight: number; order: number };
 
 /** Joins every category row for an athlete into one sport-aware share-card line. */
 export function playerForGraphic(sport: SportKey, tables: GraphicTable[], athleteId: string): GraphicPlayer | null {
@@ -51,36 +98,37 @@ export function playerForGraphic(sport: SportKey, tables: GraphicTable[], athlet
   if (matches.length === 0) return null;
   const first = matches[0];
   if (!first) return null;
+  const football = sport === "nfl" || sport === "ncaaf";
 
   const seen = new Set<string>();
-  const stats = matches.flatMap(({ table, row }) => table.columns.flatMap((column, index) => {
-    const value = row.values[index] ?? "";
-    const label = column.trim().toUpperCase();
-    const key = `${table.title}:${label}:${value}`;
-    if (!label || !statHasValue(value) || seen.has(key) || label === "MIN") return [];
-    seen.add(key);
-    return [{ label, value, group: table.title }];
-  })).sort((a, b) => (PRIORITY[b.label] ?? 0) - (PRIORITY[a.label] ?? 0));
-  const repeated = new Set(stats.filter((stat, index) => stats.some((other, otherIndex) => otherIndex !== index && other.label === stat.label)).map((stat) => stat.label));
-  // Repeated labels (YDS, TD, AVG…) get a real category prefix; groups without a
-  // known prefix keep the plain label and later duplicates are dropped below.
-  const GROUP_PREFIX: Record<string, string> = {
-    rushing: "RUSH", receiving: "REC", passing: "PASS", defense: "DEF", tackling: "DEF",
-    kicking: "KICK", punting: "PUNT", returns: "RET", fumbles: "FUM", interceptions: "DEF",
-    batting: "BAT", pitching: "PITCH", fielding: "FIELD", baserunning: "RUN",
-    scoring: "SCOR", goaltending: "GOAL", penalties: "PEN",
-  };
-  const usedLabels = new Set<string>();
-  const namedStats = stats.flatMap((stat) => {
-    if (!repeated.has(stat.label)) {
-      if (usedLabels.has(stat.label)) return [];
-      usedLabels.add(stat.label);
-      return [stat];
-    }
-    const prefix = GROUP_PREFIX[stat.group.trim().toLowerCase()];
-    const label = prefix ? `${prefix} ${stat.label}` : stat.label;
-    if (usedLabels.has(label)) return [];
-    usedLabels.add(label);
+  const raw: Raw[] = matches.flatMap(({ table, row }) => {
+    const category = graphicCategory(table.title);
+    const weight = football ? footballGroupWeight(category, table.columns, row.values) : 0;
+    return table.columns.flatMap((column, index) => {
+      const value = row.values[index] ?? "";
+      const label = column.trim().toUpperCase();
+      const key = `${table.title}:${label}:${value}`;
+      if (!label || !statHasValue(value) || seen.has(key) || label === "MIN") return [];
+      seen.add(key);
+      const order = football ? (FOOTBALL_COLUMN[label] ?? 1) : (PRIORITY[label] ?? 0);
+      return [{ label, value, group: table.title, category, weight, order }];
+    });
+  });
+
+  // Football leads with the player's biggest category (a receiver's receiving
+  // line before a one-carry rush), then each category's key columns.
+  const stats = raw.sort((a, b) => football
+    ? (b.weight - a.weight) || (b.order - a.order)
+    : b.order - a.order);
+
+  const counts = new Map<string, number>();
+  for (const stat of stats) counts.set(stat.label, (counts.get(stat.label) ?? 0) + 1);
+  const used = new Set<string>();
+  const named = stats.flatMap(({ category, weight: _w, order: _o, ...stat }) => {
+    const repeated = (counts.get(stat.label) ?? 0) > 1;
+    const label = repeated && category && category !== stat.label ? `${category} ${stat.label}` : stat.label;
+    if (used.has(label)) return [];
+    used.add(label);
     return [{ ...stat, label }];
   });
 
@@ -90,7 +138,7 @@ export function playerForGraphic(sport: SportKey, tables: GraphicTable[], athlet
     detail: first.row.detail,
     headshot: first.row.headshot,
     team: first.table.team,
-    stats: namedStats.slice(0, LIMITS[sport]),
+    stats: named.slice(0, LIMITS[sport]),
   };
 }
 
