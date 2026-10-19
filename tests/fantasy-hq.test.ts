@@ -25,3 +25,12 @@ describe("fantasy HQ math", () => {
     expect(tiers([a("1", 1000), a("2", 960), a("3", 600)]).map((t) => t.length)).toEqual([2, 1]);
   });
 });
+
+import { envFlag } from "../src/lib/fantasy-hq";
+describe("HQ game flags", () => {
+  const base = { myTeamId: null, weeks: [], nfl: {}, grades: {}, schedule: [], waiver: {}, news: [] };
+  it("flags 15+ mph wind, 50%+ rain and 7+ point spreads; quiet otherwise", () => {
+    expect(envFlag({ ...base, env: { BUF: { implied: 24, spread: -7.5, total: 44, windMph: 18, precipPct: 60, dome: false } } }, "BUF")).toBe("18 mph wind · 60% rain · favored by 7.5");
+    expect(envFlag({ ...base, env: { DET: { implied: 27, spread: -3, total: 50, windMph: 30, precipPct: 90, dome: true } } }, "DET")).toBeNull();
+  });
+});
