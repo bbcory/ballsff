@@ -37,4 +37,4 @@
 - Account/Chat share FriendsDirectory and ContactMember; scoped game conversations and expiring friend presence use RLS for privacy.
 - Subfolders may have AGENTS.md; read first.
 - Public /lab never imports the admin HQ model (tested); feed gaps use public fallbacks (nflverse by ESPN id, ESPN lines, Open-Meteo), never invented values.
-- Lab advice reads player availability, usage-based depth roles and format fit from src/lib/player-context.ts; personal roster advice only when the 'Use my team' switch is on — keeps tools general-first and consistent.
+- Lab uses src/lib/player-context.ts for availability/roles/format fit; roster advice only with 'Use my team' on — general-first.
