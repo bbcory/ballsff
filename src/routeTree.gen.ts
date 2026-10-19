@@ -10,6 +10,7 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as LeagueRouteRouteImport } from './routes/_league/route'
+import { Route as LabRouteImport } from './routes/lab'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as ShopRouteImport } from './routes/shop'
@@ -64,6 +65,7 @@ import { Route as LeagueTrophyRoomRouteImport } from './routes/_league/trophy-ro
 import { Route as LeagueWaiversRouteImport } from './routes/_league/waivers'
 import { Route as LeagueWatchlistRouteImport } from './routes/_league/watchlist'
 import { Route as LeagueWeeklyRankingsRouteImport } from './routes/_league/weekly-rankings'
+import { Route as LabIndexRouteImport } from './routes/lab.index'
 import { Route as LiveIndexRouteImport } from './routes/live.index'
 import { Route as LiveGameIdRouteImport } from './routes/live.$gameId'
 import { Route as LiveBbLeadersRouteImport } from './routes/live.bb-leaders'
@@ -135,6 +137,11 @@ import { Route as LiveUfcFighterIdRouteImport } from './routes/live.ufc.fighter.
 
 const LeagueRouteRoute = LeagueRouteRouteImport.update({
   id: '/_league',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LabRoute = LabRouteImport.update({
+  id: '/lab',
+  path: '/lab',
   getParentRoute: () => rootRouteImport,
 } as any)
 const LoginRoute = LoginRouteImport.update({
@@ -407,6 +414,11 @@ const LeagueWeeklyRankingsRoute = LeagueWeeklyRankingsRouteImport.update({
   id: '/weekly-rankings',
   path: '/weekly-rankings',
   getParentRoute: () => LeagueRouteRoute,
+} as any)
+const LabIndexRoute = LabIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => LabRoute,
 } as any)
 const LiveIndexRoute = LiveIndexRouteImport.update({
   id: '/live/',
@@ -776,6 +788,7 @@ const LiveUfcFighterIdRoute = LiveUfcFighterIdRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof LeagueIndexRoute
+  '/lab': typeof LabRouteWithChildren
   '/login': typeof LoginRoute
   '/privacy': typeof PrivacyRoute
   '/shop': typeof ShopRoute
@@ -844,6 +857,7 @@ export interface FileRoutesByFullPath {
   '/stubs/new': typeof StubsNewRoute
   '/stubs/venues': typeof StubsVenuesRoute
   '/support/delete-account': typeof SupportDeleteAccountRoute
+  '/lab/': typeof LabIndexRoute
   '/live/': typeof LiveIndexRoute
   '/predict/': typeof PredictIndexRoute
   '/stubs/': typeof StubsIndexRoute
@@ -965,6 +979,7 @@ export interface FileRoutesByTo {
   '/stubs/venues': typeof StubsVenuesRoute
   '/support/delete-account': typeof SupportDeleteAccountRoute
   '/': typeof LeagueIndexRoute
+  '/lab': typeof LabIndexRoute
   '/live': typeof LiveIndexRoute
   '/predict': typeof PredictIndexRoute
   '/stubs': typeof StubsIndexRoute
@@ -1022,6 +1037,7 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/_league': typeof LeagueRouteRouteWithChildren
+  '/lab': typeof LabRouteWithChildren
   '/login': typeof LoginRoute
   '/privacy': typeof PrivacyRoute
   '/shop': typeof ShopRoute
@@ -1091,6 +1107,7 @@ export interface FileRoutesById {
   '/stubs/venues': typeof StubsVenuesRoute
   '/support_/delete-account': typeof SupportDeleteAccountRoute
   '/_league/': typeof LeagueIndexRoute
+  '/lab/': typeof LabIndexRoute
   '/live/': typeof LiveIndexRoute
   '/predict/': typeof PredictIndexRoute
   '/stubs/': typeof StubsIndexRoute
@@ -1149,6 +1166,7 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/lab'
     | '/login'
     | '/privacy'
     | '/shop'
@@ -1217,6 +1235,7 @@ export interface FileRouteTypes {
     | '/stubs/new'
     | '/stubs/venues'
     | '/support/delete-account'
+    | '/lab/'
     | '/live/'
     | '/predict/'
     | '/stubs/'
@@ -1338,6 +1357,7 @@ export interface FileRouteTypes {
     | '/stubs/venues'
     | '/support/delete-account'
     | '/'
+    | '/lab'
     | '/live'
     | '/predict'
     | '/stubs'
@@ -1394,6 +1414,7 @@ export interface FileRouteTypes {
   id:
     | '__root__'
     | '/_league'
+    | '/lab'
     | '/login'
     | '/privacy'
     | '/shop'
@@ -1463,6 +1484,7 @@ export interface FileRouteTypes {
     | '/stubs/venues'
     | '/support_/delete-account'
     | '/_league/'
+    | '/lab/'
     | '/live/'
     | '/predict/'
     | '/stubs/'
@@ -1520,6 +1542,7 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   LeagueRouteRoute: typeof LeagueRouteRouteWithChildren
+  LabRoute: typeof LabRouteWithChildren
   LoginRoute: typeof LoginRoute
   PrivacyRoute: typeof PrivacyRoute
   ShopRoute: typeof ShopRoute
@@ -1578,6 +1601,13 @@ declare module '@tanstack/react-router' {
       path: ''
       fullPath: '/'
       preLoaderRoute: typeof LeagueRouteRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/lab': {
+      id: '/lab'
+      path: '/lab'
+      fullPath: '/lab'
+      preLoaderRoute: typeof LabRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/login': {
@@ -1957,6 +1987,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/weekly-rankings'
       preLoaderRoute: typeof LeagueWeeklyRankingsRouteImport
       parentRoute: typeof LeagueRouteRoute
+    }
+    '/lab/': {
+      id: '/lab/'
+      path: '/'
+      fullPath: '/lab/'
+      preLoaderRoute: typeof LabIndexRouteImport
+      parentRoute: typeof LabRoute
     }
     '/live/': {
       id: '/live/'
@@ -2599,6 +2636,16 @@ const LeagueRouteRouteWithChildren = LeagueRouteRoute._addFileChildren(
   LeagueRouteRouteChildren,
 )
 
+interface LabRouteChildren {
+  LabIndexRoute: typeof LabIndexRoute
+}
+
+const LabRouteChildren: LabRouteChildren = {
+  LabIndexRoute: LabIndexRoute,
+}
+
+const LabRouteWithChildren = LabRoute._addFileChildren(LabRouteChildren)
+
 interface StubsRouteChildren {
   StubsIdRoute: typeof StubsIdRoute
   StubsNewRoute: typeof StubsNewRoute
@@ -2643,6 +2690,7 @@ const PredictMiniRouteWithChildren = PredictMiniRoute._addFileChildren(
 
 const rootRouteChildren: RootRouteChildren = {
   LeagueRouteRoute: LeagueRouteRouteWithChildren,
+  LabRoute: LabRouteWithChildren,
   LoginRoute: LoginRoute,
   PrivacyRoute: PrivacyRoute,
   ShopRoute: ShopRoute,
