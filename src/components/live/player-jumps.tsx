@@ -1,0 +1,58 @@
+import { Link } from "@tanstack/react-router";
+import { useQuery } from "@tanstack/react-query";
+import { HeartPulse, Trophy } from "lucide-react";
+
+import type { SportKey } from "@/lib/sports-config";
+import { findFantasyPlayer } from "@/lib/status-board.functions";
+import { LEVEL_LABEL, statusLevel } from "@/lib/status-board";
+import { useActiveLeague } from "@/lib/active-league";
+import { PlayerSheetProvider, useOpenPlayer } from "@/lib/player-sheet";
+
+/** Tappable tags on the Scores player page: injury → Status, fantasy → player card. */
+export function PlayerJumps({ sport, espnId, status }: { sport: SportKey; espnId: string; status: string }) {
+  return (
+    <PlayerSheetProvider>
+      <Tags sport={sport} espnId={espnId} status={status} />
+    </PlayerSheetProvider>
+  );
+}
+
+function Tags({ sport, espnId, status }: { sport: SportKey; espnId: string; status: string }) {
+  const level = statusLevel(status);
+  const league = useActiveLeague().activeLeague;
+  const openPlayer = useOpenPlayer();
+  const fantasy = useQuery({
+    queryKey: ["fantasy-link", sport, espnId],
+    queryFn: () => findFantasyPlayer({ data: { sport, espnId } }),
+    enabled: sport === "nfl" && league?.sport === "nfl",
+    staleTime: 3_600_000,
+  });
+  const fantasyId = fantasy.data?.playerId ?? null;
+  if (!level && !status && !fantasyId) return null;
+  return (
+    <div className="mt-1 flex flex-wrap items-center gap-1.5">
+      {(level || status) && (
+        <Link
+          to="/status"
+          search={{ sport, group: "status", player: espnId }}
+          className={`flex items-center gap-1 rounded border px-1.5 text-[10px] font-bold uppercase leading-5 ${
+            level === "out" || !level ? "border-destructive/40 bg-destructive/15 text-destructive" : "border-warning/40 bg-warning/15 text-warning"
+          }`}
+        >
+          <HeartPulse className="h-3 w-3" />
+          {level ? LEVEL_LABEL[level] : status} ›
+        </Link>
+      )}
+      {fantasyId && (
+        <button
+          type="button"
+          onClick={() => openPlayer(fantasyId)}
+          className="flex items-center gap-1 rounded border border-primary/40 bg-primary/10 px-1.5 text-[10px] font-bold uppercase leading-5 text-primary"
+        >
+          <Trophy className="h-3 w-3" />
+          Fantasy ›
+        </button>
+      )}
+    </div>
+  );
+}

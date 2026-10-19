@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useNavigate } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
 import { toast } from "sonner";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -148,7 +148,18 @@ export function PlayerCardSheet({
             </SheetHeader>
 
             <div className="mt-3 flex items-center gap-2 text-xs">
-              {d.player.injury ? <Badge variant="destructive">{d.player.injury}</Badge> : null}
+              {d.player.injury ? (
+                d.player.espnId ? (
+                  <Link to="/status" search={{ sport: "nfl", group: "status", player: d.player.espnId }} onClick={() => onOpenChange(false)}>
+                    <Badge variant="destructive">{d.player.injury} ›</Badge>
+                  </Link>
+                ) : <Badge variant="destructive">{d.player.injury}</Badge>
+              ) : null}
+              {d.player.espnId && (
+                <Link to="/live/player/$sport/$playerId" params={{ sport: "nfl", playerId: d.player.espnId }} search={{ date: undefined }} onClick={() => onOpenChange(false)}>
+                  <Badge variant="outline">Scores ›</Badge>
+                </Link>
+              )}
               {d.owner ? (
                 <Badge variant="secondary">{d.owner.isMine ? "On your team" : d.owner.name}</Badge>
               ) : d.availability === "waivers" ? (
