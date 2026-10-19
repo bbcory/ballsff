@@ -4,6 +4,13 @@ A fourth section in the top switcher, next to Fantasy, Scores and Stubs. It's fo
 
 Your private Fantasy HQ stays separate and stays better. The public Lab uses the member trade values. Only your HQ uses the deeper private model: advanced stats, QB tiers, full-league sims and rival intel.
 
+## Its own part of the app (between Stubs and Scores/Fantasy)
+- **In the top switcher** as "Lab", placed after Fantasy and Scores and before Stubs. It uses the same-size button, with no extra badges or callouts.
+- **Its own identity:** a Lab header with its own accent tint and icon, its own bottom tabs, and its own home screen. Inside it, the Fantasy bottom bar and League menu are replaced, so it feels like a separate place, the same way Scores does.
+- **Lighter than Fantasy and Scores:** no live game pages, chat or league management. It links out to those instead.
+- **Heavier than Stubs:** a full tab bar, setup, imports and 7 tools, compared with Stubs' single log.
+- **Light entry points:** a small "Get advice in Lab" link on Trades, Players and My Team, without banners or pop-ups.
+
 ## Getting around (built for regular people)
 
 ```text
