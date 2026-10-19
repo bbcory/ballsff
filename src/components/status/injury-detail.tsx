@@ -1,0 +1,111 @@
+import { useState } from "react";
+import { Link } from "@tanstack/react-router";
+import { useQuery } from "@tanstack/react-query";
+import { ChevronDown, HeartPulse } from "lucide-react";
+
+import type { SportKey } from "@/lib/sports-config";
+import { getInjuryDetailData } from "@/lib/status-board.functions";
+import { REGION_LABEL, injuryByKey, sportFamily, type BodyRegion } from "@/lib/injury-library";
+import { LEVEL_LABEL, levelTone } from "@/lib/status-board";
+import { BodyViewer } from "./body-viewer";
+
+/** Collapsible medical context for the player's current injury. Hidden when healthy. */
+export function InjuryDetail({ sport, athleteId, status }: { sport: SportKey; athleteId: string; status?: string }) {
+  const [open, setOpen] = useState(false);
+  const [picked, setPicked] = useState<BodyRegion | null>(null);
+  const q = useQuery({
+    queryKey: ["injury-detail", sport, athleteId],
+    queryFn: () => getInjuryDetailData({ data: { sport, athleteId } }),
+    enabled: Boolean(athleteId && status),
+    staleTime: 10 * 60_000,
+  });
+  const d = q.data;
+  if (!d || !d.active) return null;
+  const entry = injuryByKey(d.injuryKey);
+  const fam = sportFamily(sport);
+  const tone = levelTone(d.row.level);
+  const title = entry?.name ?? (d.row.reason || "Injury");
+
+  return (
+    <section className="mx-2 my-2 rounded-xl border border-destructive/30 bg-surface-2/60">
+      <button type="button" onClick={() => setOpen((o) => !o)} className="flex w-full items-center gap-2 px-3 py-2.5 text-left" aria-expanded={open}>
+        <HeartPulse className="h-4 w-4 shrink-0 text-destructive" />
+        <span className="min-w-0 flex-1">
+          <span className="block text-[11px] font-bold uppercase tracking-[0.18em] text-muted-foreground">Injury detail</span>
+          <span className="block truncate text-[14px] font-semibold">{title} · {LEVEL_LABEL[d.row.level]}</span>
+        </span>
+        <ChevronDown className={`h-4 w-4 text-muted-foreground transition-transform ${open ? "rotate-180" : ""}`} />
+      </button>
+      {open && (
+        <div className="space-y-3 border-t border-border/60 px-3 pb-3 pt-3 text-[13px]">
+          {entry && (
+            <BodyViewer height="h-64" highlight={{ [entry.region]: tone }} selected={picked} onSelect={setPicked} />
+          )}
+          {picked && picked !== entry?.region && (
+            <p className="text-[12px] text-muted-foreground">
+              {REGION_LABEL[picked]} — <Link to="/status/body" search={{ sport, region: picked }} className="text-primary">see injuries in this area ›</Link>
+            </p>
+          )}
+          {d.row.detail && <p className="text-muted-foreground">{d.row.detail}</p>}
+          {entry ? (
+            <>
+              <Block label="What it is">{entry.what}</Block>
+              <Block label="How it happens">{entry.how}</Block>
+              {fam && entry.effects[fam] && <Block label={`Effect at ${d.row.position || "his position"}`}>{entry.effects[fam]}</Block>}
+            </>
+          ) : (
+            <p className="text-muted-foreground">Our injury guide doesn't have this one yet.</p>
+          )}
+          <div className="grid grid-cols-2 gap-2">
+            <Stat label="Typical recovery" value={d.recovery ? `${d.recovery.lowWeeks}–${d.recovery.highWeeks} wk` : "—"} sub={d.recovery ? `median ${d.recovery.medianWeeks} wk · ${d.recovery.cases} cases` : "not enough history yet"} />
+            <Stat label="Played through" value={d.recovery?.playedThroughPct != null ? `${d.recovery.playedThroughPct}%` : "—"} sub="never listed out" />
+          </div>
+          {d.since && <p className="text-[11px] text-muted-foreground">On our report since {new Date(d.since).toLocaleDateString(undefined, { month: "short", day: "numeric" })}</p>}
+          {d.similar.length > 0 && (
+            <div>
+              <h4 className="mb-1 text-[11px] font-bold uppercase tracking-[0.18em] text-muted-foreground">Similar cases</h4>
+              <div className="divide-y divide-border/60 rounded-lg border border-border/60">
+                {d.similar.map((c) => (
+                  <Link key={`${c.stint.athleteId}-${c.stint.startedOn}`} to="/live/player/$sport/$playerId" params={{ sport, playerId: c.stint.athleteId }} search={{ date: undefined }} className="flex items-center gap-2 px-2.5 py-2">
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate font-semibold">{c.stint.name}</span>
+                      <span className="block truncate text-[11px] text-muted-foreground">
+                        {[c.stint.position, c.stint.teamCode, injuryByKey(c.stint.injuryKey)?.name ?? REGION_LABEL[c.stint.region as BodyRegion] ?? "", new Date(c.stint.startedOn).getFullYear()].filter(Boolean).join(" · ")}
+                      </span>
+                    </span>
+                    <span className="shrink-0 text-right text-[11px]">
+                      <span className="block font-semibold">{c.weeksMissed != null ? `${c.weeksMissed} wk` : "—"}</span>
+                      <span className="block text-muted-foreground">{c.playedThrough == null ? c.outcome : c.playedThrough ? "Played through" : c.outcome}</span>
+                    </span>
+                  </Link>
+                ))}
+              </div>
+            </div>
+          )}
+          {entry && entry.sources.length > 0 && (
+            <p className="text-[10px] text-muted-foreground">Sources: {entry.sources.slice(0, 2).join(" · ")}</p>
+          )}
+        </div>
+      )}
+    </section>
+  );
+}
+
+function Block({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div>
+      <h4 className="text-[11px] font-bold uppercase tracking-[0.18em] text-muted-foreground">{label}</h4>
+      <p className="mt-0.5 leading-snug">{children}</p>
+    </div>
+  );
+}
+
+function Stat({ label, value, sub }: { label: string; value: string; sub: string }) {
+  return (
+    <div className="rounded-lg border border-border/60 bg-background/40 p-2">
+      <span className="block text-[10px] font-bold uppercase tracking-wide text-muted-foreground">{label}</span>
+      <span className="block font-display text-lg">{value}</span>
+      <span className="block text-[10px] text-muted-foreground">{sub}</span>
+    </div>
+  );
+}

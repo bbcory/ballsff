@@ -255,3 +255,11 @@ Plan: .lovable/plan/trade-value-grade-1-99-display-2026-10-02.md
 - [x] Public play-by-play import (nflverse weekly: EPA, CPOE, target/air-yards share, WOPR) feeding values; refreshed in the Tuesday job
 - [ ] "Why this value" factor list in player sheets (factors already computed)
 - [ ] Healing-injury recovery curve in trade-scale
+
+## Injury detail + 3D body
+- [x] Injury guide (~37 injuries, 21 body regions, effects per sport), report matching, tests.
+- [x] Injury history recorded from every Status board refresh; recovery ranges and similar cases appear once 3+ real cases exist.
+- [x] Collapsible Injury Detail on the Scores player page with 3D body highlight; Status › Body map with heat, tap-to-explore.
+- [ ] 5-season injury history backfill for every sport (needs a historical injury feed matched by ESPN ID).
+- [ ] Production while hurt / first games back on similar cases (after backfill).
+- [ ] Injury Detail on the fantasy player card; detailed anatomical 3D model to replace the stylized figure.

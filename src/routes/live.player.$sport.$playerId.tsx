@@ -15,6 +15,7 @@ import { currentPlayerHonors } from "@/lib/player-honors";
 import { PlayerHonorMarks } from "@/components/live/player-honor-marks";
 import { CareerMoments } from "@/components/live/career-moments";
 import { PlayerJumps } from "@/components/live/player-jumps";
+import { InjuryDetail } from "@/components/status/injury-detail";
 
 export const Route = createFileRoute("/live/player/$sport/$playerId")({
   validateSearch: (search: { date?: string }) => ({
@@ -116,6 +117,8 @@ function PlayerProfilePage() {
               logo={profile.headshot}
             />
           </section>
+
+          <InjuryDetail sport={sport} athleteId={profile.id || playerId} status={profile.status} />
 
           <nav className="flex gap-1 overflow-x-auto border-b border-border/60 py-1.5">
             {TABS.map((t) => (

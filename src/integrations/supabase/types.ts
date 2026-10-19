@@ -2255,6 +2255,54 @@ export type Database = {
           },
         ]
       }
+      injury_stints: {
+        Row: {
+          athlete_id: string
+          injury_key: string | null
+          last_seen: string
+          name: string
+          position: string
+          reason: string
+          region: string | null
+          returned_on: string | null
+          source: string
+          sport: string
+          started_on: string
+          team_code: string
+          worst_level: string
+        }
+        Insert: {
+          athlete_id: string
+          injury_key?: string | null
+          last_seen?: string
+          name?: string
+          position?: string
+          reason?: string
+          region?: string | null
+          returned_on?: string | null
+          source?: string
+          sport: string
+          started_on: string
+          team_code?: string
+          worst_level?: string
+        }
+        Update: {
+          athlete_id?: string
+          injury_key?: string | null
+          last_seen?: string
+          name?: string
+          position?: string
+          reason?: string
+          region?: string | null
+          returned_on?: string | null
+          source?: string
+          sport?: string
+          started_on?: string
+          team_code?: string
+          worst_level?: string
+        }
+        Relationships: []
+      }
       job_config: {
         Row: {
           key: string

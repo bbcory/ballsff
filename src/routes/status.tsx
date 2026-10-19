@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowLeft, HeartPulse } from "lucide-react";
+import { ArrowLeft, HeartPulse, PersonStanding } from "lucide-react";
 
 import { APP_NAME } from "@/lib/app-config";
 import { SPORTS, isSportKey, type SportKey } from "@/lib/sports-config";
@@ -80,7 +80,10 @@ function StatusPage() {
           </Link>
           <HeartPulse className="h-5 w-5 text-destructive" />
           <h1 className="font-display text-xl uppercase tracking-tight">Status</h1>
-          <div className="ml-auto flex rounded-lg border border-border bg-surface-2 p-0.5 text-[11px] font-semibold uppercase">
+          <Link to="/status/body" search={{ sport, region: undefined }} className="ml-auto flex items-center gap-1 rounded-lg border border-border bg-surface-2 px-2 py-1 text-[11px] font-semibold uppercase text-primary">
+            <PersonStanding className="h-3.5 w-3.5" /> Body
+          </Link>
+          <div className="flex rounded-lg border border-border bg-surface-2 p-0.5 text-[11px] font-semibold uppercase">
             {(["status", "team"] as const).map((g) => (
               <button key={g} type="button" onClick={() => void navigate({ search: (p) => ({ ...p, group: g }) })} className={`rounded-md px-2.5 py-1 ${group === g ? "bg-primary text-primary-foreground" : "text-muted-foreground"}`}>
                 By {g}

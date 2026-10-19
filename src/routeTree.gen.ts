@@ -102,6 +102,7 @@ import { Route as PredictHowRouteImport } from './routes/predict.how'
 import { Route as PredictLeadersRouteImport } from './routes/predict.leaders'
 import { Route as PredictMiniRouteImport } from './routes/predict.mini'
 import { Route as PredictPicksRouteImport } from './routes/predict.picks'
+import { Route as StatusBodyRouteImport } from './routes/status_.body'
 import { Route as StubsIndexRouteImport } from './routes/stubs.index'
 import { Route as StubsIdRouteImport } from './routes/stubs.$id'
 import { Route as StubsNewRouteImport } from './routes/stubs.new'
@@ -623,6 +624,11 @@ const PredictPicksRoute = PredictPicksRouteImport.update({
   path: '/predict/picks',
   getParentRoute: () => rootRouteImport,
 } as any)
+const StatusBodyRoute = StatusBodyRouteImport.update({
+  id: '/status_/body',
+  path: '/status/body',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const StubsIndexRoute = StubsIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -1014,6 +1020,7 @@ export interface FileRoutesByFullPath {
   '/predict/leaders': typeof PredictLeadersRoute
   '/predict/mini': typeof PredictMiniRouteWithChildren
   '/predict/picks': typeof PredictPicksRoute
+  '/status/body': typeof StatusBodyRoute
   '/stubs/$id': typeof StubsIdRoute
   '/stubs/new': typeof StubsNewRoute
   '/stubs/venues': typeof StubsVenuesRoute
@@ -1158,6 +1165,7 @@ export interface FileRoutesByTo {
   '/predict/leaders': typeof PredictLeadersRoute
   '/predict/mini': typeof PredictMiniRouteWithChildren
   '/predict/picks': typeof PredictPicksRoute
+  '/status/body': typeof StatusBodyRoute
   '/stubs/$id': typeof StubsIdRoute
   '/stubs/new': typeof StubsNewRoute
   '/stubs/venues': typeof StubsVenuesRoute
@@ -1309,6 +1317,7 @@ export interface FileRoutesById {
   '/predict/leaders': typeof PredictLeadersRoute
   '/predict/mini': typeof PredictMiniRouteWithChildren
   '/predict/picks': typeof PredictPicksRoute
+  '/status_/body': typeof StatusBodyRoute
   '/stubs/$id': typeof StubsIdRoute
   '/stubs/new': typeof StubsNewRoute
   '/stubs/venues': typeof StubsVenuesRoute
@@ -1461,6 +1470,7 @@ export interface FileRouteTypes {
     | '/predict/leaders'
     | '/predict/mini'
     | '/predict/picks'
+    | '/status/body'
     | '/stubs/$id'
     | '/stubs/new'
     | '/stubs/venues'
@@ -1605,6 +1615,7 @@ export interface FileRouteTypes {
     | '/predict/leaders'
     | '/predict/mini'
     | '/predict/picks'
+    | '/status/body'
     | '/stubs/$id'
     | '/stubs/new'
     | '/stubs/venues'
@@ -1755,6 +1766,7 @@ export interface FileRouteTypes {
     | '/predict/leaders'
     | '/predict/mini'
     | '/predict/picks'
+    | '/status_/body'
     | '/stubs/$id'
     | '/stubs/new'
     | '/stubs/venues'
@@ -1839,6 +1851,7 @@ export interface RootRouteChildren {
   PredictLeadersRoute: typeof PredictLeadersRoute
   PredictMiniRoute: typeof PredictMiniRouteWithChildren
   PredictPicksRoute: typeof PredictPicksRoute
+  StatusBodyRoute: typeof StatusBodyRoute
   SupportDeleteAccountRoute: typeof SupportDeleteAccountRoute
   LiveIndexRoute: typeof LiveIndexRoute
   PredictIndexRoute: typeof PredictIndexRoute
@@ -2524,6 +2537,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PredictPicksRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/status_/body': {
+      id: '/status_/body'
+      path: '/status/body'
+      fullPath: '/status/body'
+      preLoaderRoute: typeof StatusBodyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/stubs/': {
       id: '/stubs/'
       path: '/'
@@ -3193,6 +3213,7 @@ const rootRouteChildren: RootRouteChildren = {
   PredictLeadersRoute: PredictLeadersRoute,
   PredictMiniRoute: PredictMiniRouteWithChildren,
   PredictPicksRoute: PredictPicksRoute,
+  StatusBodyRoute: StatusBodyRoute,
   SupportDeleteAccountRoute: SupportDeleteAccountRoute,
   LiveIndexRoute: LiveIndexRoute,
   PredictIndexRoute: PredictIndexRoute,
