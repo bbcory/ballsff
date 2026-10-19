@@ -192,8 +192,19 @@ export function usageMovers(players: LabPlayer[], intel: LabIntel | null, opts: 
   for (const p of players) {
     if (!["RB", "WR", "TE"].includes(p.pos) || availability(p.injury) === "long") continue;
     if (dir === "up" && isOut(p.injury)) continue;
-    const u = intel.usage[p.id];
-    if (!u?.length) continue;
+    // A drop while hurt isn't a lost role: skip anyone carrying an injury tag.
+    if (dir === "down" && availability(p.injury) !== "healthy") continue;
+    const raw = intel.usage[p.id];
+    if (!raw?.length) continue;
+    // Byes and missed games have no row; also drop games he left early
+    // (low snaps, or barely touched the ball against his usual workload).
+    const usual = avg(raw.map((x) => x.car + (x.tgt ?? 0))) ?? 0;
+    const u = raw.filter((x) => {
+      const snap = snapPct(intel, p.id, x.w);
+      if (snap !== null) return snap >= 35;
+      return !(usual >= 6 && x.car + (x.tgt ?? 0) <= Math.max(1, usual * 0.25));
+    });
+    if (!u.length) continue;
     const sp = splitWindow(u, window);
     if (!sp || !sp.before.length) continue;
     const m = (xs: UsageWeek[], f: (x: UsageWeek) => number | null) => avg(xs.map(f).filter((v): v is number => v !== null));
