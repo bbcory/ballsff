@@ -81,10 +81,17 @@ export async function buildIntel(raw: Partial<LabScoring> | null | undefined): P
   for (const { w, gs } of await Promise.all(missing.map((w) => espnWeek(season, w).then((gs) => ({ w, gs }))))) for (const g of gs) games.push({ week: w, home: g.home, away: g.away });
 
   const rostered: Record<string, number> = {};
+  const started: Record<string, number> = {};
   if (market) for (const p of pool.players) {
     const m = p.espnId ? market.players[p.espnId] : undefined;
     if (m) rostered[p.id] = Math.round(m.rostered * 10) / 10;
+    if (m && typeof m.started === "number") started[p.id] = Math.round(m.started * 10) / 10;
   }
+
+  // Snaps / red zone / goal line from nflverse, linked by ESPN id.
+  const extraRaw = await import("./lab-usage-extra.server").then((m) => m.readUsageExtra(season)).catch(() => ({}) as Record<string, never>);
+  const extra: NonNullable<LabIntel["extra"]> = {};
+  for (const p of pool.players) { const e = p.espnId ? extraRaw[p.espnId] : undefined; if (e) extra[p.id] = e; }
 
   // Rest-of-season rank snapshot for this week; movement compares with the last saved week.
   const ranks = rosRanks(pool.players).slice(0, 400);
@@ -92,11 +99,17 @@ export async function buildIntel(raw: Partial<LabScoring> | null | undefined): P
   await db.from("lab_ros_snapshots").upsert({ season, week, scoring_key: key, ranks: now }, { onConflict: "season,week,scoring_key", ignoreDuplicates: true });
   const rosPrev = ((snaps.data?.[0]?.ranks ?? {}) as Record<string, number>);
 
+  let odds: LabIntel["odds"] = (oddsRes.data ?? []).map((o) => ({ home: code(o.home_team), away: code(o.away_team), total: num(o.total), spreadHome: num(o.spread_home), impliedHome: num(o.implied_home), impliedAway: num(o.implied_away) }));
+  let weather: LabIntel["weather"] = (wxRes.data ?? []).map((w) => ({ home: code(w.home_team), windMph: num(w.wind_mph), precipPct: num(w.precip_pct), tempF: num(w.temp_f), dome: Boolean(w.is_dome) }));
+  if (!odds.length || !weather.length) {
+    const fb = await scoreboardFallback(season, week);
+    if (!odds.length) odds = fb.odds;
+    if (!weather.length) weather = fb.weather;
+  }
+
   const intel: LabIntel = {
-    season, week, lastWeek, usage, allowed, games,
-    odds: (oddsRes.data ?? []).map((o) => ({ home: code(o.home_team), away: code(o.away_team), total: num(o.total), spreadHome: num(o.spread_home), impliedHome: num(o.implied_home), impliedAway: num(o.implied_away) })),
-    weather: (wxRes.data ?? []).map((w) => ({ home: code(w.home_team), windMph: num(w.wind_mph), precipPct: num(w.precip_pct), tempF: num(w.temp_f), dome: Boolean(w.is_dome) })),
-    rostered, rosPrev,
+    season, week, lastWeek, usage, allowed, games, odds, weather,
+    rostered, started: Object.keys(started).length ? started : undefined, extra, rosPrev,
   };
   cache.set(key, { at: Date.now(), intel });
   return intel;
