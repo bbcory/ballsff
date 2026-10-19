@@ -1,80 +1,21 @@
 /**
- * Interactive 3D body. Browser-only: import lazily behind ClientOnly.
- * Every region is its own mesh so taps map straight to a body area.
+ * Interactive anatomical body (Z-Anatomy muscles, merged + simplified).
+ * Browser-only: import lazily behind ClientOnly. Regions are assigned per vertex,
+ * so highlights follow real muscle shapes and taps map to the region under the finger.
  */
-import { useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { Canvas, useFrame, type ThreeEvent } from "@react-three/fiber";
-import { ContactShadows, Environment, Lightformer, OrbitControls } from "@react-three/drei";
+import { ContactShadows, Environment, Lightformer, OrbitControls, useGLTF } from "@react-three/drei";
 import * as THREE from "three";
 
 import type { BodyRegion } from "@/lib/injury-library";
+import { BODY_REGIONS, regionAt } from "@/lib/body-regions";
+import bodyAsset from "@/assets/models/anatomy-body.glb.asset.json";
 
 export type Tone = "red" | "orange" | "yellow";
 const TONE_HEX: Record<Tone, string> = { red: "#ef4444", orange: "#f59e0b", yellow: "#facc15" };
-const BASE = "#7c8aa0";
+const BASE = "#8b97ab";
 const SELECT = "#38bdf8";
-
-type Part = { region: BodyRegion; shape: "sphere" | "capsule" | "box"; args: number[]; pos: [number, number, number]; scale?: [number, number, number]; rot?: [number, number, number]; mirror?: boolean };
-
-const PARTS: Part[] = [
-  { region: "head", shape: "sphere", args: [0.115, 32, 24], pos: [0, 1.63, 0], scale: [0.92, 1.08, 1] },
-  { region: "neck", shape: "capsule", args: [0.05, 0.07, 8, 16], pos: [0, 1.48, 0] },
-  { region: "chest", shape: "capsule", args: [0.16, 0.16, 12, 24], pos: [0, 1.27, 0.035], scale: [1.32, 1, 0.55] },
-  { region: "upper_back", shape: "capsule", args: [0.16, 0.16, 12, 24], pos: [0, 1.27, -0.045], scale: [1.3, 1, 0.5] },
-  { region: "abdomen", shape: "capsule", args: [0.135, 0.08, 12, 24], pos: [0, 1.04, 0.03], scale: [1.12, 1, 0.55] },
-  { region: "lower_back", shape: "capsule", args: [0.135, 0.08, 12, 24], pos: [0, 1.04, -0.04], scale: [1.1, 1, 0.5] },
-  { region: "hip_groin", shape: "capsule", args: [0.14, 0.04, 12, 24], pos: [0, 0.88, 0.025], scale: [1.22, 1, 0.6] },
-  { region: "glute", shape: "capsule", args: [0.14, 0.04, 12, 24], pos: [0, 0.86, -0.045], scale: [1.2, 1, 0.55] },
-  { region: "shoulder", shape: "sphere", args: [0.075, 24, 16], pos: [0.235, 1.37, 0], mirror: true },
-  { region: "upper_arm", shape: "capsule", args: [0.05, 0.17, 8, 16], pos: [0.275, 1.19, 0], rot: [0, 0, 0.08], mirror: true },
-  { region: "elbow", shape: "sphere", args: [0.048, 20, 14], pos: [0.29, 1.04, 0], mirror: true },
-  { region: "forearm_wrist", shape: "capsule", args: [0.04, 0.18, 8, 16], pos: [0.3, 0.89, 0.01], mirror: true },
-  { region: "hand", shape: "sphere", args: [0.045, 20, 14], pos: [0.305, 0.73, 0.012], scale: [0.8, 1.45, 0.55], mirror: true },
-  { region: "quad", shape: "capsule", args: [0.07, 0.24, 10, 20], pos: [0.1, 0.62, 0.018], scale: [1, 1, 0.75], mirror: true },
-  { region: "hamstring", shape: "capsule", args: [0.068, 0.24, 10, 20], pos: [0.1, 0.62, -0.03], scale: [1, 1, 0.65], mirror: true },
-  { region: "knee", shape: "sphere", args: [0.06, 20, 14], pos: [0.1, 0.43, 0.006], mirror: true },
-  { region: "shin", shape: "capsule", args: [0.045, 0.24, 8, 16], pos: [0.1, 0.25, 0.012], scale: [1, 1, 0.8], mirror: true },
-  { region: "calf", shape: "capsule", args: [0.052, 0.14, 8, 16], pos: [0.1, 0.29, -0.028], scale: [1, 1, 0.8], mirror: true },
-  { region: "achilles", shape: "capsule", args: [0.022, 0.07, 6, 12], pos: [0.1, 0.12, -0.04], mirror: true },
-  { region: "ankle", shape: "sphere", args: [0.04, 16, 12], pos: [0.1, 0.075, 0], mirror: true },
-  { region: "foot", shape: "box", args: [0.075, 0.045, 0.19], pos: [0.1, 0.025, 0.045], mirror: true },
-];
-
-function Geometry({ p }: { p: Part }) {
-  if (p.shape === "sphere") return <sphereGeometry args={p.args as [number, number, number]} />;
-  if (p.shape === "box") return <boxGeometry args={p.args as [number, number, number]} />;
-  return <capsuleGeometry args={p.args as [number, number, number, number]} />;
-}
-
-function Region({ p, x, color, pulse, selected, onSelect }: { p: Part; x: number; color: string; pulse: boolean; selected: boolean; onSelect: ((r: BodyRegion) => void) | undefined }) {
-  const mat = useRef<THREE.MeshStandardMaterial>(null);
-  useFrame(({ clock, invalidate }) => {
-    if (!mat.current) return;
-    if (pulse) {
-      mat.current.emissiveIntensity = 0.55 + Math.sin(clock.elapsedTime * 3.2) * 0.35;
-      invalidate();
-    }
-  });
-  const hot = color !== BASE;
-  return (
-    <mesh
-      position={[x, p.pos[1], p.pos[2]]}
-      rotation={p.rot ? [p.rot[0], p.rot[1], x < 0 ? -p.rot[2] : p.rot[2]] : [0, 0, 0]}
-      scale={p.scale ?? [1, 1, 1]}
-      onClick={(e: ThreeEvent<MouseEvent>) => { e.stopPropagation(); onSelect?.(p.region); }}
-    >
-      <Geometry p={p} />
-      <meshStandardMaterial
-        ref={mat}
-        color={selected ? SELECT : color}
-        emissive={selected ? SELECT : hot ? color : "#000000"}
-        emissiveIntensity={selected ? 0.35 : hot ? 0.5 : 0}
-        roughness={0.55}
-        metalness={0.15}
-      />
-    </mesh>
-  );
-}
 
 export interface Body3DProps {
   /** Region → tone (player injury) or heat 0..1 (board view). */
@@ -87,39 +28,118 @@ export interface Body3DProps {
 }
 
 function heatColor(v: number) {
-  const c = new THREE.Color(BASE).lerp(new THREE.Color("#ef4444"), Math.pow(Math.min(1, Math.max(0, v)), 1.6));
-  return `#${c.getHexString()}`;
+  return new THREE.Color(BASE).lerp(new THREE.Color("#ef4444"), Math.pow(Math.min(1, Math.max(0, v)), 1.6));
 }
 
 const CAM: Record<NonNullable<Body3DProps["view"]>, [number, number, number]> = {
-  front: [0, 0.15, 3.5],
-  back: [0, 0.15, -3.5],
-  side: [3.5, 0.15, 0],
+  front: [0, 0.1, 3.4],
+  back: [0, 0.1, -3.4],
+  side: [3.4, 0.1, 0],
 };
 
-export default function Body3D({ highlight, heat, selected, onSelect, view = "front", className }: Body3DProps) {
-  const parts = useMemo(() => PARTS.flatMap((p) => (p.mirror ? [{ p, x: p.pos[0] }, { p, x: -p.pos[0] }] : [{ p, x: p.pos[0] }])), []);
+function Model({ highlight, heat, selected, onSelect }: Omit<Body3DProps, "view" | "className">) {
+  const gltf = useGLTF(bodyAsset.url, false, true);
+  // Compressed files keep positions normalized with a scale/offset on the node.
+  const { base, scale, offset } = useMemo(() => {
+    let m: THREE.Mesh | null = null;
+    gltf.scene.traverse((o) => { if (!m && (o as THREE.Mesh).isMesh) m = o as THREE.Mesh; });
+    const mesh = m as unknown as THREE.Mesh;
+    return { base: mesh.geometry, scale: mesh.scale.x, offset: mesh.position.clone() };
+  }, [gltf]);
+  const toReal = (x: number, y: number, z: number) => regionAt(x * scale + offset.x, y * scale + offset.y, z * scale + offset.z);
+
+  // Region index per vertex + a shared color buffer.
+  const { geom, regionIdx } = useMemo(() => {
+    const geom = base.clone();
+    const pos = geom.getAttribute("position");
+    const regionIdx = new Uint8Array(pos.count);
+    for (let i = 0; i < pos.count; i++) regionIdx[i] = BODY_REGIONS.indexOf(toReal(pos.getX(i), pos.getY(i), pos.getZ(i)));
+    geom.setAttribute("color", new THREE.BufferAttribute(new Float32Array(pos.count * 3), 3));
+    return { geom, regionIdx };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [base, scale, offset]);
+
+  useEffect(() => {
+    const col = geom.getAttribute("color") as THREE.BufferAttribute;
+    const palette = BODY_REGIONS.map((r) => {
+      if (selected === r) return new THREE.Color(SELECT);
+      const t = highlight?.[r];
+      if (t) return new THREE.Color(TONE_HEX[t]);
+      const h = heat?.[r];
+      return h ? heatColor(h) : new THREE.Color(BASE);
+    });
+    for (let i = 0; i < regionIdx.length; i++) {
+      const c = palette[regionIdx[i]!]!;
+      col.setXYZ(i, c.r, c.g, c.b);
+    }
+    col.needsUpdate = true;
+  }, [geom, regionIdx, highlight, heat, selected]);
+
+  // Glow overlay: only the triangles of injured regions, sharing the same vertices.
+  const glow = useMemo(() => {
+    const hot = new Set(BODY_REGIONS.map((r, i) => (highlight?.[r] ? i : -1)).filter((i) => i >= 0));
+    if (!hot.size || !geom.index) return null;
+    const src = geom.index.array;
+    const out: number[] = [];
+    for (let i = 0; i < src.length; i += 3) {
+      if (hot.has(regionIdx[src[i]!]!)) out.push(src[i]!, src[i + 1]!, src[i + 2]!);
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute("position", geom.getAttribute("position"));
+    g.setAttribute("normal", geom.getAttribute("normal"));
+    g.setIndex(out);
+    return g;
+  }, [geom, regionIdx, highlight]);
+  const glowColor = useMemo(() => {
+    const t = BODY_REGIONS.map((r) => highlight?.[r]).find(Boolean);
+    return t ? TONE_HEX[t] : "#ef4444";
+  }, [highlight]);
+
+  const glowMat = useRef<THREE.MeshBasicMaterial>(null);
+  useFrame(({ clock, invalidate }) => {
+    if (!glowMat.current) return;
+    glowMat.current.opacity = 0.18 + (Math.sin(clock.elapsedTime * 3.2) * 0.5 + 0.5) * 0.4;
+    invalidate();
+  });
+
+  const tap = (e: ThreeEvent<MouseEvent>) => {
+    e.stopPropagation();
+    if (!onSelect) return;
+    const p = e.object.worldToLocal(e.point.clone());
+    onSelect(toReal(p.x, p.y, p.z));
+  };
+
+  return (
+    <group position={[0, -0.84, 0]}>
+      <group position={offset} scale={scale}>
+      <mesh geometry={geom} onClick={tap}>
+        <meshStandardMaterial vertexColors roughness={0.5} metalness={0.08} />
+      </mesh>
+      {glow && (
+        <mesh geometry={glow} renderOrder={1}>
+          <meshBasicMaterial ref={glowMat} color={glowColor} transparent depthWrite={false} polygonOffset polygonOffsetFactor={-2} blending={THREE.AdditiveBlending} />
+        </mesh>
+      )}
+      </group>
+      <ContactShadows position={[0, 0, 0]} opacity={0.45} scale={2} blur={2.4} far={1} frames={1} />
+    </group>
+  );
+}
+
+export default function Body3D({ view = "front", className, ...rest }: Body3DProps) {
   return (
     <div className={className}>
       <Canvas key={view} frameloop="demand" dpr={[1, 1.5]} camera={{ position: CAM[view], fov: 34 }} gl={{ antialias: true, powerPreference: "low-power" }}>
         <color attach="background" args={["#0b1220"]} />
-        <ambientLight intensity={0.45} />
-        <directionalLight position={[2, 4, 3]} intensity={1.3} />
-        <directionalLight position={[-3, 2, -3]} intensity={0.5} color="#93c5fd" />
+        <ambientLight intensity={0.4} />
+        <directionalLight position={[2, 4, 3]} intensity={1.4} />
+        <directionalLight position={[-3, 2, -3]} intensity={0.6} color="#93c5fd" />
         <Environment resolution={64}>
           <Lightformer intensity={1.6} position={[0, 4, 2]} scale={[6, 6, 1]} />
           <Lightformer intensity={0.8} color="#7dd3fc" position={[-4, 1, -1]} rotation-y={Math.PI / 2} scale={[10, 2, 1]} />
         </Environment>
-        <group position={[0, -0.8, 0]}>
-          {parts.map(({ p, x }) => {
-            const tone = highlight?.[p.region];
-            const h = heat?.[p.region];
-            const color = tone ? TONE_HEX[tone] : h ? heatColor(h) : BASE;
-            return <Region key={`${p.region}${x}`} p={p} x={x} color={color} pulse={Boolean(tone)} selected={selected === p.region} onSelect={onSelect} />;
-          })}
-          <ContactShadows position={[0, 0, 0]} opacity={0.45} scale={2} blur={2.4} far={1} frames={1} />
-        </group>
-        <OrbitControls makeDefault enablePan target={[0, 0, 0]} minDistance={0.9} maxDistance={4} minPolarAngle={0.25} maxPolarAngle={Math.PI - 0.25} />
+        <Model {...rest} />
+        <OrbitControls makeDefault enablePan target={[0, 0, 0]} minDistance={0.7} maxDistance={4} minPolarAngle={0.25} maxPolarAngle={Math.PI - 0.25} />
       </Canvas>
     </div>
   );

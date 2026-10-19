@@ -262,4 +262,4 @@ Plan: .lovable/plan/trade-value-grade-1-99-display-2026-10-02.md
 - [x] Collapsible Injury Detail on the Scores player page with 3D body highlight; Status › Body map with heat, tap-to-explore.
 - [ ] 5-season injury history backfill for every sport (needs a historical injury feed matched by ESPN ID).
 - [ ] Production while hurt / first games back on similar cases (after backfill).
-- [ ] Injury Detail on the fantasy player card; detailed anatomical 3D model to replace the stylized figure.
+- [ ] Injury Detail on the fantasy player card. [x] Detailed anatomical 3D model (Z-Anatomy).
