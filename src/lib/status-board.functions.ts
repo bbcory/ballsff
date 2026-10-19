@@ -37,3 +37,13 @@ export const getInjuryDetailData = createServerFn({ method: "GET" })
     const { getInjuryDetail } = await import("@/lib/injury-detail.server");
     return getInjuryDetail(data.sport, data.athleteId).catch(() => ({ active: false as const }));
   });
+
+/** Fantasy impact, timeline, recovery odds and next game for every board row. */
+export const getStatusExtrasData = createServerFn({ method: "GET" })
+  .inputValidator((input: { sport?: string }) => ({
+    sport: (isSportKey(input?.sport) ? input.sport : "nfl") as SportKey,
+  }))
+  .handler(async ({ data }) => {
+    const { getStatusExtras } = await import("@/lib/status-extras.server");
+    return getStatusExtras(data.sport).catch(() => ({ extras: {}, games: {}, returning: [] }));
+  });

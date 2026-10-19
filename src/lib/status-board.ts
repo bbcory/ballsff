@@ -72,3 +72,15 @@ export function returnLabel(returnDate: string | undefined, now = new Date()): s
   if (days < 60) return `Expected back ${date} · ~${weeks} wks`;
   return `Expected back ${date} · ~${Math.round(days / 30)} mos`;
 }
+
+export interface NextGame { date: string; opp: string; oppLogo: string; home: boolean }
+export interface StatusExtra {
+  since: string | null;
+  rostered: number | null;
+  rosteredChange: number | null;
+  proj: number | null;
+  fillIn: { name: string; proj: number | null; rostered: number | null } | null;
+  recovery: { median: number; low: number; high: number; cases: number; playedThrough: number | null } | null;
+}
+export interface Returning { athleteId: string; name: string; position: string; teamCode: string; returnedOn: string; startedOn: string; rostered: number | null }
+
