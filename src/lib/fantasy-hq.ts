@@ -16,6 +16,21 @@ export interface HqExtras {
   schedule: { week: number; home: string; away: string; playoff: boolean }[];
   waiver: Record<string, { priority: number | null; faab: number }>;
   news: { headline: string; url: string | null; at: string | null; playerIds: string[]; severity: string | null }[];
+  /** Per asset: snap %, red-zone / goal-line touches (season + last week), ESPN start/roster %. Missing = no data. */
+  usage?: Record<string, { snap: number | null; rz: number; rzLast: number; gl: number; glLast: number; started: number | null; rostered: number | null }>;
+  /** This week's game environment per NFL team. */
+  env?: Record<string, { implied: number | null; spread: number | null; total: number | null; windMph: number | null; precipPct: number | null; dome: boolean }>;
+}
+
+/** Short weather/script flag for a team this week, or null when nothing notable. */
+export function envFlag(extras: HqExtras, team: string): string | null {
+  const e = extras.env?.[team];
+  if (!e) return null;
+  const f: string[] = [];
+  if (!e.dome && (e.windMph ?? 0) >= 15) f.push(`${Math.round(e.windMph!)} mph wind`);
+  if (!e.dome && (e.precipPct ?? 0) >= 50) f.push(`${Math.round(e.precipPct!)}% rain`);
+  if (e.spread !== null && Math.abs(e.spread) >= 7) f.push(e.spread < 0 ? `favored by ${Math.abs(e.spread)}` : `${e.spread}-pt underdog`);
+  return f.length ? f.join(" · ") : null;
 }
 
 const round1 = (n: number) => Math.round(n * 10) / 10;

@@ -116,7 +116,7 @@ export async function buildIntel(raw: Partial<LabScoring> | null | undefined): P
 }
 
 /** When our stored lines/weather are missing: ESPN scoreboard lines + Open-Meteo forecast at each stadium. */
-async function scoreboardFallback(season: number, week: number): Promise<{ odds: LabIntel["odds"]; weather: LabIntel["weather"] }> {
+export async function scoreboardFallback(season: number, week: number): Promise<{ odds: LabIntel["odds"]; weather: LabIntel["weather"] }> {
   type Ev = { date: string; competitions?: { odds?: { spread?: number; overUnder?: number }[]; competitors?: { homeAway: string; team?: { abbreviation?: string } }[] }[] };
   const { espnJson } = await import("./espn-http.server");
   const { stadiumFor } = await import("./nfl-stadiums");

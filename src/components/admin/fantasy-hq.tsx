@@ -198,6 +198,8 @@ export function Briefing({ board, extras, model, teamId, go }: { board: LabBoard
   for (const a of roster) {
     if (starterIds.has(a.id) && /out|ir|doubt/i.test(a.injury)) todos.push(`${a.name} is ${a.injury} — replace him in your lineup.`);
     if (!weekSlot(extras, a.nflTeam, board.week) && Object.keys(extras.nfl).length && a.weekly > 6) todos.push(`${a.name} is on bye this week.`);
+    const flag = starterIds.has(a.id) ? envFlag(extras, a.nflTeam) : null;
+    if (flag && /wind|rain/.test(flag)) todos.push(`${a.name}'s game: ${flag}.`);
   }
   const needed = board.slots.filter((s) => !["BN", "IR"].includes(s.slot)).reduce((n, s) => n + s.count, 0);
   if (lineup.starters.length < needed) todos.push(`You can only fill ${lineup.starters.length} of ${needed} starting spots this week.`);
@@ -229,6 +231,23 @@ export function Briefing({ board, extras, model, teamId, go }: { board: LabBoard
           <MoveRow label="Lineup" onClick={() => go("matchup")} text={swap ? `Close call: ${model.byId.get(swap.starter)?.name} vs ${model.byId.get(swap.bench)?.name} (${swap.gap} pts apart)` : "No close start/sit calls."} />
         </div>
       </Panel>
+
+      {extras.env && Object.keys(extras.env).length > 0 && (
+        <Panel title="Your starters' games">
+          <div className="divide-y divide-border text-sm">
+            {lineup.starters.map((st) => model.byId.get(st.id)).filter((a): a is LabAsset => Boolean(a && extras.env?.[a.nflTeam])).map((a) => {
+              const e = extras.env![a.nflTeam]!;
+              const u = extras.usage?.[a.id];
+              return (
+                <div key={a.id} className="flex items-center justify-between gap-2 py-1.5">
+                  <span className="min-w-0 truncate"><b>{a.name}</b> <span className="text-xs text-muted-foreground">{a.nflTeam}{envFlag(extras, a.nflTeam) ? ` · ${envFlag(extras, a.nflTeam)}` : ""}</span></span>
+                  <span className="shrink-0 text-right text-xs tabular-nums"><span className="font-bold">{e.implied ?? "—"}</span> <span className="text-muted-foreground">team pts{u?.snap != null ? ` · ${u.snap}% snaps` : ""}</span></span>
+                </div>
+              );
+            })}
+          </div>
+        </Panel>
+      )}
 
       <Panel title="Since your last visit">
         {!prev ? <p className="text-sm text-muted-foreground">Changes will show up here starting next visit.</p>
@@ -720,6 +739,24 @@ function PlayerDetail({ a, board, extras }: { a: LabAsset; board: LabBoard; extr
           <div key={l} className="rounded-md bg-surface-2 p-2"><p className="num text-base font-black">{v}</p><p className="text-[10px] text-muted-foreground">{l}</p></div>
         ))}
       </div>
+      {(() => {
+        const u = extras.usage?.[a.id];
+        const e = extras.env?.[a.nflTeam];
+        const cells: [string, string | number][] = [
+          ["Snaps", u?.snap != null ? `${u.snap}%` : "—"],
+          ["Red zone", u ? `${u.rzLast} / ${u.rz}` : "—"],
+          ["Goal line", u ? `${u.glLast} / ${u.gl}` : "—"],
+          [u?.started != null ? "Started" : "Rostered", u?.started != null ? `${Math.round(u.started)}%` : u?.rostered != null ? `${Math.round(u.rostered)}%` : "—"],
+        ];
+        return (
+          <>
+            <div className="grid grid-cols-4 gap-2 text-center text-xs">
+              {cells.map(([l, v]) => <div key={l} className="rounded-md bg-surface-2 p-2"><p className="num text-base font-black">{v}</p><p className="text-[10px] text-muted-foreground">{l}</p></div>)}
+            </div>
+            <p className="text-[10px] text-muted-foreground">Red zone / goal line: last week / season.{e ? ` This week: ${e.implied ?? "—"} implied team pts${envFlag(extras, a.nflTeam) ? ` · ${envFlag(extras, a.nflTeam)}` : ""}.` : ""}</p>
+          </>
+        );
+      })()}
       <p className="rounded-md bg-surface-2 px-3 py-2 text-sm"><b>{call.call}.</b> {call.why}</p>
       <div className="text-xs">
         <p className="mb-1 font-bold">Why this value</p>
