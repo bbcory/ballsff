@@ -55,7 +55,7 @@ function TotalsPage() {
 
   return (
     <ToolPage title="Implied totals" blurb="Each team's expected points from the game line. Finished games show what they actually scored. Higher totals mean more fantasy chances.">
-      <div className="mb-2 flex items-center justify-between rounded-xl border border-border bg-surface-1 px-1 py-1">
+      <div className="mb-2 flex items-center justify-between rounded-xl border border-border bg-card px-1 py-1">
         <button aria-label="Previous week" disabled={cur <= 1} onClick={() => { setWeek(cur - 1); setDay(null); }} className="grid h-9 w-9 place-items-center rounded-lg disabled:opacity-30"><ChevronLeft className="h-4 w-4" /></button>
         <div className="text-center"><p className="font-display text-base leading-none">Week {cur}</p><p className="text-[10px] text-muted-foreground">{cur === data.currentWeek ? "This week" : cur < data.currentWeek ? "Past week" : "Upcoming"}</p></div>
         <button aria-label="Next week" disabled={cur >= 18} onClick={() => { setWeek(cur + 1); setDay(null); }} className="grid h-9 w-9 place-items-center rounded-lg disabled:opacity-30"><ChevronRight className="h-4 w-4" /></button>
