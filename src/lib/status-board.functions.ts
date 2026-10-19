@@ -25,3 +25,15 @@ export const findFantasyPlayer = createServerFn({ method: "GET" })
     const { data: row } = await supabaseAdmin.from("nfl_players").select("id").eq("espn_id", data.espnId).limit(1).maybeSingle();
     return { playerId: (row?.id as string | undefined) ?? null };
   });
+
+/** Current injury detail for one player (only when he is on the report). */
+export const getInjuryDetailData = createServerFn({ method: "GET" })
+  .inputValidator((input: { sport?: string; athleteId?: string }) => ({
+    sport: (isSportKey(input?.sport) ? input.sport : "nfl") as SportKey,
+    athleteId: String(input?.athleteId ?? "").replace(/\D/g, "").slice(0, 16),
+  }))
+  .handler(async ({ data }) => {
+    if (!data.athleteId) return { active: false as const };
+    const { getInjuryDetail } = await import("@/lib/injury-detail.server");
+    return getInjuryDetail(data.sport, data.athleteId).catch(() => ({ active: false as const }));
+  });

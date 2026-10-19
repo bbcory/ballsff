@@ -59,5 +59,8 @@ export async function getStatusBoard(sport: SportKey): Promise<StatusEntry[]> {
     }
   }
   cache.set(sport, { at: Date.now(), rows });
+  // Injury history grows from each fresh board read.
+  const { recordStints } = await import("@/lib/injury-detail.server");
+  await recordStints(sport, rows).catch(() => null);
   return rows;
 }
