@@ -39,6 +39,14 @@ export async function weekTotals(weekIn?: number | null): Promise<TotalsWeek> {
   const stored = new Map<string, { total: number | null; spread: number | null }>();
   for (const o of saved.data ?? []) stored.set(`${code(o.home_team)}|${code(o.away_team)}`, { total: num(o.total), spread: num(o.spread_home) });
 
+  // Finished games drop the line from the scoreboard; the game summary keeps it.
+  const closing = new Map<string, { total: number | null; spread: number | null }>();
+  await Promise.all((body?.events ?? []).filter((e) => !e.competitions?.[0]?.odds?.[0]?.overUnder).map(async (e) => {
+    const sum = await espnJson<{ pickcenter?: { overUnder?: number; spread?: number }[] }>(`https://site.api.espn.com/apis/site/v2/sports/football/nfl/summary?event=${e.id}`).catch(() => null);
+    const pc = sum?.pickcenter?.find((x) => x.overUnder != null && x.spread != null);
+    if (pc) closing.set(e.id, { total: num(pc.overUnder), spread: num(pc.spread) });
+  }));
+
   const games: TotalsGame[] = [];
   for (const e of body?.events ?? []) {
     const c = e.competitions?.[0];
@@ -47,8 +55,9 @@ export async function weekTotals(weekIn?: number | null): Promise<TotalsWeek> {
     const hc = code(h.team?.abbreviation), ac = code(a.team?.abbreviation);
     const s = stored.get(`${hc}|${ac}`);
     const o = c?.odds?.[0];
-    const total = s?.total ?? num(o?.overUnder);
-    const spreadHome = s?.spread ?? num(o?.spread);
+    const cl = closing.get(e.id);
+    const total = s?.total ?? num(o?.overUnder) ?? cl?.total ?? null;
+    const spreadHome = s?.spread ?? num(o?.spread) ?? cl?.spread ?? null;
     const state = (e.status?.type?.state ?? "pre") as TotalsGame["state"];
     const ok = total !== null && spreadHome !== null;
     const side = (x: Comp, c0: string, implied: number | null): TotalsSide => ({
