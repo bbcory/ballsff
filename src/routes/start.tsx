@@ -97,18 +97,16 @@ function StartPage() {
         </div>
 
         {/* Lab, Status and Stubs are add-ons, so they get small tags, not big cards. */}
-        <div className="mt-4 flex items-start justify-center gap-3">
-          <div className="rotate-2">
-            <div className="flex items-stretch overflow-hidden rounded-md border border-lab/50 bg-lab/10 text-lab transition-transform active:scale-95">
+        <div className="mt-4 flex items-center justify-center gap-3">
+          <div className="flex items-stretch overflow-hidden rounded-lg border border-lab/50 bg-lab/10 text-lab transition-transform active:scale-95">
               <button type="button" onClick={() => void navigate({ to: "/lab" })} className="flex items-center gap-1.5 px-3 py-1.5">
                 <FlaskConical className="h-3.5 w-3.5" />
                 <span className="text-[11px] font-bold uppercase tracking-[0.2em]">Lab</span>
               </button>
-              <button type="button" aria-label={labInfoOpen ? "Hide what Lab is" : "What is Lab?"} aria-expanded={labInfoOpen} onClick={() => { setLabInfoOpen((v) => !v); setStubsInfoOpen(false); setStatusInfoOpen(false); }} className="flex items-center border-l-2 border-dashed border-lab/50 px-2 py-1.5">
+              <button type="button" aria-label={labInfoOpen ? "Hide what Lab is" : "What is Lab?"} aria-expanded={labInfoOpen} onClick={() => { setLabInfoOpen((v) => !v); setStubsInfoOpen(false); setStatusInfoOpen(false); }} className="flex items-center border-l border-lab/50 px-2 py-1.5">
                 <ChevronDown className={`h-3.5 w-3.5 transition-transform duration-200 ${labInfoOpen ? "rotate-180" : ""}`} />
               </button>
             </div>
-          </div>
           <div className="rotate-1">
             <div className="flex items-stretch overflow-hidden rounded-md border border-destructive/50 bg-destructive/10 text-destructive transition-transform active:scale-95">
               <button type="button" onClick={() => void navigate({ to: "/status", search: { sport: "nfl", group: "status", player: undefined } })} className="flex items-center gap-1.5 px-3 py-1.5">
