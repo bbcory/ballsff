@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowLeft, HeartPulse, PersonStanding } from "lucide-react";
+import { ArrowLeft, HeartPulse, ListFilter, PersonStanding, Users } from "lucide-react";
 
 import { APP_NAME } from "@/lib/app-config";
 import { SPORTS, isSportKey, type SportKey } from "@/lib/sports-config";
@@ -88,26 +88,25 @@ function StatusPage() {
             <h1 className="truncate font-display text-xl uppercase leading-none tracking-tight">Status</h1>
             <p className="mt-1 truncate text-[10px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">Injury report</p>
           </div>
+          <div className="flex shrink-0 rounded-lg border border-border bg-surface-2 p-0.5">
+            {(["status", "team"] as const).map((g) => (
+              <button key={g} type="button" title={`Group by ${g}`} aria-label={`Group by ${g}`} aria-pressed={group === g} onClick={() => void navigate({ search: (p) => ({ ...p, group: g }) })} className={`flex h-7 w-7 items-center justify-center rounded-md ${group === g ? "bg-primary text-primary-foreground" : "text-muted-foreground"}`}>
+                {g === "status" ? <ListFilter className="h-3.5 w-3.5" /> : <Users className="h-3.5 w-3.5" />}
+              </button>
+            ))}
+          </div>
           <Link to="/status/body" search={{ sport, region: undefined }} className="flex h-9 shrink-0 items-center gap-1.5 rounded-lg border border-border bg-surface-2 px-2.5 text-[11px] font-semibold uppercase text-primary">
             <PersonStanding className="h-4 w-4" /> Body
           </Link>
         </div>
-        <div className="flex items-center gap-2 px-3 pb-2">
-          <nav className="flex min-w-0 flex-1 gap-1.5 overflow-x-auto">
-            {BOARD_SPORTS.map((s) => (
-              <button key={s.key} type="button" onClick={() => void navigate({ search: (p) => ({ ...p, sport: s.key, player: undefined }) })} className={`shrink-0 rounded-full px-3 py-1 text-[12px] font-bold uppercase ${sport === s.key ? "bg-primary text-primary-foreground" : "bg-surface-2 text-muted-foreground"}`}>
-                {s.label}
-              </button>
-            ))}
-          </nav>
-          <div className="flex shrink-0 rounded-lg border border-border bg-surface-2 p-0.5 text-[10px] font-semibold uppercase">
-            {(["status", "team"] as const).map((g) => (
-              <button key={g} type="button" onClick={() => void navigate({ search: (p) => ({ ...p, group: g }) })} className={`rounded-md px-2 py-1 ${group === g ? "bg-primary text-primary-foreground" : "text-muted-foreground"}`}>
-                {g === "status" ? "Status" : "Teams"}
-              </button>
-            ))}
-          </div>
-        </div>
+        <nav className="flex gap-1.5 overflow-x-auto px-3 pb-2">
+          {BOARD_SPORTS.map((s) => (
+            <button key={s.key} type="button" onClick={() => void navigate({ search: (p) => ({ ...p, sport: s.key, player: undefined }) })} className={`shrink-0 rounded-full px-3 py-1 text-[12px] font-bold uppercase ${sport === s.key ? "bg-primary text-primary-foreground" : "bg-surface-2 text-muted-foreground"}`}>
+              {s.label}
+            </button>
+          ))}
+        </nav>
+
 
       </header>
 
