@@ -39,36 +39,25 @@ const CAM: Record<NonNullable<Body3DProps["view"]>, [number, number, number]> = 
 
 function Model({ highlight, heat, selected, onSelect }: Omit<Body3DProps, "view" | "className">) {
   const gltf = useGLTF(bodyAsset.url, false, true);
-  const base = useMemo(() => {
-    // Compressed files keep a scale/offset on the node; bake it so positions are real meters.
-    gltf.scene.updateMatrixWorld(true);
-    let g: THREE.BufferGeometry | null = null;
-    gltf.scene.traverse((o) => {
-      const m = o as THREE.Mesh;
-      if (g || !m.isMesh) return;
-      const out = new THREE.BufferGeometry();
-      for (const name of ["position", "normal"]) {
-        const a = m.geometry.getAttribute(name);
-        const f = new Float32Array(a.count * 3);
-        for (let i = 0; i < a.count; i++) { f[i * 3] = a.getX(i); f[i * 3 + 1] = a.getY(i); f[i * 3 + 2] = a.getZ(i); }
-        out.setAttribute(name, new THREE.BufferAttribute(f, 3));
-      }
-      out.setIndex(m.geometry.index);
-      out.applyMatrix4(m.matrixWorld);
-      g = out;
-    });
-    return g as unknown as THREE.BufferGeometry;
+  // Compressed files keep positions normalized with a scale/offset on the node.
+  const { base, scale, offset } = useMemo(() => {
+    let m: THREE.Mesh | null = null;
+    gltf.scene.traverse((o) => { if (!m && (o as THREE.Mesh).isMesh) m = o as THREE.Mesh; });
+    const mesh = m as unknown as THREE.Mesh;
+    return { base: mesh.geometry, scale: mesh.scale.x, offset: mesh.position.clone() };
   }, [gltf]);
+  const toReal = (x: number, y: number, z: number) => regionAt(x * scale + offset.x, y * scale + offset.y, z * scale + offset.z);
 
   // Region index per vertex + a shared color buffer.
   const { geom, regionIdx } = useMemo(() => {
-    const geom = base;
+    const geom = base.clone();
     const pos = geom.getAttribute("position");
     const regionIdx = new Uint8Array(pos.count);
-    for (let i = 0; i < pos.count; i++) regionIdx[i] = BODY_REGIONS.indexOf(regionAt(pos.getX(i), pos.getY(i), pos.getZ(i)));
+    for (let i = 0; i < pos.count; i++) regionIdx[i] = BODY_REGIONS.indexOf(toReal(pos.getX(i), pos.getY(i), pos.getZ(i)));
     geom.setAttribute("color", new THREE.BufferAttribute(new Float32Array(pos.count * 3), 3));
     return { geom, regionIdx };
-  }, [base]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [base, scale, offset]);
 
   useEffect(() => {
     const col = geom.getAttribute("color") as THREE.BufferAttribute;
@@ -117,11 +106,12 @@ function Model({ highlight, heat, selected, onSelect }: Omit<Body3DProps, "view"
     e.stopPropagation();
     if (!onSelect) return;
     const p = e.object.worldToLocal(e.point.clone());
-    onSelect(regionAt(p.x, p.y, p.z));
+    onSelect(toReal(p.x, p.y, p.z));
   };
 
   return (
     <group position={[0, -0.84, 0]}>
+      <group position={offset} scale={scale}>
       <mesh geometry={geom} onClick={tap}>
         <meshStandardMaterial vertexColors roughness={0.5} metalness={0.08} />
       </mesh>
@@ -130,7 +120,8 @@ function Model({ highlight, heat, selected, onSelect }: Omit<Body3DProps, "view"
           <meshBasicMaterial ref={glowMat} color={glowColor} transparent depthWrite={false} polygonOffset polygonOffsetFactor={-2} blending={THREE.AdditiveBlending} />
         </mesh>
       )}
-      <ContactShadows position={[0, -0.08, 0]} opacity={0.45} scale={2} blur={2.4} far={1} frames={1} />
+      </group>
+      <ContactShadows position={[0, 0, 0]} opacity={0.45} scale={2} blur={2.4} far={1} frames={1} />
     </group>
   );
 }
