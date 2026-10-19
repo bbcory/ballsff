@@ -107,17 +107,15 @@ function StartPage() {
                 <ChevronDown className={`h-3.5 w-3.5 transition-transform duration-200 ${labInfoOpen ? "rotate-180" : ""}`} />
               </button>
             </div>
-          <div className="rotate-1">
-            <div className="flex items-stretch overflow-hidden rounded-md border border-destructive/50 bg-destructive/10 text-destructive transition-transform active:scale-95">
+          <div className="flex items-stretch overflow-hidden rounded-lg border border-destructive/50 bg-destructive/10 text-destructive transition-transform active:scale-95">
               <button type="button" onClick={() => void navigate({ to: "/status", search: { sport: "nfl", group: "status", player: undefined } })} className="flex items-center gap-1.5 px-3 py-1.5">
                 <HeartPulse className="h-3.5 w-3.5" />
                 <span className="text-[11px] font-bold uppercase tracking-[0.2em]">Status</span>
               </button>
-              <button type="button" aria-label={statusInfoOpen ? "Hide what Status is" : "What is Status?"} aria-expanded={statusInfoOpen} onClick={() => { setStatusInfoOpen((v) => !v); setLabInfoOpen(false); setStubsInfoOpen(false); }} className="flex items-center border-l-2 border-dashed border-destructive/50 px-2 py-1.5">
+              <button type="button" aria-label={statusInfoOpen ? "Hide what Status is" : "What is Status?"} aria-expanded={statusInfoOpen} onClick={() => { setStatusInfoOpen((v) => !v); setLabInfoOpen(false); setStubsInfoOpen(false); }} className="flex items-center border-l border-destructive/50 px-2 py-1.5">
                 <ChevronDown className={`h-3.5 w-3.5 transition-transform duration-200 ${statusInfoOpen ? "rotate-180" : ""}`} />
               </button>
             </div>
-          </div>
           <div className="-rotate-2">
             <div className="flex items-stretch overflow-hidden rounded-md border border-primary/50 bg-primary/10 text-primary transition-transform active:scale-95">
               <button type="button" onClick={() => void navigate({ to: "/stubs" })} className="flex items-center gap-1.5 px-3 py-1.5">
