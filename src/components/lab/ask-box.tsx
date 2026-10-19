@@ -7,7 +7,8 @@ import { Input } from "@/components/ui/input";
 import { ASK_EXAMPLES, buildNameIndex, parseQuestion, type AskResult } from "@/lib/lab-ask";
 import { bumpLabTrending } from "@/lib/lab.functions";
 import { bestPickups, checkTrade, dropCandidate, letter, playoffStrength, startSit, type LabPlayer } from "@/lib/lab";
-import { useLab } from "./lab-context";
+import { useLab, useLabIntel } from "./lab-context";
+import * as B from "@/lib/lab-boards";
 import { GradeChip, PlayerLine, Verdict } from "./lab-ui";
 
 /** Free question box. Compact mode jumps to the Ask page. */
@@ -146,6 +147,9 @@ export function AskAnswer({ question }: { question: string }) {
       </div>
     );
   }
+  if (parsed.intent === "handcuff" || parsed.intent === "bye" || parsed.intent === "range" || parsed.intent === "ros") {
+    return <ExtraAnswer parsed={parsed} players={ps} />;
+  }
   return (
     <Verdict tone="ok" title="We didn't catch that">
       Try one of the examples, or jump to a tool: <Link to="/lab/trade" search={{ give: undefined, get: undefined }} className="font-semibold text-lab">Trade</Link>, <Link to="/lab/start-sit" search={{ ids: undefined }} className="font-semibold text-lab">Start/Sit</Link>, <Link to="/lab/waivers" className="font-semibold text-lab">Waivers</Link>.
@@ -153,8 +157,36 @@ export function AskAnswer({ question }: { question: string }) {
   );
 }
 
-function ToolLink({ to, label, search }: { to: "/lab/trade" | "/lab/start-sit" | "/lab/waivers" | "/lab/playoffs" | "/lab/rankings"; label: string; search?: Record<string, string> }) {
+function ExtraAnswer({ parsed, players }: { parsed: AskResult; players: LabPlayer[] }) {
+  const { pool, roster } = useLab();
+  const intel = useLabIntel().data ?? null;
+  if (!pool) return null;
+  const p = players[0];
+  if (parsed.intent === "handcuff") {
+    const board = B.handcuffBoard(pool.players, intel);
+    const h = p ? board.find((x) => x.starter.id === p.id || x.backup.id === p.id) : null;
+    if (!h) return <><Verdict tone="ok" title={p ? `No clear handcuff for ${p.name}` : "Top handcuffs"}>{p ? "His backfield doesn't have a clear backup yet." : "Here's the full board."}</Verdict><ToolLink to="/lab/handcuffs" label="Open handcuff board" /></>;
+    return <><Verdict tone="good" title={`${h.starter.name}'s handcuff: ${h.backup.name}`}>{h.reason} Would project about {h.ifOut} a week if {h.starter.name} sits.{h.third ? ` ${h.third.name} would also get work.` : ""}</Verdict><ToolLink to="/lab/handcuffs" label="Open handcuff board" /></>;
+  }
+  if (parsed.intent === "bye") {
+    const weeks = B.byeWeeks(intel, pool.week);
+    const w = weeks.find((x) => x.week === parsed.week) ?? weeks[0];
+    if (!w) return <Verdict tone="ok" title="No more byes">There are no bye weeks left on the schedule.</Verdict>;
+    const mine = roster.filter((x) => w.teams.includes(x.team));
+    return <><Verdict tone={mine.length ? "bad" : "good"} title={`Week ${w.week} byes: ${w.teams.join(", ")}`}>{mine.length ? `On your team: ${mine.map((x) => x.name).join(", ")}.` : roster.length ? "None of your players are on bye." : "Pick your team to see who you lose."}</Verdict><ToolLink to="/lab/byes" label="Open bye planner" /></>;
+  }
+  if (!p) return <Verdict tone="ok" title="Which player?">Add a player's name, like “Chase floor and ceiling”.</Verdict>;
+  if (parsed.intent === "range") {
+    const r = B.outcomeRange(p);
+    return <><Verdict tone="ok" title={`${p.name} this week: ${B.dash(r.floor)} / ${r.median} / ${B.dash(r.ceiling)}`}>Floor, projection and ceiling{p.opp ? ` vs ${p.opp}` : ""}. {r.floor === null ? "Not enough games yet for a full range." : ""}</Verdict><ToolLink to="/lab/range" label="Open range of outcomes" /></>;
+  }
+  const rank = B.rosRanks(pool.players).find((x) => x.player.id === p.id)?.rank;
+  const prev = intel?.rosPrev[p.id];
+  return <><Verdict tone="ok" title={`${p.name}: #${rank ?? "—"} rest of season`}>{p.perWeek} pts/week the rest of the way.{prev && rank ? ` ${prev > rank ? `Up ${prev - rank}` : prev < rank ? `Down ${rank - prev}` : "No change"} since last week.` : ""}</Verdict><ToolLink to="/lab/ros" label="Open rest-of-season rankings" /></>;
+}
+
+function ToolLink({ to, label, search }: { to: "/lab/trade" | "/lab/start-sit" | "/lab/waivers" | "/lab/playoffs" | "/lab/rankings" | "/lab/handcuffs" | "/lab/byes" | "/lab/range" | "/lab/ros"; label: string; search?: Record<string, string> }) {
   return (
-    <Link to={to} search={(search ?? {}) as never} className="mt-3 flex h-11 items-center justify-center rounded-xl bg-lab text-sm font-semibold text-lab-foreground">{label}</Link>
+    <Link to={to} search={(search ?? {}) as never} className="mt-3 flex h-11 items-center justify-center rounded-xl bg-primary text-sm font-semibold text-primary-foreground">{label}</Link>
   );
 }

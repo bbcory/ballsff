@@ -4,10 +4,10 @@
  * No AI calls — answers are built from our own numbers.
  */
 
-export type AskIntent = "startsit" | "trade" | "pickup" | "drop" | "value" | "playoffs" | "unknown";
+export type AskIntent = "startsit" | "trade" | "pickup" | "drop" | "value" | "playoffs" | "handcuff" | "bye" | "range" | "ros" | "unknown";
 
 export interface AskPlayerRef { id: string; name: string }
-export interface AskResult { intent: AskIntent; players: AskPlayerRef[]; give: AskPlayerRef[]; get: AskPlayerRef[]; position: string | null }
+export interface AskResult { intent: AskIntent; players: AskPlayerRef[]; give: AskPlayerRef[]; get: AskPlayerRef[]; position: string | null; week?: number | null }
 
 const POSITIONS: Record<string, string> = {
   qb: "QB", qbs: "QB", quarterback: "QB", quarterbacks: "QB",
@@ -48,7 +48,8 @@ export function resolvePlayer(chunk: string, index: Indexed[]): AskPlayerRef | n
     return best(withFirst.length ? withFirst : lastHits);
   }
   const firstHits = index.filter((p) => words.includes(p.first) && p.first.length > 3);
-  return firstHits.length ? best(firstHits) : null;
+  if (firstHits.length) return best(firstHits);
+  return searchPlayers(t, index, 1)[0] ?? null;
 }
 
 function best(list: Indexed[]) {
@@ -97,6 +98,20 @@ export function parseQuestion(question: string, index: Indexed[]): AskResult {
     if (players.length === 1 && /start|sit/.test(q)) return { intent: "startsit", players, give: [], get: [], position };
   }
 
+  if (/handcuff|backup|back up|\bcuff\b/.test(q)) {
+    const p = resolvePlayer(q.replace(/\b(handcuffs?|backups?|back up|cuff|who is|whos|the|for|s)\b/g, " "), index);
+    return { intent: "handcuff", players: p ? [p] : [], give: [], get: [], position };
+  }
+  if (/\bbyes?\b/.test(q)) return { ...empty, intent: "bye", position, week: Number(q.match(/week (\d{1,2})/)?.[1]) || null };
+  if (/floor|ceiling|range|boom|bust/.test(q)) {
+    const p = resolvePlayer(q.replace(/\b(floor|ceiling|range|of outcomes|boom|bust|whats|what is|his|and)\b/g, " "), index);
+    return { intent: "range", players: p ? [p] : [], give: [], get: [], position };
+  }
+  if (/rest of season|\bros\b/.test(q)) {
+    const p = resolvePlayer(q.replace(/\b(rest of season|ros|rank|ranking|value|of|where|is)\b/g, " "), index);
+    if (p) return { intent: "ros", players: [p], give: [], get: [], position };
+  }
+
   if (/\bdrop\b|\bcut\b|\brelease\b/.test(q)) {
     const p = resolvePlayer(q.replace(/.*\b(drop|cut|release)\b/, ""), index);
     return { intent: "drop", players: p ? [p] : [], give: [], get: [], position };
@@ -125,3 +140,59 @@ export const ASK_EXAMPLES = [
   "Rest-of-season value of Puka Nacua",
   "Best playoff schedules at WR",
 ];
+
+/* ------------------------------ Fuzzy search ------------------------------ */
+
+/** Common fantasy nicknames → full names (normalized). */
+export const NICKNAMES: Record<string, string> = {
+  jsn: "jaxon smith njigba", cmc: "christian mccaffrey", arsb: "amon ra st brown", "amon ra": "amon ra st brown", sunshine: "amon ra st brown",
+  ja: "jamarr chase", jj: "justin jefferson", jjettas: "justin jefferson", bijan: "bijan robinson", puka: "puka nacua", ceedee: "ceedee lamb", cd: "ceedee lamb",
+  kwiii: "kenneth walker", k9: "kenneth walker", dk: "dk metcalf", aj: "aj brown", mhj: "marvin harrison", tmac: "terry mclaurin", "scary terry": "terry mclaurin",
+  jt: "jonathan taylor", dhop: "deandre hopkins", sauce: "ahmad gardner", lamar: "lamar jackson", mahomes: "patrick mahomes", "josh allen": "josh allen",
+  cmc2: "christian mccaffrey", btj: "brian thomas", tet: "tetairoa mcmillan", hollywood: "marquise brown", kyren: "kyren williams", achane: "devon achane",
+  gibbs: "jahmyr gibbs", jahmyr: "jahmyr gibbs", saquon: "saquon barkley", jeanty: "ashton jeanty", mcbride: "trey mcbride", kittle: "george kittle",
+};
+
+function lev(a: string, b: string, max = 2) {
+  if (Math.abs(a.length - b.length) > max) return max + 1;
+  const prev = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) {
+    let diag = prev[0]!; prev[0] = i; let rowMin = prev[0];
+    for (let j = 1; j <= b.length; j++) {
+      const tmp = prev[j]!;
+      prev[j] = Math.min(prev[j]! + 1, prev[j - 1]! + 1, diag + (a[i - 1] === b[j - 1] ? 0 : 1));
+      diag = tmp; rowMin = Math.min(rowMin, prev[j]!);
+    }
+    if (rowMin > max) return max + 1;
+  }
+  return prev[b.length]!;
+}
+
+/**
+ * Typeahead player search: nicknames, initials ("jsn"), prefixes, last names
+ * and small typos. Returns refs ranked by match quality, then relevance.
+ */
+export function searchPlayers(query: string, index: ReturnType<typeof buildNameIndex>, limit = 8): AskPlayerRef[] {
+  let t = normName(query).replace(/-/g, " ");
+  if (!t) return [];
+  if (NICKNAMES[t]) t = NICKNAMES[t]!;
+  const words = t.split(" ");
+  const scored: { ref: AskPlayerRef; s: number; rank: number }[] = [];
+  for (const p of index) {
+    const full = p.full.replace(/-/g, " ");
+    const parts = full.split(" ");
+    const initials = parts.map((x) => x[0]).join("");
+    let s = 0;
+    if (full === t) s = 100;
+    else if (full.startsWith(t)) s = 90;
+    else if (words.every((w) => parts.some((x) => x.startsWith(w)))) s = 80;
+    else if (t.length >= 2 && t.length <= 4 && !t.includes(" ") && initials === t) s = 75;
+    else if (full.includes(t) && t.length >= 3) s = 60;
+    else if (t.length >= 4) {
+      const d = Math.min(lev(t, full), lev(t, p.last), words.length > 1 ? lev(words[words.length - 1]!, p.last) : 9);
+      if (d <= (t.length >= 5 ? 2 : 1)) s = 50 - d * 10;
+    }
+    if (s) scored.push({ ref: p.ref, s, rank: p.rank });
+  }
+  return scored.sort((a, b) => b.s - a.s || a.rank - b.rank).slice(0, limit).map((x) => x.ref);
+}

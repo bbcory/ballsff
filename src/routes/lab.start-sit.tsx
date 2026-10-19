@@ -4,7 +4,8 @@ import { useServerFn } from "@tanstack/react-start";
 import { Users } from "lucide-react";
 import { toast } from "sonner";
 
-import { useLab } from "@/components/lab/lab-context";
+import { useLab, useLabIntel } from "@/components/lab/lab-context";
+import { matchupRanks, startReason, usageSummary, dash } from "@/lib/lab-boards";
 import { Card, Loading, MatchupDot, PageTitle, PlayerLine, PlayerPicker, ShareButton, Verdict, Why, shareLabCard } from "@/components/lab/lab-ui";
 import { createLabPoll } from "@/lib/lab.functions";
 import { lineupSwaps, myTeam, startSit, type LabPlayer } from "@/lib/lab";
@@ -27,6 +28,8 @@ function StartSitPage() {
   const { ids } = Route.useSearch();
   const navigate = useNavigate();
   const poll = useServerFn(createLabPoll);
+  const intel = useLabIntel().data ?? null;
+  const ranks = useMemo(() => matchupRanks(intel), [intel]);
   const picked = (ids ?? "").split(",").filter(Boolean).map((id) => byId.get(id)).filter(Boolean) as LabPlayer[];
   const set = (list: LabPlayer[]) => void navigate({ to: "/lab/start-sit", search: { ids: list.map((p) => p.id).join(",") || undefined }, replace: true });
   const result = picked.length >= 2 ? startSit(picked) : null;
@@ -45,6 +48,26 @@ function StartSitPage() {
               right={<span className="text-right"><span className={`block font-display text-base tabular-nums ${result && i === 0 ? "text-success" : ""}`}>{p.week}</span><span className="text-[10px] text-muted-foreground">{p.floor}–{p.ceiling}</span></span>} />
           ))}
         </div>
+        {picked.length >= 2 && (
+          <div className="mt-2 grid gap-2" style={{ gridTemplateColumns: `repeat(${picked.length}, minmax(0, 1fr))` }}>
+            {(result?.order ?? picked).map((p, i) => {
+              const u = usageSummary(intel?.usage[p.id]);
+              const mr = p.opp ? ranks.get(`${p.opp}|${p.pos}`) ?? null : null;
+              return (
+                <div key={p.id} className={`rounded-xl border p-2 ${result && i === 0 ? "border-success/50 bg-success/5" : "border-border bg-surface-2"}`}>
+                  <p className="truncate text-[11px] font-bold">{p.name.split(" ").slice(-1)[0]}</p>
+                  <p className="font-display text-2xl leading-none tabular-nums">{p.week}</p>
+                  <dl className="mt-1.5 space-y-0.5 text-[10px] text-muted-foreground">
+                    <div className="flex justify-between"><dt>Matchup</dt><dd className="font-semibold text-foreground">{mr ? `#${mr}` : "—"}</dd></div>
+                    <div className="flex justify-between"><dt>{p.pos === "RB" ? "Carry %" : "Tgt %"}</dt><dd className="font-semibold text-foreground">{dash(p.pos === "RB" ? u.carShare : u.tgtShare, "%")}</dd></div>
+                    <div className="flex justify-between"><dt>Last 3</dt><dd className="font-semibold text-foreground">{dash(u.last3Ppr)}</dd></div>
+                  </dl>
+                  <p className="mt-1.5 text-[10px] leading-snug">{startReason(p, u, mr)}</p>
+                </div>
+              );
+            })}
+          </div>
+        )}
         {picked.length < 4 && <div className="mt-2"><PlayerPicker label={picked.length ? "Add another player" : "Add players to compare"} from={roster.length ? roster : undefined} exclude={new Set(picked.map((p) => p.id))} onPick={(p) => set([...picked, p])} /></div>}
       </Card>
       {result?.pick && (

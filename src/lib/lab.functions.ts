@@ -182,3 +182,12 @@ export const createLabPoll = createServerFn({ method: "POST" })
     }
     return { id: row.id };
   });
+
+/** Usage, schedule and matchup facts for the extra Lab boards. */
+export const getLabIntel = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { scoring?: Partial<LabScoring> | null }) => d ?? {})
+  .handler(async ({ data }): Promise<import("./lab-boards").LabIntel> => {
+    const { buildIntel } = await import("./lab-intel.server");
+    return buildIntel(data.scoring ?? null);
+  });
