@@ -690,6 +690,30 @@ export type Database = {
         }
         Relationships: []
       }
+      data_source_runs: {
+        Row: {
+          note: string
+          ran_at: string
+          rows: number
+          source: string
+          used_fallback: boolean
+        }
+        Insert: {
+          note?: string
+          ran_at?: string
+          rows?: number
+          source: string
+          used_fallback?: boolean
+        }
+        Update: {
+          note?: string
+          ran_at?: string
+          rows?: number
+          source?: string
+          used_fallback?: boolean
+        }
+        Relationships: []
+      }
       dm_messages: {
         Row: {
           attachment: Json | null

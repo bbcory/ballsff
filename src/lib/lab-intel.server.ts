@@ -99,6 +99,7 @@ export async function buildIntel(raw: Partial<LabScoring> | null | undefined): P
   await db.from("lab_ros_snapshots").upsert({ season, week, scoring_key: key, ranks: now }, { onConflict: "season,week,scoring_key", ignoreDuplicates: true });
   const rosPrev = ((snaps.data?.[0]?.ranks ?? {}) as Record<string, number>);
 
+  const storedOdds = (oddsRes.data ?? []).length, storedWx = (wxRes.data ?? []).length;
   let odds: LabIntel["odds"] = (oddsRes.data ?? []).map((o) => ({ home: code(o.home_team), away: code(o.away_team), total: num(o.total), spreadHome: num(o.spread_home), impliedHome: num(o.implied_home), impliedAway: num(o.implied_away) }));
   let weather: LabIntel["weather"] = (wxRes.data ?? []).map((w) => ({ home: code(w.home_team), windMph: num(w.wind_mph), precipPct: num(w.precip_pct), tempF: num(w.temp_f), dome: Boolean(w.is_dome) }));
   if (!odds.length || !weather.length) {
@@ -106,6 +107,15 @@ export async function buildIntel(raw: Partial<LabScoring> | null | undefined): P
     if (!odds.length) odds = fb.odds;
     if (!weather.length) weather = fb.weather;
   }
+
+  const at = new Date().toISOString();
+  await db.from("data_source_runs").upsert([
+    { source: "usage", ran_at: at, used_fallback: false, rows: Object.keys(usage).length, note: `Through week ${lastWeek ?? "—"}` },
+    { source: "game_lines", ran_at: at, used_fallback: storedOdds === 0, rows: odds.length, note: storedOdds ? "Saved lines" : odds.length ? "ESPN scoreboard backup" : "No lines posted yet" },
+    { source: "weather", ran_at: at, used_fallback: storedWx === 0, rows: weather.length, note: storedWx ? "Saved forecast" : weather.length ? "Open-Meteo stadium backup" : "No forecast yet" },
+    { source: "roster_pct", ran_at: at, used_fallback: false, rows: Object.keys(rostered).length, note: market ? "ESPN leagues" : "Unavailable" },
+    { source: "snaps_redzone", ran_at: at, used_fallback: false, rows: Object.keys(extra).length, note: "nflverse public data" },
+  ], { onConflict: "source" }).then(() => undefined, () => undefined);
 
   const intel: LabIntel = {
     season, week, lastWeek, usage, allowed, games, odds, weather,
