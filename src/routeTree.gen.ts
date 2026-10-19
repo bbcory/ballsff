@@ -66,6 +66,8 @@ import { Route as LeagueWaiversRouteImport } from './routes/_league/waivers'
 import { Route as LeagueWatchlistRouteImport } from './routes/_league/watchlist'
 import { Route as LeagueWeeklyRankingsRouteImport } from './routes/_league/weekly-rankings'
 import { Route as LabIndexRouteImport } from './routes/lab.index'
+import { Route as LabAskRouteImport } from './routes/lab.ask'
+import { Route as LabTradeRouteImport } from './routes/lab.trade'
 import { Route as LiveIndexRouteImport } from './routes/live.index'
 import { Route as LiveGameIdRouteImport } from './routes/live.$gameId'
 import { Route as LiveBbLeadersRouteImport } from './routes/live.bb-leaders'
@@ -418,6 +420,16 @@ const LeagueWeeklyRankingsRoute = LeagueWeeklyRankingsRouteImport.update({
 const LabIndexRoute = LabIndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => LabRoute,
+} as any)
+const LabAskRoute = LabAskRouteImport.update({
+  id: '/ask',
+  path: '/ask',
+  getParentRoute: () => LabRoute,
+} as any)
+const LabTradeRoute = LabTradeRouteImport.update({
+  id: '/trade',
+  path: '/trade',
   getParentRoute: () => LabRoute,
 } as any)
 const LiveIndexRoute = LiveIndexRouteImport.update({
@@ -842,6 +854,8 @@ export interface FileRoutesByFullPath {
   '/waivers': typeof LeagueWaiversRoute
   '/watchlist': typeof LeagueWatchlistRoute
   '/weekly-rankings': typeof LeagueWeeklyRankingsRoute
+  '/lab/ask': typeof LabAskRoute
+  '/lab/trade': typeof LabTradeRoute
   '/live/$gameId': typeof LiveGameIdRoute
   '/live/bb-leaders': typeof LiveBbLeadersRoute
   '/live/compare': typeof LiveCompareRoute
@@ -964,6 +978,8 @@ export interface FileRoutesByTo {
   '/waivers': typeof LeagueWaiversRoute
   '/watchlist': typeof LeagueWatchlistRoute
   '/weekly-rankings': typeof LeagueWeeklyRankingsRoute
+  '/lab/ask': typeof LabAskRoute
+  '/lab/trade': typeof LabTradeRoute
   '/live/$gameId': typeof LiveGameIdRoute
   '/live/bb-leaders': typeof LiveBbLeadersRoute
   '/live/compare': typeof LiveCompareRoute
@@ -1091,6 +1107,8 @@ export interface FileRoutesById {
   '/_league/waivers': typeof LeagueWaiversRoute
   '/_league/watchlist': typeof LeagueWatchlistRoute
   '/_league/weekly-rankings': typeof LeagueWeeklyRankingsRoute
+  '/lab/ask': typeof LabAskRoute
+  '/lab/trade': typeof LabTradeRoute
   '/live/$gameId': typeof LiveGameIdRoute
   '/live/bb-leaders': typeof LiveBbLeadersRoute
   '/live/compare': typeof LiveCompareRoute
@@ -1220,6 +1238,8 @@ export interface FileRouteTypes {
     | '/waivers'
     | '/watchlist'
     | '/weekly-rankings'
+    | '/lab/ask'
+    | '/lab/trade'
     | '/live/$gameId'
     | '/live/bb-leaders'
     | '/live/compare'
@@ -1342,6 +1362,8 @@ export interface FileRouteTypes {
     | '/waivers'
     | '/watchlist'
     | '/weekly-rankings'
+    | '/lab/ask'
+    | '/lab/trade'
     | '/live/$gameId'
     | '/live/bb-leaders'
     | '/live/compare'
@@ -1468,6 +1490,8 @@ export interface FileRouteTypes {
     | '/_league/waivers'
     | '/_league/watchlist'
     | '/_league/weekly-rankings'
+    | '/lab/ask'
+    | '/lab/trade'
     | '/live/$gameId'
     | '/live/bb-leaders'
     | '/live/compare'
@@ -1993,6 +2017,20 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/lab/'
       preLoaderRoute: typeof LabIndexRouteImport
+      parentRoute: typeof LabRoute
+    }
+    '/lab/ask': {
+      id: '/lab/ask'
+      path: '/ask'
+      fullPath: '/lab/ask'
+      preLoaderRoute: typeof LabAskRouteImport
+      parentRoute: typeof LabRoute
+    }
+    '/lab/trade': {
+      id: '/lab/trade'
+      path: '/trade'
+      fullPath: '/lab/trade'
+      preLoaderRoute: typeof LabTradeRouteImport
       parentRoute: typeof LabRoute
     }
     '/live/': {
@@ -2637,10 +2675,14 @@ const LeagueRouteRouteWithChildren = LeagueRouteRoute._addFileChildren(
 )
 
 interface LabRouteChildren {
+  LabAskRoute: typeof LabAskRoute
+  LabTradeRoute: typeof LabTradeRoute
   LabIndexRoute: typeof LabIndexRoute
 }
 
 const LabRouteChildren: LabRouteChildren = {
+  LabAskRoute: LabAskRoute,
+  LabTradeRoute: LabTradeRoute,
   LabIndexRoute: LabIndexRoute,
 }
 
