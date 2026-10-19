@@ -148,7 +148,7 @@ export function AskAnswer({ question }: { question: string }) {
   }
   return (
     <Verdict tone="ok" title="We didn't catch that">
-      Try one of the examples, or jump to a tool: <Link to="/lab/trade" className="font-semibold text-lab">Trade</Link>, <Link to="/lab/start-sit" className="font-semibold text-lab">Start/Sit</Link>, <Link to="/lab/waivers" className="font-semibold text-lab">Waivers</Link>.
+      Try one of the examples, or jump to a tool: <Link to="/lab/trade" search={{}} className="font-semibold text-lab">Trade</Link>, <Link to="/lab/start-sit" search={{}} className="font-semibold text-lab">Start/Sit</Link>, <Link to="/lab/waivers" className="font-semibold text-lab">Waivers</Link>.
     </Verdict>
   );
 }

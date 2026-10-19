@@ -10,7 +10,7 @@ import { createLabPoll } from "@/lib/lab.functions";
 import { lineupSwaps, myTeam, startSit, type LabPlayer } from "@/lib/lab";
 
 export const Route = createFileRoute("/lab/start-sit")({
-  validateSearch: (s: Record<string, unknown>) => ({ ids: typeof s.ids === "string" ? s.ids : undefined }),
+  validateSearch: (s: Record<string, unknown>) => ({ ids: typeof s["ids"] === "string" ? s["ids"] : undefined }),
   head: () => ({
     meta: [
       { title: "Start/Sit & Lineup Check — Lab | BB Sports" },

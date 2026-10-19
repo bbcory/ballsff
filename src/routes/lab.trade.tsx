@@ -14,8 +14,8 @@ import { checkTrade, findTrades, makeFair, myTeam, type LabPlayer } from "@/lib/
 
 export const Route = createFileRoute("/lab/trade")({
   validateSearch: (s: Record<string, unknown>) => ({
-    give: typeof s.give === "string" ? s.give : undefined,
-    get: typeof s.get === "string" ? s.get : undefined,
+    give: typeof s["give"] === "string" ? s["give"] : undefined,
+    get: typeof s["get"] === "string" ? s["get"] : undefined,
   }),
   head: () => ({
     meta: [
@@ -155,7 +155,7 @@ function Finder() {
   const [move, setMove] = useState<LabPlayer | null>(null);
   const team = myTeam(league);
   const others = useMemo(() => (league?.teams ?? []).filter((t) => t.id !== team?.id).map((t) => ({ id: t.id, name: t.name, roster: t.playerIds.map((id) => byId.get(id)).filter(Boolean) as LabPlayer[] })), [league, team, byId]);
-  const ideas = useMemo(() => (roster.length && others.length ? findTrades(roster, others, slots, { target: target?.id, move: move?.id, limit: 20 }) : []), [roster, others, slots, target, move]);
+  const ideas = useMemo(() => (roster.length && others.length ? findTrades(roster, others, slots, { ...(target ? { target: target.id } : {}), ...(move ? { move: move.id } : {}), limit: 20 }) : []), [roster, others, slots, target, move]);
   if (poolLoading || !pool) return <Loading />;
   if (!league || league.provider === "manual" || !roster.length) return <Verdict tone="ok" title="Connect a league to find trades">The finder checks every other team's roster, so it needs a BB, Sleeper or ESPN league.</Verdict>;
   const theirs = others.flatMap((t) => t.roster);

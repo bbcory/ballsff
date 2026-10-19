@@ -5,7 +5,7 @@ import { useLab } from "@/components/lab/lab-context";
 import { Loading, PageTitle } from "@/components/lab/lab-ui";
 
 export const Route = createFileRoute("/lab/ask")({
-  validateSearch: (s: Record<string, unknown>) => ({ q: typeof s.q === "string" ? s.q.slice(0, 200) : undefined }),
+  validateSearch: (s: Record<string, unknown>) => ({ q: typeof s["q"] === "string" ? s["q"].slice(0, 200) : undefined }),
   head: () => ({
     meta: [
       { title: "Ask the Lab — Quick fantasy answers | BB Sports" },
