@@ -66,7 +66,8 @@ function StartSitPage() {
                 </div>
               );
             })}
-        </div>
+          </div>
+        )}
         {picked.length < 4 && <div className="mt-2"><PlayerPicker label={picked.length ? "Add another player" : "Add players to compare"} from={roster.length ? roster : undefined} exclude={new Set(picked.map((p) => p.id))} onPick={(p) => set([...picked, p])} /></div>}
       </Card>
       {result?.pick && (
