@@ -1,16 +1,17 @@
 import { Link, useRouterState } from "@tanstack/react-router";
-import { Radio, Sparkles, Ticket, Trophy } from "lucide-react";
+import { FlaskConical, Radio, Sparkles, Ticket, Trophy } from "lucide-react";
 
 import { usePredictEnabled } from "@/lib/predict-flag";
 import { useActiveLeague } from "@/lib/active-league";
 
-/** Switches between Fantasy, Scores, Stubs (and Predict when on). Icon + label. */
+/** Switches between Fantasy, Scores, Lab, Stubs (and Predict when on). Icon + label. */
 export function WorldToggle({ compact = false }: { compact?: boolean }) {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const scores = pathname.startsWith("/live");
   const predict = pathname.startsWith("/predict");
   const stubs = pathname.startsWith("/stubs");
-  const fantasy = !scores && !predict && !stubs;
+  const lab = pathname.startsWith("/lab");
+  const fantasy = !scores && !predict && !stubs && !lab;
   const showPredict = usePredictEnabled();
   // Scores opens on the sport of the fantasy league you are in.
   const scoresSport = useActiveLeague().activeLeague?.sport ?? "nfl";
@@ -36,6 +37,10 @@ export function WorldToggle({ compact = false }: { compact?: boolean }) {
       >
         <Radio className={ic} />
         Scores
+      </Link>
+      <Link to="/lab" aria-label="Lab" className={`${base} ${lab ? "bg-lab text-lab-foreground" : off}`}>
+        <FlaskConical className={ic} />
+        Lab
       </Link>
       <Link to="/stubs" aria-label="Stubs" className={`${base} ${stubs ? on : off}`}>
         <Ticket className={`${ic} -rotate-12`} />

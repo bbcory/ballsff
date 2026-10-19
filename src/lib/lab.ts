@@ -1,0 +1,506 @@
+/**
+ * Lab (public fantasy advice) — client-safe types and math.
+ *
+ * Runs on the public player pool (app projections + season production), never
+ * on the private Site Admin Trade Lab model. Every helper here is pure so it
+ * can be tested and reused across sports via adapters later.
+ */
+
+export type LabSport = "nfl";
+export type LabProvider = "app" | "sleeper" | "espn" | "manual";
+
+export interface LabScoring {
+  /** Points per reception. */
+  rec: number;
+  /** Extra points per TE reception. */
+  tePrem: number;
+  /** Points per passing TD. */
+  passTd: number;
+  superflex: boolean;
+  teams: number;
+}
+
+export const SCORING_PRESETS: { key: string; label: string; scoring: Omit<LabScoring, "teams"> }[] = [
+  { key: "ppr", label: "PPR", scoring: { rec: 1, tePrem: 0, passTd: 4, superflex: false } },
+  { key: "half", label: "Half PPR", scoring: { rec: 0.5, tePrem: 0, passTd: 4, superflex: false } },
+  { key: "std", label: "Standard", scoring: { rec: 0, tePrem: 0, passTd: 4, superflex: false } },
+  { key: "sf", label: "Superflex PPR", scoring: { rec: 1, tePrem: 0, passTd: 4, superflex: true } },
+  { key: "tep", label: "TE premium", scoring: { rec: 1, tePrem: 0.5, passTd: 4, superflex: false } },
+];
+
+export const DEFAULT_LAB_SCORING: LabScoring = { rec: 1, tePrem: 0, passTd: 4, superflex: false, teams: 12 };
+export const DEFAULT_SLOTS = ["QB", "RB", "RB", "WR", "WR", "TE", "FLEX", "K", "DEF"];
+
+export function normalizeScoring(s: Partial<LabScoring> | null | undefined): LabScoring {
+  const v = { ...DEFAULT_LAB_SCORING, ...(s ?? {}) };
+  return {
+    rec: clampNum(v.rec, 0, 2),
+    tePrem: clampNum(v.tePrem, 0, 2),
+    passTd: clampNum(v.passTd, 3, 6),
+    superflex: Boolean(v.superflex),
+    teams: Math.round(clampNum(v.teams, 4, 20)),
+  };
+}
+
+export function scoringKey(s: LabScoring) {
+  return `${s.rec}|${s.tePrem}|${s.passTd}|${s.superflex ? 1 : 0}|${s.teams}`;
+}
+
+function clampNum(v: unknown, lo: number, hi: number) {
+  const n = typeof v === "number" && Number.isFinite(v) ? v : Number(v);
+  if (!Number.isFinite(n)) return lo;
+  return Math.min(hi, Math.max(lo, n));
+}
+
+export const round1 = (n: number) => Math.round(n * 10) / 10;
+
+/** Fantasy points from a standard-scoring base plus raw stat counts. */
+export function pointsFor(std: number, stats: Record<string, unknown> | null | undefined, pos: string, s: LabScoring) {
+  const n = (k: string) => {
+    const v = stats?.[k];
+    return typeof v === "number" && Number.isFinite(v) ? v : 0;
+  };
+  const rec = n("rec");
+  return std + rec * s.rec + (pos === "TE" ? rec * s.tePrem : 0) + n("pass_td") * (s.passTd - 4);
+}
+
+/* -------------------------------- Players -------------------------------- */
+
+export interface PlayoffCell { week: number; opp: string | null; home: boolean; grade: number | null; proj: number }
+
+export interface LabPlayer {
+  id: string;
+  name: string;
+  pos: string;
+  team: string;
+  headshot: string | null;
+  injury: string;
+  sleeperId: string | null;
+  espnId: string | null;
+  /** This week's projection (0 on bye / ruled out). */
+  week: number;
+  /** Projection for next week, for trend and lookahead. */
+  next: number;
+  /** Change vs last week's projection. */
+  trend: number;
+  ppg: number;
+  games: number;
+  floor: number;
+  ceiling: number;
+  /** Share of healthy games at or above 1.5× season average. */
+  boom: number;
+  perWeek: number;
+  ros: number;
+  /** Points above replacement per week. */
+  vor: number;
+  /** 1–99 value grade. */
+  value: number;
+  opp: string | null;
+  kickoff: string | null;
+  matchup: number | null;
+  playoff: PlayoffCell[];
+  playoffTotal: number;
+  /** 0 (hard) – 100 (easy) playoff schedule ease. */
+  schedule: number;
+}
+
+export interface LabPool {
+  season: number;
+  week: number;
+  weeksLeft: number;
+  playoffWeeks: number[];
+  scoring: LabScoring;
+  players: LabPlayer[];
+  builtAt: string;
+}
+
+export function isOut(injury: string) {
+  const s = injury.toLowerCase();
+  return s === "out" || s === "ir" || s.includes("injured reserve") || s === "pup" || s === "nfi" || s === "suspended" || s === "doubtful";
+}
+
+export function isOnIr(injury: string) {
+  const s = injury.toLowerCase();
+  return s === "ir" || s.includes("injured reserve") || s === "pup" || s === "nfi";
+}
+
+/** Rest-of-season per-week rate: this week's projection leaning on season production as games pile up. */
+export function rosRate(projection: number, ppg: number, games: number) {
+  if (projection <= 0 && ppg <= 0) return 0;
+  if (projection <= 0) return round1(ppg * 0.9);
+  if (games <= 0 || ppg <= 0) return round1(projection);
+  const w = 0.45 * (games / (games + 4));
+  return round1(projection * (1 - w) + ppg * w);
+}
+
+/** Replacement rank by position for a league of `teams` teams. */
+export function replacementRank(pos: string, s: LabScoring) {
+  const t = s.teams;
+  switch (pos) {
+    case "QB": return s.superflex ? Math.round(t * 2) : t + 2;
+    case "RB": return Math.round(t * 2.5);
+    case "WR": return Math.round(t * 3);
+    case "TE": return t + 2;
+    default: return t;
+  }
+}
+
+/** Kickers and defenses swap weekly; keep their trade value small. */
+export const STREAM_DISCOUNT = 0.3;
+
+/**
+ * Turns per-week rates into points above replacement and a 1–99 grade.
+ * Grades use a square-root curve so the middle class stays readable.
+ */
+export function assignValues<T extends { pos: string; perWeek: number; vor?: number; value?: number }>(players: T[], s: LabScoring) {
+  const byPos = new Map<string, T[]>();
+  for (const p of players) (byPos.get(p.pos) ?? byPos.set(p.pos, []).get(p.pos)!).push(p);
+  for (const [pos, list] of byPos) {
+    list.sort((a, b) => b.perWeek - a.perWeek);
+    const idx = Math.min(list.length - 1, replacementRank(pos, s) - 1);
+    const repl = idx >= 0 ? list[idx]!.perWeek : 0;
+    const mult = pos === "K" || pos === "DEF" ? STREAM_DISCOUNT : 1;
+    for (const p of list) {
+      const over = p.perWeek - repl;
+      // Bench depth: small credit for near-replacement players.
+      p.vor = round1(over > 0 ? over * mult : Math.max(0, (p.perWeek - repl * 0.7) * 0.15) * mult);
+    }
+  }
+  const max = Math.max(1, ...players.map((p) => p.vor ?? 0));
+  for (const p of players) p.value = Math.max(1, Math.min(99, Math.round(99 * Math.sqrt(Math.max(0, p.vor ?? 0) / max))));
+  return players;
+}
+
+export function letter(score: number) {
+  if (score >= 93) return "A+";
+  if (score >= 85) return "A";
+  if (score >= 78) return "A-";
+  if (score >= 72) return "B+";
+  if (score >= 65) return "B";
+  if (score >= 58) return "B-";
+  if (score >= 52) return "C+";
+  if (score >= 45) return "C";
+  if (score >= 38) return "C-";
+  if (score >= 30) return "D";
+  return "F";
+}
+
+/** Matchup grade 1 (easy) – 10 (hard) to a 0–100 ease score. */
+export function easeScore(grade: number | null | undefined) {
+  if (grade === null || grade === undefined) return 50;
+  return Math.round(((10 - grade) / 9) * 100);
+}
+
+export function matchupFactor(grade: number | null | undefined) {
+  if (grade === null || grade === undefined) return 1;
+  return 1 + (5.5 - grade) * 0.029;
+}
+
+/** Playoff ranking mixes skill and schedule: ±20% for schedule ease. */
+export function playoffStrength(p: { playoffTotal: number; schedule: number }) {
+  return round1(p.playoffTotal * (0.8 + 0.4 * (p.schedule / 100)));
+}
+
+/* -------------------------------- Lineups -------------------------------- */
+
+const FLEX_OK: Record<string, string[]> = {
+  FLEX: ["RB", "WR", "TE"],
+  WRRB: ["RB", "WR"],
+  WRTE: ["WR", "TE"],
+  SUPERFLEX: ["QB", "RB", "WR", "TE"],
+  SFLX: ["QB", "RB", "WR", "TE"],
+  OP: ["QB", "RB", "WR", "TE"],
+};
+
+export function slotAccepts(slot: string, pos: string) {
+  const s = slot.toUpperCase();
+  if (FLEX_OK[s]) return FLEX_OK[s]!.includes(pos);
+  return s === pos || (s === "DST" && pos === "DEF") || (s === "D/ST" && pos === "DEF");
+}
+
+export function isStartingSlot(slot: string) {
+  const s = slot.toUpperCase();
+  return s !== "BN" && s !== "BENCH" && s !== "IR" && s !== "TAXI";
+}
+
+export interface LineupResult {
+  slots: { slot: string; player: LabPlayer | null }[];
+  bench: LabPlayer[];
+  total: number;
+}
+
+/** Best lineup: fill fixed slots first, then flexible ones, highest points first. */
+export function bestLineup(roster: LabPlayer[], slots: string[], pts: (p: LabPlayer) => number = (p) => p.week): LineupResult {
+  const starting = slots.filter(isStartingSlot);
+  const order = starting
+    .map((slot, i) => ({ slot, i, flex: Boolean(FLEX_OK[slot.toUpperCase()]) }))
+    .sort((a, b) => Number(a.flex) - Number(b.flex) || (FLEX_OK[a.slot.toUpperCase()]?.length ?? 0) - (FLEX_OK[b.slot.toUpperCase()]?.length ?? 0));
+  const pool = [...roster].sort((a, b) => pts(b) - pts(a));
+  const used = new Set<string>();
+  const filled: { slot: string; player: LabPlayer | null }[] = starting.map((slot) => ({ slot, player: null }));
+  for (const o of order) {
+    const pick = pool.find((p) => !used.has(p.id) && slotAccepts(o.slot, p.pos));
+    if (pick) { used.add(pick.id); filled[o.i] = { slot: o.slot, player: pick }; }
+  }
+  const total = round1(filled.reduce((s, f) => s + (f.player ? pts(f.player) : 0), 0));
+  return { slots: filled, bench: pool.filter((p) => !used.has(p.id)), total };
+}
+
+/** Swaps between a current lineup (by ids) and the best one. */
+export function lineupSwaps(roster: LabPlayer[], slots: string[], currentStarters: string[]) {
+  const best = bestLineup(roster, slots);
+  const bestIds = new Set(best.slots.map((s) => s.player?.id).filter(Boolean) as string[]);
+  const cur = new Set(currentStarters);
+  const benchIn = roster.filter((p) => bestIds.has(p.id) && !cur.has(p.id));
+  const sitOut = roster.filter((p) => cur.has(p.id) && !bestIds.has(p.id));
+  const currentTotal = round1(roster.filter((p) => cur.has(p.id)).reduce((s, p) => s + p.week, 0));
+  return { best, start: benchIn, sit: sitOut, gain: round1(best.total - currentTotal) };
+}
+
+/* --------------------------------- Trades -------------------------------- */
+
+/**
+ * Package value with a consolidation tax: the best piece counts fully, extra
+ * pieces count less, so 3 quarters never beat a dollar.
+ */
+export function packageValue(players: { vor: number }[]) {
+  const sorted = [...players].map((p) => p.vor).sort((a, b) => b - a);
+  const weights = [1, 0.75, 0.55, 0.4, 0.3];
+  return round1(sorted.reduce((s, v, i) => s + v * (weights[i] ?? 0.25), 0));
+}
+
+export type TradeVerdict = "Fair" | "Slight edge" | "Clear win" | "Lopsided";
+
+export function tradeVerdict(gapShare: number): TradeVerdict {
+  const g = Math.abs(gapShare);
+  if (g <= 0.06) return "Fair";
+  if (g <= 0.12) return "Slight edge";
+  if (g <= 0.22) return "Clear win";
+  return "Lopsided";
+}
+
+export interface TradeCheck {
+  giveValue: number;
+  getValue: number;
+  /** Share of total value I receive (0–100). */
+  myShare: number;
+  verdict: TradeVerdict;
+  favors: "me" | "them" | null;
+  headline: string;
+  lineupBefore: number;
+  lineupAfter: number;
+  lineupDelta: number;
+  rosBefore: number;
+  rosAfter: number;
+  playoffBefore: number;
+  playoffAfter: number;
+  rosterSpots: number;
+  reasons: string[];
+}
+
+export function checkTrade(myRoster: LabPlayer[], give: LabPlayer[], get: LabPlayer[], slots: string[], weeksLeft: number): TradeCheck {
+  const giveValue = packageValue(give);
+  const getValue = packageValue(get);
+  const total = giveValue + getValue;
+  const myShare = total > 0 ? Math.round((getValue / total) * 100) : 50;
+  const gap = total > 0 ? (getValue - giveValue) / total : 0;
+  const verdict = tradeVerdict(gap);
+  const favors = verdict === "Fair" ? null : gap > 0 ? "me" : "them";
+  const giveIds = new Set(give.map((p) => p.id));
+  const after = [...myRoster.filter((p) => !giveIds.has(p.id)), ...get];
+  const per = (p: LabPlayer) => p.perWeek;
+  const po = (p: LabPlayer) => p.playoffTotal / 3;
+  const b = bestLineup(myRoster, slots, per).total;
+  const a = bestLineup(after, slots, per).total;
+  const pb = bestLineup(myRoster, slots, po).total * 3;
+  const pa = bestLineup(after, slots, po).total * 3;
+  const delta = round1(a - b);
+  const reasons: string[] = [];
+  if (delta > 0.5) reasons.push(`Your starting lineup gains about ${delta} points a week.`);
+  else if (delta < -0.5) reasons.push(`Your starting lineup loses about ${Math.abs(delta)} points a week.`);
+  else reasons.push("Your starting lineup stays about the same.");
+  const pd = round1(pa - pb);
+  if (Math.abs(pd) >= 1) reasons.push(`${pd > 0 ? "Better" : "Worse"} for the fantasy playoffs by about ${Math.abs(pd)} points over weeks 15–17.`);
+  const spots = get.length - give.length;
+  if (spots > 0) reasons.push(`You take back ${spots} extra player${spots > 1 ? "s" : ""}, so you'll need to drop ${spots > 1 ? "players" : "someone"}.`);
+  if (spots < 0) reasons.push(`You open ${-spots} roster spot${spots < -1 ? "s" : ""} for a pickup.`);
+  const injured = get.filter((p) => isOut(p.injury));
+  if (injured.length) reasons.push(`${injured.map((p) => p.name).join(", ")} ${injured.length > 1 ? "are" : "is"} hurt right now.`);
+  const headline =
+    verdict === "Fair"
+      ? delta >= 0 ? "Fair deal, and it helps your lineup." : "Fair on value, but your lineup gets a little worse."
+      : favors === "me"
+        ? delta >= -0.5 ? "Accept — you win this trade." : "You win on value, but check your lineup."
+        : delta > 1.5 ? "You give up value, but it fills a real need." : "Decline or ask for more — they win this one.";
+  return {
+    giveValue, getValue, myShare, verdict, favors, headline,
+    lineupBefore: b, lineupAfter: a, lineupDelta: delta,
+    rosBefore: round1(b * weeksLeft), rosAfter: round1(a * weeksLeft),
+    playoffBefore: round1(pb), playoffAfter: round1(pa),
+    rosterSpots: spots, reasons,
+  };
+}
+
+/** Pieces from `from` that close a value gap, smallest overshoot first. */
+export function makeFair(gap: number, from: LabPlayer[], exclude: Set<string>, limit = 3) {
+  if (gap <= 0) return [];
+  return from
+    .filter((p) => !exclude.has(p.id) && p.vor > 0)
+    .map((p) => ({ p, miss: Math.abs(p.vor - gap) }))
+    .sort((a, b) => a.miss - b.miss)
+    .slice(0, limit)
+    .map((x) => x.p);
+}
+
+export interface TradeIdea { teamId: string; teamName: string; give: LabPlayer[]; get: LabPlayer[]; myGain: number; theirGain: number; gapShare: number }
+
+/** Realistic 1-for-1 and 2-for-1 deals where both lineups improve or hold. */
+export function findTrades(
+  me: LabPlayer[],
+  others: { id: string; name: string; roster: LabPlayer[] }[],
+  slots: string[],
+  opts: { target?: string; move?: string; limit?: number } = {},
+): TradeIdea[] {
+  const per = (p: LabPlayer) => p.perWeek;
+  const base = bestLineup(me, slots, per).total;
+  const ideas: TradeIdea[] = [];
+  const mineTradeable = me.filter((p) => p.vor > 0.3 && p.pos !== "K" && p.pos !== "DEF");
+  for (const t of others) {
+    const theirBase = bestLineup(t.roster, slots, per).total;
+    const theirs = t.roster.filter((p) => p.vor > 0.3 && p.pos !== "K" && p.pos !== "DEF");
+    const gets = opts.target ? theirs.filter((p) => p.id === opts.target) : theirs;
+    for (const g of gets) {
+      const gives1 = opts.move ? mineTradeable.filter((p) => p.id === opts.move) : mineTradeable;
+      const candidates: LabPlayer[][] = gives1.map((p) => [p]);
+      if (!opts.move) for (let i = 0; i < mineTradeable.length; i++) for (let j = i + 1; j < mineTradeable.length; j++) candidates.push([mineTradeable[i]!, mineTradeable[j]!]);
+      for (const give of candidates) {
+        const gv = packageValue(give), tv = packageValue([g]);
+        const share = (tv - gv) / Math.max(0.1, tv + gv);
+        if (Math.abs(share) > 0.12) continue;
+        const giveIds = new Set(give.map((p) => p.id));
+        const myAfter = bestLineup([...me.filter((p) => !giveIds.has(p.id)), g], slots, per).total;
+        const theirAfter = bestLineup([...t.roster.filter((p) => p.id !== g.id), ...give], slots, per).total;
+        const myGain = round1(myAfter - base), theirGain = round1(theirAfter - theirBase);
+        if (myGain <= 0.3 || theirGain < -0.2) continue;
+        ideas.push({ teamId: t.id, teamName: t.name, give, get: [g], myGain, theirGain, gapShare: round1(share * 100) });
+      }
+    }
+  }
+  ideas.sort((a, b) => b.myGain + Math.min(0, b.theirGain) - (a.myGain + Math.min(0, a.theirGain)));
+  const seen = new Set<string>();
+  return ideas.filter((i) => {
+    const k = `${i.teamId}:${i.get[0]!.id}`;
+    if (seen.has(k)) return false;
+    seen.add(k);
+    return true;
+  }).slice(0, opts.limit ?? 15);
+}
+
+/* ------------------------------- Start / sit ------------------------------ */
+
+export interface StartSitResult { order: LabPlayer[]; pick: LabPlayer | null; margin: number; line: string; close: boolean }
+
+export function startSit(players: LabPlayer[]): StartSitResult {
+  const order = [...players].sort((a, b) => b.week - a.week || b.ceiling - a.ceiling);
+  const pick = order[0] ?? null;
+  const second = order[1];
+  const margin = pick && second ? round1(pick.week - second.week) : 0;
+  const close = margin < 1;
+  let line = "";
+  if (pick && second) {
+    line = pick.week <= 0
+      ? "Nobody here is projected to play this week."
+      : close
+        ? `Start ${pick.name}, but it's close (${margin} pts). ${pick.ceiling >= second.ceiling ? "He also has the higher ceiling." : `${second.name} has more upside if you need a big week.`}`
+        : `Start ${pick.name}. He's projected ${margin} points more than ${second.name}.`;
+  } else if (pick) line = `${pick.name} is projected for ${pick.week} points.`;
+  return { order, pick, margin, line, close };
+}
+
+/* --------------------------------- Waivers -------------------------------- */
+
+export interface Pickup { player: LabPlayer; gain: number; drop: LabPlayer | null }
+
+/** How much each free agent improves the best lineup (rest-of-season rate). */
+export function bestPickups(roster: LabPlayer[], free: LabPlayer[], slots: string[], limit = 25): Pickup[] {
+  const per = (p: LabPlayer) => p.perWeek;
+  const base = bestLineup(roster, slots, per);
+  const drop = dropCandidate(roster, slots);
+  return free
+    .filter((p) => !isOut(p.injury) && p.pos !== "K" && p.pos !== "DEF")
+    .map((p) => ({ player: p, gain: round1(bestLineup([...roster, p], slots, per).total - base.total), drop }))
+    .filter((x) => x.gain > 0 || x.player.trend > 1)
+    .sort((a, b) => b.gain - a.gain || b.player.perWeek - a.player.perWeek)
+    .slice(0, limit);
+}
+
+/** Lowest-value bench player who isn't a lineup piece. */
+export function dropCandidate(roster: LabPlayer[], slots: string[]) {
+  const best = bestLineup(roster, slots, (p) => p.perWeek);
+  const bench = best.bench.filter((p) => !isOnIr(p.injury));
+  return bench.sort((a, b) => a.vor - b.vor || a.perWeek - b.perWeek)[0] ?? null;
+}
+
+export function streamers(free: LabPlayer[], pos: "K" | "DEF", limit = 6) {
+  return free.filter((p) => p.pos === pos && !isOut(p.injury)).sort((a, b) => b.week - a.week).slice(0, limit);
+}
+
+export function stashes(free: LabPlayer[], limit = 8) {
+  return free.filter((p) => isOut(p.injury) && p.ppg > 6 && p.pos !== "K" && p.pos !== "DEF").sort((a, b) => b.ppg - a.ppg).slice(0, limit);
+}
+
+export function breakouts(free: LabPlayer[], limit = 8) {
+  return free.filter((p) => !isOut(p.injury) && p.trend >= 1.5 && p.pos !== "K" && p.pos !== "DEF").sort((a, b) => b.trend - a.trend).slice(0, limit);
+}
+
+/** Suggested FAAB bid range from weekly gain, budget left and weeks remaining. */
+export function faabRange(gain: number, budget: number, weeksLeft: number) {
+  if (gain <= 0 || budget <= 0) return { low: 0, high: 0 };
+  const share = Math.min(0.45, (gain / 10) * (6 / Math.max(3, weeksLeft)) * 0.25);
+  const mid = budget * share;
+  return { low: Math.max(1, Math.floor(mid * 0.7)), high: Math.min(budget, Math.ceil(mid * 1.3)) };
+}
+
+/* -------------------------------- Rankings -------------------------------- */
+
+export function tiers<T extends { value: number }>(list: T[], gap = 0.12): T[][] {
+  const out: T[][] = [];
+  let cur: T[] = [];
+  for (const p of list) {
+    const prev = cur[cur.length - 1];
+    if (prev && prev.value > 0 && (prev.value - p.value) / prev.value > gap) { out.push(cur); cur = []; }
+    cur.push(p);
+  }
+  if (cur.length) out.push(cur);
+  return out;
+}
+
+/* ------------------------------- Lab leagues ------------------------------ */
+
+export interface LabTeam { id: string; name: string; owner: string; playerIds: string[]; starters: string[]; faabLeft: number | null }
+
+export interface LabLeague {
+  key: string;
+  provider: LabProvider;
+  name: string;
+  sport: LabSport;
+  scoring: LabScoring;
+  slots: string[];
+  teams: LabTeam[];
+  myTeamId: string | null;
+  faabBudget: number | null;
+  /** Players we could not match to our pool. */
+  unmatched: number;
+  refreshedAt: string | null;
+}
+
+export function myTeam(league: LabLeague | null | undefined) {
+  if (!league) return null;
+  return league.teams.find((t) => t.id === league.myTeamId) ?? league.teams[0] ?? null;
+}
+
+export function rosteredIds(league: LabLeague | null | undefined) {
+  const s = new Set<string>();
+  for (const t of league?.teams ?? []) for (const id of t.playerIds) s.add(id);
+  return s;
+}
