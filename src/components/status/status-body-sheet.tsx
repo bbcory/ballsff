@@ -32,7 +32,7 @@ export function StatusBodySheet({ sport, row, onClose }: { sport: SportKey; row:
         </div>
         <div className="space-y-3 px-3 pt-3 text-[13px]">
           {entry ? (
-            <BodyViewer height="h-[44dvh]" highlight={{ [entry.region]: levelTone(row.level) }} selected={null} initialView={["upper_back","lower_back","glute","hamstring","calf_achilles"].includes(entry.region) ? "back" : "front"} />
+            <BodyViewer height="h-[44dvh]" highlight={{ [entry.region]: levelTone(row.level) }} selected={null} initialView={["upper_back","lower_back","glute","hamstring","calf","achilles"].includes(entry.region) ? "back" : "front"} />
           ) : (
             <p className="rounded-xl border border-border bg-surface-2 p-3 text-muted-foreground">
               The report doesn't say which body part, so there's nothing to highlight.
