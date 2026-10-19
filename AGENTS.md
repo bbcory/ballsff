@@ -39,3 +39,4 @@
 - Public /lab never imports the admin HQ model (tested); feed gaps use public fallbacks (nflverse by ESPN id, ESPN lines, Open-Meteo), never invented values.
 - Lab uses src/lib/player-context.ts for availability/roles/format fit; roster advice only with 'Use my team' on — general-first.
 - Body map uses one merged Z-Anatomy GLB (CDN asset) with regions assigned per vertex by src/lib/body-regions.ts (tested); keeps one draw call and taps exact on phones.
+- Lab for basketball/baseball/hockey lives at /lab/sport/$sport, built from the leagues' shared loadPool (src/lib/lab-daily*.ts) with default points — keeps values consistent with the fantasy engine.
