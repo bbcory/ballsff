@@ -21,6 +21,7 @@ import { injuryInfo } from '@/lib/injury';
 import { leagueAbbr, positionFilters, isDailySport } from '@/lib/fantasy-sports';
 
 export const Route = createFileRoute('/_league/players')({
+  validateSearch: (s: Record<string, unknown>): { q?: string } => (typeof s['q'] === 'string' && s['q'] ? { q: s['q'].slice(0, 60) } : {}),
   head: () => ({ meta: [
     { title: 'Available Players & Rising Pickups — BB Sports' },
     { name: 'description', content: 'Find available fantasy pickups with projections, rankings, ESPN roster percentages and recent market movement.' },
@@ -37,8 +38,9 @@ function PlayersPage() {
 }
 function PickupBoard({ leagueId, sport, isCommish }: { leagueId: string | null; sport: string; isCommish: boolean }) {
   const [position, setPosition] = useState('ALL');
-  const [query, setQuery] = useState('');
-  const [status, setStatus] = useState('available');
+  const initialQ = Route.useSearch().q ?? '';
+  const [query, setQuery] = useState(initialQ);
+  const [status, setStatus] = useState(initialQ ? 'all' : 'available');
   const [sort, setSort] = useState('projection');
   const [health, setHealth] = useState('any');
   const [watchOnly, setWatchOnly] = useState(false);
