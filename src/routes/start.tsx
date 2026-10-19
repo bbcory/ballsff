@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { BarChart3, ChevronDown, FlaskConical, Radio, Shield, Sparkles, Ticket, Trophy } from "lucide-react";
+import { BarChart3, ChevronDown, FlaskConical, HeartPulse, Radio, Shield, Sparkles, Ticket, Trophy } from "lucide-react";
 
 import { APP_NAME } from "@/lib/app-config";
 import { clearEntryDefault, getEntryDefault, setEntryDefault, type EntryDestination } from "@/lib/entry-preference";
@@ -107,6 +107,12 @@ function StartPage() {
                 <ChevronDown className={`h-3.5 w-3.5 transition-transform duration-200 ${labInfoOpen ? "rotate-180" : ""}`} />
               </button>
             </div>
+          </div>
+          <div className="rotate-1">
+            <button type="button" onClick={() => void navigate({ to: "/status", search: { sport: "nfl", group: "status", player: undefined } })} className="flex items-center gap-1.5 rounded-md border border-destructive/50 bg-destructive/10 px-3 py-1.5 text-destructive transition-transform active:scale-95">
+              <HeartPulse className="h-3.5 w-3.5" />
+              <span className="text-[11px] font-bold uppercase tracking-[0.2em]">Status</span>
+            </button>
           </div>
           <div className="-rotate-2">
             <div className="flex items-stretch overflow-hidden rounded-md border border-primary/50 bg-primary/10 text-primary transition-transform active:scale-95">

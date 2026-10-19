@@ -15,6 +15,7 @@ import { Route as LoginRouteImport } from './routes/login'
 import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as ShopRouteImport } from './routes/shop'
 import { Route as StartRouteImport } from './routes/start'
+import { Route as StatusRouteImport } from './routes/status'
 import { Route as StubsRouteImport } from './routes/stubs'
 import { Route as SupportRouteImport } from './routes/support'
 import { Route as TermsRouteImport } from './routes/terms'
@@ -184,6 +185,11 @@ const ShopRoute = ShopRouteImport.update({
 const StartRoute = StartRouteImport.update({
   id: '/start',
   path: '/start',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const StatusRoute = StatusRouteImport.update({
+  id: '/status',
+  path: '/status',
   getParentRoute: () => rootRouteImport,
 } as any)
 const StubsRoute = StubsRouteImport.update({
@@ -925,6 +931,7 @@ export interface FileRoutesByFullPath {
   '/privacy': typeof PrivacyRoute
   '/shop': typeof ShopRoute
   '/start': typeof StartRoute
+  '/status': typeof StatusRoute
   '/stubs': typeof StubsRouteWithChildren
   '/support': typeof SupportRoute
   '/terms': typeof TermsRoute
@@ -1071,6 +1078,7 @@ export interface FileRoutesByTo {
   '/privacy': typeof PrivacyRoute
   '/shop': typeof ShopRoute
   '/start': typeof StartRoute
+  '/status': typeof StatusRoute
   '/support': typeof SupportRoute
   '/terms': typeof TermsRoute
   '/unlock': typeof UnlockRoute
@@ -1218,6 +1226,7 @@ export interface FileRoutesById {
   '/privacy': typeof PrivacyRoute
   '/shop': typeof ShopRoute
   '/start': typeof StartRoute
+  '/status': typeof StatusRoute
   '/stubs': typeof StubsRouteWithChildren
   '/support': typeof SupportRoute
   '/terms': typeof TermsRoute
@@ -1369,6 +1378,7 @@ export interface FileRouteTypes {
     | '/privacy'
     | '/shop'
     | '/start'
+    | '/status'
     | '/stubs'
     | '/support'
     | '/terms'
@@ -1515,6 +1525,7 @@ export interface FileRouteTypes {
     | '/privacy'
     | '/shop'
     | '/start'
+    | '/status'
     | '/support'
     | '/terms'
     | '/unlock'
@@ -1661,6 +1672,7 @@ export interface FileRouteTypes {
     | '/privacy'
     | '/shop'
     | '/start'
+    | '/status'
     | '/stubs'
     | '/support'
     | '/terms'
@@ -1811,6 +1823,7 @@ export interface RootRouteChildren {
   PrivacyRoute: typeof PrivacyRoute
   ShopRoute: typeof ShopRoute
   StartRoute: typeof StartRoute
+  StatusRoute: typeof StatusRoute
   StubsRoute: typeof StubsRouteWithChildren
   SupportRoute: typeof SupportRoute
   TermsRoute: typeof TermsRoute
@@ -1900,6 +1913,13 @@ declare module '@tanstack/react-router' {
       path: '/start'
       fullPath: '/start'
       preLoaderRoute: typeof StartRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/status': {
+      id: '/status'
+      path: '/status'
+      fullPath: '/status'
+      preLoaderRoute: typeof StatusRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/stubs': {
@@ -3157,6 +3177,7 @@ const rootRouteChildren: RootRouteChildren = {
   PrivacyRoute: PrivacyRoute,
   ShopRoute: ShopRoute,
   StartRoute: StartRoute,
+  StatusRoute: StatusRoute,
   StubsRoute: StubsRouteWithChildren,
   SupportRoute: SupportRoute,
   TermsRoute: TermsRoute,
