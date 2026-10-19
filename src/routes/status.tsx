@@ -77,7 +77,7 @@ function StatusPage() {
   return (
     <main className="min-h-[100dvh] bg-background pb-[max(2rem,var(--safe-bottom))]">
       <header className="sticky top-0 z-20 border-b border-border/70 bg-background/95 pt-[var(--safe-top)] backdrop-blur">
-        <div className="flex items-center gap-2.5 px-3 pb-2 pt-2">
+        <div className="flex items-center gap-2 px-3 pb-2 pt-2">
           <Link to="/start" aria-label="Back" className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-border bg-surface-2 text-muted-foreground">
             <ArrowLeft className="h-4 w-4" />
           </Link>
@@ -90,7 +90,7 @@ function StatusPage() {
           </div>
           <div className="flex shrink-0 rounded-lg border border-border bg-surface-2 p-0.5">
             {(["status", "team"] as const).map((g) => (
-              <button key={g} type="button" title={`Group by ${g}`} aria-label={`Group by ${g}`} aria-pressed={group === g} onClick={() => void navigate({ search: (p) => ({ ...p, group: g }) })} className={`flex h-7 w-7 items-center justify-center rounded-md ${group === g ? "bg-primary text-primary-foreground" : "text-muted-foreground"}`}>
+              <button key={g} type="button" title={`Group by ${g}`} aria-label={`Group by ${g}`} aria-pressed={group === g} onClick={() => void navigate({ search: (p) => ({ ...p, group: g }) })} className={`flex h-8 w-8 items-center justify-center rounded-md ${group === g ? "bg-primary text-primary-foreground" : "text-muted-foreground"}`}>
                 {g === "status" ? <ListFilter className="h-3.5 w-3.5" /> : <Users className="h-3.5 w-3.5" />}
               </button>
             ))}
