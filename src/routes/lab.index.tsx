@@ -1,12 +1,12 @@
 import { useMemo } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { AlertTriangle, ArrowLeftRight, CalendarClock, Repeat, Sparkles, TrendingUp } from "lucide-react";
+import { AlertTriangle, ArrowLeftRight, CalendarClock, Repeat, Search, Sparkles, TrendingUp } from "lucide-react";
 
 import { supabase } from "@/integrations/supabase/client";
-import { useLab } from "@/components/lab/lab-context";
-import { Card, GradeChip, Loading, PlayerLine, Verdict } from "@/components/lab/lab-ui";
-import { AskBox } from "@/components/lab/ask-box";
+import { useLab, useLabIntel } from "@/components/lab/lab-context";
+import * as B from "@/lib/lab-boards";
+import { BigStat, Card, GradeChip, Loading, PlayerLine, ToolGrid, Verdict } from "@/components/lab/lab-ui";
 import { bestLineup, bestPickups, findTrades, isOnIr, isOut, myTeam, type LabPlayer } from "@/lib/lab";
 
 export const Route = createFileRoute("/lab/")({
@@ -58,88 +58,103 @@ function LabHome() {
     staleTime: 5 * 60_000,
   });
 
+  const board = useLabIntel().data ?? null;
+  const preview = useMemo(() => {
+    if (!pool) return {};
+    const cuff = B.handcuffBoard(pool.players, board)[0];
+    const riser = B.waiverRisers(league ? free : pool.players.filter((p) => (board?.rostered[p.id] ?? 0) < 60), board)[0];
+    const tot = B.impliedTotals(board, pool.players)[0];
+    const bye = B.byeWeeks(board, pool.week)[0];
+    const tt = B.tradeTargets(pool.players, board).buy[0];
+    const ros = B.rosRanks(pool.players)[0];
+    const lead = B.leaders(pool.players, board, "tgt", "season")[0];
+    const pa = B.pointsAllowedBoard(board, "RB", "season")[0];
+    const last = (n?: string) => n?.split(" ").slice(-1)[0];
+    return {
+      risers: riser ? `${last(riser.player.name)} +${riser.jump}%` : null,
+      handcuffs: cuff ? `${last(cuff.backup.name)} · ${cuff.ifOut}` : null,
+      totals: tot ? `${tot.team} ${tot.implied}` : null,
+      byes: bye ? `Wk ${bye.week}: ${bye.teams.length} teams` : null,
+      "trade-targets": tt ? `Buy ${last(tt.player.name)}` : null,
+      ros: ros ? `#1 ${last(ros.player.name)}` : null,
+      leaders: lead ? `${last(lead.player.name)} ${lead.value} tgt` : null,
+      "points-allowed": pa ? `Softest vs RB: ${pa.team}` : null,
+      waivers: intel?.pickup ? `Add ${last(intel.pickup.player.name)}` : null,
+      "start-sit": intel && intel.lineupGain > 0.5 ? `+${intel.lineupGain} available` : null,
+    } as Record<string, string | null>;
+  }, [pool, board, free, league, intel]);
+
   if (poolLoading || leagueLoading) return <Loading />;
+  const projTotal = intel ? Math.round(intel.best.total * 10) / 10 : null;
 
   return (
     <div>
-      <AskBox compact />
-      {!league && (
-        <Verdict tone="ok" title="Welcome to the Lab">
-          Pick a scoring style and use any tool, or <Link to="/lab/leagues" className="font-semibold text-lab">add your team</Link> to get advice made for your roster.
-        </Verdict>
+      <Link to="/lab/search" className="mb-3 flex h-12 items-center gap-2 rounded-2xl border border-primary/40 bg-surface-1 px-3 text-sm text-muted-foreground shadow-[var(--shadow-glow)]">
+        <Search className="h-4 w-4 text-primary" /> Search players, tools or ask a question
+      </Link>
+
+      <section className="mb-4 overflow-hidden rounded-2xl border border-border bg-gradient-to-br from-primary/15 via-surface-1 to-surface-1 p-3">
+        <div className="mb-2 flex items-center justify-between">
+          <h2 className="text-[11px] font-bold uppercase tracking-[0.18em] text-primary">This week</h2>
+          <span className="text-[11px] text-muted-foreground">Week {pool?.week ?? "—"}</span>
+        </div>
+        {league && intel ? (
+          <div className="grid grid-cols-3 gap-2">
+            <BigStat label="Projected" value={projTotal ?? "—"} />
+            <BigStat label="Lineup gain" value={intel.lineupGain > 0.5 ? `+${intel.lineupGain}` : "0"} tone={intel.lineupGain > 0.5 ? "good" : undefined} />
+            <BigStat label="Top pickup" value={intel.pickup ? `+${intel.pickup.gain}` : "—"} tone="accent" />
+          </div>
+        ) : (
+          <p className="text-sm">Pick a scoring style and use any tool, or <Link to="/lab/leagues" className="font-semibold text-primary">add your team</Link> for advice made for your roster.</p>
+        )}
+        {league && intel && (intel.todos.length > 0 || intel.lineupGain > 0.5) && (
+          <ul className="mt-3 space-y-1.5 border-t border-border/60 pt-2">
+            {intel.lineupGain > 0.5 && <li className="flex items-start gap-2 text-[13px]"><CalendarClock className="mt-0.5 h-4 w-4 shrink-0 text-warning" /><span>Swap starters to gain about <b>{intel.lineupGain}</b>. <Link to="/lab/start-sit" search={{ ids: undefined }} className="font-semibold text-primary">See swaps</Link></span></li>}
+            {intel.todos.slice(0, 4).map((t, i) => <li key={i} className="flex items-start gap-2 text-[13px]"><AlertTriangle className={`mt-0.5 h-4 w-4 shrink-0 ${t.tone === "bad" ? "text-destructive" : "text-warning"}`} />{t.text}</li>)}
+          </ul>
+        )}
+      </section>
+
+      {league && intel && (intel.trade || intel.pickup) && (
+        <div className="mb-4 grid gap-2">
+          {intel.trade && (
+            <button type="button" onClick={() => void navigate({ to: "/lab/trade", search: { give: intel.trade!.give.map((p) => p.id).join(","), get: intel.trade!.get.map((p) => p.id).join(",") } })} className="flex w-full items-center gap-3 rounded-2xl border border-border bg-surface-1 p-3 text-left">
+              <ArrowLeftRight className="h-5 w-5 shrink-0 text-primary" />
+              <span className="min-w-0 flex-1 text-sm"><b>Best trade:</b> {intel.trade.give.map((p) => p.name).join(" + ")} for {intel.trade.get[0]!.name}</span>
+              <span className="shrink-0 font-display text-base text-success">+{intel.trade.myGain}</span>
+            </button>
+          )}
+          {intel.pickup && (
+            <Link to="/lab/waivers" className="flex items-center gap-3 rounded-2xl border border-border bg-surface-1 p-3">
+              <Repeat className="h-5 w-5 shrink-0 text-primary" />
+              <span className="min-w-0 flex-1 text-sm"><b>Best add:</b> {intel.pickup.player.name}{intel.pickup.drop ? `, drop ${intel.pickup.drop.name}` : ""}</span>
+              <span className="shrink-0 font-display text-base text-success">+{intel.pickup.gain}</span>
+            </Link>
+          )}
+        </div>
       )}
-      {league && intel && (
-        <>
-          <Card title="This week's to-dos" right={pool ? <span className="text-[11px] text-muted-foreground">Week {pool.week}</span> : null}>
-            {intel.todos.length === 0 && intel.lineupGain <= 0.5 ? (
-              <p className="text-sm text-success">You're all set — no lineup problems found.</p>
-            ) : (
-              <ul className="space-y-1.5">
-                {intel.lineupGain > 0.5 && (
-                  <li className="flex items-start gap-2 text-sm"><CalendarClock className="mt-0.5 h-4 w-4 shrink-0 text-warning" /><span>Your lineup can gain about <b>{intel.lineupGain}</b> points. <Link to="/lab/start-sit" search={{ ids: undefined }} className="font-semibold text-lab">See swaps</Link></span></li>
-                )}
-                {intel.todos.slice(0, 6).map((t, i) => (
-                  <li key={i} className="flex items-start gap-2 text-sm"><AlertTriangle className={`mt-0.5 h-4 w-4 shrink-0 ${t.tone === "bad" ? "text-destructive" : "text-warning"}`} />{t.text}</li>
-                ))}
-              </ul>
-            )}
-          </Card>
-          <Card title="Your top moves">
-            <div className="space-y-2">
-              {intel.trade && (
-                <button type="button" onClick={() => void navigate({ to: "/lab/trade", search: { give: intel.trade!.give.map((p) => p.id).join(","), get: intel.trade!.get.map((p) => p.id).join(",") } })} className="flex w-full items-center gap-3 rounded-xl bg-surface-2 p-2.5 text-left">
-                  <ArrowLeftRight className="h-5 w-5 shrink-0 text-lab" />
-                  <span className="min-w-0 flex-1 text-sm"><b>Trade:</b> {intel.trade.give.map((p) => p.name).join(" + ")} for {intel.trade.get[0]!.name} ({intel.trade.teamName})</span>
-                  <span className="shrink-0 text-xs font-bold text-success">+{intel.trade.myGain}/wk</span>
-                </button>
-              )}
-              {intel.pickup && (
-                <Link to="/lab/waivers" className="flex items-center gap-3 rounded-xl bg-surface-2 p-2.5">
-                  <Repeat className="h-5 w-5 shrink-0 text-lab" />
-                  <span className="min-w-0 flex-1 text-sm"><b>Pick up:</b> {intel.pickup.player.name}{intel.pickup.drop ? `, drop ${intel.pickup.drop.name}` : ""}</span>
-                  <span className="shrink-0 text-xs font-bold text-success">+{intel.pickup.gain}/wk</span>
-                </Link>
-              )}
-              {!intel.trade && !intel.pickup && <p className="text-sm text-muted-foreground">No clear upgrades right now — your roster is in good shape.</p>}
-            </div>
-          </Card>
-          <Card title="Your starters this week">
+      {league && !roster.length && <Verdict tone="bad" title="We couldn't find your players">Open My leagues and check which team is yours.</Verdict>}
+
+      <ToolGrid preview={preview} />
+
+      <div className="mt-4 grid gap-3 sm:grid-cols-2">
+        <Card title={<span className="inline-flex items-center gap-1"><TrendingUp className="h-3.5 w-3.5" /> Trending</span>}>
+          {(trending.data ?? []).length === 0 ? <p className="text-sm text-muted-foreground">Nothing trending yet this week.</p> : (
+            <ul className="space-y-1">{(trending.data ?? []).slice(0, 5).map((t) => (
+              <li key={`${t.kind}:${t.key}`} className="flex items-center justify-between gap-2 text-[13px]"><span className="min-w-0 truncate">{t.label}</span><span className="shrink-0 text-[11px] text-muted-foreground">{t.hits}×</span></li>
+            ))}</ul>
+          )}
+        </Card>
+        {pool && (
+          <Card title={<span className="inline-flex items-center gap-1"><Sparkles className="h-3.5 w-3.5" /> Rising projections</span>}>
             <div className="divide-y divide-border">
-              {intel.best.slots.filter((s) => s.player).map((s) => (
-                <PlayerLine key={s.player!.id} p={s.player!} sub={`${s.slot} · ${s.player!.team}${s.player!.opp ? ` vs ${s.player!.opp}` : " · bye"}`} right={<span className="font-display text-sm tabular-nums">{s.player!.week}</span>} />
+              {[...pool.players].filter((p) => p.pos !== "K" && p.pos !== "DEF").sort((a, b) => b.trend - a.trend).slice(0, 4).map((p) => (
+                <PlayerLine key={p.id} p={p} right={<span className="flex items-center gap-2"><span className="text-xs font-bold text-success">+{p.trend}</span><GradeChip score={p.value} /></span>} />
               ))}
             </div>
           </Card>
-        </>
-      )}
-      {league && !roster.length && (
-        <Verdict tone="bad" title="We couldn't find your players">Open My leagues and check which team is yours.</Verdict>
-      )}
-
-      <Card title={<span className="inline-flex items-center gap-1"><TrendingUp className="h-3.5 w-3.5" /> Trending in the Lab</span>}>
-        {(trending.data ?? []).length === 0 ? (
-          <p className="text-sm text-muted-foreground">Nothing trending yet this week.</p>
-        ) : (
-          <ul className="space-y-1">
-            {(trending.data ?? []).slice(0, 8).map((t) => (
-              <li key={`${t.kind}:${t.key}`} className="flex items-center justify-between gap-2 text-sm">
-                <span className="min-w-0 truncate">{t.kind === "trade" ? "Trade: " : t.kind === "question" ? "Asked: " : ""}{t.label}</span>
-                <span className="shrink-0 text-[11px] text-muted-foreground">{t.hits}×</span>
-              </li>
-            ))}
-          </ul>
         )}
-      </Card>
-
-      {pool && (
-        <Card title={<span className="inline-flex items-center gap-1"><Sparkles className="h-3.5 w-3.5" /> Rising this week</span>}>
-          <div className="divide-y divide-border">
-            {[...pool.players].filter((p) => p.pos !== "K" && p.pos !== "DEF").sort((a, b) => b.trend - a.trend).slice(0, 5).map((p) => (
-              <PlayerLine key={p.id} p={p} right={<span className="flex items-center gap-2"><span className="text-xs font-bold text-success">+{p.trend}</span><GradeChip score={p.value} /></span>} />
-            ))}
-          </div>
-        </Card>
-      )}
+      </div>
     </div>
   );
 }
