@@ -21,8 +21,8 @@
 - Site Admin insights are aggregate-only rollups in src/lib/admin-insights.server.ts behind has_role admin checks; never expose chat/DM contents — protects member privacy.
 - Stubs (attendance log) rows are owner-only via RLS; older games are looked up on demand from the league feed and never backfilled into sport_games — keeps storage and sync jobs small.
 - sport_games competition scopes soccer and CFB divisions (fcs/d2/d3; FBS=''); use scopeCompetition/normalizeCompetition in college-divisions.ts for legacy rows.
-- Play Score (src/lib/play-score.ts) is the single 0-10 play grader for live cards, daily rail and career history; career grading stores only notable plays (scored_plays/signature_games) and per-game state in graded_games, never sport_games — small storage, Stubs no-backfill.
-- UFC Moments grade whole fights via computeFightScore (no play-by-play in the feed); one scored_plays row per fighter per fight with sequence derived from athlete id so both fighters fit the unique key.
+- Play Score (src/lib/play-score.ts) is the only 0-10 play grader; career stores notable plays (scored_plays/signature_games) and state in graded_games, never sport_games — small storage.
+- UFC Moments grade whole fights (computeFightScore); one scored_plays row per fighter, sequence from athlete id.
 - Live fantasy uses the Scores box-score feed: NFL fantasy-live.server.ts, NBA syncNbaLive in hoops.server.ts; player_stats.source='live', linked by nfl_players.espn_id. Official stats overwrite quiet rows so corrections win.
 - Rivalry Week metadata lives in shared league settings while its pairings replace that sport's existing schedule rows atomically — this preserves scoring, standings, and sport parity.
 - Daily sports share hoops.server.ts and daily-feeds.server.ts with sport-keyed tables; UI uses isDailySport and the registry, never NBA-only branches, so adding sports needs adapters, not engines.
