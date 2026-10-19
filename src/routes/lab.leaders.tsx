@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 
 import { useLab, useLabIntel } from "@/components/lab/lab-context";
-import { BigStat, Card, Chip, Empty, Loading, PlayerLine, PosChips, RankNum, ToolPage } from "@/components/lab/lab-ui";
+import { Card, Chip, Empty, Loading, PlayerLine, PosChips, RankNum, ToolPage } from "@/components/lab/lab-ui";
 import * as B from "@/lib/lab-boards";
 import { isOut, type LabPlayer } from "@/lib/lab";
 
@@ -33,11 +33,10 @@ function LeadersPage() {
   const [win, setWin] = useState<"week" | "season">("season");
   const rows = useMemo(() => (pool ? B.leaders(pool.players, intel, stat, win) : []), [pool, intel, stat, win]);
   if (loading) return <Loading />;
-  const unit = stat === "air" ? "% air yds" : stat === "tgt" ? "targets" : "carries";
+  const unit = stat === "air" ? "% air yds" : stat === "tgt" ? "targets" : stat === "rz" ? "RZ touches" : stat === "gl" ? "GL carries" : "carries";
   return (
-    <ToolPage title="Leaders" blurb={`${win === "week" ? `Week ${intel?.lastWeek ?? "—"}` : "Season"} leaders. Red-zone and goal-line touches aren't in our feed yet, so they show a dash.`}
-      chips={<><Chip active={stat === "tgt"} onClick={() => setStat("tgt")}>Targets</Chip><Chip active={stat === "air"} onClick={() => setStat("air")}>Air yards</Chip><Chip active={stat === "car"} onClick={() => setStat("car")}>Carries</Chip><span className="mx-1 w-px shrink-0 bg-border" /><Chip active={win === "season"} onClick={() => setWin("season")}>Season</Chip><Chip active={win === "week"} onClick={() => setWin("week")}>Last week</Chip></>}>
-      <div className="mb-3 grid grid-cols-2 gap-2"><BigStat label="Red-zone touches" value="—" /><BigStat label="Goal-line carries" value="—" /></div>
+    <ToolPage title="Leaders" blurb={`${win === "week" ? `Week ${intel?.lastWeek ?? "—"}` : "Season"} leaders.`}
+      chips={<><Chip active={stat === "tgt"} onClick={() => setStat("tgt")}>Targets</Chip><Chip active={stat === "air"} onClick={() => setStat("air")}>Air yards</Chip><Chip active={stat === "car"} onClick={() => setStat("car")}>Carries</Chip><Chip active={stat === "rz"} onClick={() => setStat("rz")}>Red zone</Chip><Chip active={stat === "gl"} onClick={() => setStat("gl")}>Goal line</Chip><span className="mx-1 w-px shrink-0 bg-border" /><Chip active={win === "season"} onClick={() => setWin("season")}>Season</Chip><Chip active={win === "week"} onClick={() => setWin("week")}>Last week</Chip></>}>
       {!rows.length ? <Empty>Leaders show once games are played.</Empty> : (
         <Card><div className="divide-y divide-border">{rows.map((r, i) => (
           <div key={r.player.id} className="flex items-center gap-1"><RankNum n={i + 1} /><div className="min-w-0 flex-1"><PlayerLine p={r.player} right={<span className="text-right"><span className="block font-display text-lg tabular-nums">{r.value}</span><span className="text-[9px] uppercase text-muted-foreground">{unit}</span></span>} /></div></div>

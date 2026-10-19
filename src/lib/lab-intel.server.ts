@@ -81,10 +81,17 @@ export async function buildIntel(raw: Partial<LabScoring> | null | undefined): P
   for (const { w, gs } of await Promise.all(missing.map((w) => espnWeek(season, w).then((gs) => ({ w, gs }))))) for (const g of gs) games.push({ week: w, home: g.home, away: g.away });
 
   const rostered: Record<string, number> = {};
+  const started: Record<string, number> = {};
   if (market) for (const p of pool.players) {
     const m = p.espnId ? market.players[p.espnId] : undefined;
     if (m) rostered[p.id] = Math.round(m.rostered * 10) / 10;
+    if (m && typeof m.started === "number") started[p.id] = Math.round(m.started * 10) / 10;
   }
+
+  // Snaps / red zone / goal line from nflverse, linked by ESPN id.
+  const extraRaw = await import("./lab-usage-extra.server").then((m) => m.readUsageExtra(season)).catch(() => ({}) as Record<string, never>);
+  const extra: NonNullable<LabIntel["extra"]> = {};
+  for (const p of pool.players) { const e = p.espnId ? extraRaw[p.espnId] : undefined; if (e) extra[p.id] = e; }
 
   // Rest-of-season rank snapshot for this week; movement compares with the last saved week.
   const ranks = rosRanks(pool.players).slice(0, 400);
@@ -92,12 +99,54 @@ export async function buildIntel(raw: Partial<LabScoring> | null | undefined): P
   await db.from("lab_ros_snapshots").upsert({ season, week, scoring_key: key, ranks: now }, { onConflict: "season,week,scoring_key", ignoreDuplicates: true });
   const rosPrev = ((snaps.data?.[0]?.ranks ?? {}) as Record<string, number>);
 
+  let odds: LabIntel["odds"] = (oddsRes.data ?? []).map((o) => ({ home: code(o.home_team), away: code(o.away_team), total: num(o.total), spreadHome: num(o.spread_home), impliedHome: num(o.implied_home), impliedAway: num(o.implied_away) }));
+  let weather: LabIntel["weather"] = (wxRes.data ?? []).map((w) => ({ home: code(w.home_team), windMph: num(w.wind_mph), precipPct: num(w.precip_pct), tempF: num(w.temp_f), dome: Boolean(w.is_dome) }));
+  if (!odds.length || !weather.length) {
+    const fb = await scoreboardFallback(season, week);
+    if (!odds.length) odds = fb.odds;
+    if (!weather.length) weather = fb.weather;
+  }
+
   const intel: LabIntel = {
-    season, week, lastWeek, usage, allowed, games,
-    odds: (oddsRes.data ?? []).map((o) => ({ home: code(o.home_team), away: code(o.away_team), total: num(o.total), spreadHome: num(o.spread_home), impliedHome: num(o.implied_home), impliedAway: num(o.implied_away) })),
-    weather: (wxRes.data ?? []).map((w) => ({ home: code(w.home_team), windMph: num(w.wind_mph), precipPct: num(w.precip_pct), tempF: num(w.temp_f), dome: Boolean(w.is_dome) })),
-    rostered, rosPrev,
+    season, week, lastWeek, usage, allowed, games, odds, weather,
+    rostered, started: Object.keys(started).length ? started : undefined, extra, rosPrev,
   };
   cache.set(key, { at: Date.now(), intel });
   return intel;
+}
+
+/** When our stored lines/weather are missing: ESPN scoreboard lines + Open-Meteo forecast at each stadium. */
+async function scoreboardFallback(season: number, week: number): Promise<{ odds: LabIntel["odds"]; weather: LabIntel["weather"] }> {
+  type Ev = { date: string; competitions?: { odds?: { spread?: number; overUnder?: number }[]; competitors?: { homeAway: string; team?: { abbreviation?: string } }[] }[] };
+  const { espnJson } = await import("./espn-http.server");
+  const { stadiumFor } = await import("./nfl-stadiums");
+  const body = await espnJson<{ events?: Ev[] }>(`https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard?seasontype=2&week=${week}&dates=${season}`);
+  const odds: LabIntel["odds"] = [];
+  const weather: LabIntel["weather"] = [];
+  await Promise.all((body?.events ?? []).map(async (e) => {
+    const c = e.competitions?.[0];
+    const home = code(c?.competitors?.find((x) => x.homeAway === "home")?.team?.abbreviation);
+    const away = code(c?.competitors?.find((x) => x.homeAway === "away")?.team?.abbreviation);
+    if (!home || !away) return;
+    const o = c?.odds?.[0];
+    const total = num(o?.overUnder), spreadHome = num(o?.spread);
+    if (total !== null && spreadHome !== null) odds.push({ home, away, total, spreadHome, impliedHome: Math.round((total / 2 - spreadHome / 2) * 10) / 10, impliedAway: Math.round((total / 2 + spreadHome / 2) * 10) / 10 });
+    const st = stadiumFor(home);
+    if (!st) return;
+    if (st.dome) { weather.push({ home, windMph: 0, precipPct: 0, tempF: null, dome: true }); return; }
+    const kick = new Date(e.date);
+    if (Number.isNaN(kick.getTime()) || kick.getTime() - Date.now() > 15 * 86400_000) return;
+    try {
+      const d = kick.toISOString().slice(0, 10);
+      const r = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${st.lat}&longitude=${st.lon}&hourly=temperature_2m,wind_speed_10m,precipitation_probability&temperature_unit=fahrenheit&wind_speed_unit=mph&timezone=UTC&start_date=${d}&end_date=${d}`, { signal: AbortSignal.timeout(6_000) });
+      if (!r.ok) return;
+      const j = (await r.json()) as { hourly?: { time?: string[]; temperature_2m?: number[]; wind_speed_10m?: number[]; precipitation_probability?: number[] } };
+      const times = j.hourly?.time ?? [];
+      if (!times.length) return;
+      let best = 0;
+      times.forEach((t, i) => { if (Math.abs(Date.parse(`${t}Z`) - kick.getTime()) < Math.abs(Date.parse(`${times[best]}Z`) - kick.getTime())) best = i; });
+      weather.push({ home, windMph: num(j.hourly?.wind_speed_10m?.[best]), precipPct: num(j.hourly?.precipitation_probability?.[best]), tempF: num(j.hourly?.temperature_2m?.[best]), dome: false });
+    } catch { /* forecast optional */ }
+  }));
+  return { odds, weather };
 }

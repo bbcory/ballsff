@@ -1,5 +1,7 @@
-export type MarketRoster = { rostered: number; change: number | null; at: number | null };
+export type MarketRoster = { rostered: number; started?: number | null; change: number | null; at: number | null };
 export type MarketRosterResult = { source: string; updatedAt: string | null; stale: boolean; players: Record<string, MarketRoster> };
+
+const pct = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= 100 ? v : null);
 
 /** Percentages are 0–100; change is percentage points, not a relative percentage. */
 export function parseMarketRoster(payload: unknown): Record<string, MarketRoster> {
@@ -8,8 +10,8 @@ export function parseMarketRoster(payload: unknown): Record<string, MarketRoster
   for (const raw of payload) {
     const p = raw?.player ?? raw;
     const own = p?.ownership;
-    if (!p?.id || typeof own?.percentOwned !== 'number' || !Number.isFinite(own.percentOwned) || own.percentOwned < 0 || own.percentOwned > 100) continue;
-    out[String(p.id)] = { rostered: own.percentOwned, change: typeof own.percentChange === 'number' && Number.isFinite(own.percentChange) ? own.percentChange : null, at: typeof own.date === 'number' && Number.isFinite(own.date) ? own.date : null };
+    if (!p?.id || pct(own?.percentOwned) === null) continue;
+    out[String(p.id)] = { rostered: own.percentOwned, started: pct(own.percentStarted), change: typeof own.percentChange === 'number' && Number.isFinite(own.percentChange) ? own.percentChange : null, at: typeof own.date === 'number' && Number.isFinite(own.date) ? own.date : null };
   }
   return out;
 }

@@ -2446,6 +2446,24 @@ export type Database = {
         }
         Relationships: []
       }
+      lab_usage_extra: {
+        Row: {
+          fetched_at: string
+          players: Json
+          season: number
+        }
+        Insert: {
+          fetched_at?: string
+          players?: Json
+          season: number
+        }
+        Update: {
+          fetched_at?: string
+          players?: Json
+          season?: number
+        }
+        Relationships: []
+      }
       league_crowns: {
         Row: {
           league_id: string

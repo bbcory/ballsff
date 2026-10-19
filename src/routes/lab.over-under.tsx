@@ -34,12 +34,12 @@ function OverUnderPage() {
   if (loading) return <Loading />;
   const list = r[side];
   return (
-    <ToolPage title="Over / Under" blurb="Uses roster % across ESPN leagues (start % isn't available) and weekly position finishes over the last 4 games."
+    <ToolPage title="Over / Under" blurb={intel?.started ? "Uses start % across ESPN leagues and weekly position finishes over the last 4 games." : "Uses roster % across ESPN leagues and weekly position finishes over the last 4 games."}
       chips={<><Chip active={side === "under"} onClick={() => setSide("under")}>Understarted</Chip><Chip active={side === "over"} onClick={() => setSide("over")}>Overstarted</Chip></>}>
       {!list.length ? <Empty>Shows once there are 3+ weeks of finishes and roster data.</Empty> : (
         <Card><div className="divide-y divide-border">{list.map((x) => (
           <PlayerLine key={x.player.id} p={x.player} sub={`${x.player.pos} finishes: ${x.finishes.map((f) => `${x.player.pos}${f}`).join(" · ")}`}
-            right={<span className="text-right"><span className="block font-display text-lg tabular-nums">{x.rostered}%</span><span className="text-[9px] uppercase text-muted-foreground">rostered</span></span>} />
+            right={<span className="text-right"><span className="block font-display text-lg tabular-nums">{x.rostered}%</span><span className="text-[9px] uppercase text-muted-foreground">{intel?.started ? "started" : "rostered"}</span></span>} />
         ))}</div></Card>
       )}
     </ToolPage>
