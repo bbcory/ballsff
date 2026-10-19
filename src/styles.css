@@ -592,11 +592,13 @@ body {
 .honor-number { font: 700 25px var(--font-sans); }
 .honor-gallery-item { background: var(--surface); }
 
-/* Lab stream mode: bigger, bolder, glowing cards for TikTok green-screen lives. */
-.lab-stream main { zoom: 1.12; }
-.lab-stream main :where(.rounded-xl, .rounded-2xl, .rounded-lg) {
-  box-shadow: 0 0 0 1px color-mix(in oklab, var(--lab) 35%, transparent), 0 12px 32px -12px color-mix(in oklab, var(--lab) 45%, transparent);
+/* Lab look: soft teal glow behind the page, lifted cards, crisper secondary text. */
+.lab-look main {
+  background:
+    radial-gradient(120% 60% at 50% -10%, color-mix(in oklab, var(--lab) 14%, transparent), transparent 60%),
+    var(--background);
 }
-.lab-stream main :where(.text-muted-foreground) { color: color-mix(in oklab, var(--foreground) 78%, transparent); }
-.lab-stream [data-private] { display: none !important; }
-.lab-stream-bar { background: linear-gradient(180deg, color-mix(in oklab, var(--lab) 18%, var(--background)), var(--background)); }
+.lab-look main :where(.rounded-xl, .rounded-2xl) {
+  box-shadow: 0 0 0 1px color-mix(in oklab, var(--lab) 14%, transparent), 0 10px 28px -16px color-mix(in oklab, var(--lab) 40%, transparent);
+}
+.lab-look main :where(.text-muted-foreground) { color: color-mix(in oklab, var(--foreground) 68%, transparent); }
