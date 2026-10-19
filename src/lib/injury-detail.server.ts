@@ -91,16 +91,59 @@ export async function getInjuryDetail(sport: SportKey, athleteId: string) {
       .limit(3000);
     stints = (data ?? []).map((r) => toStint(r as Record<string, unknown>));
   }
+  const similar = entry
+    ? similarCases(stints, { athleteId, injuryKey: entry.key, region: entry.region, position: row.position })
+    : [];
+  const production = sport === "nfl" ? await nflProduction(db, similar.map((c) => c.stint)).catch(() => ({})) : {};
   const own = stints.find((s) => s.athleteId === athleteId && !s.returnedOn) ?? null;
   return {
     active: true as const,
     row,
     injuryKey: entry?.key ?? null,
     recovery: entry ? recoveryRange(stints, entry.key, row.position) : null,
-    similar: entry
-      ? similarCases(stints, { athleteId, injuryKey: entry.key, region: entry.region, position: row.position })
-      : [],
+    similar: similar.map((c) => ({ ...c, production: (production as Record<string, Production>)[`${c.stint.athleteId}|${c.stint.startedOn}`] ?? null })),
     since: own?.startedOn ?? null,
     known: Boolean(injuryByKey(entry?.key)),
   };
+}
+
+export interface Production { before: number | null; whileHurt: number | null; firstBack: number | null }
+
+/** NFL kickoff dates, used to turn report dates into weeks. */
+const KICKOFF: Record<number, string> = { 2021: "2021-09-09", 2022: "2022-09-08", 2023: "2023-09-07", 2024: "2024-09-05", 2025: "2025-09-04", 2026: "2026-09-10" };
+export function nflWeekOf(date: string): { season: number; week: number } | null {
+  const t = Date.parse(date);
+  const y = new Date(t).getUTCMonth() < 2 ? new Date(t).getUTCFullYear() - 1 : new Date(t).getUTCFullYear();
+  const k = KICKOFF[y];
+  if (!k) return null;
+  const week = Math.floor((t - Date.parse(k) + 2 * 86_400_000) / (7 * 86_400_000)) + 1;
+  return week >= 1 && week <= 18 ? { season: y, week } : null;
+}
+
+const avg = (xs: number[]) => (xs.length ? Math.round((xs.reduce((a, b) => a + b, 0) / xs.length) * 10) / 10 : null);
+
+/** PPR points from real weekly stats: 3 games before, games while listed, first 2 back. Missing weeks stay null. */
+async function nflProduction(db: Awaited<ReturnType<typeof admin>>, stints: Stint[]) {
+  const out: Record<string, Production> = {};
+  if (!stints.length) return out;
+  const { data: players } = await db.from("nfl_players").select("id, espn_id").in("espn_id", stints.map((s) => s.athleteId));
+  const idBy = new Map((players ?? []).map((p) => [String(p.espn_id), p.id as string]));
+  const ids = [...idBy.values()];
+  if (!ids.length) return out;
+  const { data: stats } = await db.from("player_stats").select("player_id, season, week, pts_ppr").in("player_id", ids).eq("season_type", "regular").neq("source", "live");
+  for (const s of stints) {
+    const pid = idBy.get(s.athleteId);
+    const a = nflWeekOf(s.startedOn);
+    if (!pid || !a) continue;
+    const b = s.returnedOn ? nflWeekOf(s.returnedOn) : null;
+    const mine = (stats ?? []).filter((r) => r.player_id === pid && r.season === a.season).sort((x, y) => x.week - y.week);
+    if (!mine.length) continue;
+    const pts = (r: { pts_ppr: unknown }) => Number(r.pts_ppr);
+    out[`${s.athleteId}|${s.startedOn}`] = {
+      before: avg(mine.filter((r) => r.week < a.week).slice(-3).map(pts)),
+      whileHurt: avg(mine.filter((r) => r.week >= a.week && (!b || r.week < b.week)).map(pts)),
+      firstBack: b && b.season === a.season ? avg(mine.filter((r) => r.week >= b.week).slice(0, 2).map(pts)) : null,
+    };
+  }
+  return out;
 }
