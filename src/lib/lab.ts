@@ -218,6 +218,32 @@ export function playoffStrength(p: { playoffTotal: number; schedule: number }) {
   return round1(p.playoffTotal * (0.8 + 0.4 * (p.schedule / 100)));
 }
 
+/** Weekly-starter cutoffs per position: only players projected inside these ranks can top the schedule board. */
+export const PLAYOFF_START_RANKS: Record<string, number> = { QB: 20, RB: 36, WR: 48, TE: 16, DEF: 24, K: 16 };
+
+/**
+ * "Best schedules" board: schedule leads the order, skill only nudges it.
+ * Players must project as real weekly starters (by playoff projection, not depth
+ * chart, so high-value WR2s qualify) — a backup with an easy slate never ranks.
+ */
+export function scheduleBoard<T extends { pos: string; playoffTotal: number; schedule: number }>(players: T[]) {
+  const byPos = new Map<string, T[]>();
+  for (const p of players) byPos.set(p.pos, [...(byPos.get(p.pos) ?? []), p]);
+  const out: { p: T; score: number; skill: number }[] = [];
+  for (const [pos, list] of byPos) {
+    const sorted = [...list].filter((p) => p.playoffTotal > 0).sort((a, b) => b.playoffTotal - a.playoffTotal);
+    const starters = sorted.slice(0, PLAYOFF_START_RANKS[pos] ?? 24);
+    const n = starters.length;
+    starters.forEach((p, i) => {
+      const skill = n > 1 ? Math.round(100 * (1 - i / (n - 1))) : 100; // 100 = best projection at position
+      out.push({ p, skill, score: 0.7 * p.schedule + 0.3 * skill });
+    });
+  }
+  return out.sort((a, b) => b.score - a.score || b.p.playoffTotal - a.p.playoffTotal);
+}
+
+
+
 /* -------------------------------- Lineups -------------------------------- */
 
 const FLEX_OK: Record<string, string[]> = {
