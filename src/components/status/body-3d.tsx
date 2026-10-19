@@ -46,7 +46,7 @@ function Geometry({ p }: { p: Part }) {
   return <capsuleGeometry args={p.args as [number, number, number, number]} />;
 }
 
-function Region({ p, x, color, pulse, selected, onSelect }: { p: Part; x: number; color: string; pulse: boolean; selected: boolean; onSelect?: (r: BodyRegion) => void }) {
+function Region({ p, x, color, pulse, selected, onSelect }: { p: Part; x: number; color: string; pulse: boolean; selected: boolean; onSelect: ((r: BodyRegion) => void) | undefined }) {
   const mat = useRef<THREE.MeshStandardMaterial>(null);
   useFrame(({ clock, invalidate }) => {
     if (!mat.current) return;
@@ -59,8 +59,8 @@ function Region({ p, x, color, pulse, selected, onSelect }: { p: Part; x: number
   return (
     <mesh
       position={[x, p.pos[1], p.pos[2]]}
-      rotation={p.rot ? [p.rot[0], p.rot[1], x < 0 ? -p.rot[2] : p.rot[2]] : undefined}
-      scale={p.scale}
+      rotation={p.rot ? [p.rot[0], p.rot[1], x < 0 ? -p.rot[2] : p.rot[2]] : [0, 0, 0]}
+      scale={p.scale ?? [1, 1, 1]}
       onClick={(e: ThreeEvent<MouseEvent>) => { e.stopPropagation(); onSelect?.(p.region); }}
     >
       <Geometry p={p} />
