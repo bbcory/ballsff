@@ -28,6 +28,7 @@ function StartPage() {
   const [defaultPick, setDefaultPick] = useState<EntryDestination>("choose");
   const [stubsInfoOpen, setStubsInfoOpen] = useState(false);
   const [labInfoOpen, setLabInfoOpen] = useState(false);
+  const [statusInfoOpen, setStatusInfoOpen] = useState(false);
 
   const [timedOut, setTimedOut] = useState(false);
 
