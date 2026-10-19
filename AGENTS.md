@@ -18,12 +18,12 @@
 - Waiver assets/claims are sport-aware; pending claims are creator-private.
 - Account owns appearance/admin; League stays member-facing. Share one validated editor and restore cosmetic device cache before paint, reconciling after auth to avoid flashes.
 - Site Admin insights are aggregate-only rollups in src/lib/admin-insights.server.ts behind has_role admin checks; never expose chat/DM contents — protects member privacy.
-- Stubs (attendance log) rows are owner-only via RLS; older games are looked up on demand from the league feed and never backfilled into sport_games — keeps storage and sync jobs small.
+- Stubs (attendance log) rows are owner-only via RLS; older games are looked up on demand from the league feed and never backfilled into sport_games — small storage.
 - sport_games competition scopes soccer and CFB divisions (fcs/d2/d3; FBS=''); use scopeCompetition/normalizeCompetition in college-divisions.ts for legacy rows.
 - Play Score (src/lib/play-score.ts) is the only 0-10 play grader; career stores notable plays (scored_plays/signature_games) and state in graded_games, never sport_games — small storage.
 - UFC Moments grade whole fights (computeFightScore); one scored_plays row per fighter, sequence from athlete id.
 - Live fantasy uses the Scores box-score feed: NFL fantasy-live.server.ts, NBA syncNbaLive in hoops.server.ts; player_stats.source='live', linked by nfl_players.espn_id. Official stats overwrite quiet rows so corrections win.
-- Rivalry Week metadata lives in shared league settings while its pairings replace that sport's existing schedule rows atomically — this preserves scoring, standings, and sport parity.
+- Rivalry Week metadata lives in shared league settings while its pairings replace that sport's existing schedule rows atomically — preserves scoring/standings parity.
 - Daily sports share hoops.server.ts and daily-feeds.server.ts with sport-keyed tables; UI uses isDailySport and the registry, never NBA-only branches, so adding sports needs adapters, not engines. Rankings use `value`, lineups per-game `proj`; basketball subs show as a lineup strip.
 - Master ranking boards can auto-follow per sport (site_settings auto_rank_boards, src/lib/auto-rank.server.ts), rewritten by the Tuesday rankings job; off by default — manual boards stay authoritative.
 - College fantasy runs on the shared lineup engine: FBS assets mirror into fantasy_players (Team Offense IDs "T"-prefixed); eligibility lives in the bundle — avoids NFL UUID keys.
