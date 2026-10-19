@@ -13,6 +13,7 @@ import {
   bestTradesFor, changesSince, closeCalls, dropCandidate, faabRange, leagueReports, letter, lineupGain, matchupScore,
   matchupWinChance, playoffRow, playoffStrength, rosterOf, simulateSeason, snapshotOf, strengthOfSchedule, teamTakeaways, tiers, tone,
   tradeCall, weekProjection, weekSlot, type HqExtras, type Snapshot,
+  envFlag,
 } from "@/lib/fantasy-hq";
 
 /* ------------------------------ Model ------------------------------------ */
