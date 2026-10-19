@@ -6,7 +6,7 @@
 - Badges share token finishes, source shapes and ownership groups; live marks attach only to triggering plays — parity.
 - Live cards share kick/return facts and confirmed first-down detection; never infer results from pre-play downs — preserves event identity.
 - Resolve play athletes from participants or team-scoped role-aware roster matching; never treat football tacklers as the offensive play lead.
-- Soccer shares one sport key but scopes data and caches by competition.
+- Soccer: one sport key; data/caches scoped by competition.
 - Scheduled hooks use `requireJobToken` + `runJob`, private tokens, leases, fast passes, and staggered slow work.
 - Box scores share one sticky player-identity stat-table layout; feeds own sport-specific categories and columns.
 - Basketball subs: compact lineup strip above plays.
