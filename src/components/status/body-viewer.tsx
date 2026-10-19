@@ -11,8 +11,8 @@ function Fallback({ h }: { h: string }) {
 }
 
 /** Lazy 3D body with front/back/side shortcuts and a reset. */
-export function BodyViewer({ height = "h-80", ...props }: Omit<Body3DProps, "view" | "className"> & { height?: string }) {
-  const [view, setView] = useState<NonNullable<Body3DProps["view"]>>("front");
+export function BodyViewer({ height = "h-80", initialView = "front", ...props }: Omit<Body3DProps, "view" | "className"> & { height?: string; initialView?: NonNullable<Body3DProps["view"]> }) {
+  const [view, setView] = useState<NonNullable<Body3DProps["view"]>>(initialView);
   const [nonce, setNonce] = useState(0);
   return (
     <div className="relative overflow-hidden rounded-xl border border-border">
