@@ -4,7 +4,6 @@ import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 
-import { useLab } from "@/components/lab/lab-context";
 import { Card, Chip, Empty, Loading, ToolPage } from "@/components/lab/lab-ui";
 import { getLabTotals } from "@/lib/lab.functions";
 import type { TotalsGame, TotalsSide } from "@/lib/lab-totals.server";
@@ -28,7 +27,7 @@ const dayLabel = (k: string) => new Date(`${k}T12:00:00`).toLocaleDateString([],
 const kick = (iso: string) => new Date(iso).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
 
 function TotalsPage() {
-  const { pool } = useLab();
+
   const fn = useServerFn(getLabTotals);
   const [week, setWeek] = useState<number | null>(null);
   const q = useQuery({ queryKey: ["lab-totals", week], queryFn: () => fn({ data: { week } }), staleTime: 60_000, refetchInterval: 120_000 });
@@ -68,7 +67,6 @@ function TotalsPage() {
       {!games.length ? <Empty>No games found for this week.</Empty> : (
         <div className="space-y-2">{games.map((g) => <GameCard key={g.id} g={g} />)}</div>
       )}
-      {pool && cur === pool.week ? null : null}
     </ToolPage>
   );
 }
