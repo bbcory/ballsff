@@ -191,3 +191,12 @@ export const getLabIntel = createServerFn({ method: "POST" })
     const { buildIntel } = await import("./lab-intel.server");
     return buildIntel(data.scoring ?? null);
   });
+
+/** Implied vs actual team totals for a week, game by game. */
+export const getLabTotals = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { week?: number | null }) => ({ week: typeof d?.week === "number" ? d.week : null }))
+  .handler(async ({ data }) => {
+    const { weekTotals } = await import("./lab-totals.server");
+    return weekTotals(data.week);
+  });
