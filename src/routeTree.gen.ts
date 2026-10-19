@@ -67,7 +67,11 @@ import { Route as LeagueWatchlistRouteImport } from './routes/_league/watchlist'
 import { Route as LeagueWeeklyRankingsRouteImport } from './routes/_league/weekly-rankings'
 import { Route as LabIndexRouteImport } from './routes/lab.index'
 import { Route as LabAskRouteImport } from './routes/lab.ask'
+import { Route as LabPlayoffsRouteImport } from './routes/lab.playoffs'
+import { Route as LabRankingsRouteImport } from './routes/lab.rankings'
+import { Route as LabStartSitRouteImport } from './routes/lab.start-sit'
 import { Route as LabTradeRouteImport } from './routes/lab.trade'
+import { Route as LabWaiversRouteImport } from './routes/lab.waivers'
 import { Route as LiveIndexRouteImport } from './routes/live.index'
 import { Route as LiveGameIdRouteImport } from './routes/live.$gameId'
 import { Route as LiveBbLeadersRouteImport } from './routes/live.bb-leaders'
@@ -427,9 +431,29 @@ const LabAskRoute = LabAskRouteImport.update({
   path: '/ask',
   getParentRoute: () => LabRoute,
 } as any)
+const LabPlayoffsRoute = LabPlayoffsRouteImport.update({
+  id: '/playoffs',
+  path: '/playoffs',
+  getParentRoute: () => LabRoute,
+} as any)
+const LabRankingsRoute = LabRankingsRouteImport.update({
+  id: '/rankings',
+  path: '/rankings',
+  getParentRoute: () => LabRoute,
+} as any)
+const LabStartSitRoute = LabStartSitRouteImport.update({
+  id: '/start-sit',
+  path: '/start-sit',
+  getParentRoute: () => LabRoute,
+} as any)
 const LabTradeRoute = LabTradeRouteImport.update({
   id: '/trade',
   path: '/trade',
+  getParentRoute: () => LabRoute,
+} as any)
+const LabWaiversRoute = LabWaiversRouteImport.update({
+  id: '/waivers',
+  path: '/waivers',
   getParentRoute: () => LabRoute,
 } as any)
 const LiveIndexRoute = LiveIndexRouteImport.update({
@@ -855,7 +879,11 @@ export interface FileRoutesByFullPath {
   '/watchlist': typeof LeagueWatchlistRoute
   '/weekly-rankings': typeof LeagueWeeklyRankingsRoute
   '/lab/ask': typeof LabAskRoute
+  '/lab/playoffs': typeof LabPlayoffsRoute
+  '/lab/rankings': typeof LabRankingsRoute
+  '/lab/start-sit': typeof LabStartSitRoute
   '/lab/trade': typeof LabTradeRoute
+  '/lab/waivers': typeof LabWaiversRoute
   '/live/$gameId': typeof LiveGameIdRoute
   '/live/bb-leaders': typeof LiveBbLeadersRoute
   '/live/compare': typeof LiveCompareRoute
@@ -979,7 +1007,11 @@ export interface FileRoutesByTo {
   '/watchlist': typeof LeagueWatchlistRoute
   '/weekly-rankings': typeof LeagueWeeklyRankingsRoute
   '/lab/ask': typeof LabAskRoute
+  '/lab/playoffs': typeof LabPlayoffsRoute
+  '/lab/rankings': typeof LabRankingsRoute
+  '/lab/start-sit': typeof LabStartSitRoute
   '/lab/trade': typeof LabTradeRoute
+  '/lab/waivers': typeof LabWaiversRoute
   '/live/$gameId': typeof LiveGameIdRoute
   '/live/bb-leaders': typeof LiveBbLeadersRoute
   '/live/compare': typeof LiveCompareRoute
@@ -1108,7 +1140,11 @@ export interface FileRoutesById {
   '/_league/watchlist': typeof LeagueWatchlistRoute
   '/_league/weekly-rankings': typeof LeagueWeeklyRankingsRoute
   '/lab/ask': typeof LabAskRoute
+  '/lab/playoffs': typeof LabPlayoffsRoute
+  '/lab/rankings': typeof LabRankingsRoute
+  '/lab/start-sit': typeof LabStartSitRoute
   '/lab/trade': typeof LabTradeRoute
+  '/lab/waivers': typeof LabWaiversRoute
   '/live/$gameId': typeof LiveGameIdRoute
   '/live/bb-leaders': typeof LiveBbLeadersRoute
   '/live/compare': typeof LiveCompareRoute
@@ -1239,7 +1275,11 @@ export interface FileRouteTypes {
     | '/watchlist'
     | '/weekly-rankings'
     | '/lab/ask'
+    | '/lab/playoffs'
+    | '/lab/rankings'
+    | '/lab/start-sit'
     | '/lab/trade'
+    | '/lab/waivers'
     | '/live/$gameId'
     | '/live/bb-leaders'
     | '/live/compare'
@@ -1363,7 +1403,11 @@ export interface FileRouteTypes {
     | '/watchlist'
     | '/weekly-rankings'
     | '/lab/ask'
+    | '/lab/playoffs'
+    | '/lab/rankings'
+    | '/lab/start-sit'
     | '/lab/trade'
+    | '/lab/waivers'
     | '/live/$gameId'
     | '/live/bb-leaders'
     | '/live/compare'
@@ -1491,7 +1535,11 @@ export interface FileRouteTypes {
     | '/_league/watchlist'
     | '/_league/weekly-rankings'
     | '/lab/ask'
+    | '/lab/playoffs'
+    | '/lab/rankings'
+    | '/lab/start-sit'
     | '/lab/trade'
+    | '/lab/waivers'
     | '/live/$gameId'
     | '/live/bb-leaders'
     | '/live/compare'
@@ -2026,11 +2074,39 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LabAskRouteImport
       parentRoute: typeof LabRoute
     }
+    '/lab/playoffs': {
+      id: '/lab/playoffs'
+      path: '/playoffs'
+      fullPath: '/lab/playoffs'
+      preLoaderRoute: typeof LabPlayoffsRouteImport
+      parentRoute: typeof LabRoute
+    }
+    '/lab/rankings': {
+      id: '/lab/rankings'
+      path: '/rankings'
+      fullPath: '/lab/rankings'
+      preLoaderRoute: typeof LabRankingsRouteImport
+      parentRoute: typeof LabRoute
+    }
+    '/lab/start-sit': {
+      id: '/lab/start-sit'
+      path: '/start-sit'
+      fullPath: '/lab/start-sit'
+      preLoaderRoute: typeof LabStartSitRouteImport
+      parentRoute: typeof LabRoute
+    }
     '/lab/trade': {
       id: '/lab/trade'
       path: '/trade'
       fullPath: '/lab/trade'
       preLoaderRoute: typeof LabTradeRouteImport
+      parentRoute: typeof LabRoute
+    }
+    '/lab/waivers': {
+      id: '/lab/waivers'
+      path: '/waivers'
+      fullPath: '/lab/waivers'
+      preLoaderRoute: typeof LabWaiversRouteImport
       parentRoute: typeof LabRoute
     }
     '/live/': {
@@ -2676,13 +2752,21 @@ const LeagueRouteRouteWithChildren = LeagueRouteRoute._addFileChildren(
 
 interface LabRouteChildren {
   LabAskRoute: typeof LabAskRoute
+  LabPlayoffsRoute: typeof LabPlayoffsRoute
+  LabRankingsRoute: typeof LabRankingsRoute
+  LabStartSitRoute: typeof LabStartSitRoute
   LabTradeRoute: typeof LabTradeRoute
+  LabWaiversRoute: typeof LabWaiversRoute
   LabIndexRoute: typeof LabIndexRoute
 }
 
 const LabRouteChildren: LabRouteChildren = {
   LabAskRoute: LabAskRoute,
+  LabPlayoffsRoute: LabPlayoffsRoute,
+  LabRankingsRoute: LabRankingsRoute,
+  LabStartSitRoute: LabStartSitRoute,
   LabTradeRoute: LabTradeRoute,
+  LabWaiversRoute: LabWaiversRoute,
   LabIndexRoute: LabIndexRoute,
 }
 
