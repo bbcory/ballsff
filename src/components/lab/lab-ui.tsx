@@ -405,3 +405,46 @@ export function Empty({ children }: { children: ReactNode }) {
 export function RankNum({ n }: { n: number }) {
   return <span className="w-6 shrink-0 text-center font-display text-sm tabular-nums text-muted-foreground">{n}</span>;
 }
+
+/** Optional personal mode: advice stays general unless the user turns this on. */
+export function TeamToggle({ what = "your roster" }: { what?: string }) {
+  const { league, useMyTeam, setUseMyTeam } = useLab();
+  if (!league) {
+    return (
+      <Link to="/lab/leagues" className="mb-3 flex items-center justify-between gap-2 rounded-xl border border-dashed border-border px-3 py-2 text-[12px] text-muted-foreground">
+        <span>General advice. Want it tailored to {what}?</span><span className="shrink-0 font-semibold text-lab">Add a league</span>
+      </Link>
+    );
+  }
+  const team = league.teams.find((t) => t.id === league.myTeamId);
+  return (
+    <button type="button" role="switch" aria-checked={useMyTeam} onClick={() => setUseMyTeam(!useMyTeam)}
+      className={`mb-3 flex w-full items-center justify-between gap-2 rounded-xl border px-3 py-2 text-left text-[12px] ${useMyTeam ? "border-lab/50 bg-lab/10" : "border-border bg-surface-1"}`}>
+      <span className="min-w-0"><span className="block font-semibold">Use my team</span><span className="block truncate text-muted-foreground">{useMyTeam ? `Tailored to ${team?.name ?? "your team"} in ${league.name}` : `Off — general advice in ${league.name}'s scoring`}</span></span>
+      <span className={`relative h-6 w-10 shrink-0 rounded-full transition-colors ${useMyTeam ? "bg-lab" : "bg-surface-2"}`}><span className={`absolute top-0.5 h-5 w-5 rounded-full bg-foreground transition-all ${useMyTeam ? "left-[18px]" : "left-0.5"}`} /></span>
+    </button>
+  );
+}
+
+/** Small labeled pill for context notes (fill-in, IR, schedule). */
+export function Note({ tone = "warn", children }: { tone?: "warn" | "good" | "info"; children: ReactNode }) {
+  const c = tone === "good" ? "border-success/40 bg-success/10 text-success" : tone === "info" ? "border-lab/40 bg-lab/10 text-lab" : "border-warning/40 bg-warning/10 text-warning";
+  return <p className={`mt-1.5 rounded-lg border px-2 py-1 text-[11px] font-semibold leading-snug ${c}`}>{children}</p>;
+}
+
+/** Tiny bar chart of weekly points; booms green, busts red. */
+export function WeekBars({ weeks, line }: { weeks: { w: number; pts: number; kind?: "boom" | "bust" | "ok" }[]; line?: number }) {
+  const max = Math.max(1, ...weeks.map((w) => w.pts), line ?? 0);
+  return (
+    <div className="relative mt-2 flex h-14 items-end gap-1">
+      {line !== undefined && <span className="pointer-events-none absolute inset-x-0 border-t border-dashed border-muted-foreground/40" style={{ bottom: `${(line / max) * 100}%` }} />}
+      {weeks.map((w) => (
+        <div key={w.w} className="flex min-w-0 flex-1 flex-col items-center gap-0.5">
+          <span className="text-[8px] tabular-nums text-muted-foreground">{Math.round(w.pts)}</span>
+          <span className={`w-full rounded-t ${w.kind === "boom" ? "bg-success" : w.kind === "bust" ? "bg-destructive/70" : "bg-lab/60"}`} style={{ height: `${Math.max(4, (w.pts / max) * 40)}px` }} />
+          <span className="text-[8px] text-muted-foreground">{w.w}</span>
+        </div>
+      ))}
+    </div>
+  );
+}

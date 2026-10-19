@@ -6,6 +6,8 @@
  * can be tested and reused across sports via adapters later.
  */
 
+import { availability, positionRanks, worthRostering, type RoleInfo } from "./player-context";
+
 export type LabSport = "nfl";
 export type LabProvider = "app" | "sleeper" | "espn" | "manual";
 
@@ -160,15 +162,30 @@ export function assignValues<T extends { pos: string; perWeek: number; vor?: num
     const idx = Math.min(list.length - 1, replacementRank(pos, s) - 1);
     const repl = idx >= 0 ? list[idx]!.perWeek : 0;
     const mult = pos === "K" || pos === "DEF" ? STREAM_DISCOUNT : 1;
-    for (const p of list) {
+    list.forEach((p, i) => {
       const over = p.perWeek - repl;
+      const qb = pos === "QB" ? qbValueMultiplier(i + 1, s.superflex) : 1;
       // Bench depth: small credit for near-replacement players.
-      p.vor = round1(over > 0 ? over * mult : Math.max(0, (p.perWeek - repl * 0.7) * 0.15) * mult);
-    }
+      p.vor = round1((over > 0 ? over * mult : Math.max(0, (p.perWeek - repl * 0.7) * 0.15) * mult) * qb);
+    });
   }
-  const max = Math.max(1, ...players.map((p) => p.vor ?? 0));
-  for (const p of players) p.value = Math.max(1, Math.min(99, Math.round(99 * Math.sqrt(Math.max(0, p.vor ?? 0) / max))));
+  // Grade against the 3rd-best value so one outlier doesn't squash everyone.
+  const sorted = players.map((p) => p.vor ?? 0).sort((a, b) => b - a);
+  const ref = Math.max(1, sorted[2] ?? sorted[0] ?? 1);
+  for (const p of players) p.value = Math.max(1, Math.min(99, Math.round(99 * Math.pow(Math.max(0, p.vor ?? 0) / ref, 0.55))));
   return players;
+}
+
+/**
+ * One-QB leagues: quarterbacks score the most but the 12th QB is nearly as
+ * startable as the 3rd, so their surplus is discounted. Superflex is honest.
+ */
+export function qbValueMultiplier(qbRank: number, superflex: boolean) {
+  if (superflex) return 1;
+  if (qbRank <= 3) return 0.85;
+  if (qbRank <= 6) return 0.68;
+  if (qbRank <= 10) return 0.52;
+  return 0.35;
 }
 
 export function letter(score: number) {
@@ -419,25 +436,48 @@ export function startSit(players: LabPlayer[]): StartSitResult {
 
 /* --------------------------------- Waivers -------------------------------- */
 
-export interface Pickup { player: LabPlayer; gain: number; drop: LabPlayer | null }
+export interface Pickup { player: LabPlayer; gain: number; drop: LabPlayer | null; note: string | null }
 
-/** How much each free agent improves the best lineup (rest-of-season rate). */
-export function bestPickups(roster: LabPlayer[], free: LabPlayer[], slots: string[], limit = 25): Pickup[] {
+export interface PickupContext {
+  roles?: Map<string, RoleInfo> | undefined;
+  scoring?: LabScoring | undefined;
+  ranks?: Map<string, number> | undefined;
+}
+
+/**
+ * How much each free agent improves the best lineup (rest-of-season rate).
+ * Skips players who don't fit the format (a third QB in a one-QB league),
+ * long-term injuries, and anything under half a point a week — if nobody is
+ * worth it, the list is empty.
+ */
+export function bestPickups(roster: LabPlayer[], free: LabPlayer[], slots: string[], limit = 25, ctx: PickupContext = {}): Pickup[] {
   const per = (p: LabPlayer) => p.perWeek;
   const base = bestLineup(roster, slots, per);
-  const drop = dropCandidate(roster, slots);
+  const drop = dropCandidate(roster, slots, ctx.roles);
+  const qbSlots = slots.filter((s) => s.toUpperCase() === "QB").length + (slots.some((s) => ["SUPERFLEX", "SFLX", "OP"].includes(s.toUpperCase())) ? 1 : 0);
+  const myQbs = roster.filter((p) => p.pos === "QB" && !isOut(p.injury)).length;
   return free
-    .filter((p) => !isOut(p.injury) && p.pos !== "K" && p.pos !== "DEF")
-    .map((p) => ({ player: p, gain: round1(bestLineup([...roster, p], slots, per).total - base.total), drop }))
-    .filter((x) => x.gain > 0 || x.player.trend > 1)
+    .filter((p) => !isOut(p.injury) && availability(p.injury) !== "long" && p.pos !== "K" && p.pos !== "DEF")
+    .filter((p) => p.pos !== "QB" || myQbs < qbSlots + 1)
+    .filter((p) => !ctx.scoring || !ctx.ranks || worthRostering(p, ctx.ranks.get(p.id) ?? 99, ctx.scoring))
+    .map((p) => {
+      const role = ctx.roles?.get(p.id);
+      return { player: p, gain: round1(bestLineup([...roster, p], slots, per).total - base.total), drop, note: role?.note ?? null };
+    })
+    .filter((x) => x.gain >= 0.5)
     .sort((a, b) => b.gain - a.gain || b.player.perWeek - a.player.perWeek)
     .slice(0, limit);
 }
 
-/** Lowest-value bench player who isn't a lineup piece. */
-export function dropCandidate(roster: LabPlayer[], slots: string[]) {
+/** Lowest-value bench player who isn't a lineup piece or the handcuff to one of my starters. */
+export function dropCandidate(roster: LabPlayer[], slots: string[], roles?: Map<string, RoleInfo>) {
   const best = bestLineup(roster, slots, (p) => p.perWeek);
-  const bench = best.bench.filter((p) => !isOnIr(p.injury));
+  const mine = new Set(roster.map((p) => p.id));
+  const isMyCuff = (p: LabPlayer) => {
+    const r = roles?.get(p.id);
+    return Boolean(r && r.role === "backup" && r.lead && mine.has(r.lead.id) && p.pos === "RB");
+  };
+  const bench = best.bench.filter((p) => !isOnIr(p.injury) && !isMyCuff(p));
   return bench.sort((a, b) => a.vor - b.vor || a.perWeek - b.perWeek)[0] ?? null;
 }
 
@@ -445,12 +485,30 @@ export function streamers(free: LabPlayer[], pos: "K" | "DEF", limit = 6) {
   return free.filter((p) => p.pos === pos && !isOut(p.injury)).sort((a, b) => b.week - a.week).slice(0, limit);
 }
 
+/** Short-term injured players worth holding: out now, not on IR, good when healthy. */
 export function stashes(free: LabPlayer[], limit = 8) {
-  return free.filter((p) => isOut(p.injury) && p.ppg > 6 && p.pos !== "K" && p.pos !== "DEF").sort((a, b) => b.ppg - a.ppg).slice(0, limit);
+  return free
+    .filter((p) => availability(p.injury) === "out" && p.ppg > 7 && p.games >= 2 && p.pos !== "K" && p.pos !== "DEF")
+    .sort((a, b) => b.perWeek - a.perWeek)
+    .slice(0, limit);
 }
 
 export function breakouts(free: LabPlayer[], limit = 8) {
-  return free.filter((p) => !isOut(p.injury) && p.trend >= 1.5 && p.pos !== "K" && p.pos !== "DEF").sort((a, b) => b.trend - a.trend).slice(0, limit);
+  return free.filter((p) => !isOut(p.injury) && availability(p.injury) !== "long" && p.trend >= 1.5 && p.pos !== "K" && p.pos !== "DEF").sort((a, b) => b.trend - a.trend).slice(0, limit);
+}
+
+/**
+ * League-free waiver board: players usually available (under `maxRostered`%
+ * across ESPN leagues), only those worth a roster spot in this format.
+ */
+export function usuallyAvailable(players: LabPlayer[], rosteredPct: Record<string, number>, s: LabScoring, roles?: Map<string, RoleInfo>, maxRostered = 50) {
+  const ranks = positionRanks(players);
+  return players
+    .filter((p) => p.pos !== "K" && p.pos !== "DEF" && (rosteredPct[p.id] ?? 0) < maxRostered && rosteredPct[p.id] !== undefined)
+    .filter((p) => !isOut(p.injury) && worthRostering(p, ranks.get(p.id) ?? 99, s))
+    .map((p) => ({ player: p, rostered: rosteredPct[p.id] ?? 0, note: roles?.get(p.id)?.note ?? null, role: roles?.get(p.id)?.role ?? null }))
+    .sort((a, b) => b.player.vor - a.player.vor || b.player.perWeek - a.player.perWeek)
+    .slice(0, 30);
 }
 
 /** Suggested FAAB bid range from weekly gain, budget left and weeks remaining. */

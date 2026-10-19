@@ -1,85 +1,137 @@
 import { useMemo } from "react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { Users } from "lucide-react";
+import { Crown, Users } from "lucide-react";
 import { toast } from "sonner";
 
 import { useLab, useLabIntel } from "@/components/lab/lab-context";
-import { matchupRanks, startReason, usageSummary, dash } from "@/lib/lab-boards";
-import { Card, Loading, MatchupDot, PageTitle, PlayerLine, PlayerPicker, ShareButton, Verdict, Why, shareLabCard } from "@/components/lab/lab-ui";
+import { dash, gameFlags, matchupRanks, startReason, usageSummary } from "@/lib/lab-boards";
+import { Card, InjuryTag, Loading, PageTitle, PlayerLine, PlayerPicker, ShareButton, TeamToggle, Why, shareLabCard } from "@/components/lab/lab-ui";
 import { createLabPoll } from "@/lib/lab.functions";
 import { lineupSwaps, myTeam, startSit, type LabPlayer } from "@/lib/lab";
+import { availability } from "@/lib/player-context";
 
 export const Route = createFileRoute("/lab/start-sit")({
   validateSearch: (s: Record<string, unknown>) => ({ ids: typeof s["ids"] === "string" ? s["ids"] : undefined }),
   head: () => ({
     meta: [
-      { title: "Start/Sit & Lineup Check — Lab | BB Sports" },
-      { name: "description", content: "Compare players for this week and check whether your lineup is the best one." },
-      { property: "og:title", content: "Start/Sit & Lineup Check — Lab" },
-      { property: "og:description", content: "Who to start this week, with floor, ceiling and matchup." },
+      { title: "Start/Sit — Lab | BB Sports" },
+      { name: "description", content: "Compare any players for this week: projection, range, matchup, usage, game script and a clear verdict." },
+      { property: "og:title", content: "Start/Sit — Lab" },
+      { property: "og:description", content: "Who to start this week, with floor, ceiling, matchup and confidence." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
     ],
   }),
   component: StartSitPage,
 });
 
+function confidence(order: LabPlayer[]) {
+  const [a, b] = order;
+  if (!a || !b || a.week <= 0) return null;
+  const rel = (a.week - b.week) / Math.max(1, a.week);
+  let c: "High" | "Medium" | "Toss-up" = rel >= 0.18 ? "High" : rel >= 0.07 ? "Medium" : "Toss-up";
+  if (availability(a.injury) === "questionable" && c === "High") c = "Medium";
+  return c;
+}
+
 function StartSitPage() {
-  const { pool, poolLoading, byId, roster, slots, league } = useLab();
+  const { pool, poolLoading, byId, roster, slots, league, useMyTeam } = useLab();
   const { ids } = Route.useSearch();
   const navigate = useNavigate();
   const poll = useServerFn(createLabPoll);
   const intel = useLabIntel().data ?? null;
   const ranks = useMemo(() => matchupRanks(intel), [intel]);
+  const flags = useMemo(() => gameFlags(intel), [intel]);
   const picked = (ids ?? "").split(",").filter(Boolean).map((id) => byId.get(id)).filter(Boolean) as LabPlayer[];
   const set = (list: LabPlayer[]) => void navigate({ to: "/lab/start-sit", search: { ids: list.map((p) => p.id).join(",") || undefined }, replace: true });
   const result = picked.length >= 2 ? startSit(picked) : null;
+  const conf = result ? confidence(result.order) : null;
   const team = myTeam(league);
-  const swaps = useMemo(() => (roster.length && team?.starters.length ? lineupSwaps(roster, slots, team.starters) : null), [roster, slots, team]);
+  const swaps = useMemo(() => (useMyTeam && roster.length && team?.starters.length ? lineupSwaps(roster, slots, team.starters) : null), [useMyTeam, roster, slots, team]);
+  const implied = (t: string) => {
+    for (const o of intel?.odds ?? []) { if (o.home === t) return o.impliedHome; if (o.away === t) return o.impliedAway; }
+    return null;
+  };
+  const flagFor = (t: string) => flags.find((f) => f.home === t || f.away === t)?.flags ?? [];
 
   if (poolLoading || !pool) return <Loading />;
+  const order = result?.order ?? picked;
   return (
     <div>
-      <PageTitle title="Start / Sit" sub={`Week ${pool.week} projections in your scoring.`} />
-      <Card title="Compare players" right={<Why>Projection is our weekly number (matchup, injuries and usage built in). Floor and ceiling are his 20th and 80th percentile games this season.</Why>}>
-        <div className="divide-y divide-border">
-          {(result?.order ?? picked).map((p, i) => (
-            <PlayerLine key={p.id} p={p} onRemove={() => set(picked.filter((x) => x.id !== p.id))}
-              sub={<span className="inline-flex items-center gap-1">{p.pos} · {p.opp ? `vs ${p.opp}` : "bye"} <MatchupDot grade={p.matchup} />{p.kickoff ? ` · ${new Date(p.kickoff).toLocaleString([], { weekday: "short", hour: "numeric", minute: "2-digit" })}` : ""}</span>}
-              right={<span className="text-right"><span className={`block font-display text-base tabular-nums ${result && i === 0 ? "text-success" : ""}`}>{p.week}</span><span className="text-[10px] text-muted-foreground">{p.floor}–{p.ceiling}</span></span>} />
-          ))}
-        </div>
-        {picked.length >= 2 && (
-          <div className="mt-2 grid gap-2" style={{ gridTemplateColumns: `repeat(${picked.length}, minmax(0, 1fr))` }}>
-            {(result?.order ?? picked).map((p, i) => {
-              const u = usageSummary(intel?.usage[p.id]);
-              const mr = p.opp ? ranks.get(`${p.opp}|${p.pos}`) ?? null : null;
-              return (
-                <div key={p.id} className={`rounded-xl border p-2 ${result && i === 0 ? "border-success/50 bg-success/5" : "border-border bg-surface-2"}`}>
-                  <p className="truncate text-[11px] font-bold">{p.name.split(" ").slice(-1)[0]}</p>
-                  <p className="font-display text-2xl leading-none tabular-nums">{p.week}</p>
-                  <dl className="mt-1.5 space-y-0.5 text-[10px] text-muted-foreground">
-                    <div className="flex justify-between"><dt>Matchup</dt><dd className="font-semibold text-foreground">{mr ? `#${mr}` : "—"}</dd></div>
-                    <div className="flex justify-between"><dt>{p.pos === "RB" ? "Carry %" : "Tgt %"}</dt><dd className="font-semibold text-foreground">{dash(p.pos === "RB" ? u.carShare : u.tgtShare, "%")}</dd></div>
-                    <div className="flex justify-between"><dt>Last 3</dt><dd className="font-semibold text-foreground">{dash(u.last3Ppr)}</dd></div>
-                  </dl>
-                  <p className="mt-1.5 text-[10px] leading-snug">{startReason(p, u, mr)}</p>
-                </div>
-              );
-            })}
-          </div>
-        )}
-        {picked.length < 4 && <div className="mt-2"><PlayerPicker label={picked.length ? "Add another player" : "Add players to compare"} from={roster.length ? roster : undefined} exclude={new Set(picked.map((p) => p.id))} onPick={(p) => set([...picked, p])} /></div>}
-      </Card>
+      <PageTitle title="Start / Sit" sub={`Week ${pool.week}. Add any players — up to four — and we'll call it.`} />
+      <TeamToggle what="your lineup" />
+
       {result?.pick && (
-        <>
-          <Verdict tone={result.close ? "ok" : "good"} title={`Start ${result.pick.name}`}>{result.line}</Verdict>
-          <div className="mb-3 flex flex-wrap gap-2">
-            <ShareButton onShare={() => void shareLabCard({ kicker: `Week ${pool.week} start/sit`, title: `Start ${result.pick!.name}`, lines: result.order.map((p) => ({ left: p.name, right: String(p.week) })), footer: result.line })} />
-            <button type="button" onClick={() => void poll({ data: { kind: "start", question: `Who do I start: ${picked.map((p) => p.name).join(" or ")}?`, options: picked.map((p) => p.name), closesAt: picked.map((p) => p.kickoff).filter(Boolean).sort()[0] ?? null } }).then(() => toast.success("Poll sent to your friends")).catch((e: Error) => toast.error(e.message))} className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-border px-3 text-xs font-semibold"><Users className="h-3.5 w-3.5" /> Ask friends to vote</button>
+        <section className="mb-3 overflow-hidden rounded-2xl border border-success/40 bg-gradient-to-br from-success/15 via-surface-1 to-surface-1 p-3">
+          <div className="flex items-center gap-3">
+            {result.pick.headshot ? <img src={result.pick.headshot} alt="" className="h-14 w-14 shrink-0 rounded-full bg-surface-2 object-cover ring-2 ring-success/60" /> : <span className="flex h-14 w-14 items-center justify-center rounded-full bg-surface-2 font-bold">{result.pick.pos}</span>}
+            <div className="min-w-0 flex-1">
+              <p className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-[0.18em] text-success"><Crown className="h-3 w-3" /> Start</p>
+              <p className="truncate font-display text-2xl uppercase leading-none">{result.pick.name}</p>
+              <p className="mt-1 text-[12px] text-muted-foreground">{result.line}</p>
+            </div>
+            {conf && <span className={`shrink-0 rounded-full px-2 py-1 text-[10px] font-bold uppercase ${conf === "High" ? "bg-success/20 text-success" : conf === "Medium" ? "bg-warning/20 text-warning" : "bg-surface-2 text-muted-foreground"}`}>{conf}</span>}
           </div>
-        </>
+        </section>
       )}
-      {roster.length > 0 && (
+
+      <div className="mb-3 grid gap-2" style={{ gridTemplateColumns: `repeat(${Math.max(1, Math.min(order.length, 2))}, minmax(0, 1fr))` }}>
+        {order.map((p, i) => {
+          const u = usageSummary(intel?.usage[p.id]);
+          const mr = p.opp ? ranks.get(`${p.opp}|${p.pos}`) ?? null : null;
+          const win = result && i === 0;
+          const imp = implied(p.team);
+          const fl = flagFor(p.team);
+          return (
+            <div key={p.id} className={`relative rounded-2xl border p-2.5 ${win ? "border-success/50 bg-success/5" : "border-border bg-surface-1"}`}>
+              <button type="button" onClick={() => set(picked.filter((x) => x.id !== p.id))} aria-label={`Remove ${p.name}`} className="absolute right-1.5 top-1.5 h-6 w-6 rounded-full text-[13px] text-muted-foreground">×</button>
+              <div className="flex items-center gap-2 pr-5">
+                {p.headshot ? <img src={p.headshot} alt="" loading="lazy" className="h-10 w-10 shrink-0 rounded-full bg-surface-2 object-cover" /> : <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-surface-2 text-[10px] font-bold">{p.pos}</span>}
+                <span className="min-w-0">
+                  <span className="flex items-center gap-1"><span className="truncate text-[13px] font-bold">{p.name}</span><InjuryTag injury={p.injury} /></span>
+                  <span className="block truncate text-[10px] text-muted-foreground">{p.pos} · {p.team} · {p.opp ? `vs ${p.opp}` : "bye"}</span>
+                </span>
+              </div>
+              <div className="mt-2 flex items-end justify-between">
+                <span className={`font-display text-3xl leading-none tabular-nums ${win ? "text-success" : ""}`}>{p.week}</span>
+                <span className="text-right text-[10px] text-muted-foreground">range<br /><b className="text-foreground">{p.floor}–{p.ceiling}</b></span>
+              </div>
+              <dl className="mt-2 space-y-0.5 text-[11px] text-muted-foreground">
+                <Row k="Matchup" v={mr ? `#${mr} of 32${mr <= 8 ? " · soft" : mr >= 25 ? " · tough" : ""}` : "—"} />
+                <Row k={p.pos === "RB" ? "Carry share" : p.pos === "QB" ? "Last 3 avg" : "Target share"} v={p.pos === "QB" ? dash(u.last3Ppr) : dash(p.pos === "RB" ? u.carShare : u.tgtShare, "%")} />
+                <Row k="Last 3 / season" v={`${dash(u.last3Ppr)} / ${p.ppg}`} />
+                <Row k="Team total" v={imp === null ? "—" : `${imp} pts`} />
+                <Row k="Trend" v={p.trend ? `${p.trend > 0 ? "▲" : "▼"} ${Math.abs(p.trend)}` : "flat"} />
+              </dl>
+              <p className="mt-2 text-[11px] leading-snug">{startReason(p, u, mr)}</p>
+              {fl.map((f) => <p key={f} className="mt-1 text-[10px] font-semibold leading-snug text-warning">{f}</p>)}
+            </div>
+          );
+        })}
+      </div>
+
+      {picked.length < 4 && (
+        <div className="mb-3 grid gap-2">
+          <PlayerPicker label={picked.length ? "Add another player" : "Add players to compare"} exclude={new Set(picked.map((p) => p.id))} onPick={(p) => set([...picked, p])} />
+          {useMyTeam && roster.length > 0 && <PlayerPicker label="Add from my roster" from={roster} exclude={new Set(picked.map((p) => p.id))} onPick={(p) => set([...picked, p])} />}
+        </div>
+      )}
+
+      {result?.pick && (
+        <div className="mb-3 flex flex-wrap gap-2">
+          <ShareButton onShare={() => void shareLabCard({ kicker: `Week ${pool.week} start/sit`, title: `Start ${result.pick!.name}`, lines: result.order.map((p) => ({ left: p.name, right: String(p.week) })), footer: result.line })} />
+          <button type="button" onClick={() => void poll({ data: { kind: "start", question: `Who do I start: ${picked.map((p) => p.name).join(" or ")}?`, options: picked.map((p) => p.name), closesAt: picked.map((p) => p.kickoff).filter(Boolean).sort()[0] ?? null } }).then(() => toast.success("Poll sent to your friends")).catch((e: Error) => toast.error(e.message))} className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-border px-3 text-xs font-semibold"><Users className="h-3.5 w-3.5" /> Ask friends to vote</button>
+        </div>
+      )}
+
+      {picked.length < 2 && (
+        <Card title="How we decide" right={<Why>Projection already includes matchup, injuries, usage and team scoring. Range is his 20th to 80th percentile game this season.</Why>}>
+          <p className="text-[12px] text-muted-foreground">We rank by this week's projection, break close calls with ceiling, and show matchup rank, usage, team total and weather so you can see why. Confidence: High = clear gap, Toss-up = within about 7%.</p>
+        </Card>
+      )}
+
+      {useMyTeam && roster.length > 0 && (
         <Card title="Lineup check">
           {swaps ? (
             swaps.gain > 0.3 ? (
@@ -88,14 +140,15 @@ function StartSitPage() {
                 {swaps.start.map((p, i) => <p key={p.id} className="text-sm">Start <b>{p.name}</b> ({p.week}){swaps.sit[i] ? <> over <b>{swaps.sit[i]!.name}</b> ({swaps.sit[i]!.week})</> : null}</p>)}
               </>
             ) : <p className="text-sm text-success">Your lineup already matches our best lineup.</p>
-          ) : (
-            <p className="mb-2 text-xs text-muted-foreground">Our best lineup for your roster this week:</p>
-          )}
-          {!swaps && <BestLineup />}
+          ) : <BestLineup />}
         </Card>
       )}
     </div>
   );
+}
+
+function Row({ k, v }: { k: string; v: string }) {
+  return <div className="flex justify-between gap-2"><dt>{k}</dt><dd className="text-right font-semibold text-foreground">{v}</dd></div>;
 }
 
 function BestLineup() {

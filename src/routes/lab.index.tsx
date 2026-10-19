@@ -22,7 +22,7 @@ export const Route = createFileRoute("/lab/")({
 });
 
 function LabHome() {
-  const { league, roster, slots, free, pool, poolLoading, leagueLoading } = useLab();
+  const { league, roster, slots, free, pool, poolLoading, leagueLoading, useMyTeam } = useLab();
   const team = myTeam(league);
   const navigate = useNavigate();
 
@@ -42,8 +42,8 @@ function LabHome() {
     const lineupGain = team?.starters.length ? Math.round((best.total - curTotal) * 10) / 10 : 0;
     const pickup = league && league.provider !== "manual" ? bestPickups(roster, free, slots, 1)[0] ?? null : null;
     const others = (league?.teams ?? []).filter((t) => t.id !== team?.id).map((t) => ({ id: t.id, name: t.name, roster: t.playerIds.map((id) => pool.players.find((p) => p.id === id)).filter(Boolean) as LabPlayer[] }));
-    const trade = others.length ? findTrades(roster, others, slots, { limit: 1 })[0] ?? null : null;
-    return { todos, lineupGain, pickup, trade, best };
+    void others;
+    return { todos, lineupGain, pickup, best };
   }, [pool, roster, slots, team, free, league]);
 
   const trending = useQuery({
@@ -62,7 +62,7 @@ function LabHome() {
   const preview = useMemo(() => {
     if (!pool) return {};
     const cuff = B.handcuffBoard(pool.players, board)[0];
-    const riser = B.waiverRisers(league ? free : pool.players.filter((p) => (board?.rostered[p.id] ?? 0) < 60), board)[0];
+    const riser = B.waiverRisers(pool.players, board)[0];
     const tot = B.impliedTotals(board, pool.players)[0];
     const bye = B.byeWeeks(board, pool.week)[0];
     const tt = B.tradeTargets(pool.players, board).buy[0];
@@ -98,14 +98,14 @@ function LabHome() {
           <h2 className="text-[11px] font-bold uppercase tracking-[0.18em] text-primary">This week</h2>
           <span className="text-[11px] text-muted-foreground">Week {pool?.week ?? "—"}</span>
         </div>
-        {league && intel ? (
+        {league && useMyTeam && intel ? (
           <div className="grid grid-cols-3 gap-2">
             <BigStat label="Projected" value={projTotal ?? "—"} />
             <BigStat label="Lineup gain" value={intel.lineupGain > 0.5 ? `+${intel.lineupGain}` : "0"} tone={intel.lineupGain > 0.5 ? "good" : undefined} />
             <BigStat label="Top pickup" value={intel.pickup ? `+${intel.pickup.gain}` : "—"} tone="accent" />
           </div>
         ) : (
-          <p className="text-sm">Pick a scoring style and use any tool, or <Link to="/lab/leagues" className="font-semibold text-primary">add your team</Link> for advice made for your roster.</p>
+          <p className="text-sm">Straight-up advice for any league: pick a tool below or search a player.{league ? <> Turn on <b>Use my team</b> in Start/Sit, Trade or Waivers for roster-specific help.</> : <> You can also <Link to="/lab/leagues" className="font-semibold text-primary">add a league</Link> for roster-specific help.</>}</p>
         )}
         {league && intel && (intel.todos.length > 0 || intel.lineupGain > 0.5) && (
           <ul className="mt-3 space-y-1.5 border-t border-border/60 pt-2">
@@ -115,15 +115,8 @@ function LabHome() {
         )}
       </section>
 
-      {league && intel && (intel.trade || intel.pickup) && (
+      {league && intel && intel.pickup && (
         <div className="mb-4 grid gap-2">
-          {intel.trade && (
-            <button type="button" onClick={() => void navigate({ to: "/lab/trade", search: { give: intel.trade!.give.map((p) => p.id).join(","), get: intel.trade!.get.map((p) => p.id).join(",") } })} className="flex w-full items-center gap-3 rounded-2xl border border-border bg-surface-1 p-3 text-left">
-              <ArrowLeftRight className="h-5 w-5 shrink-0 text-primary" />
-              <span className="min-w-0 flex-1 text-sm"><b>Best trade:</b> {intel.trade.give.map((p) => p.name).join(" + ")} for {intel.trade.get[0]!.name}</span>
-              <span className="shrink-0 font-display text-base text-success">+{intel.trade.myGain}</span>
-            </button>
-          )}
           {intel.pickup && (
             <Link to="/lab/waivers" className="flex items-center gap-3 rounded-2xl border border-border bg-surface-1 p-3">
               <Repeat className="h-5 w-5 shrink-0 text-primary" />
