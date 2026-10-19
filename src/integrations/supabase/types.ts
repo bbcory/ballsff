@@ -2329,6 +2329,30 @@ export type Database = {
         }
         Relationships: []
       }
+      lab_ros_snapshots: {
+        Row: {
+          created_at: string
+          ranks: Json
+          scoring_key: string
+          season: number
+          week: number
+        }
+        Insert: {
+          created_at?: string
+          ranks?: Json
+          scoring_key: string
+          season: number
+          week: number
+        }
+        Update: {
+          created_at?: string
+          ranks?: Json
+          scoring_key?: string
+          season?: number
+          week?: number
+        }
+        Relationships: []
+      }
       lab_saved_trades: {
         Row: {
           created_at: string
