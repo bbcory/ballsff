@@ -217,6 +217,8 @@ export async function syncDailyDay(sport: DailySport, day: string) {
       { onConflict: "game_id" },
     );
     if (state === "pre") continue;
+    // Preseason box scores never count: short minutes would skew form, projections and trends.
+    if (Number(ev.season?.type) === 1) continue;
     lines += await syncDailyEvent(conn, sport, String(ev.id), day, home, away, state);
   }
   return { games: events.length, lines };
