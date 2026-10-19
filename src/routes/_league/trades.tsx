@@ -85,6 +85,7 @@ function FootballTradeHubPage() {
     <div className="space-y-3">
       <div className="flex items-center justify-between gap-2">
         <h1 className="font-display text-lg uppercase leading-none">Trade hub</h1>
+        <Link to="/lab/trade" search={{ give: undefined, get: undefined }} className="text-[11px] font-semibold text-lab">Get advice in Lab ›</Link>
         <Button asChild size="sm" variant="outline" className="h-8 text-[11px] uppercase">
           <Link to="/trade-calc"><Calculator className="mr-1.5 h-3.5 w-3.5" /> Calculator</Link>
         </Button>

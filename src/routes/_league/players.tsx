@@ -161,6 +161,7 @@ function PickupBoard({ leagueId, sport, isCommish }: { leagueId: string | null; 
   }
   return <div>
     <PageHeader eyebrow={`${leagueAbbr(sport)} · Pickup board`} title="Players" action={isCommish && sport === 'nfl' ? <Button variant="ghost" size="icon" title="Refresh players" aria-label="Refresh players" disabled={refresh.isPending} onClick={() => refresh.mutate()}><RefreshCw className={refresh.isPending ? 'animate-spin' : ''} /></Button> : null} />
+    {sport === 'nfl' && <div className="-mt-1 mb-1 text-right"><Link to="/lab/waivers" className="text-[11px] font-semibold text-lab">Pickup advice in Lab ›</Link></div>}
     <div className="sticky top-0 z-20 flex gap-2 border-b border-border bg-background py-3">
       <div className="relative min-w-0 flex-1"><Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" /><Input value={query} aria-label="Search players" onChange={e => setQuery(e.target.value)} placeholder="Player or team…" className="h-11 bg-surface-2 pl-9" /></div>
       <Button variant={activeCount ? 'secondary' : 'outline'} className="h-11 px-3" onClick={() => setFiltersOpen(true)}><SlidersHorizontal /> Filters{activeCount > 0 ? ` (${activeCount})` : ''}</Button>
