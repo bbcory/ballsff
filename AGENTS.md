@@ -34,8 +34,6 @@
 - Fantasy navigation uses the availability registry and separate narrow-screen league pickers for readability.
 - Scores uses one sport/competition-keyed bottom news feed, separate from NFL alerts, to prevent cross-sport and duplicate headlines.
 - Profile honors are separate cosmetic storage/insignia; server admin checks and admin-only RLS guard awards/removal, keeping recognition out of badge cases and permissions.
-
 - Account/Chat share FriendsDirectory and ContactMember; scoped game conversations and expiring friend presence use RLS for privacy.
-- Public /lab never imports the admin Trade Lab/HQ model (tested) — keeps admin edge.
 - Subfolders may have AGENTS.md; read first.
-- Lab fills feed gaps from public fallbacks: nflverse (snaps/red zone, linked by ESPN id via the nflverse player map, cached in lab_usage_extra), ESPN scoreboard lines and Open-Meteo when stored odds/weather are missing — never invent values.
+- Public /lab never imports the admin HQ model (tested); feed gaps use public fallbacks (nflverse by ESPN id, ESPN lines, Open-Meteo), never invented values.
