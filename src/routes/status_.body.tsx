@@ -50,7 +50,7 @@ function BodyPage() {
   }, [q.data]);
   const heat = useMemo(() => {
     const max = Math.max(1, ...[...byRegion.values()].map((l) => l.length));
-    return Object.fromEntries([...byRegion].map(([k, l]) => [k, 0.25 + 0.75 * (l.length / max)])) as Partial<Record<BodyRegion, number>>;
+    return Object.fromEntries([...byRegion].map(([k, l]) => [k, 0.1 + 0.9 * (l.length / max)])) as Partial<Record<BodyRegion, number>>;
   }, [byRegion]);
   const top = [...byRegion].sort((a, b) => b[1].length - a[1].length).slice(0, 5);
   const players = region ? byRegion.get(region) ?? [] : [];

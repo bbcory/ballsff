@@ -87,14 +87,14 @@ export interface Body3DProps {
 }
 
 function heatColor(v: number) {
-  const c = new THREE.Color(BASE).lerp(new THREE.Color("#ef4444"), Math.min(1, Math.max(0, v)));
+  const c = new THREE.Color(BASE).lerp(new THREE.Color("#ef4444"), Math.pow(Math.min(1, Math.max(0, v)), 1.6));
   return `#${c.getHexString()}`;
 }
 
 const CAM: Record<NonNullable<Body3DProps["view"]>, [number, number, number]> = {
-  front: [0, 1.0, 2.6],
-  back: [0, 1.0, -2.6],
-  side: [2.6, 1.0, 0],
+  front: [0, 0.15, 3.1],
+  back: [0, 0.15, -3.1],
+  side: [3.1, 0.15, 0],
 };
 
 export default function Body3D({ highlight, heat, selected, onSelect, view = "front", className }: Body3DProps) {
