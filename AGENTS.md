@@ -13,7 +13,7 @@
 - Box-score player rows carry stable athlete IDs and rank by BB Score with sport-aware stat fallbacks.
 - Share graphics are generated client-side from loaded box-score data; player cards merge every relevant category by stable athlete ID and omit empty stats.
 - Profiles use season slugs before franchise IDs; Compare shows selected-season teams. Honors require athlete IDs and season evidence — shared IDs span relocations.
-- Live stat lines come from box scores with season-total guards, never per-play parsing.
+- Live stat lines: box scores with season-total guards, not per-play parsing.
 - Alert dedupe includes sport, competition, game, event, and reference; failed sends remain retryable.
 - My Team shares one sport-aware lineup sheet; preserve headshots and open Bench/IR.
 - Waiver assets/claims are sport-aware; pending claims are creator-private.
