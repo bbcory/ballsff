@@ -19,6 +19,7 @@ import { AppError } from "@/components/app-error";
 import { ProfileAppearance } from "@/components/profile-appearance";
 import { APPEARANCE_BOOT_SCRIPT } from "@/lib/appearance";
 import { SwipeBackNavigator } from "@/components/swipe-back";
+import { LaunchReset } from "@/components/launch-reset";
 
 function NotFoundComponent() {
   return (
@@ -103,6 +104,7 @@ function RootComponent() {
         <MedianNative />
         <SwipeBackNavigator />
         <ActivityTracker />
+        <LaunchReset />
         <Outlet />
         {/* Offset below the notch/status bar so native-app toasts are never
             clipped by the top of the screen (Median full-screen WebView). */}
