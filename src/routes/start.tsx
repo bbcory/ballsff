@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { BarChart3, ChevronDown, Radio, Shield, Sparkles, Ticket, Trophy } from "lucide-react";
+import { BarChart3, ChevronDown, FlaskConical, Radio, Shield, Sparkles, Ticket, Trophy } from "lucide-react";
 
 import { APP_NAME } from "@/lib/app-config";
 import { clearEntryDefault, getEntryDefault, setEntryDefault, type EntryDestination } from "@/lib/entry-preference";
@@ -27,6 +27,7 @@ function StartPage() {
   const navigate = useNavigate();
   const [defaultPick, setDefaultPick] = useState<EntryDestination>("choose");
   const [stubsInfoOpen, setStubsInfoOpen] = useState(false);
+  const [labInfoOpen, setLabInfoOpen] = useState(false);
 
   const [timedOut, setTimedOut] = useState(false);
 
@@ -94,35 +95,41 @@ function StartPage() {
           />
         </div>
 
-        {/* Stubs is an add-on, so it gets a small ticket, not a big card. */}
-        <div className="mx-auto mt-4 -rotate-2">
-          <div className="flex items-stretch overflow-hidden rounded-md border border-primary/50 bg-primary/10 text-primary transition-transform active:scale-95">
-            <button
-              type="button"
-              onClick={() => void navigate({ to: "/stubs" })}
-              className="flex items-center gap-1.5 px-3 py-1.5"
-            >
-              <Ticket className="h-3.5 w-3.5 -rotate-12" />
-              <span className="text-[11px] font-bold uppercase tracking-[0.2em]">Stubs</span>
-            </button>
-            <button
-              type="button"
-              aria-label={stubsInfoOpen ? "Hide what Stubs is" : "What is Stubs?"}
-              aria-expanded={stubsInfoOpen}
-              onClick={() => setStubsInfoOpen((v) => !v)}
-              className="flex items-center border-l-2 border-dashed border-primary/50 px-2 py-1.5"
-            >
-              <ChevronDown
-                className={`h-3.5 w-3.5 transition-transform duration-200 ${stubsInfoOpen ? "rotate-180" : ""}`}
-              />
-            </button>
+        {/* Lab and Stubs are add-ons, so they get small tags, not big cards. */}
+        <div className="mt-4 flex items-start justify-center gap-3">
+          <div className="rotate-2">
+            <div className="flex items-stretch overflow-hidden rounded-md border border-lab/50 bg-lab/10 text-lab transition-transform active:scale-95">
+              <button type="button" onClick={() => void navigate({ to: "/lab" })} className="flex items-center gap-1.5 px-3 py-1.5">
+                <FlaskConical className="h-3.5 w-3.5 rotate-12" />
+                <span className="text-[11px] font-bold uppercase tracking-[0.2em]">Lab</span>
+              </button>
+              <button type="button" aria-label={labInfoOpen ? "Hide what Lab is" : "What is Lab?"} aria-expanded={labInfoOpen} onClick={() => { setLabInfoOpen((v) => !v); setStubsInfoOpen(false); }} className="flex items-center border-l-2 border-dotted border-lab/50 px-2 py-1.5">
+                <ChevronDown className={`h-3.5 w-3.5 transition-transform duration-200 ${labInfoOpen ? "rotate-180" : ""}`} />
+              </button>
+            </div>
           </div>
-          {stubsInfoOpen && (
-            <p className="mx-auto mt-2 max-w-xs rounded-lg border border-border bg-surface-2 px-3 py-2 text-center text-[11px] leading-snug text-muted-foreground">
-              Your own log of every game you've been to — the score, the stadium and how it turned out.
-            </p>
-          )}
+          <div className="-rotate-2">
+            <div className="flex items-stretch overflow-hidden rounded-md border border-primary/50 bg-primary/10 text-primary transition-transform active:scale-95">
+              <button type="button" onClick={() => void navigate({ to: "/stubs" })} className="flex items-center gap-1.5 px-3 py-1.5">
+                <Ticket className="h-3.5 w-3.5 -rotate-12" />
+                <span className="text-[11px] font-bold uppercase tracking-[0.2em]">Stubs</span>
+              </button>
+              <button type="button" aria-label={stubsInfoOpen ? "Hide what Stubs is" : "What is Stubs?"} aria-expanded={stubsInfoOpen} onClick={() => { setStubsInfoOpen((v) => !v); setLabInfoOpen(false); }} className="flex items-center border-l-2 border-dashed border-primary/50 px-2 py-1.5">
+                <ChevronDown className={`h-3.5 w-3.5 transition-transform duration-200 ${stubsInfoOpen ? "rotate-180" : ""}`} />
+              </button>
+            </div>
+          </div>
         </div>
+        {labInfoOpen && (
+          <p className="mx-auto mt-2 max-w-xs rounded-lg border border-lab/30 bg-surface-2 px-3 py-2 text-center text-[11px] leading-snug text-muted-foreground">
+            Fantasy advice for any team — trade checks, start/sit, pickups and rankings, including Sleeper and ESPN leagues.
+          </p>
+        )}
+        {stubsInfoOpen && (
+          <p className="mx-auto mt-2 max-w-xs rounded-lg border border-border bg-surface-2 px-3 py-2 text-center text-[11px] leading-snug text-muted-foreground">
+            Your own log of every game you've been to — the score, the stadium and how it turned out.
+          </p>
+        )}
 
         {defaultPick !== "choose" && (
           <p className="mt-3 rounded-xl border border-primary/30 bg-primary/10 px-3 py-2 text-center text-[11px] text-primary">
