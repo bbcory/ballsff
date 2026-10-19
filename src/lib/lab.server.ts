@@ -28,12 +28,12 @@ export const PLAYOFF_WEEKS = [15, 16, 17];
 const LAST_WEEK = 17;
 const UA = { accept: "application/json", "user-agent": "Mozilla/5.0 (compatible; BBSports/1.0)" };
 
-async function admin() {
+export async function admin() {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   return supabaseAdmin;
 }
 
-async function pageAll<T>(build: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: unknown }>) {
+export async function pageAll<T>(build: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: unknown }>) {
   const out: T[] = [];
   for (let from = 0; from < 50_000; from += 1000) {
     const { data, error } = await build(from, from + 999);
@@ -45,7 +45,7 @@ async function pageAll<T>(build: (from: number, to: number) => PromiseLike<{ dat
 }
 
 const espnCache = new Map<string, { at: number; games: { home: string; away: string; kickoff: string }[] }>();
-async function espnWeek(season: number, week: number) {
+export async function espnWeek(season: number, week: number) {
   const key = `${season}:${week}`;
   const hit = espnCache.get(key);
   if (hit && Date.now() - hit.at < 6 * 3600_000) return hit.games;
