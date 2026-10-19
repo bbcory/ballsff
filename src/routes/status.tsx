@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowLeft, HeartPulse, PersonStanding } from "lucide-react";
@@ -6,6 +6,8 @@ import { ArrowLeft, HeartPulse, PersonStanding } from "lucide-react";
 import { APP_NAME } from "@/lib/app-config";
 import { SPORTS, isSportKey, type SportKey } from "@/lib/sports-config";
 import { getStatusBoardData } from "@/lib/status-board.functions";
+import { StatusBodySheet } from "@/components/status/status-body-sheet";
+import { matchInjury } from "@/lib/injury-library";
 import { LEVEL_LABEL, LEVEL_ORDER, isJustUpdated, levelTone, type StatusEntry } from "@/lib/status-board";
 
 const BOARD_SPORTS = SPORTS.filter((s) => s.key !== "ufc" && s.key !== "soccer");
@@ -53,6 +55,7 @@ function StatusPage() {
     staleTime: 5 * 60_000,
   });
   const rows = q.data?.rows ?? [];
+  const [bodyRow, setBodyRow] = useState<StatusEntry | null>(null);
 
   const fresh = useMemo(() => rows.filter((r) => isJustUpdated(r.updated)).sort((a, b) => b.updated.localeCompare(a.updated)), [rows]);
   const groups = useMemo(() => {
@@ -130,7 +133,8 @@ function StatusPage() {
                 </h2>
                 <div className="panel divide-y divide-border/60 overflow-hidden">
                   {g.rows.map((r) => (
-                    <PlayerLink key={`${r.athleteId}-${r.name}`} sport={sport} row={r} className={`flex items-center gap-3 px-3 py-2.5 ${player && player === r.athleteId ? "bg-primary/10" : ""}`}>
+                    <div key={`${r.athleteId}-${r.name}`} className={`flex items-center ${player && player === r.athleteId ? "bg-primary/10" : ""}`}>
+                    <PlayerLink sport={sport} row={r} className="flex min-w-0 flex-1 items-center gap-3 py-2.5 pl-3">
                       <span className="h-9 w-9 shrink-0 overflow-hidden rounded-full bg-surface-2">
                         {r.headshot && <img src={r.headshot} alt="" className="h-full w-full object-cover" />}
                       </span>
@@ -145,6 +149,10 @@ function StatusPage() {
                         {r.updated && <span className="text-[10px] text-muted-foreground">{ago(r.updated)}</span>}
                       </span>
                     </PlayerLink>
+                    <button type="button" aria-label={`Show ${r.name}'s injury on the body`} onClick={() => setBodyRow(r)} className="ml-1 mr-2 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-border bg-surface-2 text-destructive">
+                      <PersonStanding className={`h-4 w-4 ${matchInjury(r.reason, r.detail) ? "" : "opacity-40"}`} />
+                    </button>
+                    </div>
                   ))}
                 </div>
               </section>
@@ -152,6 +160,7 @@ function StatusPage() {
           </>
         )}
       </div>
+      {bodyRow && <StatusBodySheet sport={sport} row={bodyRow} onClose={() => setBodyRow(null)} />}
     </main>
   );
 }
