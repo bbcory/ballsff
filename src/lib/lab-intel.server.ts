@@ -114,3 +114,39 @@ export async function buildIntel(raw: Partial<LabScoring> | null | undefined): P
   cache.set(key, { at: Date.now(), intel });
   return intel;
 }
+
+/** When our stored lines/weather are missing: ESPN scoreboard lines + Open-Meteo forecast at each stadium. */
+async function scoreboardFallback(season: number, week: number): Promise<{ odds: LabIntel["odds"]; weather: LabIntel["weather"] }> {
+  type Ev = { date: string; competitions?: { odds?: { spread?: number; overUnder?: number }[]; competitors?: { homeAway: string; team?: { abbreviation?: string } }[] }[] };
+  const { espnJson } = await import("./espn-http.server");
+  const { stadiumFor } = await import("./nfl-stadiums");
+  const body = await espnJson<{ events?: Ev[] }>(`https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard?seasontype=2&week=${week}&dates=${season}`);
+  const odds: LabIntel["odds"] = [];
+  const weather: LabIntel["weather"] = [];
+  await Promise.all((body?.events ?? []).map(async (e) => {
+    const c = e.competitions?.[0];
+    const home = code(c?.competitors?.find((x) => x.homeAway === "home")?.team?.abbreviation);
+    const away = code(c?.competitors?.find((x) => x.homeAway === "away")?.team?.abbreviation);
+    if (!home || !away) return;
+    const o = c?.odds?.[0];
+    const total = num(o?.overUnder), spreadHome = num(o?.spread);
+    if (total !== null && spreadHome !== null) odds.push({ home, away, total, spreadHome, impliedHome: Math.round((total / 2 - spreadHome / 2) * 10) / 10, impliedAway: Math.round((total / 2 + spreadHome / 2) * 10) / 10 });
+    const st = stadiumFor(home);
+    if (!st) return;
+    if (st.dome) { weather.push({ home, windMph: 0, precipPct: 0, tempF: null, dome: true }); return; }
+    const kick = new Date(e.date);
+    if (Number.isNaN(kick.getTime()) || kick.getTime() - Date.now() > 15 * 86400_000) return;
+    try {
+      const d = kick.toISOString().slice(0, 10);
+      const r = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${st.lat}&longitude=${st.lon}&hourly=temperature_2m,wind_speed_10m,precipitation_probability&temperature_unit=fahrenheit&wind_speed_unit=mph&timezone=UTC&start_date=${d}&end_date=${d}`, { signal: AbortSignal.timeout(6_000) });
+      if (!r.ok) return;
+      const j = (await r.json()) as { hourly?: { time?: string[]; temperature_2m?: number[]; wind_speed_10m?: number[]; precipitation_probability?: number[] } };
+      const times = j.hourly?.time ?? [];
+      if (!times.length) return;
+      let best = 0;
+      times.forEach((t, i) => { if (Math.abs(Date.parse(`${t}Z`) - kick.getTime()) < Math.abs(Date.parse(`${times[best]}Z`) - kick.getTime())) best = i; });
+      weather.push({ home, windMph: num(j.hourly?.wind_speed_10m?.[best]), precipPct: num(j.hourly?.precipitation_probability?.[best]), tempF: num(j.hourly?.temperature_2m?.[best]), dome: false });
+    } catch { /* forecast optional */ }
+  }));
+  return { odds, weather };
+}

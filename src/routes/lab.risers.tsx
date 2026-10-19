@@ -35,7 +35,7 @@ function RisersPage() {
   if (loading) return <Loading />;
   const shown = pos === "ALL" ? list : list.filter((r) => r.player.pos === pos);
   return (
-    <ToolPage title="Waiver risers" blurb={`Biggest usage jumps in week ${intel?.lastWeek ?? "—"} vs the three weeks before. Snap share isn't in our feed, so it shows a dash.`}
+    <ToolPage title="Waiver risers" blurb={`Biggest usage jumps in week ${intel?.lastWeek ?? "—"} vs the three weeks before.`}
       chips={<PosChips value={pos} onChange={setPos} options={["ALL", "RB", "WR", "TE"]} />}>
       {!shown.length ? <Empty>Risers appear after a week where a player's role clearly grows.</Empty> : shown.map((r) => (
         <Card key={r.player.id} className="!p-2.5">
@@ -43,7 +43,7 @@ function RisersPage() {
           <div className="mt-1 grid grid-cols-4 gap-1.5">
             <BigStat label="Before" value={`${r.before}%`} />
             <BigStat label="Last week" value={`${r.now}%`} tone="good" />
-            <BigStat label="Snaps" value="—" />
+            <BigStat label="Snaps" value={(() => { const v = B.snapPct(intel, r.player.id, intel?.lastWeek); return v === null ? "—" : `${v}%`; })()} />
             <BigStat label="FAAB" value={r.faab.high ? `$${r.faab.low}–${r.faab.high}` : "$0"} tone="accent" />
           </div>
         </Card>
