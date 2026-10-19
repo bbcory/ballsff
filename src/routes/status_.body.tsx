@@ -53,13 +53,14 @@ function BodyPage() {
     return Object.fromEntries([...byRegion].map(([k, l]) => [k, 0.1 + 0.9 * (l.length / max)])) as Partial<Record<BodyRegion, number>>;
   }, [byRegion]);
   const top = [...byRegion].sort((a, b) => b[1].length - a[1].length).slice(0, 5);
+  const total = [...byRegion.values()].reduce((n, l) => n + l.length, 0);
   const players = region ? byRegion.get(region) ?? [] : [];
   const select = (r: BodyRegion) => void navigate({ search: (p) => ({ ...p, region: r }), replace: true });
 
   return (
     <main className="min-h-[100dvh] bg-background pb-[max(2rem,var(--safe-bottom))]">
       <header className="sticky top-0 z-20 border-b border-border/70 bg-background/95 pt-[var(--safe-top)] backdrop-blur">
-        <div className="flex items-center gap-2.5 px-3 pb-2 pt-2">
+        <div className="flex items-center gap-2 px-3 pb-2 pt-2">
           <Link to="/status" search={{ sport, group: "status", player: undefined }} aria-label="Back" className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-border bg-surface-2 text-muted-foreground">
             <ArrowLeft className="h-4 w-4" />
           </Link>
@@ -70,6 +71,9 @@ function BodyPage() {
             <h1 className="truncate font-display text-xl uppercase leading-none tracking-tight">Body map</h1>
             <p className="mt-1 truncate text-[10px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">Where players are hurt</p>
           </div>
+          <span className="flex h-9 shrink-0 items-center rounded-lg border border-border bg-surface-2 px-2.5 text-[11px] font-semibold uppercase text-muted-foreground">
+            {total ? `${total} hurt` : "—"}
+          </span>
         </div>
         <nav className="flex gap-1.5 overflow-x-auto px-3 pb-2">
           {BOARD_SPORTS.map((s) => (
