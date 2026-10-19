@@ -128,7 +128,10 @@ export function handcuffBoard(players: LabPlayer[], intel: LabIntel | null): Han
     const bu = usageSummary(intel?.usage[backup.id]);
     const b = br.share ?? 0, t = third ? tr?.share ?? 0 : 0;
     const inherit = b + t > 0 ? b / (b + t) : 0.7;
-    const ifOut = round1(backup.perWeek * 0.35 + starter.perWeek * 0.75 * inherit);
+    // Backups rarely inherit the full job: committees, worse efficiency and fewer
+    // goal-line looks. He keeps his own work and picks up under half the gap.
+    const gap = Math.max(0, starter.perWeek - backup.perWeek);
+    const ifOut = round1(Math.min(starter.perWeek * 0.8, backup.perWeek + gap * 0.45 * inherit));
     const startingNow = br.fillIn;
     const reason = startingNow
       ? `Starting while ${starter.name} is out — a waiver add for now, a handcuff once he's back.`

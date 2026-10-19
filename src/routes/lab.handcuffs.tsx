@@ -33,13 +33,13 @@ function HandcuffsPage() {
   if (loading) return <Loading />;
   const list = view === "now" ? board.filter((h) => h.startingNow) : view === "mine" && league ? board.filter((h) => rostered.has(h.starter.id)) : board;
   return (
-    <ToolPage title="Handcuffs" blurb="Each team's lead back and who takes over if he sits. Roles come from real carry and target share when healthy — players on IR are off the chart, so the next man up is the lead."
+    <ToolPage title="Handcuffs" blurb="Each team's lead back and who takes over if he sits. The estimate is per game and conservative — backups usually split the work and score less than the starter did. Roles come from real carry and target share when healthy — players on IR are off the chart, so the next man up is the lead."
       chips={<><Chip active={view === "all"} onClick={() => setView("all")}>All teams</Chip><Chip active={view === "now"} onClick={() => setView("now")}>Starting now</Chip>{league && useMyTeam && <Chip active={view === "mine"} onClick={() => setView("mine")}>Rostered leads</Chip>}</>}>
       {!list.length ? <Empty>{view === "now" ? "No lead backs are out this week." : "Handcuffs show once a few weeks of carry data are in."}</Empty> : list.map((h, i) => (
         <Card key={h.starter.id} className="!p-2.5">
           <div className="flex items-center gap-2">
             <RankNum n={i + 1} />
-            <div className="min-w-0 flex-1"><PlayerLine p={h.backup} sub={`${h.backup.team} · behind ${h.starter.name}`} right={<span className="text-right"><span className="block font-display text-xl leading-none text-primary tabular-nums">{h.ifOut}</span><span className="text-[9px] uppercase text-muted-foreground">pts if lead sits</span></span>} /></div>
+            <div className="min-w-0 flex-1"><PlayerLine p={h.backup} sub={`${h.backup.team} · behind ${h.starter.name}`} right={<span className="text-right"><span className="block font-display text-xl leading-none text-primary tabular-nums">{h.ifOut}</span><span className="text-[9px] uppercase text-muted-foreground">est. pts/g if lead sits</span></span>} /></div>
           </div>
           <div className="mt-1 grid grid-cols-4 gap-1.5">
             <BigStat label="Lead share" value={B.dash(h.starterShare, "%")} />

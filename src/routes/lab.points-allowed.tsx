@@ -34,7 +34,7 @@ function PointsAllowedPage() {
   if (loading) return <Loading />;
   const list = B.pointsAllowedBoard(intel, pos, win);
   return (
-    <ToolPage title="Points allowed" blurb="PPR points per game allowed to each position. Top of the list is the softest matchup."
+    <ToolPage title="Points allowed" blurb="Average PPR points per game the defense gives up to the whole position group (all RBs combined, etc.). Top of the list is the softest matchup."
       chips={<><Chip active={win === "season"} onClick={() => setWin("season")}>Season</Chip><Chip active={win === "last3"} onClick={() => setWin("last3")}>Last 3</Chip><span className="mx-1 w-px shrink-0 bg-border" /><PosChips value={pos} onChange={setPos} /></>}>
       {!list.length ? <Empty>Defense rankings show once games are played.</Empty> : (
         <Card><div className="divide-y divide-border">{list.map((a, i) => (
@@ -42,7 +42,7 @@ function PointsAllowedPage() {
             <RankNum n={i + 1} />
             <span className="w-12 font-display text-base">{a.team}</span>
             <div className="h-2 flex-1 overflow-hidden rounded-full bg-surface-2"><div className={`h-full rounded-full ${i < 8 ? "bg-success" : i >= list.length - 8 ? "bg-destructive" : "bg-primary"}`} style={{ width: `${Math.min(100, ((a[win] ?? 0) / (list[0]![win] || 1)) * 100)}%` }} /></div>
-            <span className="w-12 text-right font-display text-base tabular-nums">{B.dash(a[win])}</span>
+            <span className="w-14 text-right font-display text-base tabular-nums">{B.dash(a[win])}<span className="text-[9px] text-muted-foreground">/g</span></span>
             <span className="w-14 text-right text-[10px] text-muted-foreground">{win === "season" ? `L3 ${B.dash(a.last3)}` : `Szn ${B.dash(a.season)}`}</span>
           </div>
         ))}</div></Card>
