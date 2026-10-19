@@ -37,4 +37,4 @@
 
 - Account/Chat share FriendsDirectory and ContactMember; scoped game conversations and expiring friend presence use RLS for privacy.
 - Public /lab never imports the admin Trade Lab/HQ model (tested) — keeps admin edge.
-- Subfolders may have their own AGENTS.md; read it first.
+- Subfolders may have AGENTS.md; read first.
