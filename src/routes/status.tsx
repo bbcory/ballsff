@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowLeft, HeartPulse, PersonStanding } from "lucide-react";
+import { ArrowLeft, HeartPulse, ListFilter, PersonStanding, Users } from "lucide-react";
 
 import { APP_NAME } from "@/lib/app-config";
 import { SPORTS, isSportKey, type SportKey } from "@/lib/sports-config";
@@ -77,30 +77,37 @@ function StatusPage() {
   return (
     <main className="min-h-[100dvh] bg-background pb-[max(2rem,var(--safe-bottom))]">
       <header className="sticky top-0 z-20 border-b border-border/70 bg-background/95 pt-[var(--safe-top)] backdrop-blur">
-        <div className="flex items-center gap-2 px-3 py-2">
-          <Link to="/start" aria-label="Back" className="flex h-9 w-9 items-center justify-center rounded-lg text-muted-foreground">
-            <ArrowLeft className="h-5 w-5" />
+        <div className="flex items-center gap-2 px-3 pb-2 pt-2">
+          <Link to="/start" aria-label="Back" className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-border bg-surface-2 text-muted-foreground">
+            <ArrowLeft className="h-4 w-4" />
           </Link>
-          <HeartPulse className="h-5 w-5 text-destructive" />
-          <h1 className="font-display text-xl uppercase tracking-tight">Status</h1>
-          <Link to="/status/body" search={{ sport, region: undefined }} className="ml-auto flex items-center gap-1 rounded-lg border border-border bg-surface-2 px-2 py-1 text-[11px] font-semibold uppercase text-primary">
-            <PersonStanding className="h-3.5 w-3.5" /> Body
-          </Link>
-          <div className="flex rounded-lg border border-border bg-surface-2 p-0.5 text-[11px] font-semibold uppercase">
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-destructive/40 bg-destructive/10">
+            <HeartPulse className="h-[18px] w-[18px] text-destructive" />
+          </span>
+          <div className="min-w-0 flex-1">
+            <h1 className="truncate font-display text-xl uppercase leading-none tracking-tight">Status</h1>
+            <p className="mt-1 truncate text-[10px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">Injury report</p>
+          </div>
+          <div className="flex shrink-0 rounded-lg border border-border bg-surface-2 p-0.5">
             {(["status", "team"] as const).map((g) => (
-              <button key={g} type="button" onClick={() => void navigate({ search: (p) => ({ ...p, group: g }) })} className={`rounded-md px-2.5 py-1 ${group === g ? "bg-primary text-primary-foreground" : "text-muted-foreground"}`}>
-                By {g}
+              <button key={g} type="button" title={`Group by ${g}`} aria-label={`Group by ${g}`} aria-pressed={group === g} onClick={() => void navigate({ search: (p) => ({ ...p, group: g }) })} className={`flex h-8 w-8 items-center justify-center rounded-md ${group === g ? "bg-primary text-primary-foreground" : "text-muted-foreground"}`}>
+                {g === "status" ? <ListFilter className="h-3.5 w-3.5" /> : <Users className="h-3.5 w-3.5" />}
               </button>
             ))}
           </div>
+          <Link to="/status/body" search={{ sport, region: undefined }} className="flex h-9 shrink-0 items-center gap-1.5 rounded-lg border border-border bg-surface-2 px-2.5 text-[11px] font-semibold uppercase text-primary">
+            <PersonStanding className="h-4 w-4" /> Body
+          </Link>
         </div>
-        <nav className="flex gap-1 overflow-x-auto px-3 pb-2">
+        <nav className="flex gap-1.5 overflow-x-auto px-3 pb-2">
           {BOARD_SPORTS.map((s) => (
             <button key={s.key} type="button" onClick={() => void navigate({ search: (p) => ({ ...p, sport: s.key, player: undefined }) })} className={`shrink-0 rounded-full px-3 py-1 text-[12px] font-bold uppercase ${sport === s.key ? "bg-primary text-primary-foreground" : "bg-surface-2 text-muted-foreground"}`}>
               {s.label}
             </button>
           ))}
         </nav>
+
+
       </header>
 
       <div className="mx-auto max-w-2xl px-3 pt-3">

@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, PersonStanding } from "lucide-react";
 
 import { APP_NAME } from "@/lib/app-config";
 import { SPORTS, isSportKey, type SportKey } from "@/lib/sports-config";
@@ -53,25 +53,36 @@ function BodyPage() {
     return Object.fromEntries([...byRegion].map(([k, l]) => [k, 0.1 + 0.9 * (l.length / max)])) as Partial<Record<BodyRegion, number>>;
   }, [byRegion]);
   const top = [...byRegion].sort((a, b) => b[1].length - a[1].length).slice(0, 5);
+  const total = [...byRegion.values()].reduce((n, l) => n + l.length, 0);
   const players = region ? byRegion.get(region) ?? [] : [];
   const select = (r: BodyRegion) => void navigate({ search: (p) => ({ ...p, region: r }), replace: true });
 
   return (
     <main className="min-h-[100dvh] bg-background pb-[max(2rem,var(--safe-bottom))]">
       <header className="sticky top-0 z-20 border-b border-border/70 bg-background/95 pt-[var(--safe-top)] backdrop-blur">
-        <div className="flex items-center gap-2 px-3 py-2">
-          <Link to="/status" search={{ sport, group: "status", player: undefined }} aria-label="Back" className="flex h-9 w-9 items-center justify-center rounded-lg text-muted-foreground">
-            <ArrowLeft className="h-5 w-5" />
+        <div className="flex items-center gap-2 px-3 pb-2 pt-2">
+          <Link to="/status" search={{ sport, group: "status", player: undefined }} aria-label="Back" className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-border bg-surface-2 text-muted-foreground">
+            <ArrowLeft className="h-4 w-4" />
           </Link>
-          <h1 className="font-display text-xl uppercase tracking-tight">Body map</h1>
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-primary/40 bg-primary/10">
+            <PersonStanding className="h-[18px] w-[18px] text-primary" />
+          </span>
+          <div className="min-w-0 flex-1">
+            <h1 className="truncate font-display text-xl uppercase leading-none tracking-tight">Body map</h1>
+            <p className="mt-1 truncate text-[10px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">Where players are hurt</p>
+          </div>
+          <span className="flex h-9 min-w-[76px] shrink-0 items-center justify-center rounded-lg border border-border bg-surface-2 px-2.5 text-[11px] font-semibold uppercase text-muted-foreground">
+            {total ? `${total} hurt` : "—"}
+          </span>
         </div>
-        <nav className="flex gap-1 overflow-x-auto px-3 pb-2">
+        <nav className="flex gap-1.5 overflow-x-auto px-3 pb-2">
           {BOARD_SPORTS.map((s) => (
             <button key={s.key} type="button" onClick={() => void navigate({ search: (p) => ({ ...p, sport: s.key }) })} className={`shrink-0 rounded-full px-3 py-1 text-[12px] font-bold uppercase ${sport === s.key ? "bg-primary text-primary-foreground" : "bg-surface-2 text-muted-foreground"}`}>
               {s.label}
             </button>
           ))}
         </nav>
+
       </header>
 
       <div className="mx-auto max-w-2xl space-y-3 px-3 pt-3">
