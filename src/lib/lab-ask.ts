@@ -190,7 +190,7 @@ export function searchPlayers(query: string, index: ReturnType<typeof buildNameI
     else if (full.includes(t) && t.length >= 3) s = 60;
     else if (t.length >= 4) {
       const d = Math.min(lev(t, full), lev(t, p.last), words.length > 1 ? lev(words[words.length - 1]!, p.last) : 9);
-      if (d <= (t.length >= 6 ? 2 : 1)) s = 50 - d * 10;
+      if (d <= (t.length >= 5 ? 2 : 1)) s = 50 - d * 10;
     }
     if (s) scored.push({ ref: p.ref, s, rank: p.rank });
   }
