@@ -245,9 +245,9 @@ export async function fetchSleeperLeague(leagueId: string, sleeperUserId: string
   const ss = league.scoring_settings ?? {};
   const slots = (league.roster_positions ?? DEFAULT_SLOTS).map((s) => (s === "SUPER_FLEX" ? "SUPERFLEX" : s === "REC_FLEX" ? "WRTE" : s === "WRRB_FLEX" ? "WRRB" : s));
   const scoring = normalizeScoring({
-    rec: n(ss.rec),
-    tePrem: n(ss.bonus_rec_te),
-    passTd: n(ss.pass_td) || 4,
+    rec: n(ss['rec']),
+    tePrem: n(ss['bonus_rec_te']),
+    passTd: n(ss['pass_td']) || 4,
     superflex: slots.includes("SUPERFLEX") || slots.filter((s) => s === "QB").length > 1,
     teams: league.total_rosters,
   });
@@ -361,7 +361,7 @@ export async function fetchAppLeague(userId: string, leagueId: string): Promise<
   const slots: string[] = [];
   for (const s of slotDefs) for (let i = 0; i < n(s.count); i++) slots.push(s.slot);
   const sc = (settings?.scoring_json ?? {}) as Record<string, unknown>;
-  const scoring = normalizeScoring({ rec: sc.rec === undefined ? 1 : n(sc.rec), tePrem: n(sc.rec_te_bonus), passTd: sc.pass_td === undefined ? 4 : n(sc.pass_td), superflex: slots.includes("SUPERFLEX") || slots.includes("OP"), teams: settings?.team_count ?? teams?.length ?? 10 });
+  const scoring = normalizeScoring({ rec: sc['rec'] === undefined ? 1 : n(sc['rec']), tePrem: n(sc['rec_te_bonus']), passTd: sc['pass_td'] === undefined ? 4 : n(sc['pass_td']), superflex: slots.includes("SUPERFLEX") || slots.includes("OP"), teams: settings?.team_count ?? teams?.length ?? 10 });
   const w = (settings?.waiver_json ?? {}) as { type?: string; faab_budget?: number };
   const faabBudget = w.type === "faab" ? n(w.faab_budget) || 100 : null;
   const byTeam = new Map<string, string[]>();

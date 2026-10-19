@@ -76,7 +76,7 @@ function LabHome() {
             ) : (
               <ul className="space-y-1.5">
                 {intel.lineupGain > 0.5 && (
-                  <li className="flex items-start gap-2 text-sm"><CalendarClock className="mt-0.5 h-4 w-4 shrink-0 text-warning" /><span>Your lineup can gain about <b>{intel.lineupGain}</b> points. <Link to="/lab/start-sit" className="font-semibold text-lab">See swaps</Link></span></li>
+                  <li className="flex items-start gap-2 text-sm"><CalendarClock className="mt-0.5 h-4 w-4 shrink-0 text-warning" /><span>Your lineup can gain about <b>{intel.lineupGain}</b> points. <Link to="/lab/start-sit" search={{ ids: undefined }} className="font-semibold text-lab">See swaps</Link></span></li>
                 )}
                 {intel.todos.slice(0, 6).map((t, i) => (
                   <li key={i} className="flex items-start gap-2 text-sm"><AlertTriangle className={`mt-0.5 h-4 w-4 shrink-0 ${t.tone === "bad" ? "text-destructive" : "text-warning"}`} />{t.text}</li>

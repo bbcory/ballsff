@@ -6,14 +6,14 @@
 - Badges share token finishes, source shapes and ownership groups; live marks attach only to triggering plays — parity.
 - Live cards share kick/return facts and confirmed first-down detection; never infer results from pre-play downs — preserves event identity.
 - Resolve play athletes from participants or team-scoped role-aware roster matching; never treat football tacklers as the offensive play lead.
-- Soccer shares one sport key but scopes data and caches by competition.
+- Soccer: one sport key; data/caches scoped by competition.
 - Scheduled hooks use `requireJobToken` + `runJob`, private tokens, leases, fast passes, and staggered slow work.
 - Box scores share one sticky player-identity stat-table layout; feeds own sport-specific categories and columns.
-- Basketball subs go in a compact lineup-change strip above plays, not play cards.
+- Basketball subs: compact lineup strip above plays.
 - Box-score player rows carry stable athlete IDs and rank by BB Score with sport-aware stat fallbacks.
 - Share graphics are generated client-side from loaded box-score data; player cards merge every relevant category by stable athlete ID and omit empty stats.
 - Profiles use season slugs before franchise IDs; Compare shows selected-season teams. Honors require athlete IDs and season evidence — shared IDs span relocations.
-- Live stat lines come from box scores with season-total guards, never per-play parsing.
+- Live stat lines: box scores with season-total guards, not per-play parsing.
 - Alert dedupe includes sport, competition, game, event, and reference; failed sends remain retryable.
 - My Team shares one sport-aware lineup sheet; preserve headshots and open Bench/IR.
 - Waiver assets/claims are sport-aware; pending claims are creator-private.
@@ -36,4 +36,5 @@
 - Profile honors are separate cosmetic storage/insignia; server admin checks and admin-only RLS guard awards/removal, keeping recognition out of badge cases and permissions.
 
 - Account/Chat share FriendsDirectory and ContactMember; scoped game conversations and expiring friend presence use RLS for privacy.
-- Subfolders may have their own AGENTS.md; read it first.
+- Public /lab never imports the admin Trade Lab/HQ model (tested) — keeps admin edge.
+- Subfolders may have AGENTS.md; read first.

@@ -204,7 +204,7 @@ export function PlayerLine({ p, right, sub, onRemove }: { p: LabPlayer; right?: 
 }
 
 /** Search the whole pool (or a given list) and pick a player. */
-export function PlayerPicker({ label, onPick, exclude, from, positions }: { label: string; onPick: (p: LabPlayer) => void; exclude?: Set<string>; from?: LabPlayer[]; positions?: string[] }) {
+export function PlayerPicker({ label, onPick, exclude, from, positions }: { label: string; onPick: (p: LabPlayer) => void; exclude?: Set<string> | undefined; from?: LabPlayer[] | undefined; positions?: string[] | undefined }) {
   const { pool } = useLab();
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState("");

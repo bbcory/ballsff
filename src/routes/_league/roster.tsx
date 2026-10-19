@@ -328,6 +328,7 @@ function FootballRosterPage() {
   return (
     <div className="space-y-3">
       <DraftGradePopup />
+      <div className="text-right"><Link to="/lab/start-sit" search={{ ids: undefined }} className="text-[11px] font-semibold text-lab">Start/sit help in Lab ›</Link></div>
       {teamId === myTeamId && waivers.data && (waivers.data.claims.length > 0 || waivers.data.type !== "none") && (
         <section className="overflow-hidden rounded-lg border border-primary/35 bg-primary/[0.06]">
           <div className="flex items-center gap-2 border-b border-primary/20 px-3 py-2">
