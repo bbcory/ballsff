@@ -5,7 +5,8 @@ import { ArrowLeft, HeartPulse, ListFilter, PersonStanding, Users } from "lucide
 
 import { APP_NAME } from "@/lib/app-config";
 import { SPORTS, isSportKey, type SportKey } from "@/lib/sports-config";
-import { getStatusBoardData } from "@/lib/status-board.functions";
+import { getStatusBoardData, getStatusExtrasData } from "@/lib/status-board.functions";
+import type { NextGame, StatusExtra } from "@/lib/status-extras.server";
 import { StatusBodySheet } from "@/components/status/status-body-sheet";
 import { matchInjury } from "@/lib/injury-library";
 import { LEVEL_LABEL, LEVEL_ORDER, isJustUpdated, levelTone, returnLabel, type StatusEntry } from "@/lib/status-board";
@@ -55,9 +56,22 @@ function StatusPage() {
     staleTime: 5 * 60_000,
   });
   const rows = q.data?.rows ?? [];
+  const xq = useQuery({
+    queryKey: ["status-extras", sport],
+    queryFn: () => getStatusExtrasData({ data: { sport } }),
+    staleTime: 5 * 60_000,
+  });
+  const extras: Record<string, StatusExtra> = xq.data?.extras ?? {};
+  const games: Record<string, NextGame> = xq.data?.games ?? {};
+  const returning = xq.data?.returning ?? [];
   const [bodyRow, setBodyRow] = useState<StatusEntry | null>(null);
 
   const fresh = useMemo(() => rows.filter((r) => isJustUpdated(r.updated)).sort((a, b) => b.updated.localeCompare(a.updated)), [rows]);
+  const news = useMemo(() => {
+    const score = (r: StatusEntry) => (extras[r.athleteId]?.rostered ?? 0) + (r.level === "out" ? 5 : 0);
+    const pool = fresh.length ? fresh : rows.filter((r) => r.level === "out");
+    return [...pool].sort((a, b) => score(b) - score(a)).slice(0, 8);
+  }, [fresh, rows, extras]);
   const groups = useMemo(() => {
     const map = new Map<string, { title: string; logo?: string; rows: StatusEntry[] }>();
     if (group === "status") {
@@ -112,7 +126,7 @@ function StatusPage() {
 
       <div className="mx-auto max-w-2xl px-3 pt-3">
         {q.isLoading ? (
-          <p className="py-10 text-center text-sm text-muted-foreground">Loading report…</p>
+          <div className="space-y-2 pt-2">{[0, 1, 2, 3].map((i) => <div key={i} className="panel h-28 animate-pulse" />)}</div>
         ) : rows.length === 0 ? (
           sport === "ncaaf" || sport === "ncaam" || sport === "ncaaw" ? (
             <div className="py-16 text-center text-sm text-muted-foreground">
@@ -124,53 +138,62 @@ function StatusPage() {
           )
         ) : (
           <>
-            {fresh.length > 0 && (
-              <section className="mb-4">
-                <h2 className="mb-1.5 text-[11px] font-bold uppercase tracking-[0.2em] text-primary">Just updated · {fresh.length}</h2>
-                <div className="flex gap-2 overflow-x-auto pb-1">
-                  {fresh.slice(0, 20).map((r) => (
-                    <PlayerLink key={`f-${r.athleteId}-${r.name}`} sport={sport} row={r} className="panel flex w-40 shrink-0 flex-col gap-1 p-2.5">
-                      <span className="truncate text-[13px] font-semibold">{r.name}</span>
-                      <span className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
-                        <Chip row={r} /> {r.teamCode} · {ago(r.updated)}
-                      </span>
-                      {returnLabel(r.returnDate) && <span className="truncate text-[11px] font-semibold">{returnLabel(r.returnDate).replace("Expected back", "Back")}</span>}
-                    </PlayerLink>
+            <div className="mb-4 grid grid-cols-4 gap-1.5">
+              {(["out", "doubtful", "questionable", "fresh"] as const).map((k) => {
+                const n = k === "fresh" ? fresh.length : k === "questionable" ? rows.filter((r) => r.level !== "out" && r.level !== "doubtful").length : rows.filter((r) => r.level === k).length;
+                const tone = k === "out" ? "text-destructive" : k === "fresh" ? "text-primary" : "text-warning";
+                return (
+                  <div key={k} className="panel px-2 py-2 text-center">
+                    <div className={`font-display text-xl leading-none ${tone}`}>{n}</div>
+                    <div className="mt-1 text-[9px] font-bold uppercase tracking-[0.14em] text-muted-foreground">{k === "fresh" ? "New 24h" : k === "questionable" ? "Game-time" : LEVEL_LABEL[k]}</div>
+                  </div>
+                );
+              })}
+            </div>
+
+            {(news.length > 0 || returning.length > 0) && (
+              <section className="mb-5">
+                <h2 className="mb-2 text-[11px] font-bold uppercase tracking-[0.2em] text-primary">Biggest news</h2>
+                <div className="-mx-3 flex gap-2 overflow-x-auto px-3 pb-1">
+                  {news.map((r) => {
+                    const ex = extras[r.athleteId];
+                    return (
+                      <PlayerLink key={`n-${r.athleteId}`} sport={sport} row={r} className="panel relative flex w-48 shrink-0 flex-col gap-2 overflow-hidden p-3">
+                        <span className={`absolute inset-x-0 top-0 h-0.5 ${BAR[levelTone(r.level)]}`} />
+                        <span className="flex items-center gap-2">
+                          <Headshot row={r} size="h-10 w-10" />
+                          <span className="min-w-0">
+                            <span className="block truncate text-[13px] font-semibold">{r.name}</span>
+                            <span className="block truncate text-[11px] text-muted-foreground">{[r.position, r.teamCode].filter(Boolean).join(" · ")}</span>
+                          </span>
+                        </span>
+                        <span className="flex items-center gap-1.5 text-[11px] text-muted-foreground"><Chip row={r} /> <span className="truncate">{r.reason || "Undisclosed"}</span></span>
+                        <span className="text-[10px] uppercase tracking-wider text-muted-foreground">{ago(r.updated)}{ex?.rostered != null ? ` · ${ex.rostered}% rostered` : ""}</span>
+                      </PlayerLink>
+                    );
+                  })}
+                  {returning.map((b) => (
+                    <Link key={`b-${b.athleteId}`} to="/live/player/$sport/$playerId" params={{ sport, playerId: b.athleteId }} search={{ date: undefined }} className="panel relative flex w-48 shrink-0 flex-col gap-2 overflow-hidden p-3">
+                      <span className="absolute inset-x-0 top-0 h-0.5 bg-success" />
+                      <span className="block truncate text-[13px] font-semibold">{b.name}</span>
+                      <span className="text-[11px] text-muted-foreground">{[b.position, b.teamCode].filter(Boolean).join(" · ")}</span>
+                      <span className="w-fit rounded border border-success/40 bg-success/15 px-1.5 text-[10px] font-bold uppercase leading-4 text-success">Off report</span>
+                      <span className="text-[10px] uppercase tracking-wider text-muted-foreground">Missed {daysBetween(b.startedOn, b.returnedOn)} days{b.rostered != null ? ` · ${b.rostered}%` : ""}</span>
+                    </Link>
                   ))}
                 </div>
               </section>
             )}
+
             {groups.map((g) => (
-              <section key={g.title} className="mb-4">
-                <h2 className="mb-1.5 flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.2em] text-muted-foreground">
+              <section key={g.title} className="mb-5">
+                <h2 className="mb-2 flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.2em] text-muted-foreground">
                   {g.logo && <img src={g.logo} alt="" className="h-4 w-4 object-contain" />}
                   {g.title} <span className="text-muted-foreground/60">{g.rows.length}</span>
                 </h2>
-                <div className="panel divide-y divide-border/60 overflow-hidden">
+                <div className="space-y-2">
                   {g.rows.map((r) => (
-                    <div key={`${r.athleteId}-${r.name}`} className={`flex items-center ${player && player === r.athleteId ? "bg-primary/10" : ""}`}>
-                    <PlayerLink sport={sport} row={r} className="flex min-w-0 flex-1 items-center gap-3 py-2.5 pl-3">
-                      <span className="h-9 w-9 shrink-0 overflow-hidden rounded-full bg-surface-2">
-                        {r.headshot && <img src={r.headshot} alt="" className="h-full w-full object-cover" />}
-                      </span>
-                      <span className="min-w-0 flex-1">
-                        <span className="block truncate text-[14px] font-semibold">{r.name}</span>
-                        {returnLabel(r.returnDate) && (
-                          <span className="block truncate text-[12px] font-semibold text-foreground/90">{returnLabel(r.returnDate)}</span>
-                        )}
-                        <span className="block truncate text-[11px] text-muted-foreground">
-                          {[r.position, r.teamCode, r.reason].filter(Boolean).join(" · ")}
-                        </span>
-                      </span>
-                      <span className="flex shrink-0 flex-col items-end gap-0.5">
-                        <Chip row={r} />
-                        {r.updated && <span className="text-[10px] text-muted-foreground">{ago(r.updated)}</span>}
-                      </span>
-                    </PlayerLink>
-                    <button type="button" aria-label={`Show ${r.name}'s injury on the body`} onClick={() => setBodyRow(r)} className="ml-1 mr-2 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-border bg-surface-2 text-destructive">
-                      <PersonStanding className={`h-4 w-4 ${matchInjury(r.reason, r.detail) ? "" : "opacity-40"}`} />
-                    </button>
-                    </div>
+                    <PlayerCard key={`${r.athleteId}-${r.name}`} sport={sport} row={r} ex={extras[r.athleteId]} game={games[r.teamId]} highlight={!!player && player === r.athleteId} onBody={() => setBodyRow(r)} />
                   ))}
                 </div>
               </section>
@@ -183,6 +206,77 @@ function StatusPage() {
   );
 }
 
+const BAR = { red: "bg-destructive", orange: "bg-warning", yellow: "bg-primary" } as const;
+
+function daysBetween(a: string, b: string) {
+  return Math.max(0, Math.round((Date.parse(b) - Date.parse(a)) / 86_400_000));
+}
+
+function gameLabel(g: NextGame) {
+  const t = Date.parse(g.date);
+  const when = Number.isFinite(t) ? new Date(t).toLocaleString("en-US", { weekday: "short", hour: "numeric", minute: "2-digit" }) : "";
+  return `${g.home ? "vs" : "@"} ${g.opp}${when ? ` · ${when}` : ""}`;
+}
+
+/** Chance to play, from the report's own wording only. */
+const PLAY_ODDS: Record<StatusEntry["level"], string> = { out: "Won't play", doubtful: "Unlikely", questionable: "Game-time call", dtd: "Day-to-day", limited: "Likely", probable: "Likely" };
+
+function Headshot({ row, size }: { row: StatusEntry; size: string }) {
+  return (
+    <span className={`${size} shrink-0 overflow-hidden rounded-full border border-border bg-surface-2`}>
+      {row.headshot ? <img src={row.headshot} alt="" className="h-full w-full object-cover" /> : null}
+    </span>
+  );
+}
+
+function Fact({ label, value, sub }: { label: string; value: string; sub?: string }) {
+  return (
+    <div className="min-w-0 rounded-lg bg-surface-2/70 px-2.5 py-1.5">
+      <div className="text-[9px] font-bold uppercase tracking-[0.14em] text-muted-foreground">{label}</div>
+      <div className="truncate text-[12px] font-semibold">{value}</div>
+      {sub && <div className="truncate text-[10px] text-muted-foreground">{sub}</div>}
+    </div>
+  );
+}
+
+function PlayerCard({ sport, row: r, ex, game, highlight, onBody }: { sport: SportKey; row: StatusEntry; ex?: StatusExtra; game?: NextGame; highlight: boolean; onBody: () => void }) {
+  const tone = levelTone(r.level);
+  const back = returnLabel(r.returnDate);
+  const onDays = ex?.since ? daysBetween(ex.since, new Date().toISOString()) : null;
+  const rec = ex?.recovery;
+  return (
+    <article className={`panel relative overflow-hidden ${highlight ? "ring-2 ring-primary" : ""}`}>
+      <span className={`absolute inset-y-0 left-0 w-1 ${BAR[tone]}`} />
+      <div className="flex items-start gap-3 py-3 pl-4 pr-3">
+        <PlayerLink sport={sport} row={r} className="flex min-w-0 flex-1 items-start gap-3">
+          <Headshot row={r} size="h-12 w-12" />
+          <span className="min-w-0 flex-1">
+            <span className="flex items-center gap-2">
+              <span className="truncate text-[15px] font-semibold">{r.name}</span>
+              <Chip row={r} />
+            </span>
+            <span className="block truncate text-[11px] text-muted-foreground">{[r.position, r.teamCode, r.reason || "Undisclosed"].filter(Boolean).join(" · ")}</span>
+            {back && <span className="mt-0.5 block truncate text-[12px] font-semibold text-foreground">{back}</span>}
+          </span>
+        </PlayerLink>
+        <button type="button" aria-label={`Show ${r.name}'s injury on the body`} onClick={onBody} className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-border bg-surface-2 text-destructive">
+          <PersonStanding className={`h-4 w-4 ${matchInjury(r.reason, r.detail) ? "" : "opacity-40"}`} />
+        </button>
+      </div>
+      {r.detail && <p className="line-clamp-2 px-4 pb-2 text-[12px] leading-snug text-muted-foreground">{r.detail}</p>}
+      <div className="grid grid-cols-2 gap-1.5 px-3 pb-3">
+        <Fact label="Next game" value={game ? gameLabel(game) : "—"} sub={PLAY_ODDS[r.level]} />
+        <Fact label="Timeline" value={onDays != null ? (onDays === 0 ? "Listed today" : `On report ${onDays}d`) : "—"} sub={r.updated ? `Updated ${ago(r.updated)}` : undefined} />
+        <Fact label="Typical recovery" value={rec ? `~${rec.median} wks` : "—"} sub={rec ? `${rec.low}–${rec.high} wks · ${rec.cases} cases${rec.playedThrough != null ? ` · ${rec.playedThrough}% played` : ""}` : "Not enough past cases"} />
+        <Fact
+          label="Fantasy"
+          value={ex?.rostered != null ? `${ex.rostered}% rostered${ex.rosteredChange ? ` (${ex.rosteredChange > 0 ? "+" : ""}${ex.rosteredChange})` : ""}` : "—"}
+          sub={ex?.fillIn ? `Next up: ${ex.fillIn.name}${ex.fillIn.rostered != null ? ` · ${ex.fillIn.rostered}%` : ""}` : ex?.proj != null ? `${ex.proj} proj pts` : undefined}
+        />
+      </div>
+    </article>
+  );
+}
 function Chip({ row }: { row: StatusEntry }) {
   return <span className={`rounded border px-1.5 text-[10px] font-bold uppercase leading-4 ${TONE[levelTone(row.level)]}`}>{LEVEL_LABEL[row.level]}</span>;
 }
