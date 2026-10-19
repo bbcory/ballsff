@@ -228,7 +228,7 @@ function Headshot({ row, size }: { row: StatusEntry; size: string }) {
   );
 }
 
-function Fact({ label, value, sub }: { label: string; value: string; sub?: string }) {
+function Fact({ label, value, sub }: { label: string; value: string; sub?: string | undefined }) {
   return (
     <div className="min-w-0 rounded-lg bg-surface-2/70 px-2.5 py-1.5">
       <div className="text-[9px] font-bold uppercase tracking-[0.14em] text-muted-foreground">{label}</div>
@@ -238,7 +238,7 @@ function Fact({ label, value, sub }: { label: string; value: string; sub?: strin
   );
 }
 
-function PlayerCard({ sport, row: r, ex, game, highlight, onBody }: { sport: SportKey; row: StatusEntry; ex?: StatusExtra; game?: NextGame; highlight: boolean; onBody: () => void }) {
+function PlayerCard({ sport, row: r, ex, game, highlight, onBody }: { sport: SportKey; row: StatusEntry; ex?: StatusExtra | undefined; game?: NextGame | undefined; highlight: boolean; onBody: () => void }) {
   const tone = levelTone(r.level);
   const back = returnLabel(r.returnDate);
   const onDays = ex?.since ? daysBetween(ex.since, new Date().toISOString()) : null;
