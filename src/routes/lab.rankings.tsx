@@ -1,0 +1,79 @@
+import { useMemo, useState } from "react";
+import { createFileRoute } from "@tanstack/react-router";
+
+import { useLab } from "@/components/lab/lab-context";
+import { Card, GradeChip, Loading, PageTitle, PlayerLine, PlayerPicker, Segmented, Why } from "@/components/lab/lab-ui";
+import { SCORING_PRESETS, tiers, type LabPlayer } from "@/lib/lab";
+
+export const Route = createFileRoute("/lab/rankings")({
+  head: () => ({
+    meta: [
+      { title: "Fantasy Rankings & Tiers — Lab | BB Sports" },
+      { name: "description", content: "Weekly and rest-of-season fantasy rankings with tiers, trends and player comparison." },
+      { property: "og:title", content: "Fantasy Rankings & Tiers — Lab" },
+      { property: "og:description", content: "Weekly and rest-of-season rankings with tiers." },
+    ],
+  }),
+  component: RankingsPage,
+});
+
+const POS = ["ALL", "QB", "RB", "WR", "TE", "K", "DEF"] as const;
+
+function RankingsPage() {
+  const { pool, poolLoading, league, preset, setPreset, rostered } = useLab();
+  const [pos, setPos] = useState<(typeof POS)[number]>("RB");
+  const [mode, setMode] = useState<"week" | "ros" | "compare">("ros");
+  const [cmp, setCmp] = useState<LabPlayer[]>([]);
+  const list = useMemo(() => {
+    const all = (pool?.players ?? []).filter((p) => pos === "ALL" ? p.pos !== "K" && p.pos !== "DEF" : p.pos === pos);
+    return mode === "week" ? [...all].sort((a, b) => b.week - a.week) : all;
+  }, [pool, pos, mode]);
+  if (poolLoading || !pool) return <Loading />;
+  const grouped = mode === "ros" ? tiers(list.slice(0, 80)) : [list.slice(0, 80)];
+  return (
+    <div>
+      <PageTitle title="Rankings" sub={league ? `Using ${league.name}'s scoring.` : "Pick a scoring style:"} />
+      {!league && (
+        <div className="mb-3 flex gap-1 overflow-x-auto">{SCORING_PRESETS.map((s) => <button key={s.key} type="button" onClick={() => setPreset(s.key)} className={`h-8 shrink-0 rounded-full border px-3 text-xs font-semibold ${preset === s.key ? "border-lab bg-lab/15 text-lab" : "border-border text-muted-foreground"}`}>{s.label}</button>)}</div>
+      )}
+      <Segmented value={mode} onChange={setMode} options={[{ value: "ros", label: "Rest of season" }, { value: "week", label: `Week ${pool.week}` }, { value: "compare", label: "Compare" }]} />
+      {mode === "compare" ? (
+        <Card title="Compare up to 4">
+          {cmp.length > 0 && (
+            <div className="overflow-x-auto">
+              <table className="w-full text-xs">
+                <thead><tr className="text-muted-foreground"><th className="py-1 text-left font-medium">Stat</th>{cmp.map((p) => <th key={p.id} className="px-1 text-right font-semibold">{p.name.split(" ").slice(-1)[0]}</th>)}</tr></thead>
+                <tbody className="tabular-nums">
+                  {([["Value", (p: LabPlayer) => p.value], ["This week", (p: LabPlayer) => p.week], ["Per week ROS", (p: LabPlayer) => p.perWeek], ["Avg points", (p: LabPlayer) => p.ppg], ["Floor", (p: LabPlayer) => p.floor], ["Ceiling", (p: LabPlayer) => p.ceiling], ["Boom %", (p: LabPlayer) => p.boom], ["Playoffs 15–17", (p: LabPlayer) => p.playoffTotal]] as const).map(([label, f]) => {
+                    const top = Math.max(...cmp.map(f));
+                    return <tr key={label} className="border-t border-border"><td className="py-1.5 text-muted-foreground">{label}</td>{cmp.map((p) => <td key={p.id} className={`px-1 text-right ${f(p) === top && cmp.length > 1 ? "font-bold text-success" : ""}`}>{f(p)}</td>)}</tr>;
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+          <div className="mt-2 divide-y divide-border">{cmp.map((p) => <PlayerLine key={p.id} p={p} onRemove={() => setCmp(cmp.filter((x) => x.id !== p.id))} />)}</div>
+          {cmp.length < 4 && <div className="mt-2"><PlayerPicker label="Add a player" exclude={new Set(cmp.map((p) => p.id))} onPick={(p) => setCmp([...cmp, p])} /></div>}
+        </Card>
+      ) : (
+        <>
+          <div className="mb-3 flex gap-1 overflow-x-auto">{POS.map((p) => <button key={p} type="button" onClick={() => setPos(p)} className={`h-8 min-w-11 shrink-0 rounded-full border px-3 text-xs font-semibold ${pos === p ? "border-lab bg-lab/15 text-lab" : "border-border text-muted-foreground"}`}>{p === "ALL" ? "Flex" : p}</button>)}</div>
+          {grouped.map((tier, ti) => (
+            <Card key={ti} title={mode === "ros" ? `Tier ${ti + 1}` : undefined} right={ti === 0 ? <Why>{mode === "ros" ? "Ranked by value: rest-of-season points above a waiver-level player. A new tier starts where value drops sharply." : "Ranked by this week's projection."}</Why> : undefined}>
+              <div className="divide-y divide-border">
+                {tier.map((p) => {
+                  const rank = list.indexOf(p) + 1;
+                  return (
+                    <PlayerLine key={p.id} p={p}
+                      sub={`${rank}. ${p.pos} · ${p.team}${league ? (rostered.has(p.id) ? " · rostered" : " · available") : ""}${p.trend ? ` · ${p.trend > 0 ? "▲" : "▼"}${Math.abs(p.trend)}` : ""}`}
+                      right={mode === "week" ? <span className="font-display text-sm tabular-nums">{p.week}</span> : <span className="flex items-center gap-2"><span className="text-[11px] text-muted-foreground">{p.perWeek}/wk</span><GradeChip score={p.value} /></span>} />
+                  );
+                })}
+              </div>
+            </Card>
+          ))}
+        </>
+      )}
+    </div>
+  );
+}
