@@ -291,8 +291,9 @@ export function impliedTotals(intel: LabIntel | null, players: LabPlayer[]): Tea
 
 /* --------------------------------- ROS ranks --------------------------------- */
 
+/** Ranked by format-aware value (scarcity + QB discount), not raw points. */
 export function rosRanks(players: LabPlayer[]) {
-  const sorted = [...players].filter((p) => p.pos !== "K" && p.pos !== "DEF").sort((a, b) => b.ros - a.ros || b.value - a.value);
+  const sorted = [...players].filter((p) => p.pos !== "K" && p.pos !== "DEF").sort((a, b) => b.value - a.value || b.ros - a.ros);
   return sorted.map((p, i) => ({ player: p, rank: i + 1 }));
 }
 
