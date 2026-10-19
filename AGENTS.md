@@ -9,7 +9,7 @@
 - Soccer shares one sport key but scopes data and caches by competition.
 - Scheduled hooks use `requireJobToken` + `runJob`, private tokens, leases, fast passes, and staggered slow work.
 - Box scores share one sticky player-identity stat-table layout; feeds own sport-specific categories and columns.
-- Basketball subs go in a compact lineup-change strip above plays, not play cards.
+- Basketball subs: compact lineup strip above plays.
 - Box-score player rows carry stable athlete IDs and rank by BB Score with sport-aware stat fallbacks.
 - Share graphics are generated client-side from loaded box-score data; player cards merge every relevant category by stable athlete ID and omit empty stats.
 - Profiles use season slugs before franchise IDs; Compare shows selected-season teams. Honors require athlete IDs and season evidence — shared IDs span relocations.
@@ -36,5 +36,5 @@
 - Profile honors are separate cosmetic storage/insignia; server admin checks and admin-only RLS guard awards/removal, keeping recognition out of badge cases and permissions.
 
 - Account/Chat share FriendsDirectory and ContactMember; scoped game conversations and expiring friend presence use RLS for privacy.
-- Lab (/lab) is public advice on lab.ts/lab.server.ts (app projections + season output); it must never import the private admin Trade Lab/HQ model (tests/lab.test.ts) — keeps the admin edge.
+- Public /lab never imports the admin Trade Lab/HQ model (tested) — keeps admin edge.
 - Subfolders may have their own AGENTS.md; read it first.
