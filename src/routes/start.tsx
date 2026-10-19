@@ -116,17 +116,15 @@ function StartPage() {
                 <ChevronDown className={`h-3.5 w-3.5 transition-transform duration-200 ${statusInfoOpen ? "rotate-180" : ""}`} />
               </button>
             </div>
-          <div className="-rotate-2">
-            <div className="flex items-stretch overflow-hidden rounded-md border border-primary/50 bg-primary/10 text-primary transition-transform active:scale-95">
+          <div className="flex items-stretch overflow-hidden rounded-lg border border-primary/50 bg-primary/10 text-primary transition-transform active:scale-95">
               <button type="button" onClick={() => void navigate({ to: "/stubs" })} className="flex items-center gap-1.5 px-3 py-1.5">
                 <Ticket className="h-3.5 w-3.5" />
                 <span className="text-[11px] font-bold uppercase tracking-[0.2em]">Stubs</span>
               </button>
-              <button type="button" aria-label={stubsInfoOpen ? "Hide what Stubs is" : "What is Stubs?"} aria-expanded={stubsInfoOpen} onClick={() => { setStubsInfoOpen((v) => !v); setLabInfoOpen(false); setStatusInfoOpen(false); }} className="flex items-center border-l-2 border-dashed border-primary/50 px-2 py-1.5">
+              <button type="button" aria-label={stubsInfoOpen ? "Hide what Stubs is" : "What is Stubs?"} aria-expanded={stubsInfoOpen} onClick={() => { setStubsInfoOpen((v) => !v); setLabInfoOpen(false); setStatusInfoOpen(false); }} className="flex items-center border-l border-primary/50 px-2 py-1.5">
                 <ChevronDown className={`h-3.5 w-3.5 transition-transform duration-200 ${stubsInfoOpen ? "rotate-180" : ""}`} />
               </button>
             </div>
-          </div>
         </div>
         {labInfoOpen && (
           <p className="mx-auto mt-2 max-w-xs rounded-lg border border-lab/30 bg-surface-2 px-3 py-2 text-center text-[11px] leading-snug text-muted-foreground">
