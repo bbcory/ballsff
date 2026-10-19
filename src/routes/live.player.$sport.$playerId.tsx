@@ -14,6 +14,7 @@ import type { SportMoment } from "@/lib/sports-moments.server";
 import { currentPlayerHonors } from "@/lib/player-honors";
 import { PlayerHonorMarks } from "@/components/live/player-honor-marks";
 import { CareerMoments } from "@/components/live/career-moments";
+import { PlayerJumps } from "@/components/live/player-jumps";
 
 export const Route = createFileRoute("/live/player/$sport/$playerId")({
   validateSearch: (search: { date?: string }) => ({
@@ -104,9 +105,7 @@ function PlayerProfilePage() {
                   {profile.team.name}
                 </Link>
               )}
-              {profile.status && (
-                <p className="mt-0.5 text-[11px] font-semibold uppercase text-destructive">{profile.status}</p>
-              )}
+              <PlayerJumps sport={sport} espnId={profile.id || playerId} status={profile.status} />
             </div>
             <FollowButton
               kind="player"
