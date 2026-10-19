@@ -8,7 +8,7 @@ interface RawInjury {
   status?: string;
   date?: string;
   shortComment?: string;
-  details?: { type?: string; detail?: string; location?: string };
+  details?: { type?: string; detail?: string; location?: string; returnDate?: string };
   type?: { description?: string };
   athlete?: {
     displayName?: string;
@@ -55,6 +55,7 @@ export async function getStatusBoard(sport: SportKey): Promise<StatusEntry[]> {
         reason: reason && reason.toLowerCase() !== "other" ? reason : "",
         detail: i.shortComment ?? "",
         updated: i.date ?? "",
+        returnDate: i.details?.returnDate ?? "",
       });
     }
   }

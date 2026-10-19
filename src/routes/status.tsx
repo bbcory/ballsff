@@ -8,7 +8,7 @@ import { SPORTS, isSportKey, type SportKey } from "@/lib/sports-config";
 import { getStatusBoardData } from "@/lib/status-board.functions";
 import { StatusBodySheet } from "@/components/status/status-body-sheet";
 import { matchInjury } from "@/lib/injury-library";
-import { LEVEL_LABEL, LEVEL_ORDER, isJustUpdated, levelTone, type StatusEntry } from "@/lib/status-board";
+import { LEVEL_LABEL, LEVEL_ORDER, isJustUpdated, levelTone, returnLabel, type StatusEntry } from "@/lib/status-board";
 
 const BOARD_SPORTS = SPORTS.filter((s) => s.key !== "ufc" && s.key !== "soccer");
 
@@ -120,6 +120,7 @@ function StatusPage() {
                       <span className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
                         <Chip row={r} /> {r.teamCode} · {ago(r.updated)}
                       </span>
+                      {returnLabel(r.returnDate) && <span className="truncate text-[11px] font-semibold">{returnLabel(r.returnDate).replace("Expected back", "Back")}</span>}
                     </PlayerLink>
                   ))}
                 </div>
@@ -140,6 +141,9 @@ function StatusPage() {
                       </span>
                       <span className="min-w-0 flex-1">
                         <span className="block truncate text-[14px] font-semibold">{r.name}</span>
+                        {returnLabel(r.returnDate) && (
+                          <span className="block truncate text-[12px] font-semibold text-foreground/90">{returnLabel(r.returnDate)}</span>
+                        )}
                         <span className="block truncate text-[11px] text-muted-foreground">
                           {[r.position, r.teamCode, r.reason].filter(Boolean).join(" · ")}
                         </span>

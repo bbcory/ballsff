@@ -15,6 +15,8 @@ export interface StatusEntry {
   reason: string;
   detail: string;
   updated: string;
+  /** ESPN's expected return date (YYYY-MM-DD), empty when not given. */
+  returnDate: string;
 }
 
 /** Map a feed status word to one board level; null means not notable. */
@@ -52,4 +54,21 @@ export function levelTone(level: StatusLevel): "red" | "orange" | "yellow" {
 export function isJustUpdated(updated: string, now = Date.now()) {
   const t = Date.parse(updated);
   return Number.isFinite(t) && now - t >= 0 && now - t < 86_400_000;
+}
+
+/** Plain "expected back" wording from the feed's return date; empty when unknown or past. */
+export function returnLabel(returnDate: string | undefined, now = new Date()): string {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(returnDate ?? "");
+  if (!m) return "";
+  const back = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const days = Math.round((back.getTime() - today.getTime()) / 86_400_000);
+  if (days < 0) return "";
+  const date = back.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+  if (days === 0) return "Expected back today";
+  if (days === 1) return "Expected back tomorrow";
+  if (days < 14) return `Expected back ${date} · ${days} days`;
+  const weeks = Math.round(days / 7);
+  if (days < 60) return `Expected back ${date} · ~${weeks} wks`;
+  return `Expected back ${date} · ~${Math.round(days / 30)} mos`;
 }
