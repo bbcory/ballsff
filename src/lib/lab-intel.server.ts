@@ -1,0 +1,103 @@
+/**
+ * Raw facts for the Lab boards: usage shares, points allowed, schedule,
+ * game lines, weather, outside roster % and ROS rank snapshots.
+ * Public data only — never the private admin Trade Lab model.
+ */
+import { canonicalTeamCode } from "./nfl-team-codes";
+import { admin, buildPool, espnWeek, nflState, pageAll } from "./lab.server";
+import { scoringKey, normalizeScoring, type LabScoring } from "./lab";
+import { rosRanks, type LabIntel, type UsageWeek } from "./lab-boards";
+
+const cache = new Map<string, { at: number; intel: LabIntel }>();
+const TTL = 10 * 60_000;
+const num = (v: unknown) => (v === null || v === undefined || v === "" ? null : Number.isFinite(Number(v)) ? Number(v) : null);
+const code = (t: string | null | undefined) => canonicalTeamCode(t) ?? (t ?? "");
+
+export async function buildIntel(raw: Partial<LabScoring> | null | undefined): Promise<LabIntel> {
+  const scoring = normalizeScoring(raw);
+  const key = scoringKey(scoring);
+  const hit = cache.get(key);
+  if (hit && Date.now() - hit.at < TTL) return hit.intel;
+
+  const db = await admin();
+  const { season, week } = await nflState();
+
+  type ARow = { player_id: string; week: number; team: string | null; targets: number | null; carries: number | null; target_share: number | null; air_yards_share: number | null; fantasy_ppr: number | null };
+  type WRow = { week: number; position: string; opponent: string | null; points_ppr: number | null };
+  const [adv, weeks, gamesRes, oddsRes, wxRes, pool, market, snaps] = await Promise.all([
+    pageAll<ARow>((a, b) => db.from("nfl_advanced_weekly").select("player_id, week, team, targets, carries, target_share, air_yards_share, fantasy_ppr").eq("season", season).range(a, b)),
+    pageAll<WRow>((a, b) => db.from("nfl_player_weeks").select("week, position, opponent, points_ppr").eq("season", season).in("position", ["QB", "RB", "WR", "TE"]).range(a, b)),
+    db.from("nfl_games").select("week, home_team, away_team").eq("season", season),
+    db.from("game_odds").select("home_team, away_team, total, spread_home, implied_home, implied_away").eq("season", season).eq("week", week),
+    db.from("game_weather").select("home_team, wind_mph, precip_pct, temp_f, is_dome").eq("season", season).eq("week", week),
+    buildPool(scoring),
+    import("./market-roster.server").then((m) => m.readMarketRoster("nfl")).catch(() => null),
+    db.from("lab_ros_snapshots").select("week, ranks").eq("season", season).eq("scoring_key", key).lt("week", week).order("week", { ascending: false }).limit(1),
+  ]);
+
+  // Usage, with carry share computed against team totals each week.
+  const teamCar = new Map<string, number>();
+  for (const r of adv) teamCar.set(`${r.team}|${r.week}`, (teamCar.get(`${r.team}|${r.week}`) ?? 0) + (r.carries ?? 0));
+  const usage: Record<string, UsageWeek[]> = {};
+  let lastWeek: number | null = null;
+  for (const r of adv) {
+    const played = (r.targets ?? 0) + (r.carries ?? 0) > 0 || (r.fantasy_ppr ?? 0) !== 0;
+    if (!played) continue;
+    const tc = teamCar.get(`${r.team}|${r.week}`) ?? 0;
+    (usage[r.player_id] ??= []).push({
+      w: r.week,
+      tgt: num(r.targets),
+      tgtShare: num(r.target_share),
+      air: num(r.air_yards_share),
+      car: r.carries ?? 0,
+      carShare: tc > 0 ? (r.carries ?? 0) / tc : null,
+      ppr: Math.round((r.fantasy_ppr ?? 0) * 10) / 10,
+    });
+    lastWeek = Math.max(lastWeek ?? 0, r.week);
+  }
+
+  // Points allowed by defense and position (PPR), season and last three games.
+  const per = new Map<string, Map<number, number>>();
+  for (const r of weeks) {
+    if (!r.opponent) continue;
+    const k = `${code(r.opponent)}|${r.position}`;
+    const m = per.get(k) ?? per.set(k, new Map()).get(k)!;
+    m.set(r.week, (m.get(r.week) ?? 0) + (r.points_ppr ?? 0));
+  }
+  const allowed: LabIntel["allowed"] = [];
+  for (const [k, m] of per) {
+    const [team, pos] = k.split("|") as [string, string];
+    const list = [...m.entries()].sort((a, b) => b[0] - a[0]).map((x) => x[1]);
+    const mean = (xs: number[]) => (xs.length ? Math.round((xs.reduce((a, b) => a + b, 0) / xs.length) * 10) / 10 : null);
+    allowed.push({ team, pos, season: mean(list), last3: list.length >= 3 ? mean(list.slice(0, 3)) : null, games: list.length });
+  }
+
+  // Schedule: our game table first, ESPN for weeks not synced yet.
+  const games: LabIntel["games"] = [];
+  const known = new Set<number>();
+  for (const g of gamesRes.data ?? []) { games.push({ week: g.week, home: code(g.home_team), away: code(g.away_team) }); known.add(g.week); }
+  const missing: number[] = [];
+  for (let w = week; w <= 17; w++) if (!known.has(w)) missing.push(w);
+  for (const { w, gs } of await Promise.all(missing.map((w) => espnWeek(season, w).then((gs) => ({ w, gs }))))) for (const g of gs) games.push({ week: w, home: g.home, away: g.away });
+
+  const rostered: Record<string, number> = {};
+  if (market) for (const p of pool.players) {
+    const m = p.espnId ? market.players[p.espnId] : undefined;
+    if (m) rostered[p.id] = Math.round(m.rostered * 10) / 10;
+  }
+
+  // Rest-of-season rank snapshot for this week; movement compares with the last saved week.
+  const ranks = rosRanks(pool.players).slice(0, 400);
+  const now: Record<string, number> = Object.fromEntries(ranks.map((r) => [r.player.id, r.rank]));
+  await db.from("lab_ros_snapshots").upsert({ season, week, scoring_key: key, ranks: now }, { onConflict: "season,week,scoring_key", ignoreDuplicates: true });
+  const rosPrev = ((snaps.data?.[0]?.ranks ?? {}) as Record<string, number>);
+
+  const intel: LabIntel = {
+    season, week, lastWeek, usage, allowed, games,
+    odds: (oddsRes.data ?? []).map((o) => ({ home: code(o.home_team), away: code(o.away_team), total: num(o.total), spreadHome: num(o.spread_home), impliedHome: num(o.implied_home), impliedAway: num(o.implied_away) })),
+    weather: (wxRes.data ?? []).map((w) => ({ home: code(w.home_team), windMph: num(w.wind_mph), precipPct: num(w.precip_pct), tempF: num(w.temp_f), dome: Boolean(w.is_dome) })),
+    rostered, rosPrev,
+  };
+  cache.set(key, { at: Date.now(), intel });
+  return intel;
+}
