@@ -3,16 +3,8 @@ import { matchInjury } from "@/lib/injury-library";
 import { recoveryRange, type Stint } from "@/lib/injury-cases";
 import type { StatusEntry } from "@/lib/status-board";
 
-export interface NextGame { date: string; opp: string; oppLogo: string; home: boolean }
-export interface StatusExtra {
-  since: string | null;
-  rostered: number | null;
-  rosteredChange: number | null;
-  proj: number | null;
-  fillIn: { name: string; proj: number | null; rostered: number | null } | null;
-  recovery: { median: number; low: number; high: number; cases: number; playedThrough: number | null } | null;
-}
-export interface Returning { athleteId: string; name: string; position: string; teamCode: string; returnedOn: string; startedOn: string; rostered: number | null }
+import type { NextGame, StatusExtra, Returning } from "@/lib/status-board";
+export type { NextGame, StatusExtra, Returning };
 
 const cache = new Map<SportKey, { at: number; data: Awaited<ReturnType<typeof build>> }>();
 const TTL = 10 * 60_000;

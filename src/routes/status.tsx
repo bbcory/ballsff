@@ -6,10 +6,9 @@ import { ArrowLeft, HeartPulse, ListFilter, PersonStanding, Users } from "lucide
 import { APP_NAME } from "@/lib/app-config";
 import { SPORTS, isSportKey, type SportKey } from "@/lib/sports-config";
 import { getStatusBoardData, getStatusExtrasData } from "@/lib/status-board.functions";
-import type { NextGame, StatusExtra } from "@/lib/status-extras.server";
 import { StatusBodySheet } from "@/components/status/status-body-sheet";
 import { matchInjury } from "@/lib/injury-library";
-import { LEVEL_LABEL, LEVEL_ORDER, isJustUpdated, levelTone, returnLabel, type StatusEntry } from "@/lib/status-board";
+import { LEVEL_LABEL, LEVEL_ORDER, isJustUpdated, levelTone, returnLabel, type NextGame, type StatusEntry, type StatusExtra } from "@/lib/status-board";
 
 const BOARD_SPORTS = SPORTS.filter((s) => s.key !== "ufc" && s.key !== "soccer");
 
