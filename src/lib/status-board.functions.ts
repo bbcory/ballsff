@@ -1,0 +1,27 @@
+import { createServerFn } from "@tanstack/react-start";
+
+import { isSportKey, type SportKey } from "@/lib/sports-config";
+
+/** Public injury board for one sport. */
+export const getStatusBoardData = createServerFn({ method: "GET" })
+  .inputValidator((input: { sport?: string }) => ({
+    sport: (isSportKey(input?.sport) ? input.sport : "nfl") as SportKey,
+  }))
+  .handler(async ({ data }) => {
+    const { getStatusBoard } = await import("@/lib/status-board.server");
+    const rows = await getStatusBoard(data.sport).catch(() => []);
+    return { rows };
+  });
+
+/** Finds the fantasy player linked to an ESPN athlete id (NFL only). */
+export const findFantasyPlayer = createServerFn({ method: "GET" })
+  .inputValidator((input: { sport?: string; espnId?: string }) => ({
+    sport: String(input?.sport ?? ""),
+    espnId: String(input?.espnId ?? "").replace(/\D/g, "").slice(0, 16),
+  }))
+  .handler(async ({ data }) => {
+    if (data.sport !== "nfl" || !data.espnId) return { playerId: null as string | null };
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: row } = await supabaseAdmin.from("nfl_players").select("id").eq("espn_id", data.espnId).limit(1).maybeSingle();
+    return { playerId: (row?.id as string | undefined) ?? null };
+  });
