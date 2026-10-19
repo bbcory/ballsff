@@ -591,3 +591,12 @@ body {
 .honor-mark { filter: drop-shadow(0 1px 1px var(--surface)); }
 .honor-number { font: 700 25px var(--font-sans); }
 .honor-gallery-item { background: var(--surface); }
+
+/* Lab stream mode: bigger, bolder, glowing cards for TikTok green-screen lives. */
+.lab-stream main { zoom: 1.12; }
+.lab-stream main :where(.rounded-xl, .rounded-2xl, .rounded-lg) {
+  box-shadow: 0 0 0 1px color-mix(in oklab, var(--lab) 35%, transparent), 0 12px 32px -12px color-mix(in oklab, var(--lab) 45%, transparent);
+}
+.lab-stream main :where(.text-muted-foreground) { color: color-mix(in oklab, var(--foreground) 78%, transparent); }
+.lab-stream [data-private] { display: none !important; }
+.lab-stream-bar { background: linear-gradient(180deg, color-mix(in oklab, var(--lab) 18%, var(--background)), var(--background)); }

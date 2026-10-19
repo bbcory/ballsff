@@ -1,6 +1,6 @@
-import { useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Link, useRouterState } from "@tanstack/react-router";
-import { ArrowLeftRight, ChevronDown, FlaskConical, HelpCircle, Home, LayoutGrid, Loader2, Plus, Repeat, Search, Share2, Users, X } from "lucide-react";
+import { ArrowLeftRight, ChevronDown, FlaskConical, HelpCircle, Radio, Home, LayoutGrid, Loader2, Plus, Repeat, Search, Share2, Users, X } from "lucide-react";
 
 import { AppTopBar } from "@/components/app-top-bar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -27,16 +27,39 @@ const MORE = [
 ] as const;
 
 /** Lab's own frame: shared top bar with a team picker, lab-tinted, own bottom tabs. */
+const STREAM_STORE = "bb-lab-stream";
+
 export function LabShell({ children }: { children: ReactNode }) {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const [more, setMore] = useState(false);
+  const [stream, setStreamState] = useState(false);
+  useEffect(() => { setStreamState(localStorage.getItem(STREAM_STORE) === "1"); }, []);
+  const setStream = (v: boolean) => { setStreamState(v); localStorage.setItem(STREAM_STORE, v ? "1" : "0"); };
   const moreActive = MORE.some((m) => pathname.startsWith(m.to));
   return (
-    <div className="flex h-[100dvh] flex-col overflow-hidden bg-background">
-      <AppTopBar middle={<TeamPicker />} settingsTo="/live/settings" />
-      <div className="h-0.5 shrink-0 bg-gradient-to-r from-lab/0 via-lab/70 to-lab/0" />
+    <div className={`flex h-[100dvh] flex-col overflow-hidden bg-background ${stream ? "lab-stream" : ""}`}>
+      {stream ? (
+        <header className="lab-stream-bar flex shrink-0 items-center justify-between gap-3 px-4 pb-2 pt-[calc(var(--safe-top)+0.5rem)]">
+          <span className="flex items-center gap-2">
+            <img src="/icon.png" alt="BB Sports" className="h-9 w-9 rounded-lg" />
+            <span className="font-display text-xl uppercase leading-none tracking-wide">BB Sports <span className="text-lab">Lab</span></span>
+          </span>
+          <button type="button" onClick={() => setStream(false)} className="flex items-center gap-1.5 rounded-full border border-lab/50 bg-lab/10 px-3 py-1.5 text-[11px] font-bold uppercase text-lab">
+            <Radio className="h-3.5 w-3.5 animate-pulse" /> Live · Exit
+          </button>
+        </header>
+      ) : (
+        <AppTopBar middle={<TeamPicker />} settingsTo="/live/settings" />
+      )}
+      <div className={`shrink-0 bg-gradient-to-r from-lab/0 via-lab/70 to-lab/0 ${stream ? "h-1" : "h-0.5"}`} />
+      {!stream && (
+        <button type="button" onClick={() => setStream(true)} className="mx-auto mt-2 flex items-center gap-1.5 rounded-full border border-border bg-surface-2 px-3 py-1 text-[10px] font-semibold uppercase text-muted-foreground">
+          <Radio className="h-3 w-3 text-lab" /> Stream mode
+        </button>
+      )}
       <main className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
-        <div className="mx-auto w-full max-w-2xl px-3 pb-8 pt-3">{children}</div>
+        {/* Stream mode keeps content high: the creator's face covers the lower screen on a green-screen live. */}
+        <div className={`mx-auto w-full max-w-2xl px-3 pt-3 ${stream ? "pb-[50dvh]" : "pb-8"}`}>{children}</div>
       </main>
       <nav className="shrink-0 border-t border-border bg-background pb-[var(--safe-bottom)]">
         <ul className="mx-auto flex max-w-md items-stretch">
