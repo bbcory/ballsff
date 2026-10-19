@@ -92,9 +92,9 @@ function heatColor(v: number) {
 }
 
 const CAM: Record<NonNullable<Body3DProps["view"]>, [number, number, number]> = {
-  front: [0, 0.15, 3.1],
-  back: [0, 0.15, -3.1],
-  side: [3.1, 0.15, 0],
+  front: [0, 0.15, 3.5],
+  back: [0, 0.15, -3.5],
+  side: [3.5, 0.15, 0],
 };
 
 export default function Body3D({ highlight, heat, selected, onSelect, view = "front", className }: Body3DProps) {
@@ -110,7 +110,7 @@ export default function Body3D({ highlight, heat, selected, onSelect, view = "fr
           <Lightformer intensity={1.6} position={[0, 4, 2]} scale={[6, 6, 1]} />
           <Lightformer intensity={0.8} color="#7dd3fc" position={[-4, 1, -1]} rotation-y={Math.PI / 2} scale={[10, 2, 1]} />
         </Environment>
-        <group position={[0, -0.92, 0]}>
+        <group position={[0, -0.8, 0]}>
           {parts.map(({ p, x }) => {
             const tone = highlight?.[p.region];
             const h = heat?.[p.region];
