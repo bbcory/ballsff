@@ -418,3 +418,48 @@ export async function adminHealth() {
     })),
   };
 }
+
+/** Data health: source freshness, fallbacks used, and Lab players missing values. */
+export async function adminDataHealth() {
+  const s = await db();
+  const latest = async (table: string, col: string) => {
+    const { data } = await s.from(table as never).select(col).order(col, { ascending: false }).limit(1).maybeSingle();
+    return ((data as Record<string, string> | null)?.[col]) ?? null;
+  };
+  const [runs, stats, proj, adv, odds, wx, extra, market, ngs] = await Promise.all([
+    s.from("data_source_runs").select("source, ran_at, used_fallback, rows, note"),
+    latest("player_stats", "updated_at"), latest("player_projections", "updated_at"), latest("nfl_advanced_weekly", "updated_at"),
+    latest("game_odds", "fetched_at"), latest("game_weather", "fetched_at"), latest("lab_usage_extra", "fetched_at"),
+    latest("fantasy_market_roster_cache", "fetched_at"), latest("nfl_ngs_season", "updated_at"),
+  ]);
+  const run = new Map((runs.data ?? []).map((r) => [r.source, r]));
+  const src = (label: string, at: string | null, key?: string, staleHours = 30) => {
+    const r = key ? run.get(key) : undefined;
+    const when = at ?? r?.ran_at ?? null;
+    return { label, at: when, stale: !when || Date.now() - Date.parse(when) > staleHours * 3600_000, fallback: r?.used_fallback ?? false, note: r?.note ?? "", rows: r?.rows ?? null };
+  };
+  const sources = [
+    src("Weekly stats", stats, undefined, 7 * 24),
+    src("Projections", proj, undefined, 36),
+    src("Usage (targets, carries)", adv, "usage", 7 * 24),
+    src("Snaps / red zone (nflverse)", extra, "snaps_redzone", 24),
+    src("Next Gen Stats", ngs, undefined, 7 * 24),
+    src("Game lines", odds, "game_lines", 24),
+    src("Weather", wx, "weather", 24),
+    src("Roster % (ESPN)", market, "roster_pct", 24),
+  ];
+  // Missing values in the Lab pool (PPR), top players only.
+  const { buildPool } = await import("./lab.server");
+  const pool = await buildPool({});
+  const { data: usageRows } = await s.from("nfl_advanced_weekly").select("player_id").eq("season", pool.season).limit(20000);
+  const withUsage = new Set((usageRows ?? []).map((r) => r.player_id));
+  const top = pool.players.filter((p) => ["QB", "RB", "WR", "TE"].includes(p.pos)).slice(0, 300);
+  const missing = top.flatMap((p) => {
+    const why: string[] = [];
+    if (p.week <= 0 && p.opp && !p.injury) why.push("No projection this week");
+    if (!withUsage.has(p.id) && p.games > 0) why.push("No usage rows");
+    if (!p.espnId) why.push("No ESPN link");
+    return why.length ? [{ id: p.id, name: p.name, pos: p.pos, team: p.team, why }] : [];
+  });
+  return { sources, missing, checked: top.length };
+}

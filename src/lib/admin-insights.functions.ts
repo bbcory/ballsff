@@ -78,3 +78,11 @@ export const adminPersonSettingsQuery = (userId: string) =>
   queryOptions({ queryKey: ["admin", "person-settings", userId], queryFn: () => getAdminPersonSettings({ data: { userId } }), staleTime: 30_000 });
 export const adminLeagueActivityQuery = queryOptions({ queryKey: ["admin", "league-activity"], queryFn: () => getAdminLeagueActivity(), staleTime: 60_000 });
 export const adminHealthQuery = queryOptions({ queryKey: ["admin", "health"], queryFn: () => getAdminHealth(), staleTime: 30_000 });
+
+export const getAdminDataHealth = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    await assertOwner(context.userId, context.supabase as never);
+    return (await insights()).adminDataHealth();
+  });
+export const adminDataHealthQuery = queryOptions({ queryKey: ["admin", "data-health"], queryFn: () => getAdminDataHealth(), staleTime: 60_000 });
