@@ -12,13 +12,12 @@ const TTL = 10 * 60_000;
 const ymd = (d: Date) => d.toISOString().slice(0, 10).replace(/-/g, "");
 
 async function nextGames(sport: SportKey): Promise<Record<string, NextGame>> {
-  const now = new Date();
-  const end = new Date(now.getTime() + 8 * 86_400_000);
-  const url = `https://site.api.espn.com/apis/site/v2/sports/${sportConfig(sport).path}/scoreboard?dates=${ymd(now)}-${ymd(end)}&limit=400`;
-  const res = await fetch(url, { signal: AbortSignal.timeout(6000) }).catch(() => null);
-  if (!res?.ok) return {};
   type C = { homeAway?: string; team?: { id?: string; abbreviation?: string; logo?: string } };
-  const json = (await res.json()) as { events?: Array<{ date?: string; status?: { type?: { state?: string } }; competitions?: Array<{ competitors?: C[] }> }> };
+  type J = { events?: Array<{ date?: string; status?: { type?: { state?: string } }; competitions?: Array<{ competitors?: C[] }> }> };
+  const base = `https://site.api.espn.com/apis/site/v2/sports/${sportConfig(sport).path}/scoreboard`;
+  const days = Array.from({ length: 9 }, (_, i) => ymd(new Date(Date.now() + i * 86_400_000)));
+  const pages = await Promise.all(days.map((d) => fetch(`${base}?dates=${d}&limit=300`, { signal: AbortSignal.timeout(6000) }).then((r) => (r.ok ? (r.json() as Promise<J>) : null)).catch(() => null)));
+  const json: J = { events: pages.flatMap((p) => p?.events ?? []) };
   const out: Record<string, NextGame> = {};
   const evs = [...(json.events ?? [])].sort((a, b) => String(a.date).localeCompare(String(b.date)));
   for (const e of evs) {

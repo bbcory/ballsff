@@ -76,6 +76,8 @@ function StatusPage() {
     if (group === "status") {
       for (const lvl of LEVEL_ORDER) map.set(lvl, { title: LEVEL_LABEL[lvl], rows: [] });
       for (const r of rows) map.get(r.level)!.rows.push(r);
+      const rank = (r: StatusEntry) => extras[r.athleteId]?.rostered ?? -1;
+      for (const g of map.values()) g.rows.sort((a, b) => rank(b) - rank(a));
     } else {
       for (const r of [...rows].sort((a, b) => a.teamName.localeCompare(b.teamName))) {
         const g = map.get(r.teamId) ?? { title: r.teamName, logo: r.teamLogo, rows: [] };
@@ -85,7 +87,7 @@ function StatusPage() {
       for (const g of map.values()) g.rows.sort((a, b) => LEVEL_ORDER.indexOf(a.level) - LEVEL_ORDER.indexOf(b.level));
     }
     return [...map.values()].filter((g) => g.rows.length);
-  }, [rows, group]);
+  }, [rows, group, extras]);
 
   return (
     <main className="min-h-[100dvh] bg-background pb-[max(2rem,var(--safe-bottom))]">
@@ -262,11 +264,11 @@ function PlayerCard({ sport, row: r, ex, game, highlight, onBody }: { sport: Spo
           <PersonStanding className={`h-4 w-4 ${matchInjury(r.reason, r.detail) ? "" : "opacity-40"}`} />
         </button>
       </div>
-      {r.detail && <p className="line-clamp-2 px-4 pb-2 text-[12px] leading-snug text-muted-foreground">{r.detail}</p>}
+      {r.detail && <p className="line-clamp-2 mx-4 mb-2.5 overflow-hidden text-[12px] leading-snug text-muted-foreground">{r.detail}</p>}
       <div className="grid grid-cols-2 gap-1.5 px-3 pb-3">
         <Fact label="Next game" value={game ? gameLabel(game) : "—"} sub={PLAY_ODDS[r.level]} />
         <Fact label="Timeline" value={onDays != null ? (onDays === 0 ? "Listed today" : `On report ${onDays}d`) : "—"} sub={r.updated ? `Updated ${ago(r.updated)}` : undefined} />
-        <Fact label="Typical recovery" value={rec ? `~${rec.median} wks` : "—"} sub={rec ? `${rec.low}–${rec.high} wks · ${rec.cases} cases${rec.playedThrough != null ? ` · ${rec.playedThrough}% played` : ""}` : "Not enough past cases"} />
+        <Fact label="Typical recovery" value={rec ? `~${rec.median} ${rec.median === 1 ? "wk" : "wks"}` : "—"} sub={rec ? `${rec.low}–${rec.high} wks · ${rec.cases} cases${rec.playedThrough != null ? ` · ${rec.playedThrough}% played` : ""}` : "Not enough past cases"} />
         <Fact
           label="Fantasy"
           value={ex?.rostered != null ? `${ex.rostered}% rostered${ex.rosteredChange ? ` (${ex.rosteredChange > 0 ? "+" : ""}${ex.rosteredChange})` : ""}` : "—"}
