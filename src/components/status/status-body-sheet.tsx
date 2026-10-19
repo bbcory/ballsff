@@ -2,7 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { X } from "lucide-react";
 
 import type { SportKey } from "@/lib/sports-config";
-import { LEVEL_LABEL, levelTone, type StatusEntry } from "@/lib/status-board";
+import { LEVEL_LABEL, levelTone, returnLabel, type StatusEntry } from "@/lib/status-board";
 import { REGION_LABEL, matchInjury, sportFamily } from "@/lib/injury-library";
 import { BodyViewer } from "./body-viewer";
 
@@ -23,7 +23,7 @@ export function StatusBodySheet({ sport, row, onClose }: { sport: SportKey; row:
           <span className="min-w-0 flex-1">
             <span className="block truncate text-[15px] font-semibold">{row.name}</span>
             <span className="block truncate text-[11px] text-muted-foreground">
-              {[row.position, row.teamCode, LEVEL_LABEL[row.level]].filter(Boolean).join(" · ")}
+              {[row.position, row.teamCode, LEVEL_LABEL[row.level], returnLabel(row.returnDate)].filter(Boolean).join(" · ")}
             </span>
           </span>
           <button type="button" aria-label="Close" onClick={onClose} className="rounded-lg p-1.5 text-muted-foreground">
