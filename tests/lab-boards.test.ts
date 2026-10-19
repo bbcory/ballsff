@@ -55,3 +55,10 @@ describe("fuzzy search", () => {
     expect(searchPlayers("nacau", index)[0]?.id).toBe("3");
   });
 });
+
+import { splitCsv } from "../src/lib/lab-usage-extra.server";
+describe("nflverse csv", () => {
+  it("keeps quoted commas inside one field", () => {
+    expect(splitCsv('1,"A, B ""x""",3')).toEqual(["1", 'A, B "x"', "3"]);
+  });
+});

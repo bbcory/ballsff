@@ -11,7 +11,8 @@ export function parseMarketRoster(payload: unknown): Record<string, MarketRoster
     const p = raw?.player ?? raw;
     const own = p?.ownership;
     if (!p?.id || pct(own?.percentOwned) === null) continue;
-    out[String(p.id)] = { rostered: own.percentOwned, started: pct(own.percentStarted), change: typeof own.percentChange === 'number' && Number.isFinite(own.percentChange) ? own.percentChange : null, at: typeof own.date === 'number' && Number.isFinite(own.date) ? own.date : null };
+    const started = pct(own.percentStarted);
+    out[String(p.id)] = { rostered: own.percentOwned, ...(started === null ? {} : { started }), change: typeof own.percentChange === 'number' && Number.isFinite(own.percentChange) ? own.percentChange : null, at: typeof own.date === 'number' && Number.isFinite(own.date) ? own.date : null };
   }
   return out;
 }

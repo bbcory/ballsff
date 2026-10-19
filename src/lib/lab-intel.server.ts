@@ -109,7 +109,7 @@ export async function buildIntel(raw: Partial<LabScoring> | null | undefined): P
 
   const intel: LabIntel = {
     season, week, lastWeek, usage, allowed, games, odds, weather,
-    rostered, started: Object.keys(started).length ? started : undefined, extra, rosPrev,
+    rostered, ...(Object.keys(started).length ? { started } : {}), extra, rosPrev,
   };
   cache.set(key, { at: Date.now(), intel });
   return intel;
