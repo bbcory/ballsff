@@ -20,10 +20,15 @@ export const findFantasyPlayer = createServerFn({ method: "GET" })
     espnId: String(input?.espnId ?? "").replace(/\D/g, "").slice(0, 16),
   }))
   .handler(async ({ data }) => {
-    if (data.sport !== "nfl" || !data.espnId) return { playerId: null as string | null };
+    if (!data.espnId) return { playerId: null as string | null, name: null as string | null };
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    if (data.sport === "nba" || data.sport === "mlb" || data.sport === "nhl") {
+      const { data: fp } = await supabaseAdmin.from("fantasy_players").select("id, full_name").eq("sport", data.sport).eq("id", data.espnId).maybeSingle();
+      return { playerId: (fp?.id as string | undefined) ?? null, name: (fp?.full_name as string | undefined) ?? null };
+    }
+    if (data.sport !== "nfl") return { playerId: null as string | null, name: null as string | null };
     const { data: row } = await supabaseAdmin.from("nfl_players").select("id").eq("espn_id", data.espnId).limit(1).maybeSingle();
-    return { playerId: (row?.id as string | undefined) ?? null };
+    return { playerId: (row?.id as string | undefined) ?? null, name: null as string | null };
   });
 
 /** Current injury detail for one player (only when he is on the report). */

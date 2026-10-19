@@ -200,3 +200,12 @@ export const getLabTotals = createServerFn({ method: "POST" })
     const { weekTotals } = await import("./lab-totals.server");
     return weekTotals(data.week);
   });
+
+/** Lab board for basketball, baseball and hockey. */
+export const getLabDailyData = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { sport?: string }) => ({ sport: (["nba", "mlb", "nhl"].includes(String(d?.sport)) ? d.sport : "nba") as "nba" | "mlb" | "nhl" }))
+  .handler(async ({ data }) => {
+    const { getLabDaily } = await import("./lab-daily.server");
+    return getLabDaily(data.sport);
+  });

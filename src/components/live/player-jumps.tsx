@@ -1,6 +1,6 @@
-import { Link } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { HeartPulse, Trophy } from "lucide-react";
+import { FlaskConical, HeartPulse, Trophy } from "lucide-react";
 
 import type { SportKey } from "@/lib/sports-config";
 import { findFantasyPlayer } from "@/lib/status-board.functions";
@@ -21,14 +21,16 @@ function Tags({ sport, espnId, status }: { sport: SportKey; espnId: string; stat
   const level = statusLevel(status);
   const league = useActiveLeague().activeLeague;
   const openPlayer = useOpenPlayer();
+  const navigate = useNavigate();
+  const labSport = sport === "nba" || sport === "mlb" || sport === "nhl" ? sport : null;
   const fantasy = useQuery({
     queryKey: ["fantasy-link", sport, espnId],
     queryFn: () => findFantasyPlayer({ data: { sport, espnId } }),
-    enabled: sport === "nfl" && league?.sport === "nfl",
+    enabled: ["nfl", "nba", "mlb", "nhl"].includes(sport) && league?.sport === sport,
     staleTime: 3_600_000,
   });
   const fantasyId = fantasy.data?.playerId ?? null;
-  if (!level && !status && !fantasyId) return null;
+  if (!level && !status && !fantasyId && !labSport) return null;
   return (
     <div className="mt-1 flex flex-wrap items-center gap-1.5">
       {(level || status) && (
@@ -46,12 +48,23 @@ function Tags({ sport, espnId, status }: { sport: SportKey; espnId: string; stat
       {fantasyId && (
         <button
           type="button"
-          onClick={() => openPlayer(fantasyId)}
+          onClick={() => (sport === "nfl" ? openPlayer(fantasyId) : void navigate({ to: "/players", search: { q: fantasy.data?.name ?? "" } }))}
           className="flex items-center gap-1 rounded border border-primary/40 bg-primary/10 px-1.5 text-[10px] font-bold uppercase leading-5 text-primary"
         >
           <Trophy className="h-3 w-3" />
           Fantasy ›
         </button>
+      )}
+      {labSport && (
+        <Link
+          to="/lab/sport/$sport"
+          params={{ sport: labSport }}
+          search={{ tab: "rankings", player: espnId }}
+          className="flex items-center gap-1 rounded border border-lab/40 bg-lab/10 px-1.5 text-[10px] font-bold uppercase leading-5 text-lab"
+        >
+          <FlaskConical className="h-3 w-3" />
+          Lab ›
+        </Link>
       )}
     </div>
   );

@@ -8,6 +8,7 @@ import { useLab, useLabIntel } from "@/components/lab/lab-context";
 import * as B from "@/lib/lab-boards";
 import { BigStat, Card, GradeChip, Loading, PlayerLine, ToolGrid, Verdict } from "@/components/lab/lab-ui";
 import { bestLineup, bestPickups, isOnIr, isOut, myTeam, type LabPlayer } from "@/lib/lab";
+import { LAB_DAILY_SPORTS } from "@/lib/lab-daily";
 
 export const Route = createFileRoute("/lab/")({
   head: () => ({
@@ -88,6 +89,12 @@ function LabHome() {
 
   return (
     <div>
+      <div className="-mx-3 mb-3 flex gap-1.5 overflow-x-auto px-3">
+        <span className="flex h-8 shrink-0 items-center rounded-full border border-lab bg-lab px-3 text-[11px] font-semibold text-background">Football</span>
+        {LAB_DAILY_SPORTS.map((s) => (
+          <Link key={s.key} to="/lab/sport/$sport" params={{ sport: s.key }} search={{}} className="flex h-8 shrink-0 items-center rounded-full border border-border bg-surface-2 px-3 text-[11px] font-semibold text-muted-foreground">{s.label}</Link>
+        ))}
+      </div>
       <Link to="/lab/search" className="mb-3 flex h-12 items-center gap-2 rounded-2xl border border-primary/40 bg-surface-1 px-3 text-sm text-muted-foreground shadow-[var(--shadow-glow)]">
         <Search className="h-4 w-4 text-primary" /> Search players, tools or ask a question
       </Link>

@@ -124,6 +124,7 @@ import { Route as LeagueRostersTeamIdRouteImport } from './routes/_league/roster
 import { Route as LeagueScoresIndexRouteImport } from './routes/_league/scores.index'
 import { Route as LeagueSettingsIndexRouteImport } from './routes/_league/settings.index'
 import { Route as LeagueSettingsNotificationsRouteImport } from './routes/_league/settings.notifications'
+import { Route as LabSportSportRouteImport } from './routes/lab.sport.$sport'
 import { Route as LivePostseasonSportRouteImport } from './routes/live.postseason.$sport'
 import { Route as LiveSettingsIndexRouteImport } from './routes/live.settings.index'
 import { Route as LiveSettingsNotificationsRouteImport } from './routes/live.settings.notifications'
@@ -736,6 +737,11 @@ const LeagueSettingsNotificationsRoute =
     path: '/settings/notifications',
     getParentRoute: () => LeagueRouteRoute,
   } as any)
+const LabSportSportRoute = LabSportSportRouteImport.update({
+  id: '/sport/$sport',
+  path: '/sport/$sport',
+  getParentRoute: () => LabRoute,
+} as any)
 const LivePostseasonSportRoute = LivePostseasonSportRouteImport.update({
   id: '/live/postseason/$sport',
   path: '/live/postseason/$sport',
@@ -1042,6 +1048,7 @@ export interface FileRoutesByFullPath {
   '/players/$playerId': typeof LeaguePlayersPlayerIdRoute
   '/rosters/$teamId': typeof LeagueRostersTeamIdRoute
   '/settings/notifications': typeof LeagueSettingsNotificationsRoute
+  '/lab/sport/$sport': typeof LabSportSportRoute
   '/live/postseason/$sport': typeof LivePostseasonSportRoute
   '/live/settings/notifications': typeof LiveSettingsNotificationsRoute
   '/live/stats/$sport': typeof LiveStatsSportRoute
@@ -1188,6 +1195,7 @@ export interface FileRoutesByTo {
   '/players/$playerId': typeof LeaguePlayersPlayerIdRoute
   '/rosters/$teamId': typeof LeagueRostersTeamIdRoute
   '/settings/notifications': typeof LeagueSettingsNotificationsRoute
+  '/lab/sport/$sport': typeof LabSportSportRoute
   '/live/postseason/$sport': typeof LivePostseasonSportRoute
   '/live/settings/notifications': typeof LiveSettingsNotificationsRoute
   '/live/stats/$sport': typeof LiveStatsSportRoute
@@ -1340,6 +1348,7 @@ export interface FileRoutesById {
   '/_league/players/$playerId': typeof LeaguePlayersPlayerIdRoute
   '/_league/rosters/$teamId': typeof LeagueRostersTeamIdRoute
   '/_league/settings/notifications': typeof LeagueSettingsNotificationsRoute
+  '/lab/sport/$sport': typeof LabSportSportRoute
   '/live/postseason/$sport': typeof LivePostseasonSportRoute
   '/live/settings/notifications': typeof LiveSettingsNotificationsRoute
   '/live/stats/$sport': typeof LiveStatsSportRoute
@@ -1492,6 +1501,7 @@ export interface FileRouteTypes {
     | '/players/$playerId'
     | '/rosters/$teamId'
     | '/settings/notifications'
+    | '/lab/sport/$sport'
     | '/live/postseason/$sport'
     | '/live/settings/notifications'
     | '/live/stats/$sport'
@@ -1638,6 +1648,7 @@ export interface FileRouteTypes {
     | '/players/$playerId'
     | '/rosters/$teamId'
     | '/settings/notifications'
+    | '/lab/sport/$sport'
     | '/live/postseason/$sport'
     | '/live/settings/notifications'
     | '/live/stats/$sport'
@@ -1789,6 +1800,7 @@ export interface FileRouteTypes {
     | '/_league/players/$playerId'
     | '/_league/rosters/$teamId'
     | '/_league/settings/notifications'
+    | '/lab/sport/$sport'
     | '/live/postseason/$sport'
     | '/live/settings/notifications'
     | '/live/stats/$sport'
@@ -2691,6 +2703,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LeagueSettingsNotificationsRouteImport
       parentRoute: typeof LeagueRouteRoute
     }
+    '/lab/sport/$sport': {
+      id: '/lab/sport/$sport'
+      path: '/sport/$sport'
+      fullPath: '/lab/sport/$sport'
+      preLoaderRoute: typeof LabSportSportRouteImport
+      parentRoute: typeof LabRoute
+    }
     '/live/postseason/$sport': {
       id: '/live/postseason/$sport'
       path: '/live/postseason/$sport'
@@ -3118,6 +3137,7 @@ interface LabRouteChildren {
   LabWaiversRoute: typeof LabWaiversRoute
   LabWeatherRoute: typeof LabWeatherRoute
   LabIndexRoute: typeof LabIndexRoute
+  LabSportSportRoute: typeof LabSportSportRoute
 }
 
 const LabRouteChildren: LabRouteChildren = {
@@ -3144,6 +3164,7 @@ const LabRouteChildren: LabRouteChildren = {
   LabWaiversRoute: LabWaiversRoute,
   LabWeatherRoute: LabWeatherRoute,
   LabIndexRoute: LabIndexRoute,
+  LabSportSportRoute: LabSportSportRoute,
 }
 
 const LabRouteWithChildren = LabRoute._addFileChildren(LabRouteChildren)

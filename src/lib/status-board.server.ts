@@ -31,7 +31,7 @@ function athleteIdFrom(links: Array<{ href?: string }> | undefined) {
 export async function getStatusBoard(sport: SportKey): Promise<StatusEntry[]> {
   const hit = cache.get(sport);
   if (hit && Date.now() - hit.at < TTL) return hit.rows;
-  const res = await fetch(`https://site.api.espn.com/apis/site/v2/sports/${sportConfig(sport).path}/injuries`);
+  const res = await fetch(`https://site.api.espn.com/apis/site/v2/sports/${sportConfig(sport).path}/injuries`, { headers: { "user-agent": "curl/8.5.0" } });
   if (!res.ok) return hit?.rows ?? [];
   const json = (await res.json()) as { injuries?: Array<{ id?: string; displayName?: string; injuries?: RawInjury[] }> };
   const rows: StatusEntry[] = [];

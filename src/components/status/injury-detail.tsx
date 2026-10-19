@@ -64,7 +64,7 @@ export function InjuryDetail({ sport, athleteId, status }: { sport: SportKey; at
           {d.similar.length > 0 && (
             <div>
               <h4 className="mb-1 text-[11px] font-bold uppercase tracking-[0.18em] text-muted-foreground">Similar cases</h4>
-              {d.similar.some((c) => c.production) && <p className="mb-1 text-[10px] text-muted-foreground">PPR per game: 3 games before → while on the report → first 2 back</p>}
+              {d.similar.some((c) => c.production) && <p className="mb-1 text-[10px] text-muted-foreground">{sport === "nfl" ? "PPR per game: 3 games before → while on the report → first 2 back" : "Fantasy pts per game: 5 games before → while on the report → first 3 back"}</p>}
               <div className="divide-y divide-border/60 rounded-lg border border-border/60">
                 {d.similar.map((c) => (
                   <Link key={`${c.stint.athleteId}-${c.stint.startedOn}`} to="/live/player/$sport/$playerId" params={{ sport, playerId: c.stint.athleteId }} search={{ date: undefined }} className="flex items-center gap-2 px-2.5 py-2">
@@ -79,7 +79,7 @@ export function InjuryDetail({ sport, athleteId, status }: { sport: SportKey; at
                       <span className="block text-muted-foreground">{c.playedThrough == null ? c.outcome : c.playedThrough ? "Played through" : c.outcome}</span>
                       {c.production && (
                         <span className="block text-muted-foreground">
-                          PPR {c.production.before ?? "—"} → {c.production.whileHurt ?? "—"} → {c.production.firstBack ?? "—"}
+                          {sport === "nfl" ? "PPR" : "Pts"} {c.production.before ?? "—"} → {c.production.whileHurt ?? "—"} → {c.production.firstBack ?? "—"}
                         </span>
                       )}
                     </span>

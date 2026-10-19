@@ -11,7 +11,7 @@ const TTL = 10 * 60_000;
 
 const ymd = (d: Date) => d.toISOString().slice(0, 10).replace(/-/g, "");
 
-async function nextGames(sport: SportKey): Promise<Record<string, NextGame>> {
+export async function nextGames(sport: SportKey): Promise<Record<string, NextGame>> {
   type C = { homeAway?: string; team?: { id?: string; abbreviation?: string; logo?: string } };
   type J = { events?: Array<{ date?: string; status?: { type?: { state?: string } }; competitions?: Array<{ competitors?: C[] }> }> };
   const base = `https://site.api.espn.com/apis/site/v2/sports/${sportConfig(sport).path}/scoreboard`;
@@ -78,6 +78,29 @@ async function build(sport: SportKey, rows: StatusEntry[]) {
     }
   }
 
+  // Basketball, baseball, hockey: per-game fantasy projection and the healthy next man up.
+  if ((sport === "nba" || sport === "mlb" || sport === "nhl") && ids.length) {
+    const { loadPool } = await import("@/lib/hoops.server");
+    const { FANTASY_SPORTS } = await import("@/lib/fantasy-sports");
+    const pool = await loadPool(db, FANTASY_SPORTS[sport].defaultPoints, sport).catch(() => []);
+    const hurt = new Set(ids);
+    const byKey = new Map<string, typeof pool>();
+    for (const p of pool) {
+      const k = `${p.team}|${p.positions[0] ?? ""}`;
+      (byKey.get(k) ?? byKey.set(k, []).get(k)!).push(p);
+    }
+    for (const list of byKey.values()) list.sort((a, b) => b.proj - a.proj);
+    for (const p of pool) {
+      if (!hurt.has(p.id)) continue;
+      proj.set(p.id, { proj: p.proj, team: p.team ?? "", pos: p.positions[0] ?? "" });
+      // Only regulars get a "next up": the best healthy teammate at his position ranked below him.
+      const list = byKey.get(`${p.team}|${p.positions[0] ?? ""}`) ?? [];
+      if (list.indexOf(p) > 2 || p.proj <= 0) continue;
+      const next = list.find((x) => x.proj < p.proj && x.proj > 0 && !hurt.has(x.id) && !/out|injur|doubt|suspen/i.test(x.injury ?? ""));
+      if (next) fill.set(`id:${p.id}`, { name: next.name, proj: next.proj, espn: next.id });
+    }
+  }
+
   const round = (n: number | null | undefined) => (typeof n === "number" && Number.isFinite(n) ? Math.round(n * 10) / 10 : null);
   const extras: Record<string, StatusExtra> = {};
   for (const r of rows) {
@@ -85,7 +108,7 @@ async function build(sport: SportKey, rows: StatusEntry[]) {
     const key = matchInjury(r.reason, r.detail)?.key;
     const rec = key ? recoveryRange(stints, key, r.position) : null;
     const p = proj.get(r.athleteId);
-    const f = p ? fill.get(`${p.team}|${p.pos}`) : undefined;
+    const f = fill.get(`id:${r.athleteId}`) ?? (sport === "nfl" && p ? fill.get(`${p.team}|${p.pos}`) : undefined);
     extras[r.athleteId] = {
       since: openBy.get(r.athleteId) ?? null,
       rostered: round(mk[r.athleteId]?.rostered),

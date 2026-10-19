@@ -1,0 +1,79 @@
+/** Client-safe Lab helpers for basketball, baseball and hockey. */
+
+export type LabDailySport = "nba" | "mlb" | "nhl";
+export const LAB_DAILY_SPORTS: { key: LabDailySport; label: string }[] = [
+  { key: "nba", label: "Basketball" },
+  { key: "mlb", label: "Baseball" },
+  { key: "nhl", label: "Hockey" },
+];
+export function isLabDailySport(v: unknown): v is LabDailySport {
+  return v === "nba" || v === "mlb" || v === "nhl";
+}
+
+export interface LabDailyPlayer {
+  id: string;
+  name: string;
+  team: string;
+  pos: string[];
+  headshot: string | null;
+  injury: string;
+  /** Per-game fantasy projection in default points. */
+  proj: number;
+  /** Season value: projection scaled by how often he actually plays. */
+  value: number;
+  rank: number;
+  gp: number;
+  season: number;
+  last5: number | null;
+  last10: number | null;
+  /** Games logged in the last 45 days. */
+  recent: number;
+  rostered: number | null;
+  change: number | null;
+  next: { date: string; opp: string; home: boolean } | null;
+  stats: Record<string, number>;
+}
+
+export interface LabDaily {
+  sport: LabDailySport;
+  updatedAt: string;
+  positions: string[];
+  statLabels: Record<string, string>;
+  marketSource: string | null;
+  players: LabDailyPlayer[];
+}
+
+export const isHurtOut = (s: string) => /^out|injur|suspen|^il|^ir/i.test(s);
+
+/** Trade fairness: total value each side, with a small consolidation bonus for the best player in the deal. */
+export function tradeScore(side: LabDailyPlayer[], other: LabDailyPlayer[]) {
+  const total = side.reduce((s, p) => s + p.value, 0);
+  const best = Math.max(0, ...side.map((p) => p.value));
+  const otherBest = Math.max(0, ...other.map((p) => p.value));
+  // Depth pieces are worth less than one better player — roster spots are limited.
+  const sorted = [...side].sort((a, b) => b.value - a.value);
+  const depth = sorted.reduce((s, p, i) => s + p.value * (i === 0 ? 1 : i === 1 ? 0.8 : 0.6), 0);
+  return { total: Math.round(total * 10) / 10, adjusted: Math.round((depth + (best > otherBest ? best * 0.1 : 0)) * 10) / 10 };
+}
+
+/** Next game chance: 0 when ruled out or no game in the next 2 days. */
+export function startScore(p: LabDailyPlayer, now = Date.now()) {
+  if (isHurtOut(p.injury)) return 0;
+  if (!p.next) return 0;
+  const soon = Date.parse(p.next.date) - now < 2 * 86_400_000;
+  if (!soon) return 0;
+  const form = p.last5 ?? p.proj;
+  const doubt = /doubt|day-to-day|dtd|question/i.test(p.injury) ? 0.75 : 1;
+  return Math.round((p.proj * 0.6 + form * 0.4) * doubt * 10) / 10;
+}
+
+/** Risers and fallers: last 5 vs season. Hurt players never count as fallers. */
+export function trendBoard(players: LabDailyPlayer[], dir: "up" | "down") {
+  return players
+    .filter((p) => p.last5 != null && p.recent >= 3 && p.season > 0)
+    .filter((p) => (dir === "down" ? !p.injury : true))
+    .map((p) => ({ p, diff: Math.round(((p.last5 ?? 0) - p.season) * 10) / 10 }))
+    .filter((x) => (dir === "up" ? x.diff > 0 : x.diff < 0))
+    .sort((a, b) => (dir === "up" ? b.diff - a.diff : a.diff - b.diff))
+    .slice(0, 25);
+}

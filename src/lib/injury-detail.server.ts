@@ -94,7 +94,11 @@ export async function getInjuryDetail(sport: SportKey, athleteId: string) {
   const similar = entry
     ? similarCases(stints, { athleteId, injuryKey: entry.key, region: entry.region, position: row.position })
     : [];
-  const production = sport === "nfl" ? await nflProduction(db, similar.map((c) => c.stint)).catch(() => ({})) : {};
+  const production = sport === "nfl"
+    ? await nflProduction(db, similar.map((c) => c.stint)).catch(() => ({}))
+    : sport === "nba" || sport === "mlb" || sport === "nhl"
+      ? await dailyProduction(db, sport, similar.map((c) => c.stint)).catch(() => ({}))
+      : {};
   const own = stints.find((s) => s.athleteId === athleteId && !s.returnedOn) ?? null;
   return {
     active: true as const,
@@ -144,6 +148,32 @@ async function nflProduction(db: Awaited<ReturnType<typeof admin>>, stints: Stin
       whileHurt: avg(mine.filter((r) => r.week >= a.week && (!b || r.week < b.week)).map(pts)),
       firstBack: b && b.season === a.season ? avg(mine.filter((r) => r.week >= b.week).slice(0, 2).map(pts)) : null,
     };
+  }
+  return out;
+}
+
+/** Basketball/baseball/hockey: default fantasy points from real game logs — 5 games before, games while listed, first 3 back. */
+async function dailyProduction(db: Awaited<ReturnType<typeof admin>>, sport: "nba" | "mlb" | "nhl", stints: Stint[]) {
+  const out: Record<string, Production> = {};
+  if (!stints.length) return out;
+  const { FANTASY_SPORTS, fantasyPoints } = await import("@/lib/fantasy-sports");
+  const w = FANTASY_SPORTS[sport].defaultPoints;
+  const ids = [...new Set(stints.map((s) => s.athleteId))];
+  const { data } = await db.from("fantasy_player_games").select("player_id, game_date, stats").eq("sport", sport).in("player_id", ids).limit(5000);
+  const by = new Map<string, { d: string; pts: number }[]>();
+  for (const r of data ?? []) {
+    const list = by.get(String(r.player_id)) ?? [];
+    list.push({ d: String(r.game_date), pts: fantasyPoints((r.stats ?? {}) as Record<string, number>, w) });
+    by.set(String(r.player_id), list);
+  }
+  for (const s of stints) {
+    const g = (by.get(s.athleteId) ?? []).sort((a, b) => a.d.localeCompare(b.d));
+    if (!g.length) continue;
+    const before = g.filter((x) => x.d < s.startedOn).slice(-5).map((x) => x.pts);
+    const during = g.filter((x) => x.d >= s.startedOn && (!s.returnedOn || x.d < s.returnedOn)).map((x) => x.pts);
+    const back = s.returnedOn ? g.filter((x) => x.d >= s.returnedOn!).slice(0, 3).map((x) => x.pts) : [];
+    if (!before.length && !during.length && !back.length) continue;
+    out[`${s.athleteId}|${s.startedOn}`] = { before: avg(before), whileHurt: avg(during), firstBack: s.returnedOn ? avg(back) : null };
   }
   return out;
 }
