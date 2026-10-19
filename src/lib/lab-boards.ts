@@ -301,7 +301,7 @@ export function overUnder(players: LabPlayer[], intel: LabIntel | null) {
     const f = [...(fin.get(p.id)?.entries() ?? [])].sort((a, b) => b[0] - a[0]).slice(0, 4).map((x) => x[1]);
     if (ro === undefined || f.length < 3) continue;
     const top12 = f.filter((r) => r <= 12).length;
-    if (ro >= 70 && top12 <= 1 && !isOut(p.injury)) over.push({ player: p, rostered: ro, finishes: f });
+    if (ro >= 70 && top12 === 0 && !isOut(p.injury)) over.push({ player: p, rostered: ro, finishes: f });
     if (ro <= 40 && top12 >= 2) under.push({ player: p, rostered: ro, finishes: f });
   }
   over.sort((a, b) => b.rostered - a.rostered);
