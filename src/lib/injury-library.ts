@@ -231,8 +231,8 @@ export function matchInjury(reason: string | null | undefined, detail?: string |
 }
 
 export function sportFamily(sport: SportKey): SportFamily | null {
-  if (sport === "nfl" || sport === "cfb") return "football";
-  if (sport === "nba" || sport === "ncaam" || sport === "ncaaw" || sport === "wnba") return "basketball";
+  if (sport === "nfl" || sport === "ncaaf") return "football";
+  if (sport === "nba" || sport === "ncaam" || sport === "ncaaw") return "basketball";
   if (sport === "mlb") return "baseball";
   if (sport === "nhl") return "hockey";
   return null;
