@@ -4,6 +4,7 @@
  * null so the UI shows a dash — nothing is invented.
  */
 import { faabRange, isOut, round1, type LabPlayer } from "./lab";
+import { availability, depthChart } from "./player-context";
 
 export interface UsageWeek {
   w: number;
@@ -94,74 +95,139 @@ export interface Handcuff {
   backup: LabPlayer;
   third: LabPlayer | null;
   backupShare: number | null;
+  starterShare: number | null;
   backupTgt: number | null;
   /** Projected weekly points for the backup if the starter misses time. */
   ifOut: number;
+  /** Backup is starting right now because the lead is out short-term. */
+  startingNow: boolean;
   risk: string | null;
   reason: string;
 }
 
+/**
+ * Lead back = who holds the job when healthy (usage share in games played,
+ * recent games weighted up). Players on IR are off the chart, so the next
+ * man up becomes the lead instead of being listed as a handcuff.
+ */
 export function handcuffBoard(players: LabPlayer[], intel: LabIntel | null): Handcuff[] {
+  const roles = depthChart(players, intel?.usage);
   const byTeam = new Map<string, LabPlayer[]>();
-  for (const p of players) if (p.pos === "RB" && p.team) (byTeam.get(p.team) ?? byTeam.set(p.team, []).get(p.team)!).push(p);
+  for (const p of players) {
+    const r = roles.get(p.id);
+    if (p.pos === "RB" && p.team && r && r.order < 99) (byTeam.get(p.team) ?? byTeam.set(p.team, []).get(p.team)!).push(p);
+  }
   const out: Handcuff[] = [];
   for (const [, rbs] of byTeam) {
-    const withU = rbs.map((p) => ({ p, u: usageSummary(intel?.usage[p.id]) }));
-    withU.sort((a, b) => (b.u.carShare ?? -1) - (a.u.carShare ?? -1) || b.p.perWeek - a.p.perWeek);
-    // Starter = best weekly value among the top two in carries.
-    const top2 = withU.slice(0, 2).sort((a, b) => b.p.perWeek - a.p.perWeek);
-    const starter = top2[0];
-    const rest = withU.filter((x) => x !== starter);
-    const backup = rest[0];
+    rbs.sort((a, b) => roles.get(a.id)!.order - roles.get(b.id)!.order);
+    const [starter, backup, third0] = rbs;
     if (!starter || !backup) continue;
-    const third = rest[1] && (rest[1].u.carShare ?? 0) >= 12 ? rest[1] : null;
-    const b = backup.u.carShare ?? 0, t = third?.u.carShare ?? 0;
+    const sr = roles.get(starter.id)!, br = roles.get(backup.id)!;
+    const tr = third0 ? roles.get(third0.id)! : null;
+    const third = third0 && (tr?.share ?? 0) >= 12 ? third0 : null;
+    const bu = usageSummary(intel?.usage[backup.id]);
+    const b = br.share ?? 0, t = third ? tr?.share ?? 0 : 0;
     const inherit = b + t > 0 ? b / (b + t) : 0.7;
-    const ifOut = round1(backup.p.perWeek + starter.p.perWeek * 0.6 * inherit);
-    const reason = backup.u.carShare !== null && backup.u.carShare >= 25
-      ? `Already taking ${Math.round(backup.u.carShare)}% of the carries.`
-      : backup.u.tgt !== null && backup.u.tgt >= 3
-        ? `Pass-down role: about ${backup.u.tgt} targets a game.`
-        : third
-          ? `Would likely split work with ${third.p.name}.`
-          : `Clear next man up behind ${starter.p.name}.`;
-    out.push({
-      starter: starter.p, backup: backup.p, third: third?.p ?? null,
-      backupShare: backup.u.carShare, backupTgt: backup.u.tgt, ifOut,
-      risk: starter.p.injury ? `${starter.p.name}: ${starter.p.injury}` : null,
-      reason,
-    });
+    const ifOut = round1(backup.perWeek * 0.35 + starter.perWeek * 0.75 * inherit);
+    const startingNow = br.fillIn;
+    const reason = startingNow
+      ? `Starting while ${starter.name} is out — a waiver add for now, a handcuff once he's back.`
+      : br.share !== null && br.share >= 25
+        ? `Already takes ${Math.round(br.share)}% of the backfield work.`
+        : bu.tgt !== null && bu.tgt >= 3
+          ? `Passing-down role: about ${bu.tgt} targets a game.`
+          : third
+            ? `Would likely split work with ${third.name}.`
+            : `Clear next man up behind ${starter.name}.`;
+    const risk = sr.note && sr.leadOnIr ? sr.note : starter.injury ? `${starter.name}: ${starter.injury}` : null;
+    out.push({ starter, backup, third, backupShare: br.share, starterShare: sr.share, backupTgt: bu.tgt, ifOut, startingNow, risk, reason });
   }
   return out.sort((a, b) => b.ifOut - a.ifOut);
 }
 
-/* ------------------------------- Waiver risers ------------------------------- */
+/* ------------------------------- Usage movers ------------------------------- */
 
-export interface Riser { player: LabPlayer; kind: "targets" | "carries"; before: number; now: number; jump: number; faab: { low: number; high: number } }
+/** 0 = whole season (second half vs first half). */
+export type MoverWindow = 1 | 3 | 5 | 0;
 
-/** Share jump last week vs the prior three, in percentage points. */
-export function waiverRisers(free: LabPlayer[], intel: LabIntel | null, budget = 100, weeksLeft = 10): Riser[] {
+export interface Mover {
+  player: LabPlayer;
+  kind: "targets" | "carries";
+  before: number;
+  now: number;
+  jump: number;
+  ptsBefore: number;
+  ptsNow: number;
+  snapBefore: number | null;
+  snapNow: number | null;
+  airNow: number | null;
+  rzNow: number | null;
+  touchesNow: number;
+  games: number;
+  note: string | null;
+  rostered: number | null;
+  faab: { low: number; high: number };
+}
+
+/** Split a player's games into "recent window" and "before" for a window. */
+function splitWindow(u: UsageWeek[], window: MoverWindow) {
+  const sorted = [...u].sort((a, b) => b.w - a.w);
+  if (sorted.length < 2) return null;
+  const k = window === 0 || window >= sorted.length ? Math.max(1, Math.floor(sorted.length / 2)) : window;
+  return { now: sorted.slice(0, k), before: sorted.slice(k) };
+}
+
+/**
+ * Biggest usage moves up or down: target share (WR/TE, receiving backs) or
+ * carry share (RB) over the window vs the games before it.
+ */
+export function usageMovers(players: LabPlayer[], intel: LabIntel | null, opts: { window?: MoverWindow; dir?: "up" | "down"; budget?: number; weeksLeft?: number } = {}): Mover[] {
   if (!intel?.lastWeek) return [];
-  const out: Riser[] = [];
-  for (const p of free) {
-    if (!["RB", "WR", "TE"].includes(p.pos) || isOut(p.injury)) continue;
+  const window = opts.window ?? 1, dir = opts.dir ?? "up";
+  const roles = depthChart(players, intel.usage);
+  const out: Mover[] = [];
+  for (const p of players) {
+    if (!["RB", "WR", "TE"].includes(p.pos) || availability(p.injury) === "long") continue;
+    if (dir === "up" && isOut(p.injury)) continue;
     const u = intel.usage[p.id];
-    const last = u?.find((x) => x.w === intel.lastWeek);
-    if (!last) continue;
-    const prior = recent(u!.filter((x) => x.w < intel.lastWeek!), 3);
-    if (!prior.length) continue;
-    const pick = (f: (x: UsageWeek) => number | null) => {
-      const nowV = f(last);
-      const before = avg(prior.map(f).filter((v): v is number => v !== null));
-      return nowV === null || before === null ? null : { now: nowV * 100, before: before * 100 };
-    };
-    const t = pick((x) => x.tgtShare), c = pick((x) => x.carShare);
-    const tj = t ? t.now - t.before : -Infinity, cj = c ? c.now - c.before : -Infinity;
-    const best = cj > tj ? { kind: "carries" as const, ...c!, jump: cj } : t ? { kind: "targets" as const, ...t, jump: tj } : null;
-    if (!best || best.jump < 5) continue;
-    out.push({ player: p, kind: best.kind, before: round1(best.before), now: round1(best.now), jump: round1(best.jump), faab: faabRange(Math.max(1, p.vor + best.jump / 5), budget, weeksLeft) });
+    if (!u?.length) continue;
+    const sp = splitWindow(u, window);
+    if (!sp || !sp.before.length) continue;
+    const m = (xs: UsageWeek[], f: (x: UsageWeek) => number | null) => avg(xs.map(f).filter((v): v is number => v !== null));
+    const t = { now: m(sp.now, (x) => x.tgtShare), before: m(sp.before, (x) => x.tgtShare) };
+    const c = { now: m(sp.now, (x) => x.carShare), before: m(sp.before, (x) => x.carShare) };
+    const tj = t.now !== null && t.before !== null ? (t.now - t.before) * 100 : null;
+    const cj = p.pos === "RB" && c.now !== null && c.before !== null ? (c.now - c.before) * 100 : null;
+    const pickCarry = cj !== null && (tj === null || (dir === "up" ? cj > tj : cj < tj));
+    const jump = pickCarry ? cj! : tj;
+    if (jump === null) continue;
+    if (dir === "up" ? jump < 5 : jump > -5) continue;
+    const ptsBefore = avg(sp.before.map((x) => x.ppr)) ?? 0, ptsNow = avg(sp.now.map((x) => x.ppr)) ?? 0;
+    if (dir === "down" && ptsBefore < 7) continue;
+    const snapAvg = (xs: UsageWeek[]) => { const v = xs.map((x) => snapPct(intel, p.id, x.w)).filter((x): x is number => x !== null); return v.length ? Math.round(avg(v)!) : null; };
+    const rz = sp.now.map((x) => extraTouches(intel, p.id, "rz", x.w)).filter((x): x is number => x !== null);
+    const role = roles.get(p.id);
+    const kind = pickCarry ? "carries" as const : "targets" as const;
+    out.push({
+      player: p, kind,
+      before: round1((pickCarry ? c.before! : t.before!) * 100), now: round1((pickCarry ? c.now! : t.now!) * 100), jump: round1(jump),
+      ptsBefore: round1(ptsBefore), ptsNow: round1(ptsNow),
+      snapBefore: snapAvg(sp.before), snapNow: snapAvg(sp.now),
+      airNow: (() => { const v = m(sp.now, (x) => x.air); return v === null ? null : round1(v * 100); })(),
+      rzNow: rz.length ? round1(rz.reduce((a, b) => a + b, 0) / rz.length) : null,
+      touchesNow: round1(avg(sp.now.map((x) => x.car + (x.tgt ?? 0))) ?? 0),
+      games: sp.now.length,
+      note: role?.note ?? (isOut(p.injury) ? `${p.injury} — the dip may be injury-related` : null),
+      rostered: intel.rostered[p.id] ?? null,
+      faab: dir === "up" && !role?.fillIn ? faabRange(Math.max(1, p.vor + jump / 5), opts.budget ?? 100, opts.weeksLeft ?? 10) : { low: 0, high: 0 },
+    });
   }
-  return out.sort((a, b) => b.jump - a.jump).slice(0, 30);
+  return out.sort((a, b) => (dir === "up" ? b.jump - a.jump : a.jump - b.jump)).slice(0, 40);
+}
+
+/** Back-compat: last week's risers. */
+export function waiverRisers(free: LabPlayer[], intel: LabIntel | null, budget = 100, weeksLeft = 10) {
+  return usageMovers(free, intel, { window: 1, dir: "up", budget, weeksLeft });
 }
 
 /* ------------------------------ Range / Boom-bust ------------------------------ */
@@ -218,20 +284,85 @@ export function rosRanks(players: LabPlayer[]) {
 
 /* ------------------------------- Trade targets ------------------------------- */
 
-export interface TradeTarget { player: LabPlayer; why: string; recent: number | null; shareNow: number | null; shareBefore: number | null }
+export interface TradeTarget {
+  player: LabPlayer;
+  why: string;
+  reasons: string[];
+  confidence: "High" | "Medium" | "Low";
+  recent: number | null;
+  expected: number | null;
+  shareNow: number | null;
+  shareBefore: number | null;
+  /** Upcoming schedule rank for his position, 1 = easiest (next 4 weeks). */
+  scheduleRank: number | null;
+  rostered: number | null;
+}
+
+/** Rough PPR points a game's volume usually produces (league-average efficiency). */
+export function expectedFromVolume(pos: string, x: UsageWeek) {
+  const t = x.tgt ?? 0;
+  const perTgt = pos === "TE" ? 1.45 : pos === "RB" ? 1.35 : 1.6;
+  return t * perTgt + x.car * 0.72;
+}
+
+/** Remaining-schedule rank by team for a position over the next `n` weeks (1 = easiest). */
+export function upcomingScheduleRanks(intel: LabIntel | null, pos: string, fromWeek: number, n = 4) {
+  const weeks = Array.from({ length: n }, (_, i) => fromWeek + i);
+  const list = strengthOfSchedule(intel, pos, fromWeek, weeks);
+  return new Map(list.map((r, i) => [r.team, i + 1]));
+}
 
 export function tradeTargets(players: LabPlayer[], intel: LabIntel | null) {
   const buy: TradeTarget[] = [], sell: TradeTarget[] = [];
   if (!intel?.lastWeek) return { buy, sell };
+  const roles = depthChart(players, intel.usage);
+  const sched = new Map(["RB", "WR", "TE"].map((pos) => [pos, upcomingScheduleRanks(intel, pos, intel.week)]));
   for (const p of players) {
-    if (!["RB", "WR", "TE"].includes(p.pos) || isOut(p.injury) || p.perWeek < 7) continue;
+    if (!["RB", "WR", "TE"].includes(p.pos) || availability(p.injury) === "long" || p.perWeek < 7) continue;
     const r = recent(intel.usage[p.id], 5);
-    if (r.length < 4) continue;
+    if (r.length < 3) continue;
+    const role = roles.get(p.id);
     const share = (x: UsageWeek) => (p.pos === "RB" ? Math.max(x.carShare ?? 0, x.tgtShare ?? 0) : x.tgtShare ?? 0);
     const now = avg(r.slice(0, 2).map(share))! * 100, before = avg(r.slice(2).map(share))! * 100;
     const pts = avg(r.slice(0, 3).map((x) => x.ppr))!;
-    if (now - before >= 4 && pts < p.perWeek * 0.95) buy.push({ player: p, why: `Usage up ${round1(now - before)} pts of share; points haven't caught up yet.`, recent: round1(pts), shareNow: round1(now), shareBefore: round1(before) });
-    else if (pts > p.perWeek * 1.3 && now - before <= 1) sell.push({ player: p, why: `Scoring ${round1(pts)} lately on flat usage — likely touchdown-driven.`, recent: round1(pts), shareNow: round1(now), shareBefore: round1(before) });
+    const xp = avg(r.slice(0, 3).map((x) => expectedFromVolume(p.pos, x)))!;
+    const luck = pts - xp;
+    const sr = sched.get(p.pos)?.get(p.team) ?? null;
+    const teams = sched.get(p.pos)?.size ?? 32;
+    const conf: TradeTarget["confidence"] = r.length >= 5 ? "High" : r.length >= 4 ? "Medium" : "Low";
+    const base = { player: p, recent: round1(pts), expected: round1(xp), shareNow: round1(now), shareBefore: round1(before), scheduleRank: sr, rostered: intel.rostered[p.id] ?? null };
+    const reasons: string[] = [];
+    const schedNote = sr !== null ? (sr <= 8 ? `Soft schedule next 4 weeks (${ord(sr)} easiest for ${p.pos}s).` : sr > teams - 8 ? `Tough schedule next 4 weeks (${ord(sr)} of ${teams}).` : null) : null;
+
+    // A fill-in's numbers vanish when the starter returns: never a buy, often a sell.
+    if (role?.fillIn) {
+      if (pts >= 10) sell.push({ ...base, why: `Producing as a fill-in — ${role.lead?.name ?? "the starter"} gets the job back when healthy.`, reasons: [role.note!, `Averaging ${round1(pts)} over his last 3 games.`], confidence: "High" });
+      continue;
+    }
+    if (role && role.role !== "lead" && p.pos === "RB") continue;
+
+    const shareUp = now - before >= 4;
+    const unlucky = luck <= -3;
+    if ((shareUp && pts < p.perWeek * 0.95) || (unlucky && now - before > -3)) {
+      if (shareUp) reasons.push(`Share up ${round1(now - before)} points (${round1(before)}% → ${round1(now)}%).`);
+      if (unlucky) reasons.push(`Volume says about ${round1(xp)} pts a game; he's scoring ${round1(pts)} — touchdowns should come.`);
+      if (schedNote) reasons.push(schedNote);
+      if (role?.leadOnIr) reasons.push(role.note!);
+      if (sr !== null && sr > teams - 6) continue; // brutal stretch ahead — not the moment to buy
+      buy.push({ ...base, why: reasons[0]!, reasons, confidence: conf });
+      continue;
+    }
+    // Elite players beat league-average efficiency every week; only flag
+    // output well beyond both his volume and his own outlook.
+    const lucky = xp > 0 && pts / xp >= 1.4 && pts > p.perWeek * 1.2;
+    const shareFlat = now - before <= 1;
+    if (lucky && shareFlat) {
+      reasons.push(lucky ? `Scoring ${round1(pts)} on volume worth ${round1(xp)} — touchdown-driven, likely to cool off.` : `Scoring ${round1(pts)} lately on flat usage.`);
+      if (now - before <= -3) reasons.push(`Share actually down ${round1(before - now)} points.`);
+      if (schedNote) reasons.push(schedNote);
+      if (sr !== null && sr <= 6) continue; // easy stretch ahead — hold
+      sell.push({ ...base, why: reasons[0]!, reasons, confidence: conf });
+    }
   }
   buy.sort((a, b) => b.player.value - a.player.value);
   sell.sort((a, b) => b.player.value - a.player.value);
@@ -295,22 +426,85 @@ export function weeklyFinishes(players: LabPlayer[], intel: LabIntel | null) {
   return out;
 }
 
+export interface OverUnderRow { player: LabPlayer; rostered: number; finishes: number[]; posRank: number | null; reasons: string[] }
+
+/** Start-worthy finish line by position (weekly). */
+const STARTER_LINE: Record<string, number> = { QB: 12, RB: 24, WR: 30, TE: 12 };
+
 export function overUnder(players: LabPlayer[], intel: LabIntel | null) {
   const fin = weeklyFinishes(players, intel);
-  const over: { player: LabPlayer; rostered: number; finishes: number[] }[] = [];
-  const under: { player: LabPlayer; rostered: number; finishes: number[] }[] = [];
+  const ranks = new Map<string, number>();
+  for (const pos of SKILL) players.filter((p) => p.pos === pos && p.week > 0).sort((a, b) => b.week - a.week).forEach((p, i) => ranks.set(p.id, i + 1));
+  const over: OverUnderRow[] = [];
+  const under: OverUnderRow[] = [];
   for (const p of players) {
-    if (!["QB", "RB", "WR", "TE"].includes(p.pos)) continue;
+    if (!(SKILL as readonly string[]).includes(p.pos) || availability(p.injury) === "long") continue;
     const ro = intel?.started?.[p.id] ?? intel?.rostered[p.id];
     const f = [...(fin.get(p.id)?.entries() ?? [])].sort((a, b) => b[0] - a[0]).slice(0, 4).map((x) => x[1]);
     if (ro === undefined || f.length < 3) continue;
-    const top12 = f.filter((r) => r <= 12).length;
-    if (ro >= 70 && top12 === 0 && !isOut(p.injury)) over.push({ player: p, rostered: ro, finishes: f });
-    if (ro <= 40 && top12 >= 2) under.push({ player: p, rostered: ro, finishes: f });
+    const line = STARTER_LINE[p.pos] ?? 24;
+    const good = f.filter((r) => r <= line).length;
+    const u = usageSummary(intel?.usage[p.id]);
+    const pr = ranks.get(p.id) ?? null;
+    const usage = p.pos === "RB" && u.carShare !== null ? `${Math.round(u.carShare)}% of carries` : u.tgtShare !== null && p.pos !== "QB" ? `${Math.round(u.tgtShare)}% target share` : null;
+    if (ro >= 70 && good <= 1 && !isOut(p.injury)) {
+      const reasons = [`Started in ${Math.round(ro)}% of leagues, but a startable ${p.pos} (top ${line}) in only ${good} of his last ${f.length}.`];
+      if (usage) reasons.push(`Usage lately: ${usage}${u.last3Ppr !== null ? `, ${u.last3Ppr} pts a game` : ""}.`);
+      if (pr !== null) reasons.push(pr > line ? `This week he projects as ${p.pos}${pr} — bench-level.` : `This week he still projects as ${p.pos}${pr}, so name value isn't the only reason.`);
+      over.push({ player: p, rostered: ro, finishes: f, posRank: pr, reasons });
+    }
+    if (ro <= 45 && good >= 2) {
+      const reasons = [`A startable ${p.pos} (top ${line}) in ${good} of his last ${f.length}, yet only ${Math.round(ro)}% ${intel?.started ? "start" : "roster"} him.`];
+      if (usage) reasons.push(`Usage lately: ${usage}${u.last3Ppr !== null ? `, ${u.last3Ppr} pts a game` : ""}.`);
+      if (pr !== null) reasons.push(`Projects as ${p.pos}${pr} this week${p.opp ? ` vs ${p.opp}` : ""}.`);
+      under.push({ player: p, rostered: ro, finishes: f, posRank: pr, reasons });
+    }
   }
   over.sort((a, b) => b.rostered - a.rostered);
   under.sort((a, b) => a.rostered - b.rostered);
   return { over: over.slice(0, 20), under: under.slice(0, 20) };
+}
+
+/* -------------------------------- Boom / bust -------------------------------- */
+
+/** Points that make a "useful start" by position (PPR, weekly). */
+export const USEFUL_LINE: Record<string, number> = { QB: 18, RB: 12, WR: 12, TE: 9 };
+
+export interface BoomBustProfile {
+  weeks: { w: number; pts: number; kind: "boom" | "bust" | "ok" }[];
+  mean: number;
+  booms: number;
+  busts: number;
+  /** % of games at or above the useful-start line. */
+  consistency: number;
+  /** Share of points that came from above-volume output (TD/big-play luck), -100..100. */
+  tdDependence: number | null;
+  airShare: number | null;
+  driver: string;
+}
+
+export function boomBustProfile(p: LabPlayer, intel: LabIntel | null): BoomBustProfile | null {
+  const u = [...(intel?.usage[p.id] ?? [])].sort((a, b) => a.w - b.w);
+  if (u.length < 3) return null;
+  const pts = u.map((x) => x.ppr);
+  const mean = avg(pts)!;
+  if (mean < 3) return null;
+  const line = USEFUL_LINE[p.pos] ?? 12;
+  const weeks = u.map((x) => ({ w: x.w, pts: x.ppr, kind: (x.ppr >= Math.max(line * 1.6, mean * 1.5) ? "boom" : x.ppr < Math.min(line * 0.55, mean * 0.5) ? "bust" : "ok") as "boom" | "bust" | "ok" }));
+  const xp = p.pos === "QB" ? null : avg(u.map((x) => expectedFromVolume(p.pos, x)));
+  const td = xp !== null && mean > 0 ? Math.round(((mean - xp) / mean) * 100) : null;
+  const air = avg(u.map((x) => x.air).filter((v): v is number => v !== null));
+  const booms = weeks.filter((w) => w.kind === "boom").length, busts = weeks.filter((w) => w.kind === "bust").length;
+  const driver = td !== null && td >= 25
+    ? "Spikes come from touchdowns more than volume — big weeks are hard to predict."
+    : air !== null && air >= 0.3
+      ? "Deep-target role: a few long catches decide his week."
+      : td !== null && td <= -15
+        ? "Volume is there but the scores haven't been — upside not yet showing."
+        : busts === 0
+          ? "Steady volume keeps his floor high."
+          : "Mixed — check matchup and game script each week.";
+  return { weeks, mean: round1(mean), booms, busts, consistency: Math.round((pts.filter((x) => x >= line).length / pts.length) * 100), tdDependence: td, airShare: air === null ? null : round1(air * 100), driver };
 }
 
 /* ------------------------------ Weather / script ------------------------------ */
@@ -338,7 +532,9 @@ export function gameFlags(intel: LabIntel | null): GameFlag[] {
 
 /* ---------------------------- Target/touch leaders ---------------------------- */
 
-export type LeaderStat = "tgt" | "air" | "car" | "rz" | "gl";
+export type LeaderStat = "tgt" | "tgtShare" | "air" | "car" | "carShare" | "touches" | "rz" | "gl" | "snap" | "ppr";
+/** 1 = last week, 3 = last 3, 0 = season. */
+export type LeaderWindow = 1 | 3 | 0;
 
 /** Red-zone / goal-line touches for one player (null when no data). */
 export function extraTouches(intel: LabIntel | null, id: string, kind: "rz" | "gl", week?: number | null): number | null {
@@ -355,28 +551,62 @@ export function snapPct(intel: LabIntel | null, id: string, week: number | null 
   return intel?.extra?.[id]?.snap[String(week)] ?? null;
 }
 
-export function leaders(players: LabPlayer[], intel: LabIntel | null, stat: LeaderStat, window: "week" | "season") {
-  const rows: { player: LabPlayer; value: number }[] = [];
-  for (const p of players) {
-    if (stat === "rz" || stat === "gl") {
-      const v = extraTouches(intel, p.id, stat, window === "week" ? intel?.lastWeek : null);
-      if (v && v > 0) rows.push({ player: p, value: v });
-      continue;
-    }
-    const u = intel?.usage[p.id];
-    if (!u?.length) continue;
-    const list = window === "week" ? u.filter((x) => x.w === intel!.lastWeek) : u;
-    if (!list.length) continue;
-    let v: number | null;
-    if (stat === "air") v = avg(list.map((x) => x.air).filter((x): x is number => x !== null));
-    else {
-      const vals = list.map((x) => (stat === "tgt" ? x.tgt : x.car)).filter((x): x is number => x !== null);
-      v = vals.length ? vals.reduce((a, b) => a + b, 0) : null;
-    }
-    if (v === null || v <= 0) continue;
-    rows.push({ player: p, value: stat === "air" ? round1(v * 100) : v });
+export interface LeaderRow { player: LabPlayer; value: number; perGame: number; games: number; trend: number | null; ppg: number | null }
+
+const LEADER_TOTAL: LeaderStat[] = ["tgt", "car", "touches", "rz", "gl", "ppr"];
+export const LEADER_META: Record<LeaderStat, { label: string; unit: string; total: boolean }> = {
+  tgt: { label: "Targets", unit: "targets", total: true },
+  tgtShare: { label: "Target share", unit: "% share", total: false },
+  air: { label: "Air yards", unit: "% air yds", total: false },
+  car: { label: "Carries", unit: "carries", total: true },
+  carShare: { label: "Carry share", unit: "% carries", total: false },
+  touches: { label: "Touches", unit: "tgt + car", total: true },
+  rz: { label: "Red zone", unit: "RZ looks", total: true },
+  gl: { label: "Goal line", unit: "GL carries", total: true },
+  snap: { label: "Snap %", unit: "% snaps", total: false },
+  ppr: { label: "PPR points", unit: "points", total: true },
+};
+
+function statFor(intel: LabIntel, id: string, x: UsageWeek, stat: LeaderStat): number | null {
+  switch (stat) {
+    case "tgt": return x.tgt;
+    case "tgtShare": return x.tgtShare === null ? null : x.tgtShare * 100;
+    case "air": return x.air === null ? null : x.air * 100;
+    case "car": return x.car;
+    case "carShare": return x.carShare === null ? null : x.carShare * 100;
+    case "touches": return x.car + (x.tgt ?? 0);
+    case "rz": return extraTouches(intel, id, "rz", x.w);
+    case "gl": return extraTouches(intel, id, "gl", x.w);
+    case "snap": return snapPct(intel, id, x.w);
+    case "ppr": return x.ppr;
   }
-  return rows.sort((a, b) => b.value - a.value).slice(0, 40);
+}
+
+/**
+ * Leaders over a window. Totals for counting stats, averages for shares.
+ * Trend = per-game over the window minus the season per-game.
+ */
+export function leaders(players: LabPlayer[], intel: LabIntel | null, stat: LeaderStat, window: LeaderWindow | "week" | "season" = 0, pos = "ALL"): LeaderRow[] {
+  if (!intel) return [];
+  const win: LeaderWindow = window === "week" ? 1 : window === "season" ? 0 : window;
+  const total = LEADER_META[stat].total && LEADER_TOTAL.includes(stat);
+  const rows: LeaderRow[] = [];
+  for (const p of players) {
+    if (!(SKILL as readonly string[]).includes(p.pos) || (pos !== "ALL" && p.pos !== pos)) continue;
+    const u = [...(intel.usage[p.id] ?? [])].sort((a, b) => b.w - a.w);
+    if (!u.length) continue;
+    const list = win === 0 ? u : win === 1 ? u.filter((x) => x.w === intel.lastWeek) : u.slice(0, 3);
+    if (!list.length) continue;
+    const vals = list.map((x) => statFor(intel, p.id, x, stat)).filter((v): v is number => v !== null);
+    const all = u.map((x) => statFor(intel, p.id, x, stat)).filter((v): v is number => v !== null);
+    if (!vals.length) continue;
+    const per = vals.reduce((a, b) => a + b, 0) / vals.length;
+    const seasonPer = all.length ? all.reduce((a, b) => a + b, 0) / all.length : null;
+    const value = total ? vals.reduce((a, b) => a + b, 0) : per;
+    if (value <= 0) continue;
+    rows.push({ player: p, value: round1(value), perGame: round1(per), games: vals.length, trend: win === 0 || seasonPer === null ? null : round1(per - seasonPer), ppg: round1(avg(list.map((x) => x.ppr)) ?? 0) });
+  }
+  return rows.sort((a, b) => b.value - a.value).slice(0, 50);
 }
 
 /* -------------------------------------------------------------------------- */

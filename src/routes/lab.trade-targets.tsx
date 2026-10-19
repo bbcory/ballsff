@@ -2,9 +2,8 @@ import { useMemo, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 
 import { useLab, useLabIntel } from "@/components/lab/lab-context";
-import { BigStat, Card, Chip, Empty, Loading, PlayerLine, PosChips, RankNum, ToolPage } from "@/components/lab/lab-ui";
+import { BigStat, Card, Chip, Empty, GradeChip, Loading, PlayerLine, PosChips, ToolPage } from "@/components/lab/lab-ui";
 import * as B from "@/lib/lab-boards";
-import { isOut, type LabPlayer } from "@/lib/lab";
 
 export const Route = createFileRoute("/lab/trade-targets")({
   head: () => ({
@@ -28,25 +27,33 @@ function useBoard() {
 }
 
 function TradeTargetsPage() {
-  const { pool, intel, loading, rostered, league, roster } = useBoard();
+  const { pool, intel, loading, rostered, league, roster, useMyTeam } = useBoard();
   const [side, setSide] = useState<"buy" | "sell">("buy");
+  const [pos, setPos] = useState("ALL");
   const t = useMemo(() => (pool ? B.tradeTargets(pool.players, intel) : { buy: [], sell: [] }), [pool, intel]);
   if (loading) return <Loading />;
   const mineIds = new Set(roster.map((p) => p.id));
-  const list = (side === "buy" ? t.buy.filter((x) => !mineIds.has(x.player.id)) : t.sell).filter((x) => side === "sell" && league ? true : true);
+  const base = side === "buy" ? t.buy.filter((x) => !mineIds.has(x.player.id)) : useMyTeam && roster.length ? [...t.sell].sort((a, b) => Number(mineIds.has(b.player.id)) - Number(mineIds.has(a.player.id))) : t.sell;
+  const list = base.filter((x) => pos === "ALL" || x.player.pos === pos);
   return (
-    <ToolPage title="Buy / Sell" blurb="Buy-low: usage rising, points lagging. Sell-high: points running ahead of usage. The trade calculator is unchanged."
-      chips={<><Chip active={side === "buy"} onClick={() => setSide("buy")}>Buy low</Chip><Chip active={side === "sell"} onClick={() => setSide("sell")}>Sell high</Chip></>}>
-      {!list.length ? <Empty>Targets appear once there are four or more games of usage.</Empty> : list.map((x) => (
+    <ToolPage title="Buy / Sell" blurb={side === "buy"
+      ? "Buy low: his role is growing or his volume says more points are coming. Fill-ins whose starter is coming back are never listed here."
+      : "Sell high: scoring well beyond what his volume usually produces, or holding a job that ends when the starter returns."}
+      chips={<><Chip active={side === "buy"} onClick={() => setSide("buy")}>Buy low</Chip><Chip active={side === "sell"} onClick={() => setSide("sell")}>Sell high</Chip><span className="mx-1 w-px shrink-0 bg-border" /><PosChips value={pos} onChange={setPos} options={["ALL", "RB", "WR", "TE"]} /></>}>
+      {!list.length ? <Empty>No clear {side === "buy" ? "buy-low" : "sell-high"} spots right now.</Empty> : list.map((x) => (
         <Card key={x.player.id} className="!p-2.5">
-          <PlayerLine p={x.player} sub={`${x.player.pos} · ${x.player.team}${league ? (mineIds.has(x.player.id) ? " · on your team" : rostered.has(x.player.id) ? " · rostered" : " · free agent") : ""}`} right={<span className="font-display text-lg tabular-nums">{x.player.value}</span>} />
-          <div className="mt-1 grid grid-cols-3 gap-1.5">
-            <BigStat label="Share before" value={B.dash(x.shareBefore, "%")} />
-            <BigStat label="Share now" value={B.dash(x.shareNow, "%")} tone={side === "buy" ? "good" : undefined} />
-            <BigStat label="Pts last 3" value={B.dash(x.recent)} tone={side === "sell" ? "good" : undefined} />
+          <PlayerLine p={x.player}
+            sub={`${x.player.pos} · ${x.player.team}${x.rostered !== null ? ` · ${Math.round(x.rostered)}% rostered` : ""}${league && useMyTeam ? (mineIds.has(x.player.id) ? " · on your team" : rostered.has(x.player.id) ? " · rostered" : " · free agent") : ""}`}
+            right={<span className="text-right"><GradeChip score={x.player.value} /><span className={`mt-0.5 block text-[9px] font-bold uppercase ${x.confidence === "High" ? "text-success" : x.confidence === "Medium" ? "text-warning" : "text-muted-foreground"}`}>{x.confidence} confidence</span></span>} />
+          <div className="mt-1 grid grid-cols-4 gap-1.5">
+            <BigStat label="Share" value={<span className="text-base">{B.dash(x.shareBefore)}→{B.dash(x.shareNow, "%")}</span>} tone={side === "buy" ? "good" : undefined} />
+            <BigStat label="Pts last 3" value={<span className="text-base">{B.dash(x.recent)}</span>} />
+            <BigStat label="Volume pts" value={<span className="text-base">{B.dash(x.expected)}</span>} />
+            <BigStat label="Next 4 sched" value={<span className="text-base">{x.scheduleRank === null ? "—" : `#${x.scheduleRank}`}</span>} tone={x.scheduleRank !== null && x.scheduleRank <= 8 ? "good" : x.scheduleRank !== null && x.scheduleRank >= 25 ? "bad" : undefined} />
           </div>
-          <p className="mt-2 text-[12px]">{x.why}</p>
-          <Link to="/lab/trade" search={{ give: undefined, get: x.player.id }} className="mt-2 block text-[12px] font-semibold text-primary">Check a trade for {x.player.name} ›</Link>
+          <ul className="mt-2 space-y-0.5 text-[12px]">{x.reasons.map((r) => <li key={r}>• {r}</li>)}</ul>
+          <p className="mt-1 text-[10px] text-muted-foreground">Rest of season: {x.player.perWeek} pts/wk · Volume pts = what his targets and carries usually score.</p>
+          <Link to="/lab/trade" search={side === "buy" ? { give: undefined, get: x.player.id } : { give: x.player.id, get: undefined }} className="mt-2 block text-[12px] font-semibold text-primary">Check a trade {side === "buy" ? "for" : "of"} {x.player.name} ›</Link>
         </Card>
       ))}
     </ToolPage>

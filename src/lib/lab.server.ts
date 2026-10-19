@@ -6,6 +6,7 @@
  * app projections and season production only.
  */
 import { canonicalTeamCode } from "./nfl-team-codes";
+import { availability } from "./player-context";
 import {
   DEFAULT_SLOTS,
   assignValues,
@@ -99,6 +100,12 @@ export async function buildPool(raw: Partial<LabScoring> | null | undefined): Pr
     db.from("nfl_games").select("week, home_team, away_team, kickoff").eq("season", season).gte("week", week).lte("week", LAST_WEEK),
     import("./matchup-grade.server"),
   ]);
+  // Season-in-context per-game outlook (the same model behind member player
+  // values): preseason baseline, cut-short games ignored, TD luck regressed,
+  // usage and efficiency signals. PPR; rescaled per player below.
+  const ctxRates = await Promise.all([import("./player-value.server"), import("./league-settings")])
+    .then(([pv, ls]) => pv.seasonContextRates(ls.DEFAULT_SETTINGS, season, week + 1))
+    .catch(() => null);
 
   // Schedule: our game table first, ESPN for weeks not synced yet.
   const sched: Record<string, Record<number, { opp: string; home: boolean; kickoff: string | null }>> = {};
@@ -147,7 +154,17 @@ export async function buildPool(raw: Partial<LabScoring> | null | undefined): Pr
     const sorted = [...played].sort((a, b) => a - b);
     const q = (f: number) => (sorted.length ? sorted[Math.min(sorted.length - 1, Math.floor(f * (sorted.length - 1)))]! : 0);
     const baseRate = thisWeek > 0 ? thisWeek : Math.max(0, nextRaw ?? 0);
-    const perWeek = rosRate(baseRate, ppg, played.length);
+    const ctx = ctxRates?.get(p.id);
+    const statRows = statBy.get(p.id) ?? [];
+    const pprSum = statRows.reduce((a, g) => a + g.std + g.rec, 0);
+    const mySum = statRows.reduce((a, g) => a + pointsFor(g.std, { rec: g.rec, pass_td: g.ptd }, pos, scoring), 0);
+    const ratio = pprSum > 5 ? Math.min(1.3, Math.max(0.5, mySum / pprSum)) : 1;
+    const ctxRate = ctx && ctx.rate > 0 ? ctx.rate * ratio : null;
+    let perWeek = ctxRate !== null
+      ? round1(baseRate > 0 ? ctxRate * 0.6 + baseRate * 0.4 : ctxRate * 0.85)
+      : rosRate(baseRate, ppg, played.length);
+    // Long-term injuries (IR/PUP/suspended) miss a big chunk of what's left.
+    if (availability(p.injury_status) === "long") perWeek = round1(perWeek * Math.max(0, (LAST_WEEK - week + 1 - 6) / (LAST_WEEK - week + 1)));
     const cells = PLAYOFF_WEEKS.map((w) => {
       const slot = sched[team]?.[w] ?? null;
       const grade = slot ? gradeOf(slot.opp, pos) : null;

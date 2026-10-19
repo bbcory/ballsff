@@ -1,10 +1,9 @@
 import { useMemo, useState } from "react";
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 
 import { useLab, useLabIntel } from "@/components/lab/lab-context";
-import { BigStat, Card, Chip, Empty, Loading, PlayerLine, PosChips, RankNum, ToolPage } from "@/components/lab/lab-ui";
+import { BigStat, Card, Chip, Empty, Loading, Note, PlayerLine, RankNum, ToolPage } from "@/components/lab/lab-ui";
 import * as B from "@/lib/lab-boards";
-import { isOut, type LabPlayer } from "@/lib/lab";
 
 export const Route = createFileRoute("/lab/handcuffs")({
   head: () => ({
@@ -28,27 +27,28 @@ function useBoard() {
 }
 
 function HandcuffsPage() {
-  const { pool, intel, loading, rostered, league } = useBoard();
-  const [mine, setMine] = useState(false);
+  const { pool, intel, loading, rostered, league, useMyTeam } = useBoard();
+  const [view, setView] = useState<"all" | "now" | "mine">("all");
   const board = useMemo(() => (pool ? B.handcuffBoard(pool.players, intel) : []), [pool, intel]);
   if (loading) return <Loading />;
-  const list = mine && league ? board.filter((h) => rostered.has(h.starter.id)) : board;
+  const list = view === "now" ? board.filter((h) => h.startingNow) : view === "mine" && league ? board.filter((h) => rostered.has(h.starter.id)) : board;
   return (
-    <ToolPage title="Handcuffs" blurb="Sorted by the backup's weekly points if the starter misses time. Roles come from how carries are actually split."
-      chips={<><Chip active={!mine} onClick={() => setMine(false)}>All teams</Chip>{league && <Chip active={mine} onClick={() => setMine(true)}>Rostered starters</Chip>}</>}>
-      {!list.length ? <Empty>Handcuffs show once a few weeks of carry data are in.</Empty> : list.map((h, i) => (
+    <ToolPage title="Handcuffs" blurb="Each team's lead back and who takes over if he sits. Roles come from real carry and target share when healthy — players on IR are off the chart, so the next man up is the lead."
+      chips={<><Chip active={view === "all"} onClick={() => setView("all")}>All teams</Chip><Chip active={view === "now"} onClick={() => setView("now")}>Starting now</Chip>{league && useMyTeam && <Chip active={view === "mine"} onClick={() => setView("mine")}>Rostered leads</Chip>}</>}>
+      {!list.length ? <Empty>{view === "now" ? "No lead backs are out this week." : "Handcuffs show once a few weeks of carry data are in."}</Empty> : list.map((h, i) => (
         <Card key={h.starter.id} className="!p-2.5">
           <div className="flex items-center gap-2">
             <RankNum n={i + 1} />
-            <div className="min-w-0 flex-1"><PlayerLine p={h.backup} sub={`Backs up ${h.starter.name} · ${h.backup.team}`} right={<span className="text-right"><span className="block font-display text-xl leading-none text-primary tabular-nums">{h.ifOut}</span><span className="text-[9px] uppercase text-muted-foreground">if starter out</span></span>} /></div>
+            <div className="min-w-0 flex-1"><PlayerLine p={h.backup} sub={`${h.backup.team} · behind ${h.starter.name}`} right={<span className="text-right"><span className="block font-display text-xl leading-none text-primary tabular-nums">{h.ifOut}</span><span className="text-[9px] uppercase text-muted-foreground">pts if lead sits</span></span>} /></div>
           </div>
-          <div className="mt-1 grid grid-cols-3 gap-1.5">
-            <BigStat label="Carry share" value={B.dash(h.backupShare, "%")} />
+          <div className="mt-1 grid grid-cols-4 gap-1.5">
+            <BigStat label="Lead share" value={B.dash(h.starterShare, "%")} />
+            <BigStat label="His share" value={B.dash(h.backupShare, "%")} />
             <BigStat label="Targets/g" value={B.dash(h.backupTgt)} />
-            <BigStat label="Now" value={h.backup.perWeek} />
+            <BigStat label="Now /wk" value={h.backup.perWeek} />
           </div>
           <p className="mt-2 text-[12px]">{h.reason}{h.third ? ` Also watch ${h.third.name}.` : ""}</p>
-          {h.risk && <p className="mt-1 text-[11px] font-semibold text-warning">{h.risk}</p>}
+          {h.startingNow ? <Note tone="good">Starts this week — {h.starter.name} is {h.starter.injury.toLowerCase() || "out"}.</Note> : h.risk ? <Note>{h.risk}</Note> : null}
         </Card>
       ))}
     </ToolPage>

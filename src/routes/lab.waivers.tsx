@@ -1,73 +1,100 @@
 import { useMemo, useState } from "react";
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 
-import { useLab } from "@/components/lab/lab-context";
-import { Card, GradeChip, Loading, NeedTeam, PageTitle, PlayerLine, Segmented, Verdict, Why } from "@/components/lab/lab-ui";
-import { bestPickups, breakouts, dropCandidate, faabRange, myTeam, stashes, streamers } from "@/lib/lab";
+import { useLab, useLabIntel } from "@/components/lab/lab-context";
+import { Card, Empty, GradeChip, Loading, Note, PageTitle, PlayerLine, Segmented, TeamToggle, Verdict, Why } from "@/components/lab/lab-ui";
+import { bestPickups, breakouts, dropCandidate, faabRange, myTeam, stashes, streamers, usuallyAvailable } from "@/lib/lab";
+import { depthChart, positionRanks } from "@/lib/player-context";
 
 export const Route = createFileRoute("/lab/waivers")({
   head: () => ({
     meta: [
       { title: "Waiver Wire Advice — Lab | BB Sports" },
-      { name: "description", content: "The best pickups for your roster, breakouts, stashes, streamers and FAAB bid ranges." },
+      { name: "description", content: "The best players usually on waivers, breakouts, short-term stashes, streamers and FAAB ranges." },
       { property: "og:title", content: "Waiver Wire Advice — Lab" },
-      { property: "og:description", content: "Pickups ranked by how much they help your lineup." },
+      { property: "og:description", content: "Pickups that are actually worth a roster spot, with context." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
     ],
   }),
   component: WaiversPage,
 });
 
 function WaiversPage() {
-  const { pool, poolLoading, roster, slots, free, league } = useLab();
+  const { pool, poolLoading, roster, slots, free, league, useMyTeam, scoring } = useLab();
+  const intel = useLabIntel().data ?? null;
   const [tab, setTab] = useState<"best" | "breakouts" | "stream" | "stash">("best");
   const team = myTeam(league);
-  const picks = useMemo(() => (roster.length ? bestPickups(roster, free, slots, 25) : []), [roster, free, slots]);
-  const drop = useMemo(() => (roster.length ? dropCandidate(roster, slots) : null), [roster, slots]);
+  const roles = useMemo(() => (pool ? depthChart(pool.players, intel?.usage) : new Map()), [pool, intel]);
+  const ranks = useMemo(() => (pool ? positionRanks(pool.players) : new Map<string, number>()), [pool]);
+  const personal = useMyTeam && roster.length > 0;
+  const picks = useMemo(() => (personal ? bestPickups(roster, free, slots, 20, { roles, ranks, scoring }) : []), [personal, roster, free, slots, roles, ranks, scoring]);
+  const general = useMemo(() => (pool && !personal ? usuallyAvailable(pool.players, intel?.rostered ?? {}, scoring, roles) : []), [pool, personal, intel, scoring, roles]);
+  const drop = useMemo(() => (personal ? dropCandidate(roster, slots, roles) : null), [personal, roster, slots, roles]);
+  const pickupPool = personal ? free : (pool?.players ?? []).filter((p) => (intel?.rostered[p.id] ?? 100) < 50);
   if (poolLoading || !pool) return <Loading />;
-  if (!league || !roster.length) return <div><PageTitle title="Waivers" /><NeedTeam what="pickups for your roster" /></div>;
-  const manual = league.provider === "manual";
   const budget = team?.faabLeft ?? null;
   return (
     <div>
-      <PageTitle title="Waivers" sub={manual ? "Manual team: everyone not on your roster counts as available." : `Free agents in ${league.name}.`} />
-      {picks[0] && (
+      <PageTitle title="Waivers" sub={personal ? `Free agents in ${league!.name}, ranked by what they add to your lineup.` : "Players usually available (under 50% rostered on ESPN), ranked by rest-of-season value."} />
+      <TeamToggle what="your roster and league's free agents" />
+      {personal && picks[0] && (
         <Verdict tone="good" title={`Grab ${picks[0].player.name}`}>
-          Adds about {picks[0].gain} pts/week to your best lineup{drop ? `. Drop ${drop.name} if you need the spot.` : "."}
+          Adds about {picks[0].gain} pts/week to your best lineup{drop ? `. ${drop.name} is your safest drop.` : "."}
         </Verdict>
       )}
-      <Segmented value={tab} onChange={setTab} options={[{ value: "best", label: "Best for you" }, { value: "breakouts", label: "Breakouts" }, { value: "stream", label: "K / DEF" }, { value: "stash", label: "Stashes" }]} />
-      {tab === "best" && (
-        <Card title="Ranked by lineup gain" right={<Why>We add each free agent to your roster and re-run your best lineup using rest-of-season weekly points. Players who are out or on IR are under Stashes instead.</Why>}>
-          {picks.length === 0 && <p className="text-sm text-muted-foreground">No free agent beats your starters right now.</p>}
-          <div className="divide-y divide-border">
-            {picks.map((x) => {
-              const bid = budget !== null && league.faabBudget ? faabRange(x.gain, budget, pool.weeksLeft) : null;
-              return (
-                <PlayerLine key={x.player.id} p={x.player} sub={`${x.player.pos} · ${x.player.team} · ${x.player.perWeek}/wk${bid && bid.high > 0 ? ` · bid $${bid.low}–${bid.high}` : ""}`}
-                  right={<span className="flex items-center gap-2"><span className="text-xs font-bold text-success">+{x.gain}</span><GradeChip score={x.player.value} /></span>} />
-              );
-            })}
-          </div>
+      <Segmented value={tab} onChange={setTab} options={[{ value: "best", label: "Best adds" }, { value: "breakouts", label: "Breakouts" }, { value: "stream", label: "K / DEF" }, { value: "stash", label: "Stashes" }]} />
+      {tab === "best" && personal && (
+        <Card title="Ranked by lineup gain" right={<Why>Each free agent is added to your roster and your best lineup is re-run on rest-of-season points. Skips players on IR, a third QB in one-QB leagues, and anyone who adds under half a point a week. Your starters' handcuffs are never suggested as drops.</Why>}>
+          {picks.length === 0 ? <p className="text-sm text-muted-foreground">Nobody on your waiver wire is better than what you have. Hold your spot and your FAAB.</p> : (
+            <div className="divide-y divide-border">
+              {picks.map((x) => {
+                const bid = budget !== null && league?.faabBudget ? faabRange(x.gain, budget, pool.weeksLeft) : null;
+                return (
+                  <div key={x.player.id}>
+                    <PlayerLine p={x.player} sub={`${x.player.pos} · ${x.player.team} · ${x.player.perWeek}/wk${bid && bid.high > 0 ? ` · bid $${bid.low}–${bid.high}` : ""}`}
+                      right={<span className="flex items-center gap-2"><span className="text-xs font-bold text-success">+{x.gain}</span><GradeChip score={x.player.value} /></span>} />
+                    {x.note && <Note>{x.note}</Note>}
+                  </div>
+                );
+              })}
+            </div>
+          )}
           {budget !== null && <p className="mt-2 text-[11px] text-muted-foreground">You have ${budget} of FAAB left.</p>}
         </Card>
       )}
+      {tab === "best" && !personal && (
+        <Card title="Usually available" right={<Why>Players rostered in under half of ESPN leagues, only if they're worth a roster spot in this format — no backup QBs in one-QB leagues, no one on IR. Ordered by value above a replacement player.</Why>}>
+          {general.length === 0 ? <p className="text-sm text-muted-foreground">No commonly available player is worth a spot right now.</p> : (
+            <div className="divide-y divide-border">
+              {general.map((x) => (
+                <div key={x.player.id}>
+                  <PlayerLine p={x.player} sub={`${x.player.pos}${ranks.get(x.player.id)} · ${x.player.team} · ${x.player.perWeek}/wk · ${Math.round(x.rostered)}% rostered`}
+                    right={<GradeChip score={x.player.value} />} />
+                  {x.note && <Note tone={x.note.startsWith("Lead") ? "good" : "warn"}>{x.note}</Note>}
+                </div>
+              ))}
+            </div>
+          )}
+        </Card>
+      )}
       {tab === "breakouts" && (
-        <Card title="Projections rising">
-          <div className="divide-y divide-border">{breakouts(free).map((p) => <PlayerLine key={p.id} p={p} right={<span className="text-xs font-bold text-success">+{p.trend}</span>} />)}</div>
+        <Card title="Projections rising" right={<Link to="/lab/risers" className="text-[11px] font-semibold text-primary">Usage risers ›</Link>}>
+          {(() => { const b = breakouts(pickupPool); return b.length ? <div className="divide-y divide-border">{b.map((p) => <PlayerLine key={p.id} p={p} sub={`${p.pos} · ${p.team} · ${roles.get(p.id)?.note ?? `${p.perWeek}/wk`}`} right={<span className="text-xs font-bold text-success">+{p.trend}</span>} />)}</div> : <Empty>No available player's projection jumped this week.</Empty>; })()}
         </Card>
       )}
       {tab === "stream" && (
         <>
-          <Card title={`Defenses for week ${pool.week}`}><div className="divide-y divide-border">{streamers(free, "DEF").map((p) => <PlayerLine key={p.id} p={p} right={<span className="font-display text-sm tabular-nums">{p.week}</span>} />)}</div></Card>
-          <Card title={`Kickers for week ${pool.week}`}><div className="divide-y divide-border">{streamers(free, "K").map((p) => <PlayerLine key={p.id} p={p} right={<span className="font-display text-sm tabular-nums">{p.week}</span>} />)}</div></Card>
+          <Card title={`Defenses for week ${pool.week}`}><div className="divide-y divide-border">{streamers(pickupPool.length ? pickupPool : free, "DEF").map((p) => <PlayerLine key={p.id} p={p} right={<span className="font-display text-sm tabular-nums">{p.week}</span>} />)}</div></Card>
+          <Card title={`Kickers for week ${pool.week}`}><div className="divide-y divide-border">{streamers(pickupPool.length ? pickupPool : free, "K").map((p) => <PlayerLine key={p.id} p={p} right={<span className="font-display text-sm tabular-nums">{p.week}</span>} />)}</div></Card>
         </>
       )}
       {tab === "stash" && (
-        <Card title="Injured players worth stashing" right={<Why>Out or on IR now, but they scored well when healthy. Best if you have an open IR spot.</Why>}>
-          <div className="divide-y divide-border">{stashes(free).map((p) => <PlayerLine key={p.id} p={p} right={<span className="text-xs text-muted-foreground">{p.ppg} ppg</span>} />)}</div>
+        <Card title="Short-term stashes" right={<Why>Out this week but not on IR, and productive when healthy. Players on IR or out for the season are left off.</Why>}>
+          {(() => { const s = stashes(pickupPool); return s.length ? <div className="divide-y divide-border">{s.map((p) => <PlayerLine key={p.id} p={p} sub={`${p.pos} · ${p.team} · ${p.injury}`} right={<span className="text-xs text-muted-foreground">{p.ppg} ppg</span>} />)}</div> : <Empty>No short-term injured player worth holding is available.</Empty>; })()}
         </Card>
       )}
-      {drop && <Card title="Who to drop"><PlayerLine p={drop} sub={`Lowest-value bench player · ${drop.perWeek}/wk`} right={<GradeChip score={drop.value} />} /></Card>}
+      {drop && <Card title="Safest drop"><PlayerLine p={drop} sub={`Lowest-value bench player · ${drop.perWeek}/wk`} right={<GradeChip score={drop.value} />} /></Card>}
     </div>
   );
 }

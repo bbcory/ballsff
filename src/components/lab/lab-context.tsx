@@ -7,6 +7,7 @@ import { DEFAULT_LAB_SCORING, DEFAULT_SLOTS, SCORING_PRESETS, myTeam, rosteredId
 
 const KEY_STORE = "bb-lab-league";
 const PRESET_STORE = "bb-lab-preset";
+const TEAM_STORE = "bb-lab-myteam";
 
 interface LabCtx {
   leagues: LabLeagueSummary[];
@@ -19,8 +20,12 @@ interface LabCtx {
   poolLoading: boolean;
   poolError: string | null;
   byId: Map<string, LabPlayer>;
-  /** My roster as pool players (empty with no team). */
+  /** My roster as pool players — empty unless "Use my team" is on. */
   roster: LabPlayer[];
+  /** My roster regardless of the toggle. */
+  teamRoster: LabPlayer[];
+  useMyTeam: boolean;
+  setUseMyTeam: (v: boolean) => void;
   slots: string[];
   scoring: LabScoring;
   preset: string;
@@ -45,22 +50,22 @@ export function LabProvider({ children }: { children: ReactNode }) {
   const [leagueKey, setKey] = useState<string | null>(null);
   const [preset, setPresetState] = useState("ppr");
   const [hydrated, setHydrated] = useState(false);
+  const [useMyTeam, setUseMyTeamState] = useState(false);
 
   useEffect(() => {
     setKey(localStorage.getItem(KEY_STORE));
     setPresetState(localStorage.getItem(PRESET_STORE) ?? "ppr");
+    setUseMyTeamState(localStorage.getItem(TEAM_STORE) === "1");
     setHydrated(true);
   }, []);
 
   const leaguesQ = useQuery({ queryKey: ["lab", "leagues"], queryFn: () => listFn(), staleTime: 60_000, enabled: hydrated });
   const leagues = leaguesQ.data ?? [];
 
-  // Fall back to the first league when the saved one is gone.
+  // Advice-first: no league unless the user picked one. Clear a saved one that's gone.
   useEffect(() => {
-    if (!leaguesQ.data) return;
-    if (leagueKey && leaguesQ.data.some((l) => l.key === leagueKey)) return;
-    const first = leaguesQ.data[0]?.key ?? null;
-    setKey(first);
+    if (!leaguesQ.data || !leagueKey) return;
+    if (!leaguesQ.data.some((l) => l.key === leagueKey)) setKey(null);
   }, [leaguesQ.data, leagueKey]);
 
   const leagueQ = useQuery({
@@ -84,9 +89,11 @@ export function LabProvider({ children }: { children: ReactNode }) {
   const value = useMemo<LabCtx>(() => {
     const byId = new Map((pool?.players ?? []).map((p) => [p.id, p]));
     const team = myTeam(league);
-    const roster = (team?.playerIds ?? []).map((id) => byId.get(id)).filter(Boolean) as LabPlayer[];
+    const teamRoster = (team?.playerIds ?? []).map((id) => byId.get(id)).filter(Boolean) as LabPlayer[];
+    const personal = Boolean(league) && useMyTeam;
+    const roster = personal ? teamRoster : [];
     const rostered = rosteredIds(league);
-    const free = league && league.provider !== "manual" ? (pool?.players ?? []).filter((p) => !rostered.has(p.id)) : (pool?.players ?? []).filter((p) => !rostered.has(p.id));
+    const free = personal ? (pool?.players ?? []).filter((p) => !rostered.has(p.id)) : (pool?.players ?? []);
     return {
       leagues,
       leaguesLoading: !hydrated || leaguesQ.isLoading,
@@ -103,6 +110,12 @@ export function LabProvider({ children }: { children: ReactNode }) {
       poolError: poolQ.error instanceof Error ? poolQ.error.message : null,
       byId,
       roster,
+      teamRoster,
+      useMyTeam: personal,
+      setUseMyTeam: (v) => {
+        setUseMyTeamState(v);
+        localStorage.setItem(TEAM_STORE, v ? "1" : "0");
+      },
       slots: league?.slots ?? DEFAULT_SLOTS,
       scoring,
       preset,
@@ -117,7 +130,7 @@ export function LabProvider({ children }: { children: ReactNode }) {
         void leagueQ.refetch();
       },
     };
-  }, [leagues, hydrated, leaguesQ, leagueKey, league, leagueQ, pool, poolQ, scoring, preset]);
+  }, [leagues, hydrated, leaguesQ, leagueKey, league, leagueQ, pool, poolQ, scoring, preset, useMyTeam]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
