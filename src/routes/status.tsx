@@ -107,7 +107,14 @@ function StatusPage() {
         {q.isLoading ? (
           <p className="py-10 text-center text-sm text-muted-foreground">Loading report…</p>
         ) : rows.length === 0 ? (
-          <p className="py-16 text-center text-sm text-muted-foreground">No notable injuries right now.</p>
+          sport === "ncaaf" || sport === "ncaam" || sport === "ncaaw" ? (
+            <div className="py-16 text-center text-sm text-muted-foreground">
+              <p className="font-semibold text-foreground">No college injury report available</p>
+              <p className="mx-auto mt-1 max-w-xs">Colleges aren't required to publish injury reports, so ESPN doesn't have a list for them. Players will show here when one is posted.</p>
+            </div>
+          ) : (
+            <p className="py-16 text-center text-sm text-muted-foreground">No notable injuries right now.</p>
+          )
         ) : (
           <>
             {fresh.length > 0 && (
