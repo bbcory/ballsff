@@ -16,7 +16,7 @@ async function nextGames(sport: SportKey): Promise<Record<string, NextGame>> {
   type J = { events?: Array<{ date?: string; status?: { type?: { state?: string } }; competitions?: Array<{ competitors?: C[] }> }> };
   const base = `https://site.api.espn.com/apis/site/v2/sports/${sportConfig(sport).path}/scoreboard`;
   const days = Array.from({ length: 9 }, (_, i) => ymd(new Date(Date.now() + i * 86_400_000)));
-  const pages = await Promise.all(days.map((d) => fetch(`${base}?dates=${d}&limit=300`, { signal: AbortSignal.timeout(6000) }).then((r) => (r.ok ? (r.json() as Promise<J>) : null)).catch(() => null)));
+  const pages = await Promise.all(days.map((d) => fetch(`${base}?dates=${d}&limit=300`, { signal: AbortSignal.timeout(6000), headers: { "user-agent": "curl/8.5.0" } }).then((r) => (r.ok ? (r.json() as Promise<J>) : null)).catch(() => null)));
   const json: J = { events: pages.flatMap((p) => p?.events ?? []) };
   const out: Record<string, NextGame> = {};
   const evs = [...(json.events ?? [])].sort((a, b) => String(a.date).localeCompare(String(b.date)));
