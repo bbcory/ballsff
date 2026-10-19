@@ -70,3 +70,15 @@ describe("Lab privacy", () => {
     for (const f of files) expect(readFileSync(f, "utf8")).not.toMatch(/admin-trade-lab|trade-lab"|fantasy-hq/);
   });
 });
+
+import { scheduleBoard } from "@/lib/lab";
+describe("playoff schedule board", () => {
+  it("leads with schedule but drops players outside weekly-starter projection ranks", () => {
+    const wrs = Array.from({ length: 50 }, (_, i) => ({ id: `w${i}`, pos: "WR", playoffTotal: 60 - i, schedule: 50 }));
+    wrs[10]!.schedule = 95; // a starter with the easiest slate
+    wrs[49]!.schedule = 100; // a deep backup with an even easier slate
+    const board = scheduleBoard(wrs);
+    expect(board[0]!.p.id).toBe("w10");
+    expect(board.some((b) => b.p.id === "w49")).toBe(false);
+  });
+});

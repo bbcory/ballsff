@@ -3,7 +3,7 @@ import { createFileRoute } from "@tanstack/react-router";
 
 import { useLab } from "@/components/lab/lab-context";
 import { Card, Loading, MatchupDot, PageTitle, PlayerLine, Segmented, Verdict, Why } from "@/components/lab/lab-ui";
-import { playoffStrength, type LabPlayer } from "@/lib/lab";
+import { playoffStrength, scheduleBoard, type LabPlayer } from "@/lib/lab";
 
 export const Route = createFileRoute("/lab/playoffs")({
   head: () => ({
@@ -38,10 +38,10 @@ function PlayoffsPage() {
   const [tab, setTab] = useState<"mine" | "best" | "stream">(roster.length ? "mine" : "best");
   const [pos, setPos] = useState<(typeof POS)[number]>("ALL");
   const [who, setWho] = useState<"all" | "available" | "rostered">("all");
-  const best = useMemo(() => (pool?.players ?? [])
-    .filter((p) => p.pos !== "K" && (pos === "ALL" ? p.pos !== "DEF" : p.pos === pos))
-    .filter((p) => who === "all" || !league || (who === "available" ? !rostered.has(p.id) : rostered.has(p.id)))
-    .sort((a, b) => playoffStrength(b) - playoffStrength(a)).slice(0, 50), [pool, pos, who, rostered, league]);
+  const best = useMemo(() => scheduleBoard((pool?.players ?? []).filter((p) => p.pos !== "K"))
+    .filter(({ p }) => (pos === "ALL" ? p.pos !== "DEF" : p.pos === pos))
+    .filter(({ p }) => who === "all" || !league || (who === "available" ? !rostered.has(p.id) : rostered.has(p.id)))
+    .slice(0, 50), [pool, pos, who, rostered, league]);
   if (poolLoading || !pool) return <Loading />;
   const mine = [...roster].sort((a, b) => playoffStrength(b) - playoffStrength(a));
   const top = mine[0];
@@ -62,8 +62,8 @@ function PlayoffsPage() {
         <>
           <div className="mb-2 flex gap-1 overflow-x-auto">{POS.map((p) => <button key={p} type="button" onClick={() => setPos(p)} className={`h-8 min-w-11 shrink-0 rounded-full border px-3 text-xs font-semibold ${pos === p ? "border-lab bg-lab/15 text-lab" : "border-border text-muted-foreground"}`}>{p === "ALL" ? "Flex" : p}</button>)}</div>
           {league && <Segmented value={who} onChange={setWho} options={[{ value: "all", label: "Everyone" }, { value: "available", label: "Available" }, { value: "rostered", label: "Rostered" }]} />}
-          <Card title="Skill + schedule">
-            <div className="divide-y divide-border">{best.map((p, i) => <div key={p.id} className="py-1"><PlayerLine p={p} sub={`${i + 1}. ${p.pos} · ${p.team} · schedule ${p.schedule}/100`} right={<span className="font-display text-sm tabular-nums">{p.playoffTotal}</span>} /><Cells p={p} /></div>)}</div>
+          <Card title="Easiest playoff schedules" right={<Why>Sorted mostly by how soft the week 15–17 defenses are. Only players projected as weekly starters at their position qualify, so a backup with an easy slate never shows up. Projection breaks close calls.</Why>}>
+            <div className="divide-y divide-border">{best.map(({ p }, i) => <div key={p.id} className="py-1"><PlayerLine p={p} sub={`${i + 1}. ${p.pos} · ${p.team} · schedule ${p.schedule}/100`} right={<span className="font-display text-sm tabular-nums">{p.playoffTotal}</span>} /><Cells p={p} /></div>)}</div>
           </Card>
         </>
       )}
