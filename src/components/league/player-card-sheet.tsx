@@ -1,3 +1,4 @@
+import { InjuryDetail } from "@/components/status/injury-detail";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
@@ -170,6 +171,12 @@ export function PlayerCardSheet({
                 <Badge variant="outline">Free agent</Badge>
               )}
             </div>
+
+            {d.player.injury && d.player.espnId && (
+              <div className="mt-3">
+                <InjuryDetail sport="nfl" athleteId={d.player.espnId} status={d.player.injury} />
+              </div>
+            )}
 
             <div className="mt-3 grid grid-cols-3 gap-2 rounded-xl border bg-card p-3 text-center">
               <div>
