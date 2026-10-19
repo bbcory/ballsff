@@ -451,7 +451,9 @@ export async function loadPool(conn: Db, weights: Record<string, number>, sport:
   for (const r of recent) (recentBy.get(r.player_id) ?? recentBy.set(r.player_id, []).get(r.player_id)!).push(r.stats);
   const players = rows.map((r) => {
     const season = (r.season_avg ?? {}) as StatLine;
-    const rec = recentBy.get(r.id) ?? [];
+    // Skip short-minute games (preseason, blowouts, early exits) so they can't drag a star down.
+    const seasonMin = typeof season["min"] === "number" ? season["min"] : 0;
+    const rec = (recentBy.get(r.id) ?? []).filter((g) => !(seasonMin >= 15 && typeof g["min"] === "number" && g["min"] < seasonMin * 0.75));
     let avg = season;
     if (rec.length >= 3) {
       const tot = sumStats(rec);
@@ -459,7 +461,8 @@ export async function loadPool(conn: Db, weights: Record<string, number>, sport:
       for (const k of Object.keys(tot)) recAvg[k] = tot[k]! / rec.length;
       avg = {};
       const keys = new Set([...Object.keys(season), ...Object.keys(recAvg)]);
-      const w = Object.keys(season).length ? 0.45 : 1;
+      // Recent form earns weight with sample size: 3 games barely move a full season.
+      const w = Object.keys(season).length ? 0.45 * Math.min(1, rec.length / 8) : 1;
       for (const k of keys) avg[k] = (season[k] ?? 0) * (1 - w) + (recAvg[k] ?? 0) * w;
     }
     const out = /^out|injured|suspen/i.test(r.injury_status ?? "") ? 0.35 : 1;
