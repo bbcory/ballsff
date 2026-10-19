@@ -1,0 +1,184 @@
+import { createServerFn } from "@tanstack/react-start";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+
+import type { LabLeague, LabPool, LabScoring } from "./lab";
+
+const REFRESH_MS = 15 * 60_000;
+
+/** The public player pool in a given scoring setup. */
+export const getLabPool = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { scoring?: Partial<LabScoring> | null }) => d ?? {})
+  .handler(async ({ data }): Promise<LabPool> => {
+    const { buildPool } = await import("./lab.server");
+    return buildPool(data.scoring ?? null);
+  });
+
+export interface LabLeagueSummary { key: string; provider: LabLeague["provider"]; name: string; teamName: string | null }
+
+/** Every league/team the signed-in user can open in Lab. */
+export const listLabLeagues = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }): Promise<LabLeagueSummary[]> => {
+    const { appLeaguesFor } = await import("./lab.server");
+    const [apps, { data: rows }] = await Promise.all([
+      appLeaguesFor(context.userId),
+      context.supabase.from("lab_teams").select("id, provider, name, my_team_id, snapshot").order("created_at"),
+    ]);
+    const saved = (rows ?? []).map((r) => {
+      const snap = r.snapshot as LabLeague | null;
+      const team = snap?.teams.find((t) => t.id === r.my_team_id);
+      return { key: `lab:${r.id}`, provider: r.provider as LabLeague["provider"], name: r.name, teamName: team?.name ?? null };
+    });
+    return [...apps.map((a) => ({ key: `app:${a.id}`, provider: "app" as const, name: a.name, teamName: null })), ...saved];
+  });
+
+/** One league in normalized Lab shape; imported leagues refresh at most every 15 minutes. */
+export const getLabLeague = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { key: string }) => d)
+  .handler(async ({ data, context }): Promise<LabLeague | null> => {
+    const srv = await import("./lab.server");
+    const [kind, id] = data.key.split(":");
+    if (!id) return null;
+    if (kind === "app") return srv.fetchAppLeague(context.userId, id);
+    const { data: row } = await context.supabase.from("lab_teams").select("*").eq("id", id).maybeSingle();
+    if (!row) return null;
+    let snap = row.snapshot as LabLeague | null;
+    const stale = !row.refreshed_at || Date.now() - new Date(row.refreshed_at).getTime() > REFRESH_MS;
+    if ((row.provider === "sleeper" || row.provider === "espn") && (stale || !snap)) {
+      try {
+        const fresh = row.provider === "sleeper" ? await srv.fetchSleeperLeague(row.external_id, null) : await srv.fetchEspnLeague(row.external_id);
+        const { suggestedTeamId: _s, ...rest } = fresh;
+        snap = { ...rest, key: data.key, myTeamId: row.my_team_id };
+        await context.supabase.from("lab_teams").update({ snapshot: snap as never, refreshed_at: new Date().toISOString() }).eq("id", id);
+      } catch {
+        // Keep the last good snapshot when the site is down.
+      }
+    }
+    if (!snap) return null;
+    return { ...snap, key: data.key, myTeamId: row.my_team_id ?? snap.myTeamId };
+  });
+
+export const lookupSleeper = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { username: string }) => d)
+  .handler(async ({ data }) => {
+    const { sleeperLeaguesFor } = await import("./lab.server");
+    return sleeperLeaguesFor(data.username);
+  });
+
+/** Preview an outside league's teams so the user can pick theirs. */
+export const previewLeague = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { provider: "sleeper" | "espn"; leagueId: string; sleeperUserId?: string | null }) => d)
+  .handler(async ({ data }) => {
+    const srv = await import("./lab.server");
+    const id = data.provider === "espn" ? srv.parseEspnLeagueId(data.leagueId) : data.leagueId.trim();
+    if (!id) throw new Error("Paste the ESPN league link or its league ID.");
+    const lg = data.provider === "sleeper" ? await srv.fetchSleeperLeague(id, data.sleeperUserId ?? null) : await srv.fetchEspnLeague(id);
+    return { leagueId: id, name: lg.name, teams: lg.teams.map((t) => ({ id: t.id, name: t.name, owner: t.owner, size: t.playerIds.length })), suggestedTeamId: lg.suggestedTeamId, unmatched: lg.unmatched };
+  });
+
+export const saveImportedLeague = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { provider: "sleeper" | "espn"; leagueId: string; myTeamId: string }) => d)
+  .handler(async ({ data, context }) => {
+    const srv = await import("./lab.server");
+    const lg = data.provider === "sleeper" ? await srv.fetchSleeperLeague(data.leagueId, null) : await srv.fetchEspnLeague(data.leagueId);
+    const { suggestedTeamId: _s, ...rest } = lg;
+    const { data: row, error } = await context.supabase
+      .from("lab_teams")
+      .upsert({ user_id: context.userId, provider: data.provider, external_id: data.leagueId, name: lg.name, my_team_id: data.myTeamId, snapshot: { ...rest, key: "", myTeamId: data.myTeamId } as never, refreshed_at: new Date().toISOString() }, { onConflict: "user_id,provider,external_id" })
+      .select("id")
+      .single();
+    if (error) throw new Error(error.message);
+    return { key: `lab:${row.id}` };
+  });
+
+/** Manual team: a list of pool player ids plus a scoring preset. */
+export const saveManualTeam = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { id?: string; name: string; playerIds: string[]; scoring: LabScoring }) => {
+    if (!Array.isArray(d.playerIds) || d.playerIds.length > 40) throw new Error("Up to 40 players.");
+    return d;
+  })
+  .handler(async ({ data, context }) => {
+    const { normalizeScoring, DEFAULT_SLOTS } = await import("./lab");
+    const scoring = normalizeScoring(data.scoring);
+    const name = data.name.trim().slice(0, 40) || "My team";
+    const snap: LabLeague = {
+      key: "", provider: "manual", name, sport: "nfl", scoring,
+      slots: [...DEFAULT_SLOTS, ...(scoring.superflex ? ["SUPERFLEX"] : [])],
+      teams: [{ id: "me", name, owner: "", playerIds: [...new Set(data.playerIds)], starters: [], faabLeft: null }],
+      myTeamId: "me", faabBudget: null, unmatched: 0, refreshedAt: new Date().toISOString(),
+    };
+    const payload = { user_id: context.userId, provider: "manual", name, my_team_id: "me", snapshot: snap as never, refreshed_at: new Date().toISOString() };
+    if (data.id) {
+      const { error } = await context.supabase.from("lab_teams").update(payload).eq("id", data.id);
+      if (error) throw new Error(error.message);
+      return { key: `lab:${data.id}` };
+    }
+    const { data: row, error } = await context.supabase.from("lab_teams").insert({ ...payload, external_id: crypto.randomUUID() }).select("id").single();
+    if (error) throw new Error(error.message);
+    return { key: `lab:${row.id}` };
+  });
+
+export const setLabMyTeam = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { id: string; myTeamId: string }) => d)
+  .handler(async ({ data, context }) => {
+    await context.supabase.from("lab_teams").update({ my_team_id: data.myTeamId }).eq("id", data.id);
+    return { ok: true };
+  });
+
+export const removeLabTeam = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { id: string }) => d)
+  .handler(async ({ data, context }) => {
+    await context.supabase.from("lab_teams").delete().eq("id", data.id);
+    return { ok: true };
+  });
+
+/** Anonymous counters: no user id is stored. */
+export const bumpLabTrending = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { kind: "player" | "trade" | "question"; key: string; label: string }) => {
+    if (!["player", "trade", "question"].includes(d.kind)) throw new Error("bad kind");
+    return { kind: d.kind, key: String(d.key).slice(0, 120), label: String(d.label).slice(0, 160) };
+  })
+  .handler(async ({ data }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    await supabaseAdmin.rpc("lab_bump_trending", { _kind: data.kind, _key: data.key, _label: data.label });
+    return { ok: true };
+  });
+
+/** Friend poll: saved under RLS, then a push to mutual friends. */
+export const createLabPoll = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { kind: "start" | "trade"; question: string; options: string[]; closesAt?: string | null }) => {
+    if (!Array.isArray(d.options) || d.options.length < 2 || d.options.length > 4) throw new Error("Polls need 2 to 4 options.");
+    return { ...d, question: d.question.slice(0, 200), options: d.options.map((o) => String(o).slice(0, 120)) };
+  })
+  .handler(async ({ data, context }) => {
+    const closes = data.closesAt && new Date(data.closesAt).getTime() > Date.now() ? data.closesAt : new Date(Date.now() + 48 * 3600_000).toISOString();
+    const { data: row, error } = await context.supabase.from("lab_polls").insert({ owner_id: context.userId, kind: data.kind, question: data.question, options: data.options, closes_at: closes }).select("id").single();
+    if (error) throw new Error(error.message);
+    try {
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      const [{ data: out }, { data: inc }, { data: me }] = await Promise.all([
+        supabaseAdmin.from("user_follows").select("followed_id").eq("follower_id", context.userId),
+        supabaseAdmin.from("user_follows").select("follower_id").eq("followed_id", context.userId),
+        supabaseAdmin.from("profiles").select("display_name, username").eq("user_id", context.userId).maybeSingle(),
+      ]);
+      const followers = new Set((inc ?? []).map((r) => r.follower_id));
+      const friends = (out ?? []).map((r) => r.followed_id).filter((id) => followers.has(id));
+      if (friends.length) {
+        const { notify } = await import("./notify.server");
+        await notify(friends, "direct_messages", { title: `${me?.display_name || me?.username || "A friend"} needs your vote`, body: data.question, path: "/lab/polls" });
+      }
+    } catch {
+      // Poll still exists even if pushes fail.
+    }
+    return { id: row.id };
+  });

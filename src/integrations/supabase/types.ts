@@ -2270,6 +2270,158 @@ export type Database = {
         }
         Relationships: []
       }
+      lab_poll_votes: {
+        Row: {
+          created_at: string
+          option_index: number
+          poll_id: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          option_index: number
+          poll_id: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          option_index?: number
+          poll_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "lab_poll_votes_poll_id_fkey"
+            columns: ["poll_id"]
+            isOneToOne: false
+            referencedRelation: "lab_polls"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      lab_polls: {
+        Row: {
+          closes_at: string
+          created_at: string
+          id: string
+          kind: string
+          options: Json
+          owner_id: string
+          question: string
+        }
+        Insert: {
+          closes_at?: string
+          created_at?: string
+          id?: string
+          kind: string
+          options?: Json
+          owner_id: string
+          question: string
+        }
+        Update: {
+          closes_at?: string
+          created_at?: string
+          id?: string
+          kind?: string
+          options?: Json
+          owner_id?: string
+          question?: string
+        }
+        Relationships: []
+      }
+      lab_saved_trades: {
+        Row: {
+          created_at: string
+          get: Json
+          give: Json
+          id: string
+          lab_team_key: string
+          label: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          get?: Json
+          give?: Json
+          id?: string
+          lab_team_key?: string
+          label?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          get?: Json
+          give?: Json
+          id?: string
+          lab_team_key?: string
+          label?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      lab_teams: {
+        Row: {
+          created_at: string
+          external_id: string
+          id: string
+          my_team_id: string | null
+          name: string
+          provider: string
+          refreshed_at: string | null
+          settings: Json
+          snapshot: Json | null
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          external_id?: string
+          id?: string
+          my_team_id?: string | null
+          name?: string
+          provider: string
+          refreshed_at?: string | null
+          settings?: Json
+          snapshot?: Json | null
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          external_id?: string
+          id?: string
+          my_team_id?: string | null
+          name?: string
+          provider?: string
+          refreshed_at?: string | null
+          settings?: Json
+          snapshot?: Json | null
+          user_id?: string
+        }
+        Relationships: []
+      }
+      lab_trending: {
+        Row: {
+          day: string
+          hits: number
+          key: string
+          kind: string
+          label: string
+        }
+        Insert: {
+          day?: string
+          hits?: number
+          key: string
+          kind: string
+          label?: string
+        }
+        Update: {
+          day?: string
+          hits?: number
+          key?: string
+          kind?: string
+          label?: string
+        }
+        Relationships: []
+      }
       league_crowns: {
         Row: {
           league_id: string
@@ -8345,6 +8497,10 @@ export type Database = {
       is_league_member: {
         Args: { _league_id: string; _user_id: string }
         Returns: boolean
+      }
+      lab_bump_trending: {
+        Args: { _key: string; _kind: string; _label: string }
+        Returns: undefined
       }
       league_role: {
         Args: { _league_id: string; _user_id: string }
