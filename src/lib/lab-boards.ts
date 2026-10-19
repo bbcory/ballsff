@@ -397,16 +397,27 @@ export function byeWeeks(intel: LabIntel | null, fromWeek: number, toWeek = 14) 
 /* ----------------------------- Strength of schedule ----------------------------- */
 
 /** Remaining-schedule ease by team for a position: avg points allowed by opponents (higher = easier). */
+export interface SosOpp { week: number; opp: string; home: boolean; allowed: number; rank: number }
+
 export function strengthOfSchedule(intel: LabIntel | null, pos: string, fromWeek: number, weeks?: number[]) {
   const allowed = new Map((intel?.allowed ?? []).filter((a) => a.pos === pos && a.season !== null).map((a) => [a.team, a.season!]));
-  const by = new Map<string, number[]>();
+  // Rank 1 = defense that gives up the most to this position (easiest matchup).
+  const rankOf = new Map([...allowed.entries()].sort((a, b) => b[1] - a[1]).map(([t], i) => [t, i + 1]));
+  const by = new Map<string, SosOpp[]>();
+  const add = (team: string, opp: string, week: number, home: boolean) => {
+    const v = allowed.get(opp);
+    if (v === undefined) return;
+    (by.get(team) ?? by.set(team, []).get(team)!).push({ week, opp, home, allowed: v, rank: rankOf.get(opp)! });
+  };
   for (const g of intel?.games ?? []) {
     if (g.week < fromWeek || (weeks && !weeks.includes(g.week))) continue;
-    const h = allowed.get(g.away), a = allowed.get(g.home);
-    if (h !== undefined) (by.get(g.home) ?? by.set(g.home, []).get(g.home)!).push(h);
-    if (a !== undefined) (by.get(g.away) ?? by.set(g.away, []).get(g.away)!).push(a);
+    add(g.home, g.away, g.week, true);
+    add(g.away, g.home, g.week, false);
   }
-  return [...by.entries()].map(([team, xs]) => ({ team, ease: round1(avg(xs)!), games: xs.length })).sort((a, b) => b.ease - a.ease);
+  return [...by.entries()].map(([team, opps]) => ({
+    team, ease: round1(avg(opps.map((o) => o.allowed))!), games: opps.length,
+    opps: opps.sort((a, b) => a.week - b.week),
+  })).sort((a, b) => b.ease - a.ease);
 }
 
 /* ---------------------------- Over/understarted ---------------------------- */
