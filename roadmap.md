@@ -1,5 +1,11 @@
 # Open work
 
+## Lab advice section
+- [x] Own section in the switcher, sized between Stubs and Fantasy/Scores; Home, Trade, Start/Sit, Waivers, Rankings, Playoffs, Ask, Polls, My leagues.
+- [x] BB/Sleeper/ESPN/manual teams, free Ask box, share cards, friend polls, anonymous trending; tests pass.
+- [ ] Signed-in check with a real Sleeper/ESPN league: no preview session available.
+- [ ] Other sports in Lab (football first by request).
+
 ## Distinct first downs
 - [x] Add a clear arrow/First down marker beside the result and a matching rail for NFL/CFB, including the latest play.
 - [x] First-down and special-teams regressions passed (29 tests); preview build OK.
