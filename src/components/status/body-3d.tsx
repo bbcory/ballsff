@@ -45,7 +45,17 @@ function Model({ highlight, heat, selected, onSelect }: Omit<Body3DProps, "view"
     let g: THREE.BufferGeometry | null = null;
     gltf.scene.traverse((o) => {
       const m = o as THREE.Mesh;
-      if (!g && m.isMesh) g = m.geometry.clone().applyMatrix4(m.matrixWorld);
+      if (g || !m.isMesh) return;
+      const out = new THREE.BufferGeometry();
+      for (const name of ["position", "normal"]) {
+        const a = m.geometry.getAttribute(name);
+        const f = new Float32Array(a.count * 3);
+        for (let i = 0; i < a.count; i++) { f[i * 3] = a.getX(i); f[i * 3 + 1] = a.getY(i); f[i * 3 + 2] = a.getZ(i); }
+        out.setAttribute(name, new THREE.BufferAttribute(f, 3));
+      }
+      out.setIndex(m.geometry.index);
+      out.applyMatrix4(m.matrixWorld);
+      g = out;
     });
     return g as unknown as THREE.BufferGeometry;
   }, [gltf]);
