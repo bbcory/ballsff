@@ -80,6 +80,7 @@ import { Route as LabRangeRouteImport } from './routes/lab.range'
 import { Route as LabRankingsRouteImport } from './routes/lab.rankings'
 import { Route as LabRisersRouteImport } from './routes/lab.risers'
 import { Route as LabRosRouteImport } from './routes/lab.ros'
+import { Route as LabSearchRouteImport } from './routes/lab.search'
 import { Route as LabSosRouteImport } from './routes/lab.sos'
 import { Route as LabStartSitRouteImport } from './routes/lab.start-sit'
 import { Route as LabTotalsRouteImport } from './routes/lab.totals'
@@ -509,6 +510,11 @@ const LabRisersRoute = LabRisersRouteImport.update({
 const LabRosRoute = LabRosRouteImport.update({
   id: '/ros',
   path: '/ros',
+  getParentRoute: () => LabRoute,
+} as any)
+const LabSearchRoute = LabSearchRouteImport.update({
+  id: '/search',
+  path: '/search',
   getParentRoute: () => LabRoute,
 } as any)
 const LabSosRoute = LabSosRouteImport.update({
@@ -982,6 +988,7 @@ export interface FileRoutesByFullPath {
   '/lab/rankings': typeof LabRankingsRoute
   '/lab/risers': typeof LabRisersRoute
   '/lab/ros': typeof LabRosRoute
+  '/lab/search': typeof LabSearchRoute
   '/lab/sos': typeof LabSosRoute
   '/lab/start-sit': typeof LabStartSitRoute
   '/lab/totals': typeof LabTotalsRoute
@@ -1125,6 +1132,7 @@ export interface FileRoutesByTo {
   '/lab/rankings': typeof LabRankingsRoute
   '/lab/risers': typeof LabRisersRoute
   '/lab/ros': typeof LabRosRoute
+  '/lab/search': typeof LabSearchRoute
   '/lab/sos': typeof LabSosRoute
   '/lab/start-sit': typeof LabStartSitRoute
   '/lab/totals': typeof LabTotalsRoute
@@ -1273,6 +1281,7 @@ export interface FileRoutesById {
   '/lab/rankings': typeof LabRankingsRoute
   '/lab/risers': typeof LabRisersRoute
   '/lab/ros': typeof LabRosRoute
+  '/lab/search': typeof LabSearchRoute
   '/lab/sos': typeof LabSosRoute
   '/lab/start-sit': typeof LabStartSitRoute
   '/lab/totals': typeof LabTotalsRoute
@@ -1423,6 +1432,7 @@ export interface FileRouteTypes {
     | '/lab/rankings'
     | '/lab/risers'
     | '/lab/ros'
+    | '/lab/search'
     | '/lab/sos'
     | '/lab/start-sit'
     | '/lab/totals'
@@ -1566,6 +1576,7 @@ export interface FileRouteTypes {
     | '/lab/rankings'
     | '/lab/risers'
     | '/lab/ros'
+    | '/lab/search'
     | '/lab/sos'
     | '/lab/start-sit'
     | '/lab/totals'
@@ -1713,6 +1724,7 @@ export interface FileRouteTypes {
     | '/lab/rankings'
     | '/lab/risers'
     | '/lab/ros'
+    | '/lab/search'
     | '/lab/sos'
     | '/lab/start-sit'
     | '/lab/totals'
@@ -2343,6 +2355,13 @@ declare module '@tanstack/react-router' {
       path: '/ros'
       fullPath: '/lab/ros'
       preLoaderRoute: typeof LabRosRouteImport
+      parentRoute: typeof LabRoute
+    }
+    '/lab/search': {
+      id: '/lab/search'
+      path: '/search'
+      fullPath: '/lab/search'
+      preLoaderRoute: typeof LabSearchRouteImport
       parentRoute: typeof LabRoute
     }
     '/lab/sos': {
@@ -3050,6 +3069,7 @@ interface LabRouteChildren {
   LabRankingsRoute: typeof LabRankingsRoute
   LabRisersRoute: typeof LabRisersRoute
   LabRosRoute: typeof LabRosRoute
+  LabSearchRoute: typeof LabSearchRoute
   LabSosRoute: typeof LabSosRoute
   LabStartSitRoute: typeof LabStartSitRoute
   LabTotalsRoute: typeof LabTotalsRoute
@@ -3075,6 +3095,7 @@ const LabRouteChildren: LabRouteChildren = {
   LabRankingsRoute: LabRankingsRoute,
   LabRisersRoute: LabRisersRoute,
   LabRosRoute: LabRosRoute,
+  LabSearchRoute: LabSearchRoute,
   LabSosRoute: LabSosRoute,
   LabStartSitRoute: LabStartSitRoute,
   LabTotalsRoute: LabTotalsRoute,
