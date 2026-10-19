@@ -387,7 +387,7 @@ export function PosChips({ value, onChange, options = ["RB", "WR", "TE", "QB"] }
 }
 
 /** Big number with a short label. */
-export function BigStat({ label, value, tone }: { label: string; value: ReactNode; tone?: "good" | "bad" | "accent" }) {
+export function BigStat({ label, value, tone }: { label: string; value: ReactNode; tone?: "good" | "bad" | "accent" | undefined }) {
   const c = tone === "good" ? "text-success" : tone === "bad" ? "text-destructive" : tone === "accent" ? "text-primary" : "";
   return (
     <div className="min-w-0 rounded-xl bg-surface-2 px-2.5 py-2">
