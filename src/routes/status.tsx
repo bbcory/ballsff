@@ -264,7 +264,7 @@ function PlayerCard({ sport, row: r, ex, game, highlight, onBody }: { sport: Spo
           <PersonStanding className={`h-4 w-4 ${matchInjury(r.reason, r.detail) ? "" : "opacity-40"}`} />
         </button>
       </div>
-      {r.detail && <p className="line-clamp-2 mx-4 mb-2.5 overflow-hidden text-[12px] leading-snug text-muted-foreground">{r.detail}</p>}
+      {r.detail.length > 24 && <p className="line-clamp-2 mx-4 mb-2.5 overflow-hidden text-[12px] leading-snug text-muted-foreground">{r.detail}</p>}
       <div className="grid grid-cols-2 gap-1.5 px-3 pb-3">
         <Fact label="Next game" value={game ? gameLabel(game) : "—"} sub={PLAY_ODDS[r.level]} />
         <Fact label="Timeline" value={onDays != null ? (onDays === 0 ? "Listed today" : `On report ${onDays}d`) : "—"} sub={r.updated ? `Updated ${ago(r.updated)}` : undefined} />
