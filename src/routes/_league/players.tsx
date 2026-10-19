@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { createFileRoute, useNavigate } from '@tanstack/react-router';
+import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Plus, RefreshCw, Search, Star, SlidersHorizontal, TrendingUp, ArrowUp, ArrowDown } from 'lucide-react';
 import { useServerFn } from '@tanstack/react-start';
