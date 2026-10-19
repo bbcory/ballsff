@@ -42,9 +42,13 @@ export async function weekTotals(weekIn?: number | null): Promise<TotalsWeek> {
   // Finished games drop the line from the scoreboard; the game summary keeps it.
   const closing = new Map<string, { total: number | null; spread: number | null }>();
   await Promise.all((body?.events ?? []).filter((e) => !e.competitions?.[0]?.odds?.[0]?.overUnder).map(async (e) => {
-    const sum = await espnJson<{ pickcenter?: { overUnder?: number; spread?: number }[] }>(`https://site.api.espn.com/apis/site/v2/sports/football/nfl/summary?event=${e.id}`).catch(() => null);
+    const sum = await espnJson<{ pickcenter?: { overUnder?: number; spread?: number; homeTeamOdds?: { favorite?: boolean }; awayTeamOdds?: { favorite?: boolean } }[] }>(`https://site.api.espn.com/apis/site/v2/sports/football/nfl/summary?event=${e.id}`).catch(() => null);
     const pc = sum?.pickcenter?.find((x) => x.overUnder != null && x.spread != null);
-    if (pc) closing.set(e.id, { total: num(pc.overUnder), spread: num(pc.spread) });
+    if (!pc) return;
+    // Spread is quoted for the favorite; turn it into the home side's number.
+    const mag = Math.abs(num(pc.spread) ?? 0);
+    const spread = pc.homeTeamOdds?.favorite ? -mag : pc.awayTeamOdds?.favorite ? mag : num(pc.spread);
+    closing.set(e.id, { total: num(pc.overUnder), spread });
   }));
 
   const games: TotalsGame[] = [];
