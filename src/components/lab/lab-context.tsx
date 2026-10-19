@@ -2,7 +2,7 @@ import { createContext, useContext, useEffect, useMemo, useState, type ReactNode
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 
-import { getLabLeague, getLabPool, listLabLeagues, type LabLeagueSummary } from "@/lib/lab.functions";
+import { getLabIntel, getLabLeague, getLabPool, listLabLeagues, type LabLeagueSummary } from "@/lib/lab.functions";
 import { DEFAULT_LAB_SCORING, DEFAULT_SLOTS, SCORING_PRESETS, myTeam, rosteredIds, type LabLeague, type LabPlayer, type LabPool, type LabScoring } from "@/lib/lab";
 
 const KEY_STORE = "bb-lab-league";
@@ -120,4 +120,11 @@ export function LabProvider({ children }: { children: ReactNode }) {
   }, [leagues, hydrated, leaguesQ, leagueKey, league, leagueQ, pool, poolQ, scoring, preset]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
+}
+
+/** Usage/schedule facts for the extra boards, cached like the pool. */
+export function useLabIntel() {
+  const { scoring } = useLab();
+  const fn = useServerFn(getLabIntel);
+  return useQuery({ queryKey: ["lab", "intel", scoring], queryFn: () => fn({ data: { scoring } }), staleTime: 10 * 60_000 });
 }
