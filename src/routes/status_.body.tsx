@@ -12,7 +12,7 @@ import { BodyViewer } from "@/components/status/body-viewer";
 
 const BOARD_SPORTS = SPORTS.filter((s) => s.key !== "ufc" && s.key !== "soccer");
 
-export const Route = createFileRoute("/status/body")({
+export const Route = createFileRoute("/status_/body")({
   validateSearch: (s: Record<string, unknown>) => ({
     sport: (isSportKey(s["sport"]) ? s["sport"] : "nfl") as SportKey,
     region: (REGIONS as string[]).includes(String(s["region"])) ? (s["region"] as BodyRegion) : undefined,
