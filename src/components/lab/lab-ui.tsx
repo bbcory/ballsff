@@ -1,6 +1,6 @@
 import { useMemo, useState, type ReactNode } from "react";
 import { Link, useRouterState } from "@tanstack/react-router";
-import { ArrowLeftRight, ChevronDown, FlaskConical, HelpCircle, Home, LayoutGrid, Loader2, Plus, Repeat, Search, Share2, Users, X } from "lucide-react";
+import { ArrowLeftRight, ChevronDown, FlaskConical, HelpCircle, Home, LayoutGrid, Loader2, Plus, Search, Share2, Users, X } from "lucide-react";
 
 import { AppTopBar } from "@/components/app-top-bar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -10,17 +10,16 @@ import { useOpenPlayer } from "@/lib/player-sheet";
 import { letter, isOut, type LabPlayer } from "@/lib/lab";
 import { normName } from "@/lib/lab-ask";
 import { useLab } from "./lab-context";
+import { LAB_TOOLS, TOOL_GROUPS } from "./lab-tools";
 
 const TABS = [
   { to: "/lab", label: "Home", icon: Home, exact: true },
   { to: "/lab/trade", label: "Trade", icon: ArrowLeftRight, exact: false },
   { to: "/lab/start-sit", label: "Start/Sit", icon: Users, exact: false },
-  { to: "/lab/waivers", label: "Waivers", icon: Repeat, exact: false },
+  { to: "/lab/search", label: "Search", icon: Search, exact: false },
 ] as const;
 
 const MORE = [
-  { to: "/lab/rankings", label: "Rankings", hint: "Weekly and rest-of-season, with tiers" },
-  { to: "/lab/playoffs", label: "Playoffs", hint: "Weeks 15–17 matchups and schedules" },
   { to: "/lab/ask", label: "Ask the Lab", hint: "Type a question, get an answer" },
   { to: "/lab/polls", label: "Friend polls", hint: "Who to start, trade votes" },
   { to: "/lab/leagues", label: "My leagues", hint: "Add Sleeper, ESPN or a manual team" },
@@ -30,7 +29,7 @@ const MORE = [
 export function LabShell({ children }: { children: ReactNode }) {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const [more, setMore] = useState(false);
-  const moreActive = MORE.some((m) => pathname.startsWith(m.to));
+  const moreActive = [...MORE, ...LAB_TOOLS.filter((t) => !["/lab/trade", "/lab/start-sit"].includes(t.to))].some((m) => pathname.startsWith(m.to));
   return (
     <div className="lab-look flex h-[100dvh] flex-col overflow-hidden bg-background">
       <AppTopBar middle={<TeamPicker />} settingsTo="/live/settings" />
@@ -51,21 +50,21 @@ export function LabShell({ children }: { children: ReactNode }) {
           <li className="flex-1">
             <button type="button" onClick={() => setMore(true)} className={`flex min-h-14 w-full flex-col items-center justify-center gap-0.5 py-2 text-[9px] font-semibold uppercase ${moreActive ? "text-lab" : "text-muted-foreground"}`}>
               <LayoutGrid className="h-5 w-5" />
-              More
+              Tools
             </button>
           </li>
         </ul>
       </nav>
       <Sheet open={more} onOpenChange={setMore}>
         <SheetContent side="bottom" className="rounded-t-2xl bg-background pb-[max(1.5rem,var(--safe-bottom))]">
-          <SheetHeader><SheetTitle className="flex items-center gap-2 uppercase"><FlaskConical className="h-4 w-4 text-lab" /> Lab</SheetTitle></SheetHeader>
-          <div className="mt-3 grid gap-1">
-            {MORE.map((m) => (
-              <Link key={m.to} to={m.to} onClick={() => setMore(false)} className="flex min-h-12 flex-col justify-center rounded-xl px-3 py-2 active:bg-surface-2" activeProps={{ className: "bg-surface-2 ring-1 ring-lab/40" }}>
-                <span className="text-sm font-semibold">{m.label}</span>
-                <span className="text-[11px] text-muted-foreground">{m.hint}</span>
-              </Link>
-            ))}
+          <SheetHeader><SheetTitle className="flex items-center gap-2 uppercase"><FlaskConical className="h-4 w-4 text-lab" /> All tools</SheetTitle></SheetHeader>
+          <div className="mt-2 max-h-[70dvh] overflow-y-auto">
+            <ToolGrid onPick={() => setMore(false)} />
+            <div className="mt-3 grid grid-cols-3 gap-2">
+              {MORE.map((m) => (
+                <Link key={m.to} to={m.to} onClick={() => setMore(false)} className="rounded-xl border border-border bg-surface-1 px-2 py-2 text-center text-[11px] font-semibold">{m.label}</Link>
+              ))}
+            </div>
           </div>
         </SheetContent>
       </Sheet>
@@ -337,4 +336,72 @@ export function ShareButton({ onShare, label = "Share" }: { onShare: () => void;
       <Share2 className="h-3.5 w-3.5" /> {label}
     </button>
   );
+}
+
+/** Grouped tool cards. `preview` puts a live number or name on each card. */
+export function ToolGrid({ onPick, preview }: { onPick?: () => void; preview?: Record<string, string | null | undefined> }) {
+  return (
+    <div className="space-y-4">
+      {TOOL_GROUPS.map(({ group, icon: GIcon }) => (
+        <section key={group}>
+          <h2 className="mb-2 flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.18em] text-muted-foreground"><GIcon className="h-3.5 w-3.5 text-primary" />{group}</h2>
+          <div className="grid grid-cols-3 gap-2">
+            {LAB_TOOLS.filter((t) => t.group === group).map((t) => (
+              <Link key={t.key} to={t.to} onClick={onPick} className="group relative flex min-h-[92px] flex-col justify-between overflow-hidden rounded-2xl border border-border bg-gradient-to-br from-surface-2 to-surface-1 p-2.5 active:scale-[0.98]">
+                <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-primary/15 text-primary"><t.icon className="h-4 w-4" /></span>
+                <span className="min-w-0">
+                  <span className="block truncate text-[13px] font-bold leading-tight">{t.label}</span>
+                  <span className="block truncate text-[10px] leading-tight text-muted-foreground">{preview?.[t.key] ?? t.blurb}</span>
+                </span>
+              </Link>
+            ))}
+          </div>
+        </section>
+      ))}
+    </div>
+  );
+}
+
+/** Shared layout for every Lab tool page. */
+export function ToolPage({ title, blurb, chips, children }: { title: string; blurb: string; chips?: ReactNode; children: ReactNode }) {
+  return (
+    <div>
+      <div className="mb-3">
+        <h1 className="font-display text-2xl uppercase leading-none">{title}</h1>
+        <p className="mt-1 text-xs text-muted-foreground">{blurb}</p>
+      </div>
+      {chips && <div className="sticky top-0 z-10 -mx-3 mb-3 flex gap-1.5 overflow-x-auto bg-background/95 px-3 py-1.5 backdrop-blur">{chips}</div>}
+      {children}
+    </div>
+  );
+}
+
+export function Chip({ active, onClick, children }: { active: boolean; onClick: () => void; children: ReactNode }) {
+  return (
+    <button type="button" onClick={onClick} className={`h-8 shrink-0 rounded-full border px-3 text-[11px] font-semibold ${active ? "border-primary bg-primary text-primary-foreground" : "border-border bg-surface-2 text-muted-foreground"}`}>{children}</button>
+  );
+}
+
+export function PosChips({ value, onChange, options = ["RB", "WR", "TE", "QB"] }: { value: string; onChange: (v: string) => void; options?: string[] }) {
+  return <>{options.map((o) => <Chip key={o} active={value === o} onClick={() => onChange(o)}>{o}</Chip>)}</>;
+}
+
+/** Big number with a short label. */
+export function BigStat({ label, value, tone }: { label: string; value: ReactNode; tone?: "good" | "bad" | "accent" }) {
+  const c = tone === "good" ? "text-success" : tone === "bad" ? "text-destructive" : tone === "accent" ? "text-primary" : "";
+  return (
+    <div className="min-w-0 rounded-xl bg-surface-2 px-2.5 py-2">
+      <span className={`block font-display text-xl leading-none tabular-nums ${c}`}>{value}</span>
+      <span className="mt-1 block truncate text-[10px] uppercase tracking-wide text-muted-foreground">{label}</span>
+    </div>
+  );
+}
+
+export function Empty({ children }: { children: ReactNode }) {
+  return <div className="rounded-2xl border border-dashed border-border px-4 py-8 text-center text-sm text-muted-foreground">{children}</div>;
+}
+
+/** Ranked row number. */
+export function RankNum({ n }: { n: number }) {
+  return <span className="w-6 shrink-0 text-center font-display text-sm tabular-nums text-muted-foreground">{n}</span>;
 }
