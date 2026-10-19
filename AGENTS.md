@@ -9,7 +9,6 @@
 - Soccer: one sport key; data/caches scoped by competition.
 - Scheduled hooks use `requireJobToken` + `runJob`, private tokens, leases, fast passes, and staggered slow work.
 - Box scores share one sticky player-identity stat-table layout; feeds own sport-specific categories and columns.
-- Basketball subs: compact lineup strip above plays.
 - Box-score player rows carry stable athlete IDs and rank by BB Score with sport-aware stat fallbacks.
 - Share graphics are generated client-side from loaded box-score data; player cards merge every relevant category by stable athlete ID and omit empty stats.
 - Profiles use season slugs before franchise IDs; Compare shows selected-season teams. Honors require athlete IDs and season evidence — shared IDs span relocations.
@@ -25,8 +24,7 @@
 - UFC Moments grade whole fights (computeFightScore); one scored_plays row per fighter, sequence from athlete id.
 - Live fantasy uses the Scores box-score feed: NFL fantasy-live.server.ts, NBA syncNbaLive in hoops.server.ts; player_stats.source='live', linked by nfl_players.espn_id. Official stats overwrite quiet rows so corrections win.
 - Rivalry Week metadata lives in shared league settings while its pairings replace that sport's existing schedule rows atomically — this preserves scoring, standings, and sport parity.
-- Daily sports share hoops.server.ts and daily-feeds.server.ts with sport-keyed tables; UI uses isDailySport and the registry, never NBA-only branches, so adding sports needs adapters, not engines.
-- Daily rankings use `value` (projection × reliability × frequency); lineups use per-game `proj` to keep player roles comparable.
+- Daily sports share hoops.server.ts and daily-feeds.server.ts with sport-keyed tables; UI uses isDailySport and the registry, never NBA-only branches, so adding sports needs adapters, not engines. Rankings use `value`, lineups per-game `proj`; basketball subs show as a lineup strip.
 - Master ranking boards can auto-follow per sport (site_settings auto_rank_boards, src/lib/auto-rank.server.ts), rewritten by the Tuesday rankings job; off by default — manual boards stay authoritative.
 - College fantasy runs on the shared lineup engine: FBS assets mirror into fantasy_players (Team Offense IDs "T"-prefixed); eligibility lives in the bundle — avoids NFL UUID keys.
 - College rules share scoring/eligibility/locks; Team Offense weights persist separately in college rules, preventing player-score fallback. Feeds preserve commissioner overrides.
@@ -39,4 +37,4 @@
 - Public /lab never imports the admin HQ model (tested); feed gaps use public fallbacks (nflverse by ESPN id, ESPN lines, Open-Meteo), never invented values.
 - Lab uses src/lib/player-context.ts for availability/roles/format fit; roster advice only with 'Use my team' on — general-first.
 - Body map uses one merged Z-Anatomy GLB (CDN asset) with regions assigned per vertex by src/lib/body-regions.ts (tested); keeps one draw call and taps exact on phones.
-- Lab for basketball/baseball/hockey lives at /lab/sport/$sport, built from the leagues' shared loadPool (src/lib/lab-daily*.ts) with default points — keeps values consistent with the fantasy engine.
+- Non-football Lab (/lab/sport/$sport) uses the shared loadPool with default points — values match the engine.
