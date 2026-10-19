@@ -452,8 +452,8 @@ export async function loadPool(conn: Db, weights: Record<string, number>, sport:
   const players = rows.map((r) => {
     const season = (r.season_avg ?? {}) as StatLine;
     // Skip short-minute games (preseason, blowouts, early exits) so they can't drag a star down.
-    const seasonMin = typeof season.min === "number" ? season.min : 0;
-    const rec = (recentBy.get(r.id) ?? []).filter((g) => !(seasonMin >= 15 && typeof g.min === "number" && g.min < seasonMin * 0.75));
+    const seasonMin = typeof season["min"] === "number" ? season["min"] : 0;
+    const rec = (recentBy.get(r.id) ?? []).filter((g) => !(seasonMin >= 15 && typeof g["min"] === "number" && g["min"] < seasonMin * 0.75));
     let avg = season;
     if (rec.length >= 3) {
       const tot = sumStats(rec);
