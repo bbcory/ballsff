@@ -71,7 +71,7 @@ function BodyPage() {
             <h1 className="truncate font-display text-xl uppercase leading-none tracking-tight">Body map</h1>
             <p className="mt-1 truncate text-[10px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">Where players are hurt</p>
           </div>
-          <span className="flex h-9 shrink-0 items-center rounded-lg border border-border bg-surface-2 px-2.5 text-[11px] font-semibold uppercase text-muted-foreground">
+          <span className="flex h-9 min-w-[76px] shrink-0 items-center justify-center rounded-lg border border-border bg-surface-2 px-2.5 text-[11px] font-semibold uppercase text-muted-foreground">
             {total ? `${total} hurt` : "—"}
           </span>
         </div>
