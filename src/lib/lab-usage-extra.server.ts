@@ -46,7 +46,7 @@ async function* lines(url: string, gz: boolean) {
   if (buf) yield buf;
 }
 
-async function build(season: number): Promise<Record<string, UsageExtra>> {
+export async function buildUsageExtra(season: number): Promise<Record<string, UsageExtra>> {
   // ID map: gsis and pfr ids -> ESPN id.
   const gsis = new Map<string, string>(), pfr = new Map<string, string>();
   let h: string[] | null = null;
@@ -100,7 +100,7 @@ export async function readUsageExtra(season: number): Promise<Record<string, Usa
   if (data && Date.now() - Date.parse(data.fetched_at) < FRESH) return cached;
   try {
     const r = await runJob(`lab-usage-extra-${season}`, 120_000, async () => {
-      const players = await build(season);
+      const players = await buildUsageExtra(season);
       if (Object.keys(players).length < 100) throw new Error("Incomplete nflverse data");
       await db.from("lab_usage_extra").upsert({ season, players: players as unknown as Json, fetched_at: new Date().toISOString() });
       return players;
