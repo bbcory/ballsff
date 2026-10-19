@@ -101,10 +101,8 @@ function Calculator() {
   }, [tradeKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (poolLoading || !pool) return <Loading />;
-  const A = personal ? "You give" : "Side A gets"; // label for the "give" list from the other side's view
   const labelGive = personal ? "You give" : "Team A sends";
   const labelGet = personal ? (partner ? `You get · ${partner.name}` : "You get") : "Team B sends";
-  void A;
   const sg = sideStats(give, pool.weeksLeft, roles), sr = sideStats(get, pool.weeksLeft, roles);
   const winner = favors === "get" ? (personal ? "You" : "Team A") : favors === "give" ? (personal ? "They" : "Team B") : null;
   const headline = !ready ? "" : verdict === "Fair" ? "Fair trade — about even value." : `${winner} win${winner === "You" || winner === "They" ? "" : "s"} this trade (${verdict.toLowerCase()}).`;
