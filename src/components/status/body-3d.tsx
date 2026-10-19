@@ -40,14 +40,19 @@ const CAM: Record<NonNullable<Body3DProps["view"]>, [number, number, number]> = 
 function Model({ highlight, heat, selected, onSelect }: Omit<Body3DProps, "view" | "className">) {
   const gltf = useGLTF(bodyAsset.url, false, true);
   const base = useMemo(() => {
+    // Compressed files keep a scale/offset on the node; bake it so positions are real meters.
+    gltf.scene.updateMatrixWorld(true);
     let g: THREE.BufferGeometry | null = null;
-    gltf.scene.traverse((o) => { if (!g && (o as THREE.Mesh).isMesh) g = (o as THREE.Mesh).geometry; });
+    gltf.scene.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (!g && m.isMesh) g = m.geometry.clone().applyMatrix4(m.matrixWorld);
+    });
     return g as unknown as THREE.BufferGeometry;
   }, [gltf]);
 
   // Region index per vertex + a shared color buffer.
   const { geom, regionIdx } = useMemo(() => {
-    const geom = base.clone();
+    const geom = base;
     const pos = geom.getAttribute("position");
     const regionIdx = new Uint8Array(pos.count);
     for (let i = 0; i < pos.count; i++) regionIdx[i] = BODY_REGIONS.indexOf(regionAt(pos.getX(i), pos.getY(i), pos.getZ(i)));
