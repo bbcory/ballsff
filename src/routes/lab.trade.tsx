@@ -1,16 +1,17 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Bookmark, Scale, Trash2, Users } from "lucide-react";
+import { Bookmark, ChevronDown, Trash2, Users, X } from "lucide-react";
 import { toast } from "sonner";
 
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/lib/auth";
-import { useLab } from "@/components/lab/lab-context";
-import { Card, GradeChip, Loading, PageTitle, PlayerLine, PlayerPicker, Segmented, ShareButton, Verdict, Why, shareLabCard } from "@/components/lab/lab-ui";
+import { useLab, useLabIntel } from "@/components/lab/lab-context";
+import { Card, GradeChip, InjuryTag, Loading, PageTitle, PlayerLine, PlayerPicker, Segmented, ShareButton, TeamToggle, Verdict, Why, shareLabCard } from "@/components/lab/lab-ui";
 import { bumpLabTrending, createLabPoll } from "@/lib/lab.functions";
-import { checkTrade, findTrades, makeFair, myTeam, type LabPlayer } from "@/lib/lab";
+import { checkTrade, findTrades, makeFair, myTeam, packageValue, tradeVerdict, type LabPlayer } from "@/lib/lab";
+import { availability, depthChart, type RoleInfo } from "@/lib/player-context";
 
 export const Route = createFileRoute("/lab/trade")({
   validateSearch: (s: Record<string, unknown>) => ({
@@ -29,12 +30,15 @@ export const Route = createFileRoute("/lab/trade")({
 });
 
 function TradePage() {
+  const { useMyTeam, roster } = useLab();
   const [tab, setTab] = useState<"calc" | "finder" | "saved">("calc");
+  const personal = useMyTeam && roster.length > 0;
   return (
     <div>
-      <PageTitle title="Trade" sub="Is it fair, does it help you, and what else could you get?" />
-      <Segmented value={tab} onChange={setTab} options={[{ value: "calc", label: "Calculator" }, { value: "finder", label: "Trade finder" }, { value: "saved", label: "Saved" }]} />
-      {tab === "calc" ? <Calculator /> : tab === "finder" ? <Finder /> : <Saved />}
+      <PageTitle title="Trade calculator" sub="Add players to both sides. We grade value, rest-of-season and playoff points, and the risks." />
+      <TeamToggle what="your lineup" />
+      <Segmented value={tab === "finder" && !personal ? "calc" : tab} onChange={setTab} options={[{ value: "calc", label: "Calculator" }, ...(personal ? [{ value: "finder" as const, label: "Ideas" }] : []), { value: "saved", label: "Saved" }]} />
+      {tab === "calc" || (tab === "finder" && !personal) ? <Calculator /> : tab === "finder" ? <Finder /> : <Saved />}
     </div>
   );
 }
@@ -43,35 +47,72 @@ function ids(s?: string) {
   return (s ?? "").split(",").filter(Boolean);
 }
 
+function sideStats(list: LabPlayer[], weeksLeft: number, roles: Map<string, RoleInfo>) {
+  const ros = Math.round(list.reduce((a, p) => a + p.perWeek * weeksLeft, 0));
+  const playoffs = Math.round(list.reduce((a, p) => a + p.playoffTotal, 0) * 10) / 10;
+  const risks: string[] = [];
+  for (const p of list) {
+    const av = availability(p.injury);
+    if (av === "long") risks.push(`${p.name} is on IR — weeks away.`);
+    else if (av === "out") risks.push(`${p.name} is out this week.`);
+    else if (av === "questionable") risks.push(`${p.name} is questionable.`);
+    const r = roles.get(p.id);
+    if (r?.fillIn) risks.push(`${p.name} is a fill-in; his role shrinks when ${r.lead?.name ?? "the starter"} returns.`);
+    if (p.pos === "K" || p.pos === "DEF") risks.push(`${p.name}: kickers and defenses are easy to replace off waivers.`);
+    if (p.schedule >= 70) risks.push(`${p.name} has an easy playoff schedule.`);
+    else if (p.schedule <= 30) risks.push(`${p.name} has a hard playoff schedule.`);
+  }
+  return { ros, playoffs, risks };
+}
+
 function Calculator() {
-  const { pool, poolLoading, byId, roster, slots, league, leagueKey } = useLab();
+  const { pool, poolLoading, byId, roster, slots, league, leagueKey, useMyTeam } = useLab();
+  const intel = useLabIntel().data ?? null;
   const search = Route.useSearch();
   const navigate = useNavigate();
   const { user } = useAuth();
   const qc = useQueryClient();
   const bump = useServerFn(bumpLabTrending);
   const poll = useServerFn(createLabPoll);
+  const [open, setOpen] = useState(false);
+  const roles = useMemo(() => (pool ? depthChart(pool.players, intel?.usage) : new Map<string, RoleInfo>()), [pool, intel]);
   const give = ids(search.give).map((id) => byId.get(id)).filter(Boolean) as LabPlayer[];
   const get = ids(search.get).map((id) => byId.get(id)).filter(Boolean) as LabPlayer[];
   const set = (g: LabPlayer[], r: LabPlayer[]) => void navigate({ to: "/lab/trade", search: { give: g.map((p) => p.id).join(",") || undefined, get: r.map((p) => p.id).join(",") || undefined }, replace: true });
+  const personal = useMyTeam && roster.length > 0;
   const team = myTeam(league);
   const used = new Set([...give, ...get].map((p) => p.id));
   const others = useMemo(() => (league?.teams ?? []).filter((t) => t.id !== team?.id), [league, team]);
-  const partner = others.find((t) => get.some((p) => t.playerIds.includes(p.id)));
+  const partner = personal ? others.find((t) => get.some((p) => t.playerIds.includes(p.id))) : undefined;
 
-  const check = useMemo(() => (pool && give.length && get.length ? checkTrade(roster.length ? roster : give, give, get, slots, pool.weeksLeft) : null), [pool, give, get, roster, slots]);
+  const gv = packageValue(give), tv = packageValue(get);
+  const total = gv + tv;
+  const ready = give.length > 0 && get.length > 0;
+  const getShare = total > 0 ? Math.round((tv / total) * 100) : 50;
+  const gap = total > 0 ? (tv - gv) / total : 0;
+  const verdict = tradeVerdict(gap);
+  const favors = verdict === "Fair" ? null : gap > 0 ? "get" : "give";
+  const lineup = useMemo(() => (pool && personal && ready ? checkTrade(roster, give, get, slots, pool.weeksLeft) : null), [pool, personal, ready, roster, give, get, slots]);
   const tradeKey = [...give.map((p) => p.id)].sort().join("+") + ">" + [...get.map((p) => p.id)].sort().join("+");
   useEffect(() => {
-    if (!check) return;
+    if (!ready) return;
     const t = setTimeout(() => void bump({ data: { kind: "trade", key: tradeKey, label: `${give.map((p) => p.name).join(" + ")} for ${get.map((p) => p.name).join(" + ")}` } }).catch(() => {}), 1500);
     return () => clearTimeout(t);
   }, [tradeKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (poolLoading || !pool) return <Loading />;
-
-  const gap = check ? Math.abs(check.getValue - check.giveValue) : 0;
-  const fairFrom = check && check.favors === "me" ? roster.filter((p) => !used.has(p.id)) : check && check.favors === "them" && partner ? partner.playerIds.map((id) => byId.get(id)).filter(Boolean) as LabPlayer[] : [];
-  const fairPicks = check && check.favors ? makeFair(gap, fairFrom, used) : [];
+  const A = personal ? "You give" : "Side A gets"; // label for the "give" list from the other side's view
+  const labelGive = personal ? "You give" : "Team A sends";
+  const labelGet = personal ? (partner ? `You get · ${partner.name}` : "You get") : "Team B sends";
+  void A;
+  const sg = sideStats(give, pool.weeksLeft, roles), sr = sideStats(get, pool.weeksLeft, roles);
+  const winner = favors === "get" ? (personal ? "You" : "Team A") : favors === "give" ? (personal ? "They" : "Team B") : null;
+  const headline = !ready ? "" : verdict === "Fair" ? "Fair trade — about even value." : `${winner} win${winner === "You" || winner === "They" ? "" : "s"} this trade (${verdict.toLowerCase()}).`;
+  const absGap = Math.abs(tv - gv);
+  const fixFrom = favors === "get"
+    ? (personal ? roster : pool.players)
+    : partner ? (partner.playerIds.map((id) => byId.get(id)).filter(Boolean) as LabPlayer[]) : pool.players;
+  const fairPicks = ready && favors ? makeFair(absGap, fixFrom.filter((p) => p.pos !== "K" && p.pos !== "DEF" && availability(p.injury) !== "long"), used, 4) : [];
 
   const save = async () => {
     if (!user) return;
@@ -82,57 +123,118 @@ function Calculator() {
 
   return (
     <div>
-      <div className="grid gap-3 sm:grid-cols-2">
-        <Card title="You give">
-          <div className="divide-y divide-border">{give.map((p) => <PlayerLine key={p.id} p={p} right={<GradeChip score={p.value} />} onRemove={() => set(give.filter((x) => x.id !== p.id), get)} />)}</div>
-          <div className="mt-2"><PlayerPicker label="Add a player you give" from={roster.length ? roster : undefined} exclude={used} onPick={(p) => set([...give, p], get)} /></div>
-        </Card>
-        <Card title={partner ? `You get · ${partner.name}` : "You get"}>
-          <div className="divide-y divide-border">{get.map((p) => <PlayerLine key={p.id} p={p} right={<GradeChip score={p.value} />} onRemove={() => set(give, get.filter((x) => x.id !== p.id))} />)}</div>
-          <div className="mt-2"><PlayerPicker label="Add a player you get" exclude={new Set([...used, ...roster.map((p) => p.id)])} from={partner ? partner.playerIds.map((id) => byId.get(id)).filter(Boolean) as LabPlayer[] : undefined} onPick={(p) => set(give, [...get, p])} /></div>
-        </Card>
+      <div className="grid grid-cols-2 gap-2">
+        <Side title={labelGive} list={give} roles={roles} total={gv} winning={favors === "give"} onRemove={(p) => set(give.filter((x) => x.id !== p.id), get)}
+          picker={<PlayerPicker label="Add player" from={personal ? roster : undefined} exclude={used} onPick={(p) => set([...give, p], get)} />} />
+        <Side title={labelGet} list={get} roles={roles} total={tv} winning={favors === "get"} onRemove={(p) => set(give, get.filter((x) => x.id !== p.id))}
+          picker={<PlayerPicker label="Add player" exclude={new Set([...used, ...(personal ? roster.map((p) => p.id) : [])])} from={partner ? partner.playerIds.map((id) => byId.get(id)).filter(Boolean) as LabPlayer[] : undefined} onPick={(p) => set(give, [...get, p])} />} />
       </div>
 
-      {!check && <p className="py-4 text-center text-sm text-muted-foreground">Add at least one player to each side.</p>}
-
-      {check && (
+      {!ready ? (
+        <p className="py-6 text-center text-sm text-muted-foreground">Add at least one player to each side to see the grade.</p>
+      ) : (
         <>
-          <Verdict tone={check.favors === "them" ? "bad" : check.favors === "me" ? "good" : "ok"} title={check.headline}>
-            <span className="font-semibold text-foreground">{check.verdict}</span> · you get {check.myShare}% of the value
-          </Verdict>
-          <Card title={<span className="inline-flex items-center gap-1"><Scale className="h-3.5 w-3.5" /> Fairness</span>} right={<Why>Value is each player's points above a replacement player you could find on waivers, for the rest of the season. Extra pieces in a package count less, so two average players don't automatically beat one star.</Why>}>
-            <div className="flex h-3 overflow-hidden rounded-full bg-surface-2">
-              <div className="bg-lab" style={{ width: `${check.myShare}%` }} />
-              <div className="bg-muted-foreground/40" style={{ width: `${100 - check.myShare}%` }} />
+          <section className={`mt-3 rounded-2xl border p-3 ${verdict === "Fair" ? "border-lab/40 bg-lab/5" : "border-border bg-surface-1"}`}>
+            <div className="flex items-center justify-between">
+              <span className="text-[10px] font-bold uppercase tracking-[0.18em] text-muted-foreground">Verdict</span>
+              <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${verdict === "Fair" ? "bg-lab/20 text-lab" : verdict === "Slight edge" ? "bg-warning/20 text-warning" : "bg-destructive/20 text-destructive"}`}>{verdict}</span>
             </div>
-            <div className="mt-1 flex justify-between text-[11px] text-muted-foreground"><span>You get {check.getValue}</span><span>You give {check.giveValue}</span></div>
-          </Card>
-          <Card title="What it does to your team" right={!roster.length ? <span className="text-[10px] text-muted-foreground">Add your team for exact numbers</span> : null}>
-            <div className="grid grid-cols-3 gap-2 text-center">
-              <Stat label="Lineup / week" before={check.lineupBefore} after={check.lineupAfter} />
-              <Stat label="Rest of season" before={check.rosBefore} after={check.rosAfter} />
-              <Stat label="Playoffs (15–17)" before={check.playoffBefore} after={check.playoffAfter} />
+            <p className="mt-1 font-display text-xl uppercase leading-tight">{headline}</p>
+            <div className="relative mt-3 h-4 overflow-hidden rounded-full bg-surface-2">
+              <div className="absolute inset-y-0 left-0 bg-lab/80" style={{ width: `${100 - getShare}%` }} />
+              <div className="absolute inset-y-0 left-1/2 w-0.5 -translate-x-1/2 bg-foreground/70" />
             </div>
-            <ul className="mt-3 space-y-1 text-sm">{check.reasons.map((r) => <li key={r}>• {r}</li>)}</ul>
-          </Card>
+            <div className="mt-1 flex justify-between text-[11px] tabular-nums text-muted-foreground"><span>{labelGive}: {gv}</span><span>{labelGet.split(" · ")[0]}: {tv}</span></div>
+            {lineup && <p className="mt-2 text-[12px]">{lineup.headline}</p>}
+          </section>
+
+          <div className="mt-2 grid grid-cols-2 gap-2">
+            <Compare label="Rest of season pts" a={sg.ros} b={sr.ros} />
+            <Compare label="Playoff pts (15–17)" a={sg.playoffs} b={sr.playoffs} />
+          </div>
+
+          {lineup && (
+            <Card title="Your lineup" className="mt-2">
+              <div className="grid grid-cols-3 gap-2 text-center">
+                <Stat label="Per week" before={lineup.lineupBefore} after={lineup.lineupAfter} />
+                <Stat label="Rest of season" before={lineup.rosBefore} after={lineup.rosAfter} />
+                <Stat label="Playoffs" before={lineup.playoffBefore} after={lineup.playoffAfter} />
+              </div>
+              <ul className="mt-2 space-y-0.5 text-[12px]">{lineup.reasons.map((r) => <li key={r}>• {r}</li>)}</ul>
+            </Card>
+          )}
+
+          <button type="button" onClick={() => setOpen(!open)} className="mt-2 flex w-full items-center justify-between rounded-xl border border-border bg-surface-1 px-3 py-2 text-[12px] font-semibold">
+            <span>Details and risks</span><ChevronDown className={`h-4 w-4 transition-transform ${open ? "rotate-180" : ""}`} />
+          </button>
+          {open && (
+            <Card className="mt-2" right={<Why>Value is points above a replacement player for the rest of the season, from the same in-depth model as Rankings. In one-QB leagues quarterback value is discounted. Extra pieces in a package count less, so two average players don't beat one star.</Why>} title="Breakdown">
+              <div className="grid grid-cols-2 gap-3 text-[12px]">
+                <div><p className="mb-1 font-semibold">{labelGive}</p>{sg.risks.length ? sg.risks.map((r) => <p key={r} className="text-warning">• {r}</p>) : <p className="text-muted-foreground">No flags.</p>}</div>
+                <div><p className="mb-1 font-semibold">{labelGet.split(" · ")[0]}</p>{sr.risks.length ? sr.risks.map((r) => <p key={r} className="text-warning">• {r}</p>) : <p className="text-muted-foreground">No flags.</p>}</div>
+              </div>
+              {give.length !== get.length && <p className="mt-2 text-[12px] text-muted-foreground">The side getting more players needs {Math.abs(give.length - get.length)} open roster spot{Math.abs(give.length - get.length) > 1 ? "s" : ""}.</p>}
+            </Card>
+          )}
+
           {fairPicks.length > 0 && (
-            <Card title="Make it fair">
-              <p className="mb-1 text-xs text-muted-foreground">{check.favors === "me" ? "To make this fair for them, you could add:" : "Ask them to add one of these:"}</p>
+            <Card title="Even it out" className="mt-2">
+              <p className="mb-1 text-[12px] text-muted-foreground">{favors === "get" ? `${labelGive.replace(" sends", "")} could add:` : `Ask for one of these from ${labelGet.split(" · ")[0].replace(" sends", "")}:`}</p>
               <div className="divide-y divide-border">
                 {fairPicks.map((p) => (
-                  <PlayerLine key={p.id} p={p} right={<button type="button" onClick={() => (check.favors === "me" ? set([...give, p], get) : set(give, [...get, p]))} className="h-8 rounded-lg bg-lab px-3 text-xs font-semibold text-lab-foreground">Add</button>} />
+                  <PlayerLine key={p.id} p={p} right={<span className="flex items-center gap-2"><GradeChip score={p.value} /><button type="button" onClick={() => (favors === "get" ? set([...give, p], get) : set(give, [...get, p]))} className="h-8 rounded-lg bg-lab px-3 text-xs font-semibold text-lab-foreground">Add</button></span>} />
                 ))}
               </div>
             </Card>
           )}
-          <div className="flex flex-wrap gap-2">
-            <ShareButton onShare={() => void shareLabCard({ kicker: `Trade check · ${check.verdict}`, title: check.headline, lines: [...give.map((p) => ({ left: `Give: ${p.name}`, right: String(p.value) })), ...get.map((p) => ({ left: `Get: ${p.name}`, right: String(p.value) }))], footer: `You'd get ${check.myShare}% of the value. ${check.reasons[0] ?? ""}` })} />
+
+          <div className="mt-2 flex flex-wrap gap-2">
+            <ShareButton onShare={() => void shareLabCard({ kicker: `Trade check · ${verdict}`, title: headline, lines: [...give.map((p) => ({ left: `${labelGive}: ${p.name}`, right: String(p.value) })), ...get.map((p) => ({ left: `${labelGet.split(" · ")[0]}: ${p.name}`, right: String(p.value) }))] })} />
             <button type="button" onClick={() => void save()} className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-border px-3 text-xs font-semibold"><Bookmark className="h-3.5 w-3.5" /> Save</button>
-            <button type="button" onClick={() => void poll({ data: { kind: "trade", question: `Should I trade ${give.map((p) => p.name).join(" + ")} for ${get.map((p) => p.name).join(" + ")}?`, options: ["Accept", "Decline"] } }).then(() => toast.success("Sent to your friends")).catch((e: Error) => toast.error(e.message))} className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-border px-3 text-xs font-semibold"><Users className="h-3.5 w-3.5" /> Ask friends</button>
+            <button type="button" onClick={() => void poll({ data: { kind: "trade", question: `Would you do ${give.map((p) => p.name).join(" + ")} for ${get.map((p) => p.name).join(" + ")}?`, options: ["Accept", "Decline"] } }).then(() => toast.success("Sent to your friends")).catch((e: Error) => toast.error(e.message))} className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-border px-3 text-xs font-semibold"><Users className="h-3.5 w-3.5" /> Ask friends</button>
+            {(give.length || get.length) > 0 && <button type="button" onClick={() => set([], [])} className="inline-flex h-9 items-center px-3 text-xs font-semibold text-muted-foreground">Clear</button>}
           </div>
         </>
       )}
-      {others.length === 0 && league && <p className="mt-3 text-xs text-muted-foreground">Manual teams compare against any player in the pool.</p>}
+    </div>
+  );
+}
+
+function Side({ title, list, roles, total, winning, onRemove, picker }: { title: string; list: LabPlayer[]; roles: Map<string, RoleInfo>; total: number; winning: boolean; onRemove: (p: LabPlayer) => void; picker: ReactNode }) {
+  return (
+    <section className={`min-w-0 rounded-2xl border p-2 ${winning ? "border-success/50 bg-success/5" : "border-border bg-surface-1"}`}>
+      <div className="mb-1 flex items-center justify-between gap-1 px-0.5">
+        <h2 className="truncate text-[10px] font-bold uppercase tracking-[0.14em] text-muted-foreground">{title}</h2>
+        <span className="font-display text-sm tabular-nums">{total}</span>
+      </div>
+      <div className="space-y-1.5">
+        {list.map((p) => {
+          const r = roles.get(p.id);
+          return (
+            <div key={p.id} className="relative rounded-xl bg-surface-2 p-1.5">
+              <button type="button" onClick={() => onRemove(p)} aria-label={`Remove ${p.name}`} className="absolute right-1 top-1 flex h-5 w-5 items-center justify-center text-muted-foreground"><X className="h-3.5 w-3.5" /></button>
+              <div className="flex items-center gap-1.5 pr-4">
+                {p.headshot ? <img src={p.headshot} alt="" loading="lazy" className="h-8 w-8 shrink-0 rounded-full bg-background object-cover" /> : <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-background text-[9px] font-bold">{p.pos}</span>}
+                <span className="min-w-0"><span className="block truncate text-[12px] font-semibold">{p.name}</span><span className="block truncate text-[10px] text-muted-foreground">{p.pos} · {p.team} · {p.perWeek}/wk</span></span>
+              </div>
+              <div className="mt-1 flex items-center justify-between"><GradeChip score={p.value} /><InjuryTag injury={p.injury} /></div>
+              {r?.fillIn && <p className="mt-1 text-[9px] font-semibold leading-tight text-warning">Fill-in role</p>}
+            </div>
+          );
+        })}
+        {picker}
+      </div>
+    </section>
+  );
+}
+
+function Compare({ label, a, b }: { label: string; a: number; b: number }) {
+  const d = Math.round((b - a) * 10) / 10;
+  return (
+    <div className="rounded-xl bg-surface-1 p-2 text-center ring-1 ring-border">
+      <p className="text-[9px] uppercase tracking-wide text-muted-foreground">{label}</p>
+      <p className="font-display text-base tabular-nums">{a} <span className="text-muted-foreground">vs</span> {b}</p>
+      <p className={`text-[10px] font-semibold ${Math.abs(d) < 1 ? "text-muted-foreground" : "text-foreground"}`}>{Math.abs(d) < 1 ? "even" : `${d > 0 ? "+" : ""}${d} to the right side`}</p>
     </div>
   );
 }
