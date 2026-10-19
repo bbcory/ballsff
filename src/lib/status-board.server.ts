@@ -40,7 +40,7 @@ export async function getStatusBoard(sport: SportKey): Promise<StatusEntry[]> {
       const level = statusLevel(i.status);
       const a = i.athlete;
       if (!level || !a?.displayName) continue;
-      const reason = [i.details?.location && i.details.location !== "Other" ? "" : "", i.details?.type ?? ""].join("").trim();
+      const reason = (i.details?.type ?? "").trim();
       rows.push({
         athleteId: athleteIdFrom(a.links),
         name: a.displayName,
