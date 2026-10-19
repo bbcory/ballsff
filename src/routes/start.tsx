@@ -95,32 +95,37 @@ function StartPage() {
           />
         </div>
 
-        {/* Lab and Stubs are add-ons, so they get small tags, not big cards. */}
+        {/* Lab, Status and Stubs are add-ons, so they get small tags, not big cards. */}
         <div className="mt-4 flex items-start justify-center gap-3">
           <div className="rotate-2">
             <div className="flex items-stretch overflow-hidden rounded-md border border-lab/50 bg-lab/10 text-lab transition-transform active:scale-95">
               <button type="button" onClick={() => void navigate({ to: "/lab" })} className="flex items-center gap-1.5 px-3 py-1.5">
-                <FlaskConical className="h-3.5 w-3.5 rotate-12" />
+                <FlaskConical className="h-3.5 w-3.5" />
                 <span className="text-[11px] font-bold uppercase tracking-[0.2em]">Lab</span>
               </button>
-              <button type="button" aria-label={labInfoOpen ? "Hide what Lab is" : "What is Lab?"} aria-expanded={labInfoOpen} onClick={() => { setLabInfoOpen((v) => !v); setStubsInfoOpen(false); }} className="flex items-center border-l-2 border-dotted border-lab/50 px-2 py-1.5">
+              <button type="button" aria-label={labInfoOpen ? "Hide what Lab is" : "What is Lab?"} aria-expanded={labInfoOpen} onClick={() => { setLabInfoOpen((v) => !v); setStubsInfoOpen(false); setStatusInfoOpen(false); }} className="flex items-center border-l-2 border-dashed border-lab/50 px-2 py-1.5">
                 <ChevronDown className={`h-3.5 w-3.5 transition-transform duration-200 ${labInfoOpen ? "rotate-180" : ""}`} />
               </button>
             </div>
           </div>
           <div className="rotate-1">
-            <button type="button" onClick={() => void navigate({ to: "/status", search: { sport: "nfl", group: "status", player: undefined } })} className="flex items-center gap-1.5 rounded-md border border-destructive/50 bg-destructive/10 px-3 py-1.5 text-destructive transition-transform active:scale-95">
-              <HeartPulse className="h-3.5 w-3.5" />
-              <span className="text-[11px] font-bold uppercase tracking-[0.2em]">Status</span>
-            </button>
+            <div className="flex items-stretch overflow-hidden rounded-md border border-destructive/50 bg-destructive/10 text-destructive transition-transform active:scale-95">
+              <button type="button" onClick={() => void navigate({ to: "/status", search: { sport: "nfl", group: "status", player: undefined } })} className="flex items-center gap-1.5 px-3 py-1.5">
+                <HeartPulse className="h-3.5 w-3.5" />
+                <span className="text-[11px] font-bold uppercase tracking-[0.2em]">Status</span>
+              </button>
+              <button type="button" aria-label={statusInfoOpen ? "Hide what Status is" : "What is Status?"} aria-expanded={statusInfoOpen} onClick={() => { setStatusInfoOpen((v) => !v); setLabInfoOpen(false); setStubsInfoOpen(false); }} className="flex items-center border-l-2 border-dashed border-destructive/50 px-2 py-1.5">
+                <ChevronDown className={`h-3.5 w-3.5 transition-transform duration-200 ${statusInfoOpen ? "rotate-180" : ""}`} />
+              </button>
+            </div>
           </div>
           <div className="-rotate-2">
             <div className="flex items-stretch overflow-hidden rounded-md border border-primary/50 bg-primary/10 text-primary transition-transform active:scale-95">
               <button type="button" onClick={() => void navigate({ to: "/stubs" })} className="flex items-center gap-1.5 px-3 py-1.5">
-                <Ticket className="h-3.5 w-3.5 -rotate-12" />
+                <Ticket className="h-3.5 w-3.5" />
                 <span className="text-[11px] font-bold uppercase tracking-[0.2em]">Stubs</span>
               </button>
-              <button type="button" aria-label={stubsInfoOpen ? "Hide what Stubs is" : "What is Stubs?"} aria-expanded={stubsInfoOpen} onClick={() => { setStubsInfoOpen((v) => !v); setLabInfoOpen(false); }} className="flex items-center border-l-2 border-dashed border-primary/50 px-2 py-1.5">
+              <button type="button" aria-label={stubsInfoOpen ? "Hide what Stubs is" : "What is Stubs?"} aria-expanded={stubsInfoOpen} onClick={() => { setStubsInfoOpen((v) => !v); setLabInfoOpen(false); setStatusInfoOpen(false); }} className="flex items-center border-l-2 border-dashed border-primary/50 px-2 py-1.5">
                 <ChevronDown className={`h-3.5 w-3.5 transition-transform duration-200 ${stubsInfoOpen ? "rotate-180" : ""}`} />
               </button>
             </div>
@@ -129,6 +134,11 @@ function StartPage() {
         {labInfoOpen && (
           <p className="mx-auto mt-2 max-w-xs rounded-lg border border-lab/30 bg-surface-2 px-3 py-2 text-center text-[11px] leading-snug text-muted-foreground">
             Fantasy advice for any team — trade checks, start/sit, pickups and rankings, including Sleeper and ESPN leagues.
+          </p>
+        )}
+        {statusInfoOpen && (
+          <p className="mx-auto mt-2 max-w-xs rounded-lg border border-destructive/30 bg-surface-2 px-3 py-2 text-center text-[11px] leading-snug text-muted-foreground">
+            The live injury report for every sport — who's out, questionable or back, with injury details and a body view.
           </p>
         )}
         {stubsInfoOpen && (
