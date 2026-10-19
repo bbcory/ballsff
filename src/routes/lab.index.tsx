@@ -1,13 +1,13 @@
 import { useMemo } from "react";
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { AlertTriangle, ArrowLeftRight, CalendarClock, Repeat, Search, Sparkles, TrendingUp } from "lucide-react";
+import { AlertTriangle, CalendarClock, Repeat, Search, Sparkles, TrendingUp } from "lucide-react";
 
 import { supabase } from "@/integrations/supabase/client";
 import { useLab, useLabIntel } from "@/components/lab/lab-context";
 import * as B from "@/lib/lab-boards";
 import { BigStat, Card, GradeChip, Loading, PlayerLine, ToolGrid, Verdict } from "@/components/lab/lab-ui";
-import { bestLineup, bestPickups, findTrades, isOnIr, isOut, myTeam, type LabPlayer } from "@/lib/lab";
+import { bestLineup, bestPickups, isOnIr, isOut, myTeam, type LabPlayer } from "@/lib/lab";
 
 export const Route = createFileRoute("/lab/")({
   head: () => ({
@@ -24,7 +24,6 @@ export const Route = createFileRoute("/lab/")({
 function LabHome() {
   const { league, roster, slots, free, pool, poolLoading, leagueLoading, useMyTeam } = useLab();
   const team = myTeam(league);
-  const navigate = useNavigate();
 
   const intel = useMemo(() => {
     if (!pool || !roster.length) return null;

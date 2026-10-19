@@ -177,7 +177,7 @@ function Calculator() {
 
           {fairPicks.length > 0 && (
             <Card title="Even it out" className="mt-2">
-              <p className="mb-1 text-[12px] text-muted-foreground">{favors === "get" ? `${labelGive.replace(" sends", "")} could add:` : `Ask for one of these from ${labelGet.split(" · ")[0].replace(" sends", "")}:`}</p>
+              <p className="mb-1 text-[12px] text-muted-foreground">{favors === "get" ? `${labelGive.replace(" sends", "")} could add:` : `Ask for one of these from ${(labelGet.split(" · ")[0] ?? labelGet).replace(" sends", "")}:`}</p>
               <div className="divide-y divide-border">
                 {fairPicks.map((p) => (
                   <PlayerLine key={p.id} p={p} right={<span className="flex items-center gap-2"><GradeChip score={p.value} /><button type="button" onClick={() => (favors === "get" ? set([...give, p], get) : set(give, [...get, p]))} className="h-8 rounded-lg bg-lab px-3 text-xs font-semibold text-lab-foreground">Add</button></span>} />
