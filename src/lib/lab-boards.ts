@@ -29,6 +29,10 @@ export interface LabIntel {
   weather: { home: string; windMph: number | null; precipPct: number | null; tempF: number | null; dome: boolean }[];
   /** Roster % across outside leagues (0–100) by pool id. */
   rostered: Record<string, number>;
+  /** Start % across outside leagues (0–100) by pool id, when the feed has it. */
+  started?: Record<string, number>;
+  /** Snap %, red-zone and goal-line touches by week, by pool id (nflverse). */
+  extra?: Record<string, { snap: Record<string, number>; rz: Record<string, number>; gl: Record<string, number> }>;
   /** Last week's rest-of-season rank by pool id. */
   rosPrev: Record<string, number>;
 }
@@ -297,7 +301,7 @@ export function overUnder(players: LabPlayer[], intel: LabIntel | null) {
   const under: { player: LabPlayer; rostered: number; finishes: number[] }[] = [];
   for (const p of players) {
     if (!["QB", "RB", "WR", "TE"].includes(p.pos)) continue;
-    const ro = intel?.rostered[p.id];
+    const ro = intel?.started?.[p.id] ?? intel?.rostered[p.id];
     const f = [...(fin.get(p.id)?.entries() ?? [])].sort((a, b) => b[0] - a[0]).slice(0, 4).map((x) => x[1]);
     if (ro === undefined || f.length < 3) continue;
     const top12 = f.filter((r) => r <= 12).length;
@@ -334,11 +338,31 @@ export function gameFlags(intel: LabIntel | null): GameFlag[] {
 
 /* ---------------------------- Target/touch leaders ---------------------------- */
 
-export type LeaderStat = "tgt" | "air" | "car";
+export type LeaderStat = "tgt" | "air" | "car" | "rz" | "gl";
+
+/** Red-zone / goal-line touches for one player (null when no data). */
+export function extraTouches(intel: LabIntel | null, id: string, kind: "rz" | "gl", week?: number | null): number | null {
+  const e = intel?.extra?.[id];
+  if (!e) return null;
+  const m = e[kind];
+  if (week != null) return m[String(week)] ?? 0;
+  return Object.values(m).reduce((a, b) => a + b, 0);
+}
+
+/** Snap % for a player in a week (null when missing). */
+export function snapPct(intel: LabIntel | null, id: string, week: number | null | undefined): number | null {
+  if (week == null) return null;
+  return intel?.extra?.[id]?.snap[String(week)] ?? null;
+}
 
 export function leaders(players: LabPlayer[], intel: LabIntel | null, stat: LeaderStat, window: "week" | "season") {
   const rows: { player: LabPlayer; value: number }[] = [];
   for (const p of players) {
+    if (stat === "rz" || stat === "gl") {
+      const v = extraTouches(intel, p.id, stat, window === "week" ? intel?.lastWeek : null);
+      if (v && v > 0) rows.push({ player: p, value: v });
+      continue;
+    }
     const u = intel?.usage[p.id];
     if (!u?.length) continue;
     const list = window === "week" ? u.filter((x) => x.w === intel!.lastWeek) : u;
