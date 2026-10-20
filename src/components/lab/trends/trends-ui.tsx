@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { ArrowDownRight, ArrowUpRight, Clock, Search, X } from "lucide-react";
+import { ArrowDownRight, ArrowUpRight, Clock, Maximize2, Search, X } from "lucide-react";
 
 import { InjuryTag } from "@/components/lab/lab-ui";
 import { buildNameIndex, normName, searchPlayers } from "@/lib/lab-ask";
@@ -98,14 +98,28 @@ export function TrendSearch({ players, intel, pos, recent, onPick, onClearRecent
 function Board({ players, intel, pos, keys, onPick }: { players: LabPlayer[]; intel: LabIntel | null; pos: string; keys: TrendKey[]; onPick: (p: LabPlayer) => void }) {
   const [k, setK] = useState(0);
   const [limit, setLimit] = useState(5);
+  const [win, setWin] = useState(0);
+  const [minSnap, setMinSnap] = useState(0);
+  const [healthy, setHealthy] = useState(false);
+  const [full, setFull] = useState(false);
   const key = keys[k % keys.length]!;
-  const all = useMemo(() => positionLeaders(players, intel, pos, key, 50), [players, intel, pos, key]);
-  const rows = all.slice(0, limit);
+  const all = useMemo(() => positionLeaders(players, intel, pos, key, full ? 150 : 50, { window: win, minSnap, healthy }), [players, intel, pos, key, win, minSnap, healthy, full]);
+  const rows = full ? all : all.slice(0, limit);
+  const pill = (on: boolean) => `shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold ${on ? "bg-primary/20 text-primary" : "bg-surface-2 text-muted-foreground"}`;
+  const wrap = full ? "fixed inset-0 z-[80] overflow-y-auto bg-background px-3 pb-[calc(var(--safe-bottom,0px)+1rem)] pt-[calc(var(--safe-top,0px)+0.75rem)]" : "rounded-2xl border border-border bg-surface-1 p-3";
   return (
-    <section className="rounded-2xl border border-border bg-surface-1 p-3">
+    <section className={wrap} data-no-swipe-back={full ? "" : undefined}>
       <div className="mb-2 flex items-center justify-between gap-2">
-        <h3 className="text-[11px] font-bold uppercase tracking-[0.16em] text-muted-foreground">{pos === "ALL" ? "All skill" : pos} leaders · last 3</h3>
+        <h3 className="text-[11px] font-bold uppercase tracking-[0.16em] text-muted-foreground">{pos === "ALL" ? "All skill" : pos} leaders · {win ? `last ${win}` : "season"}</h3>
+        <button type="button" aria-label={full ? "Close full screen" : "Expand"} onClick={() => setFull((f) => !f)} className="flex h-7 w-7 items-center justify-center rounded-full bg-surface-2 text-muted-foreground">{full ? <X className="h-4 w-4" /> : <Maximize2 className="h-3.5 w-3.5" />}</button>
       </div>
+      <div className="mb-1.5 flex items-center gap-1 overflow-x-auto">
+        {([[3, "L3"], [5, "L5"], [10, "L10"], [0, "Season"]] as const).map(([n, l]) => <button key={n} type="button" onClick={() => setWin(n)} className={pill(win === n)}>{l}</button>)}
+        <span className="mx-1 h-3 w-px shrink-0 bg-border" />
+        {([[0, "Any snaps"], [50, "50%+ snaps"], [70, "70%+"]] as const).map(([n, l]) => <button key={n} type="button" onClick={() => setMinSnap(n)} className={pill(minSnap === n)}>{l}</button>)}
+        <button type="button" onClick={() => setHealthy((h) => !h)} className={pill(healthy)}>Healthy only</button>
+      </div>
+      {minSnap > 0 && <p className="mb-1.5 text-[10px] text-muted-foreground">Games under {minSnap}% snaps (early exits, cameos) are left out of the average.</p>}
       <div className="mb-2 flex gap-1 overflow-x-auto">
         {keys.map((x, i) => (
           <button key={x} type="button" onClick={() => setK(i)} className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-semibold ${i === k % keys.length ? "bg-primary text-primary-foreground" : "bg-surface-2 text-muted-foreground"}`}>{TREND_LABEL[x]}</button>
@@ -121,7 +135,7 @@ function Board({ players, intel, pos, keys, onPick }: { players: LabPlayer[]; in
           <span className="w-12 text-right font-display text-base tabular-nums">{fmt(key, r.value)}</span>
         </button>
       ))}
-      {all.length > 5 && <div className="mt-2 flex gap-2">
+      {!full && all.length > 5 && <div className="mt-2 flex gap-2">
         {limit < all.length && <button type="button" onClick={() => setLimit((l) => Math.min(all.length, l < 15 ? 15 : l + 15))} className="flex-1 rounded-xl bg-surface-2 py-2 text-xs font-semibold text-foreground">Show more ({all.length - limit} left)</button>}
         {limit > 5 && <button type="button" onClick={() => setLimit(5)} className="flex-1 rounded-xl border border-border py-2 text-xs font-semibold text-muted-foreground">Top 5 only</button>}
       </div>}

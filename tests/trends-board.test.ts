@@ -13,6 +13,12 @@ describe("trends board", () => {
     const i = intel({ a: [W(1, 0.1), W(2, 0.2), W(3, 0.2)], b: [W(1, 0.3), W(2, 0.3), W(3, 0.3)] }, {});
     expect(positionLeaders([P("a", "WR"), P("b", "WR")], i, "WR", "tgtShare").map((r) => r.player.id)).toEqual(["b", "a"]);
   });
+  it("min-snap filter drops early-exit games from the average; healthy hides tagged", () => {
+    const i = intel({ a: [W(1, 0.3), W(2, 0.3), W(3, 0.0)] }, { a: { 1: 80, 2: 80, 3: 10 } });
+    expect(positionLeaders([P("a", "WR")], i, "WR", "tgtShare", 5, { window: 0 })[0]!.value).toBe(20);
+    expect(positionLeaders([P("a", "WR")], i, "WR", "tgtShare", 5, { window: 0, minSnap: 50 })[0]!.value).toBe(30);
+    expect(positionLeaders([P("a", "WR", "Q")], i, "WR", "tgtShare", 5, { healthy: true })).toEqual([]);
+  });
   it("snap streak excludes injury-tagged and players who missed the latest week", () => {
     const snaps = { 1: 50, 2: 60, 3: 70, 4: 80 };
     const u = [W(1, 0.2), W(2, 0.2), W(3, 0.2), W(4, 0.2)];
