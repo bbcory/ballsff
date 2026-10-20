@@ -195,15 +195,8 @@ async function loadContextRates(
 ): Promise<Map<string, ContextRate>> {
   const supabase = await db();
   const games = new Map<string, ContextGame[]>();
-  for (let page = 0; page < 30; page += 1) {
-    const { data } = await supabase
-      .from("player_stats")
-      .select("player_id, week, stats_json, source")
-      .eq("season", context.season)
-      .eq("season_type", "regular")
-      .lte("week", context.week)
-      .range(page * 1000, page * 1000 + 999);
-    const rows = (data ?? []) as { player_id: string; week: number; stats_json: unknown; source: string | null }[];
+  {
+    const rows = (await pages<unknown>((a, b) => supabase.from("player_stats").select("player_id, week, stats_json, source").eq("season", context.season).eq("season_type", "regular").lte("week", context.week).order("player_id").order("week").order("source").range(a, b), 30)) as { player_id: string; week: number; stats_json: unknown; source: string | null }[];
     for (const row of rows) {
       if (row.source === "live") continue;
       const position = positionById.get(row.player_id);
@@ -398,13 +391,8 @@ export async function marketValuesByPlayer(): Promise<
 > {
   const supabase = await db();
   const out = new Map<string, { value: number; positionRank: number | null; position: string }>();
-  for (let page = 0; page < 5; page += 1) {
-    const { data } = await supabase
-      .from("market_values")
-      .select("player_id, value, position_rank, position")
-      .not("player_id", "is", null)
-      .range(page * 1000, page * 1000 + 999);
-    const rows = (data ?? []) as {
+  {
+    const rows = (await pages<unknown>((a, b) => supabase.from("market_values").select("player_id, value, position_rank, position").not("player_id", "is", null).order("player_id").range(a, b), 5)) as {
       player_id: string | null;
       value: number | null;
       position_rank: number | null;
