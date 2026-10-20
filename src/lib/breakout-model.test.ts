@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { combine, expectedPpr, gradeCall, percentile, tierFor, type Signal } from "./breakout-model";
+import { calibrated, combine, expectedPpr, gradeCall, percentile, tierFor, type Signal } from "./breakout-model";
 
 const s = (key: Signal["key"], score: number | null): Signal => ({ key, label: key, score, detail: null });
 
@@ -31,5 +31,15 @@ describe("breakout model", () => {
     expect(gradeCall(10, 16, 12)).toBe("hit");
     expect(gradeCall(10, 16, 11)).toBe("miss");
     expect(gradeCall(10, 16, null)).toBe("pending");
+  });
+  it("football chance follows the backtest: higher score never means lower chance", () => {
+    let prev = -1;
+    for (let sc = 0; sc <= 100; sc += 5) { const c = calibrated(sc, "ros"); expect(c).toBeGreaterThanOrEqual(prev); prev = c; }
+    expect(Math.round(calibrated(65, "ros"))).toBe(31);
+  });
+  it("backtested tiers: 30%+ safe, 18–30 bold, dependent calls are long shots", () => {
+    expect(tierFor(75, null, false, "ros").tier).toBe("safe");
+    expect(tierFor(55, null, false, "ros").tier).toBe("bold");
+    expect(tierFor(75, null, true, "ros").tier).toBe("long");
   });
 });

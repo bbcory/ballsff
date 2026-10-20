@@ -7,7 +7,7 @@ import { Check, Minus, X } from "lucide-react";
 import { useLab, useLabIntel } from "@/components/lab/lab-context";
 import { Card, Chip, Empty, Loading, Note, PlayerLine, PosChips, ToolPage } from "@/components/lab/lab-ui";
 import { BreakoutCard, TierHeader } from "@/components/lab/breakout-card";
-import { dailyBreakouts, footballBreakouts, gradeCall, pickBoard, type BreakoutMode, type BreakoutPick, type BreakoutTier } from "@/lib/breakout-model";
+import { BACKTEST, dailyBreakouts, footballBreakouts, gradeCall, pickBoard, type BreakoutMode, type BreakoutPick, type BreakoutTier } from "@/lib/breakout-model";
 import { getBreakoutCalls, getLabDailyData } from "@/lib/lab.functions";
 import { LAB_DAILY_SPORTS, isLabDailySport, usageLabel, type LabDailyPlayer, type LabDailySport } from "@/lib/lab-daily";
 import type { LabPlayer } from "@/lib/lab";
@@ -76,6 +76,7 @@ function Football({ mode, longs }: { mode: BreakoutMode; longs: boolean }) {
   return (
     <>
       <div className="-mx-3 mb-2 flex gap-1.5 overflow-x-auto px-3"><PosChips value={pos} onChange={setPos} options={["ALL", "WR", "RB", "TE", "QB"]} /></div>
+      <Note tone="good">Tested on {BACKTEST.seasons}: of {BACKTEST[mode].samples.toLocaleString()} past calls, a typical candidate broke out {BACKTEST[mode].base}% of the time — the model's top picks hit {BACKTEST[mode].top}%. Each % below is the real hit rate for that score.</Note>
       <TrackRecord sport="nfl" mode={mode} grade={(id, week) => {
         const u = (intelQ.data?.usage[id] ?? []).filter((x) => x.w >= week);
         return u.length ? u.reduce((s, x) => s + x.ppr, 0) / u.length : null;
