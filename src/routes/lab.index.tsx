@@ -1,12 +1,14 @@
 import { useMemo } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { AlertTriangle, CalendarClock, Repeat, Search, Sparkles, TrendingUp } from "lucide-react";
+import { AlertTriangle, CalendarClock, ChevronRight, Repeat, Search, Sparkles, TrendingUp } from "lucide-react";
+import { LAB_TOOLS, TOOL_GROUPS } from "@/components/lab/lab-tools";
+import { usageMoves, TREND_LABEL, fmt } from "@/lib/trends-board";
 
 import { supabase } from "@/integrations/supabase/client";
 import { useLab, useLabIntel } from "@/components/lab/lab-context";
 import * as B from "@/lib/lab-boards";
-import { BigStat, Card, GradeChip, Loading, PlayerLine, ToolGrid, Verdict } from "@/components/lab/lab-ui";
+import { BigStat, Card, GradeChip, Loading, PlayerLine, Verdict } from "@/components/lab/lab-ui";
 import { bestLineup, bestPickups, isOnIr, isOut, myTeam, type LabPlayer } from "@/lib/lab";
 import { LAB_DAILY_SPORTS } from "@/lib/lab-daily";
 
@@ -17,6 +19,8 @@ export const Route = createFileRoute("/lab/")({
       { name: "description", content: "This week's to-dos, your top moves and what other managers are asking." },
       { property: "og:title", content: "Lab Home — Your fantasy to-do list" },
       { property: "og:description", content: "This week's to-dos, your top moves and what other managers are asking." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
     ],
   }),
   component: LabHome,
@@ -69,6 +73,7 @@ function LabHome() {
     const ros = B.rosRanks(pool.players)[0];
     const lead = B.leaders(pool.players, board, "tgt", "season")[0];
     const pa = B.pointsAllowedBoard(board, "RB", "season")[0];
+    const mv = usageMoves(pool.players, board, "ALL", 1)[0];
     const last = (n?: string) => n?.split(" ").slice(-1)[0];
     return {
       risers: riser ? `${last(riser.player.name)} +${riser.jump}%` : null,
@@ -79,10 +84,25 @@ function LabHome() {
       ros: ros ? `#1 ${last(ros.player.name)}` : null,
       leaders: lead ? `${last(lead.player.name)} ${lead.value} tgt` : null,
       "points-allowed": pa ? `Softest vs RB: ${pa.team}` : null,
+      trends: mv ? `${last(mv.player.name)} ${TREND_LABEL[mv.key].toLowerCase()} ${fmt(mv.key, mv.before)} → ${fmt(mv.key, mv.now)}` : null,
       waivers: intel?.pickup ? `Add ${last(intel.pickup.player.name)}` : null,
       "start-sit": intel && intel.lineupGain > 0.5 ? `+${intel.lineupGain} available` : null,
     } as Record<string, string | null>;
   }, [pool, board, free, league, intel]);
+
+  const spotlight = useMemo(() => {
+    if (!pool) return [];
+    const out: { to: string; kicker: string; title: string; sub: string }[] = [];
+    const tt = B.tradeTargets(pool.players, board).buy[0];
+    if (tt) out.push({ to: "/lab/trade-targets", kicker: "Buy low", title: tt.player.name, sub: `${tt.player.pos} · ${tt.player.team}` });
+    const riser = B.waiverRisers(pool.players, board)[0];
+    if (riser) out.push({ to: "/lab/risers", kicker: "Top riser", title: riser.player.name, sub: `Usage +${riser.jump}%` });
+    const tot = B.impliedTotals(board, pool.players)[0];
+    if (tot) out.push({ to: "/lab/totals", kicker: "Highest total", title: tot.team, sub: `${tot.implied} implied points` });
+    const cuff = B.handcuffBoard(pool.players, board)[0];
+    if (cuff) out.push({ to: "/lab/handcuffs", kicker: "Top handcuff", title: cuff.backup.name, sub: `If out: ${cuff.ifOut}` });
+    return out;
+  }, [pool, board]);
 
   if (poolLoading || leagueLoading) return <Loading />;
   const projTotal = intel ? Math.round(intel.best.total * 10) / 10 : null;
@@ -134,8 +154,22 @@ function LabHome() {
       )}
       {league && !roster.length && <Verdict tone="bad" title="We couldn't find your players">Open My leagues and check which team is yours.</Verdict>}
 
-      <Link to="/lab/trends" search={{player: undefined, pos: undefined}} className="mb-3 block rounded-xl border border-lab/30 bg-lab/10 p-3 text-sm font-semibold">Player Trends <span className="font-normal text-muted-foreground">· Search, chart and compare usage →</span></Link>
-      <ToolGrid preview={preview} />
+      <FeaturedTools preview={preview} />
+      <Spotlight items={spotlight} />
+      <div className="grid gap-3 sm:grid-cols-2">
+        {TOOL_GROUPS.filter((g) => g.group !== "Key").map(({ group, icon: GIcon }) => (
+          <section key={group} className="rounded-2xl border border-border bg-surface-1 px-3 py-2">
+            <h2 className="mb-1 flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.18em] text-muted-foreground"><GIcon className="h-3.5 w-3.5 text-primary" />{group}</h2>
+            {LAB_TOOLS.filter((t) => t.group === group).map((t) => (
+              <Link key={t.key} to={t.to} className="flex h-12 items-center gap-3 border-b border-border last:border-0 active:opacity-70">
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-primary/15 text-primary"><t.icon className="h-4 w-4" /></span>
+                <span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold leading-tight">{t.label}</span><span className="block truncate text-[11px] leading-tight text-muted-foreground">{preview[t.key] ?? t.blurb}</span></span>
+                <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
+              </Link>
+            ))}
+          </section>
+        ))}
+      </div>
 
       <div className="mt-4 grid gap-3 sm:grid-cols-2">
         <Card title={<span className="inline-flex items-center gap-1"><TrendingUp className="h-3.5 w-3.5" /> Trending</span>}>
@@ -156,5 +190,42 @@ function LabHome() {
         )}
       </div>
     </div>
+  );
+}
+
+function FeaturedTools({ preview }: { preview: Record<string, string | null> }) {
+  return (
+    <section className="mb-4">
+      <h2 className="mb-2 flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.18em] text-primary"><Sparkles className="h-3.5 w-3.5" />Key tools</h2>
+      <div className="grid grid-cols-2 gap-2">
+        {LAB_TOOLS.filter((t) => t.group === "Key").map((t) => (
+          <Link key={t.key} to={t.to} className="relative flex h-32 flex-col justify-between overflow-hidden rounded-2xl border border-primary/30 bg-gradient-to-br from-primary/20 via-surface-1 to-surface-1 p-3 shadow-[var(--shadow-glow)] active:scale-[0.98]">
+            <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary text-primary-foreground"><t.icon className="h-5 w-5" /></span>
+            <span className="min-w-0">
+              <span className="block font-display text-lg uppercase leading-none">{t.label}</span>
+              <span className="mt-1 block truncate text-[11px] text-muted-foreground">{preview[t.key] ?? t.blurb}</span>
+            </span>
+          </Link>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function Spotlight({ items }: { items: { to: string; kicker: string; title: string; sub: string }[] }) {
+  if (!items.length) return null;
+  return (
+    <section className="mb-4">
+      <h2 className="mb-2 text-[11px] font-bold uppercase tracking-[0.18em] text-muted-foreground">Spotlight</h2>
+      <div className="-mx-3 flex gap-2 overflow-x-auto px-3 pb-1">
+        {items.map((i) => (
+          <Link key={i.kicker} to={i.to} className="w-40 shrink-0 rounded-2xl border border-border bg-surface-1 p-3">
+            <span className="block text-[10px] font-bold uppercase tracking-wide text-primary">{i.kicker}</span>
+            <span className="mt-1 block truncate text-sm font-semibold">{i.title}</span>
+            <span className="block truncate text-[11px] text-muted-foreground">{i.sub}</span>
+          </Link>
+        ))}
+      </div>
+    </section>
   );
 }
