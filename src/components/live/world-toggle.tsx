@@ -26,7 +26,7 @@ export function WorldToggle() {
       <Link to="/" aria-label="Fantasy" className={`${base} ${fantasy ? on : off}`}><Trophy className={ic} />Fantasy</Link>
       <Link to="/live" aria-label="Scores" search={{ sport: scoresSport, date: undefined, tab: "scores" as const }} className={`${base} ${scores ? on : off}`}><Radio className={ic} />Scores</Link>
       <Link to="/lab" aria-label="Lab" className={`${base} ${lab ? "bg-lab/15 text-lab" : off}`}><FlaskConical className={ic} />Lab</Link>
-      <Link to="/status" aria-label="Status" className={`${base} ${status ? "bg-destructive/15 text-destructive" : off}`}><HeartPulse className={ic} />Status</Link>
+      <Link to="/status" search={{ sport: "nfl", group: "status", player: undefined }} aria-label="Status" className={`${base} ${status ? "bg-destructive/15 text-destructive" : off}`}><HeartPulse className={ic} />Status</Link>
       <Link to="/stubs" aria-label="Stubs" className={`${base} ${stubs ? on : off}`}><Ticket className={ic} />Stubs</Link>
       {showPredict && <Link to="/predict" aria-label="Predict" className={`${base} ${predict ? on : off}`}><Sparkles className={ic} />Predict</Link>}
     </nav>
