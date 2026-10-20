@@ -44,6 +44,11 @@ Every graph uses the same set of pieces, so they all look and work alike:
 - Restyle the existing win-history chart to match the kit
 
 ## 6. Keep it clean, not clunky
+The new deep stats (Next Gen separation, yards after catch and rushing yards vs expected, expected points, drops, broken tackles, yards after contact, air yards, WOPR, EPA, CPOE and the rest) get a cleanup pass on every screen that shows them: Leaders, Combine stats, Breakouts cards, HQ player cards and player pages.
+- Group them into a few plain sections (Usage, Efficiency, "Due for more", Toughness) instead of long lists of numbers.
+- Show each stat as a percentile bar against his position, with the raw number second and a plain label ("Gets open: 82nd pct").
+- Breakout cards show the top 3 reasons up front. Everything else sits behind "All signals."
+- Leaders keeps the stat picker compact (a grouped sheet, not a long row of chips).
 - Layouts can change where needed. If a page gets crowded, it will be reorganized instead of having more stacked on top.
 - One main graph per section. Smaller graphs go behind a tap ("See chart"), into collapsible panels, or into a swipeable chart carousel.
 - Tiny trend lines go in list rows. Full charts only open on tap, so lists stay easy to scan.
