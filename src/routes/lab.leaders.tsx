@@ -5,6 +5,7 @@ import { useLab, useLabIntel } from "@/components/lab/lab-context";
 import { ArrowDown, ArrowUp, X } from "lucide-react";
 import { Card, Chip, Empty, Loading, PlayerLine, PosChips, RankNum, ToolPage } from "@/components/lab/lab-ui";
 import * as B from "@/lib/lab-boards";
+import { ComboScatter } from "@/components/charts/combo-scatter";
 
 export const Route = createFileRoute("/lab/leaders")({
   head: () => ({
@@ -113,6 +114,16 @@ function LeadersPage() {
           </Card>
         )
       ) : combo.length < 2 ? <Empty>Pick at least two stats to combine.</Empty> : !comboRows.length ? <Empty>No player has all of these stats in this window.</Empty> : (
+        <>
+        <Card>
+          <p className="mb-1 text-[11px] font-bold uppercase tracking-[0.18em] text-muted-foreground">Map · top-right is strong in both</p>
+          <ComboScatter xLabel={B.LEADER_META[combo[0]!].label} yLabel={B.LEADER_META[combo[1]!].label}
+            points={comboRows.slice(0, 60).flatMap((r, i) => {
+              const a = r.parts.find((p) => p.stat === combo[0]); const b = r.parts.find((p) => p.stat === combo[1]);
+              return a && b ? [{ id: r.player.id, name: r.player.name, x: a.pct, y: b.pct, xRaw: a.value, yRaw: b.value, top: i < 5 }] : [];
+            })} />
+        </Card>
+        <div className="h-2" />
         <Card>
           <div className="divide-y divide-border">{comboRows.map((r, i) => (
             <div key={r.player.id} className="py-1.5">
@@ -130,6 +141,7 @@ function LeadersPage() {
             </div>
           ))}</div>
         </Card>
+        </>
       )}
     </ToolPage>
   );

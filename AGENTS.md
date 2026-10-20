@@ -38,3 +38,4 @@
 - Lab: player-context.ts for roles/availability; roster advice only with 'Use my team'.
 - Body map: one merged Z-Anatomy GLB, per-vertex regions via body-regions.ts (tested) — one draw call.
 - Breakouts: pure breakout-model.ts (HQ: breakout-hq.ts); NFL weights from scripts/breakout-backtest.ts + fit.py.
+- Charts: src/components/charts kit + lib/chart-series.ts; gaps, never filled — one look.

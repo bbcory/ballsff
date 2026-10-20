@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
-import { Flame, Rocket, Target } from "lucide-react";
+import { ChevronDown, Flame, Rocket, Target } from "lucide-react";
+import { PercentileBar } from "@/components/charts/kit";
 
 import type { BreakoutPick, BreakoutTier } from "@/lib/breakout-model";
 
@@ -48,18 +49,24 @@ export function BreakoutCard<P>({ pick, head, trendLabel, extra }: { pick: Break
         </div>
         {pick.reasons.length > 0 && (
           <ul className="mt-2 space-y-1">
-            {pick.reasons.map((r) => <li key={r} className="flex gap-1.5 text-[12px] leading-snug"><span className={`mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full ${t.bar}`} />{r}</li>)}
+            {pick.reasons.slice(0, 3).map((r) => <li key={r} className="flex gap-1.5 text-[12px] leading-snug"><span className={`mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full ${t.bar}`} />{r}</li>)}
           </ul>
         )}
-        <div className="mt-2 grid grid-cols-4 gap-1">
-          {pick.signals.map((s) => (
-            <div key={s.key} className="rounded-lg bg-surface-2 px-1.5 py-1" title={s.detail ?? undefined}>
-              <div className="h-1 overflow-hidden rounded-full bg-border">{s.score !== null && <div className={`h-full ${t.bar}`} style={{ width: `${s.score}%` }} />}</div>
-              <span className="mt-1 block truncate text-[9px] text-muted-foreground">{s.label}</span>
-              <span className="block text-[11px] font-bold tabular-nums">{s.score ?? "—"}</span>
+        {pick.signals.length > 0 && (
+          <details className="group mt-2 rounded-xl bg-surface-2/60 px-2.5 py-1.5">
+            <summary className="flex cursor-pointer list-none items-center gap-2 text-[10px] font-bold uppercase tracking-wide text-muted-foreground">
+              <span className="flex flex-1 gap-0.5">
+                {pick.signals.map((s) => <span key={s.key} className="h-1.5 flex-1 overflow-hidden rounded-full bg-border">{s.score !== null && <span className={`block h-full ${t.bar}`} style={{ width: `${s.score}%` }} />}</span>)}
+              </span>
+              <span>All signals</span>
+              <ChevronDown className="h-3.5 w-3.5 transition-transform group-open:rotate-180" />
+            </summary>
+            <div className="mt-2 space-y-2 pb-1">
+              {pick.signals.map((s) => <PercentileBar key={s.key} label={s.label} pct={s.score} raw={s.detail ?? null} barClass={t.bar} />)}
+              <p className="text-[10px] text-muted-foreground">Percentile vs his position (100 = best).</p>
             </div>
-          ))}
-        </div>
+          </details>
+        )}
         {pick.risks.length > 0 && <p className="mt-2 text-[11px] leading-snug text-muted-foreground"><span className="font-bold text-destructive">What could go wrong: </span>{pick.risks.join(" · ")}</p>}
         {extra}
       </div>

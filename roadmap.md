@@ -263,3 +263,14 @@ Plan: .lovable/plan/trade-value-grade-1-99-display-2026-10-02.md
 - [ ] 5-season injury history backfill for every sport (needs a historical injury feed matched by ESPN ID).
 - [ ] Production while hurt / first games back on similar cases (after backfill).
 - [ ] Injury Detail on the fantasy player card. [x] Detailed anatomical 3D model (Z-Anatomy).
+
+## Graphs across the app
+Plan: .lovable/plan/graphs-across-the-app-2026-10-20.md
+- [x] Shared chart kit (bars + avg line, range tabs, range band, stage bars, percentile bars, scatter).
+- [x] Player page game-by-game chart with stat picker and Last 5/10/Season.
+- [x] Status injury detail: recovery timeline band + similar-case before/while/back bars.
+- [x] Breakout cards: top 3 reasons, signals folded into "All signals" percentile bars.
+- [x] Leaders combine mode: percentile scatter map.
+- [ ] Remaining Lab charts (rankings tiers, trade, start/sit ranges, totals, handcuffs, risers sparklines), compare picker.
+- [ ] HQ/league charts (team proj by week, standings, playoff odds, radar), win-history restyle.
+- [ ] Deep-stat grouping on HQ player cards; body-map region chart.

@@ -8,6 +8,8 @@ import { getInjuryDetailData } from "@/lib/status-board.functions";
 import { REGION_LABEL, injuryByKey, sportFamily, type BodyRegion } from "@/lib/injury-library";
 import { LEVEL_LABEL, levelTone } from "@/lib/status-board";
 import { BodyViewer } from "./body-viewer";
+import { RangeBand, StageBars } from "@/components/charts/kit";
+import { mean } from "@/lib/chart-series";
 
 /** Collapsible medical context for the player's current injury. Hidden when healthy. */
 export function InjuryDetail({ sport, athleteId, status }: { sport: SportKey; athleteId: string; status?: string }) {
@@ -56,10 +58,27 @@ export function InjuryDetail({ sport, athleteId, status }: { sport: SportKey; at
           ) : (
             <p className="text-muted-foreground">Our injury guide doesn't have this one yet.</p>
           )}
-          <div className="grid grid-cols-2 gap-2">
-            <Stat label="Typical recovery" value={d.recovery ? `${d.recovery.lowWeeks}–${d.recovery.highWeeks} wk` : "—"} sub={d.recovery ? `median ${d.recovery.medianWeeks} wk · ${d.recovery.cases} cases` : "not enough history yet"} />
-            <Stat label="Played through" value={d.recovery?.playedThroughPct != null ? `${d.recovery.playedThroughPct}%` : "—"} sub="never listed out" />
-          </div>
+          {d.recovery ? (
+            <div className="rounded-lg border border-border/60 bg-background/40 p-2.5">
+              <div className="flex items-baseline justify-between">
+                <span className="text-[10px] font-bold uppercase tracking-wide text-muted-foreground">Recovery timeline</span>
+                <span className="text-[10px] text-muted-foreground">{d.recovery.cases} cases · played through {d.recovery.playedThroughPct ?? "—"}%</span>
+              </div>
+              <RangeBand low={d.recovery.lowWeeks} mid={d.recovery.medianWeeks} high={d.recovery.highWeeks} unit="wk" now={d.since ? Math.round(((Date.now() - new Date(d.since).getTime()) / 6048e5) * 10) / 10 : null} />
+            </div>
+          ) : (
+            <Stat label="Typical recovery" value="—" sub="not enough history yet" />
+          )}
+          {(() => {
+            const prod = d.similar.map((c) => c.production).filter(Boolean) as { before: number | null; whileHurt: number | null; firstBack: number | null }[];
+            if (prod.length < 2) return null;
+            return (
+              <div className="rounded-lg border border-border/60 bg-background/40 p-2.5">
+                <span className="mb-2 block text-[10px] font-bold uppercase tracking-wide text-muted-foreground">Similar cases · avg {sport === "nfl" ? "PPR" : "pts"}/g</span>
+                <StageBars stages={[{ label: "Before", value: mean(prod.map((p) => p.before)) }, { label: "While hurt", value: mean(prod.map((p) => p.whileHurt)) }, { label: "Back", value: mean(prod.map((p) => p.firstBack)) }]} />
+              </div>
+            );
+          })()}
           {d.since && <p className="text-[11px] text-muted-foreground">On our report since {new Date(d.since).toLocaleDateString(undefined, { month: "short", day: "numeric" })}</p>}
           {d.similar.length > 0 && (
             <div>
