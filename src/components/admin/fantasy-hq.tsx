@@ -10,7 +10,6 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sh
 import { cn } from "@/lib/utils";
 import { hqBreakouts } from "@/lib/breakout-hq";
 import { pickBoard } from "@/lib/breakout-model";
-import { faabRange } from "@/lib/lab";
 import { BreakoutCard, TierHeader } from "@/components/lab/breakout-card";
 import { tradeValueGrade, type LabAsset, type LabBoard } from "@/lib/trade-lab";
 import {
@@ -832,7 +831,7 @@ export function HqBreakouts({ board, extras, model, teamId }: { board: LabBoard;
   const picks = useMemo(() => hqBreakouts(assets, extras.usage, mode), [assets, extras.usage, mode]);
   const tiers = useMemo(() => pickBoard(picks, 8), [picks]);
   const faab = extras.waiver[teamId]?.faab ?? 0;
-  const weeksLeft = Math.max(1, extras.weeks.length);
+  const weeksLeft = Math.max(1, board.weeksLeft);
   const owner = (a: LabAsset) => board.teams.find((t) => t.id === a.teamId)?.name ?? null;
   return (
     <div className="space-y-2">
