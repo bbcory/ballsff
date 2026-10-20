@@ -16,6 +16,7 @@ import { PlayerHonorMarks } from "@/components/live/player-honor-marks";
 import { CareerMoments } from "@/components/live/career-moments";
 import { PlayerJumps } from "@/components/live/player-jumps";
 import { InjuryDetail } from "@/components/status/injury-detail";
+import { GameTrend } from "@/components/charts/game-trend";
 
 export const Route = createFileRoute("/live/player/$sport/$playerId")({
   validateSearch: (search: { date?: string }) => ({
@@ -246,6 +247,7 @@ function PlayerProfilePage() {
             </section>
           )}
 
+          {tab === "gamelog" && page && <div className="mb-2"><GameTrend log={page.gameLog} /></div>}
           {tab === "gamelog" && (
             <section className="overflow-hidden rounded-md border border-border bg-surface-2/50">
               {(page?.gameLog.rows.length ?? 0) === 0 ? (
