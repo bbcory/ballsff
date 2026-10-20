@@ -22,10 +22,10 @@ export async function buildIntel(raw: Partial<LabScoring> | null | undefined): P
   const db = await admin();
   const { season, week } = await nflState();
 
-  type ARow = { player_id: string; week: number; team: string | null; targets: number | null; carries: number | null; target_share: number | null; air_yards_share: number | null; fantasy_ppr: number | null };
+  type ARow = { player_id: string; week: number; team: string | null; targets: number | null; carries: number | null; target_share: number | null; air_yards_share: number | null; fantasy_ppr: number | null; wopr: number | null; receptions: number | null; attempts: number | null; rec_epa: number | null; rush_epa: number | null; pass_epa: number | null; cpoe: number | null; explosive: number | null; rush_tds: number | null; rec_tds: number | null; stats_json: Record<string, number> | null };
   type WRow = { week: number; position: string; opponent: string | null; points_ppr: number | null };
   const [adv, weeks, gamesRes, oddsRes, wxRes, pool, market, snaps] = await Promise.all([
-    pageAll<ARow>((a, b) => db.from("nfl_advanced_weekly").select("player_id, week, team, targets, carries, target_share, air_yards_share, fantasy_ppr").eq("season", season).range(a, b)),
+    pageAll<ARow>((a, b) => db.from("nfl_advanced_weekly").select("player_id, week, team, targets, carries, target_share, air_yards_share, fantasy_ppr, wopr, receptions, attempts, rec_epa, rush_epa, pass_epa, cpoe, explosive, rush_tds, rec_tds, stats_json").eq("season", season).range(a, b)),
     pageAll<WRow>((a, b) => db.from("nfl_player_weeks").select("week, position, opponent, points_ppr").eq("season", season).in("position", ["QB", "RB", "WR", "TE"]).range(a, b)),
     db.from("nfl_games").select("week, home_team, away_team").eq("season", season),
     db.from("game_odds").select("home_team, away_team, total, spread_home, implied_home, implied_away").eq("season", season).eq("week", week),
@@ -52,6 +52,17 @@ export async function buildIntel(raw: Partial<LabScoring> | null | undefined): P
       car: r.carries ?? 0,
       carShare: tc > 0 ? (r.carries ?? 0) / tc : null,
       ppr: Math.round((r.fantasy_ppr ?? 0) * 10) / 10,
+      wopr: num(r.wopr),
+      rec: num(r.receptions),
+      recYd: num(r.stats_json?.["rec_yd"]),
+      rushYd: num(r.stats_json?.["rush_yd"]),
+      recEpa: num(r.rec_epa),
+      rushEpa: num(r.rush_epa),
+      passEpa: num(r.pass_epa),
+      att: num(r.attempts),
+      cpoe: num(r.cpoe),
+      explosive: num(r.explosive),
+      tds: (num(r.rush_tds) ?? 0) + (num(r.rec_tds) ?? 0),
     });
     lastWeek = Math.max(lastWeek ?? 0, r.week);
   }
