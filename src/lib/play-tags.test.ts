@@ -29,3 +29,27 @@ describe("play tags", () => {
     expect(tagPlays("nba", [p({ sequence: 1, homeScore: 0, awayScore: 0 })], { home: "H", away: "A", final: false }).size).toBe(0);
   });
 });
+
+import { shotDetail as sd } from "./play-tags";
+import { heartbeat, isHot } from "./refresh-gate.server";
+describe("shot detail", () => {
+  it("reads type and distance", () => {
+    expect(sd({ text: "Jalen Brunson makes 8-foot floating jump shot", playType: "Jump Shot", shotDistance: null, scoreValue: 2, shootingPlay: true }).shot).toBe("Floater · 8 ft");
+    expect(sd({ text: "Luka makes 26-foot step back three point jumper", playType: "", shotDistance: null, scoreValue: 3, shootingPlay: true }).shot).toBe("Step-back 3 · 26 ft");
+  });
+  it("names the blocker", () => {
+    expect(sd({ text: "Victor Wembanyama blocks Anthony Edwards 's 2-foot layup", playType: "Layup Shot", shotDistance: null, scoreValue: 2, shootingPlay: true }).blockedBy).toBe("Victor Wembanyama");
+  });
+  it("skips free throws", () => {
+    expect(sd({ text: "X makes free throw 1 of 2", playType: "Free Throw", shotDistance: null, scoreValue: 1, shootingPlay: true })).toEqual({});
+  });
+});
+describe("hot games", () => {
+  it("caps hot games to most watched", () => {
+    const t = 1_000_000;
+    heartbeat("a", t); heartbeat("a", t); heartbeat("b", t);
+    expect(isHot("a", t, 1)).toBe(true);
+    expect(isHot("b", t, 1)).toBe(false);
+    expect(isHot("a", t + 30_000, 1)).toBe(false);
+  });
+});

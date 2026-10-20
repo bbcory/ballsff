@@ -58,7 +58,8 @@ export const scoreGameQuery = (sport: SportKey, gameId: string, competition = ""
     staleTime: 1_000,
     refetchInterval: (query) => {
       const g = query.state.data?.game;
-      if (g?.status === "in") return 3_000;
+      // Live: a 1 s heartbeat drives the server pull and realtime pushes changes; this is the fallback.
+      if (g?.status === "in") return 5_000;
       // Near the scheduled start, check often so the screen flips to live right away.
       if (g?.status === "pre" && g.startTime && new Date(g.startTime).getTime() - Date.now() < 20 * 60_000) return 8_000;
       return 45_000;

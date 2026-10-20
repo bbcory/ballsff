@@ -87,6 +87,50 @@ export const getGameDays = createServerFn({ method: "GET" })
     return { sport: data.sport, competition: data.competition, month: data.month, days };
   });
 
+type GameRow = { status: string; updatedAt: string; startTime: string | null; gameDate: string };
+
+/**
+ * Shared, gated pull for one game. A watched live game in the hot set gets
+ * its score and plays pulled about once a second (shared by every viewer);
+ * otherwise the normal pace applies.
+ */
+async function pullGame(sport: SportKey, competition: string, gameId: string, game: GameRow, force = false) {
+  const { syncPlays, syncScoreboard, overlayFastLive } = await import("@/lib/sports-scores.server");
+  const { gated, heartbeat, isHot } = await import("@/lib/refresh-gate.server");
+  const { hasFastScores } = await import("@/lib/fast-live.server");
+  const gk = `${sport}:${competition}:${gameId}`;
+  const live = game.status === "in";
+  if (live) heartbeat(gk);
+  const hot = live && isHot(gk);
+  if (game.status !== "post") {
+    const age = Date.now() - new Date(game.updatedAt).getTime();
+    const soon = game.status === "pre" && game.startTime !== null && new Date(game.startTime).getTime() - Date.now() < 20 * 60_000;
+    if (force || hot || age > (live ? 2_500 : soon ? 8_000 : STALE_IDLE_MS)) {
+      const key = `${sport}:${competition}:${game.gameDate}`;
+      const fast = live && hasFastScores(sport);
+      if (fast) await gated(`fast:${key}`, hot ? 1_000 : 3_000, () => overlayFastLive(sport, game.gameDate));
+      await gated(`full:${key}`, fast ? FULL_SYNC_MS : hot ? 2_000 : 4_000, () => syncScoreboard(sport, game.gameDate, competition));
+    }
+  }
+  if (game.status !== "pre") {
+    await gated(`plays:${sport}:${gameId}`, hot ? 1_000 : live ? 2_500 : 10 * 60_000, () => syncPlays(sport, gameId, competition));
+  }
+}
+
+/** Cheap heartbeat from an open live game page: refreshes, returns nothing heavy. */
+export const pingScoreGame = createServerFn({ method: "POST" })
+  .inputValidator((input: { sport?: string; competition?: string; gameId: string }) => ({
+    ...clean(input),
+    gameId: String(input.gameId).slice(0, 40),
+  }))
+  .handler(async ({ data }) => {
+    const { getSportGameRow } = await import("@/lib/sports-scores.server");
+    const game = await getSportGameRow(data.sport, data.gameId, data.competition);
+    if (!game || game.status !== "in") return { live: false };
+    await pullGame(data.sport, data.competition, data.gameId, game);
+    return { live: true };
+  });
+
 
 export const getScoreGame = createServerFn({ method: "GET" })
   .inputValidator((input: { sport?: string; competition?: string; gameId: string; force?: boolean }) => ({
@@ -95,32 +139,15 @@ export const getScoreGame = createServerFn({ method: "GET" })
     force: Boolean(input?.force),
   }))
   .handler(async ({ data }) => {
-    const { getSportGameRow, getGameById, listGamePlays, syncPlays, syncScoreboard, getGamePreview } = await import(
+    const { getSportGameRow, getGameById, listGamePlays, getGamePreview } = await import(
       "@/lib/sports-scores.server"
     );
 
     let game = await getSportGameRow(data.sport, data.gameId, data.competition);
     if (!game) game = await getGameById(data.sport, data.gameId, data.competition).catch(() => null);
-    if (game && game.status !== "post") {
-      const age = Date.now() - new Date(game.updatedAt).getTime();
-      const soon = game.status === "pre" && game.startTime !== null && new Date(game.startTime).getTime() - Date.now() < 20 * 60_000;
-      if (data.force || age > (game.status === "in" ? 2_500 : soon ? 8_000 : STALE_IDLE_MS)) {
-        const { gated } = await import("@/lib/refresh-gate.server");
-        const { overlayFastLive } = await import("@/lib/sports-scores.server");
-        const { hasFastScores } = await import("@/lib/fast-live.server");
-        const key = `${data.sport}:${data.competition}:${game.gameDate}`;
-        const fast = game.status === "in" && hasFastScores(data.sport);
-        if (fast) await gated(`fast:${key}`, 3_000, () => overlayFastLive(data.sport, game!.gameDate));
-        await gated(`full:${key}`, fast ? FULL_SYNC_MS : 4_000, () => syncScoreboard(data.sport, game!.gameDate, data.competition));
-        game = await getSportGameRow(data.sport, data.gameId, data.competition);
-      }
-    }
-    if (game && game.status !== "pre") {
-      const { gated } = await import("@/lib/refresh-gate.server");
-      // Finished games only need their plays collected once in a while.
-      await gated(`plays:${data.sport}:${data.gameId}`, game.status === "in" ? 2_500 : 10 * 60_000, () =>
-        syncPlays(data.sport, data.gameId, data.competition),
-      );
+    if (game) {
+      await pullGame(data.sport, data.competition, data.gameId, game, data.force);
+      if (game.status !== "post") game = (await getSportGameRow(data.sport, data.gameId, data.competition)) ?? game;
     }
     const plays = game ? await listGamePlays(data.sport, data.gameId, game.status === "post" ? 600 : 100, data.competition) : [];
     // A game that has not started still deserves a screen worth looking at.

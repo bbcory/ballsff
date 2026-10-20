@@ -36,3 +36,4 @@
 - Lab: player-context.ts for roles/availability; roster advice only with 'Use my team'.
 - Hot tables: skip_unchanged trigger cuts redundant writes.
 - NFL fantasy week: only currentWeek() (Tue 12 AM ET clock, held until prior games final), never nfl_state.week — feed lags; weekly work in nfl-rollover.server.ts; waivers separate.
+- Live game pages send a 1 s heartbeat (pingScoreGame); refresh-gate hot set (most-watched, capped) gets ~1 s shared pulls, per-host 429/5xx brake in fast-live — upstream load scales with watched games, not viewers.

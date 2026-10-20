@@ -678,6 +678,11 @@ export function PlayRow({
               {play.assistName ? ` · Assist: ${play.assistName}` : ""}
             </p>
           )}
+          {tagged?.shot || tagged?.blockedBy ? (
+            <p className="mt-0.5 truncate text-[10px] text-muted-foreground">
+              {[tagged.shot, tagged.blockedBy ? `Blocked by ${tagged.blockedBy}` : ""].filter(Boolean).join(" · ")}
+            </p>
+          ) : null}
           {tagged?.context ? (
             <p className="mt-0.5 truncate text-[10px] font-semibold text-primary/90">{tagged.context}</p>
           ) : null}

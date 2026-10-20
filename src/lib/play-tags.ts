@@ -29,7 +29,47 @@ export interface TaggablePlay {
 
 export type TagTone = "situation" | "style";
 export interface PlayTag { label: string; tone: TagTone }
-export interface PlayContext { tags: PlayTag[]; context: string }
+export interface PlayContext { tags: PlayTag[]; context: string; shot?: string; blockedBy?: string }
+
+const SHOT_TYPES: Array<[RegExp, string]> = [
+  [/alley[- ]?oop/i, "Alley-oop"],
+  [/tip[- ]?(?:in|shot|dunk)|putback/i, "Tip-in"],
+  [/dunk/i, "Dunk"],
+  [/finger ?roll/i, "Finger roll"],
+  [/floating|floater/i, "Floater"],
+  [/hook/i, "Hook"],
+  [/layup|lay up/i, "Layup"],
+  [/step[- ]?back/i, "Step-back"],
+  [/fade ?away|fadeaway/i, "Fadeaway"],
+  [/pull[- ]?up/i, "Pull-up"],
+  [/turnaround/i, "Turnaround"],
+  [/bank/i, "Bank shot"],
+  [/jump ?shot|jumper/i, "Jumper"],
+];
+
+/**
+ * Basketball shot detail from the feed's own text and distance, e.g.
+ * "Floater · 8 ft" or "Step-back 3 · 26 ft", plus the blocker named by the
+ * feed ("X blocks Y's ..."). Nothing is shown when the feed doesn't say it.
+ */
+export function shotDetail(p: Pick<TaggablePlay, "text" | "playType" | "shotDistance" | "scoreValue" | "shootingPlay">): {
+  shot?: string;
+  blockedBy?: string;
+} {
+  const w = `${p.playType} ${p.text}`;
+  if (/free throw/i.test(w)) return {};
+  const blockedBy = p.text.match(/^(.+?)\s+blocks\s+/i)?.[1]?.trim() || undefined;
+  const isShot = p.shootingPlay || /shot|layup|dunk|jumper|floater|hook|tip/i.test(w);
+  if (!isShot) return blockedBy ? { blockedBy } : {};
+  const ftText = p.text.match(/(\d{1,2})-(?:foot|ft)/i)?.[1];
+  const dist = p.shotDistance != null && p.shotDistance > 0 ? Math.round(p.shotDistance) : ftText ? Number(ftText) : null;
+  const three = p.scoreValue === 3 || /three point|3-pt|3pt/i.test(w);
+  const type = SHOT_TYPES.find(([re]) => re.test(w))?.[1];
+  let label = type ?? (three ? "Three" : "");
+  if (three && type && type !== "Three") label = `${type} 3`;
+  const shot = [label, dist != null ? `${dist} ft` : ""].filter(Boolean).join(" · ") || undefined;
+  return { ...(shot ? { shot } : {}), ...(blockedBy ? { blockedBy } : {}) };
+}
 
 const HOOPS = new Set<SportKey>(["nba", "ncaam", "ncaaw"]);
 const FOOTBALL = new Set<SportKey>(["nfl", "ncaaf"]);
@@ -226,8 +266,11 @@ export function tagPlays(
       if (rec.h >= 2 && /^(single|double|triple|home run)$/i.test(p.playType)) context = `${rec.h}-for-${rec.ab} today`;
     }
 
+    const detail = HOOPS.has(sport) ? shotDetail(p) : {};
+    if (detail.blockedBy) add("Block", "style");
     const priority = scored || tags.some((t) => t.tone === "situation");
-    if (tags.length || context) out.set(p.sequence, { tags: priority ? tags : tags.filter((t) => t.tone === "style"), context });
+    if (tags.length || context || detail.shot || detail.blockedBy)
+      out.set(p.sequence, { tags: priority ? tags : tags.filter((t) => t.tone === "style"), context, ...detail });
     prevHome = p.homeScore;
     prevAway = p.awayScore;
   });
