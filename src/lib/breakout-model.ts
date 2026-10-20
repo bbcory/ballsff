@@ -340,7 +340,7 @@ export function footballBreakouts(players: LabPlayer[], intel: LabIntel | null, 
     if ((f["xgap"] ?? 0) > 1.5) details.xgap = `${F.xfpReal ? "Expected-points model" : "Usage"} says ${r1(F.xNow)} pts/g, he's scored ${r1(F.actual)} — points should catch up`;
     if (env !== null) details.environment = mode === "next"
       ? (impliedFor.has(p.team) ? `Team implied for ${r1(impliedFor.get(p.team)!)} pts this week${p.matchup !== null ? ` · opponent #${p.matchup} easiest vs ${p.pos}s` : ""}` : p.matchup !== null ? `Opponent ranks #${p.matchup} easiest vs ${p.pos}s this week` : "Matchup data pending")
-      : p.schedule !== null && p.schedule !== undefined ? `Rest-of-season schedule ease ${Math.round(p.schedule)}/100 (50 = average)` : "Schedule data pending";
+      : p.schedule !== null && p.schedule !== undefined ? `Playoff-week schedule ease ${Math.round(p.schedule)}/100 (50 = average)` : "Schedule data pending";
     if (f["peak"] !== null) details.ceiling = `Best game: ${r1(f["peak"]!)} pts${f["big"] ? ` · ${r1(f["big"]!)} 20+ yd plays/g` : ""}`;
     const prof = intel.profile?.[p.id];
     if (prof?.exp != null && prof.exp >= 1 && prof.exp <= 2) details.profile = `Year ${prof.exp + 1} — the classic breakout window${f["dpick"] !== null && f["dpick"]! <= 64 ? ` · top-${f["dpick"]! <= 32 ? 32 : 64} pick` : ""}`;
