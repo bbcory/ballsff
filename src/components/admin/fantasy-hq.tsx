@@ -3,6 +3,7 @@ import { injuryInfo } from "@/lib/injury";
  * Private Fantasy HQ screens (site admin only). Everything is computed on the
  * device from the lab board + schedule extras.
  */
+import { Sparkline, TrendBars, WinMeter } from "@/components/charts/kit";
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { AlertTriangle, ArrowDown, ArrowUp, Minus, Search, X } from "lucide-react";
 
@@ -564,6 +565,7 @@ export function Matchup({ board, extras, model, teamId }: { board: LabBoard; ext
       <Takeaway>{opp && win !== null ? `${win}% to beat ${model.teamName(opp)} — projected ${me.lineup.total} to ${them!.lineup.total}.` : "No matchup this week."}</Takeaway>
       {opp && them && (
         <Panel title={`Week ${board.week}`}>
+          {win !== null && <div className="mb-3"><WinMeter left={win} leftLabel="You" rightLabel={model.teamName(opp)} /></div>}
           <div className="mb-2 grid grid-cols-2 gap-2 text-center text-xs">
             <div className="rounded-md bg-surface-2 p-2"><p className="num text-xl font-black">{me.lineup.total}</p><p className="text-muted-foreground">range {mySpread.low}–{mySpread.high}</p></div>
             <div className="rounded-md bg-surface-2 p-2"><p className="num text-xl font-black">{them.lineup.total}</p><p className="text-muted-foreground">range {theirSpread!.low}–{theirSpread!.high}</p></div>
@@ -612,7 +614,7 @@ export function League({ board, extras, model, teamId, history }: { board: LabBo
                   <span className="min-w-0 flex-1 truncate font-semibold">{t?.name}</span>
                   <span className="text-[11px] text-muted-foreground">{t?.wins}-{t?.losses}</span>
                   <Grade score={r.overall} />
-                  <span className="num w-12 text-right text-xs">{s?.playoff ?? 0}%</span>
+                  <span className="flex w-16 items-center gap-1"><span className="h-1.5 flex-1 overflow-hidden rounded-full bg-surface-2"><span className="block h-full rounded-full bg-primary" style={{ width: `${s?.playoff ?? 0}%` }} /></span><span className="num w-7 text-right text-[10px]">{s?.playoff ?? 0}%</span></span>
                 </button>
                 {open === r.teamId && (
                   <div className="ml-7 mt-1 space-y-0.5 text-[11px] text-muted-foreground">
@@ -767,11 +769,17 @@ function PlayerDetail({ a, board, extras }: { a: LabAsset; board: LabBoard; extr
         <ul className="space-y-0.5 text-muted-foreground">
           <li>Value range {a.low}–{a.high} on the 10,000 scale.</li>
           <li>Our position rank {a.modelRank ?? "—"} · market rank {a.marketRank ?? "—"}.</li>
-          <li>Usage last 4 games: {a.usage.join(", ") || "—"} ({a.trend === "up" ? "rising" : a.trend === "down" ? "falling" : "steady"}).</li>
+          <li className="flex items-center gap-2">Usage last 4 games: {a.usage.join(", ") || "—"} ({a.trend === "up" ? "rising" : a.trend === "down" ? "falling" : "steady"}) <Sparkline values={a.usage.map(Number)} width={48} height={16} className={a.trend === "down" ? "text-destructive" : "text-success"} /></li>
           <li>Boom {a.boomRate ?? "—"}% · bust {a.bustRate ?? "—"}% · injury risk {a.injuryRisk}.</li>
           {a.recent?.length ? <li>Last games: {a.recent.join(" · ")}</li> : null}
         </ul>
       </div>
+      {upcoming.length > 1 && (
+        <div className="rounded-xl bg-surface-2/60 p-2">
+          <p className="mb-1 text-xs font-bold">Projection by week</p>
+          <TrendBars height={110} data={upcoming.map((w) => { const sl = weekSlot(extras, a.nflTeam, w); return { label: `W${w}`, value: sl ? weekProjection(a, w, board, extras) : null, tip: sl ? `Wk ${w} ${sl.home ? "vs" : "@"} ${sl.opp}` : `Wk ${w} bye` }; })} average={a.weekly} />
+        </div>
+      )}
       <div>
         <p className="mb-1 text-xs font-bold">Upcoming</p>
         <div className="flex gap-1 overflow-x-auto">
