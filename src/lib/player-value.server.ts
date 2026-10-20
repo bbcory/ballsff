@@ -97,16 +97,9 @@ export async function loadPlayerValues(
   const weightFor = (week: number) => (playoffWeeks.has(week) ? playoffMultiplier : 1);
 
   const players: PoolPlayer[] = [];
-  for (let page = 0; page < 10; page += 1) {
-    const { data } = await supabase
-      .from("nfl_players")
-      .select("id, position, proj_ppr")
-      .eq("is_fantasy", true)
-      .eq("is_active", true)
-      .range(page * 1000, page * 1000 + 999);
-    const rows = (data ?? []) as PoolPlayer[];
+  {
+    const rows = (await pages<unknown>((a, b) => supabase.from("nfl_players").select("id, position, proj_ppr").eq("is_fantasy", true).eq("is_active", true).order("id").range(a, b), 10)) as PoolPlayer[];
     players.push(...rows);
-    if (rows.length < 1000) break;
   }
   const positionById = new Map(players.map((p) => [p.id, normalizeGroup(p.position)] as const));
 
@@ -231,25 +224,17 @@ async function loadContextRates(
       });
       games.set(row.player_id, list);
     }
-    if (rows.length < 1000) break;
   }
   // Public play-by-play: fills weeks our official feed missed and supplies
   // share / EPA / QB-context signals.
   const adv = new Map<string, AdvRow[]>();
-  for (let page = 0; page < 10; page += 1) {
-    const { data } = await supabase
-      .from("nfl_advanced_weekly")
-      .select("player_id, week, team, attempts, carries, targets, wopr, pass_epa, rush_epa, rec_epa, cpoe, explosive, stats_json")
-      .eq("season", context.season)
-      .lte("week", context.week)
-      .range(page * 1000, page * 1000 + 999);
-    const rows = (data ?? []) as unknown as AdvRow[];
+  {
+    const rows = (await pages<unknown>((a, b) => supabase.from("nfl_advanced_weekly").select("player_id, week, team, attempts, carries, targets, wopr, pass_epa, rush_epa, rec_epa, cpoe, explosive, stats_json").eq("season", context.season).lte("week", context.week).order("player_id").order("week").range(a, b), 10)) as unknown as AdvRow[];
     for (const r of rows) {
       const list = adv.get(r.player_id) ?? [];
       list.push(r);
       adv.set(r.player_id, list);
     }
-    if (rows.length < 1000) break;
   }
   for (const [id, rows] of adv) {
     const position = positionById.get(id);
@@ -433,7 +418,6 @@ export async function marketValuesByPlayer(): Promise<
         position: normalizeGroup(row.position),
       });
     }
-    if (rows.length < 1000) break;
   }
   return out;
 }
@@ -462,16 +446,9 @@ export async function seasonContextRates(
 ): Promise<Map<string, ContextRate>> {
   const supabase = await db();
   const players: PoolPlayer[] = [];
-  for (let page = 0; page < 10; page += 1) {
-    const { data } = await supabase
-      .from("nfl_players")
-      .select("id, position, proj_ppr")
-      .eq("is_fantasy", true)
-      .eq("is_active", true)
-      .range(page * 1000, page * 1000 + 999);
-    const rows = (data ?? []) as PoolPlayer[];
+  {
+    const rows = (await pages<unknown>((a, b) => supabase.from("nfl_players").select("id, position, proj_ppr").eq("is_fantasy", true).eq("is_active", true).order("id").range(a, b), 10)) as PoolPlayer[];
     players.push(...rows);
-    if (rows.length < 1000) break;
   }
   const positionById = new Map(players.map((p) => [p.id, normalizeGroup(p.position)] as const));
   return loadContextRates(players, positionById, settings, { season, week: Math.max(0, week - 1), weeksLeft: 1 });
