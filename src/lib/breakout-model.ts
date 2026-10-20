@@ -123,10 +123,15 @@ const RISK: Record<SignalKey, string> = {
   gap: "Already ranked close to this level",
 };
 
+/** Deepest rank that still makes a typical 12-team lineup, by position. */
+export const STARTABLE: Record<string, number> = { QB: 15, RB: 30, WR: 40, TE: 14, PG: 40, SG: 40, SF: 40, PF: 40, C: 30, G: 60, F: 60, SP: 60, RP: 25, OF: 50, "1B": 18, "2B": 18, "3B": 18, SS: 18, D: 36, LW: 30, RW: 30 };
+
 /** Keep the best calls: spread across tiers, highest score first. */
 export function pickBoard<P>(picks: BreakoutPick<P>[], perTier = 12) {
   const sorted = [...picks].sort((a, b) => b.score - a.score);
-  const by = (t: BreakoutTier) => sorted.filter((x) => x.tier === t && x.ceilingRank < x.nowRank).slice(0, perTier);
+  // Only calls that land him in a weekly lineup matter; deep guys don't count.
+  const ok = (x: BreakoutPick<P>) => x.nowRank - x.ceilingRank >= 3 && x.ceilingRank <= (STARTABLE[x.pos] ?? 30) * (x.tier === "long" ? 1.25 : 1);
+  const by = (t: BreakoutTier) => sorted.filter((x) => x.tier === t && ok(x)).slice(0, perTier);
   return { safe: by("safe"), bold: by("bold"), long: by("long") };
 }
 
