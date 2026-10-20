@@ -329,6 +329,66 @@ export type Database = {
         }
         Relationships: []
       }
+      breakout_calls: {
+        Row: {
+          ceiling_rank: number
+          ceiling_rate: number
+          confidence: number
+          created_at: string
+          id: string
+          mode: string
+          name: string
+          now_rank: number
+          player_id: string
+          pos: string
+          rate_at_call: number
+          score: number
+          season: number
+          sport: string
+          team: string | null
+          tier: string
+          week: number
+        }
+        Insert: {
+          ceiling_rank: number
+          ceiling_rate: number
+          confidence: number
+          created_at?: string
+          id?: string
+          mode: string
+          name: string
+          now_rank: number
+          player_id: string
+          pos: string
+          rate_at_call: number
+          score: number
+          season: number
+          sport: string
+          team?: string | null
+          tier: string
+          week: number
+        }
+        Update: {
+          ceiling_rank?: number
+          ceiling_rate?: number
+          confidence?: number
+          created_at?: string
+          id?: string
+          mode?: string
+          name?: string
+          now_rank?: number
+          player_id?: string
+          pos?: string
+          rate_at_call?: number
+          score?: number
+          season?: number
+          sport?: string
+          team?: string | null
+          tier?: string
+          week?: number
+        }
+        Relationships: []
+      }
       chat_messages: {
         Row: {
           attachment: Json | null

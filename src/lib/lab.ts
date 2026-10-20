@@ -519,9 +519,6 @@ export function stashes(free: LabPlayer[], limit = 8) {
     .slice(0, limit);
 }
 
-export function breakouts(free: LabPlayer[], limit = 8) {
-  return free.filter((p) => !isOut(p.injury) && availability(p.injury) !== "long" && p.trend >= 1.5 && p.pos !== "K" && p.pos !== "DEF").sort((a, b) => b.trend - a.trend).slice(0, limit);
-}
 
 /**
  * League-free waiver board: players usually available (under `maxRostered`%

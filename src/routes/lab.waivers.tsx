@@ -2,8 +2,9 @@ import { useMemo, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 
 import { useLab, useLabIntel } from "@/components/lab/lab-context";
+import { footballBreakouts } from "@/lib/breakout-model";
 import { Card, Empty, GradeChip, Loading, Note, PageTitle, PlayerLine, Segmented, TeamToggle, Verdict, Why } from "@/components/lab/lab-ui";
-import { bestPickups, breakouts, dropCandidate, faabRange, myTeam, stashes, streamers, usuallyAvailable } from "@/lib/lab";
+import { bestPickups, dropCandidate, faabRange, myTeam, stashes, streamers, usuallyAvailable } from "@/lib/lab";
 import { depthChart, positionRanks } from "@/lib/player-context";
 
 export const Route = createFileRoute("/lab/waivers")({
@@ -79,8 +80,12 @@ function WaiversPage() {
         </Card>
       )}
       {tab === "breakouts" && (
-        <Card title="Projections rising" right={<Link to="/lab/risers" className="text-[11px] font-semibold text-primary">Usage risers ›</Link>}>
-          {(() => { const b = breakouts(pickupPool); return b.length ? <div className="divide-y divide-border">{b.map((p) => <PlayerLine key={p.id} p={p} sub={`${p.pos} · ${p.team} · ${roles.get(p.id)?.note ?? `${p.perWeek}/wk`}`} right={<span className="text-xs font-bold text-success">+{p.trend}</span>} />)}</div> : <Empty>No available player's projection jumped this week.</Empty>; })()}
+        <Card title="Breakout calls on waivers" right={<Link to="/lab/breakouts" className="text-[11px] font-semibold text-primary">All breakouts ›</Link>}>
+          {(() => {
+            const ids = new Set(pickupPool.map((p) => p.id));
+            const b = footballBreakouts(pool.players, intel, "ros").filter((x) => ids.has(x.id)).sort((a, c) => c.score - a.score).slice(0, 10);
+            return b.length ? <div className="divide-y divide-border">{b.map((x) => <PlayerLine key={x.id} p={x.player} sub={<>{`${x.pos}${x.nowRank} → ${x.pos}${x.ceilingRank} · `}<span className="font-semibold text-lab">Breakout · {x.tier === "long" ? "Long shot" : x.tier === "bold" ? "Bold" : "Safe"}</span></>} right={<span className="text-xs font-bold text-success">{x.confidence}%</span>} />)}</div> : <Empty>No breakout calls among available players right now.</Empty>;
+          })()}
         </Card>
       )}
       {tab === "stream" && (

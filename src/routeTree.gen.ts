@@ -69,6 +69,7 @@ import { Route as LeagueWeeklyRankingsRouteImport } from './routes/_league/weekl
 import { Route as LabIndexRouteImport } from './routes/lab.index'
 import { Route as LabAskRouteImport } from './routes/lab.ask'
 import { Route as LabBoomBustRouteImport } from './routes/lab.boom-bust'
+import { Route as LabBreakoutsRouteImport } from './routes/lab.breakouts'
 import { Route as LabByesRouteImport } from './routes/lab.byes'
 import { Route as LabHandcuffsRouteImport } from './routes/lab.handcuffs'
 import { Route as LabLeadersRouteImport } from './routes/lab.leaders'
@@ -458,6 +459,11 @@ const LabAskRoute = LabAskRouteImport.update({
 const LabBoomBustRoute = LabBoomBustRouteImport.update({
   id: '/boom-bust',
   path: '/boom-bust',
+  getParentRoute: () => LabRoute,
+} as any)
+const LabBreakoutsRoute = LabBreakoutsRouteImport.update({
+  id: '/breakouts',
+  path: '/breakouts',
   getParentRoute: () => LabRoute,
 } as any)
 const LabByesRoute = LabByesRouteImport.update({
@@ -995,6 +1001,7 @@ export interface FileRoutesByFullPath {
   '/weekly-rankings': typeof LeagueWeeklyRankingsRoute
   '/lab/ask': typeof LabAskRoute
   '/lab/boom-bust': typeof LabBoomBustRoute
+  '/lab/breakouts': typeof LabBreakoutsRoute
   '/lab/byes': typeof LabByesRoute
   '/lab/handcuffs': typeof LabHandcuffsRoute
   '/lab/leaders': typeof LabLeadersRoute
@@ -1142,6 +1149,7 @@ export interface FileRoutesByTo {
   '/weekly-rankings': typeof LeagueWeeklyRankingsRoute
   '/lab/ask': typeof LabAskRoute
   '/lab/boom-bust': typeof LabBoomBustRoute
+  '/lab/breakouts': typeof LabBreakoutsRoute
   '/lab/byes': typeof LabByesRoute
   '/lab/handcuffs': typeof LabHandcuffsRoute
   '/lab/leaders': typeof LabLeadersRoute
@@ -1294,6 +1302,7 @@ export interface FileRoutesById {
   '/_league/weekly-rankings': typeof LeagueWeeklyRankingsRoute
   '/lab/ask': typeof LabAskRoute
   '/lab/boom-bust': typeof LabBoomBustRoute
+  '/lab/breakouts': typeof LabBreakoutsRoute
   '/lab/byes': typeof LabByesRoute
   '/lab/handcuffs': typeof LabHandcuffsRoute
   '/lab/leaders': typeof LabLeadersRoute
@@ -1448,6 +1457,7 @@ export interface FileRouteTypes {
     | '/weekly-rankings'
     | '/lab/ask'
     | '/lab/boom-bust'
+    | '/lab/breakouts'
     | '/lab/byes'
     | '/lab/handcuffs'
     | '/lab/leaders'
@@ -1595,6 +1605,7 @@ export interface FileRouteTypes {
     | '/weekly-rankings'
     | '/lab/ask'
     | '/lab/boom-bust'
+    | '/lab/breakouts'
     | '/lab/byes'
     | '/lab/handcuffs'
     | '/lab/leaders'
@@ -1746,6 +1757,7 @@ export interface FileRouteTypes {
     | '/_league/weekly-rankings'
     | '/lab/ask'
     | '/lab/boom-bust'
+    | '/lab/breakouts'
     | '/lab/byes'
     | '/lab/handcuffs'
     | '/lab/leaders'
@@ -2316,6 +2328,13 @@ declare module '@tanstack/react-router' {
       path: '/boom-bust'
       fullPath: '/lab/boom-bust'
       preLoaderRoute: typeof LabBoomBustRouteImport
+      parentRoute: typeof LabRoute
+    }
+    '/lab/breakouts': {
+      id: '/lab/breakouts'
+      path: '/breakouts'
+      fullPath: '/lab/breakouts'
+      preLoaderRoute: typeof LabBreakoutsRouteImport
       parentRoute: typeof LabRoute
     }
     '/lab/byes': {
@@ -3116,6 +3135,7 @@ const LeagueRouteRouteWithChildren = LeagueRouteRoute._addFileChildren(
 interface LabRouteChildren {
   LabAskRoute: typeof LabAskRoute
   LabBoomBustRoute: typeof LabBoomBustRoute
+  LabBreakoutsRoute: typeof LabBreakoutsRoute
   LabByesRoute: typeof LabByesRoute
   LabHandcuffsRoute: typeof LabHandcuffsRoute
   LabLeadersRoute: typeof LabLeadersRoute
@@ -3143,6 +3163,7 @@ interface LabRouteChildren {
 const LabRouteChildren: LabRouteChildren = {
   LabAskRoute: LabAskRoute,
   LabBoomBustRoute: LabBoomBustRoute,
+  LabBreakoutsRoute: LabBreakoutsRoute,
   LabByesRoute: LabByesRoute,
   LabHandcuffsRoute: LabHandcuffsRoute,
   LabLeadersRoute: LabLeadersRoute,

@@ -209,3 +209,15 @@ export const getLabDailyData = createServerFn({ method: "POST" })
     const { getLabDaily } = await import("./lab-daily.server");
     return getLabDaily(data.sport);
   });
+
+/** Earlier breakout calls for grading hits and misses. Public track record. */
+export const getBreakoutCalls = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { sport?: string; mode?: string }) => ({
+    sport: ["nfl", "nba", "mlb", "nhl"].includes(String(d?.sport)) ? String(d.sport) : "nfl",
+    mode: d?.mode === "ros" ? "ros" : "next",
+  }))
+  .handler(async ({ data }) => {
+    const { readBreakoutCalls } = await import("./breakout.server");
+    return readBreakoutCalls(data.sport, data.mode);
+  });
