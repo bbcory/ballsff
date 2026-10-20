@@ -7,17 +7,18 @@ import { getUsageTrend, type UsagePoint } from "@/lib/usage-trend.functions";
 import { mean } from "@/lib/chart-series";
 import { ChartCard } from "./kit";
 
-type Key = "snap" | "tgt" | "carry" | "pts";
+type Key = "snap" | "tgt" | "carry" | "pts" | "xfp";
 const META: Record<Key, { label: string; short: string; color: string; unit: string }> = {
   snap: { label: "Snap %", short: "Snaps", color: "var(--chart-1)", unit: "%" },
   tgt: { label: "Target share", short: "Targets", color: "var(--lab)", unit: "%" },
   carry: { label: "Carry share", short: "Carries", color: "var(--chart-3)", unit: "%" },
   pts: { label: "Fantasy pts", short: "Points", color: "var(--primary)", unit: "" },
+  xfp: { label: "Expected pts", short: "Exp pts", color: "var(--chart-4)", unit: "" },
 };
 
 function keysFor(pos: string): Key[] {
-  if (pos === "RB") return ["snap", "carry", "tgt", "pts"];
-  if (pos === "WR" || pos === "TE") return ["snap", "tgt", "pts"];
+  if (pos === "RB") return ["snap", "carry", "tgt", "xfp"];
+  if (pos === "WR" || pos === "TE") return ["snap", "tgt", "xfp"];
   if (pos === "QB") return ["snap", "carry", "pts"];
   return ["snap", "pts"];
 }
@@ -33,7 +34,7 @@ export function usageShift(points: UsagePoint[], k: Key): { last: number; before
 function Tick({ k, points }: { k: Key; points: UsagePoint[] }) {
   const s = usageShift(points, k);
   const m = META[k];
-  const big = k === "pts" ? 3 : 4;
+  const big = k === "pts" || k === "xfp" ? 3 : 4;
   const dir = !s ? 0 : s.diff >= big ? 1 : s.diff <= -big ? -1 : 0;
   const Icon = dir > 0 ? TrendingUp : dir < 0 ? TrendingDown : Minus;
   const tone = dir > 0 ? "text-success" : dir < 0 ? "text-destructive" : "text-muted-foreground";
@@ -55,10 +56,10 @@ export function UsageTrend({ espnId }: { espnId: string }) {
   const keys = keysFor(d?.position ?? "");
   const [pick, setPick] = useState<Key | null>(null);
   if (!d || d.points.length < 2) return null;
-  const active = pick && keys.includes(pick) ? pick : keys[1] ?? "snap";
+  const active = pick ?? keys[1] ?? "snap";
   const m = META[active];
   const s = usageShift(d.points, active);
-  const takeaway = s ? (Math.abs(s.diff) < (active === "pts" ? 3 : 4) ? `${m.label} steady around ${s.last}${m.unit}` : `${m.label} ${s.diff > 0 ? "up" : "down"} ${Math.abs(s.diff)}${active === "pts" ? " pts" : " pts of share"} last 3 games`) : null;
+  const takeaway = s ? (Math.abs(s.diff) < (active === "pts" || active === "xfp" ? 3 : 4) ? `${m.label} steady around ${s.last}${m.unit}` : `${m.label} ${s.diff > 0 ? "up" : "down"} ${Math.abs(s.diff)}${active === "pts" || active === "xfp" ? " pts" : " pts of share"} last 3 games`) : null;
   const data = d.points.map((p) => ({ label: `W${p.week}`, value: p[active] }));
 
   return (
@@ -67,7 +68,7 @@ export function UsageTrend({ espnId }: { espnId: string }) {
         {keys.map((k) => <Tick key={k} k={k} points={d.points} />)}
       </div>
       <div className="mb-1 flex gap-1">
-        {keys.map((k) => (
+        {[...keys, ...(keys.includes("pts") ? [] : (["pts"] as Key[]))].map((k) => (
           <button key={k} type="button" onClick={() => setPick(k)} className={`rounded-full border px-2.5 py-1 text-[10px] font-bold uppercase ${active === k ? "border-primary bg-primary/15 text-primary" : "border-border text-muted-foreground"}`}>{META[k].short}</button>
         ))}
       </div>
