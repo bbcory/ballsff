@@ -27,8 +27,7 @@ export async function seasonContext(settings: LeagueSettings): Promise<SeasonCon
   // after MNF) — the raw feed week lags until Wednesday and kept finished weeks
   // in rest-of-season projections.
   const up = await import("./weekly-rankings.server").then((m) => m.upcomingNflWeek()).catch(() => null);
-  const supabase = await db();
-  const { data } = up ? { data: null } : await supabase.from("nfl_state").select("season, week").eq("sport", "nfl").maybeSingle();
+  const data = up ? null : await import("./lineup.server").then((m) => m.currentWeek()).catch(() => null);
   const season = Number(up?.season ?? data?.season ?? new Date().getFullYear());
   const week = Math.max(1, Number(up?.week ?? data?.week ?? 1));
   const lastWeek = Math.max(settings.schedule.regular_season_weeks ?? 14, week);
@@ -106,7 +105,8 @@ export async function loadPlayerValues(
   settings: LeagueSettings,
   options?: { playoffWeighted?: boolean; playoffMultiplier?: number },
 ): Promise<PlayerValueInputs> {
-  const key = JSON.stringify([settings.scoring, settings.slots, settings.teamCount, settings.projectionSource, settings.schedule, options ?? null]);
+  const wk = await import("./weekly-rankings.server").then((m) => m.upcomingNflWeek()).catch(() => null);
+  const key = JSON.stringify([wk?.season, wk?.week, settings.scoring, settings.slots, settings.teamCount, settings.projectionSource, settings.schedule, options ?? null]);
   const hit = valueCache.get(key);
   if (hit && Date.now() - hit.at < VALUE_TTL_MS) return hit.p;
   const p = loadPlayerValuesFresh(settings, options);

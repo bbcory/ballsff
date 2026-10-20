@@ -135,8 +135,7 @@ function recentForm(season: number, currentWeek: number, ids: string[]) {
 
 function currentWeek() {
   return cached("nfl-state", 60_000, async () => {
-    const conn = await db();
-    const { data } = await conn.from("nfl_state").select("season, week").eq("sport", "nfl").maybeSingle();
+    const data = await import("./lineup.server").then((m) => m.currentWeek()).catch(() => null);
     return {
       season: Number(data?.season ?? new Date().getFullYear()),
       week: Math.max(1, Number(data?.week ?? 1)),

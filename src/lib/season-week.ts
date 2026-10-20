@@ -80,3 +80,21 @@ export function seasonForDate(now: Date = new Date()) {
   const year = now.getUTCFullYear();
   return now.getTime() >= seasonAnchor(year).getTime() ? year : year - 1;
 }
+
+/**
+ * The fantasy-football week: the Tuesday-midnight clock, held on the prior
+ * week while any of its games is still unfinished (late MNF / overtime), and
+ * never behind the outside feed.
+ */
+export function resolveFantasyWeek(input: { clockWeek: number; feedWeek?: number | null; priorWeekPending: boolean }) {
+  const held = input.priorWeekPending && input.clockWeek > 1 ? input.clockWeek - 1 : input.clockWeek;
+  return Math.min(MAX_WEEK, Math.max(1, held, input.feedWeek ?? 1));
+}
+
+/** A game still counts as unfinished if it isn't final and kicked off within the last 8 hours. */
+export function gameStillPending(g: { status: string | null; kickoff: string | null }, now: Date = new Date()) {
+  if (g.status === "post") return false;
+  if (!g.kickoff) return false;
+  const k = new Date(g.kickoff).getTime();
+  return k <= now.getTime() && now.getTime() - k < 8 * 3600_000;
+}
