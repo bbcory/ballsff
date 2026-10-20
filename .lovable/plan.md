@@ -43,6 +43,14 @@ Every graph uses the same set of pieces, so they all look and work alike:
 - Roster strength by position compared with the league average (radar chart)
 - Restyle the existing win-history chart to match the kit
 
+## 6. Keep it clean, not clunky
+- Layouts can change where needed. If a page gets crowded, it will be reorganized instead of having more stacked on top.
+- One main graph per section. Smaller graphs go behind a tap ("See chart"), into collapsible panels, or into a swipeable chart carousel.
+- Tiny trend lines go in list rows. Full charts only open on tap, so lists stay easy to scan.
+- Spacing, card sizes, headers and number styles are consistent everywhere. Each graph has at most 2–3 colors and one clear takeaway line ("Usage up 12% last 3 weeks").
+- Remove or merge boxes the graphs replace, so the same info doesn't show twice.
+- Before and after phone screenshots of every page that changes. Anything that looks busy gets trimmed.
+
 ## Order of work
 1. Shared kit and styles  2. Player pages  3. Lab  4. Status  5. HQ and league  6. Phone-size screenshot pass on every new graph
 
