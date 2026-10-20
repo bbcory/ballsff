@@ -53,7 +53,19 @@ export function hasFastPlays(sport: SportKey) {
   return sport === "mlb";
 }
 
+/** Per-host brake: after a 429/5xx the host is held to one call every 3 s for a minute. */
+const hostCooldown = new Map<string, number>();
+const hostLast = new Map<string, number>();
+export function hostBraked(url: string) {
+  const host = new URL(url).host;
+  return (hostCooldown.get(host) ?? 0) > Date.now();
+}
+
 async function getJson<T>(url: string, timeoutMs = 6_000): Promise<T | null> {
+  const host = new URL(url).host;
+  const now = Date.now();
+  if ((hostCooldown.get(host) ?? 0) > now && now - (hostLast.get(host) ?? 0) < 3_000) return null;
+  hostLast.set(host, now);
   try {
     const res = await fetch(url, {
       signal: AbortSignal.timeout(timeoutMs),
@@ -62,6 +74,7 @@ async function getJson<T>(url: string, timeoutMs = 6_000): Promise<T | null> {
         "user-agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 Chrome/124 Safari/537.36",
       },
     });
+    if (res.status === 429 || res.status >= 500) hostCooldown.set(host, Date.now() + 60_000);
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     return (await res.json()) as T;
   } catch (err) {
