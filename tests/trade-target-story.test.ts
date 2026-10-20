@@ -21,3 +21,21 @@ describe("buy/sell write-ups", () => {
     expect(tradeTargetStory({ ...s, rzPerGame: 3, snapBefore: 60, snapNow: 75, games: 3 }).keep).toBe(false);
   });
 });
+
+import { injuryRead } from "../src/lib/trade-target-story";
+describe("injury context reads usage, not just the tag", () => {
+  const f: TargetFacts = { ...base, shareBefore: 22, shareNow: 22, snapBefore: 85, snapNow: 84 };
+  it("a tagged player with steady snaps and share is not downgraded", () => {
+    expect(injuryRead({ ...f, injuryTag: "Questionable" }).adj).toBe(0);
+  });
+  it("a tagged player whose snaps dropped is downgraded on a buy", () => {
+    expect(injuryRead({ ...f, injuryTag: "Questionable", snapNow: 60 }).adj).toBeLessThan(0);
+  });
+  it("back from injury at full role reads as healthy", () => {
+    expect(injuryRead({ ...f, missedRecently: 2 }).adj).toBeGreaterThan(0);
+  });
+  it("a hurt teammate's shrinking role props up the next man", () => {
+    const s = tradeTargetStory({ ...base, hurtTeammate: { name: "Big Star", tag: "Questionable", shareBefore: 28, shareNow: 18 } });
+    expect(s.reasons.some((r) => r.includes("Star"))).toBe(true);
+  });
+});
