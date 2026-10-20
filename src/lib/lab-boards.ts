@@ -630,7 +630,7 @@ export const LEADER_META: Record<LeaderStat, { label: string; unit: string; tota
   adot: { label: "Avg depth", unit: "aDOT", total: false, group: "Next Gen", hint: "Average depth of target — how far downfield he's thrown to.", pos: ["WR", "TE", "RB"] },
   yacoAtt: { label: "Yds after contact", unit: "yds/car", total: false, ratio: true, group: "Next Gen", hint: "Pro Football Reference: rushing yards after first contact, per carry.", pos: ["RB", "QB"] },
   btk: { label: "Broken tackles", unit: "broken", total: true, group: "Next Gen", hint: "Pro Football Reference: tackles broken on runs and catches." },
-  dropRate: { label: "Drop %", unit: "% drops", total: false, ratio: true, group: "Next Gen", hint: "Pro Football Reference: drops per target. Lower is better.", pos: ["WR", "TE", "RB"] },
+  dropRate: { label: "Drop %", unit: "% drops", total: false, ratio: true, group: "Next Gen", hint: "Pro Football Reference: drops per target, most drops first. Lower is better.", pos: ["WR", "TE", "RB"] },
   fd: { label: "First downs", unit: "1st downs", total: true, group: "Next Gen", hint: "Rushing + receiving first downs." },
   big20: { label: "20+ yd plays", unit: "big plays", total: true, group: "Next Gen", hint: "Runs and catches of 20+ yards." },
 };
@@ -739,7 +739,7 @@ export function leaders(players: LabPlayer[], intel: LabIntel | null, stat: Lead
     if (!w) continue;
     const s = win === 0 ? null : windowValue(intel, p.id, u, stat);
     const value = total ? w.total : w.per;
-    if (!LEADER_META[stat].ratio && stat !== "cpoe" && value <= 0) continue;
+    if (!LEADER_META[stat].ratio && !["cpoe", "yacoe", "ryoe"].includes(stat) && value <= 0) continue;
     rows.push({ player: p, value: fmtVal(stat, value), perGame: fmtVal(stat, w.per), games: w.games, trend: s === null ? null : fmtVal(stat, w.per - s.per), ppg: round1(avg(list.map((x) => x.ppr)) ?? 0) });
   }
   return rows.sort((a, b) => b.value - a.value).slice(0, 50);
