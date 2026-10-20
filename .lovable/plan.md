@@ -34,3 +34,15 @@ Open a live MLB, NHL or NBA game next to the real broadcast and time how long ne
 In basketball, a blocked shot currently shows only as a missed shot. When the feed's play text says "blocks", the play will show the blocker (for example, "Blocked by Wembanyama") along with a Block tag. Plays already saved get the same treatment, because the tag is added when the play is displayed.
 
 - Technical: in `play-tags.ts` and the play-row display, detect the "<name> blocks <name>'s shot" pattern and attach the blocker from the play participants, matched by athlete ID (never by name alone).
+
+## Also: shot type and distance (basketball)
+Each shot play shows a small line with the shot type and distance, for example "Floater · 8 ft" or "Step-back 3 · 26 ft". Types include layup, dunk, floater, hook, jumper, pull-up, step-back, fadeaway, tip-in, alley-oop and three. The type comes from the NBA feed's shot details, with ESPN's play text as a fallback. Distance comes from the NBA feed's own distance or shot coordinates, and is left off when the feed doesn't give it. It is never guessed.
+
+- Technical: map the NBA live play-by-play `subType`/`descriptor`/`shotDistance` fields, or `x`/`y` coordinates converted to feet, into the play's metadata. As a fallback, parse ESPN text. Display it under the play in the existing play-context line.
+
+## Rough cost of paid feeds (not part of this build)
+The 1-second refresh itself is free for MLB, NHL and NBA. Their official feeds already come in almost instantly, so the only added cost is a little more hosting usage. Paid data would only matter for soccer and college, and possibly as a licensed backup for a big app:
+- SportsDataIO real-time: roughly $500–$1,500 a month per sport, so about $3k–$8k a month for NBA, MLB, NHL, college and soccer together.
+- Sportradar: usually $1k–$5k+ a month per sport, with yearly contracts. That works out to about $10k–$30k+ a month for all of them.
+- Genius Sports and Stats Perform: similar to Sportradar or higher, and only through sales.
+These are estimates from public reports, not quotes. Exact prices come from each company's sales team.
