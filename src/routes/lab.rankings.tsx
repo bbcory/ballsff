@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 
-import { useLab } from "@/components/lab/lab-context";
+import { useLab, useLabIntel } from "@/components/lab/lab-context";
 import { Card, GradeChip, Loading, PageTitle, PlayerLine, PlayerPicker, Segmented, Why } from "@/components/lab/lab-ui";
 import { SCORING_PRESETS, tiers, type LabPlayer } from "@/lib/lab";
 import { ShapeRadar, ValueCurve } from "@/components/charts/kit";
@@ -24,6 +24,8 @@ function RankingsPage() {
   const { pool, poolLoading, league, preset, setPreset, rostered } = useLab();
   const [pos, setPos] = useState<(typeof POS)[number]>("RB");
   const [mode, setMode] = useState<"week" | "ros" | "compare">("ros");
+  const intel = useLabIntel().data;
+  const overall = useMemo(() => new Map((pool?.players ?? []).map((p, i) => [p.id, i + 1])), [pool]);
   const [cmp, setCmp] = useState<LabPlayer[]>([]);
   const list = useMemo(() => {
     const all = (pool?.players ?? []).filter((p) => pos === "ALL" ? p.pos !== "K" && p.pos !== "DEF" : p.pos === pos);
@@ -34,9 +36,12 @@ function RankingsPage() {
   return (
     <div>
       <PageTitle title="Rankings" sub={league ? `Using ${league.name}'s scoring.` : "Pick a scoring style:"} />
+      <div className="sticky top-0 z-10 bg-background py-2">
+      <div className="mb-2 flex gap-1 overflow-x-auto">{POS.map((p) => <button type="button" key={p} onClick={() => setPos(p)} className={`shrink-0 rounded-full border px-3 py-2 text-xs ${pos === p ? "border-lab text-lab" : "border-border text-muted-foreground"}`}>{p}</button>)}</div>
       {!league && (
         <div className="mb-3 flex gap-1 overflow-x-auto">{SCORING_PRESETS.map((s) => <button key={s.key} type="button" onClick={() => setPreset(s.key)} className={`h-8 shrink-0 rounded-full border px-3 text-xs font-semibold ${preset === s.key ? "border-lab bg-lab/15 text-lab" : "border-border text-muted-foreground"}`}>{s.label}</button>)}</div>
       )}
+      </div>
       <Segmented value={mode} onChange={setMode} options={[{ value: "ros", label: "Rest of season" }, { value: "week", label: `Week ${pool.week}` }, { value: "compare", label: "Compare" }]} />
       {mode === "compare" ? (
         <Card title="Compare up to 4">
@@ -62,7 +67,6 @@ function RankingsPage() {
         </Card>
       ) : (
         <>
-          <div className="mb-3 flex gap-1 overflow-x-auto">{POS.map((p) => <button key={p} type="button" onClick={() => setPos(p)} className={`h-8 min-w-11 shrink-0 rounded-full border px-3 text-xs font-semibold ${pos === p ? "border-lab bg-lab/15 text-lab" : "border-border text-muted-foreground"}`}>{p === "ALL" ? "Flex" : p}</button>)}</div>
           {mode === "ros" && grouped.length > 1 && (
             <section className="mb-3 rounded-2xl border border-border bg-surface-1 p-3">
               <h3 className="text-[11px] font-bold uppercase tracking-[0.18em] text-muted-foreground">Value curve · {grouped.length} tiers</h3>
@@ -71,14 +75,14 @@ function RankingsPage() {
             </section>
           )}
           {grouped.map((tier, ti) => (
-            <Card key={ti} title={mode === "ros" ? `Tier ${ti + 1}` : undefined} right={ti === 0 ? <Why>{mode === "ros" ? "Ranked by value: rest-of-season points above a waiver-level player. A new tier starts where value drops sharply." : "Ranked by this week's projection."}</Why> : undefined}>
+            <Card key={ti} title={mode === "ros" ? `Tier ${ti + 1} · ${ti === 0 ? "Top options" : "Next value band"}` : undefined} right={ti === 0 ? <Why>{mode === "ros" ? "Ranked by value: rest-of-season points above a waiver-level player. A new tier starts where value drops sharply." : "Ranked by this week's projection."}</Why> : undefined}>
               <div className="divide-y divide-border">
                 {tier.map((p) => {
                   const rank = list.indexOf(p) + 1;
                   return (
-                    <PlayerLine key={p.id} p={p}
-                      sub={`${rank}. ${p.pos} · ${p.team}${league ? (rostered.has(p.id) ? " · rostered" : " · available") : ""}${p.trend ? ` · ${p.trend > 0 ? "▲" : "▼"}${Math.abs(p.trend)}` : ""}`}
-                      right={mode === "week" ? <span className="font-display text-sm tabular-nums">{p.week}</span> : <span className="flex items-center gap-2"><span className="text-[11px] text-muted-foreground">{p.perWeek}/wk</span><GradeChip score={p.value} /></span>} />
+                    <details key={p.id} className="py-1"><summary className="cursor-pointer list-none"><PlayerLine p={p}
+                      sub={`${rank}. ${p.pos} · ${p.team}${league ? (rostered.has(p.id) ? " · rostered" : " · available") : ""}${intel?.rosPrev[p.id] != null ? ` · ${(intel.rosPrev[p.id] ?? 0) - (overall.get(p.id) ?? 0) > 0 ? "▲" : "▼"}${Math.abs((intel.rosPrev[p.id] ?? 0) - (overall.get(p.id) ?? 0))} vs last week` : " · movement unavailable"}`}
+                      right={mode === "week" ? <span className="font-display text-sm tabular-nums">{p.week}</span> : <span className="flex items-center gap-2"><span className="text-[11px] text-muted-foreground">{p.perWeek}/wk</span><GradeChip score={p.value} /></span>} /></summary><p className="px-2 pb-2 text-xs text-muted-foreground">Floor–ceiling {p.floor}–{p.ceiling} · {p.opp ? `vs ${p.opp}` : "Bye"} · Playoffs {p.playoffTotal} pts · {p.games} games played</p></details>
                   );
                 })}
               </div>
