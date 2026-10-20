@@ -117,6 +117,12 @@ export async function buildIntel(raw: Partial<LabScoring> | null | undefined): P
   const ranks = rosRanks(pool.players).slice(0, 400);
   const now: Record<string, number> = Object.fromEntries(ranks.map((r) => [r.player.id, r.rank]));
   await db.from("lab_ros_snapshots").upsert({ season, week, scoring_key: key, ranks: now }, { onConflict: "season,week,scoring_key", ignoreDuplicates: true });
+  const profile: Record<string, { age: number | null; exp: number | null }> = {};
+  const pids = pool.players.filter((p) => ["QB", "RB", "WR", "TE"].includes(p.pos)).map((p) => p.id);
+  for (let i = 0; i < pids.length; i += 200) {
+    const { data } = await db.from("nfl_players").select("id, age, years_exp").in("id", pids.slice(i, i + 200));
+    for (const r of data ?? []) profile[r.id] = { age: r.age ?? null, exp: r.years_exp ?? null };
+  }
   const rosPrev = ((snaps.data?.[0]?.ranks ?? {}) as Record<string, number>);
 
   const storedOdds = (oddsRes.data ?? []).length, storedWx = (wxRes.data ?? []).length;
@@ -139,7 +145,7 @@ export async function buildIntel(raw: Partial<LabScoring> | null | undefined): P
 
   const intel: LabIntel = {
     season, week, lastWeek, usage, allowed, games, odds, weather,
-    rostered, ...(Object.keys(started).length ? { started } : {}), extra, rosPrev,
+    rostered, ...(Object.keys(started).length ? { started } : {}), extra, rosPrev, profile,
   };
   cache.set(key, { at: Date.now(), intel });
   return intel;
