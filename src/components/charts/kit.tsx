@@ -129,3 +129,114 @@ export function PercentileBar({ label, pct, raw, barClass = "bg-primary" }: { la
     </div>
   );
 }
+
+/** Two-sided win meter: left team vs right team, glowing split. */
+export function WinMeter({ left, leftLabel, rightLabel }: { left: number; leftLabel: string; rightLabel: string }) {
+  const l = Math.max(0, Math.min(100, Math.round(left)));
+  return (
+    <div>
+      <div className="flex justify-between text-[11px] font-bold">
+        <span className="text-primary">{leftLabel} · {l}%</span>
+        <span className="text-muted-foreground">{100 - l}% · {rightLabel}</span>
+      </div>
+      <div className="mt-1 flex h-3 overflow-hidden rounded-full bg-surface-2">
+        <div className="h-full rounded-l-full bg-primary shadow-[0_0_10px_var(--primary)] transition-[width] duration-500" style={{ width: `${l}%` }} />
+        <div className="h-full flex-1 bg-muted-foreground/30" />
+      </div>
+    </div>
+  );
+}
+
+/** Ranked value curve; alternating tier colors make the drop-offs obvious. */
+export function ValueCurve({ points, height = 110 }: { points: { label: string; value: number; tier: number; tip?: string }[]; height?: number }) {
+  return (
+    <div style={{ height }} className="-mx-1">
+      <ResponsiveContainer width="100%" height="100%">
+        <BarChart data={points} margin={{ top: 4, right: 4, left: -26, bottom: 0 }} barCategoryGap={1}>
+          <XAxis dataKey="label" hide />
+          <YAxis tickLine={false} axisLine={false} width={40} tick={{ fontSize: 9, fill: "var(--muted-foreground)" }} />
+          <Tooltip cursor={{ fill: "color-mix(in oklab, var(--foreground) 6%, transparent)" }} content={<TipBox />} />
+          <Bar dataKey="value" radius={[3, 3, 0, 0]} animationDuration={500}>
+            {points.map((p, i) => <Cell key={i} fill={p.tier % 2 === 0 ? "var(--lab)" : "var(--chart-1)"} fillOpacity={Math.max(0.45, 1 - p.tier * 0.08)} />)}
+          </Bar>
+        </BarChart>
+      </ResponsiveContainer>
+    </div>
+  );
+}
+
+/** Before → now comparison on one track. */
+export function ShiftBar({ before, now, max = 100, unit = "%", up }: { before: number | null; now: number | null; max?: number; unit?: string; up: boolean }) {
+  const w = (v: number) => `${Math.max(2, Math.min(100, (v / max) * 100))}%`;
+  return (
+    <div className="flex items-center gap-2">
+      <div className="relative h-2.5 flex-1 overflow-hidden rounded-full bg-surface-2">
+        {before != null && <div className="absolute inset-y-0 left-0 rounded-full bg-muted-foreground/40" style={{ width: w(before) }} />}
+        {now != null && <div className={`absolute inset-y-[3px] left-0 rounded-full ${up ? "bg-success shadow-[0_0_8px_var(--success)]" : "bg-destructive"}`} style={{ width: w(now) }} />}
+      </div>
+      <span className="w-20 text-right text-[10px] tabular-nums text-muted-foreground">{before ?? "—"}{unit} → <b className="text-foreground">{now ?? "—"}{unit}</b></span>
+    </div>
+  );
+}
+
+/** Split share bar (e.g. lead back vs backup). */
+export function SplitBar({ a, b, aLabel, bLabel }: { a: number | null; b: number | null; aLabel: string; bLabel: string }) {
+  const av = a ?? 0, bv = b ?? 0, rest = Math.max(0, 100 - av - bv);
+  return (
+    <div>
+      <div className="flex h-2.5 overflow-hidden rounded-full bg-surface-2">
+        <div className="h-full bg-chart-1" style={{ width: `${av}%` }} />
+        <div className="h-full bg-lab shadow-[0_0_8px_var(--lab)]" style={{ width: `${bv}%` }} />
+        <div className="h-full" style={{ width: `${rest}%` }} />
+      </div>
+      <div className="mt-1 flex justify-between text-[10px] text-muted-foreground">
+        <span><span className="mr-1 inline-block h-2 w-2 rounded-full bg-chart-1" />{aLabel} {a ?? "—"}%</span>
+        <span><span className="mr-1 inline-block h-2 w-2 rounded-full bg-lab" />{bLabel} {b ?? "—"}%</span>
+      </div>
+    </div>
+  );
+}
+
+/** Floor–ceiling strip with a median dot, on a shared scale. */
+export function RangeStrip({ floor, mid, ceiling, max, win }: { floor: number; mid: number; ceiling: number; max: number; win?: boolean }) {
+  const p = (v: number) => `${Math.max(0, Math.min(100, (v / (max || 1)) * 100))}%`;
+  return (
+    <div className="relative h-3 rounded-full bg-surface-2">
+      <div className={`absolute inset-y-0.5 rounded-full ${win ? "bg-success/50" : "bg-chart-1/40"}`} style={{ left: p(floor), width: `calc(${p(ceiling)} - ${p(floor)})` }} />
+      <div className={`absolute top-1/2 h-3.5 w-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-background ${win ? "bg-success shadow-[0_0_8px_var(--success)]" : "bg-chart-1"}`} style={{ left: p(mid) }} />
+    </div>
+  );
+}
+
+/** Tappable horizontal bar list. */
+export function HBarList({ items, active, onPick }: { items: { key: string; label: string; value: number }[]; active?: string | null; onPick?: (k: string) => void }) {
+  const max = Math.max(1, ...items.map((i) => i.value));
+  return (
+    <div className="space-y-1.5">
+      {items.map((i) => (
+        <button key={i.key} type="button" onClick={() => onPick?.(i.key)} className="flex w-full items-center gap-2 text-left">
+          <span className={`w-24 shrink-0 truncate text-[11px] font-semibold ${active === i.key ? "text-primary" : "text-muted-foreground"}`}>{i.label}</span>
+          <span className="h-2.5 flex-1 overflow-hidden rounded-full bg-surface-2">
+            <span className={`block h-full rounded-full ${active === i.key ? "bg-primary shadow-[0_0_8px_var(--primary)]" : "bg-destructive/70"}`} style={{ width: `${(i.value / max) * 100}%` }} />
+          </span>
+          <span className="w-6 text-right font-display text-sm tabular-nums">{i.value}</span>
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** Tiny inline sparkline (SVG, no chart lib). Nulls break the line. */
+export function Sparkline({ values, className = "text-primary", width = 64, height = 20 }: { values: (number | null)[]; className?: string; width?: number; height?: number }) {
+  const nums = values.filter((v): v is number => v != null);
+  if (nums.length < 2) return null;
+  const max = Math.max(...nums), min = Math.min(...nums), span = max - min || 1;
+  const step = width / Math.max(1, values.length - 1);
+  let d = "", pen = false;
+  values.forEach((v, i) => {
+    if (v == null) { pen = false; return; }
+    const x = i * step, y = height - 2 - ((v - min) / span) * (height - 4);
+    d += `${pen ? "L" : "M"}${x.toFixed(1)},${y.toFixed(1)}`; pen = true;
+  });
+  return <svg width={width} height={height} className={className} aria-hidden><path d={d} fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" style={{ filter: "drop-shadow(0 0 3px currentColor)" }} /></svg>;
+}
