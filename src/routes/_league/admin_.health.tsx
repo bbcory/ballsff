@@ -48,7 +48,7 @@ function HealthPage() {
               <>
                 <div className="flex justify-between px-3 py-2 text-xs"><span>Switched to Week {ro.data.week}</span><span className="text-muted-foreground">{timeAgo(ro.data.rolledAt)}</span></div>
                 <div className="flex justify-between px-3 py-2 text-xs"><span>6 AM touch-up</span><span className="text-muted-foreground">{ro.data.touchupWeek === ro.data.week ? timeAgo(ro.data.touchupAt) : "pending"}</span></div>
-                {ro.data.errors.map((e) => <p key={e} className="px-3 py-2 text-xs text-destructive">{e}</p>)}
+                {ro.data.errors.map((e: string) => <p key={e} className="px-3 py-2 text-xs text-destructive">{e}</p>)}
               </>
             )}
           </section>

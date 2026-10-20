@@ -61,18 +61,29 @@ export function seasonAnchor(season: number, explicit?: string | null) {
 }
 
 /** Which week the league is on at `now`, counting Tuesday-midnight-ET boundaries. */
+/** Start of week `n` (1-based): Tuesday 12:00 AM Eastern, DST-correct. */
+function weekStart(season: number, n: number, explicitAnchor?: string | null) {
+  const anchor = seasonAnchor(season, explicitAnchor);
+  // Eastern calendar date of the anchor, then step whole days in the calendar.
+  const p = new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit" }).format(anchor).split("-").map(Number);
+  const d = new Date(Date.UTC(p[0]!, p[1]! - 1, p[2]! + (n - 1) * 7));
+  return etMidnightUtc(d.getUTCFullYear(), d.getUTCMonth() + 1, d.getUTCDate());
+}
+
 export function weekForDate(season: number, now: Date = new Date(), explicitAnchor?: string | null) {
   const anchor = seasonAnchor(season, explicitAnchor);
-  const elapsed = now.getTime() - anchor.getTime();
-  if (elapsed < 0) return 1;
-  return Math.min(MAX_WEEK, Math.floor(elapsed / WEEK_MS) + 1);
+  if (now.getTime() < anchor.getTime()) return 1;
+  let w = Math.min(MAX_WEEK, Math.floor((now.getTime() - anchor.getTime()) / WEEK_MS) + 1);
+  // DST shifts boundaries by an hour; nudge to the true Eastern-midnight week.
+  if (w < MAX_WEEK && now.getTime() >= weekStart(season, w + 1, explicitAnchor).getTime()) w += 1;
+  if (w > 1 && now.getTime() < weekStart(season, w, explicitAnchor).getTime()) w -= 1;
+  return w;
 }
 
 /** When the current week ends and the next one begins. */
 export function nextRolloverAt(season: number, now: Date = new Date(), explicitAnchor?: string | null) {
-  const anchor = seasonAnchor(season, explicitAnchor);
   const week = weekForDate(season, now, explicitAnchor);
-  return new Date(anchor.getTime() + week * WEEK_MS);
+  return weekStart(season, week + 1, explicitAnchor);
 }
 
 /** Which season we are in — a new season only starts once its Week 1 does. */
