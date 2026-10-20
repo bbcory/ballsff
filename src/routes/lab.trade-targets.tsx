@@ -51,7 +51,9 @@ function TradeTargetsPage() {
             <BigStat label="Volume pts" value={<span className="text-base">{B.dash(x.expected)}</span>} />
             <BigStat label="Next 4 sched" value={<span className="text-base">{x.scheduleRank === null ? "—" : `#${x.scheduleRank}`}</span>} tone={x.scheduleRank !== null && x.scheduleRank <= 8 ? "good" : x.scheduleRank !== null && x.scheduleRank >= 25 ? "bad" : undefined} />
           </div>
-          <ul className="mt-2 space-y-0.5 text-[12px]">{x.reasons.map((r) => <li key={r}>• {r}</li>)}</ul>
+          <p className="mt-2 text-[12.5px] font-medium leading-snug">{x.why}</p>
+          {x.reasons.length > 0 && <ul className="mt-1 space-y-0.5 text-[12px] text-muted-foreground">{x.reasons.map((r) => <li key={r}>• {r}</li>)}</ul>}
+          <p className="mt-1.5 rounded-md bg-primary/10 px-2 py-1 text-[12px] font-semibold text-primary">{x.action}</p>
           <p className="mt-1 text-[10px] text-muted-foreground">Rest of season: {x.player.perWeek} pts/wk · Volume pts = what his targets and carries usually score.</p>
           <Link to="/lab/trade" search={side === "buy" ? { give: undefined, get: x.player.id } : { give: x.player.id, get: undefined }} className="mt-2 block text-[12px] font-semibold text-primary">Check a trade {side === "buy" ? "for" : "of"} {x.player.name} ›</Link>
         </Card>

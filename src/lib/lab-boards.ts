@@ -1,3 +1,4 @@
+import { tradeTargetStory } from "./trade-target-story";
 /**
  * Lab boards: client-safe math for the extra Lab tools. Inputs are the public
  * pool plus raw usage/schedule facts from getLabIntel. Missing data stays
@@ -319,6 +320,8 @@ export interface TradeTarget {
   player: LabPlayer;
   why: string;
   reasons: string[];
+  /** What to actually do about it. */
+  action: string;
   confidence: "High" | "Medium" | "Low";
   recent: number | null;
   expected: number | null;
@@ -360,7 +363,6 @@ export function tradeTargets(players: LabPlayer[], intel: LabIntel | null) {
     const luck = pts - xp;
     const sr = sched.get(p.pos)?.get(p.team) ?? null;
     const teams = sched.get(p.pos)?.size ?? 32;
-    const conf: TradeTarget["confidence"] = r.length >= 5 ? "High" : r.length >= 4 ? "Medium" : "Low";
     const base = { player: p, recent: round1(pts), expected: round1(xp), shareNow: round1(now), shareBefore: round1(before), scheduleRank: sr, rostered: intel.rostered[p.id] ?? null };
     // A fill-in's numbers vanish when the starter returns: never a buy, often a sell.
     if (role?.fillIn) {
