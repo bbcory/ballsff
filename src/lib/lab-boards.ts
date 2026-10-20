@@ -14,6 +14,18 @@ export interface UsageWeek {
   car: number;
   carShare: number | null;
   ppr: number;
+  /** Advanced (nflverse) — optional, null/absent when the feed lacks it. */
+  wopr?: number | null;
+  rec?: number | null;
+  recYd?: number | null;
+  rushYd?: number | null;
+  recEpa?: number | null;
+  rushEpa?: number | null;
+  passEpa?: number | null;
+  att?: number | null;
+  cpoe?: number | null;
+  explosive?: number | null;
+  tds?: number | null;
 }
 
 export interface LabIntel {
