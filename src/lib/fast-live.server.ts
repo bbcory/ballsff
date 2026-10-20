@@ -128,6 +128,7 @@ interface MlbPlay {
     details?: { description?: string; type?: { description?: string } };
     count?: { balls?: number; strikes?: number; outs?: number };
     pitchData?: { startSpeed?: number };
+    hitData?: { launchSpeed?: number; totalDistance?: number };
     pitchNumber?: number;
   }>;
 }
@@ -164,7 +165,12 @@ function mlbPlays(json: { allPlays?: MlbPlay[] }, homeCode: string, awayCode: st
       })
       .join(" · ");
     const activePitch = [pitchText, ...pitchBits].filter(Boolean).join(" · ");
-    const text = [resultText || activePitch, pitchTrail ? `Pitches: ${pitchTrail}` : "", pitcherTag]
+    // Batted-ball numbers straight from the league feed, for objective tags.
+    const hit = resultText ? [...(p.playEvents ?? [])].reverse().find((event) => event.hitData?.launchSpeed)?.hitData : undefined;
+    const battedTag = hit?.launchSpeed
+      ? `Batted: ${Math.round(hit.launchSpeed * 10) / 10} mph${hit.totalDistance ? ` · ${Math.round(hit.totalDistance)} ft` : ""}`
+      : "";
+    const text = [resultText || activePitch, pitchTrail ? `Pitches: ${pitchTrail}` : "", pitcherTag, battedTag]
       .filter(Boolean)
       .join(" — ");
     if (!resultText && !activePitch && !pitchTrail) return [];

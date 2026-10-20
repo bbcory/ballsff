@@ -19,6 +19,7 @@ import { myFollowsQuery } from "@/lib/live-scores-queries";
 import { toggleGameFollow } from "@/lib/live-scores.functions";
 import { useAuth } from "@/lib/auth";
 import { LiveShell } from "@/components/live/live-shell";
+import { tagPlays } from "@/lib/play-tags";
 import { groupLivePlays, PlayRow, splitBasketballSubstitutions } from "@/components/live/play-row";
 import { BasketballSubstitutions } from "@/components/live/basketball-substitutions";
 import { BoxScore } from "@/components/live/box-score";
@@ -119,6 +120,10 @@ function GameCenterPage() {
     return spot ? { x: spot.coordX ?? null, y: spot.coordY ?? null } : undefined;
   }, [sport, plays]);
 
+  const playTags = useMemo(
+    () => (game ? tagPlays(sport, plays, { home: game.home.code, away: game.away.code, final: game.status === "post" }) : new Map()),
+    [sport, plays, game?.home.code, game?.away.code, game?.status],
+  );
   const separatedPlays = useMemo(() => splitBasketballSubstitutions(sport, plays), [plays, sport]);
   const shownSubstitutions = useMemo(
     () => feedView === "key" ? [] : separatedPlays.substitutions,
@@ -491,6 +496,7 @@ function GameCenterPage() {
                            latest={separatedPlays.action[0]?.sequence === play.sequence}
                             milestones={playMoments}
                            statFor={(play) => playStatLine(statIndex, play)}
+                           tagged={play.groupedSequences.map((s) => playTags.get(s)).find(Boolean)}
                          />
                          );})}
                     </ol>
