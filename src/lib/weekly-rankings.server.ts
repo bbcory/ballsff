@@ -126,9 +126,11 @@ export async function upcomingNflWeek() {
   const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
   const { currentWeek } = await import("./lineup.server");
   const state = await currentWeek();
-  const { data: games } = await db.from("nfl_games").select("kickoff").eq("season", state.season).eq("week", state.week);
+  const { data: games } = await db.from("nfl_games").select("kickoff, status").eq("season", state.season).eq("week", state.week);
   const last = Math.max(0, ...(games ?? []).map((g: any) => new Date(g.kickoff).getTime()));
-  const done = last > 0 && Date.now() > last + 4 * 3600_000;
+  // Finished = every game final (or the last kickoff is 8h gone, for stuck feeds).
+  const allFinal = (games ?? []).length > 0 && (games ?? []).every((g: any) => g.status === "post");
+  const done = last > 0 && Date.now() > last + 3 * 3600_000 && (allFinal || Date.now() > last + 8 * 3600_000);
   return { season: state.season, week: done ? state.week + 1 : state.week };
 }
 

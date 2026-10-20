@@ -61,22 +61,51 @@ export function seasonAnchor(season: number, explicit?: string | null) {
 }
 
 /** Which week the league is on at `now`, counting Tuesday-midnight-ET boundaries. */
+/** Start of week `n` (1-based): Tuesday 12:00 AM Eastern, DST-correct. */
+function weekStart(season: number, n: number, explicitAnchor?: string | null) {
+  const anchor = seasonAnchor(season, explicitAnchor);
+  // Eastern calendar date of the anchor, then step whole days in the calendar.
+  const p = new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit" }).format(anchor).split("-").map(Number);
+  const d = new Date(Date.UTC(p[0]!, p[1]! - 1, p[2]! + (n - 1) * 7));
+  return etMidnightUtc(d.getUTCFullYear(), d.getUTCMonth() + 1, d.getUTCDate());
+}
+
 export function weekForDate(season: number, now: Date = new Date(), explicitAnchor?: string | null) {
   const anchor = seasonAnchor(season, explicitAnchor);
-  const elapsed = now.getTime() - anchor.getTime();
-  if (elapsed < 0) return 1;
-  return Math.min(MAX_WEEK, Math.floor(elapsed / WEEK_MS) + 1);
+  if (now.getTime() < anchor.getTime()) return 1;
+  let w = Math.min(MAX_WEEK, Math.floor((now.getTime() - anchor.getTime()) / WEEK_MS) + 1);
+  // DST shifts boundaries by an hour; nudge to the true Eastern-midnight week.
+  if (w < MAX_WEEK && now.getTime() >= weekStart(season, w + 1, explicitAnchor).getTime()) w += 1;
+  if (w > 1 && now.getTime() < weekStart(season, w, explicitAnchor).getTime()) w -= 1;
+  return w;
 }
 
 /** When the current week ends and the next one begins. */
 export function nextRolloverAt(season: number, now: Date = new Date(), explicitAnchor?: string | null) {
-  const anchor = seasonAnchor(season, explicitAnchor);
   const week = weekForDate(season, now, explicitAnchor);
-  return new Date(anchor.getTime() + week * WEEK_MS);
+  return weekStart(season, week + 1, explicitAnchor);
 }
 
 /** Which season we are in — a new season only starts once its Week 1 does. */
 export function seasonForDate(now: Date = new Date()) {
   const year = now.getUTCFullYear();
   return now.getTime() >= seasonAnchor(year).getTime() ? year : year - 1;
+}
+
+/**
+ * The fantasy-football week: the Tuesday-midnight clock, held on the prior
+ * week while any of its games is still unfinished (late MNF / overtime), and
+ * never behind the outside feed.
+ */
+export function resolveFantasyWeek(input: { clockWeek: number; feedWeek?: number | null; priorWeekPending: boolean }) {
+  const held = input.priorWeekPending && input.clockWeek > 1 ? input.clockWeek - 1 : input.clockWeek;
+  return Math.min(MAX_WEEK, Math.max(1, held, input.feedWeek ?? 1));
+}
+
+/** A game still counts as unfinished if it isn't final and kicked off within the last 8 hours. */
+export function gameStillPending(g: { status: string | null; kickoff: string | null }, now: Date = new Date()) {
+  if (g.status === "post") return false;
+  if (!g.kickoff) return false;
+  const k = new Date(g.kickoff).getTime();
+  return k <= now.getTime() && now.getTime() - k < 8 * 3600_000;
 }

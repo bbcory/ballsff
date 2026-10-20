@@ -8,7 +8,7 @@ import { DEFAULT_SCORING, type ScoringRules } from "./league-settings";
 import { scoreStatLine, type StatLine } from "./scoring";
 import { ensureDvp, getGradeTable, type MatchupGradeDetail } from "./matchup-grade.server";
 import { formatStatLine } from "./stat-line";
-import { seasonForDate, weekForDate } from "./season-week";
+import { gameStillPending, resolveFantasyWeek, seasonForDate, weekForDate } from "./season-week";
 
 
 
@@ -91,7 +91,16 @@ export async function currentWeek() {
     const state = await syncNflState().catch(() => null);
     const season = state?.season ?? seasonForDate();
     const derived = weekForDate(season);
-    return { week: Math.max(1, derived, state?.week ?? 1), season };
+    // Hold last week until Monday night is actually final, so no screen ever
+    // shows a half-finished week. Feed lag can only push us forward.
+    let pending = false;
+    if (derived > 1) {
+      const db = await admin();
+      const { data } = await db.from("nfl_games").select("status, kickoff").eq("season", season).eq("week", derived - 1);
+      pending = (data ?? []).some((g) => gameStillPending(g));
+    }
+    const feed = state && state.week > derived ? state.week : null;
+    return { week: resolveFantasyWeek({ clockWeek: derived, feedWeek: feed, priorWeekPending: pending && !feed }), season };
   });
 }
 

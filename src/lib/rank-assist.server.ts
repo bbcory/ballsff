@@ -56,7 +56,7 @@ async function paged<T>(build: (f: number, t: number) => any): Promise<T[]> {
 }
 
 export async function buildRankAssist(conn: Db) {
-  const { data: state } = await conn.from("nfl_state").select("season, week").eq("sport", "nfl").maybeSingle();
+  const state = await import("./lineup.server").then((m) => m.currentWeek()).catch(() => null);
   const season = Number(state?.season ?? new Date().getFullYear());
   const week = Math.max(1, Number(state?.week ?? 1));
 

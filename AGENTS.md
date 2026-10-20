@@ -20,8 +20,6 @@
 - Site Admin insights are aggregate-only rollups in src/lib/admin-insights.server.ts behind has_role admin checks; never expose chat/DM contents — protects member privacy.
 - Stubs (attendance log) rows are owner-only via RLS; older games are looked up on demand from the league feed and never backfilled into sport_games — small storage.
 - sport_games competition scopes soccer and CFB divisions (fcs/d2/d3; FBS=''); use scopeCompetition/normalizeCompetition in college-divisions.ts for legacy rows.
-- Play Score (src/lib/play-score.ts) is the only 0-10 play grader; career stores notable plays (scored_plays/signature_games) and state in graded_games, never sport_games — small storage.
-- UFC Moments grade whole fights (computeFightScore); one scored_plays row per fighter, sequence from athlete id.
 - Live fantasy uses the Scores box-score feed: NFL fantasy-live.server.ts, NBA syncNbaLive in hoops.server.ts; player_stats.source='live', linked by nfl_players.espn_id. Official stats overwrite quiet rows so corrections win.
 - Rivalry Week metadata lives in shared league settings while its pairings replace that sport's existing schedule rows atomically — preserves scoring/standings parity.
 - Daily sports share hoops.server.ts and daily-feeds.server.ts with sport-keyed tables; UI uses isDailySport and the registry, never NBA-only branches, so adding sports needs adapters, not engines. Rankings use `value`, lineups per-game `proj`; basketball subs show as a lineup strip.
@@ -36,7 +34,5 @@
 - Subfolders may have AGENTS.md; read first.
 - Public /lab never imports the admin HQ model (tested); feed gaps use public fallbacks (nflverse by ESPN id, ESPN lines, Open-Meteo), never invented values.
 - Lab: player-context.ts for roles/availability; roster advice only with 'Use my team'.
-- Body map: one merged Z-Anatomy GLB, per-vertex regions via body-regions.ts (tested) — one draw call.
-- Breakouts: pure breakout-model.ts (HQ: breakout-hq.ts); NFL weights from breakout-backtest.ts.
-- Charts: components/charts + lib/chart-series.ts; gaps never filled.
 - Hot tables: skip_unchanged trigger cuts redundant writes.
+- NFL fantasy week: only currentWeek() (Tue 12 AM ET clock, held until prior games final), never nfl_state.week — feed lags; weekly work in nfl-rollover.server.ts; waivers separate.

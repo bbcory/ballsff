@@ -23,7 +23,8 @@ function deepOf(j: unknown) {
 
 export async function buildIntel(raw: Partial<LabScoring> | null | undefined): Promise<LabIntel> {
   const scoring = normalizeScoring(raw);
-  const key = scoringKey(scoring);
+  const st = await nflState();
+  const key = `${st.season}:${st.week}:${scoringKey(scoring)}`;
   const hit = cache.get(key);
   if (hit && Date.now() - hit.at < TTL) return hit.intel;
 

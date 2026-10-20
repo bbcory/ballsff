@@ -81,14 +81,15 @@ const poolCache = new Map<string, { at: number; pool: LabPool }>();
 const POOL_TTL = 10 * 60_000;
 
 export async function nflState() {
-  const db = await admin();
-  const { data } = await db.from("nfl_state").select("season, week").eq("sport", "nfl").maybeSingle();
-  return { season: Number(data?.season ?? new Date().getFullYear()), week: Math.max(1, Number(data?.week ?? 1)) };
+  // The app's Tuesday-midnight fantasy week — never the lagging feed week.
+  const { currentWeek } = await import("./lineup.server");
+  return currentWeek();
 }
 
 export async function buildPool(raw: Partial<LabScoring> | null | undefined): Promise<LabPool> {
   const scoring = normalizeScoring(raw);
-  const key = scoringKey(scoring);
+  const st = await nflState();
+  const key = `${st.season}:${st.week}:${scoringKey(scoring)}`;
   const hit = poolCache.get(key);
   if (hit && Date.now() - hit.at < POOL_TTL) return hit.pool;
 
