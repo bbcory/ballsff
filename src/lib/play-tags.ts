@@ -121,7 +121,8 @@ export function tagPlays(
       if (p.period >= reg - 1 && margin <= 2 && (scored || p.isTurnover)) add("Clutch");
     } else if (finalPeriod && secs != null) {
       const close = HOOPS.has(sport) ? margin <= 5 : FOOTBALL.has(sport) ? margin <= 8 : sport === "nhl" ? margin <= 1 : false;
-      if (close && secs <= 120) add("Clutch");
+      const notable = scored || p.isTurnover || Boolean(p.shootingPlay);
+      if (close && secs <= 120 && notable) add("Clutch");
       else if (close && secs <= 300 && scored) add("Crunch time");
     }
     if (FOOTBALL.has(sport) && (p.period === 2 || p.period === 4) && secs != null && secs <= 120) add("Two-minute drill");
@@ -149,7 +150,7 @@ export function tagPlays(
       if (/step ?back/i.test(w)) add("Step-back", "style");
       if (p.scoreValue === 3) add((p.shotDistance ?? 0) >= 28 ? "Snipe" : "Three", "style");
       else if (!/free throw/i.test(w) && (p.shotDistance ?? 0) >= 10 && (p.shotDistance ?? 0) <= 22) add("Midrange", "style");
-      if (/buzzer|end of (?:period|quarter|half)/i.test(w) || (secs != null && secs <= 1 && secs >= 0 && clockSecondsFine(p.clock))) add("Buzzer-beater", "style");
+      if (/buzzer|end of (?:period|quarter|half)/i.test(w) || (secs === 0 && /\./.test(p.clock))) add("Buzzer-beater", "style");
     }
     if (FOOTBALL.has(sport)) {
       const yds = yardsOf(p.text);
@@ -196,13 +197,12 @@ export function tagPlays(
         if (scorers[i]!.team !== team) break;
         run += scorers[i]!.pts;
       }
-      const opp = 0;
       if (HOOPS.has(sport) && straight >= 6) context = `${straight} straight ${team} points`;
-      else if (HOOPS.has(sport) && run >= 8) context = `${team} on a ${run}-${opp} run`;
+      else if (HOOPS.has(sport) && run >= 8) context = `${team} on a ${run}-0 run`;
       if (!HOOPS.has(sport) && sport !== "mlb") {
-        const n = (tally.get(id) ?? 0) + 1;
-        tally.set(id, n);
         const what = sport === "nhl" || sport === "soccer" ? "goal" : FOOTBALL.has(sport) && /touchdown|\btd\b/i.test(w) ? "TD" : "";
+        const n = what ? (tally.get(id) ?? 0) + 1 : 0;
+        if (what) tally.set(id, n);
         if (what && n >= 2) context = n === 3 && what === "goal" ? "Hat trick" : `${ordinal(n)} ${what} of the game`;
       }
     }
@@ -232,10 +232,6 @@ export function tagPlays(
     prevAway = p.awayScore;
   });
   return out;
-}
-
-function clockSecondsFine(clock: string) {
-  return /^0?0?:?0?[0-1](?:\.\d)?$/.test(clock.trim());
 }
 
 function ordinal(n: number) {
