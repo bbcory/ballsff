@@ -23,3 +23,32 @@ export async function gated(key: string, minMs: number, fn: () => Promise<unknow
   inflight.set(key, p);
   await p;
 }
+
+/**
+ * Hot games: live games someone is watching right now. A game stays hot for
+ * WATCH_MS after its last heartbeat, and at most MAX_HOT games get the
+ * near-constant refresh at once (most-watched first); the rest fall back to
+ * the normal pace.
+ */
+const WATCH_MS = 20_000;
+export const MAX_HOT = 30;
+const watch = new Map<string, { last: number; beats: number }>();
+
+export function heartbeat(gameKey: string, now = Date.now()) {
+  const w = watch.get(gameKey);
+  watch.set(gameKey, { last: now, beats: (w && now - w.last < WATCH_MS ? w.beats : 0) + 1 });
+  for (const [k, v] of watch) if (now - v.last > WATCH_MS) watch.delete(k);
+}
+
+/** True when this game is among the MAX_HOT most-watched live games. */
+export function isHot(gameKey: string, now = Date.now(), max = MAX_HOT): boolean {
+  const me = watch.get(gameKey);
+  if (!me || now - me.last > WATCH_MS) return false;
+  let ahead = 0;
+  for (const [k, v] of watch) {
+    if (k === gameKey || now - v.last > WATCH_MS) continue;
+    if (v.beats > me.beats || (v.beats === me.beats && k < gameKey)) ahead += 1;
+    if (ahead >= max) return false;
+  }
+  return true;
+}
