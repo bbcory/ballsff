@@ -3,7 +3,7 @@ import {
   ListOrdered, Repeat, Scale, Shield, Sparkles, Target, TrendingUp, Trophy, Users, Waves,
 } from "lucide-react";
 
-export type ToolGroup = "Decide" | "Find players" | "Rankings" | "Schedule";
+export type ToolGroup = "Key" | "Find players" | "Rankings" | "Matchups" | "Schedule";
 
 export interface LabTool {
   key: string;
@@ -17,16 +17,16 @@ export interface LabTool {
 
 /** Single source for the home grid, Tools sheet and search. */
 export const LAB_TOOLS: LabTool[] = [
-  { key: "trends", to: "/lab/trends", label: "Player Trends", blurb: "Follow every player’s usage", group: "Find players", icon: Activity, keywords: ["trends", "player", "snap", "compare", "usage"] },
-  { key: "trade", to: "/lab/trade", label: "Trade", blurb: "Grade any deal", group: "Decide", icon: ArrowLeftRight, keywords: ["trade", "calculator", "deal", "fair", "finder"] },
-  { key: "start-sit", to: "/lab/start-sit", label: "Start/Sit", blurb: "Who plays this week", group: "Decide", icon: Users, keywords: ["start", "sit", "lineup", "who should i start"] },
-  { key: "range", to: "/lab/range", label: "Range", blurb: "Floor, median, ceiling", group: "Decide", icon: Gauge, keywords: ["range", "floor", "ceiling", "outcomes"] },
-  { key: "waivers", to: "/lab/waivers", label: "Waivers", blurb: "Best adds + FAAB", group: "Find players", icon: Repeat, keywords: ["waiver", "pickup", "add", "faab", "free agent", "stream"] },
+  { key: "trends", to: "/lab/trends", label: "Player Trends", blurb: "Follow every player’s usage", group: "Key", icon: Activity, keywords: ["trends", "player", "snap", "compare", "usage"] },
+  { key: "trade", to: "/lab/trade", label: "Trade", blurb: "Grade any deal", group: "Key", icon: ArrowLeftRight, keywords: ["trade", "calculator", "deal", "fair", "finder"] },
+  { key: "start-sit", to: "/lab/start-sit", label: "Start/Sit", blurb: "Who plays this week", group: "Key", icon: Users, keywords: ["start", "sit", "lineup", "who should i start"] },
+  { key: "range", to: "/lab/range", label: "Range", blurb: "Floor, median, ceiling", group: "Matchups", icon: Gauge, keywords: ["range", "floor", "ceiling", "outcomes"] },
+  { key: "waivers", to: "/lab/waivers", label: "Waivers", blurb: "Best adds + FAAB", group: "Key", icon: Repeat, keywords: ["waiver", "pickup", "add", "faab", "free agent", "stream"] },
   { key: "breakouts", to: "/lab/breakouts", label: "Breakouts", blurb: "Bold calls, tiered", group: "Find players", icon: Rocket, keywords: ["breakout", "sleeper", "bold", "prediction", "upside", "long shot"] },
   { key: "risers", to: "/lab/risers", label: "Risers", blurb: "Usage jumps", group: "Find players", icon: TrendingUp, keywords: ["riser", "rising", "usage", "snap", "jump"] },
   { key: "handcuffs", to: "/lab/handcuffs", label: "Handcuffs", blurb: "RB backups ranked", group: "Find players", icon: LifeBuoy, keywords: ["handcuff", "backup", "cuff", "rb2"] },
   { key: "trade-targets", to: "/lab/trade-targets", label: "Buy / Sell", blurb: "Buy-low, sell-high", group: "Find players", icon: Scale, keywords: ["buy low", "sell high", "targets", "trade targets"] },
-  { key: "over-under", to: "/lab/over-under", label: "Over/Under", blurb: "Misjudged players", group: "Find players", icon: Layers, keywords: ["overstarted", "understarted", "owned", "sleeper"] },
+  { key: "over-under", to: "/lab/over-under", label: "Over/Under", blurb: "Misjudged players", group: "Schedule", icon: Layers, keywords: ["overstarted", "understarted", "owned", "sleeper"] },
   { key: "rankings", to: "/lab/rankings", label: "Weekly", blurb: "This week + tiers", group: "Rankings", icon: ListOrdered, keywords: ["rankings", "weekly", "tiers", "compare"] },
   { key: "ros", to: "/lab/ros", label: "Rest of season", blurb: "With weekly moves", group: "Rankings", icon: BarChart3, keywords: ["ros", "rest of season", "dynasty", "value"] },
   { key: "boom-bust", to: "/lab/boom-bust", label: "Boom/Bust", blurb: "Floors and ceilings", group: "Rankings", icon: Activity, keywords: ["boom", "bust", "steady", "volatile", "consistent"] },
@@ -34,15 +34,16 @@ export const LAB_TOOLS: LabTool[] = [
   { key: "playoffs", to: "/lab/playoffs", label: "Playoffs", blurb: "Weeks 15–17", group: "Schedule", icon: Trophy, keywords: ["playoffs", "championship", "week 15", "week 16", "week 17"] },
   { key: "sos", to: "/lab/sos", label: "Schedule", blurb: "Strength by position", group: "Schedule", icon: CalendarRange, keywords: ["sos", "strength of schedule", "schedule"] },
   { key: "byes", to: "/lab/byes", label: "Byes", blurb: "Plan every week", group: "Schedule", icon: CalendarDays, keywords: ["bye", "byes", "planner"] },
-  { key: "points-allowed", to: "/lab/points-allowed", label: "Defenses", blurb: "Points allowed", group: "Schedule", icon: Shield, keywords: ["defense", "dvp", "points allowed", "matchup"] },
-  { key: "totals", to: "/lab/totals", label: "Totals", blurb: "Implied points", group: "Schedule", icon: Crosshair, keywords: ["implied", "totals", "vegas", "stack", "odds"] },
-  { key: "weather", to: "/lab/weather", label: "Weather", blurb: "Wind, rain, script", group: "Schedule", icon: CloudRain, keywords: ["weather", "wind", "rain", "spread", "script"] },
+  { key: "points-allowed", to: "/lab/points-allowed", label: "Defenses", blurb: "Points allowed", group: "Matchups", icon: Shield, keywords: ["defense", "dvp", "points allowed", "matchup"] },
+  { key: "totals", to: "/lab/totals", label: "Totals", blurb: "Implied points", group: "Matchups", icon: Crosshair, keywords: ["implied", "totals", "vegas", "stack", "odds"] },
+  { key: "weather", to: "/lab/weather", label: "Weather", blurb: "Wind, rain, script", group: "Matchups", icon: CloudRain, keywords: ["weather", "wind", "rain", "spread", "script"] },
 ];
 
 export const TOOL_GROUPS: { group: ToolGroup; icon: typeof Users }[] = [
-  { group: "Decide", icon: Sparkles },
+  { group: "Key", icon: Sparkles },
   { group: "Find players", icon: Waves },
   { group: "Rankings", icon: ListOrdered },
+  { group: "Matchups", icon: Crosshair },
   { group: "Schedule", icon: CalendarRange },
 ];
 
