@@ -36,5 +36,5 @@
 - Subfolders may have AGENTS.md; read first.
 - Public /lab never imports the admin HQ model (tested); feed gaps use public fallbacks (nflverse by ESPN id, ESPN lines, Open-Meteo), never invented values.
 - Lab: player-context.ts for roles/availability; roster advice only with 'Use my team'.
-- Body map uses one merged Z-Anatomy GLB (CDN asset) with regions assigned per vertex by src/lib/body-regions.ts (tested); keeps one draw call and taps exact on phones.
+- Body map: one merged Z-Anatomy GLB, per-vertex regions via body-regions.ts (tested) — one draw call.
 - Breakouts: pure breakout-model.ts (HQ: breakout-hq.ts); weekly breakout_calls snapshots graded later.
