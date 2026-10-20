@@ -97,8 +97,10 @@ export function TrendSearch({ players, intel, pos, recent, onPick, onClearRecent
 
 function Board({ players, intel, pos, keys, onPick }: { players: LabPlayer[]; intel: LabIntel | null; pos: string; keys: TrendKey[]; onPick: (p: LabPlayer) => void }) {
   const [k, setK] = useState(0);
+  const [limit, setLimit] = useState(5);
   const key = keys[k % keys.length]!;
-  const rows = useMemo(() => positionLeaders(players, intel, pos, key, 5), [players, intel, pos, key]);
+  const all = useMemo(() => positionLeaders(players, intel, pos, key, 50), [players, intel, pos, key]);
+  const rows = all.slice(0, limit);
   return (
     <section className="rounded-2xl border border-border bg-surface-1 p-3">
       <div className="mb-2 flex items-center justify-between gap-2">
@@ -119,6 +121,10 @@ function Board({ players, intel, pos, keys, onPick }: { players: LabPlayer[]; in
           <span className="w-12 text-right font-display text-base tabular-nums">{fmt(key, r.value)}</span>
         </button>
       ))}
+      {all.length > 5 && <div className="mt-2 flex gap-2">
+        {limit < all.length && <button type="button" onClick={() => setLimit((l) => Math.min(all.length, l < 15 ? 15 : l + 15))} className="flex-1 rounded-xl bg-surface-2 py-2 text-xs font-semibold text-foreground">Show more ({all.length - limit} left)</button>}
+        {limit > 5 && <button type="button" onClick={() => setLimit(5)} className="flex-1 rounded-xl border border-border py-2 text-xs font-semibold text-muted-foreground">Top 5 only</button>}
+      </div>}
     </section>
   );
 }

@@ -93,6 +93,40 @@ function PlayerView({ p, pos, onPick, onClose }: { p: LabPlayer; pos: string; on
   const prev = idx > 0 ? board[idx - 1] : undefined;
   const nxt = idx >= 0 ? board[idx + 1] : undefined;
 
+  // Deeper context, built only from his own recorded numbers.
+  const best = played.length ? played.reduce((a, b) => (b.ppr > a.ppr ? b : a)) : null;
+  const worst = played.length ? played.reduce((a, b) => (b.ppr < a.ppr ? b : a)) : null;
+  const ranks = useMemo(() => (["ppr", "snap", "tgtShare", "carShare", "rz", "wopr"] as TrendKey[]).flatMap((k) => {
+    const list = positionLeaders(players, intel, p.pos, k, 999);
+    const i = list.findIndex((r) => r.player.id === p.id);
+    return i >= 0 && list.length >= 5 ? [{ k, rank: i + 1, of: list.length }] : [];
+  }), [players, intel, p.pos, p.id]);
+  const reads = useMemo(() => {
+    const out: string[] = [];
+    const recent = played.slice(-3);
+    for (const k of ["snap", "tgtShare", "carShare"] as TrendKey[]) {
+      const a3 = mean(recent.map((u) => val(p.id, u.w, k)));
+      const s = mean(played.slice(0, -3).map((u) => val(p.id, u.w, k)));
+      if (a3 == null || s == null) continue;
+      const d = Math.round((a3 - s) * 10) / 10;
+      if (Math.abs(d) >= 4) out.push(`${TREND_LABEL[k]} ${d > 0 ? "up" : "down"} to ${fmt(k, a3)} over his last 3, from ${fmt(k, s)} before that.`);
+    }
+    if (l3 != null && season != null && Math.abs(l3 - season) >= 3) out.push(`Scoring ${l3 > season ? `${Math.round((l3 - season) * 10) / 10} above` : `${Math.round((season - l3) * 10) / 10} below`} his season average lately (${l3} vs ${season} PPR).`);
+    const xs = recent.map((u) => ({ a: u.ppr, x: val(p.id, u.w, "xfp") })).filter((r): r is { a: number; x: number } => r.x != null);
+    if (xs.length >= 2) {
+      const gap = Math.round((xs.reduce((t, r) => t + r.a - r.x, 0) / xs.length) * 10) / 10;
+      if (Math.abs(gap) >= 2) out.push(gap > 0 ? `Beating his expected points by ${gap} per game lately — usage alone doesn't support all of it.` : `Scoring ${-gap} per game under what his usage should produce — a bounce-back candidate if the role holds.`);
+    }
+    const rz = recent.map((u) => val(p.id, u.w, "rz")).filter((v): v is number => v != null);
+    if (rz.length) out.push(`${rz.reduce((a, b) => a + b, 0)} red-zone touches over his last ${rz.length} games.`);
+    if (played.length >= 4) {
+      const pts = played.map((u) => u.ppr); const avg = pts.reduce((a, b) => a + b, 0) / pts.length;
+      const sd = Math.sqrt(pts.reduce((t, v) => t + (v - avg) ** 2, 0) / pts.length);
+      out.push(sd / Math.max(avg, 1) > 0.6 ? `Volatile: weekly scoring swings about ±${Math.round(sd * 10) / 10} PPR.` : `Steady: weekly scoring usually within ±${Math.round(sd * 10) / 10} PPR of his average.`);
+    }
+    return out;
+  }, [played, intel, p.id, l3, season]);
+
   const line = (u: UsageWeek) => `${oppOf(u.w) ?? ""} · ${u.ppr} PPR · ${fmt("snap", val(p.id, u.w, "snap"))} snaps · ${u.tgt ?? "—"} tgt / ${u.car} car`;
   const tabMetrics = TABS.find((t) => t.key === tab)!.metrics;
 
@@ -163,9 +197,23 @@ function PlayerView({ p, pos, onPick, onClose }: { p: LabPlayer; pos: string; on
     })}
 
     <Card title="Player context">
-      <p className="text-sm">Depth role: {role ? `${role.role} · #${role.order}` : "Unavailable"} · Injury: {p.injury || "No designation reported"}</p>
-      {role?.note && <p className="text-xs text-muted-foreground">{role.note}</p>}
+      <div className="grid grid-cols-2 gap-2 text-xs">
+        <div className="rounded-xl bg-surface-2 px-3 py-2"><div className="text-[10px] uppercase text-muted-foreground">Depth role</div><div className="font-semibold">{role ? `${role.role} · #${role.order}` : "Unavailable"}</div></div>
+        <div className="rounded-xl bg-surface-2 px-3 py-2"><div className="text-[10px] uppercase text-muted-foreground">Injury</div><div className="font-semibold">{p.injury || "None reported"}</div></div>
+        <div className="rounded-xl bg-surface-2 px-3 py-2"><div className="text-[10px] uppercase text-muted-foreground">Games logged</div><div className="font-semibold">{played.length}{best ? ` · best ${best.ppr} (W${best.w})` : ""}</div></div>
+        <div className="rounded-xl bg-surface-2 px-3 py-2"><div className="text-[10px] uppercase text-muted-foreground">Low game</div><div className="font-semibold">{worst ? `${worst.ppr} (W${worst.w})` : "—"}</div></div>
+      </div>
+      {role?.note && <p className="mt-2 text-xs text-muted-foreground">{role.note}</p>}
+      {ranks.length > 0 && <>
+        <h4 className="mt-3 text-xs font-semibold">Rank among {p.pos}s · last 3 games</h4>
+        <div className="mt-1 flex flex-wrap gap-1.5">{ranks.map((r) => <span key={r.k} className="rounded-full bg-primary/15 px-2.5 py-1 text-[11px] font-semibold">{TREND_LABEL[r.k]} #{r.rank}<span className="text-muted-foreground"> of {r.of}</span></span>)}</div>
+      </>}
+      {reads.length > 0 && <>
+        <h4 className="mt-3 text-xs font-semibold">The read</h4>
+        <ul className="mt-1 space-y-1">{reads.map((t) => <li key={t} className="text-xs leading-snug">• {t}</li>)}</ul>
+      </>}
       <h4 className="mt-3 text-xs font-semibold">Next scheduled games</h4>
+      {next.length === 0 && <p className="text-xs text-muted-foreground">None listed.</p>}
       {next.map((g) => <p key={g.week} className="text-xs">Week {g.week} · {g.home === p.team ? `vs ${g.away}` : `@ ${g.home}`}</p>)}
       <div className="mt-3 grid grid-cols-2 gap-2 text-sm">
         <button type="button" onClick={() => openPlayer(p.id)} className="h-10 rounded-xl bg-primary font-semibold text-primary-foreground">Player page</button>
