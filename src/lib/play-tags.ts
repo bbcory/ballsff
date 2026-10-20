@@ -266,8 +266,11 @@ export function tagPlays(
       if (rec.h >= 2 && /^(single|double|triple|home run)$/i.test(p.playType)) context = `${rec.h}-for-${rec.ab} today`;
     }
 
+    const detail = HOOPS.has(sport) ? shotDetail(p) : {};
+    if (detail.blockedBy) add("Block", "style");
     const priority = scored || tags.some((t) => t.tone === "situation");
-    if (tags.length || context) out.set(p.sequence, { tags: priority ? tags : tags.filter((t) => t.tone === "style"), context });
+    if (tags.length || context || detail.shot || detail.blockedBy)
+      out.set(p.sequence, { tags: priority ? tags : tags.filter((t) => t.tone === "style"), context, ...detail });
     prevHome = p.homeScore;
     prevAway = p.awayScore;
   });
