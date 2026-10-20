@@ -37,6 +37,6 @@
 - Public /lab never imports the admin HQ model (tested); feed gaps use public fallbacks (nflverse by ESPN id, ESPN lines, Open-Meteo), never invented values.
 - Lab: player-context.ts for roles/availability; roster advice only with 'Use my team'.
 - Body map: one merged Z-Anatomy GLB, per-vertex regions via body-regions.ts (tested) — one draw call.
-- Breakouts: pure breakout-model.ts (HQ: breakout-hq.ts); NFL weights from scripts/breakout-backtest.ts + fit.py.
-- Charts: src/components/charts kit + lib/chart-series.ts; gaps, never filled — one look.
-- Hot tables have a skip_unchanged trigger (heartbeat keeps updated_at freshness) — cuts redundant writes.
+- Breakouts: pure breakout-model.ts (HQ: breakout-hq.ts); NFL weights from breakout-backtest.ts.
+- Charts: components/charts + lib/chart-series.ts; gaps never filled.
+- Hot tables have a skip_unchanged trigger (heartbeat keeps freshness) — cuts redundant writes.
