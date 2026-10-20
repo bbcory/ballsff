@@ -215,7 +215,8 @@ async function loadContextRates(
       const att = Number(s["rush_att"] ?? 0);
       const tgt = Number(s["rec_tgt"] ?? 0);
       const pass = Number(s["pass_att"] ?? 0);
-      if (!(Number(s["gp"] ?? 0) > 0 || att + tgt + pass > 0)) continue;
+      // Active but never on the field (no snaps, no touches) is not a played game — it would read as a 0-point week.
+      if (att + tgt + pass <= 0 && !(Number(s["off_snp"] ?? 0) > 0) && !(Number(s["pts_ppr"] ?? 0) !== 0)) continue;
       const list = games.get(row.player_id) ?? [];
       list.push({
         week: row.week,
