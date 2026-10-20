@@ -58,6 +58,8 @@ function StartSitPage() {
 
   if (poolLoading || !pool) return <Loading />;
   const order = result?.order ?? picked;
+  const [first, second] = order;
+  const verdictText = first && second ? `${first.name} projects for ${first.week} vs ${second.week} (${(first.week - second.week).toFixed(1)} points ahead), with a ${first.floor}–${first.ceiling} range versus ${second.floor}–${second.ceiling}. ${startReason(first, usageSummary(intel?.usage[first.id]), first.opp ? ranks.get(`${first.opp}|${first.pos}`) ?? null : null)} ${flagFor(first.team).join(". ")}` : "";
   return (
     <div>
       <PageTitle title="Start / Sit" sub={`Week ${pool.week}. Add any players — up to four — and we'll call it.`} />
@@ -70,7 +72,7 @@ function StartSitPage() {
             <div className="min-w-0 flex-1">
               <p className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-[0.18em] text-success"><Crown className="h-3 w-3" /> Start</p>
               <p className="truncate font-display text-2xl uppercase leading-none">{result.pick.name}</p>
-              <p className="mt-1 text-[12px] text-muted-foreground">{result.line}</p>
+              <p className="mt-1 text-[12px] text-muted-foreground">{verdictText}</p>
             </div>
             {conf && <span className={`shrink-0 rounded-full px-2 py-1 text-[10px] font-bold uppercase ${conf === "High" ? "bg-success/20 text-success" : conf === "Medium" ? "bg-warning/20 text-warning" : "bg-surface-2 text-muted-foreground"}`}>{conf}</span>}
           </div>
@@ -104,9 +106,11 @@ function StartSitPage() {
                 <Row k={p.pos === "RB" ? "Carry share" : p.pos === "QB" ? "Last 3 avg" : "Target share"} v={p.pos === "QB" ? dash(u.last3Ppr) : dash(p.pos === "RB" ? u.carShare : u.tgtShare, "%")} />
                 <Row k="Last 3 / season" v={`${dash(u.last3Ppr)} / ${p.ppg}`} />
                 <Row k="Team total" v={imp === null ? "—" : `${imp} pts`} />
-                <Row k="Trend" v={p.trend ? `${p.trend > 0 ? "▲" : "▼"} ${Math.abs(p.trend)}` : "flat"} />
+                <Row k="Usage trend" v={(() => { const weeks = [...(intel?.usage[p.id] ?? [])].sort((a, b) => b.w - a.w); const key = p.pos === "RB" ? "carShare" : "tgtShare"; const a = weeks[0]?.[key], b = weeks[1]?.[key]; return a != null && b != null ? `${((a - b) * 100).toFixed(1)} pp vs prior game` : "Not available"; })()} />
+                <Row k="Projection trend" v={p.trend ? `${p.trend > 0 ? "▲" : "▼"} ${Math.abs(p.trend)}` : "flat"} />
               </dl>
               <p className="mt-2 text-[11px] leading-snug">{startReason(p, u, mr)}</p>
+              {(() => { const g = intel?.games.find((g) => g.week === pool.week && (g.home === p.team || g.away === p.team)); const w = intel?.weather.find((w) => w.home === g?.home); return <p className="mt-2 text-[10px] text-muted-foreground">{w ? w.dome ? "Dome · sheltered" : `${w.tempF ?? "—"}°F · wind ${w.windMph ?? "—"} mph · ${w.precipPct ?? "—"}% precip` : "Forecast not available"}</p>; })()}
               {fl.map((f) => <p key={f} className="mt-1 text-[10px] font-semibold leading-snug text-warning">{f}</p>)}
             </div>
           );

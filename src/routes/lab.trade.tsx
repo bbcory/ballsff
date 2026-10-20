@@ -141,10 +141,18 @@ function Calculator() {
             <p className="mt-1 font-display text-xl uppercase leading-tight">{headline}</p>
             <div className="relative mt-3 h-4 overflow-hidden rounded-full bg-surface-2">
               <div className="absolute inset-y-0 left-0 bg-lab/80" style={{ width: `${100 - getShare}%` }} />
+              <div className="absolute inset-y-0 right-0 bg-success/60" style={{ width: `${getShare}%` }} />
               <div className="absolute inset-y-0 left-1/2 w-0.5 -translate-x-1/2 bg-foreground/70" />
             </div>
             <div className="mt-1 flex justify-between text-[11px] tabular-nums text-muted-foreground"><span>{labelGive}: {gv}</span><span>{labelGet.split(" · ")[0]}: {tv}</span></div>
-            {lineup && <p className="mt-2 text-[12px]">{lineup.headline}</p>}
+            <h3 className="mt-3 text-xs font-bold">Why this grade</h3>
+            <ul className="mt-1 list-disc space-y-1 pl-4 text-xs text-muted-foreground">
+              <li>Adjusted package value: {gv} vs {tv} — {absGap.toFixed(1)} point gap. Extra pieces are discounted.</li>
+              <li>Receiving side projects {sr.ros - sg.ros >= 0 ? "+" : ""}{sr.ros - sg.ros} ROS points and {(sr.playoffs - sg.playoffs).toFixed(1)} playoff points versus the sending side (raw totals).</li>
+              {[...sg.risks, ...sr.risks].slice(0, 3).map((r) => <li key={r}>{r}</li>)}
+              {give.length !== get.length && <li>The larger package needs {Math.abs(give.length - get.length)} extra roster spot(s).</li>}
+              {lineup && <li>{lineup.headline}</li>}
+            </ul>
           </section>
 
           <div className="mt-2 grid grid-cols-2 gap-2">

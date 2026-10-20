@@ -448,3 +448,8 @@ export function WeekBars({ weeks, line }: { weeks: { w: number; pts: number; kin
     </div>
   );
 }
+
+/** Pickup-specific grade; the disclosure is separate from the player button. */
+export function PickupChip({ grade, label = "Pickup" }: { grade: { letter: string; score: number; reasons: string[] }; label?: string }) {
+  return <Popover><PopoverTrigger asChild><button type="button" aria-label={`${label} ${grade.letter}: show reasons`} className="shrink-0 rounded-md border border-border bg-surface-2 px-2 py-1 text-xs font-bold text-foreground">{label} {grade.letter}</button></PopoverTrigger><PopoverContent className="w-72 text-xs"><p className="mb-2 font-semibold">{label} {grade.letter}</p><ul className="list-disc space-y-1 pl-4 text-muted-foreground">{grade.reasons.map((reason) => <li key={reason}>{reason}</li>)}</ul></PopoverContent></Popover>;
+}
