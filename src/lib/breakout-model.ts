@@ -279,7 +279,10 @@ export function dailyBreakouts(players: LabDailyPlayer[], mode: BreakoutMode, la
     const opened = (outByTeamPos.get(`${p.team}|${main(p)}`) ?? []).filter((o) => o.id !== p.id && o.value > p.value);
     const path = opened.length ? 80 : null;
     const env = p.change ?? null;
-    const ceilingRate = Math.max(p.season, form ?? 0, eff !== null && use ? eff * use.now : 0, p.proj);
+    // Short hot streaks regress: credit half the jump, and only up to 60% above his season.
+    const peak = Math.max(form ?? 0, eff !== null && use ? eff * use.now : 0, p.proj);
+    const base = p.season || p.proj;
+    const ceilingRate = Math.min(base * 1.6, base + Math.max(0, peak - base) * (p.recent >= 8 ? 0.5 : 0.35));
     const details: Partial<Record<SignalKey, string>> = {};
     if (growth !== null && growth >= 8 && use) details.growth = `${usageLabel[0]!.toUpperCase()}${usageLabel.slice(1)} up to ${r1(use.now)} a game from ${r1(use.before!)}`;
     if (use) details.volume = `${r1(use.now)} ${usageLabel} a game over his last 5`;
