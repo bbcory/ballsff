@@ -13,6 +13,14 @@ const TTL = 10 * 60_000;
 const num = (v: unknown) => (v === null || v === undefined || v === "" ? null : Number.isFinite(Number(v)) ? Number(v) : null);
 const code = (t: string | null | undefined) => canonicalTeamCode(t) ?? (t ?? "");
 
+const DEEP = ["xfp", "air_yd", "yac", "rec_fd", "rush_fd", "drops", "rec_btk", "rush_btk", "yaco", "ybc", "sep", "yacoe", "adot", "ryoe", "box8", "dpick", "rec_20", "rush_20"];
+function deepOf(j: unknown) {
+  const o = (j ?? {}) as Record<string, unknown>;
+  const out: Record<string, number> = {};
+  for (const k of DEEP) if (typeof o[k] === "number" && Number.isFinite(o[k])) out[k] = o[k] as number;
+  return out;
+}
+
 export async function buildIntel(raw: Partial<LabScoring> | null | undefined): Promise<LabIntel> {
   const scoring = normalizeScoring(raw);
   const key = scoringKey(scoring);
@@ -63,6 +71,7 @@ export async function buildIntel(raw: Partial<LabScoring> | null | undefined): P
       cpoe: num(r.cpoe),
       explosive: num(r.explosive),
       tds: (num(r.rush_tds) ?? 0) + (num(r.rec_tds) ?? 0),
+      x: deepOf(r.stats_json),
     });
     lastWeek = Math.max(lastWeek ?? 0, r.week);
   }
@@ -108,6 +117,12 @@ export async function buildIntel(raw: Partial<LabScoring> | null | undefined): P
   const ranks = rosRanks(pool.players).slice(0, 400);
   const now: Record<string, number> = Object.fromEntries(ranks.map((r) => [r.player.id, r.rank]));
   await db.from("lab_ros_snapshots").upsert({ season, week, scoring_key: key, ranks: now }, { onConflict: "season,week,scoring_key", ignoreDuplicates: true });
+  const profile: Record<string, { age: number | null; exp: number | null }> = {};
+  const pids = pool.players.filter((p) => ["QB", "RB", "WR", "TE"].includes(p.pos)).map((p) => p.id);
+  for (let i = 0; i < pids.length; i += 200) {
+    const { data } = await db.from("nfl_players").select("id, age, years_exp").in("id", pids.slice(i, i + 200));
+    for (const r of data ?? []) profile[r.id] = { age: r.age ?? null, exp: r.years_exp ?? null };
+  }
   const rosPrev = ((snaps.data?.[0]?.ranks ?? {}) as Record<string, number>);
 
   const storedOdds = (oddsRes.data ?? []).length, storedWx = (wxRes.data ?? []).length;
@@ -130,7 +145,7 @@ export async function buildIntel(raw: Partial<LabScoring> | null | undefined): P
 
   const intel: LabIntel = {
     season, week, lastWeek, usage, allowed, games, odds, weather,
-    rostered, ...(Object.keys(started).length ? { started } : {}), extra, rosPrev,
+    rostered, ...(Object.keys(started).length ? { started } : {}), extra, rosPrev, profile,
   };
   cache.set(key, { at: Date.now(), intel });
   return intel;

@@ -12,7 +12,7 @@ import { isHurtOut } from "./lab-daily";
 
 export type BreakoutMode = "next" | "ros";
 export type BreakoutTier = "safe" | "bold" | "long";
-export type SignalKey = "growth" | "volume" | "efficiency" | "xgap" | "path" | "environment" | "ceiling" | "gap";
+export type SignalKey = "growth" | "volume" | "efficiency" | "xgap" | "path" | "environment" | "ceiling" | "gap" | "profile";
 
 export interface Signal { key: SignalKey; label: string; score: number | null; detail: string | null }
 
@@ -37,7 +37,7 @@ export interface BreakoutPick<P> {
 
 export const SIGNAL_LABEL: Record<SignalKey, string> = {
   growth: "Role growth", volume: "Volume", efficiency: "Efficiency", xgap: "Due for points",
-  path: "Path to work", environment: "Environment", ceiling: "Ceiling", gap: "Rank gap",
+  path: "Path to work", environment: "Environment", ceiling: "Ceiling", gap: "Rank gap", profile: "Profile",
 };
 
 /**
@@ -45,9 +45,30 @@ export const SIGNAL_LABEL: Record<SignalKey, string> = {
  * rest of season on underlying talent and the gap to his rank.
  */
 export const WEIGHTS: Record<BreakoutMode, Record<SignalKey, number>> = {
-  next: { growth: 0.24, volume: 0.14, efficiency: 0.08, xgap: 0.18, path: 0.14, environment: 0.14, ceiling: 0.04, gap: 0.04 },
-  ros: { growth: 0.14, volume: 0.1, efficiency: 0.18, xgap: 0.14, path: 0.1, environment: 0.08, ceiling: 0.08, gap: 0.18 },
+  // Fit on 2021–2024 NFL seasons (random search, top-10% precision), checked on held-out 2025.
+  // Path capped and environment set by hand: the replay has no injury or betting-line history.
+  next: { growth: 0.089, volume: 0.271, efficiency: 0.04, xgap: 0.217, path: 0.153, environment: 0.057, ceiling: 0.018, gap: 0.122, profile: 0.034 },
+  ros: { growth: 0.015, volume: 0.272, efficiency: 0.11, xgap: 0.14, path: 0.331, environment: 0.09, ceiling: 0.021, gap: 0.012, profile: 0.009 },
 };
+
+/**
+ * Football backtest (2021–2025 regular seasons, calls after weeks 4/6/8/10).
+ * A hit = finished as a solid starter (top 80% of startable) AND climbed at
+ * least 6 spots / 30% from his rank at the call. `calib` maps score decile → real hit rate.
+ */
+export const BACKTEST = {
+  seasons: "2021–2025",
+  ros: { samples: 4675, base: 16.5, top: 37.6, calib: [0, 0, 2.5, 5.4, 11, 21.6, 30.8, 37.1, 40, 42] },
+  next: { samples: 4236, base: 19.8, top: 34.9, calib: [0, 1.7, 6.3, 10.7, 21, 24.8, 29.1, 38.4, 45.8, 48] },
+} as const;
+
+/** Real breakout chance for a football score, interpolated between deciles. */
+export function calibrated(score: number, mode: BreakoutMode) {
+  const c = BACKTEST[mode].calib;
+  const x = Math.max(0, Math.min(94.99, score)) / 10 - 0.5;
+  const i = Math.max(0, Math.floor(x)), t = Math.max(0, x - i);
+  return c[i]! + (c[Math.min(9, i + 1)]! - c[i]!) * t;
+}
 
 /** Already-elite cutoffs: a top-N player at his spot can't "break out". */
 export const ELITE: Record<string, number> = { QB: 6, RB: 10, WR: 12, TE: 4, G: 25, F: 25, C: 15, PG: 15, SG: 15, SF: 15, PF: 15, SP: 20, RP: 10, D: 12, LW: 12, RW: 12, OF: 25, "1B": 8, "2B": 8, "3B": 8, SS: 8 };
@@ -76,7 +97,12 @@ export function combine(signals: Signal[], mode: BreakoutMode) {
 }
 
 /** Tier map. A pick that needs someone else to get hurt or benched is always a long shot. */
-export function tierFor(score: number, volume: number | null, dependent: boolean): { tier: BreakoutTier; confidence: number } {
+export function tierFor(score: number, volume: number | null, dependent: boolean, cal?: BreakoutMode): { tier: BreakoutTier; confidence: number } {
+  if (cal) {
+    // Backtested: confidence is the real hit rate for this score. Base rate is ~17–20%.
+    const pct = Math.round(calibrated(score, cal) * (dependent ? 0.7 : 1));
+    return { confidence: pct, tier: dependent || pct < 18 ? "long" : pct >= 30 ? "safe" : "bold" };
+  }
   const base = score * 0.75 + (volume ?? 40) * 0.25;
   const confidence = Math.round(clamp(dependent ? Math.min(base - 15, 34) : base - 8, 5, 85));
   const tier: BreakoutTier = dependent || confidence < 35 ? "long" : confidence >= 60 ? "safe" : "bold";
@@ -98,11 +124,11 @@ export function expectedPpr(pos: string, tgt: number | null, car: number, rz: nu
   return (tgt ?? 0) * perTgt + car * perCar + (rz ?? 0) * 0.85;
 }
 
-export function finish<P>(p: P, id: string, pos: string, signals: Signal[], mode: BreakoutMode, nowRank: number, ceilingRank: number, nowRate: number, ceilingRate: number, dependent: boolean, trend: number[], risks: string[]): BreakoutPick<P> | null {
+export function finish<P>(p: P, id: string, pos: string, signals: Signal[], mode: BreakoutMode, nowRank: number, ceilingRank: number, nowRate: number, ceilingRate: number, dependent: boolean, trend: number[], risks: string[], cal = false): BreakoutPick<P> | null {
   const score = combine(signals, mode);
   if (score === null) return null;
   const vol = signals.find((s) => s.key === "volume")?.score ?? null;
-  const { tier, confidence } = tierFor(score, vol, dependent);
+  const { tier, confidence } = tierFor(score, vol, dependent, cal ? mode : undefined);
   const reasons = signals
     .filter((s) => s.score !== null && s.score >= 65 && s.detail)
     .sort((a, b) => b.score! * WEIGHTS[mode][b.key] - a.score! * WEIGHTS[mode][a.key])
@@ -121,6 +147,7 @@ const RISK: Record<SignalKey, string> = {
   environment: "Tough schedule or low-scoring offense ahead",
   ceiling: "Hasn't shown a big game yet",
   gap: "Already ranked close to this level",
+  profile: "Older or late-round — less room to grow",
 };
 
 /** Deepest rank that still makes a typical 12-team lineup, by position. */
@@ -139,14 +166,114 @@ export function pickBoard<P>(picks: BreakoutPick<P>[], perTier = 12) {
 
 export const FB_POS = ["QB", "RB", "WR", "TE"];
 
-interface FbRaw {
-  p: LabPlayer; growth: number | null; volume: number | null; eff: number | null; xgap: number | null;
-  path: number | null; env: number | null; ceiling: number | null; nowRate: number; ceilingRate: number;
-  dependent: boolean; trend: number[]; details: Partial<Record<SignalKey, string>>; risks: string[];
-}
+/** Which features feed each signal; "-" prefix means lower is better. Per-position lists skip what doesn't apply. */
+export const FEATURES: Record<string, Partial<Record<SignalKey, string[]>>> = {
+  WR: {
+    growth: ["dShare", "dSnap", "dXfp", "dAir"],
+    volume: ["share", "snap", "xfp", "airShare", "rz", "fd"],
+    efficiency: ["ypt", "epaT", "sep", "yacoe", "racr", "fdPerT", "-dropRate", "btkRate"],
+    xgap: ["xgap"], ceiling: ["peak", "big"], profile: ["young", "-dpick", "-age"],
+  },
+  TE: {
+    growth: ["dShare", "dSnap", "dXfp"],
+    volume: ["share", "snap", "xfp", "airShare", "rz"],
+    efficiency: ["ypt", "epaT", "sep", "yacoe", "fdPerT", "-dropRate"],
+    xgap: ["xgap"], ceiling: ["peak", "big"], profile: ["young", "-dpick", "-age"],
+  },
+  RB: {
+    growth: ["dShare", "dSnap", "dXfp", "dTgt"],
+    volume: ["share", "snap", "xfp", "tgtShare", "rz", "fd"],
+    efficiency: ["ypo", "epaR", "ryoe", "yacoAtt", "btkRate", "fdPerT", "explo"],
+    xgap: ["xgap"], ceiling: ["peak", "big"], profile: ["young", "-dpick", "-age"],
+  },
+  QB: {
+    growth: ["dShare", "dXfp"],
+    volume: ["xfp", "share", "att"],
+    efficiency: ["epaP", "cpoe", "rushYpg"],
+    xgap: ["xgap"], ceiling: ["peak"], profile: ["young", "-dpick", "-age"],
+  },
+};
+
+const sum = (u: UsageWeek[], f: (x: UsageWeek) => number | null | undefined) => u.reduce((s, x) => s + (f(x) ?? 0), 0);
+const has = (u: UsageWeek[], k: string) => u.some((x) => x.x?.[k] !== undefined);
+const avgX = (u: UsageWeek[], k: string) => { const v = u.map((x) => x.x?.[k]).filter((n): n is number => n !== undefined); return v.length ? mean(v) : null; };
 
 function shareOf(pos: string, x: UsageWeek) {
   return pos === "RB" ? Math.max(x.carShare ?? 0, (x.tgtShare ?? 0) * 0.8) : pos === "QB" ? (x.carShare ?? 0) : (x.tgtShare ?? 0);
+}
+
+interface FbRaw {
+  p: LabPlayer; f: Record<string, number | null>; path: number | null; env: number | null;
+  nowRate: number; ceilingRate: number; dependent: boolean; trend: number[]; details: Partial<Record<SignalKey, string>>; risks: string[];
+}
+
+/** Turn one player's healthy weeks into raw features. Exported for the backtest. */
+export function footballFeatures(p: LabPlayer, u: UsageWeek[], snap: (w: number) => number | null, rzAt: (w: number) => number | null, prof: { age: number | null; exp: number | null } | undefined) {
+  const last = u.slice(-3), before = u.slice(0, -3);
+  const m = (xs: UsageWeek[], f: (x: UsageWeek) => number | null | undefined) => mean(xs.map(f).filter((v): v is number => v !== null && v !== undefined));
+  const shNow = m(last, (x) => shareOf(p.pos, x)) ?? 0;
+  const shBefore = before.length ? m(before, (x) => shareOf(p.pos, x)) : null;
+  const snapNow = m(last, (x) => snap(x.w)), snapBefore = m(before, (x) => snap(x.w));
+  const xfpNow = m(last, (x) => x.x?.["xfp"]), xfpBefore = m(before, (x) => x.x?.["xfp"]);
+  const actual = m(last, (x) => x.ppr) ?? 0;
+  const tgt = sum(u, (x) => x.tgt), car = sum(u, (x) => x.car), rec = sum(u, (x) => x.rec);
+  const recYd = sum(u, (x) => x.recYd), rushYd = sum(u, (x) => x.rushYd);
+  const g = u.length;
+  const fd = has(u, "rec_fd") || has(u, "rush_fd") ? sum(u, (x) => (x.x?.["rec_fd"] ?? 0) + (x.x?.["rush_fd"] ?? 0)) : null;
+  const drops = has(u, "drops") ? sum(u, (x) => x.x?.["drops"]) : null;
+  const btk = has(u, "rec_btk") || has(u, "rush_btk") ? sum(u, (x) => (x.x?.["rec_btk"] ?? 0) + (x.x?.["rush_btk"] ?? 0)) : null;
+  const air = has(u, "air_yd") ? sum(u, (x) => x.x?.["air_yd"]) : null;
+  const rzNow = m(last, (x) => rzAt(x.w));
+  const heur = mean(last.map((x) => expectedPpr(p.pos, x.tgt, x.car, rzAt(x.w)))) ?? 0;
+  const xNow = xfpNow ?? heur;
+  const dpick = avgX(u, "dpick");
+  const f: Record<string, number | null> = {
+    share: shNow * 100,
+    dShare: shBefore === null ? null : (shNow - shBefore) * 100,
+    snap: snapNow, dSnap: snapNow !== null && snapBefore !== null ? snapNow - snapBefore : null,
+    xfp: xNow, dXfp: xfpNow !== null && xfpBefore !== null ? xfpNow - xfpBefore : null,
+    dAir: (() => { const a = m(last, (x) => x.air), b = m(before, (x) => x.air); return a !== null && b !== null && before.length ? (a - b) * 100 : null; })(),
+    dTgt: (() => { const a = m(last, (x) => x.tgtShare), b = m(before, (x) => x.tgtShare); return a !== null && b !== null && before.length ? (a - b) * 100 : null; })(),
+    airShare: (() => { const a = m(last, (x) => x.air); return a === null ? null : a * 100; })(),
+    tgtShare: (() => { const a = m(last, (x) => x.tgtShare); return a === null ? null : a * 100; })(),
+    rz: rzNow, fd: fd === null ? null : fd / g,
+    ypt: tgt >= 8 ? recYd / tgt : null,
+    ypo: car + tgt >= 15 ? (rushYd + recYd) / (car + tgt) : null,
+    epaT: tgt >= 8 && u.some((x) => x.recEpa != null) ? sum(u, (x) => x.recEpa) / tgt : null,
+    epaR: car >= 15 && u.some((x) => x.rushEpa != null) ? sum(u, (x) => x.rushEpa) / car : null,
+    epaP: (() => { const att = sum(u, (x) => x.att); return att >= 40 ? sum(u, (x) => x.passEpa) / att : null; })(),
+    cpoe: m(u, (x) => x.cpoe),
+    rushYpg: p.pos === "QB" ? rushYd / g : null,
+    att: p.pos === "QB" ? sum(u, (x) => x.att) / g : null,
+    sep: avgX(u, "sep"), yacoe: avgX(u, "yacoe"), ryoe: avgX(u, "ryoe"),
+    racr: air && air > 50 ? recYd / air : null,
+    yacoAtt: has(u, "yaco") && car >= 15 ? sum(u, (x) => x.x?.["yaco"]) / car : null,
+    btkRate: btk !== null && car + rec >= 10 ? btk / (car + rec) : null,
+    fdPerT: fd !== null && car + tgt >= 10 ? fd / (car + tgt) : null,
+    dropRate: drops !== null && tgt >= 10 ? drops / tgt : null,
+    explo: u.some((x) => x.explosive != null) ? sum(u, (x) => x.explosive) / g : null,
+    xgap: p.pos === "QB" && xfpNow === null ? null : xNow - actual,
+    peak: g >= 3 ? Math.max(...u.map((x) => x.ppr)) : null,
+    big: has(u, "rec_20") || has(u, "rush_20") ? sum(u, (x) => (x.x?.["rec_20"] ?? 0) + (x.x?.["rush_20"] ?? 0)) / g : null,
+    young: prof?.exp != null ? (prof.exp >= 1 && prof.exp <= 2 ? 2 : prof.exp === 0 ? 1.5 : prof.exp <= 4 ? 1 : 0) : null,
+    dpick, age: prof?.age ?? null,
+  };
+  return { f, shNow, snapNow, xNow, actual, xfpReal: xfpNow !== null, rzNow, recYd, rushYd, tgt, car };
+}
+
+/** Signal score = mean of feature percentiles within the position. */
+function signalScores(pos: string, group: Record<string, number | null>[], f: Record<string, number | null>) {
+  const out: Partial<Record<SignalKey, number | null>> = {};
+  for (const [key, feats] of Object.entries(FEATURES[pos] ?? {}) as [SignalKey, string[]][]) {
+    const ps: number[] = [];
+    for (const raw of feats) {
+      const neg = raw.startsWith("-"), k = neg ? raw.slice(1) : raw;
+      const pc = percentile(f[k] ?? null, group.map((g) => g[k] ?? null));
+      if (pc !== null) ps.push(neg ? 100 - pc : pc);
+    }
+    out[key] = ps.length ? Math.round(mean(ps)!) : null;
+  }
+  return out;
 }
 
 export function footballBreakouts(players: LabPlayer[], intel: LabIntel | null, mode: BreakoutMode): BreakoutPick<LabPlayer>[] {
@@ -171,34 +298,8 @@ export function footballBreakouts(players: LabPlayer[], intel: LabIntel | null, 
     if (isOut(p.injury) && mode === "next") continue;
     if (u.length < 2) continue;
 
-    const last = u.slice(-3), before = u.slice(0, -3);
-    const shNow = mean(last.map((x) => shareOf(p.pos, x)))!;
-    const shBefore = before.length ? mean(before.map((x) => shareOf(p.pos, x)))! : null;
-    const snapsNow = mean(last.map((x) => snap(p.id, x.w)).filter((v): v is number => v !== null));
-    const snapsBefore = mean(before.map((x) => snap(p.id, x.w)).filter((v): v is number => v !== null));
-    const growth = shBefore === null ? null : (shNow - shBefore) * 100 + (snapsNow !== null && snapsBefore !== null ? (snapsNow - snapsBefore) * 0.25 : 0);
-
-    // Efficiency: EPA and yards per opportunity over all healthy games.
-    const tgt = u.reduce((s, x) => s + (x.tgt ?? 0), 0), car = u.reduce((s, x) => s + x.car, 0);
-    const recYd = u.reduce((s, x) => s + (x.recYd ?? 0), 0), rushYd = u.reduce((s, x) => s + (x.rushYd ?? 0), 0);
-    const epaRec = u.some((x) => x.recEpa != null) ? u.reduce((s, x) => s + (x.recEpa ?? 0), 0) : null;
-    const epaRush = u.some((x) => x.rushEpa != null) ? u.reduce((s, x) => s + (x.rushEpa ?? 0), 0) : null;
-    const expl = u.some((x) => x.explosive != null) ? u.reduce((s, x) => s + (x.explosive ?? 0), 0) / u.length : null;
-    let eff: number | null = null;
-    if (p.pos === "QB") {
-      const pe = u.filter((x) => x.passEpa != null), att = pe.reduce((s, x) => s + (x.att ?? 0), 0);
-      eff = att >= 30 ? (pe.reduce((s, x) => s + (x.passEpa ?? 0), 0) / att) * 100 + rushYd / u.length * 0.05 : null;
-    } else if (p.pos === "RB") {
-      eff = car + tgt >= 15 ? (rushYd + recYd) / (car + tgt) + (epaRush !== null && car ? (epaRush / car) * 10 : 0) + (expl ?? 0) * 0.5 : null;
-    } else {
-      eff = tgt >= 8 ? recYd / tgt + (epaRec !== null ? (epaRec / tgt) * 10 : 0) + (expl ?? 0) * 0.5 : null;
-    }
-
-    const rzNow = mean(last.map((x) => rz(p.id, x.w)).filter((v): v is number => v !== null));
-    const xp = mean(last.map((x) => expectedPpr(p.pos, x.tgt, x.car, rz(p.id, x.w))))!;
-    const actual = mean(last.map((x) => x.ppr))!;
-    const xgap = p.pos === "QB" ? null : xp - actual;
-
+    const F = footballFeatures(p, u, (w) => snap(p.id, w), (w) => rz(p.id, w), intel.profile?.[p.id]);
+    const f = F.f;
     const role = roles.get(p.id);
     let path: number | null = null, dependent = false;
     const risks: string[] = [];
@@ -210,48 +311,55 @@ export function footballBreakouts(players: LabPlayer[], intel: LabIntel | null, 
       else if (role.role === "backup") { path = 40; const ld = role.lead; if (ld && availability(ld.injury) !== "healthy") { path = 70; dependent = true; details.path = `${ld.name} is banged up (${ld.injury}) — next man up`; } }
       else path = 20;
     }
-
     const env = mode === "next"
       ? (impliedFor.has(p.team) ? impliedFor.get(p.team)! + (p.matchup !== null ? (16 - p.matchup) * 0.3 : 0) : p.matchup !== null ? 33 - p.matchup : null)
       : p.schedule;
 
-    const ceiling = u.length >= 3 ? Math.max(...u.map((x) => x.ppr)) / Math.max(4, rate) : null;
-    const ceilingRate = Math.max(rate, actual, xgap !== null && xgap > 0 ? actual + xgap * 0.7 : actual, p.perWeek);
+    const ceilingRate = Math.max(rate, F.actual, f["xgap"] !== null && f["xgap"]! > 0 ? F.actual + f["xgap"]! * 0.7 : F.actual, p.perWeek);
 
-    if (growth !== null && growth >= 4) details.growth = `${p.pos === "RB" ? "Carry/target" : p.pos === "QB" ? "Rushing" : "Target"} share up ${r1(growth)} pts over his last 3 games${snapsNow !== null ? ` (${Math.round(snapsNow)}% snaps)` : ""}`;
-    details.volume = `${Math.round(shNow * 100)}% ${p.pos === "RB" ? "of the backfield work" : p.pos === "QB" ? "of team carries" : "of team targets"} lately${rzNow ? ` · ${r1(rzNow)} red-zone looks/g` : ""}`;
-    if (eff !== null) details.efficiency = p.pos === "QB" ? "Efficient passer by EPA per dropback" : p.pos === "RB" ? `${r1((rushYd + recYd) / Math.max(1, car + tgt))} yards per touch` : `${r1(recYd / Math.max(1, tgt))} yards per target${expl ? ` · ${r1(expl)} explosive plays/g` : ""}`;
-    if (xgap !== null && xgap > 1.5) details.xgap = `Usage says ${r1(xp)} pts/g, he's scored ${r1(actual)} — points should catch up`;
+    const word = p.pos === "RB" ? "Backfield" : p.pos === "QB" ? "Rushing" : "Target";
+    if ((f["dShare"] ?? 0) >= 4) details.growth = `${word} share up ${r1(f["dShare"]!)} pts over his last 3 games${F.snapNow !== null ? ` (${Math.round(F.snapNow)}% snaps)` : ""}`;
+    else if ((f["dXfp"] ?? 0) >= 2) details.growth = `Expected points up ${r1(f["dXfp"]!)} a game lately`;
+    details.volume = `${Math.round(F.shNow * 100)}% ${p.pos === "RB" ? "of the backfield work" : p.pos === "QB" ? "of team carries" : "of team targets"}${f["airShare"] !== null && (p.pos === "WR" || p.pos === "TE") ? ` · ${Math.round(f["airShare"]!)}% of air yards` : ""}${F.rzNow && p.pos !== "QB" ? ` · ${r1(F.rzNow)} red-zone looks/g` : ""}`;
+    const effBits: string[] = [];
+    if (f["sep"] !== null) effBits.push(`${r1(f["sep"]!)} yds separation`);
+    if (f["yacoe"] !== null && Math.abs(f["yacoe"]!) >= 0.5) effBits.push(`${f["yacoe"]! > 0 ? "+" : ""}${r1(f["yacoe"]!)} YAC over expected`);
+    if (f["ryoe"] !== null && p.pos === "RB") effBits.push(`${f["ryoe"]! > 0 ? "+" : ""}${r1(f["ryoe"]!)} rush yds over expected/carry`);
+    if (f["yacoAtt"] !== null && p.pos === "RB") effBits.push(`${r1(f["yacoAtt"]!)} yds after contact/carry`);
+    if (f["ypt"] !== null && p.pos !== "RB") effBits.push(`${r1(f["ypt"]!)} yds/target`);
+    if (f["ypo"] !== null && p.pos === "RB") effBits.push(`${r1(f["ypo"]!)} yds/touch`);
+    if (p.pos === "QB" && f["epaP"] !== null) effBits.push(`${r1(f["epaP"]!)} EPA/dropback`);
+    if (effBits.length) details.efficiency = effBits.slice(0, 2).join(" · ");
+    if ((f["xgap"] ?? 0) > 1.5) details.xgap = `${F.xfpReal ? "Expected-points model" : "Usage"} says ${r1(F.xNow)} pts/g, he's scored ${r1(F.actual)} — points should catch up`;
     if (env !== null) details.environment = mode === "next" ? (impliedFor.has(p.team) ? `Team implied for ${r1(impliedFor.get(p.team)!)} pts this week` : "Soft matchups ahead") : "Easy rest-of-season schedule";
-    if (ceiling !== null) details.ceiling = `Best game: ${r1(Math.max(...u.map((x) => x.ppr)))} pts`;
-    if (snapsNow !== null && snapsNow < 55) risks.push(`Only ${Math.round(snapsNow)}% of snaps — role could vanish`);
+    if (f["peak"] !== null) details.ceiling = `Best game: ${r1(f["peak"]!)} pts${f["big"] ? ` · ${r1(f["big"]!)} 20+ yd plays/g` : ""}`;
+    const prof = intel.profile?.[p.id];
+    if (prof?.exp != null && prof.exp >= 1 && prof.exp <= 2) details.profile = `Year ${prof.exp + 1} — the classic breakout window${f["dpick"] !== null && f["dpick"]! <= 64 ? ` · top-${f["dpick"]! <= 32 ? 32 : 64} pick` : ""}`;
+    if (F.snapNow !== null && F.snapNow < 55) risks.push(`Only ${Math.round(F.snapNow)}% of snaps — role could vanish`);
+    if ((f["dropRate"] ?? 0) >= 0.08) risks.push(`Drops ${Math.round(f["dropRate"]! * 100)}% of targets`);
     if (availability(p.injury) !== "healthy") risks.push(`Carrying an injury tag (${p.injury})`);
 
-    raws.push({ p, growth, volume: shNow * 100, eff, xgap, path, env, ceiling, nowRate: rate, ceilingRate, dependent, trend: u.slice(-8).map((x) => Math.round(shareOf(p.pos, x) * 100)), details, risks });
+    raws.push({ p, f, path, env, nowRate: rate, ceilingRate, dependent, trend: u.slice(-8).map((x) => Math.round(shareOf(p.pos, x) * 100)), details, risks });
   }
 
   const out: BreakoutPick<LabPlayer>[] = [];
   for (const pos of FB_POS) {
     const group = raws.filter((r) => r.p.pos === pos);
     const rates = (ratesByPos.get(pos) ?? []).sort((a, b) => b - a);
-    const col = (f: (r: FbRaw) => number | null) => group.map(f);
+    const feats = group.map((r) => r.f);
+    const envs = group.map((r) => r.env);
     for (const r of group) {
       const nowRank = rankOf(r.nowRate, rates);
       if (nowRank <= (ELITE[pos] ?? 10)) continue;
       const ceilingRank = rankOf(r.ceilingRate, rates.filter((x) => x !== r.nowRate));
-      const gapScore = clamp(((nowRank - ceilingRank) / Math.max(1, nowRank)) * 160);
-      const sig = (key: SignalKey, v: number | null, all: (number | null)[]): Signal => ({ key, label: SIGNAL_LABEL[key], score: percentile(v, all), detail: r.details[key] ?? null });
+      const sc = signalScores(pos, feats, r.f);
+      const mk = (key: SignalKey, score: number | null | undefined): Signal => ({ key, label: SIGNAL_LABEL[key], score: score ?? null, detail: r.details[key] ?? null });
       const signals: Signal[] = [
-        sig("growth", r.growth, col((x) => x.growth)),
-        sig("volume", r.volume, col((x) => x.volume)),
-        sig("efficiency", r.eff, col((x) => x.eff)),
-        sig("xgap", r.xgap, col((x) => x.xgap)),
-        { key: "path", label: SIGNAL_LABEL.path, score: r.path, detail: r.details.path ?? null },
-        sig("environment", r.env, col((x) => x.env)),
-        sig("ceiling", r.ceiling, col((x) => x.ceiling)),
-        { key: "gap", label: SIGNAL_LABEL.gap, score: Math.round(gapScore), detail: ceilingRank < nowRank ? `${pos}${nowRank} by points now, plays like a ${pos}${ceilingRank}` : null },
+        mk("growth", sc.growth), mk("volume", sc.volume), mk("efficiency", sc.efficiency), mk("xgap", sc.xgap),
+        mk("path", r.path), mk("environment", percentile(r.env, envs)), mk("ceiling", sc.ceiling), mk("profile", sc.profile),
+        { key: "gap", label: SIGNAL_LABEL.gap, score: Math.round(clamp(((nowRank - ceilingRank) / Math.max(1, nowRank)) * 160)), detail: ceilingRank < nowRank ? `${pos}${nowRank} by points now, plays like a ${pos}${ceilingRank}` : null },
       ];
-      const pick = finish(r.p, r.p.id, pos, signals, mode, nowRank, ceilingRank, r.nowRate, r.ceilingRate, r.dependent, r.trend, r.risks);
+      const pick = finish(r.p, r.p.id, pos, signals, mode, nowRank, ceilingRank, r.nowRate, r.ceilingRate, r.dependent, r.trend, r.risks, true);
       if (pick) out.push(pick);
     }
   }

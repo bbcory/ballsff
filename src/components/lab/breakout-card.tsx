@@ -29,7 +29,7 @@ export function BreakoutCard<P>({ pick, head, trendLabel, extra }: { pick: Break
           <div className="min-w-0 flex-1">{head}</div>
           <div className="shrink-0 text-right">
             <span className={`block font-display text-2xl leading-none tabular-nums ${t.tone}`}>{pick.confidence}%</span>
-            <span className="text-[9px] uppercase tracking-wide text-muted-foreground">confidence</span>
+            <span className="text-[9px] uppercase tracking-wide text-muted-foreground">breakout chance</span>
           </div>
         </div>
         <div className="mt-2 flex items-center gap-3 rounded-xl bg-surface-2 px-2.5 py-2">
