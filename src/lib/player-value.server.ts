@@ -147,8 +147,12 @@ export async function loadPlayerValues(
   const ros = new Map<string, number>();
   const healthyRate = new Map<string, number>();
   for (const p of players) {
-    const seasonRate = Number(p.proj_ppr ?? 0) / 17;
     const ctx = contextRates.get(p.id);
+    // The stored season total counts weeks already played. A player with no
+    // games yet (returning from leave/injury) banked zeros for those weeks, so
+    // spread his total over the weeks still left, not all 17.
+    const weeksLeftInSeason = Math.max(1, 17 - Math.max(0, context.week - 1));
+    const seasonRate = Number(p.proj_ppr ?? 0) / (ctx ? 17 : weeksLeftInSeason);
     const rate = ctx ? ctx.rate : seasonRate;
     healthyRate.set(p.id, rate);
     // Beyond next week the weekly feed is a short-horizon number; lean half on
