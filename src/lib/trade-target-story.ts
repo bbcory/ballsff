@@ -28,6 +28,35 @@ export interface TargetFacts {
   projTrend: number;
   leadOnIrNote: string | null;
   games: number;
+  /** Current injury tag when he's still playing (Questionable/Probable). */
+  injuryTag?: string | null;
+  /** Weeks he missed inside the recent sample (he's back from injury). */
+  missedRecently?: number;
+  /** A same-room teammate playing hurt whose role is visibly shrinking. */
+  hurtTeammate?: { name: string; tag: string; shareBefore: number; shareNow: number } | null;
+}
+
+/**
+ * Reads an injury from what his usage actually did, never from the tag alone:
+ * a banged-up player who kept his snaps and share is fine (think a QB back
+ * from injury playing like himself); one whose role shrank is genuinely limited.
+ */
+export function injuryRead(f: TargetFacts): { note: string | null; adj: number } {
+  const who = last(f.name);
+  const snapDelta = f.snapBefore !== null && f.snapNow !== null ? f.snapNow - f.snapBefore : null;
+  const shareDelta = f.shareNow - f.shareBefore;
+  const shrinking = (snapDelta !== null && snapDelta <= -8) || shareDelta <= -4;
+  const steady = (snapDelta === null || snapDelta >= -3) && shareDelta >= -2;
+  const buy = f.side === "buy";
+  if (f.missedRecently && f.missedRecently > 0) {
+    if (steady) return { note: `Since returning from a ${f.missedRecently}-game absence, ${who}'s role is right where it was — no sign the injury is limiting him.`, adj: buy ? 1 : -1 };
+    if (shrinking) return { note: `He's back from missing ${f.missedRecently} game${f.missedRecently > 1 ? "s" : ""}, but ${snapDelta !== null && snapDelta <= -8 ? `snaps are down ${Math.abs(Math.round(snapDelta))} pts` : "his share is down"} — he may be eased in or still not 100%.`, adj: buy ? -1 : 1 };
+  }
+  if (f.injuryTag) {
+    if (steady) return { note: `Listed ${f.injuryTag}, but he's kept his snaps and share — playing through it without a dip.`, adj: 0 };
+    if (shrinking) return { note: `Listed ${f.injuryTag}, and it shows: ${snapDelta !== null && snapDelta <= -8 ? `snaps ${f.snapBefore}% → ${f.snapNow}%` : `share ${f.shareBefore}% → ${f.shareNow}%`}. He looks less than 100%.`, adj: buy ? -2 : 1 };
+  }
+  return { note: null, adj: 0 };
 }
 
 export interface TargetStory {
@@ -54,6 +83,9 @@ export function tradeTargetStory(f: TargetFacts): TargetStory {
   const snapDelta = f.snapBefore !== null && f.snapNow !== null ? f.snapNow - f.snapBefore : null;
   const reasons: string[] = [];
   let score = f.games >= 5 ? 2 : f.games >= 4 ? 1 : 0;
+  const inj = injuryRead(f);
+  score += inj.adj;
+  const pushInjury = () => { if (inj.note) reasons.push(inj.note); };
 
   if (f.side === "buy") {
     const shareUp = shareDelta >= 4, unlucky = gap <= -3;
@@ -62,6 +94,7 @@ export function tradeTargetStory(f: TargetFacts): TargetStory {
     else if (shareUp) why = `${who} has quietly moved from ${f.shareBefore}% to ${f.shareNow}% of the ${kind}, and the box scores haven't caught up yet (${r1(f.pts)} pts vs a ${f.perWeek} outlook).`;
     else why = `${who} is ${Math.abs(gap)} pts a game short of what his ${kind} normally produce — that gap tends to close.`;
     reasons.push(why);
+    pushInjury();
 
     if (snapDelta !== null && snapDelta >= 6) { reasons.push(`He's on the field more too: snaps ${f.snapBefore}% → ${f.snapNow}%.`); score++; }
     else if (snapDelta !== null && snapDelta <= -8) { reasons.push(`Caution: snaps dropped ${f.snapBefore}% → ${f.snapNow}%, so some of the extra work may be game-script noise.`); score -= 2; }
@@ -73,6 +106,7 @@ export function tradeTargetStory(f: TargetFacts): TargetStory {
     if (f.pos !== "RB" && f.adot !== null && f.adot >= 12) reasons.push(`A ${r1(f.adot)}-yard average depth of target means one long catch can flip a week.`);
     if (f.wopr !== null && f.wopr >= 0.55) { reasons.push(`Opportunity score (WOPR) of ${r1(f.wopr)} is lead-receiver territory.`); score++; }
     if (f.leadOnIrNote) reasons.push(f.leadOnIrNote);
+    if (f.hurtTeammate) { reasons.push(`${last(f.hurtTeammate.name)} (${f.hurtTeammate.tag}) is playing but his share fell ${f.hurtTeammate.shareBefore}% → ${f.hurtTeammate.shareNow}% — ${who} is absorbing that work.`); score++; }
     if (f.implied !== null) reasons.push(f.implied >= 25 ? `His team is projected for ${f.implied} pts next game — a good offense to buy into.` : f.implied <= 18 ? `His team is projected for only ${f.implied} next game, which caps the short-term bounce.` : `Team projected for ${f.implied} pts next game.`);
     if (f.schedRank !== null && f.schedRank <= 8) { reasons.push(`Next 4 weeks are the ${ord(f.schedRank)} easiest for ${f.pos}s.`); score++; }
     else if (f.schedRank !== null && f.schedRank > f.teams - 8) { reasons.push(`Next 4 weeks are rough (${ord(f.schedRank)} of ${f.teams}) — the payoff may wait until after.`); score--; }
@@ -95,6 +129,7 @@ export function tradeTargetStory(f: TargetFacts): TargetStory {
   if (f.tdsLast3 !== null && f.tdsLast3 >= 3) why = `${f.tdsLast3} touchdowns in 3 games are doing the heavy lifting for ${who}: ${r1(f.pts)} pts on ${r1(f.xp)}-point volume.`;
   else if (shareDelta <= -3) why = `${who}'s points are up while his share is falling (${f.shareBefore}% → ${f.shareNow}%) — that combination rarely lasts.`;
   reasons.push(why);
+  pushInjury();
 
   if (f.rzPerGame !== null) {
     if (f.rzPerGame >= 2.5) { reasons.push(`He does get ${r1(f.rzPerGame)} red-zone touches a game, so some of the scoring is real.`); score -= 2; }

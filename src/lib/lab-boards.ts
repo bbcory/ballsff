@@ -351,6 +351,19 @@ export function tradeTargets(players: LabPlayer[], intel: LabIntel | null) {
   if (!intel?.lastWeek) return { buy, sell };
   const roles = depthChart(players, intel.usage);
   const sched = new Map(["RB", "WR", "TE"].map((pos) => [pos, upcomingScheduleRanks(intel, pos, intel.week)]));
+  // Teammates playing hurt whose role visibly shrank (from usage, not the tag).
+  const hurt = new Map<string, { id: string; name: string; tag: string; shareBefore: number; shareNow: number }[]>();
+  const room = (pos: string) => (pos === "RB" ? "RB" : "PC");
+  for (const p of players) {
+    if (!["RB", "WR", "TE"].includes(p.pos) || availability(p.injury) !== "questionable") continue;
+    const u = recent(intel.usage[p.id], 5);
+    if (u.length < 3) continue;
+    const sh = (x: UsageWeek) => (p.pos === "RB" ? Math.max(x.carShare ?? 0, x.tgtShare ?? 0) : x.tgtShare ?? 0);
+    const n = avg(u.slice(0, 2).map(sh))! * 100, b = avg(u.slice(2).map(sh))! * 100;
+    if (b - n < 4) continue;
+    const k = `${p.team}|${room(p.pos)}`;
+    (hurt.get(k) ?? hurt.set(k, []).get(k)!).push({ id: p.id, name: p.name, tag: p.injury, shareBefore: round1(b), shareNow: round1(n) });
+  }
   for (const p of players) {
     if (!["RB", "WR", "TE"].includes(p.pos) || availability(p.injury) === "long" || p.perWeek < 7) continue;
     const r = recent(intel.usage[p.id], 5);
@@ -387,6 +400,9 @@ export function tradeTargets(players: LabPlayer[], intel: LabIntel | null) {
       rzPerGame: rzs.length ? rzs.reduce((a, b) => a + b, 0) / rzs.length : null,
       adot: adv, wopr, implied: implied === null ? null : round1(implied), schedRank: sr, teams,
       rostered: intel.rostered[p.id] ?? null, started: intel.started?.[p.id] ?? null,
+      injuryTag: availability(p.injury) === "questionable" ? p.injury : null,
+      missedRecently: Math.max(0, (r[0]!.w - r[r.length - 1]!.w + 1) - r.length - byeGaps(intel, p.team, r[r.length - 1]!.w, r[0]!.w)),
+      hurtTeammate: (hurt.get(`${p.team}|${room(p.pos)}`) ?? []).find((h) => h.id !== p.id) ?? null,
       age: intel.profile?.[p.id]?.age ?? null, projTrend: p.trend, leadOnIrNote: role?.leadOnIr ? role.note ?? null : null, games: r.length,
     };
 
@@ -410,6 +426,13 @@ export function tradeTargets(players: LabPlayer[], intel: LabIntel | null) {
   buy.sort((a, b) => b.player.value - a.player.value);
   sell.sort((a, b) => b.player.value - a.player.value);
   return { buy: buy.slice(0, 15), sell: sell.slice(0, 15) };
+}
+
+/** Weeks in [from, to] where the team had no game (byes inside a usage window). */
+function byeGaps(intel: LabIntel, team: string, from: number, to: number) {
+  let n = 0;
+  for (let w = from; w <= to; w++) if (!intel.games.some((g) => g.week === w && (g.home === team || g.away === team)) && intel.games.some((g) => g.week === w)) n++;
+  return n;
 }
 
 /* -------------------------------- Bye planner -------------------------------- */
