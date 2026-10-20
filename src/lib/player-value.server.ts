@@ -31,43 +31,36 @@ export async function seasonContext(settings: LeagueSettings): Promise<SeasonCon
   return { season, week, weeksLeft: Math.max(1, lastWeek - week + 1) };
 }
 
+
+/** Fetch 1000-row pages a few at a time in parallel until a short page — sequential paging cost ~9s on Fantasy HQ. */
+async function pages<T>(fetchPage: (from: number, to: number) => PromiseLike<{ data: unknown }>, max: number, batch = 6): Promise<T[]> {
+  const out: T[] = [];
+  for (let start = 0; start < max; start += batch) {
+    const idx = Array.from({ length: Math.min(batch, max - start) }, (_, i) => start + i);
+    const res = await Promise.all(idx.map((p) => fetchPage(p * 1000, p * 1000 + 999)));
+    let short = false;
+    for (const r of res) {
+      const rows = (r.data ?? []) as T[];
+      out.push(...rows);
+      if (rows.length < 1000) short = true;
+    }
+    if (short) break;
+  }
+  return out;
+}
+
 type ProjRow = { player_id: string; week: number; stats_json: unknown };
 
 /** Page past PostgREST's 1000-row cap. */
 async function allProjections(season: number, fromWeek: number): Promise<ProjRow[]> {
   const supabase = await db();
-  const out: ProjRow[] = [];
-  for (let page = 0; page < 20; page += 1) {
-    const { data } = await supabase
-      .from("player_projections")
-      .select("player_id, week, stats_json")
-      .eq("season", season)
-      .eq("season_type", "regular")
-      .gte("week", fromWeek)
-      .range(page * 1000, page * 1000 + 999);
-    const rows = (data ?? []) as ProjRow[];
-    out.push(...rows);
-    if (rows.length < 1000) break;
-  }
-  return out;
+  return pages<ProjRow>((a, b) => supabase.from("player_projections").select("player_id, week, stats_json").eq("season", season).eq("season_type", "regular").gte("week", fromWeek).order("player_id").order("week").range(a, b), 20);
 }
 
 /** Same shape, but from our own projection engine. */
 async function allAppProjections(season: number, fromWeek: number): Promise<ProjRow[]> {
   const supabase = await db();
-  const out: ProjRow[] = [];
-  for (let page = 0; page < 20; page += 1) {
-    const { data } = await supabase
-      .from("player_projections_app")
-      .select("player_id, week, stats_json")
-      .eq("season", season)
-      .gte("week", fromWeek)
-      .range(page * 1000, page * 1000 + 999);
-    const rows = (data ?? []) as ProjRow[];
-    out.push(...rows);
-    if (rows.length < 1000) break;
-  }
-  return out;
+  return pages<ProjRow>((a, b) => supabase.from("player_projections_app").select("player_id, week, stats_json").eq("season", season).gte("week", fromWeek).order("player_id").order("week").range(a, b), 20);
 }
 
 export interface PlayerValueInputs {
@@ -104,21 +97,18 @@ export async function loadPlayerValues(
   const weightFor = (week: number) => (playoffWeeks.has(week) ? playoffMultiplier : 1);
 
   const players: PoolPlayer[] = [];
-  for (let page = 0; page < 10; page += 1) {
-    const { data } = await supabase
-      .from("nfl_players")
-      .select("id, position, proj_ppr")
-      .eq("is_fantasy", true)
-      .eq("is_active", true)
-      .range(page * 1000, page * 1000 + 999);
-    const rows = (data ?? []) as PoolPlayer[];
+  {
+    const rows = (await pages<unknown>((a, b) => supabase.from("nfl_players").select("id, position, proj_ppr").eq("is_fantasy", true).eq("is_active", true).order("id").range(a, b), 10)) as PoolPlayer[];
     players.push(...rows);
-    if (rows.length < 1000) break;
   }
   const positionById = new Map(players.map((p) => [p.id, normalizeGroup(p.position)] as const));
 
   // Leagues on our engine value players off our own projections; anyone still
   // on the feed keeps the old numbers, and an empty engine falls back quietly.
+  // Projections and in-context rates are independent reads — load them together.
+  const contextRatesP = loadContextRates(players, positionById, settings, context).catch(
+    () => new Map<string, ContextRate>(),
+  );
   const appRows =
     settings.projectionSource === "app" ? await allAppProjections(context.season, context.week).catch(() => []) : [];
   const projections = appRows.length ? appRows : await allProjections(context.season, context.week);
@@ -148,9 +138,7 @@ export async function loadPlayerValues(
 
   // Season-in-context outlook: cut-short games dropped, TDs regressed to usage,
   // proven players' baselines held longer, ceiling credited.
-  const contextRates = await loadContextRates(players, positionById, settings, context).catch(
-    () => new Map<string, ContextRate>(),
-  );
+  const contextRates = await contextRatesP;
 
   const ros = new Map<string, number>();
   const healthyRate = new Map<string, number>();
@@ -209,15 +197,8 @@ async function loadContextRates(
 ): Promise<Map<string, ContextRate>> {
   const supabase = await db();
   const games = new Map<string, ContextGame[]>();
-  for (let page = 0; page < 30; page += 1) {
-    const { data } = await supabase
-      .from("player_stats")
-      .select("player_id, week, stats_json, source")
-      .eq("season", context.season)
-      .eq("season_type", "regular")
-      .lte("week", context.week)
-      .range(page * 1000, page * 1000 + 999);
-    const rows = (data ?? []) as { player_id: string; week: number; stats_json: unknown; source: string | null }[];
+  {
+    const rows = (await pages<unknown>((a, b) => supabase.from("player_stats").select("player_id, week, stats_json, source").eq("season", context.season).eq("season_type", "regular").lte("week", context.week).order("player_id").order("week").order("source").range(a, b), 30)) as { player_id: string; week: number; stats_json: unknown; source: string | null }[];
     for (const row of rows) {
       if (row.source === "live") continue;
       const position = positionById.get(row.player_id);
@@ -238,25 +219,17 @@ async function loadContextRates(
       });
       games.set(row.player_id, list);
     }
-    if (rows.length < 1000) break;
   }
   // Public play-by-play: fills weeks our official feed missed and supplies
   // share / EPA / QB-context signals.
   const adv = new Map<string, AdvRow[]>();
-  for (let page = 0; page < 10; page += 1) {
-    const { data } = await supabase
-      .from("nfl_advanced_weekly")
-      .select("player_id, week, team, attempts, carries, targets, wopr, pass_epa, rush_epa, rec_epa, cpoe, explosive, stats_json")
-      .eq("season", context.season)
-      .lte("week", context.week)
-      .range(page * 1000, page * 1000 + 999);
-    const rows = (data ?? []) as unknown as AdvRow[];
+  {
+    const rows = (await pages<unknown>((a, b) => supabase.from("nfl_advanced_weekly").select("player_id, week, team, attempts, carries, targets, wopr, pass_epa, rush_epa, rec_epa, cpoe, explosive, stats_json").eq("season", context.season).lte("week", context.week).order("player_id").order("week").range(a, b), 10)) as unknown as AdvRow[];
     for (const r of rows) {
       const list = adv.get(r.player_id) ?? [];
       list.push(r);
       adv.set(r.player_id, list);
     }
-    if (rows.length < 1000) break;
   }
   for (const [id, rows] of adv) {
     const position = positionById.get(id);
@@ -420,13 +393,8 @@ export async function marketValuesByPlayer(): Promise<
 > {
   const supabase = await db();
   const out = new Map<string, { value: number; positionRank: number | null; position: string }>();
-  for (let page = 0; page < 5; page += 1) {
-    const { data } = await supabase
-      .from("market_values")
-      .select("player_id, value, position_rank, position")
-      .not("player_id", "is", null)
-      .range(page * 1000, page * 1000 + 999);
-    const rows = (data ?? []) as {
+  {
+    const rows = (await pages<unknown>((a, b) => supabase.from("market_values").select("player_id, value, position_rank, position").not("player_id", "is", null).order("player_id").range(a, b), 5)) as {
       player_id: string | null;
       value: number | null;
       position_rank: number | null;
@@ -440,7 +408,6 @@ export async function marketValuesByPlayer(): Promise<
         position: normalizeGroup(row.position),
       });
     }
-    if (rows.length < 1000) break;
   }
   return out;
 }
@@ -469,16 +436,9 @@ export async function seasonContextRates(
 ): Promise<Map<string, ContextRate>> {
   const supabase = await db();
   const players: PoolPlayer[] = [];
-  for (let page = 0; page < 10; page += 1) {
-    const { data } = await supabase
-      .from("nfl_players")
-      .select("id, position, proj_ppr")
-      .eq("is_fantasy", true)
-      .eq("is_active", true)
-      .range(page * 1000, page * 1000 + 999);
-    const rows = (data ?? []) as PoolPlayer[];
+  {
+    const rows = (await pages<unknown>((a, b) => supabase.from("nfl_players").select("id, position, proj_ppr").eq("is_fantasy", true).eq("is_active", true).order("id").range(a, b), 10)) as PoolPlayer[];
     players.push(...rows);
-    if (rows.length < 1000) break;
   }
   const positionById = new Map(players.map((p) => [p.id, normalizeGroup(p.position)] as const));
   return loadContextRates(players, positionById, settings, { season, week: Math.max(0, week - 1), weeksLeft: 1 });

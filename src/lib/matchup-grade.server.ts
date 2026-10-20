@@ -411,8 +411,8 @@ export async function ensureDvp(season: number, week: number) {
  */
 const GRADE_CACHE = new Map<string, { at: number; table: GradeTable }>();
 const GRADE_TTL_MS = 10 * 60_000;
-/** Published grades stay usable for a day; anything over an hour old refreshes quietly behind the screen. */
-const SNAPSHOT_TTL_MS = 24 * 60 * 60_000;
+/** Published grades stay usable for a week; anything over an hour old refreshes quietly behind the screen. */
+const SNAPSHOT_TTL_MS = 7 * 24 * 60 * 60_000;
 const SNAPSHOT_REFRESH_MS = 60 * 60_000;
 
 const GRADE_INFLIGHT = new Map<string, Promise<GradeTable>>();
@@ -560,6 +560,9 @@ async function buildGradeTable(
         },
         model_version: MODEL_VERSION,
         source_updated_at: row.updatedAt,
+        // Refresh the stamp on every rebuild; otherwise upserts keep the first
+        // insert time and the snapshot looks expired forever (forcing ~10s rebuilds).
+        published_at: new Date().toISOString(),
       });
     });
   }
