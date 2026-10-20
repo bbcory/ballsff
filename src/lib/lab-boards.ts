@@ -577,7 +577,8 @@ export function gameFlags(intel: LabIntel | null): GameFlag[] {
 export type LeaderStat =
   | "tgt" | "tgtShare" | "air" | "wopr" | "car" | "carShare" | "touches" | "rz" | "gl" | "snap" | "ppr"
   | "pprTouch" | "ydsTouch" | "ydsTgt" | "ypc" | "catch" | "recEpa" | "rushEpa" | "explosive" | "tds"
-  | "passEpa" | "cpoe";
+  | "passEpa" | "cpoe"
+  | "xfp" | "sep" | "yacoe" | "ryoe" | "adot" | "yacoAtt" | "btk" | "dropRate" | "fd" | "big20";
 /** 1 = last week, 3 = last 3, 0 = season. */
 export type LeaderWindow = 1 | 3 | 0;
 
@@ -598,7 +599,7 @@ export function snapPct(intel: LabIntel | null, id: string, week: number | null 
 
 export interface LeaderRow { player: LabPlayer; value: number; perGame: number; games: number; trend: number | null; ppg: number | null }
 
-export type LeaderGroup = "Usage" | "Efficiency" | "Passing";
+export type LeaderGroup = "Usage" | "Efficiency" | "Next Gen" | "Passing";
 export const LEADER_META: Record<LeaderStat, { label: string; unit: string; total: boolean; group: LeaderGroup; ratio?: boolean; hint: string; pos?: string[] }> = {
   tgt: { label: "Targets", unit: "targets", total: true, group: "Usage", hint: "Passes thrown his way." },
   tgtShare: { label: "Target share", unit: "% share", total: false, group: "Usage", hint: "Share of his team's targets." },
@@ -622,11 +623,23 @@ export const LEADER_META: Record<LeaderStat, { label: string; unit: string; tota
   tds: { label: "Touchdowns", unit: "TDs", total: true, group: "Efficiency", hint: "Rushing + receiving touchdowns." },
   passEpa: { label: "Pass EPA/att", unit: "EPA/att", total: false, ratio: true, group: "Passing", hint: "Expected points added per pass attempt.", pos: ["QB"] },
   cpoe: { label: "CPOE", unit: "% over exp", total: false, group: "Passing", hint: "Completion % over expected — accuracy after accounting for throw difficulty.", pos: ["QB"] },
+  xfp: { label: "Expected pts", unit: "xFP/g", total: false, group: "Next Gen", hint: "What his targets, carries and field spots are usually worth. Above his real points = due for more." },
+  sep: { label: "Separation", unit: "yds open", total: false, group: "Next Gen", hint: "Next Gen Stats: average yards of space at the catch point. How open he gets.", pos: ["WR", "TE", "RB"] },
+  yacoe: { label: "YAC over exp", unit: "yds/rec", total: false, group: "Next Gen", hint: "Next Gen Stats: yards after catch beyond what's expected per catch.", pos: ["WR", "TE", "RB"] },
+  ryoe: { label: "Rush yds over exp", unit: "yds/car", total: false, group: "Next Gen", hint: "Next Gen Stats: rushing yards beyond what the blocking and defense gave him, per carry.", pos: ["RB", "QB"] },
+  adot: { label: "Avg depth", unit: "aDOT", total: false, group: "Next Gen", hint: "Average depth of target — how far downfield he's thrown to.", pos: ["WR", "TE", "RB"] },
+  yacoAtt: { label: "Yds after contact", unit: "yds/car", total: false, ratio: true, group: "Next Gen", hint: "Pro Football Reference: rushing yards after first contact, per carry.", pos: ["RB", "QB"] },
+  btk: { label: "Broken tackles", unit: "broken", total: true, group: "Next Gen", hint: "Pro Football Reference: tackles broken on runs and catches." },
+  dropRate: { label: "Drop %", unit: "% drops", total: false, ratio: true, group: "Next Gen", hint: "Pro Football Reference: drops per target. Lower is better.", pos: ["WR", "TE", "RB"] },
+  fd: { label: "First downs", unit: "1st downs", total: true, group: "Next Gen", hint: "Rushing + receiving first downs." },
+  big20: { label: "20+ yd plays", unit: "big plays", total: true, group: "Next Gen", hint: "Runs and catches of 20+ yards." },
 };
 const LEADER_TOTAL: LeaderStat[] = (Object.keys(LEADER_META) as LeaderStat[]).filter((k) => LEADER_META[k].total);
 
 const nz = (v: number | null | undefined) => (v === null || v === undefined ? null : v);
 /** Ratio stats: [numerator, denominator] for one game (null when missing). */
+const xv = (x: UsageWeek, k: string) => { const v = x.x?.[k]; return typeof v === "number" && Number.isFinite(v) ? v : null; };
+const xsum = (x: UsageWeek, ...ks: string[]) => { const v = ks.map((k) => xv(x, k)); return v.every((n) => n === null) ? null : v.reduce<number>((a, n) => a + (n ?? 0), 0); };
 function ratioParts(x: UsageWeek, stat: LeaderStat): [number, number] | null {
   const tgt = x.tgt ?? 0, touch = x.car + tgt;
   const yds = (x.recYd ?? null) === null && (x.rushYd ?? null) === null ? null : (x.recYd ?? 0) + (x.rushYd ?? 0);
@@ -639,6 +652,8 @@ function ratioParts(x: UsageWeek, stat: LeaderStat): [number, number] | null {
     case "recEpa": return nz(x.recEpa) === null || !tgt ? null : [x.recEpa!, tgt];
     case "rushEpa": return nz(x.rushEpa) === null || !x.car ? null : [x.rushEpa!, x.car];
     case "passEpa": return nz(x.passEpa) === null || !x.att ? null : [x.passEpa!, x.att!];
+    case "yacoAtt": return xv(x, "yaco") === null || !x.car ? null : [xv(x, "yaco")!, x.car];
+    case "dropRate": return xv(x, "drops") === null || !tgt ? null : [xv(x, "drops")! * 100, tgt];
     default: return null;
   }
 }
@@ -659,6 +674,10 @@ function statFor(intel: LabIntel, id: string, x: UsageWeek, stat: LeaderStat): n
     case "explosive": return nz(x.explosive);
     case "tds": return nz(x.tds);
     case "cpoe": return nz(x.cpoe);
+    case "xfp": case "sep": case "yacoe": case "ryoe": case "adot": return xv(x, stat);
+    case "btk": return xsum(x, "rec_btk", "rush_btk");
+    case "fd": return xsum(x, "rec_fd", "rush_fd");
+    case "big20": return xsum(x, "rec_20", "rush_20");
     default: { const r = ratioParts(x, stat); return r ? r[0] / r[1] : null; }
   }
 }
@@ -672,6 +691,9 @@ function enoughVolume(list: UsageWeek[], stat: LeaderStat): boolean {
     case "ypc": case "rushEpa": return sum((x) => x.car) >= 6 * g;
     case "pprTouch": case "ydsTouch": return sum((x) => x.car + (x.tgt ?? 0)) >= 5 * g;
     case "passEpa": case "cpoe": return sum((x) => x.att ?? 0) >= 15 * g;
+    case "yacoAtt": return sum((x) => x.car) >= 6 * g;
+    case "dropRate": case "sep": case "adot": case "yacoe": return sum((x) => x.tgt ?? 0) >= 3 * g;
+    case "ryoe": return sum((x) => x.car) >= 6 * g;
     default: return true;
   }
 }
