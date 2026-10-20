@@ -17,5 +17,8 @@ export function resolveInjuryStatus(p: {
   if (/non.?football/i.test(status)) return "NFI";
   if (/suspend/i.test(status)) return "Sus";
   if (!p.team && (p.injury_body_part ?? "").trim()) return "Out";
+  // Sleeper leaves a stale "NA" (e.g. personal leave) on players who are back
+  // on an active roster; ESPN lists them active, so treat them as healthy.
+  if (/^NA$/i.test(tag) && p.team && /^active$/i.test(status)) return "";
   return tag;
 }

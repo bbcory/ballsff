@@ -8,7 +8,9 @@ import { AdminShell, Stat } from "@/components/admin/admin-shell";
 import { Button } from "@/components/ui/button";
 import { valueGradeTone } from "@/components/trade/value-grade";
 import { cn } from "@/lib/utils";
-import { getTradeLab, tradeLabQuery } from "@/lib/admin-trade-lab.functions";
+import { getTradeLab, HQ_UPDATE_STEPS, runHqUpdateStep, tradeLabQuery } from "@/lib/admin-trade-lab.functions";
+import { useServerFn } from "@tanstack/react-start";
+import { toast } from "sonner";
 import { BestTrades, Briefing, HqBreakouts, GlobalSearch, HqHeader, HqPlayerProvider, League, Matchup, MyTeam, Players, Playoffs, useHqModel, Waivers } from "@/components/admin/fantasy-hq";
 import {
   bestLineup,
@@ -77,7 +79,8 @@ function Hub({ data, refresh, refreshing }: { data: Awaited<ReturnType<typeof ge
         <HqHeader board={board} model={model} teamId={teamId} setTeamId={setTeamId} updatedAt={data.updatedAt} />
         <div className="flex items-center gap-2">
           <div className="min-w-0 flex-1"><GlobalSearch board={board} /></div>
-          <Button size="sm" variant="outline" disabled={refreshing} onClick={refresh}>{refreshing ? "Updating…" : "Refresh"}</Button>
+          <Button size="sm" variant="outline" disabled={refreshing} onClick={refresh}>{refreshing ? "Loading…" : "Reload"}</Button>
+          <UpdateValues onDone={refresh} />
         </div>
         <nav className="-mx-3 flex gap-1.5 overflow-x-auto px-3 pb-1" aria-label="Fantasy HQ sections">
           {TABS.map((t) => (
@@ -464,4 +467,34 @@ async function shareCard(nameA: string, nameB: string, r: NonNullable<ReturnType
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a"); link.href = url; link.download = "trade-lab.png"; link.click();
   URL.revokeObjectURL(url);
+}
+
+/** Pulls every source fresh (injuries, last week's stats, advanced usage, projections, rankings, grades), one step per request. */
+function UpdateValues({ onDone }: { onDone: () => void }) {
+  const run = useServerFn(runHqUpdateStep);
+  const [at, setAt] = useState<number | null>(null);
+  const [failed, setFailed] = useState<string[]>([]);
+  const go = async () => {
+    setFailed([]);
+    const bad: string[] = [];
+    for (let i = 0; i < HQ_UPDATE_STEPS.length; i++) {
+      setAt(i);
+      try { await run({ data: { step: HQ_UPDATE_STEPS[i]!.id } }); } catch { bad.push(HQ_UPDATE_STEPS[i]!.label); }
+    }
+    setAt(null);
+    setFailed(bad);
+    onDone();
+    if (bad.length) toast.error(`Updated, but these didn't refresh: ${bad.join(", ")}`);
+    else toast.success("Values updated with the latest stats, injuries and projections.");
+  };
+  const busy = at !== null;
+  return (
+    <div className="relative">
+      <Button size="sm" disabled={busy} onClick={() => void go()}>
+        {busy ? `Updating ${at! + 1}/${HQ_UPDATE_STEPS.length}…` : "Update values"}
+      </Button>
+      {busy && <p className="absolute right-0 top-full z-10 mt-1 whitespace-nowrap rounded-md border border-border bg-surface-1 px-2 py-1 text-[11px] text-muted-foreground shadow">{HQ_UPDATE_STEPS[at!]!.label}…</p>}
+      {!busy && failed.length > 0 && <span className="sr-only">Some steps failed</span>}
+    </div>
+  );
 }

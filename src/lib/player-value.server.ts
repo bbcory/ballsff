@@ -23,10 +23,14 @@ export interface SeasonContext {
 }
 
 export async function seasonContext(settings: LeagueSettings): Promise<SeasonContext> {
+  // Roll to next week once the current week's last game is over (e.g. Tuesday
+  // after MNF) — the raw feed week lags until Wednesday and kept finished weeks
+  // in rest-of-season projections.
+  const up = await import("./weekly-rankings.server").then((m) => m.upcomingNflWeek()).catch(() => null);
   const supabase = await db();
-  const { data } = await supabase.from("nfl_state").select("season, week").eq("sport", "nfl").maybeSingle();
-  const season = Number(data?.season ?? new Date().getFullYear());
-  const week = Math.max(1, Number(data?.week ?? 1));
+  const { data } = up ? { data: null } : await supabase.from("nfl_state").select("season, week").eq("sport", "nfl").maybeSingle();
+  const season = Number(up?.season ?? data?.season ?? new Date().getFullYear());
+  const week = Math.max(1, Number(up?.week ?? data?.week ?? 1));
   const lastWeek = Math.max(settings.schedule.regular_season_weeks ?? 14, week);
   return { season, week, weeksLeft: Math.max(1, lastWeek - week + 1) };
 }
@@ -143,8 +147,12 @@ export async function loadPlayerValues(
   const ros = new Map<string, number>();
   const healthyRate = new Map<string, number>();
   for (const p of players) {
-    const seasonRate = Number(p.proj_ppr ?? 0) / 17;
     const ctx = contextRates.get(p.id);
+    // The stored season total counts weeks already played. A player with no
+    // games yet (returning from leave/injury) banked zeros for those weeks, so
+    // spread his total over the weeks still left, not all 17.
+    const weeksLeftInSeason = Math.max(1, 17 - Math.max(0, context.week - 1));
+    const seasonRate = Number(p.proj_ppr ?? 0) / (ctx ? 17 : weeksLeftInSeason);
     const rate = ctx ? ctx.rate : seasonRate;
     healthyRate.set(p.id, rate);
     // Beyond next week the weekly feed is a short-horizon number; lean half on
@@ -207,7 +215,8 @@ async function loadContextRates(
       const att = Number(s["rush_att"] ?? 0);
       const tgt = Number(s["rec_tgt"] ?? 0);
       const pass = Number(s["pass_att"] ?? 0);
-      if (!(Number(s["gp"] ?? 0) > 0 || att + tgt + pass > 0)) continue;
+      // Active but never on the field (no snaps, no touches) is not a played game — it would read as a 0-point week.
+      if (att + tgt + pass <= 0 && !(Number(s["off_snp"] ?? 0) > 0) && !(Number(s["pts_ppr"] ?? 0) !== 0)) continue;
       const list = games.get(row.player_id) ?? [];
       list.push({
         week: row.week,

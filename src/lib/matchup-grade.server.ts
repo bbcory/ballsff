@@ -587,3 +587,11 @@ export async function scoringFor(leagueId: string | null): Promise<ScoringRules>
   const { data } = await db.from("league_settings").select("scoring_json").eq("league_id", leagueId).maybeSingle();
   return { ...DEFAULT_SCORING, ...((data?.scoring_json ?? {}) as Partial<ScoringRules>) };
 }
+
+/** Admin "update values": rebuild this week's grades now instead of waiting for the hourly refresh. */
+export async function forceGradeRebuild(season: number, scoring: ScoringRules = DEFAULT_SCORING, requestedWeek = 1) {
+  GRADE_CACHE.clear();
+  const through = await completedWeek(season, requestedWeek);
+  const cacheKey = `${season}|${requestedWeek}|${through}|${scoringKey(scoring)}`;
+  return buildGradeTable(season, scoring, requestedWeek, through, cacheKey);
+}
