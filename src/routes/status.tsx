@@ -1,3 +1,4 @@
+import { WorldToggle } from "@/components/live/world-toggle";
 import { useMemo, useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
@@ -92,6 +93,7 @@ function StatusPage() {
   return (
     <main className="min-h-[100dvh] bg-background pb-[max(2rem,var(--safe-bottom))]">
       <header className="sticky top-0 z-20 border-b border-border/70 bg-background/95 pt-[var(--safe-top)] backdrop-blur">
+        <div className="border-b border-border/60 px-2 py-1.5"><WorldToggle /></div>
         <div className="flex items-center gap-2 px-3 pb-2 pt-2">
           <Link to="/start" aria-label="Back" className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-border bg-surface-2 text-muted-foreground">
             <ArrowLeft className="h-4 w-4" />
