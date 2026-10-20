@@ -1,37 +1,24 @@
-# Speed pass: Lab, Fantasy and HQ
+# Fantasy football week switches over Tuesday at midnight Eastern
 
-## What I found
-The screens themselves aren't the main problem. The database is kept busy by background updates that rewrite the same data again and again, so every screen waits in line behind them.
+## What's wrong today
+The app already has its own clock that says a new week starts Tuesday at 12:00 AM Eastern. But Lab, player values, rank assist and the draft board skip that clock. They read the week from an outside feed (Sleeper), which doesn't flip until Wednesday. So right now (Tuesday) the app's clock says Week 7, while Lab and the values are still on Week 6. Rankings also wait for a separate 7 AM job.
 
-- **Live plays:** about 208,000 stored plays have been rewritten **36 million times**. Every refresh resaves every play of every game, even plays that haven't changed. This is the single biggest load on the database.
-- **Player game scores** (BB Score) were rewritten about 5 million times, **games** about 4 million and **weekly projections** about 5 million — mostly unchanged rows saved again.
-- **Weekly player history** (used for matchup grades, Lab and HQ) is read about 130,000 times, at around 50 ms each, because the whole table is read again for every screen.
-- **Offseason jobs still run all day:** baseball fantasy refreshes every 5 minutes in October, and its roster-percentage job is crashing from running out of memory.
-- **Old job logs** take up 72 MB.
-- **Lab and HQ:** like HQ before today's fix, several Lab tools load data one page at a time and rebuild the same values on every visit.
-- The database is healthy (memory at 74%, connections low), so a bigger server isn't needed. Cutting the wasted work is the right fix.
+## What changes
+1. **One week for all of fantasy football.** Every feature uses the app's Tuesday-midnight clock: Lab, Fantasy HQ, projections, breakouts, rest-of-season ranks, trade values, matchup grades, Start/Sit, playoff schedules and the draft board. The outside feed can only move the week forward, never hold it back.
+2. **Midnight switchover.** Right after 12:00 AM ET Tuesday, a switchover run does everything a new week needs, in this order:
+   - Make sure Monday night's final stats are saved.
+   - Pull next week's outside projections and rebuild our projections.
+   - Recompute usage trends, matchup grades, breakouts, rest-of-season values and ranks, and auto-ranked boards.
+   - Clear the saved Lab and Fantasy HQ boards, so the next person to open them sees the new week.
+3. **Late Monday games.** If a Monday game is still going at midnight (overtime, a late second game), the run waits. It tries again every 10 minutes and switches over as soon as the last Monday game is final. Screens keep showing last week until then, so a week never shows half-finished.
+4. **6 AM touch-up.** A second quiet pass around 6 AM ET re-runs values and ranks with any stat corrections and fresh outside projections. It doesn't change the week.
+5. **Waivers stay exactly as they are.** Other sports keep their own schedules.
+6. **Admin visibility.** Site Admin shows when the week last switched over, whether the 6 AM touch-up ran, and anything that failed, so you can check it each Tuesday.
 
-## Safe changes (no visible difference, only faster)
-1. **Only save plays, scores, games and projections that actually changed.** Same data and same live update rhythm, but roughly 90% fewer writes.
-2. **Share each set of weekly history and matchup grades** across visitors for a few minutes instead of re-reading them for every screen. Add the matching database lookup indexes.
-3. **Load Lab data in parallel** (the same fix that cut HQ from about 23 s to 7 s), and cache the shared player-value board for a few minutes so Lab tools don't each rebuild it.
-4. **Clean up old job logs** automatically after 3 days.
-5. **Remove leftovers** that aren't used anywhere (dead code and duplicate helpers). I'll list them before deleting anything that looks user-facing.
-
-## Changes that need your OK (they change what runs)
-A. **Pause baseball fantasy refreshes while there are no baseball games**, and resume automatically when games return. The same goes for any sport with no games that day. Nothing you see changes, because there's nothing live to update.
-B. **Slow fantasy live refreshes when no football game is on:** every 2 minutes during games, every 15 minutes otherwise.
-C. **The HQ and Lab value board refreshes every 5 minutes instead of on every visit.** Numbers may be up to 5 minutes old. The new Update values button still forces an update right away.
-
-I won't remove any feature, screen or data source.
-
-## How I'll check it
-- Time the Lab tools, HQ, Fantasy matchup and Players screens before and after, and report the numbers.
-- Re-run the database slow list and write counts afterwards.
-- Run the full test suite after each step.
-
-## Technical notes
-- Diff-before-upsert on `game_plays`, `player_game_scores`, `sport_games`, `player_projections` and `player_projections_app`, comparing a content hash and skipping unchanged rows.
-- Memoize `loadWeekRows` and `buildLabBoard`/`loadPlayerValues` per isolate with a short TTL plus inflight dedupe; keep each server call to 6 or fewer concurrent outbound requests.
-- Purge `cron.job_run_details` older than 3 days through a scheduled SQL job.
-- Sport-aware early exit in the `refresh-*-fantasy` hooks when the sport has no games today (A), and a time-aware skip in `refresh-fantasy-live` (B).
+## Technical details
+- `src/lib/season-week.ts` becomes the only week source for NFL fantasy. Add `fantasyWeek()`: the app clock, held on the previous week until every game in that week is final (from `nfl_games`), and bumped up if the feed is ahead.
+- Swap the direct `nfl_state` week reads in `lab.server.ts`, `player-value.server.ts`, `rank-assist.server.ts` and `draft-board.server.ts` (plus any others found while building) to `currentWeek()`/`fantasyWeek()`. Keep the cache times, but key the caches by week so they can't serve the old week after midnight.
+- New hook `api/public/hooks/nfl-week-rollover.ts`, using the existing `requireJobToken` + `runJob` + lease pattern. It runs Tuesdays every 10 minutes from 04:00 to 07:00 UTC (this covers both daylight and standard time). It does nothing if the new week has already switched, or if Monday games aren't final yet. It records its result in the job log.
+- Move the `weekly-player-rankings` cron into the rollover run. Reschedule it as the 6 AM ET touch-up (10:00 and 11:00 UTC Tuesday, guarded so it runs only once per week).
+- No database table changes expected; the switchover marker uses the existing job log and lease records.
+- Tests: a week boundary just before and after midnight ET in both daylight and standard time; the week is held while a Monday game is live; and the week never goes backwards if the feed is ahead.
