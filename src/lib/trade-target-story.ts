@@ -117,9 +117,9 @@ export function tradeTargetStory(f: TargetFacts): TargetStory {
     let action: string;
     if (f.rostered !== null && f.rostered < 35) action = `Only ${Math.round(f.rostered)}% rostered elsewhere — check your waiver wire before giving anything up.`;
     else if (f.started !== null && f.started < 40) action = `Most managers are benching him (${Math.round(f.started)}% started), so his owner may sell cheap. Offer a bench piece first.`;
-    else if (conf === "High") action = "Pay a fair price now; one big game and the cost jumps.";
-    else if (conf === "Medium") action = "Worth an offer, but don't pay full price on this sample.";
-    else action = "Speculative — only buy if it costs you depth, not a starter.";
+    else if (conf === "High") action = `Pay up now: his volume is worth ${r1(f.xp)} pts/g and he's showing ${r1(f.pts)}. One spike game closes that discount.`;
+    else if (conf === "Medium") action = `Offer something priced at his current ${r1(f.pts)} pts/g, not his ${f.perWeek} outlook — ${f.games} games isn't enough to pay full price.`;
+    else action = `Low-confidence read on ${f.games} games — only spend bench depth on him.`;
     return { why, reasons, action, confidence: conf, keep: score > -2 };
   }
 
@@ -144,12 +144,12 @@ export function tradeTargetStory(f: TargetFacts): TargetStory {
 
   const conf = score >= 3 ? "High" : score >= 1 ? "Medium" : "Low";
   const action = f.schedRank !== null && f.schedRank <= 10
-    ? "No rush — ride the easy stretch, then shop him."
+    ? `No rush — the next 4 weeks are the ${ord(f.schedRank)} easiest for ${f.pos}s; shop him after that run.`
     : f.started !== null && f.started >= 80
       ? `${Math.round(f.started)}% of managers are starting him — the market sees a stud. Ask for a player whose volume backs up his points.`
       : conf === "High"
-        ? `Sell now to a team thin at ${f.pos}; target someone with steady usage over hot results.`
-        : "Listen to offers, but only move him for a clear upgrade in role.";
+        ? `Sell now while he's at ${r1(f.pts)} pts/g; his ${f.perWeek} outlook is what the next owner actually gets. Target a ${f.pos}-needy team.`
+        : `Shop him, but only take a return projected above ${f.perWeek} pts/wk — his usage doesn't justify less.`;
   return { why, reasons, action, confidence: conf, keep: score > -2 };
 }
 
@@ -168,5 +168,6 @@ export function tradeCallWhy(a: {
   if (call === "Sell high") return `The market values ${who} more than we do${ranks}.${tail}`;
   if (call === "Buy low") return `We value ${who} more than the market${ranks}.${tail}`;
   if (call === "Sell") return `${who}'s ${usage ?? "role is shrinking"} and he carries ${a.injuryRisk} injury risk.${sched ? ` Plus ${sched}.` : ""}`;
-  return bits.length ? `Fair price either way${ranks}; ${bits.join(", ")}.` : `Model and market agree on ${who}${ranks}.`;
+  if (bits.length) return `Hold — ${bits.join(", ")}${ranks ? `; priced fairly${ranks}` : ""}.`;
+  return ranks ? `Hold — priced fairly${ranks}; ${r1(a.weekly)} pts/wk projected.` : `Hold — ${r1(a.weekly)} pts/wk projected; no market rank to compare.`;
 }

@@ -379,7 +379,7 @@ export function tradeTargets(players: LabPlayer[], intel: LabIntel | null) {
     const base = { player: p, recent: round1(pts), expected: round1(xp), shareNow: round1(now), shareBefore: round1(before), scheduleRank: sr, rostered: intel.rostered[p.id] ?? null };
     // A fill-in's numbers vanish when the starter returns: never a buy, often a sell.
     if (role?.fillIn) {
-      if (pts >= 10) sell.push({ ...base, why: `${p.name.split(" ").slice(-1)[0]} is averaging ${round1(pts)} as a fill-in — ${role.lead?.name ?? "the starter"} takes the job back when healthy.`, reasons: [role.note!], action: "Sell while his owner still thinks this is his job.", confidence: "High" });
+      if (pts >= 10) sell.push({ ...base, why: `${p.name.split(" ").slice(-1)[0]} is averaging ${round1(pts)} as a fill-in — ${role.lead?.name ?? "the starter"} takes the job back when healthy.`, reasons: [role.note!], action: `Sell now — ${round1(pts)} pts/g is a fill-in's price; once ${role.lead?.name ?? "the starter"} is back he's a backup.`, confidence: "High" });
       continue;
     }
     if (role && role.role !== "lead" && p.pos === "RB") continue;
@@ -572,15 +572,17 @@ export function boomBustProfile(p: LabPlayer, intel: LabIntel | null): BoomBustP
   const td = xp !== null && mean > 0 ? Math.round(((mean - xp) / mean) * 100) : null;
   const air = avg(u.map((x) => x.air).filter((v): v is number => v !== null));
   const booms = weeks.filter((w) => w.kind === "boom").length, busts = weeks.filter((w) => w.kind === "bust").length;
+  const low = Math.min(...pts), high = Math.max(...pts), n = pts.length;
+  const useful = pts.filter((x) => x >= line).length;
   const driver = td !== null && td >= 25
-    ? "Spikes come from touchdowns more than volume — big weeks are hard to predict."
+    ? `${td}% of his ${round1(mean)} pts/g comes from beyond what his volume (${round1(xp!)} pts) supports — touchdowns drive the spikes, so ${booms} boom week${booms === 1 ? "" : "s"} may not repeat.`
     : air !== null && air >= 0.3
-      ? "Deep-target role: a few long catches decide his week."
+      ? `He owns ${Math.round(air * 100)}% of team air yards: ${booms} boom and ${busts} bust weeks in ${n}, ranging ${round1(low)} to ${round1(high)}.`
       : td !== null && td <= -15
-        ? "Volume is there but the scores haven't been — upside not yet showing."
+        ? `His volume is worth ${round1(xp!)} pts/g but he's scored ${round1(mean)} — ${Math.abs(td)}% short, so the booms should come if the role holds.`
         : busts === 0
-          ? "Steady volume keeps his floor high."
-          : "Mixed — check matchup and game script each week.";
+          ? `No bust in ${n} games; his worst was ${round1(low)} and he cleared the ${line}-pt useful line ${useful} of ${n} times.`
+          : `${booms} boom / ${busts} bust in ${n} games (${round1(low)}–${round1(high)}); useful ${useful} of ${n} weeks — ${useful / n >= 0.6 ? "a startable floor with occasional duds" : "a matchup-dependent flex"}.`;
   return { weeks, mean: round1(mean), booms, busts, consistency: Math.round((pts.filter((x) => x >= line).length / pts.length) * 100), tdDependence: td, airShare: air === null ? null : round1(air * 100), driver };
 }
 

@@ -256,11 +256,12 @@ export function findPackages(targetValue: number, roster: { id: string; value: n
 export function timingLine(nameA: string, nameB: string, nowDelta: number, playoffDelta: number): string {
   const now = Math.abs(nowDelta) < 0.5 ? null : nowDelta > 0 ? nameA : nameB;
   const later = Math.abs(playoffDelta) < 0.5 ? null : playoffDelta > 0 ? nameA : nameB;
-  if (now && later && now !== later) return `${now} wins now, ${later} wins the playoffs.`;
-  if (now && later) return `${now} wins now and in the playoffs.`;
-  if (now) return `${now} gets the weekly edge; playoffs are a wash.`;
-  if (later) return `Even for now; ${later} is better set up for the playoffs.`;
-  return "Basically even, now and in the playoffs.";
+  const n = Math.abs(Math.round(nowDelta * 10) / 10), q = Math.abs(Math.round(playoffDelta * 10) / 10);
+  if (now && later && now !== later) return `${now} wins now (+${n} pts/wk), ${later} wins the playoffs (+${q} pts/wk in weeks 15–17).`;
+  if (now && later) return `${now} wins now (+${n}/wk) and in the playoffs (+${q}/wk).`;
+  if (now) return `${now} gains ${n} pts/wk now; playoff weeks within ${q}.`;
+  if (later) return `Within ${n} pts/wk now; ${later} gains ${q}/wk in the playoffs.`;
+  return `Within ${n} pts/wk now and ${q} in the playoffs — pick on fit.`;
 }
 
 export { tradeValueGrade };
