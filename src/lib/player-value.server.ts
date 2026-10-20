@@ -105,6 +105,10 @@ export async function loadPlayerValues(
 
   // Leagues on our engine value players off our own projections; anyone still
   // on the feed keeps the old numbers, and an empty engine falls back quietly.
+  // Projections and in-context rates are independent reads — load them together.
+  const contextRatesP = loadContextRates(players, positionById, settings, context).catch(
+    () => new Map<string, ContextRate>(),
+  );
   const appRows =
     settings.projectionSource === "app" ? await allAppProjections(context.season, context.week).catch(() => []) : [];
   const projections = appRows.length ? appRows : await allProjections(context.season, context.week);
@@ -134,9 +138,7 @@ export async function loadPlayerValues(
 
   // Season-in-context outlook: cut-short games dropped, TDs regressed to usage,
   // proven players' baselines held longer, ceiling credited.
-  const contextRates = await loadContextRates(players, positionById, settings, context).catch(
-    () => new Map<string, ContextRate>(),
-  );
+  const contextRates = await contextRatesP;
 
   const ros = new Map<string, number>();
   const healthyRate = new Map<string, number>();
