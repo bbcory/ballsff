@@ -86,3 +86,12 @@ export const getAdminDataHealth = createServerFn({ method: "GET" })
     return (await insights()).adminDataHealth();
   });
 export const adminDataHealthQuery = queryOptions({ queryKey: ["admin", "data-health"], queryFn: () => getAdminDataHealth(), staleTime: 60_000 });
+
+export const getNflRollover = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    await assertOwner(context.userId, context.supabase as never);
+    const m = await (await import("./nfl-rollover.server")).readRolloverMarker();
+    return m ? { week: m.week, rolledAt: m.rolledAt, touchupWeek: m.touchupWeek, touchupAt: m.touchupAt, errors: m.errors } : null;
+  });
+export const nflRolloverQuery = queryOptions({ queryKey: ["admin", "nfl-rollover"], queryFn: () => getNflRollover(), staleTime: 60_000 });

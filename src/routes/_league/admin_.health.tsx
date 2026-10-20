@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 
 import { useAuth } from "@/lib/auth";
-import { adminDataHealthQuery, adminHealthQuery } from "@/lib/admin-insights.functions";
+import { adminDataHealthQuery, adminHealthQuery, nflRolloverQuery } from "@/lib/admin-insights.functions";
 import { AdminShell, timeAgo } from "@/components/admin/admin-shell";
 
 export const Route = createFileRoute("/_league/admin_/health")({
@@ -23,6 +23,7 @@ function HealthPage() {
   const { ready, isSiteAdmin } = useAuth();
   const { data, error, isLoading } = useQuery({ ...adminHealthQuery, enabled: ready && isSiteAdmin, refetchInterval: 30_000 });
   const dh = useQuery({ ...adminDataHealthQuery, enabled: ready && isSiteAdmin });
+  const ro = useQuery({ ...nflRolloverQuery, enabled: ready && isSiteAdmin });
 
   return (
     <AdminShell title="Health" description="Is everything updating like it should?">
@@ -38,6 +39,18 @@ function HealthPage() {
                 <span className="text-muted-foreground">{timeAgo(f.at)}</span>
               </div>
             ))}
+          </section>
+
+          <section className="panel divide-y divide-border">
+            <p className="px-3 py-2 text-sm font-bold">Football week switchover <span className="font-normal text-muted-foreground">· Tuesday 12 AM ET</span></p>
+            {!ro.data && <p className="px-3 py-2 text-xs text-muted-foreground">{ro.isLoading ? "Checking…" : "Hasn't run yet — first switchover is next Tuesday."}</p>}
+            {ro.data && (
+              <>
+                <div className="flex justify-between px-3 py-2 text-xs"><span>Switched to Week {ro.data.week}</span><span className="text-muted-foreground">{timeAgo(ro.data.rolledAt)}</span></div>
+                <div className="flex justify-between px-3 py-2 text-xs"><span>6 AM touch-up</span><span className="text-muted-foreground">{ro.data.touchupWeek === ro.data.week ? timeAgo(ro.data.touchupAt) : "pending"}</span></div>
+                {ro.data.errors.map((e) => <p key={e} className="px-3 py-2 text-xs text-destructive">{e}</p>)}
+              </>
+            )}
           </section>
 
           <section className="panel divide-y divide-border">
