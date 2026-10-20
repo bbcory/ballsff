@@ -54,12 +54,19 @@ function meanOf(xs: (number | null)[]): number | null {
 export interface LeaderRow { player: LabPlayer; value: number; spark: (number | null)[] }
 
 /** Top players by their last-3-games average of a stat (min 2 recorded values). */
-export function positionLeaders(players: LabPlayer[], intel: LabIntel | null | undefined, pos: string, key: TrendKey, limit = 5): LeaderRow[] {
+export interface LeaderOpts { window?: number; minSnap?: number; healthy?: boolean }
+/** window = games (0 = season). minSnap drops games under that snap % (injury exits, cameo games) before averaging. healthy hides injury-tagged players. */
+export function positionLeaders(players: LabPlayer[], intel: LabIntel | null | undefined, pos: string, key: TrendKey, limit = 5, opts: LeaderOpts = {}): LeaderRow[] {
+  const { window = 3, minSnap = 0, healthy = false } = opts;
   const out: LeaderRow[] = [];
   for (const p of players) {
     if (pos !== "ALL" ? p.pos !== pos : !["QB", "RB", "WR", "TE"].includes(p.pos)) continue;
-    const last = series(intel, p.id, key, 3);
-    if (last.filter((x) => x != null).length < 2) continue;
+    if (healthy && p.injury) continue;
+    let wk = weeksOf(intel, p.id);
+    if (minSnap > 0) wk = wk.filter((u) => { const s = trendValue(intel, p.id, u.w, "snap"); return s != null && s >= minSnap; });
+    if (window > 0) wk = wk.slice(-window);
+    const last = wk.map((u) => trendValue(intel, p.id, u.w, key));
+    if (last.filter((x) => x != null).length < Math.min(2, window || 2)) continue;
     const value = meanOf(last);
     if (value == null) continue;
     out.push({ player: p, value, spark: series(intel, p.id, key, 5) });

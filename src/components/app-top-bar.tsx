@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
-import { Link } from "@tanstack/react-router";
-import { ArrowLeft, MessageCircle, Settings2, User as UserIcon } from "lucide-react";
+import { Link, useRouterState } from "@tanstack/react-router";
+import { ArrowLeft, House, MessageCircle, Settings2, User as UserIcon } from "lucide-react";
 
 import { useAuth } from "@/lib/auth";
 import { UserAvatar } from "@/components/league/identity";
@@ -30,6 +30,8 @@ export function AppTopBar({
 }) {
   void title; void subtitle;
   const { user, profile } = useAuth();
+  const path = useRouterState({ select: (r) => r.location.pathname });
+  const home = sectionHome(path);
   const icon =
     "flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-border bg-surface-2 text-muted-foreground";
 
@@ -46,6 +48,11 @@ export function AppTopBar({
               <ArrowLeft className="h-4 w-4" />
             </Link>
           ))}
+        {home && home !== path.replace(/\/$/, "") && (
+          <Link to={home} aria-label="Section home" className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-muted-foreground/80 active:bg-surface-2">
+            <House className="h-3.5 w-3.5" />
+          </Link>
+        )}
         <div className="min-w-0 flex-1">
           {middle ?? <Link to="/start" aria-label="Home" className="font-display text-lg uppercase leading-none tracking-tight">BB <span className="text-primary">Sports</span></Link>}
         </div>
@@ -72,4 +79,13 @@ export function AppTopBar({
       </div>
     </header>
   );
+}
+
+const ROOTS = ["/lab", "/live", "/status", "/stubs", "/predict"];
+/** Start screen of the section the user is in; fantasy pages fall back to "/". */
+export function sectionHome(path: string): string | null {
+  const root = ROOTS.find((r) => path === r || path.startsWith(r + "/"));
+  if (root) return root;
+  if (["/start", "/login", "/unlock", "/privacy", "/terms", "/support", "/shop"].some((r) => path.startsWith(r))) return null;
+  return "/";
 }
