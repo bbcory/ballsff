@@ -23,10 +23,14 @@ export interface SeasonContext {
 }
 
 export async function seasonContext(settings: LeagueSettings): Promise<SeasonContext> {
+  // Roll to next week once the current week's last game is over (e.g. Tuesday
+  // after MNF) — the raw feed week lags until Wednesday and kept finished weeks
+  // in rest-of-season projections.
+  const up = await import("./weekly-rankings.server").then((m) => m.upcomingNflWeek()).catch(() => null);
   const supabase = await db();
-  const { data } = await supabase.from("nfl_state").select("season, week").eq("sport", "nfl").maybeSingle();
-  const season = Number(data?.season ?? new Date().getFullYear());
-  const week = Math.max(1, Number(data?.week ?? 1));
+  const { data } = up ? { data: null } : await supabase.from("nfl_state").select("season, week").eq("sport", "nfl").maybeSingle();
+  const season = Number(up?.season ?? data?.season ?? new Date().getFullYear());
+  const week = Math.max(1, Number(up?.week ?? data?.week ?? 1));
   const lastWeek = Math.max(settings.schedule.regular_season_weeks ?? 14, week);
   return { season, week, weeksLeft: Math.max(1, lastWeek - week + 1) };
 }
