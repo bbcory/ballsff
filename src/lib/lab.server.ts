@@ -35,12 +35,18 @@ export async function admin() {
 }
 
 export async function pageAll<T>(build: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: unknown }>) {
+  // Pages are fetched 5 at a time (server allows 6 open requests) — sequential paging cost seconds per screen.
   const out: T[] = [];
-  for (let from = 0; from < 50_000; from += 1000) {
-    const { data, error } = await build(from, from + 999);
-    if (error) throw error instanceof Error ? error : new Error(String((error as { message?: string }).message ?? error));
-    out.push(...(data ?? []));
-    if (!data || data.length < 1000) break;
+  for (let start = 0; start < 50; start += 5) {
+    const res = await Promise.all([0, 1, 2, 3, 4].map((i) => build((start + i) * 1000, (start + i) * 1000 + 999)));
+    let done = false;
+    for (const { data, error } of res) {
+      if (error) throw error instanceof Error ? error : new Error(String((error as { message?: string }).message ?? error));
+      if (done) continue;
+      out.push(...(data ?? []));
+      if (!data || data.length < 1000) done = true;
+    }
+    if (done) break;
   }
   return out;
 }

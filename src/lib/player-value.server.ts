@@ -90,7 +90,33 @@ type PoolPlayer = { id: string; position: string; proj_ppr: number | null };
  * projection from here on, scored with this league's rules, times the weeks
  * left in the regular season.
  */
+const VALUE_TTL_MS = 5 * 60_000;
+const valueCache = new Map<string, { at: number; p: Promise<PlayerValueInputs> }>();
+/** Drop cached boards (admin "Update values"). */
+export function clearPlayerValueCache() {
+  valueCache.clear();
+}
+
+/**
+ * Shared per-server value board, reused for 5 minutes: every trade, Lab and HQ
+ * screen in the same league settings reads the same numbers instead of
+ * rebuilding them (each rebuild reads ~40k rows).
+ */
 export async function loadPlayerValues(
+  settings: LeagueSettings,
+  options?: { playoffWeighted?: boolean; playoffMultiplier?: number },
+): Promise<PlayerValueInputs> {
+  const key = JSON.stringify([settings.scoring, settings.slots, settings.teamCount, settings.projectionSource, settings.schedule, options ?? null]);
+  const hit = valueCache.get(key);
+  if (hit && Date.now() - hit.at < VALUE_TTL_MS) return hit.p;
+  const p = loadPlayerValuesFresh(settings, options);
+  valueCache.set(key, { at: Date.now(), p });
+  p.catch(() => valueCache.delete(key));
+  if (valueCache.size > 50) valueCache.delete(valueCache.keys().next().value!);
+  return p;
+}
+
+async function loadPlayerValuesFresh(
   settings: LeagueSettings,
   options?: { playoffWeighted?: boolean; playoffMultiplier?: number },
 ): Promise<PlayerValueInputs> {

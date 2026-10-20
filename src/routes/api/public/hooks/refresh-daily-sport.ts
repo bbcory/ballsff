@@ -17,8 +17,13 @@ export const Route = createFileRoute("/api/public/hooks/refresh-daily-sport")({
         const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
         const { count } = await supabaseAdmin.from("leagues").select("id", { count: "exact", head: true }).eq("sport", sport);
         if (!count) return new Response(JSON.stringify({ ok: true, skipped: "no leagues" }), { headers: { "Content-Type": "application/json" } });
+        const players = url.searchParams.get("players") === "1";
+        // No games around today (offseason/break): skip the live pass; the nightly player pool sync still runs.
+        if (!players && sport !== "ncaaf" && (await (await import("@/lib/job-idle.server")).sportIdle(sport))) {
+          return new Response(JSON.stringify({ ok: true, skipped: "no games" }), { headers: { "Content-Type": "application/json" } });
+        }
         const { refreshDailySport } = await import("@/lib/hoops.server");
-        const result = await refreshDailySport(sport, { players: url.searchParams.get("players") === "1" }).catch((e) => ({ error: String(e) }));
+        const result = await refreshDailySport(sport, { players }).catch((e) => ({ error: String(e) }));
         return new Response(JSON.stringify({ ok: true, result }), { headers: { "Content-Type": "application/json" } });
       },
     },

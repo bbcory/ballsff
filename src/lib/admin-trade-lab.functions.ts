@@ -82,7 +82,8 @@ export const runHqUpdateStep = createServerFn({ method: "POST" })
       await (await import("./projection.server")).rebuildProjections(season, week);
       detail = `week ${week}`;
     } else {
-      const { refreshMarketValues } = await import("./player-value.server");
+      const { refreshMarketValues, clearPlayerValueCache } = await import("./player-value.server");
+      clearPlayerValueCache();
       const { buildWeeklyRankings } = await import("./weekly-rankings.server");
       const lab = await import("./admin-trade-lab.server");
       const mg = await import("./matchup-grade.server");
@@ -92,5 +93,6 @@ export const runHqUpdateStep = createServerFn({ method: "POST" })
       await mg.forceGradeRebuild(season, scoring, week).catch(() => null);
       detail = `week ${week}`;
     }
+    (await import("./player-value.server")).clearPlayerValueCache();
     return { step: data.step, detail, ms: Date.now() - t };
   });

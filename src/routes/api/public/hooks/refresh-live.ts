@@ -14,6 +14,15 @@ export const Route = createFileRoute("/api/public/hooks/refresh-live")({
         const denied = await requireJobToken(request);
         if (denied) return denied;
 
+        // Between game windows, refresh every 15 minutes instead of every 2.
+        {
+          const idle = await import("@/lib/job-idle.server");
+          const { currentWeek } = await import("@/lib/lineup.server");
+          const st = await currentWeek().catch(() => null);
+          if (st && !(await idle.nflWindowActive(st.season, st.week)) && (await idle.ranWithin("refresh-live", 14 * 60_000))) {
+            return new Response(JSON.stringify({ ok: true, skipped: "no games on" }), { headers: { "Content-Type": "application/json" } });
+          }
+        }
         const outcome = await runJob("refresh-live", 60_000, async () => {
           const { currentWeek } = await import("@/lib/lineup.server");
           const { syncGames, anyGameLive } = await import("@/lib/nfl-live.server");
