@@ -818,3 +818,37 @@ export function BestTrades({ board, model, teamId, onLoad }: { board: LabBoard; 
     </Panel>
   );
 }
+
+/* ------------------------------ Breakouts --------------------------------- */
+
+export function HqBreakouts({ board, extras, model, teamId }: { board: LabBoard; extras: HqExtras; model: HqModel; teamId: string }) {
+  const [mode, setMode] = useState<"next" | "ros">("ros");
+  const [scope, setScope] = useState<"fa" | "all">("fa");
+  const assets = scope === "fa" ? model.fas : [...model.fas, ...board.assets.filter((a) => a.kind === "player")];
+  const picks = useMemo(() => hqBreakouts(assets, extras.usage, mode), [assets, extras.usage, mode]);
+  const tiers = useMemo(() => pickBoard(picks, 8), [picks]);
+  const faab = extras.waiver[teamId]?.faab ?? 0;
+  const weeksLeft = Math.max(1, extras.weeks.length);
+  const owner = (a: LabAsset) => board.teams.find((t) => t.id === a.teamId)?.name ?? null;
+  return (
+    <div className="space-y-2">
+      <Takeaway>Private model: your values vs the market, private projections vs production, touches trend, red-zone work and schedule. {scope === "fa" ? "Showing players free in your league." : "Showing everyone, with owners."}</Takeaway>
+      <div className="flex flex-wrap gap-2">
+        <Pills value={mode} onChange={setMode} options={[{ id: "next", label: "Next 3 weeks" }, { id: "ros", label: "Rest of season" }]} />
+        <Pills value={scope} onChange={setScope} options={[{ id: "fa", label: "Available" }, { id: "all", label: "Everyone" }]} />
+      </div>
+      {(["safe", "bold", "long"] as const).map((t) => tiers[t].length ? (
+        <div key={t}>
+          <TierHeader tier={t} count={tiers[t].length} />
+          {tiers[t].map((p) => {
+            const gain = Math.max(0, p.ceilingRate - p.nowRate);
+            const bid = faabRange(gain, faab, weeksLeft);
+            const o = owner(p.player);
+            return <BreakoutCard key={p.id} pick={p} trendLabel="touches" head={<PlayerLine a={p.player} sub={o ? `Owned by ${o}` : <span className="font-semibold text-success">Available{bid.high ? ` · FAAB $${bid.low}–${bid.high}` : ""}</span>} />} />;
+          })}
+        </div>
+      ) : null)}
+      {!picks.length && <p className="text-sm text-muted-foreground">No breakout calls right now.</p>}
+    </div>
+  );
+}
