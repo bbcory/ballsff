@@ -317,3 +317,9 @@ export function dailyBreakouts(players: LabDailyPlayer[], mode: BreakoutMode, la
   }
   return out;
 }
+
+/** Grade a saved call: hit if per-game points rose 20%+ or reached 90% of the ceiling. */
+export function gradeCall(rateAtCall: number, ceilingRate: number, since: number | null): "hit" | "miss" | "pending" {
+  if (since === null) return "pending";
+  return since >= Math.min(rateAtCall * 1.2, ceilingRate * 0.9) || since >= ceilingRate * 0.9 ? "hit" : "miss";
+}
