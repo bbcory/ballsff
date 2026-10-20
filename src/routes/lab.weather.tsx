@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { CloudRain, Home, Thermometer, Wind } from "lucide-react";
 
@@ -93,7 +94,7 @@ function WeatherPage() {
   );
 }
 
-function Pill({ icon, text, hot }: { icon: React.ReactNode; text: string; hot: boolean }) {
+function Pill({ icon, text, hot }: { icon: ReactNode; text: string; hot: boolean }) {
   return (
     <span className={`num flex items-center gap-1 rounded-md px-2 py-1 ${hot ? "bg-warning/15 text-warning" : "bg-surface-2"}`}>
       {icon} {text}
