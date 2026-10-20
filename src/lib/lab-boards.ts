@@ -26,6 +26,8 @@ export interface UsageWeek {
   cpoe?: number | null;
   explosive?: number | null;
   tds?: number | null;
+  /** Deep weekly stats when the feeds have them: xfp, air_yd, yac, rec_fd, rush_fd, drops, rec_btk, rush_btk, yaco, ybc, sep, yacoe, adot, ryoe, box8, dpick. */
+  x?: Record<string, number>;
 }
 
 export interface LabIntel {
@@ -48,6 +50,8 @@ export interface LabIntel {
   extra?: Record<string, { snap: Record<string, number>; rz: Record<string, number>; gl: Record<string, number> }>;
   /** Last week's rest-of-season rank by pool id. */
   rosPrev: Record<string, number>;
+  /** Age and NFL seasons by pool id. */
+  profile?: Record<string, { age: number | null; exp: number | null }>;
 }
 
 export const SKILL = ["QB", "RB", "WR", "TE"] as const;

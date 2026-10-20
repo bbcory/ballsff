@@ -13,6 +13,14 @@ const TTL = 10 * 60_000;
 const num = (v: unknown) => (v === null || v === undefined || v === "" ? null : Number.isFinite(Number(v)) ? Number(v) : null);
 const code = (t: string | null | undefined) => canonicalTeamCode(t) ?? (t ?? "");
 
+const DEEP = ["xfp", "air_yd", "yac", "rec_fd", "rush_fd", "drops", "rec_btk", "rush_btk", "yaco", "ybc", "sep", "yacoe", "adot", "ryoe", "box8", "dpick", "rec_20", "rush_20"];
+function deepOf(j: unknown) {
+  const o = (j ?? {}) as Record<string, unknown>;
+  const out: Record<string, number> = {};
+  for (const k of DEEP) if (typeof o[k] === "number" && Number.isFinite(o[k])) out[k] = o[k] as number;
+  return out;
+}
+
 export async function buildIntel(raw: Partial<LabScoring> | null | undefined): Promise<LabIntel> {
   const scoring = normalizeScoring(raw);
   const key = scoringKey(scoring);
@@ -63,6 +71,7 @@ export async function buildIntel(raw: Partial<LabScoring> | null | undefined): P
       cpoe: num(r.cpoe),
       explosive: num(r.explosive),
       tds: (num(r.rush_tds) ?? 0) + (num(r.rec_tds) ?? 0),
+      x: deepOf(r.stats_json),
     });
     lastWeek = Math.max(lastWeek ?? 0, r.week);
   }
