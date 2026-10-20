@@ -4,6 +4,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useLab, useLabIntel } from "@/components/lab/lab-context";
 import { BigStat, Card, Chip, Empty, Loading, Note, PlayerLine, RankNum, ToolPage } from "@/components/lab/lab-ui";
 import * as B from "@/lib/lab-boards";
+import { SplitBar } from "@/components/charts/kit";
 
 export const Route = createFileRoute("/lab/handcuffs")({
   head: () => ({
@@ -41,9 +42,8 @@ function HandcuffsPage() {
             <RankNum n={i + 1} />
             <div className="min-w-0 flex-1"><PlayerLine p={h.backup} sub={`${h.backup.team} · behind ${h.starter.name}`} right={<span className="text-right"><span className="block font-display text-xl leading-none text-primary tabular-nums">{h.ifOut}</span><span className="text-[9px] uppercase text-muted-foreground">est. pts/g if lead sits</span></span>} /></div>
           </div>
-          <div className="mt-1 grid grid-cols-4 gap-1.5">
-            <BigStat label="Lead share" value={B.dash(h.starterShare, "%")} />
-            <BigStat label="His share" value={B.dash(h.backupShare, "%")} />
+          <div className="mt-1.5"><SplitBar a={h.starterShare} b={h.backupShare} aLabel={h.starter.name.split(" ").slice(-1)[0]!} bLabel={h.backup.name.split(" ").slice(-1)[0]!} /></div>
+          <div className="mt-1.5 grid grid-cols-2 gap-1.5">
             <BigStat label="Targets/g" value={B.dash(h.backupTgt)} />
             <BigStat label="Now /wk" value={h.backup.perWeek} />
           </div>

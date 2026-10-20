@@ -5,6 +5,7 @@ import { TrendingDown, TrendingUp } from "lucide-react";
 import { useLab, useLabIntel } from "@/components/lab/lab-context";
 import { BigStat, Card, Chip, Empty, Loading, Note, PlayerLine, PosChips, ToolPage } from "@/components/lab/lab-ui";
 import * as B from "@/lib/lab-boards";
+import { ShiftBar } from "@/components/charts/kit";
 
 export const Route = createFileRoute("/lab/risers")({
   head: () => ({
@@ -63,8 +64,8 @@ function RisersPage() {
             <PlayerLine p={r.player}
               sub={`${r.player.pos} · ${r.player.team}${r.rostered !== null ? ` · ${Math.round(r.rostered)}% rostered` : ""}`}
               right={<span className="text-right"><span className={`block font-display text-xl leading-none tabular-nums ${up ? "text-success" : "text-destructive"}`}>{up ? "+" : ""}{r.jump}</span><span className="text-[9px] uppercase text-muted-foreground">{r.kind === "carries" ? "carry" : "target"} share</span></span>} />
-            <div className="mt-1 grid grid-cols-4 gap-1.5">
-              <BigStat label="Share" value={<span className="text-base">{r.before}→{r.now}%</span>} tone={up ? "good" : "bad"} />
+            <div className="mt-1.5"><ShiftBar before={r.before} now={r.now} max={Math.max(40, r.before, r.now)} up={up} /></div>
+            <div className="mt-1.5 grid grid-cols-3 gap-1.5">
               <BigStat label="Pts / g" value={<span className="text-base">{r.ptsBefore}→{r.ptsNow}</span>} />
               <BigStat label="Snaps" value={<span className="text-base">{r.snapBefore === null && r.snapNow === null ? "—" : `${B.dash(r.snapBefore)}→${B.dash(r.snapNow, "%")}`}</span>} />
               <BigStat label="Touches / g" value={<span className="text-base">{r.touchesNow}</span>} />
