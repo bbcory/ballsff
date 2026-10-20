@@ -103,7 +103,8 @@ export const getScoreGame = createServerFn({ method: "GET" })
     if (!game) game = await getGameById(data.sport, data.gameId, data.competition).catch(() => null);
     if (game && game.status !== "post") {
       const age = Date.now() - new Date(game.updatedAt).getTime();
-      if (data.force || age > (game.status === "in" ? 2_500 : STALE_IDLE_MS)) {
+      const soon = game.status === "pre" && game.startTime !== null && new Date(game.startTime).getTime() - Date.now() < 20 * 60_000;
+      if (data.force || age > (game.status === "in" ? 2_500 : soon ? 8_000 : STALE_IDLE_MS)) {
         const { gated } = await import("@/lib/refresh-gate.server");
         const { overlayFastLive } = await import("@/lib/sports-scores.server");
         const { hasFastScores } = await import("@/lib/fast-live.server");

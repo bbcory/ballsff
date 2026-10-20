@@ -20,6 +20,7 @@ import { toggleGameFollow } from "@/lib/live-scores.functions";
 import { useAuth } from "@/lib/auth";
 import { LiveShell } from "@/components/live/live-shell";
 import { tagPlays } from "@/lib/play-tags";
+import { PregameReady } from "@/components/live/pregame-ready";
 import { groupLivePlays, PlayRow, splitBasketballSubstitutions } from "@/components/live/play-row";
 import { BasketballSubstitutions } from "@/components/live/basketball-substitutions";
 import { BoxScore } from "@/components/live/box-score";
@@ -259,6 +260,7 @@ function GameCenterPage() {
            />
 
           {/* Before the event starts, picks lead; once live, the feed comes first. */}
+          {game.status === "pre" && !ufc ? <PregameReady startTime={game.startTime ?? null} statusDetail={game.statusDetail} /> : null}
           {game.status === "pre" && ufc ? <UfcFightCenter gameId={gameId} /> : null}
           {game.status === "pre" && <IfPredict><PredictionPanel sport={sport} gameId={gameId} /></IfPredict>}
           {game.status === "pre" && <IfPredict><DriveHook sport={sport} /></IfPredict>}
