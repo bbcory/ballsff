@@ -6,9 +6,9 @@ export interface PickupGrade { letter: string; score: number; reasons: string[] 
 export interface PickupOptions {
   intel?: LabIntel | null;
   /** Full pool preserves the injured starter when grading available backups. */
-  players?: LabPlayer[];
-  gains?: ReadonlyMap<string, number>;
-  group?: "stash" | "stream";
+  players?: LabPlayer[] | undefined;
+  gains?: ReadonlyMap<string, number> | undefined;
+  group?: "stash" | "stream" | undefined;
 }
 
 /** Percentile of opportunity among available peers, never an overall player grade. */
