@@ -1,3 +1,4 @@
+import { tradeTargetStory } from "./trade-target-story";
 /**
  * Lab boards: client-safe math for the extra Lab tools. Inputs are the public
  * pool plus raw usage/schedule facts from getLabIntel. Missing data stays
@@ -319,6 +320,8 @@ export interface TradeTarget {
   player: LabPlayer;
   why: string;
   reasons: string[];
+  /** What to actually do about it. */
+  action: string;
   confidence: "High" | "Medium" | "Low";
   recent: number | null;
   expected: number | null;
@@ -360,39 +363,48 @@ export function tradeTargets(players: LabPlayer[], intel: LabIntel | null) {
     const luck = pts - xp;
     const sr = sched.get(p.pos)?.get(p.team) ?? null;
     const teams = sched.get(p.pos)?.size ?? 32;
-    const conf: TradeTarget["confidence"] = r.length >= 5 ? "High" : r.length >= 4 ? "Medium" : "Low";
     const base = { player: p, recent: round1(pts), expected: round1(xp), shareNow: round1(now), shareBefore: round1(before), scheduleRank: sr, rostered: intel.rostered[p.id] ?? null };
-    const reasons: string[] = [];
-    const schedNote = sr !== null ? (sr <= 8 ? `Soft schedule next 4 weeks (${ord(sr)} easiest for ${p.pos}s).` : sr > teams - 8 ? `Tough schedule next 4 weeks (${ord(sr)} of ${teams}).` : null) : null;
-
     // A fill-in's numbers vanish when the starter returns: never a buy, often a sell.
     if (role?.fillIn) {
-      if (pts >= 10) sell.push({ ...base, why: `Producing as a fill-in — ${role.lead?.name ?? "the starter"} gets the job back when healthy.`, reasons: [role.note!, `Averaging ${round1(pts)} over his last 3 games.`], confidence: "High" });
+      if (pts >= 10) sell.push({ ...base, why: `${p.name.split(" ").slice(-1)[0]} is averaging ${round1(pts)} as a fill-in — ${role.lead?.name ?? "the starter"} takes the job back when healthy.`, reasons: [role.note!], action: "Sell while his owner still thinks this is his job.", confidence: "High" });
       continue;
     }
     if (role && role.role !== "lead" && p.pos === "RB") continue;
 
+    const ids = r.map((x) => x.w);
+    const snaps = ids.map((w) => snapPct(intel, p.id, w));
+    const sAvg = (xs: (number | null)[]) => { const v = xs.filter((x): x is number => x !== null); return v.length ? Math.round(avg(v)!) : null; };
+    const rzs = ids.slice(0, 3).map((w) => extraTouches(intel, p.id, "rz", w)).filter((x): x is number => x !== null);
+    const tdv = r.slice(0, 3).map((x) => x.tds).filter((x): x is number => x != null);
+    const adv = avg(r.slice(0, 3).map((x) => x.x?.["adot"]).filter((x): x is number => x != null));
+    const wopr = avg(r.slice(0, 3).map((x) => x.wopr).filter((x): x is number => x != null));
+    const g = intel.odds.find((o) => o.home === p.team || o.away === p.team);
+    const implied = g ? (g.home === p.team ? g.impliedHome : g.impliedAway) : null;
+    const facts = {
+      name: p.name, pos: p.pos, shareBefore: round1(before), shareNow: round1(now), pts, xp, perWeek: p.perWeek,
+      tdsLast3: tdv.length ? tdv.reduce((a, b) => a + b, 0) : null,
+      snapBefore: sAvg(snaps.slice(2)), snapNow: sAvg(snaps.slice(0, 2)),
+      rzPerGame: rzs.length ? rzs.reduce((a, b) => a + b, 0) / rzs.length : null,
+      adot: adv, wopr, implied: implied === null ? null : round1(implied), schedRank: sr, teams,
+      rostered: intel.rostered[p.id] ?? null, started: intel.started?.[p.id] ?? null,
+      age: intel.profile?.[p.id]?.age ?? null, projTrend: p.trend, leadOnIrNote: role?.leadOnIr ? role.note ?? null : null, games: r.length,
+    };
+
     const shareUp = now - before >= 4;
     const unlucky = luck <= -3;
     if ((shareUp && pts < p.perWeek * 0.95) || (unlucky && now - before > -3)) {
-      if (shareUp) reasons.push(`Share up ${round1(now - before)} points (${round1(before)}% → ${round1(now)}%).`);
-      if (unlucky) reasons.push(`Volume says about ${round1(xp)} pts a game; he's scoring ${round1(pts)} — touchdowns should come.`);
-      if (schedNote) reasons.push(schedNote);
-      if (role?.leadOnIr) reasons.push(role.note!);
       if (sr !== null && sr > teams - 6) continue; // brutal stretch ahead — not the moment to buy
-      buy.push({ ...base, why: reasons[0]!, reasons, confidence: conf });
+      const s = tradeTargetStory({ ...facts, side: "buy" });
+      if (s.keep) buy.push({ ...base, why: s.why, reasons: s.reasons.slice(1), action: s.action, confidence: s.confidence });
       continue;
     }
     // Elite players beat league-average efficiency every week; only flag
     // output well beyond both his volume and his own outlook.
     const lucky = xp > 0 && pts / xp >= 1.4 && pts > p.perWeek * 1.2;
-    const shareFlat = now - before <= 1;
-    if (lucky && shareFlat) {
-      reasons.push(lucky ? `Scoring ${round1(pts)} on volume worth ${round1(xp)} — touchdown-driven, likely to cool off.` : `Scoring ${round1(pts)} lately on flat usage.`);
-      if (now - before <= -3) reasons.push(`Share actually down ${round1(before - now)} points.`);
-      if (schedNote) reasons.push(schedNote);
+    if (lucky && now - before <= 1) {
       if (sr !== null && sr <= 6) continue; // easy stretch ahead — hold
-      sell.push({ ...base, why: reasons[0]!, reasons, confidence: conf });
+      const s = tradeTargetStory({ ...facts, side: "sell" });
+      if (s.keep) sell.push({ ...base, why: s.why, reasons: s.reasons.slice(1), action: s.action, confidence: s.confidence });
     }
   }
   buy.sort((a, b) => b.player.value - a.player.value);

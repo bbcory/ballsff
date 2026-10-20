@@ -1,3 +1,4 @@
+import { tradeCallWhy } from "./trade-target-story";
 /**
  * Pure math for the private Fantasy HQ. Client-safe: the server ships the lab
  * board plus schedule extras, and every grade, simulation and suggestion is
@@ -168,10 +169,8 @@ export function teamTakeaways(r: TeamReport) {
 
 /** Buy / sell / hold call for one player. */
 export function tradeCall(a: LabAsset): { call: "Sell high" | "Buy low" | "Hold" | "Sell" ; why: string } {
-  if (a.signal === "sell-high") return { call: "Sell high", why: "The market ranks him higher than our model does." };
-  if (a.signal === "buy-low") return { call: "Buy low", why: "Our model ranks him higher than the market does." };
-  if (a.trend === "down" && a.injuryRisk !== "low") return { call: "Sell", why: "Usage is falling and he carries injury risk." };
-  return { call: "Hold", why: "Model and market agree on his value." };
+  const call = a.signal === "sell-high" ? "Sell high" : a.signal === "buy-low" ? "Buy low" : a.trend === "down" && a.injuryRisk !== "low" ? "Sell" : "Hold";
+  return { call, why: tradeCallWhy(a, call) };
 }
 
 /* --------------------------- Lineup & waivers ----------------------------- */
