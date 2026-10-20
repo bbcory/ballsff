@@ -35,6 +35,6 @@
 - Account/Chat share FriendsDirectory and ContactMember; scoped game conversations and expiring friend presence use RLS for privacy.
 - Subfolders may have AGENTS.md; read first.
 - Public /lab never imports the admin HQ model (tested); feed gaps use public fallbacks (nflverse by ESPN id, ESPN lines, Open-Meteo), never invented values.
-- Lab uses src/lib/player-context.ts for availability/roles/format fit; roster advice only with 'Use my team' on — general-first.
+- Lab: player-context.ts for roles/availability; roster advice only with 'Use my team'.
 - Body map uses one merged Z-Anatomy GLB (CDN asset) with regions assigned per vertex by src/lib/body-regions.ts (tested); keeps one draw call and taps exact on phones.
-- Non-football Lab uses shared loadPool default points. Breakouts: pure src/lib/breakout-model.ts (tested; HQ in breakout-hq.ts), weekly snapshots in breakout_calls graded later — honest track record.
+- Breakouts: pure breakout-model.ts (HQ: breakout-hq.ts); weekly breakout_calls snapshots graded later.
