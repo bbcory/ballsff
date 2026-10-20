@@ -31,43 +31,36 @@ export async function seasonContext(settings: LeagueSettings): Promise<SeasonCon
   return { season, week, weeksLeft: Math.max(1, lastWeek - week + 1) };
 }
 
+
+/** Fetch 1000-row pages a few at a time in parallel until a short page — sequential paging cost ~9s on Fantasy HQ. */
+async function pages<T>(fetchPage: (from: number, to: number) => PromiseLike<{ data: unknown }>, max: number, batch = 6): Promise<T[]> {
+  const out: T[] = [];
+  for (let start = 0; start < max; start += batch) {
+    const idx = Array.from({ length: Math.min(batch, max - start) }, (_, i) => start + i);
+    const res = await Promise.all(idx.map((p) => fetchPage(p * 1000, p * 1000 + 999)));
+    let short = false;
+    for (const r of res) {
+      const rows = (r.data ?? []) as T[];
+      out.push(...rows);
+      if (rows.length < 1000) short = true;
+    }
+    if (short) break;
+  }
+  return out;
+}
+
 type ProjRow = { player_id: string; week: number; stats_json: unknown };
 
 /** Page past PostgREST's 1000-row cap. */
 async function allProjections(season: number, fromWeek: number): Promise<ProjRow[]> {
   const supabase = await db();
-  const out: ProjRow[] = [];
-  for (let page = 0; page < 20; page += 1) {
-    const { data } = await supabase
-      .from("player_projections")
-      .select("player_id, week, stats_json")
-      .eq("season", season)
-      .eq("season_type", "regular")
-      .gte("week", fromWeek)
-      .range(page * 1000, page * 1000 + 999);
-    const rows = (data ?? []) as ProjRow[];
-    out.push(...rows);
-    if (rows.length < 1000) break;
-  }
-  return out;
+  return pages<ProjRow>((a, b) => supabase.from("player_projections").select("player_id, week, stats_json").eq("season", season).eq("season_type", "regular").gte("week", fromWeek).order("player_id").order("week").range(a, b), 20);
 }
 
 /** Same shape, but from our own projection engine. */
 async function allAppProjections(season: number, fromWeek: number): Promise<ProjRow[]> {
   const supabase = await db();
-  const out: ProjRow[] = [];
-  for (let page = 0; page < 20; page += 1) {
-    const { data } = await supabase
-      .from("player_projections_app")
-      .select("player_id, week, stats_json")
-      .eq("season", season)
-      .gte("week", fromWeek)
-      .range(page * 1000, page * 1000 + 999);
-    const rows = (data ?? []) as ProjRow[];
-    out.push(...rows);
-    if (rows.length < 1000) break;
-  }
-  return out;
+  return pages<ProjRow>((a, b) => supabase.from("player_projections_app").select("player_id, week, stats_json").eq("season", season).gte("week", fromWeek).order("player_id").order("week").range(a, b), 20);
 }
 
 export interface PlayerValueInputs {
