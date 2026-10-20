@@ -4,6 +4,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useLab } from "@/components/lab/lab-context";
 import { Card, GradeChip, Loading, PageTitle, PlayerLine, PlayerPicker, Segmented, Why } from "@/components/lab/lab-ui";
 import { SCORING_PRESETS, tiers, type LabPlayer } from "@/lib/lab";
+import { ValueCurve } from "@/components/charts/kit";
 
 export const Route = createFileRoute("/lab/rankings")({
   head: () => ({
@@ -58,6 +59,13 @@ function RankingsPage() {
       ) : (
         <>
           <div className="mb-3 flex gap-1 overflow-x-auto">{POS.map((p) => <button key={p} type="button" onClick={() => setPos(p)} className={`h-8 min-w-11 shrink-0 rounded-full border px-3 text-xs font-semibold ${pos === p ? "border-lab bg-lab/15 text-lab" : "border-border text-muted-foreground"}`}>{p === "ALL" ? "Flex" : p}</button>)}</div>
+          {mode === "ros" && grouped.length > 1 && (
+            <section className="mb-3 rounded-2xl border border-border bg-surface-1 p-3">
+              <h3 className="text-[11px] font-bold uppercase tracking-[0.18em] text-muted-foreground">Value curve · {grouped.length} tiers</h3>
+              <p className="mb-1 text-[12px] text-muted-foreground">Each color change is a new tier — a big drop means it's worth paying up before it.</p>
+              <ValueCurve points={grouped.slice(0, 8).flatMap((t, ti) => t.map((p) => ({ label: p.name, value: p.value, tier: ti, tip: `${p.name} · Tier ${ti + 1}` })))} />
+            </section>
+          )}
           {grouped.map((tier, ti) => (
             <Card key={ti} title={mode === "ros" ? `Tier ${ti + 1}` : undefined} right={ti === 0 ? <Why>{mode === "ros" ? "Ranked by value: rest-of-season points above a waiver-level player. A new tier starts where value drops sharply." : "Ranked by this week's projection."}</Why> : undefined}>
               <div className="divide-y divide-border">

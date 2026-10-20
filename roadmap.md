@@ -271,6 +271,8 @@ Plan: .lovable/plan/graphs-across-the-app-2026-10-20.md
 - [x] Status injury detail: recovery timeline band + similar-case before/while/back bars.
 - [x] Breakout cards: top 3 reasons, signals folded into "All signals" percentile bars.
 - [x] Leaders combine mode: percentile scatter map.
-- [ ] Remaining Lab charts (rankings tiers, trade, start/sit ranges, totals, handcuffs, risers sparklines), compare picker.
-- [ ] HQ/league charts (team proj by week, standings, playoff odds, radar), win-history restyle.
-- [ ] Deep-stat grouping on HQ player cards; body-map region chart.
+- [x] Lab: rankings value curve, risers share-shift bars, handcuff split bars, start/sit range strips, trade side-by-side bars.
+- [ ] Signed-in visual check of Lab/HQ charts (no preview session).
+- [x] HQ: matchup win meter, playoff odds bars, player projection-by-week chart, usage sparkline.
+- [x] Body map: most-hurt-areas bar chart (tappable).
+- [ ] Not built: two-player compare overlay, standings-over-time line, roster radar (need saved weekly history).

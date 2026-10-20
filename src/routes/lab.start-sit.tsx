@@ -10,6 +10,7 @@ import { Card, InjuryTag, Loading, PageTitle, PlayerLine, PlayerPicker, ShareBut
 import { createLabPoll } from "@/lib/lab.functions";
 import { lineupSwaps, myTeam, startSit, type LabPlayer } from "@/lib/lab";
 import { availability } from "@/lib/player-context";
+import { RangeStrip } from "@/components/charts/kit";
 
 export const Route = createFileRoute("/lab/start-sit")({
   validateSearch: (s: Record<string, unknown>) => ({ ids: typeof s["ids"] === "string" ? s["ids"] : undefined }),
@@ -97,6 +98,7 @@ function StartSitPage() {
                 <span className={`font-display text-3xl leading-none tabular-nums ${win ? "text-success" : ""}`}>{p.week}</span>
                 <span className="text-right text-[10px] text-muted-foreground">range<br /><b className="text-foreground">{p.floor}–{p.ceiling}</b></span>
               </div>
+              <div className="mt-2"><RangeStrip floor={p.floor} mid={p.week} ceiling={p.ceiling} max={Math.max(...order.map((o) => o.ceiling), 1)} win={Boolean(win)} /></div>
               <dl className="mt-2 space-y-0.5 text-[11px] text-muted-foreground">
                 <Row k="Matchup" v={mr ? `#${mr} of 32${mr <= 8 ? " · soft" : mr >= 25 ? " · tough" : ""}` : "—"} />
                 <Row k={p.pos === "RB" ? "Carry share" : p.pos === "QB" ? "Last 3 avg" : "Target share"} v={p.pos === "QB" ? dash(u.last3Ppr) : dash(p.pos === "RB" ? u.carShare : u.tgtShare, "%")} />
