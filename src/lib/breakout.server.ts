@@ -29,6 +29,9 @@ export async function recordBreakoutCalls() {
   const out: Record<string, number | string> = {};
   const save = async (list: ReturnType<typeof rows>, key: string) => {
     if (!list.length) { out[key] = 0; return; }
+    // Replace this week's calls so dropped picks don't linger.
+    const f = list[0]!;
+    await db.from("breakout_calls").delete().eq("sport", f.sport).eq("season", f.season).eq("week", f.week).eq("mode", f.mode);
     const { error } = await db.from("breakout_calls").upsert(list, { onConflict: "sport,season,week,mode,player_id" });
     out[key] = error ? error.message : list.length;
   };
