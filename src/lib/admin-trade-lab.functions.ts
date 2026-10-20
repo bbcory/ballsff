@@ -78,6 +78,7 @@ export const runHqUpdateStep = createServerFn({ method: "POST" })
     } else if (data.step === "projections") {
       const { learnFromWeeks } = await import("./projection-learning.server");
       await learnFromWeeks(season, last).catch(() => null);
+      await (await import("./sleeper.server")).syncWeekProjections(season, week).catch(() => null);
       await (await import("./projection.server")).rebuildProjections(season, week);
       detail = `week ${week}`;
     } else {
