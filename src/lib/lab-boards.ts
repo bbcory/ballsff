@@ -32,6 +32,9 @@ export interface UsageWeek {
 }
 
 export interface LabIntel {
+  statsThrough?: number | null;
+  statsPulledAt?: string | null;
+  expectedThrough?: number | null;
   season: number;
   week: number;
   /** Latest week with usage data. */
@@ -317,6 +320,10 @@ export function rosRanks(players: LabPlayer[]) {
 /* ------------------------------- Trade targets ------------------------------- */
 
 export interface TradeTarget {
+  tradeValueGain?: number;
+  marketGap?: number;
+  recent5?: number | null;
+  expected5?: number | null;
   player: LabPlayer;
   why: string;
   reasons: string[];
@@ -346,9 +353,19 @@ export function upcomingScheduleRanks(intel: LabIntel | null, pos: string, fromW
   return new Map(list.map((r, i) => [r.team, i + 1]));
 }
 
-export function tradeTargets(players: LabPlayer[], intel: LabIntel | null) {
+export function tradeTargets(players: LabPlayer[], intel: LabIntel | null, leagueTeams = 12) {
   const buy: TradeTarget[] = [], sell: TradeTarget[] = [];
   if (!intel?.lastWeek) return { buy, sell };
+  const ourRanks = new Map(rosRanks(players).map((x) => [x.player.id, x.rank]));
+  const positionRanks = new Map<string, number>();
+  for (const pos of ["RB", "WR", "TE"]) players.filter((p) => p.pos === pos).sort((a, b) => b.perWeek - a.perWeek).forEach((p, i) => positionRanks.set(p.id, i + 1));
+  const relevant = (p: LabPlayer) => (intel.rostered[p.id] ?? 0) >= 60 || (positionRanks.get(p.id) ?? Infinity) <= Math.round((p.pos === "TE" ? 15 : 36) * leagueTeams / 12);
+  const positionRates = new Map<string, number>();
+  for (const pos of ["RB", "WR", "TE"]) {
+    const rows = players.filter((p) => p.pos === pos).flatMap((p) => intel.usage[p.id] ?? []).filter((x) => x.tds != null);
+    const opportunities = rows.reduce((n, x) => n + x.car + (x.tgt ?? 0), 0);
+    if (opportunities) positionRates.set(pos, rows.reduce((n, x) => n + x.tds!, 0) / opportunities);
+  }
   const roles = depthChart(players, intel.usage);
   const sched = new Map(["RB", "WR", "TE"].map((pos) => [pos, upcomingScheduleRanks(intel, pos, intel.week)]));
   // Teammates playing hurt whose role visibly shrank (from usage, not the tag).
@@ -374,15 +391,23 @@ export function tradeTargets(players: LabPlayer[], intel: LabIntel | null) {
     const pts = avg(r.slice(0, 3).map((x) => x.ppr))!;
     const xp = avg(r.slice(0, 3).map((x) => expectedFromVolume(p.pos, x)))!;
     const luck = pts - xp;
+    const pts5 = avg(r.map((x) => x.ppr))!;
+    const xp5 = avg(r.map((x) => expectedFromVolume(p.pos, x)))!;
+    // rosPrev is a historical model rank, not an external provider quote.
+    const previousRank = intel.rosPrev[p.id];
+    const marketGap = previousRank != null ? (ourRanks.get(p.id) ?? previousRank) - previousRank : 0;
+    const marketSell = marketGap >= 12 && relevant(p);
+    const tradeValueGain = round1(Math.max(0, marketGap) + Math.max(0, luck) * Math.max(1, pts / Math.max(1, p.perWeek)));
+
     const sr = sched.get(p.pos)?.get(p.team) ?? null;
     const teams = sched.get(p.pos)?.size ?? 32;
-    const base = { player: p, recent: round1(pts), expected: round1(xp), shareNow: round1(now), shareBefore: round1(before), scheduleRank: sr, rostered: intel.rostered[p.id] ?? null };
+    const base = { tradeValueGain, marketGap, recent5: round1(pts5), expected5: round1(xp5), player: p, recent: round1(pts), expected: round1(xp), shareNow: round1(now), shareBefore: round1(before), scheduleRank: sr, rostered: intel.rostered[p.id] ?? null };
     // A fill-in's numbers vanish when the starter returns: never a buy, often a sell.
     if (role?.fillIn) {
-      if (pts >= 10) sell.push({ ...base, why: `${p.name.split(" ").slice(-1)[0]} is averaging ${round1(pts)} as a fill-in — ${role.lead?.name ?? "the starter"} takes the job back when healthy.`, reasons: [role.note!], action: `Sell now — ${round1(pts)} pts/g is a fill-in's price; once ${role.lead?.name ?? "the starter"} is back he's a backup.`, confidence: "High" });
+      if (pts >= 10 && relevant(p)) sell.push({ ...base, why: `${p.name.split(" ").slice(-1)[0]} is averaging ${round1(pts)} as a fill-in — ${role.lead?.name ?? "the starter"} takes the job back when healthy.`, reasons: [role.note!], action: `Sell now — ${round1(pts)} pts/g is a fill-in's price; once ${role.lead?.name ?? "the starter"} is back he's a backup.`, confidence: "High" });
       continue;
     }
-    if (role && role.role !== "lead" && p.pos === "RB") continue;
+    if (role && role.role !== "lead" && p.pos === "RB" && !marketSell) continue;
 
     const ids = r.map((x) => x.w);
     const snaps = ids.map((w) => snapPct(intel, p.id, w));
@@ -393,7 +418,13 @@ export function tradeTargets(players: LabPlayer[], intel: LabIntel | null) {
     const wopr = avg(r.slice(0, 3).map((x) => x.wopr).filter((x): x is number => x != null));
     const g = intel.odds.find((o) => o.home === p.team || o.away === p.team);
     const implied = g ? (g.home === p.team ? g.impliedHome : g.impliedAway) : null;
+    const tdRows = r.filter((x) => x.tds != null);
+    const opportunities = tdRows.reduce((n, x) => n + x.car + (x.tgt ?? 0), 0);
     const facts = {
+      marketGap, pointsLast5: pts5, expectedLast5: xp5,
+      tdRate: opportunities ? tdRows.reduce((n, x) => n + x.tds!, 0) / opportunities : null,
+      positionTdRate: positionRates.get(p.pos) ?? null,
+      returningTeammate: role?.lead && role.lead.id !== p.id && availability(role.lead.injury) !== "healthy" ? `${role.lead.name} returning could cut into his role. ${role.note ?? ""}` : null,
       name: p.name, pos: p.pos, shareBefore: round1(before), shareNow: round1(now), pts, xp, perWeek: p.perWeek,
       tdsLast3: tdv.length ? tdv.reduce((a, b) => a + b, 0) : null,
       snapBefore: sAvg(snaps.slice(2)), snapNow: sAvg(snaps.slice(0, 2)),
@@ -408,7 +439,7 @@ export function tradeTargets(players: LabPlayer[], intel: LabIntel | null) {
 
     const shareUp = now - before >= 4;
     const unlucky = luck <= -3;
-    if ((shareUp && pts < p.perWeek * 0.95) || (unlucky && now - before > -3)) {
+    if (!marketSell && ((shareUp && pts < p.perWeek * 0.95) || (unlucky && now - before > -3))) {
       if (sr !== null && sr > teams - 6) continue; // brutal stretch ahead — not the moment to buy
       const s = tradeTargetStory({ ...facts, side: "buy" });
       if (s.keep) buy.push({ ...base, why: s.why, reasons: s.reasons.slice(1), action: s.action, confidence: s.confidence });
@@ -417,14 +448,14 @@ export function tradeTargets(players: LabPlayer[], intel: LabIntel | null) {
     // Elite players beat league-average efficiency every week; only flag
     // output well beyond both his volume and his own outlook.
     const lucky = xp > 0 && pts / xp >= 1.4 && pts > p.perWeek * 1.2;
-    if (lucky && now - before <= 1) {
-      if (sr !== null && sr <= 6) continue; // easy stretch ahead — hold
+    if (relevant(p) && (marketSell || (lucky && now - before <= 1))) {
+      if (!marketSell && sr !== null && sr <= 6) continue; // easy stretch ahead — hold
       const s = tradeTargetStory({ ...facts, side: "sell" });
       if (s.keep) sell.push({ ...base, why: s.why, reasons: s.reasons.slice(1), action: s.action, confidence: s.confidence });
     }
   }
   buy.sort((a, b) => b.player.value - a.player.value);
-  sell.sort((a, b) => b.player.value - a.player.value);
+  sell.sort((a, b) => (b.tradeValueGain ?? 0) - (a.tradeValueGain ?? 0));
   return { buy: buy.slice(0, 15), sell: sell.slice(0, 15) };
 }
 

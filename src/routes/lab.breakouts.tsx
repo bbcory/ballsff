@@ -1,3 +1,4 @@
+import { StatsStamp } from "@/components/lab/stats-stamp";
 import { useMemo, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
@@ -46,6 +47,7 @@ function BreakoutsPage() {
         <Chip active={mode === "ros"} onClick={() => setMode("ros")}>Rest of season</Chip>
         <Chip active={longs} onClick={() => setLongs(!longs)}>Long shots</Chip>
       </>}>
+      <StatsStamp />
       {sport === "nfl" ? <Football mode={mode} longs={longs} /> : <Daily sport={sport} mode={mode} longs={longs} />}
     </ToolPage>
   );

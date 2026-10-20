@@ -1,10 +1,13 @@
 import { useMemo, useState } from "react";
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
 
 import { useLab, useLabIntel } from "@/components/lab/lab-context";
 import { ArrowDown, ArrowUp, X } from "lucide-react";
 import { Card, Chip, Empty, Loading, PlayerLine, PosChips, RankNum, ToolPage } from "@/components/lab/lab-ui";
 import * as B from "@/lib/lab-boards";
+import { StatsStamp } from "@/components/lab/stats-stamp";
+import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { Input } from "@/components/ui/input";
 import { ComboScatter } from "@/components/charts/combo-scatter";
 
 export const Route = createFileRoute("/lab/leaders")({
@@ -34,7 +37,10 @@ const winLabel = (win: B.LeaderWindow, last: number | null | undefined) => (win 
 function LeadersPage() {
   const { pool, intel, loading } = useBoard();
   const [mode, setMode] = useState<"single" | "combo">("single");
-  const [group, setGroup] = useState<B.LeaderGroup>("Usage");
+  const [picker, setPicker] = useState(false);
+  const [search, setSearch] = useState("");
+  const navigate = useNavigate();
+  const go = (id: string) => void navigate({to: "/lab/trends", search: {player:id}});
   const [stat, setStat] = useState<B.LeaderStat>("tgt");
   const [combo, setCombo] = useState<B.LeaderStat[]>(["tgtShare", "snap"]);
   const [win, setWin] = useState<B.LeaderWindow>(0);
@@ -59,17 +65,16 @@ function LeadersPage() {
 
   return (
     <ToolPage title="Leaders" blurb={blurb}
-      chips={<>
-        <Chip active={mode === "single"} onClick={() => setMode("single")}>One stat</Chip>
-        <Chip active={mode === "combo"} onClick={() => setMode("combo")}>Combine stats</Chip>
-        <span className="mx-1 w-px shrink-0 bg-border" />
-        {GROUPS.map((g) => <Chip key={g} active={group === g} onClick={() => setGroup(g)}>{g}</Chip>)}
-      </>}>
-      <div className="mb-2 flex gap-1.5 overflow-x-auto">
-        {ALL_STATS.filter((s) => B.LEADER_META[s].group === group).map((s) => (
-          <Chip key={s} active={mode === "single" ? stat === s : combo.includes(s)} onClick={() => (mode === "single" ? setStat(s) : toggle(s))}>{B.LEADER_META[s].label}</Chip>
-        ))}
+>
+      <StatsStamp intel={intel} />
+      <div className="sticky top-0 z-20 mb-3 space-y-2 rounded-xl border border-border bg-background/95 p-3 backdrop-blur">
+        <div className="flex gap-1"><Chip active={win === 0} onClick={() => setWin(0)}>Season</Chip><Chip active={win === 3} onClick={() => setWin(3)}>Last 3</Chip><Chip active={win === 1} onClick={() => setWin(1)}>Last week</Chip></div>
+        <div className="flex gap-1 overflow-x-auto"><PosChips value={pos} onChange={setPos} options={["ALL","QB","RB","WR","TE"]} /></div>
+        <div className="flex flex-wrap gap-1"><Chip active={mode === "single"} onClick={() => setMode("single")}>One stat</Chip><Chip active={mode === "combo"} onClick={() => setMode("combo")}>Combine stats</Chip><button className="rounded-full bg-lab/15 px-3 py-2 text-xs font-semibold text-lab" onClick={() => setPicker(true)}>Choose stats ↓</button></div>
+        <p className="text-xs text-muted-foreground">{mode === "single" ? meta.label : combo.map(s => B.LEADER_META[s].label).join(" + ")} · {pos === "ALL" ? "All positions" : pos} · {winLabel(win,intel?.lastWeek)}</p>
       </div>
+      <Sheet open={picker} onOpenChange={setPicker}><SheetContent side="bottom" className="flex h-[85dvh] flex-col rounded-t-2xl bg-background"><SheetHeader><SheetTitle>Choose {mode === "combo" ? "2–4 stats" : "a stat"}</SheetTitle></SheetHeader><Input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search stats and explanations" /><div className="overflow-y-auto">{GROUPS.map(g => <section key={g}><h3 className="mt-4 text-xs font-bold uppercase text-lab">{g}</h3>{ALL_STATS.filter(s => B.LEADER_META[s].group === g && `${B.LEADER_META[s].label} ${B.LEADER_META[s].hint}`.toLowerCase().includes(search.toLowerCase())).map(s => <button key={s} aria-pressed={mode === "single" ? stat === s : combo.includes(s)} className="block w-full border-b border-border py-3 text-left aria-pressed:bg-lab/10" onClick={() => {if(mode === "single") {setStat(s);setPicker(false);} else toggle(s);}}><span className="text-sm font-semibold">{B.LEADER_META[s].label}</span><span className="block text-xs text-muted-foreground">{B.LEADER_META[s].hint}</span></button>)}</section>)}</div></SheetContent></Sheet>
+      {(mode === "single" ? rows : comboRows).length > 0 && <div className="mb-3 grid grid-cols-3 items-end gap-2">{[1,0,2].map(i => {const r = (mode === "single" ? rows : comboRows)[i]; if(!r) return null; return <button key={r.player.id} onClick={() => go(r.player.id)} className={`min-w-0 rounded-xl border border-border bg-surface-1 p-2 text-center ${i === 0 ? "pt-6" : "pt-3"}`}>{r.player.headshot && <img src={r.player.headshot} alt="" className="mx-auto h-12 w-12 rounded-full bg-surface-2 object-cover" />}<span className="block text-lg font-bold text-lab">#{i+1}</span><span className="block truncate text-xs font-semibold">{r.player.name}</span><span className="text-xs text-muted-foreground">{"score" in r ? r.score : show(r)}</span></button>;})}</div>}
 
       {mode === "combo" && (
         <div className="mb-2 space-y-2">
@@ -91,17 +96,11 @@ function LeadersPage() {
         </div>
       )}
 
-      <div className="mb-3 flex gap-1.5 overflow-x-auto">
-        <Chip active={win === 0} onClick={() => setWin(0)}>Season</Chip><Chip active={win === 3} onClick={() => setWin(3)}>Last 3</Chip><Chip active={win === 1} onClick={() => setWin(1)}>Last week</Chip>
-        <span className="mx-1 w-px shrink-0 bg-border" />
-        <PosChips value={pos} onChange={setPos} options={["ALL", "QB", "RB", "WR", "TE"]} />
-      </div>
-
       {mode === "single" ? (
         !rows.length ? <Empty>No qualified players for this stat and window.</Empty> : (
           <Card>
             <div className="divide-y divide-border">{rows.map((r, i) => (
-              <div key={r.player.id} className="py-1">
+              <div key={r.player.id} className="cursor-pointer py-1" onClickCapture={e => {e.stopPropagation(); go(r.player.id);}}>
                 <div className="flex items-center gap-1"><RankNum n={i + 1} /><div className="min-w-0 flex-1"><PlayerLine p={r.player}
                   sub={`${r.player.pos} · ${r.player.team} · ${r.games}g · ${r.ppg} PPR/g`}
                   right={<span className="text-right"><span className="flex items-center justify-end gap-1 font-display text-lg leading-none tabular-nums">{show(r)}{r.trend !== null && Math.abs(r.trend) >= (meta.ratio ? 0.1 : 0.5) && (r.trend > 0 ? <ArrowUp className="h-3.5 w-3.5 text-success" /> : <ArrowDown className="h-3.5 w-3.5 text-destructive" />)}</span><span className="text-[9px] uppercase text-muted-foreground">{meta.total ? `${meta.unit}/g` : meta.unit}</span></span>} /></div></div>
@@ -126,7 +125,7 @@ function LeadersPage() {
         <div className="h-2" />
         <Card>
           <div className="divide-y divide-border">{comboRows.map((r, i) => (
-            <div key={r.player.id} className="py-1.5">
+            <div key={r.player.id} className="cursor-pointer py-1.5" onClickCapture={e => {e.stopPropagation(); go(r.player.id);}}>
               <div className="flex items-center gap-1"><RankNum n={i + 1} /><div className="min-w-0 flex-1"><PlayerLine p={r.player}
                 sub={`${r.player.pos} · ${r.player.team} · ${r.games}g · ${r.ppg} PPR/g`}
                 right={<span className="text-right"><span className="block font-display text-lg leading-none tabular-nums">{r.score}</span><span className="text-[9px] uppercase text-muted-foreground">combo /100</span></span>} /></div></div>

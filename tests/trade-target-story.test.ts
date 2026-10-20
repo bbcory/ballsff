@@ -39,3 +39,29 @@ describe("injury context reads usage, not just the tag", () => {
     expect(s.reasons.some((r) => r.includes("Star"))).toBe(true);
   });
 });
+
+import { tradeTargets, type LabIntel } from "../src/lib/lab-boards";
+import type { LabPlayer } from "../src/lib/lab";
+
+describe("sell relevance and rank gaps", () => {
+  const player = (id: string, perWeek: number): LabPlayer => ({ id, name: id, team: id, pos: "WR", perWeek, value: perWeek, ros: perWeek, ppg: perWeek, injury: "", trend: 0 } as LabPlayer);
+  const intelFor = (id: string, ppr: number): LabIntel => ({ season: 2026, week: 7, lastWeek: 6, usage: { [id]: Array.from({ length: 5 }, (_, i) => ({ w: 6 - i, car: 0, tgt: 4, tgtShare: .15, air: null, carShare: null, ppr, tds: 1 })) }, allowed: [], games: [], odds: [], weather: [], rostered: {}, rosPrev: {} });
+  it("excludes a deep backup touchdown spike unless widely rostered", () => {
+    const p = player("backup", 8);
+    const pool = [...Array.from({ length: 40 }, (_, i) => player(`starter${i}`, 20)), p];
+    const intel = intelFor(p.id, 20);
+    expect(tradeTargets(pool, intel).sell).toHaveLength(0);
+    intel.rostered[p.id] = 60;
+    expect(tradeTargets(pool, intel).sell.some((x) => x.player.id === p.id)).toBe(true);
+  });
+  it("finds a market-gap sell without a lucky scoring streak", () => {
+    const p = player("overrated", 12);
+    const pool = [...Array.from({ length: 20 }, (_, i) => player(`better${i}`, 20)), p];
+    const intel = intelFor(p.id, 6.4);
+    intel.rosPrev[p.id] = 1;
+    const result = tradeTargets(pool, intel).sell.find((x) => x.player.id === p.id);
+    expect(result?.why).toContain("Sell — the market overrates him");
+    expect(result?.reasons.join(" ")).toContain("Last 5");
+    expect(result?.tradeValueGain).toBeGreaterThan(0);
+  });
+});

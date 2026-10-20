@@ -134,6 +134,7 @@ function LabHome() {
       )}
       {league && !roster.length && <Verdict tone="bad" title="We couldn't find your players">Open My leagues and check which team is yours.</Verdict>}
 
+      <Link to="/lab/trends" search={{player: undefined}} className="mb-3 block rounded-xl border border-lab/30 bg-lab/10 p-3 text-sm font-semibold">Player Trends <span className="font-normal text-muted-foreground">· Search, chart and compare usage →</span></Link>
       <ToolGrid preview={preview} />
 
       <div className="mt-4 grid gap-3 sm:grid-cols-2">

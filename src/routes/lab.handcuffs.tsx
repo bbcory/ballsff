@@ -1,3 +1,4 @@
+import { StatsStamp } from "@/components/lab/stats-stamp";
 import { useMemo, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 
@@ -36,6 +37,7 @@ function HandcuffsPage() {
   return (
     <ToolPage title="Handcuffs" blurb="Each team's lead back and who takes over if he sits. The estimate is per game and conservative — backups usually split the work and score less than the starter did. Roles come from real carry and target share when healthy — players on IR are off the chart, so the next man up is the lead."
       chips={<><Chip active={view === "all"} onClick={() => setView("all")}>All teams</Chip><Chip active={view === "now"} onClick={() => setView("now")}>Starting now</Chip>{league && useMyTeam && <Chip active={view === "mine"} onClick={() => setView("mine")}>Rostered leads</Chip>}</>}>
+      <StatsStamp />
       {!list.length ? <Empty>{view === "now" ? "No lead backs are out this week." : "Handcuffs show once a few weeks of carry data are in."}</Empty> : list.map((h, i) => (
         <Card key={h.starter.id} className="!p-2.5">
           <div className="flex items-center gap-2">

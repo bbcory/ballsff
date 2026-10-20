@@ -144,7 +144,23 @@ export async function buildIntel(raw: Partial<LabScoring> | null | undefined): P
     { source: "snaps_redzone", ran_at: at, used_fallback: false, rows: Object.keys(extra).length, note: "nflverse public data" },
   ], { onConflict: "source" }).then(() => undefined, () => undefined);
 
+  // Freshness comes from persisted source timestamps, never this request's read time.
+  const { currentWeek } = await import("./lineup.server");
+  const clock = await currentWeek();
+  const expected = clock.season === season ? clock.week - 1 : 0;
+  const [completed, latest, extraFetch] = await Promise.all([
+    db.from("nfl_games").select("week, status").eq("season", season).lte("week", Math.max(expected, lastWeek ?? 0)),
+    db.from("nfl_advanced_weekly").select("updated_at").eq("season", season).order("updated_at", { ascending: false }).limit(1),
+    db.from("lab_usage_extra").select("fetched_at").eq("season", season).maybeSingle(),
+  ]);
+  const finalWeeks = new Set((completed.data ?? []).map(g => g.week).filter(w => {
+    const gs = (completed.data ?? []).filter(g => g.week === w);
+    return gs.length > 0 && gs.every(g => g.status === "post");
+  }));
+  const statsThrough = [...new Set(adv.map(r => r.week))].filter(w => finalWeeks.has(w)).sort((a,b) => b-a)[0] ?? null;
+  const timestamps = [latest.data?.[0]?.updated_at, extraFetch.data?.fetched_at].filter((v): v is string => Boolean(v)).sort((a,b) => Date.parse(b)-Date.parse(a));
   const intel: LabIntel = {
+    statsThrough, statsPulledAt: timestamps[0] ?? null, expectedThrough: expected > 0 && finalWeeks.has(expected) ? expected : null,
     season, week, lastWeek, usage, allowed, games, odds, weather,
     rostered, ...(Object.keys(started).length ? { started } : {}), extra, rosPrev, profile,
   };

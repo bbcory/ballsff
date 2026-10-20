@@ -5,6 +5,12 @@
  * never guessed.
  */
 export interface TargetFacts {
+  marketGap?: number;
+  pointsLast5?: number;
+  expectedLast5?: number;
+  tdRate?: number | null;
+  positionTdRate?: number | null;
+  returningTeammate?: string | null;
   name: string;
   pos: string;
   side: "buy" | "sell";
@@ -128,7 +134,16 @@ export function tradeTargetStory(f: TargetFacts): TargetStory {
   let why = `${who} is scoring ${r1(f.pts)} a game on volume that usually produces ${r1(f.xp)} — ${Math.round((ratio - 1) * 100)}% above what the usage supports.`;
   if (f.tdsLast3 !== null && f.tdsLast3 >= 3) why = `${f.tdsLast3} touchdowns in 3 games are doing the heavy lifting for ${who}: ${r1(f.pts)} pts on ${r1(f.xp)}-point volume.`;
   else if (shareDelta <= -3) why = `${who}'s points are up while his share is falling (${f.shareBefore}% → ${f.shareNow}%) — that combination rarely lasts.`;
+  if ((f.marketGap ?? 0) >= 12) {
+    why = `Sell — the market overrates him: ${who} was ranked ${f.marketGap} places above our current model on last week's ROS board.`;
+    score += 3;
+  }
   reasons.push(why);
+  if (f.pointsLast5 !== undefined && f.expectedLast5 !== undefined) reasons.push(`Last 5 games: ${r1(f.pointsLast5)} pts/g vs ${r1(f.expectedLast5)} supported by volume.`);
+  if (f.tdRate != null && f.positionTdRate != null && f.tdRate > f.positionTdRate * 1.4) {
+    reasons.push(`TDs on ${r1(f.tdRate * 100)}% of opportunities vs ${r1(f.positionTdRate * 100)}% for his position this season.`); score++;
+  }
+  if (f.returningTeammate) { reasons.push(f.returningTeammate); score++; }
   pushInjury();
 
   if (f.rzPerGame !== null) {
