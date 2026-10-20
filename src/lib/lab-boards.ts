@@ -376,7 +376,7 @@ export function tradeTargets(players: LabPlayer[], intel: LabIntel | null) {
     const sAvg = (xs: (number | null)[]) => { const v = xs.filter((x): x is number => x !== null); return v.length ? Math.round(avg(v)!) : null; };
     const rzs = ids.slice(0, 3).map((w) => extraTouches(intel, p.id, "rz", w)).filter((x): x is number => x !== null);
     const tdv = r.slice(0, 3).map((x) => x.tds).filter((x): x is number => x != null);
-    const adv = avg(r.slice(0, 3).map((x) => x.x?.adot).filter((x): x is number => x != null));
+    const adv = avg(r.slice(0, 3).map((x) => x.x?.["adot"]).filter((x): x is number => x != null));
     const wopr = avg(r.slice(0, 3).map((x) => x.wopr).filter((x): x is number => x != null));
     const g = intel.odds.find((o) => o.home === p.team || o.away === p.team);
     const implied = g ? (g.home === p.team ? g.impliedHome : g.impliedAway) : null;

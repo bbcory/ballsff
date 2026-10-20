@@ -43,7 +43,7 @@ const r1 = (n: number) => Math.round(n * 10) / 10;
 const last = (name: string) => name.split(" ").slice(-1)[0] || name;
 function ord(n: number) {
   const s = ["th", "st", "nd", "rd"], v = n % 100;
-  return n + (s[(v - 20) % 10] || s[v] || s[0]);
+  return n + (s[(v - 20) % 10] ?? s[v] ?? s[0] ?? "th");
 }
 
 export function tradeTargetStory(f: TargetFacts): TargetStory {
