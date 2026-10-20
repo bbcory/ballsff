@@ -152,7 +152,7 @@ export function draftTeamAnalysis(input: {
   const early = [...input.picks].sort((a, b) => a.round - b.round).slice(0, 2);
   const core = early.length ? `built around ${joinNames(early)}` : "built without a clear core";
   const verdict = input.score >= 87 ? "a top-tier draft" : input.score >= 75 ? "a playable draft" : "a thin draft";
-  lines.push(`Score ${input.score}: ${verdict} ${core}, with ${starters.length} projected starters and ${bench.length} bench pieces.`);
+  lines.push(`Score ${input.score}: ${verdict} ${core}, with ${starters.length} projected starter${starters.length === 1 ? "" : "s"} and ${bench.length} bench piece${bench.length === 1 ? "" : "s"}.`);
 
   if (input.bestPick && input.bestPick.steal >= 3) {
     lines.push(`${input.bestPick.name} in round ${input.bestPick.round} was the best value, lasting ${input.bestPick.steal} picks beyond where the room's value board placed him.`);
@@ -162,7 +162,7 @@ export function draftTeamAnalysis(input: {
   }
   if (deepest && deepest[1] >= 4) lines.push(`${deepest[0]} is the deepest position with ${deepest[1]} selections.`);
   const thin = ["QB", "RB", "WR", "TE"].filter((pos) => (counts.get(pos) ?? 0) === 1 && input.picks.some((p) => p.position === pos && p.role !== "insurance"));
-  if (bench.length < Math.max(2, Math.floor(starters.length / 3))) lines.push(`Only ${bench.length} bench pick${bench.length === 1 ? "" : "s"}${thin.length ? `, and no backup at ${thin.join("/")}` : ""} — one injury forces a waiver start.`);
+  if (bench.length < Math.max(2, Math.floor(starters.length / 3))) lines.push(`${bench.length ? `Only ${bench.length}` : "No"} bench pick${bench.length === 1 ? "" : "s"}${thin.length ? `, and no backup at ${thin.join("/")}` : ""} — one injury forces a waiver start.`);
   else if (bench.length > starters.length) lines.push(`${bench.length} bench picks vs ${starters.length} starters — ${bench.filter((p) => p.round <= 6).length} of that depth came in rounds 1–6, capital that could have raised the lineup.`);
   return lines.join(" ");
 }

@@ -51,7 +51,7 @@ describe("fantasy narratives", () => {
       playoffWeighted: false,
     });
     expect(copy).toContain("improves its projected starting lineup by 3.2 points per week");
-    expect(copy).toContain("gets the better end");
+    expect(copy).toContain("wins the value with Hall");
     expect(copy).not.toContain("engine");
   });
 
@@ -92,7 +92,7 @@ describe("fantasy narratives", () => {
   it("is direct about a weak draft without inventing facts", () => {
     const reach = { name: "Early Pick", position: "WR", round: 2, role: "starter" as const, steal: -8 };
     const copy = draftTeamAnalysis({ score: 62, picks: [reach], bestPick: reach, reach });
-    expect(copy).toContain("did not leave much margin for error");
+    expect(copy).toContain("a thin draft");
     expect(copy).toContain("clearest reach");
   });
 
