@@ -40,7 +40,7 @@ function LeadersPage() {
   const [picker, setPicker] = useState(false);
   const [search, setSearch] = useState("");
   const navigate = useNavigate();
-  const go = (id: string) => void navigate({to: "/lab/trends", search: {player:id}});
+  const go = (id: string) => void navigate({to: "/lab/trends", search: {player:id, pos: undefined}});
   const [stat, setStat] = useState<B.LeaderStat>("tgt");
   const [combo, setCombo] = useState<B.LeaderStat[]>(["tgtShare", "snap"]);
   const [win, setWin] = useState<B.LeaderWindow>(0);
