@@ -275,4 +275,5 @@ Plan: .lovable/plan/graphs-across-the-app-2026-10-20.md
 - [ ] Signed-in visual check of Lab/HQ charts (no preview session).
 - [x] HQ: matchup win meter, playoff odds bars, player projection-by-week chart, usage sparkline.
 - [x] Body map: most-hurt-areas bar chart (tappable).
-- [ ] Not built: two-player compare overlay, standings-over-time line, roster radar (need saved weekly history).
+- [x] Compare shape chart (Lab Rankings → Compare, up to 4 players) and HQ roster-vs-league radar.
+- [ ] Standings-over-time line: needs weekly standings snapshots saved (none stored today).
