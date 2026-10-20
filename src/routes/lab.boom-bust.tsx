@@ -1,3 +1,4 @@
+import { StatsStamp } from "@/components/lab/stats-stamp";
 import { useMemo, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 
@@ -43,6 +44,7 @@ function BoomBustPage() {
   return (
     <ToolPage title="Boom / Bust" blurb={`This week's range plus every game this season. Green bars are booms, red are busts; the dashed line is a useful ${pos} start (${line} pts).`}
       chips={<><Chip active={view === "ceiling"} onClick={() => setView("ceiling")}>Ceiling</Chip><Chip active={view === "floor"} onClick={() => setView("floor")}>Floor</Chip><Chip active={view === "steady"} onClick={() => setView("steady")}>Steadiest</Chip><Chip active={view === "volatile"} onClick={() => setView("volatile")}>Boom-or-bust</Chip><span className="mx-1 w-px shrink-0 bg-border" /><PosChips value={pos} onChange={setPos} /></>}>
+      <StatsStamp />
       {!rows.length ? <Empty>Needs a few games of data at this position.</Empty> : rows.map((x, i) => (
         <Card key={x.p.id} className="!p-2.5">
           <div className="flex items-center gap-1"><RankNum n={i + 1} /><div className="min-w-0 flex-1"><PlayerLine p={x.p}

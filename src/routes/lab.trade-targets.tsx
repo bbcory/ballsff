@@ -1,3 +1,4 @@
+import { StatsStamp } from "@/components/lab/stats-stamp";
 import { useMemo, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 
@@ -40,6 +41,7 @@ function TradeTargetsPage() {
       ? "Buy low: his role is growing or his volume says more points are coming. Fill-ins whose starter is coming back are never listed here."
       : "Relevant starters worth shopping: unsustainable scoring, a returning teammate, or a rank gap against last week’s ROS board."}
       chips={<><Chip active={side === "buy"} onClick={() => setSide("buy")}>Buy low</Chip><Chip active={side === "sell"} onClick={() => setSide("sell")}>Sell high</Chip><span className="mx-1 w-px shrink-0 bg-border" /><PosChips value={pos} onChange={setPos} options={["ALL", "RB", "WR", "TE"]} /></>}>
+      <StatsStamp />
       {!list.length ? <Empty>No clear {side === "buy" ? "buy-low" : "sell-high"} spots right now.</Empty> : list.map((x) => (
         <Card key={x.player.id} className="!p-2.5">
           <PlayerLine p={x.player}

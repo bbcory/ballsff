@@ -32,6 +32,9 @@ export interface UsageWeek {
 }
 
 export interface LabIntel {
+  statsThrough?: number | null;
+  statsPulledAt?: string | null;
+  expectedThrough?: number | null;
   season: number;
   week: number;
   /** Latest week with usage data. */

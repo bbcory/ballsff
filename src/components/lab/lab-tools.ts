@@ -17,6 +17,7 @@ export interface LabTool {
 
 /** Single source for the home grid, Tools sheet and search. */
 export const LAB_TOOLS: LabTool[] = [
+  { key: "trends", to: "/lab/trends", label: "Player Trends", blurb: "Follow every player’s usage", group: "Find players", icon: Activity, keywords: ["trends", "player", "snap", "compare", "usage"] },
   { key: "trade", to: "/lab/trade", label: "Trade", blurb: "Grade any deal", group: "Decide", icon: ArrowLeftRight, keywords: ["trade", "calculator", "deal", "fair", "finder"] },
   { key: "start-sit", to: "/lab/start-sit", label: "Start/Sit", blurb: "Who plays this week", group: "Decide", icon: Users, keywords: ["start", "sit", "lineup", "who should i start"] },
   { key: "range", to: "/lab/range", label: "Range", blurb: "Floor, median, ceiling", group: "Decide", icon: Gauge, keywords: ["range", "floor", "ceiling", "outcomes"] },

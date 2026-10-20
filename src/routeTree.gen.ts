@@ -88,6 +88,7 @@ import { Route as LabStartSitRouteImport } from './routes/lab.start-sit'
 import { Route as LabTotalsRouteImport } from './routes/lab.totals'
 import { Route as LabTradeRouteImport } from './routes/lab.trade'
 import { Route as LabTradeTargetsRouteImport } from './routes/lab.trade-targets'
+import { Route as LabTrendsRouteImport } from './routes/lab.trends'
 import { Route as LabWaiversRouteImport } from './routes/lab.waivers'
 import { Route as LabWeatherRouteImport } from './routes/lab.weather'
 import { Route as LiveIndexRouteImport } from './routes/live.index'
@@ -555,6 +556,11 @@ const LabTradeRoute = LabTradeRouteImport.update({
 const LabTradeTargetsRoute = LabTradeTargetsRouteImport.update({
   id: '/trade-targets',
   path: '/trade-targets',
+  getParentRoute: () => LabRoute,
+} as any)
+const LabTrendsRoute = LabTrendsRouteImport.update({
+  id: '/trends',
+  path: '/trends',
   getParentRoute: () => LabRoute,
 } as any)
 const LabWaiversRoute = LabWaiversRouteImport.update({
@@ -1027,6 +1033,7 @@ export interface FileRoutesByFullPath {
   '/lab/totals': typeof LabTotalsRoute
   '/lab/trade': typeof LabTradeRoute
   '/lab/trade-targets': typeof LabTradeTargetsRoute
+  '/lab/trends': typeof LabTrendsRoute
   '/lab/waivers': typeof LabWaiversRoute
   '/lab/weather': typeof LabWeatherRoute
   '/live/$gameId': typeof LiveGameIdRoute
@@ -1176,6 +1183,7 @@ export interface FileRoutesByTo {
   '/lab/totals': typeof LabTotalsRoute
   '/lab/trade': typeof LabTradeRoute
   '/lab/trade-targets': typeof LabTradeTargetsRoute
+  '/lab/trends': typeof LabTrendsRoute
   '/lab/waivers': typeof LabWaiversRoute
   '/lab/weather': typeof LabWeatherRoute
   '/live/$gameId': typeof LiveGameIdRoute
@@ -1330,6 +1338,7 @@ export interface FileRoutesById {
   '/lab/totals': typeof LabTotalsRoute
   '/lab/trade': typeof LabTradeRoute
   '/lab/trade-targets': typeof LabTradeTargetsRoute
+  '/lab/trends': typeof LabTrendsRoute
   '/lab/waivers': typeof LabWaiversRoute
   '/lab/weather': typeof LabWeatherRoute
   '/live/$gameId': typeof LiveGameIdRoute
@@ -1486,6 +1495,7 @@ export interface FileRouteTypes {
     | '/lab/totals'
     | '/lab/trade'
     | '/lab/trade-targets'
+    | '/lab/trends'
     | '/lab/waivers'
     | '/lab/weather'
     | '/live/$gameId'
@@ -1635,6 +1645,7 @@ export interface FileRouteTypes {
     | '/lab/totals'
     | '/lab/trade'
     | '/lab/trade-targets'
+    | '/lab/trends'
     | '/lab/waivers'
     | '/lab/weather'
     | '/live/$gameId'
@@ -1788,6 +1799,7 @@ export interface FileRouteTypes {
     | '/lab/totals'
     | '/lab/trade'
     | '/lab/trade-targets'
+    | '/lab/trends'
     | '/lab/waivers'
     | '/lab/weather'
     | '/live/$gameId'
@@ -2475,6 +2487,13 @@ declare module '@tanstack/react-router' {
       path: '/trade-targets'
       fullPath: '/lab/trade-targets'
       preLoaderRoute: typeof LabTradeTargetsRouteImport
+      parentRoute: typeof LabRoute
+    }
+    '/lab/trends': {
+      id: '/lab/trends'
+      path: '/trends'
+      fullPath: '/lab/trends'
+      preLoaderRoute: typeof LabTrendsRouteImport
       parentRoute: typeof LabRoute
     }
     '/lab/waivers': {
@@ -3175,6 +3194,7 @@ interface LabRouteChildren {
   LabTotalsRoute: typeof LabTotalsRoute
   LabTradeRoute: typeof LabTradeRoute
   LabTradeTargetsRoute: typeof LabTradeTargetsRoute
+  LabTrendsRoute: typeof LabTrendsRoute
   LabWaiversRoute: typeof LabWaiversRoute
   LabWeatherRoute: typeof LabWeatherRoute
   LabIndexRoute: typeof LabIndexRoute
@@ -3203,6 +3223,7 @@ const LabRouteChildren: LabRouteChildren = {
   LabTotalsRoute: LabTotalsRoute,
   LabTradeRoute: LabTradeRoute,
   LabTradeTargetsRoute: LabTradeTargetsRoute,
+  LabTrendsRoute: LabTrendsRoute,
   LabWaiversRoute: LabWaiversRoute,
   LabWeatherRoute: LabWeatherRoute,
   LabIndexRoute: LabIndexRoute,

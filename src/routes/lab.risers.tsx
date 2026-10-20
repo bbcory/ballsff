@@ -1,3 +1,4 @@
+import { StatsStamp } from "@/components/lab/stats-stamp";
 import { useMemo, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { TrendingDown, TrendingUp } from "lucide-react";
@@ -57,6 +58,7 @@ function RisersPage() {
         <PosChips value={pos} onChange={setPos} options={["ALL", "RB", "WR", "TE"]} />
         {dir === "up" && !useMyTeam && <Chip active={avail} onClick={() => setAvail(!avail)}>Usually available</Chip>}
       </>}>
+      <StatsStamp />
       {!shown.length ? <Empty>{dir === "up" ? "No clear role jumps in this window." : "No clear role drops in this window."}</Empty> : shown.map((r) => {
         const up = dir === "up";
         return (
