@@ -1,0 +1,32 @@
+import { describe, expect, it } from "vitest";
+import { positionLeaders, pushRecent, snapStreaks, usageMoves } from "@/lib/trends-board";
+import type { LabIntel, UsageWeek } from "@/lib/lab-boards";
+import type { LabPlayer } from "@/lib/lab";
+
+const P = (id: string, pos: string, injury = ""): LabPlayer => ({ id, name: id, pos, team: "DET", injury } as unknown as LabPlayer);
+const W = (w: number, tgtShare: number): UsageWeek => ({ w, tgt: 5, tgtShare, air: null, car: 0, carShare: 0, ppr: 10 });
+const intel = (usage: Record<string, UsageWeek[]>, snap: Record<string, Record<string, number>>, lastWeek = 4): LabIntel =>
+  ({ lastWeek, usage, extra: Object.fromEntries(Object.entries(snap).map(([k, v]) => [k, { snap: v, rz: {}, gl: {} }])) } as unknown as LabIntel);
+
+describe("trends board", () => {
+  it("orders leaders by last-3 average", () => {
+    const i = intel({ a: [W(1, 0.1), W(2, 0.2), W(3, 0.2)], b: [W(1, 0.3), W(2, 0.3), W(3, 0.3)] }, {});
+    expect(positionLeaders([P("a", "WR"), P("b", "WR")], i, "WR", "tgtShare").map((r) => r.player.id)).toEqual(["b", "a"]);
+  });
+  it("snap streak excludes injury-tagged and players who missed the latest week", () => {
+    const snaps = { 1: 50, 2: 60, 3: 70, 4: 80 };
+    const u = [W(1, 0.2), W(2, 0.2), W(3, 0.2), W(4, 0.2)];
+    const i = intel({ ok: u, hurt: u, bye: u.slice(0, 3).concat(W(2, 0.2)).slice(0, 3) }, { ok: snaps, hurt: snaps, bye: snaps });
+    expect(snapStreaks([P("ok", "WR"), P("hurt", "WR", "Q"), P("bye", "WR")], i, "WR", "up").map((r) => r.player.id)).toEqual(["ok"]);
+  });
+  it("usage move compares last game to previous games", () => {
+    const i = intel({ a: [W(1, 0.1), W(2, 0.1), W(3, 0.1), W(4, 0.3)] }, {});
+    const m = usageMoves([P("a", "WR")], i, "WR");
+    expect(m[0]?.key).toBe("tgtShare");
+    expect(m[0]?.delta).toBe(20);
+  });
+  it("recent history keeps last 5 unique", () => {
+    expect(pushRecent(["a", "b", "c", "d", "e"], "c")).toEqual(["c", "a", "b", "d", "e"]);
+    expect(pushRecent(["a", "b", "c", "d", "e"], "f")).toEqual(["f", "a", "b", "c", "d"]);
+  });
+});
