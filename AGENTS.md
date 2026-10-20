@@ -37,4 +37,4 @@
 - Public /lab never imports the admin HQ model (tested); feed gaps use public fallbacks (nflverse by ESPN id, ESPN lines, Open-Meteo), never invented values.
 - Lab uses src/lib/player-context.ts for availability/roles/format fit; roster advice only with 'Use my team' on — general-first.
 - Body map uses one merged Z-Anatomy GLB (CDN asset) with regions assigned per vertex by src/lib/body-regions.ts (tested); keeps one draw call and taps exact on phones.
-- Non-football Lab (/lab/sport/$sport) uses the shared loadPool with default points — values match the engine.
+- Non-football Lab uses shared loadPool default points. Breakouts: pure src/lib/breakout-model.ts (tested; HQ in breakout-hq.ts), weekly snapshots in breakout_calls graded later — honest track record.
