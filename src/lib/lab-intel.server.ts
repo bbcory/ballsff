@@ -22,7 +22,7 @@ export async function buildIntel(raw: Partial<LabScoring> | null | undefined): P
   const db = await admin();
   const { season, week } = await nflState();
 
-  type ARow = { player_id: string; week: number; team: string | null; targets: number | null; carries: number | null; target_share: number | null; air_yards_share: number | null; fantasy_ppr: number | null; wopr: number | null; receptions: number | null; attempts: number | null; rec_epa: number | null; rush_epa: number | null; pass_epa: number | null; cpoe: number | null; explosive: number | null; rush_tds: number | null; rec_tds: number | null; stats_json: Record<string, number> | null };
+  type ARow = { player_id: string; week: number; team: string | null; targets: number | null; carries: number | null; target_share: number | null; air_yards_share: number | null; fantasy_ppr: number | null; wopr: number | null; receptions: number | null; attempts: number | null; rec_epa: number | null; rush_epa: number | null; pass_epa: number | null; cpoe: number | null; explosive: number | null; rush_tds: number | null; rec_tds: number | null; stats_json: unknown };
   type WRow = { week: number; position: string; opponent: string | null; points_ppr: number | null };
   const [adv, weeks, gamesRes, oddsRes, wxRes, pool, market, snaps] = await Promise.all([
     pageAll<ARow>((a, b) => db.from("nfl_advanced_weekly").select("player_id, week, team, targets, carries, target_share, air_yards_share, fantasy_ppr, wopr, receptions, attempts, rec_epa, rush_epa, pass_epa, cpoe, explosive, rush_tds, rec_tds, stats_json").eq("season", season).range(a, b)),
@@ -54,8 +54,8 @@ export async function buildIntel(raw: Partial<LabScoring> | null | undefined): P
       ppr: Math.round((r.fantasy_ppr ?? 0) * 10) / 10,
       wopr: num(r.wopr),
       rec: num(r.receptions),
-      recYd: num(r.stats_json?.["rec_yd"]),
-      rushYd: num(r.stats_json?.["rush_yd"]),
+      recYd: num((r.stats_json as Record<string, unknown> | null)?.["rec_yd"]),
+      rushYd: num((r.stats_json as Record<string, unknown> | null)?.["rush_yd"]),
       recEpa: num(r.rec_epa),
       rushEpa: num(r.rush_epa),
       passEpa: num(r.pass_epa),
