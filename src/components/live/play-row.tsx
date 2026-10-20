@@ -20,6 +20,7 @@ import { Button } from "@/components/ui/button";
 import { periodText, sportHasClock, type SportKey } from "@/lib/sports-config";
 import { computePlayScore } from "@/lib/play-score";
 import { specialTeamsPlay } from "@/lib/special-teams";
+import type { PlayContext } from "@/lib/play-tags";
 import { PlayScoreBadge } from "./career-moments";
 
 export interface LivePlay {
@@ -418,7 +419,7 @@ export function mlbPitchCounts(text: string) {
 
 /** The play text without feed bookkeeping (pitch trail, pitcher tag). */
 export function playMainText(play: LivePlay) {
-  return play.text.split(" — ").filter((part) => !/^(Pitches|Pitcher):/.test(part.trim())).join(" — ").trim() || play.text;
+  return play.text.split(" — ").filter((part) => !/^(Pitches|Pitcher|Batted):/.test(part.trim())).join(" — ").trim() || play.text;
 }
 
 /** A very short "what happened" line: shown collapsed; the full text shows on expand. */
@@ -573,6 +574,7 @@ export function PlayRow({
   latest = false,
   milestones = [],
   statFor,
+  tagged,
 }: {
   sport: SportKey;
   play: LivePlay;
@@ -583,6 +585,8 @@ export function PlayRow({
   milestones?: PlayMilestone[];
   /** The athlete's running stat line for this game, shown on the card's right edge. */
   statFor?: (play: LivePlay) => string;
+  /** Objective situation/style tags and a short player context line. */
+  tagged?: PlayContext | undefined;
 }) {
   const [expanded, setExpanded] = useState(false);
   const statLine = statFor?.(play) ?? "";
@@ -674,6 +678,23 @@ export function PlayRow({
               {play.assistName ? ` · Assist: ${play.assistName}` : ""}
             </p>
           )}
+          {tagged?.context ? (
+            <p className="mt-0.5 truncate text-[10px] font-semibold text-primary/90">{tagged.context}</p>
+          ) : null}
+          {tagged && tagged.tags.length > 0 ? (
+            <div className="mt-1 flex flex-wrap gap-1" aria-label="Play tags">
+              {tagged.tags.slice(0, 4).map((t) => (
+                <span
+                  key={t.label}
+                  className={`rounded-full border px-1.5 py-px text-[9px] font-semibold uppercase leading-[14px] ${
+                    t.tone === "situation" ? "border-primary/40 bg-primary/10 text-primary" : "border-border bg-surface-2 text-muted-foreground"
+                  }`}
+                >
+                  {t.label}
+                </span>
+              ))}
+            </div>
+          ) : null}
           {special && (special.kind === "Kickoff" || special.kind === "Punt") ? (
             <div className="mt-2 flex min-w-0 items-start gap-2 border-t border-border/60 pt-2">
               <ArrowRight className="mt-0.5 size-3.5 shrink-0 text-primary" aria-hidden />
