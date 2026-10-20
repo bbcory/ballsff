@@ -40,3 +40,4 @@
 - Breakouts: pure breakout-model.ts (HQ: breakout-hq.ts); NFL weights from breakout-backtest.ts.
 - Charts: components/charts + lib/chart-series.ts; gaps never filled.
 - Hot tables: skip_unchanged trigger cuts redundant writes.
+- NFL fantasy week comes only from currentWeek() (season-week.ts Tuesday 12 AM ET clock, held until prior week's games are final); never read nfl_state.week directly — the feed lags to Wednesday. Weekly work runs in nfl-rollover.server.ts (midnight rollover + 6 AM touch-up); waivers keep their own schedule.
