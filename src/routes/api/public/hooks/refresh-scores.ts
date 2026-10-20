@@ -40,7 +40,7 @@ export const Route = createFileRoute("/api/public/hooks/refresh-scores")({
             sports = live.map((p) => p.sport);
             const liveDates = [...new Set(live.flatMap((p) => p.liveDates))];
             if (liveDates.length > 0) dates = liveDates;
-            await new Promise((r) => setTimeout(r, 1_500));
+            await new Promise((r) => setTimeout(r, 1_000));
           }
 
           return { dates, ms: Date.now() - started, results };

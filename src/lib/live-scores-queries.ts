@@ -13,7 +13,7 @@ export const liveGamesQuery = (week?: number) =>
     queryKey: ["live-games", week ?? "current"],
     queryFn: () => getLiveGames({ data: week ? { week } : {} }),
     staleTime: 8_000,
-    refetchInterval: (query) => (query.state.data?.live ? 12_000 : 90_000),
+    refetchInterval: (query) => (query.state.data?.live ? 8_000 : 90_000),
     placeholderData: (prev: Awaited<ReturnType<typeof getLiveGames>> | undefined) => prev,
   });
 

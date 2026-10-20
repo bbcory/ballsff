@@ -32,7 +32,7 @@ export function LiveStatusBar({
         {stale
           ? `Delayed — last update ${ago(syncedAt)}`
           : live
-            ? "Live · updating every 12 seconds"
+            ? "Live · updating every few seconds"
             : syncedAt
               ? `Updated ${ago(syncedAt)}`
               : ""}
