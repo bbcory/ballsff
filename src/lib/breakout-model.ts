@@ -255,7 +255,7 @@ export function footballBreakouts(players: LabPlayer[], intel: LabIntel | null, 
 
 /* ------------------------------ Daily sports ------------------------------ */
 
-export function dailyBreakouts(players: LabDailyPlayer[], mode: BreakoutMode, usageLabel = "minutes"): BreakoutPick<LabDailyPlayer>[] {
+export function dailyBreakouts(players: LabDailyPlayer[], mode: BreakoutMode, labelFor: (p: LabDailyPlayer) => string = () => "minutes"): BreakoutPick<LabDailyPlayer>[] {
   const main = (p: LabDailyPlayer) => p.pos[0] ?? "UTIL";
   const ratesByPos = new Map<string, number[]>();
   for (const p of players) (ratesByPos.get(main(p)) ?? ratesByPos.set(main(p), []).get(main(p))!).push(p.season || p.proj);
@@ -264,6 +264,7 @@ export function dailyBreakouts(players: LabDailyPlayer[], mode: BreakoutMode, us
   for (const p of players) if (isHurtOut(p.injury) && p.value > 0) (outByTeamPos.get(`${p.team}|${main(p)}`) ?? outByTeamPos.set(`${p.team}|${main(p)}`, []).get(`${p.team}|${main(p)}`)!).push(p);
 
   const raws = players.filter((p) => !isHurtOut(p.injury) && p.recent >= 3).map((p) => {
+    const usageLabel = labelFor(p);
     const use = p.use ?? null;
     const growth = use && use.before !== null && use.before > 0 ? ((use.now - use.before) / use.before) * 100 : null;
     const volume = use ? use.now : null;

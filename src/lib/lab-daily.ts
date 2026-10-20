@@ -48,7 +48,10 @@ export interface LabDaily {
 }
 
 /** What "playing time" means per sport. */
-export const USAGE_LABEL: Record<LabDailySport, string> = { nba: "minutes", nhl: "minutes", mlb: "plate appearances" };
+export function usageLabel(sport: LabDailySport, p: { pos: string[] }) {
+  if (sport !== "mlb") return "minutes";
+  return p.pos.some((x) => x === "SP" || x === "RP" || x === "P") ? "innings" : "plate appearances";
+}
 
 export const isHurtOut = (s: string) => /^out|injur|suspen|^il|^ir/i.test(s);
 
