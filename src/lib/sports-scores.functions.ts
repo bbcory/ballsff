@@ -139,15 +139,16 @@ export const getScoreGame = createServerFn({ method: "GET" })
     force: Boolean(input?.force),
   }))
   .handler(async ({ data }) => {
-    const { getSportGameRow, getGameById, listGamePlays, syncPlays, syncScoreboard, getGamePreview } = await import(
+    const { getSportGameRow, getGameById, listGamePlays, getGamePreview } = await import(
       "@/lib/sports-scores.server"
     );
 
     let game = await getSportGameRow(data.sport, data.gameId, data.competition);
     if (!game) game = await getGameById(data.sport, data.gameId, data.competition).catch(() => null);
-    if (game) await pullGame(data.sport, data.competition, data.gameId, game, data.force);
-    if (game) game = (await getSportGameRow(data.sport, data.gameId, data.competition)) ?? game;
-    void syncScoreboard;
+    if (game) {
+      await pullGame(data.sport, data.competition, data.gameId, game, data.force);
+      if (game.status !== "post") game = (await getSportGameRow(data.sport, data.gameId, data.competition)) ?? game;
+    }
     const plays = game ? await listGamePlays(data.sport, data.gameId, game.status === "post" ? 600 : 100, data.competition) : [];
     // A game that has not started still deserves a screen worth looking at.
     const preview =
