@@ -8,6 +8,10 @@ import { AlertTriangle, ArrowDown, ArrowUp, Minus, Search, X } from "lucide-reac
 
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
+import { hqBreakouts } from "@/lib/breakout-hq";
+import { pickBoard } from "@/lib/breakout-model";
+import { faabRange } from "@/lib/lab";
+import { BreakoutCard, TierHeader } from "@/components/lab/breakout-card";
 import { tradeValueGrade, type LabAsset, type LabBoard } from "@/lib/trade-lab";
 import {
   bestTradesFor, changesSince, closeCalls, dropCandidate, faabRange, leagueReports, letter, lineupGain, matchupScore,
@@ -824,7 +828,7 @@ export function BestTrades({ board, model, teamId, onLoad }: { board: LabBoard; 
 export function HqBreakouts({ board, extras, model, teamId }: { board: LabBoard; extras: HqExtras; model: HqModel; teamId: string }) {
   const [mode, setMode] = useState<"next" | "ros">("ros");
   const [scope, setScope] = useState<"fa" | "all">("fa");
-  const assets = scope === "fa" ? model.fas : [...model.fas, ...board.assets.filter((a) => a.kind === "player")];
+  const assets = useMemo(() => (scope === "fa" ? model.fas : board.assets.filter((a) => a.kind !== "pick")), [scope, model.fas, board.assets]);
   const picks = useMemo(() => hqBreakouts(assets, extras.usage, mode), [assets, extras.usage, mode]);
   const tiers = useMemo(() => pickBoard(picks, 8), [picks]);
   const faab = extras.waiver[teamId]?.faab ?? 0;

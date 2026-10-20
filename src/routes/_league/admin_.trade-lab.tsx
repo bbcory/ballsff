@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { valueGradeTone } from "@/components/trade/value-grade";
 import { cn } from "@/lib/utils";
 import { getTradeLab, tradeLabQuery } from "@/lib/admin-trade-lab.functions";
-import { BestTrades, Briefing, GlobalSearch, HqHeader, HqPlayerProvider, League, Matchup, MyTeam, Players, Playoffs, useHqModel, Waivers } from "@/components/admin/fantasy-hq";
+import { BestTrades, Briefing, HqBreakouts, GlobalSearch, HqHeader, HqPlayerProvider, League, Matchup, MyTeam, Players, Playoffs, useHqModel, Waivers } from "@/components/admin/fantasy-hq";
 import {
   bestLineup,
   findPackages,
@@ -42,10 +42,10 @@ export const Route = createFileRoute("/_league/admin_/trade-lab")({
 type Saved = { id: string; label: string; a: string; b: string; sendA: string[]; sendB: string[]; addA: string[]; addB: string[] };
 const SAVE_KEY = "bb-trade-lab-saved";
 
-type Tab = "briefing" | "team" | "trade" | "playoffs" | "waivers" | "matchup" | "league" | "players" | "history";
+type Tab = "briefing" | "team" | "trade" | "playoffs" | "waivers" | "breakouts" | "matchup" | "league" | "players" | "history";
 const TABS: { id: Tab; label: string }[] = [
   { id: "briefing", label: "Briefing" }, { id: "team", label: "My Team" }, { id: "trade", label: "Trade Machine" },
-  { id: "playoffs", label: "Playoffs" }, { id: "waivers", label: "Waivers" }, { id: "matchup", label: "Matchup" },
+  { id: "playoffs", label: "Playoffs" }, { id: "waivers", label: "Waivers" }, { id: "breakouts", label: "Breakouts" }, { id: "matchup", label: "Matchup" },
   { id: "league", label: "League" }, { id: "players", label: "Players" }, { id: "history", label: "Trade history" },
 ];
 type Preset = { b: string; sendA: string[]; sendB: string[]; n: number } | null;
@@ -96,6 +96,7 @@ function Hub({ data, refresh, refreshing }: { data: Awaited<ReturnType<typeof ge
         )}
         {tab === "playoffs" && <Playoffs {...props} />}
         {tab === "waivers" && <Waivers {...props} />}
+        {tab === "breakouts" && <HqBreakouts {...props} />}
         {tab === "matchup" && <Matchup {...props} />}
         {tab === "league" && <League {...props} history={data.history as never} />}
         {tab === "players" && <Players board={board} extras={extras} teamId={teamId} />}
