@@ -454,7 +454,7 @@ export function startSit(players: LabPlayer[]): StartSitResult {
     line = pick.week <= 0
       ? "Nobody here is projected to play this week."
       : close
-        ? `Start ${pick.name}, but it's close (${margin} pts). ${pick.ceiling >= second.ceiling ? "He also has the higher ceiling." : `${second.name} has more upside if you need a big week.`}`
+        ? `Start ${pick.name}, but it's close (${margin} pts). ${pick.ceiling >= second.ceiling ? `He also has the higher ceiling (${pick.ceiling} vs ${second.ceiling}).` : `${second.name}'s ceiling is ${second.ceiling} vs ${pick.ceiling} — start him if you need a big week.`}`
         : `Start ${pick.name}. He's projected ${margin} points more than ${second.name}.`;
   } else if (pick) line = `${pick.name} is projected for ${pick.week} points.`;
   return { order, pick, margin, line, close };

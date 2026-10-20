@@ -134,8 +134,15 @@ export function finish<P>(p: P, id: string, pos: string, signals: Signal[], mode
     .sort((a, b) => b.score! * WEIGHTS[mode][b.key] - a.score! * WEIGHTS[mode][a.key])
     .slice(0, 3)
     .map((s) => s.detail!);
-  const weak = signals.filter((s) => s.score !== null && s.score < 35).map((s) => RISK[s.key]);
+  const weak = signals.filter((s) => s.score !== null && s.score < 35).sort((a, b) => a.score! - b.score!).map((s) => riskLine(s));
   return { player: p, id, pos, score, confidence, tier, nowRank, ceilingRank: Math.min(nowRank, ceilingRank), nowRate: r1(nowRate), ceilingRate: r1(Math.max(nowRate, ceilingRate)), signals, reasons, risks: [...risks, ...weak].slice(0, 3), trend, dependent };
+}
+
+/** A weak signal stated with its own evidence and how it ranks among peers. */
+function riskLine(s: Signal) {
+  const pct = Math.round(s.score ?? 0);
+  const tail = s.detail ? ` — ${s.detail}` : "";
+  return `${RISK[s.key]}${tail} (bottom ${Math.max(1, pct)}% of peers)`;
 }
 
 const RISK: Record<SignalKey, string> = {
@@ -331,7 +338,9 @@ export function footballBreakouts(players: LabPlayer[], intel: LabIntel | null, 
     if (p.pos === "QB" && f["epaP"] !== null) effBits.push(`${r1(f["epaP"]!)} EPA/dropback`);
     if (effBits.length) details.efficiency = effBits.slice(0, 2).join(" · ");
     if ((f["xgap"] ?? 0) > 1.5) details.xgap = `${F.xfpReal ? "Expected-points model" : "Usage"} says ${r1(F.xNow)} pts/g, he's scored ${r1(F.actual)} — points should catch up`;
-    if (env !== null) details.environment = mode === "next" ? (impliedFor.has(p.team) ? `Team implied for ${r1(impliedFor.get(p.team)!)} pts this week` : "Soft matchups ahead") : "Easy rest-of-season schedule";
+    if (env !== null) details.environment = mode === "next"
+      ? (impliedFor.has(p.team) ? `Team implied for ${r1(impliedFor.get(p.team)!)} pts this week${p.matchup !== null ? ` · opponent #${p.matchup} easiest vs ${p.pos}s` : ""}` : p.matchup !== null ? `Opponent ranks #${p.matchup} easiest vs ${p.pos}s this week` : "Matchup data pending")
+      : p.schedule !== null && p.schedule !== undefined ? `Rest-of-season schedule ease ${Math.round(p.schedule)}/100 (50 = average)` : "Schedule data pending";
     if (f["peak"] !== null) details.ceiling = `Best game: ${r1(f["peak"]!)} pts${f["big"] ? ` · ${r1(f["big"]!)} 20+ yd plays/g` : ""}`;
     const prof = intel.profile?.[p.id];
     if (prof?.exp != null && prof.exp >= 1 && prof.exp <= 2) details.profile = `Year ${prof.exp + 1} — the classic breakout window${f["dpick"] !== null && f["dpick"]! <= 64 ? ` · top-${f["dpick"]! <= 32 ? 32 : 64} pick` : ""}`;
