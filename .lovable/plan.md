@@ -1,45 +1,22 @@
-# Live score speed: where each sport stands and your options
+# Free live-score speed-ups (build now)
 
-## Where things stand today
-The app already pulls MLB, NHL and NBA from each league's own official live feed, with ESPN as backup. Open game screens refresh about every 3 seconds, and the scoreboard about every 4 seconds.
+Paid sources for NFL, college and soccer are on hold while you look into them. This plan covers only free changes.
 
-| Sport | Source now | Delay behind the TV | Can it get faster? |
-|---|---|---|---|
-| MLB | MLB's official feed | about 3–6 sec | Already near the limit. This is the same feed MLB's own app uses. |
-| NHL | NHL's official feed | about 3–8 sec | Already near the limit. |
-| NBA | NBA's official feed | about 4–10 sec | Mostly at the limit. Your check against Real will confirm it. |
-| NFL | ESPN | about 15–30 sec | Yes, but only with a paid source. The NFL has no free official live feed. |
-| College football | ESPN | about 15–30 sec | Yes, but only with a paid source. |
-| College basketball | ESPN | about 15–30 sec | Yes, but only with a paid source. |
-| Soccer | ESPN | about 15–40 sec | Somewhat. Free options are limited; paid sources are faster. |
+## What changes
+1. **Scores show up the moment they're saved.** When a score changes, open screens update right away instead of waiting for the next 3–4 second refresh. This saves about 1–3 seconds on every sport.
+2. **The game you're watching gets priority.** While a game page is open and the game is live, that one game (score, plays and box score) gets pulled straight from its source every few seconds, separate from the league-wide refresh. This applies to MLB, NHL and NBA through their official feeds, and to NFL, college and soccer through ESPN.
+3. **Lighter refresh passes.** After the first pass each minute, only sports and dates with a game in progress are pulled again, with a shorter wait between passes. Each run still finishes well inside its time limit.
+4. **Accurate freshness label.** The fantasy live strip currently says "updating every 12 seconds". It will show the real rate instead.
 
-Keep in mind that streaming TV usually runs 20–45 seconds behind the actual game. So "instant" means close to what fans see on the official league apps.
+## Kept the same
+- Background tabs stay paused, ESPN stays the backup source, and the slow jobs stay separate.
+- There are no changes to the data or the look of any screen.
 
-## Options to make it faster
-
-### Option 1: Free tuning (no cost)
-- Push score changes straight to open screens instead of waiting for the next 3–4 second refresh. This saves 1–3 seconds on every sport.
-- Give the game you're watching its own quicker refresh. This works for NFL and college too, but those still can't beat ESPN's own delay.
-- Gain: small. MLB, NHL and NBA get a bit snappier; NFL stays about the same.
-
-### Option 2: Paid real-time source for NFL (and college if you want)
-- **SportsDataIO**: the most affordable real-time tier, roughly $100–600/month per sport. Typically about 5–10 seconds behind live.
-- **Sportradar**: the official NFL data partner, used by the big apps (Real likely uses it or something similar). It's the fastest at about 2–5 seconds, but it's enterprise pricing, often $1,000+/month, and requires a contract.
-- **Genius Sports**: the official source for some leagues. Enterprise pricing only.
-- **API-Sports / MySportsFeeds**: cheaper ($20–100/month), but their live updates are often no faster than ESPN, so they're not worth it for speed alone.
-- Gain: NFL drops from about 20 seconds behind to about 5–10.
-
-### Option 3: Paid soccer source
-- API-Football (about $20–40/month) or Sportmonks for faster goal and card updates.
-- Gain: moderate.
-
-## Recommendation
-1. Do Option 1 now (free).
-2. Test SportsDataIO's free trial on NFL for one Sunday and measure the real difference before you pay for anything.
-3. Skip Sportradar unless the app grows enough to justify a contract.
+## Check
+- Time how long it takes a new play to appear on a live game before and after the change. If no game is on during the build, check against a recent one.
 
 ## Technical details
-- The current setup lives in `fast-live.server.ts` and `live-situation.server.ts`: the official MLB, NHL and NBA feeds, with ESPN as backup.
-- Option 1: realtime row updates applied directly to the cached scoreboard, plus a per-game priority pull that stays inside the one-quick-pass job rule.
-- Option 2: a new adapter that matches games by ESPN ID or feed ID (never by name) and falls back to ESPN. The API key is stored as a private setting.
-- The prices above are typical published ranges and need to be confirmed with each provider.
+- `live-realtime.ts`: apply changed `sport_games` rows to the cached scoreboard and game queries using `setQueryData` instead of invalidating them.
+- Game page priority pull: a deduped server function that calls the existing `fast-live` single-game fetchers. It runs only while the game status is "in", throttled per game on the server so many viewers share one fetch.
+- `refresh-scores.ts`: narrow the follow-up passes to live sports and dates (already partly done) and shorten the wait from 1.5 sec to 1 sec, keeping the 18 sec budget and the lease.
+- `live-status-bar.tsx`: change the label text only.
