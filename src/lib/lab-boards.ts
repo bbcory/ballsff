@@ -570,7 +570,10 @@ export function gameFlags(intel: LabIntel | null): GameFlag[] {
 
 /* ---------------------------- Target/touch leaders ---------------------------- */
 
-export type LeaderStat = "tgt" | "tgtShare" | "air" | "car" | "carShare" | "touches" | "rz" | "gl" | "snap" | "ppr";
+export type LeaderStat =
+  | "tgt" | "tgtShare" | "air" | "wopr" | "car" | "carShare" | "touches" | "rz" | "gl" | "snap" | "ppr"
+  | "pprTouch" | "ydsTouch" | "ydsTgt" | "ypc" | "catch" | "recEpa" | "rushEpa" | "explosive" | "tds"
+  | "passEpa" | "cpoe";
 /** 1 = last week, 3 = last 3, 0 = season. */
 export type LeaderWindow = 1 | 3 | 0;
 
@@ -591,25 +594,57 @@ export function snapPct(intel: LabIntel | null, id: string, week: number | null 
 
 export interface LeaderRow { player: LabPlayer; value: number; perGame: number; games: number; trend: number | null; ppg: number | null }
 
-const LEADER_TOTAL: LeaderStat[] = ["tgt", "car", "touches", "rz", "gl", "ppr"];
-export const LEADER_META: Record<LeaderStat, { label: string; unit: string; total: boolean }> = {
-  tgt: { label: "Targets", unit: "targets", total: true },
-  tgtShare: { label: "Target share", unit: "% share", total: false },
-  air: { label: "Air yards", unit: "% air yds", total: false },
-  car: { label: "Carries", unit: "carries", total: true },
-  carShare: { label: "Carry share", unit: "% carries", total: false },
-  touches: { label: "Touches", unit: "tgt + car", total: true },
-  rz: { label: "Red zone", unit: "RZ looks", total: true },
-  gl: { label: "Goal line", unit: "GL carries", total: true },
-  snap: { label: "Snap %", unit: "% snaps", total: false },
-  ppr: { label: "PPR points", unit: "points", total: true },
+export type LeaderGroup = "Usage" | "Efficiency" | "Passing";
+export const LEADER_META: Record<LeaderStat, { label: string; unit: string; total: boolean; group: LeaderGroup; ratio?: boolean; hint: string; pos?: string[] }> = {
+  tgt: { label: "Targets", unit: "targets", total: true, group: "Usage", hint: "Passes thrown his way." },
+  tgtShare: { label: "Target share", unit: "% share", total: false, group: "Usage", hint: "Share of his team's targets." },
+  air: { label: "Air yards", unit: "% air yds", total: false, group: "Usage", hint: "Share of his team's air yards — how far downfield he's targeted." },
+  wopr: { label: "WOPR", unit: "WOPR", total: false, group: "Usage", hint: "Weighted opportunity: 1.5× target share + 0.7× air-yards share. Best single receiver-volume number." },
+  car: { label: "Carries", unit: "carries", total: true, group: "Usage", hint: "Rushing attempts." },
+  carShare: { label: "Carry share", unit: "% carries", total: false, group: "Usage", hint: "Share of his team's carries." },
+  touches: { label: "Touches", unit: "tgt + car", total: true, group: "Usage", hint: "Targets plus carries." },
+  rz: { label: "Red zone", unit: "RZ looks", total: true, group: "Usage", hint: "Targets and carries inside the 20." },
+  gl: { label: "Goal line", unit: "GL carries", total: true, group: "Usage", hint: "Carries inside the 5." },
+  snap: { label: "Snap %", unit: "% snaps", total: false, group: "Usage", hint: "Share of offensive snaps played." },
+  ppr: { label: "PPR points", unit: "points", total: true, group: "Efficiency", hint: "Full-PPR fantasy points." },
+  pprTouch: { label: "Pts/touch", unit: "PPR/touch", total: false, ratio: true, group: "Efficiency", hint: "PPR points per target + carry. High = makes the most of each look." },
+  ydsTouch: { label: "Yds/touch", unit: "yds/touch", total: false, ratio: true, group: "Efficiency", hint: "Scrimmage yards per target + carry." },
+  ydsTgt: { label: "Yds/target", unit: "yds/tgt", total: false, ratio: true, group: "Efficiency", hint: "Receiving yards per target.", pos: ["RB", "WR", "TE"] },
+  ypc: { label: "Yds/carry", unit: "yds/car", total: false, ratio: true, group: "Efficiency", hint: "Rushing yards per carry." },
+  catch: { label: "Catch %", unit: "% caught", total: false, ratio: true, group: "Efficiency", hint: "Receptions per target.", pos: ["RB", "WR", "TE"] },
+  recEpa: { label: "Rec EPA/tgt", unit: "EPA/tgt", total: false, ratio: true, group: "Efficiency", hint: "Expected points added per target — how much each look moves the offense.", pos: ["RB", "WR", "TE"] },
+  rushEpa: { label: "Rush EPA/car", unit: "EPA/car", total: false, ratio: true, group: "Efficiency", hint: "Expected points added per carry." },
+  explosive: { label: "Explosive", unit: "10+ yd plays", total: true, group: "Efficiency", hint: "Runs and catches of 10+ yards." },
+  tds: { label: "Touchdowns", unit: "TDs", total: true, group: "Efficiency", hint: "Rushing + receiving touchdowns." },
+  passEpa: { label: "Pass EPA/att", unit: "EPA/att", total: false, ratio: true, group: "Passing", hint: "Expected points added per pass attempt.", pos: ["QB"] },
+  cpoe: { label: "CPOE", unit: "% over exp", total: false, group: "Passing", hint: "Completion % over expected — accuracy after accounting for throw difficulty.", pos: ["QB"] },
 };
+const LEADER_TOTAL: LeaderStat[] = (Object.keys(LEADER_META) as LeaderStat[]).filter((k) => LEADER_META[k].total);
+
+const nz = (v: number | null | undefined) => (v === null || v === undefined ? null : v);
+/** Ratio stats: [numerator, denominator] for one game (null when missing). */
+function ratioParts(x: UsageWeek, stat: LeaderStat): [number, number] | null {
+  const tgt = x.tgt ?? 0, touch = x.car + tgt;
+  const yds = (x.recYd ?? null) === null && (x.rushYd ?? null) === null ? null : (x.recYd ?? 0) + (x.rushYd ?? 0);
+  switch (stat) {
+    case "pprTouch": return touch ? [x.ppr, touch] : null;
+    case "ydsTouch": return yds === null || !touch ? null : [yds, touch];
+    case "ydsTgt": return nz(x.recYd) === null || !tgt ? null : [x.recYd!, tgt];
+    case "ypc": return nz(x.rushYd) === null || !x.car ? null : [x.rushYd!, x.car];
+    case "catch": return nz(x.rec) === null || !tgt ? null : [x.rec! * 100, tgt];
+    case "recEpa": return nz(x.recEpa) === null || !tgt ? null : [x.recEpa!, tgt];
+    case "rushEpa": return nz(x.rushEpa) === null || !x.car ? null : [x.rushEpa!, x.car];
+    case "passEpa": return nz(x.passEpa) === null || !x.att ? null : [x.passEpa!, x.att!];
+    default: return null;
+  }
+}
 
 function statFor(intel: LabIntel, id: string, x: UsageWeek, stat: LeaderStat): number | null {
   switch (stat) {
     case "tgt": return x.tgt;
     case "tgtShare": return x.tgtShare === null ? null : x.tgtShare * 100;
     case "air": return x.air === null ? null : x.air * 100;
+    case "wopr": return nz(x.wopr);
     case "car": return x.car;
     case "carShare": return x.carShare === null ? null : x.carShare * 100;
     case "touches": return x.car + (x.tgt ?? 0);
@@ -617,35 +652,127 @@ function statFor(intel: LabIntel, id: string, x: UsageWeek, stat: LeaderStat): n
     case "gl": return extraTouches(intel, id, "gl", x.w);
     case "snap": return snapPct(intel, id, x.w);
     case "ppr": return x.ppr;
+    case "explosive": return nz(x.explosive);
+    case "tds": return nz(x.tds);
+    case "cpoe": return nz(x.cpoe);
+    default: { const r = ratioParts(x, stat); return r ? r[0] / r[1] : null; }
   }
 }
 
+/** Minimum volume in the window before a rate stat can rank. */
+function enoughVolume(list: UsageWeek[], stat: LeaderStat): boolean {
+  const g = list.length;
+  const sum = (f: (x: UsageWeek) => number) => list.reduce((a, x) => a + f(x), 0);
+  switch (stat) {
+    case "ydsTgt": case "catch": case "recEpa": return sum((x) => x.tgt ?? 0) >= 3 * g;
+    case "ypc": case "rushEpa": return sum((x) => x.car) >= 6 * g;
+    case "pprTouch": case "ydsTouch": return sum((x) => x.car + (x.tgt ?? 0)) >= 5 * g;
+    case "passEpa": case "cpoe": return sum((x) => x.att ?? 0) >= 15 * g;
+    default: return true;
+  }
+}
+
+function windowList(intel: LabIntel, id: string, win: LeaderWindow) {
+  const u = [...(intel.usage[id] ?? [])].sort((a, b) => b.w - a.w);
+  const list = win === 0 ? u : win === 1 ? u.filter((x) => x.w === intel.lastWeek) : u.slice(0, 3);
+  return { u, list };
+}
+
+function windowValue(intel: LabIntel, id: string, list: UsageWeek[], stat: LeaderStat): { per: number; total: number; games: number } | null {
+  if (!list.length || !enoughVolume(list, stat)) return null;
+  if (LEADER_META[stat].ratio) {
+    let n = 0, d = 0, g = 0;
+    for (const x of list) { const r = ratioParts(x, stat); if (r) { n += r[0]; d += r[1]; g++; } }
+    return d > 0 ? { per: n / d, total: n / d, games: g } : null;
+  }
+  const vals = list.map((x) => statFor(intel, id, x, stat)).filter((v): v is number => v !== null);
+  if (!vals.length) return null;
+  const sum = vals.reduce((a, b) => a + b, 0);
+  return { per: sum / vals.length, total: sum, games: vals.length };
+}
+
+const round2 = (n: number) => Math.round(n * 100) / 100;
+const fmtVal = (stat: LeaderStat, n: number) => (LEADER_META[stat].ratio || stat === "wopr" ? (Math.abs(n) < 10 ? round2(n) : round1(n)) : round1(n));
+
 /**
- * Leaders over a window. Totals for counting stats, averages for shares.
+ * Leaders over a window. Totals for counting stats, averages for shares,
+ * sum-ratios for rate stats (with a minimum-volume gate).
  * Trend = per-game over the window minus the season per-game.
  */
 export function leaders(players: LabPlayer[], intel: LabIntel | null, stat: LeaderStat, window: LeaderWindow | "week" | "season" = 0, pos = "ALL"): LeaderRow[] {
   if (!intel) return [];
   const win: LeaderWindow = window === "week" ? 1 : window === "season" ? 0 : window;
-  const total = LEADER_META[stat].total && LEADER_TOTAL.includes(stat);
+  const total = LEADER_TOTAL.includes(stat);
+  const allowed = LEADER_META[stat].pos;
   const rows: LeaderRow[] = [];
   for (const p of players) {
     if (!(SKILL as readonly string[]).includes(p.pos) || (pos !== "ALL" && p.pos !== pos)) continue;
-    const u = [...(intel.usage[p.id] ?? [])].sort((a, b) => b.w - a.w);
-    if (!u.length) continue;
-    const list = win === 0 ? u : win === 1 ? u.filter((x) => x.w === intel.lastWeek) : u.slice(0, 3);
-    if (!list.length) continue;
-    const vals = list.map((x) => statFor(intel, p.id, x, stat)).filter((v): v is number => v !== null);
-    const all = u.map((x) => statFor(intel, p.id, x, stat)).filter((v): v is number => v !== null);
-    if (!vals.length) continue;
-    const per = vals.reduce((a, b) => a + b, 0) / vals.length;
-    const seasonPer = all.length ? all.reduce((a, b) => a + b, 0) / all.length : null;
-    const value = total ? vals.reduce((a, b) => a + b, 0) : per;
-    if (value <= 0) continue;
-    rows.push({ player: p, value: round1(value), perGame: round1(per), games: vals.length, trend: win === 0 || seasonPer === null ? null : round1(per - seasonPer), ppg: round1(avg(list.map((x) => x.ppr)) ?? 0) });
+    if (allowed && !allowed.includes(p.pos)) continue;
+    const { u, list } = windowList(intel, p.id, win);
+    const w = windowValue(intel, p.id, list, stat);
+    if (!w) continue;
+    const s = win === 0 ? null : windowValue(intel, p.id, u, stat);
+    const value = total ? w.total : w.per;
+    if (!LEADER_META[stat].ratio && stat !== "cpoe" && value <= 0) continue;
+    rows.push({ player: p, value: fmtVal(stat, value), perGame: fmtVal(stat, w.per), games: w.games, trend: s === null ? null : fmtVal(stat, w.per - s.per), ppg: round1(avg(list.map((x) => x.ppr)) ?? 0) });
   }
   return rows.sort((a, b) => b.value - a.value).slice(0, 50);
 }
+
+export interface ComboRow { player: LabPlayer; score: number; parts: { stat: LeaderStat; value: number; pct: number }[]; games: number; ppg: number | null }
+
+/**
+ * Cross several stats: each stat becomes a percentile among the eligible
+ * players (per game for counting stats), and the combo score is the average
+ * percentile (0-100). Players missing any chosen stat don't rank.
+ */
+export function comboLeaders(players: LabPlayer[], intel: LabIntel | null, stats: LeaderStat[], window: LeaderWindow = 0, pos = "ALL"): ComboRow[] {
+  if (!intel || !stats.length) return [];
+  const per = new Map<string, { p: LabPlayer; vals: Map<LeaderStat, number>; games: number; ppg: number | null }>();
+  for (const p of players) {
+    if (!(SKILL as readonly string[]).includes(p.pos) || (pos !== "ALL" && p.pos !== pos)) continue;
+    const { list } = windowList(intel, p.id, window);
+    if (!list.length) continue;
+    const vals = new Map<LeaderStat, number>();
+    let ok = true;
+    for (const s of stats) {
+      const allowed = LEADER_META[s].pos;
+      const w = allowed && !allowed.includes(p.pos) ? null : windowValue(intel, p.id, list, s);
+      if (!w) { ok = false; break; }
+      vals.set(s, w.per);
+    }
+    if (ok) per.set(p.id, { p, vals, games: list.length, ppg: round1(avg(list.map((x) => x.ppr)) ?? 0) });
+  }
+  const entries = [...per.values()];
+  const n = entries.length;
+  if (!n) return [];
+  const pctOf = new Map<string, Map<LeaderStat, number>>();
+  for (const s of stats) {
+    const sorted = entries.map((e) => e.vals.get(s)!).sort((a, b) => a - b);
+    for (const e of entries) {
+      const v = e.vals.get(s)!;
+      let lo = 0; while (lo < n && sorted[lo]! < v) lo++;
+      let hi = lo; while (hi < n && sorted[hi] === v) hi++;
+      const pct = n === 1 ? 100 : (((lo + hi - 1) / 2) / (n - 1)) * 100;
+      (pctOf.get(e.p.id) ?? pctOf.set(e.p.id, new Map()).get(e.p.id)!).set(s, pct);
+    }
+  }
+  return entries
+    .map((e) => {
+      const parts = stats.map((s) => ({ stat: s, value: fmtVal(s, e.vals.get(s)!), pct: Math.round(pctOf.get(e.p.id)!.get(s)!) }));
+      return { player: e.p, score: round1(parts.reduce((a, b) => a + b.pct, 0) / parts.length), parts, games: e.games, ppg: e.ppg };
+    })
+    .sort((a, b) => b.score - a.score || (b.ppg ?? 0) - (a.ppg ?? 0))
+    .slice(0, 50);
+}
+
+export const COMBO_PRESETS: { label: string; stats: LeaderStat[]; hint: string }[] = [
+  { label: "Volume", stats: ["tgtShare", "snap"], hint: "On the field and getting looks." },
+  { label: "Alpha WR", stats: ["wopr", "air", "rz"], hint: "Earns targets, deep looks and scoring chances." },
+  { label: "Bellcow", stats: ["carShare", "snap", "gl"], hint: "Owns the backfield, including at the goal line." },
+  { label: "Efficient + used", stats: ["touches", "pprTouch"], hint: "Gets the ball and does something with it." },
+  { label: "Breakout", stats: ["snap", "ydsTouch", "explosive"], hint: "Playing time plus big-play juice." },
+];
 
 /* -------------------------------------------------------------------------- */
 
