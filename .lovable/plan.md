@@ -29,3 +29,8 @@ Open a live MLB, NHL or NBA game next to the real broadcast and time how long ne
 - The game page sends a cheap heartbeat each time it checks. Client polling for live games becomes about 5 seconds as a fallback, because `live-realtime.ts` already applies `sport_games` changes directly. Add a realtime subscription for that game's new plays so they appear without a refetch.
 - Back off when an upstream returns 429 or 5xx, keyed per sport, for 60 seconds.
 - The `skip_unchanged` trigger keeps unchanged rows from being written, so database writes stay small.
+
+## Also: blocked shots
+In basketball, a blocked shot currently shows only as a missed shot. When the feed's play text says "blocks", the play will show the blocker (for example, "Blocked by Wembanyama") along with a Block tag. Plays already saved get the same treatment, because the tag is added when the play is displayed.
+
+- Technical: in `play-tags.ts` and the play-row display, detect the "<name> blocks <name>'s shot" pattern and attach the blocker from the play participants, matched by athlete ID (never by name alone).
