@@ -12,7 +12,7 @@ export function GameTrend({ log }: { log: PlayerGameLog }) {
     () => log.labels.map((l, i) => ({ l, i })).filter(({ i }) => log.rows.some((r) => cellNumber(r.values[i]) != null)),
     [log],
   );
-  const initial = numeric.find((n) => PREFERRED.includes(n.l.toUpperCase()))?.i ?? numeric[0]?.i ?? 0;
+  const initial = PREFERRED.map((p) => numeric.find((n) => n.l.toUpperCase() === p)).find(Boolean)?.i ?? numeric[0]?.i ?? 0;
   const [col, setCol] = useState(initial);
   const [range, setRange] = useState<ChartRange>("l10");
   if (numeric.length === 0 || log.rows.length < 2) return null;
