@@ -40,9 +40,7 @@ Each shot play shows a small line with the shot type and distance, for example "
 
 - Technical: map the NBA live play-by-play `subType`/`descriptor`/`shotDistance` fields, or `x`/`y` coordinates converted to feet, into the play's metadata. As a fallback, parse ESPN text. Display it under the play in the existing play-context line.
 
-## Rough cost of paid feeds (not part of this build)
-The 1-second refresh itself is free for MLB, NHL and NBA. Their official feeds already come in almost instantly, so the only added cost is a little more hosting usage. Paid data would only matter for soccer and college, and possibly as a licensed backup for a big app:
-- SportsDataIO real-time: roughly $500–$1,500 a month per sport, so about $3k–$8k a month for NBA, MLB, NHL, college and soccer together.
-- Sportradar: usually $1k–$5k+ a month per sport, with yearly contracts. That works out to about $10k–$30k+ a month for all of them.
-- Genius Sports and Stats Perform: similar to Sportradar or higher, and only through sales.
-These are estimates from public reports, not quotes. Exact prices come from each company's sales team.
+## Can paying remove the risk of being blocked?
+The free MLB, NHL and NBA feeds don't offer a paid version, so there's no subscription that raises their limits. They don't publish limits either. If they block us, it's at their discretion.
+- **Paid fix:** switch the second-by-second refresh to a licensed provider, which puts request limits in writing. SportsDataIO real-time costs roughly $500–$1,500 a month per sport. Sportradar usually costs $1k–$5k+ a month per sport. These are public estimates, not quotes.
+- **Why we likely don't need it yet:** each game gets pulled about once a second no matter how many people are watching. Even a full night is only about 15–30 requests a second in total, and the brakes slow down any sport whose feed pushes back. Paying becomes worth it once the app is big enough that a block would really hurt.
