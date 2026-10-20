@@ -10,6 +10,7 @@ import { Card, InjuryTag, Loading, PageTitle, PlayerLine, PlayerPicker, ShareBut
 import { createLabPoll } from "@/lib/lab.functions";
 import { lineupSwaps, myTeam, startSit, type LabPlayer } from "@/lib/lab";
 import { availability } from "@/lib/player-context";
+import { RangeStrip } from "@/components/charts/kit";
 
 export const Route = createFileRoute("/lab/start-sit")({
   validateSearch: (s: Record<string, unknown>) => ({ ids: typeof s["ids"] === "string" ? s["ids"] : undefined }),

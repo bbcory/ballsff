@@ -9,6 +9,7 @@ import { getStatusBoardData } from "@/lib/status-board.functions";
 import { LEVEL_LABEL } from "@/lib/status-board";
 import { REGIONS, REGION_LABEL, injuriesInRegion, matchInjury, sportFamily, type BodyRegion } from "@/lib/injury-library";
 import { BodyViewer } from "@/components/status/body-viewer";
+import { HBarList } from "@/components/charts/kit";
 
 const BOARD_SPORTS = SPORTS.filter((s) => s.key !== "ufc" && s.key !== "soccer");
 
@@ -52,7 +53,7 @@ function BodyPage() {
     const max = Math.max(1, ...[...byRegion.values()].map((l) => l.length));
     return Object.fromEntries([...byRegion].map(([k, l]) => [k, 0.1 + 0.9 * (l.length / max)])) as Partial<Record<BodyRegion, number>>;
   }, [byRegion]);
-  const top = [...byRegion].sort((a, b) => b[1].length - a[1].length).slice(0, 5);
+  const top = [...byRegion].sort((a, b) => b[1].length - a[1].length).slice(0, 6);
   const total = [...byRegion.values()].reduce((n, l) => n + l.length, 0);
   const players = region ? byRegion.get(region) ?? [] : [];
   const select = (r: BodyRegion) => void navigate({ search: (p) => ({ ...p, region: r }), replace: true });
@@ -88,13 +89,10 @@ function BodyPage() {
       <div className="mx-auto max-w-2xl space-y-3 px-3 pt-3">
         <BodyViewer height="h-[52dvh]" heat={heat} selected={region ?? null} onSelect={select} />
         {top.length > 0 && (
-          <div className="flex flex-wrap gap-1.5">
-            {top.map(([r, l]) => (
-              <button key={r} type="button" onClick={() => select(r)} className={`rounded-full border px-2.5 py-1 text-[11px] font-semibold ${region === r ? "border-primary text-primary" : "border-border text-muted-foreground"}`}>
-                {REGION_LABEL[r]} · {l.length}
-              </button>
-            ))}
-          </div>
+          <section className="rounded-2xl border border-border bg-surface-1 p-3">
+            <h3 className="mb-2 text-[11px] font-bold uppercase tracking-[0.18em] text-muted-foreground">Most hurt areas</h3>
+            <HBarList items={top.map(([r, l]) => ({ key: r, label: REGION_LABEL[r], value: l.length }))} active={region ?? null} onPick={(k) => select(k as BodyRegion)} />
+          </section>
         )}
         {!region ? (
           <p className="text-center text-[13px] text-muted-foreground">Redder areas have more players hurt right now. Tap one to see the injuries there.</p>

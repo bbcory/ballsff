@@ -240,3 +240,15 @@ export function Sparkline({ values, className = "text-primary", width = 64, heig
   });
   return <svg width={width} height={height} className={className} aria-hidden><path d={d} fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" style={{ filter: "drop-shadow(0 0 3px currentColor)" }} /></svg>;
 }
+
+/** Mirrored comparison: left side vs right side share of the combined total. */
+export function MirrorBar({ a, b }: { a: number; b: number }) {
+  const t = Math.abs(a) + Math.abs(b) || 1;
+  const l = (Math.abs(a) / t) * 100;
+  return (
+    <div className="mx-auto my-1 flex h-1.5 max-w-28 overflow-hidden rounded-full bg-surface-2">
+      <div className={`h-full ${a >= b ? "bg-primary" : "bg-muted-foreground/40"}`} style={{ width: `${l}%` }} />
+      <div className={`h-full flex-1 ${b > a ? "bg-primary" : "bg-muted-foreground/40"}`} />
+    </div>
+  );
+}

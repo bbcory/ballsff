@@ -8,6 +8,7 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/lib/auth";
 import { useLab, useLabIntel } from "@/components/lab/lab-context";
+import { MirrorBar } from "@/components/charts/kit";
 import { Card, GradeChip, InjuryTag, Loading, PageTitle, PlayerLine, PlayerPicker, Segmented, ShareButton, TeamToggle, Verdict, Why, shareLabCard } from "@/components/lab/lab-ui";
 import { bumpLabTrending, createLabPoll } from "@/lib/lab.functions";
 import { checkTrade, findTrades, makeFair, myTeam, packageValue, tradeVerdict, type LabPlayer } from "@/lib/lab";
@@ -232,6 +233,7 @@ function Compare({ label, a, b }: { label: string; a: number; b: number }) {
     <div className="rounded-xl bg-surface-1 p-2 text-center ring-1 ring-border">
       <p className="text-[9px] uppercase tracking-wide text-muted-foreground">{label}</p>
       <p className="font-display text-base tabular-nums">{a} <span className="text-muted-foreground">vs</span> {b}</p>
+      <MirrorBar a={a} b={b} />
       <p className={`text-[10px] font-semibold ${Math.abs(d) < 1 ? "text-muted-foreground" : "text-foreground"}`}>{Math.abs(d) < 1 ? "even" : `${d > 0 ? "+" : ""}${d} to the right side`}</p>
     </div>
   );
