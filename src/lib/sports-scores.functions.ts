@@ -103,7 +103,7 @@ export const getScoreGame = createServerFn({ method: "GET" })
     if (!game) game = await getGameById(data.sport, data.gameId, data.competition).catch(() => null);
     if (game && game.status !== "post") {
       const age = Date.now() - new Date(game.updatedAt).getTime();
-      if (data.force || age > (game.status === "in" ? STALE_LIVE_MS : STALE_IDLE_MS)) {
+      if (data.force || age > (game.status === "in" ? 2_500 : STALE_IDLE_MS)) {
         const { gated } = await import("@/lib/refresh-gate.server");
         const { overlayFastLive } = await import("@/lib/sports-scores.server");
         const { hasFastScores } = await import("@/lib/fast-live.server");
@@ -117,7 +117,7 @@ export const getScoreGame = createServerFn({ method: "GET" })
     if (game && game.status !== "pre") {
       const { gated } = await import("@/lib/refresh-gate.server");
       // Finished games only need their plays collected once in a while.
-      await gated(`plays:${data.sport}:${data.gameId}`, game.status === "in" ? (data.sport === "nfl" || data.sport === "ncaaf" ? 2_500 : 4_000) : 10 * 60_000, () =>
+      await gated(`plays:${data.sport}:${data.gameId}`, game.status === "in" ? 2_500 : 10 * 60_000, () =>
         syncPlays(data.sport, data.gameId, data.competition),
       );
     }
