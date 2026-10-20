@@ -67,7 +67,15 @@ export async function importNflAdvanced(season: number): Promise<{ saved: number
     fetchText(`${BASE}/players/players.csv`),
   ]);
   const espnByGsis = new Map<string, string>();
-  for (const p of parseCsv(playersCsv)) if (p["gsis_id"] && p["espn_id"]) espnByGsis.set(p["gsis_id"], p["espn_id"]);
+  const gsisByPfr = new Map<string, string>();
+  const draftByGsis = new Map<string, number>();
+  for (const p of parseCsv(playersCsv)) {
+    if (p["gsis_id"] && p["espn_id"]) espnByGsis.set(p["gsis_id"], p["espn_id"]);
+    if (p["gsis_id"] && p["pfr_id"]) gsisByPfr.set(p["pfr_id"], p["gsis_id"]);
+    const rd = num(p["draft_round"]), pk = num(p["draft_pick"]);
+    if (p["gsis_id"]) draftByGsis.set(p["gsis_id"], pk ?? (rd !== null ? rd * 32 : 300));
+  }
+  const deep = await deepWeekly(season, gsisByPfr).catch((err) => { console.error("[advanced] deep stats failed", err); return new Map<string, Record<string, number>>(); });
 
   const ours = new Map<string, string>();
   for (let page = 0; page < 10; page += 1) {
@@ -130,6 +138,19 @@ export async function importNflAdvanced(season: number): Promise<{ saved: number
         rec_yd: num(r["receiving_yards"]) ?? 0,
         rec_td: num(r["receiving_tds"]) ?? 0,
         fum_lost: num(r["fumbles_lost_total"]) ?? 0,
+        // Deeper context (null-free: only keys we actually have).
+        ...clean({
+          air_yd: num(r["receiving_air_yards"]),
+          yac: num(r["receiving_yards_after_catch"]),
+          rec_fd: num(r["receiving_first_downs"]),
+          rush_fd: num(r["rushing_first_downs"]),
+          racr: num(r["racr"]),
+          rec_20: num(r["receiving_20"]),
+          rush_20: num(r["rushing_20"]),
+          pass_air: num(r["passing_air_yards"]),
+          dpick: draftByGsis.get(r["player_id"] ?? "") ?? null,
+        }),
+        ...(deep.get(`${r["player_id"]}|${r["week"]}`) ?? {}),
       },
       updated_at: new Date().toISOString(),
     });
@@ -145,6 +166,41 @@ export async function importNflAdvanced(season: number): Promise<{ saved: number
     return 0;
   });
   return { saved: rows.length, unmatched, ngs };
+}
+
+function clean(o: Record<string, number | null>) {
+  return Object.fromEntries(Object.entries(o).filter(([, v]) => v !== null)) as Record<string, number>;
+}
+
+/**
+ * Weekly deep stats keyed `${gsis}|${week}`: expected fantasy points
+ * (ffopportunity), PFR drops/broken tackles/yards after contact, and NGS
+ * separation, YAC over expected and rush yards over expected.
+ */
+export async function deepWeekly(season: number, gsisByPfr: Map<string, string>) {
+  const out = new Map<string, Record<string, number>>();
+  const put = (gsis: string | undefined, week: string | undefined, o: Record<string, number | null>) => {
+    if (!gsis || !week || week === "0") return;
+    const k = `${gsis}|${Number(week)}`;
+    out.set(k, { ...(out.get(k) ?? {}), ...clean(o) });
+  };
+  const safe = <T,>(p: Promise<T>, fb: T) => p.catch((e) => { console.error("[advanced]", String(e)); return fb; });
+  const [ep, prec, prush, ngsRec, ngsRush] = await Promise.all([
+    safe(fetchText(`https://github.com/ffverse/ffopportunity/releases/download/latest-data/ep_weekly_${season}.csv`).then(parseCsv), []),
+    safe(fetchText(`${BASE}/pfr_advstats/advstats_week_rec_${season}.csv`).then(parseCsv), []),
+    safe(fetchText(`${BASE}/pfr_advstats/advstats_week_rush_${season}.csv`).then(parseCsv), []),
+    safe(fetchGzCsv(`${BASE}/nextgen_stats/ngs_receiving.csv.gz`), []),
+    safe(fetchGzCsv(`${BASE}/nextgen_stats/ngs_rushing.csv.gz`), []),
+  ]);
+  for (const r of ep) put(r["player_id"], r["week"], {
+    xfp: num(r["total_fantasy_points_exp"]), xfp_rec: num(r["rec_fantasy_points_exp"]), xfp_rush: num(r["rush_fantasy_points_exp"]), xfp_pass: num(r["pass_fantasy_points_exp"]),
+    x_fd: num(r["total_first_down_exp"]), x_td: num(r["total_touchdown_exp"]),
+  });
+  for (const r of prec) if (r["game_type"] === "REG") put(gsisByPfr.get(r["pfr_player_id"] ?? ""), r["week"], { drops: num(r["receiving_drop"]), rec_btk: num(r["receiving_broken_tackles"]) });
+  for (const r of prush) if (r["game_type"] === "REG") put(gsisByPfr.get(r["pfr_player_id"] ?? ""), r["week"], { yaco: num(r["rushing_yards_after_contact"]), ybc: num(r["rushing_yards_before_contact"]), rush_btk: num(r["rushing_broken_tackles"]) });
+  for (const r of ngsRec) if (r["season"] === String(season) && r["season_type"] === "REG") put(r["player_gsis_id"], r["week"], { sep: num(r["avg_separation"]), yacoe: num(r["avg_yac_above_expectation"]), adot: num(r["avg_intended_air_yards"]) });
+  for (const r of ngsRush) if (r["season"] === String(season) && r["season_type"] === "REG") put(r["player_gsis_id"], r["week"], { ryoe: num(r["rush_yards_over_expected_per_att"]), box8: num(r["percent_attempts_gte_eight_defenders"]) });
+  return out;
 }
 
 async function fetchGzCsv(url: string): Promise<Record<string, string>[]> {
