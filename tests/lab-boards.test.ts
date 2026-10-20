@@ -62,3 +62,16 @@ describe("nflverse csv", () => {
     expect(splitCsv('1,"A, B ""x""",3')).toEqual(["1", 'A, B "x"', "3"]);
   });
 });
+
+describe("comboLeaders", () => {
+  it("averages per-stat percentiles and drops players missing a stat", async () => {
+    const B = await import("../src/lib/lab-boards");
+    const mk = (id: string) => ({ id, name: id, pos: "WR", team: "X" }) as never;
+    const wk = (tgt: number, share: number) => ({ w: 1, tgt, tgtShare: share, air: null, car: 0, carShare: null, ppr: 10 });
+    const intel = { lastWeek: 1, usage: { a: [wk(10, 0.3)], b: [wk(5, 0.1)], c: [{ ...wk(8, 0.2), tgtShare: null }] }, extra: {} } as never;
+    const rows = B.comboLeaders([mk("a"), mk("b"), mk("c")], intel, ["tgt", "tgtShare"]);
+    expect(rows.map((r) => r.player.id)).toEqual(["a", "b"]);
+    expect(rows[0]!.score).toBe(100);
+    expect(rows[1]!.score).toBe(0);
+  });
+});
