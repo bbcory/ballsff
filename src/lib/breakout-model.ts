@@ -45,9 +45,30 @@ export const SIGNAL_LABEL: Record<SignalKey, string> = {
  * rest of season on underlying talent and the gap to his rank.
  */
 export const WEIGHTS: Record<BreakoutMode, Record<SignalKey, number>> = {
-  next: { growth: 0.22, volume: 0.14, efficiency: 0.08, xgap: 0.17, path: 0.13, environment: 0.13, ceiling: 0.04, gap: 0.04, profile: 0.05 },
-  ros: { growth: 0.13, volume: 0.1, efficiency: 0.16, xgap: 0.13, path: 0.09, environment: 0.07, ceiling: 0.07, gap: 0.15, profile: 0.1 },
+  // Fit on 2021–2024 NFL seasons (random search, top-10% precision), checked on held-out 2025.
+  // Path capped and environment set by hand: the replay has no injury or betting-line history.
+  next: { growth: 0.089, volume: 0.271, efficiency: 0.04, xgap: 0.217, path: 0.153, environment: 0.057, ceiling: 0.018, gap: 0.122, profile: 0.034 },
+  ros: { growth: 0.015, volume: 0.272, efficiency: 0.11, xgap: 0.14, path: 0.331, environment: 0.09, ceiling: 0.021, gap: 0.012, profile: 0.009 },
 };
+
+/**
+ * Football backtest (2021–2025 regular seasons, calls after weeks 4/6/8/10).
+ * A hit = finished as a solid starter (top 80% of startable) AND climbed at
+ * least 6 spots / 30% from his rank at the call. `calib` maps score decile → real hit rate.
+ */
+export const BACKTEST = {
+  seasons: "2021–2025",
+  ros: { samples: 4675, base: 16.5, top: 37.6, calib: [0, 0, 2.5, 5.4, 11, 21.6, 30.8, 37.1, 40, 42] },
+  next: { samples: 4236, base: 19.8, top: 34.9, calib: [0, 1.7, 6.3, 10.7, 21, 24.8, 29.1, 38.4, 45.8, 48] },
+} as const;
+
+/** Real breakout chance for a football score, interpolated between deciles. */
+export function calibrated(score: number, mode: BreakoutMode) {
+  const c = BACKTEST[mode].calib;
+  const x = Math.max(0, Math.min(94.99, score)) / 10 - 0.5;
+  const i = Math.max(0, Math.floor(x)), t = Math.max(0, x - i);
+  return c[i]! + (c[Math.min(9, i + 1)]! - c[i]!) * t;
+}
 
 /** Already-elite cutoffs: a top-N player at his spot can't "break out". */
 export const ELITE: Record<string, number> = { QB: 6, RB: 10, WR: 12, TE: 4, G: 25, F: 25, C: 15, PG: 15, SG: 15, SF: 15, PF: 15, SP: 20, RP: 10, D: 12, LW: 12, RW: 12, OF: 25, "1B": 8, "2B": 8, "3B": 8, SS: 8 };
@@ -76,7 +97,12 @@ export function combine(signals: Signal[], mode: BreakoutMode) {
 }
 
 /** Tier map. A pick that needs someone else to get hurt or benched is always a long shot. */
-export function tierFor(score: number, volume: number | null, dependent: boolean): { tier: BreakoutTier; confidence: number } {
+export function tierFor(score: number, volume: number | null, dependent: boolean, cal?: BreakoutMode): { tier: BreakoutTier; confidence: number } {
+  if (cal) {
+    // Backtested: confidence is the real hit rate for this score. Base rate is ~17–20%.
+    const pct = Math.round(calibrated(score, cal) * (dependent ? 0.7 : 1));
+    return { confidence: pct, tier: dependent || pct < 18 ? "long" : pct >= 30 ? "safe" : "bold" };
+  }
   const base = score * 0.75 + (volume ?? 40) * 0.25;
   const confidence = Math.round(clamp(dependent ? Math.min(base - 15, 34) : base - 8, 5, 85));
   const tier: BreakoutTier = dependent || confidence < 35 ? "long" : confidence >= 60 ? "safe" : "bold";
@@ -98,11 +124,11 @@ export function expectedPpr(pos: string, tgt: number | null, car: number, rz: nu
   return (tgt ?? 0) * perTgt + car * perCar + (rz ?? 0) * 0.85;
 }
 
-export function finish<P>(p: P, id: string, pos: string, signals: Signal[], mode: BreakoutMode, nowRank: number, ceilingRank: number, nowRate: number, ceilingRate: number, dependent: boolean, trend: number[], risks: string[]): BreakoutPick<P> | null {
+export function finish<P>(p: P, id: string, pos: string, signals: Signal[], mode: BreakoutMode, nowRank: number, ceilingRank: number, nowRate: number, ceilingRate: number, dependent: boolean, trend: number[], risks: string[], cal = false): BreakoutPick<P> | null {
   const score = combine(signals, mode);
   if (score === null) return null;
   const vol = signals.find((s) => s.key === "volume")?.score ?? null;
-  const { tier, confidence } = tierFor(score, vol, dependent);
+  const { tier, confidence } = tierFor(score, vol, dependent, cal ? mode : undefined);
   const reasons = signals
     .filter((s) => s.score !== null && s.score >= 65 && s.detail)
     .sort((a, b) => b.score! * WEIGHTS[mode][b.key] - a.score! * WEIGHTS[mode][a.key])
@@ -333,7 +359,7 @@ export function footballBreakouts(players: LabPlayer[], intel: LabIntel | null, 
         mk("path", r.path), mk("environment", percentile(r.env, envs)), mk("ceiling", sc.ceiling), mk("profile", sc.profile),
         { key: "gap", label: SIGNAL_LABEL.gap, score: Math.round(clamp(((nowRank - ceilingRank) / Math.max(1, nowRank)) * 160)), detail: ceilingRank < nowRank ? `${pos}${nowRank} by points now, plays like a ${pos}${ceilingRank}` : null },
       ];
-      const pick = finish(r.p, r.p.id, pos, signals, mode, nowRank, ceilingRank, r.nowRate, r.ceilingRate, r.dependent, r.trend, r.risks);
+      const pick = finish(r.p, r.p.id, pos, signals, mode, nowRank, ceilingRank, r.nowRate, r.ceilingRate, r.dependent, r.trend, r.risks, true);
       if (pick) out.push(pick);
     }
   }
