@@ -30,7 +30,7 @@ export function GameTrend({ log }: { log: PlayerGameLog }) {
   return (
     <ChartCard title={`${label} by game`} takeaway={trendTakeaway(ordered.map((r) => cellNumber(r.values[col])), label) ?? (avg != null ? `Averaging ${avg} ${label}` : null)} right={<RangeTabs value={range} onChange={setRange} />}>
       <TrendBars data={data} average={avg} />
-      <div className="no-scrollbar -mx-1 mt-2 flex gap-1 overflow-x-auto px-1">
+      <div className="[scrollbar-width:none] -mx-1 mt-2 flex gap-1 overflow-x-auto px-1">
         {numeric.map(({ l, i }) => (
           <button key={`${l}-${i}`} type="button" onClick={() => setCol(i)} className={`shrink-0 rounded-full border px-2.5 py-1 text-[10px] font-bold uppercase ${col === i ? "border-primary bg-primary/15 text-primary" : "border-border text-muted-foreground"}`}>
             {l}
