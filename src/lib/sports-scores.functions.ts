@@ -101,27 +101,9 @@ export const getScoreGame = createServerFn({ method: "GET" })
 
     let game = await getSportGameRow(data.sport, data.gameId, data.competition);
     if (!game) game = await getGameById(data.sport, data.gameId, data.competition).catch(() => null);
-    if (game && game.status !== "post") {
-      const age = Date.now() - new Date(game.updatedAt).getTime();
-      const soon = game.status === "pre" && game.startTime !== null && new Date(game.startTime).getTime() - Date.now() < 20 * 60_000;
-      if (data.force || age > (game.status === "in" ? 2_500 : soon ? 8_000 : STALE_IDLE_MS)) {
-        const { gated } = await import("@/lib/refresh-gate.server");
-        const { overlayFastLive } = await import("@/lib/sports-scores.server");
-        const { hasFastScores } = await import("@/lib/fast-live.server");
-        const key = `${data.sport}:${data.competition}:${game.gameDate}`;
-        const fast = game.status === "in" && hasFastScores(data.sport);
-        if (fast) await gated(`fast:${key}`, 3_000, () => overlayFastLive(data.sport, game!.gameDate));
-        await gated(`full:${key}`, fast ? FULL_SYNC_MS : 4_000, () => syncScoreboard(data.sport, game!.gameDate, data.competition));
-        game = await getSportGameRow(data.sport, data.gameId, data.competition);
-      }
-    }
-    if (game && game.status !== "pre") {
-      const { gated } = await import("@/lib/refresh-gate.server");
-      // Finished games only need their plays collected once in a while.
-      await gated(`plays:${data.sport}:${data.gameId}`, game.status === "in" ? 2_500 : 10 * 60_000, () =>
-        syncPlays(data.sport, data.gameId, data.competition),
-      );
-    }
+    if (game) await pullGame(data.sport, data.competition, data.gameId, game, data.force);
+    if (game) game = (await getSportGameRow(data.sport, data.gameId, data.competition)) ?? game;
+    void syncScoreboard;
     const plays = game ? await listGamePlays(data.sport, data.gameId, game.status === "post" ? 600 : 100, data.competition) : [];
     // A game that has not started still deserves a screen worth looking at.
     const preview =
