@@ -68,7 +68,7 @@ export function shotDetail(p: Pick<TaggablePlay, "text" | "playType" | "shotDist
   let label = type ?? (three ? "Three" : "");
   if (three && type && type !== "Three") label = `${type} 3`;
   const shot = [label, dist != null ? `${dist} ft` : ""].filter(Boolean).join(" · ") || undefined;
-  return { shot, blockedBy };
+  return { ...(shot ? { shot } : {}), ...(blockedBy ? { blockedBy } : {}) };
 }
 
 const HOOPS = new Set<SportKey>(["nba", "ncaam", "ncaaw"]);
