@@ -277,7 +277,7 @@ function LeagueLayout() {
       data-accent={profile?.profile_accent ?? "blue"}
       data-density={profile?.display_density ?? "compact"}
       style={kbOpen ? { position: "fixed", left: 0, right: 0, top: keyboard.top, height: keyboard.height } : undefined}
-      className="flex h-[100dvh] flex-col overflow-hidden bg-background [--league-header-height:calc(var(--safe-top)+3.25rem)] [--league-nav-height:calc(var(--safe-bottom)+3.5rem)]"
+      className="flex h-[100dvh] flex-col overflow-hidden bg-background [--league-header-height:calc(var(--safe-top)+6.25rem)] [--league-nav-height:calc(var(--safe-bottom)+3.5rem)]"
     >
       {!isDraftRoom && (
         <AppTopBar
