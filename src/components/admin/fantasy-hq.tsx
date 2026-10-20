@@ -3,7 +3,7 @@ import { injuryInfo } from "@/lib/injury";
  * Private Fantasy HQ screens (site admin only). Everything is computed on the
  * device from the lab board + schedule extras.
  */
-import { Sparkline, TrendBars, WinMeter } from "@/components/charts/kit";
+import { ShapeRadar, Sparkline, TrendBars, WinMeter } from "@/components/charts/kit";
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { AlertTriangle, ArrowDown, ArrowUp, Minus, Search, X } from "lucide-react";
 
@@ -306,6 +306,7 @@ export function MyTeam({ board, extras, model, teamId }: { board: LabBoard; extr
               <div key={l} className="rounded-md bg-surface-2 p-2"><Grade score={s} className="text-base" /><p className="mt-1 text-[10px] text-muted-foreground">{l}</p></div>
             ))}
           </div>
+          {r.groups.length >= 3 && <ShapeRadar height={200} axes={r.groups.map((g) => g.group)} series={[{ name: "Your team", values: r.groups.map((g) => (g.points / (g.best || 1)) * 100) }, { name: "League avg", values: r.groups.map((g) => (g.avg / (g.best || 1)) * 100) }]} />}
           <div className="divide-y divide-border">
             {r.groups.map((g) => (
               <div key={g.group} className="flex items-center gap-2 py-1.5 text-sm">

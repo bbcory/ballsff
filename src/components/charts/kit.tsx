@@ -1,5 +1,5 @@
 import { useId, type ReactNode } from "react";
-import { Bar, BarChart, Cell, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { Bar, BarChart, Cell, PolarAngleAxis, PolarGrid, Radar, RadarChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 
 import { RANGE_LABEL, type ChartRange } from "@/lib/chart-series";
 
@@ -249,6 +249,28 @@ export function MirrorBar({ a, b }: { a: number; b: number }) {
     <div className="mx-auto my-1 flex h-1.5 max-w-28 overflow-hidden rounded-full bg-surface-2">
       <div className={`h-full ${a >= b ? "bg-primary" : "bg-muted-foreground/40"}`} style={{ width: `${l}%` }} />
       <div className={`h-full flex-1 ${b > a ? "bg-primary" : "bg-muted-foreground/40"}`} />
+    </div>
+  );
+}
+
+/** Skill/strength shape. Each series is 0–100 per axis. Max 3 series. */
+export function ShapeRadar({ axes, series, height = 220 }: { axes: string[]; series: { name: string; values: number[] }[]; height?: number }) {
+  const colors = ["var(--primary)", "var(--muted-foreground)", "var(--chart-3)", "var(--chart-4)"];
+  const data = axes.map((a, i) => Object.fromEntries([["axis", a], ...series.map((s, j) => [`s${j}`, Math.round(s.values[i] ?? 0)])]));
+  return (
+    <div>
+      <div style={{ height }}>
+        <ResponsiveContainer width="100%" height="100%">
+          <RadarChart data={data} outerRadius="72%">
+            <PolarGrid stroke="var(--border)" />
+            <PolarAngleAxis dataKey="axis" tick={{ fontSize: 10, fill: "var(--muted-foreground)" }} />
+            {series.map((s, j) => <Radar key={s.name} name={s.name} dataKey={`s${j}`} stroke={colors[j]} fill={colors[j]} fillOpacity={j === 0 ? 0.3 : 0.12} strokeWidth={2} style={j === 0 ? { filter: `drop-shadow(0 0 4px ${colors[0]})` } : undefined} />)}
+          </RadarChart>
+        </ResponsiveContainer>
+      </div>
+      <div className="flex flex-wrap justify-center gap-3 text-[10px] text-muted-foreground">
+        {series.map((s, j) => <span key={s.name}><span className="mr-1 inline-block h-2 w-2 rounded-full" style={{ background: colors[j] }} />{s.name}</span>)}
+      </div>
     </div>
   );
 }

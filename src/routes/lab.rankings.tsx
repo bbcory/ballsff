@@ -4,7 +4,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useLab } from "@/components/lab/lab-context";
 import { Card, GradeChip, Loading, PageTitle, PlayerLine, PlayerPicker, Segmented, Why } from "@/components/lab/lab-ui";
 import { SCORING_PRESETS, tiers, type LabPlayer } from "@/lib/lab";
-import { ValueCurve } from "@/components/charts/kit";
+import { ShapeRadar, ValueCurve } from "@/components/charts/kit";
 
 export const Route = createFileRoute("/lab/rankings")({
   head: () => ({
@@ -40,6 +40,10 @@ function RankingsPage() {
       <Segmented value={mode} onChange={setMode} options={[{ value: "ros", label: "Rest of season" }, { value: "week", label: `Week ${pool.week}` }, { value: "compare", label: "Compare" }]} />
       {mode === "compare" ? (
         <Card title="Compare up to 4">
+          {cmp.length > 1 && (() => {
+            const fs: [string, (p: LabPlayer) => number][] = [["Value", (p) => p.value], ["Week", (p) => p.week], ["ROS/wk", (p) => p.perWeek], ["Floor", (p) => p.floor], ["Ceiling", (p) => p.ceiling], ["Boom", (p) => p.boom]];
+            return <ShapeRadar axes={fs.map(([l]) => l)} series={cmp.slice(0, 4).map((p) => ({ name: p.name, values: fs.map(([, f]) => (f(p) / (Math.max(...cmp.map(f)) || 1)) * 100) }))} />;
+          })()}
           {cmp.length > 0 && (
             <div className="overflow-x-auto">
               <table className="w-full text-xs">
