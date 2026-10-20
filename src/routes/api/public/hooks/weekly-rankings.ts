@@ -23,7 +23,10 @@ export const Route = createFileRoute("/api/public/hooks/weekly-rankings")({
         // Sports where the admin turned on auto-follow get their master board rewritten.
         const { runEnabledAutoRanks } = await import("@/lib/auto-rank.server");
         const autoBoards = await runEnabledAutoRanks().catch((err) => ({ error: String(err) }));
-        return new Response(JSON.stringify({ ok: true, season, week, ...out, autoBoards, advanced }), {
+        // Snapshot breakout calls for every sport so the Lab can grade them later.
+        const { recordBreakoutCalls } = await import("@/lib/breakout.server");
+        const breakouts = await recordBreakoutCalls().catch((err) => ({ error: String(err) }));
+        return new Response(JSON.stringify({ ok: true, season, week, ...out, autoBoards, advanced, breakouts }), {
           headers: { "Content-Type": "application/json" },
         });
       },
