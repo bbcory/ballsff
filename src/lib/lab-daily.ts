@@ -32,6 +32,10 @@ export interface LabDailyPlayer {
   change: number | null;
   next: { date: string; opp: string; home: boolean } | null;
   stats: Record<string, number>;
+  /** Playing time (minutes / plate appearances / innings): last 5 games vs the games before, plus last 8 for a sparkline. */
+  use?: { now: number; before: number | null; series: number[] } | null;
+  /** Fantasy points per unit of playing time over recent games. */
+  rate?: number | null;
 }
 
 export interface LabDaily {
@@ -42,6 +46,9 @@ export interface LabDaily {
   marketSource: string | null;
   players: LabDailyPlayer[];
 }
+
+/** What "playing time" means per sport. */
+export const USAGE_LABEL: Record<LabDailySport, string> = { nba: "minutes", nhl: "minutes", mlb: "plate appearances" };
 
 export const isHurtOut = (s: string) => /^out|injur|suspen|^il|^ir/i.test(s);
 
