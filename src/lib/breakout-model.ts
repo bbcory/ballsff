@@ -320,12 +320,12 @@ export function footballBreakouts(players: LabPlayer[], intel: LabIntel | null, 
     const word = p.pos === "RB" ? "Backfield" : p.pos === "QB" ? "Rushing" : "Target";
     if ((f["dShare"] ?? 0) >= 4) details.growth = `${word} share up ${r1(f["dShare"]!)} pts over his last 3 games${F.snapNow !== null ? ` (${Math.round(F.snapNow)}% snaps)` : ""}`;
     else if ((f["dXfp"] ?? 0) >= 2) details.growth = `Expected points up ${r1(f["dXfp"]!)} a game lately`;
-    details.volume = `${Math.round(F.shNow * 100)}% ${p.pos === "RB" ? "of the backfield work" : p.pos === "QB" ? "of team carries" : "of team targets"}${f["airShare"] !== null && p.pos !== "RB" ? ` · ${Math.round(f["airShare"]!)}% of air yards` : ""}${F.rzNow ? ` · ${r1(F.rzNow)} red-zone looks/g` : ""}`;
+    details.volume = `${Math.round(F.shNow * 100)}% ${p.pos === "RB" ? "of the backfield work" : p.pos === "QB" ? "of team carries" : "of team targets"}${f["airShare"] !== null && (p.pos === "WR" || p.pos === "TE") ? ` · ${Math.round(f["airShare"]!)}% of air yards` : ""}${F.rzNow && p.pos !== "QB" ? ` · ${r1(F.rzNow)} red-zone looks/g` : ""}`;
     const effBits: string[] = [];
     if (f["sep"] !== null) effBits.push(`${r1(f["sep"]!)} yds separation`);
     if (f["yacoe"] !== null && Math.abs(f["yacoe"]!) >= 0.5) effBits.push(`${f["yacoe"]! > 0 ? "+" : ""}${r1(f["yacoe"]!)} YAC over expected`);
-    if (f["ryoe"] !== null) effBits.push(`${f["ryoe"]! > 0 ? "+" : ""}${r1(f["ryoe"]!)} rush yds over expected/carry`);
-    if (f["yacoAtt"] !== null) effBits.push(`${r1(f["yacoAtt"]!)} yds after contact/carry`);
+    if (f["ryoe"] !== null && p.pos === "RB") effBits.push(`${f["ryoe"]! > 0 ? "+" : ""}${r1(f["ryoe"]!)} rush yds over expected/carry`);
+    if (f["yacoAtt"] !== null && p.pos === "RB") effBits.push(`${r1(f["yacoAtt"]!)} yds after contact/carry`);
     if (f["ypt"] !== null && p.pos !== "RB") effBits.push(`${r1(f["ypt"]!)} yds/target`);
     if (f["ypo"] !== null && p.pos === "RB") effBits.push(`${r1(f["ypo"]!)} yds/touch`);
     if (p.pos === "QB" && f["epaP"] !== null) effBits.push(`${r1(f["epaP"]!)} EPA/dropback`);
