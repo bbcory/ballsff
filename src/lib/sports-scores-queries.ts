@@ -56,7 +56,13 @@ export const scoreGameQuery = (sport: SportKey, gameId: string, competition = ""
     queryKey: ["score-game", sport, competition, gameId],
     queryFn: () => getScoreGame({ data: { sport, gameId, competition } }),
     staleTime: 1_000,
-    refetchInterval: (query) => (query.state.data?.game?.status === "in" ? 3_000 : 45_000),
+    refetchInterval: (query) => {
+      const g = query.state.data?.game;
+      if (g?.status === "in") return 3_000;
+      // Near the scheduled start, check often so the screen flips to live right away.
+      if (g?.status === "pre" && g.startTime && new Date(g.startTime).getTime() - Date.now() < 20 * 60_000) return 8_000;
+      return 45_000;
+    },
     refetchIntervalInBackground: false,
     refetchOnWindowFocus: "always",
     refetchOnMount: "always",
