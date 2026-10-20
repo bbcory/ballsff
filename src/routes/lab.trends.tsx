@@ -15,7 +15,7 @@ import type { LabPlayer } from "@/lib/lab";
 import { TREND_LABEL, fmt, positionLeaders, pushRecent, trendValue, type TrendKey } from "@/lib/trends-board";
 
 export const Route = createFileRoute("/lab/trends")({
-  validateSearch: (s: Record<string, unknown>) => ({
+  validateSearch: (s: Record<string, unknown>): { player?: string | undefined; pos?: string | undefined } => ({
     player: typeof s["player"] === "string" ? s["player"] : undefined,
     pos: typeof s["pos"] === "string" && (POSITIONS as readonly string[]).includes(s["pos"]) ? s["pos"] : undefined,
   }),
