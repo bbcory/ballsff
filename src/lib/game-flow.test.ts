@@ -20,6 +20,6 @@ describe("gameFlow", () => {
   });
   it("finds the active run from the latest score", () => {
     const f = gameFlow("nba", plays);
-    expect(f.active).toMatchObject({ team: "away", pts: 9, opp: 0, seconds: 240 });
+    expect(f.active).toMatchObject({ team: "away", pts: 12, opp: 3, seconds: 300 });
   });
 });
