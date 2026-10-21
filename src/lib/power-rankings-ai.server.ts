@@ -235,6 +235,7 @@ async function write(week: number, last: number, ordered: { facts: Record<string
     last === week ? `Write fantasy ${sportWord} power rankings for a friends' league during Week ${week}, which is still in progress (scores so far).` : `Write fantasy ${sportWord} power rankings for a friends' league, published before Week ${week} (after Week ${last}).`,
     "Teams are listed in the order computed from record, points, recent form and roster strength. Keep that order, but you may move a team up or down at most 2 spots when the facts clearly justify it (e.g. a stacked roster with a bad-luck record, or a hot record propped up by an easy schedule). Return every team exactly once, in your final order, using the exact team names given.",
     "For each team write 1-2 short sentences (max ~35 words): a quick recap of last week and an outlook, naming real players, the score, injuries or the next opponent where it matters. Casual, a little funny, never mean-spirited, no betting talk, no hashtags or emojis. Use only the facts given — never invent stats, trades or news.",
+    "Each team has allPlayWinPct (how often its score would beat every other team that week — the luck-free record), scheduleSoFar and upcomingSchedule. Mention a brutal or soft schedule, or bad/good luck, when it explains the ranking.",
     "Intro: one or two sentences summing up the week in the league.",
     "",
     JSON.stringify(ordered.map((o) => o.facts)),
