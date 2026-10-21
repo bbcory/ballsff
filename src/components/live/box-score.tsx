@@ -84,6 +84,7 @@ export function BoxScore({ sport, gameId, live, game, competition = "", view = "
         <BoxScoreShare sport={sport} game={game} linescore={null} tables={[]} playerId={sharePlayerId} open={shareOpen} onOpenChange={setShareOpen} />
       </div>
     );
+    if (part === "stats") return null;
     return (
       <p className="rounded-xl border border-border bg-surface-2 p-4 text-sm text-muted-foreground">
         No box score yet for this game.
