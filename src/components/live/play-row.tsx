@@ -630,8 +630,8 @@ export function PlayRow({
 
   return (
     <li
-      className={`group relative mb-1.5 overflow-hidden rounded-md border border-l-[3px] bg-card shadow-sm transition-[background-color,border-color,transform] last:mb-0 ${cue.railClass} ${
-        major ? "border-y-primary/30 border-r-primary/20 bg-surface-2/75" : "border-y-border/70 border-r-border/70"
+      className={`group relative mb-2.5 overflow-hidden rounded-lg border border-l-4 shadow-[var(--shadow-card)] transition-[background-color,border-color,transform] last:mb-0 ${cue.railClass} ${
+        major ? "border-y-primary/40 border-r-primary/30 bg-gradient-to-r from-primary/10 via-surface-2 to-surface-2 ring-1 ring-primary/15" : "border-y-border/60 border-r-border/60 bg-surface-2/60"
       } ${
         latest ? `live-play-arrival live-play-arrival-${sport} animate-[playFlash_900ms_ease-out_1] border-y-primary/40 border-r-primary/30 bg-primary/5 shadow-lg` : ""
       } ${
