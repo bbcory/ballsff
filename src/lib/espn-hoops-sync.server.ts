@@ -71,7 +71,7 @@ export async function syncEspnHoopsLeague(l: Link) {
   }
   const drops = [...have].filter(([k]) => !want.has(k)).map(([, id]) => id);
   if (drops.length) { await supabaseAdmin.from("fantasy_rosters").delete().in("id", drops); dropped = drops.length; }
-  const adds = [...want].filter((k) => !have.has(k)).map((k) => { const [team_id, player_id] = k.split("|"); return { league_id: l.league_id, team_id, player_id, acquired_via: "free_agent" }; });
+  const adds = [...want].filter((k) => !have.has(k)).map((k) => { const [team_id = "", player_id = ""] = k.split("|"); return { league_id: l.league_id, team_id, player_id, acquired_via: "free_agent" }; });
   if (adds.length) { const { error } = await supabaseAdmin.from("fantasy_rosters").insert(adds); if (error) throw new Error(error.message); added = adds.length; }
 
   // Lineups: yesterday through 6 days out.
@@ -105,7 +105,7 @@ export async function syncEspnHoopsLeague(l: Link) {
     }
   }
   // Keep the change memory small: drop days older than a week.
-  for (const k of Object.keys(seen)) if (k.split("|")[1] < addDays(today, -7)) delete seen[k];
+  for (const k of Object.keys(seen)) if ((k.split("|")[1] ?? "") < addDays(today, -7)) delete seen[k];
   return { link: { ...l, teams, seen }, added, dropped, daysWritten };
 }
 
