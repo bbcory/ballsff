@@ -22,7 +22,19 @@ function initials(name: string) {
 }
 
 /** The full statistical view of a game, refreshed while it is being played. */
-export function BoxScore({ sport, gameId, live, game, competition = "", view = "game" }: { sport: SportKey; gameId: string; live: boolean; game: ShareGame; competition?: string; view?: "game" | "away" | "home" }) {
+/** "31-70" / "44.3" style values -> the leading number, main text and a percentage when present. */
+function splitStat(value: string) {
+  const v = value.trim();
+  const made = v.match(/^(\d+)\s*[-/]\s*(\d+)$/);
+  if (made) {
+    const m = Number(made[1]), a = Number(made[2]);
+    return { main: `${m}/${a}`, pct: a > 0 ? `${((m / a) * 100).toFixed(1).replace(/\.0$/, "")}%` : "", n: a > 0 ? m / a : 0 };
+  }
+  const n = Number.parseFloat(v.replace(/[^0-9.\-]/g, ""));
+  return { main: v, pct: "", n: Number.isFinite(n) ? Math.max(0, n) : 0 };
+}
+
+export function BoxScore({ sport, gameId, live, game, competition = "", view = "game", part }: { sport: SportKey; gameId: string; live: boolean; game: ShareGame; competition?: string; view?: "game" | "away" | "home"; part?: "linescore" | "stats" }) {
   const { data, isPending } = useQuery(boxScoreQuery(sport, gameId, live, competition));
   const grades = useQuery({ ...gameGradesQuery(sport, gameId, live), enabled: hasBBScore(sport) });
   const [selectedTeam] = useState("");
@@ -81,52 +93,47 @@ export function BoxScore({ sport, gameId, live, game, competition = "", view = "
 
   return (
     <div className="space-y-4" data-no-game-swipe data-no-swipe-back>
-      {view === "game" ? (
+      {view === "game" && part !== "stats" ? (
         <div className="flex justify-end px-1">
           <Button type="button" size="sm" variant="ghost" className="h-7 px-2 text-[11px]" onClick={() => { setSharePlayerId(null); setShareOpen(true); }}>
             <Share2 />Share game
           </Button>
         </div>
       ) : null}
-      {view === "game" && linescore && (
-        <section className="overflow-hidden rounded-md border border-border/70 bg-card shadow-[var(--shadow-card)]">
-          <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 border-b border-border/60 px-3 py-2.5">
-            <span className="font-display text-[15px] uppercase text-foreground">Game summary</span>
-            <span className="shrink-0 text-[9px] font-semibold uppercase text-muted-foreground">Scoring by period</span>
-          </div>
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-max border-collapse text-[12px] tabular-nums">
-              <thead>
-                <tr className="bg-surface/55 text-[9px] uppercase text-muted-foreground">
-                  <th className="sticky left-0 z-10 min-w-24 bg-surface px-3 py-2 text-left font-semibold">Team</th>
-                  {linescore.periods.map((p) => (
-                    <th key={p} className="w-8 px-1.5 py-2 text-center font-semibold">
-                      {p}
-                    </th>
-                  ))}
-                  <th className="border-l border-border/60 bg-primary/10 px-3 py-2 text-center font-semibold text-primary">T</th>
-                </tr>
-              </thead>
-              <tbody>
-                {linescore.rows.map((row) => (
-                  <tr key={row.team} className="border-t border-border/60">
-                    <td className="sticky left-0 z-10 bg-card px-3 py-3">
-                      <span className="flex items-center gap-1.5">
-                         {row.logo && <span className="flex h-7 w-7 items-center justify-center rounded bg-background/40"><img src={row.logo} alt="" className="h-6 w-6 object-contain" /></span>}
-                        <span className="font-display text-[14px] uppercase">{row.team}</span>
-                      </span>
-                    </td>
-                    {row.values.map((v, i) => (
-                      <td key={i} className="px-1.5 py-2.5 text-center text-muted-foreground">
-                        {v || "–"}
-                      </td>
-                    ))}
-                    <td className="border-l border-border/60 bg-primary/10 px-3 py-3 text-center font-display text-[18px] text-foreground">{row.total}</td>
-                  </tr>
+      {view === "game" && part !== "stats" && linescore && (
+        <section className="overflow-x-auto">
+          <table className="w-full border-collapse tabular-nums">
+            <thead>
+              <tr className="text-[14px] text-muted-foreground">
+                <th className="w-12 border-r border-border/60 px-1 pb-1.5 text-left font-semibold">Box</th>
+                {linescore.periods.map((p) => (
+                  <th key={p} className="border-r border-border/60 px-1 pb-1.5 text-center font-semibold last:border-r-0">{p}</th>
                 ))}
-              </tbody>
-            </table>
-          </div>
+                <th className="px-2 pb-1.5 text-center font-semibold text-foreground">T</th>
+              </tr>
+            </thead>
+            <tbody>
+              {linescore.rows.map((row, ri) => {
+                const other = linescore.rows[1 - ri];
+                return (
+                  <tr key={row.team}>
+                    <td className="border-r border-border/60 px-1 py-1.5">
+                      {row.logo ? <img src={row.logo} alt={row.team} className="size-7 object-contain" /> : <span className="font-display text-[13px] uppercase">{row.team}</span>}
+                    </td>
+                    {row.values.map((v, i) => {
+                      const won = other ? Number(v) > Number(other.values[i]) : false;
+                      return (
+                        <td key={i} className={`border-r border-border/60 px-1 py-1.5 text-center text-[16px] last:border-r-0 ${won ? "font-bold text-foreground" : "text-muted-foreground"}`}>
+                          {v || "–"}
+                        </td>
+                      );
+                    })}
+                    <td className={`px-2 py-1.5 text-center font-display text-[18px] ${other && Number(row.total) > Number(other.total) ? "text-foreground" : "text-muted-foreground"}`}>{row.total}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
         </section>
       )}
 
@@ -191,25 +198,34 @@ export function BoxScore({ sport, gameId, live, game, competition = "", view = "
         </section>
       )}
 
-      {view === "game" && teamStats && (
-        <section className="overflow-hidden rounded-md border border-border/70 bg-card shadow-[var(--shadow-card)]">
-          {teamStats ? (
-            <section className="border-t border-border/70">
-              <div className="flex items-center gap-2 bg-surface-2/60 px-3 py-2">
-                <span aria-hidden className="h-4 w-0.5 rounded-full bg-primary" />
-                <h3 className="flex-1 font-display text-[15px] uppercase text-foreground">Team stats</h3>
-              </div>
-              <div className="divide-y divide-border/60">
-                {teamStats.rows.map((row) => (
-                  <div key={row.label} className="grid grid-cols-[1fr_minmax(7rem,1.5fr)_1fr] items-center gap-2 px-3 py-2.5 text-center tabular-nums odd:bg-background/15">
-                    <span className="font-display text-[16px] text-foreground">{row.values[0] || "–"}</span>
-                    <span className="text-[9px] font-semibold uppercase leading-tight text-muted-foreground">{row.label}</span>
-                    <span className="font-display text-[16px] text-foreground">{row.values[1] || "–"}</span>
+      {view === "game" && part !== "linescore" && teamStats && (
+        <section className="border-t border-border/60 pt-3">
+          <h3 className="px-1 text-[15px] font-semibold text-muted-foreground">Head-to-head</h3>
+          <div className="mt-2 flex items-center justify-between px-1">
+            {game.away.logo ? <img src={game.away.logo} alt={game.away.code} className="size-9 object-contain" /> : <span className="font-display text-sm">{game.away.code}</span>}
+            {game.home.logo ? <img src={game.home.logo} alt={game.home.code} className="size-9 object-contain" /> : <span className="font-display text-sm">{game.home.code}</span>}
+          </div>
+          <div className="mt-1">
+            {teamStats.rows.map((row) => {
+              const a = splitStat(row.values[0] ?? "");
+              const b = splitStat(row.values[1] ?? "");
+              const share = a.n + b.n > 0 ? (a.n / (a.n + b.n)) * 100 : 50;
+              return (
+                <div key={row.label} className="px-1 py-2">
+                  <div className="grid grid-cols-[1fr_auto_1fr] items-baseline gap-2 tabular-nums">
+                    <span className="truncate text-left"><span className="text-[16px] font-bold text-foreground">{a.main || "–"}</span>{a.pct ? <span className="ml-1.5 text-[13px] text-muted-foreground">{a.pct}</span> : null}</span>
+                    <span className="text-center text-[12px] text-muted-foreground">{row.label}</span>
+                    <span className="truncate text-right">{b.pct ? <span className="mr-1.5 text-[13px] text-muted-foreground">{b.pct}</span> : null}<span className="text-[16px] font-bold text-foreground">{b.main || "–"}</span></span>
                   </div>
-                ))}
-              </div>
-            </section>
-          ) : null}
+                  <div className="relative mt-1.5 h-1.5 overflow-hidden rounded-full bg-surface-2">
+                    <span className="absolute inset-y-0 left-0 bg-primary/70" style={{ width: `${share}%` }} />
+                    <span className="absolute inset-y-0 right-0 bg-accent/70" style={{ width: `${100 - share}%` }} />
+                    <span className="absolute inset-y-0 w-0.5 bg-background" style={{ left: `calc(${share}% - 1px)` }} />
+                  </div>
+                </div>
+              );
+            })}
+          </div>
         </section>
       )}
       <BoxScoreShare sport={sport} game={game} linescore={linescore} tables={tables} playerId={sharePlayerId} open={shareOpen} onOpenChange={setShareOpen} />
