@@ -20,8 +20,23 @@ export interface WinSide {
 const SD_NOT_STARTED = 7.5;
 const SD_IN_PLAY = 4.75;
 
+/**
+ * Swing scales with how big each remaining game is: a basketball player-game
+ * worth ~40 fantasy points swings far more than a football start worth ~12.
+ * A shared, week-wide term (rest days, injuries, minutes changes) doesn't
+ * average out across many games, so it grows with the points still to come.
+ */
+const SD_SHARE_PER_GAME = 0.35;
+const SD_SHARE_SYSTEMATIC = 0.08;
+
 function sideVariance(side: WinSide) {
-  return side.yetToPlay * SD_NOT_STARTED ** 2 + side.inPlay * SD_IN_PLAY ** 2;
+  const units = side.yetToPlay + side.inPlay;
+  if (units === 0) return 0;
+  const left = Math.max(0, side.liveProjected - side.actual);
+  const perGame = left / units;
+  const sdPre = Math.max(SD_NOT_STARTED, perGame * SD_SHARE_PER_GAME);
+  const sdIn = Math.max(SD_IN_PLAY, perGame * SD_SHARE_PER_GAME * 0.6);
+  return side.yetToPlay * sdPre ** 2 + side.inPlay * sdIn ** 2 + (left * SD_SHARE_SYSTEMATIC) ** 2;
 }
 
 /** Standard normal cumulative distribution (Abramowitz & Stegun 7.1.26). */
