@@ -102,8 +102,8 @@ function GameCenterPage() {
   const following = (follows.data?.games ?? []).includes(gameId);
   const latest = plays[0];
   const [refreshing, setRefreshing] = useState(false);
-  const [tab, setTab] = useState<"feed" | "box" | "grades">("feed");
-  const [feedView, setFeedView] = useState<"all" | "recent" | "key">("recent");
+  const [tab, setTab] = useState<"feed" | "game" | "away" | "home">("feed");
+  const feedView = "all" as "all" | "recent" | "key";
   const highlights = useMemo(() => topPlays(sport, plays, 60), [sport, plays]);
 
   // Fallback field graphic, drawn from the newest play when the live situation
@@ -406,33 +406,37 @@ function GameCenterPage() {
                    <p className="mt-0.5 line-clamp-2 text-[12px] leading-snug text-muted-foreground">{highlights[0].text}</p>
                  </section>
                ) : null}
-                 <div className="mb-1.5 flex items-center justify-between gap-2 border-y border-border/70 bg-surface-2/40 py-0.5">
-                <div className="flex rounded-md border border-border bg-surface-2 p-0.5">
-                  {(hasBBScore(sport) ? (["feed", "box", "grades"] as const) : (["feed", "box"] as const)).map((t) => (
+                <div role="tablist" className="sticky top-[calc(var(--safe-top)+6.25rem)] z-20 -mx-3 mb-3 grid grid-cols-4 border-b border-border bg-background/95 backdrop-blur">
+                  {(["feed", "game", "away", "home"] as const).map((t) => (
                     <button
                       key={t}
                       type="button"
+                      role="tab"
+                      aria-selected={tab === t}
                       onClick={() => setTab(t)}
-                       className={`h-6 rounded px-2 text-[9px] font-semibold uppercase ${
-                        tab === t ? "bg-primary/15 text-primary" : "text-muted-foreground"
-                      }`}
+                      className={`relative h-11 text-[15px] font-semibold transition-colors ${tab === t ? "text-primary" : "text-foreground/85"}`}
                     >
-                      {t === "feed" ? "Play by play" : t === "box" ? "Box score" : "BB Scores"}
+                      <span className="inline-flex items-center gap-1">
+                        {t === "feed" ? "Feed" : t === "game" ? "Game" : t === "away" ? game.away.code : game.home.code}
+                        {t === "feed" && live ? <span className="size-1.5 animate-pulse rounded-full bg-destructive" /> : null}
+                      </span>
+                      {tab === t ? <span className="absolute inset-x-3 bottom-0 h-0.5 rounded-full bg-primary" /> : null}
                     </button>
                   ))}
                 </div>
-                 {hasBBScore(sport) && tab === "grades" ? <BBScoreInfo /> : null}
-                {live && (
-                  <span className="flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wide text-destructive">
-                    <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-destructive" />
-                    Live
-                  </span>
-                )}
-              </div>
-              {tab === "grades" ? (
-                 <GameGrades sport={sport} gameId={gameId} live={live} />
-              ) : tab === "box" ? (
-                 <BoxScore sport={sport} gameId={gameId} live={live} game={game} competition={activeCompetition} />
+              {tab === "game" ? (
+                <div className="space-y-4">
+                  <BoxScore sport={sport} gameId={gameId} live={live} game={game} competition={activeCompetition} view="game" />
+                  {!ufc ? <GameLeaders leaders={game.leaders ?? []} awayCode={game.away.code} homeCode={game.home.code} live={live} /> : null}
+                  {hasBBScore(sport) ? (
+                    <section>
+                      <div className="mb-1 flex items-center justify-between"><h3 className="font-display text-[15px] uppercase">BB Scores</h3><BBScoreInfo /></div>
+                      <GameGrades sport={sport} gameId={gameId} live={live} />
+                    </section>
+                  ) : null}
+                </div>
+              ) : tab === "away" || tab === "home" ? (
+                <BoxScore sport={sport} gameId={gameId} live={live} game={game} competition={activeCompetition} view={tab} />
               ) : (
                  <div className="min-w-0">
                     {situation.data?.card ? (
@@ -460,22 +464,6 @@ function GameCenterPage() {
                     ) : ufc ? (
                       <div className="mb-2 opacity-90"><UfcFightCenter gameId={gameId} /></div>
                     ) : null}
-                    {plays.length > 0 && (
-                      <div className="mb-1.5 grid grid-cols-3 border-b border-border bg-surface-2/50">
-                       {(["all", "recent", "key"] as const).map((v) => (
-                        <button
-                          key={v}
-                          type="button"
-                          onClick={() => setFeedView(v)}
-                            className={`h-7 border-b-2 px-2 text-[9px] font-semibold uppercase ${
-                             feedView === v ? "border-primary text-primary" : "border-transparent text-muted-foreground"
-                          }`}
-                        >
-                           {v === "all" ? "Every play" : v === "recent" ? "Recent plays" : "Key plays"}
-                        </button>
-                      ))}
-                    </div>
-                  )}
                     <BasketballSubstitutions sport={sport} plays={shownSubstitutions} />
                      {shownPlays.length === 0 ? (
                     <p className="rounded-xl border border-border bg-surface-2 p-4 text-sm text-muted-foreground">
@@ -507,9 +495,6 @@ function GameCenterPage() {
                   )}
                  </div>
               )}
-               {!ufc && (
-                 <GameLeaders leaders={game.leaders ?? []} awayCode={game.away.code} homeCode={game.home.code} live={live} />
-               )}
             </section>
           )}
 

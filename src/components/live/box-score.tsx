@@ -4,7 +4,6 @@ import { Link } from "@tanstack/react-router";
 import { Image, Share2 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { bbTone, hasBBScore } from "@/lib/bb-score";
 import { gameGradesQuery } from "@/lib/bb-score-queries";
 import { orderBoxScoreRows } from "@/lib/box-score-order";
@@ -26,7 +25,7 @@ function initials(name: string) {
 export function BoxScore({ sport, gameId, live, game, competition = "", view = "game" }: { sport: SportKey; gameId: string; live: boolean; game: ShareGame; competition?: string; view?: "game" | "away" | "home" }) {
   const { data, isPending } = useQuery(boxScoreQuery(sport, gameId, live, competition));
   const grades = useQuery({ ...gameGradesQuery(sport, gameId, live), enabled: hasBBScore(sport) });
-  const [selectedTeam, setSelectedTeam] = useState("");
+  const [selectedTeam] = useState("");
   const [shareOpen, setShareOpen] = useState(false);
   const [sharePlayerId, setSharePlayerId] = useState<string | null>(null);
 
@@ -140,7 +139,7 @@ export function BoxScore({ sport, gameId, live, game, competition = "", view = "
             const orderedRows = orderBoxScoreRows(table.rows, table.columns, table.title, sport, gradeRows);
             const hasStarters = orderedRows.some((r) => r.starter) && orderedRows.some((r) => !r.starter);
             const groups = hasStarters
-              ? [{ label: sport === "nhl" || sport === "mlb" ? "Starters" : sport === "nba" || sport === "ncaam" || sport === "ncaaw" ? "Starters" : "Starters", rows: orderedRows.filter((r) => r.starter) }, { label: "Bench", rows: orderedRows.filter((r) => !r.starter) }]
+              ? [{ label: sport === "nba" || sport === "ncaam" || sport === "ncaaw" ? "Starters" : "Starters", rows: orderedRows.filter((r) => r.starter) }, { label: "Bench", rows: orderedRows.filter((r) => !r.starter) }]
               : [{ label: "", rows: orderedRows }];
             const logo = linescore?.rows.find((r) => r.team === table.team)?.logo || (view === "home" ? game.home.logo : game.away.logo);
             return (
