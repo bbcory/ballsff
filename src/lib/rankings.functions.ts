@@ -320,7 +320,7 @@ export const autoTeamPositionRanks = createServerFn({ method: "POST" })
     await requireMember();
     const supabase = await db();
     const { data: lg } = await supabase.from("leagues").select("sport").eq("id", data.leagueId).maybeSingle();
-    if (lg?.sport === "nba" || lg?.sport === "nhl" || lg?.sport === "mlb") return (await import("./hoops.server")).getHoopsTeamRanks(data.leagueId);
+    if ((await import("./fantasy-sports")).isDailySport(lg?.sport)) return (await import("./hoops.server")).getHoopsTeamRanks(data.leagueId);
     const settings = await getLeagueSettings(data.leagueId);
 
     const [{ data: teams }, { data: spots }, boardRes, values, market] = await Promise.all([

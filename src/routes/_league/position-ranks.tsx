@@ -47,7 +47,7 @@ function PositionRanksPage() {
       <PageHeader
         eyebrow="Roster strength"
         title="Position Rankings"
-        description="Who has the best QB room, backfield, receivers and tight ends — calculated automatically from the player rankings."
+        description="Who has the best room at every position — calculated automatically from the player rankings."
       />
       <AutoRanksPanel />
     </>
@@ -60,7 +60,12 @@ function AutoRanksPanel() {
   const auto = useQuery(autoTeamRanksQuery(activeLeagueId));
   const entries = auto.data?.entries ?? [];
   const teams = auto.data?.teams ?? [];
-  const [group, setGroup] = useState<RankedGroup | "OVERALL">("OVERALL");
+  const [group, setGroup] = useState<string>("OVERALL");
+  const data = auto.data as (typeof auto.data & { groups?: string[]; unrated?: Record<string, string[]> }) | undefined;
+  const sportGroups: string[] = data?.groups ?? [...RANKED_GROUPS];
+  const isFootball = !data?.groups;
+  const dailyLabels: Record<string, string> = { G: "Guards", F: "Forwards", C: "Centers", D: "Defense", IF: "Infield", OF: "Outfield", SP: "Starters", RP: "Relievers", QB: "QB", RB: "RB", WR: "WR", TE: "TE", TEAM: "Team Offense" };
+  const labelFor = (g: string) => (g === "OVERALL" ? POSITION_GROUP_LABELS["OVERALL" as PositionGroup] ?? "Overall" : isFootball ? POSITION_GROUP_LABELS[g as PositionGroup] : dailyLabels[g] ?? g);
   const [marketBusy, setMarketBusy] = useState(false);
   const refreshMarket = useServerFn(refreshMarketValueCache);
   const { isSiteAdmin: isCommish } = useAuth();
@@ -143,7 +148,7 @@ function AutoRanksPanel() {
       </div>
 
       <div className="flex flex-wrap gap-1.5 border-b border-border px-4 py-3">
-        {(["OVERALL", ...RANKED_GROUPS] as const).map((g) => (
+        {["OVERALL", ...sportGroups].map((g) => (
           <button
             key={g}
             type="button"
@@ -154,7 +159,7 @@ function AutoRanksPanel() {
                 : "border-border bg-surface-2 text-muted-foreground hover:text-foreground"
             }`}
           >
-            {POSITION_GROUP_LABELS[g as PositionGroup]}
+            {labelFor(g)}
           </button>
         ))}
       </div>
@@ -167,6 +172,9 @@ function AutoRanksPanel() {
                 <span className="num w-6 text-right text-sm font-bold text-primary">{row.rank}</span>
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-sm font-semibold">{nameFor(row.team_id)}</span>
+                  {(data?.unrated?.[row.team_id]?.length ?? 0) > 0 && (
+                    <span className="block text-[11px] text-warning">Not counted yet (no stats): {data!.unrated![row.team_id]!.join(", ")}</span>
+                  )}
                   {row.surplus !== undefined && (
                     <span className="block text-[11px] text-muted-foreground">
                       {row.surplus.toFixed(1)} pts above replacement
