@@ -613,7 +613,7 @@ export function PlayRow({
   const hoops = basketballSports.has(sport);
   const hoopsStat = hoops ? statLine.split("·")[0]?.trim() ?? "" : "";
   const assistStat = hoops && play.assistName
-    ? (statFor?.({ ...play, athleteId: undefined, athleteName: play.assistName, athleteRole: "", text: `${play.assistName} assists`, playType: "Assist" }) ?? "")
+    ? (statFor?.({ ...play, athleteId: "", athleteName: play.assistName, athleteRole: "", text: `${play.assistName} assists`, playType: "Assist" }) ?? "")
         .split("·").find((s) => /\bast\b/i.test(s))?.trim() ?? ""
     : "";
   // The distance leads basketball headlines ("26' step-back three") and is lit.
