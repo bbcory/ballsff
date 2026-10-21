@@ -19,3 +19,11 @@ describe("power score", () => {
     expect(order).toEqual(["b", "a"]);
   });
 });
+
+describe("record weight", () => {
+  it("record is the single biggest factor (40%)", async () => {
+    const { POWER_WEIGHTS } = await import("../src/lib/power-score");
+    expect(POWER_WEIGHTS.winPct).toBe(0.4);
+    expect(Math.max(...Object.values(POWER_WEIGHTS))).toBe(POWER_WEIGHTS.winPct);
+  });
+});
