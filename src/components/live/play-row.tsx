@@ -22,6 +22,7 @@ import { computePlayScore } from "@/lib/play-score";
 import { specialTeamsPlay } from "@/lib/special-teams";
 import type { PlayContext } from "@/lib/play-tags";
 import { PlayScoreBadge } from "./career-moments";
+import { hoopsPlayName, shortName } from "@/lib/hoops-play-name";
 
 export interface LivePlay {
   sequence: number;
@@ -552,9 +553,10 @@ export function resultHeadline(sport: SportKey, play: LivePlay, cue: Pick<PlayCu
     if (/rush|run/i.test(all)) return `${n}-yd run`;
     return `${n}-yd gain`;
   }
-  if ((sport === "nba" || sport === "ncaam" || sport === "ncaaw") && play.shootingPlay) {
-    if (play.groupedCount && play.groupedCount > 1) return `${play.groupedMade ?? 0} of ${play.groupedCount} free throws`;
-    return play.shotMade ? (play.scoreValue === 3 ? "3-pointer made" : "Basket made") : "Shot missed";
+  if (sport === "nba" || sport === "ncaam" || sport === "ncaaw") {
+    const named = hoopsPlayName(play);
+    if (named) return named;
+    if (play.shootingPlay) return play.shotMade ? (play.scoreValue === 3 ? "Three" : "Basket") : "Missed shot";
   }
   if (sport === "mlb" && play.playType) return play.playType;
   if ((sport === "nhl" || sport === "soccer") && cue.label !== "Play") return cue.label;
@@ -608,7 +610,15 @@ export function PlayRow({
   const summary = playSummary(sport, play);
   const mainText = playMainText(play);
   const pitchTrail = sport === "mlb" ? play.text.match(/Pitches:\s*([^—]+)/)?.[1]?.trim() ?? "" : "";
-  const detailIsHeadline = headline.toLowerCase() === summary.toLowerCase();
+  const hoops = basketballSports.has(sport);
+  const hoopsStat = hoops ? statLine.split("·")[0]?.trim() ?? "" : "";
+  const assistStat = hoops && play.assistName
+    ? (statFor?.({ ...play, athleteId: "", athleteName: play.assistName, athleteRole: "", text: `${play.assistName} assists`, playType: "Assist" }) ?? "")
+        .split("·").find((s) => /\bast\b/i.test(s))?.trim() ?? ""
+    : "";
+  // The distance leads basketball headlines ("26' step-back three") and is lit.
+  const headDistance = hoops ? headline.match(/^(Missed )?(\d+')\s(.*)$/) : null;
+  const detailIsHeadline = headline.toLowerCase() === summary.toLowerCase() || hoops;
   const canExpand = mainText.trim().toLowerCase() !== summary.toLowerCase() || Boolean(pitchTrail || play.assistName || play.downDistance || play.yardLine);
   const major = play.isScoring || play.isTurnover || /touchdown|goal|home run|knockout|submission|lead change|fourth down|sack|strikeout|power play|penalty|red card|var/i.test(`${play.playType} ${play.text}`);
   const topMilestone = [...milestones].sort((a, b) => b.importance - a.importance)[0];
@@ -657,13 +667,15 @@ export function PlayRow({
         <Face sport={sport} play={play} teamLogo={logoFor(play.team)} cue={cue} featured={latest} />
         <div className="min-w-0 flex-1">
           <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1">
-            <h3 className={`min-w-0 break-words font-bold uppercase leading-[1.05] text-foreground ${latest ? "text-[20px]" : "text-[16px]"} ${latest && playScore >= 7 ? "big-play-headline" : ""}`}>{headline}</h3>
+            <h3 className={`min-w-0 break-words font-bold leading-[1.05] ${hoops ? "" : "uppercase"} ${hoops && !play.shotMade && play.shootingPlay ? "text-foreground/80" : "text-foreground"} ${latest ? "text-[20px]" : hoops ? "text-[18px]" : "text-[16px]"} ${latest && playScore >= 7 ? "big-play-headline" : ""}`}>
+              {headDistance ? (<>{headDistance[1] ?? ""}<span className={play.shotMade ? "text-primary" : ""}>{headDistance[2]}</span> {headDistance[3]}</>) : headline}
+            </h3>
             {firstDown ? (
               <span className="inline-flex shrink-0 items-center gap-1 rounded border border-success/40 bg-success/15 px-1.5 py-1 text-[10px] font-bold uppercase leading-none text-success">
                 <ArrowRight className="size-3.5" aria-hidden />First down
               </span>
             ) : null}
-            {impact ? <span className="shrink-0 text-[10px] font-bold uppercase text-primary">{impact}</span> : null}
+            {impact && !headDistance ? <span className="shrink-0 text-[10px] font-bold uppercase text-primary">{impact}</span> : null}
           </div>
           {tdPair ? (
             <div className="mt-0.5 flex min-w-0 items-baseline gap-1 text-[11px] text-muted-foreground">
@@ -672,15 +684,31 @@ export function PlayRow({
               <span className="min-w-0 truncate font-semibold text-muted-foreground">{tdPair.passer}</span>
             </div>
           ) : (
+            hoops ? (
+              <>
+                <p className="mt-0.5 break-words text-[13px] leading-4 text-muted-foreground">
+                  <span className="font-semibold text-foreground">{play.athleteName ? shortName(play.athleteName) : play.team || "—"}</span>
+                  {hoopsStat ? <span className="tabular-nums"> · {hoopsStat}</span> : null}
+                </p>
+                {play.assistName ? (
+                  <p className="mt-0.5 break-words text-[12px] leading-4 text-muted-foreground">
+                    <span className="text-[9px] font-bold uppercase text-muted-foreground/80">Ast </span>
+                    <span className="font-medium text-foreground/80">{shortName(play.assistName)}</span>
+                    {assistStat ? <span className="tabular-nums"> · {assistStat}</span> : null}
+                  </p>
+                ) : null}
+              </>
+            ) : (
             <p className="mt-0.5 break-words text-[12px] leading-4 text-muted-foreground">
               <span className="font-semibold text-foreground">{special?.kicker || play.athleteName || play.team || "—"}</span>
               {play.athleteRole ? ` · ${play.athleteRole}` : ""}
               {play.assistName ? ` · Assist: ${play.assistName}` : ""}
             </p>
+            )
           )}
-          {tagged?.shot || tagged?.blockedBy ? (
+          {(!hoops && tagged?.shot) || tagged?.blockedBy ? (
             <p className="mt-0.5 truncate text-[10px] text-muted-foreground">
-              {[tagged.shot, tagged.blockedBy ? `Blocked by ${tagged.blockedBy}` : ""].filter(Boolean).join(" · ")}
+              {[hoops ? "" : tagged.shot, tagged.blockedBy ? `Blocked by ${tagged.blockedBy}` : ""].filter(Boolean).join(" · ")}
             </p>
           ) : null}
           {tagged?.context ? (
@@ -748,7 +776,7 @@ export function PlayRow({
           )}
         </div>
         {statLine ? (
-          <div className={`col-start-2 flex min-w-0 flex-col border-t border-border/50 pt-1.5 sm:col-start-auto sm:row-start-auto sm:shrink-0 sm:items-end sm:justify-center sm:border-l sm:border-t-0 sm:pt-0 ${latest ? "sm:pl-2.5" : "sm:pl-2"}`}>
+          <div className={`col-start-2 ${hoops ? "hidden" : "flex"} min-w-0 flex-col border-t border-border/50 pt-1.5 sm:col-start-auto sm:row-start-auto sm:shrink-0 sm:items-end sm:justify-center sm:border-l sm:border-t-0 sm:pt-0 ${latest ? "sm:pl-2.5" : "sm:pl-2"}`}>
             <span className="text-[8px] font-bold uppercase tracking-wide text-muted-foreground">Today</span>
             <div className={`mt-0.5 flex min-w-0 flex-wrap gap-x-2 gap-y-0.5 sm:block sm:space-y-0.5 sm:text-right ${latest ? "text-[11px]" : "text-[9px]"}`}>
               {statLine
