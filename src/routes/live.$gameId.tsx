@@ -428,7 +428,7 @@ function GameCenterPage() {
               {tab === "game" ? (
                 <div className="space-y-4">
                   <BoxScore sport={sport} gameId={gameId} live={live} game={game} competition={activeCompetition} view="game" part="linescore" />
-                  {!ufc ? <GameFlowSections sport={sport} plays={plays} away={game.away} home={game.home} broadcast={game.broadcast || undefined} slot="top" /> : null}
+                  {!ufc ? <GameFlowSections sport={sport} plays={plays} away={game.away} home={game.home} broadcast={game.broadcast ?? ""} slot="top" /> : null}
                   <BoxScore sport={sport} gameId={gameId} live={live} game={game} competition={activeCompetition} view="game" part="stats" />
                   {!ufc ? <GameFlowSections sport={sport} plays={plays} away={game.away} home={game.home} slot="bottom" /> : null}
                   {!ufc ? <GameLeaders leaders={game.leaders ?? []} awayCode={game.away.code} homeCode={game.home.code} live={live} /> : null}
