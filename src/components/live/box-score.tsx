@@ -207,7 +207,7 @@ export function BoxScore({ sport, gameId, live, game, competition = "", view = "
             {game.home.logo ? <img src={game.home.logo} alt={game.home.code} className="size-9 object-contain" /> : <span className="font-display text-sm">{game.home.code}</span>}
           </div>
           <div className="mt-1">
-            {teamStats.rows.map((row) => {
+            {h2hRows(teamStats.rows).map((row) => {
               const a = splitStat(row.values[0] ?? "");
               const b = splitStat(row.values[1] ?? "");
               const share = a.n + b.n > 0 ? (a.n / (a.n + b.n)) * 100 : 50;
@@ -220,7 +220,7 @@ export function BoxScore({ sport, gameId, live, game, competition = "", view = "
                   </div>
                   <div className="relative mt-1.5 h-1.5 overflow-hidden rounded-full bg-surface-2">
                     <span className="absolute inset-y-0 left-0 bg-primary/70" style={{ width: `${share}%` }} />
-                    <span className="absolute inset-y-0 right-0 bg-accent/70" style={{ width: `${100 - share}%` }} />
+                    <span className="absolute inset-y-0 right-0 bg-chart-5/70" style={{ width: `${100 - share}%` }} />
                     <span className="absolute inset-y-0 w-0.5 bg-background" style={{ left: `calc(${share}% - 1px)` }} />
                   </div>
                 </div>
@@ -250,4 +250,16 @@ function StatLine({ columns, values, big = false }: { columns: string[]; values:
       })}
     </div>
   );
+}
+
+/** Head-to-head rows without repeats: percentage rows when a made/att row covers them, and empty bookkeeping rows. */
+function h2hRows<T extends { label: string; values: string[] }>(rows: T[]): T[] {
+  const hasMadeAtt = rows.some((r) => /^\d+\s*[-/]\s*\d+$/.test((r.values[0] ?? "").trim()));
+  return rows.filter((r) => {
+    if (hasMadeAtt && /%|percent(?!.*led)/i.test(r.label)) return false;
+    const zero = r.values.every((v) => !v || v.trim() === "0");
+    if (zero && /technical|flagrant|team turnover/i.test(r.label)) return false;
+    if (/^total technical/i.test(r.label)) return false;
+    return true;
+  });
 }

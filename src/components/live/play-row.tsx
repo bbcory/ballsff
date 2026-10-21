@@ -706,9 +706,9 @@ export function PlayRow({
             </p>
             )
           )}
-          {tagged?.shot || tagged?.blockedBy ? (
+          {(!hoops && tagged?.shot) || tagged?.blockedBy ? (
             <p className="mt-0.5 truncate text-[10px] text-muted-foreground">
-              {[tagged.shot, tagged.blockedBy ? `Blocked by ${tagged.blockedBy}` : ""].filter(Boolean).join(" · ")}
+              {[hoops ? "" : tagged.shot, tagged.blockedBy ? `Blocked by ${tagged.blockedBy}` : ""].filter(Boolean).join(" · ")}
             </p>
           ) : null}
           {tagged?.context ? (

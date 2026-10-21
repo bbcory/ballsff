@@ -96,7 +96,7 @@ export function GameFlowSections({
         <section className="border-t border-border/60 px-1 pt-3">
           <h3 className="text-[15px] font-semibold text-muted-foreground">Runs</h3>
           <ul className="mt-2 space-y-2">
-            {flow.runs.slice(0, 6).map((r, i) => (
+            {[...flow.runs].slice(0, 6).sort((a, b) => a.start.sequence - b.start.sequence).map((r, i) => (
               <li key={i} className="flex items-center gap-3 tabular-nums">
                 <Logo side={r.team === "away" ? away : home} />
                 <span className="text-[16px] font-bold text-foreground">{r.pts}-{r.opp}</span>
@@ -158,7 +158,7 @@ function Differential({ sport, flow, away, home }: { sport: SportKey; flow: Retu
           ))}
           <line x1="0" x2={W} y1={mid} y2={mid} className="stroke-border" />
           <path d={area} clipPath="url(#diff-top)" className="fill-primary/35" />
-          <path d={area} clipPath="url(#diff-bot)" className="fill-accent/35" />
+          <path d={area} clipPath="url(#diff-bot)" className="fill-chart-5/35" />
           <path d={d} fill="none" className="stroke-foreground/70" strokeWidth="1.2" vectorEffect="non-scaling-stroke" />
           {hp ? <line x1={x(hp.t)} x2={x(hp.t)} y1="0" y2={H} className="stroke-foreground/50" vectorEffect="non-scaling-stroke" /> : null}
         </svg>
