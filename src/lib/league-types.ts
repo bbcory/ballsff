@@ -61,6 +61,7 @@ export interface RankingWeek {
   week: number;
   intro: string;
   created_at: string;
+  auto_generated?: boolean;
 }
 
 export interface RankingEntry {
