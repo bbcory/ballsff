@@ -124,12 +124,12 @@ async function gatherDaily(leagueId: string, sport: string) {
   const boards = await Promise.all(Array.from({ length: last }, (_, i) => h.getHoopsScoreboard(leagueId, i + 1)));
   const next = week > last ? await h.getHoopsScoreboard(leagueId, week) : null;
   const scoreOf = (team: string, w: number) => {
-    const g = boards[w - 1]?.games.find((x) => x.home.teamId === team || x.away.teamId === team);
-    return g ? Number((g.home.teamId === team ? g.home : g.away).actual ?? 0) : 0;
+    const g = boards[w - 1]?.games.find((x) => x.home.id === team || x.away.id === team);
+    return g ? Number((g.home.id === team ? g.home : g.away).actual ?? 0) : 0;
   };
-  const oppOf = (games: { home: { teamId: string }; away: { teamId: string } }[] | undefined, team: string) => {
-    const g = games?.find((x) => x.home.teamId === team || x.away.teamId === team);
-    return g ? (g.home.teamId === team ? g.away.teamId : g.home.teamId) : null;
+  const oppOf = (games: { home: { id: string }; away: { id: string } }[] | undefined, team: string) => {
+    const g = games?.find((x) => x.home.id === team || x.away.id === team);
+    return g ? (g.home.id === team ? g.away.id : g.home.id) : null;
   };
   const name = new Map(standings.map((s) => [s.id, s.name]));
   const teamWeeks = await Promise.all(standings.map((t) => h.getHoopsTeamWeek(leagueId, t.id, week)));
