@@ -82,7 +82,6 @@ export async function runNflRollover(mode: "rollover" | "touchup") {
     await (await import("./auto-rank.server")).runEnabledAutoRanks();
   });
   if (mode === "rollover") await step("Breakout calls", async () => { await (await import("./breakout.server")).recordBreakoutCalls(); });
-  if (mode === "rollover") await step("Power rankings", async () => { await (await import("./power-rankings-ai.server")).generateAllFootballRankings(); });
   (await import("./player-value.server")).clearPlayerValueCache();
 
   const now = new Date().toISOString();
