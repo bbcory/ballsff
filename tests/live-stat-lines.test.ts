@@ -69,3 +69,19 @@ describe("playStatLine", () => {
     expect(playStatLine(index, { team: "CHW" })).toBe("");
   });
 });
+
+describe("basketball play stats", () => {
+  const box: StatTable = {
+    team: "PHI", title: "players",
+    columns: ["MIN", "PTS", "FG", "3PT", "FT", "REB", "AST", "TO", "STL", "BLK", "PF"],
+    rows: [{ name: "T. Maxey", values: ["30", "23", "8-15", "3-7", "4-5", "4", "6", "2", "1", "0", "2"] }],
+  };
+  const index = buildStatLineIndex("nba", [box], "in");
+  const at = (text: string, playType = "") => playStatLine(index, { team: "PHI", athleteName: "Tyrese Maxey", text, playType });
+  it("missed jumper shows shooting, not rebounds", () => expect(at("Tyrese Maxey misses 18-foot jumper")).toBe("23 PTS · 8/15 FG"));
+  it("three shows 3PT split", () => expect(at("Tyrese Maxey makes 26-foot three point jumper")).toBe("23 PTS · 3/7 3PT"));
+  it("free throw shows FT split", () => expect(at("Tyrese Maxey makes free throw 1 of 2")).toBe("23 PTS · 4/5 FT"));
+  it("turnover shows turnovers", () => expect(at("Tyrese Maxey bad pass (Brunson steals)")).toBe("2 TO"));
+  it("rebound shows rebounds", () => expect(at("Tyrese Maxey defensive rebound")).toBe("4 REB"));
+  it("assist shows assists", () => expect(at("Tyrese Maxey assists", "Assist")).toBe("6 AST"));
+});

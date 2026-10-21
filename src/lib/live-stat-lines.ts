@@ -14,7 +14,7 @@ export type StatTable = {
   rows: Array<{ name: string; values: string[] }>;
 };
 
-type StatEntry = { line: string; priority: number; columns?: string[]; values?: string[] };
+type StatEntry = { line: string; priority: number; columns?: string[]; values?: string[]; sport?: SportKey };
 
 const num = (value: string | undefined): number => {
   const n = Number((value ?? "").replace(/[^\d.-]/g, ""));
@@ -172,7 +172,7 @@ export function buildStatLineIndex(
       if (skipStatus && looksLikeSeasonLine(sport, table.title, table.columns, row.values)) continue;
       const name = lastName(row.name);
       if (!name) continue;
-      const entry: StatEntry = { line, priority, columns: table.columns, values: row.values };
+      const entry: StatEntry = { line, priority, columns: table.columns, values: row.values, sport };
       const cat = tableCategory(title);
       put(`${table.team}|${name}`, entry);
       put(`${table.team}|${name}|${isPitching ? "pitch" : "bat"}`, entry);
@@ -283,8 +283,9 @@ export function playStatLine(
     const hit = (teamKey && index.get(`${teamKey}${name}|cat:${cat}`)) || index.get(`${name}|cat:${cat}`);
     if (hit) return hit.line;
   }
-  if (HOOPS.has(sport)) {
-    const hit = (teamKey && index.get(`${teamKey}${name}`)) || index.get(name);
+  const hoopsHit = (teamKey && index.get(`${teamKey}${name}`)) || index.get(name);
+  if (hoopsHit?.sport && HOOPS.has(hoopsHit.sport)) {
+    const hit = hoopsHit;
     return hit?.columns && hit.values ? hoopsPlayStat(hit.columns, hit.values, play) : "";
   }
   const isPitcher = /pitch/i.test(play.athleteRole ?? "");
