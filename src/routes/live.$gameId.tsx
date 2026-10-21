@@ -1,4 +1,5 @@
 import { GameLeaders, PreviewNotes } from "@/components/live/game-insights";
+import { GameFlowSections } from "@/components/live/game-flow";
 import { GameSocial } from "@/components/live/game-social";
 import { useEffect, useMemo, useState } from "react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
@@ -426,7 +427,10 @@ function GameCenterPage() {
                 </div>
               {tab === "game" ? (
                 <div className="space-y-4">
-                  <BoxScore sport={sport} gameId={gameId} live={live} game={game} competition={activeCompetition} view="game" />
+                  <BoxScore sport={sport} gameId={gameId} live={live} game={game} competition={activeCompetition} view="game" part="linescore" />
+                  {!ufc ? <GameFlowSections sport={sport} plays={plays} away={game.away} home={game.home} broadcast={game.broadcast || undefined} slot="top" /> : null}
+                  <BoxScore sport={sport} gameId={gameId} live={live} game={game} competition={activeCompetition} view="game" part="stats" />
+                  {!ufc ? <GameFlowSections sport={sport} plays={plays} away={game.away} home={game.home} slot="bottom" /> : null}
                   {!ufc ? <GameLeaders leaders={game.leaders ?? []} awayCode={game.away.code} homeCode={game.home.code} live={live} /> : null}
                   {hasBBScore(sport) ? (
                     <section>
