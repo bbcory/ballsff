@@ -14,7 +14,7 @@ export type StatTable = {
   rows: Array<{ name: string; values: string[] }>;
 };
 
-type StatEntry = { line: string; priority: number };
+type StatEntry = { line: string; priority: number; columns?: string[]; values?: string[] };
 
 const num = (value: string | undefined): number => {
   const n = Number((value ?? "").replace(/[^\d.-]/g, ""));
@@ -172,7 +172,7 @@ export function buildStatLineIndex(
       if (skipStatus && looksLikeSeasonLine(sport, table.title, table.columns, row.values)) continue;
       const name = lastName(row.name);
       if (!name) continue;
-      const entry: StatEntry = { line, priority };
+      const entry: StatEntry = { line, priority, columns: table.columns, values: row.values };
       const cat = tableCategory(title);
       put(`${table.team}|${name}`, entry);
       put(`${table.team}|${name}|${isPitching ? "pitch" : "bat"}`, entry);
@@ -236,6 +236,40 @@ function playCategory(play: { athleteName?: string; athleteRole?: string; text?:
   return "";
 }
 
+const HOOPS = new Set<SportKey>(["nba", "ncaam", "ncaaw"]);
+
+/**
+ * Basketball: only the numbers this play touches — a shot shows points and
+ * that shot type's made/attempted, a rebound the rebounds, a turnover the
+ * turnovers, and so on. "" when the play has no player stat of its own.
+ */
+export function hoopsPlayStat(columns: string[], values: string[], play: { text?: string; playType?: string }): string {
+  const v = (label: string) => {
+    const i = findIndex(columns, [label]);
+    return i >= 0 ? (values[i] ?? "").trim() : "";
+  };
+  const split = (label: string, short: string) => {
+    const raw = v(label);
+    const m = raw.match(/^(\d+)\s*[-/]\s*(\d+)$/);
+    return m ? `${m[1]}/${m[2]} ${short}` : "";
+  };
+  const count = (label: string, short = label) => (v(label) ? `${num(v(label))} ${short}` : "");
+  const text = `${play.playType ?? ""} ${play.text ?? ""}`.toLowerCase();
+  const pts = count("PTS");
+  if (/^\s*assist\b/.test(play.playType ?? "") || /^assist$/i.test((play.playType ?? "").trim())) return count("AST");
+  if (/free throw/.test(text)) return parts([pts, split("FT", "FT")]);
+  if (/\b(makes|misses|made|missed)\b|\bshot\b|jumper|layup|dunk|three point|3-pt|tip/.test(text) && !/rebound/.test(text)) {
+    const three = /three point|3-pt|\b3pt\b|three pointer/.test(text);
+    return parts([pts, three ? split("3PT", "3PT") || split("3PM-A", "3PT") : split("FG", "FG")]);
+  }
+  if (/rebound/.test(text)) return count("REB");
+  if (/turnover|bad pass|lost ball|travel|double dribble|out of bounds|shot clock|offensive charge|back court|palming|3[- ]second|offensive goaltending/.test(text)) return count("TO");
+  if (/steal/.test(text)) return count("STL");
+  if (/block/.test(text)) return count("BLK");
+  if (/foul/.test(text)) return count("PF", "PF");
+  return "";
+}
+
 export function playStatLine(
   index: Map<string, StatEntry>,
   play: { team?: string; athleteName?: string; athleteRole?: string; text?: string; playType?: string },
@@ -248,6 +282,10 @@ export function playStatLine(
   if (cat) {
     const hit = (teamKey && index.get(`${teamKey}${name}|cat:${cat}`)) || index.get(`${name}|cat:${cat}`);
     if (hit) return hit.line;
+  }
+  if (HOOPS.has(sport)) {
+    const hit = (teamKey && index.get(`${teamKey}${name}`)) || index.get(name);
+    return hit?.columns && hit.values ? hoopsPlayStat(hit.columns, hit.values, play) : "";
   }
   const isPitcher = /pitch/i.test(play.athleteRole ?? "");
   if (teamKey) {
