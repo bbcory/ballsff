@@ -69,6 +69,7 @@ export function BoxScore({ sport, gameId, live, game, competition = "", view = "
   );
 
   if (!linescore && !teamStats && tables.length === 0) {
+    if (part === "stats") return null;
     if (sport === "ufc") return (
       <div className="space-y-3" data-no-game-swipe data-no-swipe-back>
         <section className="border-y border-border/70 bg-surface-2/45 px-3 py-3">
