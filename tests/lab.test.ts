@@ -1,4 +1,4 @@
-import { readdirSync, readFileSync } from "node:fs";
+import { readdirSync, statSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
@@ -67,7 +67,7 @@ describe("Lab privacy", () => {
       ...readdirSync("src/components/lab").map((f) => join("src/components/lab", f)),
       "src/lib/lab.ts", "src/lib/lab.server.ts", "src/lib/lab.functions.ts", "src/lib/lab-ask.ts",
     ];
-    for (const f of files) expect(readFileSync(f, "utf8")).not.toMatch(/admin-trade-lab|trade-lab"|fantasy-hq/);
+    for (const f of files.filter((p) => statSync(p).isFile())) expect(readFileSync(f, "utf8")).not.toMatch(/admin-trade-lab|trade-lab"|fantasy-hq/);
   });
 });
 

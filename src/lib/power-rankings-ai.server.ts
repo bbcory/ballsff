@@ -6,7 +6,7 @@
  * it writes a short recap/outlook per team plus a league intro.
  * Saved into the same power-ranking tables the commissioner edits.
  */
-import { powerScores, type PowerInput } from "./power-score";
+import { scheduleMetrics, powerScores, type PowerInput } from "./power-score";
 
 async function admin() {
   return (await import("@/integrations/supabase/client.server")).supabaseAdmin;
@@ -41,6 +41,30 @@ export async function ensureRankingTeams(leagueId: string) {
   return map;
 }
 
+/** Attach schedule metrics to the score inputs and to the facts the writer sees. */
+function applySchedule(
+  inputs: (PowerInput & { facts: Record<string, unknown> })[],
+  sched: ReturnType<typeof scheduleMetrics>,
+  name: Map<string, string>,
+) {
+  const rank = (key: "sosPast" | "sosFuture") => {
+    const order = [...sched.entries()].sort((a, b) => b[1][key] - a[1][key]).map(([id]) => id);
+    return (id: string) => order.indexOf(id) + 1;
+  };
+  const pastRank = rank("sosPast"), futureRank = rank("sosFuture");
+  for (const i of inputs) {
+    const m = sched.get(i.id);
+    if (!m) continue;
+    i.allPlay = m.allPlay;
+    i.sosPast = m.sosPast;
+    i.sosFuture = m.sosFuture;
+    i.facts["allPlayWinPct"] = Math.round(m.allPlay * 1000) / 10;
+    i.facts["scheduleSoFar"] = `${pastRank(i.id)} of ${inputs.length} toughest (opponents avg ${m.sosPast.toFixed(1)} pts)`;
+    i.facts["upcomingSchedule"] = `${futureRank(i.id)} of ${inputs.length} toughest over the next 3 weeks`;
+  }
+  void name;
+}
+
 async function gather(leagueId: string) {
   const db = await admin();
   const { data: lg } = await db.from("leagues").select("sport").eq("id", leagueId).maybeSingle();
@@ -53,7 +77,7 @@ async function gather(leagueId: string) {
   const { standings } = await getStandings(leagueId);
   const [{ data: scores }, { data: games }, { data: spots }] = await Promise.all([
     db.from("team_week_scores").select("team_id, week, actual").eq("league_id", leagueId).lte("week", last),
-    db.from("schedule_matchups").select("week, home_team_id, away_team_id").eq("league_id", leagueId).in("week", [last, week]),
+    db.from("schedule_matchups").select("week, home_team_id, away_team_id").eq("league_id", leagueId),
     db.from("roster_spots").select("team_id, player_id").eq("league_id", leagueId),
   ]);
   const ids = [...new Set((spots ?? []).map((s) => s.player_id))];
@@ -111,6 +135,15 @@ async function gather(leagueId: string) {
       },
     };
   });
+  const sched = scheduleMetrics(
+    inputs.map((i) => i.id),
+    (games ?? []).map((g) => ({ week: g.week, a: g.home_team_id, b: g.away_team_id })),
+    scoreOf,
+    (id) => inputs.find((i) => i.id === id)?.strength ?? 0,
+    last,
+    week,
+  );
+  applySchedule(inputs, sched, name);
   return { season, week, last, inputs, sportWord: "football", unit: "week" };
 }
 
@@ -164,7 +197,17 @@ async function gatherDaily(leagueId: string, sport: string) {
       },
     };
   });
-  return { season, week: last === week ? week : week, last, inputs, sportWord: word[sport] ?? sport, unit: "week" };
+  const { data: hm } = await (await admin()).from("hoops_matchups").select("week,team_a,team_b").eq("league_id", leagueId);
+  const sched = scheduleMetrics(
+    inputs.map((i) => i.id),
+    (hm ?? []).filter((g) => g.team_b).map((g) => ({ week: g.week, a: g.team_a, b: g.team_b! })),
+    scoreOf,
+    (id) => inputs.find((i) => i.id === id)?.strength ?? 0,
+    last,
+    week,
+  );
+  applySchedule(inputs, sched, name);
+  return { season, week, last, inputs, sportWord: word[sport] ?? sport, unit: "week" };
 }
 
 const SCHEMA = {
@@ -192,6 +235,7 @@ async function write(week: number, last: number, ordered: { facts: Record<string
     last === week ? `Write fantasy ${sportWord} power rankings for a friends' league during Week ${week}, which is still in progress (scores so far).` : `Write fantasy ${sportWord} power rankings for a friends' league, published before Week ${week} (after Week ${last}).`,
     "Teams are listed in the order computed from record, points, recent form and roster strength. Keep that order, but you may move a team up or down at most 2 spots when the facts clearly justify it (e.g. a stacked roster with a bad-luck record, or a hot record propped up by an easy schedule). Return every team exactly once, in your final order, using the exact team names given.",
     "For each team write 1-2 short sentences (max ~35 words): a quick recap of last week and an outlook, naming real players, the score, injuries or the next opponent where it matters. Casual, a little funny, never mean-spirited, no betting talk, no hashtags or emojis. Use only the facts given — never invent stats, trades or news.",
+    "Each team has allPlayWinPct (how often its score would beat every other team that week — the luck-free record), scheduleSoFar and upcomingSchedule. Mention a brutal or soft schedule, or bad/good luck, when it explains the ranking.",
     "Intro: one or two sentences summing up the week in the league.",
     "",
     JSON.stringify(ordered.map((o) => o.facts)),

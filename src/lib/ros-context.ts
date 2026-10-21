@@ -64,8 +64,10 @@ const r1 = (v: number) => Math.round(v * 10) / 10;
  */
 export function partialGameWeeks(games: ContextGame[]): number[] {
   if (games.length < 3) return [];
-  const usual = median(games.map((g) => g.opportunities));
-  const usualPts = median(games.map((g) => g.points));
+  // "Normal" from his fuller games (75th percentile): with two cut-short games in
+  // four, a plain median would treat the injury games as his norm.
+  const usual = percentile(games.map((g) => g.opportunities), 0.75);
+  const usualPts = percentile(games.map((g) => g.points), 0.75);
   if (usual < 4) return [];
   return games
     .filter((g) => g.opportunities < usual * 0.45 && g.points < usualPts * 0.5)
