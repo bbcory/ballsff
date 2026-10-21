@@ -552,9 +552,10 @@ export function resultHeadline(sport: SportKey, play: LivePlay, cue: Pick<PlayCu
     if (/rush|run/i.test(all)) return `${n}-yd run`;
     return `${n}-yd gain`;
   }
-  if ((sport === "nba" || sport === "ncaam" || sport === "ncaaw") && play.shootingPlay) {
-    if (play.groupedCount && play.groupedCount > 1) return `${play.groupedMade ?? 0} of ${play.groupedCount} free throws`;
-    return play.shotMade ? (play.scoreValue === 3 ? "3-pointer made" : "Basket made") : "Shot missed";
+  if (sport === "nba" || sport === "ncaam" || sport === "ncaaw") {
+    const named = hoopsPlayName(play);
+    if (named) return named;
+    if (play.shootingPlay) return play.shotMade ? (play.scoreValue === 3 ? "Three" : "Basket") : "Missed shot";
   }
   if (sport === "mlb" && play.playType) return play.playType;
   if ((sport === "nhl" || sport === "soccer") && cue.label !== "Play") return cue.label;
