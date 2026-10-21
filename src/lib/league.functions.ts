@@ -295,7 +295,7 @@ export const saveRankingWeek = createServerFn({ method: "POST" })
     if (weekId) {
       const { error } = await supabase
         .from("power_ranking_weeks")
-        .update({ season: data.season, week: data.week, intro: data.intro })
+        .update({ season: data.season, week: data.week, intro: data.intro, auto_generated: false })
         .eq("id", weekId);
       if (error) throw new Error(error.message);
       await supabase.from("power_ranking_entries").delete().eq("week_id", weekId);
@@ -313,6 +313,15 @@ export const saveRankingWeek = createServerFn({ method: "POST" })
       .insert(data.entries.map((e) => ({ ...e, week_id: weekId! })));
     if (entryError) throw new Error(entryError.message);
     return { ok: true, id: weekId };
+  });
+
+/** Commissioner: have the app write (or rewrite) this week's rankings. */
+export const generateRankingWeek = createServerFn({ method: "POST" })
+  .inputValidator((data: { force?: boolean }) => data ?? {})
+  .handler(async ({ data }) => {
+    const { leagueId } = await requireLeagueCommish();
+    const { generatePowerRankings } = await import("./power-rankings-ai.server");
+    return generatePowerRankings(leagueId, { force: !!data.force });
   });
 
 export const deleteRankingWeek = createServerFn({ method: "POST" })

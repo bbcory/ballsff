@@ -5485,6 +5485,7 @@ export type Database = {
       }
       power_ranking_weeks: {
         Row: {
+          auto_generated: boolean
           created_at: string
           id: string
           intro: string
@@ -5493,6 +5494,7 @@ export type Database = {
           week: number
         }
         Insert: {
+          auto_generated?: boolean
           created_at?: string
           id?: string
           intro?: string
@@ -5501,6 +5503,7 @@ export type Database = {
           week: number
         }
         Update: {
+          auto_generated?: boolean
           created_at?: string
           id?: string
           intro?: string

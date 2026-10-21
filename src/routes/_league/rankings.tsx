@@ -1,16 +1,17 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useMemo, useState } from "react";
-import { ChevronDown, ChevronUp, Pencil, Plus, Trash2 } from "lucide-react";
+import { ChevronDown, ChevronUp, Pencil, Plus, Sparkles, Trash2 } from "lucide-react";
 
 import { useCommish } from "@/lib/commish";
 import { useLeague, useLeagueActions, useMyLeagueTeam } from "@/lib/league-hooks";
-import { deleteRankingWeek, saveRankingWeek } from "@/lib/league.functions";
+import { deleteRankingWeek, generateRankingWeek, saveRankingWeek } from "@/lib/league.functions";
 import { MINE_ROW, YouTag } from "@/components/league/you-tag";
 import { PageHeader } from "@/components/league/page-header";
 import { Movement } from "./index";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 
 export const Route = createFileRoute("/_league/rankings")({
   head: () => ({
@@ -34,6 +35,8 @@ function RankingsPage() {
   const { run } = useLeagueActions();
   const saveWeek = useServerFn(saveRankingWeek);
   const removeWeek = useServerFn(deleteRankingWeek);
+  const generate = useServerFn(generateRankingWeek);
+  const [writing, setWriting] = useState(false);
 
   const isCommish = useCommish();
   const teamById = new Map(data.teams.map((t) => [t.id, t]));
@@ -98,10 +101,22 @@ function RankingsPage() {
       <PageHeader
         eyebrow="Weekly"
         title="Power Rankings"
-        description="Commissioner rankings with movement from the previous week."
+        description="Posted every Tuesday after Monday night ends. Record and points count, but so do rosters, injuries and recent form."
         action={
           isCommish ? (
-            <div className="flex gap-2">
+            <div className="flex flex-wrap justify-end gap-2">
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={writing}
+                onClick={async () => {
+                  setWriting(true);
+                  await run(() => generate({ data: { force: true } }), "This week's rankings are posted");
+                  setWriting(false);
+                }}
+              >
+                <Sparkles className="mr-1.5 h-3.5 w-3.5" /> {writing ? "Writing…" : "Write them for me"}
+              </Button>
               {selected && (
                 <Button size="sm" variant="outline" onClick={startEditWeek}>
                   <Pencil className="mr-1.5 h-3.5 w-3.5" /> Edit week
@@ -140,10 +155,11 @@ function RankingsPage() {
               <label className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">
                 Intro (optional)
               </label>
-              <Input
+              <Textarea
                 value={meta.intro}
                 onChange={(e) => setMeta({ ...meta, intro: e.target.value })}
                 placeholder="Chaos week. Read it and weep."
+                rows={2}
                 className="bg-surface-2"
               />
             </div>
@@ -151,12 +167,14 @@ function RankingsPage() {
 
           <ol className="mb-4 space-y-2">
             {order.map((entry, index) => (
-              <li key={entry.team_id} className="flex items-center gap-2 rounded-lg border border-border bg-surface-2 p-2">
+              <li key={entry.team_id} className="flex items-start gap-2 rounded-lg border border-border bg-surface-2 p-2">
                 <span className="num w-7 text-center text-sm font-bold text-primary">{index + 1}</span>
-                <span className="w-40 shrink-0 truncate text-sm font-semibold">
+                <div className="min-w-0 flex-1 space-y-1">
+                <span className="block truncate text-sm font-semibold">
                   {teamById.get(entry.team_id)?.name}
                 </span>
-                <Input
+                <Textarea
+                  rows={2}
                   value={entry.note}
                   placeholder="Short note…"
                   onChange={(e) => {
@@ -164,8 +182,9 @@ function RankingsPage() {
                     next[index] = { ...entry, note: e.target.value };
                     setOrder(next);
                   }}
-                  className="h-9 flex-1 bg-card"
+                  className="min-h-0 bg-card text-sm"
                 />
+                </div>
                 <div className="flex shrink-0 flex-col">
                   <button
                     onClick={() => move(index, -1)}
@@ -244,6 +263,11 @@ function RankingsPage() {
                   {selected?.season} · Week {selected?.week}
                 </h2>
                 {selected?.intro && <p className="mt-1 text-sm text-muted-foreground">{selected.intro}</p>}
+                {selected?.auto_generated && (
+                  <p className="mt-1.5 inline-flex items-center gap-1 text-[11px] uppercase tracking-widest text-primary">
+                    <Sparkles className="h-3 w-3" /> Written by BB Sports{isCommish ? " · tap Edit week to change" : ""}
+                  </p>
+                )}
               </div>
               {isCommish && selected && (
                 <button
