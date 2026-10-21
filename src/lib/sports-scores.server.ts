@@ -1098,10 +1098,44 @@ async function syncUfcFightNotes(externalId: string) {
   return { ok: true, plays: rows.length };
 }
 
+/** ESPN's core play list ("basketball/nba" -> core v2), normalised to the summary's play shape. */
+async function fetchCorePlays(path: string, eventId: string): Promise<EspnPlay[] | null> {
+  const [group, league] = path.split("/");
+  if (!group || !league || path.split("/").length !== 2) return null;
+  const id = encodeURIComponent(eventId);
+  const json = await getJson<{ items?: Array<Record<string, unknown>> }>(
+    `https://sports.core.api.espn.com/v2/sports/${group}/leagues/${league}/events/${id}/competitions/${id}/plays?limit=1000`,
+    4_000,
+  ).catch(() => null);
+  const refId = (v: unknown, kind: string) => {
+    const ref = (v as { $ref?: string; id?: string } | undefined);
+    return ref?.id ?? ref?.$ref?.match(new RegExp(`/${kind}/(\\d+)`))?.[1];
+  };
+  return (json?.items ?? []).flatMap((it) => {
+    if (it["valid"] === false) return [];
+    const parts = (it["participants"] as Array<{ type?: string; athlete?: unknown }> | undefined) ?? [];
+    const start = it["start"] as Record<string, unknown> | undefined;
+    const end = it["end"] as Record<string, unknown> | undefined;
+    const teamId = refId(it["team"], "teams");
+    const startTeam = start ? refId(start["team"], "teams") : undefined;
+    const play = {
+      ...(it as EspnPlay),
+      ...(teamId ? { team: { id: teamId } } : {}),
+      participants: parts.flatMap((x) => {
+        const aid = refId(x.athlete, "athletes");
+        return aid ? [{ ...(x.type ? { type: x.type } : {}), athlete: { id: aid } }] : [];
+      }),
+      ...(start ? { start: { ...(start as EspnPlay["start"]), ...(startTeam ? { team: { id: startTeam } } : {}) } } : {}),
+      ...(end ? { end: end as EspnPlay["end"] } : {}),
+    };
+    return [play as EspnPlay];
+  });
+}
+
 /** Guard against the same game being pulled many times a second. */
 const lastPlaySync = new Map<string, number>();
 const inFlightPlaySync = new Map<string, Promise<{ ok: boolean; plays: number }>>();
-const PLAY_SYNC_MIN_MS = 2_000;
+const PLAY_SYNC_MIN_MS = 1_000;
 
 
 /**
@@ -1147,7 +1181,7 @@ async function runPlaySync(sport: SportKey, externalId: string, competition = ""
     if ((count ?? 0) > 0) return { ok: false, plays: 0 };
   }
 
-  const json = await getJsonAny<{
+  const [json, corePlays] = await Promise.all([getJsonAny<{
     plays?: EspnPlay[];
     drives?: { previous?: Array<{ id?: string; team?: { abbreviation?: string }; plays?: EspnPlay[] }>; current?: { id?: string; team?: { abbreviation?: string }; plays?: EspnPlay[] } };
     boxscore?: {
@@ -1166,8 +1200,25 @@ async function runPlaySync(sport: SportKey, externalId: string, competition = ""
       week?: number;
       competitions?: Array<{ competitors?: Array<{ id?: string; team?: { abbreviation?: string } }> }>;
     };
-  }>(mirrors(`${feedPath(sport, competition)}/summary`, `event=${encodeURIComponent(externalId)}`));
+  }>(mirrors(`${feedPath(sport, competition)}/summary`, `event=${encodeURIComponent(externalId)}`)),
+    fetchCorePlays(feedPath(sport, competition), externalId)]);
   if (!json) return { ok: false, plays: 0 };
+  // The core play list is the same ESPN feed, published several plays sooner.
+  // Index-ordered sports take it whole only when it extends the summary's list
+  // exactly; sequence-numbered (football) feeds just gain the newer plays.
+  if (corePlays && corePlays.length > 0) {
+    if (!json.drives) {
+      const site = json.plays ?? [];
+      const prefix = corePlays.length >= site.length && site.every((p, i) => p.id === corePlays[i]?.id);
+      if (prefix && corePlays.length > site.length) json.plays = [...site, ...corePlays.slice(site.length)];
+    } else {
+      const seen = new Set<string>();
+      for (const d of [...(json.drives.previous ?? []), ...(json.drives.current ? [json.drives.current] : [])]) for (const p of d.plays ?? []) seen.add(String(p.sequenceNumber ?? p.id));
+      const max = Math.max(0, ...[...seen].map(Number).filter(Number.isFinite));
+      const extra = corePlays.filter((p) => !seen.has(String(p.sequenceNumber ?? p.id)) && Number(p.sequenceNumber) > max);
+      if (extra.length > 0) json.plays = [...(json.plays ?? []), ...extra];
+    }
+  }
 
   const teamById = new Map<string, string>();
   for (const c of json.header?.competitions?.[0]?.competitors ?? []) {
