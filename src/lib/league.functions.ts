@@ -295,7 +295,7 @@ export const saveRankingWeek = createServerFn({ method: "POST" })
     if (weekId) {
       const { error } = await supabase
         .from("power_ranking_weeks")
-        .update({ season: data.season, week: data.week, intro: data.intro })
+        .update({ season: data.season, week: data.week, intro: data.intro, auto_generated: false })
         .eq("id", weekId);
       if (error) throw new Error(error.message);
       await supabase.from("power_ranking_entries").delete().eq("week_id", weekId);
