@@ -1388,6 +1388,19 @@ export async function startActiveHoops(leagueId: string, userId: string, teamId:
   return saveHoopsLineup(leagueId, userId, teamId, day, clean);
 }
 
+/** ESPN-style "Start active players" for every remaining day of the given week. */
+export async function startActiveHoopsWeek(leagueId: string, userId: string, teamId: string, week: number) {
+  const b = await leagueBundle(leagueId);
+  const today = easternDayKey();
+  const days = weekDays(b.state.season_start as string, week).filter((d) => d >= today);
+  let done = 0;
+  for (const day of days) {
+    await startActiveHoops(leagueId, userId, teamId, day);
+    done++;
+  }
+  return { ok: true, days: done };
+}
+
 export async function hoopsAddDrop(leagueId: string, userId: string, teamId: string, addId: string, dropId: string | null, viaWaiver = false) {
   const conn = await assertOwnsTeam(leagueId, userId, teamId);
   const b = await leagueBundle(leagueId);
