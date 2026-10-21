@@ -228,7 +228,7 @@ export function BoxScore({ sport, gameId, live, game, competition = "", view = "
           </div>
         </section>
       )}
-      <BoxScoreShare sport={sport} game={game} linescore={linescore} tables={tables} playerId={sharePlayerId} open={shareOpen} onOpenChange={setShareOpen} />
+      {part !== "stats" ? <BoxScoreShare sport={sport} game={game} linescore={linescore} tables={tables} playerId={sharePlayerId} open={shareOpen} onOpenChange={setShareOpen} /> : null}
     </div>
   );
 }
