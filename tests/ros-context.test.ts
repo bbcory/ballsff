@@ -66,3 +66,11 @@ describe("playoff strength", () => {
     expect(playoffStrength({ total: 30, schedule: 95 })).toBeLessThan(playoffStrength({ total: 50, schedule: 50 }));
   });
 });
+
+describe("cut-short games with two injury exits", () => {
+  it("drops both DJ Moore-style early exits (1 and 3 opportunities vs 8-10 normally)", async () => {
+    const { partialGameWeeks } = await import("../src/lib/ros-context");
+    const g = (week: number, points: number, opportunities: number) => ({ week, points, opportunities, rushAttempts: 0, targets: opportunities, touchdowns: 0 });
+    expect(partialGameWeeks([g(1, 21, 8), g(2, -0.1, 1), g(3, 12.7, 10), g(4, 2.7, 3)])).toEqual([2, 4]);
+  });
+});
