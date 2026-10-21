@@ -1118,7 +1118,7 @@ async function fetchCorePlays(path: string, eventId: string): Promise<EspnPlay[]
     const end = it["end"] as Record<string, unknown> | undefined;
     const teamId = refId(it["team"], "teams");
     const startTeam = start ? refId(start["team"], "teams") : undefined;
-    const play: EspnPlay = {
+    const play = {
       ...(it as EspnPlay),
       ...(teamId ? { team: { id: teamId } } : {}),
       participants: parts.flatMap((x) => {
@@ -1128,7 +1128,7 @@ async function fetchCorePlays(path: string, eventId: string): Promise<EspnPlay[]
       ...(start ? { start: { ...(start as EspnPlay["start"]), ...(startTeam ? { team: { id: startTeam } } : {}) } } : {}),
       ...(end ? { end: end as EspnPlay["end"] } : {}),
     };
-    return [play];
+    return [play as EspnPlay];
   });
 }
 
