@@ -10,7 +10,7 @@ export interface PowerInput {
   strength: number;
 }
 
-export const POWER_WEIGHTS = { winPct: 0.25, ppg: 0.25, recent: 0.15, strength: 0.35 } as const;
+export const POWER_WEIGHTS = { winPct: 0.4, ppg: 0.2, recent: 0.1, strength: 0.3 } as const;
 
 function z(values: number[]) {
   const mean = values.reduce((a, b) => a + b, 0) / (values.length || 1);
