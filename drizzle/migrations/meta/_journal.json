@@ -862,6 +862,13 @@
       "when": 1792576356556,
       "tag": "0122_balls_league_opening_night_lineups",
       "breakpoints": true
+    },
+    {
+      "idx": 123,
+      "version": "7",
+      "when": 1792577072306,
+      "tag": "0123_power_rankings_auto_flag",
+      "breakpoints": true
     }
   ]
 }

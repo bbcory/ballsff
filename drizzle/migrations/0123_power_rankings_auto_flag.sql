@@ -1,0 +1,1 @@
+alter table public.power_ranking_weeks add column if not exists auto_generated boolean not null default false;
