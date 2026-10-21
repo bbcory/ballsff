@@ -406,7 +406,7 @@ function GameCenterPage() {
                    <p className="mt-0.5 line-clamp-2 text-[12px] leading-snug text-muted-foreground">{highlights[0].text}</p>
                  </section>
                ) : null}
-                <div role="tablist" className="sticky top-[calc(var(--safe-top)+6.25rem)] z-20 -mx-3 mb-3 grid grid-cols-4 border-b border-border bg-background/95 backdrop-blur">
+                <div role="tablist" className="sticky top-0 z-20 mb-3 grid grid-cols-4 border-b border-border bg-background/95 backdrop-blur">
                   {(["feed", "game", "away", "home"] as const).map((t) => (
                     <button
                       key={t}
