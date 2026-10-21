@@ -611,10 +611,10 @@ export function PlayRow({
   const mainText = playMainText(play);
   const pitchTrail = sport === "mlb" ? play.text.match(/Pitches:\s*([^—]+)/)?.[1]?.trim() ?? "" : "";
   const hoops = basketballSports.has(sport);
-  const hoopsStat = hoops ? statLine.split("·")[0]?.trim() ?? "" : "";
+  const hoopsStat = hoops ? statLine : "";
   const assistStat = hoops && play.assistName
     ? (statFor?.({ ...play, athleteId: "", athleteName: play.assistName, athleteRole: "", text: `${play.assistName} assists`, playType: "Assist" }) ?? "")
-        .split("·").find((s) => /\bast\b/i.test(s))?.trim() ?? ""
+        .trim()
     : "";
   // The distance leads basketball headlines ("26' step-back three") and is lit.
   const headDistance = hoops ? headline.match(/^(Missed )?(\d+')\s(.*)$/) : null;
