@@ -39,6 +39,7 @@ import {
 import { useOpenPlayer } from "@/lib/player-sheet";
 import { useActiveLeague } from "@/lib/active-league";
 import { leagueBundleQuery, leagueWaiversQuery, leagueWatchlistQuery, removePlayerFromTeamWeekCache, teamWeekQuery, weekInfoQuery } from "@/lib/engine-queries";
+import { startActiveHoopsWeekFn } from "@/lib/hoops.functions";
 import { rosterAddDrop, saveTeamLineup, setPlayerTradeBlock } from "@/lib/engine.functions";
 import { clearPendingAdd, getPendingAdd, type PendingAdd } from "@/lib/pending-add";
 import type { PlayerRow } from "@/lib/lineup.server";
@@ -161,6 +162,16 @@ function FootballRosterPage() {
     onSuccess: () => {
       logAction("Lineup saved", { week });
       toast.success("Lineup saved.");
+      void qc.invalidateQueries({ queryKey: ["engine"] });
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+
+  const fillWeekFn = useServerFn(startActiveHoopsWeekFn);
+  const fillWeek = useMutation({
+    mutationFn: () => fillWeekFn({ data: { leagueId: activeLeagueId!, teamId: teamId!, week: week! } }),
+    onSuccess: (r) => {
+      toast.success(r.days ? `Started active players for ${r.days} day${r.days === 1 ? "" : "s"}.` : "This week is already over.");
       void qc.invalidateQueries({ queryKey: ["engine"] });
     },
     onError: (e: Error) => toast.error(e.message),
@@ -528,7 +539,14 @@ function FootballRosterPage() {
 
         <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 border-t-2 border-border bg-surface-1 px-2 py-2.5">
           <Button variant="outline" size="sm" className="h-9 px-3 text-xs" asChild><Link to="/players"><Plus className="mr-1 h-3.5 w-3.5" /> Add</Link></Button>
-          <Button variant="outline" size="sm" className="h-9 min-w-0 px-2 text-xs" onClick={applyBestLineup}>Best lineup</Button>
+          {sport !== "nfl" ? (
+            <div className="grid min-w-0 grid-cols-2 gap-1.5">
+              <Button variant="outline" size="sm" className="h-9 min-w-0 px-2 text-xs" onClick={applyBestLineup}>Today</Button>
+              <Button variant="outline" size="sm" className="h-9 min-w-0 px-2 text-xs" disabled={fillWeek.isPending || !teamId || !week} onClick={() => fillWeek.mutate()}>{fillWeek.isPending ? "Filling…" : "Fill week"}</Button>
+            </div>
+          ) : (
+            <Button variant="outline" size="sm" className="h-9 min-w-0 px-2 text-xs" onClick={applyBestLineup}>Best lineup</Button>
+          )}
           <Button className="h-9 px-3 text-xs" onClick={() => save.mutate()} disabled={save.isPending}>
             {save.isPending ? "Saving…" : "Save lineup"}
           </Button>

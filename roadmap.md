@@ -277,3 +277,4 @@ Plan: .lovable/plan/graphs-across-the-app-2026-10-20.md
 - [x] Body map: most-hurt-areas bar chart (tappable).
 - [x] Compare shape chart (Lab Rankings → Compare, up to 4 players) and HQ roster-vs-league radar.
 - [ ] Standings-over-time line: needs weekly standings snapshots saved (none stored today).
+- [ ] My Team screen rework (waiting on user's direction)

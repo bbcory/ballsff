@@ -47,6 +47,14 @@ export const startActiveHoopsFn = createServerFn({ method: "POST" })
     return startActiveHoops(data.leagueId, context.userId, data.teamId, data.day);
   });
 
+export const startActiveHoopsWeekFn = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({ leagueId: id, teamId: id, week: z.number().int().min(1).max(40) }).parse(d))
+  .handler(async ({ data, context }) => {
+    const { startActiveHoopsWeek } = await import("./hoops.server");
+    return startActiveHoopsWeek(data.leagueId, context.userId, data.teamId, data.week);
+  });
+
 export const hoopsAddDropFn = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d) => z.object({ leagueId: id, teamId: id, addId: z.string(), dropId: z.string().nullable() }).parse(d))
