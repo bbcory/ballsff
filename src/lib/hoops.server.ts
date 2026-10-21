@@ -1712,16 +1712,30 @@ export async function getHoopsTeamRanks(leagueId: string) {
     repl[g] = list[Math.min(list.length - 1, depth[g]! * b.teams.length)] ?? 0;
   }
   const entries: { team_id: string; position_group: string; rank: number; score: number; surplus: number; players: { name: string; rank: number; value: number; ros: number; role: "starter"; offMarket: boolean }[] }[] = [];
+  // Fill each room like a lineup: best players first, each into an open room he can play
+  // (a C/PF goes to F when C is full), so depth at one spot doesn't vanish.
+  const eligible = (pos: string[]) => {
+    if (b.sport !== "nba") return [groupOf(pos)];
+    const p = pos.map((x) => x.toUpperCase());
+    const out: string[] = [];
+    if (p.includes("C")) out.push("C");
+    if (p.some((x) => x === "SF" || x === "PF" || x === "F")) out.push("F");
+    if (p.some((x) => x === "PG" || x === "SG" || x === "G")) out.push("G");
+    return out.length ? out : [groupOf(pos)];
+  };
+  const placed = new Map<string, Map<string, HoopsPlayer[]>>();
+  for (const t of b.teams) {
+    const rooms = new Map(groups.map((g) => [g, [] as HoopsPlayer[]]));
+    const mine = (ros.get(t.id) ?? []).map((id) => poolMap.get(id)).filter((p): p is HoopsPlayer => Boolean(p)).sort((x, y) => y.value - x.value);
+    for (const p of mine) {
+      const room = eligible(p.positions).find((g) => (rooms.get(g)?.length ?? 99) < depth[g]!);
+      if (room) rooms.get(room)!.push(p);
+    }
+    placed.set(t.id, rooms);
+  }
   for (const g of groups) {
     const rows = b.teams.map((t) => {
-      const mine = (ros.get(t.id) ?? []).map((id) => poolMap.get(id)).filter((p): p is HoopsPlayer => Boolean(p) && groupOf(p!.positions) === g).sort((x, y) => y.value - x.value).slice(0, depth[g]);
-      const players = mine.map((p) => ({ name: p.name, rank: p.rank, value: Math.round(Math.max(0, p.value - repl[g]!) * 10) / 10, ros: p.value, role: "starter" as const, offMarket: false }));
-      return { team_id: t.id, position_group: g as string, surplus: Math.round(players.reduce((s, p) => s + p.value, 0) * 10) / 10, players };
-    });
-    const vals = rows.map((r) => r.surplus);
-    const min = Math.min(...vals), span = Math.max(Math.max(...vals) - min, 1);
-    rows.sort((x, y) => y.surplus - x.surplus).forEach((r, i) => entries.push({ ...r, rank: i + 1, score: Math.round(55 + ((r.surplus - min) / span) * 45) }));
-  }
+      const mine = placed.get(t.id)?.get(g) ?? [];
   const totals = new Map<string, number>();
   for (const e of entries) totals.set(e.team_id, (totals.get(e.team_id) ?? 0) + e.surplus);
   const tv = [...totals.values()];
