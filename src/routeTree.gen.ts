@@ -157,6 +157,7 @@ import { Route as ApiPublicHooksRefreshScoresRouteImport } from './routes/api/pu
 import { Route as ApiPublicHooksRefreshStandingsRouteImport } from './routes/api/public/hooks/refresh-standings'
 import { Route as ApiPublicHooksRefreshUfcRankingsRouteImport } from './routes/api/public/hooks/refresh-ufc-rankings'
 import { Route as ApiPublicHooksSettlePredictRouteImport } from './routes/api/public/hooks/settle-predict'
+import { Route as ApiPublicHooksSyncEspnHoopsRouteImport } from './routes/api/public/hooks/sync-espn-hoops'
 import { Route as ApiPublicHooksWeeklyRankingsRouteImport } from './routes/api/public/hooks/weekly-rankings'
 import { Route as ApiPublicHooksWinHistoryTickRouteImport } from './routes/api/public/hooks/win-history-tick'
 import { Route as LivePlayerSportPlayerIdRouteImport } from './routes/live.player.$sport.$playerId'
@@ -927,6 +928,12 @@ const ApiPublicHooksSettlePredictRoute =
     path: '/api/public/hooks/settle-predict',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicHooksSyncEspnHoopsRoute =
+  ApiPublicHooksSyncEspnHoopsRouteImport.update({
+    id: '/api/public/hooks/sync-espn-hoops',
+    path: '/api/public/hooks/sync-espn-hoops',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicHooksWeeklyRankingsRoute =
   ApiPublicHooksWeeklyRankingsRouteImport.update({
     id: '/api/public/hooks/weekly-rankings',
@@ -1103,6 +1110,7 @@ export interface FileRoutesByFullPath {
   '/api/public/hooks/refresh-standings': typeof ApiPublicHooksRefreshStandingsRoute
   '/api/public/hooks/refresh-ufc-rankings': typeof ApiPublicHooksRefreshUfcRankingsRoute
   '/api/public/hooks/settle-predict': typeof ApiPublicHooksSettlePredictRoute
+  '/api/public/hooks/sync-espn-hoops': typeof ApiPublicHooksSyncEspnHoopsRoute
   '/api/public/hooks/weekly-rankings': typeof ApiPublicHooksWeeklyRankingsRoute
   '/api/public/hooks/win-history-tick': typeof ApiPublicHooksWinHistoryTickRoute
   '/live/player/$sport/$playerId': typeof LivePlayerSportPlayerIdRoute
@@ -1253,6 +1261,7 @@ export interface FileRoutesByTo {
   '/api/public/hooks/refresh-standings': typeof ApiPublicHooksRefreshStandingsRoute
   '/api/public/hooks/refresh-ufc-rankings': typeof ApiPublicHooksRefreshUfcRankingsRoute
   '/api/public/hooks/settle-predict': typeof ApiPublicHooksSettlePredictRoute
+  '/api/public/hooks/sync-espn-hoops': typeof ApiPublicHooksSyncEspnHoopsRoute
   '/api/public/hooks/weekly-rankings': typeof ApiPublicHooksWeeklyRankingsRoute
   '/api/public/hooks/win-history-tick': typeof ApiPublicHooksWinHistoryTickRoute
   '/live/player/$sport/$playerId': typeof LivePlayerSportPlayerIdRoute
@@ -1409,6 +1418,7 @@ export interface FileRoutesById {
   '/api/public/hooks/refresh-standings': typeof ApiPublicHooksRefreshStandingsRoute
   '/api/public/hooks/refresh-ufc-rankings': typeof ApiPublicHooksRefreshUfcRankingsRoute
   '/api/public/hooks/settle-predict': typeof ApiPublicHooksSettlePredictRoute
+  '/api/public/hooks/sync-espn-hoops': typeof ApiPublicHooksSyncEspnHoopsRoute
   '/api/public/hooks/weekly-rankings': typeof ApiPublicHooksWeeklyRankingsRoute
   '/api/public/hooks/win-history-tick': typeof ApiPublicHooksWinHistoryTickRoute
   '/live/player/$sport/$playerId': typeof LivePlayerSportPlayerIdRoute
@@ -1565,6 +1575,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/refresh-standings'
     | '/api/public/hooks/refresh-ufc-rankings'
     | '/api/public/hooks/settle-predict'
+    | '/api/public/hooks/sync-espn-hoops'
     | '/api/public/hooks/weekly-rankings'
     | '/api/public/hooks/win-history-tick'
     | '/live/player/$sport/$playerId'
@@ -1715,6 +1726,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/refresh-standings'
     | '/api/public/hooks/refresh-ufc-rankings'
     | '/api/public/hooks/settle-predict'
+    | '/api/public/hooks/sync-espn-hoops'
     | '/api/public/hooks/weekly-rankings'
     | '/api/public/hooks/win-history-tick'
     | '/live/player/$sport/$playerId'
@@ -1870,6 +1882,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/refresh-standings'
     | '/api/public/hooks/refresh-ufc-rankings'
     | '/api/public/hooks/settle-predict'
+    | '/api/public/hooks/sync-espn-hoops'
     | '/api/public/hooks/weekly-rankings'
     | '/api/public/hooks/win-history-tick'
     | '/live/player/$sport/$playerId'
@@ -1927,6 +1940,7 @@ export interface RootRouteChildren {
   ApiPublicHooksRefreshStandingsRoute: typeof ApiPublicHooksRefreshStandingsRoute
   ApiPublicHooksRefreshUfcRankingsRoute: typeof ApiPublicHooksRefreshUfcRankingsRoute
   ApiPublicHooksSettlePredictRoute: typeof ApiPublicHooksSettlePredictRoute
+  ApiPublicHooksSyncEspnHoopsRoute: typeof ApiPublicHooksSyncEspnHoopsRoute
   ApiPublicHooksWeeklyRankingsRoute: typeof ApiPublicHooksWeeklyRankingsRoute
   ApiPublicHooksWinHistoryTickRoute: typeof ApiPublicHooksWinHistoryTickRoute
   LivePlayerSportPlayerIdRoute: typeof LivePlayerSportPlayerIdRoute
@@ -2972,6 +2986,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicHooksSettlePredictRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/hooks/sync-espn-hoops': {
+      id: '/api/public/hooks/sync-espn-hoops'
+      path: '/api/public/hooks/sync-espn-hoops'
+      fullPath: '/api/public/hooks/sync-espn-hoops'
+      preLoaderRoute: typeof ApiPublicHooksSyncEspnHoopsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/hooks/weekly-rankings': {
       id: '/api/public/hooks/weekly-rankings'
       path: '/api/public/hooks/weekly-rankings'
@@ -3325,6 +3346,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicHooksRefreshStandingsRoute: ApiPublicHooksRefreshStandingsRoute,
   ApiPublicHooksRefreshUfcRankingsRoute: ApiPublicHooksRefreshUfcRankingsRoute,
   ApiPublicHooksSettlePredictRoute: ApiPublicHooksSettlePredictRoute,
+  ApiPublicHooksSyncEspnHoopsRoute: ApiPublicHooksSyncEspnHoopsRoute,
   ApiPublicHooksWeeklyRankingsRoute: ApiPublicHooksWeeklyRankingsRoute,
   ApiPublicHooksWinHistoryTickRoute: ApiPublicHooksWinHistoryTickRoute,
   LivePlayerSportPlayerIdRoute: LivePlayerSportPlayerIdRoute,
