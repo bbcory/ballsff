@@ -22,6 +22,7 @@ import { computePlayScore } from "@/lib/play-score";
 import { specialTeamsPlay } from "@/lib/special-teams";
 import type { PlayContext } from "@/lib/play-tags";
 import { PlayScoreBadge } from "./career-moments";
+import { hoopsPlayName, shortName } from "@/lib/hoops-play-name";
 
 export interface LivePlay {
   sequence: number;
@@ -666,13 +667,15 @@ export function PlayRow({
         <Face sport={sport} play={play} teamLogo={logoFor(play.team)} cue={cue} featured={latest} />
         <div className="min-w-0 flex-1">
           <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1">
-            <h3 className={`min-w-0 break-words font-bold uppercase leading-[1.05] text-foreground ${latest ? "text-[20px]" : "text-[16px]"} ${latest && playScore >= 7 ? "big-play-headline" : ""}`}>{headline}</h3>
+            <h3 className={`min-w-0 break-words font-bold leading-[1.05] ${hoops ? "" : "uppercase"} ${hoops && !play.shotMade && play.shootingPlay ? "text-foreground/80" : "text-foreground"} ${latest ? "text-[20px]" : hoops ? "text-[18px]" : "text-[16px]"} ${latest && playScore >= 7 ? "big-play-headline" : ""}`}>
+              {headDistance ? (<>{headDistance[1] ?? ""}<span className={play.shotMade ? "text-primary" : ""}>{headDistance[2]}</span> {headDistance[3]}</>) : headline}
+            </h3>
             {firstDown ? (
               <span className="inline-flex shrink-0 items-center gap-1 rounded border border-success/40 bg-success/15 px-1.5 py-1 text-[10px] font-bold uppercase leading-none text-success">
                 <ArrowRight className="size-3.5" aria-hidden />First down
               </span>
             ) : null}
-            {impact ? <span className="shrink-0 text-[10px] font-bold uppercase text-primary">{impact}</span> : null}
+            {impact && !headDistance ? <span className="shrink-0 text-[10px] font-bold uppercase text-primary">{impact}</span> : null}
           </div>
           {tdPair ? (
             <div className="mt-0.5 flex min-w-0 items-baseline gap-1 text-[11px] text-muted-foreground">
