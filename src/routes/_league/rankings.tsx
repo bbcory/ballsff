@@ -1,3 +1,4 @@
+import { toast } from "sonner";
 import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useMemo, useState } from "react";
@@ -101,7 +102,7 @@ function RankingsPage() {
       <PageHeader
         eyebrow="Weekly"
         title="Power Rankings"
-        description="Posted every Tuesday after Monday night ends. Record and points count, but so do rosters, injuries and recent form."
+        description="Record and points count, but so do rosters, injuries and recent form."
         action={
           isCommish ? (
             <div className="flex flex-wrap justify-end gap-2">
@@ -111,8 +112,18 @@ function RankingsPage() {
                 disabled={writing}
                 onClick={async () => {
                   setWriting(true);
-                  await run(() => generate({ data: { force: true } }), "This week's rankings are posted");
-                  setWriting(false);
+                  try {
+                    const d = await generate();
+                    setOrder(d.entries);
+                    setMeta({ season: d.season, week: d.week, intro: d.intro });
+                    setEditingWeekId(d.existingId);
+                    setEditorOpen(true);
+                    toast.success(d.existingId ? `Draft ready — posting replaces your Week ${d.week} rankings.` : "Draft ready — review it, then post.");
+                  } catch (e) {
+                    toast.error(e instanceof Error ? e.message : "Could not write rankings.");
+                  } finally {
+                    setWriting(false);
+                  }
                 }}
               >
                 <Sparkles className="mr-1.5 h-3.5 w-3.5" /> {writing ? "Writing…" : "Write them for me"}

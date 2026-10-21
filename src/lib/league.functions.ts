@@ -315,13 +315,12 @@ export const saveRankingWeek = createServerFn({ method: "POST" })
     return { ok: true, id: weekId };
   });
 
-/** Commissioner: have the app write (or rewrite) this week's rankings. */
+/** Commissioner: have the app draft this week's rankings. Nothing posts until the commissioner saves. */
 export const generateRankingWeek = createServerFn({ method: "POST" })
-  .inputValidator((data: { force?: boolean }) => data ?? {})
-  .handler(async ({ data }) => {
+  .handler(async () => {
     const { leagueId } = await requireLeagueCommish();
-    const { generatePowerRankings } = await import("./power-rankings-ai.server");
-    return generatePowerRankings(leagueId, { force: !!data.force });
+    const { draftPowerRankings } = await import("./power-rankings-ai.server");
+    return draftPowerRankings(leagueId);
   });
 
 export const deleteRankingWeek = createServerFn({ method: "POST" })

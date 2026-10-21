@@ -43,6 +43,10 @@ export async function ensureRankingTeams(leagueId: string) {
 
 async function gather(leagueId: string) {
   const db = await admin();
+  const { data: lg } = await db.from("leagues").select("sport").eq("id", leagueId).maybeSingle();
+  const sport = String(lg?.sport ?? "nfl");
+  const { isDailySport } = await import("./fantasy-sports");
+  if (isDailySport(sport)) return gatherDaily(leagueId, sport);
   const { getStandings, currentWeek } = await import("./lineup.server");
   const { season, week } = await currentWeek();
   const last = week - 1;
@@ -107,7 +111,60 @@ async function gather(leagueId: string) {
       },
     };
   });
-  return { season, week, last, inputs };
+  return { season, week, last, inputs, sportWord: "football", unit: "week" };
+}
+
+/** Daily sports (basketball, hockey, baseball…): same inputs from the daily engine. */
+async function gatherDaily(leagueId: string, sport: string) {
+  const h = await import("./hoops.server");
+  const { season, week } = await h.getHoopsWeekInfo(leagueId);
+  // Early in week 1 there is no finished week yet: rank off the week in progress.
+  const last = week > 1 ? week - 1 : 1;
+  const { standings } = await h.getHoopsStandings(leagueId);
+  const boards = await Promise.all(Array.from({ length: last }, (_, i) => h.getHoopsScoreboard(leagueId, i + 1)));
+  const next = week > last ? await h.getHoopsScoreboard(leagueId, week) : null;
+  const scoreOf = (team: string, w: number) => {
+    const g = boards[w - 1]?.games.find((x) => x.home.id === team || x.away.id === team);
+    return g ? Number((g.home.id === team ? g.home : g.away).actual ?? 0) : 0;
+  };
+  const oppOf = (games: { home: { id: string }; away: { id: string } }[] | undefined, team: string) => {
+    const g = games?.find((x) => x.home.id === team || x.away.id === team);
+    return g ? (g.home.id === team ? g.away.id : g.home.id) : null;
+  };
+  const name = new Map(standings.map((s) => [s.id, s.name]));
+  const teamWeeks = await Promise.all(standings.map((t) => h.getHoopsTeamWeek(leagueId, t.id, week)));
+  const word: Record<string, string> = { nba: "basketball", wnba: "basketball", ncaam: "basketball", ncaaw: "basketball", nhl: "hockey", mlb: "baseball" };
+  const inputs = standings.map((t, idx) => {
+    const played = t.wins + t.losses + t.ties;
+    const weekly = Array.from({ length: last }, (_, i) => scoreOf(t.id, i + 1)).filter((x) => x > 0);
+    const recent = weekly.slice(-3);
+    const slots = teamWeeks[idx]?.slots ?? [];
+    const starters = slots.filter((x) => x.slot !== "BN" && x.slot !== "IR").length || 10;
+    const roster = slots.flatMap((x) => (x.player ? [x.player] : [])).map((p) => ({ name: p.name, pos: p.position, injury: p.injury || null, perGame: Math.round(Number(p.projected ?? 0) * 10) / 10 })).sort((a, b) => b.perGame - a.perGame);
+    const healthy = roster.filter((r) => !/^(out|ir|o$|inj|sus)/i.test(r.injury ?? ""));
+    const strength = healthy.slice(0, starters).reduce((n, r) => n + r.perGame, 0);
+    const opp = oppOf(boards[last - 1]?.games, t.id);
+    const nextOpp = oppOf(next?.games, t.id);
+    return {
+      id: t.id,
+      winPct: played ? (t.wins + t.ties * 0.5) / played : 0.5,
+      ppg: weekly.length ? weekly.reduce((a, b) => a + b, 0) / weekly.length : 0,
+      recent: recent.length ? recent.reduce((a, b) => a + b, 0) / recent.length : 0,
+      strength,
+      facts: {
+        team: t.name,
+        record: `${t.wins}-${t.losses}${t.ties ? `-${t.ties}` : ""}`,
+        pointsFor: t.pointsFor,
+        weeklyScores: weekly.map((x) => Math.round(x * 10) / 10),
+        lastWeek: opp ? { week: last, scored: scoreOf(t.id, last), allowed: scoreOf(opp, last), opponent: name.get(opp), inProgress: last === week } : null,
+        nextOpponent: nextOpp ? name.get(nextOpp) : null,
+        projectedStarterPointsPerGame: Math.round(strength * 10) / 10,
+        topPlayers: roster.slice(0, 6).map((r) => `${r.name} (${r.pos}, ${r.perGame}/game)`),
+        injured: roster.filter((r) => r.injury && r.perGame >= 15).slice(0, 4).map((r) => `${r.name} (${r.pos}) — ${r.injury}`),
+      },
+    };
+  });
+  return { season, week: last === week ? week : week, last, inputs, sportWord: word[sport] ?? sport, unit: "week" };
 }
 
 const SCHEMA = {
@@ -128,11 +185,11 @@ const SCHEMA = {
   },
 } as const;
 
-async function write(week: number, last: number, ordered: { facts: Record<string, unknown> }[]) {
+async function write(week: number, last: number, ordered: { facts: Record<string, unknown> }[], sportWord = "football") {
   const key = process.env["LOVABLE_API_KEY"];
   if (!key) throw new Error("AI key missing");
   const prompt = [
-    `Write fantasy football power rankings for a friends' league, published before Week ${week} (after Week ${last}).`,
+    last === week ? `Write fantasy ${sportWord} power rankings for a friends' league during Week ${week}, which is still in progress (scores so far).` : `Write fantasy ${sportWord} power rankings for a friends' league, published before Week ${week} (after Week ${last}).`,
     "Teams are listed in the order computed from record, points, recent form and roster strength. Keep that order, but you may move a team up or down at most 2 spots when the facts clearly justify it (e.g. a stacked roster with a bad-luck record, or a hot record propped up by an easy schedule). Return every team exactly once, in your final order, using the exact team names given.",
     "For each team write 1-2 short sentences (max ~35 words): a quick recap of last week and an outlook, naming real players, the score, injuries or the next opponent where it matters. Casual, a little funny, never mean-spirited, no betting talk, no hashtags or emojis. Use only the facts given — never invent stats, trades or news.",
     "Intro: one or two sentences summing up the week in the league.",
@@ -156,23 +213,14 @@ async function write(week: number, last: number, ordered: { facts: Record<string
   return JSON.parse(text) as { intro: string; teams: { team: string; note: string }[] };
 }
 
-/** Build, write and publish this week's rankings. `force` replaces an existing week. */
-export async function generatePowerRankings(leagueId: string, opts: { force?: boolean } = {}) {
+/** Build and write this week's rankings as a draft. Nothing is posted — the commissioner reviews and posts it. */
+export async function draftPowerRankings(leagueId: string) {
   const db = await admin();
-  const { season, week, last, inputs } = await gather(leagueId);
-  if (last < 1) return { skipped: "no games played yet" };
-  const { data: existing } = await db
-    .from("power_ranking_weeks")
-    .select("id, auto_generated")
-    .eq("league_id", leagueId)
-    .eq("season", season)
-    .eq("week", week)
-    .maybeSingle();
-  if (existing && !opts.force) return { skipped: "already posted", id: existing.id };
-
+  const { season, week, last, inputs, sportWord } = await gather(leagueId);
+  if (last < 1 || !inputs.length) throw new Error("No games played yet.");
   const scored = powerScores(inputs);
   const ordered = scored.map((s) => inputs.find((i) => i.id === s.id)!);
-  const out = await write(week, last, ordered);
+  const out = await write(week, last, ordered, sportWord);
 
   // Trust the writer's order only if every team appears once and nobody moved more than 2 spots.
   const nameToId = new Map(ordered.map((o) => [String(o.facts["team"]).trim().toLowerCase(), o.id]));
@@ -185,40 +233,13 @@ export async function generatePowerRankings(leagueId: string, opts: { force?: bo
   const final = valid ? picked.map((p) => p.id!) : ordered.map((o) => o.id);
 
   const teamMap = await ensureRankingTeams(leagueId);
-  let weekId = existing?.id;
-  if (weekId) {
-    await db.from("power_ranking_weeks").update({ intro: out.intro, auto_generated: true } as never).eq("id", weekId);
-    await db.from("power_ranking_entries").delete().eq("week_id", weekId);
-  } else {
-    const { data, error } = await db
-      .from("power_ranking_weeks")
-      .insert({ league_id: leagueId, season, week, intro: out.intro, auto_generated: true } as never)
-      .select("id")
-      .single();
-    if (error || !data) throw new Error(error?.message ?? "Could not save rankings.");
-    weekId = data.id;
-  }
-  const rows = final
-    .map((id, i) => ({ week_id: weekId!, team_id: teamMap.get(id)!, rank: i + 1, note: notes.get(id) ?? "" }))
-    .filter((r) => r.team_id);
-  const { error } = await db.from("power_ranking_entries").insert(rows);
-  if (error) throw new Error(error.message);
-  return { id: weekId, week, count: rows.length };
+  const { data: existing } = await db.from("power_ranking_weeks").select("id").eq("league_id", leagueId).eq("season", season).eq("week", week).maybeSingle();
+  return {
+    season,
+    week,
+    intro: out.intro,
+    existingId: existing?.id ?? null,
+    entries: final.map((id) => ({ team_id: teamMap.get(id) ?? "", note: notes.get(id) ?? "" })).filter((e) => e.team_id),
+  };
 }
 
-/** Rollover step: every live football league that hasn't posted this week yet. */
-export async function generateAllFootballRankings() {
-  const db = await admin();
-  const { data } = await db
-    .from("leagues")
-    .select("id")
-    .eq("sport", "nfl")
-    .eq("is_test_league", false)
-    .eq("status", "in_season")
-    .limit(25);
-  const errors: string[] = [];
-  for (const l of data ?? []) {
-    try { await generatePowerRankings(l.id); } catch (e) { errors.push(e instanceof Error ? e.message : "failed"); }
-  }
-  if (errors.length) throw new Error(errors.slice(0, 3).join(" · "));
-}
