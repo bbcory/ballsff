@@ -363,6 +363,34 @@ export const leaveLeague = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
+/** Commissioner: remove a manager from the league. Their team stays, just opens up. */
+export const removeLeagueMember = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { leagueId: string; userId: string }) => d)
+  .handler(async ({ data, context }) => {
+    const role = await assertMember(data.leagueId, context.userId).catch(() => null);
+    if (role !== "commissioner" && role !== "co_commissioner") {
+      await assertSiteAdmin(context.supabase, context.userId);
+    }
+    if (data.userId === context.userId) throw new Error("Use Leave league to remove yourself.");
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: target } = await supabaseAdmin
+      .from("league_members")
+      .select("role")
+      .eq("league_id", data.leagueId)
+      .eq("user_id", data.userId)
+      .maybeSingle();
+    if (!target) throw new Error("That person isn't in this league.");
+    if (target.role === "commissioner") throw new Error("The commissioner can't be removed.");
+    await supabaseAdmin
+      .from("teams_v2")
+      .update({ owner_user_id: null })
+      .eq("league_id", data.leagueId)
+      .eq("owner_user_id", data.userId);
+    await supabaseAdmin.from("league_members").delete().eq("league_id", data.leagueId).eq("user_id", data.userId);
+    return { ok: true };
+  });
+
 /** Hand the league to another member: they become commissioner, you become a member. */
 export const transferCommissioner = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])

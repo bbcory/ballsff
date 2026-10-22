@@ -2,11 +2,11 @@ import { useEffect, useState } from "react";
 import { createFileRoute, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { Plus, LogIn, Users, Shield, Settings2, Copy, Pencil } from "lucide-react";
-
+import { Plus, LogIn, Users, Shield, Settings2, Copy, Pencil, UserMinus } from "lucide-react";
+import { ConfirmButton } from "@/components/league/confirm-button";
 import { myLeaguesQuery, teamOwnersQuery } from "@/lib/engine-queries";
 import { useActiveLeague } from "@/lib/active-league";
-import { assignTeamOwner, claimTeam, createLeague, deleteLeague, joinLeague, transferCommissioner } from "@/lib/engine.functions";
+import { assignTeamOwner, claimTeam, createLeague, deleteLeague, joinLeague, removeLeagueMember, transferCommissioner } from "@/lib/engine.functions";
 import { useAuth } from "@/lib/auth";
 import { DEFAULT_SETTINGS, settingsForSport, scoringLabel, starterCount, type LeagueSettings } from "@/lib/league-settings";
 import { LeagueSettingsForm } from "@/components/league/settings-form";
@@ -263,6 +263,7 @@ function TeamsPanel() {
   const owners = useQuery(teamOwnersQuery(activeLeagueId));
   const claim = useServerFn(claimTeam);
   const assign = useServerFn(assignTeamOwner);
+  const removeMember = useServerFn(removeLeagueMember);
   const [busyTeam, setBusyTeam] = useState<string | null>(null);
   const [err, setErr] = useState("");
 
@@ -348,8 +349,41 @@ function TeamsPanel() {
         />
       )}
       <p className="text-[11px] text-muted-foreground">
-        {isCommish ? "Pick an owner for each team. Everyone can hold one team per league." : "Open teams are yours to claim."}
+        {isCommish ? "Pick an owner for each team, or choose Open team to take a manager off it. Everyone can hold one team per league." : "Open teams are yours to claim."}
       </p>
+      {isCommish && (
+        <div className="space-y-1 border-t border-border pt-3">
+          <h3 className="text-xs font-bold uppercase tracking-wide text-muted-foreground">Members</h3>
+          <div className="divide-y divide-border">
+            {members.map((m) => {
+              const team = teams.find((t) => t.ownerId === m.userId);
+              const removable = m.userId !== user?.id && m.role !== "commissioner";
+              return (
+                <div key={m.userId} className="flex items-center gap-2 py-2">
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-sm font-semibold">{m.name}</span>
+                    <span className="block truncate text-[11px] text-muted-foreground">
+                      {m.role === "member" ? "Manager" : m.role === "co_commissioner" ? "Co-commish" : "Commish"} · {team?.name ?? "No team"}
+                    </span>
+                  </span>
+                  {removable && (
+                    <ConfirmButton
+                      title={`Remove ${m.name}?`}
+                      description={`They'll leave the league${team ? ` and ${team.name} becomes an open team (roster stays)` : ""}. They can rejoin with the invite code.`}
+                      confirmLabel="Remove"
+                      className="h-9 px-2 text-destructive"
+                      disabled={busyTeam === m.userId}
+                      onConfirm={() => void run(m.userId, () => removeMember({ data: { leagueId: activeLeagueId, userId: m.userId } }))}
+                    >
+                      <UserMinus className="h-4 w-4" />
+                    </ConfirmButton>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
     </div>
   );
 }
