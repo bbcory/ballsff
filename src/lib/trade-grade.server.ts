@@ -272,7 +272,8 @@ const depthOrder = new Map<string, { order: number; leadId: string | null; leadI
     if (!["QB", "RB", "WR", "TE"].includes(position) || !p.nfl_team) continue;
     const key = `${p.nfl_team}|${position}`;
     const list = groups.get(key) ?? [];
-    list.push({ id: p.id, injury: p.injury_status, ros: (values.healthyRate.get(p.id) ?? 0) * 17 + rosFor(p.id) });
+    list.push({ id: p.id, injury: p.injury_status, // Healthy role, not current projection: an injured backup keeps his spot in line.
+    ros: (values.healthyRate.get(p.id) ?? 0) * 17 || rosFor(p.id) });
     groups.set(key, list);
   }
   for (const list of groups.values()) {
@@ -283,7 +284,7 @@ const depthOrder = new Map<string, { order: number; leadId: string | null; leadI
 const marginalStarterValue = (position: string) => {
   const line = starterLineOf[position] ?? 0;
   const repl = (levels[position] ?? 0) / weeksLeftCtx;
-  return Math.max(0, line - repl) * weeksLeftCtx * 0.5;
+  return Math.max(0, line - repl) * weeksLeftCtx * 0.75;
 };
 const injuryOf = new Map(depthPool.map((p) => [p.id, p.injury_status] as const));
 const rawBreakdown = new Map<string, { week: number; ros: number; insurance: number; expected: number }>();
@@ -300,7 +301,9 @@ for (const row of rosterRows) {
   if (depth && depth.leadId && depth.leadId !== p.id) {
     const lead = weeklyFor(depth.leadId, group, injuryOf.get(depth.leadId) ?? null);
     const leadOut = ["out", "ir", "doubtful"].includes(injuryPhase(depth.leadInjury));
-    insurance = insuranceValue(group, depth.order, lead.total, leadOut, marginalStarterValue(group));
+    // Handcuff value only counts for the weeks he is healthy enough to step in.
+    const healthyShare = values.weeks.length ? Math.max(0, values.weeks.length - weekly.returnIndex) / values.weeks.length : 1;
+    insurance = insuranceValue(group, depth.order, lead.total, leadOut, marginalStarterValue(group)) * healthyShare;
   }
   const qbMult = group === "QB" ? qbTradeMultiplier(qbRankOf(p.id), superflex) : 1;
   rawBreakdown.set(p.id, { week: weekly.thisWeek * qbMult, ros: weekly.later * qbMult, insurance: insurance * qbMult, expected: weekly.expectedPoints });
