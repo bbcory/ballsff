@@ -140,7 +140,7 @@ export function insuranceValue(
   cap: number,
 ): number {
   if (depthOrder < 2 || leadValue <= 0) return 0;
-  const base = position === "RB" ? 0.14 : position === "QB" ? 0.05 : position === "TE" ? 0.05 : 0.04;
+  const base = position === "RB" ? 0.22 : position === "QB" ? 0.05 : position === "TE" ? 0.05 : 0.04;
   const share = (depthOrder === 2 ? base : base * 0.35) * (leadInjured ? 1.6 : 1);
   return Math.min(leadValue * share, cap);
 }
