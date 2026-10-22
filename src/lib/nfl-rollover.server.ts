@@ -52,6 +52,10 @@ export async function runNflRollover(mode: "rollover" | "touchup") {
     catch (e) { steps.push({ step: name, ms: Date.now() - t, ok: false }); errors.push(`${name}: ${e instanceof Error ? e.message.slice(0, 160) : "failed"}`); }
   };
 
+  await step("ESPN final scores", async () => {
+    const lab = await import("./admin-trade-lab.server");
+    await (await import("./espn-import.server")).syncEspnFinalScores(await lab.bigBallsLeagueId());
+  });
   await step("Final stats & usage", async () => {
     const s = await import("./sleeper.server");
     await s.syncWeekStats(season, last);
