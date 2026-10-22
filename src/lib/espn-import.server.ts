@@ -166,7 +166,56 @@ export async function importEspnSeason(leagueId: string) {
   };
 }
 
+/**
+ * Ongoing: copy ESPN's final scores (and matchup pairings) for every finished
+ * week into our tables, so records and points match ESPN exactly. ESPN is the
+ * source of truth for linked leagues; stat corrections there flow through here.
+ */
+export async function syncEspnFinalScores(leagueId: string) {
+  const db = await admin();
+  const league = await fetchEspnLeague();
+  if (league.error) throw new Error(league.error);
+  const { map, unmatched } = await mapEspnTeams(leagueId, league);
+  if (map.size === 0) throw new Error("No teams matched to ESPN.");
+  const now = new Date().toISOString();
+  const done = league.matchups.filter(
+    (m) => m.week < league.currentWeek && m.awayTeamId != null && m.winner && m.winner !== "UNDECIDED",
+  );
+  const weeks = [...new Set(done.map((m) => m.week))];
+  const scores: { league_id: string; team_id: string; week: number; actual: number; is_final: boolean; updated_at: string }[] = [];
+  for (const w of weeks) {
+    const games = done.filter((m) => m.week === w);
+    const pairs = games
+      .map((m) => ({ home: map.get(m.homeTeamId), away: map.get(m.awayTeamId!), m }))
+      .filter((p): p is { home: string; away: string; m: (typeof games)[number] } => !!p.home && !!p.away);
+    if (pairs.length !== games.length) continue; // never half-write a week
+    for (const p of pairs) {
+      scores.push(
+        { league_id: leagueId, team_id: p.home, week: w, actual: p.m.homeScore, is_final: true, updated_at: now },
+        { league_id: leagueId, team_id: p.away, week: w, actual: p.m.awayScore, is_final: true, updated_at: now },
+      );
+    }
+    // Keep pairings identical to ESPN for that week.
+    const { data: ours } = await db.from("schedule_matchups").select("home_team_id, away_team_id").eq("league_id", leagueId).eq("week", w);
+    const key = (a: string, b: string) => [a, b].sort().join("|");
+    const ourSet = new Set((ours ?? []).map((g) => key(g.home_team_id, g.away_team_id)));
+    if (ourSet.size !== pairs.length || pairs.some((p) => !ourSet.has(key(p.home, p.away)))) {
+      await db.from("schedule_matchups").delete().eq("league_id", leagueId).eq("week", w);
+      const { error } = await db.from("schedule_matchups").insert(
+        pairs.map((p) => ({ league_id: leagueId, week: w, home_team_id: p.home, away_team_id: p.away, is_playoff: w > 14 })),
+      );
+      if (error) throw new Error(error.message);
+    }
+  }
+  for (let i = 0; i < scores.length; i += 400) {
+    const { error } = await db.from("team_week_scores").upsert(scores.slice(i, i + 400), { onConflict: "league_id,team_id,week" });
+    if (error) throw new Error(error.message);
+  }
+  return { weeks: weeks.sort((a, b) => a - b), rows: scores.length, unmatched };
+}
+
 /** Records straight from ESPN, for eyeballing against our imported standings. */
+
 export async function espnRecordCheck(leagueId: string) {
   const league = await fetchEspnLeague();
   if (league.error) throw new Error(league.error);
