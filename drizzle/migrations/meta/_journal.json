@@ -869,6 +869,13 @@
       "when": 1792577072306,
       "tag": "0123_power_rankings_auto_flag",
       "breakpoints": true
+    },
+    {
+      "idx": 124,
+      "version": "7",
+      "when": 1792708910149,
+      "tag": "0124_rls_tighten_league_membership",
+      "breakpoints": true
     }
   ]
 }
