@@ -183,9 +183,14 @@ export async function buildRankAssist(conn: Db) {
   const kept = rows.filter((r) => r.enginePosRank <= DEPTH[r.position]!);
   await saveSnapshot(season, week, kept).catch(() => undefined);
 
+  const { anchorsFromAdp } = await import("./overall-board");
+  const { data: adpRows } = await conn.from("nfl_players").select("position, adp_ppr").eq("is_active", true).eq("is_fantasy", true).lt("adp_ppr", 999).order("adp_ppr").limit(400);
+  const anchors = anchorsFromAdp(((adpRows ?? []) as { position: string; adp_ppr: number | null }[]).map((r) => ({ position: norm(r.position), adp: r.adp_ppr })));
+
   return {
     season,
     week,
+    anchors,
     sourceLabel: "Sleeper",
     sourceOk: next4.size > 0,
     updatedAt: new Date().toISOString(),

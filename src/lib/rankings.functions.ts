@@ -112,9 +112,12 @@ async function projectionBoard(): Promise<BoardPlayer[]> {
     }),
   );
   const merged = batches.flat();
-  const { overallValueOrder } = await import("./overall-board");
+  const { overallValueOrder, anchorsFromAdp } = await import("./overall-board");
+  const { data: adpRows } = await supabase.from("nfl_players").select("position, adp_ppr").eq("is_active", true).eq("is_fantasy", true).lt("adp_ppr", 999).order("adp_ppr").limit(400);
+  const anchors = anchorsFromAdp(((adpRows ?? []) as { position: string; adp_ppr: number | null }[]).map((r) => ({ position: normalizePosition(r.position), adp: r.adp_ppr })));
   const ordered = overallValueOrder(
     merged.map((r) => ({ row: r, position: normalizePosition(r.position), points: Number(r.proj_ppr ?? 0) })),
+    anchors,
   ).map((x) => x.row);
   return withPositionRanks(ordered.map((r, i) => toBoardPlayer(r, i + 1)));
 }

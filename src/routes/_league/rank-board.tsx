@@ -24,6 +24,7 @@ import {
 import { CSS } from "@dnd-kit/utilities";
 
 import { useAuth } from "@/lib/auth";
+import { overallFromAssist } from "@/lib/overall-board";
 import { InjuryTag } from "@/components/league/injury-tag";
 import { injuryInfo } from "@/lib/injury";
 import { PageHeader } from "@/components/league/page-header";
@@ -175,6 +176,25 @@ function RankBoardEditor() {
    * every position's slots on the overall board where they are.
    * keepTop: how many of your own top guys per position stay untouched.
    */
+  /** Whole board from scratch: our position order, placed overall near where each position is drafted. */
+  function rebuildOverall() {
+    const rows = assist.data?.rows ?? [];
+    if (!rows.length) { toast.error("Reference rankings haven't loaded yet."); return; }
+    const have = new Map(players.map((p) => [p.player_id, p]));
+    const ordered = overallFromAssist(rows, assist.data?.anchors).slice(0, 300);
+    const used = new Set<string>();
+    const next = ordered.map((r) => {
+      used.add(r.player_id);
+      return have.get(r.player_id) ?? { player_id: r.player_id, overall_rank: 0, position: r.position, position_rank: 0, note: "", prev_overall_rank: null, full_name: r.full_name, nfl_team: r.nfl_team, headshot_url: r.headshot_url, injury_status: r.injury_status, proj_ppr: r.proj_ppr };
+    });
+    for (const p of players) if (!used.has(p.player_id)) next.push(p);
+    setUndoStack((u) => [players, ...u].slice(0, 5));
+    setDraft(next);
+    setDirty(true);
+    setAutoOpen(false);
+    toast.success("Board rebuilt — QBs placed near where they're drafted. Review, then Save.");
+  }
+
   function autoRank(positions: string[], keepTop: Record<string, number>, addMissing: boolean) {
     const rows = assist.data?.rows ?? [];
     if (!rows.length) { toast.error("Reference rankings haven't loaded yet."); return; }
@@ -333,8 +353,8 @@ function RankBoardEditor() {
             <Button size="sm" variant="secondary" className="w-full justify-start" disabled={!assist.data} onClick={() => autoRank(["QB", "RB", "WR", "TE", "K", "DEF"], { QB: 15, RB: 30, WR: 36, TE: 12 }, true)}>
               Depth only — keep my top starters, sort everyone below
             </Button>
-            <Button size="sm" variant="outline" className="w-full justify-start" disabled={!assist.data} onClick={() => autoRank(tab === "ALL" ? ["QB", "RB", "WR", "TE", "K", "DEF"] : [tab], {}, true)}>
-              Re-rank {tab === "ALL" ? "every position" : tab} completely
+            <Button size="sm" variant="outline" className="w-full justify-start" disabled={!assist.data} onClick={() => (tab === "ALL" ? rebuildOverall() : autoRank([tab], {}, true))}>
+              {tab === "ALL" ? "Rebuild the whole overall board" : `Re-rank ${tab} completely`}
             </Button>
           </div>
         )}

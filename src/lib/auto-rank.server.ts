@@ -41,17 +41,9 @@ async function autoNfl(): Promise<number> {
   const out = await buildRankAssist(conn);
   if (!out.rows.length) return 0;
 
-  // Positional order from the blend; overall scale from market points so a QB12 and a WR12 compare fairly.
-  const byPos = new Map<string, typeof out.rows>();
-  for (const r of out.rows) byPos.set(r.position, [...(byPos.get(r.position) ?? []), r]);
-  const scored: { id: string; position: string; posRank: number; score: number; name: string; team: string }[] = [];
-  for (const [pos, list] of byPos) {
-    const scale = list.map((r) => (r.sleeperNext4 > 0 ? r.sleeperNext4 : r.proj_ppr * 4)).sort((a, b) => b - a);
-    const ordered = [...list].sort((a, b) => a.enginePosRank - b.enginePosRank);
-    ordered.forEach((r, i) => scored.push({ id: r.player_id, position: pos, posRank: i + 1, score: scale[i] ?? 0, name: r.full_name, team: r.nfl_team }));
-  }
-  const { overallValueOrder } = await import("./overall-board");
-  const top = overallValueOrder(scored.map((s) => ({ ...s, points: s.score }))).slice(0, 300);
+  // Our position order on one overall scale, referenced against where each position is drafted.
+  const { overallFromAssist } = await import("./overall-board");
+  const top = overallFromAssist(out.rows, out.anchors).slice(0, 300).map((r) => ({ id: r.player_id, position: r.position, name: r.full_name, team: r.nfl_team }));
   const { backupCurrentBoard } = await import("./rank-backups.server");
   await backupCurrentBoard("Before weekly auto-follow");
 
