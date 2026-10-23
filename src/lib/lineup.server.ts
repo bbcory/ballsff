@@ -200,8 +200,9 @@ async function leagueScoring(leagueId: string): Promise<ScoringRules> {
 
 async function rosterWithPoints(leagueId: string, teamIds: string[], season: number, week: number) {
   const db = await admin();
-  await ensureDvp(season, week).catch(() => null);
-  const [{ data: spots }, scoring, games] = await Promise.all([
+  // Independent lookups run together — this sits on My Team's load path.
+  const { appProjections, leagueUsesAppProjections } = await import("./projection.server");
+  const [{ data: spots }, scoring, games, useApp] = await Promise.all([
     db
       .from("roster_spots")
       .select("team_id, player_id, nfl_players(id, full_name, position, nfl_team, injury_status, headshot_url, ppr_rank, proj_ppr)")
@@ -209,19 +210,18 @@ async function rosterWithPoints(leagueId: string, teamIds: string[], season: num
       .in("team_id", teamIds),
     leagueScoring(leagueId),
     gameStateByTeam(season, week).catch(() => new Map()),
+    leagueUsesAppProjections(leagueId).catch(() => false),
+    ensureDvp(season, week).catch(() => null),
   ]);
-  const grades = await getGradeTable(season, scoring, week);
-
 
   const ids = (spots ?? []).map((s) => s.player_id);
   // Our own projection engine, unless this league opted back to the feed.
-  const { appProjections, leagueUsesAppProjections } = await import("./projection.server");
-  const useApp = await leagueUsesAppProjections(leagueId).catch(() => false);
-  const appProj = useApp && ids.length ? await appProjections(season, week, scoring, ids).catch(() => new Map()) : new Map();
-  const [{ data: stats }, { data: projs }, { data: priorStats }, { data: allPlayers }] = await Promise.all([
+  const [grades, appProj, { data: stats }, { data: projs }, { data: priorStats }] = await Promise.all([
+    getGradeTable(season, scoring, week),
+    useApp && ids.length ? appProjections(season, week, scoring, ids).catch(() => new Map()) : Promise.resolve(new Map()),
     ids.length
       ? db.from("player_stats").select("player_id, stats_json").eq("season", season).eq("week", week).in("player_id", ids)
-      : { data: [] },
+      : Promise.resolve({ data: [] as { player_id: string; stats_json: unknown }[] }),
     ids.length
       ? db
           .from("player_projections")
@@ -229,12 +229,12 @@ async function rosterWithPoints(leagueId: string, teamIds: string[], season: num
           .eq("season", season)
           .eq("week", week)
           .in("player_id", ids)
-      : { data: [] },
+      : Promise.resolve({ data: [] as { player_id: string; stats_json: unknown; updated_at: string }[] }),
     ids.length && week > 1
       ? db.from("player_stats").select("player_id, week, stats_json").eq("season", season).lt("week", week).in("player_id", ids)
-      : { data: [] },
-    db.from("nfl_players").select("id, position, nfl_team").in("id", ids),
+      : Promise.resolve({ data: [] as { player_id: string; week: number; stats_json: unknown }[] }),
   ]);
+  const allPlayers = (spots ?? []).flatMap((s) => (s.nfl_players ? [s.nfl_players] : []));
 
   const statLine = new Map((stats ?? []).map((r) => [r.player_id, (r.stats_json ?? {}) as StatLine]));
   const projLine = new Map((projs ?? []).map((r) => [r.player_id, { stats: (r.stats_json ?? {}) as StatLine, updatedAt: r.updated_at }]));
