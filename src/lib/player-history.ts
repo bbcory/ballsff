@@ -1,0 +1,203 @@
+/** Pure helpers for player-vs-team and player-vs-player history. */
+
+export interface HistoryGame {
+  id: string;
+  date: string;
+  /** Year ESPN files the season under (NBA 2024 = 2023-24). */
+  season: number;
+  post: boolean;
+  home: boolean;
+  result: string;
+  score: string;
+  teamId: string;
+  team: string;
+  oppId: string;
+  opp: string;
+  oppName: string;
+  oppLogo: string;
+  /** Stat name → display value ("10-18", "55.6", "28"). */
+  stats: Record<string, string>;
+}
+
+export interface PlayerHistory {
+  sport: string;
+  playerId: string;
+  name: string;
+  headshot: string;
+  position: string;
+  team: string;
+  labels: string[];
+  names: string[];
+  seasons: Array<{ year: number; label: string }>;
+  games: HistoryGame[];
+}
+
+export type GameType = "all" | "reg" | "post";
+
+export interface HistoryFilter {
+  from?: number | undefined;
+  to?: number | undefined;
+  type?: GameType | undefined;
+  oppId?: string | undefined;
+}
+
+export function filterGames(games: HistoryGame[], f: HistoryFilter): HistoryGame[] {
+  return games.filter(
+    (g) =>
+      (f.from === undefined || g.season >= f.from) &&
+      (f.to === undefined || g.season <= f.to) &&
+      (!f.type || f.type === "all" || (f.type === "post" ? g.post : !g.post)) &&
+      (!f.oppId || g.oppId === f.oppId),
+  );
+}
+
+/** Range presets relative to the player's own seasons. */
+export function presetRange(seasons: number[], preset: "season" | "last5" | "career"): { from?: number; to?: number } {
+  if (!seasons.length || preset === "career") return {};
+  const last = seasons[seasons.length - 1]!;
+  return preset === "season" ? { from: last, to: last } : { from: last - 4, to: last };
+}
+
+const isPct = (name: string) => /pct|percentage/i.test(name);
+const isMadeAtt = (v: string) => /^\d+-\d+$/.test(v);
+const isMax = (name: string) => /^long|longest/i.test(name);
+const isRate = (name: string) => /^(yardsPer|avg|average|era|whip|savePct|goalsAgainstAverage|ops|onBase|slugging)/i.test(name) || /Average$/.test(name);
+
+function numeric(v: string | undefined): number | null {
+  if (v === undefined || v === "" || v === "-" || v === "--") return null;
+  // Minutes "34:12" → 34.2
+  const clock = v.match(/^(\d+):(\d{2})$/);
+  if (clock) return Number(clock[1]) + Number(clock[2]) / 60;
+  const n = Number(v.replace(/[%,]/g, ""));
+  return Number.isFinite(n) ? n : null;
+}
+
+export interface StatAverage {
+  name: string;
+  label: string;
+  /** Per-game average (or recomputed % / max). */
+  value: number | null;
+  /** Display, e.g. "8.4-17.1" or "48.9". */
+  display: string;
+  total: string;
+}
+
+/** Per-game averages over a set of games, label by label. */
+export function averages(h: Pick<PlayerHistory, "labels" | "names">, games: HistoryGame[]): StatAverage[] {
+  const n = games.length;
+  return h.names.map((name, i) => {
+    const label = h.labels[i] ?? name;
+    const values = games.map((g) => g.stats[name]);
+    const present = values.filter((v): v is string => v !== undefined && v !== "-" && v !== "");
+    if (!n || !present.length) return { name, label, value: null, display: "–", total: "–" };
+    if (present.some(isMadeAtt)) {
+      let made = 0, att = 0;
+      for (const v of present) {
+        const [m, a] = v.split("-").map(Number);
+        made += m ?? 0;
+        att += a ?? 0;
+      }
+      return { name, label, value: made / present.length, display: `${(made / present.length).toFixed(1)}-${(att / present.length).toFixed(1)}`, total: `${made}-${att}` };
+    }
+    // Shooting % recomputed from the made-attempted column before it.
+    if (isPct(name) && i > 0) {
+      const prev = h.names[i - 1]!;
+      let made = 0, att = 0, ok = false;
+      for (const g of games) {
+        const v = g.stats[prev];
+        if (v && isMadeAtt(v)) {
+          const [m, a] = v.split("-").map(Number);
+          made += m ?? 0;
+          att += a ?? 0;
+          ok = true;
+        }
+      }
+      if (ok) {
+        const pct = att ? (made / att) * 100 : 0;
+        return { name, label, value: pct, display: att ? pct.toFixed(1) : "–", total: att ? pct.toFixed(1) : "–" };
+      }
+    }
+    const nums = present.map(numeric).filter((x): x is number => x !== null);
+    if (!nums.length) return { name, label, value: null, display: "–", total: "–" };
+    if (isMax(name)) {
+      const m = Math.max(...nums);
+      return { name, label, value: m, display: String(m), total: String(m) };
+    }
+    const sum = nums.reduce((a, b) => a + b, 0);
+    const avg = sum / nums.length;
+    if (isPct(name) || isRate(name)) return { name, label, value: avg, display: avg.toFixed(avg < 10 ? 2 : 1), total: avg.toFixed(avg < 10 ? 2 : 1) };
+    return { name, label, value: avg, display: avg.toFixed(1), total: Number.isInteger(sum) ? String(sum) : sum.toFixed(1) };
+  });
+}
+
+export function record(games: HistoryGame[]) {
+  let w = 0, l = 0, t = 0;
+  for (const g of games) {
+    if (g.result === "W") w += 1;
+    else if (g.result === "L") l += 1;
+    else if (g.result === "T" || g.result === "D") t += 1;
+  }
+  return { w, l, t, text: t ? `${w}-${l}-${t}` : `${w}-${l}` };
+}
+
+/** Headline stat names per sport family, in order; first available wins. */
+const KEY_STATS: Record<string, string[]> = {
+  basketball: ["points", "totalRebounds", "assists", "steals", "blocks", "threePointFieldGoalsMade-threePointFieldGoalsAttempted", "fieldGoalPct"],
+  football: ["passingYards", "passingTouchdowns", "interceptions", "rushingYards", "rushingTouchdowns", "receptions", "receivingYards", "receivingTouchdowns", "receivingTargets", "totalTackles", "sacks"],
+  baseball: ["hits", "homeRuns", "RBIs", "runs", "avg", "OPS", "strikeouts", "innings", "ERA", "earnedRuns"],
+  hockey: ["goals", "assists", "points", "shotsTotal", "plusMinus", "saves", "savePct", "goalsAgainst"],
+  soccer: ["totalGoals", "goalAssists", "totalShots", "shotsOnTarget", "saves"],
+};
+
+export function sportFamilyOf(sport: string) {
+  if (sport === "nba" || sport === "ncaam" || sport === "ncaaw" || sport === "wnba") return "basketball";
+  if (sport === "nfl" || sport === "ncaaf") return "football";
+  if (sport === "mlb") return "baseball";
+  if (sport === "nhl") return "hockey";
+  return "soccer";
+}
+
+/** Up to `max` headline stats this player actually records. */
+export function keyStats(sport: string, avgs: StatAverage[], max = 4): StatAverage[] {
+  const wanted = KEY_STATS[sportFamilyOf(sport)] ?? [];
+  const byName = new Map(avgs.map((a) => [a.name, a]));
+  const out: StatAverage[] = [];
+  for (const name of wanted) {
+    const a = byName.get(name);
+    // Skip stats he never really records (a WR's 0.0 passing yards).
+    if (a && a.value !== null && (a.value > 0.05 || /pct|avg|era/i.test(name))) out.push(a);
+    if (out.length >= max) break;
+  }
+  return out.length ? out : avgs.filter((a) => a.value !== null).slice(0, max);
+}
+
+/** Stats where a lower number is better. */
+export const LOWER_BETTER = /turnovers|fouls|interceptions|fumbles|ERA|WHIP|earnedRuns|goalsAgainst|strikeouts$/;
+
+/** Opponents faced in a set of games, most games first. */
+export function opponents(games: HistoryGame[]) {
+  const map = new Map<string, { id: string; abbr: string; name: string; logo: string; games: number }>();
+  for (const g of games) {
+    if (!g.oppId) continue;
+    const cur = map.get(g.oppId) ?? { id: g.oppId, abbr: g.opp, name: g.oppName, logo: g.oppLogo, games: 0 };
+    cur.games += 1;
+    map.set(g.oppId, cur);
+  }
+  return [...map.values()].sort((a, b) => a.abbr.localeCompare(b.abbr));
+}
+
+/** Games both players appeared in on opposite teams, paired. */
+export function headToHead(a: HistoryGame[], b: HistoryGame[]) {
+  const bById = new Map(b.map((g) => [g.id, g]));
+  const out: Array<{ a: HistoryGame; b: HistoryGame }> = [];
+  for (const g of a) {
+    const other = bById.get(g.id);
+    if (other && g.teamId && other.teamId && g.teamId !== other.teamId) out.push({ a: g, b: other });
+  }
+  return out;
+}
+
+/** Played at all in the game (a DNP line has no stats). */
+export function appeared(g: HistoryGame) {
+  return Object.values(g.stats).some((v) => v && v !== "0" && v !== "-" && v !== "0-0" && v !== "0:00");
+}

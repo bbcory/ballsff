@@ -73,6 +73,20 @@ function StatsHubPage() {
         ))}
       </div>
 
+      {hasTeamStats && (
+        <Link
+          to="/live/matchups"
+          search={{ sport, mode: "team", type: "all" } as never}
+          className="mt-2 flex items-center justify-between rounded-xl border border-primary/30 bg-primary/10 px-3 py-2.5"
+        >
+          <span>
+            <span className="block text-[12px] font-extrabold">Matchups</span>
+            <span className="block text-[10px] text-muted-foreground">Player vs team · head to head · any span of seasons</span>
+          </span>
+          <ChevronRight className="h-4 w-4 text-primary" />
+        </Link>
+      )}
+
       {hasTeamStats ? (
         <div className="mt-2 flex border-y border-border bg-surface-2/40 p-0.5">
           {(["players", "teams"] as const).map((m) => (

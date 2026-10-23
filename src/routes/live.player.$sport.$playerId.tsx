@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { Award, ExternalLink } from "lucide-react";
+import { Award, ExternalLink, Swords, Users } from "lucide-react";
 
 import { APP_NAME } from "@/lib/app-config";
 import { isSportKey, type SportKey } from "@/lib/sports-config";
@@ -119,6 +119,25 @@ function PlayerProfilePage() {
               logo={profile.headshot}
             />
           </section>
+
+          {sport !== "ufc" && (
+            <div className="grid grid-cols-2 gap-2">
+              <Link
+                to="/live/matchups"
+                search={{ sport, mode: "team", p: profile.id || playerId, type: "all" } as never}
+                className="flex items-center justify-center gap-1.5 rounded-xl border border-border bg-surface-2 py-2 text-[11px] font-bold uppercase tracking-wide"
+              >
+                <Swords className="h-3.5 w-3.5 text-primary" /> Vs teams
+              </Link>
+              <Link
+                to="/live/matchups"
+                search={{ sport, mode: "player", p: profile.id || playerId, type: "all" } as never}
+                className="flex items-center justify-center gap-1.5 rounded-xl border border-border bg-surface-2 py-2 text-[11px] font-bold uppercase tracking-wide"
+              >
+                <Users className="h-3.5 w-3.5 text-primary" /> Head to head
+              </Link>
+            </div>
+          )}
 
           <InjuryDetail sport={sport} athleteId={profile.id || playerId} status={profile.status} />
 
