@@ -92,7 +92,7 @@ function MatchupsPage() {
           <button
             key={s.key}
             type="button"
-            onClick={() => set({ sport: s.key, p: undefined, p2: undefined, vs: undefined, from: undefined, to: undefined })}
+            onClick={() => { set({ sport: s.key, p: undefined, p2: undefined, vs: undefined, from: undefined, to: undefined }); window.scrollTo({ top: 0 }); }}
             className={`h-7 shrink-0 rounded-md px-2.5 text-[10px] font-semibold uppercase ${s.key === sport ? "bg-primary text-primary-foreground" : "bg-surface-2 text-muted-foreground"}`}
           >
             {s.label}
@@ -110,18 +110,18 @@ function MatchupsPage() {
       />
 
       <div className={`mt-3 grid gap-2 ${mode === "player" ? "grid-cols-2" : "grid-cols-1"}`}>
-        <PlayerSlot sport={sport} history={ha} loading={a.isLoading && Boolean(search.p)} id={search.p} onPick={(id) => set({ p: id, vs: undefined })} onClear={() => set({ p: undefined, vs: undefined })} />
+        <PlayerSlot key={`a-${sport}`} sport={sport} history={ha} loading={a.isLoading && Boolean(search.p)} id={search.p} onPick={(id) => set({ p: id, vs: undefined, from: undefined, to: undefined })} onClear={() => set({ p: undefined, vs: undefined, from: undefined, to: undefined })} />
         {mode === "player" && (
-          <PlayerSlot sport={sport} history={hb} loading={b.isLoading && Boolean(search.p2)} id={search.p2} onPick={(id) => set({ p2: id })} onClear={() => set({ p2: undefined })} />
+          <PlayerSlot key={`b-${sport}`} sport={sport} history={hb} loading={b.isLoading && Boolean(search.p2)} id={search.p2} onPick={(id) => set({ p2: id, from: undefined, to: undefined })} onClear={() => set({ p2: undefined })} />
         )}
       </div>
 
       {seasons.length > 0 && (
-        <RangeBar seasons={seasons} from={search.from} to={search.to} type={search.type} onChange={(r) => set(r)} />
+        <RangeBar key={`${sport}-${search.p}-${search.p2}`} seasons={seasons} from={search.from} to={search.to} type={search.type} onChange={(r) => set(r)} />
       )}
 
-      {mode === "team" && ha && <VsTeam sport={sport} h={ha} search={search} onTeam={(vs) => set({ vs })} />}
-      {mode === "player" && ha && hb && <HeadToHead sport={sport} a={ha} b={hb} search={search} />}
+      {mode === "team" && ha && ha.playerId === search.p && <VsTeam key={`${sport}-${search.p}`} sport={sport} h={ha} search={search} onTeam={(vs) => set({ vs })} />}
+      {mode === "player" && ha && hb && <HeadToHead key={`${sport}-${search.p}-${search.p2}`} sport={sport} a={ha} b={hb} search={search} />}
       {mode === "player" && ha && !search.p2 && <Hint>Pick a second player to see every game they've played against each other.</Hint>}
       {!search.p && <Hint>Search for a player to see how he's done against every opponent.</Hint>}
     </LiveShell>
@@ -297,7 +297,7 @@ function YearSelect({ value, seasons, onChange }: { value: number; seasons: Arra
 function VsTeam({ sport, h, search, onTeam }: { sport: SportKey; h: PlayerHistory; search: Search; onTeam: (id: string | undefined) => void }) {
   const inRange = useMemo(() => filterGames(h.games, { from: search.from, to: search.to, type: search.type }).filter(appeared), [h, search.from, search.to, search.type]);
   const overall = useMemo(() => averages(h, inRange), [h, inRange]);
-  const primary = keyStats(sport, overall, 1)[0];
+  const primary = keyStats(sport, overall, 1, h.position)[0];
   const opps = useMemo(() => {
     return opponents(inRange)
       .map((o) => {
@@ -361,7 +361,7 @@ function VsTeam({ sport, h, search, onTeam }: { sport: SportKey; h: PlayerHistor
 
 function SummaryCard({ sport, h, games, allGames, oppId, overall, oppName, oppLogo, onClear }: { sport: SportKey; h: PlayerHistory; games: HistoryGame[]; allGames: HistoryGame[]; oppId: string; overall: StatAverage[]; oppName: string; oppLogo: string; onClear: () => void }) {
   const avgs = averages(h, games);
-  const keys = keyStats(sport, avgs, 4);
+  const keys = keyStats(sport, avgs, 4, h.position);
   const rec = record(games);
   const base = new Map(overall.map((o) => [o.name, o.value]));
   const ranks = opponentRanks(h, allGames, oppId, keys.map((k) => k.name));
@@ -468,7 +468,7 @@ function AllStats({ h, games }: { h: PlayerHistory; games: HistoryGame[] }) {
 }
 
 function GameList({ sport, h, games }: { sport: SportKey; h: PlayerHistory; games: HistoryGame[] }) {
-  const keys = keyStats(sport, averages(h, games), 4);
+  const keys = keyStats(sport, averages(h, games), 4, h.position);
   return (
     <div className="overflow-hidden rounded-xl border border-border bg-surface-2/60">
       <p className="border-b border-border px-3 py-2 text-[10px] font-bold uppercase tracking-wide text-muted-foreground">Games</p>
@@ -514,7 +514,7 @@ function HeadToHead({ sport, a, b, search }: { sport: SportKey; a: PlayerHistory
 
   const aAvg = averages(a, pairs.map((p) => p.a));
   const bAvg = averages(b, pairs.map((p) => p.b));
-  const keys = keyStats(sport, aAvg, 6);
+  const keys = keyStats(sport, aAvg, 6, a.position);
   const bBy = new Map(bAvg.map((x) => [x.name, x]));
   const rec = record(pairs.map((p) => p.a));
   let aWins = 0;
