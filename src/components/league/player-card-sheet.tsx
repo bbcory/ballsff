@@ -161,6 +161,11 @@ export function PlayerCardSheet({
                   <Badge variant="outline">Scores ›</Badge>
                 </Link>
               )}
+              {d.player.espnId && (
+                <Link to="/live/matchups" search={{ sport: "nfl", mode: "team", p: d.player.espnId, type: "all" } as never} onClick={() => onOpenChange(false)}>
+                  <Badge variant="outline">Vs teams ›</Badge>
+                </Link>
+              )}
               {d.owner ? (
                 <Badge variant="secondary">{d.owner.isMine ? "On your team" : d.owner.name}</Badge>
               ) : d.availability === "waivers" ? (
