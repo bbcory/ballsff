@@ -85,7 +85,7 @@ function DefensesPage() {
                 {hasLeague && freeIds.has(r.player.id) && <span className="rounded-full bg-success/15 px-1.5 py-0.5 text-[9px] font-bold uppercase text-success">Free</span>}
                 <span className="text-[10px] text-muted-foreground">{r.ppg} ppg</span>
                 <span className="ml-auto text-right leading-none">
-                  <span className="font-display text-base tabular-nums">{r.window}</span>
+                  <span className="font-display text-base tabular-nums">{sort === "next" ? (r.cells[1]?.proj ?? "—") : r.window}</span>
                   <span className="block text-[9px] text-muted-foreground">{sort === 1 ? `Wk ${fromWeek}` : sort === "next" ? `Wk ${fromWeek + 1}` : `next ${sort}`}</span>
                 </span>
               </div>
