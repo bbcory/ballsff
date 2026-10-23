@@ -319,6 +319,14 @@ function MyTeamPage() {
         for (const f of needsSpot) if (canMove(f, sheetSlot.slot)) out.push({ slotId: `free:${f.id}`, slot: "NEW", occupant: f });
       }
     }
+    // One "empty" choice per slot type is enough.
+    const seenEmpty = new Set<string>();
+    for (let i = out.length - 1; i >= 0; i--) {
+      const o = out[i]!;
+      if (o.occupant) continue;
+      if (seenEmpty.has(o.slot)) out.splice(i, 1);
+      else seenEmpty.add(o.slot);
+    }
     // Mark the single best move: strongest player into a starting spot, or weakest starter out.
     const fromStarter = sheetSlot ? isStarterSlot(sheetSlot.slot) : false;
     const mineProj = sheetPlayer?.liveProjected ?? 0;
