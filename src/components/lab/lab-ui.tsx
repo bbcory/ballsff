@@ -34,7 +34,7 @@ export function LabShell({ children }: { children: ReactNode }) {
     <div className="lab-look flex h-[100dvh] flex-col overflow-hidden bg-background">
       <AppTopBar middle={<TeamPicker />} settingsTo="/live/settings" />
       <div className="h-0.5 shrink-0 bg-gradient-to-r from-lab/0 via-lab/80 to-lab/0" />
-      <main className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+      <main className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain">
         <div className="mx-auto w-full max-w-2xl px-3 pb-8 pt-3">{children}</div>
       </main>
       <nav className="shrink-0 border-t border-border bg-background pb-[var(--safe-bottom)]">
