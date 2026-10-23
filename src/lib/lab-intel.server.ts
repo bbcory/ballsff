@@ -37,6 +37,7 @@ async function buildIntelFresh(scoring: ReturnType<typeof normalizeScoring>): Pr
 
   const db = await admin();
   const { season, week } = await nflState();
+  const key = `${season}:${week}:${scoringKey(scoring)}`;
 
   type ARow = { player_id: string; week: number; team: string | null; targets: number | null; carries: number | null; target_share: number | null; air_yards_share: number | null; fantasy_ppr: number | null; wopr: number | null; receptions: number | null; attempts: number | null; rec_epa: number | null; rush_epa: number | null; pass_epa: number | null; cpoe: number | null; explosive: number | null; rush_tds: number | null; rec_tds: number | null; stats_json: unknown };
   type WRow = { week: number; position: string; opponent: string | null; points_ppr: number | null };
