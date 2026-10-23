@@ -49,3 +49,18 @@ export function anchorsFromAdp(rows: { position: string; adp: number | null }[])
   all.forEach((r, i) => (out[r.position] ??= []).push(i + 1));
   return out;
 }
+
+/**
+ * Overall order from the rank assistant: our position order, each position put on
+ * one scale by Sleeper's next-4-weeks points, then nudged toward draft-market placement.
+ */
+export function overallFromAssist<R extends { player_id: string; position: string; enginePosRank: number; sleeperNext4: number; proj_ppr: number }>(rows: R[], anchors?: MarketAnchors): R[] {
+  const byPos = new Map<string, R[]>();
+  for (const r of rows) byPos.set(r.position, [...(byPos.get(r.position) ?? []), r]);
+  const scored: { row: R; position: string; points: number }[] = [];
+  for (const [pos, list] of byPos) {
+    const scale = list.map((r) => (r.sleeperNext4 > 0 ? r.sleeperNext4 : r.proj_ppr * 4)).sort((a, b) => b - a);
+    [...list].sort((a, b) => a.enginePosRank - b.enginePosRank).forEach((r, i) => scored.push({ row: r, position: pos, points: scale[i] ?? 0 }));
+  }
+  return overallValueOrder(scored, anchors).map((x) => x.row);
+}
