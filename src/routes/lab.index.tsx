@@ -104,7 +104,9 @@ function LabHome() {
     return out;
   }, [pool, board]);
 
-  if (poolLoading || leagueLoading) return <Loading />;
+  // Never block the home screen: tools render instantly, data fills in as it arrives.
+  const warming = poolLoading || leagueLoading;
+  void Loading;
   const projTotal = intel ? Math.round(intel.best.total * 10) / 10 : null;
 
   return (
@@ -124,7 +126,11 @@ function LabHome() {
           <h2 className="text-[11px] font-bold uppercase tracking-[0.18em] text-primary">This week</h2>
           <span className="text-[11px] text-muted-foreground">Week {pool?.week ?? "—"}</span>
         </div>
-        {league && useMyTeam && intel ? (
+        {warming && !intel ? (
+          <div className="grid grid-cols-3 gap-2" aria-busy="true">
+            {[0, 1, 2].map((i) => <div key={i} className="h-14 animate-pulse rounded-xl bg-surface-2" />)}
+          </div>
+        ) : league && useMyTeam && intel ? (
           <div className="grid grid-cols-3 gap-2">
             <BigStat label="Projected" value={projTotal ?? "—"} />
             <BigStat label="Lineup gain" value={intel.lineupGain > 0.5 ? `+${intel.lineupGain}` : "0"} tone={intel.lineupGain > 0.5 ? "good" : undefined} />
@@ -152,7 +158,7 @@ function LabHome() {
           )}
         </div>
       )}
-      {league && !roster.length && <Verdict tone="bad" title="We couldn't find your players">Open My leagues and check which team is yours.</Verdict>}
+      {!warming && league && !roster.length && <Verdict tone="bad" title="We couldn't find your players">Open My leagues and check which team is yours.</Verdict>}
 
       <FeaturedTools preview={preview} />
       <Spotlight items={spotlight} />
