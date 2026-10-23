@@ -50,8 +50,10 @@ async function autoNfl(): Promise<number> {
     const ordered = [...list].sort((a, b) => a.enginePosRank - b.enginePosRank);
     ordered.forEach((r, i) => scored.push({ id: r.player_id, position: pos, posRank: i + 1, score: scale[i] ?? 0, name: r.full_name, team: r.nfl_team }));
   }
-  const { overallValueOrder } = await import("./overall-board");
-  const top = overallValueOrder(scored.map((s) => ({ ...s, points: s.score }))).slice(0, 300);
+  const { overallValueOrder, anchorsFromAdp } = await import("./overall-board");
+  const { data: adpRows } = await conn.from("nfl_players").select("position, adp_ppr").eq("is_active", true).eq("is_fantasy", true).lt("adp_ppr", 999).order("adp_ppr").limit(400);
+  const anchors = anchorsFromAdp(((adpRows ?? []) as { position: string; adp_ppr: number | null }[]).map((r) => ({ position: r.position === "DST" ? "DEF" : r.position, adp: r.adp_ppr })));
+  const top = overallValueOrder(scored.map((s) => ({ ...s, points: s.score })), anchors).slice(0, 300);
   const { backupCurrentBoard } = await import("./rank-backups.server");
   await backupCurrentBoard("Before weekly auto-follow");
 
