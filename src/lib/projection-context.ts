@@ -1,0 +1,311 @@
+/**
+ * Extra context for the projection engine (pure math, no I/O).
+ *
+ * 1. Vacated-workload hand-off: when a player is downgraded, his expected
+ *    carries and targets are handed to teammates the way THIS team has actually
+ *    redistributed work — learned from games he missed, shrunk toward a prior
+ *    built from current usage shares and how concentrated the unit is. Never
+ *    the depth chart.
+ * 2. Player styles (mobile vs pocket QB, workhorse vs receiving back, deep vs
+ *    underneath receiver) built only from observed usage.
+ * 3. Defense-by-style ratios: how each defense has done against each style,
+ *    measured against those same players' own averages (opponent-adjusted),
+ *    relative to how it does against the position overall.
+ */
+
+import type { StatLine } from "./scoring";
+
+export interface UsageGame {
+  playerId: string;
+  week: number;
+  carries: number;
+  targets: number;
+  passAttempts: number;
+}
+
+export interface UnitMember {
+  playerId: string;
+  /** Current expected carries / targets per game (projection line). */
+  carries: number;
+  targets: number;
+  /** Share of the player's normal role he is expected to lose this week (0..1). */
+  lost: number;
+  /** Played at least one of the team's last two games — absence is new. */
+  activeRecently: boolean;
+  /** Position, so a WR's targets lean to WR/TE and an RB's to RBs. */
+  position?: string;
+}
+
+/** How naturally a position soaks up another's targets (prior only). */
+export function targetAffinity(absentPos?: string, matePos?: string): number {
+  if (!absentPos || !matePos) return 1;
+  if (absentPos === "RB") return matePos === "RB" ? 2.5 : 0.6;
+  if (matePos === "RB") return 0.35;
+  return 1;
+}
+
+/** A single teammate can't be credited with more than this share from history. */
+const MAX_LEARNED_SHARE = 0.75;
+
+export interface Handoff {
+  carries: number;
+  targets: number;
+  from: Array<{ playerId: string; carries: number; targets: number }>;
+}
+
+/** Share of vacated work that stays with players we already track. */
+const PRIOR_RETAINED = 0.85;
+/** Missed games needed before a team's own history outweighs the prior. */
+const HISTORY_STRENGTH = 1.5;
+
+/** Herfindahl concentration of a set of shares (1 = one player does it all). */
+export function concentration(shares: number[]): number {
+  const total = shares.reduce((a, b) => a + b, 0);
+  if (total <= 0) return 0;
+  return shares.reduce((n, s) => n + (s / total) ** 2, 0);
+}
+
+type Kind = "carries" | "targets";
+
+/**
+ * Fraction of player `absentId`'s `kind` work each teammate picked up, learned
+ * from the team weeks he missed vs the weeks he played. Returns the observed
+ * fractions and how many missed weeks backed them.
+ */
+export function learnedTransfer(
+  games: UsageGame[],
+  teamWeeks: number[],
+  absentId: string,
+  teammates: string[],
+  kind: Kind,
+): { fractions: Map<string, number>; missed: number } {
+  const byWeek = new Map<number, Map<string, number>>();
+  for (const g of games) {
+    const m = byWeek.get(g.week) ?? new Map<string, number>();
+    m.set(g.playerId, (m.get(g.playerId) ?? 0) + g[kind]);
+    byWeek.set(g.week, m);
+  }
+  const ids = [absentId, ...teammates];
+  const share = (week: number, id: string) => {
+    const m = byWeek.get(week);
+    if (!m) return 0;
+    let total = 0;
+    for (const pid of ids) total += m.get(pid) ?? 0;
+    return total > 0 ? (m.get(id) ?? 0) / total : 0;
+  };
+  const played: number[] = [];
+  const missed: number[] = [];
+  for (const w of teamWeeks) {
+    const m = byWeek.get(w);
+    if (!m) continue;
+    const any = ids.some((id) => (m.get(id) ?? 0) > 0);
+    if (!any) continue;
+    if ((m.get(absentId) ?? 0) > 0) played.push(w);
+    else missed.push(w);
+  }
+  const fractions = new Map<string, number>();
+  if (!played.length || !missed.length) return { fractions, missed: missed.length };
+  const avg = (weeks: number[], id: string) => weeks.reduce((n, w) => n + share(w, id), 0) / weeks.length;
+  const absentShare = avg(played, absentId);
+  if (absentShare <= 0.02) return { fractions, missed: missed.length };
+  let sum = 0;
+  for (const id of teammates) {
+    const gain = Math.max(0, avg(missed, id) - avg(played, id));
+    const f = gain / absentShare;
+    if (f > 0) {
+      fractions.set(id, f);
+      sum += f;
+    }
+  }
+  if (sum > 1) for (const [id, f] of fractions) fractions.set(id, f / sum);
+  return { fractions, missed: missed.length };
+}
+
+/**
+ * Prior hand-off from current shares: concentrated units (one lead back) send
+ * nearly everything to the leader; committees spread it out evenly.
+ */
+export function priorTransfer(shares: Map<string, number>): Map<string, number> {
+  const values = [...shares.values()].filter((v) => v > 0);
+  const out = new Map<string, number>();
+  if (!values.length) return out;
+  const hhi = concentration(values);
+  // Even split (committee) → exponent 1; one dominant player → exponent ~2.5.
+  const exponent = 1 + 1.5 * Math.min(1, Math.max(0, (hhi - 0.4) / 0.45));
+  let total = 0;
+  for (const v of shares.values()) total += v > 0 ? v ** exponent : 0;
+  for (const [id, v] of shares) if (v > 0) out.set(id, (PRIOR_RETAINED * v ** exponent) / total);
+  return out;
+}
+
+/**
+ * Hand vacated work to teammates. Only absences that are NEW count — if he
+ * already missed the last two games, teammates' recent lines already carry his
+ * work and adding it again would double count.
+ */
+export function vacatedHandoff(
+  unit: UnitMember[],
+  games: UsageGame[],
+  teamWeeks: number[],
+): Map<string, Handoff> {
+  const out = new Map<string, Handoff>();
+  const get = (id: string) => {
+    let h = out.get(id);
+    if (!h) {
+      h = { carries: 0, targets: 0, from: [] };
+      out.set(id, h);
+    }
+    return h;
+  };
+  for (const absent of unit) {
+    if (absent.lost <= 0.05 || !absent.activeRecently) continue;
+    const mates = unit.filter((m) => m.playerId !== absent.playerId && m.lost < 0.5);
+    if (!mates.length) continue;
+    for (const kind of ["carries", "targets"] as const) {
+      const volume = absent[kind] * absent.lost;
+      if (volume < 0.3) continue;
+      const shares = new Map(
+        mates.map((m) => [
+          m.playerId,
+          m[kind] * (1 - m.lost) * (kind === "targets" ? targetAffinity(absent.position, m.position) : 1),
+        ]),
+      );
+      const prior = priorTransfer(shares);
+      const learned = learnedTransfer(games, teamWeeks, absent.playerId, mates.map((m) => m.playerId), kind);
+      const w = learned.fractions.size && learned.missed >= 2 ? learned.missed / (learned.missed + HISTORY_STRENGTH) : 0;
+      for (const m of mates) {
+        const seen = Math.min(MAX_LEARNED_SHARE, learned.fractions.get(m.playerId) ?? 0);
+        const f = (1 - w) * (prior.get(m.playerId) ?? 0) + w * seen;
+        const extra = volume * f;
+        if (extra < 0.05) continue;
+        const h = get(m.playerId);
+        h[kind] += extra;
+        const src = h.from.find((s) => s.playerId === absent.playerId);
+        if (src) src[kind] += extra;
+        else h.from.push({ playerId: absent.playerId, carries: kind === "carries" ? extra : 0, targets: kind === "targets" ? extra : 0 });
+      }
+    }
+  }
+  return out;
+}
+
+/* ---------------------------------------------------------------- styles */
+
+export type PlayerStyle =
+  | "qb_mobile"
+  | "qb_pocket"
+  | "rb_workhorse"
+  | "rb_receiving"
+  | "rb_committee"
+  | "wr_deep"
+  | "wr_underneath"
+  | "wr_intermediate"
+  | "te_receiving"
+  | "te_limited";
+
+/** Per-game averages over games played. */
+export function perGame(lines: StatLine[]): Record<string, number> {
+  const out: Record<string, number> = {};
+  if (!lines.length) return out;
+  for (const line of lines)
+    for (const [k, v] of Object.entries(line)) if (typeof v === "number" && Number.isFinite(v)) out[k] = (out[k] ?? 0) + v;
+  for (const k of Object.keys(out)) out[k] = out[k]! / lines.length;
+  return out;
+}
+
+/** Style from observed usage only; null when there isn't enough to tell. */
+export function playerStyle(position: string, lines: StatLine[]): PlayerStyle | null {
+  if (lines.length < 2) return null;
+  const g = perGame(lines);
+  const n = (k: string) => g[k] ?? 0;
+  if (position === "QB") {
+    if (n("pass_att") < 15) return null;
+    return n("rush_att") >= 5 || n("rush_yd") >= 28 ? "qb_mobile" : "qb_pocket";
+  }
+  if (position === "RB") {
+    if (n("rush_att") + n("rec_tgt") < 6) return null;
+    if (n("rec_tgt") >= 4.5 && n("rush_att") < 14) return "rb_receiving";
+    if (n("rush_att") >= 15 || n("rush_rz_att") >= 2) return "rb_workhorse";
+    return "rb_committee";
+  }
+  if (position === "WR") {
+    if (n("rec_tgt") < 3) return null;
+    const adot = n("rec_air_yd") / Math.max(1, n("rec_tgt"));
+    if (adot >= 12.5) return "wr_deep";
+    if (adot <= 8.5) return "wr_underneath";
+    return "wr_intermediate";
+  }
+  if (position === "TE") {
+    return n("rec_tgt") >= 4.5 ? "te_receiving" : n("rec_tgt") >= 1.5 ? "te_limited" : null;
+  }
+  return null;
+}
+
+export const STYLE_LABEL: Record<PlayerStyle, string> = {
+  qb_mobile: "running QBs",
+  qb_pocket: "pocket QBs",
+  rb_workhorse: "workhorse backs",
+  rb_receiving: "pass-catching backs",
+  rb_committee: "committee backs",
+  wr_deep: "deep receivers",
+  wr_underneath: "underneath/slot-type receivers",
+  wr_intermediate: "intermediate receivers",
+  te_receiving: "receiving tight ends",
+  te_limited: "part-time tight ends",
+};
+
+/* ------------------------------------------------------- defense splits */
+
+export interface AllowedGame {
+  defense: string;
+  position: string;
+  style: PlayerStyle | null;
+  /** Points scored in this game (neutral scoring). */
+  actual: number;
+  /** That player's own average in his other games. */
+  baseline: number;
+}
+
+/** Games against a split before its own number earns half weight. */
+const SPLIT_SHRINK = 8;
+
+function shrunkRatio(actual: number, baseline: number, games: number): number {
+  if (baseline <= 0 || games <= 0) return 1;
+  const raw = actual / baseline;
+  return 1 + (raw - 1) * (games / (games + SPLIT_SHRINK));
+}
+
+/**
+ * For each defense × style, how much more or less it allows than it does to
+ * the position overall. 1 = no style-specific edge. Keyed `${def}|${style}`.
+ */
+export function defenseStyleEdges(games: AllowedGame[]): Map<string, { edge: number; games: number }> {
+  const pos = new Map<string, { a: number; b: number; n: number }>();
+  const sty = new Map<string, { a: number; b: number; n: number; position: string; def: string }>();
+  for (const g of games) {
+    if (g.baseline < 2) continue;
+    const pk = `${g.defense}|${g.position}`;
+    const p = pos.get(pk) ?? { a: 0, b: 0, n: 0 };
+    p.a += g.actual;
+    p.b += g.baseline;
+    p.n += 1;
+    pos.set(pk, p);
+    if (!g.style) continue;
+    const sk = `${g.defense}|${g.style}`;
+    const s = sty.get(sk) ?? { a: 0, b: 0, n: 0, position: g.position, def: g.defense };
+    s.a += g.actual;
+    s.b += g.baseline;
+    s.n += 1;
+    sty.set(sk, s);
+  }
+  const out = new Map<string, { edge: number; games: number }>();
+  for (const [key, s] of sty) {
+    const p = pos.get(`${s.def}|${s.position}`);
+    if (!p) continue;
+    const overall = shrunkRatio(p.a, p.b, p.n);
+    const style = shrunkRatio(s.a, s.b, s.n);
+    const edge = Math.min(1.12, Math.max(0.88, style / Math.max(0.5, overall)));
+    out.set(key, { edge, games: s.n });
+  }
+  return out;
+}

@@ -7,6 +7,17 @@
  */
 
 import { GRADE_POSITIONS, getGradeTable } from "./matchup-grade.server";
+import {
+  STYLE_LABEL,
+  defenseStyleEdges,
+  playerStyle,
+  vacatedHandoff,
+  type AllowedGame,
+  type PlayerStyle,
+  type UnitMember,
+  type UsageGame,
+} from "./projection-context";
+import { availabilityMultiplier, neutralPoints } from "./projection-model";
 import { canonicalTeamCode } from "./nfl-team-codes";
 import { oddsByTeam } from "./odds.server";
 import { weatherByTeam } from "./weather.server";
@@ -67,7 +78,9 @@ async function priorPointsByPlayer(season: number, week: number) {
  */
 async function observedByPlayer(season: number, week: number) {
   const db = await admin();
-  const from = Math.max(1, week - LOOKBACK_WEEKS);
+  // Whole season so far: the model itself only reads the last LOOKBACK_WEEKS,
+  // but styles, defense splits and hand-off history need every game.
+  const from = 1;
   const observed = new Map<string, ObservedWeek[]>();
   for (let page = 0; page < 30; page += 1) {
     const { data } = await db
@@ -132,7 +145,29 @@ export interface WeekInputs {
     dome: boolean;
     bye: boolean;
     observed: ObservedWeek[];
+    /** Observed usage style (mobile QB, deep WR…), null when unclear. */
+    style: PlayerStyle | null;
+    /** Opponent's edge vs this style beyond its overall position matchup. */
+    styleEdge: number | null;
   }>;
+  /** Every game this season before `week`, for hand-off history. */
+  seasonObserved: Map<string, ObservedWeek[]>;
+  /** team → weeks it played before `week`. */
+  teamWeeks: Map<string, number[]>;
+}
+
+/** Opponent for every team in every week of the season. */
+async function seasonSchedule(season: number) {
+  const db = await admin();
+  const { data } = await db.from("nfl_games").select("week, home_team, away_team").eq("season", season);
+  const byTeamWeek = new Map<string, string>();
+  for (const g of data ?? []) {
+    const home = canonicalTeamCode(g.home_team ?? "") ?? g.home_team;
+    const away = canonicalTeamCode(g.away_team ?? "") ?? g.away_team;
+    byTeamWeek.set(`${home}|${g.week}`, away);
+    byTeamWeek.set(`${away}|${g.week}`, home);
+  }
+  return byTeamWeek;
 }
 
 /**
@@ -237,6 +272,47 @@ export async function gatherWeekInputs(season: number, week: number): Promise<We
     return depth * (0.35 + 0.65 * Math.min(1, rate));
   };
 
+  // Styles and defense-by-style edges, from this season's games before `week`.
+  const seasonSched = await seasonSchedule(season);
+  const positionOf = new Map(players.map((p) => [p.id, p.position]));
+  const teamOf = new Map(players.map((p) => [p.id, p.nfl_team]));
+  const styles = new Map<string, PlayerStyle | null>();
+  const allowedGames: AllowedGame[] = [];
+  for (const [playerId, weeks] of observed) {
+    const position = positionOf.get(playerId);
+    const team = teamOf.get(playerId);
+    if (!position || !team || !["QB", "RB", "WR", "TE"].includes(position)) continue;
+    const style = playerStyle(position, weeks.map((w) => w.stats));
+    styles.set(playerId, style);
+    if (weeks.length < 3) continue;
+    const pts = weeks.map((w) => neutralPoints(w.stats, position));
+    const total = pts.reduce((a, b) => a + b, 0);
+    weeks.forEach((w, i) => {
+      const defense = seasonSched.get(`${team}|${w.week}`);
+      if (!defense) return;
+      allowedGames.push({
+        defense,
+        position,
+        style,
+        actual: pts[i]!,
+        baseline: (total - pts[i]!) / (weeks.length - 1),
+      });
+    });
+  }
+  const edges = defenseStyleEdges(allowedGames);
+
+  const teamWeeks = new Map<string, number[]>();
+  for (const [key] of seasonSched) {
+    const [team, w] = key.split("|");
+    const wk = Number(w);
+    if (!team || !(wk < week)) continue;
+    const list = teamWeeks.get(team) ?? [];
+    list.push(wk);
+    teamWeeks.set(team, list);
+  }
+  for (const list of teamWeeks.values()) list.sort((a, b) => a - b);
+
+  const lookbackFrom = Math.max(1, week - LOOKBACK_WEEKS);
   const out: WeekInputs["players"] = [];
   for (const player of players) {
     if (!GRADE_POSITIONS.includes(player.position as (typeof GRADE_POSITIONS)[number])) continue;
@@ -246,6 +322,9 @@ export async function gatherWeekInputs(season: number, week: number): Promise<We
     const average = averageAllowed.get(player.position) ?? null;
     const teamOdds = player.nfl_team ? odds.get(player.nfl_team) : undefined;
     const teamWeather = player.nfl_team ? weather.get(player.nfl_team) : undefined;
+    const style = styles.get(player.id) ?? null;
+    const opp = opponent ? (canonicalTeamCode(opponent) ?? opponent) : "";
+    const edge = style && opp ? edges.get(`${opp}|${style}`) : undefined;
 
     out.push({
       id: player.id,
@@ -265,11 +344,24 @@ export async function gatherWeekInputs(season: number, week: number): Promise<We
       precipPct: teamWeather?.precipPct ?? null,
       dome: teamWeather?.dome ?? false,
       bye: !game,
-      observed: observed.get(player.id) ?? [],
+      observed: (observed.get(player.id) ?? []).filter((w) => w.week >= lookbackFrom),
+      style,
+      styleEdge: edge && edge.games >= 2 ? edge.edge : null,
     });
   }
 
-  return { season, week, players: out };
+  return { season, week, players: out, seasonObserved: observed, teamWeeks };
+}
+
+/** Scale every counting stat in a line (pts_allow and gp untouched). */
+function scaleStats(stats: StatLine, mult: number, keys?: string[]): StatLine {
+  const out: StatLine = { ...stats };
+  for (const [k, v] of Object.entries(stats)) {
+    if (typeof v !== "number" || k === "gp" || k === "pts_allow") continue;
+    if (keys && !keys.some((p) => k.startsWith(p))) continue;
+    out[k] = Math.round(v * mult * 100) / 100;
+  }
+  return out;
 }
 
 /** Pure replay: run the model over gathered inputs with a given set of dials. */
@@ -298,18 +390,129 @@ export function projectFromInputs(
         playProbability: player.role,
       },
     });
+    let { points, stats } = result;
+    const contributions = { ...result.contributions, notes: [...result.contributions.notes] };
+    // Style-matched matchup: a slot-type receiver vs slot defense, a running
+    // QB vs how this defense handles running QBs — on top of the position view.
+    if (player.styleEdge && points > 0 && Math.abs(player.styleEdge - 1) >= 0.02 && player.style) {
+      const mult = player.styleEdge;
+      stats = scaleStats(stats, mult);
+      const next = Math.round(points * mult * 100) / 100;
+      (contributions as unknown as Record<string, number>)["style"] = Math.round((next - points) * 100) / 100;
+      contributions.notes.push(
+        `${player.opponent} ${mult > 1 ? "has struggled against" : "has handled"} ${STYLE_LABEL[player.style]}`,
+      );
+      points = next;
+      contributions.total = points;
+    }
     rows.push({
       playerId: player.id,
       position: player.position,
       team: player.team,
       opponent: player.opponent,
-      points: result.points,
-      stats: result.stats,
+      points,
+      stats,
       confidence: result.confidence,
-      contributions: result.contributions,
+      contributions,
     });
   }
   return rows;
+}
+
+const RUSH_PREFIX = ["rush_"];
+const REC_PREFIX = ["rec"];
+/** Damping when the market projection may already reflect the news. */
+const ANCHORED_HANDOFF = 0.75;
+
+/**
+ * Hand a downgraded player's carries and targets to the teammates who have
+ * actually absorbed that work for this team. Carries move among RBs (and the
+ * QB, if he runs); targets move among all pass catchers.
+ */
+export function applyHandoffs(inputs: WeekInputs, rows: ProjectedRow[], names: Map<string, string>): number {
+  const rowById = new Map(rows.map((r) => [r.playerId, r]));
+  const byTeam = new Map<string, WeekInputs["players"]>();
+  for (const p of inputs.players) {
+    if (!p.team || p.bye || !["QB", "RB", "WR", "TE"].includes(p.position)) continue;
+    const list = byTeam.get(p.team) ?? [];
+    list.push(p);
+    byTeam.set(p.team, list);
+  }
+  let touched = 0;
+  for (const [team, members] of byTeam) {
+    const weeks = inputs.teamWeeks.get(team) ?? [];
+    const lastTwo = weeks.slice(-2);
+    const games: UsageGame[] = [];
+    for (const m of members)
+      for (const w of inputs.seasonObserved.get(m.id) ?? [])
+        games.push({
+          playerId: m.id,
+          week: w.week,
+          carries: Number(w.stats["rush_att"] ?? 0),
+          targets: Number(w.stats["rec_tgt"] ?? 0),
+          passAttempts: Number(w.stats["pass_att"] ?? 0),
+        });
+    const unitFor = (positions: string[]): UnitMember[] =>
+      members
+        .filter((m) => positions.includes(m.position))
+        .map((m) => {
+          const row = rowById.get(m.id);
+          const raw = 1 - availabilityMultiplier(m.injuryStatus);
+          // Row already carries the availability cut; recover the healthy line.
+          const healthy = raw >= 1 ? null : 1 / Math.max(0.05, 1 - raw);
+          const lineCarries = Number(row?.stats["rush_att"] ?? 0) * (healthy ?? 1);
+          const lineTargets = Number(row?.stats["rec_tgt"] ?? 0) * (healthy ?? 1);
+          // For a ruled-out player the row is zero; fall back to recent usage.
+          const recent = (inputs.seasonObserved.get(m.id) ?? []).slice(-3);
+          const avg = (k: string) => recent.reduce((n, w) => n + Number(w.stats[k] ?? 0), 0) / Math.max(1, recent.length);
+          return {
+            playerId: m.id,
+            carries: lineCarries > 0 ? lineCarries : avg("rush_att"),
+            targets: lineTargets > 0 ? lineTargets : avg("rec_tgt"),
+            lost: raw,
+            position: m.position,
+            activeRecently: (inputs.seasonObserved.get(m.id) ?? []).some((w) => lastTwo.includes(w.week)),
+          };
+        });
+    const rushUnit = unitFor(["RB"]).map((m) => ({ ...m, targets: 0 }));
+    const recUnit = unitFor(["RB", "WR", "TE"]).map((m) => ({ ...m, carries: 0 }));
+    const handoffs = [vacatedHandoff(rushUnit, games, weeks), vacatedHandoff(recUnit, games, weeks)];
+    for (const map of handoffs) {
+      for (const [playerId, h] of map) {
+        const row = rowById.get(playerId);
+        const p = members.find((m) => m.id === playerId);
+        if (!row || !p || row.points <= 0) continue;
+        const damp = p.anchorPoints ? ANCHORED_HANDOFF : 1;
+        const before = row.points;
+        let stats = row.stats;
+        const carries = Number(stats["rush_att"] ?? 0);
+        const targets = Number(stats["rec_tgt"] ?? 0);
+        // Extra work is capped at +60% of his own volume: a bigger role than that
+        // is a new player, not a bump, and the market will move first.
+        if (h.carries > 0 && carries > 0.5) stats = scaleStats(stats, Math.min(1.6, 1 + (h.carries * damp) / carries), RUSH_PREFIX);
+        if (h.targets > 0 && targets > 0.5) stats = scaleStats(stats, Math.min(1.6, 1 + (h.targets * damp) / targets), REC_PREFIX);
+        const oldNeutral = neutralPoints(row.stats, row.position);
+        const lift = oldNeutral > 0 ? neutralPoints(stats, row.position) / oldNeutral : 1;
+        const next = Math.round(before * lift * 100) / 100;
+        if (next - before < 0.1) continue;
+        row.stats = stats;
+        row.points = next;
+        const c = row.contributions as unknown as Record<string, number> & { notes: string[]; total: number };
+        c["handoff"] = Math.round(((c["handoff"] ?? 0) + next - before) * 100) / 100;
+        c.total = next;
+        const top = [...h.from].sort((a, b) => b.carries + b.targets - (a.carries + a.targets))[0];
+        if (top) {
+          const parts = [
+            top.carries >= 0.3 ? `${top.carries.toFixed(1)} carries` : "",
+            top.targets >= 0.3 ? `${top.targets.toFixed(1)} targets` : "",
+          ].filter(Boolean);
+          c.notes = [...(c.notes ?? []), `+${(next - before).toFixed(1)} from ${names.get(top.playerId) ?? "a teammate"}'s lost work (${parts.join(", ")})`];
+        }
+        touched += 1;
+      }
+    }
+  }
+  return touched;
 }
 
 /**
@@ -346,6 +549,19 @@ export async function rebuildProjections(season: number, week: number): Promise<
     }
   } catch (err) {
     console.error("[projections] context blend skipped", err);
+  }
+
+  // Downgraded players' work goes to the teammates who really absorb it.
+  try {
+    const hurt = inputs.players.filter((p) => availabilityMultiplier(p.injuryStatus) < 0.95).map((p) => p.id);
+    const names = new Map<string, string>();
+    for (let i = 0; i < hurt.length; i += 300) {
+      const { data } = await db.from("nfl_players").select("id, full_name").in("id", hurt.slice(i, i + 300));
+      for (const r of data ?? []) names.set(r.id, r.full_name ?? "");
+    }
+    applyHandoffs(inputs, projected, names);
+  } catch (err) {
+    console.error("[projections] hand-off skipped", err);
   }
 
   const now = new Date().toISOString();
