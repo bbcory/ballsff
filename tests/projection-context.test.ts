@@ -83,3 +83,27 @@ describe("styles and defense splits", () => {
     expect(edges.get("IND|qb_pocket")!.edge).toBeLessThan(1);
   });
 });
+
+import { backupQbFactor, judgeFactor } from "@/lib/projection-context";
+
+describe("backup QB and factor checks", () => {
+  const starter = Array.from({ length: 5 }, () => ({ pass_att: 34, pass_yd: 260, pass_td: 2, pass_int: 0.5 }));
+  it("a backup who has barely thrown is treated like a typical backup", () => {
+    const f = backupQbFactor(starter, [])!;
+    expect(f).toBeCloseTo(0.85, 2);
+  });
+  it("a backup who has played well keeps receivers closer to normal", () => {
+    const good = Array.from({ length: 6 }, () => ({ pass_att: 33, pass_yd: 250, pass_td: 2, pass_int: 0.5 }));
+    expect(backupQbFactor(starter, good)!).toBeGreaterThan(0.92);
+  });
+  it("no starter passing data means no adjustment", () => {
+    expect(backupQbFactor([{ pass_att: 10, pass_yd: 80 }], [])).toBeNull();
+  });
+  it("a factor that makes misses worse is switched off once the sample is big enough", () => {
+    const bad = Array.from({ length: 40 }, () => ({ actual: 10, withFactor: 13, withoutFactor: 11 }));
+    expect(judgeFactor(bad).keep).toBe(false);
+    expect(judgeFactor(bad.slice(0, 10)).keep).toBe(true);
+    const good = Array.from({ length: 40 }, () => ({ actual: 10, withFactor: 10.5, withoutFactor: 12 }));
+    expect(judgeFactor(good).keep).toBe(true);
+  });
+});
