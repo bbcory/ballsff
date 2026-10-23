@@ -21,7 +21,7 @@ function shift(day: string, days: number) {
 
 /** The month a league's regular season normally opens. */
 function seasonOpenMonth(sport: BBSport) {
-  if (sport === "nfl" || sport === "ncaaf") return 8; // August
+  if (sport === "nfl" || sport === "ncaaf" || sport === "soccer") return 8; // August
   if (sport === "mlb") return 3; // March
   return 10; // basketball + hockey
 }

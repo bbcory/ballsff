@@ -26,6 +26,7 @@ const SPORT_LABEL: Record<BBSport, string> = {
   ncaaw: "Women's college basketball",
   mlb: "MLB",
   nhl: "NHL",
+  soccer: "Soccer",
 };
 
 function BBScoreInternals() {

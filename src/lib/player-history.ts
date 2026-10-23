@@ -303,6 +303,15 @@ export function gameBBScore(sport: string, g: HistoryGame, position = ""): numbe
       ? { saves, goals_against: ga, shots_against: saves + ga, shutout: saves && !ga ? 1 : 0 }
       : { g: n(s, "goals"), a: n(s, "assists"), sog: n(s, "shotsTotal"), plus_minus: n(s, "plusMinus"), blk: n(s, "blockedShots"), hits: n(s, "hits"), pim: n(s, "penaltyMinutes") };
   }
+  else if (sport === "soccer") {
+    const keeper = position.toUpperCase() === "G" || position.toUpperCase() === "GK";
+    const conceded = n(s, "goalsConceded");
+    stats = {
+      played: 1, goals: n(s, "totalGoals"), assists: n(s, "goalAssists"), shots_on_target: n(s, "shotsOnTarget"), shots: n(s, "totalShots"),
+      fouls_won: n(s, "foulsSuffered"), fouls: n(s, "foulsCommitted"), yellow: n(s, "yellowCards"), red: n(s, "redCards"), own_goals: n(s, "ownGoals"),
+      ...(keeper ? { saves: n(s, "saves"), goals_conceded: conceded, clean_sheet: conceded === 0 ? 1 : 0 } : {}),
+    };
+  }
   return computeBBScore(sport, stats, { won, margin }).score;
 }
 

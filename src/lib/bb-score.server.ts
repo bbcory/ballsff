@@ -33,13 +33,42 @@ interface SummaryTeam {
   team?: { abbreviation?: string };
   statistics?: SummaryBlock[];
 }
+interface SoccerRosterEntry {
+  athlete?: { id?: string; displayName?: string; shortName?: string };
+  position?: { abbreviation?: string };
+  starter?: boolean;
+  stats?: Array<{ name?: string; value?: number }>;
+}
 interface Summary {
   boxscore?: { players?: SummaryTeam[] };
+  rosters?: Array<{ team?: { abbreviation?: string }; roster?: SoccerRosterEntry[] }>;
+}
+
+/** Soccer box scores list name/value stats per player instead of stat blocks. */
+export function soccerStats(entry: SoccerRosterEntry): BBStats {
+  const v = (name: string) => Number(entry.stats?.find((s) => s.name === name)?.value ?? 0) || 0;
+  const played = v("appearances") > 0 || entry.starter ? 1 : 0;
+  if (!played) return {};
+  const keeper = (entry.position?.abbreviation ?? "").toUpperCase() === "G";
+  const conceded = v("goalsConceded");
+  return {
+    played,
+    goals: v("totalGoals"),
+    assists: v("goalAssists"),
+    shots_on_target: v("shotsOnTarget"),
+    shots: v("totalShots"),
+    fouls_won: v("foulsSuffered"),
+    fouls: v("foulsCommitted"),
+    yellow: v("yellowCards"),
+    red: v("redCards"),
+    own_goals: v("ownGoals"),
+    ...(keeper ? { saves: v("saves"), goals_conceded: conceded, clean_sheet: conceded === 0 && entry.starter ? 1 : 0 } : {}),
+  };
 }
 
 async function getSummary(sport: SportKey, externalId: string): Promise<Summary | null> {
   const { espnJsonAny } = await import("./espn-http.server");
-  const path = `${sportConfig(sport).path}/summary?event=${encodeURIComponent(externalId)}`;
+  const path = `${sport === "soccer" ? "soccer/all" : sportConfig(sport).path}/summary?event=${encodeURIComponent(externalId)}`;
   return espnJsonAny<Summary>([
     `https://site.web.api.espn.com/apis/site/v2/sports/${path}`,
     `${BASE}/${path}`,
@@ -241,6 +270,14 @@ function headlineFor(sport: BBSport, stats: BBStats): string {
       push(stats["hr"] ?? 0, "HR");
       push(stats["rbi"] ?? 0, "RBI");
     }
+  } else if (sport === "soccer") {
+    if (stats["saves"] !== undefined) {
+      push(stats["saves"] ?? 0, "saves");
+      if (stats["clean_sheet"]) bits.push("clean sheet");
+    }
+    push(stats["goals"] ?? 0, "G");
+    push(stats["assists"] ?? 0, "A");
+    push(stats["shots_on_target"] ?? 0, "SOT");
   } else if (sport === "nhl") {
     if (stats["saves"]) {
       push(stats["saves"], "saves");
@@ -276,13 +313,16 @@ export interface GradeRow {
 }
 
 /** Read one game's box score, grade every player and store the results. */
-export async function harvestGame(sport: SportKey, externalId: string): Promise<{ graded: number }> {
+export async function harvestGame(sport: SportKey, externalId: string, competition = ""): Promise<{ graded: number }> {
   if (!hasBBScore(sport)) return { graded: 0 };
-  const game = await getSportGameRow(sport, externalId);
+  const game = await getSportGameRow(sport, externalId, competition);
   if (!game || game.status === "pre") return { graded: 0 };
 
   const summary = await getSummary(sport, externalId);
-  const teams = summary?.boxscore?.players ?? [];
+  const teams: SummaryTeam[] =
+    sport === "soccer"
+      ? (summary?.rosters ?? []).map((r) => ({ team: r.team, statistics: [{ name: "soccer", athletes: (r.roster ?? []) as SummaryAthlete[] }] }))
+      : (summary?.boxscore?.players ?? []);
   if (!teams.length) return { graded: 0 };
 
   const rows: Array<{
@@ -318,7 +358,7 @@ export async function harvestGame(sport: SportKey, externalId: string): Promise<
       for (const a of block.athletes ?? []) {
         const id = a.athlete?.id;
         if (!id) continue;
-        const mapped = mapBlock(sport, block, a.stats ?? []);
+        const mapped = sport === "soccer" ? soccerStats(a as SoccerRosterEntry) : mapBlock(sport, block, a.stats ?? []);
         let entry = byAthlete.get(id);
         if (!entry) {
           entry = { athlete: a, stats: {} };
@@ -340,6 +380,7 @@ export async function harvestGame(sport: SportKey, externalId: string): Promise<
         team_code: code,
         position:
           entry.athlete.athlete?.position?.abbreviation ||
+          (entry.athlete as SoccerRosterEntry).position?.abbreviation ||
           (sport === "nfl" || sport === "ncaaf" ? footballPosition(entry.stats) : ""),
         role: entry.athlete.starter ? "starter" : "",
         impact: result.impact,
@@ -368,7 +409,7 @@ export async function harvestSlate(sport: SportKey, date: string, limit = 12) {
   const db = await admin();
   const { data } = await db
     .from("sport_games")
-    .select("external_id, status")
+    .select("external_id, status, competition")
     .eq("sport", sport)
     .eq("game_date", date)
     .in("status", ["in", "post"])
@@ -377,7 +418,7 @@ export async function harvestSlate(sport: SportKey, date: string, limit = 12) {
   let graded = 0;
   for (const row of data ?? []) {
     try {
-      const res = await harvestGame(sport, row.external_id as string);
+      const res = await harvestGame(sport, row.external_id as string, String((row as { competition?: string }).competition ?? ""));
       graded += res.graded;
     } catch {
       // A single bad feed should never stop the slate.
