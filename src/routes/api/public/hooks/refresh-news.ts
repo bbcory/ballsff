@@ -11,7 +11,7 @@ export const Route = createFileRoute("/api/public/hooks/refresh-news")({
         const { refreshNews } = await import("@/lib/news.server");
         try {
           const result = await runJob("refresh-news", 55_000, () => refreshNews());
-          return Response.json({ ok: true, result });
+          return Response.json({ ok: true, ...result });
         } catch (error) {
           return Response.json(
             { ok: false, error: error instanceof Error ? error.message : "failed" },
