@@ -34,7 +34,8 @@ export const LAB_TOOLS: LabTool[] = [
   { key: "playoffs", to: "/lab/playoffs", label: "Playoffs", blurb: "Weeks 15–17", group: "Schedule", icon: Trophy, keywords: ["playoffs", "championship", "week 15", "week 16", "week 17"] },
   { key: "sos", to: "/lab/sos", label: "Schedule", blurb: "Strength by position", group: "Schedule", icon: CalendarRange, keywords: ["sos", "strength of schedule", "schedule"] },
   { key: "byes", to: "/lab/byes", label: "Byes", blurb: "Plan every week", group: "Schedule", icon: CalendarDays, keywords: ["bye", "byes", "planner"] },
-  { key: "points-allowed", to: "/lab/points-allowed", label: "Defenses", blurb: "Points allowed", group: "Matchups", icon: Shield, keywords: ["defense", "dvp", "points allowed", "matchup"] },
+  { key: "points-allowed", to: "/lab/points-allowed", label: "Points allowed", blurb: "By defense", group: "Matchups", icon: Shield, keywords: ["dvp", "points allowed", "matchup"] },
+  { key: "defenses", to: "/lab/defenses", label: "D/ST streams", blurb: "Defenses week by week", group: "Matchups", icon: Shield, keywords: ["dst", "d/st", "defense", "stream", "streaming", "def"] },
   { key: "totals", to: "/lab/totals", label: "Totals", blurb: "Implied points", group: "Matchups", icon: Crosshair, keywords: ["implied", "totals", "vegas", "stack", "odds"] },
   { key: "weather", to: "/lab/weather", label: "Weather", blurb: "Wind, rain, script", group: "Matchups", icon: CloudRain, keywords: ["weather", "wind", "rain", "spread", "script"] },
 ];
