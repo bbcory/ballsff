@@ -1,13 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { Check, ChevronDown, Clock3, LockKeyhole, Newspaper, Pencil, Plus, Settings, ShieldCheck, Users } from "lucide-react";
+import { AlertTriangle, CalendarDays, ChevronLeft, ChevronRight, Clock3, LockKeyhole, Newspaper, Pencil, Plus, Settings, ShieldCheck, Sparkles, Users, Wand2 } from "lucide-react";
 import { toast } from "sonner";
 
-import { PlayerAvatar } from "@/components/league/player-avatar";
-import { MatchupGradeChip } from "@/components/league/matchup-grade-chip";
-import { LivePlayerMeta, liveRowTone } from "@/components/league/live-player-meta";
 import { TeamLogo } from "@/components/league/identity";
 import { logAction } from "@/lib/activity";
 import { TeamEditDialog, type EditableTeam } from "@/components/league/team-edit-sheet";
@@ -15,6 +12,8 @@ import { LiveStatusBar } from "@/components/league/live-status-bar";
 import { lineupAlerts } from "@/components/league/lineup-alerts";
 import { bestLineup } from "@/lib/lineup-fill";
 import { DraftGradePopup } from "@/components/draft/draft-grade-popup";
+import { LineupRow, RowGroup } from "@/components/league/my-team/lineup-row";
+import { MoveSheet, type MoveOption } from "@/components/league/my-team/move-sheet";
 
 import {
   AlertDialog,
@@ -38,29 +37,46 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { useOpenPlayer } from "@/lib/player-sheet";
 import { useActiveLeague } from "@/lib/active-league";
-import { leagueBundleQuery, leagueWaiversQuery, leagueWatchlistQuery, removePlayerFromTeamWeekCache, teamWeekQuery, weekInfoQuery } from "@/lib/engine-queries";
+import {
+  leagueBundleQuery,
+  leagueWaiversQuery,
+  leagueWatchlistQuery,
+  myMatchupQuery,
+  myTeamOpenQuery,
+  removePlayerFromTeamWeekCache,
+  teamWeekQuery,
+  weekInfoQuery,
+} from "@/lib/engine-queries";
+import { lastMyTeam, rememberMyTeam, storedActiveLeagueId } from "@/lib/my-team-cache";
 import { startActiveHoopsWeekFn } from "@/lib/hoops.functions";
 import { rosterAddDrop, saveTeamLineup, setPlayerTradeBlock } from "@/lib/engine.functions";
 import { clearPendingAdd, getPendingAdd, type PendingAdd } from "@/lib/pending-add";
 import type { PlayerRow } from "@/lib/lineup.server";
 import { breakingNewsQuery } from "@/lib/news-queries";
+import { winChance } from "@/lib/win-probability";
 import { canFill, isDailySport, startWord, type DailySport } from "@/lib/fantasy-sports";
 
 export const Route = createFileRoute("/_league/roster")({
   head: () => ({
     meta: [
-      { title: "My Roster — BB Sports" },
-      { name: "description", content: "Set your starters, move players to IR and drop players from your fantasy roster." },
-      { property: "og:title", content: "My Roster — BB Sports" },
-      { property: "og:description", content: "Set your starters, move players to IR and drop players from your fantasy roster." },
+      { title: "My Team — BB Sports" },
+      { name: "description", content: "Set your starters, check live points and manage Bench and IR for your fantasy team." },
+      { property: "og:title", content: "My Team — BB Sports" },
+      { property: "og:description", content: "Set your starters, check live points and manage Bench and IR for your fantasy team." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],
   }),
-  component: FootballRosterPage,
+  // Start loading the lineup the moment the tab is touched (intent preload).
+  loader: ({ context }) => {
+    if (typeof window === "undefined") return;
+    const leagueId = storedActiveLeagueId();
+    if (leagueId) void context.queryClient.prefetchQuery(myTeamOpenQuery(context.queryClient, leagueId));
+  },
+  component: MyTeamPage,
 });
 
-const SLOT_LABEL: Record<string, string> = { DEF: "D/ST", BN: "BE", IR: "IR" };
+const OUT = /^(O|OUT|IR|D|DOUBTFUL|PUP|SUS|SUSPENDED|NA)$/i;
 
 function slotAccepts(slot: string, position: string, sport: "nfl" | DailySport) {
   if (slot === "BN") return true;
@@ -85,40 +101,55 @@ function compactTime(iso: string) {
   return hours < 24 ? `${hours}h` : `${Math.round(hours / 24)}d`;
 }
 
-function FootballRosterPage() {
+const isStarterSlot = (slot: string) => slot !== "BN" && slot !== "IR";
+
+function MyTeamPage() {
   const { activeLeagueId, activeLeague } = useActiveLeague();
-  const sport: "nfl" | DailySport = isDailySport(activeLeague?.sport) ? activeLeague!.sport as DailySport : "nfl";
+  const sport: "nfl" | DailySport = isDailySport(activeLeague?.sport) ? (activeLeague!.sport as DailySport) : "nfl";
   const openPlayer = useOpenPlayer();
-  const navigate = useNavigate();
   const qc = useQueryClient();
+
+  // Paint the last-seen lineup instantly, then refresh behind it.
+  const [snapshot, setSnapshot] = useState<ReturnType<typeof lastMyTeam<unknown>>>(undefined);
+  useEffect(() => {
+    const snap = lastMyTeam(activeLeagueId);
+    setSnapshot(snap);
+    if (snap) {
+      const key = ["engine", "teamweek", activeLeagueId, snap.teamId, snap.week];
+      if (!qc.getQueryData(key)) qc.setQueryData(key, snap.data, { updatedAt: 0 });
+    }
+  }, [activeLeagueId, qc]);
+
+  const open = useQuery(myTeamOpenQuery(qc, activeLeagueId));
   const bundle = useQuery(leagueBundleQuery(activeLeagueId));
   const info = useQuery(weekInfoQuery(activeLeagueId));
   const waivers = useQuery(leagueWaiversQuery(activeLeagueId));
   const role = bundle.data?.role ?? null;
   const isCommish = role === "commissioner" || role === "co_commissioner";
   const leagueTeams = bundle.data?.teams ?? [];
-  const myTeamId = bundle.data?.myTeamId ?? null;
+  const myTeamId = bundle.data?.myTeamId ?? open.data?.teamId ?? snapshot?.teamId ?? null;
   const [pickedTeamId, setPickedTeamId] = useState<string | null>(null);
   const [override, setOverride] = useState(false);
   const teamId = pickedTeamId ?? myTeamId ?? (isCommish ? leagueTeams[0]?.id ?? null : null);
-  const editingOther = Boolean(teamId && teamId !== myTeamId);
-  const [week, setWeek] = useState<number | null>(null);
+  const editingOther = Boolean(teamId && myTeamId && teamId !== myTeamId);
+  const [pickedWeek, setPickedWeek] = useState<number | null>(null);
+  const currentWeek = info.data?.week ?? open.data?.week ?? snapshot?.week ?? null;
+  const week = pickedWeek ?? currentWeek;
+  const totalWeeks = info.data?.weeks ?? snapshot?.weeks ?? 14;
   const [teamEditOpen, setTeamEditOpen] = useState(false);
-  const [expandedPlayerId, setExpandedPlayerId] = useState<string | null>(null);
-  const [selectedFreeId, setSelectedFreeId] = useState<string | null>(null);
   const editableTeam = (leagueTeams.find((t) => t.id === teamId) ?? null) as EditableTeam | null;
   const canEditTeam = Boolean(editableTeam && (teamId === myTeamId || isCommish));
 
-  useEffect(() => {
-    if (info.data && week === null) setWeek(info.data.week);
-  }, [info.data, week]);
-
-  const teamWeek = useQuery(teamWeekQuery(activeLeagueId, teamId, week));
+  // The one-trip open request fills the default view; only extra views fetch on their own.
+  const twOptions = teamWeekQuery(activeLeagueId, teamId, week);
+  const teamWeek = useQuery({ ...twOptions, enabled: Boolean(twOptions.enabled && (open.isFetched || pickedTeamId || pickedWeek || bundle.data?.myTeamId === null)) });
+  const matchup = useQuery({ ...myMatchupQuery(activeLeagueId), enabled: Boolean(activeLeagueId && !editingOther && week === currentWeek) });
   const rosterNews = useQuery(breakingNewsQuery(30, sport));
-  const [draft, setDraft] = useState<Record<string, string | null>>({});
-  const [selectedSlotId, setSelectedSlotId] = useState<string | null>(null);
-  const [dropPlayer, setDropPlayer] = useState<PlayerRow | null>(null);
   const watch = useQuery(leagueWatchlistQuery(activeLeagueId));
+
+  const [draft, setDraft] = useState<Record<string, string | null>>({});
+  const [sheet, setSheet] = useState<{ kind: "slot" | "free"; id: string } | null>(null);
+  const [dropPlayer, setDropPlayer] = useState<PlayerRow | null>(null);
   const blockToggle = useServerFn(setPlayerTradeBlock);
   const blockedIds = useMemo(
     () => new Set((watch.data?.tradeBlock ?? []).filter((b) => b.teamId === teamId).map((b) => b.playerId)),
@@ -135,17 +166,26 @@ function FootballRosterPage() {
     }
   }
 
+  const data = teamWeek.data;
+  const original = useMemo(
+    () => Object.fromEntries((data?.slots ?? []).map((s) => [s.slotId, s.player?.id ?? null])) as Record<string, string | null>,
+    [data],
+  );
   useEffect(() => {
-    if (!teamWeek.data) return;
-    setDraft(Object.fromEntries(teamWeek.data.slots.map((s) => [s.slotId, s.player?.id ?? null])));
-    setSelectedSlotId(null);
-    setSelectedFreeId(null);
-  }, [teamWeek.data]);
+    setDraft(original);
+    setSheet(null);
+  }, [original]);
+
+  // Keep the device copy fresh for the next open (own team, current week only).
+  useEffect(() => {
+    if (!data || !teamId || !week || teamId !== myTeamId || week !== currentWeek) return;
+    rememberMyTeam(activeLeagueId, { teamId, week, weeks: totalWeeks, season: data.season, data });
+  }, [data, teamId, week, myTeamId, currentWeek, activeLeagueId, totalWeeks]);
 
   const roster = useMemo(() => {
-    const rows = (teamWeek.data?.slots ?? []).flatMap((s) => (s.player ? [s.player] : []));
-    return [...rows, ...(teamWeek.data?.unassigned ?? [])];
-  }, [teamWeek.data]);
+    const rows = (data?.slots ?? []).flatMap((s) => (s.player ? [s.player] : []));
+    return [...rows, ...(data?.unassigned ?? [])];
+  }, [data]);
   const playerById = useMemo(() => new Map(roster.map((player) => [player.id, player])), [roster]);
 
   const save = useMutation({
@@ -194,7 +234,6 @@ function FootballRosterPage() {
         },
       }),
     onMutate: (playerId) => {
-      // Show the drop instantly; the refetch after success reconciles the rest.
       removePlayerFromTeamWeekCache(qc, activeLeagueId, teamId, playerId);
     },
     onSuccess: () => {
@@ -211,22 +250,17 @@ function FootballRosterPage() {
     },
   });
 
-  if (!teamId) {
-    return <p className="text-sm text-muted-foreground">You do not own a team in this league yet.</p>;
-  }
-
-  const data = teamWeek.data;
   const slots = data?.slots ?? [];
   const slotById = new Map(slots.map((slot) => [slot.slotId, slot]));
-  const selectedSlot = selectedSlotId ? slotById.get(selectedSlotId) : undefined;
-  const selectedPlayerId = selectedSlotId ? draft[selectedSlotId] : null;
-  const selectedPlayer = selectedPlayerId ? playerById.get(selectedPlayerId) : null;
+  const occupant = (slotId: string) => {
+    const id = draft[slotId];
+    return id ? playerById.get(id) ?? null : null;
+  };
 
   function playerLocked(player: PlayerRow | null | undefined) {
     if (isCommish && override) return false;
     return Boolean(player && (player.gameStatus === "in" || player.gameStatus === "post"));
   }
-
   function canMove(player: PlayerRow | null | undefined, destination: string) {
     if (!player) return true;
     if (playerLocked(player)) return false;
@@ -235,86 +269,104 @@ function FootballRosterPage() {
   }
 
   function applyBestLineup() {
-    const info = new Map(
+    const meta = new Map(
       roster.map((p) => [
         p.id,
         {
           id: p.id,
           projected: p.projected ?? 0,
-          available: p.gameStatus === "pre" && !/^(O|OUT|IR|D|DOUBTFUL|PUP|SUS|SUSPENDED|NA)$/i.test(p.injury ?? ""),
+          available: p.gameStatus === "pre" && !OUT.test(p.injury ?? ""),
           locked: playerLocked(p),
         },
       ]),
     );
     const next = bestLineup(
       slots.map((s) => ({ id: s.slotId, slot: s.slot, playerId: draft[s.slotId] ?? null })),
-      info,
+      meta,
       (slot, id) => slotAccepts(slot, playerById.get(id)?.position ?? "", sport),
       (slot) => (slot === "FLEX" || slot === "UTIL" ? 3 : slot === "G" || slot === "F" ? 2 : 1),
     );
     setDraft(Object.fromEntries(next.map((s) => [s.id, s.playerId])));
-    toast.success("Best lineup set — tap Save lineup to keep it.");
+    toast.success("Best lineup set — tap Save to keep it.");
   }
 
-
-  // Players on the roster who hold no slot yet — trade arrivals and signings land here.
   const assignedIds = new Set(Object.values(draft).filter(Boolean) as string[]);
-  const freeAgentsOnRoster = roster.filter((p) => !assignedIds.has(p.id));
-  const selectedFree = selectedFreeId ? playerById.get(selectedFreeId) ?? null : null;
+  const needsSpot = roster.filter((p) => !assignedIds.has(p.id));
+  const dirty = slots.some((s) => (draft[s.slotId] ?? null) !== (original[s.slotId] ?? null));
+  const changedSlots = new Set(slots.filter((s) => (draft[s.slotId] ?? null) !== (original[s.slotId] ?? null)).map((s) => s.slotId));
 
-  function chooseSlot(slotId: string) {
-    const target = slotById.get(slotId);
-    if (!target) return;
-    const targetPlayerId = draft[slotId];
-    const targetPlayer = targetPlayerId ? playerById.get(targetPlayerId) : null;
-    if (selectedFreeId) {
-      if (!canMove(selectedFree, target.slot) || playerLocked(targetPlayer)) return;
-      setDraft((current) => ({ ...current, [slotId]: selectedFreeId }));
-      setSelectedFreeId(null);
-      return;
+  // ---- Move sheet options -------------------------------------------------
+  const sheetSlot = sheet?.kind === "slot" ? slotById.get(sheet.id) ?? null : null;
+  const sheetPlayer = sheet?.kind === "slot" ? (sheetSlot ? occupant(sheetSlot.slotId) : null) : sheet ? playerById.get(sheet.id) ?? null : null;
+  const sheetOptions: MoveOption[] = useMemo(() => {
+    if (!sheet) return [];
+    const out: MoveOption[] = [];
+    if (sheet.kind === "free") {
+      const p = playerById.get(sheet.id);
+      for (const t of slots) {
+        const occ = occupant(t.slotId);
+        if (canMove(p, t.slot) && !playerLocked(occ)) out.push({ slotId: t.slotId, slot: t.slot, occupant: occ });
+      }
+    } else if (sheetSlot) {
+      const p = occupant(sheetSlot.slotId);
+      for (const t of slots) {
+        if (t.slotId === sheetSlot.slotId) continue;
+        const occ = occupant(t.slotId);
+        if (!p && !occ) continue;
+        if (canMove(p, t.slot) && canMove(occ, sheetSlot.slot) && !playerLocked(occ)) out.push({ slotId: t.slotId, slot: t.slot, occupant: occ });
+      }
+      if (!p) {
+        for (const f of needsSpot) if (canMove(f, sheetSlot.slot)) out.push({ slotId: `free:${f.id}`, slot: "NEW", occupant: f });
+      }
     }
-    if (!selectedSlotId) {
-      if (!targetPlayer || playerLocked(targetPlayer)) return;
-      setSelectedSlotId(slotId);
-      return;
+    // Mark the single best move: strongest player into a starting spot, or weakest starter out.
+    const fromStarter = sheetSlot ? isStarterSlot(sheetSlot.slot) : false;
+    const mineProj = sheetPlayer?.liveProjected ?? 0;
+    let best: MoveOption | null = null;
+    for (const o of out) {
+      const proj = o.occupant?.liveProjected ?? 0;
+      const available = o.occupant && o.occupant.gameStatus === "pre" && !OUT.test(o.occupant.injury);
+      if (fromStarter || sheet.kind === "free" ? false : false) continue;
+      if (fromStarter || !sheetPlayer) {
+        if (available && proj > (sheetPlayer && !OUT.test(sheetPlayer.injury) ? mineProj : -1) && (!best || proj > (best.occupant?.liveProjected ?? 0))) best = o;
+      } else if (isStarterSlot(o.slot) && proj < mineProj && sheetPlayer.gameStatus === "pre" && !OUT.test(sheetPlayer.injury)) {
+        if (!best || proj < (best.occupant?.liveProjected ?? Infinity)) best = o;
+      }
     }
-    if (selectedSlotId === slotId) {
-      setSelectedSlotId(null);
-      return;
+    return out
+      .map((o) => ({ ...o, best: o === best }))
+      .sort((a, b) => Number(b.best) - Number(a.best) || Number(isStarterSlot(b.slot)) - Number(isStarterSlot(a.slot)));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sheet, draft, slots, playerById, override]);
+
+  function applyMove(targetId: string) {
+    if (!sheet) return;
+    if (sheet.kind === "free") {
+      setDraft((cur) => ({ ...cur, [targetId]: sheet.id }));
+    } else if (targetId.startsWith("free:")) {
+      setDraft((cur) => ({ ...cur, [sheet.id]: targetId.slice(5) }));
+    } else {
+      setDraft((cur) => ({ ...cur, [sheet.id]: cur[targetId] ?? null, [targetId]: cur[sheet.id] ?? null }));
     }
-    if (!selectedSlot || !canMove(selectedPlayer, target.slot) || !canMove(targetPlayer, selectedSlot.slot)) return;
-    setDraft((current) => ({ ...current, [selectedSlotId]: targetPlayerId ?? null, [slotId]: selectedPlayerId ?? null }));
-    setSelectedSlotId(null);
+    setSheet(null);
   }
 
-  function chooseFree(playerId: string) {
-    const player = playerById.get(playerId) ?? null;
-    if (!player || playerLocked(player)) return;
-    if (selectedSlotId && selectedSlot) {
-      if (!canMove(player, selectedSlot.slot) || playerLocked(selectedPlayer)) return;
-      setDraft((current) => ({ ...current, [selectedSlotId]: playerId }));
-      setSelectedSlotId(null);
-      setSelectedFreeId(null);
-      return;
-    }
-    setSelectedFreeId((current) => (current === playerId ? null : playerId));
+  if (!teamId) {
+    if (open.isPending || bundle.isPending) return <MyTeamSkeleton />;
+    return <p className="px-1 py-6 text-sm text-muted-foreground">You do not own a team in this league yet.</p>;
   }
 
-  const groups = [
-    { title: "Starters", hint: "Tap a player, then tap a highlighted destination.", slots: slots.filter((s) => s.slot !== "BN" && s.slot !== "IR") },
-    { title: "Bench", hint: "Bench players remain available for legal starter spots.", slots: slots.filter((s) => s.slot === "BN") },
-    { title: "Injured reserve", hint: "Only Out, IR, PUP or Suspended players are eligible.", slots: slots.filter((s) => s.slot === "IR") },
-  ];
-  const starterViews = groups[0]?.slots.map((s) => {
-    const playerId = draft[s.slotId] ?? null;
-    return { slot: s.slot, player: playerId ? playerById.get(playerId) ?? null : null };
-  }) ?? [];
-  const benchPlayers = groups[1]?.slots.flatMap((s) => {
-    const playerId = draft[s.slotId] ?? null;
-    const player = playerId ? playerById.get(playerId) ?? null : null;
-    return player ? [player] : [];
-  }) ?? [];
-  const firstAlert = lineupAlerts(starterViews, benchPlayers)[0] ?? null;
+  const starters = slots.filter((s) => isStarterSlot(s.slot));
+  const bench = slots.filter((s) => s.slot === "BN");
+  const ir = slots.filter((s) => s.slot === "IR");
+  const alerts = lineupAlerts(
+    starters.map((s) => ({ slot: s.slot, player: occupant(s.slotId) })),
+    bench.flatMap((s) => {
+      const p = occupant(s.slotId);
+      return p ? [p] : [];
+    }),
+  ).filter((a) => a.tone !== "info").slice(0, 2);
+
   const depthPositions = sport === "nba" ? ["G", "F", "C"] : sport === "nhl" ? ["F", "D", "G"] : sport === "mlb" ? ["IF", "OF", "SP", "RP"] : ["QB", "RB", "WR", "TE"];
   const depth = depthPositions.map((position) => {
     const players = roster.filter((p) => {
@@ -324,7 +376,7 @@ function FootballRosterPage() {
       if (sport === "mlb") return position === "OF" ? pos.includes("OF") : position === "SP" ? pos.includes("SP") : position === "RP" ? pos.includes("RP") && !pos.includes("SP") : pos.some((x) => ["C", "1B", "2B", "3B", "SS", "DH"].includes(x));
       return p.position === position;
     });
-    const healthy = players.filter((p) => !/^(O|OUT|IR|D|DOUBTFUL|PUP|SUS|SUSPENDED|NA)$/i.test(p.injury ?? "")).length;
+    const healthy = players.filter((p) => !OUT.test(p.injury ?? "")).length;
     return { position, count: players.length, healthy, thin: healthy < (position === "RB" || position === "WR" ? 2 : 1) };
   });
   const relevantNews = (rosterNews.data?.items ?? []).filter((item) => {
@@ -334,81 +386,45 @@ function FootballRosterPage() {
       const last = full.split(/\s+/).at(-1) ?? "";
       return text.includes(full) || (last.length > 3 && text.includes(last));
     });
-  }).slice(0, 2);
+  }).slice(0, 3);
+
+  // Header matchup (own team, current week).
+  const game = matchup.data?.game ?? null;
+  const mySide = game ? (game.home.id === teamId ? game.home : game.away.id === teamId ? game.away : null) : null;
+  const oppSide = game && mySide ? (mySide === game.home ? game.away : game.home) : null;
+  const chance = mySide && oppSide ? winChance(mySide, oppSide) : null;
+  const teamName = data?.team?.name ?? editableTeam?.name ?? "My team";
+  const logo = (data?.team?.logo_url as string | null | undefined) ?? editableTeam?.logo_url ?? null;
+  const loadingFirst = !data && (teamWeek.isPending || open.isPending);
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-3 pb-24">
       <DraftGradePopup />
-      <div className="text-right"><Link to="/lab/start-sit" search={{ ids: undefined }} className="text-[11px] font-semibold text-lab">Start/sit help in Lab ›</Link></div>
-      {teamId === myTeamId && waivers.data && (waivers.data.claims.length > 0 || waivers.data.type !== "none") && (
-        <section className="overflow-hidden rounded-lg border border-primary/35 bg-primary/[0.06]">
-          <div className="flex items-center gap-2 border-b border-primary/20 px-3 py-2">
-            <Clock3 className="h-4 w-4 text-primary" />
-            <div className="min-w-0 flex-1"><h2 className="text-xs font-bold uppercase text-primary">Waiver status</h2><p className="text-[10px] text-muted-foreground">{waivers.data.type === "faab" ? `$${waivers.data.myTeam?.faab ?? 0} FAAB available` : `Priority ${waivers.data.myTeam?.priority ?? "—"}`}</p></div>
-            <Button asChild size="sm" variant="ghost" className="h-7 text-[11px]"><Link to="/players">Add players</Link></Button>
-          </div>
-          <div className="divide-y divide-border/60">
-            {waivers.data.claims.slice(0, 3).map((claim) => <div key={claim.id} className="flex items-center justify-between gap-3 px-3 py-2"><span className="min-w-0"><span className="block truncate text-xs font-semibold">{claim.playerName}</span><span className="block text-[10px] text-muted-foreground">{claim.dropPlayerName ? `Drop ${claim.dropPlayerName}` : "Open roster spot"}</span></span><span className={`shrink-0 text-[10px] font-bold uppercase ${claim.status === "won" ? "text-success" : claim.status === "failed" || claim.status === "lost" ? "text-destructive" : "text-primary"}`}>{claim.status}{waivers.data.type === "faab" && claim.status === "pending" ? ` · $${claim.bid}` : ""}</span></div>)}
-            {waivers.data.claims.length === 0 && <p className="px-3 py-2 text-[11px] text-muted-foreground">No active claims. Pending claims are private to you.</p>}
-          </div>
-        </section>
-      )}
-      {pending && teamId === myTeamId && (
-        <div className="panel flex items-center gap-3 rounded-lg border border-primary/40 bg-primary/[0.07] px-4 py-3">
-          <span className="min-w-0 flex-1 text-sm">
-            <span className="block font-semibold">Drop someone to add {pending.playerName}</span>
-            <span className="block text-xs text-muted-foreground">Pick a player below and confirm the drop — {pending.playerName} is added in the same step.</span>
-          </span>
-          <Button
-            size="sm"
-            variant="ghost"
-            onClick={() => {
-              clearPendingAdd();
-              setPending(null);
-            }}
-          >
-            Cancel
-          </Button>
-        </div>
-      )}
-
       {editableTeam && activeLeagueId && (
-        <TeamEditDialog
-          leagueId={activeLeagueId}
-          team={editableTeam}
-          open={teamEditOpen}
-          onOpenChange={setTeamEditOpen}
-        />
+        <TeamEditDialog leagueId={activeLeagueId} team={editableTeam} open={teamEditOpen} onOpenChange={setTeamEditOpen} />
       )}
 
-      <section className="border-y border-border bg-surface-1">
-        <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 px-2 py-2">
-          {editableTeam && <TeamLogo name={editableTeam.name} path={editableTeam.logo_url ?? null} size={36} />}
-          <div className="min-w-0">
-            <div className="flex min-w-0 items-center gap-1.5">
-              <h1 className="truncate text-base font-bold">{data?.team?.name ?? editableTeam?.name ?? "My roster"}</h1>
+      {/* ---- Team card ---- */}
+      <section className="overflow-hidden rounded-3xl border border-border bg-gradient-to-br from-primary/20 via-surface-1 to-surface-1 shadow-[var(--shadow-glow)]">
+        <div className="flex items-center gap-3 px-3 pt-3">
+          <TeamLogo name={teamName} path={logo} size={44} />
+          <div className="min-w-0 flex-1">
+            <div className="flex min-w-0 items-center gap-1">
+              <h1 className="truncate font-display text-2xl leading-none tracking-wide">{teamName}</h1>
               {canEditTeam && (
-                <Button size="icon" variant="ghost" className="h-7 w-7 shrink-0" onClick={() => setTeamEditOpen(true)} aria-label="Edit team">
+                <button type="button" className="shrink-0 rounded-full p-1 text-muted-foreground active:bg-surface-2" onClick={() => setTeamEditOpen(true)} aria-label="Edit team">
                   <Pencil className="h-3.5 w-3.5" />
-                </Button>
+                </button>
               )}
             </div>
-            <p className="truncate text-[10px] text-muted-foreground">{editableTeam?.slogan || `Week ${week ?? "—"} lineup`}</p>
+            <p className="mt-0.5 truncate text-[11px] text-muted-foreground">
+              {editingOther ? <span className="font-semibold text-primary">Editing as commissioner</span> : editableTeam?.slogan || activeLeague?.name || "Your lineup"}
+            </p>
           </div>
-          <label className="relative block shrink-0">
-            <select value={week ?? ""} onChange={(e) => setWeek(Number(e.target.value))} className="h-8 appearance-none rounded-md border border-border bg-surface-2 py-1 pl-2 pr-7 text-xs font-semibold" aria-label="Choose week">
-              {Array.from({ length: info.data?.weeks ?? 14 }, (_, i) => i + 1).map((w) => <option key={w} value={w}>Wk {w}</option>)}
-            </select>
-            <ChevronDown className="pointer-events-none absolute right-1.5 top-2 h-3.5 w-3.5 text-muted-foreground" />
-          </label>
-        </div>
-
-        {isCommish && leagueTeams.length > 0 ? (
-          <div className="flex items-center justify-between border-t border-border px-2 py-1.5">
-            <p className="text-[10px] font-bold uppercase text-muted-foreground">League commissioner</p>
+          {isCommish && leagueTeams.length > 0 && (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button variant="outline" size="sm" className="h-8 gap-1.5 text-xs"><ShieldCheck className="h-3.5 w-3.5" />Commissioner<ChevronDown className="h-3.5 w-3.5" /></Button>
+                <Button variant="ghost" size="icon" className="h-9 w-9 shrink-0 rounded-full" aria-label="Commissioner tools"><ShieldCheck className="h-4 w-4" /></Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-64">
                 <DropdownMenuLabel>Commissioner tools</DropdownMenuLabel>
@@ -424,140 +440,255 @@ function FootballRosterPage() {
                 <DropdownMenuCheckboxItem checked={override} onCheckedChange={(checked) => setOverride(checked === true)} onSelect={(event) => event.preventDefault()}>
                   <LockKeyhole />Override {startWord(sport)} locks
                 </DropdownMenuCheckboxItem>
-                {editingOther ? <DropdownMenuItem onSelect={() => setPickedTeamId(myTeamId ?? "")}><Users />Return to my roster</DropdownMenuItem> : null}
+                {editingOther ? <DropdownMenuItem onSelect={() => setPickedTeamId(myTeamId ?? "")}><Users />Return to my team</DropdownMenuItem> : null}
               </DropdownMenuContent>
             </DropdownMenu>
-          </div>
-        ) : null}
-        {editingOther ? (
-          <p className="px-2 pb-1 text-[10px] font-semibold text-primary">Editing another team as commissioner.</p>
-        ) : null}
-        <div className="grid grid-cols-3 border-y border-border/70 text-center">
-          <div className="border-r border-border/70 py-1.5">
-            <p className="text-[10px] uppercase text-muted-foreground">Points</p>
-            <p className="text-base font-bold tabular-nums">{(data?.actual ?? 0).toFixed(1)}</p>
-          </div>
-          <div className="border-r border-border/70 py-1.5">
-            <p className="text-[10px] uppercase text-muted-foreground">Live proj</p>
-            <p className="text-base font-bold tabular-nums">{(data?.liveProjected ?? data?.projected ?? 0).toFixed(1)}</p>
-          </div>
-          <div className="py-1.5">
-            <p className="text-[10px] uppercase text-muted-foreground">Yet to play</p>
-            <p className="text-base font-bold tabular-nums">{data?.yetToPlay ?? 0}</p>
-          </div>
+          )}
         </div>
 
-        {teamWeek.isLoading && <p className="text-sm text-muted-foreground">Loading your roster…</p>}
-        <LiveStatusBar live={data?.live} stale={data?.liveStale} syncedAt={data?.liveSyncedAt} refreshing={teamWeek.isFetching} onRefresh={() => teamWeek.refetch()} />
-        {firstAlert && <p className={`border-b border-border px-2 py-1.5 text-[11px] ${firstAlert.tone === "bad" ? "text-destructive" : firstAlert.tone === "warn" ? "text-warning" : "text-muted-foreground"}`}>{firstAlert.text}</p>}
-
-        <div>
-          {groups.map((group) => group.slots.length > 0 && (
-            <details key={group.title} open className="group border-b-2 border-border last:border-b-0">
-              <summary className="flex h-9 cursor-pointer list-none items-center justify-between bg-surface-2/35 px-2.5 text-[10px] font-bold uppercase tracking-wide text-muted-foreground [&::-webkit-details-marker]:hidden">
-                <span>{group.title} <span className="font-normal">({group.slots.length})</span></span>
-                <ChevronDown className="h-3.5 w-3.5 transition-transform group-open:rotate-180" />
-              </summary>
-              <ul>
-                {group.slots.map((slot) => {
-                  const playerId = draft[slot.slotId];
-                  const player = playerId ? playerById.get(playerId) ?? null : null;
-                  const selected = selectedSlotId === slot.slotId;
-                  const eligible = selectedFreeId
-                    ? Boolean(canMove(selectedFree, slot.slot) && !playerLocked(player))
-                    : Boolean(selectedSlotId && selectedSlot && canMove(selectedPlayer, slot.slot) && canMove(player, selectedSlot.slot));
-                  const locked = playerLocked(player);
-                  return (
-                    <li key={slot.slotId} className="border-t border-border first:border-t-0">
-                      <button type="button" onClick={() => { chooseSlot(slot.slotId); if (player && !selectedSlotId && !selectedFreeId) setExpandedPlayerId((id) => id === player.id ? null : player.id); }} disabled={locked && !selected} className={`grid min-h-14 w-full grid-cols-[2rem_2.25rem_minmax(0,1fr)_3.5rem] items-center gap-2 border-l-[3px] px-2 py-1.5 text-left transition-colors ${selected ? "border-primary bg-primary/10" : eligible ? "border-primary bg-primary/5" : `${liveRowTone(player)} border-l-transparent`}`}>
-                         <span onClick={(event) => { event.stopPropagation(); if (!locked || selected) setSelectedSlotId((current) => current === slot.slotId ? null : slot.slotId); }} className={`flex h-8 items-center justify-center rounded border text-center text-[10px] font-bold uppercase ${selected ? "border-primary bg-primary/15 text-primary" : "border-border bg-surface-2 text-muted-foreground"}`} title="Change this position">{SLOT_LABEL[slot.slot] ?? slot.slot}</span>
-                        <PlayerAvatar playerId={player?.id} headshot={player?.headshot} name={player?.name ?? "Empty"} position={player?.position} proTeam={player?.nflTeam} size={36} />
-                        <span className="min-w-0"><span className="flex min-w-0 items-center gap-1"><span className="truncate text-sm font-semibold">{player?.name ?? "Empty slot"}</span>{player?.injury && <span className="shrink-0 rounded bg-warning/15 px-1 text-[9px] font-bold uppercase text-warning">{player.injury}</span>}{locked && <LockKeyhole className="h-3 w-3 shrink-0 text-muted-foreground" />}</span>{player && <span className="block truncate text-[11px] text-muted-foreground">{player.nflTeam || "FA"} · {player.opponent}</span>}{player && <LivePlayerMeta player={player} interactive={false} />}</span>
-                        <span className="text-right"><span className="block text-sm font-bold tabular-nums">{player?.points.toFixed(1) ?? "—"}</span><span className="flex items-center justify-end gap-1 text-[10px] text-muted-foreground">P {player?.liveProjected.toFixed(1) ?? "—"}{player?.matchupDetail && <MatchupGradeChip detail={player.matchupDetail} interactive={false} />}</span>{eligible && <Check className="ml-auto h-3.5 w-3.5 text-primary" />}</span>
-                      </button>
-                      {player && expandedPlayerId === player.id && <div className="flex justify-end gap-1 border-t border-border/50 bg-surface-2/50 px-2 py-1"><Button variant="ghost" size="sm" className="h-7 text-[11px]" onClick={() => openPlayer(player.id)}>Details</Button><Button variant="ghost" size="sm" className={`h-7 text-[11px] ${blockedIds.has(player.id) ? "text-primary" : ""}`} onClick={() => toggleBlock(player.id, !blockedIds.has(player.id))}>{blockedIds.has(player.id) ? "On block" : "Trade block"}</Button><Button variant="ghost" size="sm" className="h-7 text-[11px] text-destructive" disabled={locked} onClick={() => setDropPlayer(player)}>Drop</Button></div>}
-                    </li>
-                  );
-                })}
-              </ul>
-            </details>
-          ))}
+        {/* Week switcher */}
+        <div className="mt-3 flex items-center justify-between px-3">
+          <button type="button" aria-label="Previous week" disabled={!week || week <= 1} onClick={() => setPickedWeek((week ?? 1) - 1)} className="flex h-8 w-8 items-center justify-center rounded-full bg-surface-2/70 disabled:opacity-30"><ChevronLeft className="h-4 w-4" /></button>
+          <label className="relative flex items-center gap-1.5 text-xs font-semibold">
+            <CalendarDays className="h-3.5 w-3.5 text-primary" />
+            <select value={week ?? ""} onChange={(e) => setPickedWeek(Number(e.target.value))} className="appearance-none bg-transparent pr-1 font-semibold" aria-label="Choose week">
+              {Array.from({ length: totalWeeks }, (_, i) => i + 1).map((w) => <option key={w} value={w}>Week {w}{w === currentWeek ? " · now" : ""}</option>)}
+            </select>
+          </label>
+          <button type="button" aria-label="Next week" disabled={!week || week >= totalWeeks} onClick={() => setPickedWeek((week ?? 0) + 1)} className="flex h-8 w-8 items-center justify-center rounded-full bg-surface-2/70 disabled:opacity-30"><ChevronRight className="h-4 w-4" /></button>
         </div>
 
-        {freeAgentsOnRoster.length > 0 && (
-          <section className="mt-5 border-t-4 border-surface-2 pt-3">
-            <div className="mb-2">
-              <h2 className="text-sm font-bold uppercase">Needs a spot</h2>
-              <p className="text-[11px] text-muted-foreground">
-                New arrivals from trades, waivers and signings. Tap a player, then tap the spot he should take.
-              </p>
+        {/* Score / matchup */}
+        {mySide && oppSide ? (
+          <div className="mx-3 mt-3 rounded-2xl bg-background/40 px-3 py-2.5">
+            <div className="flex items-end justify-between gap-2">
+              <div>
+                <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">You</div>
+                <div className="font-display text-4xl leading-none tabular-nums">{(data?.actual ?? mySide.actual).toFixed(1)}</div>
+              </div>
+              <Link to="/scores" className="mb-1 text-center text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">vs <span className="block max-w-28 truncate normal-case tracking-normal text-foreground">{oppSide.name}</span></Link>
+              <div className="text-right">
+                <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Them</div>
+                <div className="font-display text-4xl leading-none tabular-nums text-muted-foreground">{oppSide.actual.toFixed(1)}</div>
+              </div>
             </div>
-            <ul className="space-y-1.5">
-              {freeAgentsOnRoster.map((player) => {
-                const selected = selectedFreeId === player.id;
-                const locked = playerLocked(player);
-                return (
-                  <li key={player.id}>
-                    <button
-                      type="button"
-                      onClick={() => chooseFree(player.id)}
-                      disabled={locked && !selected}
-                      className={`grid min-h-16 w-full grid-cols-[2.25rem_2.5rem_minmax(0,1fr)_auto] items-center gap-2 rounded-lg border px-2 py-2 text-left transition-colors ${selected ? "border-primary bg-primary/10" : "border-primary/40 bg-primary/[0.05]"}`}
-                    >
-                      <span className="text-center text-[10px] font-bold uppercase text-muted-foreground">NEW</span>
-                      <PlayerAvatar playerId={player.id} headshot={player.headshot} name={player.name} position={player.position} proTeam={player.nflTeam} size={38} />
-                      <span className="min-w-0">
-                        <span className="flex items-center gap-1">
-                          <span className="truncate text-sm font-semibold">{player.name}</span>
-                          {locked && <LockKeyhole className="h-3 w-3 shrink-0 text-muted-foreground" />}
-                        </span>
-                        <span className="block truncate text-[11px] text-muted-foreground">{player.position} · {player.nflTeam || "FA"} · {player.opponent}</span>
-                      </span>
-                      <span className="min-w-12 text-right">
-                        <span className="block text-sm font-bold tabular-nums">{player.points.toFixed(1)}</span>
-                        <span className="block text-[10px] text-muted-foreground">P {player.liveProjected.toFixed(1)}</span>
-                      </span>
-                    </button>
-                    <div className="mt-1 flex justify-end gap-1">
-                      <Button variant="ghost" size="sm" onClick={() => openPlayer(player.id)}>Details</Button>
-                      <Button variant="ghost" size="sm" className="text-destructive" disabled={locked} onClick={() => setDropPlayer(player)}>Drop</Button>
-                    </div>
-                  </li>
-                );
-              })}
-            </ul>
-          </section>
+            {chance && (
+              <div className="mt-2">
+                <div className="flex h-1.5 overflow-hidden rounded-full bg-surface-2">
+                  <div className="bg-primary transition-all" style={{ width: `${chance.mine}%` }} />
+                </div>
+                <div className="mt-1 flex justify-between text-[10px] tabular-nums text-muted-foreground">
+                  <span><b className="text-foreground">{chance.mine}%</b> win · proj {mySide.liveProjected.toFixed(1)}</span>
+                  <span>proj {oppSide.liveProjected.toFixed(1)}</span>
+                </div>
+              </div>
+            )}
+          </div>
+        ) : (
+          <div className="mx-3 mt-3 flex items-end justify-between rounded-2xl bg-background/40 px-3 py-2.5">
+            <div>
+              <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Points</div>
+              <div className="font-display text-4xl leading-none tabular-nums">{loadingFirst ? "—" : (data?.actual ?? 0).toFixed(1)}</div>
+            </div>
+            <div className="text-right text-[10px] uppercase tracking-wider text-muted-foreground">Projected<div className="font-display text-2xl leading-none tabular-nums text-foreground">{loadingFirst ? "—" : (data?.liveProjected ?? data?.projected ?? 0).toFixed(1)}</div></div>
+          </div>
         )}
 
-        <div className="border-t border-border px-2 py-2">
-          <div className="mb-2 flex items-center gap-2 overflow-x-auto">
-            <span className="shrink-0 text-[9px] font-bold uppercase text-muted-foreground">Depth</span>
-            {depth.map((item) => <span key={item.position} className={`shrink-0 rounded border px-1.5 py-0.5 text-[9px] font-semibold ${item.thin ? "border-warning/50 text-warning" : "border-success/40 text-success"}`}>{item.position} {item.healthy}/{item.count}</span>)}
-          </div>
-          {relevantNews.length > 0 && <div className="mb-2 border-t border-border/60 pt-2"><div className="mb-1 flex items-center gap-1 text-[9px] font-bold uppercase text-muted-foreground"><Newspaper className="h-3 w-3" /> Roster news</div>{relevantNews.map((item) => <a key={item.id} href={item.url || undefined} target="_blank" rel="noreferrer" className="grid grid-cols-[minmax(0,1fr)_auto] gap-2 py-1 text-[11px]"><span className="line-clamp-1">{item.headline}</span><span className="text-muted-foreground">{compactTime(item.publishedAt)}</span></a>)}</div>}
+        <div className="grid grid-cols-3 gap-px px-3 py-2.5 text-center">
+          <Stat label="Yet to play" value={data?.yetToPlay ?? "—"} />
+          <Stat label="Playing" value={data?.inPlay ?? "—"} tone={data?.inPlay ? "live" : undefined} />
+          <Stat label="Empty" value={data?.emptyStarters ?? "—"} tone={data?.emptyStarters ? "bad" : undefined} />
         </div>
+        <LiveStatusBar live={data?.live} stale={data?.liveStale} syncedAt={data?.liveSyncedAt} refreshing={teamWeek.isFetching} onRefresh={() => teamWeek.refetch()} />
+      </section>
 
-        <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 border-t-2 border-border bg-surface-1 px-2 py-2.5">
-          <Button variant="outline" size="sm" className="h-9 px-3 text-xs" asChild><Link to="/players"><Plus className="mr-1 h-3.5 w-3.5" /> Add</Link></Button>
-          {sport !== "nfl" ? (
-            <div className="grid min-w-0 grid-cols-2 gap-1.5">
-              <Button variant="outline" size="sm" className="h-9 min-w-0 px-2 text-xs" onClick={applyBestLineup}>Today</Button>
-              <Button variant="outline" size="sm" className="h-9 min-w-0 px-2 text-xs" disabled={fillWeek.isPending || !teamId || !week} onClick={() => fillWeek.mutate()}>{fillWeek.isPending ? "Filling…" : "Fill week"}</Button>
-            </div>
-          ) : (
-            <Button variant="outline" size="sm" className="h-9 min-w-0 px-2 text-xs" onClick={applyBestLineup}>Best lineup</Button>
+      {/* ---- Needs attention ---- */}
+      {pending && teamId === myTeamId && (
+        <div className="flex items-center gap-3 rounded-2xl border border-primary/40 bg-primary/[0.08] px-3 py-2.5">
+          <span className="min-w-0 flex-1 text-xs">
+            <span className="block font-semibold">Drop someone to add {pending.playerName}</span>
+            <span className="block text-muted-foreground">Tap a player, then Drop — {pending.playerName} joins in the same step.</span>
+          </span>
+          <Button size="sm" variant="ghost" className="h-8 text-xs" onClick={() => { clearPendingAdd(); setPending(null); }}>Cancel</Button>
+        </div>
+      )}
+      {alerts.length > 0 && (
+        <ul className="space-y-1">
+          {alerts.map((a) => (
+            <li key={a.text} className={`flex items-center gap-2 rounded-xl px-3 py-2 text-xs ${a.tone === "bad" ? "bg-destructive/10 text-destructive" : "bg-warning/10 text-warning"}`}>
+              <AlertTriangle className="h-3.5 w-3.5 shrink-0" />{a.text}
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {loadingFirst ? (
+        <MyTeamSkeleton rowsOnly />
+      ) : (
+        <>
+          {needsSpot.length > 0 && (
+            <RowGroup title={`Needs a spot (${needsSpot.length})`}>
+              {needsSpot.map((p) => (
+                <li key={p.id}><LineupRow slot="NEW" player={p} starter={false} locked={playerLocked(p)} onTap={() => setSheet({ kind: "free", id: p.id })} /></li>
+              ))}
+            </RowGroup>
           )}
-          <Button className="h-9 px-3 text-xs" onClick={() => save.mutate()} disabled={save.isPending}>
-            {save.isPending ? "Saving…" : "Save lineup"}
+
+          <RowGroup
+            title={`Starters · ${starters.length}`}
+            right={<Link to="/lab/start-sit" search={{ ids: undefined }} className="text-[10px] font-semibold text-lab">Start/sit help ›</Link>}
+          >
+            {starters.map((s) => {
+              const p = occupant(s.slotId);
+              return <li key={s.slotId}><LineupRow slot={s.slot} player={p} starter locked={playerLocked(p)} changed={changedSlots.has(s.slotId)} onTap={() => setSheet({ kind: "slot", id: s.slotId })} /></li>;
+            })}
+          </RowGroup>
+
+          {bench.length > 0 && (
+            <Collapsible title={`Bench · ${bench.filter((s) => draft[s.slotId]).length}`}>
+              {bench.map((s) => {
+                const p = occupant(s.slotId);
+                return <li key={s.slotId}><LineupRow slot={s.slot} player={p} starter={false} locked={playerLocked(p)} changed={changedSlots.has(s.slotId)} onTap={() => setSheet({ kind: "slot", id: s.slotId })} /></li>;
+              })}
+            </Collapsible>
+          )}
+          {ir.length > 0 && (
+            <Collapsible title={`Injured reserve · ${ir.filter((s) => draft[s.slotId]).length}/${ir.length}`}>
+              {ir.map((s) => {
+                const p = occupant(s.slotId);
+                return <li key={s.slotId}><LineupRow slot={s.slot} player={p} starter={false} locked={playerLocked(p)} changed={changedSlots.has(s.slotId)} onTap={() => setSheet({ kind: "slot", id: s.slotId })} /></li>;
+              })}
+            </Collapsible>
+          )}
+        </>
+      )}
+
+      {/* ---- Waivers ---- */}
+      {teamId === myTeamId && waivers.data && (waivers.data.claims.length > 0 || waivers.data.type !== "none") && (
+        <section className="overflow-hidden rounded-2xl border border-border bg-surface-1">
+          <header className="flex h-9 items-center gap-2 border-b border-border px-3">
+            <Clock3 className="h-3.5 w-3.5 text-primary" />
+            <h2 className="flex-1 text-[10px] font-bold uppercase tracking-[0.16em] text-muted-foreground">Waivers</h2>
+            <span className="text-[11px] text-muted-foreground">{waivers.data.type === "faab" ? `$${waivers.data.myTeam?.faab ?? 0} FAAB` : `Priority ${waivers.data.myTeam?.priority ?? "—"}`}</span>
+          </header>
+          {waivers.data.claims.length === 0 ? (
+            <p className="px-3 py-2 text-[11px] text-muted-foreground">No active claims. Pending claims are private to you.</p>
+          ) : (
+            <ul className="divide-y divide-border/60">
+              {waivers.data.claims.slice(0, 3).map((claim) => (
+                <li key={claim.id} className="flex items-center justify-between gap-3 px-3 py-2">
+                  <span className="min-w-0"><span className="block truncate text-xs font-semibold">{claim.playerName}</span><span className="block text-[10px] text-muted-foreground">{claim.dropPlayerName ? `Drop ${claim.dropPlayerName}` : "Open roster spot"}</span></span>
+                  <span className={`shrink-0 text-[10px] font-bold uppercase ${claim.status === "won" ? "text-success" : claim.status === "failed" || claim.status === "lost" ? "text-destructive" : "text-primary"}`}>{claim.status}{waivers.data.type === "faab" && claim.status === "pending" ? ` · $${claim.bid}` : ""}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
+
+      {/* ---- Depth + news ---- */}
+      {roster.length > 0 && (
+        <section className="rounded-2xl border border-border bg-surface-1 px-3 py-2.5">
+          <h2 className="mb-2 text-[10px] font-bold uppercase tracking-[0.16em] text-muted-foreground">Depth</h2>
+          <div className="grid grid-cols-4 gap-1.5">
+            {depth.map((d) => (
+              <div key={d.position} className={`rounded-xl border px-2 py-1.5 text-center ${d.thin ? "border-warning/40 bg-warning/10" : "border-border bg-surface-2/50"}`}>
+                <div className="text-[10px] font-bold text-muted-foreground">{d.position}</div>
+                <div className={`font-display text-lg leading-none tabular-nums ${d.thin ? "text-warning" : ""}`}>{d.healthy}<span className="text-xs text-muted-foreground">/{d.count}</span></div>
+              </div>
+            ))}
+          </div>
+          {relevantNews.length > 0 && (
+            <div className="mt-3 border-t border-border/60 pt-2">
+              <div className="mb-1 flex items-center gap-1 text-[10px] font-bold uppercase tracking-[0.16em] text-muted-foreground"><Newspaper className="h-3 w-3" /> Your players in the news</div>
+              {relevantNews.map((item) => (
+                <a key={item.id} href={item.url || undefined} target="_blank" rel="noreferrer" className="grid grid-cols-[minmax(0,1fr)_auto] gap-2 py-1.5 text-xs">
+                  <span className="line-clamp-2">{item.headline}</span><span className="text-[10px] text-muted-foreground">{compactTime(item.publishedAt)}</span>
+                </a>
+              ))}
+            </div>
+          )}
+        </section>
+      )}
+
+      {/* ---- Sticky actions ---- */}
+      <div className="sticky bottom-2 z-20">
+        <div className="flex items-center gap-2 rounded-2xl border border-border bg-surface-1/95 p-2 shadow-lg backdrop-blur">
+          <Button variant="outline" size="sm" className="h-10 w-10 shrink-0 p-0" asChild aria-label="Add player"><Link to="/players"><Plus className="h-4 w-4" /></Link></Button>
+          {sport !== "nfl" ? (
+            <>
+              <Button variant="outline" size="sm" className="h-10 flex-1 text-xs" onClick={applyBestLineup}><Sparkles className="mr-1 h-3.5 w-3.5" />Today</Button>
+              <Button variant="outline" size="sm" className="h-10 flex-1 text-xs" disabled={fillWeek.isPending || !teamId || !week} onClick={() => fillWeek.mutate()}><Wand2 className="mr-1 h-3.5 w-3.5" />{fillWeek.isPending ? "Filling…" : "Fill week"}</Button>
+            </>
+          ) : (
+            <Button variant="outline" size="sm" className="h-10 flex-1 text-xs" onClick={applyBestLineup} disabled={!data}><Sparkles className="mr-1 h-3.5 w-3.5" />Best lineup</Button>
+          )}
+          {dirty && <Button variant="ghost" size="sm" className="h-10 px-2 text-xs" onClick={() => setDraft(original)}>Undo</Button>}
+          <Button className={`h-10 flex-1 text-xs ${dirty ? "" : "opacity-60"}`} onClick={() => save.mutate()} disabled={save.isPending || !dirty}>
+            {save.isPending ? "Saving…" : dirty ? `Save (${changedSlots.size})` : "Saved"}
           </Button>
         </div>
-      </section>
-      <AlertDialog open={Boolean(dropPlayer)} onOpenChange={(open) => !open && setDropPlayer(null)}>
+      </div>
+
+      <MoveSheet
+        open={Boolean(sheet)}
+        onOpenChange={(o) => !o && setSheet(null)}
+        player={sheetPlayer}
+        fromSlot={sheetSlot?.slot ?? null}
+        options={sheetOptions}
+        locked={playerLocked(sheetPlayer)}
+        onBlock={sheetPlayer ? blockedIds.has(sheetPlayer.id) : false}
+        onMove={applyMove}
+        onDetails={() => { if (sheetPlayer) { setSheet(null); openPlayer(sheetPlayer.id); } }}
+        onToggleBlock={() => sheetPlayer && toggleBlock(sheetPlayer.id, !blockedIds.has(sheetPlayer.id))}
+        onDrop={() => { if (sheetPlayer) { setDropPlayer(sheetPlayer); setSheet(null); } }}
+      />
+
+      <AlertDialog open={Boolean(dropPlayer)} onOpenChange={(o) => !o && setDropPlayer(null)}>
         <AlertDialogContent>
           <AlertDialogHeader><AlertDialogTitle>Drop {dropPlayer?.name}?</AlertDialogTitle><AlertDialogDescription>{pending && teamId === myTeamId ? `${dropPlayer?.name} leaves your roster and ${pending.playerName} is added in his place.` : "This removes the player from your roster and applies your league's waiver rules."}</AlertDialogDescription></AlertDialogHeader>
           <AlertDialogFooter><AlertDialogCancel>Keep player</AlertDialogCancel><AlertDialogAction onClick={() => { if (dropPlayer) drop.mutate(dropPlayer.id); setDropPlayer(null); }}>{pending && teamId === myTeamId ? "Drop and add" : "Drop player"}</AlertDialogAction></AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+    </div>
+  );
+}
+
+function Stat({ label, value, tone }: { label: string; value: number | string; tone?: "live" | "bad" }) {
+  return (
+    <div>
+      <div className={`font-display text-xl leading-none tabular-nums ${tone === "live" ? "text-success" : tone === "bad" ? "text-destructive" : ""}`}>{value}</div>
+      <div className="mt-0.5 text-[9px] font-semibold uppercase tracking-wider text-muted-foreground">{label}</div>
+    </div>
+  );
+}
+
+function Collapsible({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <details open className="group overflow-hidden rounded-2xl border border-border bg-surface-1">
+      <summary className="flex h-8 cursor-pointer list-none items-center justify-between border-b border-border bg-surface-2/40 px-3 text-[10px] font-bold uppercase tracking-[0.16em] text-muted-foreground [&::-webkit-details-marker]:hidden">
+        {title}
+        <ChevronRight className="h-3.5 w-3.5 transition-transform group-open:rotate-90" />
+      </summary>
+      <ul className="divide-y divide-border/60">{children}</ul>
+    </details>
+  );
+}
+
+function MyTeamSkeleton({ rowsOnly = false }: { rowsOnly?: boolean }) {
+  return (
+    <div className="space-y-3">
+      {!rowsOnly && <div className="h-48 animate-pulse rounded-3xl bg-surface-1" />}
+      <div className="overflow-hidden rounded-2xl border border-border bg-surface-1">
+        {Array.from({ length: 9 }, (_, i) => (
+          <div key={i} className="flex h-[52px] items-center gap-2 border-b border-border/60 px-3 last:border-0">
+            <div className="h-6 w-9 animate-pulse rounded-md bg-surface-2" />
+            <div className="h-8 w-8 animate-pulse rounded-full bg-surface-2" />
+            <div className="flex-1 space-y-1"><div className="h-3 w-2/5 animate-pulse rounded bg-surface-2" /><div className="h-2.5 w-1/3 animate-pulse rounded bg-surface-2" /></div>
+            <div className="h-4 w-8 animate-pulse rounded bg-surface-2" />
+          </div>
+        ))}
+      </div>
     </div>
   );
 }
