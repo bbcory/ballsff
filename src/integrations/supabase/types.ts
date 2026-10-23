@@ -4408,6 +4408,27 @@ export type Database = {
         }
         Relationships: []
       }
+      nfl_pbp_context: {
+        Row: {
+          data: Json
+          season: number
+          through_week: number
+          updated_at: string
+        }
+        Insert: {
+          data?: Json
+          season: number
+          through_week: number
+          updated_at?: string
+        }
+        Update: {
+          data?: Json
+          season?: number
+          through_week?: number
+          updated_at?: string
+        }
+        Relationships: []
+      }
       nfl_player_weeks: {
         Row: {
           external_id: string

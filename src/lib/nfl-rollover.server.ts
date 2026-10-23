@@ -63,13 +63,16 @@ export async function runNflRollover(mode: "rollover" | "touchup") {
   });
   await step("Advanced stats", async () => {
     await (await import("./nfl-advanced.server")).importNflAdvanced(season);
+    await (await import("./pbp-context.server")).importPbpContext(season).catch((err) => console.error("[rollover] pbp context", err));
     const players = await (await import("./lab-usage-extra.server")).buildUsageExtra(season);
     if (Object.keys(players).length >= 100) await (await db()).from("lab_usage_extra").upsert({ season, players: players as never, fetched_at: new Date().toISOString() });
   });
   await step("Projections", async () => {
     await (await import("./projection-learning.server")).learnFromWeeks(season, last).catch(() => null);
     await (await import("./sleeper.server")).syncWeekProjections(season, week).catch(() => null);
-    await (await import("./projection.server")).rebuildProjections(season, week);
+    const proj = await import("./projection.server");
+    if (week > 2) await proj.checkFactors(season, last).catch(() => null);
+    await proj.rebuildProjections(season, week);
   });
   await step("Values, ranks & grades", async () => {
     const pv = await import("./player-value.server");
