@@ -397,7 +397,7 @@ function MyTeamPage() {
   const loadingFirst = !data && (teamWeek.isPending || open.isPending);
 
   return (
-    <div className="space-y-3 pb-24">
+    <div className="space-y-2.5 pb-4">
       <DraftGradePopup />
       {editableTeam && activeLeagueId && (
         <TeamEditDialog leagueId={activeLeagueId} team={editableTeam} open={teamEditOpen} onOpenChange={setTeamEditOpen} />
@@ -405,11 +405,11 @@ function MyTeamPage() {
 
       {/* ---- Team card ---- */}
       <section className="overflow-hidden rounded-3xl border border-border bg-gradient-to-br from-primary/20 via-card to-card shadow-[var(--shadow-glow)]">
-        <div className="flex items-center gap-3 px-3 pt-3">
-          <TeamLogo name={teamName} path={logo} size={44} />
+        <div className="flex items-center gap-2.5 px-3 pt-2.5">
+          <TeamLogo name={teamName} path={logo} size={36} />
           <div className="min-w-0 flex-1">
             <div className="flex min-w-0 items-center gap-1">
-              <h1 className="truncate font-display text-2xl leading-none tracking-wide">{teamName}</h1>
+              <h1 className="truncate font-display text-xl leading-none tracking-wide">{teamName}</h1>
               {canEditTeam && (
                 <button type="button" className="shrink-0 rounded-full p-1 text-muted-foreground active:bg-surface-2" onClick={() => setTeamEditOpen(true)} aria-label="Edit team">
                   <Pencil className="h-3.5 w-3.5" />
@@ -445,58 +445,61 @@ function MyTeamPage() {
           )}
         </div>
 
-        {/* Week switcher */}
-        <div className="mt-3 flex items-center justify-between px-3">
-          <button type="button" aria-label="Previous week" disabled={!week || week <= 1} onClick={() => setPickedWeek((week ?? 1) - 1)} className="flex h-8 w-8 items-center justify-center rounded-full bg-surface-2/70 disabled:opacity-30"><ChevronLeft className="h-4 w-4" /></button>
-          <label className="relative flex items-center gap-1.5 text-xs font-semibold">
-            <CalendarDays className="h-3.5 w-3.5 text-primary" />
-            <select value={week ?? ""} onChange={(e) => setPickedWeek(Number(e.target.value))} className="appearance-none bg-transparent pr-1 font-semibold" aria-label="Choose week">
+        {/* Week switcher + score */}
+        <div className="mt-2 flex items-center gap-1 px-3">
+          <button type="button" aria-label="Previous week" disabled={!week || week <= 1} onClick={() => setPickedWeek((week ?? 1) - 1)} className="flex h-7 w-7 items-center justify-center rounded-full bg-surface-2/70 disabled:opacity-30"><ChevronLeft className="h-3.5 w-3.5" /></button>
+          <label className="relative flex items-center gap-1 rounded-full bg-surface-2/70 px-2.5 py-1 text-[11px] font-semibold">
+            <CalendarDays className="h-3 w-3 text-primary" />
+            <select value={week ?? ""} onChange={(e) => setPickedWeek(Number(e.target.value))} className="appearance-none bg-transparent font-semibold" aria-label="Choose week">
               {Array.from({ length: totalWeeks }, (_, i) => i + 1).map((w) => <option key={w} value={w}>Week {w}{w === currentWeek ? " · now" : ""}</option>)}
             </select>
           </label>
-          <button type="button" aria-label="Next week" disabled={!week || week >= totalWeeks} onClick={() => setPickedWeek((week ?? 0) + 1)} className="flex h-8 w-8 items-center justify-center rounded-full bg-surface-2/70 disabled:opacity-30"><ChevronRight className="h-4 w-4" /></button>
+          <button type="button" aria-label="Next week" disabled={!week || week >= totalWeeks} onClick={() => setPickedWeek((week ?? 0) + 1)} className="flex h-7 w-7 items-center justify-center rounded-full bg-surface-2/70 disabled:opacity-30"><ChevronRight className="h-3.5 w-3.5" /></button>
+          <span className="ml-auto text-[10px] tabular-nums text-muted-foreground">
+            {data ? <>{data.yetToPlay} to play{data.inPlay ? <> · <span className="text-success">{data.inPlay} live</span></> : null}{data.emptyStarters ? <> · <span className="text-destructive">{data.emptyStarters} empty</span></> : null}</> : "—"}
+          </span>
         </div>
 
-        {/* Score / matchup */}
-        {mySide && oppSide ? (
-          <div className="mx-3 mt-3 rounded-2xl bg-background/40 px-3 py-2.5">
-            <div className="flex items-end justify-between gap-2">
-              <div>
-                <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">You</div>
-                <div className="font-display text-4xl leading-none tabular-nums">{(data?.actual ?? mySide.actual).toFixed(1)}</div>
-              </div>
-              <Link to="/scores" className="mb-1 text-center text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">vs <span className="block max-w-28 truncate normal-case tracking-normal text-foreground">{oppSide.name}</span></Link>
-              <div className="text-right">
-                <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Them</div>
-                <div className="font-display text-4xl leading-none tabular-nums text-muted-foreground">{oppSide.actual.toFixed(1)}</div>
-              </div>
-            </div>
-            {chance && (
-              <div className="mt-2">
-                <div className="flex h-1.5 overflow-hidden rounded-full bg-surface-2">
-                  <div className="bg-primary transition-all" style={{ width: `${chance.mine}%` }} />
-                </div>
-                <div className="mt-1 flex justify-between text-[10px] tabular-nums text-muted-foreground">
-                  <span><b className="text-foreground">{chance.mine}%</b> win · proj {mySide.liveProjected.toFixed(1)}</span>
-                  <span>proj {oppSide.liveProjected.toFixed(1)}</span>
-                </div>
-              </div>
-            )}
-          </div>
-        ) : (
-          <div className="mx-3 mt-3 flex items-end justify-between rounded-2xl bg-background/40 px-3 py-2.5">
+        <div className="mx-3 mt-2 rounded-2xl bg-background/40 px-3 py-2">
+          <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3">
             <div>
-              <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Points</div>
-              <div className="font-display text-4xl leading-none tabular-nums">{loadingFirst ? "—" : (data?.actual ?? 0).toFixed(1)}</div>
+              <div className="font-display text-3xl leading-none tabular-nums">{loadingFirst ? "—" : (data?.actual ?? mySide?.actual ?? 0).toFixed(1)}</div>
+              <div className="text-[10px] tabular-nums text-muted-foreground">proj {loadingFirst ? "—" : (data?.liveProjected ?? data?.projected ?? 0).toFixed(1)}</div>
             </div>
-            <div className="text-right text-[10px] uppercase tracking-wider text-muted-foreground">Projected<div className="font-display text-2xl leading-none tabular-nums text-foreground">{loadingFirst ? "—" : (data?.liveProjected ?? data?.projected ?? 0).toFixed(1)}</div></div>
+            {chance && oppSide ? (
+              <Link to="/scores" className="min-w-0">
+                <div className="mb-1 flex items-center justify-between text-[10px]">
+                  <span className="font-bold tabular-nums text-primary">{chance.mine}%</span>
+                  <span className="truncate px-1 text-muted-foreground">vs {oppSide.name}</span>
+                  <span className="tabular-nums text-muted-foreground">{chance.theirs}%</span>
+                </div>
+                <div className="flex h-1.5 overflow-hidden rounded-full bg-surface-2"><div className="bg-primary transition-all" style={{ width: `${chance.mine}%` }} /></div>
+              </Link>
+            ) : (
+              <div className="text-center text-[10px] uppercase tracking-wider text-muted-foreground">{editingOther ? "Team total" : week !== currentWeek ? `Week ${week}` : "This week"}</div>
+            )}
+            <div className="text-right">
+              {oppSide ? (
+                <>
+                  <div className="font-display text-3xl leading-none tabular-nums text-muted-foreground">{oppSide.actual.toFixed(1)}</div>
+                  <div className="text-[10px] tabular-nums text-muted-foreground">proj {oppSide.liveProjected.toFixed(1)}</div>
+                </>
+              ) : null}
+            </div>
           </div>
-        )}
+        </div>
 
-        <div className="grid grid-cols-3 gap-px px-3 py-2.5 text-center">
-          <Stat label="Yet to play" value={data?.yetToPlay ?? "—"} />
-          <Stat label="Playing" value={data?.inPlay ?? "—"} tone={data?.inPlay ? "live" : undefined} />
-          <Stat label="Empty" value={data?.emptyStarters ?? "—"} tone={data?.emptyStarters ? "bad" : undefined} />
+        <div className="flex items-center gap-2 px-3 py-2">
+          <Button variant="outline" size="sm" className="h-8 w-8 shrink-0 p-0" asChild aria-label="Add player"><Link to="/players"><Plus className="h-4 w-4" /></Link></Button>
+          {sport !== "nfl" ? (
+            <>
+              <Button variant="outline" size="sm" className="h-8 flex-1 text-xs" onClick={applyBestLineup} disabled={!data}><Sparkles className="mr-1 h-3.5 w-3.5" />Today</Button>
+              <Button variant="outline" size="sm" className="h-8 flex-1 text-xs" disabled={fillWeek.isPending || !teamId || !week} onClick={() => fillWeek.mutate()}><Wand2 className="mr-1 h-3.5 w-3.5" />{fillWeek.isPending ? "Filling…" : "Fill week"}</Button>
+            </>
+          ) : (
+            <Button variant="outline" size="sm" className="h-8 flex-1 text-xs" onClick={applyBestLineup} disabled={!data}><Sparkles className="mr-1 h-3.5 w-3.5" />Best lineup</Button>
+          )}
+          <Link to="/lab/start-sit" search={{ ids: undefined }} className="shrink-0 px-1 text-[11px] font-semibold text-lab">Start/sit ›</Link>
         </div>
         <LiveStatusBar live={data?.live} stale={data?.liveStale} syncedAt={data?.liveSyncedAt} refreshing={teamWeek.isFetching} onRefresh={() => teamWeek.refetch()} />
       </section>
@@ -535,7 +538,6 @@ function MyTeamPage() {
 
           <RowGroup
             title={`Starters · ${starters.length}`}
-            right={<Link to="/lab/start-sit" search={{ ids: undefined }} className="text-[10px] font-semibold text-lab">Start/sit help ›</Link>}
           >
             {starters.map((s) => {
               const p = occupant(s.slotId);
@@ -610,24 +612,16 @@ function MyTeamPage() {
         </section>
       )}
 
-      {/* ---- Sticky actions ---- */}
-      <div className="sticky bottom-2 z-20">
-        <div className="flex items-center gap-2 rounded-2xl border border-border bg-card/95 p-2 shadow-lg backdrop-blur">
-          <Button variant="outline" size="sm" className="h-10 w-10 shrink-0 p-0" asChild aria-label="Add player"><Link to="/players"><Plus className="h-4 w-4" /></Link></Button>
-          {sport !== "nfl" ? (
-            <>
-              <Button variant="outline" size="sm" className="h-10 flex-1 text-xs" onClick={applyBestLineup}><Sparkles className="mr-1 h-3.5 w-3.5" />Today</Button>
-              <Button variant="outline" size="sm" className="h-10 flex-1 text-xs" disabled={fillWeek.isPending || !teamId || !week} onClick={() => fillWeek.mutate()}><Wand2 className="mr-1 h-3.5 w-3.5" />{fillWeek.isPending ? "Filling…" : "Fill week"}</Button>
-            </>
-          ) : (
-            <Button variant="outline" size="sm" className="h-10 flex-1 text-xs" onClick={applyBestLineup} disabled={!data}><Sparkles className="mr-1 h-3.5 w-3.5" />Best lineup</Button>
-          )}
-          {dirty && <Button variant="ghost" size="sm" className="h-10 px-2 text-xs" onClick={() => setDraft(original)}>Undo</Button>}
-          <Button className={`h-10 flex-1 text-xs ${dirty ? "" : "opacity-60"}`} onClick={() => save.mutate()} disabled={save.isPending || !dirty}>
-            {save.isPending ? "Saving…" : dirty ? `Save (${changedSlots.size})` : "Saved"}
-          </Button>
+      {/* ---- Unsaved changes ---- */}
+      {dirty && (
+        <div className="sticky bottom-2 z-20">
+          <div className="flex items-center gap-2 rounded-2xl border border-primary/50 bg-card/95 p-2 shadow-[var(--shadow-glow)] backdrop-blur">
+            <span className="flex-1 pl-1 text-xs"><b>{changedSlots.size}</b> unsaved change{changedSlots.size === 1 ? "" : "s"}</span>
+            <Button variant="ghost" size="sm" className="h-9 text-xs" onClick={() => setDraft(original)}>Undo</Button>
+            <Button className="h-9 px-5 text-xs" onClick={() => save.mutate()} disabled={save.isPending}>{save.isPending ? "Saving…" : "Save lineup"}</Button>
+          </div>
         </div>
-      </div>
+      )}
 
       <MoveSheet
         open={Boolean(sheet)}
@@ -649,15 +643,6 @@ function MyTeamPage() {
           <AlertDialogFooter><AlertDialogCancel>Keep player</AlertDialogCancel><AlertDialogAction onClick={() => { if (dropPlayer) drop.mutate(dropPlayer.id); setDropPlayer(null); }}>{pending && teamId === myTeamId ? "Drop and add" : "Drop player"}</AlertDialogAction></AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-    </div>
-  );
-}
-
-function Stat({ label, value, tone }: { label: string; value: number | string; tone?: "live" | "bad" | undefined }) {
-  return (
-    <div>
-      <div className={`font-display text-xl leading-none tabular-nums ${tone === "live" ? "text-success" : tone === "bad" ? "text-destructive" : ""}`}>{value}</div>
-      <div className="mt-0.5 text-[9px] font-semibold uppercase tracking-wider text-muted-foreground">{label}</div>
     </div>
   );
 }
