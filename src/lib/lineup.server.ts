@@ -200,6 +200,7 @@ async function leagueScoring(leagueId: string): Promise<ScoringRules> {
 
 async function rosterWithPoints(leagueId: string, teamIds: string[], season: number, week: number) {
   const db = await admin();
+  const __r = Date.now();
   // Independent lookups run together — this sits on My Team's load path.
   const { appProjections, leagueUsesAppProjections } = await import("./projection.server");
   const [{ data: spots }, scoring, games, useApp] = await Promise.all([
@@ -211,14 +212,15 @@ async function rosterWithPoints(leagueId: string, teamIds: string[], season: num
     leagueScoring(leagueId),
     gameStateByTeam(season, week).catch(() => new Map()),
     leagueUsesAppProjections(leagueId).catch(() => false),
-    ensureDvp(season, week).catch(() => null),
+    ensureDvp(season, week).catch(() => null).then((v) => { console.log("[rw] dvp", Date.now() - __r); return v; }),
   ]);
+  console.log("[rw] batch1", Date.now() - __r);
 
   const ids = (spots ?? []).map((s) => s.player_id);
   // Our own projection engine, unless this league opted back to the feed.
   const [grades, appProj, { data: stats }, { data: projs }, { data: priorStats }] = await Promise.all([
-    getGradeTable(season, scoring, week),
-    useApp && ids.length ? appProjections(season, week, scoring, ids).catch(() => new Map()) : Promise.resolve(new Map()),
+    getGradeTable(season, scoring, week).then((v) => { console.log("[rw] grades", Date.now() - __r); return v; }),
+    (useApp && ids.length ? appProjections(season, week, scoring, ids).catch(() => new Map()) : Promise.resolve(new Map())).then((v) => { console.log("[rw] appproj", Date.now() - __r); return v; }),
     ids.length
       ? db.from("player_stats").select("player_id, stats_json").eq("season", season).eq("week", week).in("player_id", ids)
       : Promise.resolve({ data: [] as { player_id: string; stats_json: unknown }[] }),
