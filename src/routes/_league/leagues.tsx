@@ -1,3 +1,4 @@
+import { Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { createFileRoute, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -360,12 +361,12 @@ function TeamsPanel() {
               const removable = m.userId !== user?.id && m.role !== "commissioner";
               return (
                 <div key={m.userId} className="flex items-center gap-2 py-2">
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm font-semibold">{m.name}</span>
+                  <Link to="/people/$userId" params={{ userId: m.userId }} className="min-w-0 flex-1 active:opacity-70">
+                    <span className="block truncate text-sm font-semibold">{m.name} <span className="text-[11px] font-normal text-primary">View ›</span></span>
                     <span className="block truncate text-[11px] text-muted-foreground">
                       {m.role === "member" ? "Manager" : m.role === "co_commissioner" ? "Co-commish" : "Commish"} · {team?.name ?? "No team"}
                     </span>
-                  </span>
+                  </Link>
                   {removable && (
                     <ConfirmButton
                       title={`Remove ${m.name}?`}
