@@ -38,4 +38,4 @@
 - NFL fantasy week: only currentWeek() (Tue 12 AM ET clock, held until prior games final), never nfl_state.week — feed lags; weekly work in nfl-rollover.server.ts; waivers separate.
 - Live game pages send a 1 s heartbeat (pingScoreGame); refresh-gate hot set (most-watched, capped) gets ~1 s shared pulls, per-host 429/5xx brake in fast-live — upstream load scales with watched games, not viewers.
 - ESPN hoops links (espn-hoops-sync.server.ts) mirror rosters/lineups on refresh-nba; rewrite a day only when ESPN changed — BB edits survive.
-- NFL projections: injury hand-offs and defense-by-style edges live in projection-context.ts (pure) and are learned from each team's own usage history, never depth charts; new absences only — avoids double counting.
+- NFL projections: injury hand-offs and defense-by-style edges live in projection-context.ts (pure) and are learned from each team's own usage history, never depth charts; new absences only — avoids double counting. Backup-QB effect uses the backup's per-throw efficiency; each factor is auto-disabled when checkFactors shows it raises the recent average miss (site_settings projection_factors).
