@@ -317,7 +317,7 @@ function VsTeam({ sport, h, search, onTeam }: { sport: SportKey; h: PlayerHistor
     <div className="mt-3 space-y-3">
       {selected ? (
         <>
-          <SummaryCard sport={sport} h={h} games={games} overall={overall} oppName={selected.name} oppLogo={selected.logo} onClear={() => onTeam(undefined)} />
+          <SummaryCard sport={sport} h={h} games={games} allGames={inRange} oppId={selected.id} overall={overall} oppName={selected.name} oppLogo={selected.logo} onClear={() => onTeam(undefined)} />
           <AllStats h={h} games={games} />
           <GameList sport={sport} h={h} games={games} />
         </>
