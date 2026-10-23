@@ -30,7 +30,7 @@ function splitCsv(line: string): string[] {
 }
 
 async function* lines(stream: ReadableStream<Uint8Array>) {
-  const reader = stream.pipeThrough(new DecompressionStream("gzip")).pipeThrough(new TextDecoderStream()).getReader();
+  const reader = (stream as unknown as ReadableStream<BufferSource>).pipeThrough(new DecompressionStream("gzip")).pipeThrough(new TextDecoderStream()).getReader();
   let buf = "";
   for (;;) {
     const { value, done } = await reader.read();
