@@ -1,8 +1,9 @@
 import { queryOptions, type QueryClient } from "@tanstack/react-query";
 import { matchupWinHistory, myMatchup } from "./engine.functions";
 import { lastMatchup, rememberMatchup } from "./matchup-cache";
+import { rememberMyTeam } from "./my-team-cache";
 import { sameLeaguePlaceholder } from "./league-scope";
-import { getGameOfWeek, featuredLeague, leagueWatchlist, leaguePlayoffs, leagueProjectedBracket, draftRecap, draftState, myDraftQueue, leagueBundle, leagueTrades, leagueTransactions, leagueSchedule, leagueSettings, leagueStandings, leagueWeekInfo, listMyLeagues, leagueWaivers, playerDetail, playerPool, teamOwners, teamRoster, teamWeek, weekScoreboard } from "./engine.functions";
+import { getGameOfWeek, featuredLeague, leagueWatchlist, leaguePlayoffs, leagueProjectedBracket, draftRecap, draftState, myDraftQueue, leagueBundle, leagueTrades, leagueTransactions, leagueSchedule, leagueSettings, leagueStandings, leagueWeekInfo, listMyLeagues, leagueWaivers, playerDetail, playerPool, teamOwners, teamRoster, teamWeek, weekScoreboard, myTeamOpen } from "./engine.functions";
 
 
 import { getTradeNews } from "./trade.functions";
@@ -109,6 +110,26 @@ export const weekInfoQuery = (leagueId: string | null) =>
 /** Poll every 10s while NFL games are being played, otherwise back off. */
 const livePoll = (data: { live?: boolean } | undefined) => (data?.live ? 10_000 : 120_000);
 
+
+/**
+ * My Team in one request: the server resolves your team and the current week,
+ * and the answer seeds the week and team-week caches the screen reads.
+ */
+export const myTeamOpenQuery = (qc: QueryClient, leagueId: string | null) =>
+  queryOptions({
+    queryKey: ["engine", "my-team-open", leagueId],
+    queryFn: async () => {
+      const res = await myTeamOpen({ data: { leagueId: leagueId! } });
+      qc.setQueryData(["engine", "week", leagueId], res.info);
+      if (res.teamId && res.teamWeek) {
+        qc.setQueryData(["engine", "teamweek", leagueId, res.teamId, res.info.week], res.teamWeek);
+        rememberMyTeam(leagueId, { teamId: res.teamId, week: res.info.week, weeks: res.info.weeks, season: res.info.season, data: res.teamWeek });
+      }
+      return { teamId: res.teamId, week: res.info.week };
+    },
+    enabled: Boolean(leagueId),
+    staleTime: 60_000,
+  });
 
 export const teamWeekQuery = (leagueId: string | null, teamId: string | null, week: number | null) =>
   queryOptions({
