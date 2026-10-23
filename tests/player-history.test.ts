@@ -30,3 +30,16 @@ describe("player history", () => {
     expect(headToHead(games, b).map((p) => p.a.id)).toEqual(["1"]);
   });
 });
+
+import { opponentRanks } from "@/lib/player-history";
+describe("opponent ranks", () => {
+  it("ranks an opponent among all teams faced, best first", () => {
+    const gs = [
+      g("1", 2024, "OKC", { points: "30" }),
+      g("2", 2024, "DEN", { points: "20" }),
+      g("3", 2024, "LAL", { points: "25" }),
+    ];
+    const r = opponentRanks({ labels: ["PTS"], names: ["points"] }, gs, "LAL", ["points"]);
+    expect(r["points"]).toEqual({ rank: 2, of: 3 });
+  });
+});

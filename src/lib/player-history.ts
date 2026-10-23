@@ -201,3 +201,25 @@ export function headToHead(a: HistoryGame[], b: HistoryGame[]) {
 export function appeared(g: HistoryGame) {
   return Object.values(g.stats).some((v) => v && v !== "0" && v !== "-" && v !== "0-0" && v !== "0:00");
 }
+
+/** Where one opponent ranks among every opponent faced, per stat (1 = his best). */
+export function opponentRanks(h: Pick<PlayerHistory, "labels" | "names">, games: HistoryGame[], oppId: string, statNames: string[]) {
+  const byOpp = new Map<string, HistoryGame[]>();
+  for (const g of games) if (g.oppId) byOpp.set(g.oppId, [...(byOpp.get(g.oppId) ?? []), g]);
+  const avgByOpp = new Map([...byOpp].map(([id, gs]) => [id, new Map(averages(h, gs).map((a) => [a.name, a.value]))]));
+  const out: Record<string, { rank: number; of: number }> = {};
+  for (const name of statNames) {
+    const lower = LOWER_BETTER.test(name);
+    const vals = [...avgByOpp].map(([id, m]) => ({ id, v: m.get(name) })).filter((x): x is { id: string; v: number } => typeof x.v === "number");
+    const mine = vals.find((x) => x.id === oppId);
+    if (!mine) continue;
+    const better = vals.filter((x) => (lower ? x.v < mine.v : x.v > mine.v)).length;
+    out[name] = { rank: better + 1, of: vals.length };
+  }
+  return out;
+}
+
+export function ordinal(n: number) {
+  const s = n % 100 >= 11 && n % 100 <= 13 ? "th" : ({ 1: "st", 2: "nd", 3: "rd" } as Record<number, string>)[n % 10] ?? "th";
+  return `${n}${s}`;
+}
