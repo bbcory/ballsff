@@ -97,6 +97,7 @@ import { Route as LiveBbLeadersRouteImport } from './routes/live.bb-leaders'
 import { Route as LiveCompareRouteImport } from './routes/live.compare'
 import { Route as LiveGradesRouteImport } from './routes/live.grades'
 import { Route as LiveLeaderboardRouteImport } from './routes/live.leaderboard'
+import { Route as LiveMatchupsRouteImport } from './routes/live.matchups'
 import { Route as LiveSettingsRouteImport } from './routes/live.settings'
 import { Route as PredictIndexRouteImport } from './routes/predict.index'
 import { Route as PredictBankRouteImport } from './routes/predict.bank'
@@ -604,6 +605,11 @@ const LiveLeaderboardRoute = LiveLeaderboardRouteImport.update({
   path: '/live/leaderboard',
   getParentRoute: () => rootRouteImport,
 } as any)
+const LiveMatchupsRoute = LiveMatchupsRouteImport.update({
+  id: '/live/matchups',
+  path: '/live/matchups',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const LiveSettingsRoute = LiveSettingsRouteImport.update({
   id: '/live/settings',
   path: '/live/settings',
@@ -1048,6 +1054,7 @@ export interface FileRoutesByFullPath {
   '/live/compare': typeof LiveCompareRoute
   '/live/grades': typeof LiveGradesRoute
   '/live/leaderboard': typeof LiveLeaderboardRoute
+  '/live/matchups': typeof LiveMatchupsRoute
   '/live/settings': typeof LiveSettingsRouteWithChildren
   '/predict/bank': typeof PredictBankRoute
   '/predict/how': typeof PredictHowRoute
@@ -1199,6 +1206,7 @@ export interface FileRoutesByTo {
   '/live/compare': typeof LiveCompareRoute
   '/live/grades': typeof LiveGradesRoute
   '/live/leaderboard': typeof LiveLeaderboardRoute
+  '/live/matchups': typeof LiveMatchupsRoute
   '/predict/bank': typeof PredictBankRoute
   '/predict/how': typeof PredictHowRoute
   '/predict/leaders': typeof PredictLeadersRoute
@@ -1355,6 +1363,7 @@ export interface FileRoutesById {
   '/live/compare': typeof LiveCompareRoute
   '/live/grades': typeof LiveGradesRoute
   '/live/leaderboard': typeof LiveLeaderboardRoute
+  '/live/matchups': typeof LiveMatchupsRoute
   '/live/settings': typeof LiveSettingsRouteWithChildren
   '/predict/bank': typeof PredictBankRoute
   '/predict/how': typeof PredictHowRoute
@@ -1513,6 +1522,7 @@ export interface FileRouteTypes {
     | '/live/compare'
     | '/live/grades'
     | '/live/leaderboard'
+    | '/live/matchups'
     | '/live/settings'
     | '/predict/bank'
     | '/predict/how'
@@ -1664,6 +1674,7 @@ export interface FileRouteTypes {
     | '/live/compare'
     | '/live/grades'
     | '/live/leaderboard'
+    | '/live/matchups'
     | '/predict/bank'
     | '/predict/how'
     | '/predict/leaders'
@@ -1819,6 +1830,7 @@ export interface FileRouteTypes {
     | '/live/compare'
     | '/live/grades'
     | '/live/leaderboard'
+    | '/live/matchups'
     | '/live/settings'
     | '/predict/bank'
     | '/predict/how'
@@ -1907,6 +1919,7 @@ export interface RootRouteChildren {
   LiveCompareRoute: typeof LiveCompareRoute
   LiveGradesRoute: typeof LiveGradesRoute
   LiveLeaderboardRoute: typeof LiveLeaderboardRoute
+  LiveMatchupsRoute: typeof LiveMatchupsRoute
   LiveSettingsRoute: typeof LiveSettingsRouteWithChildren
   PredictBankRoute: typeof PredictBankRoute
   PredictHowRoute: typeof PredictHowRoute
@@ -2564,6 +2577,13 @@ declare module '@tanstack/react-router' {
       path: '/live/leaderboard'
       fullPath: '/live/leaderboard'
       preLoaderRoute: typeof LiveLeaderboardRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/live/matchups': {
+      id: '/live/matchups'
+      path: '/live/matchups'
+      fullPath: '/live/matchups'
+      preLoaderRoute: typeof LiveMatchupsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/live/settings': {
@@ -3312,6 +3332,7 @@ const rootRouteChildren: RootRouteChildren = {
   LiveCompareRoute: LiveCompareRoute,
   LiveGradesRoute: LiveGradesRoute,
   LiveLeaderboardRoute: LiveLeaderboardRoute,
+  LiveMatchupsRoute: LiveMatchupsRoute,
   LiveSettingsRoute: LiveSettingsRouteWithChildren,
   PredictBankRoute: PredictBankRoute,
   PredictHowRoute: PredictHowRoute,
