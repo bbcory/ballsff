@@ -29,10 +29,10 @@ export const searchScores = createServerFn({ method: "GET" })
   .inputValidator((d: { q: string }) => z.object({ q: z.string().trim().min(2).max(60) }).parse(d))
   .handler(async ({ data }): Promise<{ hits: SearchHit[] }> => {
     const { isSoccerCompetition } = await import("@/lib/soccer-competitions");
-    const url = `https://site.web.api.espn.com/apis/search/v2?query=${encodeURIComponent(data.q)}&limit=40`;
-    const res = await fetch(url, { headers: { accept: "application/json" } }).catch(() => null);
-    if (!res?.ok) return { hits: [] };
-    const body = (await res.json().catch(() => null)) as {
+    const { espnJsonAny } = await import("@/lib/espn-http.server");
+    const qs = `query=${encodeURIComponent(data.q)}&limit=40`;
+    // site.web refuses requests from the published app's servers; plain host first.
+    const body = (await espnJsonAny([`https://site.api.espn.com/apis/search/v2?${qs}`, `https://site.web.api.espn.com/apis/search/v2?${qs}`])) as {
       results?: Array<{ type?: string; contents?: Array<{ uid?: string; displayName?: string; subtitle?: string; defaultLeagueSlug?: string; image?: { default?: string; defaultDark?: string } }> }>;
     } | null;
     const hits: SearchHit[] = [];
@@ -70,8 +70,9 @@ export const searchSportEntities = createServerFn({ method: "GET" })
     const sport = data.sport as SportKey;
     const q = data.q.toLowerCase();
     if (sport === "ufc") {
-      const res = await fetch(`https://site.web.api.espn.com/apis/search/v2?query=${encodeURIComponent(data.q)}&limit=50&type=player`).catch(() => null);
-      const body = (await res?.json().catch(() => null)) as any;
+      const { espnJsonAny } = await import("@/lib/espn-http.server");
+      const qs = `query=${encodeURIComponent(data.q)}&limit=50&type=player`;
+      const body = (await espnJsonAny([`https://site.api.espn.com/apis/search/v2?${qs}`, `https://site.web.api.espn.com/apis/search/v2?${qs}`])) as any;
       const hits: SearchHit[] = [];
       for (const g of body?.results ?? []) for (const c of g.contents ?? []) {
         if (!String(c.uid ?? "").startsWith("s:3301")) continue;
