@@ -9,7 +9,10 @@
 import { GRADE_POSITIONS, getGradeTable } from "./matchup-grade.server";
 import {
   STYLE_LABEL,
+  backupQbFactor,
   defenseStyleEdges,
+  judgeFactor,
+  type FactorSample,
   playerStyle,
   vacatedHandoff,
   type AllowedGame,
@@ -368,7 +371,9 @@ function scaleStats(stats: StatLine, mult: number, keys?: string[]): StatLine {
 export function projectFromInputs(
   inputs: WeekInputs,
   params: Map<string, ModelParams> | null,
+  opts: { style?: boolean } = {},
 ): ProjectedRow[] {
+  const useStyle = opts.style !== false;
   const rows: ProjectedRow[] = [];
   for (const player of inputs.players) {
     const result = projectPlayerWeek({
@@ -394,7 +399,7 @@ export function projectFromInputs(
     const contributions = { ...result.contributions, notes: [...result.contributions.notes] };
     // Style-matched matchup: a slot-type receiver vs slot defense, a running
     // QB vs how this defense handles running QBs — on top of the position view.
-    if (player.styleEdge && points > 0 && Math.abs(player.styleEdge - 1) >= 0.02 && player.style) {
+    if (useStyle && player.styleEdge && points > 0 && Math.abs(player.styleEdge - 1) >= 0.02 && player.style) {
       const mult = player.styleEdge;
       stats = scaleStats(stats, mult);
       const next = Math.round(points * mult * 100) / 100;
@@ -515,6 +520,168 @@ export function applyHandoffs(inputs: WeekInputs, rows: ProjectedRow[], names: M
   return touched;
 }
 
+const REC_YARDS = ["rec_yd", "rec_td"];
+
+/**
+ * Starter QB downgraded: his receivers are re-scaled by how efficient the
+ * backup has actually been per throw (pulled toward a typical backup when he
+ * has barely played). Only for a new absence — once the backup has started,
+ * the receivers' own recent games already reflect him.
+ */
+export function applyQbChange(inputs: WeekInputs, rows: ProjectedRow[], names: Map<string, string>): number {
+  const rowById = new Map(rows.map((r) => [r.playerId, r]));
+  const byTeam = new Map<string, WeekInputs["players"]>();
+  for (const p of inputs.players) {
+    if (!p.team || p.bye || !["QB", "RB", "WR", "TE"].includes(p.position)) continue;
+    const list = byTeam.get(p.team) ?? [];
+    list.push(p);
+    byTeam.set(p.team, list);
+  }
+  let touched = 0;
+  for (const [team, members] of byTeam) {
+    const qbs = members.filter((m) => m.position === "QB").sort((a, b) => b.priorPoints - a.priorPoints);
+    const starter = qbs[0];
+    if (!starter) continue;
+    const lost = 1 - availabilityMultiplier(starter.injuryStatus);
+    if (lost < 0.5) continue;
+    const lastTwo = (inputs.teamWeeks.get(team) ?? []).slice(-2);
+    const starterGames = inputs.seasonObserved.get(starter.id) ?? [];
+    if (!starterGames.some((w) => lastTwo.includes(w.week))) continue;
+    const backup = qbs.slice(1).find((q) => availabilityMultiplier(q.injuryStatus) >= 0.9);
+    if (!backup) continue;
+    const factor = backupQbFactor(
+      starterGames.map((w) => w.stats),
+      (inputs.seasonObserved.get(backup.id) ?? []).map((w) => w.stats),
+    );
+    if (factor === null) continue;
+    // Doubtful moves most of the way, Out all of it.
+    const mult = 1 - (1 - factor) * Math.min(1, lost);
+    if (Math.abs(mult - 1) < 0.02) continue;
+    for (const m of members) {
+      if (m.position === "QB") continue;
+      const row = rowById.get(m.id);
+      if (!row || row.points <= 0) continue;
+      const stats = scaleStats(row.stats, mult, REC_YARDS);
+      const oldNeutral = neutralPoints(row.stats, row.position);
+      const lift = oldNeutral > 0 ? neutralPoints(stats, row.position) / oldNeutral : 1;
+      const next = Math.round(row.points * lift * 100) / 100;
+      const delta = next - row.points;
+      if (Math.abs(delta) < 0.1) continue;
+      row.stats = stats;
+      row.points = next;
+      const c = row.contributions as unknown as Record<string, number> & { notes: string[]; total: number };
+      c["qb"] = Math.round(((c["qb"] ?? 0) + delta) * 100) / 100;
+      c.total = next;
+      const who = names.get(backup.id) || "the backup";
+      const pct = Math.round(factor * 100);
+      c.notes = [
+        ...(c.notes ?? []),
+        `${delta > 0 ? "+" : ""}${delta.toFixed(1)} with ${who} at QB for ${names.get(starter.id) || "the starter"} (${pct}% of the starter's efficiency per throw)`,
+      ];
+      touched += 1;
+    }
+  }
+  return touched;
+}
+
+export interface FactorFlags {
+  style: boolean;
+  handoff: boolean;
+  qb: boolean;
+}
+
+const FACTOR_KEY = "projection_factors";
+
+export async function loadFactorFlags(): Promise<FactorFlags> {
+  try {
+    const db = await admin();
+    const { data } = await db.from("site_settings").select("value").eq("key", FACTOR_KEY).maybeSingle();
+    const v = ((data?.value ?? {}) as { flags?: Partial<FactorFlags> }).flags ?? {};
+    return { style: v.style !== false, handoff: v.handoff !== false, qb: v.qb !== false };
+  } catch {
+    return { style: true, handoff: true, qb: true };
+  }
+}
+
+export interface FactorReport {
+  checkedAt: string;
+  throughWeek: number;
+  flags: FactorFlags;
+  factors: Array<{ factor: keyof FactorFlags; sample: number; maeWith: number | null; maeWithout: number | null; keep: boolean }>;
+}
+
+/**
+ * Score each new factor on the last finished weeks: does the projection miss
+ * by less with it than without it? Style is replayed from that week's inputs;
+ * hand-offs and QB changes are read off what we actually projected then (the
+ * injury report of the time can't be replayed). A factor that hurts is off.
+ */
+export async function checkFactors(season: number, throughWeek: number): Promise<FactorReport> {
+  const db = await admin();
+  const weeks = [throughWeek - 2, throughWeek - 1, throughWeek].filter((w) => w >= 2);
+  const style: FactorSample[] = [];
+  const stored: Record<"handoff" | "qb", FactorSample[]> = { handoff: [], qb: [] };
+  for (const week of weeks) {
+    const actual = new Map<string, number>();
+    for (let page = 0; page < 10; page += 1) {
+      const { data } = await db
+        .from("player_stats")
+        .select("player_id, pts_ppr")
+        .eq("season", season)
+        .eq("week", week)
+        .eq("season_type", "regular")
+        .range(page * 1000, page * 1000 + 999);
+      for (const r of data ?? []) actual.set(r.player_id, Number(r.pts_ppr ?? 0));
+      if ((data ?? []).length < 1000) break;
+    }
+    if (!actual.size) continue;
+    const inputs = await gatherWeekInputs(season, week);
+    const on = projectFromInputs(inputs, null, { style: true });
+    const off = new Map(projectFromInputs(inputs, null, { style: false }).map((r) => [r.playerId, r.points]));
+    for (const row of on) {
+      const c = (row.contributions as unknown as Record<string, number>)["style"];
+      const real = actual.get(row.playerId);
+      if (!c || real === undefined) continue;
+      style.push({ actual: real, withFactor: row.points, withoutFactor: off.get(row.playerId) ?? row.points });
+    }
+    const { data: past } = await db
+      .from("player_projections_app")
+      .select("player_id, points_ppr, contributions")
+      .eq("season", season)
+      .eq("week", week)
+      .limit(5000);
+    for (const r of past ?? []) {
+      const real = actual.get(r.player_id);
+      if (real === undefined) continue;
+      const c = (r.contributions ?? {}) as Record<string, number>;
+      for (const k of ["handoff", "qb"] as const) {
+        const d = Number(c[k] ?? 0);
+        if (!d) continue;
+        const points = Number(r.points_ppr ?? 0);
+        stored[k].push({ actual: real, withFactor: points, withoutFactor: points - d });
+      }
+    }
+  }
+  const factors: FactorReport["factors"] = [
+    { factor: "style", ...judgeFactor(style) },
+    { factor: "handoff", ...judgeFactor(stored.handoff) },
+    { factor: "qb", ...judgeFactor(stored.qb) },
+  ];
+  const flags: FactorFlags = { style: factors[0]!.keep, handoff: factors[1]!.keep, qb: factors[2]!.keep };
+  const report: FactorReport = { checkedAt: new Date().toISOString(), throughWeek, flags, factors };
+  await db
+    .from("site_settings")
+    .upsert({ key: FACTOR_KEY, value: report as never, updated_at: report.checkedAt }, { onConflict: "key" });
+  return report;
+}
+
+export async function factorReport(): Promise<FactorReport | null> {
+  const db = await admin();
+  const { data } = await db.from("site_settings").select("value").eq("key", FACTOR_KEY).maybeSingle();
+  const v = data?.value as FactorReport | undefined;
+  return v?.factors ? v : null;
+}
+
 /**
  * Recompute and cache our projections for every fantasy-relevant player in a
  * week, using whatever the engine has learned so far.
@@ -523,7 +690,8 @@ export async function rebuildProjections(season: number, week: number): Promise<
   const db = await admin();
   const { loadParams } = await import("./projection-params.server");
   const [inputs, params] = await Promise.all([gatherWeekInputs(season, week), loadParams(season, week)]);
-  const projected = projectFromInputs(inputs, params);
+  const flags = await loadFactorFlags();
+  const projected = projectFromInputs(inputs, params, { style: flags.style });
 
   // Season-in-context outlook (cut-short games, TD regression, usage, NGS)
   // moves each weekly level; matchup and availability shape stays intact.
@@ -559,7 +727,15 @@ export async function rebuildProjections(season: number, week: number): Promise<
       const { data } = await db.from("nfl_players").select("id, full_name").in("id", hurt.slice(i, i + 300));
       for (const r of data ?? []) names.set(r.id, r.full_name ?? "");
     }
-    applyHandoffs(inputs, projected, names);
+    if (flags.handoff) applyHandoffs(inputs, projected, names);
+    if (flags.qb) {
+      const qbs = inputs.players.filter((p) => p.position === "QB").map((p) => p.id);
+      for (let i = 0; i < qbs.length; i += 300) {
+        const { data } = await db.from("nfl_players").select("id, full_name").in("id", qbs.slice(i, i + 300));
+        for (const r of data ?? []) names.set(r.id, r.full_name ?? "");
+      }
+      applyQbChange(inputs, projected, names);
+    }
   } catch (err) {
     console.error("[projections] hand-off skipped", err);
   }
