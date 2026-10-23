@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { LockKeyhole } from "lucide-react";
 
 import { PlayerAvatar } from "@/components/league/player-avatar";
@@ -70,7 +71,7 @@ export function LineupRow({
               <span className="shrink-0 font-medium text-foreground/70">{player.position} · {player.nflTeam || "FA"}</span>
               <span className={`truncate ${live ? "text-success" : ""}`}>
                 {live && <span className="mr-1 inline-block h-1.5 w-1.5 animate-pulse rounded-full bg-success align-middle" />}
-                {player.gameStatus === "pre" ? `${player.opponent} · ${gameContextLabel(player)}` : gameContextLabel(player)}
+                {gameContextLabel(player)}
               </span>
             </>
           ) : (
@@ -91,7 +92,7 @@ export function LineupRow({
   );
 }
 
-export function RowGroup({ title, right, children }: { title: string; right?: React.ReactNode; children: React.ReactNode }) {
+export function RowGroup({ title, right, children }: { title: string; right?: ReactNode; children: ReactNode }) {
   return (
     <section className="overflow-hidden rounded-2xl border border-border bg-surface-1">
       <header className="flex h-8 items-center justify-between border-b border-border bg-surface-2/40 px-3">
