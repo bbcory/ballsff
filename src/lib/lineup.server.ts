@@ -375,10 +375,11 @@ export async function getTeamWeek(leagueId: string, teamId: string, week: number
   const db = await admin();
   const { season } = await currentWeek();
   // Everything independent loads at once; only the slot rows wait on the lineup id.
+  const __t = Date.now(); const __m = (n: string) => <T,>(p: Promise<T>) => p.then((v) => { console.log("[tw]", n, Date.now() - __t); return v; });
   const [live, { lineupId, status, slots }, rosterMap, { data: team }] = await Promise.all([
-    ensureWeekData(season, week),
-    ensureLineup(leagueId, teamId, week),
-    rosterWithPoints(leagueId, [teamId], season, week),
+    __m("weekdata")(ensureWeekData(season, week)),
+    __m("lineup")(ensureLineup(leagueId, teamId, week)),
+    __m("roster")(rosterWithPoints(leagueId, [teamId], season, week)),
     db.from("teams_v2").select("id, name, abbr, logo_url, owner_user_id").eq("id", teamId).maybeSingle(),
   ]);
   const { data: slotRows } = await db
