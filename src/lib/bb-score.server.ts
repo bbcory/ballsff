@@ -321,7 +321,7 @@ export async function harvestGame(sport: SportKey, externalId: string, competiti
   const summary = await getSummary(sport, externalId);
   const teams: SummaryTeam[] =
     sport === "soccer"
-      ? (summary?.rosters ?? []).map((r) => ({ team: r.team, statistics: [{ name: "soccer", athletes: (r.roster ?? []) as SummaryAthlete[] }] }))
+      ? (summary?.rosters ?? []).map((r) => ({ team: r.team ?? {}, statistics: [{ name: "soccer", athletes: (r.roster ?? []) as SummaryAthlete[] }] }))
       : (summary?.boxscore?.players ?? []);
   if (!teams.length) return { graded: 0 };
 
