@@ -238,3 +238,76 @@ export function ordinal(n: number) {
   const s = n % 100 >= 11 && n % 100 <= 13 ? "th" : ({ 1: "st", 2: "nd", 3: "rd" } as Record<number, string>)[n % 10] ?? "th";
   return `${n}${s}`;
 }
+
+// ---------------------------------------------------------------------------
+// BB Score per logged game (game-log stat names → BB Score inputs).
+import { computeBBScore, hasBBScore } from "./bb-score";
+
+function n(stats: Record<string, string>, ...names: string[]): number {
+  for (const name of names) {
+    const v = stats[name];
+    if (v === undefined) continue;
+    const x = Number(String(v).replace(/[%,]/g, ""));
+    if (Number.isFinite(x)) return x;
+  }
+  return 0;
+}
+function madeAtt(stats: Record<string, string>, name: string): [number, number] {
+  const v = stats[name];
+  if (!v || !/^\d+-\d+$/.test(v)) return [0, 0];
+  const [m, a] = v.split("-").map(Number);
+  return [m ?? 0, a ?? 0];
+}
+const DEF_POS = /^(DE|DT|NT|LB|ILB|OLB|MLB|CB|S|FS|SS|DB|DL|EDGE)$/;
+
+/** BB Score (0-100) for one logged game, or null when the sport has none. */
+export function gameBBScore(sport: string, g: HistoryGame, position = ""): number | null {
+  if (!hasBBScore(sport) || !appeared(g)) return null;
+  const s = g.stats;
+  const won = g.result === "W" ? true : g.result === "L" ? false : null;
+  const m = g.score.match(/(\d+)-(\d+)/);
+  const margin = m ? Math.abs(Number(m[1]) - Number(m[2])) * (won === false ? -1 : 1) : 0;
+  let stats: Record<string, number> = {};
+  if (sport === "nba" || sport === "ncaam" || sport === "ncaaw") {
+    const [, fga] = madeAtt(s, "fieldGoalsMade-fieldGoalsAttempted");
+    const [fg3m] = madeAtt(s, "threePointFieldGoalsMade-threePointFieldGoalsAttempted");
+    const [, fta] = madeAtt(s, "freeThrowsMade-freeThrowsAttempted");
+    stats = { pts: n(s, "points"), reb: n(s, "totalRebounds", "rebounds"), ast: n(s, "assists"), stl: n(s, "steals"), blk: n(s, "blocks"), tov: n(s, "turnovers"), pf: n(s, "fouls"), fg3m, fga, fta, plus_minus: n(s, "plusMinus") };
+  } else if (sport === "nfl" || sport === "ncaaf") {
+    const def = DEF_POS.test(position.toUpperCase());
+    stats = {
+      pass_yd: n(s, "passingYards"), pass_td: n(s, "passingTouchdowns"), pass_cmp: n(s, "completions"), pass_att: n(s, "passingAttempts"),
+      pass_int: def ? 0 : n(s, "interceptions"), def_int: def ? n(s, "interceptions") : 0,
+      rush_yd: n(s, "rushingYards"), rush_td: n(s, "rushingTouchdowns"), rush_att: n(s, "rushingAttempts"),
+      rec: n(s, "receptions"), rec_yd: n(s, "receivingYards"), rec_td: n(s, "receivingTouchdowns"), fum_lost: n(s, "fumblesLost"),
+      tackles: n(s, "totalTackles"), tfl: n(s, "tacklesForLoss"), sacks: def ? n(s, "sacks") : 0, pass_sacked: def ? 0 : 0,
+      pass_def: n(s, "passesDefended"), forced_fum: n(s, "fumblesForced"), fum_rec: n(s, "fumblesRecovered"),
+      fgm: n(s, "fieldGoalsMade"), xpm: n(s, "extraPointsMade"),
+    };
+    const [fgm, fga] = madeAtt(s, "fieldGoalsMade-fieldGoalAttempts");
+    if (fga) Object.assign(stats, { fgm, fg_miss: fga - fgm });
+  } else if (sport === "mlb") {
+    const pitcher = /^(P|SP|RP)$/.test(position.toUpperCase()) || s["innings"] !== undefined;
+    if (pitcher) {
+      const ipRaw = n(s, "innings");
+      const ip = Math.floor(ipRaw) + ((ipRaw % 1) * 10) / 3;
+      stats = { ip, k: n(s, "strikeouts"), er: n(s, "earnedRuns"), bb_allowed: n(s, "walks"), h_allowed: n(s, "hits"), win: /W/.test(s["decisions"] ?? s["wins"] ?? "") ? 1 : 0 };
+    } else {
+      const xb = n(s, "doubles") + 2 * n(s, "triples") + 3 * n(s, "homeRuns");
+      stats = { h: n(s, "hits"), extra_bases: xb, hr: n(s, "homeRuns"), rbi: n(s, "RBIs"), r: n(s, "runs"), bb: n(s, "walks"), sb: n(s, "stolenBases"), so: n(s, "strikeouts"), ab: n(s, "atBats") };
+    }
+  } else if (sport === "nhl") {
+    const saves = n(s, "saves");
+    const ga = n(s, "goalsAgainst");
+    stats = saves || ga
+      ? { saves, goals_against: ga, shots_against: saves + ga, shutout: saves && !ga ? 1 : 0 }
+      : { g: n(s, "goals"), a: n(s, "assists"), sog: n(s, "shotsTotal"), plus_minus: n(s, "plusMinus"), blk: n(s, "blockedShots"), hits: n(s, "hits"), pim: n(s, "penaltyMinutes") };
+  }
+  return computeBBScore(sport, stats, { won, margin }).score;
+}
+
+/** Average BB Score across games, ignoring games without one. */
+export function avgBBScore(sport: string, games: HistoryGame[], position = ""): number | null {
+  const vals = games.map((g) => gameBBScore(sport, g, position)).filter((x): x is number => x !== null);
+  return vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : null;
+}

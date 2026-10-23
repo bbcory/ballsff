@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowDown, ArrowUp, Search, X } from "lucide-react";
+import { ArrowDown, ArrowUp, Info, Search, X } from "lucide-react";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { hasBBScore } from "@/lib/bb-score";
 
 import { APP_NAME } from "@/lib/app-config";
 import { LiveShell } from "@/components/live/live-shell";
@@ -12,6 +14,7 @@ import { playerHistoryQuery } from "@/lib/player-history.functions";
 import {
   LOWER_BETTER,
   appeared,
+  avgBBScore,
   averages,
   filterGames,
   headToHead,
@@ -299,15 +302,25 @@ function VsTeam({ sport, h, search, onTeam }: { sport: SportKey; h: PlayerHistor
   const inRange = useMemo(() => filterGames(h.games, { from: search.from, to: search.to, type: search.type }).filter(appeared), [h, search.from, search.to, search.type]);
   const overall = useMemo(() => averages(h, inRange), [h, inRange]);
   const primary = keyStats(sport, overall, 1, h.position)[0];
+  const bbOk = hasBBScore(sport);
+  const [sortBy, setSortBy] = useState<"bb" | "stat">("bb");
+  useEffect(() => setSortBy("bb"), [sport, h.playerId]);
+  const useBB = bbOk && sortBy === "bb";
+  const baseBB = useMemo(() => (bbOk ? avgBBScore(sport, inRange, h.position) : null), [bbOk, sport, inRange, h.position]);
   const opps = useMemo(() => {
     return opponents(inRange)
       .map((o) => {
         const games = inRange.filter((g) => g.oppId === o.id);
+        if (useBB) {
+          const v = avgBBScore(sport, games, h.position);
+          return { ...o, avg: v, avgText: v === null ? "–" : v.toFixed(0) };
+        }
         const avg = primary ? averages(h, games).find((x) => x.name === primary.name) : undefined;
         return { ...o, avg: avg?.value ?? null, avgText: avg?.display ?? "–" };
       })
       .sort((x, y) => (y.avg ?? -1) - (x.avg ?? -1));
-  }, [inRange, h, primary]);
+  }, [inRange, h, primary, useBB, sport]);
+  const baseline = useBB ? baseBB : (primary?.value ?? null);
 
   const selected = search.vs ? opps.find((o) => o.id === search.vs) : undefined;
   const games = selected ? inRange.filter((g) => g.oppId === selected.id) : [];
@@ -326,11 +339,32 @@ function VsTeam({ sport, h, search, onTeam }: { sport: SportKey; h: PlayerHistor
         <div className="overflow-hidden rounded-xl border border-border bg-surface-2/60">
           <div className="flex items-center justify-between border-b border-border px-3 py-2">
             <p className="text-[11px] font-bold uppercase tracking-wide">Every opponent</p>
-            <p className="text-[10px] text-muted-foreground">{primary ? `${primary.label} per game` : "Games"}</p>
+            <div className="flex items-center gap-1.5">
+              {bbOk && primary ? (
+                <div className="flex rounded-md bg-surface-1 p-0.5">
+                  {(["bb", "stat"] as const).map((k) => (
+                    <button key={k} type="button" onClick={() => setSortBy(k)} className={`h-5 rounded px-1.5 text-[9px] font-bold uppercase ${sortBy === k ? "bg-primary/15 text-primary" : "text-muted-foreground"}`}>
+                      {k === "bb" ? "BB Score" : primary.label}
+                    </button>
+                  ))}
+                </div>
+              ) : (
+                <p className="text-[10px] text-muted-foreground">{primary ? `${primary.label} per game` : "Games"}</p>
+              )}
+              {bbOk && (
+                <Popover>
+                  <PopoverTrigger aria-label="What is BB Score?" className="text-muted-foreground"><Info className="h-3.5 w-3.5" /></PopoverTrigger>
+                  <PopoverContent className="w-60 p-3 text-[11px] leading-snug">
+                    <p className="font-bold">BB Score</p>
+                    <p className="mt-1 text-muted-foreground">Our 0–100 grade for a whole game, built from his full stat line and how efficient he was, with a small nudge for winning. 50 is a solid starter game, 80+ is a big night. The list shows his average against each team.</p>
+                  </PopoverContent>
+                </Popover>
+              )}
+            </div>
           </div>
           <ul>
             {opps.map((o, i) => {
-              const diff = primary?.value && o.avg !== null ? o.avg - primary.value : 0;
+              const diff = baseline !== null && o.avg !== null ? o.avg - baseline : 0;
               return (
                 <li key={o.id}>
                   <button type="button" onClick={() => onTeam(o.id)} className="flex w-full items-center gap-2.5 border-b border-border/50 px-3 py-2 text-left last:border-0 active:bg-surface-1">
