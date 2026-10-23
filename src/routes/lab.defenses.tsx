@@ -19,8 +19,8 @@ export const Route = createFileRoute("/lab/defenses")({
   component: DefensesPage,
 });
 
-const WEEKS = 6;
-type Sort = 1 | 3 | 5;
+const LAST_WEEK = 17; // fantasy championship week
+type Sort = 1 | 3 | 5 | "next";
 
 function DefensesPage() {
   const { pool, poolLoading, roster, free, league } = useLab();
@@ -29,7 +29,9 @@ function DefensesPage() {
   const [freeOnly, setFreeOnly] = useState(false);
 
   const fromWeek = pool?.week ?? 1;
-  const rows = useMemo(() => (pool ? B.defenseStreams(pool.players, intel.data ?? null, fromWeek, WEEKS, sort) : []), [pool, intel.data, fromWeek, sort]);
+  const WEEKS = Math.max(1, LAST_WEEK - fromWeek + 1);
+  const win = sort === "next" ? 1 : sort;
+  const rows = useMemo(() => (pool ? B.defenseStreams(pool.players, intel.data ?? null, fromWeek, WEEKS, win) : []), [pool, intel.data, fromWeek, WEEKS, win]);
 
   // Rank inside each week so every column reads on its own.
   const weekRank = useMemo(() => {
@@ -38,13 +40,13 @@ function DefensesPage() {
       rows.filter((r) => r.cells[i]?.proj !== null).sort((a, b) => b.cells[i]!.proj! - a.cells[i]!.proj!).forEach((r, k) => out.set(`${r.team}|${i}`, k + 1));
     }
     return out;
-  }, [rows]);
+  }, [rows, WEEKS]);
 
   if (poolLoading || !pool || intel.isLoading) return <Loading />;
   const mine = new Set(roster.filter((p) => p.pos === "DEF").map((p) => p.team));
   const freeIds = new Set(free.filter((p) => p.pos === "DEF").map((p) => p.id));
   const hasLeague = !!league && league.provider !== "manual";
-  const shown = rows.filter((r) => !freeOnly || freeIds.has(r.player.id)).sort((a, b) => b.window - a.window);
+  const shown = rows.filter((r) => !freeOnly || freeIds.has(r.player.id)).sort((a, b) => sort === "next" ? (b.cells[1]?.proj ?? -1) - (a.cells[1]?.proj ?? -1) : b.window - a.window);
   const n = rows.length || 32;
   const maxOpp = rows.find((r) => r.cells.some((c) => c.oppOf))?.cells.find((c) => c.oppOf)?.oppOf ?? 32;
   const matchTone = (rank: number | null | undefined, of: number | undefined) => !rank || !of ? "bg-surface-2/50 text-muted-foreground" : rank <= 8 ? "bg-success/25 text-success" : rank > of - 8 ? "bg-destructive/20 text-destructive" : "bg-surface-2 text-muted-foreground";
@@ -56,6 +58,7 @@ function DefensesPage() {
       blurb={`Every defense ranked week by week. Week ${fromWeek} uses this week's projection; later weeks are estimates from each defense's scoring and how many points its opponent's offense gives up to defenses.`}
       chips={<>
         <Chip active={sort === 1} onClick={() => setSort(1)}>This week</Chip>
+        <Chip active={sort === "next"} onClick={() => setSort("next")}>Next week</Chip>
         <Chip active={sort === 3} onClick={() => setSort(3)}>Next 3</Chip>
         <Chip active={sort === 5} onClick={() => setSort(5)}>Next 5</Chip>
         {hasLeague && <><span className="mx-1 w-px shrink-0 bg-border" /><Chip active={freeOnly} onClick={() => setFreeOnly((v) => !v)}>Available</Chip></>}
@@ -66,7 +69,7 @@ function DefensesPage() {
           <Card className="mb-3 !p-3">
             <h2 className="mb-1.5 text-[11px] font-bold uppercase tracking-[0.18em] text-primary">How to read this</h2>
             <ul className="space-y-1 text-[12px] leading-snug text-muted-foreground">
-              <li><b className="text-foreground">Big number</b> — projected D/ST points for {sort === 1 ? `Week ${fromWeek}` : `the next ${sort} weeks combined`}. The list is sorted by it.</li>
+              <li><b className="text-foreground">Big number</b> — projected D/ST points for {sort === 1 ? `Week ${fromWeek}` : sort === "next" ? `Week ${fromWeek + 1}` : `the next ${sort} weeks combined`}. The list is sorted by it.</li>
               <li><b className="text-foreground">Each box</b> — one week: the opponent (@ = away), projected points, and the <b className="text-foreground">matchup rank</b>.</li>
               <li><b className="text-foreground">Matchup rank</b> — how good that opponent is to play against, out of {maxOpp}. <b className="text-success">1/{maxOpp}</b> is the offense that gives up the most points to defenses (sacks, turnovers, low scoring); <b className="text-destructive">{maxOpp}/{maxOpp}</b> is the toughest.</li>
               <li><b className="text-foreground">ppg</b> — what the defense has scored per game this season. Outlined boxes are the weeks counted in the big number.</li>
@@ -83,11 +86,11 @@ function DefensesPage() {
                 <span className="text-[10px] text-muted-foreground">{r.ppg} ppg</span>
                 <span className="ml-auto text-right leading-none">
                   <span className="font-display text-base tabular-nums">{r.window}</span>
-                  <span className="block text-[9px] text-muted-foreground">{sort === 1 ? `Wk ${fromWeek}` : `next ${sort}`}</span>
+                  <span className="block text-[9px] text-muted-foreground">{sort === 1 ? `Wk ${fromWeek}` : sort === "next" ? `Wk ${fromWeek + 1}` : `next ${sort}`}</span>
                 </span>
               </div>
               <div className="mt-1.5 flex gap-1 overflow-x-auto pl-7">{r.cells.map((c, k) => (
-                <span key={c.week} className={`flex w-14 shrink-0 flex-col items-center rounded-md py-1 leading-none ${c.source === "bye" ? "bg-surface-2/40 text-muted-foreground" : matchTone(c.oppRank, c.oppOf)} ${k < sort ? "ring-1 ring-primary/50" : ""}`}>
+                <span key={c.week} className={`flex w-14 shrink-0 flex-col items-center rounded-md py-1 leading-none ${c.source === "bye" ? "bg-surface-2/40 text-muted-foreground" : matchTone(c.oppRank, c.oppOf)} ${(sort === "next" ? k === 1 : k < sort) ? "ring-1 ring-primary/50" : ""}`}>
                   <span className="text-[8px] opacity-70">W{c.week}{c.source === "projection" ? " · proj" : ""}</span>
                   <span className="mt-0.5 text-[11px] font-bold">{c.source === "bye" ? "BYE" : `${c.home ? "" : "@"}${c.opp}`}</span>
                   <span className="mt-0.5 text-[10px] font-semibold tabular-nums text-foreground">{c.source === "bye" ? "—" : c.proj ?? "—"}<span className="text-[8px] font-normal text-muted-foreground">{c.proj !== null && c.source !== "bye" ? " pts" : ""}</span></span>
