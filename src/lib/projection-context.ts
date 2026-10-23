@@ -45,7 +45,7 @@ export function targetAffinity(absentPos?: string, matePos?: string): number {
 }
 
 /** A single teammate can't be credited with more than this share from history. */
-const MAX_LEARNED_SHARE = 0.6;
+const MAX_LEARNED_SHARE = 0.75;
 
 export interface Handoff {
   carries: number;
@@ -56,7 +56,7 @@ export interface Handoff {
 /** Share of vacated work that stays with players we already track. */
 const PRIOR_RETAINED = 0.85;
 /** Missed games needed before a team's own history outweighs the prior. */
-const HISTORY_STRENGTH = 2;
+const HISTORY_STRENGTH = 1.5;
 
 /** Herfindahl concentration of a set of shares (1 = one player does it all). */
 export function concentration(shares: number[]): number {
