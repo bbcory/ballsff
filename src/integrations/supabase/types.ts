@@ -2402,6 +2402,24 @@ export type Database = {
         }
         Relationships: []
       }
+      lab_cache: {
+        Row: {
+          built_at: string
+          key: string
+          payload: Json
+        }
+        Insert: {
+          built_at?: string
+          key: string
+          payload: Json
+        }
+        Update: {
+          built_at?: string
+          key?: string
+          payload?: Json
+        }
+        Relationships: []
+      }
       lab_poll_votes: {
         Row: {
           created_at: string
