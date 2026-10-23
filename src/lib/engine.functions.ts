@@ -563,6 +563,37 @@ export const teamWeek = createServerFn({ method: "POST" })
     return l.getTeamWeek(data.leagueId, data.teamId, data.week);
   });
 
+/**
+ * My Team in one round trip: resolves the caller's team and the current week
+ * on the server, then loads that week — no client-side waterfall.
+ */
+export const myTeamOpen = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { leagueId: string }) => d)
+  .handler(async ({ data, context }) => {
+    await assertMember(data.leagueId, context.userId);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const [{ data: mine }, sport] = await Promise.all([
+      supabaseAdmin.from("teams_v2").select("id").eq("league_id", data.leagueId).eq("owner_user_id", context.userId).limit(1).maybeSingle(),
+      leagueSport(data.leagueId),
+    ]);
+    let info: { week: number; season: number; weeks: number };
+    if (isDailySport(sport)) {
+      const h = await import("./hoops.server");
+      info = (await h.getHoopsWeekInfo(data.leagueId)) as typeof info;
+    } else {
+      const l = await lineups();
+      const [{ week, season }, weeks] = await Promise.all([l.currentWeek(), l.leagueWeeks(data.leagueId)]);
+      info = { week: Math.min(week, weeks), season, weeks };
+    }
+    const teamId = (mine?.id as string | undefined) ?? null;
+    if (!teamId) return { info, teamId: null, teamWeek: null };
+    const teamWeek = isDailySport(sport)
+      ? await (await import("./hoops.server")).getHoopsTeamWeek(data.leagueId, teamId, info.week)
+      : await (await lineups()).getTeamWeek(data.leagueId, teamId, info.week);
+    return { info, teamId, teamWeek };
+  });
+
 export const saveTeamLineup = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: { leagueId: string; teamId: string; week: number; override?: boolean; assignments: { slotId: string; playerId: string | null }[] }) => d)
