@@ -46,6 +46,8 @@ function DefensesPage() {
   const hasLeague = !!league && league.provider !== "manual";
   const shown = rows.filter((r) => !freeOnly || freeIds.has(r.player.id)).sort((a, b) => b.window - a.window);
   const n = rows.length || 32;
+  const maxOpp = rows.find((r) => r.cells.some((c) => c.oppOf))?.cells.find((c) => c.oppOf)?.oppOf ?? 32;
+  const matchTone = (rank: number | null | undefined, of: number | undefined) => !rank || !of ? "bg-surface-2/50 text-muted-foreground" : rank <= 8 ? "bg-success/25 text-success" : rank > of - 8 ? "bg-destructive/20 text-destructive" : "bg-surface-2 text-muted-foreground";
   const tone = (rank: number | undefined) => !rank ? "bg-surface-2/50 text-muted-foreground" : rank <= 8 ? "bg-success/25 text-success" : rank > n - 8 ? "bg-destructive/20 text-destructive" : "bg-surface-2 text-foreground";
 
   return (
@@ -61,10 +63,16 @@ function DefensesPage() {
     >
       {!shown.length ? <Empty>{freeOnly ? "No free-agent defenses found in your league." : "Defense projections show once the week's numbers are in."}</Empty> : (
         <>
-          <div className="mb-2 flex items-center justify-between gap-2 text-[10px] text-muted-foreground">
-            <span className="flex items-center gap-1"><span className="rounded bg-success/25 px-1.5 py-0.5 font-bold text-success">Top 8</span><span className="rounded bg-surface-2 px-1.5 py-0.5">Middle</span><span className="rounded bg-destructive/20 px-1.5 py-0.5 font-bold text-destructive">Bottom 8</span></span>
-            <span>@ = away · pts projected</span>
-          </div>
+          <Card className="mb-3 !p-3">
+            <h2 className="mb-1.5 text-[11px] font-bold uppercase tracking-[0.18em] text-primary">How to read this</h2>
+            <ul className="space-y-1 text-[12px] leading-snug text-muted-foreground">
+              <li><b className="text-foreground">Big number</b> — projected D/ST points for {sort === 1 ? `Week ${fromWeek}` : `the next ${sort} weeks combined`}. The list is sorted by it.</li>
+              <li><b className="text-foreground">Each box</b> — one week: the opponent (@ = away), projected points, and the <b className="text-foreground">matchup rank</b>.</li>
+              <li><b className="text-foreground">Matchup rank</b> — how good that opponent is to play against, out of {maxOpp}. <b className="text-success">1/{maxOpp}</b> is the offense that gives up the most points to defenses (sacks, turnovers, low scoring); <b className="text-destructive">{maxOpp}/{maxOpp}</b> is the toughest.</li>
+              <li><b className="text-foreground">ppg</b> — what the defense has scored per game this season. Outlined boxes are the weeks counted in the big number.</li>
+            </ul>
+            <div className="mt-2 flex flex-wrap items-center gap-1 text-[10px]"><span className="rounded bg-success/25 px-1.5 py-0.5 font-bold text-success">Great matchup (top 8)</span><span className="rounded bg-surface-2 px-1.5 py-0.5">Average</span><span className="rounded bg-destructive/20 px-1.5 py-0.5 font-bold text-destructive">Tough (bottom 8)</span></div>
+          </Card>
           <Card className="!p-2"><div className="divide-y divide-border">{shown.map((r, i) => (
             <div key={r.team} className={`py-2 ${mine.has(r.team) ? "-mx-2 bg-primary/10 px-2" : ""}`}>
               <div className="flex items-center gap-2">
@@ -79,15 +87,16 @@ function DefensesPage() {
                 </span>
               </div>
               <div className="mt-1.5 flex gap-1 overflow-x-auto pl-7">{r.cells.map((c, k) => (
-                <span key={c.week} className={`flex w-12 shrink-0 flex-col items-center rounded-md py-1 leading-none ${c.source === "bye" ? "bg-surface-2/40 text-muted-foreground" : tone(weekRank.get(`${r.team}|${k}`))} ${k < sort ? "ring-1 ring-primary/40" : ""}`}>
-                  <span className="text-[8px] opacity-70">W{c.week}{c.source === "projection" ? "•" : ""}</span>
+                <span key={c.week} className={`flex w-14 shrink-0 flex-col items-center rounded-md py-1 leading-none ${c.source === "bye" ? "bg-surface-2/40 text-muted-foreground" : matchTone(c.oppRank, c.oppOf)} ${k < sort ? "ring-1 ring-primary/50" : ""}`}>
+                  <span className="text-[8px] opacity-70">W{c.week}{c.source === "projection" ? " · proj" : ""}</span>
                   <span className="mt-0.5 text-[11px] font-bold">{c.source === "bye" ? "BYE" : `${c.home ? "" : "@"}${c.opp}`}</span>
-                  <span className="mt-0.5 text-[9px] tabular-nums">{c.proj ?? "—"}</span>
+                  <span className="mt-0.5 text-[10px] font-semibold tabular-nums text-foreground">{c.source === "bye" ? "—" : c.proj ?? "—"}<span className="text-[8px] font-normal text-muted-foreground">{c.proj !== null && c.source !== "bye" ? " pts" : ""}</span></span>
+                  {c.source !== "bye" && <span className="mt-0.5 text-[9px] font-bold tabular-nums">{c.oppRank ? `${c.oppRank}/${c.oppOf}` : "—"}</span>}
                 </span>
               ))}</div>
             </div>
           ))}</div></Card>
-          <p className="mt-2 text-[10px] text-muted-foreground">• = this week's projection. Later weeks are estimates and shift as games are played; dashes mean we don't have enough games to judge.</p>
+          <p className="mt-2 text-[10px] text-muted-foreground">"proj" = this week's official projection. Later weeks are estimates and shift as games are played; dashes mean we don't have enough games to judge.</p>
         </>
       )}
     </ToolPage>
