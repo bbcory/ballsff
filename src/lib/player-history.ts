@@ -158,17 +158,32 @@ export function sportFamilyOf(sport: string) {
 }
 
 /** Up to `max` headline stats this player actually records. */
-export function keyStats(sport: string, avgs: StatAverage[], max = 4): StatAverage[] {
-  const wanted = KEY_STATS[sportFamilyOf(sport)] ?? [];
+const FOOTBALL_BY_POS: Record<string, string[]> = {
+  QB: ["passingYards", "passingTouchdowns", "interceptions", "rushingYards", "rushingTouchdowns"],
+  RB: ["rushingYards", "rushingTouchdowns", "receptions", "receivingYards", "receivingTouchdowns"],
+  WR: ["receptions", "receivingYards", "receivingTouchdowns", "receivingTargets"],
+  TE: ["receptions", "receivingYards", "receivingTouchdowns", "receivingTargets"],
+};
+/** ESPN reuses "YDS"/"TD"/"AVG" across categories; make them unambiguous. */
+const CLEAR_LABEL: Record<string, string> = {
+  passingYards: "Pass Yds", passingTouchdowns: "Pass TD", rushingYards: "Rush Yds", rushingTouchdowns: "Rush TD",
+  receivingYards: "Rec Yds", receivingTouchdowns: "Rec TD", receivingTargets: "Tgts", yardsPerReception: "Yds/Rec",
+  yardsPerRushAttempt: "Yds/Car", longReception: "Long Rec", longRushing: "Long Rush", rushingAttempts: "Car",
+};
+export const clearLabel = (a: StatAverage): StatAverage => (CLEAR_LABEL[a.name] ? { ...a, label: CLEAR_LABEL[a.name]! } : a);
+
+export function keyStats(sport: string, avgs: StatAverage[], max = 4, position = ""): StatAverage[] {
+  const fam = sportFamilyOf(sport);
+  const wanted = (fam === "football" && FOOTBALL_BY_POS[position.toUpperCase()]) || KEY_STATS[fam] || [];
   const byName = new Map(avgs.map((a) => [a.name, a]));
   const out: StatAverage[] = [];
   for (const name of wanted) {
     const a = byName.get(name);
     // Skip stats he never really records (a WR's 0.0 passing yards).
-    if (a && a.value !== null && (a.value > 0.05 || /pct|avg|era/i.test(name))) out.push(a);
+    if (a && a.value !== null && (a.value > 0.05 || /pct|avg|era/i.test(name))) out.push(clearLabel(a));
     if (out.length >= max) break;
   }
-  return out.length ? out : avgs.filter((a) => a.value !== null).slice(0, max);
+  return out.length ? out : avgs.filter((a) => a.value !== null).slice(0, max).map(clearLabel);
 }
 
 /** Stats where a lower number is better. */
