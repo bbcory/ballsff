@@ -16,6 +16,7 @@ import {
   filterGames,
   headToHead,
   keyStats,
+  clearLabel,
   opponentRanks,
   opponents,
   ordinal,
@@ -451,7 +452,7 @@ function SummaryCard({ sport, h, games, allGames, oppId, overall, oppName, oppLo
 }
 
 function AllStats({ h, games }: { h: PlayerHistory; games: HistoryGame[] }) {
-  const avgs = averages(h, games).filter((a) => a.value !== null);
+  const avgs = averages(h, games).filter((a) => a.value !== null).map(clearLabel);
   return (
     <div className="rounded-xl border border-border bg-surface-2/60 p-3">
       <p className="mb-2 text-[10px] font-bold uppercase tracking-wide text-muted-foreground">Per game</p>
