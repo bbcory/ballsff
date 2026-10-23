@@ -309,3 +309,66 @@ export function defenseStyleEdges(games: AllowedGame[]): Map<string, { edge: num
   }
   return out;
 }
+
+// ---------------------------------------------------------------------------
+// 4. Quarterback change: when the starter is downgraded, his receivers are
+//    re-scaled by how efficient the backup has actually been per throw. A
+//    backup with little data is pulled toward a typical backup (≈85%).
+
+/** Adjusted yards per attempt: yards + 20/TD − 45/INT, over attempts. */
+export function passEfficiency(lines: StatLine[]): { anya: number; attempts: number } | null {
+  let att = 0;
+  let value = 0;
+  for (const l of lines) {
+    const a = Number(l["pass_att"] ?? 0);
+    if (a <= 0) continue;
+    att += a;
+    value += Number(l["pass_yd"] ?? 0) + 20 * Number(l["pass_td"] ?? 0) - 45 * Number(l["pass_int"] ?? 0);
+  }
+  return att > 0 ? { anya: value / att, attempts: att } : null;
+}
+
+export const TYPICAL_BACKUP = 0.85;
+const BACKUP_SHRINK = 150;
+
+/**
+ * Multiplier on receivers' yards/TDs when `backup` replaces `starter`. Null
+ * when the starter has too little passing to compare against.
+ */
+export function backupQbFactor(starter: StatLine[], backup: StatLine[]): number | null {
+  const s = passEfficiency(starter);
+  if (!s || s.attempts < 40 || s.anya <= 0) return null;
+  const b = passEfficiency(backup);
+  const observed = b ? b.anya / s.anya : TYPICAL_BACKUP;
+  const w = b ? b.attempts / (b.attempts + BACKUP_SHRINK) : 0;
+  const ratio = w * observed + (1 - w) * TYPICAL_BACKUP;
+  return Math.max(0.7, Math.min(1.05, ratio));
+}
+
+// ---------------------------------------------------------------------------
+// 5. Factor check: keep a factor only if it has not made projections worse.
+
+export interface FactorSample {
+  actual: number;
+  withFactor: number;
+  withoutFactor: number;
+}
+
+export const FACTOR_MIN_SAMPLE = 30;
+/** Average miss must get worse by more than this to switch a factor off. */
+export const FACTOR_TOLERANCE = 0.05;
+
+export function judgeFactor(samples: FactorSample[]): {
+  sample: number;
+  maeWith: number | null;
+  maeWithout: number | null;
+  keep: boolean;
+} {
+  const n = samples.length;
+  if (!n) return { sample: 0, maeWith: null, maeWithout: null, keep: true };
+  const mae = (k: "withFactor" | "withoutFactor") => samples.reduce((t, s) => t + Math.abs(s[k] - s.actual), 0) / n;
+  const maeWith = Math.round(mae("withFactor") * 1000) / 1000;
+  const maeWithout = Math.round(mae("withoutFactor") * 1000) / 1000;
+  const keep = n < FACTOR_MIN_SAMPLE || maeWith <= maeWithout + FACTOR_TOLERANCE;
+  return { sample: n, maeWith, maeWithout, keep };
+}
