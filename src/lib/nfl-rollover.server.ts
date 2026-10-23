@@ -63,6 +63,7 @@ export async function runNflRollover(mode: "rollover" | "touchup") {
   });
   await step("Advanced stats", async () => {
     await (await import("./nfl-advanced.server")).importNflAdvanced(season);
+    await (await import("./pbp-context.server")).importPbpContext(season).catch((err) => console.error("[rollover] pbp context", err));
     const players = await (await import("./lab-usage-extra.server")).buildUsageExtra(season);
     if (Object.keys(players).length >= 100) await (await db()).from("lab_usage_extra").upsert({ season, players: players as never, fetched_at: new Date().toISOString() });
   });

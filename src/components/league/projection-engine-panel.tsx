@@ -148,6 +148,10 @@ const FACTOR_LABEL: Record<string, string> = {
   style: "Defense vs player style",
   handoff: "Injury hand-offs",
   qb: "Backup QB effect",
+  slot: "Slot vs outside matchup",
+  pace: "Game pace",
+  volume: "Red-zone & air-yards share",
+  pressure: "Pass rush vs line",
 };
 
 function Stat({ label, value }: { label: string; value: string }) {

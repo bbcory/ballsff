@@ -21,6 +21,8 @@ import {
   type UsageGame,
 } from "./projection-context";
 import { availabilityMultiplier, neutralPoints } from "./projection-model";
+import { LAYER_KEYS, layerEffects, leagueBaselines, type LayerKey, type PbpContext } from "./projection-layers";
+import { loadPbpContext } from "./pbp-context.server";
 import { canonicalTeamCode } from "./nfl-team-codes";
 import { oddsByTeam } from "./odds.server";
 import { weatherByTeam } from "./weather.server";
@@ -157,6 +159,8 @@ export interface WeekInputs {
   seasonObserved: Map<string, ObservedWeek[]>;
   /** team → weeks it played before `week`. */
   teamWeeks: Map<string, number[]>;
+  /** Season-to-date play-by-play context through week - 1. */
+  pbp: PbpContext | null;
 }
 
 /** Opponent for every team in every week of the season. */
@@ -188,6 +192,7 @@ export async function gatherWeekInputs(season: number, week: number): Promise<We
     priorPointsByPlayer(season, week),
     observedByPlayer(season, week),
   ]);
+  const pbp = week > 1 ? await loadPbpContext(season, week - 1).catch(() => null) : null;
 
   // League-average points allowed per position, so a matchup can be compared.
   const averageAllowed = new Map<string, number>();
@@ -353,7 +358,7 @@ export async function gatherWeekInputs(season: number, week: number): Promise<We
     });
   }
 
-  return { season, week, players: out, seasonObserved: observed, teamWeeks };
+  return { season, week, players: out, seasonObserved: observed, teamWeeks, pbp };
 }
 
 /** Scale every counting stat in a line (pts_allow and gp untouched). */
@@ -371,9 +376,10 @@ function scaleStats(stats: StatLine, mult: number, keys?: string[]): StatLine {
 export function projectFromInputs(
   inputs: WeekInputs,
   params: Map<string, ModelParams> | null,
-  opts: { style?: boolean } = {},
+  opts: { style?: boolean; layers?: Partial<Record<LayerKey, boolean>> } = {},
 ): ProjectedRow[] {
   const useStyle = opts.style !== false;
+  const lg = inputs.pbp ? leagueBaselines(inputs.pbp) : null;
   const rows: ProjectedRow[] = [];
   for (const player of inputs.players) {
     const result = projectPlayerWeek({
@@ -409,6 +415,37 @@ export function projectFromInputs(
       );
       points = next;
       contributions.total = points;
+    }
+    // Play-by-play layers (slot/outside, pace, red-zone/air share, pressure).
+    if (inputs.pbp && lg && points > 0 && player.opponent && ["QB", "RB", "WR", "TE"].includes(player.position)) {
+      const recent = player.observed.slice(-4);
+      const per = (k: string) => recent.reduce((n, w) => n + Number(w.stats[k] ?? 0), 0) / Math.max(1, recent.length);
+      const effects = layerEffects(
+        inputs.pbp,
+        {
+          id: player.id,
+          position: player.position,
+          team: player.team,
+          opponent: canonicalTeamCode(player.opponent) ?? player.opponent,
+          touches: per("rush_att") + per("rec_tgt"),
+          deep: player.style === "wr_deep",
+        },
+        lg,
+      );
+      for (const e of effects) {
+        if (opts.layers?.[e.key] === false) continue;
+        let next = stats;
+        for (const s of e.scale) next = scaleStats(next, s.mult, s.prefixes);
+        const before = neutralPoints(stats, player.position);
+        const ratio = before > 0 ? neutralPoints(next, player.position) / before : 1;
+        const np = Math.round(points * ratio * 100) / 100;
+        if (Math.abs(np - points) < 0.05) continue;
+        (contributions as unknown as Record<string, number>)[e.key] = Math.round((np - points) * 100) / 100;
+        if (e.note) contributions.notes.push(e.note);
+        stats = next;
+        points = np;
+        contributions.total = points;
+      }
     }
     rows.push({
       playerId: player.id,
@@ -588,7 +625,12 @@ export interface FactorFlags {
   style: boolean;
   handoff: boolean;
   qb: boolean;
+  slot: boolean;
+  pace: boolean;
+  volume: boolean;
+  pressure: boolean;
 }
+const ALL_ON: FactorFlags = { style: true, handoff: true, qb: true, slot: true, pace: true, volume: true, pressure: true };
 
 const FACTOR_KEY = "projection_factors";
 
@@ -597,9 +639,11 @@ export async function loadFactorFlags(): Promise<FactorFlags> {
     const db = await admin();
     const { data } = await db.from("site_settings").select("value").eq("key", FACTOR_KEY).maybeSingle();
     const v = ((data?.value ?? {}) as { flags?: Partial<FactorFlags> }).flags ?? {};
-    return { style: v.style !== false, handoff: v.handoff !== false, qb: v.qb !== false };
+    const out = { ...ALL_ON };
+    for (const k of Object.keys(out) as (keyof FactorFlags)[]) out[k] = v[k] !== false;
+    return out;
   } catch {
-    return { style: true, handoff: true, qb: true };
+    return { ...ALL_ON };
   }
 }
 
@@ -619,7 +663,7 @@ export interface FactorReport {
 export async function checkFactors(season: number, throughWeek: number): Promise<FactorReport> {
   const db = await admin();
   const weeks = [throughWeek - 2, throughWeek - 1, throughWeek].filter((w) => w >= 2);
-  const style: FactorSample[] = [];
+  const replayed: Record<"style" | LayerKey, FactorSample[]> = { style: [], slot: [], pace: [], volume: [], pressure: [] };
   const stored: Record<"handoff" | "qb", FactorSample[]> = { handoff: [], qb: [] };
   for (const week of weeks) {
     const actual = new Map<string, number>();
@@ -636,13 +680,15 @@ export async function checkFactors(season: number, throughWeek: number): Promise
     }
     if (!actual.size) continue;
     const inputs = await gatherWeekInputs(season, week);
-    const on = projectFromInputs(inputs, null, { style: true });
-    const off = new Map(projectFromInputs(inputs, null, { style: false }).map((r) => [r.playerId, r.points]));
+    const on = projectFromInputs(inputs, null);
     for (const row of on) {
-      const c = (row.contributions as unknown as Record<string, number>)["style"];
       const real = actual.get(row.playerId);
-      if (!c || real === undefined) continue;
-      style.push({ actual: real, withFactor: row.points, withoutFactor: off.get(row.playerId) ?? row.points });
+      if (real === undefined) continue;
+      const c = row.contributions as unknown as Record<string, number>;
+      for (const k of ["style", ...LAYER_KEYS] as const) {
+        const d = Number(c[k] ?? 0);
+        if (d) replayed[k].push({ actual: real, withFactor: row.points, withoutFactor: row.points - d });
+      }
     }
     const { data: past } = await db
       .from("player_projections_app")
@@ -663,11 +709,13 @@ export async function checkFactors(season: number, throughWeek: number): Promise
     }
   }
   const factors: FactorReport["factors"] = [
-    { factor: "style", ...judgeFactor(style) },
+    { factor: "style", ...judgeFactor(replayed.style) },
     { factor: "handoff", ...judgeFactor(stored.handoff) },
     { factor: "qb", ...judgeFactor(stored.qb) },
+    ...LAYER_KEYS.map((k) => ({ factor: k, ...judgeFactor(replayed[k]) })),
   ];
-  const flags: FactorFlags = { style: factors[0]!.keep, handoff: factors[1]!.keep, qb: factors[2]!.keep };
+  const flags = { ...ALL_ON };
+  for (const f of factors) flags[f.factor] = f.keep;
   const report: FactorReport = { checkedAt: new Date().toISOString(), throughWeek, flags, factors };
   await db
     .from("site_settings")
@@ -691,7 +739,7 @@ export async function rebuildProjections(season: number, week: number): Promise<
   const { loadParams } = await import("./projection-params.server");
   const [inputs, params] = await Promise.all([gatherWeekInputs(season, week), loadParams(season, week)]);
   const flags = await loadFactorFlags();
-  const projected = projectFromInputs(inputs, params, { style: flags.style });
+  const projected = projectFromInputs(inputs, params, { style: flags.style, layers: flags });
 
   // Season-in-context outlook (cut-short games, TD regression, usage, NGS)
   // moves each weekly level; matchup and availability shape stays intact.
