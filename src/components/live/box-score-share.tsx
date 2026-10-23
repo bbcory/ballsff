@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { graphicFilename, playerForGraphic, type GraphicPlayer, type GraphicTable } from "@/lib/box-score-graphic";
+import { saveImageToPhotos } from "@/lib/median-native";
 import { sportConfig, type SportKey } from "@/lib/sports-config";
 
 export type ShareGame = {
@@ -201,7 +202,7 @@ export function BoxScoreShare({ sport, game, linescore, tables, playerId, open, 
     return () => { active = false; if (objectUrl) URL.revokeObjectURL(objectUrl); };
   }, [game, linescore, open, player, sport]);
   const filename = graphicFilename(player ? "player" : "game", game.externalId, player?.name);
-  const save = () => { if (!url) return; const link = document.createElement("a"); link.href = url; link.download = filename; link.click(); toast.success("Image saved"); };
+  const save = async () => { if (!url || !blob) return; try { if (await saveImageToPhotos(blob)) { toast.success("Saved to Photos"); return; } } catch { /* fall back */ } const link = document.createElement("a"); link.href = url; link.download = filename; link.click(); toast.success("Image saved"); };
   const share = async () => {
     if (!blob) return;
     const file = new File([blob], filename, { type: "image/png" });
@@ -221,7 +222,7 @@ export function BoxScoreShare({ sport, game, linescore, tables, playerId, open, 
         {busy ? <div className="flex h-full items-center justify-center text-sm text-muted-foreground">Building graphic…</div> : url ? <img src={url} alt="Share graphic preview" className="h-full w-full object-contain" /> : null}
       </div>
       <div className="mx-auto mt-4 grid w-full max-w-md grid-cols-2 gap-2">
-        <Button type="button" variant="outline" disabled={!blob || busy} onClick={save}><Download />Save image</Button>
+        <Button type="button" variant="outline" disabled={!blob || busy} onClick={() => void save()}><Download />Save image</Button>
         <Button type="button" disabled={!blob || busy} onClick={() => void share()}><Share2 />Share</Button>
       </div>
     </SheetContent>

@@ -148,3 +148,24 @@ export async function initMedianNative(): Promise<boolean> {
   }
   return isNativeApp();
 }
+
+/**
+ * Saves an image straight to the phone's photo library inside the native app.
+ * Returns false when not in the app (callers fall back to a browser download).
+ */
+export async function saveImageToPhotos(blob: Blob): Promise<boolean> {
+  const bridge = (await loadBridge()) as (MedianLike & { share?: { downloadImage?: (o: { url: string }) => void } }) | null;
+  const native = typeof window !== "undefined" && (window.median ?? window.gonative);
+  const fn =
+    bridge?.share?.downloadImage ??
+    (native as { share?: { downloadImage?: (o: { url: string }) => void } } | undefined)?.share?.downloadImage;
+  if (!fn || !(bridge?.isNativeApp?.() ?? Boolean(native))) return false;
+  const dataUrl = await new Promise<string>((resolve, reject) => {
+    const r = new FileReader();
+    r.onload = () => resolve(String(r.result));
+    r.onerror = () => reject(r.error);
+    r.readAsDataURL(blob);
+  });
+  fn({ url: dataUrl });
+  return true;
+}
