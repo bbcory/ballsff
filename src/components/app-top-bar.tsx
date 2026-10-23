@@ -7,6 +7,7 @@ import { UserAvatar } from "@/components/league/identity";
 import { WorldToggle } from "@/components/live/world-toggle";
 import { ChatTabBadge } from "@/components/chat/chat-tab-badge";
 import { OnlinePill } from "@/components/league/online-pill";
+import { FollowPopups, useNewFollowers } from "@/lib/new-followers";
 
 /**
  * The one header shared by every section: top row = back, optional picker
@@ -32,6 +33,8 @@ export function AppTopBar({
   const { user, profile } = useAuth();
   const path = useRouterState({ select: (r) => r.location.pathname });
   const home = sectionHome(path);
+  const newFollowers = useNewFollowers();
+  const unseen = path === "/profile" ? 0 : (newFollowers.data?.length ?? 0);
   const icon =
     "flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-border bg-surface-2 text-muted-foreground";
 
@@ -66,9 +69,17 @@ export function AppTopBar({
             <Link to={settingsTo} aria-label="Settings" className={icon} activeProps={{ className: "border-primary/50 text-primary" }}>
               <Settings2 className="h-4 w-4" />
             </Link>
-            <Link to="/profile" aria-label="Your profile" className={`${icon} overflow-hidden`}>
-              {profile ? <UserAvatar name={profile.display_name || profile.username || "You"} path={profile.avatar_path} size={30} /> : <UserIcon className="h-4 w-4" />}
+            <Link to="/profile" aria-label={unseen ? `Your profile, ${unseen} new followers` : "Your profile"} className="relative">
+              <span className={`${icon} overflow-hidden`}>
+                {profile ? <UserAvatar name={profile.display_name || profile.username || "You"} path={profile.avatar_path} size={30} /> : <UserIcon className="h-4 w-4" />}
+              </span>
+              {unseen > 0 && (
+                <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full border-2 border-background bg-primary px-1 text-[9px] font-bold leading-none text-primary-foreground">
+                  {unseen > 9 ? "9+" : unseen}
+                </span>
+              )}
             </Link>
+            <FollowPopups />
           </div>
         ) : (
           <Link to="/login" className="flex h-9 shrink-0 items-center rounded-full bg-primary px-4 text-xs font-semibold text-primary-foreground">Sign in</Link>
