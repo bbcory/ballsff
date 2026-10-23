@@ -27,6 +27,13 @@ export async function buildIntel(raw: Partial<LabScoring> | null | undefined): P
   const key = `${st.season}:${st.week}:${scoringKey(scoring)}`;
   const hit = cache.get(key);
   if (hit && Date.now() - hit.at < TTL) return hit.intel;
+  const { durableLab } = await import("./lab-cache.server");
+  const built = await durableLab<LabIntel>("intel:" + key, 10 * 60_000, 6 * 3600_000, () => buildIntelFresh(scoring));
+  cache.set(key, { at: Date.now(), intel: built });
+  return built;
+}
+
+async function buildIntelFresh(scoring: ReturnType<typeof normalizeScoring>): Promise<LabIntel> {
 
   const db = await admin();
   const { season, week } = await nflState();
@@ -164,7 +171,6 @@ export async function buildIntel(raw: Partial<LabScoring> | null | undefined): P
     season, week, lastWeek, usage, allowed, games, odds, weather,
     rostered, ...(Object.keys(started).length ? { started } : {}), extra, rosPrev, profile,
   };
-  cache.set(key, { at: Date.now(), intel });
   return intel;
 }
 

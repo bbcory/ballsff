@@ -92,6 +92,13 @@ export async function buildPool(raw: Partial<LabScoring> | null | undefined): Pr
   const key = `${st.season}:${st.week}:${scoringKey(scoring)}`;
   const hit = poolCache.get(key);
   if (hit && Date.now() - hit.at < POOL_TTL) return hit.pool;
+  const { durableLab } = await import("./lab-cache.server");
+  const built = await durableLab<LabPool>("pool:" + key, 10 * 60_000, 6 * 3600_000, () => buildPoolFresh(scoring));
+  poolCache.set(key, { at: Date.now(), pool: built });
+  return built;
+}
+
+async function buildPoolFresh(scoring: ReturnType<typeof normalizeScoring>): Promise<LabPool> {
 
   const db = await admin();
   const { season, week } = await nflState();
@@ -214,7 +221,6 @@ export async function buildPool(raw: Partial<LabScoring> | null | undefined): Pr
   out.sort((a, b) => b.value - a.value || b.perWeek - a.perWeek);
 
   const pool: LabPool = { season, week, weeksLeft, playoffWeeks: PLAYOFF_WEEKS, scoring, players: out, builtAt: new Date().toISOString() };
-  poolCache.set(key, { at: Date.now(), pool });
   return pool;
 }
 
