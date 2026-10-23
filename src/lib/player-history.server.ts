@@ -16,7 +16,7 @@ type Team = { id?: string; abbreviation?: string; displayName?: string; logo?: s
 type GameLog = {
   labels?: string[];
   names?: string[];
-  events?: Record<string, { gameDate?: string; atVs?: string; score?: string; gameResult?: string; opponent?: Team; team?: Team }>;
+  events?: Record<string, { eventNote?: string; gameDate?: string; atVs?: string; score?: string; gameResult?: string; opponent?: Team; team?: Team }>;
   seasonTypes?: Array<{ displayName?: string; categories?: Array<{ events?: Array<{ eventId?: string; stats?: string[] }> }> }>;
 };
 type StatsFeed = { categories?: Array<{ statistics?: Array<{ season?: { year?: number; displayName?: string } }> }> };
@@ -73,6 +73,9 @@ export async function getPlayerHistory(sport: SportKey, playerId: string): Promi
             const id = row.eventId;
             const ev = id ? log.events?.[id] : undefined;
             if (!id || !ev || games.has(id)) continue;
+            // All-Star and exhibition games sit inside the regular season.
+            if (/all-?star|rising stars|exhibition/i.test(`${ev.eventNote ?? ""} ${ev.opponent?.displayName ?? ""}`)) continue;
+            if (sport === "nba" && /^(LEB|GIA|DUR|CHK|KEN|SHQ|TEAM)/.test(ev.team?.abbreviation ?? "")) continue;
             const statMap: Record<string, string> = {};
             logNames.forEach((n, k) => {
               const v = row.stats?.[k];
