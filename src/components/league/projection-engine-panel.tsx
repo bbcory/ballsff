@@ -4,7 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Activity, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
 
-import { projectionBacktest, projectionEngineHealth, rebuildProjectionEngine } from "@/lib/projection.functions";
+import { projectionBacktest, projectionFactorReport, projectionEngineHealth, rebuildProjectionEngine } from "@/lib/projection.functions";
 import { Button } from "@/components/ui/button";
 
 interface Backtest {
@@ -19,7 +19,26 @@ export function ProjectionEnginePanel() {
   const health = useServerFn(projectionEngineHealth);
   const rebuild = useServerFn(rebuildProjectionEngine);
   const backtest = useServerFn(projectionBacktest);
+  const factorsFn = useServerFn(projectionFactorReport);
   const [busy, setBusy] = useState(false);
+  const factors = useQuery({
+    queryKey: ["admin", "projection-factors"],
+    queryFn: () => factorsFn({ data: {} }),
+    staleTime: 60_000,
+  });
+
+  async function recheckFactors() {
+    setBusy(true);
+    try {
+      await factorsFn({ data: { recheck: true } });
+      await factors.refetch();
+      toast.success("Factor check finished.");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Factor check failed.");
+    } finally {
+      setBusy(false);
+    }
+  }
   const [test, setTest] = useState<Backtest | null>(null);
 
   const { data, refetch } = useQuery({
@@ -85,7 +104,26 @@ export function ProjectionEnginePanel() {
         <Button size="sm" variant="outline" disabled={busy} onClick={checkAccuracy}>
           Check last week's accuracy
         </Button>
+        <Button size="sm" variant="outline" disabled={busy} onClick={recheckFactors}>
+          Check each factor
+        </Button>
       </div>
+
+      {factors.data && (
+        <div className="rounded-lg border border-border bg-surface-2 p-3 text-[12px]">
+          <p className="font-semibold">Factor check through week {factors.data.throughWeek}</p>
+          <ul className="mt-1 space-y-0.5 text-muted-foreground">
+            {factors.data.factors.map((f) => (
+              <li key={f.factor}>
+                <span className="font-semibold text-foreground">{FACTOR_LABEL[f.factor]}</span>:{" "}
+                {f.sample === 0
+                  ? "no affected players yet — on"
+                  : `miss ${f.maeWith} with vs ${f.maeWithout} without, ${f.sample} players — ${f.keep ? "on" : "off"}`}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
 
       {test && (
         <div className="rounded-lg border border-border bg-surface-2 p-3 text-[12px]">
@@ -105,6 +143,12 @@ export function ProjectionEnginePanel() {
     </div>
   );
 }
+
+const FACTOR_LABEL: Record<string, string> = {
+  style: "Defense vs player style",
+  handoff: "Injury hand-offs",
+  qb: "Backup QB effect",
+};
 
 function Stat({ label, value }: { label: string; value: string }) {
   return (

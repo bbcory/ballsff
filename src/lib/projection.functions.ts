@@ -50,3 +50,18 @@ export const projectionBacktest = createServerFn({ method: "POST" })
     const state = await currentWeek();
     return backtestWeek(state.season, data.week);
   });
+
+/** Accuracy with vs without each new factor; optionally re-run the check. */
+export const projectionFactorReport = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: { recheck?: boolean }) => input)
+  .handler(async ({ data, context }) => {
+    await assertSiteAdmin(context as never);
+    const { checkFactors, factorReport } = await import("./projection.server");
+    if (data.recheck) {
+      const { currentWeek } = await import("./lineup.server");
+      const state = await currentWeek();
+      return checkFactors(state.season, Math.max(1, state.week - 1));
+    }
+    return factorReport();
+  });

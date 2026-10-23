@@ -33,10 +33,18 @@ export const Route = createFileRoute("/api/public/hooks/rebuild-projections")({
           learned = result?.positions.filter((p) => p.accepted).map((p) => p.position) ?? [];
         }
 
+        // Each new factor (style matchups, hand-offs, QB changes) stays on only
+        // while it beats the projection without it on recent finished weeks.
+        let factors: unknown = null;
+        if (week > 2) {
+          const { checkFactors } = await import("@/lib/projection.server");
+          factors = await checkFactors(season, week - 1).then((r) => r.flags).catch(() => null);
+        }
+
         const result = await rebuildProjections(season, week);
 
 
-        return new Response(JSON.stringify({ ok: true, usage, learned, ...result }), {
+        return new Response(JSON.stringify({ ok: true, usage, learned, factors, ...result }), {
           headers: { "Content-Type": "application/json" },
         });
       },
