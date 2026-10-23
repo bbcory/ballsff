@@ -653,7 +653,7 @@ function MyTeamPage() {
   );
 }
 
-function Stat({ label, value, tone }: { label: string; value: number | string; tone?: "live" | "bad" }) {
+function Stat({ label, value, tone }: { label: string; value: number | string; tone?: "live" | "bad" | undefined }) {
   return (
     <div>
       <div className={`font-display text-xl leading-none tabular-nums ${tone === "live" ? "text-success" : tone === "bad" ? "text-destructive" : ""}`}>{value}</div>
