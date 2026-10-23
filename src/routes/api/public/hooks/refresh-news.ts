@@ -4,10 +4,13 @@ import { createFileRoute } from "@tanstack/react-router";
 export const Route = createFileRoute("/api/public/hooks/refresh-news")({
   server: {
     handlers: {
-      POST: async () => {
+      POST: async ({ request }) => {
+        const { requireJobToken, runJob } = await import("@/lib/job-guard.server");
+        const denied = await requireJobToken(request);
+        if (denied) return denied;
         const { refreshNews } = await import("@/lib/news.server");
         try {
-          const result = await refreshNews();
+          const result = await runJob("refresh-news", 55_000, () => refreshNews());
           return Response.json({ ok: true, ...result });
         } catch (error) {
           return Response.json(
