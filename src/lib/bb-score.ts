@@ -15,7 +15,7 @@
  *      flat, so 100 is effectively unreachable.
  */
 
-export const BB_SPORTS = ["nfl", "ncaaf", "nba", "ncaam", "ncaaw", "mlb", "nhl"] as const;
+export const BB_SPORTS = ["nfl", "ncaaf", "nba", "ncaam", "ncaaw", "mlb", "nhl", "soccer"] as const;
 export type BBSport = (typeof BB_SPORTS)[number];
 
 export function hasBBScore(sport: string): sport is BBSport {
@@ -116,10 +116,28 @@ export const HOCKEY_WEIGHTS: WeightSet = {
   shutout: 6,
 };
 
+export const SOCCER_WEIGHTS: WeightSet = {
+  played: 1.5,
+  goals: 6,
+  assists: 4,
+  shots_on_target: 0.8,
+  shots: 0.3,
+  fouls_won: 0.3,
+  fouls: -0.3,
+  yellow: -1,
+  red: -4,
+  own_goals: -4,
+  // Goalkeepers
+  saves: 0.9,
+  goals_conceded: -1.5,
+  clean_sheet: 4,
+};
+
 export function weightsFor(sport: BBSport): WeightSet {
   if (sport === "nba" || sport === "ncaam" || sport === "ncaaw") return BASKETBALL_WEIGHTS;
   if (sport === "mlb") return BASEBALL_WEIGHTS;
   if (sport === "nhl") return HOCKEY_WEIGHTS;
+  if (sport === "soccer") return SOCCER_WEIGHTS;
   return FOOTBALL_WEIGHTS;
 }
 
@@ -232,6 +250,21 @@ export const BB_CURVES: Record<BBSport, SportCurve> = {
     ],
     example: "A hat trick with two assists, or a 45-save shutout",
   },
+  soccer: {
+    anchors: [
+      [0, 0],
+      [1.5, 15],
+      [3, 28],
+      [5, 42],
+      [7, 52],
+      [10, 64],
+      [14, 76],
+      [19, 87],
+      [25, 94],
+      [32, 98],
+    ],
+    example: "A hat trick with an assist",
+  },
 };
 
 /** Piecewise ladder with an asymptotic tail past the final anchor. */
@@ -323,7 +356,7 @@ function resultModifier(sport: BBSport, ctx: BBContext): number {
   if (ctx.won == null) return 1;
   if (ctx.won) return 1.05;
   const margin = Math.abs(ctx.margin ?? 0);
-  const blowout = sport === "nba" || sport === "ncaam" || sport === "ncaaw" ? 20 : sport === "nfl" || sport === "ncaaf" ? 17 : 5;
+  const blowout = sport === "nba" || sport === "ncaam" || sport === "ncaaw" ? 20 : sport === "nfl" || sport === "ncaaf" ? 17 : sport === "soccer" ? 3 : 5;
   return margin >= blowout ? 0.9 : 0.96;
 }
 
