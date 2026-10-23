@@ -22,6 +22,18 @@ type GameLog = {
 type StatsFeed = { categories?: Array<{ statistics?: Array<{ season?: { year?: number; displayName?: string } }> }> };
 type AthleteFeed = { athlete?: { displayName?: string; headshot?: { href?: string }; position?: { abbreviation?: string }; team?: Team } };
 
+const EXHIBITION_TEXT = /all-?star|rising stars|exhibition|pro bowl|skills challenge|futures game|celebrity|4 nations|world team|team (usa|world|stars|stripes)/i;
+function isExhibition(ev: { eventNote?: string; opponent?: Team; team?: Team }) {
+  const text = `${ev.eventNote ?? ""} ${ev.opponent?.displayName ?? ""} ${ev.team?.displayName ?? ""}`;
+  if (EXHIBITION_TEXT.test(text)) return true;
+  const names = [ev.team?.displayName ?? "", ev.opponent?.displayName ?? ""];
+  if (names.some((n) => /^(AFC|NFC|American League|National League|Eastern Conference|Western Conference|Team \w+)$/i.test(n.trim()))) return true;
+  // Real club abbreviations like ATL are fine unless the full name is also non-club.
+  return [ev.team?.abbreviation ?? "", ev.opponent?.abbreviation ?? ""].some(
+    (a) => /^(AFC|NFC|LEB|GIA|DUR|CHK|KEN|SHQ|TEAM|USA|WORLD|ASW|ASE)$/.test(a.toUpperCase()),
+  ) || false;
+}
+
 const CACHE = new Map<string, { at: number; value: PlayerHistory }>();
 const TTL = 6 * 60 * 60_000;
 
@@ -73,9 +85,8 @@ export async function getPlayerHistory(sport: SportKey, playerId: string): Promi
             const id = row.eventId;
             const ev = id ? log.events?.[id] : undefined;
             if (!id || !ev || games.has(id)) continue;
-            // All-Star and exhibition games sit inside the regular season.
-            if (/all-?star|rising stars|exhibition/i.test(`${ev.eventNote ?? ""} ${ev.opponent?.displayName ?? ""}`)) continue;
-            if (sport === "nba" && /^(LEB|GIA|DUR|CHK|KEN|SHQ|TEAM)/.test(ev.team?.abbreviation ?? "")) continue;
+            // All-Star, Pro Bowl and exhibition games sit inside the season.
+            if (isExhibition(ev)) continue;
             const statMap: Record<string, string> = {};
             logNames.forEach((n, k) => {
               const v = row.stats?.[k];
