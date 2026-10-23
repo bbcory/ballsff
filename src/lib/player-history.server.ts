@@ -23,7 +23,6 @@ type StatsFeed = { categories?: Array<{ statistics?: Array<{ season?: { year?: n
 type AthleteFeed = { athlete?: { displayName?: string; headshot?: { href?: string }; position?: { abbreviation?: string }; team?: Team } };
 
 const EXHIBITION_TEXT = /all-?star|rising stars|exhibition|pro bowl|skills challenge|futures game|celebrity|4 nations|world team|team (usa|world|stars|stripes)/i;
-const EXHIBITION_TEAMS = /^(AFC|NFC|AL|NL|EAST|WEST|LEB|GIA|DUR|CHK|KEN|SHQ|TEAM|USA|WORLD|STARS|STRIPES|ASW|ASE|ATL|MET|CEN|PAC)$/;
 function isExhibition(ev: { eventNote?: string; opponent?: Team; team?: Team }) {
   const text = `${ev.eventNote ?? ""} ${ev.opponent?.displayName ?? ""} ${ev.team?.displayName ?? ""}`;
   if (EXHIBITION_TEXT.test(text)) return true;
@@ -34,7 +33,6 @@ function isExhibition(ev: { eventNote?: string; opponent?: Team; team?: Team }) 
     (a) => /^(AFC|NFC|LEB|GIA|DUR|CHK|KEN|SHQ|TEAM|USA|WORLD|ASW|ASE)$/.test(a.toUpperCase()),
   ) || false;
 }
-void EXHIBITION_TEAMS;
 
 const CACHE = new Map<string, { at: number; value: PlayerHistory }>();
 const TTL = 6 * 60 * 60_000;
