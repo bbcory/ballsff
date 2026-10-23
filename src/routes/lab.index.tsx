@@ -158,7 +158,7 @@ function LabHome() {
           )}
         </div>
       )}
-      {league && !roster.length && <Verdict tone="bad" title="We couldn't find your players">Open My leagues and check which team is yours.</Verdict>}
+      {!warming && league && !roster.length && <Verdict tone="bad" title="We couldn't find your players">Open My leagues and check which team is yours.</Verdict>}
 
       <FeaturedTools preview={preview} />
       <Spotlight items={spotlight} />
