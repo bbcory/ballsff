@@ -488,7 +488,9 @@ export function applyHandoffs(inputs: WeekInputs, rows: ProjectedRow[], names: M
         const targets = Number(stats["rec_tgt"] ?? 0);
         if (h.carries > 0 && carries > 0.5) stats = scaleStats(stats, 1 + (h.carries * damp) / carries, RUSH_PREFIX);
         if (h.targets > 0 && targets > 0.5) stats = scaleStats(stats, 1 + (h.targets * damp) / targets, REC_PREFIX);
-        const next = Math.round(neutralPoints(stats, row.position) * 100) / 100;
+        const oldNeutral = neutralPoints(row.stats, row.position);
+        const lift = oldNeutral > 0 ? neutralPoints(stats, row.position) / oldNeutral : 1;
+        const next = Math.round(before * lift * 100) / 100;
         if (next - before < 0.1) continue;
         row.stats = stats;
         row.points = next;
@@ -544,6 +546,19 @@ export async function rebuildProjections(season: number, week: number): Promise<
     }
   } catch (err) {
     console.error("[projections] context blend skipped", err);
+  }
+
+  // Downgraded players' work goes to the teammates who really absorb it.
+  try {
+    const hurt = inputs.players.filter((p) => availabilityMultiplier(p.injuryStatus) < 0.95).map((p) => p.id);
+    const names = new Map<string, string>();
+    for (let i = 0; i < hurt.length; i += 300) {
+      const { data } = await db.from("nfl_players").select("id, full_name").in("id", hurt.slice(i, i + 300));
+      for (const r of data ?? []) names.set(r.id, r.full_name ?? "");
+    }
+    applyHandoffs(inputs, projected, names);
+  } catch (err) {
+    console.error("[projections] hand-off skipped", err);
   }
 
   const now = new Date().toISOString();
