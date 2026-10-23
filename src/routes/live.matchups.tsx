@@ -357,13 +357,35 @@ function VsTeam({ sport, h, search, onTeam }: { sport: SportKey; h: PlayerHistor
   );
 }
 
-function SummaryCard({ sport, h, games, overall, oppName, oppLogo, onClear }: { sport: SportKey; h: PlayerHistory; games: HistoryGame[]; overall: StatAverage[]; oppName: string; oppLogo: string; onClear: () => void }) {
+function SummaryCard({ sport, h, games, allGames, oppId, overall, oppName, oppLogo, onClear }: { sport: SportKey; h: PlayerHistory; games: HistoryGame[]; allGames: HistoryGame[]; oppId: string; overall: StatAverage[]; oppName: string; oppLogo: string; onClear: () => void }) {
   const avgs = averages(h, games);
   const keys = keyStats(sport, avgs, 4);
   const rec = record(games);
   const base = new Map(overall.map((o) => [o.name, o.value]));
+  const ranks = opponentRanks(h, allGames, oppId, keys.map((k) => k.name));
+  const primary = keys[0];
+  const totalOpps = new Set(allGames.map((g) => g.oppId).filter(Boolean)).size;
+  const decided = rec.w + rec.l + rec.t;
+  const winPct = decided ? Math.round((rec.w / decided) * 100) : null;
+  const best = primary
+    ? [...games].sort((a, b) => (Number(String(b.stats[primary.name] ?? "").split("-")[0]) || 0) - (Number(String(a.stats[primary.name] ?? "").split("-")[0]) || 0))[0]
+    : undefined;
+  const last = games[0];
+  const split = (home: boolean) => {
+    const gs = games.filter((g) => g.home === home);
+    const v = primary ? averages(h, gs).find((a) => a.name === primary.name)?.display : undefined;
+    return gs.length ? `${v ?? "–"} (${gs.length})` : "–";
+  };
+  const post = games.filter((g) => g.post).length;
+  const facts: Array<[string, string]> = [
+    ["Win %", winPct === null ? "–" : `${winPct}%`],
+    ...(primary && best ? ([[`Best ${primary.label}`, `${best.stats[primary.name] ?? "–"} · ${fmtDate(best.date)}`]] as Array<[string, string]>) : []),
+    ...(last ? ([["Last meeting", `${last.result} ${last.score} · ${fmtDate(last.date)}`]] as Array<[string, string]>) : []),
+    ...(primary ? ([[`Home / Away ${primary.label}`, `${split(true)} · ${split(false)}`]] as Array<[string, string]>) : []),
+    ...(post ? ([["Playoff games", String(post)]] as Array<[string, string]>) : []),
+  ];
   return (
-    <div className="overflow-hidden rounded-2xl border border-border bg-gradient-to-b from-primary/10 to-surface-2">
+    <div className="overflow-hidden rounded-2xl border border-border bg-gradient-to-b from-primary/15 via-surface-2 to-surface-2 shadow-sm">
       <div className="flex items-center gap-3 p-3">
         <div className="h-12 w-12 shrink-0 overflow-hidden rounded-full bg-surface-1 ring-2 ring-primary/30">
           <PlayerPortrait sport={sport} id={h.playerId} headshot={h.headshot} name={h.name} />
@@ -380,11 +402,20 @@ function SummaryCard({ sport, h, games, overall, oppName, oppLogo, onClear }: { 
           All teams
         </button>
       </div>
+      {primary && ranks[primary.name] && (
+        <div className="mx-3 mb-2.5 flex items-center justify-between rounded-lg bg-primary/10 px-2.5 py-1.5">
+          <span className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">{primary.label} vs this team</span>
+          <span className="text-[12px] font-extrabold text-primary">
+            {ordinal(ranks[primary.name]!.rank)} best <span className="font-semibold text-muted-foreground">of {totalOpps} teams</span>
+          </span>
+        </div>
+      )}
       <div className="grid grid-cols-4 border-t border-border/60">
         {keys.map((k) => {
           const b = base.get(k.name);
           const diff = k.value !== null && b !== null && b !== undefined ? k.value - b : 0;
           const good = LOWER_BETTER.test(k.name) ? diff < 0 : diff > 0;
+          const r = ranks[k.name];
           return (
             <div key={k.name} className="border-r border-border/60 px-1 py-2.5 text-center last:border-0">
               <p className="text-[18px] font-black leading-none tabular-nums">{k.display}</p>
@@ -395,11 +426,24 @@ function SummaryCard({ sport, h, games, overall, oppName, oppLogo, onClear }: { 
                   {Math.abs(diff).toFixed(1)}
                 </p>
               )}
+              {r && r.of > 1 && (
+                <p className="mx-auto mt-1 w-fit rounded-full bg-surface-1 px-1.5 py-0.5 text-[9px] font-bold tabular-nums text-foreground/80">
+                  {ordinal(r.rank)}/{r.of}
+                </p>
+              )}
             </div>
           );
         })}
       </div>
-      <p className="border-t border-border/60 px-3 py-1.5 text-[9px] text-muted-foreground">Arrows compare with his average against everyone in the same span.</p>
+      <dl className="grid grid-cols-2 border-t border-border/60">
+        {facts.map(([k, v]) => (
+          <div key={k} className="border-b border-r border-border/40 px-3 py-2 [&:nth-child(2n)]:border-r-0">
+            <dt className="text-[9px] font-semibold uppercase tracking-wide text-muted-foreground">{k}</dt>
+            <dd className="truncate text-[12px] font-bold tabular-nums">{v}</dd>
+          </div>
+        ))}
+      </dl>
+      <p className="px-3 py-1.5 text-[9px] text-muted-foreground">Arrows compare with his average against everyone in the same span. Rank is where this team sits among every team he's faced (1st = his best).</p>
     </div>
   );
 }
