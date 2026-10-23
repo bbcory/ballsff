@@ -80,7 +80,7 @@ function DefensesPage() {
               </div>
               <div className="mt-1.5 flex gap-1 overflow-x-auto pl-7">{r.cells.map((c, k) => (
                 <span key={c.week} className={`flex w-12 shrink-0 flex-col items-center rounded-md py-1 leading-none ${c.source === "bye" ? "bg-surface-2/40 text-muted-foreground" : tone(weekRank.get(`${r.team}|${k}`))} ${k < sort ? "ring-1 ring-primary/40" : ""}`}>
-                  <span className="text-[8px] opacity-70">W{c.week}{c.source === "estimate" ? "" : "•"}</span>
+                  <span className="text-[8px] opacity-70">W{c.week}{c.source === "projection" ? "•" : ""}</span>
                   <span className="mt-0.5 text-[11px] font-bold">{c.source === "bye" ? "BYE" : `${c.home ? "" : "@"}${c.opp}`}</span>
                   <span className="mt-0.5 text-[9px] tabular-nums">{c.proj ?? "—"}</span>
                 </span>
