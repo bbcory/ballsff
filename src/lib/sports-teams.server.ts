@@ -42,9 +42,12 @@ function site(path: string, query = "") {
 }
 
 function common(path: string, query = "") {
+  // site.web refuses data-centre requests (403) from the published app, so the
+  // plain host goes first; a third mirror covers both refusing.
   return [
-    `https://site.web.api.espn.com/apis/common/v3/sports/${path}${query ? `?${query}` : ""}`,
     `https://site.api.espn.com/apis/common/v3/sports/${path}${query ? `?${query}` : ""}`,
+    `https://site.web.api.espn.com/apis/common/v3/sports/${path}${query ? `?${query}` : ""}`,
+    `https://site.web.api.espn.com/apis/common/v3/sports/${path}${query ? `?${query}&region=us&lang=en` : "?region=us&lang=en"}`,
   ];
 }
 
@@ -611,7 +614,13 @@ async function fetchAthleteStats(
   query: string,
 ): Promise<StatTable | null> {
   const cfg = sportConfig(sport);
-  const json = await getJsonAny<ByAthlete>(common(`${cfg.path}/statistics/byathlete`, query));
+  let json: ByAthlete | null = null;
+  for (const url of common(`${cfg.path}/statistics/byathlete`, query)) {
+    const candidate = await getJson<ByAthlete>(url);
+    if (candidate && (candidate.athletes?.length ?? 0) > 0) { json = candidate; break; }
+    if (candidate) console.error("[stats] empty athlete board", url, Object.keys(candidate as object).join(","));
+    json = json ?? candidate;
+  }
   if (!json) return null;
   const rows: StatRow[] = (json.athletes ?? []).flatMap((a) => {
     const name = a.athlete?.displayName;
