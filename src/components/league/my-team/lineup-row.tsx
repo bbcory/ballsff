@@ -94,7 +94,7 @@ export function LineupRow({
 
 export function RowGroup({ title, right, children }: { title: string; right?: ReactNode; children: ReactNode }) {
   return (
-    <section className="overflow-hidden rounded-2xl border border-border bg-surface-1">
+    <section className="overflow-hidden rounded-2xl border border-border bg-card">
       <header className="flex h-8 items-center justify-between border-b border-border bg-surface-2/40 px-3">
         <h2 className="text-[10px] font-bold uppercase tracking-[0.16em] text-muted-foreground">{title}</h2>
         {right}

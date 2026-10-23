@@ -404,7 +404,7 @@ function MyTeamPage() {
       )}
 
       {/* ---- Team card ---- */}
-      <section className="overflow-hidden rounded-3xl border border-border bg-gradient-to-br from-primary/20 via-surface-1 to-surface-1 shadow-[var(--shadow-glow)]">
+      <section className="overflow-hidden rounded-3xl border border-border bg-gradient-to-br from-primary/20 via-card to-card shadow-[var(--shadow-glow)]">
         <div className="flex items-center gap-3 px-3 pt-3">
           <TeamLogo name={teamName} path={logo} size={44} />
           <div className="min-w-0 flex-1">
@@ -432,7 +432,7 @@ function MyTeamPage() {
                 <DropdownMenuSeparator />
                 <DropdownMenuLabel className="text-[10px] uppercase text-muted-foreground">Edit a roster</DropdownMenuLabel>
                 <div className="px-2 pb-1">
-                  <select aria-label="Team to edit" value={teamId ?? ""} onChange={(e) => setPickedTeamId(e.target.value)} className="min-h-9 w-full rounded-md border border-border bg-surface-1 px-2 text-xs">
+                  <select aria-label="Team to edit" value={teamId ?? ""} onChange={(e) => setPickedTeamId(e.target.value)} className="min-h-9 w-full rounded-md border border-border bg-card px-2 text-xs">
                     {leagueTeams.map((t) => <option key={t.id} value={t.id}>{t.name}{t.id === myTeamId ? " (you)" : ""}</option>)}
                   </select>
                 </div>
@@ -564,7 +564,7 @@ function MyTeamPage() {
 
       {/* ---- Waivers ---- */}
       {teamId === myTeamId && waivers.data && (waivers.data.claims.length > 0 || waivers.data.type !== "none") && (
-        <section className="overflow-hidden rounded-2xl border border-border bg-surface-1">
+        <section className="overflow-hidden rounded-2xl border border-border bg-card">
           <header className="flex h-9 items-center gap-2 border-b border-border px-3">
             <Clock3 className="h-3.5 w-3.5 text-primary" />
             <h2 className="flex-1 text-[10px] font-bold uppercase tracking-[0.16em] text-muted-foreground">Waivers</h2>
@@ -587,7 +587,7 @@ function MyTeamPage() {
 
       {/* ---- Depth + news ---- */}
       {roster.length > 0 && (
-        <section className="rounded-2xl border border-border bg-surface-1 px-3 py-2.5">
+        <section className="rounded-2xl border border-border bg-card px-3 py-2.5">
           <h2 className="mb-2 text-[10px] font-bold uppercase tracking-[0.16em] text-muted-foreground">Depth</h2>
           <div className="grid grid-cols-4 gap-1.5">
             {depth.map((d) => (
@@ -612,7 +612,7 @@ function MyTeamPage() {
 
       {/* ---- Sticky actions ---- */}
       <div className="sticky bottom-2 z-20">
-        <div className="flex items-center gap-2 rounded-2xl border border-border bg-surface-1/95 p-2 shadow-lg backdrop-blur">
+        <div className="flex items-center gap-2 rounded-2xl border border-border bg-card/95 p-2 shadow-lg backdrop-blur">
           <Button variant="outline" size="sm" className="h-10 w-10 shrink-0 p-0" asChild aria-label="Add player"><Link to="/players"><Plus className="h-4 w-4" /></Link></Button>
           {sport !== "nfl" ? (
             <>
@@ -664,7 +664,7 @@ function Stat({ label, value, tone }: { label: string; value: number | string; t
 
 function Collapsible({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <details open className="group overflow-hidden rounded-2xl border border-border bg-surface-1">
+    <details open className="group overflow-hidden rounded-2xl border border-border bg-card">
       <summary className="flex h-8 cursor-pointer list-none items-center justify-between border-b border-border bg-surface-2/40 px-3 text-[10px] font-bold uppercase tracking-[0.16em] text-muted-foreground [&::-webkit-details-marker]:hidden">
         {title}
         <ChevronRight className="h-3.5 w-3.5 transition-transform group-open:rotate-90" />
@@ -677,8 +677,8 @@ function Collapsible({ title, children }: { title: string; children: ReactNode }
 function MyTeamSkeleton({ rowsOnly = false }: { rowsOnly?: boolean }) {
   return (
     <div className="space-y-3">
-      {!rowsOnly && <div className="h-48 animate-pulse rounded-3xl bg-surface-1" />}
-      <div className="overflow-hidden rounded-2xl border border-border bg-surface-1">
+      {!rowsOnly && <div className="h-48 animate-pulse rounded-3xl bg-card" />}
+      <div className="overflow-hidden rounded-2xl border border-border bg-card">
         {Array.from({ length: 9 }, (_, i) => (
           <div key={i} className="flex h-[52px] items-center gap-2 border-b border-border/60 px-3 last:border-0">
             <div className="h-6 w-9 animate-pulse rounded-md bg-surface-2" />
