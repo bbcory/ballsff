@@ -45,7 +45,7 @@ export function MoveSheet({
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent side="bottom" className="max-h-[80vh] overflow-y-auto rounded-t-3xl border-border bg-card px-0 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3">
         <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-border" />
-        <SheetHeader className="px-4 text-left">
+        <SheetHeader className="pl-4 pr-12 text-left">
           <div className="flex items-center gap-3">
             {player ? (
               <PlayerAvatar playerId={player.id} headshot={player.headshot} name={player.name} position={player.position} proTeam={player.nflTeam} size={48} />
