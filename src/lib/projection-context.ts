@@ -32,7 +32,20 @@ export interface UnitMember {
   lost: number;
   /** Played at least one of the team's last two games — absence is new. */
   activeRecently: boolean;
+  /** Position, so a WR's targets lean to WR/TE and an RB's to RBs. */
+  position?: string;
 }
+
+/** How naturally a position soaks up another's targets (prior only). */
+export function targetAffinity(absentPos?: string, matePos?: string): number {
+  if (!absentPos || !matePos) return 1;
+  if (absentPos === "RB") return matePos === "RB" ? 2.5 : 0.6;
+  if (matePos === "RB") return 0.35;
+  return 1;
+}
+
+/** A single teammate can't be credited with more than this share from history. */
+const MAX_LEARNED_SHARE = 0.6;
 
 export interface Handoff {
   carries: number;
@@ -151,12 +164,18 @@ export function vacatedHandoff(
     for (const kind of ["carries", "targets"] as const) {
       const volume = absent[kind] * absent.lost;
       if (volume < 0.3) continue;
-      const shares = new Map(mates.map((m) => [m.playerId, m[kind] * (1 - m.lost)]));
+      const shares = new Map(
+        mates.map((m) => [
+          m.playerId,
+          m[kind] * (1 - m.lost) * (kind === "targets" ? targetAffinity(absent.position, m.position) : 1),
+        ]),
+      );
       const prior = priorTransfer(shares);
       const learned = learnedTransfer(games, teamWeeks, absent.playerId, mates.map((m) => m.playerId), kind);
-      const w = learned.fractions.size ? learned.missed / (learned.missed + HISTORY_STRENGTH) : 0;
+      const w = learned.fractions.size && learned.missed >= 2 ? learned.missed / (learned.missed + HISTORY_STRENGTH) : 0;
       for (const m of mates) {
-        const f = (1 - w) * (prior.get(m.playerId) ?? 0) + w * (learned.fractions.get(m.playerId) ?? 0);
+        const seen = Math.min(MAX_LEARNED_SHARE, learned.fractions.get(m.playerId) ?? 0);
+        const f = (1 - w) * (prior.get(m.playerId) ?? 0) + w * seen;
         const extra = volume * f;
         if (extra < 0.05) continue;
         const h = get(m.playerId);

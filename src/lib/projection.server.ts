@@ -470,6 +470,7 @@ export function applyHandoffs(inputs: WeekInputs, rows: ProjectedRow[], names: M
             carries: lineCarries > 0 ? lineCarries : avg("rush_att"),
             targets: lineTargets > 0 ? lineTargets : avg("rec_tgt"),
             lost: raw,
+            position: m.position,
             activeRecently: (inputs.seasonObserved.get(m.id) ?? []).some((w) => lastTwo.includes(w.week)),
           };
         });
@@ -486,8 +487,10 @@ export function applyHandoffs(inputs: WeekInputs, rows: ProjectedRow[], names: M
         let stats = row.stats;
         const carries = Number(stats["rush_att"] ?? 0);
         const targets = Number(stats["rec_tgt"] ?? 0);
-        if (h.carries > 0 && carries > 0.5) stats = scaleStats(stats, 1 + (h.carries * damp) / carries, RUSH_PREFIX);
-        if (h.targets > 0 && targets > 0.5) stats = scaleStats(stats, 1 + (h.targets * damp) / targets, REC_PREFIX);
+        // Extra work is capped at +60% of his own volume: a bigger role than that
+        // is a new player, not a bump, and the market will move first.
+        if (h.carries > 0 && carries > 0.5) stats = scaleStats(stats, Math.min(1.6, 1 + (h.carries * damp) / carries), RUSH_PREFIX);
+        if (h.targets > 0 && targets > 0.5) stats = scaleStats(stats, Math.min(1.6, 1 + (h.targets * damp) / targets), REC_PREFIX);
         const oldNeutral = neutralPoints(row.stats, row.position);
         const lift = oldNeutral > 0 ? neutralPoints(stats, row.position) / oldNeutral : 1;
         const next = Math.round(before * lift * 100) / 100;
