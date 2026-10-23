@@ -7,6 +7,17 @@
  */
 
 import { GRADE_POSITIONS, getGradeTable } from "./matchup-grade.server";
+import {
+  STYLE_LABEL,
+  defenseStyleEdges,
+  playerStyle,
+  vacatedHandoff,
+  type AllowedGame,
+  type PlayerStyle,
+  type UnitMember,
+  type UsageGame,
+} from "./projection-context";
+import { availabilityMultiplier, neutralPoints } from "./projection-model";
 import { canonicalTeamCode } from "./nfl-team-codes";
 import { oddsByTeam } from "./odds.server";
 import { weatherByTeam } from "./weather.server";
@@ -67,7 +78,9 @@ async function priorPointsByPlayer(season: number, week: number) {
  */
 async function observedByPlayer(season: number, week: number) {
   const db = await admin();
-  const from = Math.max(1, week - LOOKBACK_WEEKS);
+  // Whole season so far: the model itself only reads the last LOOKBACK_WEEKS,
+  // but styles, defense splits and hand-off history need every game.
+  const from = 1;
   const observed = new Map<string, ObservedWeek[]>();
   for (let page = 0; page < 30; page += 1) {
     const { data } = await db
@@ -132,7 +145,29 @@ export interface WeekInputs {
     dome: boolean;
     bye: boolean;
     observed: ObservedWeek[];
+    /** Observed usage style (mobile QB, deep WR…), null when unclear. */
+    style: PlayerStyle | null;
+    /** Opponent's edge vs this style beyond its overall position matchup. */
+    styleEdge: number | null;
   }>;
+  /** Every game this season before `week`, for hand-off history. */
+  seasonObserved: Map<string, ObservedWeek[]>;
+  /** team → weeks it played before `week`. */
+  teamWeeks: Map<string, number[]>;
+}
+
+/** Opponent for every team in every week of the season. */
+async function seasonSchedule(season: number) {
+  const db = await admin();
+  const { data } = await db.from("nfl_games").select("week, home_team, away_team").eq("season", season);
+  const byTeamWeek = new Map<string, string>();
+  for (const g of data ?? []) {
+    const home = canonicalTeamCode(g.home_team ?? "") ?? g.home_team;
+    const away = canonicalTeamCode(g.away_team ?? "") ?? g.away_team;
+    byTeamWeek.set(`${home}|${g.week}`, away);
+    byTeamWeek.set(`${away}|${g.week}`, home);
+  }
+  return byTeamWeek;
 }
 
 /**
