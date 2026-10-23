@@ -16,3 +16,11 @@ describe("defense streams", () => {
     expect(row!.window).toBe(15.1);
   });
 });
+
+describe("defense matchup rank", () => {
+  it("ranks the offense that gives up the most to defenses as 1", () => {
+    const [row] = defenseStreams([def("PIT", 9.5, 8)], intel, 7, 2, 1);
+    expect(row!.cells[0]).toMatchObject({ opp: "NYG", oppRank: 1, oppOf: 2, oppAllowed: 10 });
+    expect(row!.cells[1]).toMatchObject({ opp: "KC", oppRank: 2 });
+  });
+});

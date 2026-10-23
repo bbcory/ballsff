@@ -879,7 +879,11 @@ export const dash = (v: number | null | undefined, suffix = "") => (v === null |
 
 /* ---------------------------- Defense streaming ---------------------------- */
 
-export interface DefWeekCell { week: number; opp: string | null; home: boolean; proj: number | null; source: "projection" | "estimate" | "bye" }
+export interface DefWeekCell {
+  week: number; opp: string | null; home: boolean; proj: number | null; source: "projection" | "estimate" | "bye";
+  /** 1 = the offense that gives up the most points to defenses (best matchup), of `oppOf`. */
+  oppRank?: number | null; oppOf?: number; oppAllowed?: number | null;
+}
 export interface DefStreamRow { team: string; player: LabPlayer; ppg: number; cells: DefWeekCell[]; window: number }
 
 /**
@@ -896,15 +900,19 @@ export function defenseStreams(players: LabPlayer[], intel: LabIntel | null, fro
     sched.set(`${g.away}|${g.week}`, { opp: g.home, home: false });
   }
   const span = Array.from({ length: weeks }, (_, i) => fromWeek + i);
+  const oppOrder = [...given.entries()].sort((a, b) => b[1] - a[1]);
+  const oppRank = new Map(oppOrder.map(([t], i) => [t, i + 1]));
+  const oppOf = oppOrder.length;
+  const withOpp = (c: DefWeekCell): DefWeekCell => (c.opp ? { ...c, oppRank: oppRank.get(c.opp) ?? null, oppOf, oppAllowed: given.has(c.opp) ? round1(given.get(c.opp)!) : null } : c);
   const rows = defs.map((p) => {
-    const cells: DefWeekCell[] = span.map((week) => {
+    const cells: DefWeekCell[] = span.map((week) => withOpp((() => {
       const s = sched.get(`${p.team}|${week}`);
-      if (!s) return { week, opp: null, home: false, proj: null, source: "bye" };
-      if (week === fromWeek && p.week > 0) return { week, opp: s.opp, home: s.home, proj: round1(p.week), source: "projection" };
+      if (!s) return { week, opp: null, home: false, proj: null, source: "bye" } as DefWeekCell;
+      if (week === fromWeek && p.week > 0) return { week, opp: s.opp, home: s.home, proj: round1(p.week), source: "projection" } as DefWeekCell;
       const allowedByOpp = given.get(s.opp);
-      if (allowedByOpp === undefined || !p.games) return { week, opp: s.opp, home: s.home, proj: null, source: "estimate" };
-      return { week, opp: s.opp, home: s.home, proj: round1(p.ppg * 0.5 + allowedByOpp * 0.5 + (s.home ? 0.4 : -0.4)), source: "estimate" };
-    });
+      if (allowedByOpp === undefined || !p.games) return { week, opp: s.opp, home: s.home, proj: null, source: "estimate" } as DefWeekCell;
+      return { week, opp: s.opp, home: s.home, proj: round1(p.ppg * 0.5 + allowedByOpp * 0.5 + (s.home ? 0.4 : -0.4)), source: "estimate" } as DefWeekCell;
+    })()));
     const win = cells.slice(0, windowSize).map((c) => c.proj ?? 0);
     return { team: p.team, player: p, ppg: round1(p.ppg), cells, window: round1(win.reduce((a, b) => a + b, 0)) };
   });
