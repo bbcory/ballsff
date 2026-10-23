@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -326,7 +326,6 @@ function MyTeamPage() {
     for (const o of out) {
       const proj = o.occupant?.liveProjected ?? 0;
       const available = o.occupant && o.occupant.gameStatus === "pre" && !OUT.test(o.occupant.injury);
-      if (fromStarter || sheet.kind === "free" ? false : false) continue;
       if (fromStarter || !sheetPlayer) {
         if (available && proj > (sheetPlayer && !OUT.test(sheetPlayer.injury) ? mineProj : -1) && (!best || proj > (best.occupant?.liveProjected ?? 0))) best = o;
       } else if (isStarterSlot(o.slot) && proj < mineProj && sheetPlayer.gameStatus === "pre" && !OUT.test(sheetPlayer.injury)) {
@@ -663,7 +662,7 @@ function Stat({ label, value, tone }: { label: string; value: number | string; t
   );
 }
 
-function Collapsible({ title, children }: { title: string; children: React.ReactNode }) {
+function Collapsible({ title, children }: { title: string; children: ReactNode }) {
   return (
     <details open className="group overflow-hidden rounded-2xl border border-border bg-surface-1">
       <summary className="flex h-8 cursor-pointer list-none items-center justify-between border-b border-border bg-surface-2/40 px-3 text-[10px] font-bold uppercase tracking-[0.16em] text-muted-foreground [&::-webkit-details-marker]:hidden">
