@@ -876,3 +876,37 @@ function ord(n: number) {
 }
 function cap(s: string) { return s.charAt(0).toUpperCase() + s.slice(1); }
 export const dash = (v: number | null | undefined, suffix = "") => (v === null || v === undefined || Number.isNaN(v) ? "—" : `${v}${suffix}`);
+
+/* ---------------------------- Defense streaming ---------------------------- */
+
+export interface DefWeekCell { week: number; opp: string | null; home: boolean; proj: number | null; source: "projection" | "estimate" | "bye" }
+export interface DefStreamRow { team: string; player: LabPlayer; ppg: number; cells: DefWeekCell[]; window: number }
+
+/**
+ * Every defense, week by week. The current week uses the real projection; later
+ * weeks blend the defense's own scoring with what the opponent's offense gives up
+ * to defenses (both per game), plus a small home edge. Missing facts stay null.
+ */
+export function defenseStreams(players: LabPlayer[], intel: LabIntel | null, fromWeek: number, weeks: number, windowSize = 3): DefStreamRow[] {
+  const defs = players.filter((p) => p.pos === "DEF" && p.team);
+  const given = new Map((intel?.allowed ?? []).filter((a) => a.pos === "DEF" && a.season !== null).map((a) => [a.team, a.last3 !== null ? a.season! * 0.6 + a.last3 * 0.4 : a.season!]));
+  const sched = new Map<string, { opp: string; home: boolean }>();
+  for (const g of intel?.games ?? []) {
+    sched.set(`${g.home}|${g.week}`, { opp: g.away, home: true });
+    sched.set(`${g.away}|${g.week}`, { opp: g.home, home: false });
+  }
+  const span = Array.from({ length: weeks }, (_, i) => fromWeek + i);
+  const rows = defs.map((p) => {
+    const cells: DefWeekCell[] = span.map((week) => {
+      const s = sched.get(`${p.team}|${week}`);
+      if (!s) return { week, opp: null, home: false, proj: null, source: "bye" };
+      if (week === fromWeek && p.week > 0) return { week, opp: s.opp, home: s.home, proj: round1(p.week), source: "projection" };
+      const allowedByOpp = given.get(s.opp);
+      if (allowedByOpp === undefined || !p.games) return { week, opp: s.opp, home: s.home, proj: null, source: "estimate" };
+      return { week, opp: s.opp, home: s.home, proj: round1(p.ppg * 0.5 + allowedByOpp * 0.5 + (s.home ? 0.4 : -0.4)), source: "estimate" };
+    });
+    const win = cells.slice(0, windowSize).map((c) => c.proj ?? 0);
+    return { team: p.team, player: p, ppg: round1(p.ppg), cells, window: round1(win.reduce((a, b) => a + b, 0)) };
+  });
+  return rows;
+}
