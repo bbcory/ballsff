@@ -70,7 +70,9 @@ export async function runNflRollover(mode: "rollover" | "touchup") {
   await step("Projections", async () => {
     await (await import("./projection-learning.server")).learnFromWeeks(season, last).catch(() => null);
     await (await import("./sleeper.server")).syncWeekProjections(season, week).catch(() => null);
-    await (await import("./projection.server")).rebuildProjections(season, week);
+    const proj = await import("./projection.server");
+    if (week > 2) await proj.checkFactors(season, last).catch(() => null);
+    await proj.rebuildProjections(season, week);
   });
   await step("Values, ranks & grades", async () => {
     const pv = await import("./player-value.server");
