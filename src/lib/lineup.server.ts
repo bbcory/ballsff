@@ -374,14 +374,18 @@ export async function ensureLineup(leagueId: string, teamId: string, week: numbe
 export async function getTeamWeek(leagueId: string, teamId: string, week: number) {
   const db = await admin();
   const { season } = await currentWeek();
-  const live = await ensureWeekData(season, week);
-  const { lineupId, status, slots } = await ensureLineup(leagueId, teamId, week);
-
-  const [{ data: slotRows }, rosterMap, { data: team }] = await Promise.all([
-    db.from("lineup_slots").select("id, slot_type, slot_index, player_id").eq("lineup_id", lineupId).order("slot_index"),
+  // Everything independent loads at once; only the slot rows wait on the lineup id.
+  const [live, { lineupId, status, slots }, rosterMap, { data: team }] = await Promise.all([
+    ensureWeekData(season, week),
+    ensureLineup(leagueId, teamId, week),
     rosterWithPoints(leagueId, [teamId], season, week),
     db.from("teams_v2").select("id, name, abbr, logo_url, owner_user_id").eq("id", teamId).maybeSingle(),
   ]);
+  const { data: slotRows } = await db
+    .from("lineup_slots")
+    .select("id, slot_type, slot_index, player_id")
+    .eq("lineup_id", lineupId)
+    .order("slot_index");
 
   const roster = rosterMap.get(teamId) ?? [];
   const byId = new Map(roster.map((p) => [p.id, p]));
