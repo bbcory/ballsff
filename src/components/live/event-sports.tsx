@@ -201,13 +201,13 @@ export function EventStandingsView({ sport, competition }: { sport: EventSport; 
     <section className="mb-3 overflow-hidden rounded-xl border border-border/70">
       <h3 className="flex items-center gap-1.5 bg-gradient-to-r from-primary/20 to-transparent px-3 py-2 text-[11px] font-black uppercase tracking-wider"><Trophy className="h-3.5 w-3.5 text-primary" />{t.title}</h3>
       <table className="w-full text-xs">
-        <thead><tr className="text-[9px] uppercase text-muted-foreground"><th className="w-8 px-2 py-1 text-left">#</th><th className="px-1 py-1 text-left">Name</th>{t.columns.map((c) => <th key={c} className="px-1.5 py-1 text-right">{c}</th>)}</tr></thead>
+        <thead><tr className="text-[9px] uppercase text-muted-foreground"><th className="w-8 px-2 py-1 text-left">#</th><th className="px-1 py-1 text-left">Name</th>{t.columns.map((c) => <th key={c} className="whitespace-nowrap px-1 py-1 text-right">{c}</th>)}</tr></thead>
         <tbody>
           {t.rows.map((r, i) => (
             <tr key={`${r.pos}-${r.name}-${i}`} className={`border-t border-border/40 ${i < 3 ? "bg-primary/[0.04]" : ""}`}>
               <td className={`px-2 py-1.5 font-display text-sm tabular-nums ${i < 3 ? "text-primary" : "text-muted-foreground"}`}>{r.pos}</td>
-              <td className="max-w-0 px-1 py-1.5"><span className="block truncate font-semibold">{r.name}</span>{r.sub && <span className="block truncate text-[10px] text-muted-foreground">{r.sub}</span>}</td>
-              {r.cells.map((c, j) => <td key={j} className={`px-1.5 py-1.5 text-right tabular-nums ${j === 0 ? "font-bold" : "text-muted-foreground"} ${sport === "tennis" && j === 1 ? (Number(c) > 0 ? "text-success" : Number(c) < 0 ? "text-destructive" : "") : ""}`}>{sport === "tennis" && j === 1 && Number(c) > 0 ? `▲${c}` : sport === "tennis" && j === 1 && Number(c) < 0 ? `▼${Math.abs(Number(c))}` : c}</td>)}
+              <td className="min-w-[9rem] px-1 py-1.5"><span className="block truncate font-semibold">{r.name}</span>{r.sub && <span className="block truncate text-[10px] text-muted-foreground">{r.sub}</span>}</td>
+              {r.cells.map((c, j) => <td key={j} className={`px-1 py-1.5 text-right tabular-nums ${j === 0 ? "font-bold" : "text-muted-foreground"} ${sport === "tennis" && j === 1 ? (Number(c) > 0 ? "text-success" : Number(c) < 0 ? "text-destructive" : "") : ""}`}>{sport === "tennis" && j === 1 && Number(c) > 0 ? `▲${c}` : sport === "tennis" && j === 1 && Number(c) < 0 ? `▼${Math.abs(Number(c))}` : c}</td>)}
             </tr>
           ))}
         </tbody>
@@ -566,6 +566,14 @@ function StatsTab({ d }: { d: EventDetail }) {
     d.chart ? <LineChart key="c" chart={d.chart} /> : null,
     d.sport === "golf" ? <HoleStrip key="h" d={d} /> : null,
   ].filter(Boolean);
+  if (!blocks.length && d.pastWinners?.length)
+    return (
+      <section className="rounded-xl border border-border/60 bg-surface-2/40 p-3">
+        <h3 className="mb-2 text-[10px] font-black uppercase tracking-[0.16em] text-muted-foreground">Recent winners here</h3>
+        <div className="grid grid-cols-3 gap-1.5">{d.pastWinners.slice(0, 3).map((w) => <div key={w.year + w.name} className="rounded-lg bg-background/60 p-2"><p className="font-display text-sm text-primary">{w.year}</p><p className="text-[12px] font-bold leading-tight">{w.name}</p>{w.note && <p className="truncate text-[9px] text-muted-foreground">{w.note}</p>}</div>)}</div>
+        <p className="mt-2 text-[10px] text-muted-foreground">Live stat leaders and charts fill in once the session starts.</p>
+      </section>
+    );
   if (!blocks.length) return <p className="rounded-xl border border-border bg-surface-2 p-4 text-sm text-muted-foreground">Stats fill in once the session is underway.</p>;
   return <div className="space-y-2">{blocks}</div>;
 }
@@ -582,7 +590,7 @@ function scoreTone(strokes: number | null, par: number | null) {
   return "";
 }
 
-function ProfileSheet({ sport, competition, eventId, athleteId, row, onClose }: { sport: EventSport; competition: string; eventId: string; athleteId: string; row: FieldRow | null; onClose: () => void }) {
+function ProfileSheet({ sport, competition, eventId, athleteId, row, pars = [], onClose }: { sport: EventSport; competition: string; eventId: string; athleteId: string; row: FieldRow | null; pars?: number[]; onClose: () => void }) {
   const { data, isLoading } = useQuery(eventProfileQuery(sport, competition, eventId, athleteId));
   const [round, setRound] = useState<number | null>(null);
   const card = data?.scorecard?.filter((r) => r.holes.length) ?? [];
@@ -617,7 +625,7 @@ function ProfileSheet({ sport, competition, eventId, athleteId, row, onClose }: 
                   <span className="text-left text-[9px] uppercase text-muted-foreground">Hole</span>
                   {Array.from({ length: 9 }, (_, i) => <span key={i} className="text-muted-foreground">{a! + i}</span>)}
                   <span className="text-left text-[9px] uppercase text-muted-foreground">Par</span>
-                  {Array.from({ length: 9 }, (_, i) => <span key={i} className="text-muted-foreground">{cur.holes.find((h) => h.hole === a! + i)?.par ?? "—"}</span>)}
+                  {Array.from({ length: 9 }, (_, i) => <span key={i} className="text-muted-foreground">{cur.holes.find((h) => h.hole === a! + i)?.par ?? pars[a! + i - 1] ?? "—"}</span>)}
                   <span className="text-left text-[9px] uppercase text-muted-foreground">Score</span>
                   {Array.from({ length: 9 }, (_, i) => { const h = cur.holes.find((x) => x.hole === a! + i); return <span key={i} className="flex justify-center"><span className={`flex h-5 w-5 items-center justify-center font-bold ${scoreTone(h?.strokes ?? null, h?.par ?? null)}`}>{h?.strokes ?? "·"}</span></span>; })}
                 </div>
@@ -716,7 +724,7 @@ export function EventCenter({ sport, eventId, competition, session, onSession }:
       )}
 
       {live && <p className="mt-3 text-center text-[9px] uppercase tracking-wide text-muted-foreground">Live · updated {new Date(dataUpdatedAt).toLocaleTimeString()}</p>}
-      {picked && <ProfileSheet sport={sport} competition={competition} eventId={eventId} athleteId={picked.id} row={picked.row} onClose={() => setPicked(null)} />}
+      {picked && <ProfileSheet sport={sport} competition={competition} eventId={eventId} athleteId={picked.id} row={picked.row} pars={data.pars ?? []} onClose={() => setPicked(null)} />}
     </div>
   );
 }

@@ -1103,7 +1103,7 @@ export async function getEventProfile(sport: EventSport, competition: string, ev
       ...(p.headshot ? { headshot: p.headshot } : {}),
       bio: [p.age && { label: "Age", value: String(p.age) }, p.birthPlace && { label: "From", value: p.birthPlace }, p.college && { label: "College", value: p.college }, p.hand && { label: "Plays", value: p.hand === "L" ? "Left-handed" : "Right-handed" }].filter(Boolean) as InfoItem[],
       stats: (d.stats ?? []).filter((x: any) => keep.includes(x.name) || /putt|drive|green|scramb|sand/i.test(x.name)).filter((x: any) => x.displayValue && x.displayValue !== "--").slice(0, 12).map((x: any) => ({ label: String(x.displayName).trim(), value: x.displayValue })),
-      results: (d.rounds ?? []).map((r: any) => ({ label: `Round ${r.period}`, value: `${r.value ?? "—"} (${r.displayValue ?? ""})` })),
+      results: (d.rounds ?? []).filter((r: any) => r.value != null && (r.linescores ?? []).length).map((r: any) => ({ label: `Round ${r.period}`, value: (r.linescores ?? []).length < 18 ? `${r.displayValue ?? ""} thru ${(r.linescores ?? []).length}` : `${r.value} (${r.displayValue ?? ""})` })),
       scorecard: (d.rounds ?? []).map((r: any) => ({
         round: r.period,
         total: r.displayValue ?? "",
