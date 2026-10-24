@@ -60,6 +60,54 @@ export function usableEntries(blob: Blob | null, owner: string, now = Date.now()
 export function clearPersisted() {
   if (typeof window === "undefined") return;
   try { window.localStorage.removeItem(PERSIST_KEY); } catch { /* ignore */ }
+  void bigClear();
+}
+
+/* Large Lab boards (player pool, usage intel) are too big for localStorage, so
+ * they go to IndexedDB under the same owner/version/age rules. */
+const BIG_MAX_CHARS = 4_000_000;
+const BIG_PREFIXES = [["lab", "pool"], ["lab", "intel"]];
+const isBig = (key: QueryKey) => BIG_PREFIXES.some((p) => p.every((x, i) => key[i] === x));
+const IDB = "bb-screen-cache";
+
+function idb(): Promise<IDBDatabase | null> {
+  if (typeof indexedDB === "undefined") return Promise.resolve(null);
+  return new Promise((resolve) => {
+    try {
+      const req = indexedDB.open(IDB, 1);
+      req.onupgradeneeded = () => req.result.createObjectStore("entries");
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => resolve(null);
+    } catch {
+      resolve(null);
+    }
+  });
+}
+
+async function bigPut(id: string, value: { owner: string; v: number; entry: Entry }) {
+  const db = await idb();
+  if (!db) return;
+  try { db.transaction("entries", "readwrite").objectStore("entries").put(value, id); } catch { /* ignore */ }
+}
+
+async function bigAll(): Promise<Array<{ owner: string; v: number; entry: Entry }>> {
+  const db = await idb();
+  if (!db) return [];
+  return new Promise((resolve) => {
+    try {
+      const req = db.transaction("entries", "readonly").objectStore("entries").getAll();
+      req.onsuccess = () => resolve(req.result ?? []);
+      req.onerror = () => resolve([]);
+    } catch {
+      resolve([]);
+    }
+  });
+}
+
+async function bigClear() {
+  const db = await idb();
+  if (!db) return;
+  try { db.transaction("entries", "readwrite").objectStore("entries").clear(); } catch { /* ignore */ }
 }
 
 /** Put saved copies into the query cache, marked stale so they refetch. */
@@ -67,6 +115,13 @@ export function restore(qc: QueryClient, owner: string) {
   for (const e of usableEntries(readBlob(), owner)) {
     if (qc.getQueryData(e.key) === undefined) qc.setQueryData(e.key, e.data, { updatedAt: 0 });
   }
+  void bigAll().then((rows) => {
+    const now = Date.now();
+    for (const r of rows) {
+      if (r.owner !== owner || r.v !== PERSIST_VERSION || now - r.entry.at >= MAX_AGE) continue;
+      if (qc.getQueryData(r.entry.key) === undefined) qc.setQueryData(r.entry.key, r.entry.data, { updatedAt: 0 });
+    }
+  });
 }
 
 /** Start saving successful allowlisted queries for this account. Returns stop(). */
@@ -101,6 +156,10 @@ export function startPersisting(qc: QueryClient, owner: string): () => void {
     if (!isPersistable(q.queryKey) || q.state.data === undefined || q.state.dataUpdatedAt === 0) return;
     let size = 0;
     try { size = JSON.stringify(q.state.data).length; } catch { return; }
+    if (isBig(q.queryKey)) {
+      if (size <= BIG_MAX_CHARS) void bigPut(q.queryHash, { owner, v: PERSIST_VERSION, entry: { key: q.queryKey, at: Date.now(), data: q.state.data } });
+      return;
+    }
     if (size > MAX_ENTRY_CHARS) return;
     pending.set(q.queryHash, { key: q.queryKey, at: Date.now(), data: q.state.data });
     if (!timer) timer = setTimeout(flush, 1500);
