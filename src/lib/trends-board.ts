@@ -55,7 +55,7 @@ export function trendValue(intel: LabIntel | null | undefined, id: string, w: nu
   if (key === "snap" || key === "rz" || key === "gl") return intel?.extra?.[id]?.[key]?.[String(w)] ?? null;
   if (ADV.has(key)) return intel?.extra?.[id]?.adv?.[key]?.[String(w)] ?? null;
   if (key === "dropRate") {
-    const d = intel?.extra?.[id]?.adv?.drops?.[String(w)];
+    const d = intel?.extra?.[id]?.adv?.["drops"]?.[String(w)];
     return d == null || !u.tgt ? null : r1((d / u.tgt) * 100);
   }
   if (key === "tgtShare" || key === "carShare" || key === "air") { const v = u[key]; return v == null ? null : r1(v * 100); }

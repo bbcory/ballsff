@@ -89,7 +89,7 @@ export async function buildUsageExtra(season: number): Promise<Record<string, Us
       const rec = gsis.get(f[iR] ?? ""), qb = gsis.get(f[iPa] ?? "");
       if (rec || qb) plays.set(`${f[iG]}#${f[iP]}`, { rec, qb, w: f[iW]! });
     }
-    if (f[iT] === "run" && Number(f[iY]) <= 10) { const e = gsis.get(f[iRu] ?? ""); if (e) { const a = (get(e).adv ??= {}); (a.in10 ??= {})[f[iW]!] = (a.in10[f[iW]!] ?? 0) + 1; } }
+    if (f[iT] === "run" && Number(f[iY]) <= 10) { const e = gsis.get(f[iRu] ?? ""); if (e) { const a = (get(e).adv ??= {}); (a["in10"] ??= {})[f[iW]!] = (a["in10"][f[iW]!] ?? 0) + 1; } }
     const yl = Number(f[iY]);
     if (!Number.isFinite(yl) || yl > 20) continue;
     const t = f[iT], w = f[iW]!;
