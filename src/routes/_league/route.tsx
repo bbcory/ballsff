@@ -38,6 +38,8 @@ import {
 
 import { leagueDataQuery } from "@/lib/league-queries";
 import { useAuth } from "@/lib/auth";
+import { useScrollMemory } from "@/lib/scroll-memory";
+
 import { useCommish } from "@/lib/commish";
 import { useFormulasPublished } from "@/lib/site-settings";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
