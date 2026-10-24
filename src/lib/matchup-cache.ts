@@ -39,3 +39,13 @@ export function seedQuery(qc: QueryClient, key: QueryKey) {
   const hit = read()[id(key)];
   if (hit) qc.setQueryData(key, hit.data, { updatedAt: 0 });
 }
+
+/** Your own home-screen matchup, per league. */
+export function rememberMatchup(leagueId: string | null, data: unknown) {
+  if (leagueId) rememberQuery(["my-matchup", leagueId], data);
+}
+
+export function lastMatchup<T>(leagueId: string | null): T | undefined {
+  if (!leagueId) return undefined;
+  return read()[id(["my-matchup", leagueId])]?.data as T | undefined;
+}
