@@ -25,7 +25,9 @@ export function useScrollMemory<T extends HTMLElement>() {
     const target = memory.current.get(href) ?? 0;
     const place = () => {
       if (el.scrollTop !== target) el.scrollTo(0, target);
+      el.dataset.scrollHref = href;
     };
+
     place();
     // Panels that load after the screen opens can make it taller; a restore
     // that happened while the page was still short needs a second try.
