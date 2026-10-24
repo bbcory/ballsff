@@ -28,8 +28,13 @@ export function useScrollMemory<T extends HTMLElement>() {
     last.current = href;
 
     const target = memory.current.get(href) ?? 0;
+    const dbg = ((window as unknown as { __scrollDbg?: unknown[] }).__scrollDbg ??= []) as unknown[];
+    dbg.push({ ev: "effect", href, before: Math.round(el.scrollTop), target, h: Math.round(el.scrollHeight), t: Math.round(performance.now()) });
     el.scrollTo(0, target);
+    dbg.push({ ev: "after", top: Math.round(el.scrollTop), t: Math.round(performance.now()) });
+    requestAnimationFrame(() => dbg.push({ ev: "raf", top: Math.round(el.scrollTop), h: Math.round(el.scrollHeight), t: Math.round(performance.now()) }));
     if (target <= 0) return;
+
 
     // Panels that arrive after the screen opens make it taller, which would
     // clamp the position we just restored — keep pushing until it settles.
