@@ -169,7 +169,7 @@ const FOOTBALL_LADDER: Array<[number, number]> = [
   [55, 98],
 ];
 
-export const BB_CURVES: Record<BBSport, SportCurve> = {
+const BASE_CURVES: Record<Exclude<BBSport, "wnba" | "ncaabsb">, SportCurve> = {
   nfl: {
     anchors: FOOTBALL_LADDER,
     example: "400 yards and 5 passing touchdowns, or 250 rushing yards and 3 scores",
@@ -266,6 +266,13 @@ export const BB_CURVES: Record<BBSport, SportCurve> = {
     ],
     example: "A hat trick with an assist",
   },
+};
+
+export const BB_CURVES: Record<BBSport, SportCurve> = {
+  ...BASE_CURVES,
+  // 40-minute games like women's college hoops, so share that ladder.
+  wnba: { anchors: BASE_CURVES.ncaaw.anchors, example: "A 40-point WNBA night" },
+  ncaabsb: { anchors: BASE_CURVES.mlb.anchors, example: "A multi-homer college night" },
 };
 
 /** Piecewise ladder with an asymptotic tail past the final anchor. */

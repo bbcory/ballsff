@@ -44,6 +44,8 @@ export const MIN_GAMES: Record<BBSport, number> = {
   mlb: 15,
   nhl: 10,
   soccer: 5,
+  wnba: 8,
+  ncaabsb: 10,
 };
 
 export function minGamesFor(sport: BBSport, range: LeaderRange) {
