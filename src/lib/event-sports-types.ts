@@ -47,6 +47,17 @@ export interface FieldRow {
   /** Positions moved (+ up). */
   move?: number;
   out?: boolean;
+  /** Team / manufacturer color (hex) and car number for broadcast badges. */
+  color?: string;
+  number?: string;
+  /** Provider athlete id (profile sheet, rankings). */
+  athleteId?: string;
+  /** Live points impact: season points if it ended now and standings move. */
+  proj?: { earned: number; total: number; rank: number; change: number };
+  /** Golf cut status. */
+  cut?: "safe" | "bubble-in" | "bubble-out" | "out";
+  /** Golf tee time ISO + starting hole for groupings. */
+  tee?: { at: string; startHole: number };
   /** Golf: per-round hole-by-hole for the scorecard sheet. */
   rounds?: Array<{ round: number; total: string; holes: Array<{ hole: number; strokes: number | null; par: number | null }> }>;
 }
@@ -68,9 +79,31 @@ export interface TennisSide {
   name: string;
   flag?: string;
   seed?: string;
+  athleteId?: string;
+  rank?: number;
   sets: Array<{ games: number | null; tiebreak?: number | null; won?: boolean }>;
   winner?: boolean;
   serving?: boolean;
+}
+
+export interface Weather {
+  tempF: number;
+  windMph: number;
+  rainPct: number | null;
+  summary: string;
+}
+
+export interface FlagEvent {
+  lap: number | null;
+  kind: "green" | "yellow" | "red" | "sc" | "vsc" | "stage" | "checkered";
+  label: string;
+}
+
+export interface ChartSeries {
+  id: string;
+  name: string;
+  color: string;
+  points: Array<number | null>;
 }
 
 export interface TennisMatch {
@@ -105,6 +138,27 @@ export interface EventDetail {
   pars?: number[];
   updatedAt: string;
   note?: string;
+  /** Big status line: "Lap 45 of 188", "Round 3", "4 matches live". */
+  statusLine?: string;
+  flagNow?: FlagEvent["kind"];
+  countdownTo?: string;
+  venueFacts?: InfoItem[];
+  weather?: Weather | null;
+  flags?: FlagEvent[];
+  chart?: { title: string; invert: boolean; xLabel: string; series: ChartSeries[] };
+  leaders?: Array<{ label: string; name: string; value: string }>;
+  pastWinners?: Array<{ year: string; name: string; note?: string }>;
+  holeStats?: Array<{ hole: number; par: number; yards: number | null; avg: number | null; rank: number | null }>;
+}
+
+export interface EventProfile {
+  name: string;
+  headshot?: string;
+  bio: InfoItem[];
+  stats: InfoItem[];
+  results: Array<{ label: string; value: string }>;
+  /** Golf hole-by-hole for every round played. */
+  scorecard?: Array<{ round: number; total: string; holes: Array<{ hole: number; strokes: number | null; par: number | null }> }>;
 }
 
 export interface EventStandings {
