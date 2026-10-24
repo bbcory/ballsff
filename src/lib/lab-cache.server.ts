@@ -28,7 +28,10 @@ export async function durableLab<T>(key: string, freshMs: number, staleMs: numbe
   try {
     const conn = await db();
     const { data } = await conn.from("lab_cache").select("payload, built_at").eq("key", key).maybeSingle();
-    if (data?.payload) {
+    // Builds older than the latest source refresh (e.g. a PFF sync) are rebuilt.
+    const { data: src } = await conn.from("pff_season_cache").select("updated_at").order("updated_at", { ascending: false }).limit(1).maybeSingle();
+    const srcAt = src?.updated_at ? new Date(src.updated_at).getTime() : 0;
+    if (data?.payload && new Date(data.built_at).getTime() >= srcAt) {
       const age = Date.now() - new Date(data.built_at).getTime();
       if (age < freshMs) return data.payload as T;
       if (age < staleMs) {
