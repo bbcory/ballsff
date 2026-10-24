@@ -74,7 +74,7 @@ function LivePill({ state }: { state: string }) {
 }
 
 /** Car number / team badge: colored plate with the number. */
-function NumberPlate({ row, size = "sm" }: { row: Pick<FieldRow, "number" | "color" | "headshot" | "name">; size?: "sm" | "lg" }) {
+function NumberPlate({ row, size = "sm" }: { row: { number?: string | undefined; color?: string | undefined }; size?: "sm" | "lg" }) {
   const dim = size === "lg" ? "h-12 w-12 text-lg" : "h-6 w-7 text-[11px]";
   if (!row.number) return null;
   return (
@@ -84,7 +84,7 @@ function NumberPlate({ row, size = "sm" }: { row: Pick<FieldRow, "number" | "col
   );
 }
 
-function Avatar({ row, className = "h-12 w-12" }: { row: Pick<FieldRow, "headshot" | "name" | "number" | "color">; className?: string }) {
+function Avatar({ row, className = "h-12 w-12" }: { row: { headshot?: string | undefined; name: string; number?: string | undefined; color?: string | undefined }; className?: string }) {
   if (row.headshot) return <img src={row.headshot} alt="" className={`${className} shrink-0 rounded-full bg-surface-2 object-cover object-top`} loading="lazy" />;
   if (row.number) return <NumberPlate row={row} size="lg" />;
   return <span className={`${className} flex shrink-0 items-center justify-center rounded-full bg-surface-2 text-sm font-bold`}>{row.name.split(" ").map((p) => p[0]).slice(0, 2).join("")}</span>;
