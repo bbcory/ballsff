@@ -1,7 +1,9 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { PointsBreakdownButton, notPlayingLabel } from "@/components/league/points-breakdown";
-import { useQuery } from "@tanstack/react-query";
-import { useMemo, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useMemo, useState } from "react";
+import { rememberQuery, seedQuery } from "@/lib/matchup-cache";
+import { storedActiveLeagueId } from "@/lib/my-team-cache";
 import { ChevronLeft, RefreshCw } from "lucide-react";
 
 import { MatchupGradeChip } from "@/components/league/matchup-grade-chip";
@@ -36,6 +38,23 @@ export const Route = createFileRoute("/_league/scores/$week/$home")({
       { name: "twitter:card", content: "summary" },
     ],
   }),
+  // Start loading both sides the moment the matchup is touched (intent preload),
+  // instead of waiting for the scoreboard to learn who the opponent is.
+  loader: ({ context, params }) => {
+    if (typeof window === "undefined") return;
+    const leagueId = storedActiveLeagueId();
+    const week = Number(params.week);
+    if (!leagueId || !week) return;
+    const qc = context.queryClient;
+    const boardOpts = scoreboardQuery(leagueId, week);
+    seedQuery(qc, boardOpts.queryKey);
+    seedQuery(qc, teamWeekQuery(leagueId, params.home, week).queryKey);
+    void qc.prefetchQuery(teamWeekQuery(leagueId, params.home, week));
+    void qc.fetchQuery(boardOpts).then((b) => {
+      const away = b?.games.find((g) => g.home.id === params.home)?.away.id;
+      if (away) void qc.prefetchQuery(teamWeekQuery(leagueId, away, week));
+    }).catch(() => {});
+  },
   component: MatchupDetail,
 });
 
@@ -46,7 +65,19 @@ function MatchupDetail() {
   const week = Number(weekParam);
   const { activeLeagueId } = useActiveLeague();
   const [historyOpen, setHistoryOpen] = useState(false);
-  const board = useQuery(scoreboardQuery(activeLeagueId, week));
+  const qc = useQueryClient();
+  const boardOpts = scoreboardQuery(activeLeagueId, week);
+  // Paint the last-seen matchup instantly from the device, then refresh behind it.
+  useEffect(() => {
+    if (!activeLeagueId) return;
+    seedQuery(qc, boardOpts.queryKey);
+    seedQuery(qc, teamWeekQuery(activeLeagueId, home, week).queryKey);
+    const awayKnown = qc.getQueryData(boardOpts.queryKey) as { games?: { home: { id: string }; away: { id: string } }[] } | undefined;
+    const away = awayKnown?.games?.find((g) => g.home.id === home)?.away.id;
+    if (away) seedQuery(qc, teamWeekQuery(activeLeagueId, away, week).queryKey);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeLeagueId, home, week, qc]);
+  const board = useQuery(boardOpts);
   const game = board.data?.games.find((g) => g.home.id === home) ?? null;
   const awayId = game?.away.id ?? null;
 
@@ -70,6 +101,16 @@ function MatchupDetail() {
 
   const homeWeek = useQuery(teamWeekQuery(activeLeagueId, home, week));
   const awayWeek = useQuery(teamWeekQuery(activeLeagueId, awayId, week));
+  useEffect(() => {
+    if (board.data && !board.isPlaceholderData) rememberQuery(boardOpts.queryKey, board.data);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [board.data]);
+  useEffect(() => {
+    if (homeWeek.data) rememberQuery(["engine", "teamweek", activeLeagueId, home, week], homeWeek.data);
+  }, [homeWeek.data, activeLeagueId, home, week]);
+  useEffect(() => {
+    if (awayWeek.data && awayId) rememberQuery(["engine", "teamweek", activeLeagueId, awayId, week], awayWeek.data);
+  }, [awayWeek.data, activeLeagueId, awayId, week]);
 
   const homeStarters = (homeWeek.data?.slots ?? []).filter(
     (s) => s.slot !== "BN" && s.slot !== "IR",
