@@ -78,7 +78,7 @@ export async function buildUsageExtra(season: number): Promise<Record<string, Us
 
   h = null;
   let iG = 0, iP = 0, iPa = 0;
-  const plays = new Map<string, { rec?: string; qb?: string; w: string }>();
+  const plays = new Map<string, { rec?: string | undefined; qb?: string | undefined; w: string }>();
   let iW = 0, iY = 0, iT = 0, iR = 0, iRu = 0, iS = 0;
   for await (const l of lines(`${BASE}/pbp/play_by_play_${season}.csv.gz`, true)) {
     if (!h) { h = splitCsv(l); iW = h.indexOf("week"); iY = h.indexOf("yardline_100"); iT = h.indexOf("play_type"); iR = h.indexOf("receiver_player_id"); iRu = h.indexOf("rusher_player_id"); iS = h.indexOf("season_type"); iG = h.indexOf("game_id"); iP = h.indexOf("play_id"); iPa = h.indexOf("passer_player_id"); continue; }
@@ -107,7 +107,7 @@ export async function buildUsageExtra(season: number): Promise<Record<string, Us
 const num = (v: string | undefined) => { if (v == null || v === "") return null; const n = Number(v); return Number.isFinite(n) ? n : null; };
 
 /** PFR weekly advanced (by pfr id) + FTN play charting (joined to pbp plays). Each source is optional. */
-async function addAdvanced(season: number, get: (id: string) => UsageExtra, pfr: Map<string, string>, plays: Map<string, { rec?: string; qb?: string; w: string }>) {
+async function addAdvanced(season: number, get: (id: string) => UsageExtra, pfr: Map<string, string>, plays: Map<string, { rec?: string | undefined; qb?: string | undefined; w: string }>) {
   const put = (espn: string, k: string, w: string, v: number | null) => { if (v == null) return; const a = (get(espn).adv ??= {}); (a[k] ??= {})[w] = v; };
   const add = (espn: string, k: string, w: string, by = 1) => { const a = (get(espn).adv ??= {}); (a[k] ??= {})[w] = (a[k][w] ?? 0) + by; };
   const pfrFile = async (kind: string, cols: [string, string, number?][]) => {
