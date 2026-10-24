@@ -1,28 +1,41 @@
 /**
- * Keeps the last matchup payload on the device so the home screen can paint
- * real numbers the instant it opens, then quietly swap in fresh ones.
+ * Keeps the last-seen fantasy scoreboard and matchup team weeks on the device
+ * so Matchups paint instantly on open and quietly refresh behind it
+ * (same approach as My Team's snapshot).
  */
-const KEY = "bb.last-matchup";
+import type { QueryClient, QueryKey } from "@tanstack/react-query";
 
-function store(): Record<string, unknown> {
+const KEY = "bb.last-matchups";
+const MAX = 24;
+
+type Store = Record<string, { at: number; data: unknown }>;
+
+function read(): Store {
   if (typeof window === "undefined") return {};
   try {
-    return JSON.parse(window.localStorage.getItem(KEY) ?? "{}") as Record<string, unknown>;
+    return JSON.parse(window.localStorage.getItem(KEY) ?? "{}") as Store;
   } catch {
     return {};
   }
 }
 
-export function lastMatchup<T>(leagueId: string | null): T | undefined {
-  if (!leagueId) return undefined;
-  return store()[leagueId] as T | undefined;
-}
+const id = (key: QueryKey) => JSON.stringify(key);
 
-export function rememberMatchup(leagueId: string | null, payload: unknown) {
-  if (!leagueId || !payload || typeof window === "undefined") return;
+export function rememberQuery(key: QueryKey, data: unknown) {
+  if (typeof window === "undefined" || data == null) return;
   try {
-    window.localStorage.setItem(KEY, JSON.stringify({ ...store(), [leagueId]: payload }));
+    const store = read();
+    store[id(key)] = { at: Date.now(), data };
+    const entries = Object.entries(store).sort((a, b) => b[1].at - a[1].at).slice(0, MAX);
+    window.localStorage.setItem(KEY, JSON.stringify(Object.fromEntries(entries)));
   } catch {
     /* storage full or blocked — the live fetch still fills the screen */
   }
+}
+
+/** Seed the query cache from the device copy (marked stale so it refreshes). */
+export function seedQuery(qc: QueryClient, key: QueryKey) {
+  if (qc.getQueryData(key)) return;
+  const hit = read()[id(key)];
+  if (hit) qc.setQueryData(key, hit.data, { updatedAt: 0 });
 }
