@@ -10,7 +10,11 @@ const BASE = "https://github.com/nflverse/nflverse-data/releases/download";
 const FRESH = 12 * 3600_000;
 
 /** Per ESPN id: week -> value. */
-export type UsageExtra = { snap: Record<string, number>; rz: Record<string, number>; gl: Record<string, number> };
+export type UsageExtra = {
+  snap: Record<string, number>; rz: Record<string, number>; gl: Record<string, number>;
+  /** Advanced weekly stats (PFR advanced + FTN charting): stat -> week -> value. */
+  adv?: Record<string, Record<string, number>>;
+};
 
 /** Quote-aware CSV split for one line. */
 export function splitCsv(line: string): string[] {
@@ -73,12 +77,19 @@ export async function buildUsageExtra(season: number): Promise<Record<string, Us
   }
 
   h = null;
+  let iG = 0, iP = 0, iPa = 0;
+  const plays = new Map<string, { rec?: string; qb?: string; w: string }>();
   let iW = 0, iY = 0, iT = 0, iR = 0, iRu = 0, iS = 0;
   for await (const l of lines(`${BASE}/pbp/play_by_play_${season}.csv.gz`, true)) {
-    if (!h) { h = splitCsv(l); iW = h.indexOf("week"); iY = h.indexOf("yardline_100"); iT = h.indexOf("play_type"); iR = h.indexOf("receiver_player_id"); iRu = h.indexOf("rusher_player_id"); iS = h.indexOf("season_type"); continue; }
+    if (!h) { h = splitCsv(l); iW = h.indexOf("week"); iY = h.indexOf("yardline_100"); iT = h.indexOf("play_type"); iR = h.indexOf("receiver_player_id"); iRu = h.indexOf("rusher_player_id"); iS = h.indexOf("season_type"); iG = h.indexOf("game_id"); iP = h.indexOf("play_id"); iPa = h.indexOf("passer_player_id"); continue; }
     if (!l.includes(",pass,") && !l.includes(",run,")) continue; // cheap prefilter
     const f = splitCsv(l);
     if (f[iS] !== "REG") continue;
+    if (f[iT] === "pass") {
+      const rec = gsis.get(f[iR] ?? ""), qb = gsis.get(f[iPa] ?? "");
+      if (rec || qb) plays.set(`${f[iG]}#${f[iP]}`, { rec, qb, w: f[iW]! });
+    }
+    if (f[iT] === "run" && Number(f[iY]) <= 10) { const e = gsis.get(f[iRu] ?? ""); if (e) { const a = (get(e).adv ??= {}); (a.in10 ??= {})[f[iW]!] = (a.in10[f[iW]!] ?? 0) + 1; } }
     const yl = Number(f[iY]);
     if (!Number.isFinite(yl) || yl > 20) continue;
     const t = f[iT], w = f[iW]!;
@@ -89,7 +100,60 @@ export async function buildUsageExtra(season: number): Promise<Record<string, Us
     u.rz[w] = (u.rz[w] ?? 0) + 1;
     if (t === "run" && yl <= 5) u.gl[w] = (u.gl[w] ?? 0) + 1;
   }
+  await addAdvanced(season, get, pfr, plays);
   return out;
+}
+
+const num = (v: string | undefined) => { if (v == null || v === "") return null; const n = Number(v); return Number.isFinite(n) ? n : null; };
+
+/** PFR weekly advanced (by pfr id) + FTN play charting (joined to pbp plays). Each source is optional. */
+async function addAdvanced(season: number, get: (id: string) => UsageExtra, pfr: Map<string, string>, plays: Map<string, { rec?: string; qb?: string; w: string }>) {
+  const put = (espn: string, k: string, w: string, v: number | null) => { if (v == null) return; const a = (get(espn).adv ??= {}); (a[k] ??= {})[w] = v; };
+  const add = (espn: string, k: string, w: string, by = 1) => { const a = (get(espn).adv ??= {}); (a[k] ??= {})[w] = (a[k][w] ?? 0) + by; };
+  const pfrFile = async (kind: string, cols: [string, string, number?][]) => {
+    try {
+      let h: string[] | null = null;
+      for await (const l of lines(`${BASE}/pfr_advstats/advstats_week_${kind}_${season}.csv`, false)) {
+        const f = splitCsv(l);
+        if (!h) { h = f; continue; }
+        if (f[h.indexOf("game_type")] !== "REG") continue;
+        const espn = pfr.get(f[h.indexOf("pfr_player_id")] ?? "");
+        if (!espn) continue;
+        const w = f[h.indexOf("week")]!;
+        for (const [col, key, scale] of cols) { const v = num(f[h.indexOf(col)]); put(espn, key, w, v == null ? null : Math.round(v * (scale ?? 1) * 10) / 10); }
+      }
+    } catch (e) { console.error("[lab] pfr adv", kind, e instanceof Error ? e.message : e); }
+  };
+  await pfrFile("rec", [["receiving_drop", "drops"], ["receiving_broken_tackles", "brkRec"]]);
+  await pfrFile("rush", [["rushing_yards_before_contact_avg", "ybc"], ["rushing_yards_after_contact_avg", "yaco"], ["rushing_broken_tackles", "brkRush"]]);
+  await pfrFile("pass", [["passing_bad_throw_pct", "badThrow", 100], ["times_pressured_pct", "pressure", 100], ["times_sacked", "sacked"], ["times_blitzed", "blitzed"]]);
+
+  try {
+    let h: string[] | null = null;
+    const qbDb: Record<string, Record<string, { n: number; pa: number; oop: number }>> = {};
+    for await (const l of lines(`${BASE}/ftn_charting/ftn_charting_${season}.csv`, false)) {
+      const f = splitCsv(l);
+      if (!h) { h = f; continue; }
+      const play = plays.get(`${f[h.indexOf("nflverse_game_id")]}#${f[h.indexOf("nflverse_play_id")]}`);
+      if (!play) continue;
+      const T = (c: string) => f[h!.indexOf(c)] === "TRUE";
+      const pa = T("is_play_action");
+      if (play.rec) {
+        if (T("is_catchable_ball")) add(play.rec, "catchable", play.w);
+        if (T("is_contested_ball")) add(play.rec, "contested", play.w);
+        if (pa) add(play.rec, "paTgt", play.w);
+      }
+      if (play.qb) {
+        const d = ((qbDb[play.qb] ??= {})[play.w] ??= { n: 0, pa: 0, oop: 0 });
+        d.n++; if (pa) d.pa++; if (T("is_qb_out_of_pocket")) d.oop++;
+      }
+    }
+    for (const [qb, wk] of Object.entries(qbDb)) for (const [w, d] of Object.entries(wk)) {
+      if (d.n < 5) continue;
+      put(qb, "paRate", w, Math.round((d.pa / d.n) * 100));
+      put(qb, "oop", w, Math.round((d.oop / d.n) * 100));
+    }
+  } catch (e) { console.error("[lab] ftn charting", e instanceof Error ? e.message : e); }
 }
 
 /** Cached extra usage keyed by ESPN id; refreshes in the background of a request when stale. */

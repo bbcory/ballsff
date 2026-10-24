@@ -12,7 +12,7 @@ import { depthChart } from "@/lib/player-context";
 import { useOpenPlayer } from "@/lib/player-sheet";
 import type { UsageWeek } from "@/lib/lab-boards";
 import type { LabPlayer } from "@/lib/lab";
-import { TREND_LABEL, fmt, positionLeaders, pushRecent, trendValue, type TrendKey } from "@/lib/trends-board";
+import { ADV_BY_POS, TREND_LABEL, fmt, positionLeaders, pushRecent, trendValue, type TrendKey } from "@/lib/trends-board";
 
 export const Route = createFileRoute("/lab/trends")({
   validateSearch: (s: Record<string, unknown>): { player?: string | undefined; pos?: string | undefined } => ({
@@ -29,6 +29,7 @@ const TABS: { key: string; label: string; metrics: TrendKey[] }[] = [
   { key: "scoring", label: "Scoring", metrics: ["ppr"] },
   { key: "rz", label: "Red zone", metrics: ["rz", "gl"] },
   { key: "eff", label: "Efficiency", metrics: ["adot", "yac", "sep", "ryoe"] },
+  { key: "adv", label: "Advanced", metrics: [] },
 ];
 const CHANGE_KEYS: TrendKey[] = ["ppr", "snap", "tgtShare", "carShare", "rz"];
 
@@ -128,7 +129,7 @@ function PlayerView({ p, pos, onPick, onClose }: { p: LabPlayer; pos: string; on
   }, [played, intel, p.id, l3, season]);
 
   const line = (u: UsageWeek) => `${oppOf(u.w) ?? ""} · ${u.ppr} PPR · ${fmt("snap", val(p.id, u.w, "snap"))} snaps · ${u.tgt ?? "—"} tgt / ${u.car} car`;
-  const tabMetrics = TABS.find((t) => t.key === tab)!.metrics;
+  const tabMetrics = tab === "adv" ? (ADV_BY_POS[p.pos] ?? []) : TABS.find((t) => t.key === tab)!.metrics;
 
   return <div className="space-y-3">
     <section className="relative overflow-hidden rounded-3xl border border-primary/30 bg-gradient-to-br from-primary/20 via-surface-1 to-surface-1 p-4">
@@ -156,7 +157,7 @@ function PlayerView({ p, pos, onPick, onClose }: { p: LabPlayer; pos: string; on
 
     <Card title="What changed">
       {!last ? <p className="text-xs text-muted-foreground">No weekly stats available.</p> : <div className="grid grid-cols-1 gap-1.5">
-        {CHANGE_KEYS.map((k) => {
+        {[...CHANGE_KEYS, ...(ADV_BY_POS[p.pos] ?? []).slice(0, 3)].map((k) => {
           const lg = val(p.id, last.w, k); const a3 = mean(played.slice(-3).map((u) => val(p.id, u.w, k))); const s = mean(played.map((u) => val(p.id, u.w, k)));
           if (lg == null && a3 == null) return null;
           return <div key={k} className="flex items-center justify-between rounded-xl bg-surface-2 px-3 py-1.5 text-xs">

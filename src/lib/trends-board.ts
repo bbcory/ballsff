@@ -6,22 +6,39 @@ import type { LabIntel, UsageWeek } from "./lab-boards";
 import type { LabPlayer } from "./lab";
 
 export type TrendKey =
-  | "snap" | "tgtShare" | "carShare" | "air" | "wopr" | "rz" | "gl" | "adot" | "ppr" | "xfp" | "yac" | "sep" | "ryoe";
+  | "snap" | "tgtShare" | "carShare" | "air" | "wopr" | "rz" | "gl" | "adot" | "ppr" | "xfp" | "yac" | "sep" | "ryoe"
+  | AdvKey | "dropRate";
+/** Advanced weekly stats stored in extra.adv (PFR advanced + FTN charting). */
+export type AdvKey =
+  | "drops" | "catchable" | "contested" | "paTgt" | "brkRec" | "brkRush" | "ybc" | "yaco" | "in10"
+  | "badThrow" | "pressure" | "sacked" | "blitzed" | "paRate" | "oop";
+const ADV = new Set<string>(["drops", "catchable", "contested", "paTgt", "brkRec", "brkRush", "ybc", "yaco", "in10", "badThrow", "pressure", "sacked", "blitzed", "paRate", "oop"]);
 
 export const TREND_LABEL: Record<TrendKey, string> = {
   snap: "Snap %", tgtShare: "Target share", carShare: "Carry share", air: "Air-yard share", wopr: "WOPR",
   rz: "Red-zone touches", gl: "Goal-line carries", adot: "aDOT", ppr: "PPR points", xfp: "Expected PPR",
   yac: "Yards after catch", sep: "Separation", ryoe: "Rush yds over expected",
+  drops: "Drops", dropRate: "Drop rate", catchable: "Catchable targets", contested: "Contested targets", paTgt: "Play-action targets",
+  brkRec: "Broken tackles (rec)", brkRush: "Broken tackles (rush)", ybc: "Yds before contact/att", yaco: "Yds after contact/att",
+  in10: "Carries inside 10", badThrow: "Bad-throw %", pressure: "Pressured %", sacked: "Sacks taken", blitzed: "Blitzes faced",
+  paRate: "Play-action rate", oop: "Out-of-pocket %",
 };
-export const PCT_KEYS = new Set<TrendKey>(["snap", "tgtShare", "carShare", "air"]);
+export const PCT_KEYS = new Set<TrendKey>(["snap", "tgtShare", "carShare", "air", "dropRate", "badThrow", "pressure", "paRate", "oop"]);
+/** Advanced stats shown per position (chart tab, boards, "What changed"). */
+export const ADV_BY_POS: Record<string, TrendKey[]> = {
+  QB: ["badThrow", "pressure", "sacked", "blitzed", "paRate", "oop"],
+  RB: ["in10", "ybc", "yaco", "brkRush", "brkRec", "catchable"],
+  WR: ["catchable", "contested", "drops", "dropRate", "paTgt", "brkRec"],
+  TE: ["catchable", "contested", "drops", "dropRate", "paTgt", "brkRec"],
+};
 export const fmt = (k: TrendKey, v: number | null) => (v == null ? "—" : PCT_KEYS.has(k) ? `${Math.round(v)}%` : `${Math.round(v * 10) / 10}`);
 
 /** Main stats per position for the landing boards. */
 export const POS_BOARDS: Record<string, TrendKey[]> = {
-  QB: ["ppr", "carShare", "adot"],
-  RB: ["snap", "carShare", "rz", "tgtShare"],
-  WR: ["tgtShare", "air", "wopr", "snap"],
-  TE: ["tgtShare", "snap", "wopr", "air"],
+  QB: ["ppr", "carShare", "adot", "badThrow", "pressure", "paRate"],
+  RB: ["snap", "carShare", "rz", "tgtShare", "in10", "yaco", "brkRush"],
+  WR: ["tgtShare", "air", "wopr", "snap", "catchable", "contested", "dropRate"],
+  TE: ["tgtShare", "snap", "wopr", "air", "catchable", "contested", "dropRate"],
 };
 export const ALL_BOARD: TrendKey[] = ["ppr", "snap", "tgtShare", "carShare"];
 
@@ -36,6 +53,11 @@ export function trendValue(intel: LabIntel | null | undefined, id: string, w: nu
   const u = intel?.usage[id]?.find((x) => x.w === w);
   if (!u) return null;
   if (key === "snap" || key === "rz" || key === "gl") return intel?.extra?.[id]?.[key]?.[String(w)] ?? null;
+  if (ADV.has(key)) return intel?.extra?.[id]?.adv?.[key]?.[String(w)] ?? null;
+  if (key === "dropRate") {
+    const d = intel?.extra?.[id]?.adv?.drops?.[String(w)];
+    return d == null || !u.tgt ? null : r1((d / u.tgt) * 100);
+  }
   if (key === "tgtShare" || key === "carShare" || key === "air") { const v = u[key]; return v == null ? null : r1(v * 100); }
   if (key === "ppr") return u.ppr;
   if (key === "wopr") return u.wopr ?? null;
