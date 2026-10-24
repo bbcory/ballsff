@@ -39,7 +39,7 @@ async function cached<T>(key: string, ttlMs: number, load: () => Promise<T>): Pr
 
 async function json<T = any>(url: string, tries = 3): Promise<T | null> {
   try {
-    const res = await fetch(url, { headers: { accept: "application/json", "user-agent": "Mozilla/5.0 BBSports" } });
+    const res = await fetch(url, { headers: { accept: "application/json", "user-agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 Chrome/124 Safari/537.36" } });
     // OpenF1 allows a few requests per second; back off briefly instead of dropping data.
     if (res.status === 429 && tries > 1) {
       await new Promise((r) => setTimeout(r, 450 * (4 - tries)));
@@ -440,18 +440,64 @@ async function f1Board(): Promise<EventCard[]> {
     });
   }
   if (!out.length) {
-    for (const c of cal) out.push({ id: c.id ?? c.label, name: c.label, venue: "", start: c.startDate, state: Date.parse(c.endDate) < Date.now() ? "post" : "pre", detail: "", headline: "" });
+    // OpenF1 locks its data to paid keys while a session is live — fall back to ESPN's calendar.
+    for (const c of cal) {
+      const eid = c.event?.$ref?.match(/events\/(\d+)/)?.[1];
+      const isCur = current && String(current.id) === eid;
+      const now = Date.now();
+      const st: EventState = now < Date.parse(c.startDate) ? "pre" : now > Date.parse(c.endDate) && !(isCur && (current.competitions ?? []).some((x: any) => espnState(x.status) !== "post")) ? "post" : isCur || now <= Date.parse(c.endDate) ? "in" : "post";
+      if (eid) { out.push({ id: `espn-${eid}`, name: c.label, venue: isCur ? current.circuit?.fullName ?? "" : "", start: c.startDate, end: c.endDate, state: st, detail: st === "post" ? "Final" : "", headline: "" }); continue; }
+      out.push({ id: c.id ?? c.label, name: c.label, venue: "", start: c.startDate, state: Date.parse(c.endDate) < Date.now() ? "post" : "pre", detail: "", headline: "" });
+    }
   }
   return out;
 }
 
+/** ESPN-only F1 page: sessions and classified order. Used while OpenF1 is locked. */
+async function espnF1Detail(eventId: string | null, session: string): Promise<EventDetail | null> {
+  const sb = await cached(`f1:sb`, 30_000, () => json<any>(`${ESPN}/racing/f1/scoreboard`));
+  let ev = (sb?.events ?? []).find((e: any) => !eventId || String(e.id) === eventId);
+  if (!ev && eventId) {
+    const c = (sb?.leagues?.[0]?.calendar ?? []).find((x: any) => x.event?.$ref?.includes(`events/${eventId}`));
+    if (c) {
+      const ymd = (t: string) => new Date(Date.parse(t)).toISOString().slice(0, 10).replace(/-/g, "");
+      const d = `${ymd(c.startDate)}-${ymd(c.endDate)}`;
+      const other = await cached(`f1:sb:${d}`, 10 * 60_000, () => json<any>(`${ESPN}/racing/f1/scoreboard?dates=${d}`));
+      ev = (other?.events ?? []).find((e: any) => String(e.id) === eventId);
+    }
+  }
+  if (!ev) return null;
+  const comps: any[] = ev.competitions ?? [];
+  const list = comps.map((c, i) => ({ id: String(c.id ?? i), label: c.type?.abbreviation ?? `S${i + 1}`, state: espnState(c.status), start: c.date }));
+  const chosen = list.find((s) => s.id === session) ?? list.find((s) => s.state === "in") ?? [...list].reverse().find((s) => s.state === "post") ?? list[0];
+  const comp = comps.find((c, i) => String(c.id ?? i) === chosen?.id);
+  const rows: FieldRow[] = [...(comp?.competitors ?? [])].sort((a: any, b: any) => (a.order ?? 99) - (b.order ?? 99)).map((x: any) => ({
+    id: String(x.id), pos: String(x.order ?? ""), name: x.athlete?.displayName ?? "", flag: x.athlete?.flag?.href, main: "", cells: [], athleteId: String(x.id),
+  }));
+  const nextSession = list.find((x) => x.state === "pre");
+  const live = chosen?.state === "in";
+  return {
+    sport: "f1", id: `espn-${ev.id}`, name: ev.name, venue: ev.circuit?.fullName ?? "",
+    state: list.some((s) => s.state === "in") ? "in" : list.every((s) => s.state === "post") ? "post" : "pre",
+    detail: chosen ? `${chosen.label}${live ? " · Live" : ""}` : "",
+    statusLine: live ? "Live" : chosen?.state === "post" ? `${chosen.label} · Final` : "",
+    ...(nextSession ? { countdownTo: nextSession.start } : {}),
+    venueFacts: [{ label: "Circuit", value: ev.circuit?.fullName ?? "" }, ...(ev.circuit?.address?.city ? [{ label: "Location", value: `${ev.circuit.address.city}, ${ev.circuit.address.country ?? ""}` }] : [])].filter((x) => x.value),
+    weather: ev.circuit?.address?.city ? await weatherAt([ev.circuit.address.city, ev.circuit.address.country ?? ""]) : null,
+    sessions: list, session: chosen?.id ?? "", columns: [], mainLabel: "", rows, feed: [], info: [],
+    updatedAt: new Date().toISOString(),
+    ...(rows.length ? {} : { note: chosen?.state === "pre" ? "Results appear once the session runs." : "Results not available for this session." }),
+  };
+}
+
 async function f1Detail(meetingKey: string, session: string): Promise<EventDetail | null> {
+  if (meetingKey.startsWith("espn-")) return espnF1Detail(meetingKey.slice(5), session);
   const [meetingList, sessions] = await Promise.all([
     cached(`f1:m:${meetingKey}`, 30 * 60_000, () => json<any[]>(`${OPENF1}/meetings?meeting_key=${meetingKey}`)),
     cached(`f1:s:${meetingKey}`, 5 * 60_000, () => json<any[]>(`${OPENF1}/sessions?meeting_key=${meetingKey}`)),
   ]);
   const meeting = meetingList?.[0];
-  if (!meeting) return null;
+  if (!meeting || !sessions?.length) return espnF1Detail(null, "");
   const now = Date.now();
   const list = (sessions ?? []).map((s) => ({
     id: String(s.session_key),
@@ -727,7 +773,10 @@ async function golfBoard(competition: string): Promise<EventCard[]> {
 
 async function golfDetail(competition: string, eventId: string): Promise<EventDetail | null> {
   const league = golfLeague(competition);
-  const lb = await cached(`golf:lb:${league}:${eventId}`, 8_000, () => json<any>(`https://site.web.api.espn.com/apis/site/v2/sports/golf/leaderboard?league=${league}&event=${eventId}`));
+  // The leaderboard host sometimes refuses server requests; the scoreboard host has the same field.
+  const lb = await cached(`golf:lb:${league}:${eventId}`, 8_000, async () =>
+    (await json<any>(`https://site.web.api.espn.com/apis/site/v2/sports/golf/leaderboard?league=${league}&event=${eventId}`)) ??
+    (await json<any>(`${ESPN}/golf/${league}/scoreboard?event=${eventId}`)));
   const ev = lb?.events?.[0];
   if (!ev) return null;
   const comp = ev.competitions?.[0];
