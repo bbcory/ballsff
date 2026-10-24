@@ -298,7 +298,7 @@ function PlayerCell({ entry, align }: { entry: Entry; align: "left" | "right" })
       {p && (
         <span className="flex shrink-0 flex-col items-end leading-tight tabular-nums">
           <strong className="text-[13px] text-foreground">
-            {p.breakdown && (p.gameStatus === "in" || p.gameStatus === "post") ? <PointsBreakdownButton player={p} /> : p.points.toFixed(1)}
+            {p.breakdown && (p.points !== 0 || p.gameStatus === "in" || p.gameStatus === "post") ? <PointsBreakdownButton player={p} /> : p.points.toFixed(1)}
           </strong>
           <span className="flex items-center gap-0.5 text-[9px] text-muted-foreground">
             {notPlayingLabel(p) ? (
