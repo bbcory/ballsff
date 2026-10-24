@@ -293,7 +293,7 @@ function LeagueLayout() {
       )}
 
       {!isDraftRoom && <SportTabs />}
-      <main ref={mainRef} className={`min-h-0 flex-1 ${isDraftRoom || pathname.startsWith("/chat/") ? "overflow-hidden" : "overflow-y-auto overscroll-contain"}`}>
+      <main ref={mainRef} className={`min-h-0 flex-1 [overflow-anchor:none] ${isDraftRoom || pathname.startsWith("/chat/") ? "overflow-hidden" : "overflow-y-auto overscroll-contain"}`}>
         <div className={`mx-auto max-w-6xl ${isDraftRoom ? "h-full min-h-0" : `px-3 pt-2.5 pb-6 ${pathname.startsWith("/chat/") ? "h-full min-h-0" : ""}`}`}>
           <LeagueGate>
             <Outlet />
