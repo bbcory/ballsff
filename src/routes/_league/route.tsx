@@ -171,6 +171,10 @@ function LeagueLayout() {
   const navigate = useNavigate();
   const [sheetOpen, setSheetOpen] = useState(false);
   const pathname = useRouterState({ select: (s) => s.location.pathname });
+  // Each screen opens at the top (or where you left it) instead of inheriting
+  // the scroll position of the page you came from.
+  const mainRef = useScrollMemory<HTMLElement>();
+
   
   const formulasPublished = useFormulasPublished();
   const commissioner = useCommish();
@@ -287,7 +291,7 @@ function LeagueLayout() {
       )}
 
       {!isDraftRoom && <SportTabs />}
-      <main className={`min-h-0 flex-1 ${isDraftRoom || pathname.startsWith("/chat/") ? "overflow-hidden" : "overflow-y-auto overscroll-contain"}`}>
+      <main ref={mainRef} className={`min-h-0 flex-1 ${isDraftRoom || pathname.startsWith("/chat/") ? "overflow-hidden" : "overflow-y-auto overscroll-contain"}`}>
         <div className={`mx-auto max-w-6xl ${isDraftRoom ? "h-full min-h-0" : `px-3 pt-2.5 pb-6 ${pathname.startsWith("/chat/") ? "h-full min-h-0" : ""}`}`}>
           <LeagueGate>
             <Outlet />
