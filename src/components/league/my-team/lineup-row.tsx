@@ -5,6 +5,7 @@ import { PlayerAvatar } from "@/components/league/player-avatar";
 import { MatchupGradeChip } from "@/components/league/matchup-grade-chip";
 import { gameContextLabel } from "@/components/league/live-player-meta";
 import type { PlayerRow } from "@/lib/lineup.server";
+import { PointsBreakdownButton, notPlayingLabel } from "@/components/league/points-breakdown";
 
 export const SLOT_LABEL: Record<string, string> = { DEF: "D/ST", BN: "BE", IR: "IR" };
 
@@ -81,11 +82,17 @@ export function LineupRow({
       </span>
       <span className="flex flex-col items-end">
         <span className={`font-display text-base leading-none tabular-nums ${player && player.points > 0 ? "" : "text-muted-foreground"}`}>
-          {player ? player.points.toFixed(1) : "—"}
+          {player && (player.gameStatus === "in" || player.gameStatus === "post") ? <PointsBreakdownButton player={player} /> : player ? player.points.toFixed(1) : "—"}
         </span>
         <span className="mt-0.5 flex items-center gap-1 text-[10px] tabular-nums text-muted-foreground">
-          {player?.matchupDetail && <MatchupGradeChip detail={player.matchupDetail} interactive={false} />}
-          {player ? player.liveProjected.toFixed(1) : ""}
+          {notPlayingLabel(player) ? (
+            <span className="font-bold uppercase text-destructive">{notPlayingLabel(player)}</span>
+          ) : (
+            <>
+              {player?.matchupDetail && <MatchupGradeChip detail={player.matchupDetail} interactive={false} />}
+              {player ? player.liveProjected.toFixed(1) : ""}
+            </>
+          )}
         </span>
       </span>
     </button>
