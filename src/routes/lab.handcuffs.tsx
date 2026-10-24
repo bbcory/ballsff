@@ -35,7 +35,7 @@ function HandcuffsPage() {
   if (loading) return <Loading />;
   const list = view === "now" ? board.filter((h) => h.startingNow) : view === "mine" && league ? board.filter((h) => rostered.has(h.starter.id)) : board;
   return (
-    <ToolPage title="Handcuffs" blurb="Each team's lead back and who takes over if he sits. The estimate is per game and conservative — backups usually split the work and score less than the starter did. Roles come from real carry and target share when healthy — players on IR are off the chart, so the next man up is the lead."
+    <ToolPage title="Handcuffs" blurb="Each team's lead back and who takes over if he sits. The estimate is per game and conservative — backups usually split the work and score less than the starter did. Rankings also count what each backup already scores with the starter healthy, and backups with a real role today are expected to absorb more of the job. Roles come from real carry and target share when healthy — players on IR are off the chart, so the next man up is the lead."
       chips={<><Chip active={view === "all"} onClick={() => setView("all")}>All teams</Chip><Chip active={view === "now"} onClick={() => setView("now")}>Starting now</Chip>{league && useMyTeam && <Chip active={view === "mine"} onClick={() => setView("mine")}>Rostered leads</Chip>}</>}>
       <StatsStamp />
       {!list.length ? <Empty>{view === "now" ? "No lead backs are out this week." : "Handcuffs show once a few weeks of carry data are in."}</Empty> : list.map((h, i) => (

@@ -150,8 +150,13 @@ export function handcuffBoard(players: LabPlayer[], intel: LabIntel | null): Han
     const inherit = b + t > 0 ? b / (b + t) : 0.7;
     // Backups rarely inherit the full job: committees, worse efficiency and fewer
     // goal-line looks. He keeps his own work and picks up under half the gap.
+    // A backup who already has a real role (big share, receiving work) is proven
+    // in the offense and absorbs more of the vacated job than a pure reserve.
     const gap = Math.max(0, starter.perWeek - backup.perWeek);
-    const ifOut = round1(Math.min(starter.perWeek * 0.8, backup.perWeek + gap * 0.45 * inherit));
+    const roleShare = Math.min(1, Math.max(0, ((br.share ?? 0) - 10) / 30));
+    const take = 0.4 + 0.3 * roleShare + ((bu.tgt ?? 0) >= 3 ? 0.05 : 0);
+    const cap = Math.max(starter.perWeek * 0.85, backup.perWeek * 1.1);
+    const ifOut = round1(Math.min(cap, backup.perWeek + gap * take * inherit));
     const startingNow = br.fillIn;
     const reason = startingNow
       ? `Starting while ${starter.name} is out — a waiver add for now, a handcuff once he's back.`
@@ -165,7 +170,10 @@ export function handcuffBoard(players: LabPlayer[], intel: LabIntel | null): Han
     const risk = sr.note && sr.leadOnIr ? sr.note : starter.injury ? `${starter.name}: ${starter.injury}` : null;
     out.push({ starter, backup, third, backupShare: br.share, starterShare: sr.share, backupTgt: bu.tgt, ifOut, startingNow, risk, reason });
   }
-  return out.sort((a, b) => b.ifOut - a.ifOut);
+  // Rank by upside if the lead sits, plus the weekly value he already brings
+  // with the starter healthy — a stash that also plays now beats a pure reserve.
+  const worth = (h: Handcuff) => h.ifOut + 0.4 * Math.max(0, h.backup.perWeek);
+  return out.sort((a, b) => worth(b) - worth(a));
 }
 
 /* ------------------------------- Usage movers ------------------------------- */
