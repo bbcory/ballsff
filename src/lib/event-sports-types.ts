@@ -157,6 +157,8 @@ export interface EventProfile {
   bio: InfoItem[];
   stats: InfoItem[];
   results: Array<{ label: string; value: string }>;
+  /** Golf hole-by-hole for every round played. */
+  scorecard?: Array<{ round: number; total: string; holes: Array<{ hole: number; strokes: number | null; par: number | null }> }>;
 }
 
 export interface EventStandings {

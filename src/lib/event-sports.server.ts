@@ -37,9 +37,14 @@ async function cached<T>(key: string, ttlMs: number, load: () => Promise<T>): Pr
   return value;
 }
 
-async function json<T = any>(url: string): Promise<T | null> {
+async function json<T = any>(url: string, tries = 3): Promise<T | null> {
   try {
     const res = await fetch(url, { headers: { accept: "application/json", "user-agent": "Mozilla/5.0 BBSports" } });
+    // OpenF1 allows a few requests per second; back off briefly instead of dropping data.
+    if (res.status === 429 && tries > 1) {
+      await new Promise((r) => setTimeout(r, 450 * (4 - tries)));
+      return json<T>(url, tries - 1);
+    }
     if (!res.ok) return null;
     return (await res.json()) as T;
   } catch {
@@ -951,7 +956,7 @@ async function tennisBoard(competition: string): Promise<EventCard[]> {
 function tennisSide(c: any): TennisSide {
   return {
     name: c?.athlete?.displayName ?? c?.roster?.shortDisplayName ?? ((c?.athletes ?? []).map((a: any) => a.shortName ?? a.displayName).join(" / ") || "TBD"),
-    ...(c?.athlete?.id ? { athleteId: String(c.athlete.id) } : {}),
+    ...(c?.id && c?.type !== "team" ? { athleteId: String(c.id) } : {}),
     ...(c?.athlete?.flag?.href ? { flag: c.athlete.flag.href } : {}),
     ...(c?.curatedRank?.current ? { seed: String(c.curatedRank.current) } : c?.seed ? { seed: String(c.seed) } : {}),
     sets: (c?.linescores ?? []).map((l: any) => ({ games: num(l.value), tiebreak: num(l.tiebreak), won: Boolean(l.winner) })),
@@ -1023,7 +1028,7 @@ async function tennisDetail(competition: string, eventId: string, requested = ""
       { label: "Matches", value: String(matches.filter((m) => m.group === session).length) },
     ],
     weather: await weatherAt(placeGuesses(venueName)),
-    pastWinners: (ev.previousWinners ?? []).slice(0, 3).map((w: any) => ({ year: String(w.season ?? w.year ?? "Last"), name: w.athlete?.displayName ?? w.displayName ?? "" })).filter((w: any) => w.name),
+    pastWinners: (ev.previousWinners ?? []).slice(0, 4).map((w: any) => ({ year: "Last year", name: w.athlete?.displayName ?? w.displayName ?? "", note: w.type?.text ?? "" })).filter((w: any) => w.name),
     sport: "tennis",
     id: eventId,
     name: ev.name,
@@ -1099,6 +1104,11 @@ export async function getEventProfile(sport: EventSport, competition: string, ev
       bio: [p.age && { label: "Age", value: String(p.age) }, p.birthPlace && { label: "From", value: p.birthPlace }, p.college && { label: "College", value: p.college }, p.hand && { label: "Plays", value: p.hand === "L" ? "Left-handed" : "Right-handed" }].filter(Boolean) as InfoItem[],
       stats: (d.stats ?? []).filter((x: any) => keep.includes(x.name) || /putt|drive|green|scramb|sand/i.test(x.name)).filter((x: any) => x.displayValue && x.displayValue !== "--").slice(0, 12).map((x: any) => ({ label: String(x.displayName).trim(), value: x.displayValue })),
       results: (d.rounds ?? []).map((r: any) => ({ label: `Round ${r.period}`, value: `${r.value ?? "—"} (${r.displayValue ?? ""})` })),
+      scorecard: (d.rounds ?? []).map((r: any) => ({
+        round: r.period,
+        total: r.displayValue ?? "",
+        holes: (r.linescores ?? []).map((h: any) => ({ hole: h.period, strokes: num(h.value), par: num(h.par) })).sort((a: any, b: any) => a.hole - b.hole),
+      })),
     };
   }
   if (sport === "nascar") {
