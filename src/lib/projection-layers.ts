@@ -223,7 +223,8 @@ export function pffEffects(ctx: PffContext, p: LayerPlayer): LayerEffect[] {
     const tprr = (tgts + base * 60) / (routes + 60);
     const recent = mean(wk.slice(-2).map((w) => w.routeRate).filter((x): x is number => x != null));
     const before = mean(wk.slice(0, -2).map((w) => w.routeRate).filter((x): x is number => x != null));
-    if (recent != null) {
+    // Only a real role change: steady roles are already in his recent targets.
+    if (recent != null && before != null && Math.abs(recent - before) >= 8) {
       const expected = (recent / 100) * (own.db / own.games) * tprr;
       const mult = 1 + clamp(0.5 * (expected / p.targets - 1) * LAYER_WEIGHTS.routes, -LAYER_CAPS.routes, LAYER_CAPS.routes);
       if (Math.abs(mult - 1) >= 0.01)
