@@ -47,3 +47,14 @@ describe("advanced trend stats", () => {
     expect(trendValue(base, "a", 2, "drops")).toBeNull();
   });
 });
+
+import { minQualifyingGames, volumeFloor } from "../src/lib/trends-board";
+describe("leader qualifying minimums", () => {
+  it("season boards need half the weeks played, at least 3", () => {
+    expect(minQualifyingGames(0, 7)).toBe(4);
+    expect(minQualifyingGames(0, 2)).toBe(3);
+  });
+  it("last-5 window needs 3 games", () => expect(minQualifyingGames(5, 7)).toBe(3));
+  it("yards per route run needs 12 routes/game for WRs", () => expect(volumeFloor("pff_yprr", "WR")).toEqual({ field: "routes", min: 12 }));
+  it("QB pass stats need 15 attempts/game", () => expect(volumeFloor("pff_btt", "QB")).toEqual({ field: "att", min: 15 }));
+});

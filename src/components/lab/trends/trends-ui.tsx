@@ -6,7 +6,7 @@ import { buildNameIndex, normName, searchPlayers } from "@/lib/lab-ask";
 import type { LabIntel } from "@/lib/lab-boards";
 import type { LabPlayer } from "@/lib/lab";
 import {
-  ALL_BOARD, POS_BOARDS, TREND_LABEL, fmt, positionLeaders, snapStreaks, trendValue, usageMoves, weeksOf, type TrendKey,
+  ALL_BOARD, POS_BOARDS, TREND_LABEL, fmt, positionLeaders, minQualifyingGames, volumeFloor, MIN_GAME_SNAP, snapStreaks, trendValue, usageMoves, weeksOf, type TrendKey,
 } from "@/lib/trends-board";
 
 export const POSITIONS = ["ALL", "QB", "RB", "WR", "TE"] as const;
