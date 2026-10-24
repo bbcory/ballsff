@@ -18,7 +18,12 @@ import type {
   InfoItem,
   TennisMatch,
   TennisSide,
+  Weather,
+  FlagEvent,
+  ChartSeries,
+  EventProfile,
 } from "./event-sports-types";
+import { f1Points, nascarFinishPoints, pickSession, projectStandings, projectedCut, cutStatus, toPar } from "./event-math";
 
 export type EventSport = "nascar" | "f1" | "golf" | "tennis";
 
@@ -46,12 +51,52 @@ const ESPN = "https://site.api.espn.com/apis/site/v2/sports";
 const espnState = (s: any): EventState => (s?.type?.state === "in" ? "in" : s?.type?.state === "post" ? "post" : "pre");
 const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : typeof v === "string" && v.trim() !== "" && Number.isFinite(Number(v)) ? Number(v) : null);
 
+const WX: Record<number, string> = { 0: "Clear", 1: "Mostly clear", 2: "Partly cloudy", 3: "Overcast", 45: "Fog", 48: "Fog", 51: "Drizzle", 53: "Drizzle", 55: "Drizzle", 61: "Light rain", 63: "Rain", 65: "Heavy rain", 71: "Snow", 80: "Showers", 81: "Showers", 82: "Heavy showers", 95: "Thunderstorms", 96: "Thunderstorms", 99: "Thunderstorms" };
+
+/** Current conditions at the venue (Open-Meteo, free). Tries each place name until one geocodes. */
+async function weatherAt(places: string[]): Promise<Weather | null> {
+  const names = [...new Set(places.map((p) => p.trim()).filter(Boolean))];
+  if (!names.length) return null;
+  return cached(`wx:${names.join("|")}`, 30 * 60_000, async () => {
+    for (const name of names) {
+      const g = await json<any>(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(name)}&count=1`);
+      const loc = g?.results?.[0];
+      if (!loc) continue;
+      const f = await json<any>(`https://api.open-meteo.com/v1/forecast?latitude=${loc.latitude}&longitude=${loc.longitude}&current=temperature_2m,wind_speed_10m,weather_code&hourly=precipitation_probability&forecast_days=2&temperature_unit=fahrenheit&wind_speed_unit=mph&timezone=auto`);
+      if (!f?.current) continue;
+      const times: string[] = f.hourly?.time ?? [];
+      const idx = Math.max(0, times.findIndex((t) => t >= String(f.current.time).slice(0, 13)));
+      const next: number[] = (f.hourly?.precipitation_probability ?? []).slice(idx, idx + 6).filter((v: unknown) => typeof v === "number");
+      return {
+        tempF: Math.round(f.current.temperature_2m),
+        windMph: Math.round(f.current.wind_speed_10m),
+        rainPct: next.length ? Math.max(...next) : null,
+        summary: WX[f.current.weather_code] ?? "",
+      } satisfies Weather;
+    }
+    return null;
+  });
+}
+/** "Talladega Superspeedway" → also try "Talladega". */
+function placeGuesses(...names: Array<string | undefined>) {
+  const out: string[] = [];
+  for (const n of names) {
+    if (!n) continue;
+    out.push(n.split(",")[0]!);
+    out.push(n.replace(/\b(super)?speedway|raceway|motor|international|circuit|street|grand prix|golf|club|course|country|resort|national|links|tpc|the|de|of|at)\b/gi, "").replace(/\s+/g, " ").trim().split(" ").slice(0, 2).join(" "));
+  }
+  return out.filter(Boolean);
+}
+
 // ───────────────────────── NASCAR ─────────────────────────
 
 const NASCAR_SERIES: Record<string, number> = { "": 1, xfinity: 2, truck: 3 };
 const NASCAR = "https://cf.nascar.com";
 const FLAGS: Record<number, string> = { 1: "Green", 2: "Yellow", 3: "Red", 4: "White", 5: "Checkered", 8: "Warm-up", 9: "Not active" };
 const MAKES: Record<string, string> = { Chv: "Chevrolet", Frd: "Ford", Tyt: "Toyota", Ram: "Ram" };
+/** Manufacturer brand colors for row badges. */
+const MAKE_COLORS: Record<string, string> = { Chevrolet: "#D1A02A", Ford: "#2B5DB5", Toyota: "#E0182D", Ram: "#8A939C" };
+const makeColor = (m?: string) => MAKE_COLORS[MAKES[m ?? ""] ?? m ?? ""] ?? MAKE_COLORS[Object.keys(MAKE_COLORS).find((k) => (m ?? "").includes(k)) ?? ""] ?? "#6B7280";
 
 function nascarYear(date?: string) {
   return Number((date ?? new Date().toISOString()).slice(0, 4));
@@ -151,6 +196,9 @@ async function nascarDetail(competition: string, raceId: string, session: string
           cells: [String(v.laps_completed ?? 0), String(led), move ? `${move > 0 ? "+" : ""}${move}` : "0", v.last_lap_time ? Number(v.last_lap_time).toFixed(3) : "—", String((v.pit_stops ?? []).length)],
           move,
           out: v.status && v.status !== 1 && !v.is_on_track,
+          color: makeColor(v.vehicle_manufacturer),
+          number: String(v.vehicle_number),
+          athleteId: String(v.driver?.driver_id ?? ""),
         };
       });
   } else if (pick === "race" && wr.results?.length) {
@@ -167,6 +215,9 @@ async function nascarDetail(competition: string, raceId: string, session: string
         cells: [String(r.starting_position), String(r.laps_completed), String(r.laps_led ?? 0), String(r.points_earned ?? 0), r.finishing_status ?? ""],
         move: r.starting_position - r.finishing_position,
         out: r.finishing_status && !/running/i.test(r.finishing_status),
+        color: makeColor(r.car_make),
+        number: String(r.car_number),
+        athleteId: String(r.driver_id),
       }));
   } else {
     const run = runs.find((r) => String(r.run_id) === pick);
@@ -177,6 +228,9 @@ async function nascarDetail(competition: string, raceId: string, session: string
       pos: String(r.finishing_position),
       name: r.driver_name ?? r.driver_fullname,
       sub: `#${r.car_number} · ${r.manufacturer ?? r.car_make ?? ""}`,
+      color: makeColor(r.manufacturer ?? r.car_make),
+      number: String(r.car_number),
+      athleteId: String(r.driver_id),
       main: "",
       cells: [r.best_lap_time ? Number(r.best_lap_time).toFixed(3) : "—", r.best_lap_speed ? Number(r.best_lap_speed).toFixed(3) : "—"],
     }));
@@ -219,7 +273,84 @@ async function nascarDetail(competition: string, raceId: string, session: string
   }
   if (wr.television_broadcaster) info.push({ label: "TV", value: wr.television_broadcaster });
 
+  // Flags & cautions timeline: stage ends, cautions, reds, checkered.
+  const flags: FlagEvent[] = [];
+  let stageEnd = 0;
+  [race.stage_1_laps, race.stage_2_laps].forEach((l: number, i: number) => {
+    if (!l) return;
+    stageEnd += l;
+    flags.push({ lap: stageEnd, kind: "stage", label: `End of Stage ${i + 1}` });
+  });
+  for (const c of wr.caution_segments ?? []) flags.push({ lap: c.start_lap ?? null, kind: /red/i.test(c.flag_state ?? c.comment ?? "") ? "red" : "yellow", label: `Caution L${c.start_lap}–${c.end_lap}${c.reason ? ` · ${c.reason}` : c.comment ? ` · ${c.comment}` : ""}` });
+  if (!wr.caution_segments?.length) {
+    for (const lap of Object.keys(lapNotes).map(Number)) {
+      for (const n of lapNotes[String(lap)] ?? []) {
+        if (n.FlagState === 2 && /caution/i.test(n.Note)) flags.push({ lap, kind: "yellow", label: n.Note.slice(0, 80) });
+        if (n.FlagState === 3) flags.push({ lap, kind: "red", label: n.Note.slice(0, 80) });
+      }
+    }
+  }
+  const raceDone = raceState(race, live) === "post";
+  if (raceDone) flags.push({ lap: wr.actual_laps ?? race.scheduled_laps, kind: "checkered", label: "Checkered flag" });
+  flags.sort((a, b) => (a.lap ?? 0) - (b.lap ?? 0));
+  const flagNow: FlagEvent["kind"] | undefined = liveHere ? ({ 1: "green", 2: "yellow", 3: "red", 5: "checkered" } as Record<number, FlagEvent["kind"]>)[liveHere.flag_state] : undefined;
+
+  // Lap-by-lap running order chart (top 10 now) + leaders.
+  const lapTimes = pick === "race" ? await cached(`nascar:laps:${raceId}`, liveForPick ? 15_000 : 10 * 60_000, () => json<any>(`${NASCAR}/cacher/${year}/${series}/${raceId}/lap-times.json`)) : null;
+  const top10 = rows.slice(0, 10);
+  const series10: ChartSeries[] = [];
+  let fastest: { name: string; t: number; lap: number } | null = null;
+  for (const d of lapTimes?.laps ?? []) {
+    for (const l of d.Laps ?? []) if (l.LapTime && (!fastest || l.LapTime < fastest.t)) fastest = { name: d.FullName, t: l.LapTime, lap: l.Lap };
+    const row = top10.find((r) => r.athleteId === String(d.NASCARDriverID) || r.number === String(d.Number));
+    if (row) series10.push({ id: row.id, name: `#${d.Number} ${d.FullName.split(" ").slice(-1)[0]}`, color: row.color ?? "#888", points: (d.Laps ?? []).filter((l: any) => l.Lap > 0).map((l: any) => num(l.RunningPos)) });
+  }
+  const leaders: Array<{ label: string; name: string; value: string }> = [];
+  const ledIdx = columns.indexOf("Led");
+  if (ledIdx >= 0) {
+    const most = [...rows].sort((a, b) => Number(b.cells[ledIdx]) - Number(a.cells[ledIdx]))[0];
+    if (most && Number(most.cells[ledIdx]) > 0) leaders.push({ label: "Most laps led", name: most.name, value: most.cells[ledIdx]! });
+  }
+  const gainer = [...rows].sort((a, b) => (b.move ?? 0) - (a.move ?? 0))[0];
+  if (gainer?.move && gainer.move > 0) leaders.push({ label: "Most spots gained", name: gainer.name, value: `+${gainer.move}` });
+  if (fastest) leaders.push({ label: "Fastest lap", name: fastest.name, value: `${fastest.t.toFixed(3)}s · L${fastest.lap}` });
+  if (wr.margin_of_victory && raceDone) leaders.push({ label: "Margin of victory", name: rows[0]?.name ?? "", value: `${wr.margin_of_victory}s` });
+
+  // Points impact while the race is live.
+  if (liveForPick && pick === "race") {
+    const pts = await cached(`nascar:pts:${series}`, 10 * 60_000, () => json<any[]>(`${NASCAR}/cacher/${year}/${series}/racinginsights-points-feed.json`));
+    if (pts?.length) {
+      const proj = projectStandings(
+        pts.map((p) => ({ id: String(p.driver_id), points: Number(p.points) || 0 })),
+        rows.map((r) => ({ id: r.athleteId ?? "", pos: Number(r.pos) })),
+        nascarFinishPoints,
+      );
+      for (const r of rows) {
+        const p = proj.get(r.athleteId ?? "");
+        if (p && pts.some((x) => String(x.driver_id) === r.athleteId)) r.proj = p;
+      }
+    }
+  }
+
+  const pastWinners = await nascarPastWinners(series, race.track_id, race.race_name, year);
+  const nextSession = sessions.find((x) => x.state === "pre" && x.start && Date.parse(x.start) > Date.now());
+  const venueFacts: InfoItem[] = [
+    { label: "Laps", value: String(race.scheduled_laps) },
+    { label: "Distance", value: `${race.scheduled_distance} mi` },
+    ...(race.stage_1_laps ? [{ label: "Stages", value: [race.stage_1_laps, race.stage_2_laps, race.stage_3_laps].filter(Boolean).join(" / ") }] : []),
+    ...(race.number_of_cars_in_field || rows.length ? [{ label: "Field", value: String(race.number_of_cars_in_field || rows.length) }] : []),
+  ];
+
   return {
+    statusLine: liveHere ? `Lap ${liveHere.lap_number}${liveHere.laps_in_race < 900 ? ` / ${liveHere.laps_in_race}` : ""}` : raceDone ? `Final · ${wr.actual_laps ?? race.scheduled_laps} laps` : "",
+    ...(flagNow ? { flagNow } : {}),
+    ...(nextSession ? { countdownTo: nextSession.start } : {}),
+    venueFacts,
+    weather: await weatherAt(placeGuesses(race.track_name)),
+    flags,
+    ...(series10.length ? { chart: { title: "Running order by lap · top 10", invert: true, xLabel: "Lap", series: series10 } } : {}),
+    leaders,
+    pastWinners,
     sport: "nascar",
     id: raceId,
     name: race.race_name,
@@ -241,6 +372,22 @@ function shortRun(name: string) {
   if (/qualifying/i.test(name)) return /round 2/i.test(name) ? "Qual R2" : /round 1/i.test(name) ? "Qual R1" : "Qualifying";
   if (/practice/i.test(name)) return name.match(/practice\s*\d?/i)?.[0] ?? "Practice";
   return name.slice(0, 14);
+}
+
+async function nascarPastWinners(series: number, trackId: number, raceName: string, year: number) {
+  return cached(`nascar:past:${series}:${trackId}:${raceName}`, 12 * 3_600_000, async () => {
+    const out: Array<{ year: string; name: string; note?: string }> = [];
+    for (const y of [year - 1, year - 2, year - 3]) {
+      const list = await cached(`nascar:list:${y}`, 12 * 3_600_000, () => json<Record<string, any[]>>(`${NASCAR}/cacher/${y}/race_list_basic.json`));
+      const same = (list?.[`series_${series}`] ?? []).filter((r) => r.track_id === trackId && r.winner_driver_id);
+      const r = same.find((x) => x.race_name === raceName) ?? same[same.length - 1];
+      if (!r) continue;
+      const wk = await json<any>(`${NASCAR}/cacher/${y}/${series}/${r.race_id}/weekend-feed.json`);
+      const win = (wk?.weekend_race?.[0]?.results ?? []).find((x: any) => x.finishing_position === 1);
+      if (win) out.push({ year: String(y), name: win.driver_fullname, note: `#${win.car_number} · ${win.team_name ?? win.car_make ?? ""}` });
+    }
+    return out;
+  });
 }
 
 async function nascarStandings(competition: string): Promise<EventStandings> {
