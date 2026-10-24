@@ -128,7 +128,7 @@ export function compactWeek(s: Record<string, number>): PffWeek {
   const r1 = (v: number | undefined | null) => (v == null || !Number.isFinite(v) ? undefined : Math.round(v * 100) / 100);
   const routes = s["rec_routes"] ?? s["rush_routes"];
   const tgt = s["rec_targets"] ?? s["rush_targets"];
-  const out: PffWeek = {
+  const out: Record<keyof PffWeek, number | undefined> = {
     routes: r1(routes), routeRate: r1(s["rec_route_rate"]), yprr: r1(s["rec_yprr"] ?? s["rush_yprr"]),
     tprr: routes && tgt != null ? r1((tgt / routes) * 100) : undefined, tgt: r1(tgt),
     slot: r1(s["rec_slot_rate"]), wide: r1(s["rec_wide_rate"]), inline: r1(s["rec_inline_rate"]),
@@ -143,8 +143,7 @@ export function compactWeek(s: Record<string, number>): PffWeek {
     pressPct: r1(s["pres_pressure_dropbacks_percent"]), blitzPct: r1(s["pres_blitz_dropbacks_percent"]), grPress: r1(s["pres_pressure_grades_pass"]),
     scrambles: r1(s["pass_scrambles"] ?? s["rush_scrambles"]),
   };
-  for (const k of Object.keys(out) as (keyof PffWeek)[]) if (out[k] === undefined) delete out[k];
-  return out;
+  return Object.fromEntries(Object.entries(out).filter(([, v]) => v !== undefined)) as PffWeek;
 }
 
 /** Rebuild the season blob from stored weeks (players keyed by ESPN id + our nfl_players id). */
