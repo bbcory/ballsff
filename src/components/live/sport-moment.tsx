@@ -7,8 +7,8 @@ import { Drawer, DrawerContent, DrawerDescription, DrawerHeader, DrawerTitle } f
 import type { SportKey } from "@/lib/sports-config";
 import type { SportMoment } from "@/lib/sports-moments.server";
 
-const sportLabel: Record<SportKey, string> = { nfl: "Football", ncaaf: "College football", nba: "Basketball", ncaam: "Men's college basketball", ncaaw: "Women's college basketball", mlb: "Baseball", nhl: "Hockey", soccer: "Soccer", ufc: "UFC" };
-const visual: Record<SportKey, string> = { nfl: "moment-football", ncaaf: "moment-football", nba: "moment-basketball", ncaam: "moment-basketball", ncaaw: "moment-basketball", mlb: "moment-baseball", nhl: "moment-hockey", soccer: "moment-soccer", ufc: "moment-ufc" };
+const sportLabel: Record<SportKey, string> = { nfl: "Football", ncaaf: "College football", nba: "Basketball", ncaam: "Men's college basketball", ncaaw: "Women's college basketball", mlb: "Baseball", nhl: "Hockey", soccer: "Soccer", ufc: "UFC", wnba: "WNBA", ncaabsb: "College baseball", nascar: "NASCAR", f1: "Formula 1", golf: "Golf", tennis: "Tennis" };
+const visual: Record<SportKey, string> = { nfl: "moment-football", ncaaf: "moment-football", nba: "moment-basketball", ncaam: "moment-basketball", ncaaw: "moment-basketball", mlb: "moment-baseball", nhl: "moment-hockey", soccer: "moment-soccer", ufc: "moment-ufc", wnba: "moment-basketball", ncaabsb: "moment-baseball", nascar: "moment-ufc", f1: "moment-ufc", golf: "moment-soccer", tennis: "moment-soccer" };
 
 function iconFor(importance: number) {
   return importance >= 3 ? Trophy : importance === 2 ? Flame : Award;

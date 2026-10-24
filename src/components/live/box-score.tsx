@@ -1,3 +1,4 @@
+import { isHoops } from "@/lib/sports-config";
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
@@ -147,7 +148,7 @@ export function BoxScore({ sport, gameId, live, game, competition = "", view = "
             const orderedRows = orderBoxScoreRows(table.rows, table.columns, table.title, sport, gradeRows);
             const hasStarters = orderedRows.some((r) => r.starter) && orderedRows.some((r) => !r.starter);
             const groups = hasStarters
-              ? [{ label: sport === "nba" || sport === "ncaam" || sport === "ncaaw" ? "Starters" : "Starters", rows: orderedRows.filter((r) => r.starter) }, { label: "Bench", rows: orderedRows.filter((r) => !r.starter) }]
+              ? [{ label: isHoops(sport) ? "Starters" : "Starters", rows: orderedRows.filter((r) => r.starter) }, { label: "Bench", rows: orderedRows.filter((r) => !r.starter) }]
               : [{ label: "", rows: orderedRows }];
             const logo = linescore?.rows.find((r) => r.team === table.team)?.logo || (view === "home" ? game.home.logo : game.away.logo);
             return (

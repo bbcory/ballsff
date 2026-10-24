@@ -1,3 +1,4 @@
+import { isHoops, isBaseball } from "@/lib/sports-config";
 /**
  * BB Score harvesting.
  *
@@ -223,8 +224,8 @@ function hockeyStats(block: SummaryBlock, stats: string[]): BBStats {
 
 /** Exported for verification/debug tooling. */
 export function mapBlock(sport: BBSport, block: SummaryBlock, stats: string[]): BBStats {
-  if (sport === "nba" || sport === "ncaam" || sport === "ncaaw") return basketballStats(block, stats);
-  if (sport === "mlb") return baseballStats(block, stats);
+  if (isHoops(sport)) return basketballStats(block, stats);
+  if (isBaseball(sport)) return baseballStats(block, stats);
   if (sport === "nhl") return hockeyStats(block, stats);
   return footballStats(block, stats);
 }
@@ -256,11 +257,11 @@ function headlineFor(sport: BBSport, stats: BBStats): string {
   const push = (n: number, label: string) => {
     if (n) bits.push(`${Math.round(n * 10) / 10} ${label}`);
   };
-  if (sport === "nba" || sport === "ncaam" || sport === "ncaaw") {
+  if (isHoops(sport)) {
     push(stats["pts"] ?? 0, "pts");
     push(stats["reb"] ?? 0, "reb");
     push(stats["ast"] ?? 0, "ast");
-  } else if (sport === "mlb") {
+  } else if (isBaseball(sport)) {
     if (stats["ip"]) {
       push(stats["ip"], "IP");
       push(stats["k"] ?? 0, "K");

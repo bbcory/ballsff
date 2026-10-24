@@ -12,6 +12,9 @@ import {
   dayLabel,
   isCollege,
   isSportKey,
+  mergeSportOrder,
+  sportConfig,
+  SPORT_LONG_NAMES,
   sportHasTeamProfiles,
   type SportKey,
 } from "@/lib/sports-config";
@@ -53,11 +56,11 @@ export const Route = createFileRoute("/live/")({
   }),
   head: () => ({
     meta: [
-      { title: `Live Scores & Standings — NFL, CFB, NBA, MLB, NHL, UFC | ${APP_NAME}` },
+      { title: `Live Scores & Standings — NFL, NBA, MLB, NHL, WNBA, F1, Golf & more | ${APP_NAME}` },
       {
         name: "description",
         content:
-          "Live scores and standings for NFL, college football, NBA, MLB, NHL and UFC with records, lines and a play-by-play feed that updates as it happens.",
+          "Live scores and standings for NFL, NBA, MLB, NHL, soccer, UFC, college sports, WNBA, NASCAR, F1, golf and tennis with records, lines and a play-by-play feed that updates as it happens.",
       },
       { property: "og:title", content: `Live Scores | ${APP_NAME}` },
       { property: "og:description", content: "Every game, every league, play by play." },
@@ -87,13 +90,7 @@ function ScoreboardPage() {
   );
 
   const leagues = useMemo(() => {
-    const saved = (prefs.data?.order ?? []).filter(isSportKey);
-    const rest = SPORTS.filter((s) => !saved.includes(s.key));
-    const ordered = saved.flatMap((k) => {
-      const found = SPORTS.find((s) => s.key === k);
-      return found ? [found] : [];
-    });
-    return [...ordered, ...rest];
+    return mergeSportOrder((prefs.data?.order ?? []).filter(isSportKey)).map((k) => sportConfig(k));
   }, [prefs.data]);
 
   // No date in the URL means "let the server pick the right day for this league".
@@ -184,23 +181,24 @@ function ScoreboardPage() {
   return (
     <LiveShell title="Scores" subtitle={subtitle} controls>
       {/* Every sport fits without horizontal scrolling. */}
-      <div className="mb-2 grid grid-cols-3 gap-1">
+      <div className="mb-2 grid grid-cols-3 gap-1" role="tablist" aria-label="Sport">
             {leagues.map((s) => (
                 <button
                   key={s.key}
                   type="button"
                   onClick={() => go({ sport: s.key })}
-                  className={`relative flex h-11 min-w-0 items-center gap-2 rounded-lg border px-2 text-left transition-colors ${
+                  aria-label={SPORT_LONG_NAMES[s.key]}
+                  className={`relative flex h-8 min-w-0 items-center gap-1.5 rounded-md border px-1.5 text-left transition-colors ${
                     s.key === sport
                       ? "border-primary bg-primary/12 text-primary"
                       : "border-border/70 bg-surface-2/75 text-muted-foreground"
                   }`}
                 >
-                  <span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-md ${s.key === sport ? "bg-primary text-primary-foreground" : "bg-background text-foreground"}`}>
-                    <SportGlyph sport={s.key} className="h-5 w-5" />
+                  <span className={`flex h-5 w-5 shrink-0 items-center justify-center rounded ${s.key === sport ? "bg-primary text-primary-foreground" : "bg-background text-foreground"}`}>
+                    <SportGlyph sport={s.key} className="h-3.5 w-3.5" />
                   </span>
                   <span className="min-w-0 truncate text-[10px] font-bold uppercase leading-tight">
-                    {s.label.replace("College ", "C ")}
+                    {s.label}
                     {liveCounts[s.key] > 0 && (
                       <span className="ml-1 inline-flex items-center gap-0.5 rounded-full bg-destructive/15 px-1 text-[8px] text-destructive tabular-nums">
                         <span className="h-1 w-1 animate-pulse rounded-full bg-destructive" />

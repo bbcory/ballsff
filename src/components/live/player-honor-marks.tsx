@@ -1,3 +1,4 @@
+import { isHoops, isBaseball } from "@/lib/sports-config";
 import { Crown, Medal, Shield, Star, Trophy } from "lucide-react";
 
 import type { PlayerHonor } from "@/lib/player-honors";
@@ -17,7 +18,7 @@ export function PlayerHonorMarks({ honors, className = "" }: { honors: PlayerHon
 }
 
 export function starterUnitNumber(sport: string) {
-  return sport === "nba" || sport === "ncaam" || sport === "ncaaw" ? 5 : sport === "mlb" ? 9 : sport === "nhl" ? 6 : sport === "nfl" || sport === "ncaaf" || sport === "soccer" ? 11 : 0;
+  return isHoops(sport) ? 5 : isBaseball(sport) ? 9 : sport === "nhl" ? 6 : sport === "nfl" || sport === "ncaaf" || sport === "soccer" ? 11 : 0;
 }
 
 export function StarterMark({ sport }: { sport: string }) {

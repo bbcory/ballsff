@@ -1,3 +1,4 @@
+import { isHoops } from "@/lib/sports-config";
 import { useMemo, useState } from "react";
 import { Flame } from "lucide-react";
 
@@ -7,7 +8,6 @@ import type { LivePlay } from "@/components/live/play-row";
 
 type Side = { code: string; name: string; logo: string };
 
-const HOOPS = new Set<SportKey>(["nba", "ncaam", "ncaaw"]);
 
 function Logo({ side, className = "size-7" }: { side: Side; className?: string }) {
   return side.logo ? <img src={side.logo} alt={side.code} className={`${className} shrink-0 object-contain`} /> : <span className="font-display text-[12px] uppercase">{side.code}</span>;
@@ -39,7 +39,7 @@ export function GameFlowSections({
   /** "top" renders differential/leads/broadcast; "bottom" renders run/shots/runs. */
   slot: "top" | "bottom";
 }) {
-  const flow = useMemo(() => gameFlow(sport, plays, HOOPS.has(sport) ? 8 : 3), [sport, plays]);
+  const flow = useMemo(() => gameFlow(sport, plays, isHoops(sport) ? 8 : 3), [sport, plays]);
   const scored = flow.points.length > 1;
 
   if (slot === "top") {
@@ -91,7 +91,7 @@ export function GameFlowSections({
           </div>
         </section>
       ) : null}
-      {HOOPS.has(sport) ? <ShotChart sport={sport} plays={plays} away={away} home={home} /> : null}
+      {isHoops(sport) ? <ShotChart sport={sport} plays={plays} away={away} home={home} /> : null}
       {flow.runs.length > 0 ? (
         <section className="border-t border-border/60 px-1 pt-3">
           <h3 className="text-[15px] font-semibold text-muted-foreground">Runs</h3>

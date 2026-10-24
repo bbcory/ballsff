@@ -1,3 +1,4 @@
+import { isHoops, isBaseball } from "@/lib/sports-config";
 /**
  * BB Score — our own cross-sport player game grade.
  *
@@ -15,7 +16,7 @@
  *      flat, so 100 is effectively unreachable.
  */
 
-export const BB_SPORTS = ["nfl", "ncaaf", "nba", "ncaam", "ncaaw", "mlb", "nhl", "soccer"] as const;
+export const BB_SPORTS = ["nfl", "ncaaf", "nba", "ncaam", "ncaaw", "mlb", "nhl", "soccer", "wnba", "ncaabsb"] as const;
 export type BBSport = (typeof BB_SPORTS)[number];
 
 export function hasBBScore(sport: string): sport is BBSport {
@@ -134,8 +135,8 @@ export const SOCCER_WEIGHTS: WeightSet = {
 };
 
 export function weightsFor(sport: BBSport): WeightSet {
-  if (sport === "nba" || sport === "ncaam" || sport === "ncaaw") return BASKETBALL_WEIGHTS;
-  if (sport === "mlb") return BASEBALL_WEIGHTS;
+  if (isHoops(sport)) return BASKETBALL_WEIGHTS;
+  if (isBaseball(sport)) return BASEBALL_WEIGHTS;
   if (sport === "nhl") return HOCKEY_WEIGHTS;
   if (sport === "soccer") return SOCCER_WEIGHTS;
   return FOOTBALL_WEIGHTS;
@@ -168,7 +169,7 @@ const FOOTBALL_LADDER: Array<[number, number]> = [
   [55, 98],
 ];
 
-export const BB_CURVES: Record<BBSport, SportCurve> = {
+const BASE_CURVES: Record<Exclude<BBSport, "wnba" | "ncaabsb">, SportCurve> = {
   nfl: {
     anchors: FOOTBALL_LADDER,
     example: "400 yards and 5 passing touchdowns, or 250 rushing yards and 3 scores",
@@ -267,6 +268,13 @@ export const BB_CURVES: Record<BBSport, SportCurve> = {
   },
 };
 
+export const BB_CURVES: Record<BBSport, SportCurve> = {
+  ...BASE_CURVES,
+  // 40-minute games like women's college hoops, so share that ladder.
+  wnba: { anchors: BASE_CURVES.ncaaw.anchors, example: "A 40-point WNBA night" },
+  ncaabsb: { anchors: BASE_CURVES.mlb.anchors, example: "A multi-homer college night" },
+};
+
 /** Piecewise ladder with an asymptotic tail past the final anchor. */
 export function curveToScore(sport: BBSport, impact: number): number {
   if (!(impact > 0)) return 0;
@@ -315,7 +323,7 @@ function num(stats: BBStats, key: string): number {
 
 /** Efficiency adjustments: production without efficiency is worth less. */
 function efficiency(sport: BBSport, stats: BBStats): number {
-  if (sport === "nba" || sport === "ncaam" || sport === "ncaaw") {
+  if (isHoops(sport)) {
     const fga = num(stats, "fga");
     const fta = num(stats, "fta");
     const shots = fga + 0.44 * fta;
@@ -331,7 +339,7 @@ function efficiency(sport: BBSport, stats: BBStats): number {
     if (carries >= 6) bonus += (num(stats, "rush_yd") / carries - 4.2) * carries * 0.14;
     return bonus;
   }
-  if (sport === "mlb") {
+  if (isBaseball(sport)) {
     const ip = num(stats, "ip");
     if (ip >= 3) {
       const era = (num(stats, "er") * 9) / ip;
@@ -356,7 +364,7 @@ function resultModifier(sport: BBSport, ctx: BBContext): number {
   if (ctx.won == null) return 1;
   if (ctx.won) return 1.05;
   const margin = Math.abs(ctx.margin ?? 0);
-  const blowout = sport === "nba" || sport === "ncaam" || sport === "ncaaw" ? 20 : sport === "nfl" || sport === "ncaaf" ? 17 : sport === "soccer" ? 3 : 5;
+  const blowout = isHoops(sport) ? 20 : sport === "nfl" || sport === "ncaaf" ? 17 : sport === "soccer" ? 3 : 5;
   return margin >= blowout ? 0.9 : 0.96;
 }
 

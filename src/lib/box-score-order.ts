@@ -1,3 +1,4 @@
+import { isHoops } from "@/lib/sports-config";
 import type { SportKey } from "./sports-config";
 
 export interface OrderableBoxScoreRow {
@@ -45,7 +46,7 @@ export function orderBasketballColumns(columns: string[]): number[] {
 
 /** Pick the most useful fallback column when a live BB Score has not arrived. */
 export function boxScoreFallbackColumn(sport: SportKey, title: string, columns: string[]) {
-  if (sport === "nba" || sport === "ncaam" || sport === "ncaaw" || sport === "nhl") {
+  if (isHoops(sport) || sport === "nhl") {
     const minutes = columnIndex(columns, [/^(min|minutes|toi|timeonice)$/i]);
     if (minutes >= 0) return minutes;
   }

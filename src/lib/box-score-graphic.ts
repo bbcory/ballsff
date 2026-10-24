@@ -28,6 +28,12 @@ const LIMITS: Record<SportKey, number> = {
   nhl: 9,
   soccer: 8,
   ufc: 9,
+  wnba: 11,
+  ncaabsb: 10,
+  nascar: 12,
+  f1: 12,
+  golf: 12,
+  tennis: 6,
 };
 
 const PRIORITY: Record<string, number> = {
