@@ -662,7 +662,9 @@ async function f1PastWinners(country: string, locality: string) {
   const out: Array<{ year: string; name: string; note?: string }> = [];
   for (const y of [year - 1, year - 2, year - 3]) {
     const d = await cached(`f1:win:${y}`, 24 * 3_600_000, () => json<any>(`https://api.jolpi.ca/ergast/f1/${y}/results/1.json?limit=40`));
-    const race = (d?.MRData?.RaceTable?.Races ?? []).find((r: any) => r.Circuit?.Location?.locality === locality || r.Circuit?.Location?.country === country || (country === "United States" && r.Circuit?.Location?.country === "USA" && r.Circuit?.Location?.locality === locality));
+    const races: any[] = d?.MRData?.RaceTable?.Races ?? [];
+    const byCountry = races.filter((r) => r.Circuit?.Location?.country === country);
+    const race = races.find((r) => r.Circuit?.Location?.locality === locality) ?? (byCountry.length === 1 ? byCountry[0] : undefined);
     const w = race?.Results?.[0];
     if (w) out.push({ year: String(y), name: `${w.Driver.givenName} ${w.Driver.familyName}`, note: w.Constructor?.name });
   }
@@ -754,10 +756,24 @@ async function golfDetail(competition: string, eventId: string): Promise<EventDe
       ...(typeof x.movement === "number" ? { move: x.movement } : {}),
       out,
       rounds,
+      athleteId: String(x.athlete?.id ?? x.id),
+      ...(st.teeTime ? { tee: { at: st.teeTime, startHole: st.startHole ?? 1 } } : {}),
     } satisfies FieldRow;
   });
   const firstOut = rows.findIndex((r) => r.out);
   if (firstOut > 0) cutLine = rows[firstOut - 1]?.main;
+  // Live projected cut during rounds 1–2 (top 65 and ties).
+  const isMajorOrCut = (comp?.competitors?.length ?? 0) > 70;
+  if (round <= 2 && firstOut < 0 && isMajorOrCut) {
+    const cut = projectedCut(rows.map((r) => toPar(r.main)));
+    if (cut != null) {
+      cutLine = cut === 0 ? "E" : cut > 0 ? `+${cut}` : String(cut);
+      for (const r of rows) {
+        const c = cutStatus(toPar(r.main), cut);
+        if (c) r.cut = c;
+      }
+    }
+  }
 
   // Highlights straight from the hole-by-hole cards: eagles or better and birdie runs this round.
   const feed: FeedItem[] = [];
@@ -787,7 +803,73 @@ async function golfDetail(competition: string, eventId: string): Promise<EventDe
   if (ev.defendingChampion?.athlete?.displayName) info.push({ label: "Defending champ", value: ev.defendingChampion.athlete.displayName });
   info.push({ label: "Round", value: `${round} of ${comp?.format?.regulation?.periods ?? 4}` });
 
+  // Hole difficulty from every scored hole in the field.
+  const holeAgg = new Map<number, { sum: number; n: number }>();
+  for (const r of rows) for (const rd of r.rounds ?? []) for (const h of rd.holes) {
+    if (h.strokes == null) continue;
+    const a = holeAgg.get(h.hole) ?? { sum: 0, n: 0 };
+    a.sum += h.strokes;
+    a.n += 1;
+    holeAgg.set(h.hole, a);
+  }
+  const holes: any[] = course?.holes ?? [];
+  const diffs = holes.map((h) => { const a = holeAgg.get(h.number); return a && a.n >= 10 ? a.sum / a.n - h.shotsToPar : null; });
+  const order = diffs.map((d, i) => ({ d, i })).filter((x) => x.d != null).sort((a, b) => b.d! - a.d!);
+  const holeStats = holes.map((h, i) => {
+    const a = holeAgg.get(h.number);
+    const avg = a && a.n >= 10 ? Math.round((a.sum / a.n) * 100) / 100 : null;
+    const rank = order.findIndex((x) => x.i === i);
+    return { hole: h.number, par: h.shotsToPar, yards: num(h.totalYards), avg, rank: rank >= 0 ? rank + 1 : null };
+  });
+
+  // Leaders from the hole-by-hole cards.
+  const leaders: Array<{ label: string; name: string; value: string }> = [];
+  let birdies: { name: string; n: number } | null = null;
+  let lowRound: { name: string; v: number; r: number } | null = null;
+  for (const r of rows) {
+    let b = 0;
+    for (const rd of r.rounds ?? []) {
+      for (const h of rd.holes) if (h.strokes != null && h.par != null && h.strokes < h.par) b += 1;
+      const v = Number(rd.total);
+      const strokes = rd.holes.reduce((s2, h) => s2 + (h.strokes ?? 0), 0);
+      if (rd.holes.length === 18 && (!lowRound || strokes < lowRound.v)) lowRound = { name: r.name, v: strokes, r: rd.round };
+      void v;
+    }
+    if (!birdies || b > birdies.n) birdies = { name: r.name, n: b };
+  }
+  if (birdies?.n) leaders.push({ label: "Most birdies+", name: birdies.name, value: String(birdies.n) });
+  if (lowRound) leaders.push({ label: "Low round", name: lowRound.name, value: `${lowRound.v} (R${lowRound.r})` });
+  const mover = [...rows].sort((a, b) => (b.move ?? 0) - (a.move ?? 0))[0];
+  if (mover?.move && mover.move > 0) leaders.push({ label: "Biggest mover", name: mover.name, value: `▲${mover.move}` });
+  const hardest = holeStats.find((h) => h.rank === 1);
+  if (hardest?.avg != null) leaders.push({ label: "Hardest hole", name: `No. ${hardest.hole} · par ${hardest.par}`, value: `${hardest.avg} avg` });
+
+  // Position after each round for the top 10 (feed reports it per round).
+  const palette = ["#F5B700", "#00A6FB", "#FF5D73", "#7BE0AD", "#B388FF", "#FF9F1C", "#2EC4B6", "#E71D36", "#9BC53D", "#C3C3E6"];
+  const chartSeries: ChartSeries[] = (comp?.competitors ?? [])
+    .slice()
+    .sort((a: any, b: any) => (a.sortOrder ?? 999) - (b.sortOrder ?? 999))
+    .slice(0, 10)
+    .map((x: any, i: number) => ({ id: String(x.id), name: x.athlete?.shortName ?? x.athlete?.displayName ?? "", color: palette[i]!, points: (x.linescores ?? []).map((l: any) => num(l.currentPosition)) }));
+  const chart = chartSeries.some((c) => c.points.filter((p) => p != null).length > 1) ? { title: "Position after each round · top 10", invert: true, xLabel: "Round", series: chartSeries } : undefined;
+
+  const venueFacts: InfoItem[] = [];
+  if (course) {
+    venueFacts.push({ label: "Course", value: course.name }, { label: "Par", value: String(course.shotsToPar) });
+    if (course.totalYards) venueFacts.push({ label: "Yards", value: Number(course.totalYards).toLocaleString("en-US") });
+  }
+  if (ev.displayPurse) venueFacts.push({ label: "Purse", value: ev.displayPurse });
+  const firstTee = rows.map((r) => r.tee?.at).filter(Boolean).sort()[0];
+
   return {
+    statusLine: state === "post" ? "Final" : `Round ${round}${state === "in" ? " · In progress" : ""}`,
+    ...(state === "pre" && firstTee ? { countdownTo: firstTee } : {}),
+    venueFacts,
+    weather: await weatherAt([course?.address?.city, course?.address?.state, course?.address?.country, ...placeGuesses(course?.name)].filter(Boolean) as string[]),
+    ...(chart ? { chart } : {}),
+    leaders,
+    pastWinners: ev.defendingChampion?.athlete?.displayName ? [{ year: "Defending", name: ev.defendingChampion.athlete.displayName }] : [],
+    holeStats,
     sport: "golf",
     id: eventId,
     name: ev.name,
@@ -808,8 +890,35 @@ async function golfDetail(competition: string, eventId: string): Promise<EventDe
 }
 
 async function golfStandings(competition: string): Promise<EventStandings> {
-  // ESPN exposes no public season-points table for the site API; say so rather than invent one.
-  return { title: competition === "lpga" ? "Race to CME Globe" : "FedEx Cup", columns: [], rows: [], note: "Season points standings aren't available from our golf feed yet." };
+  const league = golfLeague(competition);
+  const year = new Date().getUTCFullYear();
+  return cached(`golf:stand:${league}:${year}`, 6 * 3_600_000, async () => {
+    const base = `https://sports.core.api.espn.com/v2/sports/golf/leagues/${league}/seasons/${year}/types/2/standings/0`;
+    const d = await json<any>(base);
+    const stat = (r: any, n: string) => r.records?.[0]?.stats?.find((x: any) => x.name === n);
+    const list = (d?.standings ?? [])
+      .map((r: any) => ({ r, pts: Number(stat(r, "cupPoints")?.value ?? 0) }))
+      .filter((x: any) => x.pts > 0)
+      .sort((a: any, b: any) => b.pts - a.pts)
+      .slice(0, 60);
+    const names = await Promise.all(list.map((x: any) => json<any>(String(x.r.athlete?.$ref ?? "").replace("http://", "https://"))));
+    const rows = list.map((x: any, i: number) => ({
+      pos: String(i + 1),
+      name: names[i]?.displayName ?? names[i]?.fullName ?? "—",
+      sub: [stat(x.r, "tournamentsPlayed")?.displayValue && `${stat(x.r, "tournamentsPlayed").displayValue} events`, stat(x.r, "scoringAverage")?.displayValue && `${Number(stat(x.r, "scoringAverage").value).toFixed(2)} avg`].filter(Boolean).join(" · "),
+      cells: [Math.round(x.pts).toLocaleString("en-US"), stat(x.r, "wins")?.displayValue ?? "0", stat(x.r, "topTenFinishes")?.displayValue ?? "0", stat(x.r, "cutsMade")?.displayValue ?? "—"],
+    }));
+    if (!rows.length) {
+      // Season off or no points table: list this season's winners instead of a dead end.
+      const board = await golfBoard(competition);
+      return {
+        title: "Season winners",
+        columns: [],
+        rows: board.filter((e) => e.state === "post" && e.headline).reverse().map((e, i) => ({ pos: String(i + 1), name: e.headline.replace(/^Winner:\s*/, ""), sub: e.name, cells: [] })),
+      } satisfies EventStandings;
+    }
+    return { title: league === "lpga" ? `Race to CME Globe · ${year}` : `FedEx Cup · ${year}`, columns: ["Pts", "Wins", "Top 10", "Cuts"], rows } satisfies EventStandings;
+  });
 }
 
 // ───────────────────────── Tennis ─────────────────────────
