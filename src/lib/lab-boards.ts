@@ -51,7 +51,7 @@ export interface LabIntel {
   /** Start % across outside leagues (0–100) by pool id, when the feed has it. */
   started?: Record<string, number>;
   /** Snap %, red-zone and goal-line touches by week, by pool id (nflverse). */
-  extra?: Record<string, { snap: Record<string, number>; rz: Record<string, number>; gl: Record<string, number> }>;
+  extra?: Record<string, { snap: Record<string, number>; rz: Record<string, number>; gl: Record<string, number>; adv?: Record<string, Record<string, number>> }>;
   /** Last week's rest-of-season rank by pool id. */
   rosPrev: Record<string, number>;
   /** Age and NFL seasons by pool id. */

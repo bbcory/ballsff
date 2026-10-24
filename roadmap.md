@@ -278,3 +278,6 @@ Plan: .lovable/plan/graphs-across-the-app-2026-10-20.md
 - [x] Compare shape chart (Lab Rankings → Compare, up to 4 players) and HQ roster-vs-league radar.
 - [ ] Standings-over-time line: needs weekly standings snapshots saved (none stored today).
 - [ ] My Team screen rework (waiting on user's direction)
+
+## Later (user asked to be reminded)
+- [ ] Fantasy NASCAR, Yahoo-style tiered groups (A/B/C with start limits) — after the user's current priorities.
