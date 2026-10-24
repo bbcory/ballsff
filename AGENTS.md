@@ -42,3 +42,5 @@
 - Lab pool/intel builds are cached durably in lab_cache (src/lib/lab-cache.server.ts): fresh 10 min, stale-while-rebuild up to 6 h — cold server instances otherwise rebuild for seconds.
 - PFF Pro data (src/lib/pff.server.ts) is pulled only by the leased weekly refresh-pff job (100 reads/min account budget), linked NFL by pff_id→espn_id via nflverse, and read through pff_season_cache; its projection layers (routes, trench) are judged by checkFactors like every other layer.
 - Field sports (NASCAR/F1/golf/tennis) use event-sports.server.ts + /live/event/$sport/$eventId, not home/away game rows; attach live feeds only by exact provider event/session IDs — prevents wrong-race data.
+
+- Device screen cache: src/lib/persist-cache.ts allowlists slow-changing query keys per account (deny live/draft/chat/waivers/trades/predict/admin), restored stale — keeps return visits instant without leaking or showing stale live data.
