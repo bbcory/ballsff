@@ -818,6 +818,7 @@ async function teamWeek(b: Awaited<ReturnType<typeof leagueBundle>>, teamId: str
   let projRest = 0;
   const today = easternDayKey();
   const weekPts = new Map<string, number>();
+  const weekLines = new Map<string, StatLine[]>();
   const focusDay = today < days[0]! ? days[0]! : today > days[6]! ? days[6]! : today;
   let focusLineup: Lineup = [];
   for (const d of days) {
@@ -830,6 +831,7 @@ async function teamWeek(b: Awaited<ReturnType<typeof leagueBundle>>, teamId: str
       if (g) {
         lines.push(g.stats);
         weekPts.set(pid, (weekPts.get(pid) ?? 0) + fantasyPoints(g.stats, b.weights));
+        weekLines.set(pid, [...(weekLines.get(pid) ?? []), g.stats]);
       } else if (d >= today) {
         const p = pool.get(pid);
         const game = p?.team ? sched.get(d)?.get(p.team) : undefined;
@@ -855,6 +857,7 @@ async function teamWeek(b: Awaited<ReturnType<typeof leagueBundle>>, teamId: str
       index: l.index,
       player: p ? { id: p.id, name: p.name, team: p.team, positions: p.positions, headshot: p.headshot, injury: p.injury } : null,
       weekPts: p ? r1(weekPts.get(p.id) ?? 0) : 0,
+      breakdown: p ? weightBreakdown(sumStats(weekLines.get(p.id) ?? []), b.weights) : [],
       dayPts: g ? r1(fantasyPoints(g.stats, b.weights)) : null,
       dayProj: p && game ? r1(dp ? fantasyPoints(dp.stats, b.weights) : dayAdjusted(b.sport, p, game)) : null,
       game: game ? { opp: game.opp, home: game.home, state: game.state, starts: game.starts } : null,
@@ -1013,6 +1016,7 @@ export async function getHoopsTeamWeek(leagueId: string, teamId: string, week: n
         projectionUpdatedAt: null,
         statLine: row.dayPts == null ? "" : `${row.dayPts.toFixed(1)} today`,
         stats: {},
+        breakdown: row.breakdown,
         isRedZone: false,
         isStale: false,
         hasPossession: false,
