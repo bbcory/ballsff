@@ -23,6 +23,22 @@ import {
 import { availabilityMultiplier, neutralPoints } from "./projection-model";
 import { LAYER_KEYS, layerEffects, leagueBaselines, type LayerKey, type PbpContext } from "./projection-layers";
 import { loadPbpContext } from "./pbp-context.server";
+import { unitGrades } from "./pff-model";
+import type { PffContext } from "./projection-layers";
+
+/** PFF context through `throughWeek`, keyed by our player id — never sees later weeks. */
+async function loadPffContext(season: number, throughWeek: number): Promise<PffContext | null> {
+  const { readPffSeason } = await import("./pff.server");
+  const s = await readPffSeason("nfl", season);
+  if (!s) return null;
+  const players: PffContext["players"] = {};
+  for (const p of Object.values(s.players)) {
+    if (!p.our) continue;
+    const weeks = Object.entries(p.w).filter(([w]) => Number(w) <= throughWeek).sort((a, b) => Number(a[0]) - Number(b[0])).map(([, v]) => v);
+    if (weeks.length) players[p.our] = weeks;
+  }
+  return { players, units: unitGrades(s, throughWeek) };
+}
 import { canonicalTeamCode } from "./nfl-team-codes";
 import { oddsByTeam } from "./odds.server";
 import { weatherByTeam } from "./weather.server";
@@ -192,7 +208,9 @@ export async function gatherWeekInputs(season: number, week: number): Promise<We
     priorPointsByPlayer(season, week),
     observedByPlayer(season, week),
   ]);
-  const pbp = week > 1 ? await loadPbpContext(season, week - 1).catch(() => null) : null;
+  const pbpBase = week > 1 ? await loadPbpContext(season, week - 1).catch(() => null) : null;
+  const pffCtx = week > 1 ? await loadPffContext(season, week - 1).catch(() => null) : null;
+  const pbp: PbpContext | null = pbpBase || pffCtx ? { defense: {}, offense: {}, receivers: {}, ...(pbpBase ?? {}), ...(pffCtx ? { pff: pffCtx } : {}) } : null;
 
   // League-average points allowed per position, so a matchup can be compared.
   const averageAllowed = new Map<string, number>();
@@ -429,6 +447,7 @@ export function projectFromInputs(
           opponent: canonicalTeamCode(player.opponent) ?? player.opponent,
           touches: per("rush_att") + per("rec_tgt"),
           deep: player.style === "wr_deep",
+          targets: per("rec_tgt"),
         },
         lg,
       );
@@ -629,8 +648,10 @@ export interface FactorFlags {
   pace: boolean;
   volume: boolean;
   pressure: boolean;
+  routes: boolean;
+  trench: boolean;
 }
-const ALL_ON: FactorFlags = { style: true, handoff: true, qb: true, slot: true, pace: true, volume: true, pressure: true };
+const ALL_ON: FactorFlags = { style: true, handoff: true, qb: true, slot: true, pace: true, volume: true, pressure: true, routes: true, trench: true };
 
 const FACTOR_KEY = "projection_factors";
 
@@ -663,7 +684,7 @@ export interface FactorReport {
 export async function checkFactors(season: number, throughWeek: number): Promise<FactorReport> {
   const db = await admin();
   const weeks = [throughWeek - 2, throughWeek - 1, throughWeek].filter((w) => w >= 2);
-  const replayed: Record<"style" | LayerKey, FactorSample[]> = { style: [], slot: [], pace: [], volume: [], pressure: [] };
+  const replayed: Record<"style" | LayerKey, FactorSample[]> = { style: [], slot: [], pace: [], volume: [], pressure: [], routes: [], trench: [] };
   const stored: Record<"handoff" | "qb", FactorSample[]> = { handoff: [], qb: [] };
   for (const week of weeks) {
     const actual = new Map<string, number>();

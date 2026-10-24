@@ -46,15 +46,23 @@ export interface PbpContext {
   offense: Record<string, OffenseAgg>;
   /** Keyed by our nfl_players id. */
   receivers: Record<string, ReceiverAgg>;
+  /** PFF Pro charting through the same week (optional). */
+  pff?: PffContext;
 }
 
-export type LayerKey = "slot" | "pace" | "volume" | "pressure";
-export const LAYER_KEYS: LayerKey[] = ["slot", "pace", "volume", "pressure"];
+/** PFF season-to-date context; player weeks keyed by our nfl_players id, oldest first. */
+export interface PffContext {
+  players: Record<string, Array<{ routes?: number; routeRate?: number; tgt?: number; grRoute?: number; grRun?: number; grPass?: number }>>;
+  units: Record<string, { pb?: number; rb?: number; pr?: number; rd?: number; cv?: number; games: number; db: number }>;
+}
+
+export type LayerKey = "slot" | "pace" | "volume" | "pressure" | "routes" | "trench";
+export const LAYER_KEYS: LayerKey[] = ["slot", "pace", "volume", "pressure", "routes", "trench"];
 
 /** Weight per layer (1 = as designed); tune here. */
-export const LAYER_WEIGHTS: Record<LayerKey, number> = { slot: 1, pace: 1, volume: 1, pressure: 1 };
+export const LAYER_WEIGHTS: Record<LayerKey, number> = { slot: 1, pace: 1, volume: 1, pressure: 1, routes: 1, trench: 1 };
 /** Largest move each layer may make to a projection, either way. */
-export const LAYER_CAPS: Record<LayerKey, number> = { slot: 0.08, pace: 0.05, volume: 0.06, pressure: 0.04 };
+export const LAYER_CAPS: Record<LayerKey, number> = { slot: 0.08, pace: 0.05, volume: 0.06, pressure: 0.04, routes: 0.1, trench: 0.05 };
 
 export interface LayerEffect {
   key: LayerKey;
@@ -98,6 +106,8 @@ export interface LayerPlayer {
   /** Recent carries + targets per game, for the "high-volume RB" test. */
   touches: number;
   deep: boolean;
+  /** Recent targets per game (from his stat lines), for the routes layer. */
+  targets?: number;
 }
 
 /** Every layer that applies to this player, already capped and weighted. */
@@ -184,6 +194,71 @@ export function layerEffects(ctx: PbpContext, p: LayerPlayer, lg = league(ctx)):
         key: "pressure",
         scale: [{ prefixes: p.position === "QB" ? ["pass_yd", "pass_td"] : ["rec_yd", "rec_td"], mult }],
         note: mult <= 0.98 ? `${p.opponent}'s pass rush vs this line` : mult >= 1.02 ? `Clean pockets likely vs ${p.opponent}` : null,
+      });
+  }
+  if (ctx.pff) out.push(...pffEffects(ctx.pff, p));
+  return out;
+}
+
+const mean = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null);
+
+/**
+ * PFF layers.
+ *  - routes: expected targets = recent route rate x team dropbacks x his
+ *    (shrunk) targets per route, vs the targets his stat lines show. Catches a
+ *    role change (more routes) before the box score does.
+ *  - trench: team pass-block grade vs opponent pass-rush grade (passing and
+ *    receiving), run-block vs run-defense (rushing), opponent coverage grade
+ *    (receiving). Grades are season-to-date, snap-weighted, through last week.
+ */
+export function pffEffects(ctx: PffContext, p: LayerPlayer): LayerEffect[] {
+  const out: LayerEffect[] = [];
+  const wk = ctx.players[p.id] ?? [];
+  const own = ctx.units[p.team];
+  const opp = ctx.units[p.opponent];
+  if (["WR", "TE", "RB"].includes(p.position) && wk.length >= 3 && own && own.games >= 3 && own.db > 0 && p.targets != null && p.targets > 0) {
+    const routes = wk.reduce((a, w) => a + (w.routes ?? 0), 0);
+    const tgts = wk.reduce((a, w) => a + (w.tgt ?? 0), 0);
+    const base = p.position === "RB" ? 0.2 : p.position === "TE" ? 0.19 : 0.21;
+    const tprr = (tgts + base * 60) / (routes + 60);
+    const recent = mean(wk.slice(-2).map((w) => w.routeRate).filter((x): x is number => x != null));
+    const before = mean(wk.slice(0, -2).map((w) => w.routeRate).filter((x): x is number => x != null));
+    if (recent != null) {
+      const expected = (recent / 100) * (own.db / own.games) * tprr;
+      const mult = 1 + clamp(0.5 * (expected / p.targets - 1) * LAYER_WEIGHTS.routes, -LAYER_CAPS.routes, LAYER_CAPS.routes);
+      if (Math.abs(mult - 1) >= 0.01)
+        out.push({
+          key: "routes",
+          scale: [{ prefixes: ["rec"], mult }],
+          note:
+            before != null && Math.abs(recent - before) >= 8
+              ? `Running a route on ${Math.round(recent)}% of dropbacks lately (was ${Math.round(before)}%)`
+              : Math.abs(mult - 1) >= 0.04
+                ? `${Math.round(tprr * 100)}% of his routes draw a target`
+                : null,
+        });
+    }
+  }
+  if (own && opp && own.games >= 3 && opp.games >= 3) {
+    const g = (v: number | undefined) => (v == null ? 0 : v - 65); // PFF grades centre near the mid-60s
+    const passEdge = (g(own.pb) - g(opp.pr)) / 10;
+    const runEdge = (g(own.rb) - g(opp.rd)) / 10;
+    const covEdge = -g(opp.cv) / 10;
+    const cap = LAYER_CAPS.trench;
+    const w = LAYER_WEIGHTS.trench;
+    const scale: LayerEffect["scale"] = [];
+    if (p.position === "QB") scale.push({ prefixes: ["pass_"], mult: 1 + clamp(0.02 * passEdge * w, -cap, cap) });
+    if (p.position === "WR" || p.position === "TE") scale.push({ prefixes: ["rec"], mult: 1 + clamp((0.012 * passEdge + 0.015 * covEdge) * w, -cap, cap) });
+    if (p.position === "RB" || p.position === "QB") scale.push({ prefixes: ["rush_"], mult: 1 + clamp(0.025 * runEdge * w, -cap, cap) });
+    const big = scale.reduce((m, s) => (Math.abs(s.mult - 1) > Math.abs(m - 1) ? s.mult : m), 1);
+    if (Math.abs(big - 1) >= 0.01)
+      out.push({
+        key: "trench",
+        scale,
+        note:
+          Math.abs(big - 1) < 0.025 ? null
+            : p.position === "RB" ? `${big > 1 ? "His run blocking has the edge on" : "Run blocking is outmatched by"} ${p.opponent}'s front`
+              : big > 1 ? `Pass protection should hold up vs ${p.opponent}` : `${p.opponent}'s pass rush/coverage grades are a problem`,
       });
   }
   return out;
