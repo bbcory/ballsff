@@ -87,6 +87,29 @@ function meanOf(xs: (number | null)[]): number | null {
 
 export interface LeaderRow { player: LabPlayer; value: number; spark: (number | null)[] }
 
+/* Qualifying rules — keep cameo games and tiny samples off the leader boards. */
+const ROUTE_RATE = new Set<string>(["pff_yprr", "pff_tprr", "pff_grRoute", "pff_slot", "pff_wide", "pff_inline"]);
+const TARGET_RATE = new Set<string>(["dropRate", "pff_adotP", "pff_cRate", "pff_mtfRec", "pff_yacR", "catchable", "contested", "drops", "paTgt", "brkRec", "adot", "yac", "sep"]);
+const RUSH_RATE = new Set<string>(["pff_elusive", "pff_mtfRush", "pff_ycoAtt", "pff_breakaway", "pff_grRun", "pff_zone", "ybc", "yaco", "brkRush", "ryoe", "in10"]);
+const PASS_RATE = new Set<string>(["pff_grPass", "pff_btt", "pff_twp", "pff_ttt", "pff_acc", "pff_p2s", "pff_pressPct", "pff_blitzPct", "pff_grPress", "badThrow", "pressure", "sacked", "blitzed", "paRate", "oop"]);
+/** A game counts toward a sample only if he played a real share of snaps (when snaps are known). */
+export const MIN_GAME_SNAP = 20;
+
+/** Games needed for a season board (half the weeks played so far, at least 3) or a last-N window. */
+export function minQualifyingGames(window: number, weeksPlayed: number): number {
+  if (window > 0) return Math.min(window, Math.max(2, Math.ceil(window * 0.6)));
+  return Math.max(3, Math.ceil(weeksPlayed * 0.5));
+}
+
+/** Per-game volume a rate stat needs, by the volume it's measured on. */
+export function volumeFloor(key: string, pos: string): { field: "routes" | "tgt" | "car" | "att"; min: number } | null {
+  if (ROUTE_RATE.has(key)) return { field: "routes", min: pos === "RB" ? 8 : 12 };
+  if (TARGET_RATE.has(key)) return { field: "tgt", min: pos === "RB" ? 2 : 3 };
+  if (RUSH_RATE.has(key)) return { field: "car", min: pos === "QB" ? 3 : 6 };
+  if (PASS_RATE.has(key)) return { field: "att", min: 15 };
+  return null;
+}
+
 /** Top players by their last-3-games average of a stat (min 2 recorded values). */
 export interface LeaderOpts { window?: number; minSnap?: number; healthy?: boolean }
 /** window = games (0 = season). minSnap drops games under that snap % (injury exits, cameo games) before averaging. healthy hides injury-tagged players. */
@@ -97,10 +120,18 @@ export function positionLeaders(players: LabPlayer[], intel: LabIntel | null | u
     if (pos !== "ALL" ? p.pos !== pos : !["QB", "RB", "WR", "TE"].includes(p.pos)) continue;
     if (healthy && p.injury) continue;
     let wk = weeksOf(intel, p.id);
-    if (minSnap > 0) wk = wk.filter((u) => { const s = trendValue(intel, p.id, u.w, "snap"); return s != null && s >= minSnap; });
+    // Drop cameo games (under the snap floor) whenever snap data exists.
+    const floor = Math.max(minSnap, MIN_GAME_SNAP);
+    wk = wk.filter((u) => { const s = trendValue(intel, p.id, u.w, "snap"); return s == null ? minSnap === 0 : s >= floor; });
     if (window > 0) wk = wk.slice(-window);
+    const vol = volumeFloor(key, p.pos);
+    if (vol) {
+      const per = wk.map((u) => (vol.field === "routes" ? trendValue(intel, p.id, u.w, "pff_routes") : vol.field === "tgt" ? u.tgt : vol.field === "car" ? u.car : u.att ?? null));
+      const known = per.filter((x): x is number => x != null);
+      if (known.length && known.reduce((a, b) => a + b, 0) / known.length < vol.min) continue;
+    }
     const last = wk.map((u) => trendValue(intel, p.id, u.w, key));
-    if (last.filter((x) => x != null).length < Math.min(2, window || 2)) continue;
+    if (last.filter((x) => x != null).length < minQualifyingGames(window, intel?.lastWeek ?? 0)) continue;
     const value = meanOf(last);
     if (value == null) continue;
     out.push({ player: p, value, spark: series(intel, p.id, key, 5) });
