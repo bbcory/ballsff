@@ -5,7 +5,7 @@
 import { syncNflState, syncWeekProjections, syncWeekStats } from "./sleeper.server";
 import { anyGameLive, gameStateByTeam, liveHealth } from "./nfl-live.server";
 import { DEFAULT_SCORING, type ScoringRules } from "./league-settings";
-import { scoreStatLine, type StatLine } from "./scoring";
+import { scoreBreakdown, scoreStatLine, type PointPart, type StatLine } from "./scoring";
 import { ensureDvp, getGradeTable, type MatchupGradeDetail } from "./matchup-grade.server";
 import { formatStatLine } from "./stat-line";
 import { gameStillPending, resolveFantasyWeek, seasonForDate, weekForDate } from "./season-week";
@@ -165,6 +165,8 @@ export interface PlayerRow {
   statLine: string;
   /** Raw cached stat map for this week, for the live box-score popup. */
   stats: Record<string, number>;
+  /** Itemised fantasy points under this league's scoring. */
+  breakdown?: PointPart[];
   isRedZone: boolean;
   /** The live feed for this player's game is behind; don't show live markers. */
   isStale: boolean;
@@ -298,6 +300,7 @@ async function rosterWithPoints(leagueId: string, teamIds: string[], season: num
       projectionUpdatedAt: feedProjection?.updatedAt ?? null,
       statLine: formatStatLine(statLine.get(p.id), p.position),
       stats: (statLine.get(p.id) ?? {}) as Record<string, number>,
+      breakdown: scoreBreakdown(statLine.get(p.id), p.position, scoring),
 
       isRedZone: game?.isRedZone ?? false,
       isStale: Boolean(game?.stale),
