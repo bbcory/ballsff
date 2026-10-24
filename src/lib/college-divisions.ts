@@ -35,10 +35,15 @@ export function scopeCompetition(sport: string, competition = ""): string {
 export function normalizeCompetition(sport: string, competition: unknown): string {
   if (sport === "soccer") return isSoccerCompetition(competition) ? (competition as string) : DEFAULT_SOCCER_COMPETITION;
   if (sport === "ncaaf" && isCfbDivision(competition)) return competition;
+  const series = EVENT_SERIES[sport];
+  if (series && typeof competition === "string" && series.includes(competition)) return competition;
   return "";
 }
 
+/** Non-default series/tours for the field sports ("" = Cup / PGA / ATP). */
+const EVENT_SERIES: Record<string, string[]> = { nascar: ["xfinity", "truck"], golf: ["lpga"], tennis: ["wta"] };
+
 /** True when a search param competition is valid for some sport. */
 export function isScopedCompetition(v: unknown) {
-  return isSoccerCompetition(v) || isCfbDivision(v);
+  return isSoccerCompetition(v) || isCfbDivision(v) || Object.values(EVENT_SERIES).some((list) => list.includes(v as string));
 }

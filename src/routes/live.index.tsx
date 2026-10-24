@@ -11,6 +11,7 @@ import {
   bracketInSeason,
   dayLabel,
   isCollege,
+  isEventSport,
   isSportKey,
   mergeSportOrder,
   sportConfig,
@@ -37,6 +38,7 @@ import { dayMomentsQuery } from "@/lib/sports-moments-queries";
 import { MomentRail } from "@/components/live/sport-moment";
 import { TopPlaysRail } from "@/components/live/career-moments";
 import { SportGlyph } from "@/components/live/sport-glyph";
+import { EventBoard, EventCompetitionPicker, EventStandingsView } from "@/components/live/event-sports";
 import { UfcCardList, UfcQuietFiller, UfcRankingsView } from "@/components/live/ufc";
 import {
   DEFAULT_SOCCER_COMPETITION,
@@ -103,10 +105,10 @@ function ScoreboardPage() {
 
   // Keep every sport warm and expose its current live count in the selector.
   const sportScoreboards = useQueries({
-    queries: SPORTS.map((item) => scoreboardQuery(item.key, "", item.key === "soccer" ? DEFAULT_SOCCER_COMPETITION : "")),
+    queries: SPORTS.filter((item) => !isEventSport(item.key)).map((item) => scoreboardQuery(item.key, "", item.key === "soccer" ? DEFAULT_SOCCER_COMPETITION : "")),
   });
   const liveCounts = useMemo(
-    () => Object.fromEntries(SPORTS.map((item, i) => [item.key, sportScoreboards[i]?.data?.games.filter((game) => game.status === "in").length ?? 0])) as Record<SportKey, number>,
+    () => Object.fromEntries(SPORTS.filter((item) => !isEventSport(item.key)).map((item, i) => [item.key, sportScoreboards[i]?.data?.games.filter((game) => game.status === "in").length ?? 0])) as Record<SportKey, number>,
     [sportScoreboards],
   );
 
@@ -135,7 +137,7 @@ function ScoreboardPage() {
   const moments = useQuery({ ...dayMomentsQuery(sport, day, liveCount > 0, activeCompetition), enabled: tab === "scores" && Boolean(day) });
   // Brackets stay hidden until a sport is within about a week of its postseason.
   const showBracket =
-    sport !== "ufc" && (bracketInSeason(sport) || games.some((g) => g.seasonType === "postseason"));
+    sport !== "ufc" && !isEventSport(sport) && (bracketInSeason(sport) || games.some((g) => g.seasonType === "postseason"));
 
   const go = (next: { sport?: SportKey; competition?: string; date?: string | undefined; resetDate?: boolean; tab?: "scores" | "standings" }) =>
     void navigate({
@@ -251,6 +253,10 @@ function ScoreboardPage() {
         </section>
       )}
 
+      {isEventSport(sport) && (
+        <EventCompetitionPicker sport={sport as "nascar"} value={activeCompetition} onChange={(c) => go({ competition: c, resetDate: true })} />
+      )}
+
       {/* Scores / Standings, then the deeper league pages */}
       <div className="mb-2 flex items-center gap-2 border-y border-border bg-surface-2/40 px-1 py-1">
         <div className="flex shrink-0 gap-1">
@@ -258,13 +264,13 @@ function ScoreboardPage() {
             <button
               key={t}
               type="button"
-              disabled={t === "standings" && !sportHasTeamProfiles(sport) && sport !== "ufc"}
+              disabled={t === "standings" && !sportHasTeamProfiles(sport) && sport !== "ufc" && !isEventSport(sport)}
               onClick={() => go({ tab: t })}
               className={`h-7 rounded-md px-3 text-[11px] font-semibold uppercase ${
                 tab === t ? "bg-primary text-primary-foreground" : "text-muted-foreground disabled:opacity-40"
               }`}
             >
-              {t === "scores" ? "Scores" : sport === "ufc" ? "Rankings" : "Standings"}
+              {t === "scores" ? (isEventSport(sport) ? "Events" : "Scores") : sport === "ufc" || sport === "tennis" ? "Rankings" : "Standings"}
             </button>
           ))}
         </div>
@@ -272,7 +278,7 @@ function ScoreboardPage() {
           <button type="button" aria-label="Search teams and players" onClick={() => setSearchOpen(true)} className="flex h-7 w-7 items-center justify-center rounded-md border border-border bg-surface-2 text-foreground">
             <Search className="h-3.5 w-3.5" />
           </button>
-          {sport !== "ufc" && (
+          {sport !== "ufc" && !isEventSport(sport) && (
             <Link to="/live/compare" search={{ sport }} className="active:text-foreground">
               Compare
             </Link>
@@ -303,7 +309,7 @@ function ScoreboardPage() {
 
       {tab === "standings" ? (
         !sportHasTeamProfiles(sport) ? (
-          sport === "ufc" ? <UfcRankingsView /> : (
+          sport === "ufc" ? <UfcRankingsView /> : isEventSport(sport) ? <EventStandingsView sport={sport as "nascar"} competition={activeCompetition} /> : (
           <p className="rounded-xl border border-border bg-surface-2 p-4 text-sm text-muted-foreground">
             Standings are not part of this sport.
           </p>)
@@ -322,6 +328,11 @@ function ScoreboardPage() {
             onToggleFavorite={user ? (code) => void starTeam(code) : undefined}
           />
         )
+      ) : isEventSport(sport) ? (
+        <>
+          <EventBoard sport={sport as "nascar"} competition={activeCompetition} />
+          <SportNews key={`${sport}:${activeCompetition}`} sport={sport} competition={activeCompetition} />
+        </>
       ) : (
         <>
           <IfPredict><ScoresGameStats sport={sport} /></IfPredict>
