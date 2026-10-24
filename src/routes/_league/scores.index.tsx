@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { rememberQuery, seedQuery } from "@/lib/matchup-cache";
 import { ChevronRight, Flame, Trophy } from "lucide-react";
 
 import {
@@ -35,6 +36,14 @@ function Skeleton({ className = "" }: { className?: string }) {
 function ScoresPage() {
   const { activeLeagueId } = useActiveLeague();
   const queryClient = useQueryClient();
+  // Paint the last-seen week and scoreboard from the device, then refresh behind it.
+  useEffect(() => {
+    if (!activeLeagueId) return;
+    const wk = weekInfoQuery(activeLeagueId).queryKey;
+    seedQuery(queryClient, wk);
+    const cached = queryClient.getQueryData(wk) as { week?: number } | undefined;
+    if (cached?.week) seedQuery(queryClient, scoreboardQuery(activeLeagueId, cached.week).queryKey);
+  }, [activeLeagueId, queryClient]);
   const info = useQuery(weekInfoQuery(activeLeagueId));
   const bundle = useQuery(leagueBundleQuery(activeLeagueId));
   const settings = useQuery(leagueSettingsQuery(activeLeagueId));
@@ -46,6 +55,12 @@ function ScoresPage() {
 
   const board = useQuery(scoreboardQuery(activeLeagueId, week));
   const standings = useQuery(standingsQuery(activeLeagueId));
+  useEffect(() => {
+    if (info.data && activeLeagueId) rememberQuery(weekInfoQuery(activeLeagueId).queryKey, info.data);
+  }, [info.data, activeLeagueId]);
+  useEffect(() => {
+    if (board.data && !board.isPlaceholderData && activeLeagueId && week) rememberQuery(scoreboardQuery(activeLeagueId, week).queryKey, board.data);
+  }, [board.data, board.isPlaceholderData, activeLeagueId, week]);
 
   const myTeamId = bundle.data?.myTeamId ?? null;
   const weeks = info.data?.weeks ?? 14;
