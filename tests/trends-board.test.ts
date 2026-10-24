@@ -13,10 +13,11 @@ describe("trends board", () => {
     const i = intel({ a: [W(1, 0.1), W(2, 0.2), W(3, 0.2)], b: [W(1, 0.3), W(2, 0.3), W(3, 0.3)] }, {});
     expect(positionLeaders([P("a", "WR"), P("b", "WR")], i, "WR", "tgtShare").map((r) => r.player.id)).toEqual(["b", "a"]);
   });
-  it("min-snap filter drops early-exit games from the average; healthy hides tagged", () => {
-    const i = intel({ a: [W(1, 0.3), W(2, 0.3), W(3, 0.0)] }, { a: { 1: 80, 2: 80, 3: 10 } });
+  it("cameo games (under 20% snaps) never count; min-snap raises the floor; healthy hides tagged", () => {
+    const i = intel({ a: [W(1, 0.3), W(2, 0.3), W(3, 0.0), W(4, 0.0)] }, { a: { 1: 80, 2: 80, 3: 10, 4: 40 } });
     expect(positionLeaders([P("a", "WR")], i, "WR", "tgtShare", 5, { window: 0 })[0]!.value).toBe(20);
-    expect(positionLeaders([P("a", "WR")], i, "WR", "tgtShare", 5, { window: 0, minSnap: 50 })[0]!.value).toBe(30);
+    // Only two games at 50%+ — below the 3-game season minimum, so he drops off.
+    expect(positionLeaders([P("a", "WR")], i, "WR", "tgtShare", 5, { window: 0, minSnap: 50 })).toEqual([]);
     expect(positionLeaders([P("a", "WR", "Q")], i, "WR", "tgtShare", 5, { healthy: true })).toEqual([]);
   });
   it("snap streak excludes injury-tagged and players who missed the latest week", () => {
@@ -46,4 +47,15 @@ describe("advanced trend stats", () => {
     expect(trendValue(base, "a", 1, "catchable")).toBeNull();
     expect(trendValue(base, "a", 2, "drops")).toBeNull();
   });
+});
+
+import { minQualifyingGames, volumeFloor } from "../src/lib/trends-board";
+describe("leader qualifying minimums", () => {
+  it("season boards need half the weeks played, at least 3", () => {
+    expect(minQualifyingGames(0, 7)).toBe(4);
+    expect(minQualifyingGames(0, 2)).toBe(3);
+  });
+  it("last-5 window needs 3 games", () => expect(minQualifyingGames(5, 7)).toBe(3));
+  it("yards per route run needs 12 routes/game for WRs", () => expect(volumeFloor("pff_yprr", "WR")).toEqual({ field: "routes", min: 12 }));
+  it("QB pass stats need 15 attempts/game", () => expect(volumeFloor("pff_btt", "QB")).toEqual({ field: "att", min: 15 }));
 });

@@ -6,7 +6,7 @@ import { buildNameIndex, normName, searchPlayers } from "@/lib/lab-ask";
 import type { LabIntel } from "@/lib/lab-boards";
 import type { LabPlayer } from "@/lib/lab";
 import {
-  ALL_BOARD, POS_BOARDS, TREND_LABEL, fmt, positionLeaders, snapStreaks, trendValue, usageMoves, weeksOf, type TrendKey,
+  ALL_BOARD, POS_BOARDS, TREND_LABEL, fmt, positionLeaders, minQualifyingGames, volumeFloor, MIN_GAME_SNAP, snapStreaks, trendValue, usageMoves, weeksOf, type TrendKey,
 } from "@/lib/trends-board";
 
 export const POSITIONS = ["ALL", "QB", "RB", "WR", "TE"] as const;
@@ -110,7 +110,10 @@ function Board({ players, intel, pos, keys, onPick }: { players: LabPlayer[]; in
   return (
     <section className={wrap} data-no-swipe-back={full ? "" : undefined}>
       <div className="mb-2 flex items-center justify-between gap-2">
-        <h3 className="text-[11px] font-bold uppercase tracking-[0.16em] text-muted-foreground">{pos === "ALL" ? "All skill" : pos} leaders · {win ? `last ${win}` : "season"}</h3>
+        <div className="min-w-0">
+          <h3 className="text-[11px] font-bold uppercase tracking-[0.16em] text-muted-foreground">{pos === "ALL" ? "All skill" : pos} leaders · {win ? `last ${win}` : "season"}</h3>
+          <p className="text-[10px] text-muted-foreground">Min {minQualifyingGames(win, intel?.lastWeek ?? 0)} games at {Math.max(minSnap, MIN_GAME_SNAP)}%+ snaps{volumeFloor(key, pos) ? ` · ${volumeFloor(key, pos)!.min}+ ${({ routes: "routes", tgt: "targets", car: "carries", att: "attempts" } as const)[volumeFloor(key, pos)!.field]}/game` : ""}</p>
+        </div>
         <button type="button" aria-label={full ? "Close full screen" : "Expand"} onClick={() => setFull((f) => !f)} className="flex h-7 w-7 items-center justify-center rounded-full bg-surface-2 text-muted-foreground">{full ? <X className="h-4 w-4" /> : <Maximize2 className="h-3.5 w-3.5" />}</button>
       </div>
       <div className="mb-1.5 flex items-center gap-1 overflow-x-auto">
