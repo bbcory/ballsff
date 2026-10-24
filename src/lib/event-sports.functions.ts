@@ -57,3 +57,23 @@ export const eventStandingsQuery = (sport: string, competition: string) =>
     queryFn: () => getEventStandingsFn({ data: { sport, competition } }),
     staleTime: 10 * 60_000,
   });
+
+export const getEventProfileFn = createServerFn({ method: "GET" })
+  .inputValidator((input: { sport: string; competition?: string; eventId: string; athleteId: string }) => ({
+    sport: sportOf(input?.sport),
+    competition: clean(input?.competition, 12),
+    eventId: clean(input?.eventId, 24),
+    athleteId: clean(input?.athleteId, 24),
+  }))
+  .handler(async ({ data }) => {
+    const { getEventProfile } = await import("./event-sports.server");
+    return getEventProfile(data.sport, data.competition, data.eventId, data.athleteId);
+  });
+
+export const eventProfileQuery = (sport: string, competition: string, eventId: string, athleteId: string) =>
+  queryOptions({
+    queryKey: ["event-profile", sport, competition, eventId, athleteId],
+    queryFn: () => getEventProfileFn({ data: { sport, competition, eventId, athleteId } }),
+    staleTime: 5 * 60_000,
+    enabled: Boolean(athleteId),
+  });

@@ -950,7 +950,8 @@ async function tennisBoard(competition: string): Promise<EventCard[]> {
 
 function tennisSide(c: any): TennisSide {
   return {
-    name: c?.athlete?.displayName ?? c?.roster?.shortDisplayName ?? (c?.athletes ?? []).map((a: any) => a.shortName).join(" / ") ?? "TBD",
+    name: c?.athlete?.displayName ?? c?.roster?.shortDisplayName ?? ((c?.athletes ?? []).map((a: any) => a.shortName ?? a.displayName).join(" / ") || "TBD"),
+    ...(c?.athlete?.id ? { athleteId: String(c.athlete.id) } : {}),
     ...(c?.athlete?.flag?.href ? { flag: c.athlete.flag.href } : {}),
     ...(c?.curatedRank?.current ? { seed: String(c.curatedRank.current) } : c?.seed ? { seed: String(c.seed) } : {}),
     sets: (c?.linescores ?? []).map((l: any) => ({ games: num(l.value), tiebreak: num(l.tiebreak), won: Boolean(l.winner) })),
@@ -978,14 +979,21 @@ export function parseTennisMatches(ev: any): TennisMatch[] {
   );
 }
 
-async function tennisDetail(competition: string, eventId: string): Promise<EventDetail | null> {
+async function tennisDetail(competition: string, eventId: string, requested = ""): Promise<EventDetail | null> {
   const tour = tennisTour(competition);
   const sb = await cached(`tennis:sb:${tour}`, 6_000, () => json<any>(`${ESPN}/tennis/${tour}/scoreboard`));
   const ev = (sb?.events ?? []).find((e: any) => String(e.id) === eventId);
   if (!ev) return null;
   const matches = parseTennisMatches(ev);
   const groups = [...new Set(matches.map((m) => m.group))];
-  const session = groups[0] ?? "";
+  const session = pickSession(groups, requested);
+  // Rankings next to every name (matched by provider athlete id).
+  const ranks = await cached(`tennis:rank:${tour}`, 60 * 60_000, () => json<any>(`${ESPN}/tennis/${tour}/rankings`));
+  const rankBy = new Map<string, number>((ranks?.rankings?.[0]?.ranks ?? []).map((r: any) => [String(r.athlete?.id), Number(r.current)]));
+  for (const m of matches) for (const sd of m.sides) {
+    const r = sd.athleteId ? rankBy.get(sd.athleteId) : undefined;
+    if (r) sd.rank = r;
+  }
   const feed: FeedItem[] = matches
     .filter((m) => m.state === "post" && m.note)
     .sort((a, b) => b.start.localeCompare(a.start))
@@ -1000,14 +1008,29 @@ async function tennisDetail(competition: string, eventId: string): Promise<Event
   ];
   const winner = ev.previousWinners?.[0];
   if (winner?.athlete?.displayName) info.push({ label: "Last champion", value: winner.athlete.displayName });
+  const venueName = ev.venue?.displayName ?? "";
+  const surface = ev.venue?.court ?? ev.venue?.surface ?? "";
+  const drawSize = matches.filter((m) => m.group === session && /round 1|1st round|round of (128|64|32)/i.test(m.round)).length * 2;
+  const champion = matches.find((m) => m.group === session && /^final$/i.test(m.round) && m.state === "post");
+  const firstPre = matches.filter((m) => m.state === "pre" && m.start).map((m) => m.start).sort()[0];
   return {
+    statusLine: live ? `${live} match${live === 1 ? "" : "es"} live` : champion ? `Champion: ${champion.sides.find((x) => x.winner)?.name ?? ""}` : "",
+    ...(!live && firstPre ? { countdownTo: firstPre } : {}),
+    venueFacts: [
+      ...(venueName ? [{ label: "Venue", value: venueName }] : []),
+      ...(surface ? [{ label: "Surface", value: String(surface) }] : []),
+      ...(drawSize ? [{ label: "Draw", value: String(drawSize) }] : []),
+      { label: "Matches", value: String(matches.filter((m) => m.group === session).length) },
+    ],
+    weather: await weatherAt(placeGuesses(venueName)),
+    pastWinners: (ev.previousWinners ?? []).slice(0, 3).map((w: any) => ({ year: String(w.season ?? w.year ?? "Last"), name: w.athlete?.displayName ?? w.displayName ?? "" })).filter((w: any) => w.name),
     sport: "tennis",
     id: eventId,
     name: ev.name,
     venue: info[0]!.value,
     state: live ? "in" : matches.every((m) => m.state === "post") ? "post" : "pre",
     detail: live ? `${live} live` : "",
-    sessions: groups.map((g) => ({ id: g, label: g.replace("Men's ", "").replace("Women's ", ""), state: "pre" as EventState, start: "" })),
+    sessions: groups.map((g) => ({ id: g, label: g.replace("Men's ", "").replace("Women's ", ""), state: (matches.some((m) => m.group === g && m.state === "in") ? "in" : "pre") as EventState, start: "" })),
     session,
     columns: [],
     mainLabel: "",
@@ -1051,7 +1074,7 @@ export async function getEventDetail(sport: EventSport, competition: string, eve
   if (sport === "nascar") return nascarDetail(competition, eventId, session);
   if (sport === "f1") return f1Detail(eventId, session);
   if (sport === "golf") return golfDetail(competition, eventId);
-  return tennisDetail(competition, eventId);
+  return tennisDetail(competition, eventId, session);
 }
 
 export async function getEventStandings(sport: EventSport, competition: string) {
@@ -1059,4 +1082,87 @@ export async function getEventStandings(sport: EventSport, competition: string) 
   if (sport === "f1") return f1Standings();
   if (sport === "golf") return golfStandings(competition);
   return tennisStandings(competition);
+}
+
+// ───────────────────────── profiles ─────────────────────────
+
+export async function getEventProfile(sport: EventSport, competition: string, eventId: string, athleteId: string): Promise<EventProfile | null> {
+  if (sport === "golf") {
+    const league = golfLeague(competition);
+    const d = await cached(`golf:ps:${eventId}:${athleteId}`, 60_000, () => json<any>(`https://site.web.api.espn.com/apis/site/v2/sports/golf/${league}/leaderboard/${eventId}/playersummary?player=${athleteId}`));
+    if (!d?.profile) return null;
+    const p = d.profile;
+    const keep = ["scoreToPar", "driveDistAvg", "driveAccuracyPct", "gir", "puttsGirAvg", "birdies", "eagles", "pars", "bogeys", "sandSaves", "scrambling"];
+    return {
+      name: p.displayName,
+      ...(p.headshot ? { headshot: p.headshot } : {}),
+      bio: [p.age && { label: "Age", value: String(p.age) }, p.birthPlace && { label: "From", value: p.birthPlace }, p.college && { label: "College", value: p.college }, p.hand && { label: "Plays", value: p.hand === "L" ? "Left-handed" : "Right-handed" }].filter(Boolean) as InfoItem[],
+      stats: (d.stats ?? []).filter((x: any) => keep.includes(x.name) || /putt|drive|green|scramb|sand/i.test(x.name)).filter((x: any) => x.displayValue && x.displayValue !== "--").slice(0, 12).map((x: any) => ({ label: String(x.displayName).trim(), value: x.displayValue })),
+      results: (d.rounds ?? []).map((r: any) => ({ label: `Round ${r.period}`, value: `${r.value ?? "—"} (${r.displayValue ?? ""})` })),
+    };
+  }
+  if (sport === "nascar") {
+    const series = NASCAR_SERIES[competition] ?? 1;
+    const pts = await cached(`nascar:pts:${series}`, 10 * 60_000, () => json<any[]>(`${NASCAR}/cacher/${nascarYear()}/${series}/racinginsights-points-feed.json`));
+    const r = (pts ?? []).find((x) => String(x.driver_id) === athleteId);
+    if (!r) return null;
+    return {
+      name: r.driver_name,
+      bio: [{ label: "Car", value: `#${r.car_no} · ${r.manufacturer ?? ""}` }],
+      stats: [
+        { label: "Points rank", value: String(r.position) },
+        { label: "Points", value: String(r.points) },
+        { label: "Behind leader", value: String(r.delta_leader ?? 0) },
+        { label: "Starts", value: String(r.starts) },
+        { label: "Wins", value: String(r.wins) },
+        { label: "Top 5", value: String(r.top_5) },
+        { label: "Top 10", value: String(r.top_10) },
+        { label: "Poles", value: String(r.poles) },
+        { label: "Laps led", value: String(r.laps_led) },
+        { label: "Stage wins", value: String((r.stage_1_wins ?? 0) + (r.stage_2_wins ?? 0) + (r.stage_3_wins ?? 0)) },
+        { label: "DNFs", value: String(r.dnf) },
+      ],
+      results: [],
+    };
+  }
+  if (sport === "f1") {
+    const ds = await cached("f1:ds", 30 * 60_000, () => json<any>("https://api.jolpi.ca/ergast/f1/current/driverStandings.json"));
+    const row = (ds?.MRData?.StandingsTable?.StandingsLists?.[0]?.DriverStandings ?? []).find((d: any) => String(d.Driver.permanentNumber) === athleteId);
+    if (!row) return null;
+    const res = await cached(`f1:dr:${row.Driver.driverId}`, 60 * 60_000, () => json<any>(`https://api.jolpi.ca/ergast/f1/current/drivers/${row.Driver.driverId}/results.json?limit=40`));
+    const races: any[] = res?.MRData?.RaceTable?.Races ?? [];
+    const finishes = races.map((r) => Number(r.Results?.[0]?.position)).filter(Number.isFinite);
+    const podiums = finishes.filter((p) => p <= 3).length;
+    return {
+      name: `${row.Driver.givenName} ${row.Driver.familyName}`,
+      bio: [{ label: "Team", value: row.Constructors?.[0]?.name ?? "" }, { label: "Nationality", value: row.Driver.nationality }, { label: "Born", value: row.Driver.dateOfBirth }],
+      stats: [
+        { label: "Championship", value: `P${row.position}` },
+        { label: "Points", value: row.points },
+        { label: "Wins", value: row.wins },
+        { label: "Podiums", value: String(podiums) },
+        ...(finishes.length ? [{ label: "Avg finish", value: (finishes.reduce((a, b) => a + b, 0) / finishes.length).toFixed(1) }] : []),
+      ],
+      results: races.slice(-8).reverse().map((r) => ({ label: r.raceName.replace(" Grand Prix", " GP"), value: `${r.Results?.[0]?.positionText === "R" ? "DNF" : `P${r.Results?.[0]?.position}`} · ${r.Results?.[0]?.points} pts` })),
+    };
+  }
+  const tour = tennisTour(competition);
+  const ranks = await cached(`tennis:rank:${tour}`, 60 * 60_000, () => json<any>(`${ESPN}/tennis/${tour}/rankings`));
+  const r = (ranks?.rankings?.[0]?.ranks ?? []).find((x: any) => String(x.athlete?.id) === athleteId);
+  const detail = await tennisDetail(competition, eventId);
+  const mine = (detail?.matches ?? []).filter((m) => m.sides.some((x) => x.athleteId === athleteId));
+  const name = r?.athlete?.displayName ?? mine[0]?.sides.find((x) => x.athleteId === athleteId)?.name;
+  if (!name) return null;
+  return {
+    name,
+    ...(r?.athlete?.headshot?.href ? { headshot: r.athlete.headshot.href } : {}),
+    bio: r?.athlete?.flagAltText ? [{ label: "Country", value: r.athlete.flagAltText }] : [],
+    stats: r ? [{ label: "Ranking", value: String(r.current) }, { label: "Points", value: String(r.points ?? "—") }, ...(r.previous ? [{ label: "Previous", value: String(r.previous) }] : [])] : [],
+    results: mine.map((m) => {
+      const me = m.sides.find((x) => x.athleteId === athleteId)!;
+      const opp = m.sides.find((x) => x !== me)!;
+      const score = me.sets.map((st, i) => `${st.games ?? ""}-${opp.sets[i]?.games ?? ""}`).join(" ");
+      return { label: `${m.round} vs ${opp.name}`, value: m.state === "post" ? `${me.winner ? "W" : "L"} ${score}` : m.state === "in" ? `Live ${score}` : "Upcoming" };
+    }),
+  };
 }
