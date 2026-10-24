@@ -208,7 +208,7 @@ async function nascarDetail(competition: string, raceId: string, session: string
       });
   } else if (pick === "race" && wr.results?.length) {
     columns = ["Start", "Laps", "Led", "Pts", "Status"];
-    mainLabel = "Team";
+    mainLabel = "";
     rows = [...wr.results]
       .sort((a: any, b: any) => a.finishing_position - b.finishing_position)
       .map((r: any) => ({
@@ -306,9 +306,9 @@ async function nascarDetail(competition: string, raceId: string, session: string
   const series10: ChartSeries[] = [];
   let fastest: { name: string; t: number; lap: number } | null = null;
   for (const d of lapTimes?.laps ?? []) {
-    for (const l of d.Laps ?? []) if (l.LapTime && (!fastest || l.LapTime < fastest.t)) fastest = { name: d.FullName, t: l.LapTime, lap: l.Lap };
+    for (const l of d.Laps ?? []) if (l.LapTime && (!fastest || l.LapTime < fastest.t)) fastest = { name: String(d.FullName).replace(/\s*\(.*?\)|[#*]/g, "").trim(), t: l.LapTime, lap: l.Lap };
     const row = top10.find((r) => r.athleteId === String(d.NASCARDriverID) || r.number === String(d.Number));
-    if (row) series10.push({ id: row.id, name: `#${d.Number} ${d.FullName.split(" ").slice(-1)[0]}`, color: row.color ?? "#888", points: (d.Laps ?? []).filter((l: any) => l.Lap > 0).map((l: any) => num(l.RunningPos)) });
+    if (row) series10.push({ id: row.id, name: `#${d.Number} ${String(d.FullName).replace(/\s*\(.*?\)|[#*]/g, "").trim().split(" ").slice(-1)[0]}`, color: row.color ?? "#888", points: (d.Laps ?? []).filter((l: any) => l.Lap > 0).map((l: any) => num(l.RunningPos)) });
   }
   const leaders: Array<{ label: string; name: string; value: string }> = [];
   const ledIdx = columns.indexOf("Led");
@@ -347,7 +347,7 @@ async function nascarDetail(competition: string, raceId: string, session: string
   ];
 
   return {
-    statusLine: liveHere ? `Lap ${liveHere.lap_number}${liveHere.laps_in_race < 900 ? ` / ${liveHere.laps_in_race}` : ""}` : raceDone ? `Final · ${wr.actual_laps ?? race.scheduled_laps} laps` : "",
+    statusLine: liveHere ? `Lap ${liveHere.lap_number}${liveHere.laps_in_race < 900 ? ` / ${liveHere.laps_in_race}` : ""}` : raceDone ? `${wr.actual_laps ?? race.scheduled_laps} laps` : "",
     ...(flagNow ? { flagNow } : {}),
     ...(nextSession ? { countdownTo: nextSession.start } : {}),
     venueFacts,
