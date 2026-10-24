@@ -1,0 +1,66 @@
+/** Pure helpers for the field sports (points impact, golf cut, session pick). Browser-safe, tested. */
+
+/** NASCAR finishing points (Cup/Xfinity/Truck since 2017): 40 for the win, 35 for 2nd, down one per spot, 1 from 36th back. */
+export function nascarFinishPoints(pos: number) {
+  if (!Number.isFinite(pos) || pos < 1) return 0;
+  if (pos === 1) return 40;
+  return Math.max(1, 37 - pos);
+}
+
+const F1_RACE = [25, 18, 15, 12, 10, 8, 6, 4, 2, 1];
+const F1_SPRINT = [8, 7, 6, 5, 4, 3, 2, 1];
+export function f1Points(pos: number, sprint = false) {
+  const table = sprint ? F1_SPRINT : F1_RACE;
+  return pos >= 1 && pos <= table.length ? table[pos - 1]! : 0;
+}
+
+export interface StandingIn {
+  id: string;
+  points: number;
+}
+/**
+ * "If it ended now": add each runner's finishing points to their season
+ * points and re-rank. Returns id -> { earned, total, rank, change } where
+ * change is positions gained in the standings (+ = up).
+ */
+export function projectStandings(standings: StandingIn[], running: Array<{ id: string; pos: number }>, pointsFor: (pos: number) => number) {
+  const before = [...standings].sort((a, b) => b.points - a.points);
+  const beforeRank = new Map(before.map((s, i) => [s.id, i + 1]));
+  const earned = new Map(running.map((r) => [r.id, pointsFor(r.pos)]));
+  const after = standings.map((s) => ({ id: s.id, total: s.points + (earned.get(s.id) ?? 0) })).sort((a, b) => b.total - a.total);
+  const out = new Map<string, { earned: number; total: number; rank: number; change: number }>();
+  after.forEach((s, i) => out.set(s.id, { earned: earned.get(s.id) ?? 0, total: s.total, rank: i + 1, change: (beforeRank.get(s.id) ?? i + 1) - (i + 1) }));
+  return out;
+}
+
+/** Golf to-par text ("-7", "E", "+2") to a number; null when not a score. */
+export function toPar(v: string): number | null {
+  const s = v.trim();
+  if (s === "E") return 0;
+  if (!/^[+-]?\d+$/.test(s)) return null;
+  return Number(s);
+}
+
+/**
+ * Projected cut: the score of the Nth-best player among those still in it
+ * (ties make it). PGA uses top 65 and ties, LPGA top 65 too (most events).
+ */
+export function projectedCut(scores: Array<number | null>, cutSpots = 65): number | null {
+  const valid = scores.filter((s): s is number => s != null).sort((a, b) => a - b);
+  if (valid.length <= cutSpots) return null;
+  return valid[cutSpots - 1]!;
+}
+
+/** Bubble = within one shot either side of the cut. */
+export function cutStatus(score: number | null, cut: number | null): "safe" | "bubble-in" | "bubble-out" | "out" | null {
+  if (score == null || cut == null) return null;
+  if (score <= cut - 2) return "safe";
+  if (score <= cut) return "bubble-in";
+  if (score === cut + 1) return "bubble-out";
+  return "out";
+}
+
+/** Pick a draw/session: the requested one when it exists, else the first. */
+export function pickSession(ids: string[], requested: string) {
+  return ids.includes(requested) ? requested : (ids[0] ?? "");
+}
