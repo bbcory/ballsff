@@ -163,6 +163,7 @@ import { Route as ApiPublicHooksSettlePredictRouteImport } from './routes/api/pu
 import { Route as ApiPublicHooksSyncEspnHoopsRouteImport } from './routes/api/public/hooks/sync-espn-hoops'
 import { Route as ApiPublicHooksWeeklyRankingsRouteImport } from './routes/api/public/hooks/weekly-rankings'
 import { Route as ApiPublicHooksWinHistoryTickRouteImport } from './routes/api/public/hooks/win-history-tick'
+import { Route as LiveEventSportEventIdRouteImport } from './routes/live.event.$sport.$eventId'
 import { Route as LivePlayerSportPlayerIdRouteImport } from './routes/live.player.$sport.$playerId'
 import { Route as LiveTeamSportTeamIdRouteImport } from './routes/live.team.$sport.$teamId'
 import { Route as LiveUfcFighterIdRouteImport } from './routes/live.ufc.fighter.$id'
@@ -965,6 +966,11 @@ const ApiPublicHooksWinHistoryTickRoute =
     path: '/api/public/hooks/win-history-tick',
     getParentRoute: () => rootRouteImport,
   } as any)
+const LiveEventSportEventIdRoute = LiveEventSportEventIdRouteImport.update({
+  id: '/live/event/$sport/$eventId',
+  path: '/live/event/$sport/$eventId',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const LivePlayerSportPlayerIdRoute = LivePlayerSportPlayerIdRouteImport.update({
   id: '/live/player/$sport/$playerId',
   path: '/live/player/$sport/$playerId',
@@ -1135,6 +1141,7 @@ export interface FileRoutesByFullPath {
   '/api/public/hooks/sync-espn-hoops': typeof ApiPublicHooksSyncEspnHoopsRoute
   '/api/public/hooks/weekly-rankings': typeof ApiPublicHooksWeeklyRankingsRoute
   '/api/public/hooks/win-history-tick': typeof ApiPublicHooksWinHistoryTickRoute
+  '/live/event/$sport/$eventId': typeof LiveEventSportEventIdRoute
   '/live/player/$sport/$playerId': typeof LivePlayerSportPlayerIdRoute
   '/live/team/$sport/$teamId': typeof LiveTeamSportTeamIdRoute
   '/live/ufc/fighter/$id': typeof LiveUfcFighterIdRoute
@@ -1289,6 +1296,7 @@ export interface FileRoutesByTo {
   '/api/public/hooks/sync-espn-hoops': typeof ApiPublicHooksSyncEspnHoopsRoute
   '/api/public/hooks/weekly-rankings': typeof ApiPublicHooksWeeklyRankingsRoute
   '/api/public/hooks/win-history-tick': typeof ApiPublicHooksWinHistoryTickRoute
+  '/live/event/$sport/$eventId': typeof LiveEventSportEventIdRoute
   '/live/player/$sport/$playerId': typeof LivePlayerSportPlayerIdRoute
   '/live/team/$sport/$teamId': typeof LiveTeamSportTeamIdRoute
   '/live/ufc/fighter/$id': typeof LiveUfcFighterIdRoute
@@ -1449,6 +1457,7 @@ export interface FileRoutesById {
   '/api/public/hooks/sync-espn-hoops': typeof ApiPublicHooksSyncEspnHoopsRoute
   '/api/public/hooks/weekly-rankings': typeof ApiPublicHooksWeeklyRankingsRoute
   '/api/public/hooks/win-history-tick': typeof ApiPublicHooksWinHistoryTickRoute
+  '/live/event/$sport/$eventId': typeof LiveEventSportEventIdRoute
   '/live/player/$sport/$playerId': typeof LivePlayerSportPlayerIdRoute
   '/live/team/$sport/$teamId': typeof LiveTeamSportTeamIdRoute
   '/live/ufc/fighter/$id': typeof LiveUfcFighterIdRoute
@@ -1609,6 +1618,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/sync-espn-hoops'
     | '/api/public/hooks/weekly-rankings'
     | '/api/public/hooks/win-history-tick'
+    | '/live/event/$sport/$eventId'
     | '/live/player/$sport/$playerId'
     | '/live/team/$sport/$teamId'
     | '/live/ufc/fighter/$id'
@@ -1763,6 +1773,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/sync-espn-hoops'
     | '/api/public/hooks/weekly-rankings'
     | '/api/public/hooks/win-history-tick'
+    | '/live/event/$sport/$eventId'
     | '/live/player/$sport/$playerId'
     | '/live/team/$sport/$teamId'
     | '/live/ufc/fighter/$id'
@@ -1922,6 +1933,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/sync-espn-hoops'
     | '/api/public/hooks/weekly-rankings'
     | '/api/public/hooks/win-history-tick'
+    | '/live/event/$sport/$eventId'
     | '/live/player/$sport/$playerId'
     | '/live/team/$sport/$teamId'
     | '/live/ufc/fighter/$id'
@@ -1982,6 +1994,7 @@ export interface RootRouteChildren {
   ApiPublicHooksSyncEspnHoopsRoute: typeof ApiPublicHooksSyncEspnHoopsRoute
   ApiPublicHooksWeeklyRankingsRoute: typeof ApiPublicHooksWeeklyRankingsRoute
   ApiPublicHooksWinHistoryTickRoute: typeof ApiPublicHooksWinHistoryTickRoute
+  LiveEventSportEventIdRoute: typeof LiveEventSportEventIdRoute
   LivePlayerSportPlayerIdRoute: typeof LivePlayerSportPlayerIdRoute
   LiveTeamSportTeamIdRoute: typeof LiveTeamSportTeamIdRoute
   LiveUfcFighterIdRoute: typeof LiveUfcFighterIdRoute
@@ -3067,6 +3080,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicHooksWinHistoryTickRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/live/event/$sport/$eventId': {
+      id: '/live/event/$sport/$eventId'
+      path: '/live/event/$sport/$eventId'
+      fullPath: '/live/event/$sport/$eventId'
+      preLoaderRoute: typeof LiveEventSportEventIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/live/player/$sport/$playerId': {
       id: '/live/player/$sport/$playerId'
       path: '/live/player/$sport/$playerId'
@@ -3413,6 +3433,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicHooksSyncEspnHoopsRoute: ApiPublicHooksSyncEspnHoopsRoute,
   ApiPublicHooksWeeklyRankingsRoute: ApiPublicHooksWeeklyRankingsRoute,
   ApiPublicHooksWinHistoryTickRoute: ApiPublicHooksWinHistoryTickRoute,
+  LiveEventSportEventIdRoute: LiveEventSportEventIdRoute,
   LivePlayerSportPlayerIdRoute: LivePlayerSportPlayerIdRoute,
   LiveTeamSportTeamIdRoute: LiveTeamSportTeamIdRoute,
   LiveUfcFighterIdRoute: LiveUfcFighterIdRoute,
