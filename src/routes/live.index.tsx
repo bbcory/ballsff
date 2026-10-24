@@ -56,11 +56,11 @@ export const Route = createFileRoute("/live/")({
   }),
   head: () => ({
     meta: [
-      { title: `Live Scores & Standings — NFL, CFB, NBA, MLB, NHL, UFC | ${APP_NAME}` },
+      { title: `Live Scores & Standings — NFL, NBA, MLB, NHL, WNBA, F1, Golf & more | ${APP_NAME}` },
       {
         name: "description",
         content:
-          "Live scores and standings for NFL, college football, NBA, MLB, NHL and UFC with records, lines and a play-by-play feed that updates as it happens.",
+          "Live scores and standings for NFL, NBA, MLB, NHL, soccer, UFC, college sports, WNBA, NASCAR, F1, golf and tennis with records, lines and a play-by-play feed that updates as it happens.",
       },
       { property: "og:title", content: `Live Scores | ${APP_NAME}` },
       { property: "og:description", content: "Every game, every league, play by play." },
