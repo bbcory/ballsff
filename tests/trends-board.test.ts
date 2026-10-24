@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { positionLeaders, pushRecent, snapStreaks, usageMoves } from "@/lib/trends-board";
+import { positionLeaders, pushRecent, snapStreaks, trendValue, usageMoves } from "@/lib/trends-board";
 import type { LabIntel, UsageWeek } from "@/lib/lab-boards";
 import type { LabPlayer } from "@/lib/lab";
 
@@ -34,5 +34,16 @@ describe("trends board", () => {
   it("recent history keeps last 5 unique", () => {
     expect(pushRecent(["a", "b", "c", "d", "e"], "c")).toEqual(["c", "a", "b", "d", "e"]);
     expect(pushRecent(["a", "b", "c", "d", "e"], "f")).toEqual(["f", "a", "b", "c", "d"]);
+  });
+});
+
+describe("advanced trend stats", () => {
+  const base = { lastWeek: 2, usage: { a: [{ w: 1, tgt: 8, tgtShare: 0.2, air: null, car: 0, carShare: 0, ppr: 10 }] },
+    extra: { a: { snap: {}, rz: {}, gl: {}, adv: { drops: { 1: 2 }, contested: { 1: 3 } } } } } as unknown as LabIntel;
+  it("drop rate = drops / targets", () => { expect(trendValue(base, "a", 1, "dropRate")).toBe(25); });
+  it("reads advanced counts and leaves missing weeks blank", () => {
+    expect(trendValue(base, "a", 1, "contested")).toBe(3);
+    expect(trendValue(base, "a", 1, "catchable")).toBeNull();
+    expect(trendValue(base, "a", 2, "drops")).toBeNull();
   });
 });
