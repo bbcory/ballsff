@@ -1,3 +1,4 @@
+import { isBaseball } from "@/lib/sports-config";
 /**
  * Live props: short, timed questions that open during natural stoppages —
  * quarter/period ends, intermissions, timeouts and (with more on offer)
@@ -56,14 +57,14 @@ function round5(n: number) {
 
 /** The word each league uses for a score. */
 function scoreWord(sport: SportKey) {
-  if (sport === "mlb") return "run";
+  if (isBaseball(sport)) return "run";
   if (sport === "nhl") return "goal";
   if (sport === "ufc") return "round";
   return "score";
 }
 
 function unitWord(sport: SportKey) {
-  if (sport === "mlb") return "runs";
+  if (isBaseball(sport)) return "runs";
   if (sport === "nhl") return "goals";
   return "points";
 }
@@ -78,7 +79,7 @@ function detectPhase(game: SportGame): { phase: LivePhase; key: string; label: s
     return { phase: "timeout", key: `timeout-${period}-${game.clock || "0"}`, label: "Timeout" };
   }
 
-  if (game.sport === "mlb") {
+  if (isBaseball(game.sport)) {
     if (!/^(mid|end)\b|middle of|end of/.test(text.trim())) return null;
     const major = period >= 5;
     return {
@@ -115,7 +116,7 @@ function detectPhase(game: SportGame): { phase: LivePhase; key: string; label: s
 
 /** Elapsed share of the game, used to line the live totals. */
 function elapsedShare(game: SportGame) {
-  const total = game.sport === "mlb" ? 9 : game.sport === "nhl" ? 3 : game.sport === "ncaam" ? 2 : 4;
+  const total = isBaseball(game.sport) ? 9 : game.sport === "nhl" ? 3 : game.sport === "ncaam" ? 2 : 4;
   return Math.min(0.95, Math.max(0.2, (game.period || 1) / total));
 }
 

@@ -56,15 +56,15 @@ export function mergeSportOrder(saved: readonly string[]): SportKey[] {
 }
 
 /** Racing, golf and tennis are fields/draws, not home-vs-away games. */
-export function isEventSport(sport: SportKey) {
+export function isEventSport(sport: string) {
   return sport === "nascar" || sport === "f1" || sport === "golf" || sport === "tennis";
 }
 
-export function isRacing(sport: SportKey) {
+export function isRacing(sport: string) {
   return sport === "nascar" || sport === "f1";
 }
 
-export function isBaseball(sport: SportKey) {
+export function isBaseball(sport: string) {
   return sport === "mlb" || sport === "ncaabsb";
 }
 
@@ -92,12 +92,12 @@ export function periodText(sport: SportKey, period: number, label: string) {
 }
 
 /** Men's college basketball plays halves; everything else here is quarters/periods. */
-export function isHoops(sport: SportKey) {
+export function isHoops(sport: string) {
   return sport === "nba" || sport === "ncaam" || sport === "ncaaw" || sport === "wnba";
 }
 
 /** College sports use AP rankings and conference groupings. */
-export function isCollege(sport: SportKey) {
+export function isCollege(sport: string) {
   return sport === "ncaaf" || sport === "ncaam" || sport === "ncaaw" || sport === "ncaabsb";
 }
 

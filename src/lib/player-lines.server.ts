@@ -1,3 +1,4 @@
+import { isHoops, isBaseball } from "@/lib/sports-config";
 /**
  * Expected player lines.
  *
@@ -108,7 +109,7 @@ function ruleFor(sport: SportKey, position: string): StatRule | null {
     if (pos === "TE") return FOOTBALL["TE"] ?? null;
     return null;
   }
-  if (sport === "nba" || sport === "ncaam" || sport === "ncaaw") {
+  if (isHoops(sport)) {
     if (!pos || pos === "G" || pos === "F" || pos === "C" || ["PG", "SG", "SF", "PF"].includes(pos)) return HOOPS;
     return null;
   }
@@ -116,7 +117,7 @@ function ruleFor(sport: SportKey, position: string): StatRule | null {
     if (pos === "G") return null;
     return SKATER;
   }
-  if (sport === "mlb") {
+  if (isBaseball(sport)) {
     if (pos === "SP" || pos === "P") return PITCHER;
     if (pos === "RP") return null;
     return BATTER;

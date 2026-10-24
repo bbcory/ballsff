@@ -1,3 +1,4 @@
+import { isHoops, isBaseball } from "@/lib/sports-config";
 import type { SportKey } from "@/lib/sports-config";
 
 /**
@@ -43,7 +44,7 @@ function formatLine(sport: SportKey, tableTitle: string, columns: string[], valu
   };
   const n = (label: string) => num(v(label));
 
-  if (sport === "mlb") {
+  if (isBaseball(sport)) {
     if (/pitch/i.test(tableTitle)) {
       return parts([
         v("IP") ? `${v("IP")} IP` : "",
@@ -79,7 +80,7 @@ function formatLine(sport: SportKey, tableTitle: string, columns: string[], valu
     return "";
   }
 
-  if (sport === "nba" || sport === "ncaam" || sport === "ncaaw") {
+  if (isHoops(sport)) {
     return parts([
       n("PTS") ? `${n("PTS")} PTS` : "",
       n("REB") ? `${n("REB")} REB` : "",
@@ -119,14 +120,14 @@ function looksLikeSeasonLine(sport: SportKey, tableTitle: string, columns: strin
     const i = findIndex(columns, [label]);
     return i >= 0 ? values[i] ?? "" : "";
   };
-  if (sport === "mlb") {
+  if (isBaseball(sport)) {
     if (/pitch/i.test(tableTitle)) {
       if (!/\d/.test(v("PC-ST"))) return true;
       return num(v("IP")) >= 15;
     }
     return num(v("AB")) >= 20;
   }
-  if (sport === "nba" || sport === "ncaam" || sport === "ncaaw") return num(v("MIN")) >= 100;
+  if (isHoops(sport)) return num(v("MIN")) >= 100;
   if (sport === "nfl" || sport === "ncaaf") {
     if (v("C/ATT")) return num(v("C/ATT").split("/")[1]) >= 90;
     return num(v("CAR")) >= 90 || num(v("REC")) >= 90 || num(v("YDS")) >= 400;
@@ -164,8 +165,8 @@ export function buildStatLineIndex(
     const title = table.title.toLowerCase();
     // In baseball the same player name can sit in both tables; pitching rows
     // get their own key so an at-bat play never shows the pitcher's line.
-    const isPitching = sport === "mlb" && /pitch/i.test(title);
-    const priority = isPitching ? 2 : Math.max(NFL_PRIORITY.findIndex((p) => title.includes(p)), 0) + (sport === "mlb" ? 1 : 0);
+    const isPitching = isBaseball(sport) && /pitch/i.test(title);
+    const priority = isPitching ? 2 : Math.max(NFL_PRIORITY.findIndex((p) => title.includes(p)), 0) + (isBaseball(sport) ? 1 : 0);
     for (const row of table.rows) {
       const line = formatLine(sport, table.title, table.columns, row.values);
       if (!line) continue;
@@ -236,7 +237,6 @@ function playCategory(play: { athleteName?: string; athleteRole?: string; text?:
   return "";
 }
 
-const HOOPS = new Set<SportKey>(["nba", "ncaam", "ncaaw"]);
 
 /**
  * Basketball: only the numbers this play touches — a shot shows points and
@@ -284,7 +284,7 @@ export function playStatLine(
     if (hit) return hit.line;
   }
   const hoopsHit = (teamKey && index.get(`${teamKey}${name}`)) || index.get(name);
-  if (hoopsHit?.sport && HOOPS.has(hoopsHit.sport)) {
+  if (hoopsHit?.sport && isHoops(hoopsHit.sport)) {
     const hit = hoopsHit;
     return hit?.columns && hit.values ? hoopsPlayStat(hit.columns, hit.values, play) : "";
   }

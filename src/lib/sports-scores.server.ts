@@ -1,3 +1,4 @@
+import { isHoops, isBaseball } from "@/lib/sports-config";
 /**
  * Multi-sport Live Scores collector and reader.
  *
@@ -619,7 +620,7 @@ function shiftMonth(month: string, delta: number) {
  */
 export async function syncMonth(sport: SportKey, month: string, competition = "") {
   let events: EspnEvent[] | null;
-  if (sport === "ncaaf" || sport === "ncaam" || sport === "ncaaw") {
+  if (isCollege(sport)) {
     // A month request only ever answers with the first weekend for college, so
     // the month index is built day by day instead.
     const year = Number(month.slice(0, 4));
@@ -812,7 +813,6 @@ function fieldPct(yardLine: number | undefined) {
 }
 
 /** The basketball leagues, which all share one court shape and feed shape. */
-const HOOPS = new Set<string>(["nba", "ncaam", "ncaaw"]);
 
 /**
  * Court location. The feed gives a spot in feet on a half court — across is
@@ -831,13 +831,13 @@ function courtY(y: number | undefined) {
 
 /** Rink location, normalised to 0-100 left-to-right. Only hockey publishes one we trust. */
 function rinkX(sport: SportKey, x: number | undefined) {
-  if (HOOPS.has(sport)) return courtX(x);
+  if (isHoops(sport)) return courtX(x);
   if (sport !== "nhl" || x == null || !Number.isFinite(x)) return null;
   return Math.max(0, Math.min(100, ((x + 100) / 200) * 100));
 }
 
 function rinkY(sport: SportKey, y: number | undefined) {
-  if (HOOPS.has(sport)) return courtY(y);
+  if (isHoops(sport)) return courtY(y);
   if (sport !== "nhl" || y == null || !Number.isFinite(y)) return null;
   return Math.max(0, Math.min(100, ((42.5 - y) / 85) * 100));
 }
@@ -847,7 +847,7 @@ function rinkY(sport: SportKey, y: number | undefined) {
  * "makes 25-foot three point jumper (Caris LeVert assists)".
  */
 function shotDetail(sport: SportKey, p: EspnPlay, text: string) {
-  if (!HOOPS.has(sport)) {
+  if (!isHoops(sport)) {
     return { shooting_play: null, shot_made: null, shot_distance: null, score_value: null, assist_name: null };
   }
   const shooting = Boolean(p.shootingPlay) || /\b(makes|misses)\b/i.test(text);
@@ -1868,7 +1868,7 @@ export async function getBoxScore(sport: SportKey, externalId: string, competiti
 
   const maxPeriods = competitors.reduce((m, c) => Math.max(m, c.linescores?.length ?? 0), 0);
   const periodLabel = (i: number) => {
-    if (sport === "mlb") return String(i + 1);
+    if (isBaseball(sport)) return String(i + 1);
     if (i < sportConfig(sport).periods) return `${cfg.periodLabel}${i + 1}`;
     return maxPeriods - sportConfig(sport).periods > 1 ? `OT${i + 1 - sportConfig(sport).periods}` : "OT";
   };
@@ -1903,7 +1903,7 @@ export async function getBoxScore(sport: SportKey, externalId: string, competiti
     const label = s.label ?? s.name ?? "";
     if (label && !labels.includes(label)) labels.push(label);
   }
-  const basketball = sport === "nba" || sport === "ncaam" || sport === "ncaaw";
+  const basketball = isHoops(sport);
   const teamLabelOrder = basketball ? orderBasketballColumns(labels) : labels.map((_, i) => i);
   const teamStats = labels.length
     ? {

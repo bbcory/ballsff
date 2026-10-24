@@ -1,3 +1,4 @@
+import { isHoops, isBaseball } from "@/lib/sports-config";
 import { useMemo, useState } from "react";
 import {
   ArrowRight,
@@ -63,11 +64,10 @@ export interface PlayMilestone {
   importance: 1 | 2 | 3;
 }
 
-const basketballSports = new Set<SportKey>(["nba", "ncaam", "ncaaw"]);
 
 /** Keep one readable card for a connected trip to the free-throw line. */
 export function groupLivePlays(sport: SportKey, plays: LivePlay[]) {
-  if (!basketballSports.has(sport)) return plays.map((play) => ({ ...play, groupedSequences: [play.sequence] }));
+  if (!isHoops(sport)) return plays.map((play) => ({ ...play, groupedSequences: [play.sequence] }));
   const grouped: Array<LivePlay & { groupedSequences: number[] }> = [];
   for (const play of plays) {
     const freeThrow = /free throw/i.test(`${play.playType} ${play.text}`);
@@ -95,7 +95,7 @@ export function groupLivePlays(sport: SportKey, plays: LivePlay[]) {
 }
 
 export function isBasketballSubstitution(sport: SportKey, play: LivePlay) {
-  if (!basketballSports.has(sport)) return false;
+  if (!isHoops(sport)) return false;
   return /\bsubstitut|enters? (?:the )?game|checks? in|replaces?\b/i.test(`${play.playType} ${play.text}`);
 }
 
@@ -246,8 +246,8 @@ function playCue(sport: SportKey, play: LivePlay): PlayCue {
     }
     if (sport === "soccer") return { ...CUES.score, label: "Goal", Icon: Goal };
     if (sport === "nhl") return { ...CUES.score, label: "Goal", Icon: Goal };
-    if (sport === "mlb" && /home run|homer/.test(words)) return { ...CUES.score, label: "Home run", Icon: Trophy };
-    if (sport === "nba" || sport === "ncaam" || sport === "ncaaw") {
+    if (isBaseball(sport) && /home run|homer/.test(words)) return { ...CUES.score, label: "Home run", Icon: Trophy };
+    if (isHoops(sport)) {
       return { ...CUES.score, label: play.scoreValue === 3 ? "3-pointer" : "Made shot", Icon: Crosshair };
     }
     return CUES.score;
@@ -268,7 +268,7 @@ function playCue(sport: SportKey, play: LivePlay): PlayCue {
     if (/pass|reception/.test(words)) return { ...CUES.positive, label: "Pass", Icon: ArrowRight };
     if (/rush|run/.test(words)) return { ...CUES.positive, label: "Rush", Icon: Footprints };
   }
-  if (sport === "nba" || sport === "ncaam" || sport === "ncaaw") {
+  if (isHoops(sport)) {
     if (play.shootingPlay) {
       return play.shotMade
         ? { ...CUES.positive, label: play.scoreValue === 3 ? "3-pointer" : "Made shot", Icon: Crosshair }
@@ -278,7 +278,7 @@ function playCue(sport: SportKey, play: LivePlay): PlayCue {
     if (/block/.test(words)) return { ...CUES.turnover, label: "Block", Icon: Shield };
     if (/assist/.test(words)) return { ...CUES.positive, label: "Assist", Icon: ArrowRight };
   }
-  if (sport === "mlb") {
+  if (isBaseball(sport)) {
     if (/strikeout|struck out/.test(words)) return { ...CUES.turnover, label: "Strikeout", Icon: Crosshair };
     if (/hit by pitch/.test(words)) return { ...CUES.positive, label: "On base", Icon: Zap };
     if (/walk|single|double|triple|hit/.test(words)) return { ...CUES.positive, label: /walk/.test(words) ? "Walk" : "Hit", Icon: Zap };
@@ -361,14 +361,14 @@ export function playDetailItems(sport: SportKey, play: LivePlay, impact: string,
         impact ? { label: /first down/i.test(play.text) ? "Result" : "Gain", value: impact } : null,
       );
     }
-  } else if (basketballSports.has(sport)) {
+  } else if (isHoops(sport)) {
     details.push(
       play.shotDistance ? { label: "Distance", value: `${play.shotDistance} ft` } : null,
       play.scoreValue ? { label: "Value", value: `${play.scoreValue} pt${play.scoreValue === 1 ? "" : "s"}` } : null,
       play.assistName ? { label: "Assist", value: play.assistName } : null,
       play.groupedCount ? { label: "Free throws", value: `${play.groupedMade ?? 0}/${play.groupedCount}` } : null,
     );
-  } else if (sport === "mlb") {
+  } else if (isBaseball(sport)) {
     const pitch = words.match(/\b(four-seam|sinker|slider|changeup|curveball|cutter|splitter|sweeper|fastball)\b/i)?.[1];
     const { atBat, pitcherTotal, pitcherName } = mlbPitchCounts(play.text);
     details.push(
@@ -456,7 +456,7 @@ export function playSummary(sport: SportKey, play: LivePlay) {
       if (/fumble/i.test(words)) parts.push("Fumble");
       if (/field goal/i.test(words)) parts.push(/good/i.test(main) ? "Good" : /no good|missed/i.test(main) ? "No good" : "");
     }
-  } else if (basketballSports.has(sport)) {
+  } else if (isHoops(sport)) {
     if (play.groupedCount) parts.push("Free throws", `${play.groupedMade ?? 0}/${play.groupedCount}`);
     else if (play.shootingPlay) {
       parts.push(play.scoreValue === 3 || /three point|3-pt/i.test(words) ? "3PT" : /free throw/i.test(words) ? "FT" : /dunk/i.test(words) ? "Dunk" : /layup/i.test(words) ? "Layup" : "Jumper");
@@ -466,7 +466,7 @@ export function playSummary(sport: SportKey, play: LivePlay) {
       const kind = words.match(/\b(defensive rebound|offensive rebound|rebound|turnover|steal|block|foul|timeout|substitution|jump ball)\b/i)?.[1];
       if (kind) parts.push(kind.replace(/\b\w/g, (c) => c.toUpperCase()));
     }
-  } else if (sport === "mlb") {
+  } else if (isBaseball(sport)) {
     const { atBat, pitcherTotal } = mlbPitchCounts(play.text);
     if (play.playType) parts.push(play.playType);
     const rbi = main.match(/scores?/gi)?.length ?? 0;
@@ -553,12 +553,12 @@ export function resultHeadline(sport: SportKey, play: LivePlay, cue: Pick<PlayCu
     if (/rush|run/i.test(all)) return `${n}-yd run`;
     return `${n}-yd gain`;
   }
-  if (sport === "nba" || sport === "ncaam" || sport === "ncaaw") {
+  if (isHoops(sport)) {
     const named = hoopsPlayName(play);
     if (named) return named;
     if (play.shootingPlay) return play.shotMade ? (play.scoreValue === 3 ? "Three" : "Basket") : "Missed shot";
   }
-  if (sport === "mlb" && play.playType) return play.playType;
+  if (isBaseball(sport) && play.playType) return play.playType;
   if ((sport === "nhl" || sport === "soccer") && cue.label !== "Play") return cue.label;
   // Split on real sentence ends only — names like "T.Henderson" or "C.J."
   // used to leave a one-letter headline.
@@ -609,8 +609,8 @@ export function PlayRow({
   const headline = resultHeadline(sport, play, cue);
   const summary = playSummary(sport, play);
   const mainText = playMainText(play);
-  const pitchTrail = sport === "mlb" ? play.text.match(/Pitches:\s*([^—]+)/)?.[1]?.trim() ?? "" : "";
-  const hoops = basketballSports.has(sport);
+  const pitchTrail = isBaseball(sport) ? play.text.match(/Pitches:\s*([^—]+)/)?.[1]?.trim() ?? "" : "";
+  const hoops = isHoops(sport);
   const hoopsStat = hoops ? statLine : "";
   const assistStat = hoops && play.assistName
     ? (statFor?.({ ...play, athleteId: "", athleteName: play.assistName, athleteRole: "", text: `${play.assistName} assists`, playType: "Assist" }) ?? "")
@@ -646,7 +646,7 @@ export function PlayRow({
         latest ? `live-play-arrival live-play-arrival-${sport} animate-[playFlash_900ms_ease-out_1] border-y-primary/40 border-r-primary/30 bg-primary/5 shadow-lg` : ""
       } ${
         latest && playScore >= 7 ? "big-play-glow-major" : latest && playScore >= 5 ? "big-play-glow" : ""
-      } ${firstDown ? "border-l-success border-y-success/30 border-r-success/30" : ""} ${topMilestone ? `moment-${sport === "nfl" || sport === "ncaaf" ? "football" : sport === "nba" || sport === "ncaam" || sport === "ncaaw" ? "basketball" : sport === "mlb" ? "baseball" : sport === "nhl" ? "hockey" : sport}` : ""}`}
+      } ${firstDown ? "border-l-success border-y-success/30 border-r-success/30" : ""} ${topMilestone ? `moment-${sport === "nfl" || sport === "ncaaf" ? "football" : isHoops(sport) ? "basketball" : isBaseball(sport) ? "baseball" : sport === "nhl" ? "hockey" : sport}` : ""}`}
     >
       {topMilestone ? (
         <div className="flex items-center gap-1.5 border-b border-primary/25 bg-primary/10 px-2.5 py-1.5 text-primary">

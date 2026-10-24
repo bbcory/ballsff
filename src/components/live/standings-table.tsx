@@ -1,3 +1,4 @@
+import { isCollege } from "@/lib/sports-config";
 import { useMemo, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { Star } from "lucide-react";
@@ -59,7 +60,7 @@ export function StandingsTable({
     );
   }
 
-  const showPicker = sport === "ncaaf" || sport === "ncaam" || sport === "ncaaw" || (sport === "soccer" && groups.length > 1);
+  const showPicker = isCollege(sport) || (sport === "soccer" && groups.length > 1);
   const shown = showPicker ? groups.filter((g) => g.group === (picked || names[0])) : groups;
 
   const Row = ({ t, index }: { t: StandingsTeam; index: number }) => (
@@ -99,7 +100,7 @@ export function StandingsTable({
 
   return (
     <div className="space-y-2">
-      {(sport === "ncaaf" || sport === "ncaam" || sport === "ncaaw") && ranked.length > 0 && (
+      {(isCollege(sport)) && ranked.length > 0 && (
         <section className="rounded-md border border-border bg-surface-2/50">
           <h3 className="px-2.5 py-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
             Top 25

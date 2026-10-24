@@ -19,7 +19,7 @@ const PERIOD_SECONDS: Partial<Record<SportKey, number>> = {
 const REG_PERIODS: Partial<Record<SportKey, number>> = {
   nba: 4, ncaaw: 4, ncaam: 2, nhl: 3, nfl: 4, ncaaf: 4, soccer: 2, mlb: 9,
 };
-const OT_SECONDS: Partial<Record<SportKey, number>> = { nba: 300, ncaaw: 300, ncaam: 300, nhl: 300, nfl: 600, ncaaf: 900 };
+const OT_SECONDS: Partial<Record<SportKey, number>> = { wnba: 300, nba: 300, ncaaw: 300, ncaam: 300, nhl: 300, nfl: 600, ncaaf: 900 };
 
 function clockSeconds(clock: string) {
   const m = clock.match(/(\d+):(\d{1,2}(?:\.\d+)?)/);

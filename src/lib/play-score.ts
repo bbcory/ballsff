@@ -1,3 +1,4 @@
+import { isHoops, isBaseball } from "@/lib/sports-config";
 import type { SportKey } from "./sports-config";
 
 /**
@@ -33,8 +34,8 @@ type Family = "football" | "basketball" | "baseball" | "hockey" | "soccer" | "uf
 
 export function sportFamily(sport: SportKey): Family {
   if (sport === "nfl" || sport === "ncaaf") return "football";
-  if (sport === "nba" || sport === "ncaam" || sport === "ncaaw") return "basketball";
-  if (sport === "mlb") return "baseball";
+  if (isHoops(sport)) return "basketball";
+  if (isBaseball(sport)) return "baseball";
   if (sport === "nhl") return "hockey";
   if (sport === "soccer") return "soccer";
   return "ufc";

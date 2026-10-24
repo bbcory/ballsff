@@ -1,3 +1,4 @@
+import { isHoops, isBaseball } from "@/lib/sports-config";
 import type { SportKey } from "@/lib/sports-config";
 
 /** Small, recognizable line marks designed to stay legible in the 3×3 Scores grid. */
@@ -6,10 +7,10 @@ export function SportGlyph({ sport, className = "h-5 w-5" }: { sport: SportKey; 
   if (sport === "nfl" || sport === "ncaaf") return (
     <svg {...common} aria-hidden><path d="M3.5 14.8c1.3-5.1 6-9.8 11.1-11.1 2.9-.7 5.4 1.8 4.7 4.7-1.3 5.1-6 9.8-11.1 11.1-2.9.7-5.4-1.8-4.7-4.7Z"/><path d="m7 17 10-10M9.4 10.4l4.2 4.2m-2.7-6.7 4.2 4.2"/></svg>
   );
-  if (["nba", "ncaam", "ncaaw"].includes(sport)) return (
+  if (isHoops(sport)) return (
     <svg {...common} aria-hidden><circle cx="12" cy="12" r="9"/><path d="M3.4 10.2c5.8.8 9.6 4.3 10.4 10.5M20.6 13.8C14.8 13 11 9.5 10.2 3M4.8 17.2 19.2 6.8M6.8 4.8l10.4 14.4"/></svg>
   );
-  if (sport === "mlb") return (
+  if (isBaseball(sport)) return (
     <svg {...common} aria-hidden><circle cx="12" cy="12" r="9"/><path d="M7.3 4.3c2 2 2.1 4.1.2 6m9.2 9.4c-2-2-2.1-4.1-.2-6M6.2 7.1l2 1m7.6 7.9 2 1M5.4 10l2 .4m9.2 3.2 2 .4"/></svg>
   );
   if (sport === "nhl") return (

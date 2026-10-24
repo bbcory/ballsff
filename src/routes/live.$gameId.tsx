@@ -1,3 +1,4 @@
+import { isBaseball } from "@/lib/sports-config";
 import { GameLeaders, PreviewNotes } from "@/components/live/game-insights";
 import { GameFlowSections } from "@/components/live/game-flow";
 import { GameSocial } from "@/components/live/game-social";
@@ -146,7 +147,7 @@ function GameCenterPage() {
     for (const moment of all) {
       // Existing MLB stat moments may have been built from season-total blocks.
       // Play-triggered moments are authoritative and remain visible.
-      if (moment.sport === "mlb" && moment.triggerSequence == null) continue;
+      if (isBaseball(moment.sport) && moment.triggerSequence == null) continue;
       const target = moment.triggerSequence == null
         ? plays.find((play) => moment.athleteId && play.athleteId === moment.athleteId && (play.isScoring || play.isTurnover))
           ?? plays.find((play) => moment.athleteId && play.athleteId === moment.athleteId)

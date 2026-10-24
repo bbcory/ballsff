@@ -1,3 +1,4 @@
+import { isHoops, isBaseball } from "@/lib/sports-config";
 /** Cross-sport, preference-aware alerts for real games. */
 import { notify } from "./notify.server";
 
@@ -63,7 +64,7 @@ async function deliver(g: AlertGame, event: AlertEvent, ref: string, title: stri
 }
 
 const line = (g: AlertGame) => `${g.away_code} ${g.away_score} — ${g.home_code} ${g.home_score}`;
-const startTitle = (sport: string) => sport === "nba" || sport === "ncaam" || sport === "ncaaw" ? "Tip-off" : sport === "nhl" ? "Puck drop" : sport === "mlb" ? "First pitch" : "Kickoff";
+const startTitle = (sport: string) => isHoops(sport) ? "Tip-off" : sport === "nhl" ? "Puck drop" : isBaseball(sport) ? "First pitch" : "Kickoff";
 
 /** Process only games that have an active per-game subscription. */
 export async function dispatchGameAlerts() {
@@ -98,7 +99,7 @@ export async function dispatchGameAlerts() {
       if (g.sport === "soccer" && /penalt(y|ies).*shoot|shootout/.test(text)) sent += await deliver(g, "penalties", String(p.sequence), "Penalty shootout", String(p.text));
     }
     if (g.period > 1) sent += await deliver(g, "period_end", String(g.period - 1), g.sport === "soccer" ? "Halftime" : `End of period ${g.period - 1}`, line(g));
-    const close = Math.abs(g.home_score - g.away_score) <= (g.sport === "nba" || g.sport === "ncaam" || g.sport === "ncaaw" ? 5 : g.sport === "nfl" || g.sport === "ncaaf" ? 8 : 1);
+    const close = Math.abs(g.home_score - g.away_score) <= (isHoops(g.sport) ? 5 : g.sport === "nfl" || g.sport === "ncaaf" ? 8 : 1);
     if (close && (/([0-1]?:\d{1,2})$/.test(g.clock) || /late|extra|ot/i.test(g.status_detail))) sent += await deliver(g, "close", `${g.period}`, "Close game", `${line(g)} · ${g.clock || g.status_detail}`);
   }
   return { sent, evaluated, subscriptions: targets.length };
