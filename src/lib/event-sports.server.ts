@@ -343,7 +343,7 @@ async function f1Detail(meetingKey: string, session: string): Promise<EventDetai
     if (!fastest || t < fastest.t) fastest = { n: l.driver_number, t, lap: l.lap_number };
   }
   const isRace = /race|sprint$/i.test(chosen?.raw?.session_type ?? "") || /^(Race|Sprint)$/i.test(chosen?.raw?.session_name ?? "");
-  const fmtGap = (g: unknown) => (Array.isArray(g) ? fmtGap(g[g.length - 1]) : typeof g === "number" ? (g === 0 ? "Leader" : `+${g.toFixed(3)}`) : typeof g === "string" ? g : "—");
+  const fmtGap = (g: unknown): string => (Array.isArray(g) ? fmtGap(g[g.length - 1]) : typeof g === "number" ? (g === 0 ? "Leader" : `+${g.toFixed(3)}`) : typeof g === "string" ? g : "—");
   const lapTime = (t?: number | null) => (t == null ? "—" : `${Math.floor(t / 60)}:${(t % 60).toFixed(3).padStart(6, "0")}`);
   const tyre = (n: number) => {
     const s: any = stintBy.get(n);
