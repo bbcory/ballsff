@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 
 import { getLabIntel, getLabLeague, getLabPool, listLabLeagues, type LabLeagueSummary } from "@/lib/lab.functions";
@@ -85,6 +85,21 @@ export function LabProvider({ children }: { children: ReactNode }) {
     staleTime: 10 * 60_000,
   });
   const pool = poolQ.data ?? null;
+
+  // Once the pool is in, warm the usage/schedule boards in the background so
+  // opening any Lab tool afterwards is instant.
+  const qc = useQueryClient();
+  const intelFn = useServerFn(getLabIntel);
+  const poolReady = Boolean(poolQ.data) && !poolQ.isPlaceholderData;
+  const scoringKey = JSON.stringify(scoring);
+  useEffect(() => {
+    if (!poolReady) return;
+    const t = setTimeout(() => {
+      const s = JSON.parse(scoringKey) as LabScoring;
+      void qc.prefetchQuery({ queryKey: ["lab", "intel", s], queryFn: () => intelFn({ data: { scoring: s } }), staleTime: 10 * 60_000 });
+    }, 1200);
+    return () => clearTimeout(t);
+  }, [poolReady, scoringKey, qc, intelFn]);
 
   const value = useMemo<LabCtx>(() => {
     const byId = new Map((pool?.players ?? []).map((p) => [p.id, p]));
