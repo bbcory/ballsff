@@ -113,6 +113,8 @@ const HEADSHOT_PATH: Partial<Record<SportKey, string>> = {
   nfl: "nfl/players/full",
   ncaaf: "college-football/players/full",
   nba: "nba/players/full",
+  wnba: "wnba/players/full",
+  ncaabsb: "college-baseball/players/full",
   ncaam: "mens-college-basketball/players/full",
   ncaaw: "womens-college-basketball/players/full",
   mlb: "mlb/players/full",

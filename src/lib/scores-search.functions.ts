@@ -18,6 +18,8 @@ const SLUG_TO_SPORT: Record<string, SportKey> = {
   "college-football": "ncaaf",
   nba: "nba",
   "mens-college-basketball": "ncaam",
+  wnba: "wnba",
+  "college-baseball": "ncaabsb",
   "womens-college-basketball": "ncaaw",
   mlb: "mlb",
   nhl: "nhl",
