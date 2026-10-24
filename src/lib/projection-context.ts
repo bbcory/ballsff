@@ -358,17 +358,27 @@ export const FACTOR_MIN_SAMPLE = 30;
 /** Average miss must get worse by more than this to switch a factor off. */
 export const FACTOR_TOLERANCE = 0.05;
 
-export function judgeFactor(samples: FactorSample[]): {
+/**
+ * Evidence from replaying a full past season (2025, weeks 2-18), pooled with
+ * the recent weeks so a small early-season sample can't flip a proven factor.
+ */
+export const PRIOR_EVIDENCE: Record<string, { n: number; maeWith: number; maeWithout: number }> = {
+  routes: { n: 500, maeWith: 5.179, maeWithout: 5.205 },
+  trench: { n: 438, maeWith: 5.989, maeWithout: 5.979 },
+};
+
+export function judgeFactor(samples: FactorSample[], prior?: { n: number; maeWith: number; maeWithout: number }): {
   sample: number;
   maeWith: number | null;
   maeWithout: number | null;
   keep: boolean;
 } {
-  const n = samples.length;
+  const pn = prior?.n ?? 0;
+  const n = samples.length + pn;
   if (!n) return { sample: 0, maeWith: null, maeWithout: null, keep: true };
-  const mae = (k: "withFactor" | "withoutFactor") => samples.reduce((t, s) => t + Math.abs(s[k] - s.actual), 0) / n;
-  const maeWith = Math.round(mae("withFactor") * 1000) / 1000;
-  const maeWithout = Math.round(mae("withoutFactor") * 1000) / 1000;
+  const sum = (k: "withFactor" | "withoutFactor") => samples.reduce((t, s) => t + Math.abs(s[k] - s.actual), 0);
+  const maeWith = Math.round(((sum("withFactor") + pn * (prior?.maeWith ?? 0)) / n) * 1000) / 1000;
+  const maeWithout = Math.round(((sum("withoutFactor") + pn * (prior?.maeWithout ?? 0)) / n) * 1000) / 1000;
   const keep = n < FACTOR_MIN_SAMPLE || maeWith <= maeWithout + FACTOR_TOLERANCE;
   return { sample: n, maeWith, maeWithout, keep };
 }

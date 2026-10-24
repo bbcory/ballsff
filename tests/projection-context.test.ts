@@ -84,7 +84,7 @@ describe("styles and defense splits", () => {
   });
 });
 
-import { backupQbFactor, judgeFactor } from "@/lib/projection-context";
+import { backupQbFactor, judgeFactor, PRIOR_EVIDENCE } from "@/lib/projection-context";
 
 describe("backup QB and factor checks", () => {
   const starter = Array.from({ length: 5 }, () => ({ pass_att: 34, pass_yd: 260, pass_td: 2, pass_int: 0.5 }));
@@ -105,5 +105,13 @@ describe("backup QB and factor checks", () => {
     expect(judgeFactor(bad.slice(0, 10)).keep).toBe(true);
     const good = Array.from({ length: 40 }, () => ({ actual: 10, withFactor: 10.5, withoutFactor: 12 }));
     expect(judgeFactor(good).keep).toBe(true);
+  });
+});
+
+describe("judgeFactor prior evidence", () => {
+  it("a small recent sample can't switch off a factor proven over a full season", () => {
+    const recent = Array.from({ length: 139 }, () => ({ actual: 10, withFactor: 14.6, withoutFactor: 14.48 }));
+    expect(judgeFactor(recent).keep).toBe(false);
+    expect(judgeFactor(recent, PRIOR_EVIDENCE.routes).keep).toBe(true);
   });
 });

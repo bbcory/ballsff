@@ -12,6 +12,7 @@ import {
   backupQbFactor,
   defenseStyleEdges,
   judgeFactor,
+  PRIOR_EVIDENCE,
   type FactorSample,
   playerStyle,
   vacatedHandoff,
@@ -741,7 +742,7 @@ export async function checkFactors(season: number, throughWeek: number): Promise
     { factor: "style", ...judgeFactor(replayed.style) },
     { factor: "handoff", ...judgeFactor(stored.handoff) },
     { factor: "qb", ...judgeFactor(stored.qb) },
-    ...LAYER_KEYS.map((k) => ({ factor: k, ...judgeFactor(replayed[k]) })),
+    ...LAYER_KEYS.map((k) => ({ factor: k, ...judgeFactor(replayed[k], PRIOR_EVIDENCE[k]) })),
   ];
   const flags = { ...ALL_ON };
   for (const f of factors) flags[f.factor] = f.keep;
