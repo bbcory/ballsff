@@ -343,7 +343,7 @@ async function f1Detail(meetingKey: string, session: string): Promise<EventDetai
     if (!fastest || t < fastest.t) fastest = { n: l.driver_number, t, lap: l.lap_number };
   }
   const isRace = /race|sprint$/i.test(chosen?.raw?.session_type ?? "") || /^(Race|Sprint)$/i.test(chosen?.raw?.session_name ?? "");
-  const fmtGap = (g: unknown) => (Array.isArray(g) ? fmtGap(g[g.length - 1]) : typeof g === "number" ? (g === 0 ? "Leader" : `+${g.toFixed(3)}`) : typeof g === "string" ? g : "—");
+  const fmtGap = (g: unknown): string => (Array.isArray(g) ? fmtGap(g[g.length - 1]) : typeof g === "number" ? (g === 0 ? "Leader" : `+${g.toFixed(3)}`) : typeof g === "string" ? g : "—");
   const lapTime = (t?: number | null) => (t == null ? "—" : `${Math.floor(t / 60)}:${(t % 60).toFixed(3).padStart(6, "0")}`);
   const tyre = (n: number) => {
     const s: any = stintBy.get(n);
@@ -479,7 +479,7 @@ async function golfDetail(competition: string, eventId: string): Promise<EventDe
   const state = espnState(comp?.status ?? ev.status);
   const round = comp?.status?.period ?? 1;
   let cutLine: string | undefined;
-  const rows: FieldRow[] = (comp?.competitors ?? []).map((x: any) => {
+  const rows: FieldRow[] = [...(comp?.competitors ?? [])].sort((a: any, b: any) => (a.sortOrder ?? 999) - (b.sortOrder ?? 999)).map((x: any) => {
     const st = x.status ?? {};
     const rounds = (x.linescores ?? []).map((r: any) => ({
       round: r.period,
@@ -487,10 +487,11 @@ async function golfDetail(competition: string, eventId: string): Promise<EventDe
       holes: (r.linescores ?? []).map((h: any) => ({ hole: h.period, strokes: num(h.value), par: pars[h.period - 1] ?? null })),
     }));
     const roundScores = (x.linescores ?? []).map((r: any) => (r.value ? String(r.value) : "—"));
-    const out = /cut|wd|dq/i.test(st.type?.name ?? "") || /cut|wd|dq/i.test(st.position?.displayName ?? "");
+    const posName = st.position?.displayName ?? "";
+    const out = /cut|wd|dq/i.test(st.type?.name ?? "") || /cut|wd|dq/i.test(posName) || (round > 2 && (posName === "-" || posName === ""));
     return {
       id: String(x.id),
-      pos: st.position?.displayName ?? String(x.sortOrder ?? ""),
+      pos: out && (posName === "-" || !posName) ? "CUT" : posName || String(x.sortOrder ?? ""),
       name: x.athlete?.displayName ?? "",
       ...(x.athlete?.flag?.href ? { flag: x.athlete.flag.href } : {}),
       ...(x.athlete?.headshot?.href ? { headshot: x.athlete.headshot.href } : {}),
