@@ -198,10 +198,16 @@ async function seasonSchedule(season: number) {
  * the maths so the learner can replay a week with different dials without
  * hitting the database again for every candidate.
  */
-export async function gatherWeekInputs(season: number, week: number): Promise<WeekInputs> {
+/** Backtests of past seasons: real schedule and each player's team that season. */
+export type HistoricalOverride = { games: Array<{ week: number; home: string; away: string }>; teamOf: Map<string, string> };
+
+export async function gatherWeekInputs(season: number, week: number, hist?: HistoricalOverride): Promise<WeekInputs> {
   const db = await admin();
+  const histSchedule = hist
+    ? new Map(hist.games.filter((g) => g.week === week).flatMap((g) => [[g.home, { opponent: g.away, home: true }], [g.away, { opponent: g.home, home: false }]] as const))
+    : null;
   const [schedule, odds, weather, grades, prior, observed] = await Promise.all([
-    scheduleFor(season, week),
+    histSchedule ?? scheduleFor(season, week),
     oddsByTeam(season, week),
     weatherByTeam(season, week),
     getGradeTable(season, DEFAULT_SCORING, week),
@@ -236,7 +242,7 @@ export async function gatherWeekInputs(season: number, week: number): Promise<We
       players.push({
         id: row.id,
         position: (row.position ?? "").toUpperCase(),
-        nfl_team: canonicalTeamCode(row.nfl_team ?? "") ?? "",
+        nfl_team: hist?.teamOf.get(row.id) ?? canonicalTeamCode(row.nfl_team ?? "") ?? "",
         injury_status: row.injury_status ?? "",
         proj_ppr: Number(row.proj_ppr ?? 0),
       });
@@ -299,7 +305,9 @@ export async function gatherWeekInputs(season: number, week: number): Promise<We
   };
 
   // Styles and defense-by-style edges, from this season's games before `week`.
-  const seasonSched = await seasonSchedule(season);
+  const seasonSched = hist
+    ? new Map(hist.games.flatMap((g) => [[`${g.home}|${g.week}`, g.away], [`${g.away}|${g.week}`, g.home]] as const))
+    : await seasonSchedule(season);
   const positionOf = new Map(players.map((p) => [p.id, p.position]));
   const teamOf = new Map(players.map((p) => [p.id, p.nfl_team]));
   const styles = new Map<string, PlayerStyle | null>();
