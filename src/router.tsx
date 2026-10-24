@@ -24,6 +24,11 @@ export const getRouter = () => {
     routeTree,
     context: { queryClient },
     scrollRestoration: true,
+    // The fantasy shell scrolls an inner <main> rather than the window, and the
+    // router hands that container the previous screen's scroll position — so a
+    // screen you'd never opened (Site admin, say) started wherever the last one
+    // left off. Keep it at the top, like the window-scrolled screens already do.
+    scrollToTopSelectors: ['[data-scroll-restoration-id="league-main"]'],
     defaultPreload: "intent",
     // Small in-place loader, not the full splash: the surrounding shell
     // (top bar, tabs, bottom nav) stays visible and usable while a screen
