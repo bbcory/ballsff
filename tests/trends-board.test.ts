@@ -13,10 +13,11 @@ describe("trends board", () => {
     const i = intel({ a: [W(1, 0.1), W(2, 0.2), W(3, 0.2)], b: [W(1, 0.3), W(2, 0.3), W(3, 0.3)] }, {});
     expect(positionLeaders([P("a", "WR"), P("b", "WR")], i, "WR", "tgtShare").map((r) => r.player.id)).toEqual(["b", "a"]);
   });
-  it("min-snap filter drops early-exit games from the average; healthy hides tagged", () => {
-    const i = intel({ a: [W(1, 0.3), W(2, 0.3), W(3, 0.0)] }, { a: { 1: 80, 2: 80, 3: 10 } });
+  it("cameo games (under 20% snaps) never count; min-snap raises the floor; healthy hides tagged", () => {
+    const i = intel({ a: [W(1, 0.3), W(2, 0.3), W(3, 0.0), W(4, 0.0)] }, { a: { 1: 80, 2: 80, 3: 10, 4: 40 } });
     expect(positionLeaders([P("a", "WR")], i, "WR", "tgtShare", 5, { window: 0 })[0]!.value).toBe(20);
-    expect(positionLeaders([P("a", "WR")], i, "WR", "tgtShare", 5, { window: 0, minSnap: 50 })[0]!.value).toBe(30);
+    // Only two games at 50%+ — below the 3-game season minimum, so he drops off.
+    expect(positionLeaders([P("a", "WR")], i, "WR", "tgtShare", 5, { window: 0, minSnap: 50 })).toEqual([]);
     expect(positionLeaders([P("a", "WR", "Q")], i, "WR", "tgtShare", 5, { healthy: true })).toEqual([]);
   });
   it("snap streak excludes injury-tagged and players who missed the latest week", () => {
