@@ -455,7 +455,7 @@ async function f1Detail(meetingKey: string, session: string): Promise<EventDetai
     start: s.date_start,
     raw: s,
   }));
-  const chosen = list.find((s) => s.id === session) ?? list.find((s) => s.state === "in") ?? [...list].reverse().find((s) => s.state === "post") ?? list[0];
+  const chosen = list.find((s) => s.id === session) ?? list.find((s) => s.state === "in") ?? [...list].reverse().find((s) => s.state === "post" && !s.raw.is_cancelled) ?? list[0];
   const key = chosen?.id ?? "";
   const live = chosen?.state === "in";
   const ttl = live ? 4_000 : 5 * 60_000;
@@ -519,6 +519,9 @@ async function f1Detail(meetingKey: string, session: string): Promise<EventDetai
       main: o.gap,
       cells: [o.laps != null ? String(o.laps) : "—", lapTime(bestLap.get(o.n)), tyre(o.n), String(pitCount.get(o.n) ?? 0)],
       out: Boolean(o.status),
+      ...(d?.team_colour ? { color: `#${d.team_colour}` } : {}),
+      number: String(o.n),
+      athleteId: String(o.n),
     };
   });
 
@@ -543,7 +546,95 @@ async function f1Detail(meetingKey: string, session: string): Promise<EventDetai
   if (fastest) info.push({ label: "Fastest lap", value: `${byNum.get(fastest.n)?.name_acronym ?? fastest.n} ${lapTime(fastest.t)} (L${fastest.lap})` });
   if (w) info.push({ label: "Weather", value: `Air ${w.air_temperature}°C · Track ${w.track_temperature}°C · ${w.rainfall ? "Rain" : "Dry"} · Wind ${w.wind_speed} m/s` });
 
+  // Flags timeline from race control.
+  const flags: FlagEvent[] = [];
+  for (const c of control ?? []) {
+    const txt = `${c.flag ?? ""} ${c.category ?? ""} ${c.message ?? ""}`.toUpperCase();
+    const kind: FlagEvent["kind"] | null = /RED/.test(c.flag ?? "") ? "red" : /VIRTUAL SAFETY CAR DEPLOYED|VSC DEPLOYED/.test(txt) ? "vsc" : /SAFETY CAR DEPLOYED/.test(txt) ? "sc" : /CHEQUERED/.test(txt) ? "checkered" : c.flag === "GREEN" && c.scope === "Track" ? "green" : c.flag === "DOUBLE YELLOW" ? "yellow" : null;
+    if (kind) flags.push({ lap: c.lap_number ?? null, kind, label: String(c.message ?? "").slice(0, 90) });
+  }
+  const lastFlag = flags.filter((f) => f.kind !== "checkered").slice(-1)[0];
+  const flagNow: FlagEvent["kind"] | undefined = live ? (lastFlag?.kind === "sc" || lastFlag?.kind === "vsc" || lastFlag?.kind === "red" ? lastFlag.kind : "green") : undefined;
+
+  // Positions by lap from cumulative lap times (race/sprint only).
+  let chart: EventDetail["chart"];
+  if (isRace && laps?.length) {
+    const byDriver = new Map<number, number[]>();
+    for (const l of laps) {
+      const t = num(l.lap_duration);
+      if (t == null) continue;
+      const arr = byDriver.get(l.driver_number) ?? [];
+      arr[l.lap_number - 1] = t;
+      byDriver.set(l.driver_number, arr);
+    }
+    const maxLap = Math.max(0, ...[...byDriver.values()].map((a) => a.length));
+    const cum = new Map<number, number[]>();
+    for (const [n, arr] of byDriver) {
+      let sum = 0;
+      const out: number[] = [];
+      for (let i = 0; i < maxLap; i += 1) {
+        if (arr[i] == null) break;
+        sum += arr[i]!;
+        out.push(sum);
+      }
+      cum.set(n, out);
+    }
+    const posAt = new Map<number, Array<number | null>>();
+    for (let i = 1; i < maxLap; i += 1) {
+      const ranked = [...cum.entries()].filter(([, c]) => c[i] != null).sort((a, b) => a[1][i]! - b[1][i]!);
+      ranked.forEach(([n], j) => {
+        const arr = posAt.get(n) ?? [];
+        arr[i - 1] = j + 1;
+        posAt.set(n, arr);
+      });
+    }
+    const series: ChartSeries[] = rows.slice(0, 10).map((r) => ({ id: r.id, name: byNum.get(Number(r.id))?.name_acronym ?? r.name, color: r.color ?? "#888", points: Array.from({ length: Math.max(0, maxLap - 1) }, (_, i) => posAt.get(Number(r.id))?.[i] ?? null) }));
+    if (series.some((x) => x.points.some((p) => p != null))) chart = { title: "Positions by lap · top 10", invert: true, xLabel: "Lap", series };
+  }
+
+  const leaders: Array<{ label: string; name: string; value: string }> = [];
+  if (fastest) leaders.push({ label: "Fastest lap", name: titleCase(byNum.get(fastest.n)?.full_name ?? `#${fastest.n}`), value: `${lapTime(fastest.t)} · L${fastest.lap}` });
+  const quickPit = [...(pits ?? [])].filter((p) => num(p.stop_duration ?? p.pit_duration) != null).sort((a, b) => num(a.stop_duration ?? a.pit_duration)! - num(b.stop_duration ?? b.pit_duration)!)[0];
+  if (quickPit) leaders.push({ label: quickPit.stop_duration ? "Fastest stop" : "Quickest pit lane", name: titleCase(byNum.get(quickPit.driver_number)?.full_name ?? `#${quickPit.driver_number}`), value: `${Number(quickPit.stop_duration ?? quickPit.pit_duration).toFixed(1)}s` });
+  let longest: { n: number; laps: number; c: string } | null = null;
+  for (const st of stints ?? []) {
+    const l = (st.lap_end ?? 0) - (st.lap_start ?? 0) + 1;
+    if (st.lap_end && (!longest || l > longest.laps)) longest = { n: st.driver_number, laps: l, c: st.compound ?? "" };
+  }
+  if (longest && isRace) leaders.push({ label: "Longest stint", name: titleCase(byNum.get(longest.n)?.full_name ?? `#${longest.n}`), value: `${longest.laps} laps · ${longest.c.toLowerCase()}` });
+
+  // Championship impact while a race/sprint is live.
+  if (live && isRace) {
+    const ds = await cached("f1:ds", 30 * 60_000, () => json<any>("https://api.jolpi.ca/ergast/f1/current/driverStandings.json"));
+    const list2 = ds?.MRData?.StandingsTable?.StandingsLists?.[0]?.DriverStandings ?? [];
+    if (list2.length) {
+      const sprint = /sprint/i.test(chosen?.raw?.session_name ?? "");
+      const proj = projectStandings(list2.map((d: any) => ({ id: String(d.Driver.permanentNumber), points: Number(d.points) || 0 })), rows.map((r) => ({ id: r.id, pos: Number(r.pos) })), (p) => f1Points(p, sprint));
+      for (const r of rows) {
+        const p = proj.get(r.id);
+        if (p) r.proj = p;
+      }
+    }
+  }
+
+  const pastWinners = await f1PastWinners(meeting.country_name, meeting.location);
+  const nextSession = list.find((x) => x.state === "pre");
+  const venueFacts: InfoItem[] = [
+    { label: "Circuit", value: meeting.circuit_short_name },
+    { label: "Location", value: `${meeting.location}, ${meeting.country_name}` },
+    ...(chosen ? [{ label: "Session", value: chosen.raw.session_name }] : []),
+  ];
+
   return {
+    statusLine: live ? (laps?.length ? `Lap ${Math.max(...laps.map((l) => l.lap_number ?? 0))}` : "Live") : chosen?.state === "post" ? `${chosen.raw.session_name} · Final` : "",
+    ...(flagNow ? { flagNow } : {}),
+    ...(nextSession ? { countdownTo: nextSession.start } : {}),
+    venueFacts,
+    weather: await weatherAt([meeting.location, meeting.country_name]),
+    flags,
+    ...(chart ? { chart } : {}),
+    leaders,
+    pastWinners,
     sport: "f1",
     id: meetingKey,
     name: meeting.meeting_official_name?.replace(/^FORMULA 1\s*/i, "") || meeting.meeting_name,
@@ -564,6 +655,18 @@ async function f1Detail(meetingKey: string, session: string): Promise<EventDetai
 
 function titleCase(s: string) {
   return s.toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase());
+}
+
+async function f1PastWinners(country: string, locality: string) {
+  const year = new Date().getUTCFullYear();
+  const out: Array<{ year: string; name: string; note?: string }> = [];
+  for (const y of [year - 1, year - 2, year - 3]) {
+    const d = await cached(`f1:win:${y}`, 24 * 3_600_000, () => json<any>(`https://api.jolpi.ca/ergast/f1/${y}/results/1.json?limit=40`));
+    const race = (d?.MRData?.RaceTable?.Races ?? []).find((r: any) => r.Circuit?.Location?.locality === locality || r.Circuit?.Location?.country === country || (country === "United States" && r.Circuit?.Location?.country === "USA" && r.Circuit?.Location?.locality === locality));
+    const w = race?.Results?.[0];
+    if (w) out.push({ year: String(y), name: `${w.Driver.givenName} ${w.Driver.familyName}`, note: w.Constructor?.name });
+  }
+  return out;
 }
 
 async function f1Standings(): Promise<EventStandings> {
