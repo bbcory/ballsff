@@ -444,7 +444,8 @@ async function f1Board(): Promise<EventCard[]> {
     for (const c of cal) {
       const eid = c.event?.$ref?.match(/events\/(\d+)/)?.[1];
       const isCur = current && String(current.id) === eid;
-      const st: EventState = isCur ? (espnState(current.status) === "post" ? "post" : Date.now() >= Date.parse(c.startDate) ? "in" : "pre") : Date.parse(c.endDate) < Date.now() ? "post" : "pre";
+      const now = Date.now();
+      const st: EventState = now < Date.parse(c.startDate) ? "pre" : now > Date.parse(c.endDate) && !(isCur && (current.competitions ?? []).some((x: any) => espnState(x.status) !== "post")) ? "post" : isCur || now <= Date.parse(c.endDate) ? "in" : "post";
       if (eid) { out.push({ id: `espn-${eid}`, name: c.label, venue: isCur ? current.circuit?.fullName ?? "" : "", start: c.startDate, end: c.endDate, state: st, detail: st === "post" ? "Final" : "", headline: "" }); continue; }
       out.push({ id: c.id ?? c.label, name: c.label, venue: "", start: c.startDate, state: Date.parse(c.endDate) < Date.now() ? "post" : "pre", detail: "", headline: "" });
     }
@@ -459,7 +460,8 @@ async function espnF1Detail(eventId: string | null, session: string): Promise<Ev
   if (!ev && eventId) {
     const c = (sb?.leagues?.[0]?.calendar ?? []).find((x: any) => x.event?.$ref?.includes(`events/${eventId}`));
     if (c) {
-      const d = new Date(Date.parse(c.endDate)).toISOString().slice(0, 10).replace(/-/g, "");
+      const ymd = (t: string) => new Date(Date.parse(t)).toISOString().slice(0, 10).replace(/-/g, "");
+      const d = `${ymd(c.startDate)}-${ymd(c.endDate)}`;
       const other = await cached(`f1:sb:${d}`, 10 * 60_000, () => json<any>(`${ESPN}/racing/f1/scoreboard?dates=${d}`));
       ev = (other?.events ?? []).find((e: any) => String(e.id) === eventId);
     }
