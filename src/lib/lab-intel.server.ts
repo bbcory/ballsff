@@ -120,7 +120,16 @@ async function buildIntelFresh(scoring: ReturnType<typeof normalizeScoring>): Pr
   // Snaps / red zone / goal line from nflverse, linked by ESPN id.
   const extraRaw = await import("./lab-usage-extra.server").then((m) => m.readUsageExtra(season)).catch(() => ({}) as Record<string, never>);
   const extra: NonNullable<LabIntel["extra"]> = {};
-  for (const p of pool.players) { const e = p.espnId ? extraRaw[p.espnId] : undefined; if (e) extra[p.id] = e; }
+  const pffSeason = await import("./pff.server").then((m) => m.readPffSeason("nfl", season)).catch(() => null);
+  for (const p of pool.players) {
+    const base = p.espnId ? extraRaw[p.espnId] : undefined;
+    const pf = p.espnId ? pffSeason?.players[p.espnId] : undefined;
+    if (!base && !pf) continue;
+    const e = base ? { ...base, adv: { ...(base.adv ?? {}) } } : { snap: {}, rz: {}, gl: {}, adv: {} as Record<string, Record<string, number>> };
+    // PFF Pro charting: stat -> week -> value, alongside the free advanced stats.
+    for (const [w, v] of Object.entries(pf?.w ?? {})) for (const [k, x] of Object.entries(v)) if (typeof x === "number") (e.adv![`pff_${k}`] ??= {})[w] = x;
+    extra[p.id] = e;
+  }
 
   // Rest-of-season rank snapshot for this week; movement compares with the last saved week.
   const ranks = rosRanks(pool.players).slice(0, 400);

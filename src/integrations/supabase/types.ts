@@ -4690,6 +4690,93 @@ export type Database = {
         }
         Relationships: []
       }
+      pff_season_cache: {
+        Row: {
+          data: Json
+          league: string
+          season: number
+          updated_at: string
+        }
+        Insert: {
+          data?: Json
+          league: string
+          season: number
+          updated_at?: string
+        }
+        Update: {
+          data?: Json
+          league?: string
+          season?: number
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      pff_team_weekly: {
+        Row: {
+          league: string
+          season: number
+          stats: Json
+          team: string
+          updated_at: string
+          week: number
+        }
+        Insert: {
+          league: string
+          season: number
+          stats?: Json
+          team: string
+          updated_at?: string
+          week: number
+        }
+        Update: {
+          league?: string
+          season?: number
+          stats?: Json
+          team?: string
+          updated_at?: string
+          week?: number
+        }
+        Relationships: []
+      }
+      pff_weekly: {
+        Row: {
+          espn_id: string | null
+          league: string
+          pff_id: number
+          player_name: string | null
+          position: string | null
+          season: number
+          stats: Json
+          team: string | null
+          updated_at: string
+          week: number
+        }
+        Insert: {
+          espn_id?: string | null
+          league: string
+          pff_id: number
+          player_name?: string | null
+          position?: string | null
+          season: number
+          stats?: Json
+          team?: string | null
+          updated_at?: string
+          week: number
+        }
+        Update: {
+          espn_id?: string | null
+          league?: string
+          pff_id?: number
+          player_name?: string | null
+          position?: string | null
+          season?: number
+          stats?: Json
+          team?: string | null
+          updated_at?: string
+          week?: number
+        }
+        Relationships: []
+      }
       player_contracts: {
         Row: {
           dead_cap: number

@@ -281,3 +281,4 @@ Plan: .lovable/plan/graphs-across-the-app-2026-10-20.md
 
 ## Later (user asked to be reminded)
 - [ ] Fantasy NASCAR, Yahoo-style tiered groups (A/B/C with start limits) — after the user's current priorities.
+- [ ] College PFF stats: data now syncs weekly, but college players can't be linked to the app's players yet (PFF gives no ESPN IDs) — needs a reliable ID source.

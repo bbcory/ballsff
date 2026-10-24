@@ -7,12 +7,17 @@ import type { LabPlayer } from "./lab";
 
 export type TrendKey =
   | "snap" | "tgtShare" | "carShare" | "air" | "wopr" | "rz" | "gl" | "adot" | "ppr" | "xfp" | "yac" | "sep" | "ryoe"
-  | AdvKey | "dropRate";
+  | AdvKey | "dropRate" | PffKey;
+/** PFF Pro weekly charting, stored in extra.adv as `pff_<name>`. */
+export type PffKey =
+  | "pff_routes" | "pff_routeRate" | "pff_yprr" | "pff_tprr" | "pff_slot" | "pff_wide" | "pff_inline" | "pff_grRoute" | "pff_grOff"
+  | "pff_adotP" | "pff_cRate" | "pff_mtfRec" | "pff_yacR" | "pff_mtfRush" | "pff_elusive" | "pff_ycoAtt" | "pff_breakaway" | "pff_grRun" | "pff_zone"
+  | "pff_grPass" | "pff_btt" | "pff_twp" | "pff_ttt" | "pff_acc" | "pff_p2s" | "pff_dropbacks" | "pff_pressPct" | "pff_blitzPct" | "pff_grPress" | "pff_scrambles";
 /** Advanced weekly stats stored in extra.adv (PFR advanced + FTN charting). */
 export type AdvKey =
   | "drops" | "catchable" | "contested" | "paTgt" | "brkRec" | "brkRush" | "ybc" | "yaco" | "in10"
   | "badThrow" | "pressure" | "sacked" | "blitzed" | "paRate" | "oop";
-const ADV = new Set<string>(["drops", "catchable", "contested", "paTgt", "brkRec", "brkRush", "ybc", "yaco", "in10", "badThrow", "pressure", "sacked", "blitzed", "paRate", "oop"]);
+const ADV = new Set<string>(["pff_routes", "pff_routeRate", "pff_yprr", "pff_tprr", "pff_slot", "pff_wide", "pff_inline", "pff_grRoute", "pff_grOff", "pff_adotP", "pff_cRate", "pff_mtfRec", "pff_yacR", "pff_mtfRush", "pff_elusive", "pff_ycoAtt", "pff_breakaway", "pff_grRun", "pff_zone", "pff_grPass", "pff_btt", "pff_twp", "pff_ttt", "pff_acc", "pff_p2s", "pff_dropbacks", "pff_pressPct", "pff_blitzPct", "pff_grPress", "pff_scrambles", "drops", "catchable", "contested", "paTgt", "brkRec", "brkRush", "ybc", "yaco", "in10", "badThrow", "pressure", "sacked", "blitzed", "paRate", "oop"]);
 
 export const TREND_LABEL: Record<TrendKey, string> = {
   snap: "Snap %", tgtShare: "Target share", carShare: "Carry share", air: "Air-yard share", wopr: "WOPR",
@@ -22,23 +27,30 @@ export const TREND_LABEL: Record<TrendKey, string> = {
   brkRec: "Broken tackles (rec)", brkRush: "Broken tackles (rush)", ybc: "Yds before contact/att", yaco: "Yds after contact/att",
   in10: "Carries inside 10", badThrow: "Bad-throw %", pressure: "Pressured %", sacked: "Sacks taken", blitzed: "Blitzes faced",
   paRate: "Play-action rate", oop: "Out-of-pocket %",
+  pff_routes: "Routes run", pff_routeRate: "Route participation", pff_yprr: "Yards per route run", pff_tprr: "Targets per route",
+  pff_slot: "Slot snap %", pff_wide: "Wide snap %", pff_inline: "Inline snap %", pff_grRoute: "PFF route grade", pff_grOff: "PFF offense grade",
+  pff_adotP: "Avg depth of target (PFF)", pff_cRate: "Contested catch rate", pff_mtfRec: "Missed tackles forced (rec)", pff_yacR: "YAC per catch",
+  pff_mtfRush: "Missed tackles forced (rush)", pff_elusive: "Elusive rating", pff_ycoAtt: "Yds after contact/att (PFF)", pff_breakaway: "Breakaway %",
+  pff_grRun: "PFF rushing grade", pff_zone: "Zone-run share", pff_grPass: "PFF passing grade", pff_btt: "Big-time throw %", pff_twp: "Turnover-worthy play %",
+  pff_ttt: "Time to throw (s)", pff_acc: "Adjusted accuracy %", pff_p2s: "Pressure-to-sack %", pff_dropbacks: "Dropbacks",
+  pff_pressPct: "Pressured dropback %", pff_blitzPct: "Blitzed dropback %", pff_grPress: "PFF grade under pressure", pff_scrambles: "Scrambles",
 };
-export const PCT_KEYS = new Set<TrendKey>(["snap", "tgtShare", "carShare", "air", "dropRate", "badThrow", "pressure", "paRate", "oop"]);
+export const PCT_KEYS = new Set<TrendKey>(["snap", "tgtShare", "carShare", "air", "dropRate", "badThrow", "pressure", "paRate", "oop", "pff_routeRate", "pff_tprr", "pff_slot", "pff_wide", "pff_inline", "pff_cRate", "pff_breakaway", "pff_zone", "pff_btt", "pff_twp", "pff_acc", "pff_p2s", "pff_pressPct", "pff_blitzPct"]);
 /** Advanced stats shown per position (chart tab, boards, "What changed"). */
 export const ADV_BY_POS: Record<string, TrendKey[]> = {
-  QB: ["badThrow", "pressure", "sacked", "blitzed", "paRate", "oop"],
-  RB: ["in10", "ybc", "yaco", "brkRush", "brkRec", "catchable"],
-  WR: ["catchable", "contested", "drops", "dropRate", "paTgt", "brkRec"],
-  TE: ["catchable", "contested", "drops", "dropRate", "paTgt", "brkRec"],
+  QB: ["pff_grPass", "pff_btt", "pff_twp", "pff_acc", "pff_ttt", "pff_pressPct", "pff_grPress", "pff_p2s", "pff_blitzPct", "pff_scrambles", "badThrow", "pressure", "sacked", "blitzed", "paRate", "oop"],
+  RB: ["pff_routes", "pff_routeRate", "pff_yprr", "pff_tprr", "pff_elusive", "pff_mtfRush", "pff_ycoAtt", "pff_breakaway", "pff_grRun", "pff_zone", "in10", "ybc", "yaco", "brkRush", "brkRec", "catchable"],
+  WR: ["pff_routes", "pff_routeRate", "pff_yprr", "pff_tprr", "pff_slot", "pff_wide", "pff_grRoute", "pff_adotP", "pff_cRate", "pff_mtfRec", "pff_yacR", "catchable", "contested", "drops", "dropRate", "paTgt", "brkRec"],
+  TE: ["pff_routes", "pff_routeRate", "pff_yprr", "pff_tprr", "pff_slot", "pff_inline", "pff_wide", "pff_grRoute", "pff_cRate", "pff_mtfRec", "catchable", "contested", "drops", "dropRate", "paTgt", "brkRec"],
 };
 export const fmt = (k: TrendKey, v: number | null) => (v == null ? "—" : PCT_KEYS.has(k) ? `${Math.round(v)}%` : `${Math.round(v * 10) / 10}`);
 
 /** Main stats per position for the landing boards. */
 export const POS_BOARDS: Record<string, TrendKey[]> = {
-  QB: ["ppr", "carShare", "adot", "badThrow", "pressure", "paRate"],
-  RB: ["snap", "carShare", "rz", "tgtShare", "in10", "yaco", "brkRush"],
-  WR: ["tgtShare", "air", "wopr", "snap", "catchable", "contested", "dropRate"],
-  TE: ["tgtShare", "snap", "wopr", "air", "catchable", "contested", "dropRate"],
+  QB: ["ppr", "pff_grPass", "pff_btt", "pff_twp", "pff_acc", "carShare", "adot", "badThrow", "pressure", "paRate"],
+  RB: ["snap", "carShare", "rz", "tgtShare", "pff_routeRate", "pff_elusive", "pff_mtfRush", "pff_ycoAtt", "in10", "yaco", "brkRush"],
+  WR: ["tgtShare", "pff_routeRate", "pff_yprr", "pff_tprr", "pff_slot", "air", "wopr", "snap", "catchable", "contested", "dropRate"],
+  TE: ["tgtShare", "pff_routeRate", "pff_yprr", "pff_tprr", "pff_inline", "snap", "wopr", "air", "catchable", "contested", "dropRate"],
 };
 export const ALL_BOARD: TrendKey[] = ["ppr", "snap", "tgtShare", "carShare"];
 
