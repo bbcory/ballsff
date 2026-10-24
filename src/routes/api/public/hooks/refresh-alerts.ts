@@ -18,7 +18,7 @@ export const Route = createFileRoute("/api/public/hooks/refresh-alerts")({
           const { processLiveActivities } = await import("@/lib/live-activities.server");
           const { dispatchGameAlerts } = await import("@/lib/live-alerts.server");
           const liveActivities = await processLiveActivities(
-            SPORT_KEYS.filter(isLiveActivitySport),
+            (SPORT_KEYS as string[]).filter(isLiveActivitySport).filter((s) => s !== "fantasy"),
           ).catch((err) => {
             console.error("[live-activity] sports refresh failed", err);
             return null;
