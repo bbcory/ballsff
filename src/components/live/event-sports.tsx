@@ -264,7 +264,7 @@ function Spotlight({ d, onPick }: { d: EventDetail; onPick: (r: FieldRow) => voi
             <span className={`absolute left-1.5 top-1 font-display ${first ? "text-xl text-primary" : "text-base text-muted-foreground"}`}>{r.pos}</span>
             <Avatar row={r} className={first ? "h-14 w-14" : "h-11 w-11"} />
             <span className="mt-1.5 line-clamp-2 text-[11px] font-bold leading-tight">{r.name}</span>
-            <span className={`mt-0.5 font-display ${first ? "text-lg" : "text-sm"} leading-none ${r.main.startsWith("-") ? "text-success" : ""}`}>{r.main || (r.number ? `#${r.number}` : "")}</span>
+            <span className={`mt-0.5 font-display ${first ? "text-lg" : "text-sm"} leading-none ${r.main.startsWith("-") ? "text-success" : ""}`}>{r.main}</span>
             {typeof r.move === "number" && r.move !== 0 && <span className={`text-[9px] font-bold ${r.move > 0 ? "text-success" : "text-destructive"}`}>{r.move > 0 ? "▲" : "▼"}{Math.abs(r.move)}</span>}
           </button>
         );
