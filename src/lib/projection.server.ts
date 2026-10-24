@@ -204,7 +204,7 @@ export type HistoricalOverride = { games: Array<{ week: number; home: string; aw
 export async function gatherWeekInputs(season: number, week: number, hist?: HistoricalOverride): Promise<WeekInputs> {
   const db = await admin();
   const histSchedule = hist
-    ? new Map(hist.games.filter((g) => g.week === week).flatMap((g) => [[g.home, { opponent: g.away, home: true }], [g.away, { opponent: g.home, home: false }]] as const))
+    ? new Map<string, { opponent: string; home: boolean }>(hist.games.filter((g) => g.week === week).flatMap((g): Array<[string, { opponent: string; home: boolean }]> => [[g.home, { opponent: g.away, home: true }], [g.away, { opponent: g.home, home: false }]]))
     : null;
   const [schedule, odds, weather, grades, prior, observed] = await Promise.all([
     histSchedule ?? scheduleFor(season, week),
