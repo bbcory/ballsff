@@ -42,6 +42,8 @@ export const SPORT_LONG_NAMES: Record<SportKey, string> = {
 export function mergeSportOrder(saved: readonly string[]): SportKey[] {
   const out = saved.filter((k): k is SportKey => (DEFAULT_SPORT_ORDER as string[]).includes(k)).filter((k, i, a) => a.indexOf(k) === i);
   if (out.length === 0) return [...DEFAULT_SPORT_ORDER];
+  // Orders saved before the six new sports existed predate the requested layout: start fresh.
+  if (!out.includes("tennis" as SportKey) && !out.includes("nascar" as SportKey)) return [...DEFAULT_SPORT_ORDER];
   for (const key of DEFAULT_SPORT_ORDER) {
     if (out.includes(key)) continue;
     const idx = DEFAULT_SPORT_ORDER.indexOf(key);

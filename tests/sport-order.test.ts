@@ -16,3 +16,9 @@ describe("scores sport order", () => {
     expect(sportConfig("ncaam").label).toBe("CBB");
   });
 });
+
+import { mergeSportOrder as merge2, DEFAULT_SPORT_ORDER as DEF2 } from "@/lib/sports-config";
+import { it as it2, expect as expect2 } from "vitest";
+it2("an order saved before the new sports resets to the requested layout", () => {
+  expect2(merge2(["nfl", "ncaaf", "nba", "ncaam", "ncaaw", "mlb", "nhl", "soccer", "ufc"])).toEqual([...DEF2]);
+});
