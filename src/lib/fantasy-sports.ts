@@ -250,6 +250,26 @@ export function fantasyPoints(line: StatLine, weights: Record<string, number>) {
   return Math.round(total * 100) / 100;
 }
 
+const STAT_LABELS: Record<string, string> = {
+  pts: "Points", reb: "Rebounds", ast: "Assists", stl: "Steals", blk: "Blocks", tpm: "3-pointers", to: "Turnovers",
+  fgm: "FG made", fga: "FG attempts", ftm: "FT made", fta: "FT attempts", oreb: "Off. rebounds", dreb: "Def. rebounds",
+  g: "Goals", a: "Assists", pm: "Plus/minus", sog: "Shots on goal", hit: "Hits", w: "Wins", l: "Losses", sv: "Saves", ga: "Goals against", so: "Shutouts", ppp: "Power-play points", shp: "Shorthanded points", gwg: "Game-winning goals", fow: "Faceoffs won",
+  r: "Runs", h: "Hits", hr: "Home runs", rbi: "RBI", sb: "Stolen bases", bb: "Walks", k: "Strikeouts", "1b": "Singles", "2b": "Doubles", "3b": "Triples", ip: "Innings pitched", er: "Earned runs", qs: "Quality starts", hld: "Holds", cs: "Caught stealing", hbp: "Hit by pitch",
+  pass_yd: "Passing yards", pass_td: "Passing TD", pass_int: "Interceptions", rush_yd: "Rushing yards", rush_td: "Rushing TD", rec: "Receptions", rec_yd: "Receiving yards", rec_td: "Receiving TD", fum_lost: "Fumbles lost", conversion: "2-pt conversions",
+  team_rush_yd: "Team rushing yards", team_rec_yd: "Team receiving yards", team_pass_yd: "Team passing yards", offensive_td: "Offensive TD", field_goal: "Field goals", win: "Win", turnover: "Turnovers",
+};
+
+/** fantasyPoints, itemised: each weighted stat with the points it earned. */
+export function weightBreakdown(line: StatLine, weights: Record<string, number>) {
+  const out: Array<{ label: string; value: string; points: number }> = [];
+  for (const [k, w] of Object.entries(weights)) {
+    const v = line[k] ?? 0;
+    if (!v || !w) continue;
+    out.push({ label: STAT_LABELS[k] ?? k.toUpperCase(), value: String(Math.round(v * 10) / 10), points: Math.round(v * w * 100) / 100 });
+  }
+  return out;
+}
+
 export function categoryValue(def: CategoryDef, totals: StatLine): number | null {
   if (def.ratio) {
     const att = totals[def.ratio.att] ?? 0;

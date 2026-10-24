@@ -82,7 +82,7 @@ export function LineupRow({
       </span>
       <span className="flex flex-col items-end">
         <span className={`font-display text-base leading-none tabular-nums ${player && player.points > 0 ? "" : "text-muted-foreground"}`}>
-          {player?.breakdown && (player.gameStatus === "in" || player.gameStatus === "post") ? <PointsBreakdownButton player={player} /> : player ? player.points.toFixed(1) : "—"}
+          {player?.breakdown && (player.points !== 0 || player.gameStatus === "in" || player.gameStatus === "post") ? <PointsBreakdownButton player={player} /> : player ? player.points.toFixed(1) : "—"}
         </span>
         <span className="mt-0.5 flex items-center gap-1 text-[10px] tabular-nums text-muted-foreground">
           {notPlayingLabel(player) ? (
