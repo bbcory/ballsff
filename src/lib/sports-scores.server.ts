@@ -433,6 +433,12 @@ const CDN_SLUG: Record<SportKey, string> = {
   nhl: "nhl",
   soccer: "soccer",
   ufc: "mma/ufc",
+  wnba: "wnba",
+  ncaabsb: "college-baseball",
+  nascar: "racing/nascar-premier",
+  f1: "f1",
+  golf: "golf",
+  tennis: "tennis",
 };
 
 function feedPath(sport: SportKey, competition = "") {

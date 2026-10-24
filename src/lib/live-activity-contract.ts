@@ -1,4 +1,4 @@
-export const LIVE_ACTIVITY_SPORTS = ["nfl", "ncaaf", "nba", "ncaam", "ncaaw", "mlb", "nhl", "soccer", "fantasy"] as const;
+export const LIVE_ACTIVITY_SPORTS = ["nfl", "ncaaf", "nba", "ncaam", "ncaaw", "mlb", "nhl", "soccer", "wnba", "ncaabsb", "nascar", "f1", "golf", "tennis", "fantasy"] as const;
 
 export type LiveActivitySport = (typeof LIVE_ACTIVITY_SPORTS)[number];
 export type LiveActivityStatus = "pregame" | "live" | "final" | "delayed" | "unavailable";
