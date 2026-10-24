@@ -83,7 +83,7 @@ function placeGuesses(...names: Array<string | undefined>) {
   for (const n of names) {
     if (!n) continue;
     out.push(n.split(",")[0]!);
-    out.push(n.replace(/\b(super)?speedway|raceway|motor|international|circuit|street|grand prix|golf|club|course|country|resort|national|links|tpc|the|de|of|at)\b/gi, "").replace(/\s+/g, " ").trim().split(" ").slice(0, 2).join(" "));
+    out.push(n.replace(/\b((super)?speedway|raceway|motor|international|circuit|street|grand prix|golf|club|course|country|resort|national|links|tpc|the|de|of|at)\b/gi, "").replace(/\s+/g, " ").trim().split(" ").slice(0, 2).join(" "));
   }
   return out.filter(Boolean);
 }
