@@ -1,4 +1,5 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { PointsBreakdownButton, notPlayingLabel } from "@/components/league/points-breakdown";
 import { useQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { ChevronLeft, RefreshCw } from "lucide-react";
@@ -296,14 +297,22 @@ function PlayerCell({ entry, align }: { entry: Entry; align: "left" | "right" })
       </span>
       {p && (
         <span className="flex shrink-0 flex-col items-end leading-tight tabular-nums">
-          <strong className="text-[13px] text-foreground">{p.points.toFixed(1)}</strong>
+          <strong className="text-[13px] text-foreground">
+            {p.breakdown && (p.gameStatus === "in" || p.gameStatus === "post") ? <PointsBreakdownButton player={p} /> : p.points.toFixed(1)}
+          </strong>
           <span className="flex items-center gap-0.5 text-[9px] text-muted-foreground">
-            {p.matchupDetail && (
-              <span className="origin-right scale-75">
-                <MatchupGradeChip detail={p.matchupDetail} />
-              </span>
+            {notPlayingLabel(p) ? (
+              <span className="font-bold uppercase text-destructive">{notPlayingLabel(p)}</span>
+            ) : (
+              <>
+                {p.matchupDetail && (
+                  <span className="origin-right scale-75">
+                    <MatchupGradeChip detail={p.matchupDetail} />
+                  </span>
+                )}
+                P {p.liveProjected.toFixed(1)}
+              </>
             )}
-            P {p.liveProjected.toFixed(1)}
           </span>
         </span>
       )}

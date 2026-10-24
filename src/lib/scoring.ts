@@ -82,3 +82,48 @@ export function scoreStatLine(stats: StatLine | null | undefined, position: stri
 
   return Math.round(pts * 100) / 100;
 }
+
+export interface PointPart { label: string; value: string; points: number }
+
+/** The same math as scoreStatLine, itemised: each stat with the points it earned. */
+export function scoreBreakdown(stats: StatLine | null | undefined, position: string, s: ScoringRules): PointPart[] {
+  if (!stats) return [];
+  const out: PointPart[] = [];
+  const add = (label: string, count: number, per: number, value = String(Math.round(count * 10) / 10)) => {
+    if (!count) return;
+    const pts = Math.round(count * per * 100) / 100;
+    out.push({ label, value, points: pts });
+  };
+  const st = stats;
+  add("Passing yards", n(st, "pass_yd"), s.pass_yd);
+  add("Passing TD", n(st, "pass_td"), s.pass_td);
+  add("Interceptions", n(st, "pass_int"), s.pass_int);
+  add("Passing 2-pt", n(st, "pass_2pt"), s.pass_2pt);
+  add("Rushing yards", n(st, "rush_yd"), s.rush_yd);
+  add("Rushing TD", n(st, "rush_td"), s.rush_td);
+  add("Rushing 2-pt", n(st, "rush_2pt"), s.rush_rec_2pt);
+  add("Receptions", n(st, "rec"), receptionValue(s, position));
+  add("Receiving yards", n(st, "rec_yd"), s.rec_yd);
+  add("Receiving TD", n(st, "rec_td"), s.rec_td);
+  add("Receiving 2-pt", n(st, "rec_2pt"), s.rush_rec_2pt);
+  add("Fumbles lost", n(st, "fum_lost"), s.fum_lost);
+  add("FG 0-39", n(st, "fgm_0_19") + n(st, "fgm_20_29") + n(st, "fgm_30_39"), s.fg_0_39);
+  add("FG 40-49", n(st, "fgm_40_49"), s.fg_40_49);
+  add("FG 50+", n(st, "fgm_50_59") + n(st, "fgm_60p"), s.fg_50_plus);
+  add("FG missed", n(st, "fgmiss"), s.fg_miss);
+  add("Extra points", n(st, "xpm"), s.xp);
+  if (position === "DEF") {
+    add("Sacks", n(st, "sack"), s.def_sack);
+    add("Interceptions", st["def_int"] !== undefined ? n(st, "def_int") : n(st, "int"), s.def_int);
+    add("Fumble recoveries", n(st, "fum_rec"), s.def_fum_rec);
+    add("Defensive/ST TD", st["def_st_td"] !== undefined ? n(st, "def_st_td") : n(st, "def_td") + n(st, "st_td"), s.def_td);
+    add("Safeties", n(st, "safe"), s.def_safety);
+    add("Blocked kicks", n(st, "blk_kick"), s.def_block_kick ?? 0);
+    if (st["pts_allow"] !== undefined) {
+      const pa = n(st, "pts_allow");
+      const pts = pa === 0 ? s.def_pa_0 : pa <= 6 ? s.def_pa_1_6 : pa <= 13 ? s.def_pa_7_13 : pa <= 17 ? s.def_pa_14_17 : pa <= 27 ? s.def_pa_18_27 : pa <= 34 ? s.def_pa_28_34 : pa <= 45 ? s.def_pa_35_45 : s.def_pa_46_plus;
+      out.push({ label: "Points allowed", value: String(pa), points: pts });
+    }
+  }
+  return out.filter((p) => p.points !== 0);
+}
