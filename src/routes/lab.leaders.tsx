@@ -6,7 +6,6 @@ import { ArrowDown, ArrowUp, X } from "lucide-react";
 import { Card, Chip, Empty, Loading, PlayerLine, PosChips, RankNum, ToolPage } from "@/components/lab/lab-ui";
 import * as B from "@/lib/lab-boards";
 import { StatsStamp } from "@/components/lab/stats-stamp";
-import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Input } from "@/components/ui/input";
 import { ComboScatter } from "@/components/charts/combo-scatter";
 
@@ -45,6 +44,7 @@ function LeadersPage() {
   const [combo, setCombo] = useState<B.LeaderStat[]>(["tgtShare", "snap"]);
   const [win, setWin] = useState<B.LeaderWindow>(0);
   const [pos, setPos] = useState("ALL");
+  const [group, setGroup] = useState<B.LeaderGroup>(() => B.LEADER_META["tgt"].group);
 
   const rows = useMemo(() => {
     if (mode !== "single" || !pool) return [];
@@ -58,6 +58,7 @@ function LeadersPage() {
   const show = (r: (typeof rows)[number]) => (meta.total ? r.perGame : r.value);
   const top = rows[0] ? Math.abs(show(rows[0])) || 1 : 1;
   const toggle = (s: B.LeaderStat) => setCombo((c) => (c.includes(s) ? c.filter((x) => x !== s) : c.length >= 4 ? c : [...c, s]));
+  const pick = (s: B.LeaderStat) => (mode === "single" ? setStat(s) : toggle(s));
 
   const blurb = mode === "single"
     ? `${meta.label} — ${winLabel(win, intel?.lastWeek)}. ${meta.hint} ${meta.total ? "Ranked per game, totals in the bar." : meta.ratio ? "Minimum volume applies." : ""}`
@@ -70,10 +71,49 @@ function LeadersPage() {
       <div className="sticky top-0 z-20 mb-3 space-y-2 rounded-xl border border-border bg-background/95 p-3 backdrop-blur">
         <div className="flex gap-1"><Chip active={win === 0} onClick={() => setWin(0)}>Season</Chip><Chip active={win === 3} onClick={() => setWin(3)}>Last 3</Chip><Chip active={win === 1} onClick={() => setWin(1)}>Last week</Chip></div>
         <div className="flex gap-1 overflow-x-auto"><PosChips value={pos} onChange={setPos} options={["ALL","QB","RB","WR","TE"]} /></div>
-        <div className="flex flex-wrap gap-1"><Chip active={mode === "single"} onClick={() => setMode("single")}>One stat</Chip><Chip active={mode === "combo"} onClick={() => setMode("combo")}>Combine stats</Chip><button className="rounded-full bg-lab/15 px-3 py-2 text-xs font-semibold text-lab" onClick={() => setPicker(true)}>Choose stats ↓</button></div>
+        <div className="flex gap-1"><Chip active={mode === "single"} onClick={() => setMode("single")}>One stat</Chip><Chip active={mode === "combo"} onClick={() => setMode("combo")}>Combine stats</Chip></div>
+        <div className="flex items-center gap-1 border-t border-border/60 pt-2">
+          <div className="flex min-w-0 flex-1 gap-1 overflow-x-auto [scrollbar-width:none]">
+            {GROUPS.map((g) => (
+              <button key={g} type="button" onClick={() => setGroup(g)} className={`shrink-0 rounded-md px-2 py-1 text-[10px] font-bold uppercase ${group === g ? "bg-lab/15 text-lab" : "text-muted-foreground"}`}>{g}</button>
+            ))}
+          </div>
+          <button type="button" onClick={() => setPicker((v) => !v)} className="shrink-0 rounded-md border border-border px-2 py-1 text-[10px] font-bold uppercase text-muted-foreground">{picker ? "Collapse" : "All stats"}</button>
+        </div>
+        {picker ? (
+          <div className="max-h-[50dvh] space-y-3 overflow-y-auto">
+            <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search stats" className="h-9" />
+            {GROUPS.map((g) => {
+              const list = ALL_STATS.filter((s) => B.LEADER_META[s].group === g && `${B.LEADER_META[s].label} ${B.LEADER_META[s].hint}`.toLowerCase().includes(search.toLowerCase()));
+              if (!list.length) return null;
+              return (
+                <section key={g}>
+                  <h3 className="mb-1 text-[10px] font-bold uppercase text-lab">{g}</h3>
+                  <div className="grid grid-cols-2 gap-1">
+                    {list.map((s) => {
+                      const on = mode === "single" ? stat === s : combo.includes(s);
+                      return (
+                        <button key={s} type="button" onClick={() => { pick(s); if (mode === "single") setPicker(false); }} className={`rounded-lg border px-2 py-1.5 text-left ${on ? "border-lab bg-lab/15" : "border-border bg-surface-2"}`}>
+                          <span className={`block truncate text-xs font-semibold ${on ? "text-lab" : ""}`}>{B.LEADER_META[s].label}</span>
+                          <span className="line-clamp-2 block text-[10px] leading-tight text-muted-foreground">{B.LEADER_META[s].hint}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </section>
+              );
+            })}
+          </div>
+        ) : (
+          <div className="flex gap-1 overflow-x-auto [scrollbar-width:none]">
+            {ALL_STATS.filter((s) => B.LEADER_META[s].group === group).map((s) => {
+              const on = mode === "single" ? stat === s : combo.includes(s);
+              return <button key={s} type="button" onClick={() => pick(s)} className={`shrink-0 rounded-full border px-3 py-1.5 text-xs font-semibold ${on ? "border-lab bg-lab/15 text-lab" : "border-border text-muted-foreground"}`}>{B.LEADER_META[s].label}</button>;
+            })}
+          </div>
+        )}
         <p className="text-xs text-muted-foreground">{mode === "single" ? meta.label : combo.map(s => B.LEADER_META[s].label).join(" + ")} · {pos === "ALL" ? "All positions" : pos} · {winLabel(win,intel?.lastWeek)}</p>
       </div>
-      <Sheet open={picker} onOpenChange={setPicker}><SheetContent side="bottom" className="flex h-[85dvh] flex-col rounded-t-2xl bg-background"><SheetHeader><SheetTitle>Choose {mode === "combo" ? "2–4 stats" : "a stat"}</SheetTitle></SheetHeader><Input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search stats and explanations" /><div className="overflow-y-auto">{GROUPS.map(g => <section key={g}><h3 className="mt-4 text-xs font-bold uppercase text-lab">{g}</h3>{ALL_STATS.filter(s => B.LEADER_META[s].group === g && `${B.LEADER_META[s].label} ${B.LEADER_META[s].hint}`.toLowerCase().includes(search.toLowerCase())).map(s => <button key={s} aria-pressed={mode === "single" ? stat === s : combo.includes(s)} className="block w-full border-b border-border py-3 text-left aria-pressed:bg-lab/10" onClick={() => {if(mode === "single") {setStat(s);setPicker(false);} else toggle(s);}}><span className="text-sm font-semibold">{B.LEADER_META[s].label}</span><span className="block text-xs text-muted-foreground">{B.LEADER_META[s].hint}</span></button>)}</section>)}</div></SheetContent></Sheet>
       {(mode === "single" ? rows : comboRows).length > 0 && <div className="mb-3 grid grid-cols-3 items-end gap-2">{[1,0,2].map(i => {const r = (mode === "single" ? rows : comboRows)[i]; if(!r) return null; return <button key={r.player.id} onClick={() => go(r.player.id)} className={`min-w-0 rounded-xl border border-border bg-surface-1 p-2 text-center ${i === 0 ? "pt-6" : "pt-3"}`}>{r.player.headshot && <img src={r.player.headshot} alt="" className="mx-auto h-12 w-12 rounded-full bg-surface-2 object-cover" />}<span className="block text-lg font-bold text-lab">#{i+1}</span><span className="block truncate text-xs font-semibold">{r.player.name}</span><span className="text-xs text-muted-foreground">{"score" in r ? r.score : show(r)}</span></button>;})}</div>}
 
       {mode === "combo" && (
