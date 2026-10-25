@@ -334,6 +334,65 @@ export function isFirstDownPlay(sport: SportKey, play: LivePlay) {
   return /\b(?:first[ -]down|1st[ -]down)\b/i.test(result);
 }
 
+export type DownTone = "first" | "second" | "third" | "fourth" | "goal";
+
+export interface DownInfo {
+  /** 1-4. */
+  down: number;
+  /** Yards to the line to gain, or "Goal". */
+  distance: string;
+  /** "3rd & 7" */
+  label: string;
+  tone: DownTone;
+}
+
+const DOWN_WORD = ["", "1st", "2nd", "3rd", "4th"];
+
+/** The down and distance the football feed carried into this snap. */
+export function playDown(sport: SportKey, play: LivePlay): DownInfo | null {
+  if (sport !== "nfl" && sport !== "ncaaf") return null;
+  // A kickoff or extra point carries a fresh "1st & 10" that means nothing.
+  const kick = specialTeamsPlay(play.playType, play.text);
+  if (kick && (kick.kind === "Kickoff" || kick.kind === "Extra point")) return null;
+  const raw = (play.downDistance ?? "").replace(/\s+at\s+.*$/i, "").trim();
+  const match = raw.match(/^(1st|2nd|3rd|4th)\s*(?:&|and)\s*(\d+|goal)\b/i);
+  if (!match) return null;
+  const down = Number(match[1][0]);
+  const goal = /^goal$/i.test(match[2]);
+  const distance = goal ? "Goal" : String(Number(match[2]));
+  const tone: DownTone = goal
+    ? "goal"
+    : down === 4
+      ? "fourth"
+      : down === 3
+        ? "third"
+        : down === 2
+          ? "second"
+          : "first";
+  return { down, distance, label: `${DOWN_WORD[down]} & ${distance}`, tone };
+}
+
+const DOWN_TONES: Record<DownTone, string> = {
+  first: "border-border/80 bg-muted/70 text-foreground",
+  second: "border-border/80 bg-muted/70 text-foreground",
+  third: "border-primary/45 bg-primary/15 text-primary",
+  fourth: "border-destructive/55 bg-destructive/15 text-destructive",
+  goal: "border-warning/55 bg-warning/15 text-warning",
+};
+
+/** The down and distance, read before the play itself. */
+function DownPlate({ info, featured }: { info: DownInfo; featured: boolean }) {
+  return (
+    <span
+      className={`inline-flex shrink-0 items-baseline gap-1 rounded border px-1.5 py-1 text-[11px] font-bold uppercase leading-none tracking-wide tabular-nums ${DOWN_TONES[info.tone]} ${featured ? "text-[13px]" : ""}`}
+    >
+      <span>{DOWN_WORD[info.down]}</span>
+      <span className="font-semibold opacity-80">{`& ${info.distance}`}</span>
+    </span>
+  );
+}
+
+
 /** Compact broadcast facts, using only details the sport's feed actually supplies. */
 export function playDetailItems(sport: SportKey, play: LivePlay, impact: string, down: string) {
   const velocity = play.text.match(/(\d{2,3}(?:\.\d)?)\s*mph/i)?.[1];
@@ -358,7 +417,6 @@ export function playDetailItems(sport: SportKey, play: LivePlay, impact: string,
       );
     } else {
       details.push(
-        down ? { label: "Down", value: down } : null,
         play.yardLine ? { label: "Spot", value: play.yardLine } : null,
         impact ? { label: /first down/i.test(play.text) ? "Result" : "Gain", value: impact } : null,
       );

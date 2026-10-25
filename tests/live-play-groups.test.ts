@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { groupLivePlays, isFirstDownPlay, mlbPitchCounts, playSummary, playDetailItems, resultHeadline, splitBasketballSubstitutions, type LivePlay } from "../src/components/live/play-row";
+import { groupLivePlays, isFirstDownPlay, mlbPitchCounts, playDown, playSummary, playDetailItems, resultHeadline, splitBasketballSubstitutions, type LivePlay } from "../src/components/live/play-row";
 import { textLeadAthlete, type BoxscoreAthlete } from "../src/lib/sports-scores.server";
 
 const play = (sequence: number, text: string, made: boolean): LivePlay => ({
@@ -84,10 +84,20 @@ describe("sport-specific broadcast details", () => {
   it("shows football situation without baseball labels", () => {
     const details = playDetailItems("nfl", { ...play(1, "Pass complete for 18 yards"), yardLine: "ATL 24" }, "+18 yds", "3rd & 6");
     expect(details).toEqual([
-      { label: "Down", value: "3rd & 6" },
       { label: "Spot", value: "ATL 24" },
       { label: "Gain", value: "+18 yds" },
     ]);
+  });
+
+  it("reads the down and distance a football feed carries for each snap", () => {
+    const snap = { ...play(1, "Run for 3 yards"), playType: "Rush", downDistance: "3rd & 7" };
+    expect(playDown("nfl", snap)).toEqual({ down: 3, distance: "7", label: "3rd & 7", tone: "third" });
+    expect(playDown("ncaaf", { ...snap, downDistance: "1st & 10 at UGA 38" })).toEqual({ down: 1, distance: "10", label: "1st & 10", tone: "first" });
+    expect(playDown("nfl", { ...snap, downDistance: "4th & 1" })?.tone).toBe("fourth");
+    expect(playDown("nfl", { ...snap, downDistance: "2nd & Goal" })?.tone).toBe("goal");
+    expect(playDown("nba", snap)).toBeNull();
+    expect(playDown("nfl", { ...snap, downDistance: "" })).toBeNull();
+    expect(playDown("nfl", { ...snap, playType: "Kickoff", text: "Kickoff for 65 yards" })).toBeNull();
   });
 
   it("shows basketball shot facts", () => {
