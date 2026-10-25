@@ -140,9 +140,18 @@ export function handcuffBoard(players: LabPlayer[], intel: LabIntel | null): Han
   const out: Handcuff[] = [];
   for (const [, rbs] of byTeam) {
     rbs.sort((a, b) => roles.get(a.id)!.order - roles.get(b.id)!.order);
+    // A clear lead back (more weekly points or a bigger healthy share) is never a
+    // handcuff, even when a thin recent sample puts him second on the chart.
+    if (rbs[0] && rbs[1] && !roles.get(rbs[1].id)!.fillIn) {
+      const a = rbs[0], b = rbs[1];
+      const ra = roles.get(a.id)!, rb = roles.get(b.id)!;
+      if (b.perWeek > a.perWeek * 1.15 || ((rb.share ?? 0) > (ra.share ?? 0) && b.perWeek >= a.perWeek)) [rbs[0], rbs[1]] = [b, a];
+    }
     const [starter, backup, third0] = rbs;
     if (!starter || !backup) continue;
     const sr = roles.get(starter.id)!, br = roles.get(backup.id)!;
+    // Proven starters (top-tier weekly value) on the bench only by injury aren't stashes.
+    if (!br.fillIn && backup.perWeek >= 14) continue;
     const tr = third0 ? roles.get(third0.id)! : null;
     const third = third0 && (tr?.share ?? 0) >= 12 ? third0 : null;
     const bu = usageSummary(intel?.usage[backup.id]);
