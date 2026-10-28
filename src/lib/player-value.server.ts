@@ -159,6 +159,8 @@ async function loadPlayerValuesFresh(
   const weekly = new Map<string, { total: number; weeks: number }>();
   const byWeek = new Map<string, Map<number, number>>();
   const healthyWeek = new Map<string, Map<number, number>>();
+  const feedPts = new Map<string, StatLine & Record<string, unknown>>();
+  for (const row of feedRows) feedPts.set(`${row.player_id}|${row.week}`, (row.stats_json ?? {}) as never);
   for (const row of projections.values()) {
     const position = positionById.get(row.player_id);
     if (!position) continue;
@@ -177,7 +179,12 @@ async function loadPlayerValuesFresh(
     // Only an injury-listed player's gp is an availability discount. For a
     // healthy player it is a playing-time share already baked into the points,
     // and dividing it out doubled part-time weeks (a 9-pt week read as 22).
-    const rate = injuredIds.has(row.player_id) && gp > 0.05 && gp < 0.999 ? points / gp : points;
+    const feedLine = feedPts.get(`${row.player_id}|${row.week}`);
+    const feedPoints = feedLine ? scoreStatLine(feedLine, position, settings.scoring) : null;
+    let rate = injuredIds.has(row.player_id) && gp > 0.05 && gp < 0.999 ? points / gp : points;
+    // Never let the availability divide invent a ceiling: stay within 20% of
+    // the outside feed's healthy line for the same week when we have one.
+    if (feedPoints !== null && feedPoints > 0 && rate > points) rate = Math.min(rate, Math.max(points, feedPoints * 1.2));
     // Fantasy playoff weeks can be weighted heavier so a player who is strong
     // when titles are decided is worth more than one who fades in December.
     const weight = weightFor(row.week);
