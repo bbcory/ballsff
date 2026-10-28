@@ -84,7 +84,7 @@ export async function buildLabBoard(): Promise<LabBoard> {
   const [{ data: league }, { data: spots }, values, market, standings, picksRes, rankRes] = await Promise.all([
     db.from("leagues").select("name").eq("id", leagueId).maybeSingle(),
     db.from("roster_spots").select("team_id, nfl_players(id, full_name, position, nfl_team, headshot_url, injury_status)").eq("league_id", leagueId),
-    loadPlayerValues(settings, { throughWeek: lastPlayoff || undefined }),
+    loadPlayerValues(settings, lastPlayoff ? { throughWeek: lastPlayoff } : undefined),
     marketValuesByPlayer(),
     getStandings(leagueId).catch(() => null),
     db.from("dynasty_pick_assets").select("id, current_team_id, original_team_id, season, round").eq("league_id", leagueId).eq("voided", false).is("used_player_id", null),
