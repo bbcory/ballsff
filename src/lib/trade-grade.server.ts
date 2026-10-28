@@ -30,6 +30,7 @@ import {
 } from "./trade-value";
 import { tradeOverallAnalysis, tradeSideAnalysis } from "./fantasy-narrative";
 import { buildValuation, type ValuationPlayer } from "./trade-value-legacy";
+import { anchoredValue } from "./trade-lab";
 import { injuryPhase, insuranceValue, rosterSpotCost, toTradePoints, weeklyTradeValue } from "./trade-scale";
 import { isDailySport, type DailySport } from "./fantasy-sports";
 
@@ -413,6 +414,9 @@ const describe = (id: string): TradePlayerValue | null => {
   const surplus = marketSurplus(id, valued.position);
   const marketRaw = market.get(id)?.value ?? 0;
   const flatRos = flat.ros.get(id) ?? 0;
+  // Real-trade market (FantasyCalc) anchors league value; our model nudges ±25%.
+  const marketVor = surplus === null || !hasMarket ? null : round1(surplus * marketScale);
+  const vor = marketVor === null ? valued.vor : anchoredValue(valued.vor, marketVor, null);
   return {
     id,
     name: valued.name,
@@ -422,7 +426,7 @@ const describe = (id: string): TradePlayerValue | null => {
     injury: info?.injury_status ?? "",
     ros: round1(valued.ros),
     replacement: round1(levels[valued.position] ?? 0),
-    vor: valued.vor,
+    vor,
     market: surplus === null ? valued.vor : round1(surplus * marketScale),
     marketRaw,
     marketRank: market.get(id)?.positionRank ?? null,
