@@ -56,6 +56,8 @@ export interface WeeklyValueInput {
   starterLine: number;
   /** True for weeks that are fantasy playoff weeks, same order as `weekly`. */
   playoff: boolean[];
+  /** True for bye weeks (always zero, never back-filled with the healthy rate). */
+  bye?: boolean[];
 }
 
 export interface WeeklyValue {
@@ -106,7 +108,7 @@ export function weeklyTradeValue(input: WeeklyValueInput): WeeklyValue {
   let expected = 0;
   input.weekly.forEach((raw, index) => {
     let points: number;
-    if (index < missed) points = 0;
+    if (index < missed || input.bye?.[index]) points = 0;
     else {
       const projected = raw ?? input.healthyRate;
       // The feed often keeps an injured player at zero for every week; after
