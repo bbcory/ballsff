@@ -3,7 +3,8 @@
  * dynasty picks on the block. Everything here is public inside one league.
  */
 import { getLeagueSettings } from "./engine.server";
-import { loadPlayerValues, normalizeGroup } from "./player-value.server";
+import { loadPlayerValues, marketValuesByPlayer, normalizeGroup } from "./player-value.server";
+import { anchoredValue } from "./trade-lab";
 import type {
   BlockStatus,
   HubPick,
@@ -44,15 +45,28 @@ async function valueMap(leagueId: string, sport: "nfl" | DailySport, dynasty: bo
       return new Map(pool.map((player) => [player.id, Math.round(Math.max(0, player.value - replacement) * 10) / 10]));
     }
     const settings = await getLeagueSettings(leagueId);
-    const { ros, pool } = await loadPlayerValues(settings);
+    const [{ ros, pool }, market] = await Promise.all([loadPlayerValues(settings), marketValuesByPlayer()]);
     const replacement: Record<string, number> = {};
     for (const [group, list] of Object.entries(pool)) {
-      const idx = Math.min(list.length - 1, Math.max(0, Math.floor(list.length * 0.45)));
-      replacement[group] = list[idx] ?? 0;
+      const sorted = [...list].sort((a, b) => b - a);
+      replacement[group] = sorted[Math.min(sorted.length - 1, Math.max(0, Math.floor(sorted.length * 0.45)))] ?? 0;
     }
+    // Same as trade grades: real-trade market sets the base, our model nudges ±25%.
+    const { data: rows } = await (await admin()).from("nfl_players").select("id, position").in("id", [...market.keys()]);
+    const posOf = new Map((rows ?? []).map((r) => [r.id, normalizeGroup(r.position)]));
+    const model = new Map<string, number>();
+    for (const [id, v] of ros) model.set(id, Math.max(0, v));
+    const pairs = [...market].filter(([id, m]) => m.value > 0 && (model.get(id) ?? 0) > 0).map(([id, m]) => (model.get(id) ?? 0) / m.value).sort((a, b) => a - b);
+    const scale = pairs[Math.floor(pairs.length / 2)] ?? 0;
     const out = new Map<string, number>();
-    for (const [id, v] of ros) out.set(id, Math.round(v * 10) / 10);
-    return Object.keys(replacement).length ? out : out;
+    for (const [id, v] of model) {
+      const m = market.get(id);
+      const val = m && scale > 0 ? anchoredValue(v / scale, m.value, null) : v / (scale || 1);
+      out.set(id, Math.round(val * 10) / 10);
+    }
+    for (const [id, m] of market) if (!out.has(id) && posOf.has(id)) out.set(id, m.value);
+    void replacement;
+    return out;
   } catch {
     return new Map();
   }

@@ -404,23 +404,18 @@ export async function refreshMarketValues(): Promise<{ saved: number; error?: st
       value?: number;
       overallRank?: number;
       positionRank?: number;
-      player?: { name?: string; position?: string };
+      player?: { name?: string; position?: string; espnId?: string | null };
     }[];
     if (!Array.isArray(payload) || payload.length === 0) return { saved: 0, error: "empty market feed" };
 
     const supabase = await db();
-    const { data: known } = await supabase
-      .from("nfl_players")
-      .select("id, full_name, position")
-      .eq("is_fantasy", true)
-      .limit(5000);
-    const idByKey = new Map(
-      ((known ?? []) as { id: string; full_name: string; position: string | null }[]).map((p) => [
-        matchKey(p.full_name, p.position ?? ""),
-        p.id,
-      ]),
-    );
-
+    // Match by ESPN id (stable); names are only a fallback. Paged past the 1,000-row cap.
+    const known = (await pages<{ id: string; full_name: string; position: string | null; espn_id: string | null }>(
+      (a, b) => supabase.from("nfl_players").select("id, full_name, position, espn_id").eq("is_fantasy", true).order("id").range(a, b),
+      10,
+    ));
+    const idByEspn = new Map(known.filter((p) => p.espn_id).map((p) => [String(p.espn_id), p.id]));
+    const idByKey = new Map(known.map((p) => [matchKey(p.full_name, p.position ?? ""), p.id]));
     const rows = payload
       .filter((r) => r.player?.name && r.player?.position)
       .map((r) => {
@@ -428,7 +423,7 @@ export async function refreshMarketValues(): Promise<{ saved: number; error?: st
         return {
           source: "fantasycalc",
           match_key: key,
-          player_id: idByKey.get(key) ?? null,
+          player_id: (r.player!.espnId ? idByEspn.get(String(r.player!.espnId)) : undefined) ?? idByKey.get(key) ?? null,
           full_name: r.player!.name!,
           position: normalizeGroup(r.player!.position!),
           value: Number(r.value ?? 0),
