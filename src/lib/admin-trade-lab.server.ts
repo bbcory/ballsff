@@ -31,6 +31,8 @@ import {
 
 const FEATURED_FALLBACK_LEAGUE_ID = "f1d20746-4f05-4f58-b75b-8d45d309b832";
 const round1 = (n: number) => Math.round(n * 10) / 10;
+/** Consensus overall rank → 0–10,000 trade points (rank 1 ≈ 10k, 15 ≈ 7.3k, 150 ≈ 0.4k). */
+export const rankMarket = (rank: number) => 10000 * Math.exp(-(rank - 1) / 45);
 
 async function admin() {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -56,21 +58,32 @@ export async function bigBallsLeagueId(): Promise<string> {
   return ((data?.value ?? {}) as { leagueId?: string | null }).leagueId ?? FEATURED_FALLBACK_LEAGUE_ID;
 }
 
-type Roster = { team_id: string; nfl_players: { id: string; full_name: string; position: string | null; nfl_team: string | null; headshot_url: string | null; injury_status: string | null } | null };
+type Roster = { team_id: string; nfl_players: { id: string; full_name: string; position: string | null; nfl_team: string | null; headshot_url: string | null; injury_status: string | null; search_rank?: number | null } | null };
 
 async function seasonStats(season: number, ids: string[]) {
   const db = await admin();
-  const out: { player_id: string; week: number; stats_json: unknown }[] = [];
-  for (let i = 0; i < ids.length; i += 200) {
-    const { data } = await db
-      .from("player_stats")
-      .select("player_id, week, stats_json")
-      .eq("season", season)
-      .eq("season_type", "regular")
-      .in("player_id", ids.slice(i, i + 200));
-    out.push(...((data ?? []) as typeof out));
-  }
-  return out;
+  // Paged: the database caps a response at 1,000 rows, and 200 players × a
+  // season of weeks silently dropped recent games (breakout weeks went missing).
+  const chunks: string[][] = [];
+  for (let i = 0; i < ids.length; i += 40) chunks.push(ids.slice(i, i + 40));
+  const parts = await Promise.all(chunks.map(async (slice) => {
+    const out: { player_id: string; week: number; stats_json: unknown }[] = [];
+    for (let from = 0; ; from += 1000) {
+      const { data } = await db
+        .from("player_stats")
+        .select("player_id, week, stats_json")
+        .eq("season", season)
+        .eq("season_type", "regular")
+        .in("player_id", slice)
+        .order("player_id")
+        .order("week")
+        .range(from, from + 999);
+      out.push(...((data ?? []) as typeof out));
+      if (!data || data.length < 1000) break;
+    }
+    return out;
+  }));
+  return parts.flat();
 }
 
 /** Full NFL regular-season schedule (week → games) from ESPN, cached durably for 12 h. */
@@ -110,7 +123,7 @@ export async function buildLabBoard(): Promise<LabBoard> {
   const lastPlayoff = playoffWeeks.reduce((a, w) => Math.max(a, w), 0);
   const [{ data: league }, { data: spots }, values, market, standings, picksRes, rankRes] = await Promise.all([
     db.from("leagues").select("name").eq("id", leagueId).maybeSingle(),
-    db.from("roster_spots").select("team_id, nfl_players(id, full_name, position, nfl_team, headshot_url, injury_status)").eq("league_id", leagueId),
+    db.from("roster_spots").select("team_id, nfl_players(id, full_name, position, nfl_team, headshot_url, injury_status, search_rank)").eq("league_id", leagueId),
     loadPlayerValues(settings, lastPlayoff ? { throughWeek: lastPlayoff } : undefined),
     marketValuesByPlayer(),
     getStandings(leagueId).catch(() => null),
@@ -129,7 +142,7 @@ export async function buildLabBoard(): Promise<LabBoard> {
 
   // Top free agents by projected rest-of-season points, for what-if adds.
   const faIds = [...values.ros.entries()].filter(([id]) => !ownedIds.has(id)).sort((a, b) => b[1] - a[1]).slice(0, 150).map(([id]) => id);
-  const { data: faRows } = await db.from("nfl_players").select("id, full_name, position, nfl_team, headshot_url, injury_status").in("id", faIds.length ? faIds : ["00000000-0000-0000-0000-000000000000"]);
+  const { data: faRows } = await db.from("nfl_players").select("id, full_name, position, nfl_team, headshot_url, injury_status, search_rank").in("id", faIds.length ? faIds : ["00000000-0000-0000-0000-000000000000"]);
 
   const people = [
     ...rostered.map((r) => ({ teamId: r.team_id as string | null, p: r.nfl_players! })),
@@ -236,7 +249,10 @@ export async function buildLabBoard(): Promise<LabBoard> {
     const ros = values.ros.get(p.id) ?? 0;
     const repl = levels[pos] ?? 0;
     const perWeekRepl = ctx.weeksLeft > 0 ? repl / ctx.weeksLeft : 0;
-    const games = (statsBy.get(p.id) ?? []).filter((g) => Number(g.s["gp"] ?? 1) > 0 && (pos === "K" || pos === "DEF" || Number(g.s["off_snp"] ?? 0) > 0 || Number(g.s["rush_att"] ?? 0) + Number(g.s["rec_tgt"] ?? 0) + Number(g.s["pass_att"] ?? 0) > 0)).sort((a, b) => a.week - b.week);
+    // A game counts when he actually played: snaps, any touch, or any points.
+    // Some official rows carry receptions/yards without a targets key, so a
+    // breakout week must never be dropped for a missing field.
+    const games = (statsBy.get(p.id) ?? []).filter((g) => Number(g.s["gp"] ?? 1) > 0 && (pos === "K" || pos === "DEF" || Number(g.s["off_snp"] ?? 0) > 0 || Number(g.s["rush_att"] ?? 0) + Number(g.s["rec_tgt"] ?? 0) + Number(g.s["rec"] ?? 0) + Number(g.s["pass_att"] ?? 0) > 0 || scoreStatLine(g.s, pos, settings.scoring) !== 0)).sort((a, b) => a.week - b.week);
     const pts = games.map((g) => scoreStatLine(g.s, pos, settings.scoring));
     const ppg = pts.length ? pts.reduce((a, b) => a + b, 0) / pts.length : null;
     const usage = games.slice(-4).map((g) => touchesOf(g.s, pos));
@@ -327,7 +343,13 @@ export async function buildLabBoard(): Promise<LabBoard> {
   const sosRankOf = new Map(raw.map((r) => [r.p.id, teamSosRank.get(`${teamOf(r.p)}|${r.pos}`) ?? null]));
   const assets: LabAsset[] = raw.map((r) => {
     const model = toTradePoints(r.modelVor, maxVor);
-    const mkt = r.market ? Math.round((r.market.value / marketMax) * 10000 * qbMult(r)) : null;
+    // Market: the trade-value feed when it covers him, else Sleeper's live
+    // consensus rank (draft position + in-season movement) on the same curve,
+    // so rookies and unlisted players still carry what the league thinks of them.
+    const rank = r.p.search_rank ?? null;
+    const mkt = r.market
+      ? Math.round((r.market.value / marketMax) * 10000 * qbMult(r))
+      : rank && rank > 0 && rank < 400 ? Math.round(rankMarket(rank) * qbMult(r)) : null;
     const prod = r.prodVor === null ? null : toTradePoints(r.prodVor, maxVor);
     const phase = injuryPhase(r.p.injury_status);
     const injuryRisk = phase === "ir" || phase === "out" ? "high" : phase === "doubtful" || phase === "questionable" ? "medium" : "low";
