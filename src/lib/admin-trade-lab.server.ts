@@ -17,7 +17,7 @@ import type { LabIntel } from "./lab-boards";
 import {
   confidenceBand,
   consensusRank,
-  labBlend,
+  anchoredValue,
   marketSignal,
   pickValue,
   rankGap,
