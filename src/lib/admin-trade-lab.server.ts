@@ -7,10 +7,10 @@
  */
 import { getLeagueSettings } from "./engine.server";
 import { loadPlayerValues, marketValuesByPlayer, normalizeGroup } from "./player-value.server";
-import { qbTradeMultiplier, replacementLevels } from "./player-value";
-import { streamerMultiplier } from "./trade-lab";
+import { qbTradeMultiplier, replacementLevels, starterLines } from "./player-value";
+import { expectationSeries, roleFactor, streamerMultiplier, touchShare } from "./trade-lab";
 import { scoreStatLine, type StatLine } from "./scoring";
-import { injuryPhase, toTradePoints } from "./trade-scale";
+import { expectedMissedWeeks, injuryPhase, RETURN_UNCERTAINTY, toTradePoints, weekValue, weeklyTradeValue } from "./trade-scale";
 import {
   confidenceBand,
   consensusRank,
@@ -76,10 +76,15 @@ export async function buildLabBoard(): Promise<LabBoard> {
   const settings = await getLeagueSettings(leagueId);
   const { getStandings } = await import("./lineup.server");
 
+  const playoffWeeks = settings.schedule.playoff_weeks ?? [];
+  // Value the whole fantasy season, playoffs included: the projection engine
+  // only writes the next week or two, so the horizon has to be set here or a
+  // December trade is priced off a single week.
+  const lastPlayoff = playoffWeeks.reduce((a, w) => Math.max(a, w), 0);
   const [{ data: league }, { data: spots }, values, market, standings, picksRes, rankRes] = await Promise.all([
     db.from("leagues").select("name").eq("id", leagueId).maybeSingle(),
     db.from("roster_spots").select("team_id, nfl_players(id, full_name, position, nfl_team, headshot_url, injury_status)").eq("league_id", leagueId),
-    loadPlayerValues(settings),
+    loadPlayerValues(settings, { throughWeek: lastPlayoff || undefined }),
     marketValuesByPlayer(),
     getStandings(leagueId).catch(() => null),
     db.from("dynasty_pick_assets").select("id, current_team_id, original_team_id, season, round").eq("league_id", leagueId).eq("voided", false).is("used_player_id", null),
@@ -88,7 +93,6 @@ export async function buildLabBoard(): Promise<LabBoard> {
 
   const ctx = values.context;
   const weeks = values.weeks;
-  const playoffWeeks = settings.schedule.playoff_weeks ?? [];
   const levels = replacementLevels(values.pool, settings.slots, settings.teamCount) as Record<string, number>;
   const latestWeek = (rankRes.data ?? [])[0]?.week;
   const modelRows = new Map((rankRes.data ?? []).filter((r: any) => r.week === latestWeek).map((r: any) => [r.player_id, r]));
