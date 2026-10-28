@@ -209,7 +209,6 @@ export function Briefing({ board, extras, model, teamId, go }: { board: LabBoard
   const needed = board.slots.filter((s) => !["BN", "IR"].includes(s.slot)).reduce((n, s) => n + s.count, 0);
   if (lineup.starters.length < needed) todos.push(`You can only fill ${lineup.starters.length} of ${needed} starting spots this week.`);
 
-  const trade = bestTradesFor(board, teamId, 1)[0];
   const pickup = [...model.fas].map((f) => ({ f, g: lineupGain(roster, board, [f], [dropCandidate(roster, board)?.id ?? ""]) })).sort((a, b) => b.g - a.g)[0];
   const swap = close[0];
   const ids = new Set(roster.map((a) => a.id));
@@ -221,7 +220,7 @@ export function Briefing({ board, extras, model, teamId, go }: { board: LabBoard
     <div className="space-y-3">
       <Takeaway>
         {sim ? `${sim.playoff}% to make the playoffs, ${sim.title}% to win it all. ` : ""}
-        {trade ? `Best move: trade for ${model.byId.get(trade.get[0]!)?.name} (+${trade.myGain} pts/wk).` : pickup && pickup.g > 0 ? `Best move: pick up ${pickup.f.name} (+${pickup.g} pts/wk).` : "Your lineup is already in good shape."}
+        {pickup && pickup.g > 0 ? `Best move: pick up ${pickup.f.name} (+${pickup.g} pts/wk).` : "Your lineup is already in good shape."}
       </Takeaway>
 
       <Panel title="To do this week">
@@ -229,9 +228,8 @@ export function Briefing({ board, extras, model, teamId, go }: { board: LabBoard
           : <p className="text-sm text-muted-foreground">Nothing urgent. Your lineup is set.</p>}
       </Panel>
 
-      <Panel title="Top 3 moves">
+      <Panel title="Top moves">
         <div className="space-y-2 text-sm">
-          <MoveRow label="Trade" onClick={() => go("trade")} text={trade ? `Get ${model.byId.get(trade.get[0]!)?.name} from ${model.teamName(trade.partnerId)} for ${trade.give.map((g) => model.byId.get(g)?.name).join(" + ")}` : "No trade clearly helps right now."} gain={trade?.myGain} />
           <MoveRow label="Pickup" onClick={() => go("waivers")} text={pickup && pickup.g > 0 ? `Add ${pickup.f.name}${dropCandidate(roster, board) ? `, drop ${dropCandidate(roster, board)!.name}` : ""}` : "No free agent beats your roster."} gain={pickup && pickup.g > 0 ? pickup.g : undefined} />
           <MoveRow label="Lineup" onClick={() => go("matchup")} text={swap ? `Close call: ${model.byId.get(swap.starter)?.name} vs ${model.byId.get(swap.bench)?.name} (${swap.gap} pts apart)` : "No close start/sit calls."} />
         </div>
