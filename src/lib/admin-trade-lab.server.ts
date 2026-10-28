@@ -147,11 +147,12 @@ export async function buildLabBoard(): Promise<LabBoard> {
     nflSchedule(ctx.season, ctx.week, lastWeekNeeded),
   ]);
   const priorBy = new Map<string, number[]>();
+  const personById = new Map(people.map((x) => [x.p.id, x]));
   for (const row of prior) {
     const s = (row.stats_json ?? {}) as StatLine & Record<string, number>;
     if (Number(s["gp"] ?? 1) <= 0) continue;
     const id = row.player_id;
-    const person = people.find((x) => x.p.id === id);
+    const person = personById.get(id);
     if (!person) continue;
     const pts = scoreStatLine(s, normalizeGroup(person.p.position), settings.scoring);
     priorBy.set(id, [...(priorBy.get(id) ?? []), pts]);
