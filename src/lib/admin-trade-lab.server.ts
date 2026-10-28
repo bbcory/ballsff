@@ -346,7 +346,7 @@ export async function buildLabBoard(): Promise<LabBoard> {
     .filter((r) => r.market && r.market.value > 0 && r.modelVor > 0)
     .map((r) => toTradePoints(r.modelVor, maxVor) / ((r.market!.value / marketMax) * 10000 * qbMult(r)))
     .sort((a, b) => a - b);
-  const modelScale = scaleRatios.length ? scaleRatios[Math.floor(scaleRatios.length / 2)] : 1;
+  const modelScale: number = scaleRatios[Math.floor(scaleRatios.length / 2)] ?? 1;
   const assets: LabAsset[] = raw.map((r) => {
     const model = toTradePoints(r.modelVor, maxVor);
     // Market: the trade-value feed when it covers him, else Sleeper's live
