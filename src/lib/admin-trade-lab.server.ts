@@ -214,7 +214,7 @@ export async function buildLabBoard(): Promise<LabBoard> {
       value: Math.round(value),
       low: band.low,
       high: band.high,
-      playoffValue: totalPts > 0 ? Math.round(value * (playoffPts / totalPts)) : 0,
+      playoffValue: Math.round(toTradePoints(r.playoffVor, maxPlayoff)),
       weekly: round1(ctx.weeksLeft ? r.ros / ctx.weeksLeft : 0),
       byWeek: r.byWeek,
       ppg: r.ppg === null ? null : round1(r.ppg),
@@ -225,6 +225,8 @@ export async function buildLabBoard(): Promise<LabBoard> {
       signal: marketSignal(modelRow?.pos_rank ?? null, r.market?.positionRank ?? null),
       injuryRisk,
       schedule: Math.round(Number(modelRow?.matchup_grade ?? 50)),
+      roleShare: r.share === null ? null : Math.round(r.share * 100) / 100,
+      expectedPoints: round1(r.expected),
       ...gameSpread(r.pts, ctx.weeksLeft ? r.ros / ctx.weeksLeft : 0),
       recent: r.pts.slice(-5).map(round1),
     } satisfies LabAsset;
@@ -242,6 +244,7 @@ export async function buildLabBoard(): Promise<LabBoard> {
       id: `pick:${pk.id}`, kind: "pick", teamId: pk.current_team_id, name: `${pk.season} Round ${pk.round}`,
       position: "PICK", nflTeam: nameOf.get(pk.original_team_id) ? `via ${nameOf.get(pk.original_team_id)}` : "", headshot: null, injury: "",
       value: v, low: band.low, high: band.high, playoffValue: 0, weekly: 0, byWeek: {}, ppg: null, trend: "flat", usage: [],
+      roleShare: null, expectedPoints: 0,
       modelRank: null, marketRank: null, signal: null, injuryRisk: "low", schedule: 50,
     });
   }

@@ -42,6 +42,10 @@ export interface LabAsset {
   bustRate?: number | null;
   /** Last five scored games, oldest first. */
   recent?: number[];
+  /** Share of his NFL team's recent tracked touches at his position (0–1). */
+  roleShare: number | null;
+  /** Points he is projected to score across the remaining weeks. */
+  expectedPoints: number;
 }
 
 export interface LabTeam {
