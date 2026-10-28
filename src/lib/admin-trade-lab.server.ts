@@ -316,10 +316,15 @@ export async function buildLabBoard(): Promise<LabBoard> {
   const maxVor = Math.max(1, ...raw.map((r) => r.modelVor));
   const maxPlayoff = Math.max(1, ...raw.map((r) => r.playoffVor));
 
-  const sosRankOf = new Map<string, number>();
+  // Schedule rank is per NFL team at the position (1–32, 1 = easiest), so every
+  // player on the same offense reads the same number.
+  const teamSos = new Map<string, number>();
+  for (const r of raw) if (r.sosAvg !== null) teamSos.set(`${teamOf(r.p)}|${r.pos}`, r.sosAvg);
+  const teamSosRank = new Map<string, number>();
   for (const pos of ["QB", "RB", "WR", "TE"]) {
-    raw.filter((r) => r.pos === pos && r.sosAvg !== null).sort((a, b) => a.sosAvg! - b.sosAvg!).forEach((r, i) => sosRankOf.set(r.p.id, i + 1));
+    [...teamSos.entries()].filter(([k]) => k.endsWith(`|${pos}`)).sort((a, b) => a[1] - b[1]).forEach(([k], i) => teamSosRank.set(k, i + 1));
   }
+  const sosRankOf = new Map(raw.map((r) => [r.p.id, teamSosRank.get(`${teamOf(r.p)}|${r.pos}`) ?? null]));
   const assets: LabAsset[] = raw.map((r) => {
     const model = toTradePoints(r.modelVor, maxVor);
     const mkt = r.market ? Math.round((r.market.value / marketMax) * 10000 * qbMult(r)) : null;
