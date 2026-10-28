@@ -46,6 +46,22 @@ export interface LabAsset {
   roleShare: number | null;
   /** Points he is projected to score across the remaining weeks. */
   expectedPoints: number;
+  /** Trade points earned this week alone / later weeks (sum ≈ model value). */
+  nowValue?: number;
+  rosValue?: number;
+  /** Points expected this week. */
+  nowPoints?: number;
+  /** Talent-aware weekly rate and how much of it still leans on the prior (0–1). */
+  talent?: number;
+  leeway?: number;
+  /** Every context adjustment applied, signed percent. */
+  factors?: LabFactor[];
+  /** Remaining schedule; rank 1 = easiest of 32 for his position. */
+  slate?: LabSlate[];
+  /** Rest-of-season schedule rank at his position, 1 = easiest. */
+  sosRank?: number | null;
+  /** Last season's PPG in league scoring, when he played 6+ games. */
+  priorPpg?: number | null;
 }
 
 export interface LabTeam {
