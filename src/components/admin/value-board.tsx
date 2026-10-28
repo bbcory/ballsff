@@ -75,7 +75,7 @@ export function ValueBoard({ board, myTeamId, onAdd }: { board: LabBoard; myTeam
                     <span className="font-mono text-[9px] text-muted-foreground">{a.position} {a.nflTeam}{a.teamId ? ` · ${teamName.get(a.teamId)?.split(" ").slice(0, 2).join(" ") ?? ""}` : " · FA"}</span>
                   </span>
                   <span className="mt-0.5 flex items-center gap-1">
-                    <span className="h-1 flex-1 overflow-hidden rounded-sm bg-surface-3"><span className="block h-full bg-primary" style={{ width: `${(a.value / max) * 100}%` }} /></span>
+                    <span className="h-1 flex-1 overflow-hidden rounded-sm bg-muted"><span className="block h-full bg-primary" style={{ width: `${(a.value / max) * 100}%` }} /></span>
                     <span className="num font-mono text-[11px] font-bold">{a.value.toLocaleString()}</span>
                   </span>
                 </span>
@@ -122,7 +122,7 @@ function Detail({ asset: a, onAdd }: { asset: LabAsset; onAdd: () => void }) {
             {a.factors.map((f) => (
               <div key={f.key} className="grid grid-cols-[5.5rem_3rem_1fr] items-center gap-2 px-2 py-1">
                 <span className="text-[11px] font-semibold">{f.label}</span>
-                <span className="relative h-2 rounded-sm bg-surface-3">
+                <span className="relative h-2 rounded-sm bg-muted">
                   <span className="absolute inset-y-0 left-1/2 w-px bg-border" />
                   <span
                     className={cn("absolute inset-y-0", f.pct >= 0 ? "left-1/2 bg-success" : "right-1/2 bg-destructive")}
