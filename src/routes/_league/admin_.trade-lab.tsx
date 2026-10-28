@@ -11,7 +11,8 @@ import { cn } from "@/lib/utils";
 import { getTradeLab, HQ_UPDATE_STEPS, runHqUpdateStep, tradeLabQuery } from "@/lib/admin-trade-lab.functions";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { BestTrades, Briefing, HqBreakouts, GlobalSearch, HqHeader, HqPlayerProvider, League, Matchup, MyTeam, Players, Playoffs, useHqModel, Waivers } from "@/components/admin/fantasy-hq";
+import { ValueBoard } from "@/components/admin/value-board";
+import { Briefing, HqBreakouts, GlobalSearch, HqHeader, HqPlayerProvider, League, Matchup, MyTeam, Players, Playoffs, useHqModel, Waivers } from "@/components/admin/fantasy-hq";
 import {
   bestLineup,
   findPackages,
@@ -46,11 +47,12 @@ const SAVE_KEY = "bb-trade-lab-saved";
 
 type Tab = "briefing" | "team" | "trade" | "playoffs" | "waivers" | "breakouts" | "matchup" | "league" | "players" | "history";
 const TABS: { id: Tab; label: string }[] = [
-  { id: "briefing", label: "Briefing" }, { id: "team", label: "My Team" }, { id: "trade", label: "Trade Machine" },
+  { id: "briefing", label: "Briefing" }, { id: "team", label: "My Team" }, { id: "trade", label: "Trade Lab" },
   { id: "playoffs", label: "Playoffs" }, { id: "waivers", label: "Waivers" }, { id: "breakouts", label: "Breakouts" }, { id: "matchup", label: "Matchup" },
   { id: "league", label: "League" }, { id: "players", label: "Players" }, { id: "history", label: "Trade history" },
 ];
 type Preset = { b: string; sendA: string[]; sendB: string[]; n: number } | null;
+type Pick = { asset: LabAsset; n: number } | null;
 
 function TradeLabPage() {
   const { ready, isSiteAdmin } = useAuth();
@@ -70,7 +72,8 @@ function Hub({ data, refresh, refreshing }: { data: Awaited<ReturnType<typeof ge
   const [tab, setTabRaw] = useState<Tab>("briefing");
   useEffect(() => { const t = localStorage.getItem("bb-hq:tab") as Tab | null; if (t && TABS.some((x) => x.id === t)) setTabRaw(t); }, []);
   const setTab = (t: Tab) => { setTabRaw(t); localStorage.setItem("bb-hq:tab", t); window.scrollTo({ top: 0 }); };
-  const [preset, setPreset] = useState<Preset>(null);
+  const [preset] = useState<Preset>(null);
+  const [pick, setPick] = useState<Pick>(null);
   const model = useHqModel(board, extras, teamId);
   const props = { board, extras, model, teamId };
   return (
@@ -92,8 +95,8 @@ function Hub({ data, refresh, refreshing }: { data: Awaited<ReturnType<typeof ge
         {tab === "team" && <MyTeam {...props} />}
         {tab === "trade" && (
           <>
-            <BestTrades board={board} model={model} teamId={teamId} onLoad={(b, give, get) => setPreset({ b, sendA: give, sendB: get, n: Date.now() })} />
-            <Builder board={board} myTeamId={teamId} preset={preset} />
+            <ValueBoard board={board} myTeamId={teamId} onAdd={(x) => setPick({ asset: x, n: Date.now() })} />
+            <Builder board={board} myTeamId={teamId} preset={preset} pick={pick} />
             <Finder board={board} myTeamId={teamId} />
           </>
         )}
@@ -117,7 +120,7 @@ function useTeamsDefault(board: LabBoard, mine?: string) {
   return { a, b, setA, setB };
 }
 
-function Builder({ board, myTeamId, preset }: { board: LabBoard; myTeamId?: string; preset?: Preset }) {
+function Builder({ board, myTeamId, preset, pick }: { board: LabBoard; myTeamId?: string; preset?: Preset; pick?: Pick }) {
   const { a, b, setA, setB } = useTeamsDefault(board, myTeamId);
   const [sendA, setSendA] = useState<string[]>([]);
   const [sendB, setSendB] = useState<string[]>([]);
@@ -134,6 +137,20 @@ function Builder({ board, myTeamId, preset }: { board: LabBoard; myTeamId?: stri
     setB(preset.b); setSendA(preset.sendA); setSendB(preset.sendB); setAddA([]); setAddB([]);
     window.scrollTo({ top: 400, behavior: "smooth" });
   }, [preset?.n]);
+  // "Add to trade" from the value board: my player goes on my side, another
+  // team's player switches the partner and goes on theirs, a free agent is a what-if add.
+  useEffect(() => {
+    if (!pick) return;
+    const x = pick.asset;
+    const add = (list: string[]) => (list.includes(x.id) ? list : [...list, x.id]);
+    if (x.kind === "fa") setAddA((l) => add(l));
+    else if (x.teamId === a) setSendA((l) => add(l));
+    else if (x.teamId) {
+      if (x.teamId !== b) { setB(x.teamId); setSendB([x.id]); setAddB([]); } else setSendB((l) => add(l));
+    }
+    toast.success(`${x.name} added to the trade`);
+    document.getElementById("trade-builder")?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }, [pick?.n]);
   const persist = (next: Saved[]) => { setSaved(next); localStorage.setItem(SAVE_KEY, JSON.stringify(next)); };
 
   const byId = useMemo(() => new Map(board.assets.map((x) => [x.id, x])), [board]);
@@ -147,8 +164,8 @@ function Builder({ board, myTeamId, preset }: { board: LabBoard; myTeamId?: stri
   const nameB = board.teams.find((t) => t.id === b)?.name ?? "Team B";
 
   return (
-    <div className="space-y-3">
-      <div className="flex items-center justify-between rounded-lg border border-border bg-surface-1 px-3 py-2 text-xs">
+    <div id="trade-builder" className="scroll-mt-20 space-y-3">
+      <div className="flex items-center justify-between rounded-md border border-border bg-surface-1 px-3 py-2 font-mono text-[10px] uppercase">
         <span className="text-muted-foreground">Week {board.week} · {board.weeksLeft} weeks left · playoffs wk {board.playoffWeeks.join(", ")}</span>
         <label className="flex items-center gap-1.5 font-semibold"><input type="checkbox" checked={playoff} onChange={(e) => setPlayoff(e.target.checked)} /> Playoff weighting</label>
       </div>
@@ -390,6 +407,9 @@ function Breakdown({ asset }: { asset: LabAsset }) {
       {asset.kind !== "pick" && (
         <div className="grid grid-cols-3 gap-1 text-[10px] text-muted-foreground sm:grid-cols-6">
           <span>Season value <b className="text-foreground">{asset.value}</b></span>
+          <span>Now <b className="text-foreground">{asset.nowValue ?? "—"}</b></span>
+          <span>Rest of season <b className="text-foreground">{asset.rosValue ?? "—"}</b></span>
+          <span>Schedule rank <b className="text-foreground">{asset.sosRank ?? "—"}</b></span>
           <span>Playoff value <b className="text-foreground">{asset.playoffValue}</b></span>
           <span>PPG <b className="text-foreground">{asset.ppg ?? "—"}</b></span>
           <span className="flex items-center gap-0.5">Usage <TrendIcon t={asset.trend} /> <b className="text-foreground">{asset.usage.join("·") || "—"}</b></span>

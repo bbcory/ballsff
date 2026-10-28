@@ -1,1 +1,2 @@
 - Fantasy HQ (admin Trade Lab hub): server ships one lab board + extras (fantasy-hq.server.ts); all grades, sims and suggestions are pure client math in src/lib/fantasy-hq.ts — keeps it testable and one fetch.
+- Trade Lab value = weekly model (talent prior with fading leeway, offense, role trend, blocking, per-week opponent ease, byes from the ESPN schedule) computed server-side in admin-trade-lab.server.ts; context math lives pure in src/lib/trade-lab.ts — each factor is capped small so no single signal swings a value. No suggested trades.
