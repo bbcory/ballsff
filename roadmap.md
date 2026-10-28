@@ -295,3 +295,11 @@ Plan: .lovable/plan/graphs-across-the-app-2026-10-20.md
 
 ## Live play scope bug (found while checking downs)
 - [ ] College (FCS) game pages say "No plays yet" although 203 plays are stored: game_plays rows carry competition='' while listGamePlays queries competition='fcs'. Writer or reader needs to agree on the scope.
+
+## Trade Lab valuation rework — done (this build)
+- Root cause: our engine only writes projections for the next week or two, so the lab's rest-of-season outlook was built from one week — and for an injured player that week was availability-scaled (Jeremiyah Love: 47% availability, 5.6 pts). Everything past it read as zero, so surplus floored at 0 and playoff value was always 0.
+- Now: app + feed projections merged week by week; availability divided back out so an injured week reads as a healthy per-game rate; horizon runs through the fantasy playoff weeks; surplus earned week by week with bench credit below the starter line (no hard zero), playoff weeks credited, workload share as a small role factor. Lab breakdown shows workload share and points left.
+- Checked: types clean, 382 tests pass (5 new), build OK. Not checked: the admin screen itself — preview isn't signed in as an admin, so Cory should glance at Love's card after publish.
+
+## Still open
+- FCS play scope: 203 stored plays have empty competition but the FCS game page queries `fcs`, so it shows "No plays yet."
