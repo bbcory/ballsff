@@ -113,6 +113,30 @@ export async function buildLabBoard(): Promise<LabBoard> {
   for (const row of stats) statsBy.set(row.player_id, [...(statsBy.get(row.player_id) ?? []), { week: row.week, s: (row.stats_json ?? {}) as never }]);
 
   const marketMax = Math.max(1, ...[...market.values()].map((m) => m.value));
+  const lines = starterLines(values.pool, settings.slots, settings.teamCount, ctx.weeksLeft);
+  const playoffFlags = weeks.map((w) => playoffWeeks.includes(w));
+  const touchesOf = (s: StatLine & Record<string, number>, pos: string) =>
+    Number(s["rush_att"] ?? 0) + Number(s["rec_tgt"] ?? 0) + (pos === "QB" ? Number(s["pass_att"] ?? 0) / 4 : 0);
+  // Role evidence: how much of his NFL team's recent touches at his position he
+  // actually carries. A back whose committee split while he was out still owns
+  // the job, so he should not be priced like a goal-line specialist.
+  const recentTouch = new Map<string, number>();
+  for (const { p } of people) {
+    const pos = normalizeGroup(p.position);
+    recentTouch.set(
+      p.id,
+      [...(statsBy.get(p.id) ?? [])]
+        .sort((a, b) => a.week - b.week)
+        .slice(-4)
+        .reduce((n, g) => n + touchesOf(g.s, pos), 0),
+    );
+  }
+  const teamTouch = new Map<string, number>();
+  for (const { p } of people) {
+    const key = `${p.nfl_team}|${normalizeGroup(p.position)}`;
+    teamTouch.set(key, (teamTouch.get(key) ?? 0) + (recentTouch.get(p.id) ?? 0));
+  }
+
   const raw = people.map(({ teamId, p }) => {
     const pos = normalizeGroup(p.position);
     const ros = values.ros.get(p.id) ?? 0;
@@ -121,14 +145,34 @@ export async function buildLabBoard(): Promise<LabBoard> {
     const games = (statsBy.get(p.id) ?? []).filter((g) => Number(g.s["gp"] ?? 1) > 0 && (pos === "K" || pos === "DEF" || Number(g.s["off_snp"] ?? 0) > 0 || Number(g.s["rush_att"] ?? 0) + Number(g.s["rec_tgt"] ?? 0) + Number(g.s["pass_att"] ?? 0) > 0)).sort((a, b) => a.week - b.week);
     const pts = games.map((g) => scoreStatLine(g.s, pos, settings.scoring));
     const ppg = pts.length ? pts.reduce((a, b) => a + b, 0) / pts.length : null;
-    const usage = games.slice(-4).map((g) => Number(g.s["rush_att"] ?? 0) + Number(g.s["rec_tgt"] ?? 0) + (pos === "QB" ? Number(g.s["pass_att"] ?? 0) / 4 : 0));
+    const usage = games.slice(-4).map((g) => touchesOf(g.s, pos));
+    const rate = values.healthyRate.get(p.id) ?? 0;
+    const miss = expectedMissedWeeks(injuryPhase(p.injury_status));
+    // Weekly outlook: our projection where it exists, his own healthy rate
+    // where the feed stopped, and nothing for the weeks he is expected to miss.
+    const series = expectationSeries(weeks, values.healthyWeekly.get(p.id), rate);
+    const weekly = weeklyTradeValue({
+      weekly: series,
+      healthyRate: rate,
+      injury: p.injury_status,
+      replacement: perWeekRepl,
+      starterLine: lines[pos] ?? 0,
+      playoff: playoffFlags,
+    });
+    const share = touchShare(recentTouch.get(p.id) ?? 0, teamTouch.get(`${p.nfl_team}|${pos}`) ?? 0);
+    const role = roleFactor(share);
     const byWeek: Record<number, number> = {};
     const wk = values.weekly.get(p.id);
-    for (const w of weeks) byWeek[w] = round1(wk?.get(w) ?? 0);
-    const modelVor = Math.max(0, ros - repl);
-    const prodVor = ppg === null || pts.length < 2 ? null : Math.max(0, (ppg - perWeekRepl) * ctx.weeksLeft);
+    weeks.forEach((w, i) => {
+      byWeek[w] = i < miss ? 0 : round1(wk?.get(w) ?? (rate > 0 ? rate * RETURN_UNCERTAINTY : 0));
+    });
+    // Surplus is earned one week at a time, with bench credit below the starter
+    // line, so a returning starter keeps real value instead of hitting zero.
+    const modelVor = weekly.total * role;
+    const playoffVor = weekly.playoff * role;
+    const prodVor = ppg === null || pts.length < 2 ? null : weekValue(ppg, perWeekRepl, lines[pos] ?? 0) * ctx.weeksLeft;
     const m = market.get(p.id);
-    return { teamId, p, pos, ros, modelVor, prodVor, market: m, ppg, usage, byWeek, games: pts.length, pts };
+    return { teamId, p, pos, ros, modelVor, playoffVor, prodVor, market: m, ppg, usage, byWeek, games: pts.length, pts, share, expected: weekly.expectedPoints };
   });
   // One-QB leagues: only one QB starts, so his gross-point surplus overstates
   // what he's worth in a trade. Apply the shared QB trade curve to every
