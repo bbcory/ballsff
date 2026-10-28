@@ -357,9 +357,11 @@ export function playDown(sport: SportKey, play: LivePlay): DownInfo | null {
   const raw = (play.downDistance ?? "").replace(/\s+at\s+.*$/i, "").trim();
   const match = raw.match(/^(1st|2nd|3rd|4th)\s*(?:&|and)\s*(\d+|goal)\b/i);
   if (!match) return null;
-  const down = Number(match[1][0]);
-  const goal = /^goal$/i.test(match[2]);
-  const distance = goal ? "Goal" : String(Number(match[2]));
+  const word = match[1] ?? "1st";
+  const yards = match[2] ?? "10";
+  const down = Number(word[0]);
+  const goal = /^goal$/i.test(yards);
+  const distance = goal ? "Goal" : String(Number(yards));
   const tone: DownTone = goal
     ? "goal"
     : down === 4
