@@ -662,6 +662,7 @@ export function PlayRow({
   // The feed writes the spot into the down text as well; the spot has its own
   // chip, so it is trimmed here rather than repeated.
   const down = (play.downDistance ?? "").replace(/\s+at\s+.*$/i, "").trim();
+  const downPlate = playDown(sport, play);
   const cue = playCue(sport, play);
   const special = sport === "nfl" || sport === "ncaaf" ? specialTeamsPlay(play.playType, play.text) : null;
   const firstDown = isFirstDownPlay(sport, play);
@@ -727,6 +728,7 @@ export function PlayRow({
         <Face sport={sport} play={play} teamLogo={logoFor(play.team)} cue={cue} featured={latest} />
         <div className="min-w-0 flex-1">
           <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1">
+            {downPlate ? <DownPlate info={downPlate} featured={latest} /> : null}
             <h3 className={`min-w-0 break-words font-bold leading-[1.05] ${hoops ? "" : "uppercase"} ${hoops && !play.shotMade && play.shootingPlay ? "text-foreground/80" : "text-foreground"} ${latest ? "text-[20px]" : hoops ? "text-[18px]" : "text-[16px]"} ${latest && playScore >= 7 ? "big-play-headline" : ""}`}>
               {headDistance ? (<>{headDistance[1] ?? ""}<span className={play.shotMade ? "text-primary" : ""}>{headDistance[2]}</span> {headDistance[3]}</>) : headline}
             </h3>
