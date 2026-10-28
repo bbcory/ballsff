@@ -24,12 +24,14 @@ export function ValueBoard({ board, myTeamId, onAdd }: { board: LabBoard; myTeam
   const [sort, setSort] = useState<SortKey>("value");
   const [open, setOpen] = useState<string | null>(null);
   const [limit, setLimit] = useState(40);
+  const [team, setTeam] = useState("");
   const teamName = useMemo(() => new Map(board.teams.map((t) => [t.id, t.name])), [board]);
   const rows = useMemo(() => board.assets
     .filter((a) => a.kind !== "pick")
     .filter((a) => pos === "ALL" || a.position === pos || (pos === "DEF" && a.position === "DST"))
-    .filter((a) => scope === "all" || (scope === "mine" ? a.teamId === myTeamId : scope === "fa" ? a.kind === "fa" : a.kind === "player"))
-    .sort((a, b) => sortVal(b, sort) - sortVal(a, sort)), [board, pos, scope, sort, myTeamId]);
+    .filter((a) => !team || a.teamId === team)
+    .filter((a) => !!team || scope === "all" || (scope === "mine" ? a.teamId === myTeamId : scope === "fa" ? a.kind === "fa" : a.kind === "player"))
+    .sort((a, b) => sortVal(b, sort) - sortVal(a, sort)), [board, pos, scope, sort, myTeamId, team]);
   const max = Math.max(1, ...rows.map((r) => r.value));
 
   return (
@@ -43,11 +45,24 @@ export function ValueBoard({ board, myTeamId, onAdd }: { board: LabBoard; myTeam
       </header>
 
       <div className="space-y-1.5 border-b border-border px-3 py-2">
+        <label className="block">
+          <span className="mb-0.5 block font-mono text-[9px] uppercase tracking-widest text-muted-foreground">Big Balls team</span>
+          <select
+            value={team}
+            onChange={(e) => setTeam(e.target.value)}
+            className={cn("w-full rounded-sm border bg-surface-2 px-2 py-2 font-mono text-[12px] font-bold uppercase", team ? "border-primary text-primary" : "border-border text-foreground")}
+          >
+            <option value="">All teams</option>
+            {[...board.teams].sort((x, y) => x.seed - y.seed).map((t) => (
+              <option key={t.id} value={t.id}>#{t.seed} {t.name} ({t.wins}-{t.losses}){t.id === myTeamId ? " · you" : ""}</option>
+            ))}
+          </select>
+        </label>
         <div className="flex gap-1 overflow-x-auto">
           {POS.map((p) => <Chip key={p} on={pos === p} onClick={() => setPos(p)}>{p}</Chip>)}
         </div>
         <div className="flex items-center gap-1 overflow-x-auto">
-          {(["all", "mine", "rostered", "fa"] as Scope[]).map((s) => <Chip key={s} on={scope === s} onClick={() => setScope(s)}>{s === "fa" ? "FREE AGENTS" : s.toUpperCase()}</Chip>)}
+          {(["all", "mine", "rostered", "fa"] as Scope[]).map((s) => <Chip key={s} on={!team && scope === s} onClick={() => { setTeam(""); setScope(s); }}>{s === "fa" ? "FREE AGENTS" : s.toUpperCase()}</Chip>)}
         </div>
       </div>
 
