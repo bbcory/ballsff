@@ -407,6 +407,9 @@ function Breakdown({ asset }: { asset: LabAsset }) {
       {asset.kind !== "pick" && (
         <div className="grid grid-cols-3 gap-1 text-[10px] text-muted-foreground sm:grid-cols-6">
           <span>Season value <b className="text-foreground">{asset.value}</b></span>
+          <span>Now <b className="text-foreground">{asset.nowValue ?? "—"}</b></span>
+          <span>Rest of season <b className="text-foreground">{asset.rosValue ?? "—"}</b></span>
+          <span>Schedule rank <b className="text-foreground">{asset.sosRank ?? "—"}</b></span>
           <span>Playoff value <b className="text-foreground">{asset.playoffValue}</b></span>
           <span>PPG <b className="text-foreground">{asset.ppg ?? "—"}</b></span>
           <span className="flex items-center gap-0.5">Usage <TrendIcon t={asset.trend} /> <b className="text-foreground">{asset.usage.join("·") || "—"}</b></span>
