@@ -7,10 +7,10 @@
  */
 import { getLeagueSettings } from "./engine.server";
 import { loadPlayerValues, marketValuesByPlayer, normalizeGroup } from "./player-value.server";
-import { qbTradeMultiplier, replacementLevels } from "./player-value";
-import { streamerMultiplier } from "./trade-lab";
+import { qbTradeMultiplier, replacementLevels, starterLines } from "./player-value";
+import { expectationSeries, roleFactor, streamerMultiplier, touchShare } from "./trade-lab";
 import { scoreStatLine, type StatLine } from "./scoring";
-import { injuryPhase, toTradePoints } from "./trade-scale";
+import { expectedMissedWeeks, injuryPhase, RETURN_UNCERTAINTY, toTradePoints, weekValue, weeklyTradeValue } from "./trade-scale";
 import {
   confidenceBand,
   consensusRank,
@@ -76,10 +76,15 @@ export async function buildLabBoard(): Promise<LabBoard> {
   const settings = await getLeagueSettings(leagueId);
   const { getStandings } = await import("./lineup.server");
 
+  const playoffWeeks = settings.schedule.playoff_weeks ?? [];
+  // Value the whole fantasy season, playoffs included: the projection engine
+  // only writes the next week or two, so the horizon has to be set here or a
+  // December trade is priced off a single week.
+  const lastPlayoff = playoffWeeks.reduce((a, w) => Math.max(a, w), 0);
   const [{ data: league }, { data: spots }, values, market, standings, picksRes, rankRes] = await Promise.all([
     db.from("leagues").select("name").eq("id", leagueId).maybeSingle(),
     db.from("roster_spots").select("team_id, nfl_players(id, full_name, position, nfl_team, headshot_url, injury_status)").eq("league_id", leagueId),
-    loadPlayerValues(settings),
+    loadPlayerValues(settings, lastPlayoff ? { throughWeek: lastPlayoff } : undefined),
     marketValuesByPlayer(),
     getStandings(leagueId).catch(() => null),
     db.from("dynasty_pick_assets").select("id, current_team_id, original_team_id, season, round").eq("league_id", leagueId).eq("voided", false).is("used_player_id", null),
@@ -88,7 +93,6 @@ export async function buildLabBoard(): Promise<LabBoard> {
 
   const ctx = values.context;
   const weeks = values.weeks;
-  const playoffWeeks = settings.schedule.playoff_weeks ?? [];
   const levels = replacementLevels(values.pool, settings.slots, settings.teamCount) as Record<string, number>;
   const latestWeek = (rankRes.data ?? [])[0]?.week;
   const modelRows = new Map((rankRes.data ?? []).filter((r: any) => r.week === latestWeek).map((r: any) => [r.player_id, r]));
@@ -109,6 +113,30 @@ export async function buildLabBoard(): Promise<LabBoard> {
   for (const row of stats) statsBy.set(row.player_id, [...(statsBy.get(row.player_id) ?? []), { week: row.week, s: (row.stats_json ?? {}) as never }]);
 
   const marketMax = Math.max(1, ...[...market.values()].map((m) => m.value));
+  const lines = starterLines(values.pool, settings.slots, settings.teamCount, ctx.weeksLeft);
+  const playoffFlags = weeks.map((w) => playoffWeeks.includes(w));
+  const touchesOf = (s: StatLine & Record<string, number>, pos: string) =>
+    Number(s["rush_att"] ?? 0) + Number(s["rec_tgt"] ?? 0) + (pos === "QB" ? Number(s["pass_att"] ?? 0) / 4 : 0);
+  // Role evidence: how much of his NFL team's recent touches at his position he
+  // actually carries. A back whose committee split while he was out still owns
+  // the job, so he should not be priced like a goal-line specialist.
+  const recentTouch = new Map<string, number>();
+  for (const { p } of people) {
+    const pos = normalizeGroup(p.position);
+    recentTouch.set(
+      p.id,
+      [...(statsBy.get(p.id) ?? [])]
+        .sort((a, b) => a.week - b.week)
+        .slice(-4)
+        .reduce((n, g) => n + touchesOf(g.s, pos), 0),
+    );
+  }
+  const teamTouch = new Map<string, number>();
+  for (const { p } of people) {
+    const key = `${p.nfl_team}|${normalizeGroup(p.position)}`;
+    teamTouch.set(key, (teamTouch.get(key) ?? 0) + (recentTouch.get(p.id) ?? 0));
+  }
+
   const raw = people.map(({ teamId, p }) => {
     const pos = normalizeGroup(p.position);
     const ros = values.ros.get(p.id) ?? 0;
@@ -117,14 +145,34 @@ export async function buildLabBoard(): Promise<LabBoard> {
     const games = (statsBy.get(p.id) ?? []).filter((g) => Number(g.s["gp"] ?? 1) > 0 && (pos === "K" || pos === "DEF" || Number(g.s["off_snp"] ?? 0) > 0 || Number(g.s["rush_att"] ?? 0) + Number(g.s["rec_tgt"] ?? 0) + Number(g.s["pass_att"] ?? 0) > 0)).sort((a, b) => a.week - b.week);
     const pts = games.map((g) => scoreStatLine(g.s, pos, settings.scoring));
     const ppg = pts.length ? pts.reduce((a, b) => a + b, 0) / pts.length : null;
-    const usage = games.slice(-4).map((g) => Number(g.s["rush_att"] ?? 0) + Number(g.s["rec_tgt"] ?? 0) + (pos === "QB" ? Number(g.s["pass_att"] ?? 0) / 4 : 0));
+    const usage = games.slice(-4).map((g) => touchesOf(g.s, pos));
+    const rate = values.healthyRate.get(p.id) ?? 0;
+    const miss = expectedMissedWeeks(injuryPhase(p.injury_status));
+    // Weekly outlook: our projection where it exists, his own healthy rate
+    // where the feed stopped, and nothing for the weeks he is expected to miss.
+    const series = expectationSeries(weeks, values.healthyWeekly.get(p.id), rate);
+    const weekly = weeklyTradeValue({
+      weekly: series,
+      healthyRate: rate,
+      injury: p.injury_status,
+      replacement: perWeekRepl,
+      starterLine: lines[pos] ?? 0,
+      playoff: playoffFlags,
+    });
+    const share = touchShare(recentTouch.get(p.id) ?? 0, teamTouch.get(`${p.nfl_team}|${pos}`) ?? 0);
+    const role = roleFactor(share);
     const byWeek: Record<number, number> = {};
     const wk = values.weekly.get(p.id);
-    for (const w of weeks) byWeek[w] = round1(wk?.get(w) ?? 0);
-    const modelVor = Math.max(0, ros - repl);
-    const prodVor = ppg === null || pts.length < 2 ? null : Math.max(0, (ppg - perWeekRepl) * ctx.weeksLeft);
+    weeks.forEach((w, i) => {
+      byWeek[w] = i < miss ? 0 : round1(wk?.get(w) ?? (rate > 0 ? rate * RETURN_UNCERTAINTY : 0));
+    });
+    // Surplus is earned one week at a time, with bench credit below the starter
+    // line, so a returning starter keeps real value instead of hitting zero.
+    const modelVor = weekly.total * role;
+    const playoffVor = weekly.playoff * role;
+    const prodVor = ppg === null || pts.length < 2 ? null : weekValue(ppg, perWeekRepl, lines[pos] ?? 0) * ctx.weeksLeft;
     const m = market.get(p.id);
-    return { teamId, p, pos, ros, modelVor, prodVor, market: m, ppg, usage, byWeek, games: pts.length, pts };
+    return { teamId, p, pos, ros, modelVor, playoffVor, prodVor, market: m, ppg, usage, byWeek, games: pts.length, pts, share, expected: weekly.expectedPoints };
   });
   // One-QB leagues: only one QB starts, so his gross-point surplus overstates
   // what he's worth in a trade. Apply the shared QB trade curve to every
@@ -137,9 +185,11 @@ export async function buildLabBoard(): Promise<LabBoard> {
   for (const r of raw) {
     const m = qbMult(r);
     r.modelVor *= m;
+    r.playoffVor *= m;
     if (r.prodVor !== null) r.prodVor *= m;
   }
   const maxVor = Math.max(1, ...raw.map((r) => r.modelVor));
+  const maxPlayoff = Math.max(1, ...raw.map((r) => r.playoffVor));
 
   const assets: LabAsset[] = raw.map((r) => {
     const model = toTradePoints(r.modelVor, maxVor);
@@ -151,8 +201,6 @@ export async function buildLabBoard(): Promise<LabBoard> {
     const disagreement = mkt === null ? 0.1 : Math.min(0.25, Math.abs(model - mkt) / Math.max(1, model + mkt));
     const vol = 0.12 + (injuryRisk === "high" ? 0.2 : injuryRisk === "medium" ? 0.08 : 0) + (r.games < 3 ? 0.08 : 0) + disagreement;
     const band = confidenceBand(value, vol);
-    const playoffPts = playoffWeeks.reduce((s, w) => s + (r.byWeek[w] ?? 0), 0);
-    const totalPts = Object.values(r.byWeek).reduce((a, b) => a + b, 0);
     const modelRow = modelRows.get(r.p.id) as { pos_rank?: number; matchup_grade?: number } | undefined;
     return {
       id: r.p.id,
@@ -166,7 +214,7 @@ export async function buildLabBoard(): Promise<LabBoard> {
       value: Math.round(value),
       low: band.low,
       high: band.high,
-      playoffValue: totalPts > 0 ? Math.round(value * (playoffPts / totalPts)) : 0,
+      playoffValue: Math.round(toTradePoints(r.playoffVor, maxPlayoff)),
       weekly: round1(ctx.weeksLeft ? r.ros / ctx.weeksLeft : 0),
       byWeek: r.byWeek,
       ppg: r.ppg === null ? null : round1(r.ppg),
@@ -177,6 +225,8 @@ export async function buildLabBoard(): Promise<LabBoard> {
       signal: marketSignal(modelRow?.pos_rank ?? null, r.market?.positionRank ?? null),
       injuryRisk,
       schedule: Math.round(Number(modelRow?.matchup_grade ?? 50)),
+      roleShare: r.share === null ? null : Math.round(r.share * 100) / 100,
+      expectedPoints: round1(r.expected),
       ...gameSpread(r.pts, ctx.weeksLeft ? r.ros / ctx.weeksLeft : 0),
       recent: r.pts.slice(-5).map(round1),
     } satisfies LabAsset;
@@ -194,6 +244,7 @@ export async function buildLabBoard(): Promise<LabBoard> {
       id: `pick:${pk.id}`, kind: "pick", teamId: pk.current_team_id, name: `${pk.season} Round ${pk.round}`,
       position: "PICK", nflTeam: nameOf.get(pk.original_team_id) ? `via ${nameOf.get(pk.original_team_id)}` : "", headshot: null, injury: "",
       value: v, low: band.low, high: band.high, playoffValue: 0, weekly: 0, byWeek: {}, ppg: null, trend: "flat", usage: [],
+      roleShare: null, expectedPoints: 0,
       modelRank: null, marketRank: null, signal: null, injuryRisk: "low", schedule: 50,
     });
   }

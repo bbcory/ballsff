@@ -42,6 +42,10 @@ export interface LabAsset {
   bustRate?: number | null;
   /** Last five scored games, oldest first. */
   recent?: number[];
+  /** Share of his NFL team's recent tracked touches at his position (0–1). */
+  roleShare: number | null;
+  /** Points he is projected to score across the remaining weeks. */
+  expectedPoints: number;
 }
 
 export interface LabTeam {
@@ -327,4 +331,40 @@ export function streamerMultiplier(position: string): number {
   if (position === "K") return 0.25;
   if (position === "DEF" || position === "DST") return 0.4;
   return 1;
+}
+
+/**
+ * Weekly expectation with no zero tail. Projection rows only ever cover the
+ * next week or two, so weeks the feed never projected fall back to the
+ * player's own healthy rate — otherwise a late-season starter reads as retired.
+ */
+export function expectationSeries(
+  weeks: number[],
+  projected: Map<number, number> | undefined,
+  healthyRate: number,
+): (number | null)[] {
+  return weeks.map((w) => {
+    const pts = projected?.get(w);
+    if (pts !== undefined && pts > 0) return pts;
+    return healthyRate > 0 ? healthyRate : null;
+  });
+}
+
+/** Share of his NFL team's recent touches at his position (0–1); null when unknown. */
+export function touchShare(mine: number, teamTotal: number): number | null {
+  if (!(teamTotal > 0) || mine < 0) return null;
+  return Math.min(1, Math.max(0, mine / teamTotal));
+}
+
+/**
+ * Role evidence, kept deliberately small: a feature back whose workload share
+ * is intact keeps a slight premium (his job did not split away while he was
+ * out), while a true goal-line body with almost none of the touches is trimmed.
+ */
+export function roleFactor(share: number | null): number {
+  if (share === null) return 1;
+  if (share >= 0.55) return 1.06;
+  if (share >= 0.35) return 1.02;
+  if (share >= 0.15) return 1;
+  return 0.95;
 }

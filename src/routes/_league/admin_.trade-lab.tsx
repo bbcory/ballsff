@@ -395,6 +395,8 @@ function Breakdown({ asset }: { asset: LabAsset }) {
           <span className="flex items-center gap-0.5">Usage <TrendIcon t={asset.trend} /> <b className="text-foreground">{asset.usage.join("·") || "—"}</b></span>
           <span>Injury risk <b className={cn(asset.injuryRisk === "high" ? "text-destructive" : asset.injuryRisk === "medium" ? "text-warning" : "text-success")}>{asset.injuryRisk}</b></span>
           <span>Next matchup <b className="text-foreground">{asset.schedule}</b></span>
+          <span>Workload share <b className="text-foreground">{asset.roleShare === null ? "—" : `${Math.round(asset.roleShare * 100)}%`}</b></span>
+          <span>Points left <b className="text-foreground">{asset.expectedPoints || "—"}</b></span>
           <span className="col-span-3">Model rank {asset.modelRank ?? "—"} · Market rank {asset.marketRank ?? "—"}{asset.signal && ` → ${asset.signal === "sell-high" ? "market likes him more than we do (sell high)" : "market is lower than our model (buy low)"}`}</span>
         </div>
       )}

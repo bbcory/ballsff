@@ -64,6 +64,8 @@ export interface WeeklyValue {
   /** Value from all later weeks. */
   later: number;
   total: number;
+  /** Value earned inside the fantasy playoff weeks only. */
+  playoff: number;
   /** Points the player is expected to score across the remaining weeks. */
   expectedPoints: number;
   /** Week index (0-based) he is expected back, when injured. */
@@ -100,6 +102,7 @@ export function weeklyTradeValue(input: WeeklyValueInput): WeeklyValue {
   const missed = expectedMissedWeeks(phase);
   let thisWeek = 0;
   let later = 0;
+  let playoff = 0;
   let expected = 0;
   input.weekly.forEach((raw, index) => {
     let points: number;
@@ -117,11 +120,13 @@ export function weeklyTradeValue(input: WeeklyValueInput): WeeklyValue {
     const value = weekValue(points, input.replacement, input.starterLine) * weight;
     if (index === 0) thisWeek += value;
     else later += value;
+    if (input.playoff[index]) playoff += value;
   });
   return {
     thisWeek,
     later,
     total: thisWeek + later,
+    playoff,
     expectedPoints: expected,
     returnIndex: missed,
   };

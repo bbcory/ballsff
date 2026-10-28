@@ -22,7 +22,7 @@ export interface SeasonContext {
   weeksLeft: number;
 }
 
-export async function seasonContext(settings: LeagueSettings): Promise<SeasonContext> {
+export async function seasonContext(settings: LeagueSettings, throughWeek?: number): Promise<SeasonContext> {
   // Roll to next week once the current week's last game is over (e.g. Tuesday
   // after MNF) — the raw feed week lags until Wednesday and kept finished weeks
   // in rest-of-season projections.
@@ -30,7 +30,9 @@ export async function seasonContext(settings: LeagueSettings): Promise<SeasonCon
   const data = up ? null : await import("./lineup.server").then((m) => m.currentWeek()).catch(() => null);
   const season = Number(up?.season ?? data?.season ?? new Date().getFullYear());
   const week = Math.max(1, Number(up?.week ?? data?.week ?? 1));
-  const lastWeek = Math.max(settings.schedule.regular_season_weeks ?? 14, week);
+  // `throughWeek` lets a caller (the admin lab) look all the way to the fantasy
+  // playoff weeks instead of stopping at the end of the regular season.
+  const lastWeek = Math.max(settings.schedule.regular_season_weeks ?? 14, week, throughWeek ?? 0);
   return { season, week, weeksLeft: Math.max(1, lastWeek - week + 1) };
 }
 
@@ -78,6 +80,8 @@ export interface PlayerValueInputs {
   healthyRate: Map<string, number>;
   /** Remaining regular-season week numbers, in order. */
   weeks: number[];
+  /** Availability-adjusted weekly points — what he'd score in a week he plays. */
+  healthyWeekly: Map<string, Map<number, number>>;
   /** Season-in-context outlook and its reasons, by player id. */
   contextRates: Map<string, ContextRate>;
 }
@@ -103,7 +107,7 @@ export function clearPlayerValueCache() {
  */
 export async function loadPlayerValues(
   settings: LeagueSettings,
-  options?: { playoffWeighted?: boolean; playoffMultiplier?: number },
+  options?: { playoffWeighted?: boolean; playoffMultiplier?: number; throughWeek?: number },
 ): Promise<PlayerValueInputs> {
   const wk = await import("./weekly-rankings.server").then((m) => m.upcomingNflWeek()).catch(() => null);
   const key = JSON.stringify([wk?.season, wk?.week, settings.scoring, settings.slots, settings.teamCount, settings.projectionSource, settings.schedule, options ?? null]);
@@ -118,10 +122,10 @@ export async function loadPlayerValues(
 
 async function loadPlayerValuesFresh(
   settings: LeagueSettings,
-  options?: { playoffWeighted?: boolean; playoffMultiplier?: number },
+  options?: { playoffWeighted?: boolean; playoffMultiplier?: number; throughWeek?: number },
 ): Promise<PlayerValueInputs> {
   const supabase = await db();
-  const context = await seasonContext(settings);
+  const context = await seasonContext(settings, options?.throughWeek);
   const playoffWeeks = new Set(settings.schedule.playoff_weeks ?? []);
   const playoffMultiplier = options?.playoffWeighted ? (options.playoffMultiplier ?? 2) : 1;
   const weightFor = (week: number) => (playoffWeeks.has(week) ? playoffMultiplier : 1);
@@ -139,12 +143,22 @@ async function loadPlayerValuesFresh(
   const contextRatesP = loadContextRates(players, positionById, settings, context).catch(
     () => new Map<string, ContextRate>(),
   );
-  const appRows =
-    settings.projectionSource === "app" ? await allAppProjections(context.season, context.week).catch(() => []) : [];
-  const projections = appRows.length ? appRows : await allProjections(context.season, context.week);
+  // Our own engine only ever projects the next week or two, so the feed still
+  // has to cover the weeks beyond it: take our number where we have one and the
+  // feed's everywhere else, instead of picking one source for the whole board.
+  const [appRows, feedRows] = await Promise.all([
+    settings.projectionSource === "app"
+      ? allAppProjections(context.season, context.week).catch(() => [] as ProjRow[])
+      : Promise.resolve([] as ProjRow[]),
+    allProjections(context.season, context.week).catch(() => [] as ProjRow[]),
+  ]);
+  const projections = new Map<string, ProjRow>();
+  for (const row of feedRows) projections.set(`${row.player_id}|${row.week}`, row);
+  for (const row of appRows) projections.set(`${row.player_id}|${row.week}`, row);
   const weekly = new Map<string, { total: number; weeks: number }>();
   const byWeek = new Map<string, Map<number, number>>();
-  for (const row of projections) {
+  const healthyWeek = new Map<string, Map<number, number>>();
+  for (const row of projections.values()) {
     const position = positionById.get(row.player_id);
     if (!position) continue;
     const stats = (row.stats_json ?? {}) as StatLine & Record<string, unknown>;
@@ -154,16 +168,25 @@ async function loadPlayerValuesFresh(
     const projected = stats["gp"] !== undefined || Object.keys(stats).some((k) => !k.startsWith("adp") && !k.startsWith("pos_adp"));
     if (!projected) continue;
     const points = scoreStatLine(stats, position, settings.scoring);
+    // A week projected at 47% availability is a part-time expectation, not his
+    // per-game rate. Dividing it back out keeps one injury-scaled week from
+    // defining the outlook that replacement level and rest-of-season value are
+    // built from; the availability model applies the miss separately.
+    const gp = Number(stats["gp"] ?? 1);
+    const rate = gp > 0.05 && gp < 0.999 ? points / gp : points;
     // Fantasy playoff weeks can be weighted heavier so a player who is strong
     // when titles are decided is worth more than one who fades in December.
     const weight = weightFor(row.week);
     const acc = weekly.get(row.player_id) ?? { total: 0, weeks: 0 };
-    acc.total += points * weight;
+    acc.total += rate * weight;
     acc.weeks += weight;
     weekly.set(row.player_id, acc);
     const perWeek = byWeek.get(row.player_id) ?? new Map<number, number>();
     perWeek.set(row.week, points);
     byWeek.set(row.player_id, perWeek);
+    const healthy = healthyWeek.get(row.player_id) ?? new Map<number, number>();
+    healthy.set(row.week, rate);
+    healthyWeek.set(row.player_id, healthy);
   }
 
   // Season-in-context outlook: cut-short games dropped, TDs regressed to usage,
@@ -189,6 +212,12 @@ async function loadPlayerValuesFresh(
         if (w > context.week && pts > 0) perWeek.set(w, Math.round((0.5 * pts + 0.5 * rate) * 10) / 10);
       }
     }
+    const healthy = healthyWeek.get(p.id);
+    if (healthy && ctx) {
+      for (const [w, pts] of healthy) {
+        if (w > context.week && pts > 0) healthy.set(w, Math.round((0.5 * pts + 0.5 * rate) * 10) / 10);
+      }
+    }
     const acc = weekly.get(p.id);
     const feedPerGame = acc && acc.weeks > 0 ? acc.total / acc.weeks : rate;
     const perGame = ctx ? 0.4 * feedPerGame + 0.6 * rate : feedPerGame;
@@ -203,7 +232,7 @@ async function loadPlayerValuesFresh(
   for (const list of Object.values(pool)) list.sort((a, b) => b - a);
 
   const weeks = Array.from({ length: context.weeksLeft }, (_, i) => context.week + i);
-  return { ros, pool, context, weekly: byWeek, healthyRate, weeks, contextRates };
+  return { ros, pool, context, weekly: byWeek, healthyWeekly: healthyWeek, healthyRate, weeks, contextRates };
 }
 
 type AdvRow = {

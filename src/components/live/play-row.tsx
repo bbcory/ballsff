@@ -357,9 +357,11 @@ export function playDown(sport: SportKey, play: LivePlay): DownInfo | null {
   const raw = (play.downDistance ?? "").replace(/\s+at\s+.*$/i, "").trim();
   const match = raw.match(/^(1st|2nd|3rd|4th)\s*(?:&|and)\s*(\d+|goal)\b/i);
   if (!match) return null;
-  const down = Number(match[1][0]);
-  const goal = /^goal$/i.test(match[2]);
-  const distance = goal ? "Goal" : String(Number(match[2]));
+  const word = match[1] ?? "1st";
+  const yards = match[2] ?? "10";
+  const down = Number(word[0]);
+  const goal = /^goal$/i.test(yards);
+  const distance = goal ? "Goal" : String(Number(yards));
   const tone: DownTone = goal
     ? "goal"
     : down === 4
@@ -373,18 +375,18 @@ export function playDown(sport: SportKey, play: LivePlay): DownInfo | null {
 }
 
 const DOWN_TONES: Record<DownTone, string> = {
-  first: "border-border/80 bg-muted/70 text-foreground",
-  second: "border-border/80 bg-muted/70 text-foreground",
-  third: "border-primary/45 bg-primary/15 text-primary",
-  fourth: "border-destructive/55 bg-destructive/15 text-destructive",
-  goal: "border-warning/55 bg-warning/15 text-warning",
+  first: "border-border/80 bg-muted/80 text-foreground",
+  second: "border-border/80 bg-muted/80 text-foreground",
+  third: "border-primary/60 bg-primary/25 text-primary",
+  fourth: "border-destructive bg-destructive text-destructive-foreground",
+  goal: "border-warning bg-warning text-warning-foreground",
 };
 
 /** The down and distance, read before the play itself. */
 function DownPlate({ info, featured }: { info: DownInfo; featured: boolean }) {
   return (
     <span
-      className={`inline-flex shrink-0 items-baseline gap-1 rounded border px-1.5 py-1 text-[11px] font-bold uppercase leading-none tracking-wide tabular-nums ${DOWN_TONES[info.tone]} ${featured ? "text-[13px]" : ""}`}
+      className={`inline-flex shrink-0 items-baseline gap-1 rounded border px-1.5 py-1 text-[12px] font-bold uppercase leading-none tracking-wide tabular-nums ${DOWN_TONES[info.tone]} ${featured ? "text-[14px]" : ""}`}
     >
       <span>{DOWN_WORD[info.down]}</span>
       <span className="font-semibold opacity-80">{`& ${info.distance}`}</span>
@@ -662,6 +664,7 @@ export function PlayRow({
   // The feed writes the spot into the down text as well; the spot has its own
   // chip, so it is trimmed here rather than repeated.
   const down = (play.downDistance ?? "").replace(/\s+at\s+.*$/i, "").trim();
+  const downPlate = playDown(sport, play);
   const cue = playCue(sport, play);
   const special = sport === "nfl" || sport === "ncaaf" ? specialTeamsPlay(play.playType, play.text) : null;
   const firstDown = isFirstDownPlay(sport, play);
@@ -727,6 +730,7 @@ export function PlayRow({
         <Face sport={sport} play={play} teamLogo={logoFor(play.team)} cue={cue} featured={latest} />
         <div className="min-w-0 flex-1">
           <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1">
+            {downPlate ? <DownPlate info={downPlate} featured={latest} /> : null}
             <h3 className={`min-w-0 break-words font-bold leading-[1.05] ${hoops ? "" : "uppercase"} ${hoops && !play.shotMade && play.shootingPlay ? "text-foreground/80" : "text-foreground"} ${latest ? "text-[20px]" : hoops ? "text-[18px]" : "text-[16px]"} ${latest && playScore >= 7 ? "big-play-headline" : ""}`}>
               {headDistance ? (<>{headDistance[1] ?? ""}<span className={play.shotMade ? "text-primary" : ""}>{headDistance[2]}</span> {headDistance[3]}</>) : headline}
             </h3>

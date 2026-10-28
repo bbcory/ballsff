@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bestLineup, confidenceBand, consensusRank, makeItFair, marketSignal, pickValue, playoffWeighted, rankGap, usageTrend } from "../src/lib/trade-lab";
+import { bestLineup, confidenceBand, consensusRank, expectationSeries, makeItFair, marketSignal, pickValue, playoffWeighted, rankGap, roleFactor, touchShare, usageTrend } from "../src/lib/trade-lab";
 
 describe("trade lab math", () => {
   it("band widens with volatility and brackets the likely value", () => {
@@ -43,5 +43,23 @@ describe("streamable positions", () => {
     expect(streamerMultiplier("K")).toBe(0.25);
     expect(streamerMultiplier("DEF")).toBe(0.4);
     expect(streamerMultiplier("WR")).toBe(1);
+  });
+});
+
+describe("lab weekly outlook", () => {
+  it("fills weeks the projection never reached with his own healthy rate", () => {
+    const weeks = [8, 9, 10, 11, 12];
+    const series = expectationSeries(weeks, new Map([[8, 11], [9, 12]]), 10.5);
+    expect(series).toEqual([11, 12, 10.5, 10.5, 10.5]);
+  });
+  it("leaves a week unknown only when he has no healthy rate to fall back on", () => {
+    expect(expectationSeries([8, 9], new Map([[8, 7]]), 0)).toEqual([7, null]);
+  });
+  it("reads a split backfield as an intact job, not a lost one", () => {
+    expect(touchShare(60, 100)).toBe(0.6);
+    expect(touchShare(0, 0)).toBeNull();
+    expect(roleFactor(0.6)).toBeGreaterThan(1);
+    expect(roleFactor(0.1)).toBeLessThan(1);
+    expect(roleFactor(null)).toBe(1);
   });
 });
