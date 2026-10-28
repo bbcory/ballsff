@@ -464,3 +464,22 @@ export function contextSeries(
 
 export interface LabFactor { key: string; label: string; pct: number; note: string }
 export interface LabSlate { week: number; opp: string | null; rank: number | null; playoff: boolean }
+
+/**
+ * Market-anchored value: the trade market (real trades) sets the base and our
+ * model can only move it within ±room. `scale` cancels any systematic gap
+ * between the model's and market's units (median model/market ratio).
+ * Without market coverage the model leads, guarded by a consensus rank value.
+ */
+export function anchoredValue(model: number, market: number | null, guard: number | null, scale = 1, room = 0.25): number {
+  if (market !== null && market > 0) {
+    const ratio = model / (market * Math.max(0.01, scale));
+    const nudge = Math.min(1 + room, Math.max(1 - room, ratio));
+    return round1(market * nudge);
+  }
+  if (guard !== null && guard > 0) {
+    const blended = model * 0.6 + guard * 0.4;
+    return round1(Math.min(guard * (1 + room * 2), Math.max(guard * (1 - room * 2), blended)));
+  }
+  return round1(model);
+}

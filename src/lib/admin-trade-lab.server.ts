@@ -17,7 +17,7 @@ import type { LabIntel } from "./lab-boards";
 import {
   confidenceBand,
   consensusRank,
-  labBlend,
+  anchoredValue,
   marketSignal,
   pickValue,
   rankGap,
@@ -341,6 +341,12 @@ export async function buildLabBoard(): Promise<LabBoard> {
     [...teamSos.entries()].filter(([k]) => k.endsWith(`|${pos}`)).sort((a, b) => a[1] - b[1]).forEach(([k], i) => teamSosRank.set(k, i + 1));
   }
   const sosRankOf = new Map(raw.map((r) => [r.p.id, teamSosRank.get(`${teamOf(r.p)}|${r.pos}`) ?? null]));
+  // Model-vs-market unit scale: median ratio over players the market prices.
+  const scaleRatios = raw
+    .filter((r) => r.market && r.market.value > 0 && r.modelVor > 0)
+    .map((r) => toTradePoints(r.modelVor, maxVor) / ((r.market!.value / marketMax) * 10000 * qbMult(r)))
+    .sort((a, b) => a - b);
+  const modelScale: number = scaleRatios[Math.floor(scaleRatios.length / 2)] ?? 1;
   const assets: LabAsset[] = raw.map((r) => {
     const model = toTradePoints(r.modelVor, maxVor);
     // Market: the trade-value feed when it covers him, else Sleeper's live
@@ -353,7 +359,12 @@ export async function buildLabBoard(): Promise<LabBoard> {
     const prod = r.prodVor === null ? null : toTradePoints(r.prodVor, maxVor);
     const phase = injuryPhase(r.p.injury_status);
     const injuryRisk = phase === "ir" || phase === "out" ? "high" : phase === "doubtful" || phase === "questionable" ? "medium" : "low";
-    const value = labBlend(model, mkt, prod);
+    // Market (FantasyCalc real trades) anchors; model + production nudge ±25%.
+    // Sleeper consensus rank only guards players the trade market doesn't price.
+    const own = prod === null ? model : model * 0.8 + prod * 0.2;
+    const value = r.market
+      ? anchoredValue(own, mkt, null, modelScale)
+      : anchoredValue(own / Math.max(0.01, modelScale), null, mkt);
     const disagreement = mkt === null ? 0.1 : Math.min(0.25, Math.abs(model - mkt) / Math.max(1, model + mkt));
     const vol = 0.12 + (injuryRisk === "high" ? 0.2 : injuryRisk === "medium" ? 0.08 : 0) + (r.games < 3 ? 0.08 : 0) + disagreement;
     const band = confidenceBand(value, vol);
