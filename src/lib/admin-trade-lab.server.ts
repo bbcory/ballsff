@@ -62,17 +62,28 @@ type Roster = { team_id: string; nfl_players: { id: string; full_name: string; p
 
 async function seasonStats(season: number, ids: string[]) {
   const db = await admin();
-  const out: { player_id: string; week: number; stats_json: unknown }[] = [];
-  for (let i = 0; i < ids.length; i += 200) {
-    const { data } = await db
-      .from("player_stats")
-      .select("player_id, week, stats_json")
-      .eq("season", season)
-      .eq("season_type", "regular")
-      .in("player_id", ids.slice(i, i + 200));
-    out.push(...((data ?? []) as typeof out));
-  }
-  return out;
+  // Paged: the database caps a response at 1,000 rows, and 200 players × a
+  // season of weeks silently dropped recent games (breakout weeks went missing).
+  const chunks: string[][] = [];
+  for (let i = 0; i < ids.length; i += 40) chunks.push(ids.slice(i, i + 40));
+  const parts = await Promise.all(chunks.map(async (slice) => {
+    const out: { player_id: string; week: number; stats_json: unknown }[] = [];
+    for (let from = 0; ; from += 1000) {
+      const { data } = await db
+        .from("player_stats")
+        .select("player_id, week, stats_json")
+        .eq("season", season)
+        .eq("season_type", "regular")
+        .in("player_id", slice)
+        .order("player_id")
+        .order("week")
+        .range(from, from + 999);
+      out.push(...((data ?? []) as typeof out));
+      if (!data || data.length < 1000) break;
+    }
+    return out;
+  }));
+  return parts.flat();
 }
 
 /** Full NFL regular-season schedule (week → games) from ESPN, cached durably for 12 h. */
