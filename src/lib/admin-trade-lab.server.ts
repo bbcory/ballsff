@@ -185,9 +185,11 @@ export async function buildLabBoard(): Promise<LabBoard> {
   for (const r of raw) {
     const m = qbMult(r);
     r.modelVor *= m;
+    r.playoffVor *= m;
     if (r.prodVor !== null) r.prodVor *= m;
   }
   const maxVor = Math.max(1, ...raw.map((r) => r.modelVor));
+  const maxPlayoff = Math.max(1, ...raw.map((r) => r.playoffVor));
 
   const assets: LabAsset[] = raw.map((r) => {
     const model = toTradePoints(r.modelVor, maxVor);
@@ -199,8 +201,6 @@ export async function buildLabBoard(): Promise<LabBoard> {
     const disagreement = mkt === null ? 0.1 : Math.min(0.25, Math.abs(model - mkt) / Math.max(1, model + mkt));
     const vol = 0.12 + (injuryRisk === "high" ? 0.2 : injuryRisk === "medium" ? 0.08 : 0) + (r.games < 3 ? 0.08 : 0) + disagreement;
     const band = confidenceBand(value, vol);
-    const playoffPts = playoffWeeks.reduce((s, w) => s + (r.byWeek[w] ?? 0), 0);
-    const totalPts = Object.values(r.byWeek).reduce((a, b) => a + b, 0);
     const modelRow = modelRows.get(r.p.id) as { pos_rank?: number; matchup_grade?: number } | undefined;
     return {
       id: r.p.id,
