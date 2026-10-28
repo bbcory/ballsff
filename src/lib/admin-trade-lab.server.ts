@@ -79,9 +79,10 @@ async function nflSchedule(season: number, fromWeek: number, toWeek: number) {
   const all = await durableLab<{ week: number; home: string; away: string }[]>(`nfl-schedule:${season}`, 12 * 3600_000, 7 * 24 * 3600_000, async () => {
     const weeks = Array.from({ length: 18 }, (_, i) => i + 1);
     const rows = await Promise.all(weeks.map(async (w) => {
-      const res = await fetch(`https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard?seasontype=2&week=${w}&dates=${season}`, { signal: AbortSignal.timeout(10_000) }).catch(() => null);
-      if (!res?.ok) return [];
-      const body = (await res.json().catch(() => ({}))) as { events?: { competitions?: { competitors?: { homeAway: string; team: { abbreviation: string } }[] }[] }[] };
+      const { espnJson } = await import("./espn-http.server");
+      const body = (await espnJson<{ events?: { competitions?: { competitors?: { homeAway: string; team: { abbreviation: string } }[] }[] }[] }>(
+        `https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard?seasontype=2&week=${w}&dates=${season}`,
+      )) ?? {};
       return (body.events ?? []).flatMap((e) => {
         const c = e.competitions?.[0]?.competitors ?? [];
         const h = c.find((x) => x.homeAway === "home")?.team.abbreviation;
