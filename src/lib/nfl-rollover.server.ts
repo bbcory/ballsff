@@ -78,6 +78,12 @@ export async function runNflRollover(mode: "rollover" | "touchup") {
     const pv = await import("./player-value.server");
     pv.clearPlayerValueCache();
     await pv.refreshMarketValues().catch(() => null);
+    // Keep published trade alerts on the current values.
+    {
+      const tn = await import("./trade-news.server");
+      const { data } = await (await import("@/integrations/supabase/client.server")).supabaseAdmin.from("trade_news").select("league_id");
+      for (const id of new Set((data ?? []).map((r) => r.league_id as string))) await tn.regradeTradeNews(id).catch(() => null);
+    }
     await (await import("./weekly-rankings.server")).buildWeeklyRankings(season, week);
     const lab = await import("./admin-trade-lab.server");
     const mg = await import("./matchup-grade.server");
