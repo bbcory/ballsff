@@ -141,12 +141,22 @@ async function loadPlayerValuesFresh(
   const contextRatesP = loadContextRates(players, positionById, settings, context).catch(
     () => new Map<string, ContextRate>(),
   );
-  const appRows =
-    settings.projectionSource === "app" ? await allAppProjections(context.season, context.week).catch(() => []) : [];
-  const projections = appRows.length ? appRows : await allProjections(context.season, context.week);
+  // Our own engine only ever projects the next week or two, so the feed still
+  // has to cover the weeks beyond it: take our number where we have one and the
+  // feed's everywhere else, instead of picking one source for the whole board.
+  const [appRows, feedRows] = await Promise.all([
+    settings.projectionSource === "app"
+      ? allAppProjections(context.season, context.week).catch(() => [] as ProjRow[])
+      : Promise.resolve([] as ProjRow[]),
+    allProjections(context.season, context.week).catch(() => [] as ProjRow[]),
+  ]);
+  const projections = new Map<string, ProjRow>();
+  for (const row of feedRows) projections.set(`${row.player_id}|${row.week}`, row);
+  for (const row of appRows) projections.set(`${row.player_id}|${row.week}`, row);
   const weekly = new Map<string, { total: number; weeks: number }>();
   const byWeek = new Map<string, Map<number, number>>();
-  for (const row of projections) {
+  const healthyWeek = new Map<string, Map<number, number>>();
+  for (const row of projections.values()) {
     const position = positionById.get(row.player_id);
     if (!position) continue;
     const stats = (row.stats_json ?? {}) as StatLine & Record<string, unknown>;
@@ -156,16 +166,25 @@ async function loadPlayerValuesFresh(
     const projected = stats["gp"] !== undefined || Object.keys(stats).some((k) => !k.startsWith("adp") && !k.startsWith("pos_adp"));
     if (!projected) continue;
     const points = scoreStatLine(stats, position, settings.scoring);
+    // A week projected at 47% availability is a part-time expectation, not his
+    // per-game rate. Dividing it back out keeps one injury-scaled week from
+    // defining the outlook that replacement level and rest-of-season value are
+    // built from; the availability model applies the miss separately.
+    const gp = Number(stats["gp"] ?? 1);
+    const rate = gp > 0.05 && gp < 0.999 ? points / gp : points;
     // Fantasy playoff weeks can be weighted heavier so a player who is strong
     // when titles are decided is worth more than one who fades in December.
     const weight = weightFor(row.week);
     const acc = weekly.get(row.player_id) ?? { total: 0, weeks: 0 };
-    acc.total += points * weight;
+    acc.total += rate * weight;
     acc.weeks += weight;
     weekly.set(row.player_id, acc);
     const perWeek = byWeek.get(row.player_id) ?? new Map<number, number>();
     perWeek.set(row.week, points);
     byWeek.set(row.player_id, perWeek);
+    const healthy = healthyWeek.get(row.player_id) ?? new Map<number, number>();
+    healthy.set(row.week, rate);
+    healthyWeek.set(row.player_id, healthy);
   }
 
   // Season-in-context outlook: cut-short games dropped, TDs regressed to usage,
