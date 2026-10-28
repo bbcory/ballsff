@@ -80,6 +80,8 @@ export interface PlayerValueInputs {
   healthyRate: Map<string, number>;
   /** Remaining regular-season week numbers, in order. */
   weeks: number[];
+  /** Availability-adjusted weekly points — what he'd score in a week he plays. */
+  healthyWeekly: Map<string, Map<number, number>>;
   /** Season-in-context outlook and its reasons, by player id. */
   contextRates: Map<string, ContextRate>;
 }
@@ -210,6 +212,12 @@ async function loadPlayerValuesFresh(
         if (w > context.week && pts > 0) perWeek.set(w, Math.round((0.5 * pts + 0.5 * rate) * 10) / 10);
       }
     }
+    const healthy = healthyWeek.get(p.id);
+    if (healthy && ctx) {
+      for (const [w, pts] of healthy) {
+        if (w > context.week && pts > 0) healthy.set(w, Math.round((0.5 * pts + 0.5 * rate) * 10) / 10);
+      }
+    }
     const acc = weekly.get(p.id);
     const feedPerGame = acc && acc.weeks > 0 ? acc.total / acc.weeks : rate;
     const perGame = ctx ? 0.4 * feedPerGame + 0.6 * rate : feedPerGame;
@@ -224,7 +232,7 @@ async function loadPlayerValuesFresh(
   for (const list of Object.values(pool)) list.sort((a, b) => b - a);
 
   const weeks = Array.from({ length: context.weeksLeft }, (_, i) => context.week + i);
-  return { ros, pool, context, weekly: byWeek, healthyRate, weeks, contextRates };
+  return { ros, pool, context, weekly: byWeek, healthyWeekly: healthyWeek, healthyRate, weeks, contextRates };
 }
 
 type AdvRow = {
