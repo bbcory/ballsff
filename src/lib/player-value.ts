@@ -263,3 +263,30 @@ export function marketFlag(modelRank: number, marketRank: number | null | undefi
   if (!marketRank || !modelRank) return false;
   return Math.abs(modelRank - marketRank) >= Math.max(12, modelRank * 0.6);
 }
+
+/**
+ * Points per week a team has to field to start someone at the position: the
+ * last rostered spot, counting a share of the flex slots. Weekly value models
+ * use it as the line between "starts" and "sits".
+ */
+export function starterLines(
+  pool: Record<string, number[]>,
+  slots: SlotDef[],
+  teamCount: number,
+  weeksLeft: number,
+): Record<string, number> {
+  const flexShare: Record<string, number> = { RB: 0.5, WR: 0.5, TE: 0.15, QB: 0 };
+  const flexCount = slots
+    .filter((s) => ["FLEX", "WRRB", "SUPERFLEX"].includes(s.slot))
+    .reduce((n, s) => n + s.count, 0);
+  const out: Record<string, number> = {};
+  for (const [position, values] of Object.entries(pool)) {
+    const list = [...values].sort((a, b) => b - a);
+    const idx = Math.max(
+      0,
+      Math.round((fixedStarters(slots, position) + flexCount * (flexShare[position] ?? 0)) * teamCount) - 1,
+    );
+    out[position] = (list[Math.min(idx, list.length - 1)] ?? 0) / Math.max(1, weeksLeft);
+  }
+  return out;
+}
