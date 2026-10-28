@@ -22,7 +22,7 @@ export interface SeasonContext {
   weeksLeft: number;
 }
 
-export async function seasonContext(settings: LeagueSettings): Promise<SeasonContext> {
+export async function seasonContext(settings: LeagueSettings, throughWeek?: number): Promise<SeasonContext> {
   // Roll to next week once the current week's last game is over (e.g. Tuesday
   // after MNF) — the raw feed week lags until Wednesday and kept finished weeks
   // in rest-of-season projections.
@@ -30,7 +30,9 @@ export async function seasonContext(settings: LeagueSettings): Promise<SeasonCon
   const data = up ? null : await import("./lineup.server").then((m) => m.currentWeek()).catch(() => null);
   const season = Number(up?.season ?? data?.season ?? new Date().getFullYear());
   const week = Math.max(1, Number(up?.week ?? data?.week ?? 1));
-  const lastWeek = Math.max(settings.schedule.regular_season_weeks ?? 14, week);
+  // `throughWeek` lets a caller (the admin lab) look all the way to the fantasy
+  // playoff weeks instead of stopping at the end of the regular season.
+  const lastWeek = Math.max(settings.schedule.regular_season_weeks ?? 14, week, throughWeek ?? 0);
   return { season, week, weeksLeft: Math.max(1, lastWeek - week + 1) };
 }
 
@@ -103,7 +105,7 @@ export function clearPlayerValueCache() {
  */
 export async function loadPlayerValues(
   settings: LeagueSettings,
-  options?: { playoffWeighted?: boolean; playoffMultiplier?: number },
+  options?: { playoffWeighted?: boolean; playoffMultiplier?: number; throughWeek?: number },
 ): Promise<PlayerValueInputs> {
   const wk = await import("./weekly-rankings.server").then((m) => m.upcomingNflWeek()).catch(() => null);
   const key = JSON.stringify([wk?.season, wk?.week, settings.scoring, settings.slots, settings.teamCount, settings.projectionSource, settings.schedule, options ?? null]);
@@ -118,10 +120,10 @@ export async function loadPlayerValues(
 
 async function loadPlayerValuesFresh(
   settings: LeagueSettings,
-  options?: { playoffWeighted?: boolean; playoffMultiplier?: number },
+  options?: { playoffWeighted?: boolean; playoffMultiplier?: number; throughWeek?: number },
 ): Promise<PlayerValueInputs> {
   const supabase = await db();
-  const context = await seasonContext(settings);
+  const context = await seasonContext(settings, options?.throughWeek);
   const playoffWeeks = new Set(settings.schedule.playoff_weeks ?? []);
   const playoffMultiplier = options?.playoffWeighted ? (options.playoffMultiplier ?? 2) : 1;
   const weightFor = (week: number) => (playoffWeeks.has(week) ? playoffMultiplier : 1);
