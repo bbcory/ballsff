@@ -282,3 +282,16 @@ Plan: .lovable/plan/graphs-across-the-app-2026-10-20.md
 ## Later (user asked to be reminded)
 - [ ] Fantasy NASCAR, Yahoo-style tiered groups (A/B/C with start limits) — after the user's current priorities.
 - [ ] College PFF stats: data now syncs weekly, but college players can't be linked to the app's players yet (PFF gives no ESPN IDs) — needs a reliable ID source.
+
+## Play-card down emphasis
+- [x] Show the down and distance on every football play card as a bold plate beside the headline, colored by stakes (3rd/4th/goal).
+- [x] Stop repeating the down inside the featured card's detail strip; play-card tests pass (14).
+- [x] Phone check: real NFL game feed shows "4TH & 8", "3RD & 8", "1ST & 10" on the cards with no overflow.
+
+## Trade Lab valuation rework (admin)
+- [ ] Value a player from his actual projection, not a bin: rest-of-season outlook, workload share, and playoff-week schedule must move the price.
+- [ ] Jeremyah Love-style case: starter out, backup splits the backfield, friendly playoff schedule — must read as a real rise.
+- [ ] Regression tests for the new value curve; admin Trade Lab checked in the browser.
+
+## Live play scope bug (found while checking downs)
+- [ ] College (FCS) game pages say "No plays yet" although 203 plays are stored: game_plays rows carry competition='' while listGamePlays queries competition='fcs'. Writer or reader needs to agree on the scope.
