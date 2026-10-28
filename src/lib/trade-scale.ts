@@ -102,6 +102,7 @@ export function weeklyTradeValue(input: WeeklyValueInput): WeeklyValue {
   const missed = expectedMissedWeeks(phase);
   let thisWeek = 0;
   let later = 0;
+  let playoff = 0;
   let expected = 0;
   input.weekly.forEach((raw, index) => {
     let points: number;
@@ -119,11 +120,13 @@ export function weeklyTradeValue(input: WeeklyValueInput): WeeklyValue {
     const value = weekValue(points, input.replacement, input.starterLine) * weight;
     if (index === 0) thisWeek += value;
     else later += value;
+    if (input.playoff[index]) playoff += value;
   });
   return {
     thisWeek,
     later,
     total: thisWeek + later,
+    playoff,
     expectedPoints: expected,
     returnIndex: missed,
   };
