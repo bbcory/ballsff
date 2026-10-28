@@ -61,7 +61,7 @@ async function valueMap(leagueId: string, sport: "nfl" | DailySport, dynasty: bo
     const out = new Map<string, number>();
     for (const [id, v] of model) {
       const m = market.get(id);
-      const val = m && scale > 0 ? anchoredValue(v / scale, m.value, null) : v / (scale || 1) * 0.5;
+      const val = m && scale > 0 ? anchoredValue(v / scale, m.value, null) : v / (scale || 1);
       out.set(id, Math.round(val * 10) / 10);
     }
     for (const [id, m] of market) if (!out.has(id) && posOf.has(id)) out.set(id, m.value);
