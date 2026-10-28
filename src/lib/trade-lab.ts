@@ -368,3 +368,83 @@ export function roleFactor(share: number | null): number {
   if (share >= 0.15) return 1;
   return 0.95;
 }
+
+/* ------------------------- Context model (admin lab) ------------------------ */
+
+const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
+
+/** Games of evidence the prior is worth: two bad weeks barely move a proven player; ten do. */
+export const PRIOR_GAMES = 6;
+
+/**
+ * Talent-aware weekly rate. Blends this season's production with a prior
+ * (last season when he played enough, else our projection) weighted like
+ * PRIOR_GAMES games, so a slow start gets leeway that fades as the sample
+ * grows. Recent form nudges at most ±6%.
+ */
+export function talentRate(i: {
+  proj: number;
+  seasonPpg: number | null;
+  games: number;
+  recentPpg: number | null;
+  priorPpg: number | null;
+  priorGames: number;
+}): { rate: number; talent: number; leeway: number; form: number } {
+  const prior = i.priorGames >= 6 && i.priorPpg !== null && i.priorPpg > 0 ? i.priorPpg : i.proj > 0 ? i.proj : i.seasonPpg ?? 0;
+  const n = i.seasonPpg === null ? 0 : i.games;
+  const talent = n > 0 ? (PRIOR_GAMES * prior + n * i.seasonPpg!) / (PRIOR_GAMES + n) : prior;
+  const leeway = PRIOR_GAMES / (PRIOR_GAMES + n);
+  const form = i.recentPpg !== null && n >= 4 ? clamp(((i.recentPpg - talent) / Math.max(talent, 4)) * 0.15, -0.06, 0.06) : 0;
+  const base = i.proj > 0 ? 0.6 * i.proj + 0.4 * talent : talent;
+  return { rate: base * (1 + form), talent, leeway, form };
+}
+
+/** Opponent multiplier from points allowed to the position vs league average (±12%). */
+export function sosMultiplier(allowed: number | null | undefined, leagueAvg: number): number {
+  if (allowed == null || !(leagueAvg > 0)) return 1;
+  return clamp(1 + (allowed / leagueAvg - 1) * 0.5, 0.88, 1.12);
+}
+
+/** Offense environment: team fantasy output vs league and its recent direction (±6%). */
+export function offenseFactor(teamPpg: number | null, leaguePpg: number, recentPpg: number | null): number {
+  if (teamPpg === null || !(leaguePpg > 0)) return 1;
+  const level = clamp((teamPpg / leaguePpg - 1) * 0.15, -0.04, 0.04);
+  const trend = recentPpg === null || !(teamPpg > 0) ? 0 : clamp((recentPpg / teamPpg - 1) * 0.1, -0.02, 0.02);
+  return 1 + level + trend;
+}
+
+/** Role direction: recent share of team volume vs his season share (±5%). */
+export function roleTrendFactor(seasonShare: number | null, recentShare: number | null): number {
+  if (seasonShare === null || recentShare === null) return 1;
+  return 1 + clamp(((recentShare - seasonShare) / Math.max(seasonShare, 0.05)) * 0.1, -0.05, 0.05);
+}
+
+/** Blocking unit (PFF-style 0–100 grade): small edge either way (±3%). */
+export function lineFactor(grade: number | null | undefined): number {
+  if (grade == null || !Number.isFinite(grade)) return 1;
+  return 1 + clamp(((grade - 65) / 100) * 0.2, -0.03, 0.03);
+}
+
+/**
+ * Week-by-week outlook. Weeks our projections cover keep that number (it
+ * already prices the matchup); later weeks use his context-adjusted rate times
+ * the opponent multiplier. Bye weeks score zero.
+ */
+export function contextSeries(
+  weeks: number[],
+  projected: Map<number, number> | undefined,
+  rate: number,
+  context: number,
+  sos: (week: number) => number,
+  bye: (week: number) => boolean,
+): number[] {
+  return weeks.map((w) => {
+    if (bye(w)) return 0;
+    const pts = projected?.get(w);
+    if (pts !== undefined && pts > 0) return pts;
+    return rate > 0 ? rate * context * sos(w) : 0;
+  });
+}
+
+export interface LabFactor { key: string; label: string; pct: number; note: string }
+export interface LabSlate { week: number; opp: string | null; rank: number | null; playoff: boolean }
