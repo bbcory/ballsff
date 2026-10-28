@@ -64,6 +64,8 @@ export interface WeeklyValue {
   /** Value from all later weeks. */
   later: number;
   total: number;
+  /** Value earned inside the fantasy playoff weeks only. */
+  playoff: number;
   /** Points the player is expected to score across the remaining weeks. */
   expectedPoints: number;
   /** Week index (0-based) he is expected back, when injured. */
