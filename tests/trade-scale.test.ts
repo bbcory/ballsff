@@ -66,3 +66,19 @@ describe("scale and roster cost", () => {
     expect(rosterSpotCost([100, 50], 3)).toBe(0);
   });
 });
+
+describe("weeklyTradeValue playoff weeks", () => {
+  const playoff = [false, false, false, false, false, false, true, true];
+  it("credits the fantasy playoff weeks with real value", () => {
+    const v = weeklyTradeValue({ weekly: [12, 12, 12, 12, 12, 12, 12, 12], healthyRate: 12, injury: "", replacement: 8, starterLine: 10, playoff });
+    expect(v.playoff).toBeGreaterThan(0);
+    expect(v.playoff).toBeLessThan(v.total);
+    // The playoff boost has to outweigh the weekly decay, or the playoffs are free.
+    expect(v.playoff / v.total).toBeGreaterThan(2 / 8);
+  });
+  it("keeps a questionable starter worth value when the feed stops after one week", () => {
+    const v = weeklyTradeValue({ weekly: [11.9, 11.4, 11.4, 11.4, 11.4, 11.4, 11.4], healthyRate: 11.4, injury: "Questionable", replacement: 8.4, starterLine: 10.2, playoff: [false, false, false, false, false, false, false] });
+    expect(v.expectedPoints).toBeGreaterThan(70);
+    expect(v.total).toBeGreaterThan(0);
+  });
+});

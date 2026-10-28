@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bestLineup, confidenceBand, consensusRank, makeItFair, marketSignal, pickValue, playoffWeighted, rankGap, usageTrend } from "../src/lib/trade-lab";
+import { bestLineup, confidenceBand, consensusRank, expectationSeries, makeItFair, marketSignal, pickValue, playoffWeighted, rankGap, roleFactor, touchShare, usageTrend } from "../src/lib/trade-lab";
 
 describe("trade lab math", () => {
   it("band widens with volatility and brackets the likely value", () => {
