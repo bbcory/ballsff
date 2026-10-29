@@ -13,6 +13,11 @@ export const Route = createFileRoute("/api/public/hooks/refresh-standings")({
         const results = await Promise.all(
           SPORT_KEYS.map(async (sport) => ({ sport, ...(await syncStandings(sport).catch(() => ({ ok: false, rows: 0 }))) })),
         );
+        // Mirror ESPN schedule edits (current + upcoming weeks) for the linked league.
+        await (async () => {
+          const lab = await import("@/lib/admin-trade-lab.server");
+          await (await import("@/lib/espn-import.server")).syncEspnFinalScores(await lab.bigBallsLeagueId());
+        })().catch(() => undefined);
         return new Response(JSON.stringify({ ok: true, results }), {
           headers: { "Content-Type": "application/json" },
         });
