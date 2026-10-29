@@ -168,6 +168,7 @@ async function gather(leagueId: string) {
     week,
   );
   applySchedule(inputs, sched, name);
+  addStreaks(inputs, (games ?? []).map((g) => ({ week: g.week, a: g.home_team_id, b: g.away_team_id })), scoreOf, last);
   return { season, week, last, inputs, sportWord: "football", unit: "week" };
 }
 
@@ -231,6 +232,7 @@ async function gatherDaily(leagueId: string, sport: string) {
     week,
   );
   applySchedule(inputs, sched, name);
+  addStreaks(inputs, (hm ?? []).filter((g) => g.team_b).map((g) => ({ week: g.week, a: g.team_a, b: g.team_b! })), scoreOf, last);
   return { season, week, last, inputs, sportWord: word[sport] ?? sport, unit: "week" };
 }
 
