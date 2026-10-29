@@ -360,3 +360,56 @@ export async function publishAllFootballRankings() {
   }
   if (errors.length) throw new Error(errors.slice(0, 3).join(" · "));
 }
+
+/**
+ * Give each team its own story angle (streak, close game, luck, schedule,
+ * trend, injury…) so the notes don't all say the same thing. Greedy by how
+ * notable each angle is; an angle is used for at most 2 teams.
+ */
+export function assignAngles(teams: { winPct: number; facts: Record<string, unknown> }[]) {
+  const n = teams.length;
+  const cands: { t: number; angle: string; why: string; score: number }[] = [];
+  teams.forEach((tm, t) => {
+    const f = tm.facts;
+    const streak = String(f["streak"] ?? "");
+    const sn = Number(streak.slice(1)) || 0;
+    if (sn >= 2) cands.push({ t, angle: "streak", why: `${streak[0] === "W" ? "winning" : "losing"} streak of ${sn}`, score: sn });
+    const lw = f["lastWeek"] as { scored: number; allowed: number } | null;
+    if (lw) {
+      const m = Math.abs(lw.scored - lw.allowed);
+      if (m < 6) cands.push({ t, angle: "close game", why: `last week decided by ${m.toFixed(2)}`, score: 4.5 - m / 2 });
+      if (m > 35) cands.push({ t, angle: "blowout", why: `last week's margin was ${m.toFixed(1)}`, score: 2 + m / 25 });
+    }
+    const ap = Number(f["allPlayWinPct"] ?? NaN) / 100;
+    if (Number.isFinite(ap)) {
+      const gap = ap - tm.winPct;
+      if (Math.abs(gap) > 0.15) cands.push({ t, angle: "luck", why: gap > 0 ? "record worse than its scoring deserves" : "record better than its scoring deserves", score: Math.abs(gap) * 12 });
+    }
+    const past = parseInt(String(f["scheduleSoFar"] ?? ""), 10);
+    if (past && (past <= 2 || past >= n - 1)) cands.push({ t, angle: "schedule so far", why: past <= 2 ? "one of the toughest schedules so far" : "one of the softest schedules so far", score: 2.6 });
+    const next = parseInt(String(f["upcomingSchedule"] ?? ""), 10);
+    if (next && (next <= 2 || next >= n - 1)) cands.push({ t, angle: "schedule ahead", why: next <= 2 ? "brutal next 3 weeks" : "soft next 3 weeks", score: 2.3 });
+    const ws = (f["weeklyScores"] as number[] | undefined) ?? [];
+    if (ws.length >= 3) {
+      const lastS = ws[ws.length - 1]!, prev = ws.slice(0, -1);
+      if (lastS >= Math.max(...prev)) cands.push({ t, angle: "season high", why: `season-high ${lastS} last week`, score: 3.2 });
+      else if (lastS <= Math.min(...prev)) cands.push({ t, angle: "season low", why: `season-low ${lastS} last week`, score: 3.2 });
+      const r3 = ws.slice(-3).reduce((a, b) => a + b, 0) / 3, all = ws.reduce((a, b) => a + b, 0) / ws.length;
+      if (Math.abs(r3 - all) / (all || 1) > 0.1) cands.push({ t, angle: "trend", why: r3 > all ? "scoring trending up over 3 weeks" : "scoring trending down over 3 weeks", score: 2.4 });
+    }
+    const inj = (f["injured"] as string[] | undefined) ?? [];
+    if (inj.length) cands.push({ t, angle: "injury", why: `injury: ${inj[0]}`, score: 2.8 });
+    if (f["nextOpponent"]) cands.push({ t, angle: "next matchup", why: `faces ${f["nextOpponent"]} next`, score: 1.2 });
+  });
+  cands.sort((a, b) => b.score - a.score);
+  const used = new Map<string, number>();
+  const got = new Set<number>();
+  for (const c of cands) {
+    if (got.has(c.t) || (used.get(c.angle) ?? 0) >= 2) continue;
+    got.add(c.t);
+    used.set(c.angle, (used.get(c.angle) ?? 0) + 1);
+    teams[c.t]!.facts["angle"] = `${c.angle}: ${c.why}`;
+  }
+  // Thin facts: fall back to the team's best player rather than repeat an angle.
+  teams.forEach((tm, t) => { if (!got.has(t)) tm.facts["angle"] = "star player: lean on its best player from topPlayers"; });
+}
