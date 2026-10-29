@@ -51,6 +51,19 @@ function SchedulePage() {
 
   const teams = new Map((schedule.data?.teams ?? []).map((t) => [t.id, t.name]));
   const weeks = [...new Set((schedule.data?.games ?? []).map((g) => g.week))].sort((a, b) => a - b);
+  const scoreMap = new Map((schedule.data?.scores ?? []).map((s) => [`${s.team_id}:${s.week}`, s.actual]));
+  const score = (teamId: string, week: number) => scoreMap.get(`${teamId}:${week}`) ?? null;
+  const isFinal = (week: number) => weekInfo.data != null && week < weekInfo.data.week;
+  const myResults = (schedule.data?.games ?? [])
+    .filter((g) => myTeamId && (g.home_team_id === myTeamId || g.away_team_id === myTeamId) && isFinal(g.week))
+    .flatMap((g) => {
+      const oppId = g.home_team_id === myTeamId ? g.away_team_id : g.home_team_id;
+      const mine = score(myTeamId!, g.week);
+      const opp = score(oppId, g.week);
+      if (mine == null || opp == null) return [];
+      return [{ week: g.week, home: g.home_team_id, mine, opp, oppName: teams.get(oppId) ?? "—", res: mine > opp ? "W" : mine < opp ? "L" : "T" }];
+    })
+    .sort((a, b) => b.week - a.week);
 
   useEffect(() => {
     if (!rivalryWeek || !schedule.data) return;
@@ -134,6 +147,21 @@ function SchedulePage() {
           No schedule yet.{isCommish ? " Tap Build to create one." : " The commissioner has not built one."}
         </p>
       )}
+      {myResults.length > 0 && (
+        <div className="mb-3 rounded-lg border border-border bg-surface-2/60 p-2">
+          <p className="mb-1 text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">My results by week</p>
+          <div className="flex gap-1.5 overflow-x-auto pb-1">
+            {myResults.map((r) => (
+              <Link key={r.week} to="/scores/$week/$home" params={{ week: String(r.week), home: r.home }}
+                className={`shrink-0 rounded-md border px-2 py-1 text-center text-[11px] ${r.res === "W" ? "border-primary/50 bg-primary/10" : r.res === "L" ? "border-destructive/40 bg-destructive/10" : "border-border"}`}>
+                <div className="font-semibold">W{r.week} · {r.res}</div>
+                <div className="tabular-nums text-muted-foreground">{r.mine.toFixed(1)}–{r.opp.toFixed(1)}</div>
+                <div className="max-w-[80px] truncate text-muted-foreground">vs {r.oppName}</div>
+              </Link>
+            ))}
+          </div>
+        </div>
+      )}
       <div className="space-y-3">
         {weeks.map((w) => (
           <div key={w}>
@@ -154,7 +182,11 @@ function SchedulePage() {
                     }`}
                   >
                     <span className="min-w-0 truncate">{teams.get(g.away_team_id) ?? "—"}</span>
-                    <span className="shrink-0 text-[11px] text-muted-foreground">at</span>
+                    <span className="shrink-0 text-[11px] tabular-nums text-muted-foreground">
+                      {isFinal(g.week) && score(g.away_team_id, g.week) != null && score(g.home_team_id, g.week) != null
+                        ? `${score(g.away_team_id, g.week)!.toFixed(1)} – ${score(g.home_team_id, g.week)!.toFixed(1)}`
+                        : "at"}
+                    </span>
                     <span className="min-w-0 truncate text-right">{teams.get(g.home_team_id) ?? "—"}</span>
                   </Link>
                 ))}

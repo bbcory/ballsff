@@ -710,7 +710,12 @@ export const leagueSchedule = createServerFn({ method: "POST" })
       games = footballGames ?? [];
     }
     const settings = await e.getLeagueSettings(data.leagueId);
-    return { games, teams: teams ?? [], rivalry: settings.schedule.rivalry };
+    let scores: { team_id: string; week: number; actual: number | null }[] = [];
+    if (!isDailySport(sport)) {
+      const { data: s } = await supabaseAdmin.from("team_week_scores").select("team_id, week, actual").eq("league_id", data.leagueId);
+      scores = (s ?? []) as typeof scores;
+    }
+    return { games, teams: teams ?? [], rivalry: settings.schedule.rivalry, scores };
   });
 
 export const saveRivalryMatchups = createServerFn({ method: "POST" })
