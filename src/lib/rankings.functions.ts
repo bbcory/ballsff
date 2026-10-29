@@ -434,10 +434,40 @@ export const autoTeamPositionRanks = createServerFn({ method: "POST" })
       scored.forEach((row, i) => results.push({ ...row, rank: i + 1 }));
     }
 
+    // Lineup-first strength model drives the grades and order.
+    const ts = await import("./team-strength.server");
+    const strength = await ts.computeLeagueStrength(data.leagueId).catch(() => null);
+    let composite: (ReturnType<typeof compositeFromSurplus>[number] & Record<string, unknown>)[] = compositeFromSurplus(results);
+    if (strength?.teams.length) {
+      const prior = await ts.snapshotAndPrior(data.leagueId, strength).catch(() => new Map<string, number>());
+      const byTeam = new Map(strength.teams.map((t) => [t.team_id, t]));
+      for (const group of VALUE_GROUPS) {
+        const rowsG = results.filter((r) => r.position_group === group);
+        for (const r of rowsG) r.score = byTeam.get(r.team_id)?.grades[group] ?? r.score;
+        rowsG.sort((a, b) => b.score - a.score || b.surplus - a.surplus).forEach((r, i) => (r.rank = i + 1));
+      }
+      composite = strength.teams.map((t) => ({
+        team_id: t.team_id,
+        rank: t.rank,
+        avgRank: 0,
+        score: t.score,
+        delta: prior.has(t.team_id) ? prior.get(t.team_id)! - t.rank : null,
+        starters: t.starters,
+        depth: t.depth,
+        upside: t.upside,
+        grades: t.grades,
+        benchProfile: t.benchProfile,
+        why: t.why,
+        lineup: t.lineup,
+        bench: t.bench.slice(0, 8),
+        byeCrunch: t.byeCrunch,
+      }));
+    }
+
     return {
       teams: teamRows,
       entries: results,
-      composite: compositeFromSurplus(results),
+      composite,
       hasCustomBoard: boardRows.length > 0,
       groups: [...RANKED_GROUPS] as string[],
     };
