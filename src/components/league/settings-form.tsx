@@ -8,6 +8,7 @@ import {
   type ScoringRules,
 } from "@/lib/league-settings";
 import { useEffect, useState } from "react";
+import { Link } from "@tanstack/react-router";
 import { Input } from "@/components/ui/input";
 import { FANTASY_SPORTS, isDailySport, sportNoun, startWord, type FantasySport, type ScoringFormat } from "@/lib/fantasy-sports";
 import { Switch } from "@/components/ui/switch";
@@ -240,6 +241,15 @@ export function LeagueSettingsForm({
             <option value="points_against">Points against</option>
           </select>
         </Row>
+        <div className="flex items-center justify-between gap-3 border-t border-border pt-3">
+          <div>
+            <p className="text-sm font-medium">Weekly matchups</p>
+            <p className="text-[11px] text-muted-foreground">Change who plays whom for this week or any future week.</p>
+          </div>
+          <Link to="/schedule" className="shrink-0 rounded-md border border-border px-3 py-1.5 text-xs font-semibold text-primary">
+            Edit matchups
+          </Link>
+        </div>
         <div className="border-t border-border pt-3">
           <Row label="Rivalry Week">
             <Switch
