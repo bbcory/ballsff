@@ -44,3 +44,4 @@
 - Field sports (NASCAR/F1/golf/tennis) use event-sports.server.ts + /live/event/$sport/$eventId, not home/away game rows; attach live feeds only by exact provider event/session IDs — prevents wrong-race data.
 
 - Device screen cache: src/lib/persist-cache.ts allowlists slow-changing query keys per account (deny live/draft/chat/waivers/trades/predict/admin), restored stale — keeps return visits instant without leaking or showing stale live data.
+- Playoff odds: pure Monte Carlo in src/lib/playoff-odds.ts fed by power-rankings gather() inputs (roster strength, results, schedule); byes derive from the league's playoff_teams like the bracket — one model for every sport, kept out of AI ranking notes.
