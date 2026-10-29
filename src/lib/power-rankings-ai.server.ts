@@ -254,16 +254,19 @@ const SCHEMA = {
   },
 } as const;
 
-async function write(week: number, last: number, ordered: { facts: Record<string, unknown> }[], sportWord = "football") {
+async function write(week: number, last: number, ordered: { facts: Record<string, unknown> }[], sportWord = "football", prevNotes: string[] = []) {
   const key = process.env["LOVABLE_API_KEY"];
   if (!key) throw new Error("AI key missing");
   const prompt = [
     last === week ? `Write fantasy ${sportWord} power rankings for a friends' league during Week ${week}, which is still in progress (scores so far).` : `Write fantasy ${sportWord} power rankings for a friends' league, published before Week ${week} (after Week ${last}).`,
     "Teams are listed in the order computed from record, points, all-play record, strength of schedule, recent form and roster strength. Keep that order, but you may move a team up or down at most 2 spots when the facts clearly justify it. Return every team exactly once, in your final order, using the exact team names given.",
-    "For each team write ONE short sentence (max ~18 words): a single smart, specific tidbit taken straight from the facts. Good examples: \"Won a 5th straight, this time 132-98 over Team X.\", \"Second in points but 2-5 after facing the league's toughest schedule.\", \"Lost by 1.4 to Team X; Bijan Robinson (Q) is the worry.\", \"Has outscored 80% of the league each week despite the 3-4 record.\" Prefer streaks, close/blowout scores, luck gaps and big injuries. Never invent stats, trades or news.",
-    "No predictions, no hype, no clichés (\"bounce back\", \"step up\", \"one to watch\", \"poised\", \"dangerous\"), no puns or forced jokes. Don't start with the team name. No betting talk, hashtags or emojis.",
+    "VOICE: a sharp manager in the league talking to the group chat — casual, specific, a little edge when the ranking earns it (never forced, never mean about real people). Not a press release, not an AI. Vary sentence length: some short and punchy, some longer.",
+    "Each note: 1–3 sentences, under ~40 words, about WHY the team sits here right now — not a season recap. Anchor it on concrete facts (record, last result with score, streak, points for vs against, a top player, an injury, the schedule behind or ahead). If a team's facts are thin, keep it short and honest. Never invent stats, trades, news or playoff odds.",
+    "Good: \"Still the most consistent team in the league. Even the losses have been close, and the schedule doesn't get much harder.\" / \"Rode a hot stretch to climb, but three of the next four are against top-half teams. This ranking might not stick.\" / \"The record looks fine until you notice the points against. They've been lucky more than dominant.\" / \"Lost their top receiver two weeks ago and the offense hasn't looked the same since. Drop feels earned.\"",
+    "Banned: \"In conclusion\", \"Overall\", \"It is important to note\", \"This team has shown\", \"continues to\", \"moving forward\", \"solid squad\", \"bounce back\", \"step up\", \"one to watch\", \"poised\", \"dangerous\", \"potential\". Don't open with the team name or 'They'. No betting talk, hashtags or emojis. Forward-looking lines are fine only when tied to the given schedule facts.",
     "Facts: streak (e.g. W5), allPlayWinPct (luck-free record), scheduleSoFar and upcomingSchedule, weeklyScores, topPlayers, injured, nextOpponent.",
-    "VARIETY IS REQUIRED. Each team has an assigned `angle` — build its note around THAT angle (one supporting fact allowed), so the set reads like a smart columnist, not a template. Angles: streak, last week's game (blowout/nail-biter/upset), luck gap (all-play vs record), schedule (brutal so far or soft/hard ahead), a trend in weeklyScores (rising, falling, season high/low, wildly inconsistent), a star player or key injury, an interesting next opponent (rematch, first-vs-second). Use each angle for at most 2 teams; never mention all-play % more than twice total. Vary sentence openings and structure — no two notes may start with the same word. Connect two facts when it adds insight (e.g. why the record misleads).",
+    "VARIETY IS REQUIRED. Each team has an assigned `angle` — build its note around THAT angle (one supporting fact allowed). Angles: recent form/streak, last week's game (blowout/nail-biter), points for vs against (luck), schedule behind or ahead, scoring trend, key player or injury, next opponent. Never mention all-play % more than twice total. No two notes may share an opening word or the same sentence shape; mix statements, fragments and contrasts.",
+    prevNotes.length ? `Last week's notes — do NOT reuse their phrasing, openings or angles for the same team:\n${prevNotes.join("\n")}` : "",
     "Intro: one plain sentence with the week's most interesting fact. No throat-clearing like \"Week X is here\".",
     "",
     JSON.stringify(ordered.map((o) => o.facts)),
@@ -293,7 +296,10 @@ export async function draftPowerRankings(leagueId: string) {
   const scored = powerScores(inputs);
   const ordered = scored.map((s) => inputs.find((i) => i.id === s.id)!);
   assignAngles(ordered);
-  const out = await write(week, last, ordered, sportWord);
+  const { data: prevWeek } = await db.from("power_ranking_weeks").select("id").eq("league_id", leagueId).eq("season", season).lt("week", week).order("week", { ascending: false }).limit(1).maybeSingle();
+  const { data: prevRows } = prevWeek ? await db.from("power_ranking_entries").select("note").eq("week_id", prevWeek.id) : { data: [] };
+  const prevNotes = (prevRows ?? []).map((r: { note: string | null }) => r.note ?? "").filter(Boolean);
+  const out = await write(week, last, ordered, sportWord, prevNotes);
 
   // Trust the writer's order only if every team appears once and nobody moved more than 2 spots.
   const nameToId = new Map(ordered.map((o) => [String(o.facts["team"]).trim().toLowerCase(), o.id]));
