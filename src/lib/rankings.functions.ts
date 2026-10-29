@@ -437,7 +437,7 @@ export const autoTeamPositionRanks = createServerFn({ method: "POST" })
     // Lineup-first strength model drives the grades and order.
     const ts = await import("./team-strength.server");
     const strength = await ts.computeLeagueStrength(data.leagueId).catch(() => null);
-    let composite: (ReturnType<typeof compositeFromSurplus>[number] & Record<string, unknown>)[] = compositeFromSurplus(results);
+    let composite: (ReturnType<typeof compositeFromSurplus>[number] & Partial<import("./team-strength").StrengthDetail>)[] = compositeFromSurplus(results);
     if (strength?.teams.length) {
       const prior = await ts.snapshotAndPrior(data.leagueId, strength).catch(() => new Map<string, number>());
       const byTeam = new Map(strength.teams.map((t) => [t.team_id, t]));

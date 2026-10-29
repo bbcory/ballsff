@@ -242,3 +242,17 @@ export function rankStrength(rows: TeamStrength[]): RankedStrength[] {
     .sort((a, b) => b.composite - a.composite)
     .map(({ composite: _c, ...row }, i) => ({ ...row, rank: i + 1 }));
 }
+
+/** Extra per-team detail the rankings page shows. */
+export interface StrengthDetail {
+  delta: number | null;
+  starters: number;
+  depth: number;
+  upside: number;
+  grades: Record<string, number>;
+  benchProfile: RankedStrength["benchProfile"];
+  why: string;
+  lineup: TeamStrength["lineup"];
+  bench: BenchPiece[];
+  byeCrunch: number[];
+}
