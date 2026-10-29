@@ -89,7 +89,7 @@ function addStreaks(
   }
 }
 
-async function gather(leagueId: string) {
+export async function gather(leagueId: string) {
   const db = await admin();
   const { data: lg } = await db.from("leagues").select("sport").eq("id", leagueId).maybeSingle();
   const sport = String(lg?.sport ?? "nfl");
@@ -169,7 +169,8 @@ async function gather(leagueId: string) {
   );
   applySchedule(inputs, sched, name);
   addStreaks(inputs, (games ?? []).map((g) => ({ week: g.week, a: g.home_team_id, b: g.away_team_id })), scoreOf, last);
-  return { season, week, last, inputs, sportWord: "football", unit: "week" };
+  const allGames = (games ?? []).map((g) => ({ week: g.week, a: g.home_team_id, b: g.away_team_id }));
+  return { season, week, last, inputs, sportWord: "football", unit: "week", games: allGames, scoreOf, regularWeeks: settings.schedule.regular_season_weeks, fieldSize: settings.schedule.playoff_teams };
 }
 
 /** Daily sports (basketball, hockey, baseball…): same inputs from the daily engine. */
@@ -233,7 +234,10 @@ async function gatherDaily(leagueId: string, sport: string) {
   );
   applySchedule(inputs, sched, name);
   addStreaks(inputs, (hm ?? []).filter((g) => g.team_b).map((g) => ({ week: g.week, a: g.team_a, b: g.team_b! })), scoreOf, last);
-  return { season, week, last, inputs, sportWord: word[sport] ?? sport, unit: "week" };
+  const { getLeagueSettings: dailySettings } = await import("./engine.server");
+  const ds = await dailySettings(leagueId).catch(() => null);
+  const { weeks: regularWeeks } = await h.getHoopsWeekInfo(leagueId);
+  return { season, week, last, inputs, sportWord: word[sport] ?? sport, unit: "week", games: (hm ?? []).filter((g) => g.team_b).map((g) => ({ week: g.week, a: g.team_a, b: g.team_b! })), scoreOf, regularWeeks, fieldSize: ds?.schedule.playoff_teams ?? 6 };
 }
 
 const SCHEMA = {

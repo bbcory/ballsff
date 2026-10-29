@@ -1,3 +1,5 @@
+import { OddsChip, usePlayoffOdds } from "@/components/league/playoff-odds";
+import { useActiveLeague } from "@/lib/active-league";
 import { toast } from "sonner";
 import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
@@ -42,6 +44,9 @@ function RankingsPage() {
   const isCommish = useCommish();
   const teamById = new Map(data.teams.map((t) => [t.id, t]));
   const { teamId: myTeamId } = useMyLeagueTeam();
+  const { activeLeagueId: oddsLeagueId } = useActiveLeague();
+  const odds = usePlayoffOdds(oddsLeagueId);
+  const oddsByName = new Map((odds.data?.teams ?? []).map((t) => [t.name.trim().toLowerCase(), t.playoffPct]));
   const [selectedId, setSelectedId] = useState<string | undefined>(data.weeks[0]?.id);
   const selected = data.weeks.find((w) => w.id === selectedId) ?? data.weeks[0];
   const selectedIndex = selected ? data.weeks.findIndex((w) => w.id === selected.id) : -1;
@@ -309,6 +314,7 @@ function RankingsPage() {
                           {team?.abbrev}
                         </span>
                         <Movement delta={prev ? prev - entry.rank : 0} hasPrev={prev !== undefined} />
+                        {selected?.id === data.weeks[0]?.id && <OddsChip pct={oddsByName.get((team?.name ?? "").trim().toLowerCase())} />}
                       </div>
                       {entry.note && <p className="mt-0.5 text-sm text-muted-foreground">{entry.note}</p>}
                     </div>
