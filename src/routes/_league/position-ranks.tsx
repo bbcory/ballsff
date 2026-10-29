@@ -17,6 +17,7 @@ import {
   type RankedGroup,
 } from "@/lib/league-types";
 import { scoreTone } from "@/lib/positional-composite";
+import type { StrengthDetail } from "@/lib/team-strength";
 import { PageHeader } from "@/components/league/page-header";
 import { Button } from "@/components/ui/button";
 
@@ -87,7 +88,7 @@ function AutoRanksPanel() {
     rank: number;
     score: number | undefined;
     surplus?: number;
-    detail?: (typeof composite)[number];
+    detail?: Partial<StrengthDetail>;
     players: {
       name: string;
       rank: number;
@@ -100,7 +101,7 @@ function AutoRanksPanel() {
 
   const rows: AutoRow[] =
     group === "OVERALL"
-      ? composite.map((c) => ({ team_id: c.team_id, rank: c.rank, score: c.score, detail: c, players: [] }))
+      ? composite.map((c) => ({ team_id: c.team_id, rank: c.rank, score: c.score, detail: c as Partial<StrengthDetail>, players: [] }))
       : entries
           .filter((e) => e.position_group === group)
           .sort((a, b) => a.rank - b.rank)
