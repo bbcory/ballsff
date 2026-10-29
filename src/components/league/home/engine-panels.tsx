@@ -31,6 +31,7 @@ import { autoTeamRanksQuery } from "@/lib/rankings-queries";
 import { setGameOfWeek } from "@/lib/engine.functions";
 import { RivalryBanner } from "@/components/league/rivalry-banner";
 import { ManagerLink } from "@/components/account/manager-link";
+import { OddsChip, usePlayoffOdds } from "@/components/league/playoff-odds";
 
 function fmt(n: number) {
   return n.toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
@@ -344,6 +345,9 @@ export function EngineStandings() {
   const ownerIds = rows.map((t) => t.owner_user_id).filter(Boolean) as string[];
   const showcases = useQuery(showcasesQuery(ownerIds));
   const [tab, setTab] = useState<"standings" | "power">("standings");
+  const odds = usePlayoffOdds(activeLeagueId);
+  const oddsById = new Map((odds.data?.teams ?? []).map((t) => [t.id, t.playoffPct]));
+  const oddsByName = new Map((odds.data?.teams ?? []).map((t) => [t.name.trim().toLowerCase(), t.playoffPct]));
 
   const latest = league.weeks[0] ?? null;
   const previous = league.weeks[1] ?? null;
@@ -406,7 +410,8 @@ export function EngineStandings() {
                   <ManagerLink teamId={t.id} />
                   <TitleChip itemId={showcases.data?.[t.owner_user_id ?? ""]?.title} />
                 </span>
-                <span className="shrink-0 tabular-nums text-xs text-muted-foreground">
+                <span className="flex shrink-0 items-center gap-1.5 tabular-nums text-xs text-muted-foreground">
+                  <OddsChip pct={oddsById.get(t.id)} />
                   {t.wins}-{t.losses}
                   {t.ties ? `-${t.ties}` : ""} · {fmt(t.pointsFor)} PF
                 </span>
@@ -433,7 +438,10 @@ export function EngineStandings() {
                         <span className="w-5 text-right text-xs text-muted-foreground">{e.rank}</span>
                         <span className="truncate">{e.name}</span>
                       </span>
-                      <Movement delta={e.delta} hasPrev={e.hasPrev} />
+                      <span className="flex items-center gap-1.5">
+                        <OddsChip pct={oddsByName.get(e.name.trim().toLowerCase())} />
+                        <Movement delta={e.delta} hasPrev={e.hasPrev} />
+                      </span>
                     </span>
                     {e.note && <p className="ml-7 text-xs text-muted-foreground">{e.note}</p>}
                   </li>

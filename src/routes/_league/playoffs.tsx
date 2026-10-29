@@ -10,6 +10,7 @@ import { useActiveLeague } from "@/lib/active-league";
 import { leagueBundleQuery, leaguePlayoffsQuery, projectedBracketQuery } from "@/lib/engine-queries";
 import { rebuildPlayoffBracket } from "@/lib/engine.functions";
 import { Button } from "@/components/ui/button";
+import { PlayoffOddsTable } from "@/components/league/playoff-odds";
 
 export const Route = createFileRoute("/_league/playoffs")({
   head: () => ({
@@ -95,6 +96,8 @@ function PlayoffsPage() {
           ) : undefined
         }
       />
+
+      <PlayoffOddsTable leagueId={leagueId} myTeamId={bundle.data?.myTeamId ?? null} />
 
       {seeds.length > 0 && (
         <section className="panel mb-6 p-4">

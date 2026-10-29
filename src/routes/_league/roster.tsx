@@ -37,6 +37,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { useOpenPlayer } from "@/lib/player-sheet";
 import { useActiveLeague } from "@/lib/active-league";
+import { MyPlayoffOddsCard } from "@/components/league/playoff-odds";
 import {
   leagueBundleQuery,
   leagueWaiversQuery,
@@ -572,6 +573,8 @@ function MyTeamPage() {
           )}
         </>
       )}
+
+      {teamId === myTeamId && <MyPlayoffOddsCard leagueId={activeLeagueId} teamId={myTeamId} />}
 
       {/* ---- Waivers ---- */}
       {teamId === myTeamId && waivers.data && (
