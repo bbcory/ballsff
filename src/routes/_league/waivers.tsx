@@ -93,11 +93,20 @@ function WaiversPage() {
       </section>
 
       <section className="panel p-3">
-        <h2 className="mb-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
-          Pending claims
-        </h2>
+        <div className="mb-2 flex items-center justify-between gap-2">
+          <h2 className="text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">Pending claims</h2>
+          {waivers.data && (
+            <span className="rounded-full bg-surface-2 px-2 py-0.5 text-[11px] font-semibold">
+              {waivers.data.type === "faab"
+                ? `$${waivers.data.myTeam?.faab ?? 0} FAAB left`
+                : waivers.data.type === "none"
+                  ? "Free agency"
+                  : `Priority ${waivers.data.myTeam?.priority ?? "—"}`}
+            </span>
+          )}
+        </div>
         {pending.length === 0 ? (
-          <p className="text-sm text-muted-foreground">No claims in yet.</p>
+          <p className="text-sm text-muted-foreground">No claims in yet. Claim a player from Players.</p>
         ) : (
           <ul className="divide-y divide-border">
             {pending.map((c) => (
@@ -105,12 +114,12 @@ function WaiversPage() {
                 <div className="min-w-0">
                   <p className="truncate text-sm font-semibold">{c.playerName}</p>
                   <p className="text-[11px] text-muted-foreground">
-                    {c.teamName}
+                    <span className="font-bold uppercase text-primary">Pending</span> · {c.teamName}
                     {c.bid > 0 ? ` · $${c.bid}` : ""}
                   </p>
                 </div>
-                <Button size="sm" variant="ghost" onClick={() => cancel.mutate(c.id)}>
-                  Cancel
+                <Button size="sm" variant="outline" disabled={cancel.isPending} onClick={() => cancel.mutate(c.id)}>
+                  Cancel claim
                 </Button>
               </li>
             ))}

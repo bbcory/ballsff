@@ -19,6 +19,7 @@ import { addAnnouncement, deleteAnnouncement } from "@/lib/league.functions";
 import { Movement } from "@/components/league/movement";
 import { InjuryTag } from "@/components/league/injury-tag";
 import { DraftHub } from "@/components/league/home/draft-hub";
+import { TradeOffersStrip } from "@/components/league/home/trade-offers-strip";
 import { useActiveLeague } from "@/lib/active-league";
 import { ProjectionAccuracyCard } from "@/components/league/projection-accuracy-card";
 import { SectionCard } from "@/components/league/section-card";
@@ -82,7 +83,10 @@ function FootballDashboard() {
 
   return (
     <>
+      <PinnedNote />
       <EngineHero />
+      <TradeOffersStrip leagueId={activeLeagueId} />
+
 
       <Deferred ready={ready} minHeight={300}>
         <RecapCard />
@@ -257,6 +261,22 @@ function PositionRankingsPanel() {
 }
 
 
+
+/** The commissioner's latest note, pinned above everything; edit/remove lives in the Announcements panel. */
+function PinnedNote() {
+  const data = useLeague();
+  const latest = data.announcements[0];
+  if (!latest) return null;
+  return (
+    <div className="panel flex gap-3 border-primary/40 p-3">
+      <Megaphone className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
+      <div className="min-w-0">
+        <p className="text-[10px] font-bold uppercase tracking-widest text-primary">From the commissioner</p>
+        <p className="mt-0.5 whitespace-pre-wrap text-sm">{latest.body}</p>
+      </div>
+    </div>
+  );
+}
 
 /* ---------------- Announcements ---------------- */
 

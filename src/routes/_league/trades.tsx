@@ -35,6 +35,8 @@ export const Route = createFileRoute("/_league/trades")({
       { name: "twitter:card", content: "summary_large_image" },
     ],
   }),
+  validateSearch: (s: Record<string, unknown>): { tab?: TabKey } =>
+    typeof s["tab"] === "string" && ["block", "teams", "mine", "offers", "grades"].includes(s["tab"]) ? { tab: s["tab"] as TabKey } : {},
   component: FootballTradeHubPage,
 });
 
@@ -50,11 +52,12 @@ const TABS: { key: TabKey; label: string }[] = [
 
 function FootballTradeHubPage() {
   const { activeLeagueId: leagueId } = useActiveLeague();
-  const qc = useQueryClient();
   const hubQuery = useQuery(tradeHubQuery(leagueId));
   const target = useServerFn(toggleTargetFn);
+  const search = Route.useSearch();
+  const qc = useQueryClient();
 
-  const [tab, setTab] = useState<TabKey>("block");
+  const [tab, setTab] = useState<TabKey>(search.tab ?? "block");
   const [draft, setDraft] = useState<OfferDraft>(emptyDraft);
   const [builderOpen, setBuilderOpen] = useState(false);
 
