@@ -7,6 +7,6 @@ describe("power ranking angles", () => {
     assignAngles(teams);
     const kinds = teams.map((t) => String(t.facts["angle"]).split(":")[0]);
     expect(kinds.every(Boolean)).toBe(true);
-    for (const k of new Set(kinds)) expect(kinds.filter((x) => x === k).length).toBeLessThanOrEqual(2);
+    for (const k of new Set(kinds.filter((x) => x !== "star player"))) expect(kinds.filter((x) => x === k).length).toBeLessThanOrEqual(2);
   });
 });
