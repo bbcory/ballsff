@@ -314,3 +314,47 @@ export async function draftPowerRankings(leagueId: string) {
   };
 }
 
+
+/**
+ * Auto-publish this week's rankings. Skips a week the commissioner already
+ * posted by hand; replaces an earlier auto-written version.
+ */
+export async function publishPowerRankings(leagueId: string) {
+  const db = await admin();
+  const d = await draftPowerRankings(leagueId);
+  let weekId = d.existingId;
+  if (weekId) {
+    const { data: w } = await db.from("power_ranking_weeks").select("auto_generated").eq("id", weekId).maybeSingle();
+    if (w && !w.auto_generated) return { skipped: "commissioner posted", week: d.week };
+    await db.from("power_ranking_weeks").update({ intro: d.intro, auto_generated: true }).eq("id", weekId);
+    await db.from("power_ranking_entries").delete().eq("week_id", weekId);
+  } else {
+    const { data, error } = await db
+      .from("power_ranking_weeks")
+      .insert({ league_id: leagueId, season: d.season, week: d.week, intro: d.intro, auto_generated: true })
+      .select("id")
+      .single();
+    if (error || !data) throw new Error(error?.message ?? "Could not save rankings.");
+    weekId = data.id;
+  }
+  const rows = d.entries.map((e, i) => ({ week_id: weekId!, team_id: e.team_id, rank: i + 1, note: e.note }));
+  const { error } = await db.from("power_ranking_entries").insert(rows);
+  if (error) throw new Error(error.message);
+  return { id: weekId, week: d.week, count: rows.length };
+}
+
+/** Rollover step: every live football league. */
+export async function publishAllFootballRankings() {
+  const db = await admin();
+  const { data } = await db.from("leagues").select("id").eq("sport", "nfl").eq("is_test_league", false).limit(25);
+  const errors: string[] = [];
+  for (const l of data ?? []) {
+    try {
+      await publishPowerRankings(l.id);
+    } catch (e) {
+      const m = e instanceof Error ? e.message : "failed";
+      if (!/No games played/.test(m)) errors.push(m);
+    }
+  }
+  if (errors.length) throw new Error(errors.slice(0, 3).join(" · "));
+}
