@@ -65,6 +65,30 @@ function applySchedule(
   void name;
 }
 
+/** Current win/loss streak per team from finished weeks, e.g. "W5". */
+function addStreaks(
+  inputs: { id: string; facts: Record<string, unknown> }[],
+  games: { week: number; a: string; b: string }[],
+  scoreOf: (team: string, week: number) => number,
+  last: number,
+) {
+  for (const i of inputs) {
+    const res: string[] = [];
+    for (let w = 1; w <= last; w++) {
+      const g = games.find((x) => x.week === w && (x.a === i.id || x.b === i.id));
+      if (!g) continue;
+      const me = scoreOf(i.id, w), op = scoreOf(g.a === i.id ? g.b : g.a, w);
+      if (!(me > 0) && !(op > 0)) continue;
+      res.push(me > op ? "W" : me < op ? "L" : "T");
+    }
+    if (!res.length) continue;
+    const kind = res[res.length - 1]!;
+    let n = 0;
+    for (let k = res.length - 1; k >= 0 && res[k] === kind; k--) n++;
+    i.facts["streak"] = `${kind}${n}`;
+  }
+}
+
 async function gather(leagueId: string) {
   const db = await admin();
   const { data: lg } = await db.from("leagues").select("sport").eq("id", leagueId).maybeSingle();
