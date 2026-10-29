@@ -67,6 +67,7 @@ function AutoRanksPanel() {
   const dailyLabels: Record<string, string> = { G: "Guards", F: "Forwards", C: "Centers", D: "Defense", IF: "Infield", OF: "Outfield", SP: "Starters", RP: "Relievers", QB: "QB", RB: "RB", WR: "WR", TE: "TE", TEAM: "Team Offense" };
   const labelFor = (g: string) => (g === "OVERALL" ? POSITION_GROUP_LABELS["OVERALL" as PositionGroup] ?? "Overall" : isFootball ? POSITION_GROUP_LABELS[g as PositionGroup] : dailyLabels[g] ?? g);
   const [marketBusy, setMarketBusy] = useState(false);
+  const [open, setOpen] = useState<string | null>(null);
   const refreshMarket = useServerFn(refreshMarketValueCache);
   const { isSiteAdmin: isCommish } = useAuth();
 
@@ -86,6 +87,7 @@ function AutoRanksPanel() {
     rank: number;
     score: number | undefined;
     surplus?: number;
+    detail?: (typeof composite)[number];
     players: {
       name: string;
       rank: number;
@@ -98,7 +100,7 @@ function AutoRanksPanel() {
 
   const rows: AutoRow[] =
     group === "OVERALL"
-      ? composite.map((c) => ({ team_id: c.team_id, rank: c.rank, score: c.score, players: [] }))
+      ? composite.map((c) => ({ team_id: c.team_id, rank: c.rank, score: c.score, detail: c, players: [] }))
       : entries
           .filter((e) => e.position_group === group)
           .sort((a, b) => a.rank - b.rank)
@@ -142,8 +144,8 @@ function AutoRanksPanel() {
           )}
         </div>
         <p className="mt-1 text-[11px] text-muted-foreground">
-          Value is rest-of-season points above a replacement player, counted by the lineup each team
-          actually starts.
+          Grades compare each team to the league average (75). Overall is mostly the best weekly
+          lineup rest of season, plus bench depth and upside. Tap a team for details.
         </p>
       </div>
 
@@ -168,19 +170,39 @@ function AutoRanksPanel() {
           const tone = row.score === undefined ? null : scoreTone(row.score);
           return (
             <li key={row.team_id} className="px-5 py-3">
-              <div className="flex items-center gap-3">
+              <div
+                className={`flex items-center gap-3 ${row.detail?.lineup ? "cursor-pointer" : ""}`}
+                onClick={() => row.detail?.lineup && setOpen(open === row.team_id ? null : row.team_id)}
+              >
                 <span className="num w-6 text-right text-sm font-bold text-primary">{row.rank}</span>
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-sm font-semibold">{nameFor(row.team_id)}</span>
                   {(data?.unrated?.[row.team_id]?.length ?? 0) > 0 && (
                     <span className="block text-[11px] text-warning">Not counted yet (no stats): {data!.unrated![row.team_id]!.join(", ")}</span>
                   )}
+                  {row.detail?.why && (
+                    <span className="block text-[11px] text-muted-foreground">{row.detail.why}</span>
+                  )}
+                  {row.detail?.starters !== undefined && (
+                    <span className="mt-1 flex items-center gap-2 text-[10px] text-muted-foreground">
+                      <span className="num">{row.detail.starters.toFixed(1)}/wk lineup</span>
+                      <span className="num">+{row.detail.depth.toFixed(1)} depth</span>
+                      <span className="rounded border border-border px-1 font-semibold">
+                        Bench {row.detail.grades?.bench} · {row.detail.benchProfile}
+                      </span>
+                    </span>
+                  )}
                   {row.surplus !== undefined && (
                     <span className="block text-[11px] text-muted-foreground">
-                      {row.surplus.toFixed(1)} pts above replacement
+                      {row.surplus.toFixed(1)} pts above replacement (room value)
                     </span>
                   )}
                 </span>
+                {row.detail?.delta ? (
+                  <span className={`num shrink-0 text-[11px] font-bold ${row.detail.delta > 0 ? "text-success" : "text-destructive"}`}>
+                    {row.detail.delta > 0 ? `▲${row.detail.delta}` : `▼${-row.detail.delta}`}
+                  </span>
+                ) : null}
                 {tone && (
                   <span
                     className={`shrink-0 rounded-md border px-2 py-1 text-xs font-bold tabular-nums ${tone.text} ${tone.bg} ${tone.border}`}
@@ -189,6 +211,45 @@ function AutoRanksPanel() {
                   </span>
                 )}
               </div>
+              {open === row.team_id && row.detail?.lineup && (
+                <div className="mt-2 space-y-2 pl-9 text-[11px]">
+                  <div>
+                    <div className="mb-1 font-bold uppercase tracking-wide text-muted-foreground">Best lineup</div>
+                    <ul className="space-y-0.5">
+                      {row.detail.lineup.map((p) => (
+                        <li key={p.id} className="flex items-center gap-2">
+                          <span className="w-10 shrink-0 font-bold text-primary">{p.slot}</span>
+                          <span className="min-w-0 flex-1 truncate">
+                            {p.name}
+                            {p.injury && <span className="ml-1 text-warning">{p.injury}</span>}
+                          </span>
+                          <span className="num shrink-0 text-muted-foreground">{p.perWeek.toFixed(1)}/wk</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                  {(row.detail.bench?.length ?? 0) > 0 && (
+                    <div>
+                      <div className="mb-1 font-bold uppercase tracking-wide text-muted-foreground">Bench</div>
+                      <ul className="space-y-0.5">
+                        {row.detail.bench!.map((p) => (
+                          <li key={p.id} className="flex items-center gap-2">
+                            <span className={`w-12 shrink-0 rounded border px-1 text-center text-[9px] font-bold uppercase ${p.label === "Boom" ? "border-primary/50 text-primary" : "border-border text-muted-foreground"}`}>
+                              {p.label}
+                            </span>
+                            <span className="min-w-0 flex-1 truncate">{p.name} · {p.position}</span>
+                            <span className="num shrink-0 text-muted-foreground">{p.perWeek.toFixed(1)}/wk</span>
+                            {p.upside > 0 && <span className="num w-12 shrink-0 text-right text-primary">↑{p.upside.toFixed(1)}</span>}
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                  {(row.detail.byeCrunch?.length ?? 0) > 0 && (
+                    <p className="text-warning">Bye crunch: week {row.detail.byeCrunch!.join(", ")}</p>
+                  )}
+                </div>
+              )}
               {row.players.length > 0 && (
                 <ul className="mt-2 space-y-1 pl-9">
                   {row.players.map((p) => (
