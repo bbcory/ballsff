@@ -747,6 +747,31 @@ export const saveRivalryMatchups = createServerFn({ method: "POST" })
     return { games: count ?? data.pairs.length };
   });
 
+/** Commissioner edit of any week's pairings, from the current week onward. */
+export const saveWeekMatchups = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { leagueId: string; week: number; pairs: { homeTeamId: string; awayTeamId: string }[] }) => d)
+  .handler(async ({ data, context }) => {
+    const role = await assertMember(data.leagueId, context.userId);
+    if (role !== "commissioner" && role !== "co_commissioner") throw new Error("Commissioner only.");
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: teams } = await supabaseAdmin.from("teams_v2").select("id").eq("league_id", data.leagueId);
+    const { validateRivalryPairs } = await import("./rivalry-week");
+    const validation = validateRivalryPairs((teams ?? []).map((team) => team.id), data.pairs);
+    if (validation) throw new Error(validation);
+    const info = isDailySport(await leagueSport(data.leagueId))
+      ? await (await import("./hoops.server")).getHoopsWeekInfo(data.leagueId)
+      : await (await lineups()).currentWeek();
+    if (data.week < info.week) throw new Error("Past weeks can't be changed.");
+    const { data: count, error } = await context.supabase.rpc("set_rivalry_matchups", {
+      _league_id: data.leagueId,
+      _week: data.week,
+      _pairs: data.pairs,
+    });
+    if (error) throw error;
+    return { games: count ?? data.pairs.length };
+  });
+
 export const buildSchedule = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: { leagueId: string }) => d)

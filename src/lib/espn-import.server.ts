@@ -211,7 +211,28 @@ export async function syncEspnFinalScores(leagueId: string) {
     const { error } = await db.from("team_week_scores").upsert(scores.slice(i, i + 400), { onConflict: "league_id,team_id,week" });
     if (error) throw new Error(error.message);
   }
-  return { weeks: weeks.sort((a, b) => a - b), rows: scores.length, unmatched };
+  // Current + upcoming regular-season weeks: mirror ESPN's pairings so schedule
+  // edits made on ESPN (including this week's matchups) show up here.
+  const upcoming = league.matchups.filter((m) => m.week >= league.currentWeek && m.week <= 14 && m.awayTeamId != null);
+  const updatedWeeks: number[] = [];
+  for (const w of [...new Set(upcoming.map((m) => m.week))]) {
+    const games = upcoming.filter((m) => m.week === w);
+    const pairs = games
+      .map((m) => ({ home: map.get(m.homeTeamId), away: map.get(m.awayTeamId!) }))
+      .filter((p): p is { home: string; away: string } => !!p.home && !!p.away);
+    if (pairs.length !== games.length || pairs.length === 0) continue;
+    const { data: ours } = await db.from("schedule_matchups").select("home_team_id, away_team_id").eq("league_id", leagueId).eq("week", w);
+    const key = (a: string, b: string) => [a, b].sort().join("|");
+    const ourSet = new Set((ours ?? []).map((g) => key(g.home_team_id, g.away_team_id)));
+    if (ourSet.size === pairs.length && pairs.every((p) => ourSet.has(key(p.home, p.away)))) continue;
+    await db.from("schedule_matchups").delete().eq("league_id", leagueId).eq("week", w);
+    const { error } = await db.from("schedule_matchups").insert(
+      pairs.map((p) => ({ league_id: leagueId, week: w, home_team_id: p.home, away_team_id: p.away, is_playoff: false })),
+    );
+    if (error) throw new Error(error.message);
+    updatedWeeks.push(w);
+  }
+  return { weeks: weeks.sort((a, b) => a - b), rows: scores.length, unmatched, updatedWeeks };
 }
 
 /** Records straight from ESPN, for eyeballing against our imported standings. */
