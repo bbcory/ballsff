@@ -233,11 +233,11 @@ async function write(week: number, last: number, ordered: { facts: Record<string
   if (!key) throw new Error("AI key missing");
   const prompt = [
     last === week ? `Write fantasy ${sportWord} power rankings for a friends' league during Week ${week}, which is still in progress (scores so far).` : `Write fantasy ${sportWord} power rankings for a friends' league, published before Week ${week} (after Week ${last}).`,
-    "Teams are listed in the order computed from record, points, recent form and roster strength. Keep that order, but you may move a team up or down at most 2 spots when the facts clearly justify it (e.g. a stacked roster with a bad-luck record, or a hot record propped up by an easy schedule). Return every team exactly once, in your final order, using the exact team names given.",
-    "For each team write 1-2 short sentences (max ~28 words). Plain and direct, like a friend who actually watches the games: one concrete fact per team — last week's score, a player's line, an injury, the next opponent, or schedule/luck — and what it means going forward. Never invent stats, trades or news.",
-    "Ban filler: no \"looking to bounce back\", \"must step up\", \"one to watch\", \"poised for\", \"dangerous team\", \"will be interesting\", no restating the record when the facts already show it. Don't open every note with the team name or the same sentence shape. Jokes only when a fact sets one up; never mean-spirited. No betting talk, hashtags or emojis.",
-    "Each team has allPlayWinPct (how often its score would beat every other team that week — the luck-free record), scheduleSoFar and upcomingSchedule. Mention a brutal or soft schedule, or bad/good luck, when it explains the ranking.",
-    "Intro: one plain sentence with the week's most interesting fact (a blowout, a top-score upset, a tight race). No throat-clearing like \"Week X is here\".",
+    "Teams are listed in the order computed from record, points, all-play record, strength of schedule, recent form and roster strength. Keep that order, but you may move a team up or down at most 2 spots when the facts clearly justify it. Return every team exactly once, in your final order, using the exact team names given.",
+    "For each team write ONE short sentence (max ~18 words): a single smart, specific tidbit taken straight from the facts. Good examples: \"Won a 5th straight, this time 132-98 over Team X.\", \"Second in points but 2-5 after facing the league's toughest schedule.\", \"Lost by 1.4 to Team X; Bijan Robinson (Q) is the worry.\", \"Has outscored 80% of the league each week despite the 3-4 record.\" Prefer streaks, close/blowout scores, luck gaps and big injuries. Never invent stats, trades or news.",
+    "No predictions, no hype, no clichés (\"bounce back\", \"step up\", \"one to watch\", \"poised\", \"dangerous\"), no puns or forced jokes. Don't start with the team name. No betting talk, hashtags or emojis.",
+    "Facts: streak (e.g. W5), allPlayWinPct (luck-free record), scheduleSoFar and upcomingSchedule.",
+    "Intro: one plain sentence with the week's most interesting fact. No throat-clearing like \"Week X is here\".",
     "",
     JSON.stringify(ordered.map((o) => o.facts)),
   ].join("\n");
