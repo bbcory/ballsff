@@ -65,6 +65,30 @@ function applySchedule(
   void name;
 }
 
+/** Current win/loss streak per team from finished weeks, e.g. "W5". */
+function addStreaks(
+  inputs: { id: string; facts: Record<string, unknown> }[],
+  games: { week: number; a: string; b: string }[],
+  scoreOf: (team: string, week: number) => number,
+  last: number,
+) {
+  for (const i of inputs) {
+    const res: string[] = [];
+    for (let w = 1; w <= last; w++) {
+      const g = games.find((x) => x.week === w && (x.a === i.id || x.b === i.id));
+      if (!g) continue;
+      const me = scoreOf(i.id, w), op = scoreOf(g.a === i.id ? g.b : g.a, w);
+      if (!(me > 0) && !(op > 0)) continue;
+      res.push(me > op ? "W" : me < op ? "L" : "T");
+    }
+    if (!res.length) continue;
+    const kind = res[res.length - 1]!;
+    let n = 0;
+    for (let k = res.length - 1; k >= 0 && res[k] === kind; k--) n++;
+    i.facts["streak"] = `${kind}${n}`;
+  }
+}
+
 async function gather(leagueId: string) {
   const db = await admin();
   const { data: lg } = await db.from("leagues").select("sport").eq("id", leagueId).maybeSingle();
@@ -144,6 +168,7 @@ async function gather(leagueId: string) {
     week,
   );
   applySchedule(inputs, sched, name);
+  addStreaks(inputs, (games ?? []).map((g) => ({ week: g.week, a: g.home_team_id, b: g.away_team_id })), scoreOf, last);
   return { season, week, last, inputs, sportWord: "football", unit: "week" };
 }
 
@@ -207,6 +232,7 @@ async function gatherDaily(leagueId: string, sport: string) {
     week,
   );
   applySchedule(inputs, sched, name);
+  addStreaks(inputs, (hm ?? []).filter((g) => g.team_b).map((g) => ({ week: g.week, a: g.team_a, b: g.team_b! })), scoreOf, last);
   return { season, week, last, inputs, sportWord: word[sport] ?? sport, unit: "week" };
 }
 
@@ -233,11 +259,11 @@ async function write(week: number, last: number, ordered: { facts: Record<string
   if (!key) throw new Error("AI key missing");
   const prompt = [
     last === week ? `Write fantasy ${sportWord} power rankings for a friends' league during Week ${week}, which is still in progress (scores so far).` : `Write fantasy ${sportWord} power rankings for a friends' league, published before Week ${week} (after Week ${last}).`,
-    "Teams are listed in the order computed from record, points, recent form and roster strength. Keep that order, but you may move a team up or down at most 2 spots when the facts clearly justify it (e.g. a stacked roster with a bad-luck record, or a hot record propped up by an easy schedule). Return every team exactly once, in your final order, using the exact team names given.",
-    "For each team write 1-2 short sentences (max ~28 words). Plain and direct, like a friend who actually watches the games: one concrete fact per team — last week's score, a player's line, an injury, the next opponent, or schedule/luck — and what it means going forward. Never invent stats, trades or news.",
-    "Ban filler: no \"looking to bounce back\", \"must step up\", \"one to watch\", \"poised for\", \"dangerous team\", \"will be interesting\", no restating the record when the facts already show it. Don't open every note with the team name or the same sentence shape. Jokes only when a fact sets one up; never mean-spirited. No betting talk, hashtags or emojis.",
-    "Each team has allPlayWinPct (how often its score would beat every other team that week — the luck-free record), scheduleSoFar and upcomingSchedule. Mention a brutal or soft schedule, or bad/good luck, when it explains the ranking.",
-    "Intro: one plain sentence with the week's most interesting fact (a blowout, a top-score upset, a tight race). No throat-clearing like \"Week X is here\".",
+    "Teams are listed in the order computed from record, points, all-play record, strength of schedule, recent form and roster strength. Keep that order, but you may move a team up or down at most 2 spots when the facts clearly justify it. Return every team exactly once, in your final order, using the exact team names given.",
+    "For each team write ONE short sentence (max ~18 words): a single smart, specific tidbit taken straight from the facts. Good examples: \"Won a 5th straight, this time 132-98 over Team X.\", \"Second in points but 2-5 after facing the league's toughest schedule.\", \"Lost by 1.4 to Team X; Bijan Robinson (Q) is the worry.\", \"Has outscored 80% of the league each week despite the 3-4 record.\" Prefer streaks, close/blowout scores, luck gaps and big injuries. Never invent stats, trades or news.",
+    "No predictions, no hype, no clichés (\"bounce back\", \"step up\", \"one to watch\", \"poised\", \"dangerous\"), no puns or forced jokes. Don't start with the team name. No betting talk, hashtags or emojis.",
+    "Facts: streak (e.g. W5), allPlayWinPct (luck-free record), scheduleSoFar and upcomingSchedule.",
+    "Intro: one plain sentence with the week's most interesting fact. No throat-clearing like \"Week X is here\".",
     "",
     JSON.stringify(ordered.map((o) => o.facts)),
   ].join("\n");
@@ -288,3 +314,47 @@ export async function draftPowerRankings(leagueId: string) {
   };
 }
 
+
+/**
+ * Auto-publish this week's rankings. Skips a week the commissioner already
+ * posted by hand; replaces an earlier auto-written version.
+ */
+export async function publishPowerRankings(leagueId: string) {
+  const db = await admin();
+  const d = await draftPowerRankings(leagueId);
+  let weekId = d.existingId;
+  if (weekId) {
+    const { data: w } = await db.from("power_ranking_weeks").select("auto_generated").eq("id", weekId).maybeSingle();
+    if (w && !w.auto_generated) return { skipped: "commissioner posted", week: d.week };
+    await db.from("power_ranking_weeks").update({ intro: d.intro, auto_generated: true }).eq("id", weekId);
+    await db.from("power_ranking_entries").delete().eq("week_id", weekId);
+  } else {
+    const { data, error } = await db
+      .from("power_ranking_weeks")
+      .insert({ league_id: leagueId, season: d.season, week: d.week, intro: d.intro, auto_generated: true })
+      .select("id")
+      .single();
+    if (error || !data) throw new Error(error?.message ?? "Could not save rankings.");
+    weekId = data.id;
+  }
+  const rows = d.entries.map((e, i) => ({ week_id: weekId!, team_id: e.team_id, rank: i + 1, note: e.note }));
+  const { error } = await db.from("power_ranking_entries").insert(rows);
+  if (error) throw new Error(error.message);
+  return { id: weekId, week: d.week, count: rows.length };
+}
+
+/** Rollover step: every live football league. */
+export async function publishAllFootballRankings() {
+  const db = await admin();
+  const { data } = await db.from("leagues").select("id").eq("sport", "nfl").eq("is_test_league", false).limit(25);
+  const errors: string[] = [];
+  for (const l of data ?? []) {
+    try {
+      await publishPowerRankings(l.id);
+    } catch (e) {
+      const m = e instanceof Error ? e.message : "failed";
+      if (!/No games played/.test(m)) errors.push(m);
+    }
+  }
+  if (errors.length) throw new Error(errors.slice(0, 3).join(" · "));
+}
