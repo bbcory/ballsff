@@ -96,6 +96,15 @@ export async function runNflRollover(mode: "rollover" | "touchup") {
   });
   if (mode === "rollover") await step("Breakout calls", async () => { await (await import("./breakout.server")).recordBreakoutCalls(); });
   // Touch-up re-writes after stat corrections; weeks the commissioner posted by hand are left alone.
+  await step("Team strength snapshots", async () => {
+    const db = (await import("@/integrations/supabase/client.server")).supabaseAdmin;
+    const { data: lgs } = await db.from("leagues").select("id, sport");
+    const ts = await import("./team-strength.server");
+    for (const l of (lgs ?? []).filter((x) => !x.sport || x.sport === "nfl")) {
+      const s = await ts.computeLeagueStrength(l.id).catch(() => null);
+      if (s) await ts.snapshotAndPrior(l.id, s).catch(() => null);
+    }
+  });
   await step("Power rankings", async () => { await (await import("./power-rankings-ai.server")).publishAllFootballRankings(); });
   (await import("./player-value.server")).clearPlayerValueCache();
 
