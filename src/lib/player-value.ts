@@ -59,6 +59,8 @@ export function flexSlots(slots: SlotDef[]): { kind: string; count: number }[] {
 
 /** Share of bench spots realistically spent on rosterable offensive skill players. */
 const BENCH_USE = 0.6;
+/** Backups per team realistically rostered at a position that can't flex (e.g. QB in 1-QB). */
+const NON_FLEX_BACKUP_SHARE = 0.3;
 
 /**
  * Replacement level per position: the projected points of the first player at
@@ -106,8 +108,26 @@ export function replacementLevels(
   }
 
   const bench = slots.filter((s) => s.slot === "BN").reduce((n, s) => n + s.count, 0);
+  // Positions that can't fill a flex (QB outside superflex) only get a thin
+  // share of bench spots — teams carry a bye-week backup at most, so bench
+  // QBs must not drag the QB baseline down and inflate every starter.
+  const flexable = new Set(flexSlots(slots).flatMap((f) => FLEX_ELIGIBLE[f.kind]!));
+  const caps: Record<string, number> = {};
+  for (const position of Object.keys(sorted)) {
+    if (!flexable.has(position)) {
+      caps[position] = Math.min(used[position]! + Math.round(teamCount * NON_FLEX_BACKUP_SHARE), sorted[position]!.length);
+    }
+  }
   const benchPool = ["QB", "RB", "WR", "TE"].filter((p) => sorted[p]?.length);
-  takeBest(benchPool, Math.round(bench * teamCount * BENCH_USE));
+  let benchLeft = Math.round(bench * teamCount * BENCH_USE);
+  while (benchLeft > 0) {
+    const open = benchPool.filter((p) => caps[p] === undefined || (used[p] ?? 0) < caps[p]!);
+    if (!open.length) break;
+    const before = open.reduce((n, p) => n + (used[p] ?? 0), 0);
+    takeBest(open, 1);
+    if (open.reduce((n, p) => n + (used[p] ?? 0), 0) === before) break;
+    benchLeft -= 1;
+  }
 
   const levels: Record<string, number> = {};
   for (const [position, values] of Object.entries(sorted)) {
@@ -159,7 +179,14 @@ export function qbTradeMultiplier(positionRank: number, superflex: boolean): num
 
 /** Diminishing insurance credit for bench bodies behind the starters. */
 const INSURANCE_WEIGHTS = [0.22, 0.11, 0.05, 0.02];
-function insuranceWeight(index: number): number {
+/**
+ * A backup at a position that can't flex (QB in a 1-QB league) only plays on
+ * a bye or injury, so he's worth a sliver — enough that two elite QBs still
+ * edge one, never enough for QB7 + QB10 to beat a lone QB4.
+ */
+const NON_FLEX_INSURANCE_WEIGHTS = [0.08, 0.02];
+function insuranceWeight(index: number, flexable = true): number {
+  if (!flexable) return NON_FLEX_INSURANCE_WEIGHTS[index] ?? 0;
   return INSURANCE_WEIGHTS[index] ?? 0.01;
 }
 
@@ -206,13 +233,15 @@ export function scoreTeamRooms(
     }
   }
 
+  const flexable = new Set(flexSlots(slots).flatMap((f) => FLEX_ELIGIBLE[f.kind]!));
   const results: Record<string, RoomResult> = {};
   for (const [group, list] of byGroup) {
+    const canFlex = flexable.has(group) || fixedStarters(slots, group) > 1;
     let insuranceIndex = 0;
     let raw = 0;
     const scored: RoomPlayer[] = list.map((p) => {
       const role = roles.get(p.id) ?? "insurance";
-      const weight = role === "insurance" ? insuranceWeight(insuranceIndex++) : 1;
+      const weight = role === "insurance" ? insuranceWeight(insuranceIndex++, canFlex) : 1;
       const contribution = Math.round(p.vor * weight * 10) / 10;
       raw += p.vor * weight;
       return { ...p, role, contribution };
