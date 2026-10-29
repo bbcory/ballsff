@@ -226,9 +226,7 @@ export function rankStrength(rows: TeamStrength[]): RankedStrength[] {
   const out = rows.map((r, i) => {
     const grades = { starters: gS[i]!, depth: gD[i]!, bench: gB[i]! } as RankedStrength["grades"];
     for (const g of GROUPS) grades[g] = groupGrades[g]![i]!;
-    const boomers = r.bench.filter((b) => b.upside > 0).length;
-    const benchProfile: RankedStrength["benchProfile"] =
-      gB[i]! < 68 ? "Thin" : boomers >= 3 || zu[i]! > zd[i]! + 0.3 ? "Upside-heavy" : "Safe depth";
+    const benchProfile: RankedStrength["benchProfile"] = gB[i]! < 68 ? "Thin" : zu[i]! >= 0.5 ? "Upside-heavy" : "Safe depth";
     const ranked = GROUPS.map((g) => ({ g, v: grades[g]! })).sort((a, b) => b.v - a.v);
     const top = ranked[0]!;
     const low = ranked[ranked.length - 1]!;
