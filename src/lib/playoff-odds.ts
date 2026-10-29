@@ -164,7 +164,7 @@ export function simulateOdds(input: OddsInput): OddsResult {
     for (let p = 0; p < N; p++) {
       const team = order[p]!;
       const inField = p < field;
-      if (inField) { made[team] = made[team]! + 1; seedCount[team]![p]++; seedSum[team] = seedSum[team]! + p + 1; if (p < byes) bye[team] = bye[team]! + 1; if (p === 0) top[team] = top[team]! + 1; }
+      if (inField) { made[team] = made[team]! + 1; { const sc = seedCount[team]!; sc[p] = sc[p]! + 1; } seedSum[team] = seedSum[team]! + p + 1; if (p < byes) bye[team] = bye[team]! + 1; if (p === 0) top[team] = top[team]! + 1; }
       if (nowResult[team] === 1) { winGames[team] = winGames[team]! + 1; if (inField) winMade[team] = winMade[team]! + 1; }
       else if (nowResult[team] === -1) { loseGames[team] = loseGames[team]! + 1; if (inField) loseMade[team] = loseMade[team]! + 1; }
     }
