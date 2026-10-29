@@ -7420,6 +7420,39 @@ export type Database = {
         }
         Relationships: []
       }
+      team_strength_snapshots: {
+        Row: {
+          components: Json
+          created_at: string
+          league_id: string
+          rank: number
+          score: number
+          season: number
+          team_id: string
+          week: number
+        }
+        Insert: {
+          components?: Json
+          created_at?: string
+          league_id: string
+          rank: number
+          score: number
+          season: number
+          team_id: string
+          week: number
+        }
+        Update: {
+          components?: Json
+          created_at?: string
+          league_id?: string
+          rank?: number
+          score?: number
+          season?: number
+          team_id?: string
+          week?: number
+        }
+        Relationships: []
+      }
       team_week_scores: {
         Row: {
           actual: number
