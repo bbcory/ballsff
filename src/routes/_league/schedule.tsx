@@ -8,7 +8,7 @@ import { SectionCard } from "@/components/league/section-card";
 import { Button } from "@/components/ui/button";
 import { useActiveLeague } from "@/lib/active-league";
 import { leagueBundleQuery, scheduleQuery, weekInfoQuery } from "@/lib/engine-queries";
-import { buildSchedule, saveRivalryMatchups } from "@/lib/engine.functions";
+import { buildSchedule, saveRivalryMatchups, saveWeekMatchups } from "@/lib/engine.functions";
 import { validateRivalryPairs } from "@/lib/rivalry-week";
 import { RivalryBanner } from "@/components/league/rivalry-banner";
 
@@ -85,6 +85,30 @@ function SchedulePage() {
     onSuccess: () => {
       toast.success("Rivalry matchups saved.");
       setEditing(false);
+      void qc.invalidateQueries({ queryKey: ["engine"] });
+    },
+    onError: (error: Error) => toast.error(error.message),
+  });
+
+  const [editWeek, setEditWeek] = useState<number | null>(null);
+  const [weekPairs, setWeekPairs] = useState<{ homeTeamId: string; awayTeamId: string }[]>([]);
+  const canEditWeek = (w: number) => isCommish && weekInfo.data != null && w >= weekInfo.data.week;
+  const openWeekEditor = (w: number) => {
+    if (editWeek === w) return setEditWeek(null);
+    const current = (schedule.data?.games ?? []).filter((g) => g.week === w).map((g) => ({ homeTeamId: g.home_team_id, awayTeamId: g.away_team_id }));
+    setWeekPairs(current.length ? current : Array.from({ length: Math.floor((schedule.data?.teams.length ?? 0) / 2) }, () => ({ homeTeamId: "", awayTeamId: "" })));
+    setEditWeek(w);
+  };
+  const saveWeek = useMutation({
+    mutationFn: async () => {
+      if (!activeLeagueId || editWeek == null) throw new Error("Pick a week.");
+      const validation = validateRivalryPairs(schedule.data?.teams.map((team) => team.id) ?? [], weekPairs);
+      if (validation) throw new Error(validation);
+      return saveWeekMatchups({ data: { leagueId: activeLeagueId, week: editWeek, pairs: weekPairs } });
+    },
+    onSuccess: () => {
+      toast.success(`Week ${editWeek} matchups saved.`);
+      setEditWeek(null);
       void qc.invalidateQueries({ queryKey: ["engine"] });
     },
     onError: (error: Error) => toast.error(error.message),
@@ -167,8 +191,35 @@ function SchedulePage() {
           <div key={w}>
             <div className="mb-1 flex items-center justify-between gap-2">
               <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">Week {w}</p>
-              {rivalryWeek === w && <RivalryBanner name={rivalry?.name} compact />}
+              <div className="flex items-center gap-2">
+                {rivalryWeek === w && <RivalryBanner name={rivalry?.name} compact />}
+                {canEditWeek(w) && (
+                  <button type="button" className="text-[11px] font-semibold text-primary" onClick={() => openWeekEditor(w)}>
+                    {editWeek === w ? "Close" : "Edit matchups"}
+                  </button>
+                )}
+              </div>
             </div>
+            {editWeek === w && (
+              <div className="mb-2 space-y-2 rounded-lg border border-primary/35 bg-primary/5 p-3">
+                {weekPairs.map((pair, index) => (
+                  <div key={index} className="grid grid-cols-[1fr_auto_1fr] items-center gap-2">
+                    <select aria-label={`Matchup ${index + 1} away team`} className="h-10 min-w-0 rounded-md border border-border bg-surface-2 px-2 text-sm" value={pair.awayTeamId} onChange={(event) => setWeekPairs((current) => current.map((item, i) => i === index ? { ...item, awayTeamId: event.target.value } : item))}>
+                      <option value="">Team</option>
+                      {(schedule.data?.teams ?? []).map((team) => <option key={team.id} value={team.id}>{team.name}</option>)}
+                    </select>
+                    <span className="text-[10px] font-bold uppercase text-muted-foreground">at</span>
+                    <select aria-label={`Matchup ${index + 1} home team`} className="h-10 min-w-0 rounded-md border border-border bg-surface-2 px-2 text-sm" value={pair.homeTeamId} onChange={(event) => setWeekPairs((current) => current.map((item, i) => i === index ? { ...item, homeTeamId: event.target.value } : item))}>
+                      <option value="">Team</option>
+                      {(schedule.data?.teams ?? []).map((team) => <option key={team.id} value={team.id}>{team.name}</option>)}
+                    </select>
+                  </div>
+                ))}
+                <Button className="w-full" onClick={() => saveWeek.mutate()} disabled={saveWeek.isPending}>
+                  {saveWeek.isPending ? "Saving…" : `Save week ${w} matchups`}
+                </Button>
+              </div>
+            )}
             <div className="space-y-1">
               {(schedule.data?.games ?? [])
                 .filter((g) => g.week === w)
