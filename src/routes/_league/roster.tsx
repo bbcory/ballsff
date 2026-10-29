@@ -509,6 +509,7 @@ function MyTeamPage() {
           )}
           <Link to="/lab/start-sit" search={{ ids: undefined }} className="shrink-0 px-1 text-[11px] font-semibold text-lab">Start/sit ›</Link>
         </div>
+        {teamId === myTeamId && <p className="px-3 pb-1 text-[10px] text-muted-foreground">Tap any player to move or swap them. Best lineup fills your starters — then tap Save.</p>}
         <div className="px-2 pb-1"><LiveStatusBar live={data?.live} stale={data?.liveStale} syncedAt={data?.liveSyncedAt} refreshing={teamWeek.isFetching} onRefresh={() => teamWeek.refetch()} /></div>
       </section>
 
@@ -573,15 +574,19 @@ function MyTeamPage() {
       )}
 
       {/* ---- Waivers ---- */}
-      {teamId === myTeamId && waivers.data && (waivers.data.claims.length > 0 || waivers.data.type !== "none") && (
+      {teamId === myTeamId && waivers.data && (
         <section className="overflow-hidden rounded-2xl border border-border bg-card">
           <header className="flex h-9 items-center gap-2 border-b border-border px-3">
             <Clock3 className="h-3.5 w-3.5 text-primary" />
             <h2 className="flex-1 text-[10px] font-bold uppercase tracking-[0.16em] text-muted-foreground">Waivers</h2>
-            <span className="text-[11px] text-muted-foreground">{waivers.data.type === "faab" ? `$${waivers.data.myTeam?.faab ?? 0} FAAB` : `Priority ${waivers.data.myTeam?.priority ?? "—"}`}</span>
+            <span className="text-[11px] text-muted-foreground">{waivers.data.type === "faab" ? `$${waivers.data.myTeam?.faab ?? 0} FAAB` : waivers.data.type === "none" ? "Free agency" : `Priority ${waivers.data.myTeam?.priority ?? "—"}`}</span>
           </header>
+          <div className="flex gap-2 border-b border-border px-3 py-2">
+            <Button size="sm" className="h-9 flex-1 text-xs" asChild><Link to="/players"><Plus className="mr-1 h-3.5 w-3.5" />{waivers.data.type === "none" ? "Add a player" : "Claim a player"}</Link></Button>
+            <Button size="sm" variant="outline" className="h-9 flex-1 text-xs" asChild><Link to="/waivers">{waivers.data.claims.filter((c) => c.status === "pending").length ? `My claims · ${waivers.data.claims.filter((c) => c.status === "pending").length}` : "Waiver wire"}</Link></Button>
+          </div>
           {waivers.data.claims.length === 0 ? (
-            <p className="px-3 py-2 text-[11px] text-muted-foreground">No active claims. Pending claims are private to you.</p>
+            <p className="px-3 py-2 text-[11px] text-muted-foreground">No active claims. Tap Claim a player, pick someone, then tap + to submit. Only you can see your claims.</p>
           ) : (
             <ul className="divide-y divide-border/60">
               {waivers.data.claims.slice(0, 3).map((claim) => (
