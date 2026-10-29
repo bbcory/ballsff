@@ -60,7 +60,7 @@ export function MyPlayoffOddsCard({ leagueId, teamId }: { leagueId: string | nul
   );
 }
 
-function Stat({ label, value, sub, cls = "" }: { label: string; value: string; sub?: string; cls?: string }) {
+function Stat({ label, value, sub, cls = "" }: { label: string; value: string; sub?: string | undefined; cls?: string }) {
   return (
     <div>
       <p className={`num text-xl font-bold tabular-nums ${cls}`}>{value}</p>

@@ -127,8 +127,8 @@ export function simulateOdds(input: OddsInput): OddsResult {
     if (g.week < input.currentWeek) {
       const sa = input.teams[a]!.weekly.get(g.week) ?? 0, sb = input.teams[b]!.weekly.get(g.week) ?? 0;
       if (!(sa > 0) && !(sb > 0)) continue;
-      pf0[a] += sa; pf0[b] += sb;
-      if (sa > sb) { w0[a]++; l0[b]++; } else if (sb > sa) { w0[b]++; l0[a]++; } else { t0[a]++; t0[b]++; }
+      pf0[a] = pf0[a]! + sa; pf0[b] = pf0[b]! + sb;
+      if (sa > sb) { w0[a] = w0[a]! + 1; l0[b] = l0[b]! + 1; } else if (sb > sa) { w0[b] = w0[b]! + 1; l0[a] = l0[a]! + 1; } else { t0[a] = t0[a]! + 1; t0[b] = t0[b]! + 1; }
     } else left.push({ week: g.week, a, b });
   }
   const weeksLeft = new Set(left.map((g) => g.week)).size;
@@ -151,8 +151,8 @@ export function simulateOdds(input: OddsInput): OddsResult {
     for (let k = 0; k < left.length; k++) {
       const g = left[k]!;
       const sa = form[g.a]! + sd * gauss(r), sb = form[g.b]! + sd * gauss(r);
-      pf[g.a] += sa; pf[g.b] += sb;
-      if (sa > sb) { w[g.a]++; l[g.b]++; } else { w[g.b]++; l[g.a]++; }
+      pf[g.a] = pf[g.a]! + sa; pf[g.b] = pf[g.b]! + sb;
+      if (sa > sb) { w[g.a] = w[g.a]! + 1; l[g.b] = l[g.b]! + 1; } else { w[g.b] = w[g.b]! + 1; l[g.a] = l[g.a]! + 1; }
       if (g.week === input.currentWeek) { nowResult[g.a] = sa > sb ? 1 : -1; nowResult[g.b] = sb > sa ? 1 : -1; }
     }
     order.sort((x, y) => {
@@ -160,13 +160,13 @@ export function simulateOdds(input: OddsInput): OddsResult {
       const py = (w[y]! + 0.5 * t[y]!) / Math.max(1, w[y]! + l[y]! + t[y]!);
       return py - px || pf[y]! - pf[x]!;
     });
-    for (let i = 0; i < N; i++) { wins[i] += w[i]! - w0[i]!; losses[i] += l[i]! - l0[i]!; }
+    for (let i = 0; i < N; i++) { wins[i] = wins[i]! + w[i]! - w0[i]!; losses[i] = losses[i]! + l[i]! - l0[i]!; }
     for (let p = 0; p < N; p++) {
       const team = order[p]!;
       const inField = p < field;
-      if (inField) { made[team]++; seedCount[team]![p]++; seedSum[team] += p + 1; if (p < byes) bye[team]++; if (p === 0) top[team]++; }
-      if (nowResult[team] === 1) { winGames[team]++; if (inField) winMade[team]++; }
-      else if (nowResult[team] === -1) { loseGames[team]++; if (inField) loseMade[team]++; }
+      if (inField) { made[team] = made[team]! + 1; seedCount[team]![p]++; seedSum[team] = seedSum[team]! + p + 1; if (p < byes) bye[team] = bye[team]! + 1; if (p === 0) top[team] = top[team]! + 1; }
+      if (nowResult[team] === 1) { winGames[team] = winGames[team]! + 1; if (inField) winMade[team] = winMade[team]! + 1; }
+      else if (nowResult[team] === -1) { loseGames[team] = loseGames[team]! + 1; if (inField) loseMade[team] = loseMade[team]! + 1; }
     }
     // Bracket: byes sit out round one; then highest seed vs lowest each round.
     let alive = order.slice(0, field);
@@ -180,7 +180,7 @@ export function simulateOdds(input: OddsInput): OddsResult {
       for (let i = 0; i < alive.length / 2; i++) round.push(duel(alive[i]!, alive[alive.length - 1 - i]!));
       alive = round;
     }
-    if (alive[0] !== undefined) champ[alive[0]]++;
+    if (alive[0] !== undefined) champ[alive[0]] = champ[alive[0]]! + 1;
   }
   function duel(a: number, b: number) {
     const sa = form[a]! + sd * gauss(r), sb = form[b]! + sd * gauss(r);
