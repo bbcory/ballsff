@@ -9,38 +9,40 @@ const pl = (id: string, position: string, pts: number, bye?: number, out = 0, hi
   weekly: new Map(weeks.map((w, i) => [w, w === bye || i < out ? 0 : pts])),
 });
 const core = (tag: string) => [pl(`${tag}r1`, "RB", 15), pl(`${tag}r2`, "RB", 12), pl(`${tag}w1`, "WR", 15), pl(`${tag}w2`, "WR", 12), pl(`${tag}w3`, "WR", 10), pl(`${tag}t`, "TE", 8)];
+const repl = { QB: 14, RB: 7, WR: 7, TE: 5 };
 const total = (s: ReturnType<typeof teamStrength>) => s.starters + s.depth * 0.125 + s.upside * 0.125;
 
 describe("team strength", () => {
   it("lone QB4 beats QB7 + QB10 in 1-QB", () => {
-    const a = teamStrength("a", [...core("a"), pl("qb4", "QB", 22, 10)], slots1, weeks);
-    const b = teamStrength("b", [...core("b"), pl("qb7", "QB", 19, 11), pl("qb10", "QB", 17, 12)], slots1, weeks);
+    const a = teamStrength("a", [...core("a"), pl("qb4", "QB", 22, 10)], slots1, weeks, repl);
+    const b = teamStrength("b", [...core("b"), pl("qb7", "QB", 19, 11), pl("qb10", "QB", 17, 12)], slots1, weeks, repl);
     expect(total(a)).toBeGreaterThan(total(b));
   });
   it("two elite QBs edge one", () => {
-    const one = teamStrength("a", [...core("a"), pl("q1", "QB", 25, 10)], slots1, weeks);
-    const two = teamStrength("b", [...core("b"), pl("q1", "QB", 25, 10), pl("q2", "QB", 24, 12)], slots1, weeks);
+    const one = teamStrength("a", [...core("a"), pl("q1", "QB", 25, 10)], slots1, weeks, repl);
+    const two = teamStrength("b", [...core("b"), pl("q1", "QB", 25, 10), pl("q2", "QB", 24, 12)], slots1, weeks, repl);
     expect(total(two)).toBeGreaterThan(total(one));
   });
   it("superflex counts QB2 as a starter", () => {
-    const s = teamStrength("a", [...core("a"), pl("q1", "QB", 25), pl("q2", "QB", 20)], slotsSF, weeks);
+    const s = teamStrength("a", [...core("a"), pl("q1", "QB", 25), pl("q2", "QB", 20)], slotsSF, weeks, repl);
     expect(s.byGroup["QB"]).toBeCloseTo(45, 0);
   });
   it("an out-for-season starter lowers the team", () => {
-    const healthy = teamStrength("a", [...core("a"), pl("q", "QB", 20)], slots1, weeks);
-    const hurt = teamStrength("b", [...core("b").slice(1), pl("br1", "RB", 15, undefined, 6), pl("q", "QB", 20)], slots1, weeks);
+    const healthy = teamStrength("a", [...core("a"), pl("q", "QB", 20)], slots1, weeks, repl);
+    const hurt = teamStrength("b", [...core("b").slice(1), pl("br1", "RB", 15, undefined, 6), pl("q", "QB", 20)], slots1, weeks, repl);
     expect(hurt.starters).toBeLessThan(healthy.starters);
   });
   it("stacked byes lower the team", () => {
-    const spread = teamStrength("a", [pl("q", "QB", 20, 9), pl("r1", "RB", 15, 10), pl("r2", "RB", 12, 11), pl("w1", "WR", 15, 12), pl("w2", "WR", 12, 13), pl("t", "TE", 8, 14), pl("w3", "WR", 10, 9)], slots1, weeks);
-    const stacked = teamStrength("b", [pl("q", "QB", 20, 10), pl("r1", "RB", 15, 10), pl("r2", "RB", 12, 10), pl("w1", "WR", 15, 10), pl("w2", "WR", 12, 10), pl("t", "TE", 8, 10), pl("w3", "WR", 10, 10)], slots1, weeks);
+    const base = (byes: number[]) => [pl("q", "QB", 20), pl("r1", "RB", 15, byes[0]), pl("r2", "RB", 12, byes[1]), pl("w1", "WR", 15, byes[2]), pl("w2", "WR", 12, byes[3]), pl("t", "TE", 8), pl("w3", "WR", 10), pl("bench", "WR", 9)];
+    const spread = teamStrength("a", base([9, 10, 11, 12]), slots1, weeks, repl);
+    const stacked = teamStrength("b", base([10, 10, 10, 10]), slots1, weeks, repl);
     expect(stacked.starters).toBeLessThan(spread.starters);
     expect(stacked.byeCrunch).toContain(10);
   });
   it("high-upside RB/WR bench beats a backup-QB bench of equal projection", () => {
     const boom = [4, 25, 3, 28, 6, 22];
-    const up = teamStrength("a", [...core("a"), pl("q", "QB", 20), pl("x1", "WR", 9, undefined, 0, boom), pl("x2", "RB", 9, undefined, 0, boom)], slots1, weeks);
-    const qbs = teamStrength("b", [...core("b"), pl("q", "QB", 20), pl("y1", "QB", 9, undefined, 0, boom), pl("y2", "QB", 9, undefined, 0, boom)], slots1, weeks);
+    const up = teamStrength("a", [...core("a"), pl("q", "QB", 20), pl("x1", "WR", 9, undefined, 0, boom), pl("x2", "RB", 9, undefined, 0, boom)], slots1, weeks, repl);
+    const qbs = teamStrength("b", [...core("b"), pl("q", "QB", 20), pl("y1", "QB", 9, undefined, 0, boom), pl("y2", "QB", 9, undefined, 0, boom)], slots1, weeks, repl);
     expect(up.upside).toBeGreaterThan(qbs.upside);
     const ranked = rankStrength([up, qbs]);
     expect(ranked[0]!.team_id).toBe("a");

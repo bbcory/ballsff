@@ -54,6 +54,14 @@ export interface TeamStrength {
 
 const GROUPS = ["QB", "RB", "WR", "TE"];
 
+const REPL = "__repl";
+/** Waiver-wire fill: every position has streamers at replacement level, so an empty slot is never 0. */
+function withReplacement(players: { id: string; position: string; pts: number }[], repl: Record<string, number>) {
+  const out = [...players];
+  for (const pos of GROUPS) for (let i = 0; i < 3; i += 1) out.push({ id: `${REPL}${pos}${i}`, position: pos, pts: repl[pos] ?? 0 });
+  return out;
+}
+
 function lineupFor(players: { id: string; position: string; pts: number }[], slots: SlotDef[]) {
   const byPos = new Map<string, { id: string; position: string; pts: number }[]>();
   for (const p of players) {
@@ -108,14 +116,17 @@ export function teamStrength(
   players: StrengthPlayer[],
   slots: SlotDef[],
   weeks: number[],
+  /** Weekly points a free-agent streamer gives at each position. */
+  replacement: Record<string, number> = {},
 ): TeamStrength {
   const ws = weeks.length ? weeks : [0];
   const perWeekOf = (p: StrengthPlayer) => mean(ws.map((w) => p.weekly.get(w) ?? 0));
   const skill = players.filter((p) => GROUPS.includes(p.position));
 
   // Core lineup: best lineup by season-average projection.
-  const core = lineupFor(skill.map((p) => ({ id: p.id, position: p.position, pts: perWeekOf(p) })), slots);
+  const core = lineupFor(withReplacement(skill.map((p) => ({ id: p.id, position: p.position, pts: perWeekOf(p) })), replacement), slots).filter((c) => !c.id.startsWith(REPL));
   const coreIds = new Set(core.map((c) => c.id));
+  const slotRepl = (slot: string) => Math.max(...(FLEX_ELIGIBLE[slot] ?? [slot]).map((p) => replacement[p] ?? 0));
   const byId = new Map(skill.map((p) => [p.id, p]));
 
   let full = 0;
@@ -124,12 +135,16 @@ export function teamStrength(
   const byeCrunch: number[] = [];
   for (const w of ws) {
     const all = skill.map((p) => ({ id: p.id, position: p.position, pts: p.weekly.get(w) ?? 0 }));
-    const best = lineupFor(all, slots);
+    const best = lineupFor(withReplacement(all, replacement), slots);
     for (const b of best) byGroup[b.position] = (byGroup[b.position] ?? 0) + b.pts;
     full += best.reduce((n, b) => n + b.pts, 0);
     // Core-only: core players in their slots, zero when they're out.
     const corePts = core.map((c) => byId.get(c.id)!.weekly.get(w) ?? 0);
-    coreOnly += corePts.reduce((a, b) => a + b, 0);
+    // Without a bench, holes get a streamer; slots the core never filled do too.
+    const filled = core.map((c, i) => Math.max(corePts[i]!, slotRepl(c.slot)));
+    const emptySlots = best.length - core.length;
+    coreOnly += filled.reduce((a, b) => a + b, 0) + Math.max(0, emptySlots) * 0;
+    coreOnly += best.filter((b) => b.id.startsWith(REPL) && !core.some((c) => c.slot === b.slot)).reduce((n, b) => n + b.pts, 0);
     if (w && corePts.filter((x) => x === 0).length >= 2) byeCrunch.push(w);
   }
   const n = ws.length;
