@@ -32,11 +32,21 @@ export async function computeLeagueStrength(leagueId: string): Promise<LeagueStr
   const ids = [...new Set((spots ?? []).map((s) => s.player_id as string))];
   const season = values.context.season;
   const [{ data: players }, { data: stats }] = await Promise.all([
-    ids.length ? db.from("nfl_players").select("id, full_name, position, injury_status").in("id", ids) : Promise.resolve({ data: [] as never[] }),
+    ids.length ? db.from("nfl_players").select("id, full_name, position, nfl_team, injury_status").in("id", ids) : Promise.resolve({ data: [] as never[] }),
     ids.length
       ? db.from("player_stats").select("player_id, week, pts_ppr, source").eq("season", season).eq("season_type", "regular").in("player_id", ids).limit(10000)
       : Promise.resolve({ data: [] as never[] }),
   ]);
+
+  // Bye week per NFL team, from the schedule (only gaps the loaded schedule covers).
+  const { data: games } = await db.from("nfl_games").select("week, home_team, away_team").eq("season", season);
+  const played = new Map<string, Set<number>>();
+  for (const g of games ?? []) for (const tm of [g.home_team, g.away_team]) if (tm) (played.get(tm) ?? played.set(tm, new Set()).get(tm)!).add(Number(g.week));
+  const bye = new Map<string, number>();
+  for (const [tm, wks] of played) {
+    const last = Math.max(...wks);
+    for (let w = 5; w < last && w <= 15; w += 1) if (!wks.has(w)) { bye.set(tm, w); break; }
+  }
 
   // Model position rank from league-wide ROS, for the market check.
   const rosByPos = new Map<string, { id: string; ros: number }[]>();
@@ -66,8 +76,14 @@ export async function computeLeagueStrength(leagueId: string): Promise<LeagueStr
     const p = pInfo.get(s.player_id as string);
     if (!p) continue;
     const nudge = marketNudge(modelRank.get(p.id as string) ?? 0, market.get(p.id as string));
+    // Feed projects only the next week or two; spread the rest of his ROS total
+    // over the remaining non-bye weeks so later weeks aren't zero.
     const raw = values.weekly.get(p.id as string) ?? new Map<number, number>();
-    const weekly = new Map([...raw].map(([w, v]) => [w, v * nudge]));
+    const byeWk = bye.get(String(p.nfl_team ?? ""));
+    const missing = values.weeks.filter((w) => !raw.has(w) && w !== byeWk);
+    const known = [...raw.values()].reduce((a, b) => a + b, 0);
+    const fill = missing.length ? Math.max(0, ((values.ros.get(p.id as string) ?? 0) - known) / missing.length) : 0;
+    const weekly = new Map(values.weeks.map((w) => [w, (w === byeWk ? 0 : raw.get(w) ?? fill) * nudge]));
     const h = hist.get(p.id as string);
     const list = byTeam.get(s.team_id as string) ?? [];
     list.push({
