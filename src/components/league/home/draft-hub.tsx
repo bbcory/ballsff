@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowDown, ArrowUp, Check, Copy, ListOrdered, Search, Users } from "lucide-react";
 
 import { SectionCard } from "@/components/league/section-card";
+import { LeagueStartGuide } from "@/components/league/home/league-start-guide";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useActiveLeague } from "@/lib/active-league";
@@ -109,6 +110,7 @@ export function DraftHub() {
 
   return (
     <>
+      <LeagueStartGuide teams={teams} isCommish={!!isCommish} myTeamId={myTeamId} draftLive={!!live} queueSize={queued.length} />
       <SectionCard title={live ? "Draft is running" : "Draft setup"} eyebrow={activeLeague?.name ?? "League"} icon={ListOrdered}>
         {error && <p className="mb-3 rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive">{error}</p>}
 
