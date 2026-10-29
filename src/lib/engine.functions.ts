@@ -1316,3 +1316,11 @@ export const adminFinishDraft = createServerFn({ method: "POST" })
     const e = await engine();
     return e.simulateRestOfDraft(data.leagueId);
   });
+
+export const leaguePlayoffOdds = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { leagueId: string }) => d)
+  .handler(async ({ data, context }) => {
+    await assertMember(data.leagueId, context.userId);
+    return (await import("./playoff-odds.server")).getPlayoffOdds(data.leagueId);
+  });

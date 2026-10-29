@@ -3,7 +3,7 @@ import { matchupWinHistory, myMatchup } from "./engine.functions";
 import { lastMatchup, rememberMatchup } from "./matchup-cache";
 import { rememberMyTeam } from "./my-team-cache";
 import { sameLeaguePlaceholder } from "./league-scope";
-import { getGameOfWeek, featuredLeague, leagueWatchlist, leaguePlayoffs, leagueProjectedBracket, draftRecap, draftState, myDraftQueue, leagueBundle, leagueTrades, leagueTransactions, leagueSchedule, leagueSettings, leagueStandings, leagueWeekInfo, listMyLeagues, leagueWaivers, playerDetail, playerPool, teamOwners, teamRoster, teamWeek, weekScoreboard, myTeamOpen } from "./engine.functions";
+import { getGameOfWeek, featuredLeague, leagueWatchlist, leaguePlayoffs, leagueProjectedBracket, draftRecap, draftState, myDraftQueue, leagueBundle, leagueTrades, leagueTransactions, leagueSchedule, leagueSettings, leagueStandings, leaguePlayoffOdds, leagueWeekInfo, listMyLeagues, leagueWaivers, playerDetail, playerPool, teamOwners, teamRoster, teamWeek, weekScoreboard, myTeamOpen } from "./engine.functions";
 
 
 import { getTradeNews } from "./trade.functions";
@@ -308,4 +308,12 @@ export const gameOfWeekQuery = (leagueId: string | null, week: number | null) =>
     queryFn: () => getGameOfWeek({ data: { leagueId: leagueId!, week: week! } }),
     enabled: Boolean(leagueId && week),
     staleTime: 60_000,
+  });
+
+export const playoffOddsQuery = (leagueId: string | null) =>
+  queryOptions({
+    queryKey: ["engine", "playoff-odds", leagueId],
+    queryFn: () => leaguePlayoffOdds({ data: { leagueId: leagueId! } }),
+    enabled: Boolean(leagueId),
+    staleTime: 10 * 60_000,
   });
