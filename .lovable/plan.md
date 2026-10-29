@@ -22,13 +22,22 @@ Goal: rankings that match how a sharp manager would judge rosters for this leagu
 - **Position tabs** keep the current view but show the new grades and each player's share of the room.
 - **Weekly snapshot** saved so the up/down arrows and trends work.
 
+## Bench and upside rating (new)
+
+A separate "Bench" grade for each team, shown next to the overall grade. It counts only a little toward the overall rank.
+
+- **Bench value:** what the non-starters are worth right now, using the same projections plus the market check.
+- **Upside:** how much each bench player could grow. It uses facts only: how much his weekly scoring swings, his best games, a rising snap or target share, a starter ahead of him who is hurt or struggling, and age/rookie status. Each player gets a label: **Boom**, **Steady**, or **Stash**.
+- **Team bench profile:** "Upside-heavy", "Safe depth", or "Thin", with the top 2-3 upside pieces named.
+- Upside only counts at positions a team could actually use. A bench full of backup QBs in a 1-QB league gets almost no credit.
+
 ## How power rankings and playoff odds use it
 
 Power rankings and playoff odds already use "roster strength." They switch to the new lineup-first number automatically, so all three pages agree.
 
 ## Checks
 
-- Tests for the rules: lone QB4 beats QB7 + QB10 in 1-QB; two elite QBs edge one; superflex counts QB2 fully; an out-for-season starter lowers the team; stacked byes lower the team.
+- Tests for the rules: lone QB4 beats QB7 + QB10 in 1-QB; two elite QBs edge one; superflex counts QB2 fully; an out-for-season starter lowers the team; stacked byes lower the team; a high-upside RB/WR bench beats a backup-QB bench of equal projection.
 - Run the new ranking on Big Balls and show you the before and after order before it goes live.
 
 ## Technical details
