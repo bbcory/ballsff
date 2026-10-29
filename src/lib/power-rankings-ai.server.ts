@@ -117,6 +117,7 @@ export async function gather(leagueId: string) {
   const weeksLeft = Math.max(1, values?.weeks.length ?? 1);
   const starters = settings.slots.filter((s) => s.slot !== "BN" && s.slot !== "IR").reduce((n, s) => n + s.count, 0) || 9;
 
+  const lineupStrength = await (await import("./team-strength.server")).computeLeagueStrength(leagueId).then((r) => new Map(r.teams.map((t) => [t.team_id, t.starters]))).catch(() => null);
   const scoreOf = (team: string, w: number) => Number((scores ?? []).find((s) => s.team_id === team && s.week === w)?.actual ?? 0);
   const name = new Map(standings.map((s) => [s.id, s.name]));
 
@@ -133,7 +134,8 @@ export async function gather(leagueId: string) {
       })
       .sort((a, b) => b.perWeek - a.perWeek);
     const healthy = roster.filter((r) => !/^(out|ir|pup|doubtful|sus)/i.test(r.injury ?? ""));
-    const strength = healthy.slice(0, starters).reduce((n, r) => n + r.perWeek, 0);
+    // Best legal lineup per week (1-QB leagues don't credit a second QB); old top-N fallback.
+    const strength = lineupStrength?.get(t.id) ?? healthy.slice(0, starters).reduce((n, r) => n + r.perWeek, 0);
     const g = (games ?? []).find((m) => m.week === last && (m.home_team_id === t.id || m.away_team_id === t.id));
     const opp = g ? (g.home_team_id === t.id ? g.away_team_id : g.home_team_id) : null;
     const nx = (games ?? []).find((m) => m.week === week && (m.home_team_id === t.id || m.away_team_id === t.id));

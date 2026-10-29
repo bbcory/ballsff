@@ -911,6 +911,13 @@
       "when": 1793267350005,
       "tag": "0129_migration",
       "breakpoints": true
+    },
+    {
+      "idx": 130,
+      "version": "7",
+      "when": 1793315054312,
+      "tag": "0130_team_strength_snapshots",
+      "breakpoints": true
     }
   ]
 }

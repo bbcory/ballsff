@@ -45,3 +45,4 @@
 
 - Device screen cache: src/lib/persist-cache.ts allowlists slow-changing query keys per account (deny live/draft/chat/waivers/trades/predict/admin), restored stale — keeps return visits instant without leaking or showing stale live data.
 - Playoff odds: pure Monte Carlo in src/lib/playoff-odds.ts fed by power-rankings gather() inputs (roster strength, results, schedule); byes derive from the league's playoff_teams like the bracket — one model for every sport, kept out of AI ranking notes.
+- Team roster rankings (NFL) come from src/lib/team-strength.ts (pure, lineup-first: weekly best lineup with waiver fill, depth vs streamers, bench upside) via team-strength.server.ts; power rankings/playoff odds read the same starters number and weekly ranks snapshot to team_strength_snapshots — one roster-strength truth across pages.
