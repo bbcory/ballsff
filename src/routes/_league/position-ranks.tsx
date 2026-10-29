@@ -187,9 +187,9 @@ function AutoRanksPanel() {
                   {row.detail?.starters !== undefined && (
                     <span className="mt-1 flex items-center gap-2 text-[10px] text-muted-foreground">
                       <span className="num">{row.detail.starters.toFixed(1)}/wk lineup</span>
-                      <span className="num">+{row.detail.depth.toFixed(1)} depth</span>
+                      <span className="num">+{(row.detail.depth ?? 0).toFixed(1)} depth</span>
                       <span className="rounded border border-border px-1 font-semibold">
-                        Bench {row.detail.grades?.bench} · {row.detail.benchProfile}
+                        Bench {row.detail.grades?.["bench"]} · {row.detail.benchProfile}
                       </span>
                     </span>
                   )}
