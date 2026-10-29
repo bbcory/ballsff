@@ -292,6 +292,7 @@ export async function draftPowerRankings(leagueId: string) {
   if (last < 1 || !inputs.length) throw new Error("No games played yet.");
   const scored = powerScores(inputs);
   const ordered = scored.map((s) => inputs.find((i) => i.id === s.id)!);
+  assignAngles(ordered);
   const out = await write(week, last, ordered, sportWord);
 
   // Trust the writer's order only if every team appears once and nobody moved more than 2 spots.
