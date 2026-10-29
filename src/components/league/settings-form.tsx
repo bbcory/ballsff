@@ -246,7 +246,7 @@ export function LeagueSettingsForm({
             <p className="text-sm font-medium">Weekly matchups</p>
             <p className="text-[11px] text-muted-foreground">Change who plays whom for this week or any future week.</p>
           </div>
-          <Link to="/schedule" className="shrink-0 rounded-md border border-border px-3 py-1.5 text-xs font-semibold text-primary">
+          <Link to="/schedule" search={{ rivalry: undefined }} className="shrink-0 rounded-md border border-border px-3 py-1.5 text-xs font-semibold text-primary">
             Edit matchups
           </Link>
         </div>
