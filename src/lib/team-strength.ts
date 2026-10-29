@@ -142,8 +142,7 @@ export function teamStrength(
     const corePts = core.map((c) => byId.get(c.id)!.weekly.get(w) ?? 0);
     // Without a bench, holes get a streamer; slots the core never filled do too.
     const filled = core.map((c, i) => Math.max(corePts[i]!, slotRepl(c.slot)));
-    const emptySlots = best.length - core.length;
-    coreOnly += filled.reduce((a, b) => a + b, 0) + Math.max(0, emptySlots) * 0;
+    coreOnly += filled.reduce((a, b) => a + b, 0);
     coreOnly += best.filter((b) => b.id.startsWith(REPL) && !core.some((c) => c.slot === b.slot)).reduce((n, b) => n + b.pts, 0);
     if (w && corePts.filter((x) => x === 0).length >= 2) byeCrunch.push(w);
   }

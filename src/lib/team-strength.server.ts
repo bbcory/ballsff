@@ -81,7 +81,11 @@ export async function computeLeagueStrength(leagueId: string): Promise<LeagueStr
     byTeam.set(s.team_id as string, list);
   }
 
-  const rows = (teams ?? []).map((t) => teamStrength(t.id as string, byTeam.get(t.id as string) ?? [], settings.slots, values.weeks));
+  const { replacementLevels } = await import("./player-value");
+  const levels = replacementLevels(values.pool, settings.slots, settings.teamCount);
+  const nWeeks = Math.max(1, values.weeks.length);
+  const replacement = Object.fromEntries(Object.entries(levels).map(([k, v]) => [k, v / nWeeks]));
+  const rows = (teams ?? []).map((t) => teamStrength(t.id as string, byTeam.get(t.id as string) ?? [], settings.slots, values.weeks, replacement));
   return { season, week: values.context.week, teams: rows.length ? rankStrength(rows) : [] };
 }
 
