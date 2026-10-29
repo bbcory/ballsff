@@ -1,4 +1,5 @@
 import { OddsChip, usePlayoffOdds } from "@/components/league/playoff-odds";
+import { useActiveLeague } from "@/lib/active-league";
 import { toast } from "sonner";
 import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
@@ -313,7 +314,7 @@ function RankingsPage() {
                           {team?.abbrev}
                         </span>
                         <Movement delta={prev ? prev - entry.rank : 0} hasPrev={prev !== undefined} />
-                        {selected?.id === latestWeekId && <OddsChip pct={oddsByName.get((team?.name ?? "").trim().toLowerCase())} />}
+                        {selected?.id === data.weeks[0]?.id && <OddsChip pct={oddsByName.get((team?.name ?? "").trim().toLowerCase())} />}
                       </div>
                       {entry.note && <p className="mt-0.5 text-sm text-muted-foreground">{entry.note}</p>}
                     </div>
