@@ -95,6 +95,8 @@ export async function runNflRollover(mode: "rollover" | "touchup") {
     await (await import("./auto-rank.server")).runEnabledAutoRanks();
   });
   if (mode === "rollover") await step("Breakout calls", async () => { await (await import("./breakout.server")).recordBreakoutCalls(); });
+  // Touch-up re-writes after stat corrections; weeks the commissioner posted by hand are left alone.
+  await step("Power rankings", async () => { await (await import("./power-rankings-ai.server")).publishAllFootballRankings(); });
   (await import("./player-value.server")).clearPlayerValueCache();
 
   const now = new Date().toISOString();
