@@ -115,7 +115,6 @@ export function computeSuperlatives(input: SuperlativesInput): Award[] {
     let v: "draft" | "trade" | "pickup";
     if (prevW === null) v = drafted.get(t)?.has(id) || !input.draft.length ? "draft" : "pickup";
     else if (prevOwner && prevOwner !== t) v = "trade";
-    else if (input.tradedIn.get(t)?.has(id) && !prevOwner && !weeks.slice(0, i).some((x) => ownerAt.get(x)?.get(id) === undefined)) v = "trade";
     else v = "pickup";
     how.set(key, v);
     return v;

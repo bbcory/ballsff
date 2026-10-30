@@ -37,4 +37,19 @@ describe("superlatives", () => {
   it("bench bench player on the bench isn't a pickup; undrafted starter would be", () => {
     expect(league().find((x) => x.key === "waiver-wizard")!.rows.every((r) => r.value === 0)).toBe(true);
   });
+
+  it("a player arriving from another league roster is a trade, not a pickup; from nobody's roster is a pickup", () => {
+    const facts = new Map([P("star", "WR", { 1: 10, 2: 30 }), P("fa", "WR", { 2: 20 })].map((p) => [p.id, p]));
+    const a = computeSuperlatives({
+      teams: [{ id: "A", name: "A" }, { id: "B", name: "B" }],
+      weeks: [1, 2], games: [],
+      score: () => ({ actual: 0, projected: 0 }),
+      lineup: (t, w) => (w === 1 ? (t === "B" ? { starters: ["star"], bench: [] } : { starters: [], bench: [] }) : t === "A" ? { starters: ["star", "fa"], bench: [] } : { starters: [], bench: [] }),
+      facts, slots: [{ slot: "WR", count: 2 }],
+      draft: [{ teamId: "B", playerId: "star", round: 1, overall: 1, name: "star" }],
+      trades: [], tradedIn: new Map(), whatIf: [],
+    });
+    const ww = a.find((x) => x.key === "waiver-wizard")!;
+    expect(ww.rows.find((r) => r.teamId === "A")!.value).toBe(20);
+  });
 });
