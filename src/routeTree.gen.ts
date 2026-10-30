@@ -146,6 +146,9 @@ import { Route as LiveUfcRankingsRouteImport } from './routes/live.ufc.rankings'
 import { Route as PredictMiniGameRouteImport } from './routes/predict.mini.$game'
 import { Route as LeagueAdminPeopleUserIdRouteImport } from './routes/_league/admin_.people_.$userId'
 import { Route as LeagueChatLeagueLeagueIdRouteImport } from './routes/_league/chat_.league.$leagueId'
+import { Route as LeagueHistoryGameIdRouteImport } from './routes/_league/history_.game.$id'
+import { Route as LeagueHistoryManagerFranchiseRouteImport } from './routes/_league/history_.manager.$franchise'
+import { Route as LeagueHistorySeasonYearRouteImport } from './routes/_league/history_.season.$year'
 import { Route as LeagueMatchupsWeekHomeRouteImport } from './routes/_league/matchups_.$week.$home'
 import { Route as LeagueScoresWeekHomeRouteImport } from './routes/_league/scores.$week.$home'
 import { Route as ApiPublicHooksBackfillGradesRouteImport } from './routes/api/public/hooks/backfill-grades'
@@ -867,6 +870,22 @@ const LeagueChatLeagueLeagueIdRoute =
     path: '/chat/league/$leagueId',
     getParentRoute: () => LeagueRouteRoute,
   } as any)
+const LeagueHistoryGameIdRoute = LeagueHistoryGameIdRouteImport.update({
+  id: '/history_/game/$id',
+  path: '/history/game/$id',
+  getParentRoute: () => LeagueRouteRoute,
+} as any)
+const LeagueHistoryManagerFranchiseRoute =
+  LeagueHistoryManagerFranchiseRouteImport.update({
+    id: '/history_/manager/$franchise',
+    path: '/history/manager/$franchise',
+    getParentRoute: () => LeagueRouteRoute,
+  } as any)
+const LeagueHistorySeasonYearRoute = LeagueHistorySeasonYearRouteImport.update({
+  id: '/history_/season/$year',
+  path: '/history/season/$year',
+  getParentRoute: () => LeagueRouteRoute,
+} as any)
 const LeagueMatchupsWeekHomeRoute = LeagueMatchupsWeekHomeRouteImport.update({
   id: '/matchups_/$week/$home',
   path: '/matchups/$week/$home',
@@ -1179,6 +1198,9 @@ export interface FileRoutesByFullPath {
   '/live/settings/': typeof LiveSettingsIndexRoute
   '/admin/people/$userId': typeof LeagueAdminPeopleUserIdRoute
   '/chat/league/$leagueId': typeof LeagueChatLeagueLeagueIdRoute
+  '/history/game/$id': typeof LeagueHistoryGameIdRoute
+  '/history/manager/$franchise': typeof LeagueHistoryManagerFranchiseRoute
+  '/history/season/$year': typeof LeagueHistorySeasonYearRoute
   '/matchups/$week/$home': typeof LeagueMatchupsWeekHomeRoute
   '/scores/$week/$home': typeof LeagueScoresWeekHomeRoute
   '/api/public/hooks/backfill-grades': typeof ApiPublicHooksBackfillGradesRoute
@@ -1343,6 +1365,9 @@ export interface FileRoutesByTo {
   '/live/settings': typeof LiveSettingsIndexRoute
   '/admin/people/$userId': typeof LeagueAdminPeopleUserIdRoute
   '/chat/league/$leagueId': typeof LeagueChatLeagueLeagueIdRoute
+  '/history/game/$id': typeof LeagueHistoryGameIdRoute
+  '/history/manager/$franchise': typeof LeagueHistoryManagerFranchiseRoute
+  '/history/season/$year': typeof LeagueHistorySeasonYearRoute
   '/matchups/$week/$home': typeof LeagueMatchupsWeekHomeRoute
   '/scores/$week/$home': typeof LeagueScoresWeekHomeRoute
   '/api/public/hooks/backfill-grades': typeof ApiPublicHooksBackfillGradesRoute
@@ -1513,6 +1538,9 @@ export interface FileRoutesById {
   '/live/settings/': typeof LiveSettingsIndexRoute
   '/_league/admin_/people_/$userId': typeof LeagueAdminPeopleUserIdRoute
   '/_league/chat_/league/$leagueId': typeof LeagueChatLeagueLeagueIdRoute
+  '/_league/history_/game/$id': typeof LeagueHistoryGameIdRoute
+  '/_league/history_/manager/$franchise': typeof LeagueHistoryManagerFranchiseRoute
+  '/_league/history_/season/$year': typeof LeagueHistorySeasonYearRoute
   '/_league/matchups_/$week/$home': typeof LeagueMatchupsWeekHomeRoute
   '/_league/scores/$week/$home': typeof LeagueScoresWeekHomeRoute
   '/api/public/hooks/backfill-grades': typeof ApiPublicHooksBackfillGradesRoute
@@ -1683,6 +1711,9 @@ export interface FileRouteTypes {
     | '/live/settings/'
     | '/admin/people/$userId'
     | '/chat/league/$leagueId'
+    | '/history/game/$id'
+    | '/history/manager/$franchise'
+    | '/history/season/$year'
     | '/matchups/$week/$home'
     | '/scores/$week/$home'
     | '/api/public/hooks/backfill-grades'
@@ -1847,6 +1878,9 @@ export interface FileRouteTypes {
     | '/live/settings'
     | '/admin/people/$userId'
     | '/chat/league/$leagueId'
+    | '/history/game/$id'
+    | '/history/manager/$franchise'
+    | '/history/season/$year'
     | '/matchups/$week/$home'
     | '/scores/$week/$home'
     | '/api/public/hooks/backfill-grades'
@@ -2016,6 +2050,9 @@ export interface FileRouteTypes {
     | '/live/settings/'
     | '/_league/admin_/people_/$userId'
     | '/_league/chat_/league/$leagueId'
+    | '/_league/history_/game/$id'
+    | '/_league/history_/manager/$franchise'
+    | '/_league/history_/season/$year'
     | '/_league/matchups_/$week/$home'
     | '/_league/scores/$week/$home'
     | '/api/public/hooks/backfill-grades'
@@ -3072,6 +3109,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LeagueChatLeagueLeagueIdRouteImport
       parentRoute: typeof LeagueRouteRoute
     }
+    '/_league/history_/game/$id': {
+      id: '/_league/history_/game/$id'
+      path: '/history/game/$id'
+      fullPath: '/history/game/$id'
+      preLoaderRoute: typeof LeagueHistoryGameIdRouteImport
+      parentRoute: typeof LeagueRouteRoute
+    }
+    '/_league/history_/manager/$franchise': {
+      id: '/_league/history_/manager/$franchise'
+      path: '/history/manager/$franchise'
+      fullPath: '/history/manager/$franchise'
+      preLoaderRoute: typeof LeagueHistoryManagerFranchiseRouteImport
+      parentRoute: typeof LeagueRouteRoute
+    }
+    '/_league/history_/season/$year': {
+      id: '/_league/history_/season/$year'
+      path: '/history/season/$year'
+      fullPath: '/history/season/$year'
+      preLoaderRoute: typeof LeagueHistorySeasonYearRouteImport
+      parentRoute: typeof LeagueRouteRoute
+    }
     '/_league/matchups_/$week/$home': {
       id: '/_league/matchups_/$week/$home'
       path: '/matchups/$week/$home'
@@ -3381,6 +3439,9 @@ interface LeagueRouteRouteChildren {
   LeagueSettingsIndexRoute: typeof LeagueSettingsIndexRoute
   LeagueAdminPeopleUserIdRoute: typeof LeagueAdminPeopleUserIdRoute
   LeagueChatLeagueLeagueIdRoute: typeof LeagueChatLeagueLeagueIdRoute
+  LeagueHistoryGameIdRoute: typeof LeagueHistoryGameIdRoute
+  LeagueHistoryManagerFranchiseRoute: typeof LeagueHistoryManagerFranchiseRoute
+  LeagueHistorySeasonYearRoute: typeof LeagueHistorySeasonYearRoute
   LeagueMatchupsWeekHomeRoute: typeof LeagueMatchupsWeekHomeRoute
 }
 
@@ -3454,6 +3515,9 @@ const LeagueRouteRouteChildren: LeagueRouteRouteChildren = {
   LeagueSettingsIndexRoute: LeagueSettingsIndexRoute,
   LeagueAdminPeopleUserIdRoute: LeagueAdminPeopleUserIdRoute,
   LeagueChatLeagueLeagueIdRoute: LeagueChatLeagueLeagueIdRoute,
+  LeagueHistoryGameIdRoute: LeagueHistoryGameIdRoute,
+  LeagueHistoryManagerFranchiseRoute: LeagueHistoryManagerFranchiseRoute,
+  LeagueHistorySeasonYearRoute: LeagueHistorySeasonYearRoute,
   LeagueMatchupsWeekHomeRoute: LeagueMatchupsWeekHomeRoute,
 }
 

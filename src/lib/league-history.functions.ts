@@ -152,3 +152,73 @@ export const saveHistoryMapping = createServerFn({ method: "POST" })
     }
     return { ok: true, saved: data.rows.length };
   });
+
+const SLOT: Record<number, string> = { 0: "QB", 1: "TQB", 2: "RB", 3: "RB/WR", 4: "WR", 5: "WR/TE", 6: "TE", 7: "OP", 16: "D/ST", 17: "K", 20: "BE", 21: "IR", 23: "FLEX", 24: "ER" };
+const POS: Record<number, string> = { 1: "QB", 2: "RB", 3: "WR", 4: "TE", 5: "K", 16: "D/ST" };
+
+async function espnJson(season: number, query: string, cookie: string) {
+  const res = await fetch(`${BASE}/${season}/segments/0/leagues/${LEAGUE_ID}?${query}`, { headers: { "User-Agent": "Mozilla/5.0", accept: "application/json", cookie } });
+  if (!res.ok) throw new Error(res.status === 401 ? `ESPN refused ${season} (cookies expired?)` : `ESPN returned ${res.status} for ${season}`);
+  return (await res.json()) as any;
+}
+
+/** Box scores (every rostered player, every week), draft board and rebuilt trades for one imported season. */
+export const importHistoryDetail = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { leagueId: string; season: number }) => ({ leagueId: String(d.leagueId), season: Number(d.season) }))
+  .handler(async ({ data, context }) => {
+    const a = await admin(context);
+    const { data: cred } = await a.from("league_espn_credentials").select("swid, espn_s2").eq("league_id", data.leagueId).maybeSingle();
+    if (!cred) throw new Error("Save your ESPN cookies first");
+    const cookie = `SWID=${cred.swid}; espn_s2=${cred.espn_s2}`;
+    const { season, leagueId } = data;
+    const base = await espnJson(season, "view=mSettings&view=mDraftDetail", cookie);
+    const last = Number(base.status?.finalScoringPeriod ?? base.settings?.scheduleSettings?.matchupPeriodCount ?? 17) || 17;
+    const rows: any[] = [];
+    const names = new Map<string, { name: string; pos: string }>();
+    const weeks = Array.from({ length: last }, (_, i) => i + 1);
+    for (let i = 0; i < weeks.length; i += 6) {
+      const chunk = await Promise.all(weeks.slice(i, i + 6).map((w) => espnJson(season, `view=mMatchup&view=mMatchupScore&scoringPeriodId=${w}`, cookie).then((d) => ({ w, d }))));
+      for (const { w, d } of chunk) {
+        for (const g of d.schedule ?? []) {
+          for (const side of [g.home, g.away]) {
+            const entries = side?.rosterForCurrentScoringPeriod?.entries;
+            if (!side || !entries) continue;
+            for (const e of entries) {
+              const p = e.playerPoolEntry?.player ?? {};
+              const pid = String(e.playerId ?? p.id);
+              const pos = POS[Number(p.defaultPositionId)] ?? "";
+              const name = String(p.fullName ?? "");
+              names.set(pid, { name, pos });
+              rows.push({ league_id: leagueId, season, week: w, espn_team_id: Number(side.teamId), player_espn_id: pid, player_name: name, position: pos, slot: SLOT[Number(e.lineupSlotId)] ?? "BE", points: Number(e.playerPoolEntry?.appliedStatTotal ?? 0) });
+          }
+          }
+        }
+      }
+    }
+    const dedup = [...new Map(rows.map((r) => [`${r.week}:${r.espn_team_id}:${r.player_espn_id}`, r])).values()];
+    await a.from("league_history_rosters").delete().eq("league_id", leagueId).eq("season", season);
+    for (let i = 0; i < dedup.length; i += 800) {
+      const { error } = await a.from("league_history_rosters").insert(dedup.slice(i, i + 800));
+      if (error) throw new Error(error.message);
+    }
+    const picks = (base.draftDetail?.picks ?? []).map((p: any) => {
+      const pid = String(p.playerId);
+      return { league_id: leagueId, season, overall_pick: Number(p.overallPickNumber), round: Number(p.roundId), espn_team_id: Number(p.teamId), player_espn_id: pid, player_name: names.get(pid)?.name ?? "", position: names.get(pid)?.pos ?? "", keeper: Boolean(p.keeper) };
+    });
+    await a.from("league_history_drafts").delete().eq("league_id", leagueId).eq("season", season);
+    if (picks.length) {
+      const { error } = await a.from("league_history_drafts").insert(picks);
+      if (error) throw new Error(error.message);
+    }
+    // Trades: ESPN hides trade items, so rebuild them from roster snapshots.
+    const { tradesFromRosters } = await import("./league-lore");
+    const lore = dedup.map((r) => ({ season, week: r.week, team: String(r.espn_team_id), player: r.player_espn_id, name: r.player_name, pos: r.position, slot: r.slot, pts: r.points }));
+    const trades = tradesFromRosters(lore, season);
+    await a.from("league_history_trades").delete().eq("league_id", leagueId).eq("season", season);
+    if (trades.length) {
+      const { error } = await a.from("league_history_trades").insert(trades.map((t) => ({ league_id: leagueId, season, week: t.week, team_a: Number(t.teamA), team_b: Number(t.teamB), a_gets: t.aGets, b_gets: t.bGets })));
+      if (error) throw new Error(error.message);
+    }
+    return { season, rows: dedup.length, picks: picks.length, trades: trades.length };
+  });

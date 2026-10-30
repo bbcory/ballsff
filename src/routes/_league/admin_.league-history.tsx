@@ -7,7 +7,7 @@ import { useAuth } from "@/lib/auth";
 import { AdminShell } from "@/components/admin/admin-shell";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { getHistoryAdmin, importHistory, saveEspnCreds, saveHistoryMapping } from "@/lib/league-history.functions";
+import { getHistoryAdmin, importHistory, importHistoryDetail, saveEspnCreds, saveHistoryMapping } from "@/lib/league-history.functions";
 
 const LEAGUE = "f1d20746-4f05-4f58-b75b-8d45d309b832";
 
@@ -34,6 +34,7 @@ function Page() {
   const save = useServerFn(saveEspnCreds);
   const run = useServerFn(importHistory);
   const map = useServerFn(saveHistoryMapping);
+  const detail = useServerFn(importHistoryDetail);
   const { data } = useQuery({ queryKey: ["admin", "league-history"], enabled: isSiteAdmin, queryFn: () => load({ data: { leagueId: LEAGUE } }) });
   const [swid, setSwid] = useState("");
   const [s2, setS2] = useState("");
@@ -62,6 +63,20 @@ function Page() {
           const bad = r.summary.filter((s) => s.error);
           if (bad.length) throw new Error(bad.map((b) => b.error).join("; "));
         }, "Seasons imported")}>Fetch 2023–2025 from ESPN</Button>
+        <Button variant="secondary" disabled={busy || !data?.hasCreds} onClick={() => act(async () => {
+          const yrs = Array.from({ length: 13 }, (_, i) => 2010 + i);
+          const r = await run({ data: { leagueId: LEAGUE, seasons: yrs } });
+          const got = r.summary.filter((s) => !s.error && s.games > 0).map((s) => s.season);
+          toast.message(got.length ? `Found ${got.join(", ")}` : "ESPN has nothing before 2023");
+        }, "Earlier seasons checked")}>Try earlier seasons (2010–2022)</Button>
+        <Button variant="secondary" disabled={busy || !data?.hasCreds || !Object.keys(data?.counts ?? {}).length} onClick={() => act(async () => {
+          const parts: string[] = [];
+          for (const y of Object.keys(data?.counts ?? {}).map(Number)) {
+            const r = await detail({ data: { leagueId: LEAGUE, season: y } });
+            parts.push(`${y}: ${r.rows} player-weeks, ${r.picks} picks, ${r.trades} trades`);
+          }
+          toast.message(parts.join(" · "));
+        }, "Box scores, drafts and trades imported")}>Fetch box scores, drafts & trades</Button>
         <p className="text-xs text-muted-foreground">Games stored: {Object.entries(data?.counts ?? {}).map(([y, n]) => `${y}: ${n}`).join(" · ") || "none"}</p>
       </section>
       {rows.length > 0 && (
