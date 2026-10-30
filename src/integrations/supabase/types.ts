@@ -1517,6 +1517,57 @@ export type Database = {
           },
         ]
       }
+      feedback_submissions: {
+        Row: {
+          admin_notes: string
+          category: string
+          created_at: string
+          id: string
+          message: string
+          metadata: Json
+          priority: string
+          rating: number | null
+          reviewed_at: string | null
+          reviewed_by: string | null
+          screenshot_path: string | null
+          sentiment: string | null
+          status: string
+          user_id: string
+        }
+        Insert: {
+          admin_notes?: string
+          category?: string
+          created_at?: string
+          id?: string
+          message: string
+          metadata?: Json
+          priority?: string
+          rating?: number | null
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          screenshot_path?: string | null
+          sentiment?: string | null
+          status?: string
+          user_id: string
+        }
+        Update: {
+          admin_notes?: string
+          category?: string
+          created_at?: string
+          id?: string
+          message?: string
+          metadata?: Json
+          priority?: string
+          rating?: number | null
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          screenshot_path?: string | null
+          sentiment?: string | null
+          status?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       friendships: {
         Row: {
           created_at: string
