@@ -32,7 +32,7 @@ export interface SuperlativesInput {
   /** Actual / projected team scores per week. */
   score: (teamId: string, week: number) => { actual: number; projected: number } | null;
   /** Saved lineup per team-week: starters and bench player ids. */
-  lineup: (teamId: string, week: number) => { starters: string[]; bench: string[] } | null;
+  lineup: (teamId: string, week: number) => { starters: string[]; bench: string[]; ir?: string[] } | null;
   facts: Map<string, RetroPlayerFacts>;
   slots: SlotCount[];
   draft: { teamId: string; playerId: string | null; round: number; overall: number; name: string }[];
@@ -96,6 +96,31 @@ export function computeSuperlatives(input: SuperlativesInput): Award[] {
   const drafted = new Map<string, Set<string>>();
   for (const p of input.draft) if (p.playerId) (drafted.get(p.teamId) ?? drafted.set(p.teamId, new Set()).get(p.teamId)!).add(p.playerId);
 
+  // How each team got each player, from week-to-week roster snapshots:
+  // on the roster in the first week = draft; arrived straight from another
+  // league team = trade; arrived from nobody's roster = waiver/free agent.
+  const ownerAt = new Map<string, Map<string, string>>(); // week -> player -> team
+  for (const w of weeks) {
+    const m = new Map<string, string>();
+    for (const t of teams) { const l = input.lineup(t.id, w); if (l) for (const id of [...l.starters, ...l.bench, ...(l.ir ?? [])]) m.set(id, t.id); }
+    ownerAt.set(w, m);
+  }
+  const how = new Map<string, "draft" | "trade" | "pickup">(); // `${team}:${player}` for the current stint
+  const acquiredHow = (t: string, id: string, w: number): "draft" | "trade" | "pickup" => {
+    const i = weeks.indexOf(w);
+    const prevW = i > 0 ? weeks[i - 1]! : null;
+    const prevOwner = prevW !== null ? ownerAt.get(prevW)?.get(id) : undefined;
+    const key = `${t}:${id}`;
+    if (prevOwner === t && how.has(key)) return how.get(key)!;
+    let v: "draft" | "trade" | "pickup";
+    if (prevW === null) v = drafted.get(t)?.has(id) || !input.draft.length ? "draft" : "pickup";
+    else if (prevOwner && prevOwner !== t) v = "trade";
+    else if (input.tradedIn.get(t)?.has(id) && !prevOwner && !weeks.slice(0, i).some((x) => ownerAt.get(x)?.get(id) === undefined)) v = "trade";
+    else v = "pickup";
+    how.set(key, v);
+    return v;
+  };
+
   const moments = { boom: [] as AwardRow[], dud: [] as AwardRow[], high: [] as AwardRow[], low: [] as AwardRow[], nail: [] as AwardRow[], beat: [] as AwardRow[], benchBomb: [] as AwardRow[], playerWeek: [] as AwardRow[] };
   const pickupByTeam = new Map<string, Map<string, { name: string; pts: number }>>();
 
@@ -141,11 +166,12 @@ export function computeSuperlatives(input: SuperlativesInput): Award[] {
         const left = Math.max(0, best - startPts);
         if (left > 0) moments.benchBomb.push({ teamId: t, value: r1(left), display: f1(left), detail: `Wk ${w} · left on the bench` });
         if (os && res(s.actual, os.actual) < 0 && s.actual + left > os.actual) { st.costly++; st.costlyWeeks.push(w); }
+        for (const id of [...lu.bench, ...(lu.ir ?? [])]) acquiredHow(t, id, w);
         for (const id of lu.starters) {
           const p = input.facts.get(id);
           const v = pts(id, w);
           if (p && v > 0) moments.playerWeek.push({ teamId: t, value: r1(v), display: f1(v), detail: `${p.name} · Wk ${w}` });
-          if (!drafted.get(t)?.has(id) && !input.tradedIn.get(t)?.has(id) && v > 0) {
+          if (acquiredHow(t, id, w) === "pickup" && v > 0) {
             st.pickupPts += v;
             const m = pickupByTeam.get(t) ?? new Map();
             const e = m.get(id) ?? { name: p?.name ?? "Player", pts: 0 };

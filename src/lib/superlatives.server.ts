@@ -35,14 +35,14 @@ export async function getSuperlatives(leagueId: string): Promise<LeagueSuperlati
     const { data } = await db.from("lineup_slots").select("lineup_id, player_id, slot_type").in("lineup_id", part);
     slotRows.push(...(data ?? []));
   }
-  const lu = new Map<string, { starters: string[]; bench: string[] }>();
+  const lu = new Map<string, { starters: string[]; bench: string[]; ir: string[] }>();
   const byId = new Map((lineups ?? []).map((l) => [l.id, `${l.team_id}:${l.week}`]));
   for (const s of slotRows) {
-    if (!s.player_id || s.slot_type === "IR") continue;
+    if (!s.player_id) continue;
     const k = byId.get(s.lineup_id);
     if (!k) continue;
-    const e = lu.get(k) ?? { starters: [], bench: [] };
-    (s.slot_type === "BN" ? e.bench : e.starters).push(s.player_id);
+    const e = lu.get(k) ?? { starters: [], bench: [], ir: [] };
+    (s.slot_type === "BN" ? e.bench : s.slot_type === "IR" ? e.ir : e.starters).push(s.player_id);
     lu.set(k, e);
   }
   const ids = new Set<string>(slotRows.map((s) => s.player_id).filter((x): x is string => !!x));
