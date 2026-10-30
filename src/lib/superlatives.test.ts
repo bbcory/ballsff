@@ -1,12 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { computeSuperlatives, optimalPoints } from "./superlatives";
+import { computeSuperlatives, computeWeekAwards, optimalPoints, WEEK_AWARDS, type SuperlativesInput } from "./superlatives";
 import type { RetroPlayerFacts } from "./trade-retro";
 
 const P = (id: string, position: string, pts: Record<number, number>): RetroPlayerFacts => ({ id, name: id, position, nflTeam: null, headshot: null, injury: null, bye: null, proj: {}, pts });
 
-function league() {
+function league() { return computeSuperlatives(base()); }
+function base(): SuperlativesInput {
   const facts = new Map([P("qa", "QB", { 1: 20 }), P("qa2", "QB", { 1: 30 }), P("qb", "QB", { 1: 25 }), P("fa", "QB", { 1: 0 })].map((p) => [p.id, p]));
-  return computeSuperlatives({
+  return {
     teams: [{ id: "A", name: "A" }, { id: "B", name: "B" }],
     weeks: [1],
     games: [{ week: 1, home: "A", away: "B" }],
@@ -18,7 +19,7 @@ function league() {
     trades: [],
     acquisitions: [],
     whatIf: [],
-  });
+  };
 }
 
 describe("superlatives", () => {
