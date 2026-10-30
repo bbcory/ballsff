@@ -35,7 +35,7 @@ function Letter({ l, dim }: { l: string; dim?: boolean }) {
 
 const VERDICT: Record<RetroResult["verdict"], string> = { heist: "Heist", clear: "Clear win", even: "Even so far" };
 
-export function HistoryTab({ leagueId, myTeamId, isCommish, initialTeam }: { leagueId: string; myTeamId: string | null; isCommish: boolean; initialTeam?: string }) {
+export function HistoryTab({ leagueId, myTeamId, isCommish, initialTeam }: { leagueId: string; myTeamId: string | null; isCommish: boolean; initialTeam?: string | undefined }) {
   const [view, setView] = useState<"trades" | "draft">("trades");
   return (
     <div className="space-y-3">
@@ -90,7 +90,7 @@ function ImportButton({ leagueId }: { leagueId: string }) {
   );
 }
 
-function TradeRetros({ leagueId, myTeamId, isCommish, initialTeam }: { leagueId: string; myTeamId: string | null; isCommish: boolean; initialTeam?: string }) {
+function TradeRetros({ leagueId, myTeamId, isCommish, initialTeam }: { leagueId: string; myTeamId: string | null; isCommish: boolean; initialTeam?: string | undefined }) {
   const q = useQuery(tradeHistoryQuery(leagueId));
   const [team, setTeam] = useState<string>(initialTeam ?? "all");
   const [sort, setSort] = useState<Sort>("new");
