@@ -365,7 +365,7 @@ function MyTeamPage() {
       <p className="text-sm font-semibold">You're viewing this league without a team</p>
       <p className="mt-1 text-xs text-muted-foreground">You can still follow along: standings, matchups, trades and awards are all open. Setting a lineup, adding players and trading need a team — ask the commissioner for an invite to an open team.</p>
       <div className="mt-4 grid grid-cols-2 gap-2">
-        <Link to="/schedule" className="rounded-lg border border-border bg-surface-2 py-2 text-xs font-semibold">Standings & schedule</Link>
+        <Link to="/schedule" search={{ rivalry: undefined }} className="rounded-lg border border-border bg-surface-2 py-2 text-xs font-semibold">Standings & schedule</Link>
         <Link to="/matchups" className="rounded-lg border border-border bg-surface-2 py-2 text-xs font-semibold">Matchups</Link>
         <Link to="/trades" className="rounded-lg border border-border bg-surface-2 py-2 text-xs font-semibold">Trades</Link>
         <Link to="/superlatives" className="rounded-lg border border-border bg-surface-2 py-2 text-xs font-semibold">Superlatives</Link>
