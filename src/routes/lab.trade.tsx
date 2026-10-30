@@ -138,7 +138,28 @@ function Calculator() {
               <span className="text-[10px] font-bold uppercase tracking-[0.18em] text-muted-foreground">Verdict</span>
               <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${verdict === "Fair" ? "bg-lab/20 text-lab" : verdict === "Slight edge" ? "bg-warning/20 text-warning" : "bg-destructive/20 text-destructive"}`}>{verdict}</span>
             </div>
-            <p className="mt-1 font-display text-xl uppercase leading-tight">{headline}</p>
+            <div className="mt-1 flex items-center gap-3">
+              {(() => {
+                // Grade for the receiving side ("You get" / Team B's haul) from the value gap.
+                const g = gap >= 0.25 ? "A+" : gap >= 0.15 ? "A" : gap >= 0.07 ? "B+" : gap > -0.07 ? "B" : gap > -0.15 ? "C" : gap > -0.25 ? "D" : "F";
+                const tone = g.startsWith("A") ? "border-success/60 text-success" : g.startsWith("B") ? "border-lab/60 text-lab" : g === "C" ? "border-warning/60 text-warning" : "border-destructive/60 text-destructive";
+                return <span className={`flex h-14 w-14 shrink-0 flex-col items-center justify-center rounded-2xl border-2 ${tone}`}><span className="font-display text-2xl leading-none">{g}</span><span className="text-[8px] font-bold uppercase">{personal ? "your grade" : "Team A"}</span></span>;
+              })()}
+              <p className="font-display text-xl uppercase leading-tight">{headline}</p>
+            </div>
+            <div className="mt-3 grid grid-cols-3 gap-1.5 text-center">
+              {[
+                { k: "Rest of season", v: sr.ros - sg.ros },
+                { k: "Playoffs", v: Math.round((sr.playoffs - sg.playoffs) * 10) / 10 },
+                { k: lineup ? "Your lineup" : "Value gap", v: lineup ? Math.round(((lineup as { weekly?: number }).weekly ?? (tv - gv)) * 10) / 10 : Math.round((tv - gv) * 10) / 10 },
+              ].map((t) => (
+                <div key={t.k} className="rounded-xl bg-surface-2/70 px-1 py-1.5">
+                  <p className={`font-display text-lg leading-none tabular-nums ${t.v > 0 ? "text-success" : t.v < 0 ? "text-destructive" : ""}`}>{t.v > 0 ? "+" : ""}{t.v}</p>
+                  <p className="mt-0.5 text-[9px] font-bold uppercase tracking-wide text-muted-foreground">{t.k}</p>
+                </div>
+              ))}
+            </div>
+            <p className="mt-1 text-center text-[10px] text-muted-foreground">Points for the side that {personal ? "you receive" : "Team A receives"}, vs what's sent.</p>
             <div className="relative mt-3 h-4 overflow-hidden rounded-full bg-surface-2">
               <div className="absolute inset-y-0 left-0 bg-lab/80" style={{ width: `${100 - getShare}%` }} />
               <div className="absolute inset-y-0 right-0 bg-success/60" style={{ width: `${getShare}%` }} />
