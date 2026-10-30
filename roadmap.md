@@ -310,3 +310,12 @@ Plan: .lovable/plan/graphs-across-the-app-2026-10-20.md
 - [ ] Big Balls past ESPN seasons (2023-2025): ESPN keeps them private; needs the league's ESPN login cookies.
 - [ ] Traveling trophies: waiting on user's decision after explanation.
 - On hold: Smart Trade Finder, Live Win Probability & Swing Plays.
+
+## Other-sport parity (NBA/NHL/MLB/CFB)
+- [x] College weekly rankings load college players (QB/RB/WR/TE/Team) instead of NFL.
+- [x] Waiver game locks for daily sports: started-today players are claim-only until next morning.
+- [ ] History/Record Book/GOAT Ladder read native non-NFL seasons (hoops_matchups).
+- [ ] Superlatives for non-NFL leagues.
+- [ ] Game Day War Room for all sports.
+- [ ] Sport boards: NBA games-per-week, NHL goalie starts/PP1, MLB two-start pitchers/closers, CFB Saturday slate.
+- [ ] Trade Lab parity (position scarcity, trade history) for other sports.
