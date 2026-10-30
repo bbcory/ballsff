@@ -303,3 +303,10 @@ Plan: .lovable/plan/graphs-across-the-app-2026-10-20.md
 
 ## Still open
 - FCS play scope: 203 stored plays have empty competition but the FCS game page queries `fcs`, so it shows "No plays yet."
+
+## Game Day War Room + Rivalries
+- [x] War Room: live plays from my starters + opponent's starters, mini scoreboards for games with my players.
+- [x] Rivalry history from app seasons.
+- [ ] Big Balls past ESPN seasons (2023-2025): ESPN keeps them private; needs the league's ESPN login cookies.
+- [ ] Traveling trophies: waiting on user's decision after explanation.
+- On hold: Smart Trade Finder, Live Win Probability & Swing Plays.

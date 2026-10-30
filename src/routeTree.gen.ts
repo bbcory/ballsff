@@ -57,6 +57,7 @@ import { Route as LeagueProjectionAccuracyRouteImport } from './routes/_league/p
 import { Route as LeagueRankBoardRouteImport } from './routes/_league/rank-board'
 import { Route as LeagueRankingsRouteImport } from './routes/_league/rankings'
 import { Route as LeagueRecapRouteImport } from './routes/_league/recap'
+import { Route as LeagueRivalriesRouteImport } from './routes/_league/rivalries'
 import { Route as LeagueRosterRouteImport } from './routes/_league/roster'
 import { Route as LeagueRulesRouteImport } from './routes/_league/rules'
 import { Route as LeagueSafetyRouteImport } from './routes/_league/safety'
@@ -67,6 +68,7 @@ import { Route as LeagueTradeCalcRouteImport } from './routes/_league/trade-calc
 import { Route as LeagueTradesRouteImport } from './routes/_league/trades'
 import { Route as LeagueTrophyRoomRouteImport } from './routes/_league/trophy-room'
 import { Route as LeagueWaiversRouteImport } from './routes/_league/waivers'
+import { Route as LeagueWarRoomRouteImport } from './routes/_league/war-room'
 import { Route as LeagueWatchlistRouteImport } from './routes/_league/watchlist'
 import { Route as LeagueWeeklyRankingsRouteImport } from './routes/_league/weekly-rankings'
 import { Route as LeagueWhatsNewRouteImport } from './routes/_league/whats-new'
@@ -414,6 +416,11 @@ const LeagueRecapRoute = LeagueRecapRouteImport.update({
   path: '/recap',
   getParentRoute: () => LeagueRouteRoute,
 } as any)
+const LeagueRivalriesRoute = LeagueRivalriesRouteImport.update({
+  id: '/rivalries',
+  path: '/rivalries',
+  getParentRoute: () => LeagueRouteRoute,
+} as any)
 const LeagueRosterRoute = LeagueRosterRouteImport.update({
   id: '/roster',
   path: '/roster',
@@ -462,6 +469,11 @@ const LeagueTrophyRoomRoute = LeagueTrophyRoomRouteImport.update({
 const LeagueWaiversRoute = LeagueWaiversRouteImport.update({
   id: '/waivers',
   path: '/waivers',
+  getParentRoute: () => LeagueRouteRoute,
+} as any)
+const LeagueWarRoomRoute = LeagueWarRoomRouteImport.update({
+  id: '/war-room',
+  path: '/war-room',
   getParentRoute: () => LeagueRouteRoute,
 } as any)
 const LeagueWatchlistRoute = LeagueWatchlistRouteImport.update({
@@ -1071,6 +1083,7 @@ export interface FileRoutesByFullPath {
   '/rank-board': typeof LeagueRankBoardRoute
   '/rankings': typeof LeagueRankingsRoute
   '/recap': typeof LeagueRecapRoute
+  '/rivalries': typeof LeagueRivalriesRoute
   '/roster': typeof LeagueRosterRoute
   '/rules': typeof LeagueRulesRoute
   '/safety': typeof LeagueSafetyRoute
@@ -1081,6 +1094,7 @@ export interface FileRoutesByFullPath {
   '/trades': typeof LeagueTradesRoute
   '/trophy-room': typeof LeagueTrophyRoomRoute
   '/waivers': typeof LeagueWaiversRoute
+  '/war-room': typeof LeagueWarRoomRoute
   '/watchlist': typeof LeagueWatchlistRoute
   '/weekly-rankings': typeof LeagueWeeklyRankingsRoute
   '/whats-new': typeof LeagueWhatsNewRoute
@@ -1233,6 +1247,7 @@ export interface FileRoutesByTo {
   '/rank-board': typeof LeagueRankBoardRoute
   '/rankings': typeof LeagueRankingsRoute
   '/recap': typeof LeagueRecapRoute
+  '/rivalries': typeof LeagueRivalriesRoute
   '/roster': typeof LeagueRosterRoute
   '/rules': typeof LeagueRulesRoute
   '/safety': typeof LeagueSafetyRoute
@@ -1242,6 +1257,7 @@ export interface FileRoutesByTo {
   '/trades': typeof LeagueTradesRoute
   '/trophy-room': typeof LeagueTrophyRoomRoute
   '/waivers': typeof LeagueWaiversRoute
+  '/war-room': typeof LeagueWarRoomRoute
   '/watchlist': typeof LeagueWatchlistRoute
   '/weekly-rankings': typeof LeagueWeeklyRankingsRoute
   '/whats-new': typeof LeagueWhatsNewRoute
@@ -1398,6 +1414,7 @@ export interface FileRoutesById {
   '/_league/rank-board': typeof LeagueRankBoardRoute
   '/_league/rankings': typeof LeagueRankingsRoute
   '/_league/recap': typeof LeagueRecapRoute
+  '/_league/rivalries': typeof LeagueRivalriesRoute
   '/_league/roster': typeof LeagueRosterRoute
   '/_league/rules': typeof LeagueRulesRoute
   '/_league/safety': typeof LeagueSafetyRoute
@@ -1408,6 +1425,7 @@ export interface FileRoutesById {
   '/_league/trades': typeof LeagueTradesRoute
   '/_league/trophy-room': typeof LeagueTrophyRoomRoute
   '/_league/waivers': typeof LeagueWaiversRoute
+  '/_league/war-room': typeof LeagueWarRoomRoute
   '/_league/watchlist': typeof LeagueWatchlistRoute
   '/_league/weekly-rankings': typeof LeagueWeeklyRankingsRoute
   '/_league/whats-new': typeof LeagueWhatsNewRoute
@@ -1566,6 +1584,7 @@ export interface FileRouteTypes {
     | '/rank-board'
     | '/rankings'
     | '/recap'
+    | '/rivalries'
     | '/roster'
     | '/rules'
     | '/safety'
@@ -1576,6 +1595,7 @@ export interface FileRouteTypes {
     | '/trades'
     | '/trophy-room'
     | '/waivers'
+    | '/war-room'
     | '/watchlist'
     | '/weekly-rankings'
     | '/whats-new'
@@ -1728,6 +1748,7 @@ export interface FileRouteTypes {
     | '/rank-board'
     | '/rankings'
     | '/recap'
+    | '/rivalries'
     | '/roster'
     | '/rules'
     | '/safety'
@@ -1737,6 +1758,7 @@ export interface FileRouteTypes {
     | '/trades'
     | '/trophy-room'
     | '/waivers'
+    | '/war-room'
     | '/watchlist'
     | '/weekly-rankings'
     | '/whats-new'
@@ -1892,6 +1914,7 @@ export interface FileRouteTypes {
     | '/_league/rank-board'
     | '/_league/rankings'
     | '/_league/recap'
+    | '/_league/rivalries'
     | '/_league/roster'
     | '/_league/rules'
     | '/_league/safety'
@@ -1902,6 +1925,7 @@ export interface FileRouteTypes {
     | '/_league/trades'
     | '/_league/trophy-room'
     | '/_league/waivers'
+    | '/_league/war-room'
     | '/_league/watchlist'
     | '/_league/weekly-rankings'
     | '/_league/whats-new'
@@ -2412,6 +2436,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LeagueRecapRouteImport
       parentRoute: typeof LeagueRouteRoute
     }
+    '/_league/rivalries': {
+      id: '/_league/rivalries'
+      path: '/rivalries'
+      fullPath: '/rivalries'
+      preLoaderRoute: typeof LeagueRivalriesRouteImport
+      parentRoute: typeof LeagueRouteRoute
+    }
     '/_league/roster': {
       id: '/_league/roster'
       path: '/roster'
@@ -2480,6 +2511,13 @@ declare module '@tanstack/react-router' {
       path: '/waivers'
       fullPath: '/waivers'
       preLoaderRoute: typeof LeagueWaiversRouteImport
+      parentRoute: typeof LeagueRouteRoute
+    }
+    '/_league/war-room': {
+      id: '/_league/war-room'
+      path: '/war-room'
+      fullPath: '/war-room'
+      preLoaderRoute: typeof LeagueWarRoomRouteImport
       parentRoute: typeof LeagueRouteRoute
     }
     '/_league/watchlist': {
@@ -3288,6 +3326,7 @@ interface LeagueRouteRouteChildren {
   LeagueRankBoardRoute: typeof LeagueRankBoardRoute
   LeagueRankingsRoute: typeof LeagueRankingsRoute
   LeagueRecapRoute: typeof LeagueRecapRoute
+  LeagueRivalriesRoute: typeof LeagueRivalriesRoute
   LeagueRosterRoute: typeof LeagueRosterRoute
   LeagueRulesRoute: typeof LeagueRulesRoute
   LeagueSafetyRoute: typeof LeagueSafetyRoute
@@ -3298,6 +3337,7 @@ interface LeagueRouteRouteChildren {
   LeagueTradesRoute: typeof LeagueTradesRoute
   LeagueTrophyRoomRoute: typeof LeagueTrophyRoomRoute
   LeagueWaiversRoute: typeof LeagueWaiversRoute
+  LeagueWarRoomRoute: typeof LeagueWarRoomRoute
   LeagueWatchlistRoute: typeof LeagueWatchlistRoute
   LeagueWeeklyRankingsRoute: typeof LeagueWeeklyRankingsRoute
   LeagueWhatsNewRoute: typeof LeagueWhatsNewRoute
@@ -3358,6 +3398,7 @@ const LeagueRouteRouteChildren: LeagueRouteRouteChildren = {
   LeagueRankBoardRoute: LeagueRankBoardRoute,
   LeagueRankingsRoute: LeagueRankingsRoute,
   LeagueRecapRoute: LeagueRecapRoute,
+  LeagueRivalriesRoute: LeagueRivalriesRoute,
   LeagueRosterRoute: LeagueRosterRoute,
   LeagueRulesRoute: LeagueRulesRoute,
   LeagueSafetyRoute: LeagueSafetyRoute,
@@ -3368,6 +3409,7 @@ const LeagueRouteRouteChildren: LeagueRouteRouteChildren = {
   LeagueTradesRoute: LeagueTradesRoute,
   LeagueTrophyRoomRoute: LeagueTrophyRoomRoute,
   LeagueWaiversRoute: LeagueWaiversRoute,
+  LeagueWarRoomRoute: LeagueWarRoomRoute,
   LeagueWatchlistRoute: LeagueWatchlistRoute,
   LeagueWeeklyRankingsRoute: LeagueWeeklyRankingsRoute,
   LeagueWhatsNewRoute: LeagueWhatsNewRoute,
