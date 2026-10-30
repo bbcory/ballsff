@@ -16,7 +16,7 @@ function league() {
     slots: [{ slot: "QB", count: 1 }],
     draft: [{ teamId: "A", playerId: "qa", round: 1, overall: 1, name: "qa" }, { teamId: "B", playerId: "qb", round: 1, overall: 2, name: "qb" }],
     trades: [],
-    tradedIn: new Map(),
+    acquisitions: [],
     whatIf: [],
   });
 }
@@ -34,11 +34,11 @@ describe("superlatives", () => {
     expect(a.find((x) => x.key === "overachiever")!.rows[0]!.teamId).toBe("B");
     expect(a.find((x) => x.key === "disappointment")!.rows[0]!.teamId).toBe("A");
   });
-  it("bench bench player on the bench isn't a pickup; undrafted starter would be", () => {
+  it("no logged adds means no pickup points", () => {
     expect(league().find((x) => x.key === "waiver-wizard")!.rows.every((r) => r.value === 0)).toBe(true);
   });
 
-  it("a player arriving from another league roster is a trade, not a pickup; from nobody's roster is a pickup", () => {
+  it("only a logged waiver/free-agent add counts as a pickup", () => {
     const facts = new Map([P("star", "WR", { 1: 10, 2: 30 }), P("fa", "WR", { 2: 20 })].map((p) => [p.id, p]));
     const a = computeSuperlatives({
       teams: [{ id: "A", name: "A" }, { id: "B", name: "B" }],
@@ -47,7 +47,8 @@ describe("superlatives", () => {
       lineup: (t, w) => (w === 1 ? (t === "B" ? { starters: ["star"], bench: [] } : { starters: [], bench: [] }) : t === "A" ? { starters: ["star", "fa"], bench: [] } : { starters: [], bench: [] }),
       facts, slots: [{ slot: "WR", count: 2 }],
       draft: [{ teamId: "B", playerId: "star", round: 1, overall: 1, name: "star" }],
-      trades: [], tradedIn: new Map(), whatIf: [],
+      trades: [], whatIf: [],
+      acquisitions: [{ teamId: "A", playerId: "star", week: 2, how: "trade" }, { teamId: "A", playerId: "fa", week: 2, how: "pickup" }],
     });
     const ww = a.find((x) => x.key === "waiver-wizard")!;
     expect(ww.rows.find((r) => r.teamId === "A")!.value).toBe(20);
