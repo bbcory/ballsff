@@ -51,6 +51,6 @@ describe("league lore", () => {
     const r = recordBook(games, 25);
     expect(r.highs).toHaveLength(25);
     expect(r.blowouts).toHaveLength(25);
-    expect(r.highs[0].pts).toBe(129);
+    expect(r.highs[0]!.pts).toBe(129);
   });
 });
