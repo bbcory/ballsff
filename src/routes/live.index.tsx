@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CalendarDays, ChevronDown, RefreshCw, Search } from "lucide-react";
@@ -98,7 +98,7 @@ function ScoreboardPage() {
   // No date in the URL means "let the server pick the right day for this league".
   const keyDate = date ?? "";
   const activeCompetition = normalizeCompetition(sport, competition);
-  const { data, isLoading } = useQuery(scoreboardQuery(sport, keyDate, activeCompetition));
+  const { data, isLoading, dataUpdatedAt, isFetching } = useQuery(scoreboardQuery(sport, keyDate, activeCompetition));
   const day = data?.date ?? date ?? "";
   // The cache entry is keyed by the requested date, not the resolved one.
   useScoreboardRealtime(sport, keyDate, true);
@@ -134,6 +134,8 @@ function ScoreboardPage() {
 
   const days = data?.days?.length ? data.days : day ? [day] : [];
   const liveCount = games.filter((g) => g.status === "in").length;
+  // Next day in the feed's slate list after the one being viewed.
+  const nextSlate = days.find((d) => d > day) ?? null;
   const moments = useQuery({ ...dayMomentsQuery(sport, day, liveCount > 0, activeCompetition), enabled: tab === "scores" && Boolean(day) });
   // Brackets stay hidden until a sport is within about a week of its postseason.
   const showBracket =
@@ -376,6 +378,8 @@ function ScoreboardPage() {
             </button>
           </div>
 
+          <Freshness updatedAt={dataUpdatedAt} fetching={isFetching || refreshing} live={liveCount > 0} />
+
           {isCollege(sport) && (
             <div className="mb-2 flex justify-end">
               <button
@@ -400,11 +404,19 @@ function ScoreboardPage() {
             </div>
           ) : games.length === 0 ? (
             <>
-              <p className="rounded-xl border border-border bg-surface-2 p-4 text-sm text-muted-foreground">
-                {isCollege(sport) && top25Only
-                  ? "No ranked teams are playing on this day. Switch to All games to see the full slate."
-                  : "Nothing on the schedule for this day."}
-              </p>
+              <div className="rounded-xl border border-border bg-surface-2 p-4 text-center">
+                <CalendarDays className="mx-auto mb-1.5 h-5 w-5 text-muted-foreground" />
+                <p className="text-sm font-semibold">
+                  {isCollege(sport) && top25Only ? "No ranked teams playing" : data?.seasonOver ? "Season's over" : `No ${sportConfig(sport).label} games ${day ? dayLabel(day).toLowerCase() === "today" ? "today" : "on " + dayLabel(day) : "today"}`}
+                </p>
+                {isCollege(sport) && top25Only ? (
+                  <button type="button" onClick={() => setTop25Only(false)} className="mt-2 h-8 rounded-md border border-primary/50 px-3 text-[11px] font-semibold uppercase text-primary">Show all games</button>
+                ) : nextSlate ? (
+                  <button type="button" onClick={() => go({ date: nextSlate })} className="mt-2 h-8 rounded-md bg-primary px-3 text-[11px] font-semibold uppercase text-primary-foreground">Next games: {dayLabel(nextSlate)}</button>
+                ) : (
+                  <button type="button" onClick={() => setCalendarOpen(true)} className="mt-2 h-8 rounded-md border border-border px-3 text-[11px] font-semibold uppercase text-foreground">Pick a date</button>
+                )}
+              </div>
               <QuietGameCards sport={sport} />
               {sport === "ufc" && <UfcQuietFiller />}
             </>
@@ -425,6 +437,7 @@ function ScoreboardPage() {
               )}
             </>
           )}
+          <div className="mt-6 border-t-2 border-border/80" aria-hidden />
           <SportNews key={`${sport}:${activeCompetition}`} sport={sport} competition={activeCompetition} />
         </>
       )}
@@ -443,5 +456,25 @@ function ScoreboardPage() {
       )}
       {searchOpen && <ScoresSearch onClose={() => setSearchOpen(false)} />}
     </LiveShell>
+  );
+}
+
+/** "Updated 12s ago · auto-refreshing" — ticks locally so users can trust the board. */
+function Freshness({ updatedAt, fetching, live }: { updatedAt: number; fetching: boolean; live: boolean }) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 5_000);
+    return () => clearInterval(t);
+  }, []);
+  if (!updatedAt) return null;
+  const secs = Math.max(0, Math.round((now - updatedAt) / 1000));
+  const ago = secs < 10 ? "just now" : secs < 60 ? `${secs}s ago` : `${Math.floor(secs / 60)}m ago`;
+  return (
+    <p className="-mt-1 mb-2 flex items-center gap-1.5 text-[10px] text-muted-foreground" aria-live="polite">
+      <span className={`h-1.5 w-1.5 rounded-full ${fetching ? "animate-pulse bg-primary" : live ? "bg-destructive" : "bg-muted-foreground/50"}`} />
+      {fetching ? "Updating…" : `Updated ${ago}`}
+      <span aria-hidden>·</span>
+      {live ? "Auto-refreshing every few seconds" : "Auto-refreshes"}
+    </p>
   );
 }
