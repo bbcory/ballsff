@@ -93,7 +93,7 @@ export const importHistory = createServerFn({ method: "POST" })
       a.from("teams_v2").select("id, name").eq("league_id", data.leagueId),
       a.from("league_history_franchises").select("season, espn_team_id, owner_ids, team_id, former_label").eq("league_id", data.leagueId),
     ]);
-    const ownerToTeam = new Map<string, string>();
+    const ownerToTeam: Map<string, string> = new Map();
     for (const f of existing ?? []) if (f.team_id) for (const o of f.owner_ids ?? []) ownerToTeam.set(o, f.team_id);
     try {
       const cur = await pullSeason(2026, cookie);
