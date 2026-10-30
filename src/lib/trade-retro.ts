@@ -1,0 +1,350 @@
+/**
+ * Trade retros and draft what-ifs — pure math, no I/O.
+ *
+ * "Then"  = each player's pre-game weekly projection at the trade week × weeks left.
+ * "Now"   = real fantasy points scored since the trade + today's projection × weeks left.
+ * Both use the same points scale, so the swing between them is apples to apples.
+ */
+
+export interface RetroPlayerFacts {
+  id: string;
+  name: string;
+  position: string;
+  nflTeam: string | null;
+  headshot: string | null;
+  injury: string | null;
+  bye: number | null;
+  /** Stored pre-game projection per week. */
+  proj: Record<number, number>;
+  /** Actual fantasy points per week (only weeks he played). */
+  pts: Record<number, number>;
+}
+
+export interface RetroContext {
+  /** Last week with final scores. */
+  lastFinal: number;
+  /** Week the app is on now. */
+  currentWeek: number;
+  /** Last fantasy week that counts (incl. playoffs). */
+  finalWeek: number;
+}
+
+export interface RetroTradeInput {
+  id: string;
+  date: string;
+  effectiveWeek: number;
+  teamA: string;
+  teamB: string;
+  items: { playerId: string; from: string; to: string }[];
+}
+
+export interface RetroPlayer {
+  id: string;
+  name: string;
+  position: string;
+  nflTeam: string | null;
+  headshot: string | null;
+  injury: string | null;
+  to: string;
+  rateThen: number;
+  valueThen: number;
+  pointsSince: number;
+  expectedSince: number;
+  gamesPlayed: number;
+  gamesMissed: number;
+  ppgSince: number;
+  rateNow: number;
+  rosNow: number;
+  valueNow: number;
+  weekly: { week: number; pts: number | null; proj: number }[];
+  drivers: RetroDriver[];
+}
+
+export interface RetroDriver {
+  kind: "injury" | "surge" | "slump" | "role_up" | "role_down";
+  text: string;
+  /** Points effect vs the trade-time expectation (signed). */
+  impact: number;
+}
+
+export interface RetroSide {
+  teamId: string;
+  receives: RetroPlayer[];
+  gives: RetroPlayer[];
+  thenIn: number;
+  thenOut: number;
+  thenNet: number;
+  sinceIn: number;
+  sinceOut: number;
+  nowIn: number;
+  nowOut: number;
+  nowNet: number;
+  letterThen: string;
+  letterNow: string;
+}
+
+export type RetroVerdict = "heist" | "clear" | "even";
+
+export interface RetroResult {
+  id: string;
+  date: string;
+  effectiveWeek: number;
+  weeksSince: number;
+  sides: [RetroSide, RetroSide];
+  /** Team ahead now (null = even). */
+  winnerNow: string | null;
+  winnerThen: string | null;
+  /** Points margin for the team ahead now. */
+  margin: number;
+  thenMargin: number;
+  verdict: RetroVerdict;
+  flipped: boolean;
+  /** Cumulative points margin (team A view) after each finished week. */
+  timeline: { week: number; margin: number }[];
+}
+
+const r1 = (n: number) => Math.round(n * 10) / 10;
+
+function weeksLeft(from: number, to: number, bye: number | null) {
+  let n = 0;
+  for (let w = from; w <= to; w++) if (w !== bye) n++;
+  return n;
+}
+
+/** Weekly projection near a week; ignores bye zeros. */
+function rateAt(p: RetroPlayerFacts, week: number) {
+  const vals: number[] = [];
+  for (const w of [week, week + 1]) {
+    if (w === p.bye) continue;
+    const v = p.proj[w];
+    if (typeof v === "number") vals.push(v);
+  }
+  if (!vals.length) {
+    // Nearest earlier projection.
+    for (let w = week - 1; w >= 1; w--) {
+      if (w !== p.bye && typeof p.proj[w] === "number") return p.proj[w]!;
+    }
+    return 0;
+  }
+  return vals.reduce((a, b) => a + b, 0) / vals.length;
+}
+
+/** Same scale as trade alerts: most real trades land B/C, only lopsided ones reach A+/F. */
+export function retroLetter(valueIn: number, valueOut: number) {
+  const max = Math.max(valueIn, valueOut, 1);
+  const z = Math.tanh((valueIn - valueOut) / max / 0.5);
+  const table: [number, string][] = [
+    [0.5, "A+"], [0.36, "A"], [0.24, "A-"], [0.13, "B+"], [0.05, "B"],
+    [-0.05, "B-"], [-0.13, "C+"], [-0.24, "C"], [-0.36, "C-"], [-0.5, "D"],
+  ];
+  return table.find(([cut]) => z >= cut)?.[1] ?? "F";
+}
+
+export function verdictFor(margin: number): RetroVerdict {
+  const m = Math.abs(margin);
+  return m > 60 ? "heist" : m >= 25 ? "clear" : "even";
+}
+
+function playerRetro(p: RetroPlayerFacts, to: string, eff: number, ctx: RetroContext): RetroPlayer {
+  const rateThen = rateAt(p, eff);
+  const valueThen = rateThen * weeksLeft(eff, ctx.finalWeek, p.bye);
+  let pointsSince = 0;
+  let expectedSince = 0;
+  let played = 0;
+  let missed = 0;
+  const weekly: RetroPlayer["weekly"] = [];
+  for (let w = eff; w <= ctx.lastFinal; w++) {
+    if (w === p.bye) continue;
+    const pts = p.pts[w];
+    const proj = p.proj[w] ?? rateThen;
+    expectedSince += proj;
+    if (typeof pts === "number") {
+      pointsSince += pts;
+      played++;
+    } else missed++;
+    weekly.push({ week: w, pts: typeof pts === "number" ? r1(pts) : null, proj: r1(proj) });
+  }
+  const nowStart = Math.max(ctx.lastFinal + 1, eff);
+  const rateNow = rateAt(p, nowStart);
+  const rosNow = rateNow * weeksLeft(nowStart, ctx.finalWeek, p.bye);
+  const ppgSince = played ? pointsSince / played : 0;
+
+  const drivers: RetroDriver[] = [];
+  if (missed >= 2) {
+    drivers.push({ kind: "injury", text: `${p.name} missed ${missed} game${missed === 1 ? "" : "s"} since the deal`, impact: r1(-missed * rateThen) });
+  }
+  if (played >= 2 && ppgSince - rateThen >= 3) {
+    drivers.push({ kind: "surge", text: `${p.name} is scoring ${r1(ppgSince)} a game vs ${r1(rateThen)} expected`, impact: r1((ppgSince - rateThen) * played) });
+  } else if (played >= 2 && rateThen - ppgSince >= 3) {
+    drivers.push({ kind: "slump", text: `${p.name} is scoring ${r1(ppgSince)} a game vs ${r1(rateThen)} expected`, impact: r1((ppgSince - rateThen) * played) });
+  }
+  const left = weeksLeft(nowStart, ctx.finalWeek, p.bye);
+  if (left > 0 && rateNow - rateThen >= 3) {
+    drivers.push({ kind: "role_up", text: `${p.name}'s projection rose from ${r1(rateThen)} to ${r1(rateNow)} a week`, impact: r1((rateNow - rateThen) * left) });
+  } else if (left > 0 && rateThen - rateNow >= 3) {
+    drivers.push({ kind: "role_down", text: `${p.name}'s projection fell from ${r1(rateThen)} to ${r1(rateNow)} a week`, impact: r1((rateNow - rateThen) * left) });
+  }
+
+  return {
+    id: p.id, name: p.name, position: p.position, nflTeam: p.nflTeam, headshot: p.headshot, injury: p.injury, to,
+    rateThen: r1(rateThen), valueThen: r1(valueThen), pointsSince: r1(pointsSince), expectedSince: r1(expectedSince),
+    gamesPlayed: played, gamesMissed: missed, ppgSince: r1(ppgSince), rateNow: r1(rateNow), rosNow: r1(rosNow),
+    valueNow: r1(pointsSince + rosNow), weekly, drivers,
+  };
+}
+
+const sum = (xs: RetroPlayer[], k: keyof RetroPlayer) => xs.reduce((a, p) => a + (p[k] as number), 0);
+
+export function retroTrade(t: RetroTradeInput, facts: Map<string, RetroPlayerFacts>, ctx: RetroContext): RetroResult {
+  const eff = Math.max(1, t.effectiveWeek);
+  const players = t.items
+    .map((i) => {
+      const f = facts.get(i.playerId);
+      return f ? playerRetro(f, i.to, eff, ctx) : null;
+    })
+    .filter((p): p is RetroPlayer => !!p);
+
+  const side = (teamId: string): RetroSide => {
+    const receives = players.filter((p) => p.to === teamId);
+    const gives = players.filter((p) => p.to !== teamId);
+    const thenIn = sum(receives, "valueThen");
+    const thenOut = sum(gives, "valueThen");
+    const nowIn = sum(receives, "valueNow");
+    const nowOut = sum(gives, "valueNow");
+    return {
+      teamId, receives, gives,
+      thenIn: r1(thenIn), thenOut: r1(thenOut), thenNet: r1(thenIn - thenOut),
+      sinceIn: r1(sum(receives, "pointsSince")), sinceOut: r1(sum(gives, "pointsSince")),
+      nowIn: r1(nowIn), nowOut: r1(nowOut), nowNet: r1(nowIn - nowOut),
+      letterThen: retroLetter(thenIn, thenOut), letterNow: retroLetter(nowIn, nowOut),
+    };
+  };
+  const a = side(t.teamA);
+  const b = side(t.teamB);
+  const margin = a.nowNet;
+  const thenMargin = a.thenNet;
+  const verdict = verdictFor(margin);
+  const winnerNow = verdict === "even" ? null : margin > 0 ? t.teamA : t.teamB;
+  const winnerThen = Math.abs(thenMargin) < 25 ? null : thenMargin > 0 ? t.teamA : t.teamB;
+  const flipped = Math.abs(thenMargin) >= 10 && Math.abs(margin) >= 10 && Math.sign(thenMargin) !== Math.sign(margin);
+
+  const timeline: RetroResult["timeline"] = [];
+  let run = 0;
+  for (let w = eff; w <= ctx.lastFinal; w++) {
+    for (const p of players) {
+      const pts = p.weekly.find((x) => x.week === w)?.pts ?? 0;
+      run += p.to === t.teamA ? pts : -pts;
+    }
+    timeline.push({ week: w, margin: r1(run) });
+  }
+
+  return {
+    id: t.id, date: t.date, effectiveWeek: eff, weeksSince: Math.max(0, ctx.lastFinal - eff + 1),
+    sides: [a, b], winnerNow, winnerThen, margin: Math.abs(margin), thenMargin: Math.abs(thenMargin),
+    verdict, flipped, timeline,
+  };
+}
+
+/** Per-team trade record: wins/losses by current verdict and net points. */
+export function tradeRecord(results: RetroResult[], teamId: string) {
+  let wins = 0, losses = 0, even = 0, net = 0;
+  for (const r of results) {
+    const s = r.sides.find((x) => x.teamId === teamId);
+    if (!s) continue;
+    net += s.nowNet;
+    if (r.winnerNow === teamId) wins++;
+    else if (r.winnerNow === null) even++;
+    else losses++;
+  }
+  return { wins, losses, even, net: r1(net) };
+}
+
+// ---------------------------------------------------------------- Draft what-if
+
+export interface SlotCount { slot: string; count: number }
+
+const ELIGIBLE: Record<string, string[]> = {
+  QB: ["QB"], RB: ["RB"], WR: ["WR"], TE: ["TE"], K: ["K"], DEF: ["DEF"],
+  FLEX: ["RB", "WR", "TE"], WRRB: ["WR", "RB"], SUPERFLEX: ["QB", "RB", "WR", "TE"],
+};
+const FILL_ORDER = ["QB", "RB", "WR", "TE", "K", "DEF", "WRRB", "FLEX", "SUPERFLEX"];
+
+/**
+ * Best legal lineup by PRE-GAME projection (no hindsight), scored with actual points.
+ * Returns the lineup and its actual total.
+ */
+export function projectedLineup(players: RetroPlayerFacts[], slots: SlotCount[], week: number) {
+  const used = new Set<string>();
+  const picks: { slot: string; id: string; name: string; proj: number; pts: number }[] = [];
+  const pool = players
+    .map((p) => ({ p, proj: p.bye === week ? 0 : (p.proj[week] ?? 0) }))
+    .sort((a, b) => b.proj - a.proj);
+  for (const slot of FILL_ORDER) {
+    const count = slots.find((s) => s.slot === slot)?.count ?? 0;
+    const elig = ELIGIBLE[slot] ?? [];
+    for (let i = 0; i < count; i++) {
+      const hit = pool.find((x) => !used.has(x.p.id) && elig.includes(x.p.position) && x.proj > 0);
+      if (!hit) continue;
+      used.add(hit.p.id);
+      picks.push({ slot, id: hit.p.id, name: hit.p.name, proj: r1(hit.proj), pts: r1(hit.p.pts[week] ?? 0) });
+    }
+  }
+  return { picks, total: r1(picks.reduce((a, p) => a + p.pts, 0)), projected: r1(picks.reduce((a, p) => a + p.proj, 0)) };
+}
+
+export interface WhatIfWeek {
+  week: number;
+  opponent: string | null;
+  draftedScore: number;
+  realScore: number;
+  oppScore: number;
+  draftedResult: "W" | "L" | "T" | null;
+  realResult: "W" | "L" | "T" | null;
+}
+
+export interface WhatIfTeam {
+  teamId: string;
+  weeks: WhatIfWeek[];
+  drafted: { w: number; l: number; t: number; pf: number };
+  real: { w: number; l: number; t: number; pf: number };
+  /** Real wins minus drafted-roster wins: what in-season moves were worth. */
+  movesWins: number;
+  movesPoints: number;
+}
+
+const res = (a: number, b: number): "W" | "L" | "T" => (a > b ? "W" : a < b ? "L" : "T");
+
+export function draftWhatIf(opts: {
+  teams: string[];
+  drafted: Map<string, RetroPlayerFacts[]>;
+  slots: SlotCount[];
+  weeks: number[];
+  games: { week: number; home: string; away: string }[];
+  actual: (teamId: string, week: number) => number | null;
+}): WhatIfTeam[] {
+  return opts.teams.map((teamId) => {
+    const weeks: WhatIfWeek[] = [];
+    const d = { w: 0, l: 0, t: 0, pf: 0 };
+    const r = { w: 0, l: 0, t: 0, pf: 0 };
+    for (const week of opts.weeks) {
+      const g = opts.games.find((x) => x.week === week && (x.home === teamId || x.away === teamId));
+      const opp = g ? (g.home === teamId ? g.away : g.home) : null;
+      const draftedScore = projectedLineup(opts.drafted.get(teamId) ?? [], opts.slots, week).total;
+      const realScore = opts.actual(teamId, week) ?? 0;
+      const oppScore = opp ? (opts.actual(opp, week) ?? 0) : 0;
+      const dr = opp ? res(draftedScore, oppScore) : null;
+      const rr = opp ? res(realScore, oppScore) : null;
+      for (const [rec, x] of [[d, dr], [r, rr]] as const) {
+        if (x === "W") rec.w++;
+        else if (x === "L") rec.l++;
+        else if (x === "T") rec.t++;
+      }
+      d.pf += draftedScore;
+      r.pf += realScore;
+      weeks.push({ week, opponent: opp, draftedScore, realScore: r1(realScore), oppScore: r1(oppScore), draftedResult: dr, realResult: rr });
+    }
+    d.pf = r1(d.pf);
+    r.pf = r1(r.pf);
+    return { teamId, weeks, drafted: d, real: r, movesWins: r.w - d.w, movesPoints: r1(r.pf - d.pf) };
+  });
+}
