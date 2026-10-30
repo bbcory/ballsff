@@ -196,5 +196,7 @@ export async function listSuperlativeWins(leagueId: string) {
   const { season } = await currentWeek();
   const db = await admin();
   const { data } = await db.from("superlative_wins").select("scope, week, award_key, title, team_id, display, detail, points, created_at").eq("league_id", leagueId).eq("season", season).order("week", { ascending: false });
-  return (data ?? []) as { scope: "week" | "season"; week: number; award_key: string; title: string; team_id: string; display: string; detail: string | null; points: number }[];
+  const { data: teams } = await db.from("teams_v2").select("id, name").eq("league_id", leagueId);
+  const nm = new Map((teams ?? []).map((t: any) => [t.id, t.name as string]));
+  return ((data ?? []) as any[]).map((r) => ({ ...r, team_name: nm.get(r.team_id) ?? "Team" })) as { scope: "week" | "season"; week: number; award_key: string; title: string; team_id: string; team_name: string; display: string; detail: string | null; points: number }[];
 }
