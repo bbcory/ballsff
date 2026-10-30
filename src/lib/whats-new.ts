@@ -6,6 +6,7 @@
  * gives the bullet a "Take me there" link.
  */
 export const RECENT_HIGHLIGHTS: string[] = [
+  "History lists now expand: Record Book, steals/busts, head-to-head and trades can all show beyond the top few | /history",
   "GOAT Ladder: an all-time ranking of every manager, with the full scoring formula shown | /history?tab=goat",
   "League History hub: Record Book, Trophy Room, Seasons, Managers, Head-to-Head, Drafts, Trades and Superlatives | /history",
   "Season recap pages and manager career pages, including former members | /history?tab=seasons",
