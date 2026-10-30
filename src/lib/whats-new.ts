@@ -15,6 +15,7 @@ export const RECENT_HIGHLIGHTS: string[] = [
   "Reigning champion banner on the league home page | /",
   "All-time rivalry records going back through past seasons | /rivalries",
   "Game Day War Room: live matchup context and rivalry history | /war-room",
+  "Basketball, hockey, baseball and college leagues: War Room, trade grades, position-aware trade values and new weekly ranking tools | /war-room",
   "Send feedback right from the app",
   "What's New archive: every past update in one place | /whats-new",
   "GOAT Ladder now rewards longevity and has a full-screen view for screenshots | /history?tab=goat",

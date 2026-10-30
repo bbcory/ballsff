@@ -30,7 +30,7 @@ function WarRoom() {
 
   if (q.isLoading) return <><PageHeader eyebrow="Game day" title="War Room" /><p className="panel p-6 text-center text-sm text-muted-foreground">Loading your matchup…</p></>;
   if (q.isError || !d) return <><PageHeader eyebrow="Game day" title="War Room" /><p className="panel p-6 text-center text-sm text-muted-foreground">Couldn't load the War Room. <button className="font-semibold text-primary" onClick={() => q.refetch()}>Retry</button></p></>;
-  if (!d.supported) return <><PageHeader eyebrow="Game day" title="War Room" /><p className="panel p-6 text-center text-sm text-muted-foreground">The War Room is football-only for now.</p></>;
+  if (!d.supported) return <><PageHeader eyebrow="Game day" title="War Room" /><p className="panel p-6 text-center text-sm text-muted-foreground">The War Room isn’t available for this sport yet.</p></>;
   if (!d.me) return <><PageHeader eyebrow="Game day" title="War Room" /><p className="panel p-6 text-center text-sm text-muted-foreground">You need a team in this league to use the War Room.</p></>;
 
   const plays = d.plays.filter((p) => filter === "all" || p.hits.some((h) => h.side === filter));
