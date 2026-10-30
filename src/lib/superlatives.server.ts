@@ -24,6 +24,13 @@ export async function getSuperlatives(leagueId: string): Promise<LeagueSuperlati
   const hit = cache.get(leagueId);
   if (hit && Date.now() - hit.at < TTL) return hit.data;
   const db = await admin();
+  const { data: lg } = await db.from("leagues").select("sport").eq("id", leagueId).maybeSingle();
+  const { isDailySport } = await import("./fantasy-sports");
+  if (isDailySport(lg?.sport)) {
+    const data = await dailySuperlatives(leagueId);
+    cache.set(leagueId, { at: Date.now(), data });
+    return data;
+  }
   const { season, week } = await currentWeek();
   const lastFinal = await lastFinalWeek(leagueId, week);
   const weeks = Array.from({ length: Math.max(0, lastFinal) }, (_, i) => i + 1);
@@ -199,4 +206,37 @@ export async function listSuperlativeWins(leagueId: string) {
   const { data: teams } = await db.from("teams_v2").select("id, name").eq("league_id", leagueId);
   const nm = new Map((teams ?? []).map((t: any) => [t.id, t.name as string]));
   return ((data ?? []) as any[]).map((r) => ({ ...r, team_name: nm.get(r.team_id) ?? "Team" })) as { scope: "week" | "season"; week: number; award_key: string; title: string; team_id: string; team_name: string; display: string; detail: string | null; points: number }[];
+}
+
+/** Basketball/hockey/baseball/college: score-based awards from finished head-to-head weeks. */
+async function dailySuperlatives(leagueId: string): Promise<LeagueSuperlatives> {
+  const db = await admin();
+  const { hoopsLoreGames } = await import("./hoops.server");
+  const [{ season, games }, { data: teams }, settings] = await Promise.all([
+    hoopsLoreGames(leagueId),
+    db.from("teams_v2").select("id, name, logo_url").eq("league_id", leagueId),
+    getLeagueSettings(leagueId),
+  ]);
+  const reg = games.filter((g) => !g.playoff);
+  const sc = new Map<string, { actual: number; projected: number }>();
+  for (const g of reg) {
+    sc.set(`${g.home}:${g.week}`, { actual: g.homePts, projected: g.homePts });
+    sc.set(`${g.away}:${g.week}`, { actual: g.awayPts, projected: g.awayPts });
+  }
+  const weeks = [...new Set(reg.map((g) => g.week))].sort((a, b) => a - b);
+  const t = (teams ?? []).map((x: any) => ({ id: x.id, name: x.name, logo: x.logo_url ?? null }));
+  const input: SuperlativesInput = {
+    teams: t, weeks,
+    games: reg.map((g) => ({ week: g.week, home: g.home, away: g.away })),
+    score: (id, w) => sc.get(`${id}:${w}`) ?? null,
+    lineup: () => null,
+    facts: new Map(), slots: settings.slots, draft: [], trades: [], acquisitions: [], whatIf: [],
+  };
+  let awards: Award[] = [];
+  let weekly: { week: number; awards: Award[] }[] = [];
+  try {
+    awards = computeSuperlatives(input);
+    weekly = [...weeks].reverse().map((w) => ({ week: w, awards: computeWeekAwards(input, w) }));
+  } catch (e) { console.error("daily superlatives", e); }
+  return { season, throughWeek: weeks[weeks.length - 1] ?? 0, teams: t, awards, weekly, regularWeeks: weeks.length };
 }
