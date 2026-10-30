@@ -1,8 +1,10 @@
 /**
- * GOAT Ladder (pure). All-time manager ranking on a 0–100 scale, built only from
+ * GOAT Ladder (pure). All-time manager ranking (uncapped), built only from
  * the shared lore shapes so every league works (ESPN history just adds seasons).
  *
- * GOAT = Hardware (35) + Winning (25) + Scoring (15) + Manager IQ (25) + Longevity (10) − Sacko penalty
+ * GOAT = Hardware + Winning + Scoring + Manager IQ + Longevity − Sacko penalty. No ceilings:
+ * counting stats (rings, finals, playoff trips/wins, boom weeks, seasons) keep adding forever; the
+ * listed max is only a typical-career reference for the bars. Rate stats keep their natural scales.
  * Rate-based categories are pulled toward half credit by seasons played: n/(n+1)
  * of the gap counts (1 season = 50%, 2 = 67%, 3 = 75%) so short runs can't outrank careers.
  */
@@ -12,7 +14,7 @@ import {
 } from "./league-lore";
 
 export const GOAT_WEIGHTS = {
-  title: 15, runnerUp: 6, regCrown: 5, playoff: 2.5, sacko: 3, extraRing: 12,
+  title: 15, runnerUp: 6, regCrown: 5, playoff: 2.5, sacko: 3,
   hardwareMax: 35, winningMax: 25, scoringMax: 15, iqMax: 25,
   boomWeek: 140,
   perSeason: 2.5, longevityMax: 10, unproven: 0.35,
@@ -102,31 +104,26 @@ export function goatLadder(games: LoreGame[], rows: LoreRosterRow[], trades: Lor
       { label: "Regular-season #1", detail: `${crown} × ${W.regCrown}`, pts: crown * W.regCrown },
       { label: "Playoff trips", detail: `${c.playoffs} × ${W.playoff}`, pts: c.playoffs * W.playoff },
     ];
-    // Every ring beyond the first also adds an uncapped bonus, so dynasties always separate.
-    const extraRings = Math.max(0, c.titles.length - 1);
-    const ringBonus = extraRings * W.extraRing;
-    const hwBase = Math.min(W.hardwareMax, hw.reduce((s, l) => s + l.pts, 0));
-    if (extraRings) hw.push({ label: "Dynasty rings", detail: `${extraRings} extra × ${W.extraRing} (breaks the ${W.hardwareMax} cap)`, pts: ringBonus });
-    const hwRaw = hwBase + ringBonus;
+    const hwRaw = hw.reduce((s, l) => s + l.pts, 0);
 
     // B. Winning
     const wpPts = r1(clamp((wp - 0.3) / 0.4, 0, 1) * 15);
-    const poPts = Math.min(6, c.pw * 1.5);
+    const poPts = c.pw * 1.5;
     const margin = gp ? (c.pf - c.pa) / gp : 0;
     const mPts = r1(clamp(margin / 20, 0, 1) * 4);
     const win: GoatLine[] = [
       { label: "Win rate", detail: `${(wp * 100).toFixed(1)}% (30% = 0, 70% = 15)`, pts: wpPts },
-      { label: "Playoff wins", detail: `${c.pw} × 1.5 (max 6)`, pts: poPts },
+      { label: "Playoff wins", detail: `${c.pw} × 1.5`, pts: poPts },
       { label: "Avg margin", detail: `${margin >= 0 ? "+" : ""}${margin.toFixed(1)} per game (+20 = 4)`, pts: mPts },
     ];
 
     // C. Scoring
     const diff = ppg - leagueAvg;
     const ppgPts = r1(clamp(7.5 + diff / 3, 0, 11));
-    const boomPts = Math.min(4, booms);
+    const boomPts = booms * 0.25;
     const sc: GoatLine[] = [
       { label: "PPG vs league", detail: `${ppg.toFixed(1)} vs ${leagueAvg.toFixed(1)} (7.5 ± 1 per 3 pts)`, pts: ppgPts },
-      { label: `${W.boomWeek}+ point weeks`, detail: `${booms} × 1 (max 4)`, pts: boomPts },
+      { label: `${W.boomWeek}+ point weeks`, detail: `${booms} × 0.25`, pts: boomPts },
     ];
 
     // D. Manager IQ (neutral half credit when the league has no data for it)
@@ -145,7 +142,7 @@ export function goatLadder(games: LoreGame[], rows: LoreRosterRow[], trades: Lor
     ];
 
     const cat = (key: GoatCategory["key"], label: string, max: number, lines: GoatLine[], raw?: number): GoatCategory =>
-      ({ key, label, max, lines, pts: r1(Math.min(max, raw ?? lines.reduce((s, l) => s + l.pts, 0))) });
+      ({ key, label, max, lines, pts: r1((raw ?? lines.reduce((s, l) => s + l.pts, 0))) });
     /** Pull a rate category toward an "unproven" anchor (35% credit) for short careers, so one season can't outrank staying power. */
     const steady = (c0: GoatCategory): GoatCategory => {
       const anchor = c0.max * W.unproven;
@@ -153,16 +150,16 @@ export function goatLadder(games: LoreGame[], rows: LoreRosterRow[], trades: Lor
       if (!adj) return c0;
       return { ...c0, pts: r1(c0.pts + adj), lines: [...c0.lines, { label: "Sample size", detail: `${n} season${n === 1 ? "" : "s"} — ${Math.round(trust * 100)}% counts, rest anchored at ${Math.round(W.unproven * 100)}%`, pts: adj }] };
     };
-    const longPts = Math.min(W.longevityMax, n * W.perSeason);
+    const longPts = n * W.perSeason;
     const categories = [
       { key: "hardware" as const, label: "Hardware", max: W.hardwareMax, lines: hw, pts: r1(hwRaw) },
       steady(cat("winning", "Winning", W.winningMax, win)),
       steady(cat("scoring", "Scoring", W.scoringMax, sc)),
       steady(cat("iq", "Manager IQ", W.iqMax, iq)),
-      cat("longevity", "Longevity", W.longevityMax, [{ label: "Seasons played", detail: `${n} × ${W.perSeason} (max ${W.longevityMax})`, pts: longPts }]),
+      cat("longevity", "Longevity", W.longevityMax, [{ label: "Seasons played", detail: `${n} × ${W.perSeason}`, pts: longPts }]),
     ];
     const penalty = c.lasts.length * W.sacko;
-    const score = r1(clamp(categories.reduce((s, x) => s + x.pts, 0) - penalty, 0, 100));
+    const score = r1(Math.max(0, categories.reduce((s, x) => s + x.pts, 0) - penalty));
     return {
       team: c.team, score, tier: goatTier(score), penalty, seasons: n,
       titles: c.titles.length, finals: c.runnerUps.length, crowns: crown, sackos: c.lasts.length, playoffs: c.playoffs,

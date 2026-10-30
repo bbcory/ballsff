@@ -36,12 +36,14 @@ describe("goat ladder", () => {
     expect(three.find((r) => r.team === "A")!.categories.find((c) => c.key === "longevity")!.pts).toBe(7.5);
   });
 
-  it("each ring beyond the first adds 12 above the 35 hardware cap", () => {
-    const one = 35, games = [2022, 2023, 2024].flatMap((y) => [g(y, 1, "A", "B", 120, 100), g(y, 15, "A", "B", 130, 90, true)]);
+  it("hardware has no cap: every ring adds 15 and total can pass 100", () => {
+    const games = [2022, 2023, 2024].flatMap((y) => [g(y, 1, "A", "B", 120, 100), g(y, 15, "A", "B", 130, 90, true)]);
     const res = goatLadder(games, [], [], []);
     const a = res.find((r) => r.team === "A")!;
     const hw = a.categories.find((c) => c.key === "hardware")!;
     expect(a.titles).toBe(3);
-    expect(hw.pts).toBe(Math.min(one, hw.lines.filter((l) => l.label !== "Dynasty rings").reduce((s, l) => s + l.pts, 0)) + (a.titles - 1) * 12);
+    expect(hw.lines.find((l) => l.label === "Championships")!.pts).toBe(45);
+    expect(hw.pts).toBeCloseTo(hw.lines.reduce((s, l) => s + l.pts, 0), 5);
+    expect(hw.pts).toBeGreaterThan(35);
   });
 });

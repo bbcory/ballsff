@@ -70,17 +70,17 @@ export function GoatLadder() {
         <div className="bg-gradient-to-br from-primary/25 via-surface to-surface p-4">
           <p className="text-[10px] font-bold uppercase tracking-[0.3em] text-primary">Hall of Fame</p>
           <h2 className="font-display text-2xl font-black">The GOAT Ladder</h2>
-          <p className="text-xs text-muted-foreground">Every manager who's ever played, ranked 0–100 on rings, winning, scoring and front-office smarts.</p>
+          <p className="text-xs text-muted-foreground">Every manager who's ever played, ranked with no ceiling on rings, winning, scoring and front-office smarts.</p>
           <button onClick={() => setFull(true)} className="mr-4 mt-2 inline-flex items-center gap-1 text-xs font-semibold text-primary"><Maximize2 className="h-3 w-3" />Full screen</button>
           <button onClick={() => setHow(!how)} className="mt-2 text-xs font-semibold text-primary underline-offset-2 hover:underline">{how ? "Hide the formula" : "How is this scored?"}</button>
         </div>
         {how && (
           <div className="grid grid-cols-1 gap-2 border-t border-border p-4 text-xs sm:grid-cols-2">
-            <Formula title={`Hardware · ${W.hardwareMax}`} lines={[`Ring +${W.title}`, `Each extra ring +${W.extraRing} (beyond cap)`, `Finals loss +${W.runnerUp}`, `Regular-season #1 +${W.regCrown}`, `Playoff trip +${W.playoff}`]} />
-            <Formula title={`Winning · ${W.winningMax}`} lines={["Win rate: 30% = 0 → 70% = 15", "Playoff wins +1.5 each (max 6)", "Avg margin: +20/game = 4"]} />
-            <Formula title={`Scoring · ${W.scoringMax}`} lines={["PPG vs league avg: 7.5, ±1 per 3 pts (max 11)", `${W.boomWeek}+ point weeks +1 each (max 4)`]} />
+            <Formula title={"Hardware · no cap"} lines={[`Every ring +${W.title}`, `Finals loss +${W.runnerUp}`, `Regular-season #1 +${W.regCrown}`, `Playoff trip +${W.playoff}`]} />
+            <Formula title={`Winning · ${W.winningMax}`} lines={["Win rate: 30% = 0 → 70% = 15", "Playoff wins +1.5 each (no cap)", "Avg margin: +20/game = 4"]} />
+            <Formula title={`Scoring · ${W.scoringMax}`} lines={["PPG vs league avg: 7.5, ±1 per 3 pts (max 11)", `${W.boomWeek}+ point weeks +0.25 each (no cap)`]} />
             <Formula title={`Manager IQ · ${W.iqMax}`} lines={["Drafting: value vs draft slot (10)", "Lineup IQ: % of best possible lineup (8)", "Trading: net starter points (7)", "No data yet = neutral half credit"]} />
-            <Formula title={`Longevity · ${W.longevityMax}`} lines={[`+${W.perSeason} per season played`, "Winning, Scoring and IQ are pulled toward a below-average 35% anchor for short careers: 1 season counts 50% of the gap, 2 = 67%, 3 = 75%"]} />
+            <Formula title={"Longevity · no cap"} lines={[`+${W.perSeason} per season played`, "Winning, Scoring and IQ are pulled toward a below-average 35% anchor for short careers: 1 season counts 50% of the gap, 2 = 67%, 3 = 75%"]} />
             <p className="sm:col-span-2 rounded-md border border-destructive/40 bg-destructive/10 p-2 text-destructive">Sacko penalty: −{W.sacko} per dead-last finish. Shown in red on every résumé.</p>
           </div>
         )}
@@ -121,9 +121,9 @@ export function GoatLadder() {
                   {r.categories.map((c) => (
                     <div key={c.key}>
                       <div className="mb-1 flex items-center justify-between text-xs font-bold uppercase tracking-wider">
-                        <span>{c.label}</span><span>{c.pts} / {c.max}</span>
+                        <span>{c.label}</span><span>{c.pts}</span>
                       </div>
-                      <div className="mb-1 h-1.5 overflow-hidden rounded-full bg-border"><div className="h-full bg-primary" style={{ width: `${(c.pts / c.max) * 100}%` }} /></div>
+                      <div className="mb-1 h-1.5 overflow-hidden rounded-full bg-border"><div className="h-full bg-primary" style={{ width: `${Math.min(100, (c.pts / c.max) * 100)}%` }} /></div>
                       {c.lines.map((l) => (
                         <div key={l.label} className="flex justify-between gap-2 text-xs">
                           <span className="text-muted-foreground">{l.label} <span className="opacity-70">· {l.detail}</span></span>
