@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect } from "react";
 
 import { APP_NAME, DELETE_ACCOUNT_MAILTO, SUPPORT_EMAIL } from "@/lib/app-config";
@@ -85,8 +85,9 @@ function SupportPage() {
 
       <h2>Reporting a bug</h2>
       <p>
-        Email us with your device (for example iPhone 14), your iOS or Android version, the screen
-        you were on, what you tapped, and what happened instead. Screenshots help a lot.
+        The fastest way is <Link to="/feedback" search={{ from: "/support" }}>Send feedback</Link> —
+        it attaches your device automatically and lets you add a screenshot. You can also email us
+        with your device, the screen you were on, what you tapped, and what happened instead.
       </p>
 
       <h2 id="delete-account">Delete your account</h2>
