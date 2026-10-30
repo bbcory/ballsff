@@ -295,7 +295,7 @@ function PlayerLine({ p }: { p: RetroPlayer }) {
   const delta = p.ppgSince - p.rateThen;
   return (
     <div className="flex items-center gap-2 px-2 py-1.5">
-      <PlayerHead name={p.name} headshot={p.headshot} position={p.position} nflTeam={p.nflTeam} size={30} />
+      <PlayerHead name={p.name} headshot={p.headshot} position={p.position} nflTeam={p.nflTeam ?? ""} size={30} />
       <div className="min-w-0 flex-1">
         <p className="flex items-center gap-1 truncate text-[12px] font-semibold">
           <PosChip position={p.position} /> {p.name}
