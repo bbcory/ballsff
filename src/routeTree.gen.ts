@@ -10,6 +10,7 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as LeagueRouteRouteImport } from './routes/_league/route'
+import { Route as FeedbackRouteImport } from './routes/feedback'
 import { Route as LabRouteImport } from './routes/lab'
 import { Route as LeagueRouteImport } from './routes/league'
 import { Route as LoginRouteImport } from './routes/login'
@@ -174,6 +175,11 @@ import { Route as LiveUfcFighterIdRouteImport } from './routes/live.ufc.fighter.
 
 const LeagueRouteRoute = LeagueRouteRouteImport.update({
   id: '/_league',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const FeedbackRoute = FeedbackRouteImport.update({
+  id: '/feedback',
+  path: '/feedback',
   getParentRoute: () => rootRouteImport,
 } as any)
 const LabRoute = LabRouteImport.update({
@@ -1013,6 +1019,7 @@ const LiveUfcFighterIdRoute = LiveUfcFighterIdRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof LeagueIndexRoute
+  '/feedback': typeof FeedbackRoute
   '/lab': typeof LabRouteWithChildren
   '/league': typeof LeagueRoute
   '/login': typeof LoginRoute
@@ -1175,6 +1182,7 @@ export interface FileRoutesByFullPath {
   '/live/ufc/fighter/$id': typeof LiveUfcFighterIdRoute
 }
 export interface FileRoutesByTo {
+  '/feedback': typeof FeedbackRoute
   '/league': typeof LeagueRoute
   '/login': typeof LoginRoute
   '/privacy': typeof PrivacyRoute
@@ -1336,6 +1344,7 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/_league': typeof LeagueRouteRouteWithChildren
+  '/feedback': typeof FeedbackRoute
   '/lab': typeof LabRouteWithChildren
   '/league': typeof LeagueRoute
   '/login': typeof LoginRoute
@@ -1502,6 +1511,7 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/feedback'
     | '/lab'
     | '/league'
     | '/login'
@@ -1664,6 +1674,7 @@ export interface FileRouteTypes {
     | '/live/ufc/fighter/$id'
   fileRoutesByTo: FileRoutesByTo
   to:
+    | '/feedback'
     | '/league'
     | '/login'
     | '/privacy'
@@ -1824,6 +1835,7 @@ export interface FileRouteTypes {
   id:
     | '__root__'
     | '/_league'
+    | '/feedback'
     | '/lab'
     | '/league'
     | '/login'
@@ -1989,6 +2001,7 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   LeagueRouteRoute: typeof LeagueRouteRouteWithChildren
+  FeedbackRoute: typeof FeedbackRoute
   LabRoute: typeof LabRouteWithChildren
   LeagueRoute: typeof LeagueRoute
   LoginRoute: typeof LoginRoute
@@ -2056,6 +2069,13 @@ declare module '@tanstack/react-router' {
       path: ''
       fullPath: '/'
       preLoaderRoute: typeof LeagueRouteRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/feedback': {
+      id: '/feedback'
+      path: '/feedback'
+      fullPath: '/feedback'
+      preLoaderRoute: typeof FeedbackRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/lab': {
@@ -3462,6 +3482,7 @@ const PredictMiniRouteWithChildren = PredictMiniRoute._addFileChildren(
 
 const rootRouteChildren: RootRouteChildren = {
   LeagueRouteRoute: LeagueRouteRouteWithChildren,
+  FeedbackRoute: FeedbackRoute,
   LabRoute: LabRouteWithChildren,
   LeagueRoute: LeagueRoute,
   LoginRoute: LoginRoute,

@@ -7,6 +7,7 @@ import {
   FileText,
   LifeBuoy,
   LogOut,
+  MessageSquareHeart,
   User,
 } from "lucide-react";
 
@@ -100,6 +101,12 @@ export function SettingsPage({ scoresMode = false }: { scoresMode?: boolean } = 
       </section>
 
       <section className="panel mt-4 overflow-hidden p-0">
+        <Row
+          to="/feedback?from=/settings"
+          icon={<MessageSquareHeart className="h-5 w-5" />}
+          title="Send feedback"
+          hint="Report a bug, share an idea or rate the app"
+        />
         <Row
           to="/support"
           icon={<LifeBuoy className="h-5 w-5" />}
