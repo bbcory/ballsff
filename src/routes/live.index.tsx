@@ -378,7 +378,7 @@ function ScoreboardPage() {
             </button>
           </div>
 
-          <Freshness updatedAt={dataUpdatedAt} fetching={isFetching || refreshing} live={liveCount > 0} />
+          <Freshness updatedAt={dataUpdatedAt} fetching={refreshing || (isFetching && liveCount === 0)} live={liveCount > 0} />
 
           {isCollege(sport) && (
             <div className="mb-2 flex justify-end">
