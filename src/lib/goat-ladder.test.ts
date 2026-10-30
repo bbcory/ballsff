@@ -22,11 +22,15 @@ describe("goat ladder", () => {
     expect([goatTier(85), goatTier(70), goatTier(50), goatTier(35), goatTier(34.9)]).toEqual(["Immortal", "Dynasty", "Playoff Threat", "The Treadmill", "Cellar Dweller"]);
   });
 
-  it("one great season is pulled halfway to average; longevity adds 2.5 per season", () => {
-    const one = goatLadder([g(2024, 1, "A", "B", 150, 80)], [], [], []).find((r) => r.team === "A")!;
+  it("one season is pulled halfway to a 35% anchor; longevity adds 2.5 per season", () => {
+    const res = goatLadder([g(2024, 1, "A", "B", 150, 80)], [], [], []);
+    const one = res.find((r) => r.team === "A")!;
     const win = one.categories.find((c) => c.key === "winning")!;
     const raw = win.lines.filter((l) => l.label !== "Sample size").reduce((s, l) => s + l.pts, 0);
-    expect(win.pts).toBeCloseTo(12.5 + (raw - 12.5) * 0.5, 0);
+    expect(win.pts).toBeCloseTo(8.75 + (raw - 8.75) * 0.5, 0);
+    // a winless one-season team is no longer lifted to average
+    const loser = res.find((r) => r.team === "B")!.categories.find((c) => c.key === "winning")!;
+    expect(loser.pts).toBeLessThan(12.5 / 2 + 0.1);
     expect(one.categories.find((c) => c.key === "longevity")!.pts).toBe(2.5);
     const three = goatLadder([g(2022, 1, "A", "B", 100, 90), g(2023, 1, "A", "B", 100, 90), g(2024, 1, "A", "B", 100, 90)], [], [], []);
     expect(three.find((r) => r.team === "A")!.categories.find((c) => c.key === "longevity")!.pts).toBe(7.5);

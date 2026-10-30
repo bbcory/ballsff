@@ -15,7 +15,7 @@ export const GOAT_WEIGHTS = {
   title: 15, runnerUp: 6, regCrown: 5, playoff: 2.5, sacko: 3,
   hardwareMax: 35, winningMax: 25, scoringMax: 15, iqMax: 25,
   boomWeek: 140,
-  perSeason: 2.5, longevityMax: 10,
+  perSeason: 2.5, longevityMax: 10, unproven: 0.35,
 } as const;
 
 export interface GoatLine { label: string; detail: string; pts: number }
@@ -141,11 +141,12 @@ export function goatLadder(games: LoreGame[], rows: LoreRosterRow[], trades: Lor
 
     const cat = (key: GoatCategory["key"], label: string, max: number, lines: GoatLine[], raw?: number): GoatCategory =>
       ({ key, label, max, lines, pts: r1(Math.min(max, raw ?? lines.reduce((s, l) => s + l.pts, 0))) });
-    /** Pull a rate category toward half credit for short careers, and show the adjustment. */
+    /** Pull a rate category toward an "unproven" anchor (35% credit) for short careers, so one season can't outrank staying power. */
     const steady = (c0: GoatCategory): GoatCategory => {
-      const adj = r1(c0.max / 2 + (c0.pts - c0.max / 2) * trust - c0.pts);
+      const anchor = c0.max * W.unproven;
+      const adj = r1(anchor + (c0.pts - anchor) * trust - c0.pts);
       if (!adj) return c0;
-      return { ...c0, pts: r1(c0.pts + adj), lines: [...c0.lines, { label: "Sample size", detail: `${n} season${n === 1 ? "" : "s"} — ${Math.round(trust * 100)}% of the gap from average counts`, pts: adj }] };
+      return { ...c0, pts: r1(c0.pts + adj), lines: [...c0.lines, { label: "Sample size", detail: `${n} season${n === 1 ? "" : "s"} — ${Math.round(trust * 100)}% counts, rest anchored at ${Math.round(W.unproven * 100)}%`, pts: adj }] };
     };
     const longPts = Math.min(W.longevityMax, n * W.perSeason);
     const categories = [
