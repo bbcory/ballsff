@@ -287,11 +287,17 @@ const FILL_ORDER = ["QB", "RB", "WR", "TE", "K", "DEF", "WRRB", "FLEX", "SUPERFL
  * Best legal lineup by PRE-GAME projection (no hindsight), scored with actual points.
  * Returns the lineup and its actual total.
  */
+/** Fallback when no stored projection: average of weeks already played (no hindsight). */
+function priorAvg(p: RetroPlayerFacts, week: number) {
+  const prior = Object.entries(p.pts).filter(([w]) => Number(w) < week).map(([, v]) => v);
+  return prior.length ? prior.reduce((a, b) => a + b, 0) / prior.length : 0;
+}
+
 export function projectedLineup(players: RetroPlayerFacts[], slots: SlotCount[], week: number) {
   const used = new Set<string>();
   const picks: { slot: string; id: string; name: string; proj: number; pts: number }[] = [];
   const pool = players
-    .map((p) => ({ p, proj: p.bye === week ? 0 : (p.proj[week] ?? 0) }))
+    .map((p) => ({ p, proj: p.bye === week ? 0 : (p.proj[week] ?? priorAvg(p, week)) }))
     .sort((a, b) => b.proj - a.proj);
   for (const slot of FILL_ORDER) {
     const count = slots.find((s) => s.slot === slot)?.count ?? 0;
@@ -312,18 +318,39 @@ export interface WhatIfWeek {
   draftedScore: number;
   realScore: number;
   oppScore: number;
+  /** Opponent's drafted-roster score (draft-only league). */
+  oppDraftedScore: number;
+  /** Drafted vs drafted — the "nobody made a move" league. */
   draftedResult: "W" | "L" | "T" | null;
+  /** Drafted roster vs the opponent's real lineup. */
+  vsRealResult: "W" | "L" | "T" | null;
   realResult: "W" | "L" | "T" | null;
+  /** Drafted-league weekly rank (1 = top score). */
+  draftedRank: number;
+  topDrafted: { name: string; pts: number } | null;
 }
+
+type Rec = { w: number; l: number; t: number; pf: number; pa: number };
 
 export interface WhatIfTeam {
   teamId: string;
   weeks: WhatIfWeek[];
-  drafted: { w: number; l: number; t: number; pf: number };
-  real: { w: number; l: number; t: number; pf: number };
-  /** Real wins minus drafted-roster wins: what in-season moves were worth. */
+  /** Drafted rosters vs drafted rosters. */
+  drafted: Rec;
+  /** Drafted roster vs real opponents. */
+  vsReal: Rec;
+  real: Rec;
+  draftedAllPlay: { w: number; l: number; t: number };
+  realAllPlay: { w: number; l: number; t: number };
+  draftedSeed: number;
+  realSeed: number;
+  /** Real wins minus drafted-league wins: what in-season moves were worth. */
   movesWins: number;
   movesPoints: number;
+  bestWeek: { week: number; pts: number } | null;
+  worstWeek: { week: number; pts: number } | null;
+  /** Drafted players' points across the season (top contributors). */
+  topContributors: { id: string; name: string; position: string; pts: number; starts: number }[];
 }
 
 const res = (a: number, b: number): "W" | "L" | "T" => (a > b ? "W" : a < b ? "L" : "T");
@@ -336,29 +363,61 @@ export function draftWhatIf(opts: {
   games: { week: number; home: string; away: string }[];
   actual: (teamId: string, week: number) => number | null;
 }): WhatIfTeam[] {
-  return opts.teams.map((teamId) => {
+  const lineups = new Map<string, ReturnType<typeof projectedLineup>>();
+  for (const t of opts.teams) for (const w of opts.weeks) lineups.set(`${t}:${w}`, projectedLineup(opts.drafted.get(t) ?? [], opts.slots, w));
+  const ds = (t: string, w: number) => lineups.get(`${t}:${w}`)?.total ?? 0;
+  const rs = (t: string, w: number) => opts.actual(t, w) ?? 0;
+  const allPlay = (score: (t: string, w: number) => number, t: string) => {
+    const r = { w: 0, l: 0, t: 0 };
+    for (const w of opts.weeks) for (const o of opts.teams) if (o !== t) {
+      const x = res(score(t, w), score(o, w));
+      if (x === "W") r.w++; else if (x === "L") r.l++; else r.t++;
+    }
+    return r;
+  };
+  const out: WhatIfTeam[] = opts.teams.map((teamId) => {
     const weeks: WhatIfWeek[] = [];
-    const d = { w: 0, l: 0, t: 0, pf: 0 };
-    const r = { w: 0, l: 0, t: 0, pf: 0 };
+    const z = (): Rec => ({ w: 0, l: 0, t: 0, pf: 0, pa: 0 });
+    const d = z(), v = z(), r = z();
+    const contrib = new Map<string, { id: string; name: string; position: string; pts: number; starts: number }>();
     for (const week of opts.weeks) {
       const g = opts.games.find((x) => x.week === week && (x.home === teamId || x.away === teamId));
       const opp = g ? (g.home === teamId ? g.away : g.home) : null;
-      const draftedScore = projectedLineup(opts.drafted.get(teamId) ?? [], opts.slots, week).total;
-      const realScore = opts.actual(teamId, week) ?? 0;
-      const oppScore = opp ? (opts.actual(opp, week) ?? 0) : 0;
-      const dr = opp ? res(draftedScore, oppScore) : null;
-      const rr = opp ? res(realScore, oppScore) : null;
-      for (const [rec, x] of [[d, dr], [r, rr]] as const) {
-        if (x === "W") rec.w++;
-        else if (x === "L") rec.l++;
-        else if (x === "T") rec.t++;
+      const lu = lineups.get(`${teamId}:${week}`)!;
+      for (const p of lu.picks) {
+        const c = contrib.get(p.id) ?? { id: p.id, name: p.name, position: "", pts: 0, starts: 0 };
+        c.pts += p.pts; c.starts++;
+        contrib.set(p.id, c);
       }
-      d.pf += draftedScore;
-      r.pf += realScore;
-      weeks.push({ week, opponent: opp, draftedScore, realScore: r1(realScore), oppScore: r1(oppScore), draftedResult: dr, realResult: rr });
+      const draftedScore = lu.total;
+      const realScore = rs(teamId, week);
+      const oppScore = opp ? rs(opp, week) : 0;
+      const oppDrafted = opp ? ds(opp, week) : 0;
+      const dr = opp ? res(draftedScore, oppDrafted) : null;
+      const vr = opp ? res(draftedScore, oppScore) : null;
+      const rr = opp ? res(realScore, oppScore) : null;
+      for (const [rec, x, pf, pa] of [[d, dr, draftedScore, oppDrafted], [v, vr, draftedScore, oppScore], [r, rr, realScore, oppScore]] as const) {
+        if (x === "W") rec.w++; else if (x === "L") rec.l++; else if (x === "T") rec.t++;
+        rec.pf += pf; if (opp) rec.pa += pa;
+      }
+      const rank = 1 + opts.teams.filter((o) => ds(o, week) > draftedScore).length;
+      const top = [...lu.picks].sort((a, b) => b.pts - a.pts)[0];
+      weeks.push({ week, opponent: opp, draftedScore, realScore: r1(realScore), oppScore: r1(oppScore), oppDraftedScore: r1(oppDrafted), draftedResult: dr, vsRealResult: vr, realResult: rr, draftedRank: rank, topDrafted: top ? { name: top.name, pts: top.pts } : null });
     }
-    d.pf = r1(d.pf);
-    r.pf = r1(r.pf);
-    return { teamId, weeks, drafted: d, real: r, movesWins: r.w - d.w, movesPoints: r1(r.pf - d.pf) };
+    for (const rec of [d, v, r]) { rec.pf = r1(rec.pf); rec.pa = r1(rec.pa); }
+    const sorted = [...weeks].sort((a, b) => b.draftedScore - a.draftedScore);
+    const pos = new Map((opts.drafted.get(teamId) ?? []).map((p) => [p.id, p.position]));
+    return {
+      teamId, weeks, drafted: d, vsReal: v, real: r,
+      draftedAllPlay: allPlay(ds, teamId), realAllPlay: allPlay(rs, teamId),
+      draftedSeed: 0, realSeed: 0,
+      movesWins: r.w - d.w, movesPoints: r1(r.pf - d.pf),
+      bestWeek: sorted[0] ? { week: sorted[0].week, pts: sorted[0].draftedScore } : null,
+      worstWeek: sorted.at(-1) ? { week: sorted.at(-1)!.week, pts: sorted.at(-1)!.draftedScore } : null,
+      topContributors: [...contrib.values()].map((c) => ({ ...c, pts: r1(c.pts), position: pos.get(c.id) ?? "" })).sort((a, b) => b.pts - a.pts).slice(0, 5),
+    };
   });
+  const seed = (k: "drafted" | "real") => [...out].sort((a, b) => b[k].w - a[k].w || b[k].pf - a[k].pf).forEach((t, i) => { t[k === "drafted" ? "draftedSeed" : "realSeed"] = i + 1; });
+  seed("drafted"); seed("real");
+  return out;
 }
