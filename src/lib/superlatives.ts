@@ -201,8 +201,8 @@ export function computeSuperlatives(input: SuperlativesInput): Award[] {
     });
     awards.push(moment("steal", "draft", "Steal of the Draft", "Biggest jump from where a player was drafted at his position to his points-per-game rank there (3+ games).",
       ds.picks.filter((x) => x.gp >= 3).map((x) => ({ teamId: x.teamId, value: x.draftRank - x.ppgRank, display: `+${x.draftRank - x.ppgRank}`, detail: `${x.name} · ${x.pos}${x.draftRank} drafted → ${x.pos}${x.ppgRank} in PPG (${f1(x.ppg)}) · Rd ${x.round}` }))));
-    awards.push(moment("bust", "draft", "Biggest Bust", "Biggest fall from draft position to points-per-game rank among top-five-round picks (missed games count as zeros).",
-      ds.picks.filter((x) => x.round <= 5).map((x) => ({ teamId: x.teamId, value: x.draftRank - x.seasonRank, display: `${x.draftRank - x.seasonRank}`, detail: `${x.name} · ${x.pos}${x.draftRank} drafted → ${x.pos}${x.seasonRank} (${f1(x.perWeek)}/wk) · Rd ${x.round}` })), true));
+    awards.push(moment("bust", "draft", "Biggest Bust", "Biggest fall from draft position to points-per-game rank among top-five-round picks (3+ games).",
+      ds.picks.filter((x) => x.round <= 5 && x.gp >= 3).map((x) => ({ teamId: x.teamId, value: x.draftRank - x.ppgRank, display: `${x.draftRank - x.ppgRank}`, detail: `${x.name} · ${x.pos}${x.draftRank} drafted → ${x.pos}${x.ppgRank} in PPG (${f1(x.ppg)}) · Rd ${x.round}` })), true));
   }
 
   // Front office
