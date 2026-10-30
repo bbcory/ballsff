@@ -41,8 +41,9 @@ async function valueMap(leagueId: string, sport: "nfl" | DailySport, dynasty: bo
         const { nbaDynastyBoard } = await import("./dynasty-rank.server");
         return new Map((await nbaDynastyBoard()).map((player) => [player.id, player.score]));
       }
-      const replacement = pool[Math.min(pool.length - 1, 100)]?.value ?? 0;
-      return new Map(pool.map((player) => [player.id, Math.round(Math.max(0, player.value - replacement) * 10) / 10]));
+      const { scarcityValues } = await import("./daily-scarcity");
+      const { count } = await (await admin()).from("teams_v2").select("id", { count: "exact", head: true }).eq("league_id", leagueId);
+      return scarcityValues(pool as never, FANTASY_SPORTS[sport].defaultSlots, count || 12);
     }
     const settings = await getLeagueSettings(leagueId);
     const [{ ros, pool }, market] = await Promise.all([loadPlayerValues(settings), marketValuesByPlayer()]);
