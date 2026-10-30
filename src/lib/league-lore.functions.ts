@@ -128,7 +128,7 @@ export const getLore = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     await assertMember(context.supabase, data.leagueId, context.userId);
     const { durableLab } = await import("./lab-cache.server");
-    return durableLab(`lore:v1:${data.leagueId}`, 10 * 60_000, 6 * 3600_000, async () => {
+    return durableLab(`lore:v2:${data.leagueId}`, 10 * 60_000, 6 * 3600_000, async () => {
       const L = await import("./league-lore");
       const raw = await gather(data.leagueId);
       const seasons = L.seasonsOf(raw.games);
@@ -149,6 +149,7 @@ export const getLore = createServerFn({ method: "POST" })
         careers: L.careers(raw.games),
         trades: raw.trades.map((t) => ({ ...t, value: L.tradeValue(t, raw.rows) })).sort((a, b) => b.season - a.season || b.week - a.week),
         allTime: L.superlatives(raw.games, raw.rows, raw.trades, raw.picks, "all"),
+        goat: (await import("./goat-ladder")).goatLadder(raw.games, raw.rows, raw.trades, raw.picks),
       };
     });
   });

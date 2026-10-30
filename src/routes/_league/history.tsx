@@ -12,6 +12,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { DraftsTab, HeadToHead, ManagersList, RecordBook, SeasonsList, SuperlativesTab, TradesTab, TrophyCase } from "@/components/history/lore";
+import { GoatLadder } from "@/components/history/goat-ladder";
 
 export const Route = createFileRoute("/_league/history")({
   head: () => ({
@@ -30,6 +31,7 @@ export const Route = createFileRoute("/_league/history")({
 });
 
 const TABS = [
+  { key: "goat", label: "GOAT Ladder" },
   { key: "records", label: "Record Book" },
   { key: "trophies", label: "Trophy Room" },
   { key: "seasons", label: "Seasons" },
@@ -90,6 +92,7 @@ function HistoryPage() {
           </Link>
         ))}
       </div>
+      {tab === "goat" && <GoatLadder />}
       {tab === "records" && <RecordBook />}
       {tab === "trophies" && <TrophyCase />}
       {tab === "seasons" && <SeasonsList />}
