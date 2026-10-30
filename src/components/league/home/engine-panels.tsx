@@ -78,7 +78,16 @@ export function EngineHero() {
   if (!mq.data) {
     return (
       <Shell>
-        <p className="text-sm text-muted-foreground">Loading your matchup…</p>
+        {mq.isError ? (
+          <div className="flex items-center justify-between gap-3">
+            <p className="text-sm text-muted-foreground">Couldn't load your matchup.</p>
+            <button type="button" onClick={() => mq.refetch()} className="text-sm font-semibold text-primary">Retry</button>
+          </div>
+        ) : mq.isFetching || mq.isPending ? (
+          <p className="text-sm text-muted-foreground">Loading your matchup…</p>
+        ) : (
+          <p className="text-sm text-muted-foreground">No matchup to show yet — check back once the schedule is set.</p>
+        )}
       </Shell>
     );
   }
