@@ -58,7 +58,7 @@ function SeasonPage() {
                 ))}
               </Section>
             )}
-            <div className="grid gap-x-4 md:grid-cols-2">
+            <div className="grid grid-cols-1 gap-x-4 md:grid-cols-2">
               <Section title="Best week">{s.weeks.highs[0] && <GameLink game={s.weeks.highs[0].game} className="text-sm"><b>{q.name(s.weeks.highs[0].team)}</b> {s.weeks.highs[0].pts.toFixed(1)} · W{s.weeks.highs[0].game.week}</GameLink>}</Section>
               <Section title="Worst week">{s.weeks.lows[0] && <GameLink game={s.weeks.lows[0].game} className="text-sm"><b>{q.name(s.weeks.lows[0].team)}</b> {s.weeks.lows[0].pts.toFixed(1)} · W{s.weeks.lows[0].game.week}</GameLink>}</Section>
             </div>

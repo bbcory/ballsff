@@ -66,7 +66,7 @@ function Rows({ title, home, away, slots }: { title: string; home: Side["players
     <section className="panel mb-3 p-3">
       <h3 className="mb-1 text-[10px] font-bold uppercase tracking-widest text-muted-foreground">{title}</h3>
       {Array.from({ length: n }, (_, i) => (
-        <div key={i} className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 border-b border-border/40 py-1 last:border-0">
+        <div key={i} className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 border-b border-border/40 py-1 last:border-0">
           {cell(home[i])}
           <span className="w-10 text-center text-[10px] font-bold text-muted-foreground">{slots ? home[i]?.slot ?? away[i]?.slot : "BN"}</span>
           {cell(away[i], true)}

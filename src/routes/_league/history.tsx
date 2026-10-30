@@ -105,7 +105,7 @@ function HistoryPage() {
 
       {open && isCommish && (
         <section className="panel mb-6 space-y-3 p-5">
-          <div className="grid gap-3 sm:grid-cols-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <div className="sm:col-span-2">
               <Input
                 value={form.title}
@@ -195,7 +195,7 @@ function HistoryPage() {
           Nothing in the archive yet.
         </p>
       ) : (
-        <div className="grid gap-4 md:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
           {entries.map((entry) => (
             <article key={entry.id} className="panel p-5">
               <div className="mb-2 flex items-start justify-between gap-3">
