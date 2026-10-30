@@ -184,13 +184,13 @@ export function HeadToHead({ initialA }: { initialA?: string }) {
           </div>
           {h.games.length === 0 && <p className="panel p-4 text-center text-sm text-muted-foreground">These two have never played.</p>}
           <div className="space-y-2">
-            {h.games.map(({ game, ap, bp }) => (
+            <ExpandList items={h.games} initial={10} render={({ game, ap, bp }) => (
               <GameLink key={game.id} game={game} className="panel flex items-center justify-between p-3 text-sm hover:border-primary/50">
                 <span className={ap > bp ? "font-bold" : "text-muted-foreground"}>{ap.toFixed(1)}</span>
                 <span className="text-xs text-muted-foreground">{game.season} · Week {game.week}{game.playoff ? " · Playoffs" : ""}{game.box || game.id.startsWith("n-") ? " · Box score ›" : ""}</span>
                 <span className={bp > ap ? "font-bold" : "text-muted-foreground"}>{bp.toFixed(1)}</span>
               </GameLink>
-            ))}
+            )} />
           </div>
         </>
       )}
@@ -260,7 +260,7 @@ export function TradesTab({ season, team }: { season?: number; team?: string }) 
       ))}
       {list.length === 0 ? <p className="panel p-6 text-center text-sm text-muted-foreground">No trades found.</p> : (
         <div className="space-y-2">
-          {list.map((t) => {
+          <ExpandList items={list} initial={8} render={(t) => {
             const win = t.value.a === t.value.b ? null : t.value.a > t.value.b ? t.teamA : t.teamB;
             const side = (tm: string, gets: typeof t.aGets, v: number) => (
               <div className="min-w-0 flex-1">
@@ -275,7 +275,7 @@ export function TradesTab({ season, team }: { season?: number; team?: string }) 
                 <div className="flex gap-3">{side(t.teamA, t.aGets, t.value.a)}{side(t.teamB, t.bGets, t.value.b)}</div>
               </div>
             );
-          })}
+          }} />
         </div>
       )}
     </LoreState>
