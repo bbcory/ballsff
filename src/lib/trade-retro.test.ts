@@ -48,8 +48,16 @@ describe("draft what-if", () => {
       actual: (t) => (t === "B" ? 10 : 30),
     });
     expect(res[0]!.weeks[0]!.draftedScore).toBe(5);
-    expect(res[0]!.drafted.l).toBe(1);
+    // vs B's drafted roster (empty) A wins; vs B's real 10 pts A loses
+    expect(res[0]!.drafted.w).toBe(1);
+    expect(res[0]!.vsReal.l).toBe(1);
     expect(res[0]!.real.w).toBe(1);
-    expect(res[0]!.movesWins).toBe(1);
+    expect(res[0]!.movesWins).toBe(0);
+  });
+  it("falls back to prior-week average when a projection is missing", () => {
+    const qb: RetroPlayerFacts = { ...P("q", "QB", 0, [20, 20]), proj: {} };
+    const res = draftWhatIf({ teams: ["A", "B"], drafted: new Map([["A", [qb]], ["B", []]]), slots: [{ slot: "QB", count: 1 }], weeks: [1, 2], games: [], actual: () => 0 });
+    expect(res[0]!.weeks[0]!.draftedScore).toBe(0);
+    expect(res[0]!.weeks[1]!.draftedScore).toBe(20);
   });
 });

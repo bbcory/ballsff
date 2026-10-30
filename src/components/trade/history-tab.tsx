@@ -324,15 +324,36 @@ function DraftWhatIfView({ leagueId, myTeamId }: { leagueId: string; myTeamId: s
   if (!d.hasDraft) return <p className="panel px-4 py-10 text-center text-sm text-muted-foreground">No draft results saved for this league yet. The commissioner can sync them from ESPN on the Trade retros view.</p>;
 
   const sel = team ?? myTeamId ?? d.results[0]?.teamId ?? null;
-  const rows = [...d.results].sort((a, b) => b.drafted.w - a.drafted.w || b.drafted.pf - a.drafted.pf);
+  const rows = [...d.results].sort((a, b) => a.draftedSeed - b.draftedSeed);
   const selRes = d.results.find((r) => r.teamId === sel);
   const picks = d.board.filter((p) => p.teamId === sel);
+  const rec = (x: { w: number; l: number; t: number }) => `${x.w}-${x.l}${x.t ? `-${x.t}` : ""}`;
+  const tone = (n: number) => (n > 0 ? "text-success" : n < 0 ? "text-destructive" : "text-muted-foreground");
+  const sign = (n: number) => (n > 0 ? `+${n}` : `${n}`);
+  const bestDraft = [...d.results].sort((a, b) => b.drafted.pf - a.drafted.pf)[0];
+  const bestMoves = [...d.results].sort((a, b) => b.movesWins - a.movesWins || b.movesPoints - a.movesPoints)[0];
+  const worstMoves = [...d.results].sort((a, b) => a.movesWins - b.movesWins || a.movesPoints - b.movesPoints)[0];
   return (
     <div className="space-y-3">
+      <div className="grid grid-cols-3 gap-2">
+        {[
+          { label: "Best draft", t: bestDraft, v: bestDraft ? `${Math.round(bestDraft.drafted.pf)} pts` : "" },
+          { label: "Best moves", t: bestMoves, v: bestMoves ? `${sign(bestMoves.movesWins)}W` : "" },
+          { label: "Moves hurt", t: worstMoves, v: worstMoves ? `${sign(worstMoves.movesWins)}W` : "" },
+        ].map((c) => c.t && (
+          <button key={c.label} type="button" onClick={() => setTeam(c.t!.teamId)} className="panel px-2.5 py-2 text-left">
+            <p className="text-[9px] font-bold uppercase tracking-widest text-muted-foreground">{c.label}</p>
+            <p className="truncate text-[12px] font-semibold">{name.get(c.t.teamId)}</p>
+            <p className="num text-[11px] text-primary">{c.v}</p>
+          </button>
+        ))}
+      </div>
       <div className="panel overflow-hidden">
-        <div className="grid grid-cols-[1fr_auto_auto_auto] gap-x-3 px-3 pt-2.5 text-[9px] font-bold uppercase tracking-widest text-muted-foreground">
-          <span>If nobody touched their draft</span>
+        <div className="grid grid-cols-[1.25rem_1fr_auto_auto_auto_auto] gap-x-2.5 px-3 pt-2.5 text-[9px] font-bold uppercase tracking-widest text-muted-foreground">
+          <span>#</span>
+          <span>Draft-only league · thru wk {d.weeks.length}</span>
           <span className="text-right">Drafted</span>
+          <span className="text-right">Pts</span>
           <span className="text-right">Real</span>
           <span className="text-right">Moves</span>
         </div>
@@ -342,35 +363,69 @@ function DraftWhatIfView({ leagueId, myTeamId }: { leagueId: string; myTeamId: s
               key={r.teamId}
               type="button"
               onClick={() => setTeam(r.teamId)}
-              className={`grid w-full grid-cols-[1fr_auto_auto_auto] items-center gap-x-3 px-3 py-2 text-left ${sel === r.teamId ? "bg-primary/10" : ""}`}
+              className={`grid w-full grid-cols-[1.25rem_1fr_auto_auto_auto_auto] items-center gap-x-2.5 px-3 py-2 text-left ${sel === r.teamId ? "bg-primary/10" : ""}`}
             >
+              <span className="num text-[11px] text-muted-foreground">{r.draftedSeed}</span>
               <span className={`truncate text-[12px] font-semibold ${r.teamId === myTeamId ? "text-primary" : ""}`}>{name.get(r.teamId)}</span>
-              <span className="num text-right text-[12px]">{r.drafted.w}-{r.drafted.l}{r.drafted.t ? `-${r.drafted.t}` : ""}</span>
-              <span className="num text-right text-[12px]">{r.real.w}-{r.real.l}{r.real.t ? `-${r.real.t}` : ""}</span>
-              <span className={`num text-right text-[12px] font-bold ${r.movesWins > 0 ? "text-success" : r.movesWins < 0 ? "text-destructive" : "text-muted-foreground"}`}>
-                {r.movesWins > 0 ? "+" : ""}{r.movesWins}W
-              </span>
+              <span className="num text-right text-[12px]">{rec(r.drafted)}</span>
+              <span className="num text-right text-[11px] text-muted-foreground">{Math.round(r.drafted.pf)}</span>
+              <span className="num text-right text-[12px]">{rec(r.real)} <span className="text-[9px] text-muted-foreground">#{r.realSeed}</span></span>
+              <span className={`num text-right text-[12px] font-bold ${tone(r.movesWins)}`}>{sign(r.movesWins)}W</span>
             </button>
           ))}
         </div>
         <p className="px-3 py-2 text-[10px] leading-snug text-muted-foreground">
-          Each week the drafted roster starts its highest pre-game projections (no hindsight), scored with real points, against that week's real opponent. Moves = wins gained by trades and pickups.
+          Every team plays its real schedule using only its drafted roster, against the other teams' drafted rosters too. Each week starts the highest pre-game projections (no hindsight), scored with real points. Moves = real wins minus drafted wins.
         </p>
       </div>
 
       {selRes && (
         <div className="panel overflow-hidden">
-          <p className="px-3 pt-2.5 text-[11px] font-bold uppercase tracking-widest text-muted-foreground">{name.get(selRes.teamId)} · week by week</p>
-          <div className="flex gap-1.5 overflow-x-auto px-3 py-2.5">
-            {selRes.weeks.map((w) => (
-              <div key={w.week} className="w-[76px] shrink-0 rounded-lg border border-border bg-surface-2 px-2 py-1.5 text-center">
-                <p className="text-[9px] uppercase tracking-widest text-muted-foreground">Wk {w.week}</p>
-                <p className={`num text-[12px] font-bold ${w.draftedResult === "W" ? "text-success" : w.draftedResult === "L" ? "text-destructive" : ""}`}>{w.draftedResult ?? "—"} {Math.round(w.draftedScore)}</p>
-                <p className="num text-[10px] text-muted-foreground">real {w.realResult ?? "—"} {Math.round(w.realScore)}</p>
-                <p className="num text-[9px] text-muted-foreground">vs {Math.round(w.oppScore)}</p>
+          <p className="px-3 pt-2.5 text-[11px] font-bold uppercase tracking-widest text-muted-foreground">{name.get(selRes.teamId)}</p>
+          <div className="grid grid-cols-2 gap-2 px-3 py-2.5">
+            {[
+              { k: "Drafted record", v: rec(selRes.drafted), s: `seed #${selRes.draftedSeed}` },
+              { k: "Real record", v: rec(selRes.real), s: `seed #${selRes.realSeed}` },
+              { k: "Drafted vs real opponents", v: rec(selRes.vsReal), s: "if only you stood pat" },
+              { k: "Points from moves", v: sign(selRes.movesPoints), s: `${Math.round(selRes.drafted.pf)} → ${Math.round(selRes.real.pf)}`, c: tone(selRes.movesPoints) },
+              { k: "Drafted all-play", v: rec(selRes.draftedAllPlay), s: "vs every team weekly" },
+              { k: "Real all-play", v: rec(selRes.realAllPlay), s: "vs every team weekly" },
+              { k: "Best drafted week", v: selRes.bestWeek ? `${Math.round(selRes.bestWeek.pts)}` : "—", s: selRes.bestWeek ? `week ${selRes.bestWeek.week}` : "" },
+              { k: "Worst drafted week", v: selRes.worstWeek ? `${Math.round(selRes.worstWeek.pts)}` : "—", s: selRes.worstWeek ? `week ${selRes.worstWeek.week}` : "" },
+            ].map((x) => (
+              <div key={x.k} className="rounded-lg border border-border bg-surface-2 px-2.5 py-1.5">
+                <p className="text-[9px] uppercase tracking-widest text-muted-foreground">{x.k}</p>
+                <p className={`num text-[14px] font-bold ${x.c ?? ""}`}>{x.v}</p>
+                <p className="text-[10px] text-muted-foreground">{x.s}</p>
               </div>
             ))}
           </div>
+          <p className="px-3 text-[10px] font-bold uppercase tracking-widest text-muted-foreground">Week by week</p>
+          <div className="flex gap-1.5 overflow-x-auto px-3 py-2.5">
+            {selRes.weeks.map((w) => (
+              <div key={w.week} className="w-[92px] shrink-0 rounded-lg border border-border bg-surface-2 px-2 py-1.5 text-center">
+                <p className="text-[9px] uppercase tracking-widest text-muted-foreground">Wk {w.week} · #{w.draftedRank}</p>
+                <p className={`num text-[12px] font-bold ${w.draftedResult === "W" ? "text-success" : w.draftedResult === "L" ? "text-destructive" : ""}`}>{w.draftedResult ?? "—"} {Math.round(w.draftedScore)}-{Math.round(w.oppDraftedScore)}</p>
+                <p className="num text-[10px] text-muted-foreground">real {w.realResult ?? "—"} {Math.round(w.realScore)}-{Math.round(w.oppScore)}</p>
+                {w.opponent && <p className="truncate text-[9px] text-muted-foreground">vs {name.get(w.opponent)}</p>}
+                {w.topDrafted && <p className="truncate text-[9px] text-primary">{w.topDrafted.name} {Math.round(w.topDrafted.pts)}</p>}
+              </div>
+            ))}
+          </div>
+          {selRes.topContributors.length > 0 && (
+            <div className="border-t border-border px-3 py-2">
+              <p className="pb-1 text-[10px] font-bold uppercase tracking-widest text-muted-foreground">Drafted MVPs (points while started)</p>
+              {selRes.topContributors.map((c) => (
+                <div key={c.id} className="flex items-center gap-2 py-1">
+                  <PosChip position={c.position} />
+                  <span className="min-w-0 flex-1 truncate text-[12px] font-semibold">{c.name}</span>
+                  <span className="num text-[10px] text-muted-foreground">{c.starts} starts</span>
+                  <span className="num w-14 text-right text-[11px]">{c.pts} pts</span>
+                </div>
+              ))}
+            </div>
+          )}
+          <p className="px-3 pt-2 text-[10px] font-bold uppercase tracking-widest text-muted-foreground">Draft board</p>
           <div className="divide-y divide-border border-t border-border">
             {picks.map((p) => (
               <div key={p.overall} className="flex items-center gap-2 px-3 py-1.5">
