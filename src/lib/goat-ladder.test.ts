@@ -10,8 +10,8 @@ describe("goat ladder", () => {
 
   it("champion earns 15 per ring and ranks first", () => {
     const a = lad.find((r) => r.team === "A")!;
-    expect(a.categories.find((c) => c.key === "hardware")!.lines[0].pts).toBe(15);
-    expect(lad[0].team).toBe("A");
+    expect(a.categories.find((c) => c.key === "hardware")!.lines[0]!.pts).toBe(15);
+    expect(lad[0]!.team).toBe("A");
   });
 
   it("dead-last finish costs a visible 3 points", () => {

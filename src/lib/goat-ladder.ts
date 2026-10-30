@@ -60,7 +60,7 @@ export function goatLadder(games: LoreGame[], rows: LoreRosterRow[], trades: Lor
   for (const r of rows) { const k = `${r.team}|${r.season}|${r.week}`; (byTW.get(k) ?? (byTW.set(k, []), byTW.get(k)!)).push(r); }
   const coach = new Map<string, { act: number; opt: number }>();
   for (const [k, list] of byTW) {
-    const team = k.split("|")[0];
+    const team = k.split("|")[0] ?? "";
     const starters = list.filter((r) => isStarter(r.slot));
     if (!starters.length) continue;
     const act = starters.reduce((s, r) => s + r.pts, 0);
