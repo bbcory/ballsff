@@ -44,3 +44,14 @@ export const getMlbClosers = createServerFn({ method: "GET" }).handler(async () 
 });
 
 export const mlbClosersQuery = () => queryOptions({ queryKey: ["mlb-closers"], queryFn: () => getMlbClosers(), staleTime: 1000 * 60 * 60 });
+
+/** College games over the next 7 days (kickoff + teams) for the Saturday slate. */
+export const getCollegeSlate = createServerFn({ method: "GET" }).handler(async () => {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { easternDayKey, shiftDate } = await import("./sports-config");
+  const day = easternDayKey();
+  const { data } = await supabaseAdmin.from("hoops_game_times").select("game_id, starts_at, home_code, away_code, state")
+    .eq("sport", "ncaaf").gte("game_date", day).lte("game_date", shiftDate(day, 6)).order("starts_at");
+  return { games: (data ?? []).map((g) => ({ id: g.game_id, starts: g.starts_at, home: g.home_code, away: g.away_code, state: g.state })) };
+});
+export const collegeSlateQuery = () => queryOptions({ queryKey: ["college-slate"], queryFn: () => getCollegeSlate(), staleTime: 1000 * 60 * 15 });

@@ -354,3 +354,25 @@ export async function processWaivers(leagueId: string, opts: { force?: boolean }
 
   return { processed: targets.length, awarded };
 }
+
+/**
+ * Daily-sport game lock: once the player's team has started its game today,
+ * he can only be claimed until about 6 AM New York the next day.
+ */
+async function dailyGameLock(sport: DailySport, playerId: string) {
+  const { easternDayKey, shiftDate } = await import("./sports-config");
+  const db = await admin();
+  const { data: p } = await db.from("fantasy_players").select("team_code").eq("id", playerId).eq("sport", sport).maybeSingle();
+  const code = (p as { team_code?: string | null } | null)?.team_code;
+  if (!code) return null;
+  const day = easternDayKey();
+  const { data: games } = await db
+    .from("hoops_game_times")
+    .select("game_id")
+    .eq("sport", sport)
+    .eq("game_date", day)
+    .or(`home_code.eq.${code},away_code.eq.${code}`)
+    .lte("starts_at", new Date().toISOString())
+    .limit(1);
+  return games?.length ? new Date(`${shiftDate(day, 1)}T10:00:00Z`).toISOString() : null;
+}
