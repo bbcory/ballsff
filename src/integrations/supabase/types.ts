@@ -7354,6 +7354,54 @@ export type Database = {
         }
         Relationships: []
       }
+      superlative_wins: {
+        Row: {
+          award_key: string
+          created_at: string
+          detail: string | null
+          display: string
+          id: string
+          league_id: string
+          points: number
+          scope: string
+          season: number
+          team_id: string
+          title: string
+          user_id: string | null
+          week: number
+        }
+        Insert: {
+          award_key: string
+          created_at?: string
+          detail?: string | null
+          display?: string
+          id?: string
+          league_id: string
+          points?: number
+          scope: string
+          season: number
+          team_id: string
+          title: string
+          user_id?: string | null
+          week?: number
+        }
+        Update: {
+          award_key?: string
+          created_at?: string
+          detail?: string | null
+          display?: string
+          id?: string
+          league_id?: string
+          points?: number
+          scope?: string
+          season?: number
+          team_id?: string
+          title?: string
+          user_id?: string | null
+          week?: number
+        }
+        Relationships: []
+      }
       taxi_spots: {
         Row: {
           added_at: string
