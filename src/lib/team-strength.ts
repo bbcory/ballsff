@@ -179,6 +179,18 @@ export function teamStrength(
     })
     .sort((a, b) => b.upside - a.upside || b.perWeek - a.perWeek);
   const upside = bench.slice(0, 4).reduce((s, b, i) => s + b.upside * [1, 0.7, 0.45, 0.25][i]!, 0);
+  // Room depth: startable bench pieces at flex positions add to their room grade.
+  // Only points over a waiver streamer count, so filler adds ~nothing.
+  for (const g of ["RB", "WR"]) {
+    if (!flexable(g)) continue;
+    const repl = replacement[g] ?? 0;
+    bench
+      .filter((b) => b.position === g)
+      .map((b) => Math.max(0, b.perWeek - repl))
+      .sort((a, b) => b - a)
+      .slice(0, 2)
+      .forEach((v, i) => { byGroup[g] = round1(byGroup[g]! + v * [0.6, 0.3][i]!); });
+  }
   // Asset depth: what bench players are worth over a waiver streamer (trade capital + injury cover).
   const assetW = [1, 0.8, 0.6, 0.45, 0.3, 0.2];
   const assets = bench
