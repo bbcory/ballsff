@@ -34,8 +34,14 @@ describe("superlatives", () => {
     expect(a.find((x) => x.key === "overachiever")!.rows[0]!.teamId).toBe("B");
     expect(a.find((x) => x.key === "disappointment")!.rows[0]!.teamId).toBe("A");
   });
-  it("no logged adds means no pickup points", () => {
-    expect(league().find((x) => x.key === "waiver-wizard")!.rows.every((r) => r.value === 0)).toBe(true);
+  it("no logged adds hides the pickup awards instead of showing 0.0 winners", () => {
+    expect(league().find((x) => x.key === "waiver-wizard")).toBeUndefined();
+    expect(league().find((x) => x.key === "best-add")).toBeUndefined();
+  });
+
+  it("weekly view only includes single-week awards", () => {
+    const keys = new Set(Object.keys(WEEK_AWARDS));
+    expect(computeWeekAwards(base(), 1).every((a) => keys.has(a.key))).toBe(true);
   });
 
   it("only a logged waiver/free-agent add counts as a pickup", () => {
