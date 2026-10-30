@@ -131,6 +131,8 @@ function WeeklyRankingsPage() {
         title="Weekly rankings"
         eyebrow={isNba ? (data?.startDay ? `Next 7 days · ${fmtDay(data.startDay)}–${fmtDay(data.endDay ?? "")}` : "Next 7 days") : data?.week ? `Week ${data.week} · updated ${new Date(data.publishedAt ?? "").toLocaleDateString(undefined, { month: "short", day: "numeric" })}` : "This week"}
       />
+      {dailySport && dailySport !== "ncaaf" && <GamesThisWeek players={(data?.players ?? []) as P[]} />}
+
       <div className="sticky top-0 z-10 -mx-1 flex gap-1 overflow-x-auto bg-background/95 px-1 py-1 backdrop-blur">
         {POS.map((p) => (
           <button key={p} type="button" onClick={() => { setPos(p); setOpen(null); }}
