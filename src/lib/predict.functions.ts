@@ -397,7 +397,8 @@ export const getPredictLeaders = createServerFn({ method: "GET" })
       const { data: members } = await db
         .from("league_members")
         .select("user_id")
-        .eq("league_id", data.leagueId);
+        .eq("league_id", data.leagueId)
+        .eq("hidden", false);
       userIds = (members ?? []).map((m) => m.user_id);
     } else if (data.scope === "friends") {
       const { data: mine } = await db.from("user_follows").select("followed_id").eq("follower_id", context.userId);

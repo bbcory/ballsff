@@ -429,7 +429,7 @@ export async function listTeamOwners(leagueId: string) {
   const db = await admin();
   const [{ data: teams }, { data: members }] = await Promise.all([
     db.from("teams_v2").select("id, name, abbr, draft_slot, owner_user_id, logo_url, slogan").eq("league_id", leagueId).order("draft_slot"),
-    db.from("league_members").select("user_id, role").eq("league_id", leagueId).eq("status", "active"),
+    db.from("league_members").select("user_id, role").eq("league_id", leagueId).eq("status", "active").eq("hidden", false),
   ]);
   const userIds = Array.from(
     new Set([...(members ?? []).map((m) => m.user_id), ...(teams ?? []).map((t) => t.owner_user_id).filter(Boolean) as string[]]),

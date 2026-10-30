@@ -115,7 +115,8 @@ async function leagueMemberIds(leagueId: string, exclude?: string) {
     .from("league_members")
     .select("user_id")
     .eq("league_id", leagueId)
-    .eq("status", "active");
+    .eq("status", "active")
+    .eq("hidden", false);
   return (data ?? []).map((m) => m.user_id).filter((id) => id && id !== exclude) as string[];
 }
 
