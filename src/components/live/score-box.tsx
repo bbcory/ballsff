@@ -87,8 +87,8 @@ function Side({
       <span className="flex min-w-0 flex-1 items-center gap-0.5">
         {team.rank != null && <span className="text-[9px] font-semibold text-muted-foreground">{team.rank}</span>}
         <span
-          className={`truncate text-[12px] font-semibold uppercase leading-none ${
-            pre || winning ? "text-foreground" : "text-muted-foreground"
+          className={`truncate text-[12px] uppercase leading-none ${
+            pre ? "font-semibold text-foreground" : winning ? "font-bold text-foreground" : "font-medium text-muted-foreground"
           }`}
         >
           {team.code || team.name}
@@ -96,17 +96,20 @@ function Side({
         {favorite && <Star className="h-2.5 w-2.5 shrink-0 fill-primary text-primary" />}
         {hasBall && <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-primary" aria-label="has possession" />}
       </span>
-      <span className="shrink-0 text-right text-[9px] leading-none text-muted-foreground">
-        {pre ? team.record || "" : ""}
-      </span>
+      {pre && (
+        <span className="shrink-0 text-right text-[9px] leading-none text-muted-foreground">{team.record || ""}</span>
+      )}
       {!pre && (
         <span
-          className={`w-6 shrink-0 text-right text-[14px] font-semibold leading-none tabular-nums transition-colors ${
-            bumped ? "text-primary" : winning ? "text-foreground" : "text-muted-foreground"
+          className={`min-w-7 shrink-0 text-right text-[19px] leading-none tabular-nums transition-colors ${
+            bumped ? "font-extrabold text-primary" : winning ? "font-extrabold text-foreground" : "font-semibold text-muted-foreground"
           }`}
         >
           {ufc ? (winning ? "W" : "") : team.score}
         </span>
+      )}
+      {done && (
+        <span aria-label={winning ? "winner" : undefined} className={`-ml-0.5 w-1.5 shrink-0 text-[9px] leading-none ${winning ? "text-primary" : "text-transparent"}`}>◂</span>
       )}
     </div>
   );
