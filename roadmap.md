@@ -315,7 +315,7 @@ Plan: .lovable/plan/graphs-across-the-app-2026-10-20.md
 - [x] College weekly rankings load college players (QB/RB/WR/TE/Team) instead of NFL.
 - [x] Waiver game locks for daily sports: started-today players are claim-only until next morning.
 - [x] History/Record Book/GOAT Ladder read native non-NFL seasons (scores; drafts/trades still football-only).
-- [ ] Superlatives for non-NFL leagues.
+- [x] Superlatives for non-NFL leagues (score-based awards; lineup/draft/trade awards still football-only).
 - [ ] Game Day War Room for all sports.
 - [ ] Sport boards: NBA games-per-week, NHL goalie starts/PP1, MLB two-start pitchers/closers, CFB Saturday slate.
 - [ ] Trade Lab parity (position scarcity, trade history) for other sports.
