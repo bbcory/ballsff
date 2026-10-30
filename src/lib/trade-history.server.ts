@@ -1,0 +1,468 @@
+/**
+ * Trade history, retro grades, draft what-if and the one-click ESPN import.
+ * Math lives in ./trade-retro.ts; this file only loads facts and writes rows.
+ */
+import { ESPN_LEAGUE_ID, ESPN_SEASON, PRO_TEAMS } from "./espn.server";
+import { mapEspnTeams } from "./espn-import.server";
+import { getLeagueSettings } from "./engine.server";
+import { currentWeek } from "./lineup.server";
+import { weekForDate } from "./season-week";
+import {
+  draftWhatIf,
+  retroTrade,
+  type RetroPlayerFacts,
+  type RetroResult,
+  type WhatIfTeam,
+} from "./trade-retro";
+
+async function admin() {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  return supabaseAdmin;
+}
+
+const ESPN_BASE = `https://lm-api-reads.fantasy.espn.com/apis/v3/games/ffl/seasons/${ESPN_SEASON}/segments/0/leagues/${ESPN_LEAGUE_ID}`;
+
+function chunks<T>(xs: T[], n = 150): T[][] {
+  const out: T[][] = [];
+  for (let i = 0; i < xs.length; i += n) out.push(xs.slice(i, i + n));
+  return out;
+}
+
+type PtsCol = "pts_ppr" | "pts_half_ppr" | "pts_std";
+type ProjCol = "proj_ppr" | "proj_half_ppr" | "proj_std";
+
+async function scoringCols(leagueId: string): Promise<{ pts: PtsCol; proj: ProjCol }> {
+  const s = await getLeagueSettings(leagueId);
+  const p = s.scoring.preset;
+  if (p === "standard") return { pts: "pts_std", proj: "proj_std" };
+  if (p === "half_ppr") return { pts: "pts_half_ppr", proj: "proj_half_ppr" };
+  return { pts: "pts_ppr", proj: "proj_ppr" };
+}
+
+/** Bye week per NFL team = first regular-season week without a game. */
+async function byeWeeks(season: number) {
+  const db = await admin();
+  const { data } = await db.from("nfl_games").select("week, home_team, away_team").eq("season", season).lte("week", 18).limit(400);
+  const weeks = new Map<string, Set<number>>();
+  for (const g of data ?? []) {
+    for (const t of [g.home_team, g.away_team]) {
+      const s = weeks.get(t) ?? new Set<number>();
+      s.add(g.week);
+      weeks.set(t, s);
+    }
+  }
+  const bye = new Map<string, number>();
+  for (const [t, s] of weeks) {
+    for (let w = 4; w <= 14; w++) if (!s.has(w)) { bye.set(t, w); break; }
+  }
+  return bye;
+}
+
+async function loadFacts(ids: string[], season: number, cols: { pts: PtsCol; proj: ProjCol }) {
+  const db = await admin();
+  const facts = new Map<string, RetroPlayerFacts>();
+  if (!ids.length) return facts;
+  const bye = await byeWeeks(season);
+  for (const part of chunks([...new Set(ids)])) {
+    const [{ data: players }, { data: proj }, { data: stats }] = await Promise.all([
+      db.from("nfl_players").select("id, full_name, position, nfl_team, headshot_url, injury_status").in("id", part),
+      db.from("player_projections").select(`player_id, week, ${cols.proj}`).eq("season", season).eq("season_type", "regular").in("player_id", part).limit(10000),
+      db.from("player_stats").select(`player_id, week, source, ${cols.pts}`).eq("season", season).eq("season_type", "regular").in("player_id", part).limit(10000),
+    ]);
+    for (const p of players ?? []) {
+      facts.set(p.id, {
+        id: p.id, name: p.full_name, position: p.position === "D/ST" ? "DEF" : p.position,
+        nflTeam: p.nfl_team, headshot: p.headshot_url, injury: p.injury_status || null,
+        bye: p.nfl_team ? (bye.get(p.nfl_team) ?? null) : null, proj: {}, pts: {},
+      });
+    }
+    for (const r of (proj ?? []) as unknown as Record<string, number | string>[]) {
+      const f = facts.get(String(r["player_id"]));
+      if (f) f.proj[Number(r["week"])] = Number(r[cols.proj] ?? 0);
+    }
+    const official = new Set<string>();
+    for (const r of (stats ?? []) as unknown as Record<string, number | string>[]) {
+      const f = facts.get(String(r["player_id"]));
+      if (!f) continue;
+      const key = `${r["player_id"]}:${r["week"]}`;
+      const isOfficial = r["source"] !== "live";
+      if (official.has(key) && !isOfficial) continue;
+      if (isOfficial) official.add(key);
+      f.pts[Number(r["week"])] = Number(r[cols.pts] ?? 0);
+    }
+  }
+  return facts;
+}
+
+/** Last week whose fantasy scores are final. */
+async function lastFinalWeek(leagueId: string, current: number) {
+  const db = await admin();
+  const { data } = await db.from("team_week_scores").select("week").eq("league_id", leagueId).eq("is_final", true).order("week", { ascending: false }).limit(1).maybeSingle();
+  return Math.min(current - 1, data?.week ?? current - 1);
+}
+
+/** Trades made Thu night–Mon only take effect the next week. */
+export function effectiveWeekFor(season: number, at: Date) {
+  const w = weekForDate(season, at);
+  const day = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", weekday: "short" }).format(at);
+  return ["Fri", "Sat", "Sun", "Mon"].includes(day) ? w + 1 : w;
+}
+
+export interface TradeHistoryRow extends RetroResult {
+  source: string;
+  narrative: string;
+}
+
+export interface TradeHistory {
+  season: number;
+  lastFinal: number;
+  teams: { id: string; name: string; logo: string | null }[];
+  trades: TradeHistoryRow[];
+}
+
+export async function buildTradeHistory(leagueId: string): Promise<TradeHistory> {
+  const db = await admin();
+  const { season, week } = await currentWeek();
+  const settings = await getLeagueSettings(leagueId);
+  const finalWeek = Math.max(...(settings.schedule.playoff_weeks?.length ? settings.schedule.playoff_weeks : [17]));
+  const lastFinal = await lastFinalWeek(leagueId, week);
+  const [{ data: trades }, { data: teams }, { data: retros }] = await Promise.all([
+    db.from("league_trades").select("id, from_team_id, to_team_id, resolved_at, created_at, source, effective_week").eq("league_id", leagueId).eq("status", "executed").order("resolved_at", { ascending: false }),
+    db.from("teams_v2").select("id, name, logo_url").eq("league_id", leagueId),
+    db.from("trade_retros").select("trade_id, narrative").eq("league_id", leagueId),
+  ]);
+  const tradeIds = (trades ?? []).map((t) => t.id);
+  const items: { trade_id: string; player_id: string | null; from_team_id: string; to_team_id: string }[] = [];
+  for (const part of chunks(tradeIds)) {
+    const { data } = await db.from("league_trade_items").select("trade_id, player_id, from_team_id, to_team_id").in("trade_id", part);
+    items.push(...(data ?? []));
+  }
+  const cols = await scoringCols(leagueId);
+  const facts = await loadFacts(items.map((i) => i.player_id).filter((x): x is string => !!x), season, cols);
+  const narrative = new Map((retros ?? []).map((r) => [r.trade_id, r.narrative]));
+  const ctx = { lastFinal, currentWeek: week, finalWeek };
+  const rows: TradeHistoryRow[] = (trades ?? []).map((t) => {
+    const at = new Date(t.resolved_at ?? t.created_at);
+    const r = retroTrade(
+      {
+        id: t.id,
+        date: at.toISOString(),
+        effectiveWeek: t.effective_week ?? effectiveWeekFor(season, at),
+        teamA: t.from_team_id,
+        teamB: t.to_team_id,
+        items: items.filter((i) => i.trade_id === t.id && i.player_id).map((i) => ({ playerId: i.player_id!, from: i.from_team_id, to: i.to_team_id })),
+      },
+      facts,
+      ctx,
+    );
+    return { ...r, source: t.source, narrative: narrative.get(t.id) ?? "" };
+  });
+  return {
+    season,
+    lastFinal,
+    teams: (teams ?? []).map((t) => ({ id: t.id, name: t.name.trim(), logo: (t as { logo_url?: string | null }).logo_url ?? null })),
+    trades: rows,
+  };
+}
+
+// ---------------------------------------------------------------- Draft what-if
+
+export interface DraftWhatIf {
+  season: number;
+  weeks: number[];
+  hasDraft: boolean;
+  teams: { id: string; name: string }[];
+  board: { overall: number; round: number; pick: number; teamId: string; playerId: string | null; name: string; position: string; stillOnTeam: boolean; pointsForTeam: number }[];
+  results: WhatIfTeam[];
+}
+
+export async function buildDraftWhatIf(leagueId: string): Promise<DraftWhatIf> {
+  const db = await admin();
+  const { season, week } = await currentWeek();
+  const lastFinal = await lastFinalWeek(leagueId, week);
+  const settings = await getLeagueSettings(leagueId);
+  const [{ data: picks }, { data: teams }, { data: games }, { data: scores }, { data: spots }] = await Promise.all([
+    db.from("league_draft_results").select("*").eq("league_id", leagueId).eq("season", season).order("overall_pick"),
+    db.from("teams_v2").select("id, name").eq("league_id", leagueId),
+    db.from("schedule_matchups").select("week, home_team_id, away_team_id").eq("league_id", leagueId).eq("is_playoff", false),
+    db.from("team_week_scores").select("team_id, week, actual").eq("league_id", leagueId),
+    db.from("roster_spots").select("team_id, player_id").eq("league_id", leagueId),
+  ]);
+  const weeks = Array.from({ length: Math.max(0, lastFinal) }, (_, i) => i + 1);
+  const teamList = (teams ?? []).map((t) => ({ id: t.id, name: t.name.trim() }));
+  if (!picks?.length) return { season, weeks, hasDraft: false, teams: teamList, board: [], results: [] };
+
+  const facts = await loadFacts(picks.map((p) => p.player_id).filter((x): x is string => !!x), season, await scoringCols(leagueId));
+  const drafted = new Map<string, RetroPlayerFacts[]>();
+  for (const p of picks) {
+    const f = p.player_id ? facts.get(p.player_id) : null;
+    if (!f) continue;
+    drafted.set(p.team_id, [...(drafted.get(p.team_id) ?? []), f]);
+  }
+  const score = new Map((scores ?? []).map((s) => [`${s.team_id}:${s.week}`, Number(s.actual)]));
+  const results = draftWhatIf({
+    teams: teamList.map((t) => t.id),
+    drafted,
+    slots: settings.slots,
+    weeks,
+    games: (games ?? []).map((g) => ({ week: g.week, home: g.home_team_id, away: g.away_team_id })),
+    actual: (t, w) => score.get(`${t}:${w}`) ?? null,
+  });
+  const onTeam = new Set((spots ?? []).map((s) => `${s.team_id}:${s.player_id}`));
+  const board = picks.map((p) => {
+    const f = p.player_id ? facts.get(p.player_id) : null;
+    const pts = f ? Object.entries(f.pts).filter(([w]) => Number(w) <= lastFinal).reduce((a, [, v]) => a + v, 0) : 0;
+    return {
+      overall: p.overall_pick, round: p.round, pick: p.pick_in_round, teamId: p.team_id, playerId: p.player_id,
+      name: f?.name ?? p.player_name, position: f?.position ?? p.position,
+      stillOnTeam: !!p.player_id && onTeam.has(`${p.team_id}:${p.player_id}`),
+      pointsForTeam: Math.round(pts * 10) / 10,
+    };
+  });
+  return { season, weeks, hasDraft: true, teams: teamList, board, results };
+}
+
+// ---------------------------------------------------------------- ESPN import
+
+async function espnJson(url: string) {
+  const res = await fetch(url, { headers: { "User-Agent": "Mozilla/5.0", accept: "application/json" } });
+  if (!res.ok) throw new Error(`ESPN returned ${res.status}`);
+  return (await res.json()) as Record<string, any>;
+}
+
+/** ESPN player id → our player id (D/ST via pro team). */
+async function espnPlayerMap(espnIds: number[]) {
+  const db = await admin();
+  const map = new Map<number, string>();
+  const real = [...new Set(espnIds.filter((x) => x > 0).map(String))];
+  for (const part of chunks(real)) {
+    const { data } = await db.from("nfl_players").select("id, espn_id").in("espn_id", part);
+    for (const p of data ?? []) if (p.espn_id) map.set(Number(p.espn_id), p.id);
+  }
+  const dst = espnIds.filter((x) => x < 0);
+  if (dst.length) {
+    const { data } = await db.from("nfl_players").select("id, nfl_team").eq("position", "DEF");
+    const byTeam = new Map((data ?? []).map((d) => [d.nfl_team, d.id]));
+    for (const x of dst) {
+      const abbr = PRO_TEAMS[-x - 16000];
+      const id = abbr ? byTeam.get(abbr) : undefined;
+      if (id) map.set(x, id);
+    }
+  }
+  return map;
+}
+
+/**
+ * One-click import: the draft board and every completed trade this season.
+ * ESPN's public feed hides trade item lists, so each trade is rebuilt from
+ * week-to-week roster snapshots: players that moved directly between two
+ * league teams in both directions in the same week. Trades already in the
+ * app (same players, same teams) are skipped.
+ */
+export async function importEspnHistory(leagueId: string) {
+  const db = await admin();
+  const { season, week } = await currentWeek();
+  const { map: teamMap, unmatched } = await mapEspnTeams(leagueId);
+  if (unmatched.length) throw new Error(`These teams aren't linked to ESPN yet: ${unmatched.join(", ")}`);
+
+  // Draft
+  const draft = await espnJson(`${ESPN_BASE}?view=mDraftDetail`);
+  const picks = ((draft["draftDetail"]?.["picks"] ?? []) as any[]).filter((p) => p.playerId);
+  const roundSize = Math.max(1, ...picks.map((p) => Number(p.roundPickNumber)));
+  void roundSize;
+  const pmapDraft = await espnPlayerMap(picks.map((p) => Number(p.playerId)));
+  const draftRows = picks
+    .map((p) => ({
+      league_id: leagueId, season, overall_pick: Number(p.overallPickNumber), round: Number(p.roundId),
+      pick_in_round: Number(p.roundPickNumber), team_id: teamMap.get(Number(p.teamId)) ?? "",
+      player_id: pmapDraft.get(Number(p.playerId)) ?? null, player_name: "", position: "", source: "espn",
+    }))
+    .filter((r) => r.team_id);
+  if (draftRows.length) await db.from("league_draft_results").upsert(draftRows, { onConflict: "league_id,season,overall_pick" });
+
+  // Weekly rosters
+  const lastWeek = Math.max(2, week);
+  const owners: Map<number, number>[] = [];
+  for (let w = 1; w <= lastWeek; w++) {
+    const r = await espnJson(`${ESPN_BASE}?view=mRoster&scoringPeriodId=${w}`);
+    const m = new Map<number, number>();
+    for (const t of (r["teams"] ?? []) as any[]) for (const e of t.roster?.entries ?? []) m.set(Number(e.playerId), Number(t.id));
+    owners.push(m);
+  }
+  type Move = { player: number; from: number; to: number };
+  const found: { week: number; a: number; b: number; moves: Move[] }[] = [];
+  for (let i = 1; i < owners.length; i++) {
+    const prev = owners[i - 1]!;
+    const cur = owners[i]!;
+    const moves: Move[] = [];
+    for (const [player, to] of cur) {
+      const from = prev.get(player);
+      if (from !== undefined && from !== to) moves.push({ player, from, to });
+    }
+    const pairs = new Map<string, Move[]>();
+    for (const m of moves) {
+      const k = [Math.min(m.from, m.to), Math.max(m.from, m.to)].join("-");
+      pairs.set(k, [...(pairs.get(k) ?? []), m]);
+    }
+    for (const [k, ms] of pairs) {
+      const [a, b] = k.split("-").map(Number) as [number, number];
+      if (ms.some((m) => m.from === a) && ms.some((m) => m.from === b)) found.push({ week: i + 1, a, b, moves: ms });
+    }
+  }
+
+  const pmap = await espnPlayerMap(found.flatMap((f) => f.moves.map((m) => m.player)));
+  const { data: existing } = await db.from("league_trades").select("id, external_key").eq("league_id", leagueId).eq("status", "executed");
+  const existingItems: { trade_id: string; player_id: string | null; from_team_id: string; to_team_id: string }[] = [];
+  for (const part of chunks((existing ?? []).map((e) => e.id))) {
+    const { data } = await db.from("league_trade_items").select("trade_id, player_id, from_team_id, to_team_id").in("trade_id", part);
+    existingItems.push(...(data ?? []));
+  }
+  const seenMove = new Set(existingItems.map((i) => `${i.player_id}:${i.from_team_id}:${i.to_team_id}`));
+  const keys = new Set((existing ?? []).map((e) => e.external_key).filter(Boolean));
+
+  let added = 0;
+  let skipped = 0;
+  for (const f of found) {
+    const key = `espn:${season}:${f.week}:${f.a}-${f.b}`;
+    const a = teamMap.get(f.a);
+    const b = teamMap.get(f.b);
+    const moves = f.moves
+      .map((m) => ({ player: pmap.get(m.player), from: teamMap.get(m.from), to: teamMap.get(m.to) }))
+      .filter((m): m is { player: string; from: string; to: string } => !!m.player && !!m.from && !!m.to);
+    if (!a || !b || !moves.length) continue;
+    const already = moves.filter((m) => seenMove.has(`${m.player}:${m.from}:${m.to}`)).length;
+    if (keys.has(key) || already >= Math.ceil(moves.length / 2)) {
+      skipped++;
+      continue;
+    }
+    // Midweek of the week before it took effect.
+    const { weekStart } = await import("./season-week");
+    const at = new Date(weekStart(season, Math.max(1, f.week - 1)).getTime() + 2 * 86400_000);
+    const { data: trade, error } = await db
+      .from("league_trades")
+      .insert({
+        league_id: leagueId, from_team_id: a, to_team_id: b, status: "executed", note: "Imported from ESPN",
+        created_at: at.toISOString(), resolved_at: at.toISOString(), source: "espn", external_key: key, effective_week: f.week,
+      })
+      .select("id")
+      .single();
+    if (error || !trade) continue;
+    await db.from("league_trade_items").insert(
+      moves.map((m) => ({ trade_id: trade.id, league_id: leagueId, player_id: m.player, from_team_id: m.from, to_team_id: m.to, asset_sport: "nfl" })),
+    );
+    added++;
+  }
+  return { draftPicks: draftRows.length, tradesFound: found.length, added, skipped };
+}
+
+// ---------------------------------------------------------------- AI narratives
+
+const MODEL = "openai/gpt-6-astra";
+
+async function streamText(prompt: string, schema: Record<string, unknown>) {
+  const key = process.env["LOVABLE_API_KEY"];
+  if (!key) throw new Error("AI key missing");
+  const res = await fetch("https://ai.gateway.lovable.dev/v1/responses", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json", "X-Lovable-AIG-SDK": "fetch" },
+    body: JSON.stringify({
+      model: MODEL, stream: true, store: false, reasoning: { effort: "low" }, input: prompt,
+      text: { format: { type: "json_schema", name: "trade_retros", strict: true, schema } },
+    }),
+  });
+  if (!res.ok || !res.body) throw new Error(`AI request failed [${res.status}]: ${(await res.text()).slice(0, 300)}`);
+  const reader = res.body.getReader();
+  const dec = new TextDecoder();
+  let buf = "";
+  let text = "";
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    buf += dec.decode(value, { stream: true });
+    let i: number;
+    while ((i = buf.indexOf("\n")) >= 0) {
+      const line = buf.slice(0, i).trim();
+      buf = buf.slice(i + 1);
+      if (!line.startsWith("data:")) continue;
+      const payload = line.slice(5).trim();
+      if (payload === "[DONE]") continue;
+      try {
+        const ev = JSON.parse(payload) as { type?: string; delta?: string };
+        if (ev.type === "response.output_text.delta" && ev.delta) text += ev.delta;
+      } catch {
+        /* partial line */
+      }
+    }
+  }
+  if (!text) throw new Error("The writer returned nothing.");
+  return JSON.parse(text);
+}
+
+const SCHEMA = {
+  type: "object",
+  additionalProperties: false,
+  required: ["trades"],
+  properties: {
+    trades: {
+      type: "array",
+      items: { type: "object", additionalProperties: false, required: ["id", "story"], properties: { id: { type: "string" }, story: { type: "string" } } },
+    },
+  },
+};
+
+/** Write (or refresh) the group-chat retro for every trade whose numbers moved a week. */
+export async function writeTradeRetros(leagueId: string, opts?: { force?: boolean }) {
+  const db = await admin();
+  const h = await buildTradeHistory(leagueId);
+  const { data: rows } = await db.from("trade_retros").select("trade_id, week").eq("league_id", leagueId);
+  const doneWeek = new Map((rows ?? []).map((r) => [r.trade_id, r.week]));
+  const todo = h.trades.filter((t) => t.weeksSince > 0 && (opts?.force || doneWeek.get(t.id) !== h.lastFinal));
+  if (!todo.length) return { written: 0 };
+  const name = new Map(h.teams.map((t) => [t.id, t.name]));
+  let written = 0;
+  for (const part of chunks(todo, 6)) {
+    const facts = part.map((t) => ({
+      id: t.id,
+      weekOfTrade: t.effectiveWeek,
+      weeksSince: t.weeksSince,
+      verdictNow: t.verdict,
+      flipped: t.flipped,
+      leaderNow: t.winnerNow ? name.get(t.winnerNow) : "even",
+      leaderAtTradeTime: t.winnerThen ? name.get(t.winnerThen) : "even",
+      marginNowPts: t.margin,
+      marginThenPts: t.thenMargin,
+      sides: t.sides.map((s) => ({
+        team: name.get(s.teamId),
+        gradeThen: s.letterThen,
+        gradeNow: s.letterNow,
+        pointsFromReceivedSince: s.sinceIn,
+        pointsFromGivenSince: s.sinceOut,
+        received: s.receives.map((p) => ({ name: p.name, pos: p.position, expectedPerWeek: p.rateThen, ppgSince: p.ppgSince, gamesMissed: p.gamesMissed, projNow: p.rateNow, injury: p.injury })),
+      })),
+      drivers: t.sides.flatMap((s) => s.receives.flatMap((p) => p.drivers.map((d) => d.text))),
+    }));
+    const prompt = [
+      "Write a short retro verdict for each completed fantasy football trade in a friends' league.",
+      "VOICE: a sharp league manager in the group chat — casual, specific, some edge when it's earned, never mean about real people. 2–3 sentences, under ~55 words each.",
+      "Say what the deal looked like at the time, what actually happened (use the given numbers: points since, games missed, ppg vs expected, projection changes), and who's winning now and why. If it's too early or even, say so plainly.",
+      "Only use the facts given. Never invent stats, injuries, news or quotes. No betting talk, hashtags or emojis. Don't start with a team name. Vary openings across trades.",
+      JSON.stringify(facts),
+    ].join("\n");
+    try {
+      const out = (await streamText(prompt, SCHEMA)) as { trades: { id: string; story: string }[] };
+      const valid = out.trades.filter((x) => part.some((t) => t.id === x.id) && x.story.trim());
+      if (valid.length) {
+        await db.from("trade_retros").upsert(
+          valid.map((x) => ({ trade_id: x.id, league_id: leagueId, week: h.lastFinal, narrative: x.story.trim(), updated_at: new Date().toISOString() })),
+          { onConflict: "trade_id" },
+        );
+        written += valid.length;
+      }
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : String(e);
+      if (/\[(402|403)\]/.test(msg)) throw e; // credits / access: stop the whole run
+      console.error("trade retro write failed", msg);
+    }
+  }
+  return { written };
+}
