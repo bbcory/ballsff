@@ -242,7 +242,7 @@ export function parseSummary(s: DailySport, sum: any): ParsedLine[] {
 
 /** Probable starting pitchers listed on the scoreboard (baseball only). */
 export function probablesFrom(s: DailySport, comp: any): string[] {
-  if (s !== "mlb") return [];
+  if (s !== "mlb" && s !== "nhl") return [];
   const out: string[] = [];
   for (const c of comp?.competitors ?? []) for (const p of c.probables ?? []) if (p?.athlete?.id) out.push(String(p.athlete.id));
   return out;

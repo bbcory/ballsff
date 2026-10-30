@@ -1825,7 +1825,13 @@ export function dayAdjusted(sport: DailySport, p: HoopsPlayer, game: { probables
       return Math.round(p.proj * 0.2 * 10) / 10;
     }
   }
-  if (sport === "nhl" && p.positions.includes("G")) return Math.round(p.proj * 0.6 * 10) / 10;
+  if (sport === "nhl" && p.positions.includes("G")) {
+    // ESPN's probable starting goalies: named starter gets full credit, his backup none.
+    const probables = game.probables ?? [];
+    if (probables.length >= 2) return probables.includes(p.id) ? p.proj : 0;
+    if (probables.includes(p.id)) return p.proj;
+    return Math.round(p.proj * 0.6 * 10) / 10;
+  }
   return p.proj;
 }
 
@@ -1851,7 +1857,7 @@ export async function readDailyWeeklyRankings(sport: "nhl" | "mlb" | "ncaaf") {
         if (g.probables?.includes(p.id)) starts++;
       }
       score = Math.round(score * 10) / 10;
-      const startTag = sport === "mlb" && starts ? `${starts} start${starts === 1 ? "" : "s"} · ` : "";
+      const startTag = (sport === "mlb" || sport === "nhl") && starts ? `${starts} start${starts === 1 ? "" : "s"} · ` : "";
       return {
         player_id: p.id, position: groupOf(p.positions), pos_rank: 0, overall_rank: 0, score,
         starts,
