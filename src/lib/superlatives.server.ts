@@ -31,7 +31,7 @@ export async function getSuperlatives(leagueId: string): Promise<LeagueSuperlati
     db.from("league_draft_results").select("team_id, player_id, round, overall_pick, player_name").eq("league_id", leagueId).eq("season", season),
   ]);
   const slotRows: { lineup_id: string; player_id: string | null; slot_type: string }[] = [];
-  for (const part of chunks((lineups ?? []).map((l) => l.id))) {
+  for (const part of chunks((lineups ?? []).map((l) => l.id), 40)) {
     const { data } = await db.from("lineup_slots").select("lineup_id, player_id, slot_type").in("lineup_id", part);
     slotRows.push(...(data ?? []));
   }
