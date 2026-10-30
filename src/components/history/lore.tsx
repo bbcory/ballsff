@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { useMemo, useState } from "react";
+import { Fragment, useMemo, useState } from "react";
 import { Crown, Medal, Swords, Trophy } from "lucide-react";
 
 import { useActiveLeague } from "@/lib/active-league";
@@ -40,6 +40,21 @@ const Section = ({ title, children }: { title: string; children: React.ReactNode
   </section>
 );
 
+// Shows the first few rows, with a "Show all" toggle for the rest of a long list.
+export function ExpandList<T>({ items, initial = 5, render }: { items: T[]; initial?: number; render: (x: T) => React.ReactNode }) {
+  const [open, setOpen] = useState(false);
+  if (items.length <= initial) return <>{items.map((x, i) => <Fragment key={i}>{render(x)}</Fragment>)}</>;
+  const shown = open ? items : items.slice(0, initial);
+  return (
+    <>
+      {shown.map((x, i) => <Fragment key={i}>{render(x)}</Fragment>)}
+      <button onClick={() => setOpen(!open)} className="mt-2 text-xs font-bold uppercase tracking-widest text-primary hover:underline">
+        {open ? "Show less" : `Show all ${items.length}`}
+      </button>
+    </>
+  );
+}
+
 // ---------- Record book ----------
 export function RecordBook() {
   const q = useLore();
@@ -55,19 +70,19 @@ export function RecordBook() {
         );
         return (
           <div className="grid grid-cols-1 gap-x-4 md:grid-cols-2">
-            <Section title="Highest scores">{r.highs.map((x) => line(x, x.pts.toFixed(1)))}</Section>
-            <Section title="Lowest scores">{r.lows.map((x) => line(x, x.pts.toFixed(1)))}</Section>
-            <Section title="Biggest blowouts">{r.blowouts.map((x) => line(x, `+${(x.pts - x.oppPts).toFixed(1)}`))}</Section>
-            <Section title="Closest games">{r.closest.map((x) => line(x, `+${(x.pts - x.oppPts).toFixed(2)}`))}</Section>
-            <Section title="Playoff explosions">{r.playoffHighs.map((x) => line(x, x.pts.toFixed(1)))}</Section>
+            <Section title="Highest scores"><ExpandList items={r.highs} render={(x) => line(x, x.pts.toFixed(1))} /></Section>
+            <Section title="Lowest scores"><ExpandList items={r.lows} render={(x) => line(x, x.pts.toFixed(1))} /></Section>
+            <Section title="Biggest blowouts"><ExpandList items={r.blowouts} render={(x) => line(x, `+${(x.pts - x.oppPts).toFixed(1)}`)} /></Section>
+            <Section title="Closest games"><ExpandList items={r.closest} render={(x) => line(x, `+${(x.pts - x.oppPts).toFixed(2)}`)} /></Section>
+            <Section title="Playoff explosions"><ExpandList items={r.playoffHighs} render={(x) => line(x, x.pts.toFixed(1))} /></Section>
             <Section title="Most points in a season">
-              {r.bestSeasons.map((s) => <div key={`${s.season}${s.team}`} className="flex justify-between border-b border-border/50 py-1.5 text-sm last:border-0"><span><b>{q.name(s.team)}</b> <span className="text-muted-foreground">{s.season} ({s.w}–{s.l})</span></span><span className="font-mono text-xs">{s.pf.toFixed(1)}</span></div>)}
+              <ExpandList items={r.bestSeasons} render={(s) => <div key={`${s.season}${s.team}`} className="flex justify-between border-b border-border/50 py-1.5 text-sm last:border-0"><span><b>{q.name(s.team)}</b> <span className="text-muted-foreground">{s.season} ({s.w}–{s.l})</span></span><span className="font-mono text-xs">{s.pf.toFixed(1)}</span></div>} />
             </Section>
             <Section title="Best regular seasons">
-              {r.bestRecords.map((s) => <div key={`${s.season}${s.team}`} className="flex justify-between border-b border-border/50 py-1.5 text-sm last:border-0"><span><b>{q.name(s.team)}</b> <span className="text-muted-foreground">{s.season}</span></span><span className="font-mono text-xs">{s.w}–{s.l}</span></div>)}
+              <ExpandList items={r.bestRecords} render={(s) => <div key={`${s.season}${s.team}`} className="flex justify-between border-b border-border/50 py-1.5 text-sm last:border-0"><span><b>{q.name(s.team)}</b> <span className="text-muted-foreground">{s.season}</span></span><span className="font-mono text-xs">{s.w}–{s.l}</span></div>} />
             </Section>
             <Section title="Longest streaks">
-              {r.streaks.map((s) => <div key={`${s.team}${s.kind}`} className="flex justify-between border-b border-border/50 py-1.5 text-sm last:border-0"><span><b>{q.name(s.team)}</b> <span className="text-muted-foreground">{s.from} → {s.to}</span></span><span className={`font-mono text-xs ${s.kind === "W" ? "text-primary" : "text-destructive"}`}>{s.len}{s.kind}</span></div>)}
+              <ExpandList items={r.streaks} render={(s) => <div key={`${s.team}${s.kind}`} className="flex justify-between border-b border-border/50 py-1.5 text-sm last:border-0"><span><b>{q.name(s.team)}</b> <span className="text-muted-foreground">{s.from} → {s.to}</span></span><span className={`font-mono text-xs ${s.kind === "W" ? "text-primary" : "text-destructive"}`}>{s.len}{s.kind}</span></div>} />
             </Section>
           </div>
         );
@@ -169,13 +184,13 @@ export function HeadToHead({ initialA }: { initialA?: string }) {
           </div>
           {h.games.length === 0 && <p className="panel p-4 text-center text-sm text-muted-foreground">These two have never played.</p>}
           <div className="space-y-2">
-            {h.games.map(({ game, ap, bp }) => (
+            <ExpandList items={h.games} initial={10} render={({ game, ap, bp }) => (
               <GameLink key={game.id} game={game} className="panel flex items-center justify-between p-3 text-sm hover:border-primary/50">
                 <span className={ap > bp ? "font-bold" : "text-muted-foreground"}>{ap.toFixed(1)}</span>
                 <span className="text-xs text-muted-foreground">{game.season} · Week {game.week}{game.playoff ? " · Playoffs" : ""}{game.box || game.id.startsWith("n-") ? " · Box score ›" : ""}</span>
                 <span className={bp > ap ? "font-bold" : "text-muted-foreground"}>{bp.toFixed(1)}</span>
               </GameLink>
-            ))}
+            )} />
           </div>
         </>
       )}
@@ -207,8 +222,8 @@ export function DraftBoard({ draft, name }: { draft: Lore["seasons"][number]["dr
     <>
       {hasPts && (
         <div className="grid grid-cols-1 gap-x-4 md:grid-cols-2">
-          <Section title="Biggest steals">{draft.steals.map((p) => <PickLine key={p.overall} p={p} name={name} />)}</Section>
-          <Section title="Biggest busts">{draft.busts.map((p) => <PickLine key={p.overall} p={p} name={name} />)}</Section>
+           <Section title="Biggest steals"><ExpandList items={draft.steals} render={(p) => <PickLine key={p.overall} p={p} name={name} />} /></Section>
+          <Section title="Biggest busts"><ExpandList items={draft.busts} render={(p) => <PickLine key={p.overall} p={p} name={name} />} /></Section>
         </div>
       )}
       <Section title="Full board">{draft.picks.map((p) => <PickLine key={p.overall} p={p} name={name} />)}</Section>
@@ -245,7 +260,7 @@ export function TradesTab({ season, team }: { season?: number; team?: string }) 
       ))}
       {list.length === 0 ? <p className="panel p-6 text-center text-sm text-muted-foreground">No trades found.</p> : (
         <div className="space-y-2">
-          {list.map((t) => {
+          <ExpandList items={list} initial={8} render={(t) => {
             const win = t.value.a === t.value.b ? null : t.value.a > t.value.b ? t.teamA : t.teamB;
             const side = (tm: string, gets: typeof t.aGets, v: number) => (
               <div className="min-w-0 flex-1">
@@ -260,7 +275,7 @@ export function TradesTab({ season, team }: { season?: number; team?: string }) 
                 <div className="flex gap-3">{side(t.teamA, t.aGets, t.value.a)}{side(t.teamB, t.bGets, t.value.b)}</div>
               </div>
             );
-          })}
+          }} />
         </div>
       )}
     </LoreState>

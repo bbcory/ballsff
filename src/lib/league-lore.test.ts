@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { draftGrades, headToHead, noTradeRecords, optimalScore, seasonTrophies, streaks, tradesFromRosters, type LoreGame, type LoreRosterRow } from "./league-lore";
+import { draftGrades, headToHead, noTradeRecords, optimalScore, recordBook, seasonTrophies, streaks, tradesFromRosters, type LoreGame, type LoreRosterRow } from "./league-lore";
 
 const g = (season: number, week: number, h: string, a: string, hp: number, ap: number, playoff = false): LoreGame => ({ id: `${season}-${week}-${h}-${a}`, season, week, homeId: h, awayId: a, homePts: hp, awayPts: ap, playoff, box: true });
 
@@ -45,5 +45,12 @@ describe("league lore", () => {
     const d = draftGrades(picks as never, [rw("qb", "QB", 120), rw("rb", "RB", 100), rw("k", "K", 500), rw("dst", "D/ST", 500)] as never, 2024);
     expect(d.picks.filter((p) => p.skip).map((p) => p.player)).toEqual(["k", "dst"]);
     expect(d.picks.find((p) => p.player === "rb")!.value).toBe(1);
+  });
+  it("record book can list far beyond the top five", () => {
+    const games = Array.from({ length: 30 }, (_, i) => g(2024, i + 1, "A", "B", 100 + i, 90));
+    const r = recordBook(games, 25);
+    expect(r.highs).toHaveLength(25);
+    expect(r.blowouts).toHaveLength(25);
+    expect(r.highs[0]!.pts).toBe(129);
   });
 });
