@@ -85,7 +85,7 @@ function HistoryPage() {
         }
       />
 
-      <div className="-mx-1 mb-5 flex gap-2 overflow-x-auto px-1 pb-1">
+      <div className="-mx-1 no-scrollbar mb-5 flex gap-2 overflow-x-auto px-1 pb-1">
         {TABS.map((t) => (
           <Link key={t.key} to="/history" search={{ tab: t.key }} className={`shrink-0 rounded-full border px-3 py-1.5 text-xs font-semibold ${tab === t.key ? "border-primary/60 bg-primary/15 text-primary" : "border-border bg-surface text-muted-foreground"}`}>
             {t.label}

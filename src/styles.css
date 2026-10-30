@@ -188,6 +188,15 @@
   font-variant-numeric: tabular-nums;
 }
 
+@utility no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+
 @keyframes rivalry-scan {
   from { transform: translateX(-120%); }
   to { transform: translateX(320%); }
