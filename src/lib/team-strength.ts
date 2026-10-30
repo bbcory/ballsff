@@ -41,6 +41,8 @@ export interface TeamStrength {
   starters: number;
   /** Weekly lineup points the bench adds over the core lineup alone. */
   depth: number;
+  /** Bench value over waiver streamers (flex-usable positions count fully). */
+  assets: number;
   /** Bench upside index (points of possible weekly lineup gain). */
   upside: number;
   /** Starter points per position group (weekly average). */
@@ -149,28 +151,37 @@ export function teamStrength(
   const n = ws.length;
   for (const g of Object.keys(byGroup)) byGroup[g] = round1(byGroup[g]! / n);
 
-  // Bench upside: only players who could actually take a lineup spot here.
-  const weakestFor = (pos: string) => {
-    const eligible = core.filter((c) => c.position === pos || (FLEX_ELIGIBLE[c.slot]?.includes(pos) ?? false));
-    return eligible.length ? Math.min(...eligible.map((c) => c.pts)) : Infinity;
-  };
+  // Bench judged on standalone value, never against this team's own starters —
+  // a stacked lineup shouldn't make its bench studs worthless.
+  const flexable = (pos: string) => fixedStarters(slots, pos) > 1 || flexSlots(slots).some((f) => FLEX_ELIGIBLE[f.kind]?.includes(pos));
   const bench: BenchPiece[] = skill
     .filter((p) => !coreIds.has(p.id))
     .map((p) => {
       const pw = perWeekOf(p);
       const prof = upsideProfile(p.history ?? [], pw);
-      const bar = weakestFor(p.position);
-      const potential = Math.max(pw, prof.ceiling * 0.6) * prof.trend;
-      const upside = Number.isFinite(bar) ? Math.max(0, potential - bar * 0.85) : 0;
-      return { id: p.id, name: p.name, position: p.position, perWeek: round1(pw), upside: round1(upside), label: prof.label };
+      const repl = replacement[p.position] ?? 0;
+      // Handcuffs: spiky only when the starter sat. Low baseline = upside barely counts.
+      const standalone = Math.min(1, Math.max(0, (pw - 5) / 6));
+      const potential = Math.max(pw, prof.ceiling * 0.55) * Math.min(1.3, prof.trend);
+      const usable = flexable(p.position) ? 1 : 0.15;
+      const upside = Math.max(0, potential - Math.max(repl, 6)) * standalone * usable;
+      const label: UpsideLabel = standalone < 0.35 ? (prof.trend >= 1.25 ? "Stash" : "Steady") : prof.label;
+      return { id: p.id, name: p.name, position: p.position, perWeek: round1(pw), upside: round1(upside), label };
     })
     .sort((a, b) => b.upside - a.upside || b.perWeek - a.perWeek);
   const upside = bench.slice(0, 4).reduce((s, b, i) => s + b.upside * [1, 0.7, 0.45, 0.25][i]!, 0);
+  // Asset depth: what bench players are worth over a waiver streamer (trade capital + injury cover).
+  const assetW = [1, 0.8, 0.6, 0.45, 0.3, 0.2];
+  const assets = bench
+    .map((b) => Math.max(0, b.perWeek - (replacement[b.position] ?? 0)) * (flexable(b.position) ? 1 : 0.15))
+    .sort((a, b) => b - a)
+    .reduce((s, v, i) => s + v * (assetW[i] ?? 0.1), 0);
 
   return {
     team_id: teamId,
     starters: round1(full / n),
     depth: round1(Math.max(0, full - coreOnly) / n),
+    assets: round1(assets),
     upside: round1(upside),
     byGroup,
     lineup: core.map((c) => ({
