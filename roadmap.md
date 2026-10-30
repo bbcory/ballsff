@@ -318,5 +318,6 @@ Plan: .lovable/plan/graphs-across-the-app-2026-10-20.md
 - [x] Superlatives for non-NFL leagues (score-based awards; lineup/draft/trade awards still football-only).
 - [ ] Game Day War Room for all sports.
 - [x] Games-per-week strip on daily-sport Weekly rankings (NBA/NHL/MLB).
+- [x] MLB two-start pitchers: start counts + filter on Weekly rankings (SP).
 - [ ] Sport boards: NHL goalie starts/PP1, MLB two-start pitchers/closers, CFB Saturday slate.
 - [ ] Trade Lab parity (position scarcity, trade history) for other sports.
