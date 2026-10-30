@@ -35,13 +35,13 @@ function LabHome() {
     const best = bestLineup(roster, slots);
     const starters = new Set(team?.starters.length ? team.starters : best.slots.map((s) => s.player?.id).filter(Boolean) as string[]);
     const starting = roster.filter((p) => starters.has(p.id));
-    const todos: { tone: "bad" | "ok"; text: string }[] = [];
+    const todos: { tone: "bad" | "ok"; text: string; to: string }[] = [];
     for (const p of starting) {
-      if (isOut(p.injury)) todos.push({ tone: "bad", text: `${p.name} is ${p.injury} — replace him in your lineup.` });
-      else if (!p.opp) todos.push({ tone: "bad", text: `${p.name} is on bye this week.` });
-      else if (p.injury) todos.push({ tone: "ok", text: `${p.name} is ${p.injury}. Check news before kickoff.` });
+      if (isOut(p.injury)) todos.push({ tone: "bad", text: `${p.name} is ${p.injury} — replace him in your lineup.`, to: "/lab/start-sit" });
+      else if (!p.opp) todos.push({ tone: "bad", text: `${p.name} is on bye this week.`, to: "/lab/start-sit" });
+      else if (p.injury) todos.push({ tone: "ok", text: `${p.name} is ${p.injury}. Check news before kickoff.`, to: "/status" });
     }
-    for (const p of roster.filter((x) => !starters.has(x.id) && isOnIr(x.injury))) todos.push({ tone: "ok", text: `${p.name} could go to an IR spot if your league has one.` });
+    for (const p of roster.filter((x) => !starters.has(x.id) && isOnIr(x.injury))) todos.push({ tone: "ok", text: `${p.name} could go to an IR spot if your league has one.`, to: "/lab/waivers" });
     const curTotal = starting.reduce((s, p) => s + p.week, 0);
     const lineupGain = team?.starters.length ? Math.round((best.total - curTotal) * 10) / 10 : 0;
     const pickup = league && league.provider !== "manual" ? bestPickups(roster, free, slots, 1)[0] ?? null : null;
@@ -142,9 +142,49 @@ function LabHome() {
         {league && intel && (intel.todos.length > 0 || intel.lineupGain > 0.5) && (
           <ul className="mt-3 space-y-1.5 border-t border-border/60 pt-2">
             {intel.lineupGain > 0.5 && <li className="flex items-start gap-2 text-[13px]"><CalendarClock className="mt-0.5 h-4 w-4 shrink-0 text-warning" /><span>Swap starters to gain about <b>{intel.lineupGain}</b>. <Link to="/lab/start-sit" search={{ ids: undefined }} className="font-semibold text-primary">See swaps</Link></span></li>}
-            {intel.todos.slice(0, 4).map((t, i) => <li key={i} className="flex items-start gap-2 text-[13px]"><AlertTriangle className={`mt-0.5 h-4 w-4 shrink-0 ${t.tone === "bad" ? "text-destructive" : "text-warning"}`} />{t.text}</li>)}
+            {intel.todos.slice(0, 4).map((t, i) => <li key={i}><Link to={t.to} search={{} as never} className="flex items-start gap-2 text-[13px]"><AlertTriangle className={`mt-0.5 h-4 w-4 shrink-0 ${t.tone === "bad" ? "text-destructive" : "text-warning"}`} /><span className="flex-1">{t.text}</span><ChevronRight className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" /></Link></li>)}
           </ul>
         )}
+      </section>
+
+      {league && useMyTeam && (
+        <section className="mb-4 rounded-2xl border border-border bg-surface-1 p-3">
+          <h2 className="mb-1 text-[11px] font-bold uppercase tracking-[0.18em] text-muted-foreground">Week {pool?.week ?? "—"} checklist</h2>
+          {[
+            { to: "/lab/start-sit", label: "Set your lineup", sub: intel && intel.lineupGain > 0.5 ? `+${intel.lineupGain} pts available` : "Lineup looks optimal" },
+            { to: "/lab/waivers", label: "Review waiver targets", sub: intel?.pickup ? `Best: ${intel.pickup.player.name} (+${intel.pickup.gain})` : "For your roster's needs" },
+            { to: "/lab/trade", label: "Check trade ideas", sub: "Grade an offer before you accept" },
+            { to: "/status", label: "Injuries on your team", sub: intel ? `${intel.todos.filter((t) => t.to === "/status" || t.tone === "bad").length} to review` : "Check the report" },
+          ].map((i) => (
+            <Link key={i.to} to={i.to} search={{} as never} className="flex h-12 items-center gap-3 border-b border-border last:border-0">
+              <span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold">{i.label}</span><span className="block truncate text-[11px] text-muted-foreground">{i.sub}</span></span>
+              <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
+            </Link>
+          ))}
+        </section>
+      )}
+      {!league && !warming && (
+        <Link to="/lab/leagues" className="mb-4 block rounded-2xl border border-lab/50 bg-lab/10 p-3">
+          <span className="flex items-center justify-between gap-2">
+            <span className="font-display text-lg uppercase leading-none">Make Lab yours</span>
+            <span className="rounded-full bg-lab px-3 py-1 text-[11px] font-bold text-background">Add a league</span>
+          </span>
+          <span className="mt-1.5 block text-[12px] text-muted-foreground">Get a weekly checklist built from your roster: lineup swaps, the best add on your wire, injuries to your starters and how trades fit your team.</span>
+        </Link>
+      )}
+
+      <section className="mb-4">
+        <h2 className="mb-2 text-[11px] font-bold uppercase tracking-[0.18em] text-muted-foreground">For this week's decisions</h2>
+        <div className="grid grid-cols-4 gap-1.5">
+          {[
+            { to: "/lab/rankings", label: "Rankings" },
+            { to: "/lab/weather", label: "Weather" },
+            { to: "/lab/defenses", label: "D/ST streams" },
+            { to: "/lab/totals", label: "Game totals" },
+          ].map((t) => (
+            <Link key={t.to} to={t.to} search={{} as never} className="flex h-11 items-center justify-center rounded-xl border border-border bg-surface-1 px-1 text-center text-[11px] font-semibold">{t.label}</Link>
+          ))}
+        </div>
       </section>
 
       {league && intel && intel.pickup && (
@@ -180,8 +220,15 @@ function LabHome() {
       <div className="mt-4 grid gap-3 sm:grid-cols-2">
         <Card title={<span className="inline-flex items-center gap-1"><TrendingUp className="h-3.5 w-3.5" /> Trending</span>}>
           {(trending.data ?? []).length === 0 ? <p className="text-sm text-muted-foreground">Nothing trending yet this week.</p> : (
-            <ul className="space-y-1">{(trending.data ?? []).slice(0, 5).map((t) => (
-              <li key={`${t.kind}:${t.key}`} className="flex items-center justify-between gap-2 text-[13px]"><span className="min-w-0 truncate">{t.label}</span><span className="shrink-0 text-[11px] text-muted-foreground">{t.hits}×</span></li>
+            <ul className="space-y-1">{(trending.data ?? []).slice(0, 5).map((t, i) => (
+              <li key={`${t.kind}:${t.key}`}>
+                <Link to={t.kind === "trade" ? "/lab/trade" : "/lab/search"} search={(t.kind === "trade" ? { give: t.key.split(">")[0]?.split("+").join(","), get: t.key.split(">")[1]?.split("+").join(",") } : {}) as never} className="flex items-center gap-2 py-0.5 text-[13px]">
+                  <span className="shrink-0 rounded bg-surface-2 px-1 text-[9px] font-bold uppercase text-muted-foreground">{t.kind === "trade" ? "Trade" : t.kind}</span>
+                  <span className="min-w-0 flex-1 truncate">{t.label}</span>
+                  {i < 2 && t.hits >= 3 && <span className="shrink-0 rounded bg-destructive/15 px-1 text-[9px] font-bold uppercase text-destructive">Hot</span>}
+                  <span className="shrink-0 text-[11px] text-muted-foreground">{t.hits} {t.hits === 1 ? "look" : "looks"}</span>
+                </Link>
+              </li>
             ))}</ul>
           )}
         </Card>
