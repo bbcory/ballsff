@@ -316,8 +316,8 @@ export function draftGrades(picks: LorePick[], rows: LoreRosterRow[], season: nu
   const gradable = graded.filter((p) => !p.skip);
   return {
     picks: graded.sort((a, b) => a.overall - b.overall),
-    steals: gradable.filter((p) => p.round > Math.min(4, rounds / 3)).sort((a, b) => b.value - a.value).slice(0, 5),
-    busts: gradable.filter((p) => p.round <= 3).sort((a, b) => a.value - b.value).slice(0, 5),
+    steals: gradable.filter((p) => p.round > Math.min(4, rounds / 3)).sort((a, b) => b.value - a.value).slice(0, 15),
+    busts: gradable.filter((p) => p.round <= 3).sort((a, b) => a.value - b.value).slice(0, 15),
   };
 }
 

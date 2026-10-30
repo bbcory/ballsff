@@ -145,7 +145,7 @@ export const getLore = createServerFn({ method: "POST" })
         teams: raw.teams,
         games: raw.games,
         seasons: per,
-        records: L.recordBook(raw.games, 10),
+        records: L.recordBook(raw.games, 25),
         careers: L.careers(raw.games),
         trades: raw.trades.map((t) => ({ ...t, value: L.tradeValue(t, raw.rows) })).sort((a, b) => b.season - a.season || b.week - a.week),
         allTime: L.superlatives(raw.games, raw.rows, raw.trades, raw.picks, "all"),
