@@ -204,7 +204,7 @@ export function zGrades(values: number[]): number[] {
   return values.map((v) => Math.round(Math.min(99, Math.max(40, 75 + ((v - m) / sd) * 10))));
 }
 
-export const OVERALL_WEIGHTS = { starters: 0.8, depth: 0.1, upside: 0.1 };
+export const OVERALL_WEIGHTS = { starters: 0.55, depth: 0.35, upside: 0.1 };
 
 export interface RankedStrength extends TeamStrength {
   rank: number;
@@ -223,13 +223,15 @@ export function rankStrength(rows: TeamStrength[]): RankedStrength[] {
     return xs.map((v) => (v - m) / sd);
   };
   const zs = z(rows.map((r) => r.starters));
-  const zd = z(rows.map((r) => r.depth));
+  // Roster depth = injury/bye cover the bench gives plus its standalone asset value.
+  const depthRaw = rows.map((r) => r.depth + r.assets * 0.6);
+  const zd = z(depthRaw);
   const zu = z(rows.map((r) => r.upside));
   const composite = rows.map((_, i) => zs[i]! * OVERALL_WEIGHTS.starters + zd[i]! * OVERALL_WEIGHTS.depth + zu[i]! * OVERALL_WEIGHTS.upside);
   const overall = zGrades(composite);
   const gS = zGrades(rows.map((r) => r.starters));
-  const gD = zGrades(rows.map((r) => r.depth));
-  const benchRaw = rows.map((r) => r.upside + r.depth);
+  const gD = zGrades(depthRaw);
+  const benchRaw = rows.map((r) => r.upside + r.assets);
   const gB = zGrades(benchRaw);
   const groupGrades: Record<string, number[]> = {};
   for (const g of GROUPS) groupGrades[g] = zGrades(rows.map((r) => r.byGroup[g] ?? 0));
