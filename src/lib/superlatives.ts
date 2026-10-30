@@ -187,19 +187,22 @@ export function computeSuperlatives(input: SuperlativesInput): Award[] {
   // Draft room
   const wi = new Map(input.whatIf.map((x) => [x.teamId, x]));
   if (input.draft.length) {
+    const ds = draftScores(input.draft, input.facts, weeks);
     awards.push({
-      key: "draft-genius", category: "draft", title: "Draft Genius", blurb: "Most points the drafted roster would have scored on its own (projection-set lineups).",
+      key: "draft-genius", category: "draft", title: "Draft Genius", blurb: "Most value drafted: every drafted player's points per game above waiver level, whether started or not.",
+      rows: teams.map((t) => {
+        const x = ds.byTeam.get(t.id);
+        return { teamId: t.id, value: r1(x?.value ?? 0), display: f1(x?.value ?? 0), detail: x?.top.length ? x.top.join(", ") : undefined };
+      }).sort((a, b) => b.value - a.value),
+    });
+    awards.push({
+      key: "draft-sim", category: "draft", title: "Set It and Forget It", blurb: "Points the drafted roster alone would have scored, starting by projection with no moves.",
       rows: teams.map((t) => ({ teamId: t.id, value: wi.get(t.id)?.draftedPf ?? 0, display: f1(wi.get(t.id)?.draftedPf ?? 0) })).sort((a, b) => b.value - a.value),
     });
-    const playerTotal = (id: string) => weeks.reduce((a, w) => a + pts(id, w), 0);
-    const rounds = Math.max(...input.draft.map((p) => p.round));
-    const lateFrom = Math.max(2, Math.ceil(rounds * 0.4));
-    const late = input.draft.filter((p) => p.playerId && p.round >= lateFrom).map((p) => ({ p, t: playerTotal(p.playerId!) }));
-    awards.push(moment("steal", "draft", "Steal of the Draft", `Best season so far from a pick in round ${lateFrom} or later.`,
-      late.map(({ p, t }) => ({ teamId: p.teamId, value: r1(t), display: `${f1(t)} pts`, detail: `${input.facts.get(p.playerId!)?.name ?? p.name} · Rd ${p.round} (#${p.overall})` }))));
-    const early = input.draft.filter((p) => p.playerId && p.round <= 3).map((p) => ({ p, t: playerTotal(p.playerId!) }));
-    awards.push(moment("bust", "draft", "Biggest Bust", "Fewest points from a top-three-round pick.",
-      early.map(({ p, t }) => ({ teamId: p.teamId, value: r1(t), display: `${f1(t)} pts`, detail: `${input.facts.get(p.playerId!)?.name ?? p.name} · Rd ${p.round} (#${p.overall})` })), true));
+    awards.push(moment("steal", "draft", "Steal of the Draft", "Biggest jump from where a player was drafted at his position to his points-per-game rank there (3+ games).",
+      ds.picks.filter((x) => x.gp >= 3).map((x) => ({ teamId: x.teamId, value: x.draftRank - x.ppgRank, display: `+${x.draftRank - x.ppgRank}`, detail: `${x.name} · ${x.pos}${x.draftRank} drafted → ${x.pos}${x.ppgRank} in PPG (${f1(x.ppg)}) · Rd ${x.round}` }))));
+    awards.push(moment("bust", "draft", "Biggest Bust", "Biggest fall from draft position to points-per-game rank among top-five-round picks (missed games count as zeros).",
+      ds.picks.filter((x) => x.round <= 5).map((x) => ({ teamId: x.teamId, value: x.draftRank - x.seasonRank, display: `${x.draftRank - x.seasonRank}`, detail: `${x.name} · ${x.pos}${x.draftRank} drafted → ${x.pos}${x.seasonRank} (${f1(x.perWeek)}/wk) · Rd ${x.round}` })), true));
   }
 
   // Front office
@@ -261,4 +264,37 @@ export function computeSuperlatives(input: SuperlativesInput): Award[] {
   awards.push(moment("player-week", "scoring", "Player Week of the Year", "Biggest single-week game from a started player.", moments.playerWeek));
 
   return awards.filter((a) => a.rows.length > 0);
+}
+
+const DRAFT_REPL: Record<string, number> = { QB: 15, RB: 8, WR: 8, TE: 6, K: 7, DEF: 6 };
+
+/**
+ * Draft grading from season-to-date per-game production, ranked within each
+ * position among drafted players — so QBs' bigger raw totals don't swamp
+ * every other position.
+ */
+export function draftScores(draft: SuperlativesInput["draft"], facts: Map<string, RetroPlayerFacts>, weeks: number[]) {
+  const picks = draft.filter((p) => p.playerId && facts.get(p.playerId)).map((p) => {
+    const f = facts.get(p.playerId!)!;
+    const played = weeks.map((w) => f.pts[w]).filter((v): v is number => typeof v === "number" && v !== 0);
+    const total = played.reduce((a, b) => a + b, 0);
+    const byeOut = f.bye && weeks.includes(f.bye) ? 1 : 0;
+    return { teamId: p.teamId, round: p.round, overall: p.overall, name: f.name || p.name, pos: f.position, gp: played.length, total,
+      ppg: played.length ? total / played.length : 0, perWeek: total / Math.max(1, weeks.length - byeOut), draftRank: 0, ppgRank: 0, seasonRank: 0 };
+  });
+  const byPos = new Map<string, typeof picks>();
+  for (const p of picks) byPos.set(p.pos, [...(byPos.get(p.pos) ?? []), p]);
+  for (const list of byPos.values()) {
+    [...list].sort((a, b) => a.overall - b.overall).forEach((p, i) => { p.draftRank = i + 1; });
+    [...list].sort((a, b) => (b.gp >= 3 ? 1 : 0) - (a.gp >= 3 ? 1 : 0) || b.ppg - a.ppg).forEach((p, i) => { p.ppgRank = i + 1; });
+    [...list].sort((a, b) => b.perWeek - a.perWeek).forEach((p, i) => { p.seasonRank = i + 1; });
+  }
+  const byTeam = new Map<string, { value: number; top: string[] }>();
+  const teamPicks = new Map<string, typeof picks>();
+  for (const p of picks) teamPicks.set(p.teamId, [...(teamPicks.get(p.teamId) ?? []), p]);
+  for (const [teamId, list] of teamPicks) {
+    const scored = list.map((p) => ({ p, v: Math.max(0, p.ppg - (DRAFT_REPL[p.pos] ?? 0)) * p.gp })).sort((a, b) => b.v - a.v);
+    byTeam.set(teamId, { value: scored.reduce((a, x) => a + x.v, 0), top: scored.slice(0, 3).map((x) => x.p.name) });
+  }
+  return { picks, byTeam };
 }
