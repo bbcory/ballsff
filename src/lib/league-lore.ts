@@ -81,7 +81,7 @@ export function seasonTrophies(games: LoreGame[], season: number): SeasonTrophie
     champion: won,
     runnerUp: fin && won ? (won === fin.homeId ? fin.awayId : fin.homeId) : null,
     regTop: st[0]?.team ?? null,
-    last: st.length ? st[st.length - 1].team : null,
+    last: st[st.length - 1]?.team ?? null,
     playoffTeams: [...new Set(po.flatMap((g) => [g.homeId, g.awayId]))],
   };
 }
@@ -215,12 +215,13 @@ export function tradesFromRosters(rows: LoreRosterRow[], season: number): LoreTr
   const weeks = [...byWeek.keys()].sort((a, b) => a - b);
   const out: LoreTrade[] = [];
   for (let i = 1; i < weeks.length; i++) {
-    const prev = byWeek.get(weeks[i - 1])!, cur = byWeek.get(weeks[i])!;
+    const wk = weeks[i]!;
+    const prev = byWeek.get(weeks[i - 1]!)!, cur = byWeek.get(wk)!;
     const pairs = new Map<string, { a: string; b: string; aGets: LoreRosterRow[]; bGets: LoreRosterRow[] }>();
     for (const [pid, now] of cur) {
       const was = prev.get(pid);
       if (!was || was.team === now.team) continue;
-      const [a, b] = [was.team, now.team].sort();
+      const [a, b] = [was.team, now.team].sort() as [string, string];
       const k = `${a}|${b}`;
       const p = pairs.get(k) ?? (pairs.set(k, { a, b, aGets: [], bGets: [] }), pairs.get(k)!);
       (now.team === a ? p.aGets : p.bGets).push(now);
@@ -228,7 +229,7 @@ export function tradesFromRosters(rows: LoreRosterRow[], season: number): LoreTr
     for (const p of pairs.values()) {
       if (!p.aGets.length || !p.bGets.length) continue;
       const it = (r: LoreRosterRow) => ({ id: r.player, name: r.name, pos: r.pos });
-      out.push({ id: `${season}-${weeks[i]}-${p.a}-${p.b}`, season, week: weeks[i], teamA: p.a, teamB: p.b, aGets: p.aGets.map(it), bGets: p.bGets.map(it) });
+      out.push({ id: `${season}-${wk}-${p.a}-${p.b}`, season, week: wk, teamA: p.a, teamB: p.b, aGets: p.aGets.map(it), bGets: p.bGets.map(it) });
     }
   }
   return out;

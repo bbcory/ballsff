@@ -27,7 +27,7 @@ function GamePage() {
   const { activeLeagueId } = useActiveLeague();
   const load = useServerFn(getLoreGame);
   const q = useQuery({ queryKey: ["lore-game", activeLeagueId, id], enabled: Boolean(activeLeagueId), staleTime: Infinity, queryFn: () => load({ data: { leagueId: activeLeagueId!, gameId: id } }) });
-  const d = q.data;
+  const d = q.data as undefined | { season: number; week: number; playoff: boolean; homePts: number; awayPts: number; home: Side; away: Side };
   return (
     <>
       <Link to="/history" search={{ tab: "h2h" }} className="mb-2 inline-block text-xs text-muted-foreground hover:text-foreground">‹ Head-to-Head</Link>

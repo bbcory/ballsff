@@ -25,7 +25,7 @@ export const Route = createFileRoute("/_league/history")({
       { property: "og:description", content: "Champions, records and legendary league moments." },
     ],
   }),
-  validateSearch: (s: Record<string, unknown>) => ({ tab: TABS.some((t) => t.key === s.tab) ? (s.tab as TabKey) : undefined }),
+  validateSearch: (s: Record<string, unknown>) => ({ tab: TABS.some((t) => t.key === s["tab"]) ? (s["tab"] as TabKey) : undefined }),
   component: HistoryPage,
 });
 

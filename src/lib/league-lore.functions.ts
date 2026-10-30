@@ -164,7 +164,7 @@ export const getLoreGame = createServerFn({ method: "POST" })
   .inputValidator((d: { leagueId: string; gameId: string }) => ({ leagueId: String(d.leagueId), gameId: String(d.gameId) }))
   .handler(async ({ data, context }) => {
     await assertMember(context.supabase, data.leagueId, context.userId);
-    const [season, week, home, away] = data.gameId.split("-").map(Number);
+    const [season = NaN, week = NaN, home = NaN, away = NaN] = data.gameId.split("-").map(Number);
     if (![season, week, home, away].every(Number.isFinite)) throw new Error("Unknown game");
     const a = await db();
     const [{ data: rows }, { data: game }, { data: hf }] = await Promise.all([
