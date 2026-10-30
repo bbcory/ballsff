@@ -302,8 +302,9 @@ export function draftGrades(picks: LorePick[], rows: LoreRosterRow[], season: nu
     if (isStarter(r.slot)) pts.set(r.player, (pts.get(r.player) ?? 0) + r.pts);
   }
   const sp = picks.filter((p) => p.season === season);
-  const skip = (p: LorePick) => DRAFT_SKIP.has(pos.get(p.player) ?? "");
-  const adj = (p: LorePick) => (pts.get(p.player) ?? 0) * (pos.get(p.player) === "QB" ? DRAFT_QB_WEIGHT : 1);
+  const posOf = (p: LorePick) => (p.pos || pos.get(p.player) || "").toUpperCase();
+  const skip = (p: LorePick) => DRAFT_SKIP.has(posOf(p));
+  const adj = (p: LorePick) => (pts.get(p.player) ?? 0) * (posOf(p) === "QB" ? DRAFT_QB_WEIGHT : 1);
   const live = sp.filter((p) => !skip(p));
   const slot = new Map([...live].sort((a, b) => a.overall - b.overall).map((p, i) => [p.player, i + 1]));
   const rank = new Map([...live].sort((a, b) => adj(b) - adj(a)).map((p, i) => [p.player, i + 1]));
