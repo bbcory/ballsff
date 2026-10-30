@@ -62,7 +62,7 @@ export function seasonAnchor(season: number, explicit?: string | null) {
 
 /** Which week the league is on at `now`, counting Tuesday-midnight-ET boundaries. */
 /** Start of week `n` (1-based): Tuesday 12:00 AM Eastern, DST-correct. */
-function weekStart(season: number, n: number, explicitAnchor?: string | null) {
+export function weekStart(season: number, n: number, explicitAnchor?: string | null) {
   const anchor = seasonAnchor(season, explicitAnchor);
   // Eastern calendar date of the anchor, then step whole days in the calendar.
   const p = new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit" }).format(anchor).split("-").map(Number);

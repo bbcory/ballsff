@@ -15,6 +15,7 @@ import { MyBlockTab } from "@/components/trade/my-block-tab";
 import { OffersTab } from "@/components/trade/offers-tab";
 import { OfferBuilder, emptyDraft, type OfferDraft } from "@/components/trade/offer-builder";
 import { TradeNewsArchive } from "@/components/league/trade-news-archive";
+import { HistoryTab } from "@/components/trade/history-tab";
 
 
 export const Route = createFileRoute("/_league/trades")({
@@ -35,23 +36,26 @@ export const Route = createFileRoute("/_league/trades")({
       { name: "twitter:card", content: "summary_large_image" },
     ],
   }),
-  validateSearch: (s: Record<string, unknown>): { tab?: TabKey } =>
-    typeof s["tab"] === "string" && ["block", "teams", "mine", "offers", "grades"].includes(s["tab"]) ? { tab: s["tab"] as TabKey } : {},
+  validateSearch: (s: Record<string, unknown>): { tab?: TabKey; team?: string } => ({
+    ...(typeof s["tab"] === "string" && ["block", "teams", "mine", "offers", "grades", "history"].includes(s["tab"]) ? { tab: s["tab"] as TabKey } : {}),
+    ...(typeof s["team"] === "string" ? { team: s["team"] } : {}),
+  }),
   component: FootballTradeHubPage,
 });
 
-type TabKey = "block" | "teams" | "mine" | "offers" | "grades";
+type TabKey = "block" | "teams" | "mine" | "offers" | "grades" | "history";
 
 const TABS: { key: TabKey; label: string }[] = [
   { key: "block", label: "Block" },
   { key: "teams", label: "Teams" },
   { key: "mine", label: "Mine" },
   { key: "offers", label: "Offers" },
-  { key: "grades", label: "Grades" },
+  { key: "grades", label: "Alerts" },
+  { key: "history", label: "History" },
 ];
 
 function FootballTradeHubPage() {
-  const { activeLeagueId: leagueId } = useActiveLeague();
+  const { activeLeagueId: leagueId, isCommish } = useActiveLeague();
   const hubQuery = useQuery(tradeHubQuery(leagueId));
   const target = useServerFn(toggleTargetFn);
   const search = Route.useSearch();
@@ -116,7 +120,7 @@ function FootballTradeHubPage() {
             key={t.key}
             type="button"
             onClick={() => setTab(t.key)}
-            className={`h-8 flex-1 rounded-md text-[11px] font-semibold uppercase tracking-widest ${
+            className={`h-8 flex-1 rounded-md text-[10px] font-semibold uppercase tracking-wide ${
               tab === t.key ? "bg-primary text-primary-foreground" : "bg-surface-2 text-muted-foreground"
             }`}
           >
@@ -133,6 +137,8 @@ function FootballTradeHubPage() {
         <TeamsTab hub={hub} onOffer={openOffer} onTarget={onTarget} />
       ) : tab === "mine" ? (
         <MyBlockTab leagueId={leagueId} hub={hub} />
+      ) : tab === "history" ? (
+        <HistoryTab leagueId={leagueId} myTeamId={hub.myTeamId ?? null} isCommish={isCommish} initialTeam={search.team} />
       ) : tab === "grades" ? (
         <div className="space-y-3">
           <TradeNewsArchive mode="all" limit={30} />

@@ -2638,6 +2638,45 @@ export type Database = {
         }
         Relationships: []
       }
+      league_draft_results: {
+        Row: {
+          league_id: string
+          overall_pick: number
+          pick_in_round: number
+          player_id: string | null
+          player_name: string
+          position: string
+          round: number
+          season: number
+          source: string
+          team_id: string
+        }
+        Insert: {
+          league_id: string
+          overall_pick: number
+          pick_in_round: number
+          player_id?: string | null
+          player_name?: string
+          position?: string
+          round: number
+          season: number
+          source?: string
+          team_id: string
+        }
+        Update: {
+          league_id?: string
+          overall_pick?: number
+          pick_in_round?: number
+          player_id?: string | null
+          player_name?: string
+          position?: string
+          round?: number
+          season?: number
+          source?: string
+          team_id?: string
+        }
+        Relationships: []
+      }
       league_members: {
         Row: {
           created_at: string
@@ -2865,6 +2904,8 @@ export type Database = {
       league_trades: {
         Row: {
           created_at: string
+          effective_week: number | null
+          external_key: string | null
           from_team_id: string
           id: string
           league_id: string
@@ -2873,11 +2914,14 @@ export type Database = {
           resolved_at: string | null
           resolved_by: string | null
           review_until: string | null
+          source: string
           status: string
           to_team_id: string
         }
         Insert: {
           created_at?: string
+          effective_week?: number | null
+          external_key?: string | null
           from_team_id: string
           id?: string
           league_id: string
@@ -2886,11 +2930,14 @@ export type Database = {
           resolved_at?: string | null
           resolved_by?: string | null
           review_until?: string | null
+          source?: string
           status?: string
           to_team_id: string
         }
         Update: {
           created_at?: string
+          effective_week?: number | null
+          external_key?: string | null
           from_team_id?: string
           id?: string
           league_id?: string
@@ -2899,6 +2946,7 @@ export type Database = {
           resolved_at?: string | null
           resolved_by?: string | null
           review_until?: string | null
+          source?: string
           status?: string
           to_team_id?: string
         }
@@ -7807,6 +7855,38 @@ export type Database = {
             columns: ["league_id"]
             isOneToOne: false
             referencedRelation: "leagues"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      trade_retros: {
+        Row: {
+          league_id: string
+          narrative: string
+          trade_id: string
+          updated_at: string
+          week: number
+        }
+        Insert: {
+          league_id: string
+          narrative?: string
+          trade_id: string
+          updated_at?: string
+          week: number
+        }
+        Update: {
+          league_id?: string
+          narrative?: string
+          trade_id?: string
+          updated_at?: string
+          week?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "trade_retros_trade_id_fkey"
+            columns: ["trade_id"]
+            isOneToOne: true
+            referencedRelation: "league_trades"
             referencedColumns: ["id"]
           },
         ]
