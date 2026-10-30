@@ -33,6 +33,7 @@ const r1 = (n: number) => Math.round(n * 10) / 10;
 const clamp = (n: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, n));
 
 export function goatTier(score: number) {
+  if (score >= 100) return "Pantheon";
   if (score >= 85) return "Immortal";
   if (score >= 70) return "Dynasty";
   if (score >= 50) return "Playoff Threat";

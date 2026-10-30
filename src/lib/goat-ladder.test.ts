@@ -19,6 +19,7 @@ describe("goat ladder", () => {
   });
 
   it("tiers use the published cutoffs", () => {
+    expect(goatTier(100)).toBe("Pantheon");
     expect([goatTier(85), goatTier(70), goatTier(50), goatTier(35), goatTier(34.9)]).toEqual(["Immortal", "Dynasty", "Playoff Threat", "The Treadmill", "Cellar Dweller"]);
   });
 
