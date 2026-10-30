@@ -454,6 +454,7 @@ export const autoTeamPositionRanks = createServerFn({ method: "POST" })
         delta: prior.has(t.team_id) ? prior.get(t.team_id)! - t.rank : null,
         starters: t.starters,
         depth: t.depth,
+        assets: t.assets,
         upside: t.upside,
         grades: t.grades,
         benchProfile: t.benchProfile,

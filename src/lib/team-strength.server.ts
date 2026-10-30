@@ -12,6 +12,25 @@ export function marketNudge(modelRank: number, marketRank: number | null | undef
   return 1 + 0.12 * Math.tanh(gap);
 }
 
+/** Board check: the commissioner's position rank pulls a projection up to ±20%. */
+export function boardNudge(modelRank: number, boardRank: number): number {
+  if (!modelRank || !boardRank) return 1;
+  const gap = (modelRank - boardRank) / Math.max(5, modelRank * 0.4);
+  return 1 + 0.2 * Math.tanh(gap);
+}
+
+/** Expected share of remaining games played: hurt players who keep missing time don't project at full health. */
+export function availability(status: string | null, weeksPlayed: number[], week: number, byeWk?: number): number {
+  const s = (status ?? "").toLowerCase();
+  if (!s || s === "active" || s === "healthy") return 1;
+  const elapsed = Math.max(0, week - 1 - (byeWk && byeWk < week ? 1 : 0));
+  const recent = new Set(weeksPlayed.filter((w) => w >= week - 4));
+  const recentPossible = Math.min(4, elapsed) - (byeWk && byeWk >= week - 4 && byeWk < week ? 1 : 0);
+  const share = recentPossible > 0 ? Math.min(1, recent.size / recentPossible) : 1;
+  const base = s.startsWith("q") ? 0.92 : s.startsWith("d") ? 0.75 : 0.85;
+  return Math.max(0.45, base * (0.55 + 0.45 * share));
+}
+
 export interface LeagueStrength {
   season: number;
   week: number;
@@ -23,12 +42,15 @@ export async function computeLeagueStrength(leagueId: string): Promise<LeagueStr
   const { getLeagueSettings } = await import("./engine.server");
   const settings = await getLeagueSettings(leagueId);
   const { loadPlayerValues, marketPositionRanks } = await import("./player-value.server");
-  const [values, market, { data: teams }, { data: spots }] = await Promise.all([
+  const [values, market, { data: teams }, { data: spots }, { data: boardRows }] = await Promise.all([
     loadPlayerValues(settings),
     marketPositionRanks().catch(() => new Map<string, number>()),
     db.from("teams_v2").select("id").eq("league_id", leagueId),
     db.from("roster_spots").select("team_id, player_id").eq("league_id", leagueId),
+    db.from("ranking_board_entries").select("player_id, position_rank"),
   ]);
+  // The commissioner's board is the authority on player order; market fills the rest.
+  const board = new Map((boardRows ?? []).map((r) => [r.player_id as string, Number(r.position_rank)]));
   const ids = [...new Set((spots ?? []).map((s) => s.player_id as string))];
   const season = values.context.season;
   const [{ data: players }, { data: stats }] = await Promise.all([
@@ -75,7 +97,11 @@ export async function computeLeagueStrength(leagueId: string): Promise<LeagueStr
   for (const s of spots ?? []) {
     const p = pInfo.get(s.player_id as string);
     if (!p) continue;
-    const nudge = marketNudge(modelRank.get(p.id as string) ?? 0, market.get(p.id as string));
+    const pid = p.id as string;
+    const mr = modelRank.get(pid) ?? 0;
+    const nudge = board.has(pid) ? boardNudge(mr, board.get(pid)!) : marketNudge(mr, market.get(pid));
+    const h0 = hist.get(pid);
+    const avail = availability(p.injury_status as string | null, h0 ? [...h0.keys()] : [], values.context.week, bye.get(String(p.nfl_team ?? "")));
     // Feed projects only the next week or two; spread the rest of his ROS total
     // over the remaining non-bye weeks so later weeks aren't zero.
     const raw = values.weekly.get(p.id as string) ?? new Map<number, number>();
@@ -83,7 +109,7 @@ export async function computeLeagueStrength(leagueId: string): Promise<LeagueStr
     const missing = values.weeks.filter((w) => !raw.has(w) && w !== byeWk);
     const known = [...raw.values()].reduce((a, b) => a + b, 0);
     const fill = missing.length ? Math.max(0, ((values.ros.get(p.id as string) ?? 0) - known) / missing.length) : 0;
-    const weekly = new Map(values.weeks.map((w) => [w, (w === byeWk ? 0 : raw.get(w) ?? fill) * nudge]));
+    const weekly = new Map(values.weeks.map((w) => [w, (w === byeWk ? 0 : raw.get(w) ?? fill) * nudge * avail]));
     const h = hist.get(p.id as string);
     const list = byTeam.get(s.team_id as string) ?? [];
     list.push({
