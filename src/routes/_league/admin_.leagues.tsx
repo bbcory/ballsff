@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { auditAccessQuery, setAuditAccess } from "@/lib/audit-access.functions";
 
 import { useAuth } from "@/lib/auth";
 import { adminLeagueActivityQuery } from "@/lib/admin-insights.functions";
@@ -29,6 +30,7 @@ function LeaguesPage() {
 
   return (
     <AdminShell title="Leagues" description="Activity over the last 7 days. Chat shows message counts only.">
+      {ready && isSiteAdmin && <AuditAccessCard />}
       <div className="flex gap-1.5">
         <Button size="sm" variant={showTest ? "default" : "outline"} onClick={() => setShowTest((v) => !v)}>
           {showTest ? "Showing test leagues" : "Show test leagues"}
@@ -55,5 +57,32 @@ function LeaguesPage() {
         {!isLoading && rows.length === 0 && <p className="px-4 py-6 text-sm text-muted-foreground">No leagues.</p>}
       </div>
     </AdminShell>
+  );
+}
+
+function AuditAccessCard() {
+  const qc = useQueryClient();
+  const { data, error } = useQuery(auditAccessQuery);
+  const m = useMutation({
+    mutationFn: (enabled: boolean) => setAuditAccess({ data: { enabled } }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: auditAccessQuery.queryKey }),
+  });
+  return (
+    <div className="panel px-3 py-3">
+      <div className="flex items-center gap-3">
+        <div className="min-w-0 flex-1">
+          <p className="text-sm font-semibold">Audit view access</p>
+          <p className="text-[11px] text-muted-foreground">
+            {data ? `Lets @${data.username} look inside ${data.league} read-only. League members never see it.` : "Loading…"}
+          </p>
+        </div>
+        {data && !data.realMember && (
+          <Button size="sm" variant={data.enabled ? "default" : "outline"} disabled={m.isPending} onClick={() => m.mutate(!data.enabled)}>
+            {data.enabled ? "On" : "Off"}
+          </Button>
+        )}
+      </div>
+      {(error || m.error) && <p className="mt-1 text-xs text-destructive">{(error ?? m.error)?.message}</p>}
+    </div>
   );
 }

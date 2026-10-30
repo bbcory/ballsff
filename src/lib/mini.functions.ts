@@ -293,13 +293,13 @@ export const getMiniBoard = createServerFn({ method: "GET" })
     const db = await admin();
     let ids: string[] = [];
     if (data.leagueId) {
-      const { data: members } = await db.from("league_members").select("user_id").eq("league_id", data.leagueId);
+      const { data: members } = await db.from("league_members").select("user_id").eq("league_id", data.leagueId).eq("hidden", false);
       ids = (members ?? []).map((m) => m.user_id);
     } else {
       const { data: mine } = await db.from("league_members").select("league_id").eq("user_id", context.userId);
       const leagueIds = (mine ?? []).map((m) => m.league_id);
       if (leagueIds.length) {
-        const { data: members } = await db.from("league_members").select("user_id").in("league_id", leagueIds);
+        const { data: members } = await db.from("league_members").select("user_id").in("league_id", leagueIds).eq("hidden", false);
         ids = [...new Set((members ?? []).map((m) => m.user_id))];
       }
     }
