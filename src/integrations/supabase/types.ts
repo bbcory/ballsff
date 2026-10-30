@@ -2816,6 +2816,53 @@ export type Database = {
           },
         ]
       }
+      league_history_drafts: {
+        Row: {
+          espn_team_id: number
+          id: string
+          keeper: boolean
+          league_id: string
+          overall_pick: number
+          player_espn_id: string
+          player_name: string
+          position: string
+          round: number
+          season: number
+        }
+        Insert: {
+          espn_team_id: number
+          id?: string
+          keeper?: boolean
+          league_id: string
+          overall_pick: number
+          player_espn_id: string
+          player_name?: string
+          position?: string
+          round: number
+          season: number
+        }
+        Update: {
+          espn_team_id?: number
+          id?: string
+          keeper?: boolean
+          league_id?: string
+          overall_pick?: number
+          player_espn_id?: string
+          player_name?: string
+          position?: string
+          round?: number
+          season?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "league_history_drafts_league_id_fkey"
+            columns: ["league_id"]
+            isOneToOne: false
+            referencedRelation: "leagues"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       league_history_franchises: {
         Row: {
           espn_team_id: number
@@ -2907,6 +2954,94 @@ export type Database = {
         Relationships: [
           {
             foreignKeyName: "league_history_matchups_league_id_fkey"
+            columns: ["league_id"]
+            isOneToOne: false
+            referencedRelation: "leagues"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      league_history_rosters: {
+        Row: {
+          espn_team_id: number
+          id: string
+          league_id: string
+          player_espn_id: string
+          player_name: string
+          points: number
+          position: string
+          season: number
+          slot: string
+          week: number
+        }
+        Insert: {
+          espn_team_id: number
+          id?: string
+          league_id: string
+          player_espn_id: string
+          player_name?: string
+          points?: number
+          position?: string
+          season: number
+          slot?: string
+          week: number
+        }
+        Update: {
+          espn_team_id?: number
+          id?: string
+          league_id?: string
+          player_espn_id?: string
+          player_name?: string
+          points?: number
+          position?: string
+          season?: number
+          slot?: string
+          week?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "league_history_rosters_league_id_fkey"
+            columns: ["league_id"]
+            isOneToOne: false
+            referencedRelation: "leagues"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      league_history_trades: {
+        Row: {
+          a_gets: Json
+          b_gets: Json
+          id: string
+          league_id: string
+          season: number
+          team_a: number
+          team_b: number
+          week: number
+        }
+        Insert: {
+          a_gets?: Json
+          b_gets?: Json
+          id?: string
+          league_id: string
+          season: number
+          team_a: number
+          team_b: number
+          week: number
+        }
+        Update: {
+          a_gets?: Json
+          b_gets?: Json
+          id?: string
+          league_id?: string
+          season?: number
+          team_a?: number
+          team_b?: number
+          week?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "league_history_trades_league_id_fkey"
             columns: ["league_id"]
             isOneToOne: false
             referencedRelation: "leagues"
