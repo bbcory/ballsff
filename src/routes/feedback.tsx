@@ -13,7 +13,7 @@ import {
 } from "@/lib/feedback";
 
 export const Route = createFileRoute("/feedback")({
-  validateSearch: (s: Record<string, unknown>) => ({ from: typeof s.from === "string" ? s.from : undefined }),
+  validateSearch: (s: Record<string, unknown>) => ({ from: typeof s["from"] === "string" ? s["from"] : undefined }),
   head: () => ({
     meta: [
       { title: "Send feedback | BB Sports" },

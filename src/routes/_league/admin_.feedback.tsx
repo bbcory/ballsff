@@ -108,13 +108,13 @@ function AdminFeedback() {
       </section>
 
       <div className="grid grid-cols-4 gap-2">
-        {[["Total", rows.length], ["New", counts.new ?? 0], ["Open", (counts.under_review ?? 0) + (counts.planned ?? 0)], ["Avg ★", avg]].map(([l, v]) => (
+        {[["Total", rows.length], ["New", counts["new"] ?? 0], ["Open", (counts["under_review"] ?? 0) + (counts["planned"] ?? 0)], ["Avg ★", avg]].map(([l, v]) => (
           <div key={l} className="panel p-3 text-center"><p className="text-lg font-black">{v}</p><p className="text-[10px] uppercase text-muted-foreground">{l}</p></div>
         ))}
       </div>
 
       <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
-        {[...FEEDBACK_STATUSES.map((s) => [s.key, s.label]), ["all", "All"]].map(([k, l]) => (
+        {([...FEEDBACK_STATUSES.map((s) => [s.key, s.label] as const), ["all", "All"] as const] as ReadonlyArray<readonly [string, string]>).map(([k, l]) => (
           <button key={k} onClick={() => setTab(k)}
             className={`shrink-0 rounded-full border px-3 py-1 text-xs font-semibold ${tab === k ? "border-primary bg-primary/15 text-primary" : "border-border text-muted-foreground"}`}>
             {l}{counts[k] ? ` · ${counts[k]}` : ""}
@@ -164,7 +164,7 @@ function FeedbackCard({ row: r, name, open, onToggle, onUpdate }: {
         <div className="space-y-3 border-t border-border pt-3">
           <Link to="/admin/people/$userId" params={{ userId: r.user_id }} className="text-xs font-semibold text-primary">Open member →</Link>
           <p className="text-[11px] text-muted-foreground">
-            {[r.metadata?.device, r.metadata?.screen, r.metadata?.route].filter(Boolean).join(" · ") || "No device info"}
+            {[r.metadata?.["device"], r.metadata?.["screen"], r.metadata?.["route"]].filter(Boolean).join(" · ") || "No device info"}
           </p>
           {shot && <a href={shot} target="_blank" rel="noreferrer"><img src={shot} alt="Screenshot" className="max-h-80 rounded-lg border border-border" /></a>}
           <div className="flex flex-wrap gap-2">
