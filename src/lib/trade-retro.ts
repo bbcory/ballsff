@@ -140,7 +140,8 @@ function rateAt(p: RetroPlayerFacts, week: number) {
 
 /** Same scale as trade alerts: most real trades land B/C, only lopsided ones reach A+/F. */
 export function retroLetter(valueIn: number, valueOut: number) {
-  const max = Math.max(valueIn, valueOut, 1);
+  // Floor the scale so a swap of two fringe players can't read as A+/F.
+  const max = Math.max(valueIn, valueOut, 80);
   const z = Math.tanh((valueIn - valueOut) / max / 0.8);
   const table: [number, string][] = [
     [0.5, "A+"], [0.36, "A"], [0.24, "A-"], [0.13, "B+"], [0.05, "B"],
