@@ -20,6 +20,7 @@ import { Movement } from "@/components/league/movement";
 import { InjuryTag } from "@/components/league/injury-tag";
 import { DraftHub } from "@/components/league/home/draft-hub";
 import { TradeOffersStrip } from "@/components/league/home/trade-offers-strip";
+import { ChampionBanner } from "@/components/history/champion-banner";
 import { WeekAwardsStrip } from "@/components/superlatives/superlative-wins";
 import { useActiveLeague } from "@/lib/active-league";
 import { ProjectionAccuracyCard } from "@/components/league/projection-accuracy-card";
@@ -87,6 +88,7 @@ function FootballDashboard() {
       <PinnedNote />
       <EngineHero />
       <TradeOffersStrip leagueId={activeLeagueId} />
+      <ChampionBanner />
       <WeekAwardsStrip leagueId={activeLeagueId} />
 
 
