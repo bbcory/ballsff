@@ -65,19 +65,74 @@ function StartSitPage() {
       <PageTitle title="Start / Sit" sub={`Week ${pool.week}. Add any players — up to four — and we'll call it.`} />
       <TeamToggle what="your lineup" />
 
-      {result?.pick && (
-        <section className="mb-3 overflow-hidden rounded-2xl border border-success/40 bg-gradient-to-br from-success/15 via-surface-1 to-surface-1 p-3">
-          <div className="flex items-center gap-3">
-            {result.pick.headshot ? <img src={result.pick.headshot} alt="" className="h-14 w-14 shrink-0 rounded-full bg-surface-2 object-cover ring-2 ring-success/60" /> : <span className="flex h-14 w-14 items-center justify-center rounded-full bg-surface-2 font-bold">{result.pick.pos}</span>}
-            <div className="min-w-0 flex-1">
-              <p className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-[0.18em] text-success"><Crown className="h-3 w-3" /> Start</p>
-              <p className="truncate font-display text-2xl uppercase leading-none">{result.pick.name}</p>
-              <p className="mt-1 text-[12px] text-muted-foreground">{verdictText}</p>
+      {result?.pick && first && second && (() => {
+        const toss = conf === "Toss-up";
+        const mr = first.opp ? ranks.get(`${first.opp}|${first.pos}`) ?? null : null;
+        const chips = order.slice(0, 2).flatMap((p) => {
+          const out: { t: string; bad: boolean }[] = [];
+          if (p.injury) out.push({ t: `${p.name.split(" ").slice(-1)[0]}: ${p.injury}`, bad: true });
+          if (!p.opp) out.push({ t: `${p.name.split(" ").slice(-1)[0]}: bye`, bad: true });
+          const r = p.opp ? ranks.get(`${p.opp}|${p.pos}`) ?? null : null;
+          if (r != null && r >= 25) out.push({ t: `${p.name.split(" ").slice(-1)[0]}: tough matchup`, bad: true });
+          if (r != null && r <= 8) out.push({ t: `${p.name.split(" ").slice(-1)[0]}: soft matchup`, bad: false });
+          const g = intel?.games.find((g) => g.week === pool.week && (g.home === p.team || g.away === p.team));
+          const w = intel?.weather.find((w) => w.home === g?.home);
+          if (w && !w.dome && ((w.windMph ?? 0) >= 15 || (w.precipPct ?? 0) >= 60)) out.push({ t: `${p.team} weather: ${(w.windMph ?? 0) >= 15 ? `${w.windMph} mph wind` : `${w.precipPct}% rain`}`, bad: true });
+          const weeks = [...(intel?.usage[p.id] ?? [])].sort((a, b) => b.w - a.w);
+          const key = p.pos === "RB" ? "carShare" : "tgtShare";
+          const a = weeks[0]?.[key], b = weeks[1]?.[key];
+          if (a != null && b != null && Math.abs(a - b) >= 0.08) out.push({ t: `${p.name.split(" ").slice(-1)[0]}: usage ${a > b ? "up" : "down"} ${Math.round(Math.abs(a - b) * 100)} pts`, bad: a < b });
+          return out;
+        });
+        return (
+          <section className={`mb-3 overflow-hidden rounded-2xl border p-3 ${toss ? "border-warning/40 bg-gradient-to-br from-warning/10 via-surface-1 to-surface-1" : "border-success/40 bg-gradient-to-br from-success/15 via-surface-1 to-surface-1"}`}>
+            <div className="flex items-center gap-3">
+              {first.headshot ? <img src={first.headshot} alt="" className={`h-14 w-14 shrink-0 rounded-full bg-surface-2 object-cover ring-2 ${toss ? "ring-warning/60" : "ring-success/60"}`} /> : <span className="flex h-14 w-14 items-center justify-center rounded-full bg-surface-2 font-bold">{first.pos}</span>}
+              <div className="min-w-0 flex-1">
+                <p className={`flex items-center gap-1 text-[10px] font-bold uppercase tracking-[0.18em] ${toss ? "text-warning" : "text-success"}`}><Crown className="h-3 w-3" /> {toss ? "Toss-up · slight lean" : "Start"}</p>
+                <p className="truncate font-display text-2xl uppercase leading-none">{first.name}</p>
+                <p className="mt-1 text-[13px] font-semibold leading-snug">
+                  {toss ? `Too close to call — ${first.name.split(" ").slice(-1)[0]} by ${(first.week - second.week).toFixed(1)}. Go with the matchup you trust.` : `${(first.week - second.week).toFixed(1)} points better than ${second.name}.`}
+                </p>
+                <p className="mt-0.5 text-[12px] text-muted-foreground">{startReason(first, usageSummary(intel?.usage[first.id]), mr)}</p>
+              </div>
+              {conf && <span className={`shrink-0 rounded-full px-2 py-1 text-[10px] font-bold uppercase ${conf === "High" ? "bg-success/20 text-success" : conf === "Medium" ? "bg-warning/20 text-warning" : "bg-surface-2 text-muted-foreground"}`}>{conf === "Toss-up" ? "Toss-up" : `${conf} confidence`}</span>}
             </div>
-            {conf && <span className={`shrink-0 rounded-full px-2 py-1 text-[10px] font-bold uppercase ${conf === "High" ? "bg-success/20 text-success" : conf === "Medium" ? "bg-warning/20 text-warning" : "bg-surface-2 text-muted-foreground"}`}>{conf}</span>}
-          </div>
-        </section>
-      )}
+            {chips.length > 0 && (
+              <div className="mt-2 flex flex-wrap gap-1">
+                {chips.slice(0, 5).map((c) => <span key={c.t} className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold ${c.bad ? "border-warning/40 bg-warning/10 text-warning" : "border-success/40 bg-success/10 text-success"}`}>{c.t}</span>)}
+              </div>
+            )}
+            <details className="mt-2 text-[11px] text-muted-foreground"><summary className="cursor-pointer font-semibold">Full breakdown</summary><p className="mt-1">{verdictText}</p></details>
+          </section>
+        );
+      })()}
+
+      {useMyTeam && roster.length > 0 && picked.length === 0 && (() => {
+        // Closest starter-vs-bench calls at the same position on your roster.
+        const startersSet = new Set(team?.starters ?? []);
+        const pairs: [LabPlayer, LabPlayer][] = [];
+        if (swaps && swaps.gain > 0.3) swaps.start.forEach((p, i) => { const q = swaps.sit[i]; if (q) pairs.push([p, q]); });
+        const bench = roster.filter((p) => !startersSet.has(p.id) && p.opp && p.pos !== "K" && p.pos !== "DEF");
+        for (const st of roster.filter((p) => startersSet.has(p.id) && p.pos !== "K" && p.pos !== "DEF")) {
+          const alt = bench.filter((b) => b.pos === st.pos).sort((a, b) => Math.abs(a.week - st.week) - Math.abs(b.week - st.week))[0];
+          if (alt && !pairs.some(([a, b]) => [a.id, b.id].includes(st.id))) pairs.push([st, alt]);
+        }
+        const top = pairs.sort((a, b) => Math.abs(a[0].week - a[1].week) - Math.abs(b[0].week - b[1].week)).slice(0, 3);
+        if (!top.length) return null;
+        return (
+          <Card title="Your closest calls">
+            <div className="grid gap-1.5">
+              {top.map(([a, b]) => (
+                <button key={`${a.id}-${b.id}`} type="button" onClick={() => set([a, b])} className="flex items-center justify-between rounded-xl border border-border bg-surface-2/60 px-3 py-2 text-left text-[13px]">
+                  <span className="min-w-0 truncate"><b>{a.name}</b> <span className="text-muted-foreground">or</span> <b>{b.name}</b></span>
+                  <span className="shrink-0 text-[11px] font-semibold text-lab">Compare ›</span>
+                </button>
+              ))}
+            </div>
+          </Card>
+        );
+      })()}
 
       <div className="mb-3 grid gap-2" style={{ gridTemplateColumns: `repeat(${Math.max(1, Math.min(order.length, 2))}, minmax(0, 1fr))` }}>
         {order.map((p, i) => {
