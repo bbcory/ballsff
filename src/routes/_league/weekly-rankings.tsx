@@ -223,3 +223,27 @@ function Stat({ label, value }: { label: string; value: string }) {
     </div>
   );
 }
+
+/** Games per team over the next 7 days — more games = more chances to score. */
+function GamesThisWeek({ players }: { players: P[] }) {
+  const byTeam = new Map<string, number>();
+  for (const p of players) {
+    const n = Number((p as { games?: number }).games ?? /^(\d+) game/.exec(p.opponent ?? "")?.[1] ?? 0);
+    if (p.nfl_team && n > (byTeam.get(p.nfl_team) ?? 0)) byTeam.set(p.nfl_team, n);
+  }
+  const teams = [...byTeam.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+  if (!teams.length) return null;
+  const max = teams[0]![1];
+  return (
+    <section className="rounded-lg border bg-card p-2">
+      <p className="mb-1.5 text-[11px] font-bold uppercase text-muted-foreground">Games this week</p>
+      <div className="flex flex-wrap gap-1">
+        {teams.map(([t, n]) => (
+          <span key={t} className={`rounded-md px-1.5 py-0.5 text-[11px] font-semibold ${n === max ? "bg-primary/15 text-foreground" : "bg-muted text-muted-foreground"}`}>
+            {t} {n}
+          </span>
+        ))}
+      </div>
+    </section>
+  );
+}
