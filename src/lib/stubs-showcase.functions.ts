@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import type { Stub } from "@/lib/stubs";
 
 // Only game facts leave the server — never notes, photos or seat details.
 const PUBLIC_COLS =
@@ -32,12 +33,12 @@ export const getMemberStubsShowcase = createServerFn({ method: "GET" })
   .handler(async ({ data }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: prof } = await supabaseAdmin.from("profiles").select("stubs_showcase").eq("user_id", data.userId).maybeSingle();
-    if (!prof?.stubs_showcase) return { on: false as const, stubs: [] };
+    if (!prof?.stubs_showcase) return { on: false, stubs: [] as Stub[] };
     const { data: rows } = await supabaseAdmin
       .from("attendance")
       .select(PUBLIC_COLS)
       .eq("user_id", data.userId)
       .order("game_date", { ascending: false })
       .limit(300);
-    return { on: true as const, stubs: (rows ?? []) as unknown as Record<string, unknown>[] };
+    return { on: true, stubs: (rows ?? []) as unknown as Stub[] };
   });

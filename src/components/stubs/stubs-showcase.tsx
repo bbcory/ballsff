@@ -31,7 +31,7 @@ export function StubsShowcaseToggle() {
 /** Profile section with a member's attended games, only when they opted in. */
 export function MemberStubsShowcase({ userId }: { userId: string }) {
   const q = useQuery({ queryKey: ["stubs-showcase", userId], queryFn: () => getMemberStubsShowcase({ data: { userId } }), staleTime: 300_000 });
-  const stubs = (q.data?.stubs ?? []) as unknown as Stub[];
+  const stubs = q.data?.stubs ?? ([] as Stub[]);
   const h = useMemo(() => stubHighlights(stubs), [stubs]);
   if (!q.data?.on || !stubs.length) return null;
   let w = 0, l = 0, t = 0;
