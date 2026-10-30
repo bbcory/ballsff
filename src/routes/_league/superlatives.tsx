@@ -19,9 +19,9 @@ export const Route = createFileRoute("/_league/superlatives")({
       { name: "twitter:card", content: "summary" },
     ],
   }),
-  validateSearch: (s: Record<string, unknown>): { view?: "week" | "season"; filter?: "mine" } => ({
-    view: s.view === "week" ? "week" : s.view === "season" ? "season" : undefined,
-    filter: s.filter === "mine" ? "mine" : undefined,
+  validateSearch: (s: Record<string, unknown>): { view?: "week" | "season" | undefined; filter?: "mine" | undefined } => ({
+    view: s["view"] === "week" ? "week" : s["view"] === "season" ? "season" : undefined,
+    filter: s["filter"] === "mine" ? "mine" : undefined,
   }),
   component: SuperlativesPage,
 });
