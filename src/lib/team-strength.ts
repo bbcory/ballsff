@@ -259,6 +259,7 @@ export interface StrengthDetail {
   delta: number | null;
   starters: number;
   depth: number;
+  assets?: number;
   upside: number;
   grades: Record<string, number>;
   benchProfile: RankedStrength["benchProfile"];
