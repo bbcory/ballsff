@@ -76,7 +76,7 @@ export function GoatLadder() {
         </div>
         {how && (
           <div className="grid grid-cols-1 gap-2 border-t border-border p-4 text-xs sm:grid-cols-2">
-            <Formula title={`Hardware · ${W.hardwareMax}`} lines={[`Ring +${W.title}`, `Finals loss +${W.runnerUp}`, `Regular-season #1 +${W.regCrown}`, `Playoff trip +${W.playoff}`]} />
+            <Formula title={`Hardware · ${W.hardwareMax}`} lines={[`Ring +${W.title}`, `Each extra ring +${W.extraRing} (beyond cap)`, `Finals loss +${W.runnerUp}`, `Regular-season #1 +${W.regCrown}`, `Playoff trip +${W.playoff}`]} />
             <Formula title={`Winning · ${W.winningMax}`} lines={["Win rate: 30% = 0 → 70% = 15", "Playoff wins +1.5 each (max 6)", "Avg margin: +20/game = 4"]} />
             <Formula title={`Scoring · ${W.scoringMax}`} lines={["PPG vs league avg: 7.5, ±1 per 3 pts (max 11)", `${W.boomWeek}+ point weeks +1 each (max 4)`]} />
             <Formula title={`Manager IQ · ${W.iqMax}`} lines={["Drafting: value vs draft slot (10)", "Lineup IQ: % of best possible lineup (8)", "Trading: net starter points (7)", "No data yet = neutral half credit"]} />
