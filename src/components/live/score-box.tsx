@@ -204,7 +204,7 @@ export function ScoreBox({
           ) : done ? (
             <span className="mr-1 rounded-sm bg-foreground/10 px-1 py-px align-middle text-[8px] font-extrabold tracking-wider text-foreground">FINAL</span>
           ) : null}
-          <span className={live ? "font-bold" : pre ? "font-bold text-foreground" : ""}>{done ? (game.statusDetail && game.statusDetail !== "Final" && /OT|SO|\/|ET|PEN/i.test(game.statusDetail) ? game.statusDetail.replace(/^Final\s*/i, "") : "") : status}</span>
+          <span className={live ? "font-bold" : pre ? "font-bold text-foreground" : ""}>{done ? (game.statusDetail ?? "").replace(/^Final\s*\/?\s*/i, "").slice(0, 14) : status}</span>
         </span>
         <span className="flex shrink-0 flex-wrap items-center justify-end gap-0.5">
           <GameViewers gameId={game.externalId} />
