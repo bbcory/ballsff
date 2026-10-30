@@ -115,7 +115,7 @@ function AdminWhatsNew() {
             return (
             <div key={i} className="flex gap-2">
               <div className="min-w-0 flex-1 space-y-1">
-                <Input value={pb.text} onChange={(e) => setAt(i, joinBullet(e.target.value, pb.to) || e.target.value)} placeholder="Short, user-friendly change" maxLength={140} className="bg-surface-2" />
+                <Input value={pb.text} onChange={(e) => setAt(i, joinBullet(e.target.value, pb.to))} placeholder="Short, user-friendly change" maxLength={140} className="bg-surface-2" />
                 <Input value={pb.to ?? ""} onChange={(e) => setAt(i, joinBullet(pb.text, e.target.value))} placeholder="Take me there link (optional), e.g. /history" maxLength={80} className="h-8 bg-surface-2 text-xs" />
               </div>
               <Button size="icon" variant="ghost" aria-label="Remove bullet" onClick={() => setBullets((bs) => (bs.length > 1 ? bs.filter((_, j) => j !== i) : [""]))}>

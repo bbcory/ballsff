@@ -28,17 +28,16 @@ export const RECENT_HIGHLIGHTS: string[] = [
 
 /** Split "Text | /path" into its words and optional in-app link. */
 export function parseBullet(raw: string): { text: string; to: string | null } {
-  const m = raw.match(/^(.*?)\s*\|\s*(\/\S*)\s*$/);
-  return m ? { text: m[1].trim(), to: m[2] } : { text: raw.trim(), to: null };
+  const m = raw.match(/^(.*) \| (\/\S*)$/);
+  return m && m[1] !== undefined && m[2] !== undefined ? { text: m[1], to: m[2] } : { text: raw, to: null };
 }
 
 export function joinBullet(text: string, to: string | null | undefined): string {
-  const t = text.trim();
   const l = (to ?? "").trim();
-  return l && t ? `${t} | ${l.startsWith("/") ? l : "/" + l}` : t;
+  return l && text.trim() ? `${text} | ${l.startsWith("/") ? l : "/" + l}` : text;
 }
 
-const norm = (s: string) => parseBullet(s).text.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+const norm = (s: string) => parseBullet(s.trim()).text.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
 
 /** Drop blanks, duplicates, and anything already shipped in a published note. */
 export function freshBullets(candidates: string[], published: string[][]): string[] {
