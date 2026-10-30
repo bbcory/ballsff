@@ -918,6 +918,13 @@
       "when": 1793315054312,
       "tag": "0130_team_strength_snapshots",
       "breakpoints": true
+    },
+    {
+      "idx": 131,
+      "version": "7",
+      "when": 1793324031279,
+      "tag": "0131_trade_history_retros",
+      "breakpoints": true
     }
   ]
 }
