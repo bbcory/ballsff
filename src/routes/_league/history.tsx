@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
 import { Pencil, Plus, Trash2 } from "lucide-react";
@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
+import { DraftsTab, HeadToHead, ManagersList, RecordBook, SeasonsList, SuperlativesTab, TradesTab, TrophyCase } from "@/components/history/lore";
 
 export const Route = createFileRoute("/_league/history")({
   head: () => ({
@@ -24,8 +25,22 @@ export const Route = createFileRoute("/_league/history")({
       { property: "og:description", content: "Champions, records and legendary league moments." },
     ],
   }),
+  validateSearch: (s: Record<string, unknown>) => ({ tab: (TABS.some((t) => t.key === s.tab) ? s.tab : "records") as TabKey }),
   component: HistoryPage,
 });
+
+const TABS = [
+  { key: "records", label: "Record Book" },
+  { key: "trophies", label: "Trophy Room" },
+  { key: "seasons", label: "Seasons" },
+  { key: "managers", label: "Managers" },
+  { key: "h2h", label: "Head-to-Head" },
+  { key: "drafts", label: "Drafts" },
+  { key: "trades", label: "Trades" },
+  { key: "awards", label: "Superlatives" },
+  { key: "timeline", label: "Timeline" },
+] as const;
+type TabKey = (typeof TABS)[number]["key"];
 
 const CATEGORIES = ["Champion", "Record", "Moment", "Rivalry", "Rule"];
 const empty = { title: "", season_year: "", category: "Moment", body: "" };
@@ -37,6 +52,7 @@ function HistoryPage() {
   const remove = useServerFn(deleteHistoryEntry);
 
   const isCommish = useCommish();
+  const { tab } = Route.useSearch();
   const [open, setOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [form, setForm] = useState(empty);
@@ -52,7 +68,7 @@ function HistoryPage() {
         title="League History"
         description="Champions, records, rivalries, and the stories that get retold every August."
         action={
-          isCommish ? (
+          isCommish && tab === "timeline" ? (
             <Button
               size="sm"
               onClick={() => {
@@ -66,6 +82,23 @@ function HistoryPage() {
           ) : undefined
         }
       />
+
+      <div className="-mx-1 mb-5 flex gap-2 overflow-x-auto px-1 pb-1">
+        {TABS.map((t) => (
+          <Link key={t.key} to="/history" search={{ tab: t.key }} className={`shrink-0 rounded-full border px-3 py-1.5 text-xs font-semibold ${tab === t.key ? "border-primary/60 bg-primary/15 text-primary" : "border-border bg-surface text-muted-foreground"}`}>
+            {t.label}
+          </Link>
+        ))}
+      </div>
+      {tab === "records" && <RecordBook />}
+      {tab === "trophies" && <TrophyCase />}
+      {tab === "seasons" && <SeasonsList />}
+      {tab === "managers" && <ManagersList />}
+      {tab === "h2h" && <HeadToHead />}
+      {tab === "drafts" && <DraftsTab />}
+      {tab === "trades" && <TradesTab />}
+      {tab === "awards" && <SuperlativesTab />}
+      {tab === "timeline" && (<>
 
       {open && isCommish && (
         <section className="panel mb-6 space-y-3 p-5">
@@ -214,6 +247,7 @@ function HistoryPage() {
           ))}
         </div>
       )}
+      </>)}
     </>
   );
 }
