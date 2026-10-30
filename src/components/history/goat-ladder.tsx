@@ -16,6 +16,7 @@ const SORTS = [
 ] as const;
 
 const tierStyle: Record<string, string> = {
+  Pantheon: "border-primary bg-gradient-to-r from-primary/40 to-accent/30 text-primary font-black shadow-sm",
   Immortal: "border-primary bg-primary/20 text-primary",
   Dynasty: "border-primary/50 bg-primary/10 text-primary",
   "Playoff Threat": "border-accent/50 bg-accent/10 text-accent-foreground",
