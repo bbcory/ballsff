@@ -162,7 +162,9 @@ export function teamStrength(
       const repl = replacement[p.position] ?? 0;
       // Handcuffs: spiky only when the starter sat. Low baseline = upside barely counts.
       const standalone = Math.min(1, Math.max(0, (pw - 5) / 6));
-      const potential = Math.max(pw, prof.ceiling * 0.55) * Math.min(1.3, prof.trend);
+      // Spikes that only came from a starter sitting (very high spread) count far less than a steady rising role.
+      const ceilW = prof.cv > 0.8 ? 0.35 : prof.cv > 0.6 ? 0.45 : 0.55;
+      const potential = Math.max(pw, prof.ceiling * ceilW) * Math.min(1.3, prof.trend);
       const usable = flexable(p.position) ? 1 : 0.15;
       const upside = Math.max(0, potential - Math.max(repl, 6)) * standalone * usable;
       const label: UpsideLabel = standalone < 0.35 ? (prof.trend >= 1.25 ? "Stash" : "Steady") : prof.label;
