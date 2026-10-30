@@ -141,6 +141,7 @@ export function teamStrength(
     // Position grades judge the dedicated slot(s). A TE/RB/WR filling FLEX is
     // credited to the room only lightly — otherwise TE5+TE14-at-flex beats TE1.
     for (const b of best) {
+      if (b.id.startsWith(REPL)) continue; // waiver streamers aren't part of the room
       const own = b.slot === b.position;
       byGroup[b.position] = (byGroup[b.position] ?? 0) + (own || b.position !== "TE" ? b.pts : b.pts * 0.15);
     }
