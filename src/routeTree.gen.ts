@@ -60,6 +60,7 @@ import { Route as LeagueRulesRouteImport } from './routes/_league/rules'
 import { Route as LeagueSafetyRouteImport } from './routes/_league/safety'
 import { Route as LeagueScheduleRouteImport } from './routes/_league/schedule'
 import { Route as LeagueScoresRouteImport } from './routes/_league/scores'
+import { Route as LeagueSuperlativesRouteImport } from './routes/_league/superlatives'
 import { Route as LeagueTradeCalcRouteImport } from './routes/_league/trade-calc'
 import { Route as LeagueTradesRouteImport } from './routes/_league/trades'
 import { Route as LeagueTrophyRoomRouteImport } from './routes/_league/trophy-room'
@@ -421,6 +422,11 @@ const LeagueScheduleRoute = LeagueScheduleRouteImport.update({
 const LeagueScoresRoute = LeagueScoresRouteImport.update({
   id: '/scores',
   path: '/scores',
+  getParentRoute: () => LeagueRouteRoute,
+} as any)
+const LeagueSuperlativesRoute = LeagueSuperlativesRouteImport.update({
+  id: '/superlatives',
+  path: '/superlatives',
   getParentRoute: () => LeagueRouteRoute,
 } as any)
 const LeagueTradeCalcRoute = LeagueTradeCalcRouteImport.update({
@@ -1038,6 +1044,7 @@ export interface FileRoutesByFullPath {
   '/safety': typeof LeagueSafetyRoute
   '/schedule': typeof LeagueScheduleRoute
   '/scores': typeof LeagueScoresRouteWithChildren
+  '/superlatives': typeof LeagueSuperlativesRoute
   '/trade-calc': typeof LeagueTradeCalcRoute
   '/trades': typeof LeagueTradesRoute
   '/trophy-room': typeof LeagueTrophyRoomRoute
@@ -1193,6 +1200,7 @@ export interface FileRoutesByTo {
   '/rules': typeof LeagueRulesRoute
   '/safety': typeof LeagueSafetyRoute
   '/schedule': typeof LeagueScheduleRoute
+  '/superlatives': typeof LeagueSuperlativesRoute
   '/trade-calc': typeof LeagueTradeCalcRoute
   '/trades': typeof LeagueTradesRoute
   '/trophy-room': typeof LeagueTrophyRoomRoute
@@ -1353,6 +1361,7 @@ export interface FileRoutesById {
   '/_league/safety': typeof LeagueSafetyRoute
   '/_league/schedule': typeof LeagueScheduleRoute
   '/_league/scores': typeof LeagueScoresRouteWithChildren
+  '/_league/superlatives': typeof LeagueSuperlativesRoute
   '/_league/trade-calc': typeof LeagueTradeCalcRoute
   '/_league/trades': typeof LeagueTradesRoute
   '/_league/trophy-room': typeof LeagueTrophyRoomRoute
@@ -1515,6 +1524,7 @@ export interface FileRouteTypes {
     | '/safety'
     | '/schedule'
     | '/scores'
+    | '/superlatives'
     | '/trade-calc'
     | '/trades'
     | '/trophy-room'
@@ -1670,6 +1680,7 @@ export interface FileRouteTypes {
     | '/rules'
     | '/safety'
     | '/schedule'
+    | '/superlatives'
     | '/trade-calc'
     | '/trades'
     | '/trophy-room'
@@ -1829,6 +1840,7 @@ export interface FileRouteTypes {
     | '/_league/safety'
     | '/_league/schedule'
     | '/_league/scores'
+    | '/_league/superlatives'
     | '/_league/trade-calc'
     | '/_league/trades'
     | '/_league/trophy-room'
@@ -2357,6 +2369,13 @@ declare module '@tanstack/react-router' {
       path: '/scores'
       fullPath: '/scores'
       preLoaderRoute: typeof LeagueScoresRouteImport
+      parentRoute: typeof LeagueRouteRoute
+    }
+    '/_league/superlatives': {
+      id: '/_league/superlatives'
+      path: '/superlatives'
+      fullPath: '/superlatives'
+      preLoaderRoute: typeof LeagueSuperlativesRouteImport
       parentRoute: typeof LeagueRouteRoute
     }
     '/_league/trade-calc': {
@@ -3177,6 +3196,7 @@ interface LeagueRouteRouteChildren {
   LeagueSafetyRoute: typeof LeagueSafetyRoute
   LeagueScheduleRoute: typeof LeagueScheduleRoute
   LeagueScoresRoute: typeof LeagueScoresRouteWithChildren
+  LeagueSuperlativesRoute: typeof LeagueSuperlativesRoute
   LeagueTradeCalcRoute: typeof LeagueTradeCalcRoute
   LeagueTradesRoute: typeof LeagueTradesRoute
   LeagueTrophyRoomRoute: typeof LeagueTrophyRoomRoute
@@ -3243,6 +3263,7 @@ const LeagueRouteRouteChildren: LeagueRouteRouteChildren = {
   LeagueSafetyRoute: LeagueSafetyRoute,
   LeagueScheduleRoute: LeagueScheduleRoute,
   LeagueScoresRoute: LeagueScoresRouteWithChildren,
+  LeagueSuperlativesRoute: LeagueSuperlativesRoute,
   LeagueTradeCalcRoute: LeagueTradeCalcRoute,
   LeagueTradesRoute: LeagueTradesRoute,
   LeagueTrophyRoomRoute: LeagueTrophyRoomRoute,
