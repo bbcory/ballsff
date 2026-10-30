@@ -42,6 +42,7 @@ type P = {
   player_id: string; position: string; pos_rank: number; score: number; opponent: string;
   matchup_grade: number | null; espn_pos_rank: number | null; our_proj: number | null; market_proj: number | null;
   full_name: string; nfl_team: string; headshot_url: string | null; injury_status: string;
+  starts?: number;
 };
 
 function gradeInfo(g: number | null) {
@@ -95,7 +96,8 @@ function WeeklyRankingsPage() {
   const [open, setOpen] = useState<string | null>(null);
   const [addingId, setAddingId] = useState<string | null>(null);
   const openPlayer = useOpenPlayer();
-  const rows = ((data?.players ?? []) as P[]).filter((p) => p.position === pos).sort((a, b) => a.pos_rank - b.pos_rank);
+  const [twoStart, setTwoStart] = useState(false);
+  const rows = ((data?.players ?? []) as P[]).filter((p) => p.position === pos && (!twoStart || pos !== "SP" || (p.starts ?? 0) >= 2)).sort((a, b) => a.pos_rank - b.pos_rank);
   const ownerByPlayer = new Map((pool.data?.players ?? []).map((player) => [player.id, player.ownedByTeamId]));
   const teamNames = new Map((bundle.data?.teams ?? []).map((team) => [team.id, team.name]));
   const myTeamId = bundle.data?.myTeamId ?? null;
@@ -131,6 +133,12 @@ function WeeklyRankingsPage() {
         title="Weekly rankings"
         eyebrow={isNba ? (data?.startDay ? `Next 7 days · ${fmtDay(data.startDay)}–${fmtDay(data.endDay ?? "")}` : "Next 7 days") : data?.week ? `Week ${data.week} · updated ${new Date(data.publishedAt ?? "").toLocaleDateString(undefined, { month: "short", day: "numeric" })}` : "This week"}
       />
+      {dailySport === "mlb" && pos === "SP" && (
+        <button type="button" onClick={() => setTwoStart((v) => !v)}
+          className={`min-h-9 rounded-md border px-3 text-[12px] font-bold ${twoStart ? "border-primary bg-primary/15 text-foreground" : "text-muted-foreground"}`}>
+          {twoStart ? "Showing two-start pitchers" : "Show only two-start pitchers"}
+        </button>
+      )}
       {dailySport && dailySport !== "ncaaf" && <GamesThisWeek players={(data?.players ?? []) as P[]} />}
 
       <div className="sticky top-0 z-10 -mx-1 flex gap-1 overflow-x-auto bg-background/95 px-1 py-1 backdrop-blur">

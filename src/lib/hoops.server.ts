@@ -1841,17 +1841,21 @@ export async function readDailyWeeklyRankings(sport: "nhl" | "mlb" | "ncaaf") {
     .filter((p) => !/^(out|injured|suspen|10-day|15-day|60-day)/i.test(p.injury ?? ""))
     .map((p) => {
       let score = 0;
+      let starts = 0;
       const opps: string[] = [];
       for (const d of days) {
         const g = p.team ? sched.get(d)?.get(p.team) : undefined;
         if (!g) continue;
         score += dayAdjusted(sport, p, g);
         opps.push(`${g.home ? "vs" : "@"} ${g.opp}`);
+        if (g.probables?.includes(p.id)) starts++;
       }
       score = Math.round(score * 10) / 10;
+      const startTag = sport === "mlb" && starts ? `${starts} start${starts === 1 ? "" : "s"} · ` : "";
       return {
         player_id: p.id, position: groupOf(p.positions), pos_rank: 0, overall_rank: 0, score,
-        opponent: `${opps.length} game${opps.length === 1 ? "" : "s"}${opps.length ? ` · ${opps.slice(0, 4).join(", ")}` : ""}`,
+        starts,
+        opponent: `${startTag}${opps.length} game${opps.length === 1 ? "" : "s"}${opps.length ? ` · ${opps.slice(0, 4).join(", ")}` : ""}`,
         matchup_grade: null as number | null, espn_pos_rank: null as number | null, our_proj: score, market_proj: null as number | null,
         games: opps.length, full_name: p.name, nfl_team: p.team ?? "", headshot_url: p.headshot, injury_status: p.injury ?? "",
       };
