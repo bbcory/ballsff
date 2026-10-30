@@ -15,14 +15,14 @@ import {
   type WhatIfTeam,
 } from "./trade-retro";
 
-async function admin() {
+export async function admin() {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   return supabaseAdmin;
 }
 
 const ESPN_BASE = `https://lm-api-reads.fantasy.espn.com/apis/v3/games/ffl/seasons/${ESPN_SEASON}/segments/0/leagues/${ESPN_LEAGUE_ID}`;
 
-function chunks<T>(xs: T[], n = 150): T[][] {
+export function chunks<T>(xs: T[], n = 150): T[][] {
   const out: T[][] = [];
   for (let i = 0; i < xs.length; i += n) out.push(xs.slice(i, i + n));
   return out;
@@ -31,7 +31,7 @@ function chunks<T>(xs: T[], n = 150): T[][] {
 type PtsCol = "pts_ppr" | "pts_half_ppr" | "pts_std";
 type ProjCol = "proj_ppr" | "proj_half_ppr" | "proj_std";
 
-async function scoringCols(leagueId: string): Promise<{ pts: PtsCol; proj: ProjCol }> {
+export async function scoringCols(leagueId: string): Promise<{ pts: PtsCol; proj: ProjCol }> {
   const s = await getLeagueSettings(leagueId);
   const p = s.scoring.preset;
   if (p === "standard") return { pts: "pts_std", proj: "proj_std" };
@@ -58,7 +58,7 @@ async function byeWeeks(season: number) {
   return bye;
 }
 
-async function loadFacts(ids: string[], season: number, cols: { pts: PtsCol; proj: ProjCol }) {
+export async function loadFacts(ids: string[], season: number, cols: { pts: PtsCol; proj: ProjCol }) {
   const db = await admin();
   const facts = new Map<string, RetroPlayerFacts>();
   if (!ids.length) return facts;
@@ -95,7 +95,7 @@ async function loadFacts(ids: string[], season: number, cols: { pts: PtsCol; pro
 }
 
 /** Last week whose fantasy scores are final. */
-async function lastFinalWeek(leagueId: string, current: number) {
+export async function lastFinalWeek(leagueId: string, current: number) {
   // The app's week only rolls once the prior week's games are final.
   void leagueId;
   return current - 1;

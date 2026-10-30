@@ -55,3 +55,20 @@ export const draftWhatIfQuery = (leagueId: string | null) =>
     enabled: !!leagueId,
     staleTime: 10 * 60_000,
   });
+
+export const leagueSuperlatives = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { leagueId: string }) => d)
+  .handler(async ({ data, context }) => {
+    await memberRole(data.leagueId, context.userId);
+    const { getSuperlatives } = await import("./superlatives.server");
+    return getSuperlatives(data.leagueId);
+  });
+
+export const superlativesQuery = (leagueId: string | null) =>
+  queryOptions({
+    queryKey: ["engine", "superlatives", leagueId],
+    queryFn: () => leagueSuperlatives({ data: { leagueId: leagueId! } }),
+    enabled: !!leagueId,
+    staleTime: 15 * 60_000,
+  });
