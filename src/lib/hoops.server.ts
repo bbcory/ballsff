@@ -1896,3 +1896,18 @@ export function playValue(sport: DailySport, p: { proj: number; gp: number; posi
   if (p.positions.includes("SP")) return p.proj * 0.2 * (gp / (gp + 6));
   return p.proj * 0.45 * (gp / (gp + 15));
 }
+
+/** Finished head-to-head weeks for the league's current season, for History / Record Book / GOAT Ladder. */
+export async function hoopsLoreGames(leagueId: string) {
+  const { b, poolMap, ros } = await sharedHoopsContext(leagueId);
+  const info = await getHoopsWeekInfo(leagueId);
+  if (!b.state.season_start) return { season: info.season, games: [] as { week: number; home: string; away: string; homePts: number; awayPts: number; playoff: boolean }[] };
+  const { data } = await b.conn.from("hoops_matchups").select("week,team_a,team_b").eq("league_id", leagueId).lt("week", info.week);
+  const games = [];
+  for (const g of (data ?? []) as { week: number; team_a: string; team_b: string | null }[]) {
+    if (!g.team_b) continue;
+    const [x, y] = await Promise.all([teamWeek(b, g.team_a, g.week, poolMap, ros), teamWeek(b, g.team_b, g.week, poolMap, ros)]);
+    games.push({ week: g.week, home: g.team_a, away: g.team_b, homePts: Math.round(x.points * 10) / 10, awayPts: Math.round(y.points * 10) / 10, playoff: g.week > (b.state.weeks as number) });
+  }
+  return { season: info.season, games };
+}
