@@ -3700,6 +3700,39 @@ export type Database = {
         }
         Relationships: []
       }
+      matchup_messages: {
+        Row: {
+          body: string
+          created_at: string
+          home_team_id: string
+          id: string
+          league_id: string
+          season: number
+          user_id: string
+          week: number
+        }
+        Insert: {
+          body: string
+          created_at?: string
+          home_team_id: string
+          id?: string
+          league_id: string
+          season: number
+          user_id: string
+          week: number
+        }
+        Update: {
+          body?: string
+          created_at?: string
+          home_team_id?: string
+          id?: string
+          league_id?: string
+          season?: number
+          user_id?: string
+          week?: number
+        }
+        Relationships: []
+      }
       matchup_win_history: {
         Row: {
           away_actual: number
@@ -6233,6 +6266,7 @@ export type Database = {
           profile_accent: string
           profile_background: string
           social_visibility: string
+          stubs_showcase: boolean
           terms_accepted_at: string | null
           updated_at: string
           user_id: string
@@ -6263,6 +6297,7 @@ export type Database = {
           profile_accent?: string
           profile_background?: string
           social_visibility?: string
+          stubs_showcase?: boolean
           terms_accepted_at?: string | null
           updated_at?: string
           user_id: string
@@ -6293,6 +6328,7 @@ export type Database = {
           profile_accent?: string
           profile_background?: string
           social_visibility?: string
+          stubs_showcase?: boolean
           terms_accepted_at?: string | null
           updated_at?: string
           user_id?: string

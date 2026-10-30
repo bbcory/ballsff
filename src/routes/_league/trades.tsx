@@ -2,7 +2,6 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
-import { Calculator } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 
@@ -16,6 +15,7 @@ import { OffersTab } from "@/components/trade/offers-tab";
 import { OfferBuilder, emptyDraft, type OfferDraft } from "@/components/trade/offer-builder";
 import { TradeNewsArchive } from "@/components/league/trade-news-archive";
 import { HistoryTab } from "@/components/trade/history-tab";
+import { TradeCalculator } from "@/components/trade/calc-tab";
 
 
 export const Route = createFileRoute("/_league/trades")({
@@ -37,19 +37,20 @@ export const Route = createFileRoute("/_league/trades")({
     ],
   }),
   validateSearch: (s: Record<string, unknown>): { tab?: TabKey; team?: string } => ({
-    ...(typeof s["tab"] === "string" && ["block", "teams", "mine", "offers", "grades", "history"].includes(s["tab"]) ? { tab: s["tab"] as TabKey } : {}),
+    ...(typeof s["tab"] === "string" && ["block", "teams", "mine", "offers", "calc", "grades", "history"].includes(s["tab"]) ? { tab: s["tab"] as TabKey } : {}),
     ...(typeof s["team"] === "string" ? { team: s["team"] } : {}),
   }),
   component: FootballTradeHubPage,
 });
 
-type TabKey = "block" | "teams" | "mine" | "offers" | "grades" | "history";
+type TabKey = "block" | "teams" | "mine" | "offers" | "calc" | "grades" | "history";
 
 const TABS: { key: TabKey; label: string }[] = [
   { key: "block", label: "Block" },
   { key: "teams", label: "Teams" },
   { key: "mine", label: "Mine" },
   { key: "offers", label: "Offers" },
+  { key: "calc", label: "Calculator" },
   { key: "grades", label: "Alerts" },
   { key: "history", label: "History" },
 ];
@@ -93,9 +94,6 @@ function FootballTradeHubPage() {
       <div className="flex items-center justify-between gap-2">
         <h1 className="font-display text-lg uppercase leading-none">Trade hub</h1>
         <Link to="/lab/trade" search={{ give: undefined, get: undefined }} className="text-[11px] font-semibold text-lab">Get advice in Lab ›</Link>
-        <Button asChild size="sm" variant="outline" className="h-8 text-[11px] uppercase">
-          <Link to="/trade-calc"><Calculator className="mr-1.5 h-3.5 w-3.5" /> Calculator</Link>
-        </Button>
       </div>
 
       {hub && (
@@ -114,19 +112,22 @@ function FootballTradeHubPage() {
         </div>
       )}
 
-      <div className="flex gap-1.5">
-        {TABS.map((t) => (
-          <button
-            key={t.key}
-            type="button"
-            onClick={() => setTab(t.key)}
-            className={`h-8 flex-1 rounded-md text-[10px] font-semibold uppercase tracking-wide ${
-              tab === t.key ? "bg-primary text-primary-foreground" : "bg-surface-2 text-muted-foreground"
-            }`}
-          >
-            {t.label}
-          </button>
-        ))}
+      <div className="relative -mx-1">
+        <div className="flex gap-1.5 overflow-x-auto px-1 pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          {TABS.map((t) => (
+            <button
+              key={t.key}
+              type="button"
+              onClick={() => setTab(t.key)}
+              className={`h-8 shrink-0 rounded-full px-3.5 text-[11px] font-semibold uppercase tracking-wide ${
+                tab === t.key ? "bg-primary text-primary-foreground" : "bg-surface-2 text-muted-foreground"
+              }`}
+            >
+              {t.label}
+            </button>
+          ))}
+        </div>
+        <div className="pointer-events-none absolute inset-y-0 right-0 w-6 bg-gradient-to-l from-background to-transparent" />
       </div>
 
       {hubQuery.isLoading || !hub ? (
@@ -137,6 +138,8 @@ function FootballTradeHubPage() {
         <TeamsTab hub={hub} onOffer={openOffer} onTarget={onTarget} />
       ) : tab === "mine" ? (
         <MyBlockTab leagueId={leagueId} hub={hub} />
+      ) : tab === "calc" ? (
+        <TradeCalculator showHeader={false} onSent={() => setTab("offers")} />
       ) : tab === "history" ? (
         <HistoryTab leagueId={leagueId} myTeamId={hub.myTeamId ?? null} isCommish={isCommish} initialTeam={search.team} />
       ) : tab === "grades" ? (

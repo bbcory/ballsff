@@ -20,6 +20,7 @@ import { WinHistorySheet } from "@/components/league/win-history-sheet";
 import { LiveActivityButton } from "@/components/live/live-activity-button";
 import { GamePager } from "@/components/live/game-pager";
 import { ManagerLink } from "@/components/account/manager-link";
+import { MatchupTalk } from "@/components/league/matchup-talk";
 
 export const Route = createFileRoute("/_league/scores/$week/$home")({
   head: () => ({
@@ -268,6 +269,7 @@ function MatchupDetail() {
         <div className="mt-2">
           <MatchupSection title="Bench & IR" away={awayBench} home={homeBench} bench />
         </div>
+        <MatchupTalk leagueId={activeLeagueId} week={week} homeTeamId={home} />
       </GamePager>
     </div>
   );

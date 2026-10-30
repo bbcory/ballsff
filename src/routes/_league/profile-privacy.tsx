@@ -7,6 +7,7 @@ import { updateMyProfile } from "@/lib/profile.functions";
 import { PageHeader } from "@/components/league/page-header";
 import { Button } from "@/components/ui/button";
 import { BlockedMembers } from "@/components/account/blocked-members";
+import { StubsShowcaseToggle } from "@/components/stubs/stubs-showcase";
 export const Route = createFileRoute("/_league/profile-privacy")({
   head: () => ({
     meta: [
@@ -90,6 +91,7 @@ function PrivacyPage() {
           </Button>
         </div>
       </section>
+      <StubsShowcaseToggle />
       <BlockedMembers />
     </div>
   );

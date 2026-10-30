@@ -16,6 +16,7 @@ import { Button } from "@/components/ui/button";
 import { BadgeShowcase } from "@/components/badges/badge-bits";
 import { getMemberBadges } from "@/lib/badges.functions";
 import { ProfileHonors } from "@/components/honors/profile-honors";
+import { MemberStubsShowcase } from "@/components/stubs/stubs-showcase";
 
 const memberQuery = (userId: string) => queryOptions({
   queryKey: ["member-profile", userId],
@@ -96,6 +97,7 @@ function MemberProfilePage() {
           })}
         />
       </section>
+      <MemberStubsShowcase userId={userId} />
       <section className="grid grid-cols-3 gap-2">
         {(["friends", "followers", "following"] as const).map((key) => <Button key={key} variant={tab === key ? "secondary" : "ghost"} onClick={() => {setTab(key);setLimit(20);}} className="h-auto flex-col py-2"><span>{social[({friends:"friendCount",followers:"followerCount",following:"followingCount"} as const)[key]] ?? "—"}</span><span className="text-[10px] font-normal uppercase">{key}</span></Button>)}
       </section>
