@@ -20,7 +20,7 @@ export function scarcityValues(
     const at = sorted.filter((p) => (p.positions ?? []).includes(pos));
     if (at.length < 3) continue;
     const idx = Math.min(at.length - 1, Math.round(count * teams * 1.25));
-    repl.set(pos, at[idx].value);
+    repl.set(pos, at[idx]?.value ?? 0);
   }
   const out = new Map<string, number>();
   for (const p of sorted) {
