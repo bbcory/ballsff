@@ -16,6 +16,7 @@ export const RECENT_HIGHLIGHTS: string[] = [
   "Game Day War Room: live matchup context and rivalry history | /war-room",
   "Send feedback right from the app",
   "What's New archive: every past update in one place | /whats-new",
+  "GOAT Ladder now rewards longevity and has a full-screen view for screenshots | /history?tab=goat",
   "Superlatives: 44 season and weekly awards, with BB Points and badges for winners | /superlatives",
   "Matchup talk: chat with your league right on any matchup screen | /matchups",
   "Share a weekly recap card with Matchup of the Week, Bad Beat and MVP",
