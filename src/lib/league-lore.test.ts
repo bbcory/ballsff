@@ -46,4 +46,11 @@ describe("league lore", () => {
     expect(d.picks.filter((p) => p.skip).map((p) => p.player)).toEqual(["k", "dst"]);
     expect(d.picks.find((p) => p.player === "rb")!.value).toBe(1);
   });
+  it("record book can list far beyond the top five", () => {
+    const games = Array.from({ length: 30 }, (_, i) => g(2024, i + 1, "A", "B", 100 + i, 90));
+    const r = recordBook(games, 25);
+    expect(r.highs).toHaveLength(25);
+    expect(r.blowouts).toHaveLength(25);
+    expect(r.highs[0].pts).toBe(129);
+  });
 });
