@@ -21,6 +21,7 @@ import { ProfileAppearance } from "@/components/profile-appearance";
 import { APPEARANCE_BOOT_SCRIPT } from "@/lib/appearance";
 import { SwipeBackNavigator } from "@/components/swipe-back";
 import { LaunchReset } from "@/components/launch-reset";
+import { WhatsNewPopup } from "@/components/whats-new/whats-new-popup";
 
 function NotFoundComponent() {
   return (
@@ -108,6 +109,7 @@ function RootComponent() {
         <ActivityTracker />
         <LaunchReset />
         <Outlet />
+        <WhatsNewPopup />
         {/* Offset below the notch/status bar so native-app toasts are never
             clipped by the top of the screen (Median full-screen WebView). */}
         <Toaster
