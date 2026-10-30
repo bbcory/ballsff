@@ -2787,6 +2787,133 @@ export type Database = {
         }
         Relationships: []
       }
+      league_espn_credentials: {
+        Row: {
+          espn_s2: string
+          league_id: string
+          swid: string
+          updated_at: string
+        }
+        Insert: {
+          espn_s2: string
+          league_id: string
+          swid: string
+          updated_at?: string
+        }
+        Update: {
+          espn_s2?: string
+          league_id?: string
+          swid?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "league_espn_credentials_league_id_fkey"
+            columns: ["league_id"]
+            isOneToOne: true
+            referencedRelation: "leagues"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      league_history_franchises: {
+        Row: {
+          espn_team_id: number
+          former_label: string | null
+          id: string
+          league_id: string
+          owner_ids: string[]
+          owner_name: string
+          season: number
+          team_id: string | null
+          team_name: string
+          updated_at: string
+        }
+        Insert: {
+          espn_team_id: number
+          former_label?: string | null
+          id?: string
+          league_id: string
+          owner_ids?: string[]
+          owner_name?: string
+          season: number
+          team_id?: string | null
+          team_name?: string
+          updated_at?: string
+        }
+        Update: {
+          espn_team_id?: number
+          former_label?: string | null
+          id?: string
+          league_id?: string
+          owner_ids?: string[]
+          owner_name?: string
+          season?: number
+          team_id?: string | null
+          team_name?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "league_history_franchises_league_id_fkey"
+            columns: ["league_id"]
+            isOneToOne: false
+            referencedRelation: "leagues"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "league_history_franchises_team_id_fkey"
+            columns: ["team_id"]
+            isOneToOne: false
+            referencedRelation: "teams_v2"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      league_history_matchups: {
+        Row: {
+          away_espn_id: number
+          away_pts: number
+          home_espn_id: number
+          home_pts: number
+          id: string
+          is_playoff: boolean
+          league_id: string
+          season: number
+          week: number
+        }
+        Insert: {
+          away_espn_id: number
+          away_pts: number
+          home_espn_id: number
+          home_pts: number
+          id?: string
+          is_playoff?: boolean
+          league_id: string
+          season: number
+          week: number
+        }
+        Update: {
+          away_espn_id?: number
+          away_pts?: number
+          home_espn_id?: number
+          home_pts?: number
+          id?: string
+          is_playoff?: boolean
+          league_id?: string
+          season?: number
+          week?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "league_history_matchups_league_id_fkey"
+            columns: ["league_id"]
+            isOneToOne: false
+            referencedRelation: "leagues"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       league_members: {
         Row: {
           created_at: string
