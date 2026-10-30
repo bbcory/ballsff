@@ -6,7 +6,7 @@ import { ESPN_LEAGUE_ID, ESPN_SEASON, PRO_TEAMS } from "./espn.server";
 import { mapEspnTeams } from "./espn-import.server";
 import { getLeagueSettings } from "./engine.server";
 import { currentWeek } from "./lineup.server";
-import { weekForDate } from "./season-week";
+import { weekForDate, weekStart } from "./season-week";
 import {
   draftWhatIf,
   retroTrade,
@@ -268,8 +268,6 @@ export async function importEspnHistory(leagueId: string) {
   // Draft
   const draft = await espnJson(`${ESPN_BASE}?view=mDraftDetail`);
   const picks = ((draft["draftDetail"]?.["picks"] ?? []) as any[]).filter((p) => p.playerId);
-  const roundSize = Math.max(1, ...picks.map((p) => Number(p.roundPickNumber)));
-  void roundSize;
   const pmapDraft = await espnPlayerMap(picks.map((p) => Number(p.playerId)));
   const draftRows = picks
     .map((p) => ({
@@ -336,7 +334,6 @@ export async function importEspnHistory(leagueId: string) {
       continue;
     }
     // Midweek of the week before it took effect.
-    const { weekStart } = await import("./season-week");
     const at = new Date(weekStart(season, Math.max(1, f.week - 1)).getTime() + 2 * 86400_000);
     const { data: trade, error } = await db
       .from("league_trades")
