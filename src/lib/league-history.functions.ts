@@ -100,7 +100,7 @@ export const importHistory = createServerFn({ method: "POST" })
       const byName = new Map((teams ?? []).map((t: any) => [String(t.name).trim().toLowerCase(), t.id as string]));
       for (const t of cur.teams) {
         const id = byName.get(t.name.trim().toLowerCase());
-        if (id) for (const o of t.ownerIds) if (!ownerToTeam.has(o)) ownerToTeam.set(o, id);
+        if (id) for (const o of t.ownerIds) if (!ownerToTeam.has(o)) ownerToTeam.set(o, String(id));
       }
     } catch { /* current season optional for suggestions */ }
     const prev = new Map((existing ?? []).map((f: any) => [`${f.season}:${f.espn_team_id}`, f]));
