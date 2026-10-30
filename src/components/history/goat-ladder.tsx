@@ -54,7 +54,7 @@ export function GoatLadder() {
         )}
       </section>
 
-      <div className="-mx-1 mb-3 flex gap-2 overflow-x-auto px-1">
+      <div className="-mx-1 no-scrollbar mb-3 flex gap-2 overflow-x-auto px-1">
         {SORTS.map((s) => (
           <button key={s.key} onClick={() => setSort(s.key)} className={`shrink-0 rounded-full border px-3 py-1.5 text-xs font-semibold ${sort === s.key ? "border-primary/60 bg-primary/15 text-primary" : "border-border bg-surface text-muted-foreground"}`}>{s.label}</button>
         ))}

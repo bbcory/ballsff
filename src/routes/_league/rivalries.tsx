@@ -42,7 +42,7 @@ function RivalriesPage() {
         <p className="panel p-6 text-center text-sm text-muted-foreground">No finished matchups yet. Records show up here after Week 1 is final.</p>
       ) : (
         <>
-          <div className="-mx-1 mb-4 flex gap-2 overflow-x-auto px-1 pb-1">
+          <div className="-mx-1 no-scrollbar mb-4 flex gap-2 overflow-x-auto px-1 pb-1">
             {q.data.teams.map((t) => (
               <button key={t.id} onClick={() => setTeamId(t.id)} className={`shrink-0 rounded-full border px-3 py-1.5 text-xs font-semibold ${focus === t.id ? "border-primary/60 bg-primary/15 text-primary" : "border-border bg-surface text-muted-foreground"}`}>
                 {t.name}{t.id === myTeam ? " (you)" : ""}
