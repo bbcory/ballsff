@@ -53,6 +53,7 @@ export function goatLadder(games: LoreGame[], rows: LoreRosterRow[], trades: Lor
   const draftSum = new Map<string, { v: number; n: number }>();
   for (const y of new Set(picks.map((p) => p.season))) {
     for (const p of draftGrades(picks, rows, y).picks) {
+      if (p.skip) continue;
       const d = draftSum.get(p.team) ?? { v: 0, n: 0 };
       d.v += p.value; d.n++; draftSum.set(p.team, d);
     }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { headToHead, noTradeRecords, optimalScore, seasonTrophies, streaks, tradesFromRosters, type LoreGame, type LoreRosterRow } from "./league-lore";
+import { draftGrades, headToHead, noTradeRecords, optimalScore, seasonTrophies, streaks, tradesFromRosters, type LoreGame, type LoreRosterRow } from "./league-lore";
 
 const g = (season: number, week: number, h: string, a: string, hp: number, ap: number, playoff = false): LoreGame => ({ id: `${season}-${week}-${h}-${a}`, season, week, homeId: h, awayId: a, homePts: hp, awayPts: ap, playoff, box: true });
 
@@ -37,5 +37,13 @@ describe("league lore", () => {
     // Week 2 actual: A 30 beats B 1. Without the trade A has x (1) and B has y (30): B wins.
     const rec = noTradeRecords([g(2024, 2, "A", "B", 30, 1)], rows, trades, 2024);
     expect(rec.find((r) => r.team === "A")).toMatchObject({ aw: 1, w: 0, l: 1 });
+  });
+  it("draft grades skip kickers and defenses and count QBs at 70%", () => {
+    const pk = (overall: number, player: string, pos: string) => ({ season: 2024, overall, round: overall, team: "A", player, name: player, pos });
+    const picks = [pk(1, "qb", "QB"), pk(2, "rb", "RB"), pk(3, "k", "K"), pk(4, "dst", "D/ST")];
+    const rw = (player: string, pos: string, pts: number) => ({ season: 2024, week: 1, team: "A", player, name: player, pos, slot: pos === "QB" ? "QB" : "RB", pts });
+    const d = draftGrades(picks as never, [rw("qb", "QB", 120), rw("rb", "RB", 100), rw("k", "K", 500), rw("dst", "D/ST", 500)] as never, 2024);
+    expect(d.picks.filter((p) => p.skip).map((p) => p.player)).toEqual(["k", "dst"]);
+    expect(d.picks.find((p) => p.player === "rb")!.value).toBe(1);
   });
 });
