@@ -35,4 +35,13 @@ describe("goat ladder", () => {
     const three = goatLadder([g(2022, 1, "A", "B", 100, 90), g(2023, 1, "A", "B", 100, 90), g(2024, 1, "A", "B", 100, 90)], [], [], []);
     expect(three.find((r) => r.team === "A")!.categories.find((c) => c.key === "longevity")!.pts).toBe(7.5);
   });
+
+  it("each ring beyond the first adds 12 above the 35 hardware cap", () => {
+    const one = 35, games = [2022, 2023, 2024].flatMap((y) => [g(y, 1, "A", "B", 120, 100), g(y, 15, "A", "B", 130, 90, true)]);
+    const res = goatLadder(games, [], [], []);
+    const a = res.find((r) => r.team === "A")!;
+    const hw = a.categories.find((c) => c.key === "hardware")!;
+    expect(a.titles).toBe(3);
+    expect(hw.pts).toBe(Math.min(one, hw.lines.filter((l) => l.label !== "Dynasty rings").reduce((s, l) => s + l.pts, 0)) + (a.titles - 1) * 12);
+  });
 });
