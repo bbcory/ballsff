@@ -50,7 +50,7 @@ function AdminWhatsNew() {
 
   async function save(status: "draft" | "published") {
     const clean = bullets.map((b) => b.trim()).filter(Boolean);
-    if (!clean.length) return toast.error("Add at least one bullet");
+    if (!clean.length) { toast.error("Add at least one bullet"); return; }
     if (status === "published" && !window.confirm("Publish this note? Everyone will see it once next time they open the app.")) return;
     setBusy(true);
     const existing = notes.find((n) => n.id === editId);
@@ -60,16 +60,16 @@ function AdminWhatsNew() {
     };
     const { error } = editId
       ? await supabase.from("app_updates").update(row).eq("id", editId)
-      : await supabase.from("app_updates").insert({ ...row, created_by: user?.id });
+      : await supabase.from("app_updates").insert({ ...row, created_by: user?.id ?? null });
     setBusy(false);
-    if (error) return toast.error(error.message);
+    if (error) { toast.error(error.message); return; }
     toast.success(status === "published" ? "Published" : "Draft saved");
     reset(); void refresh();
   }
 
   async function setStatus(n: UpdateNote, status: "published" | "unpublished") {
     const { error } = await supabase.from("app_updates").update({ status, published_at: n.published_at ?? new Date().toISOString() }).eq("id", n.id);
-    if (error) return toast.error(error.message);
+    if (error) { toast.error(error.message); return; }
     toast.success(status === "published" ? "Republished" : "Unpublished — hidden from users");
     void refresh();
   }
@@ -84,7 +84,7 @@ function AdminWhatsNew() {
   function loadHighlights() {
     const current = bullets.filter((b) => b.trim());
     const add = freshBullets(RECENT_HIGHLIGHTS, [...published, current]);
-    if (!add.length) return toast("All recent highlights were already published");
+    if (!add.length) { toast("All recent highlights were already published"); return; }
     setBullets([...current, ...add]);
   }
 

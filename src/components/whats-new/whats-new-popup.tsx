@@ -28,12 +28,13 @@ export function WhatsNewPopup() {
       const { data: notes } = await supabase
         .from("app_updates").select("id,title,bullets,status,published_at")
         .eq("status", "published").order("published_at", { ascending: false }).limit(1);
-      if (!alive || !notes?.length) return;
+      const top = notes?.[0];
+      if (!alive || !top) return;
       const seen = localSeen();
-      if (seen.has(notes[0].id)) return;
-      const { data: reads } = await supabase.from("app_update_reads").select("update_id").eq("update_id", notes[0].id);
+      if (seen.has(top.id)) return;
+      const { data: reads } = await supabase.from("app_update_reads").select("update_id").eq("update_id", top.id);
       (reads ?? []).forEach((r) => seen.add(r.update_id));
-      if (alive) setNote(noteToShow(notes as UpdateNote[], seen));
+      if (alive) setNote(noteToShow([top as UpdateNote], seen));
     })();
     return () => { alive = false; };
     // re-check when returning to a main screen
