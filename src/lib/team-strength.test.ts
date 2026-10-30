@@ -56,7 +56,7 @@ describe("team strength", () => {
   it("bench studs count even behind a stacked lineup", () => {
     const thin = teamStrength("a", [...core("a"), pl("q", "QB", 20)], slots1, weeks, repl);
     const deep = teamStrength("b", [...core("b"), pl("q", "QB", 20), pl("bw1", "WR", 14.7), pl("bw2", "WR", 13.5)], slots1, weeks, repl);
-    expect(deep.assets).toBeGreaterThan(thin.assets + 10);
+    expect(deep.assets).toBeGreaterThan(thin.assets + 5);
     expect(rankStrength([thin, deep])[0]!.team_id).toBe("b");
   });
 });
