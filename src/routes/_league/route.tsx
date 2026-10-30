@@ -105,6 +105,7 @@ const SECTIONS: NavSection[] = [
     items: [
       { to: "/schedule", label: "Schedule", icon: CalendarDays, hint: "Every week, every opponent" },
       { to: "/playoffs", label: "Playoffs", icon: Trophy, hint: "Seeds and the bracket" },
+      { to: "/superlatives", label: "Superlatives", icon: Medal, hint: "Season awards: best draft, luckiest team and more" },
     ],
   },
 
