@@ -1921,3 +1921,36 @@ export async function hoopsLoreGames(leagueId: string) {
   }
   return { season: info.season, games };
 }
+
+/** Trade-history facts for daily sports: weekly fantasy points per player in this league's scoring. */
+export async function hoopsTradeFacts(leagueId: string, ids: string[]) {
+  const b = await leagueBundle(leagueId);
+  const start = b.state.season_start as string | null;
+  const today = easternDayKey();
+  const week = Math.min((b.state.weeks as number) + 3, weekOf(start, today));
+  const facts = new Map<string, import("./trade-retro").RetroPlayerFacts>();
+  const uniq = [...new Set(ids)];
+  if (!start || !uniq.length) return { facts, week, finalWeek: (b.state.weeks as number) + 3, season: b.state.season as number, weekAt: (d: string) => weekOf(start, d) };
+  const { fantasyPoints } = await import("./fantasy-sports");
+  for (let i = 0; i < uniq.length; i += 150) {
+    const part = uniq.slice(i, i + 150);
+    const [{ data: players }, games] = await Promise.all([
+      b.conn.from("fantasy_players").select("id,full_name,positions,team_code,headshot_url,injury_status").eq("sport", b.sport).in("id", part),
+      paged<any>((f, t) => b.conn.from("fantasy_player_games").select("player_id,game_date,stats").eq("sport", b.sport).gte("game_date", start).in("player_id", part).range(f, t)),
+    ]);
+    for (const p of players ?? []) facts.set(p.id, { id: p.id, name: p.full_name, position: (p.positions ?? [])[0] ?? "", nflTeam: p.team_code, headshot: p.headshot_url, injury: p.injury_status || null, bye: null, proj: {}, pts: {} });
+    for (const g of games) {
+      const f = facts.get(g.player_id);
+      if (!f) continue;
+      const w = weekOf(start, g.game_date);
+      f.pts[w] = Math.round(((f.pts[w] ?? 0) + fantasyPoints(g.stats ?? {}, b.weights)) * 10) / 10;
+    }
+  }
+  // No stored weekly projections in daily sports: expect each week at his season weekly average so far.
+  for (const f of facts.values()) {
+    const vals = Object.values(f.pts);
+    const avg = vals.length ? vals.reduce((a, v) => a + v, 0) / vals.length : 0;
+    for (let w = 1; w <= (b.state.weeks as number) + 3; w++) f.proj[w] = Math.round(avg * 10) / 10;
+  }
+  return { facts, week, finalWeek: b.state.weeks as number, season: b.state.season as number, weekAt: (d: string) => weekOf(start, d) };
+}
