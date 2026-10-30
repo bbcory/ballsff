@@ -2,7 +2,9 @@
  * GOAT Ladder (pure). All-time manager ranking on a 0–100 scale, built only from
  * the shared lore shapes so every league works (ESPN history just adds seasons).
  *
- * GOAT = Hardware (35) + Winning (25) + Scoring (15) + Manager IQ (25) − Sacko penalty
+ * GOAT = Hardware (35) + Winning (25) + Scoring (15) + Manager IQ (25) + Longevity (10) − Sacko penalty
+ * Rate-based categories are pulled toward half credit by seasons played: n/(n+1)
+ * of the gap counts (1 season = 50%, 2 = 67%, 3 = 75%) so short runs can't outrank careers.
  */
 import {
   careers, draftGrades, isStarter, optimalScore, seasonTrophies, seasonsOf, tradeValue,
@@ -13,12 +15,13 @@ export const GOAT_WEIGHTS = {
   title: 15, runnerUp: 6, regCrown: 5, playoff: 2.5, sacko: 3,
   hardwareMax: 35, winningMax: 25, scoringMax: 15, iqMax: 25,
   boomWeek: 140,
+  perSeason: 2.5, longevityMax: 10,
 } as const;
 
 export interface GoatLine { label: string; detail: string; pts: number }
-export interface GoatCategory { key: "hardware" | "winning" | "scoring" | "iq"; label: string; max: number; pts: number; lines: GoatLine[] }
+export interface GoatCategory { key: "hardware" | "winning" | "scoring" | "iq" | "longevity"; label: string; max: number; pts: number; lines: GoatLine[] }
 export interface GoatRow {
-  team: string; score: number; tier: string; penalty: number;
+  team: string; score: number; tier: string; penalty: number; seasons: number;
   titles: number; finals: number; crowns: number; sackos: number; playoffs: number;
   winPct: number; ppg: number; draft: number | null; coaching: number | null; tradeNet: number | null;
   categories: GoatCategory[];
@@ -78,7 +81,12 @@ export function goatLadder(games: LoreGame[], rows: LoreRosterRow[], trades: Lor
     tradeNet.set(t.teamB, (tradeNet.get(t.teamB) ?? 0) + v.b - v.a);
   }
 
+  const played = new Map<string, Set<number>>();
+  for (const g of games) for (const t of [g.homeId, g.awayId]) (played.get(t) ?? (played.set(t, new Set()), played.get(t)!)).add(g.season);
+
   const out = cs.map((c): GoatRow => {
+    const n = played.get(c.team)?.size ?? 0;
+    const trust = n / (n + 1);
     const gp = c.w + c.l + c.t;
     const wp = gp ? (c.w + c.t / 2) / gp : 0;
     const ppg = gp ? c.pf / gp : 0;
@@ -132,16 +140,24 @@ export function goatLadder(games: LoreGame[], rows: LoreRosterRow[], trades: Lor
 
     const cat = (key: GoatCategory["key"], label: string, max: number, lines: GoatLine[], raw?: number): GoatCategory =>
       ({ key, label, max, lines, pts: r1(Math.min(max, raw ?? lines.reduce((s, l) => s + l.pts, 0))) });
+    /** Pull a rate category toward half credit for short careers, and show the adjustment. */
+    const steady = (c0: GoatCategory): GoatCategory => {
+      const adj = r1(c0.max / 2 + (c0.pts - c0.max / 2) * trust - c0.pts);
+      if (!adj) return c0;
+      return { ...c0, pts: r1(c0.pts + adj), lines: [...c0.lines, { label: "Sample size", detail: `${n} season${n === 1 ? "" : "s"} — ${Math.round(trust * 100)}% of the gap from average counts`, pts: adj }] };
+    };
+    const longPts = Math.min(W.longevityMax, n * W.perSeason);
     const categories = [
       cat("hardware", "Hardware", W.hardwareMax, hw, hwRaw),
-      cat("winning", "Winning", W.winningMax, win),
-      cat("scoring", "Scoring", W.scoringMax, sc),
-      cat("iq", "Manager IQ", W.iqMax, iq),
+      steady(cat("winning", "Winning", W.winningMax, win)),
+      steady(cat("scoring", "Scoring", W.scoringMax, sc)),
+      steady(cat("iq", "Manager IQ", W.iqMax, iq)),
+      cat("longevity", "Longevity", W.longevityMax, [{ label: "Seasons played", detail: `${n} × ${W.perSeason} (max ${W.longevityMax})`, pts: longPts }]),
     ];
     const penalty = c.lasts.length * W.sacko;
     const score = r1(clamp(categories.reduce((s, x) => s + x.pts, 0) - penalty, 0, 100));
     return {
-      team: c.team, score, tier: goatTier(score), penalty,
+      team: c.team, score, tier: goatTier(score), penalty, seasons: n,
       titles: c.titles.length, finals: c.runnerUps.length, crowns: crown, sackos: c.lasts.length, playoffs: c.playoffs,
       winPct: r1(wp * 100), ppg: r1(ppg), draft: dPts, coaching: ratio == null ? null : r1(ratio * 100), tradeNet: tn == null ? null : r1(tn),
       categories,
