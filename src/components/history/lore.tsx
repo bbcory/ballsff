@@ -54,7 +54,7 @@ export function RecordBook() {
           </GameLink>
         );
         return (
-          <div className="grid gap-x-4 md:grid-cols-2">
+          <div className="grid grid-cols-1 gap-x-4 md:grid-cols-2">
             <Section title="Highest scores">{r.highs.map((x) => line(x, x.pts.toFixed(1)))}</Section>
             <Section title="Lowest scores">{r.lows.map((x) => line(x, x.pts.toFixed(1)))}</Section>
             <Section title="Biggest blowouts">{r.blowouts.map((x) => line(x, `+${(x.pts - x.oppPts).toFixed(1)}`))}</Section>
@@ -108,7 +108,7 @@ export function SeasonsList() {
   const q = useLore();
   return (
     <LoreState q={q}>
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         {q.data?.seasons.map((s) => (
           <Link key={s.season} to="/history/season/$year" params={{ year: String(s.season) }} className="panel p-4 hover:border-primary/50">
             <p className="text-2xl font-black">{s.season}</p>
@@ -157,7 +157,7 @@ export function HeadToHead({ initialA }: { initialA?: string }) {
   );
   return (
     <LoreState q={q}>
-      <div className="mb-4 grid grid-cols-[1fr_auto_1fr] items-center gap-2">
+      <div className="mb-4 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2">
         {pick(A, setA)}<Swords className="h-4 w-4 text-muted-foreground" />{pick(B, setB)}
       </div>
       {h && (
@@ -206,7 +206,7 @@ export function DraftBoard({ draft, name }: { draft: Lore["seasons"][number]["dr
   return (
     <>
       {hasPts && (
-        <div className="grid gap-x-4 md:grid-cols-2">
+        <div className="grid grid-cols-1 gap-x-4 md:grid-cols-2">
           <Section title="Biggest steals">{draft.steals.map((p) => <PickLine key={p.overall} p={p} name={name} />)}</Section>
           <Section title="Biggest busts">{draft.busts.map((p) => <PickLine key={p.overall} p={p} name={name} />)}</Section>
         </div>
@@ -282,7 +282,7 @@ export function SuperlativesTab({ season }: { season?: number }) {
 
 export function SuperlativeGrid({ list, name }: { list: Lore["allTime"]; name: (id: string) => string }) {
   return (
-    <div className="grid gap-3 sm:grid-cols-2">
+    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
       {list.map((s) => (
         <div key={s.key} className="panel p-4">
           <p className="text-xs font-bold uppercase tracking-widest text-primary">{s.title}</p>

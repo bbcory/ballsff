@@ -238,12 +238,13 @@ html.median-native [data-sonner-toaster][data-y-position="top"] {
 
 html {
   -webkit-text-size-adjust: 100%;
+  overflow-x: clip;
   overscroll-behavior-y: none;
 }
 
 body {
   overscroll-behavior-y: none;
-  overflow-x: hidden;
+  overflow-x: clip;
   -webkit-tap-highlight-color: transparent;
 }
 

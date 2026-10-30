@@ -75,7 +75,7 @@ export function GoatLadder() {
           <button onClick={() => setHow(!how)} className="mt-2 text-xs font-semibold text-primary underline-offset-2 hover:underline">{how ? "Hide the formula" : "How is this scored?"}</button>
         </div>
         {how && (
-          <div className="grid gap-2 border-t border-border p-4 text-xs sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-2 border-t border-border p-4 text-xs sm:grid-cols-2">
             <Formula title={`Hardware · ${W.hardwareMax}`} lines={[`Ring +${W.title}`, `Finals loss +${W.runnerUp}`, `Regular-season #1 +${W.regCrown}`, `Playoff trip +${W.playoff}`]} />
             <Formula title={`Winning · ${W.winningMax}`} lines={["Win rate: 30% = 0 → 70% = 15", "Playoff wins +1.5 each (max 6)", "Avg margin: +20/game = 4"]} />
             <Formula title={`Scoring · ${W.scoringMax}`} lines={["PPG vs league avg: 7.5, ±1 per 3 pts (max 11)", `${W.boomWeek}+ point weeks +1 each (max 4)`]} />
