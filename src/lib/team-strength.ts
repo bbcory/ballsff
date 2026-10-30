@@ -140,8 +140,9 @@ export function teamStrength(
     const best = lineupFor(withReplacement(all, replacement), slots);
     // Position grades judge the dedicated slot(s). A TE/RB/WR filling FLEX is
     // credited to the room only lightly — otherwise TE5+TE14-at-flex beats TE1.
-    for (const b of best) {
-      if (b.id.startsWith(REPL)) continue; // waiver streamers aren't part of the room
+    // Rooms are graded on the team's own players (no waiver fill-ins), dedicated slots first;
+    // a TE pushed into FLEX only adds a sliver so TE5+TE14 can't beat TE1.
+    for (const b of lineupFor(all, slots)) {
       const own = b.slot === b.position;
       byGroup[b.position] = (byGroup[b.position] ?? 0) + (own || b.position !== "TE" ? b.pts : b.pts * 0.15);
     }
