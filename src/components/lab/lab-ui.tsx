@@ -411,8 +411,12 @@ export function TeamToggle({ what = "your roster" }: { what?: string }) {
   const { league, useMyTeam, setUseMyTeam } = useLab();
   if (!league) {
     return (
-      <Link to="/lab/leagues" className="mb-3 flex items-center justify-between gap-2 rounded-xl border border-dashed border-border px-3 py-2 text-[12px] text-muted-foreground">
-        <span>General advice. Want it tailored to {what}?</span><span className="shrink-0 font-semibold text-lab">Add a league</span>
+      <Link to="/lab/leagues" className="mb-3 block rounded-xl border border-lab/50 bg-lab/10 px-3 py-2.5 text-[12px]">
+        <span className="flex items-center justify-between gap-2">
+          <span className="font-semibold text-foreground">Showing general advice</span>
+          <span className="shrink-0 rounded-full bg-lab px-2.5 py-1 text-[11px] font-bold text-background">Add a league</span>
+        </span>
+        <span className="mt-1 block text-muted-foreground">Connect your league to tailor this to {what}: your real starters, your waiver wire and how a trade fits your team.</span>
       </Link>
     );
   }
@@ -420,7 +424,7 @@ export function TeamToggle({ what = "your roster" }: { what?: string }) {
   return (
     <button type="button" role="switch" aria-checked={useMyTeam} onClick={() => setUseMyTeam(!useMyTeam)}
       className={`mb-3 flex w-full items-center justify-between gap-2 rounded-xl border px-3 py-2 text-left text-[12px] ${useMyTeam ? "border-lab/50 bg-lab/10" : "border-border bg-surface-1"}`}>
-      <span className="min-w-0"><span className="block font-semibold">Use my team</span><span className="block truncate text-muted-foreground">{useMyTeam ? `Tailored to ${team?.name ?? "your team"} in ${league.name}` : `Off — general advice in ${league.name}'s scoring`}</span></span>
+      <span className="min-w-0"><span className="block font-semibold">Use my team</span><span className="block truncate text-muted-foreground">{useMyTeam ? `Tailored to ${team?.name ?? "your team"} in ${league.name}` : `Off — turn on for advice built around ${what}`}</span></span>
       <span className={`relative h-6 w-10 shrink-0 rounded-full transition-colors ${useMyTeam ? "bg-lab" : "bg-surface-2"}`}><span className={`absolute top-0.5 h-5 w-5 rounded-full bg-foreground transition-all ${useMyTeam ? "left-[18px]" : "left-0.5"}`} /></span>
     </button>
   );
