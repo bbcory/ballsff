@@ -20,7 +20,7 @@ export async function admin() {
   return supabaseAdmin;
 }
 
-const ESPN_BASE = `https://lm-api-reads.fantasy.espn.com/apis/v3/games/ffl/seasons/${ESPN_SEASON}/segments/0/leagues/${ESPN_LEAGUE_ID}`;
+export const ESPN_BASE = `https://lm-api-reads.fantasy.espn.com/apis/v3/games/ffl/seasons/${ESPN_SEASON}/segments/0/leagues/${ESPN_LEAGUE_ID}`;
 
 export function chunks<T>(xs: T[], n = 150): T[][] {
   const out: T[][] = [];
@@ -224,14 +224,14 @@ export async function buildDraftWhatIf(leagueId: string): Promise<DraftWhatIf> {
 
 // ---------------------------------------------------------------- ESPN import
 
-async function espnJson(url: string) {
+export async function espnJson(url: string) {
   const res = await fetch(url, { headers: { "User-Agent": "Mozilla/5.0", accept: "application/json" } });
   if (!res.ok) throw new Error(`ESPN returned ${res.status}`);
   return (await res.json()) as Record<string, any>;
 }
 
 /** ESPN player id → our player id (D/ST via pro team). */
-async function espnPlayerMap(espnIds: number[]) {
+export async function espnPlayerMap(espnIds: number[]) {
   const db = await admin();
   const map = new Map<number, string>();
   const real = [...new Set(espnIds.filter((x) => x > 0).map(String))];

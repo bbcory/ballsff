@@ -1,7 +1,9 @@
 import { computeSuperlatives, type Award } from "./superlatives";
 import { tradeRecord } from "./trade-retro";
-import { admin, buildDraftWhatIf, buildTradeHistory, chunks, lastFinalWeek, loadFacts, scoringCols } from "./trade-history.server";
+import { admin, buildDraftWhatIf, espnJson, espnPlayerMap, ESPN_BASE, buildTradeHistory, chunks, lastFinalWeek, loadFacts, scoringCols } from "./trade-history.server";
 import { getLeagueSettings } from "./engine.server";
+import { mapEspnTeams } from "./espn-import.server";
+import type { TradeHistoryRow } from "./trade-history.server";
 import { currentWeek } from "./lineup.server";
 
 export interface LeagueSuperlatives {
@@ -50,27 +52,7 @@ export async function getSuperlatives(leagueId: string): Promise<LeagueSuperlati
   const facts = await loadFacts([...ids], season, await scoringCols(leagueId));
   const sc = new Map((scores ?? []).map((s) => [`${s.team_id}:${s.week}`, { actual: Number(s.actual), projected: Number(s.projected) }]));
 
-  const tradedIn = new Map<string, Set<string>>();
-  for (const t of history.trades) for (const side of t.sides) for (const p of side.receives) {
-    (tradedIn.get(side.teamId) ?? tradedIn.set(side.teamId, new Set()).get(side.teamId)!).add(p.id);
-  }
-
-  // Also exclude anything a trade log or commissioner move names for that team
-  // (older names in the log, ESPN-synced trades the retro rebuild missed).
-  const { data: tx } = await db.from("league_transactions").select("kind, team_id, other_team_id, summary, detail").eq("league_id", leagueId).in("kind", ["trade", "commish_move"]);
-  const add = (t: string | null, id: string) => { if (t) (tradedIn.get(t) ?? tradedIn.set(t, new Set()).get(t)!).add(id); };
-  for (const x of tx ?? []) {
-    if (x.kind === "commish_move") {
-      const pid = (x.detail as { playerId?: string } | null)?.playerId;
-      if (pid) for (const t of history.teams) add(t.id, pid);
-      continue;
-    }
-    for (const [id, f] of facts) if (f.name && x.summary.includes(f.name)) { add(x.team_id, id); add(x.other_team_id, id); }
-  }
-  for (const p of picks ?? []) {
-    if (p.player_id) continue;
-    for (const [id, f] of facts) if (f.name === p.player_name) add(p.team_id, id);
-  }
+  const acquisitions = await loadAcquisitions(leagueId, lastFinal, history.trades);
 
   const awards = computeSuperlatives({
     teams: history.teams,
@@ -85,10 +67,58 @@ export async function getSuperlatives(leagueId: string): Promise<LeagueSuperlati
       const r = tradeRecord(history.trades, t.id);
       return { teamId: t.id, net: r.net, wins: r.wins, losses: r.losses, count: history.trades.filter((x) => x.sides.some((s) => s.teamId === t.id)).length };
     }),
-    tradedIn,
+    acquisitions,
     whatIf: whatIf.results.map((r) => ({ teamId: r.teamId, draftedPf: r.drafted.pf, movesWins: r.movesWins, movesPoints: r.movesPoints })),
   });
   const data: LeagueSuperlatives = { season, throughWeek: lastFinal, teams: history.teams, awards };
   cache.set(leagueId, { at: Date.now(), data });
   return data;
+}
+
+type Acq = { teamId: string; playerId: string; week: number; how: "pickup" | "trade" };
+
+/**
+ * Every logged move onto a roster: app trades (by effective week), in-app
+ * adds, and — for ESPN-linked leagues — ESPN's own WAIVER / FREEAGENT / trade
+ * log, since most moves there happen on ESPN. Roster snapshots alone can't
+ * tell a pickup from a missed trade, so they are never used for this.
+ */
+async function loadAcquisitions(leagueId: string, lastFinal: number, trades: TradeHistoryRow[]): Promise<Acq[]> {
+  const db = await admin();
+  const out: Acq[] = [];
+  for (const t of trades) for (const side of t.sides) for (const p of side.receives) out.push({ teamId: side.teamId, playerId: p.id, week: Math.max(1, t.effectiveWeek), how: "trade" });
+  const { data: adds } = await db.from("league_transactions").select("team_id, kind, detail").eq("league_id", leagueId).in("kind", ["add", "commish_move"]);
+  for (const a of adds ?? []) {
+    const d = (a.detail ?? {}) as { addPlayerId?: string; playerId?: string; week?: number };
+    const pid = a.kind === "add" ? d.addPlayerId : d.playerId;
+    if (a.team_id && pid) out.push({ teamId: a.team_id, playerId: pid, week: Number(d.week) || 1, how: a.kind === "add" ? "pickup" : "trade" });
+  }
+  try {
+    const { map: teamMap, unmatched } = await mapEspnTeams(leagueId);
+    if (unmatched.length || teamMap.size === 0) return out;
+    const raw: { espnTeam: number; espnPlayer: number; week: number; how: "pickup" | "trade" }[] = [];
+    // ESPN logs waivers that run Wednesday under the next scoring period; scan one past the last final week.
+    const pages = await Promise.all(Array.from({ length: lastFinal + 1 }, (_, i) => espnJson(`${ESPN_BASE}?view=mTransactions2&scoringPeriodId=${i + 1}`).catch(() => null)));
+    pages.forEach((page, i) => {
+      for (const tx of (page?.transactions ?? []) as any[]) {
+        if (tx.status !== "EXECUTED") continue;
+        const how = tx.type === "WAIVER" || tx.type === "FREEAGENT" ? "pickup" : tx.type === "TRADE_ACCEPT" || tx.type === "TRADE_UPHOLD" ? "trade" : null;
+        if (!how) continue;
+        for (const it of tx.items ?? []) {
+          if (it.type !== "ADD" && it.type !== "TRADE") continue;
+          if (!it.toTeamId || !it.playerId) continue;
+          raw.push({ espnTeam: it.toTeamId, espnPlayer: it.playerId, week: Number(tx.scoringPeriodId) || i + 1, how });
+        }
+      }
+    });
+    const pmap = await espnPlayerMap(raw.map((r) => r.espnPlayer));
+    for (const r of raw) {
+      const teamId = teamMap.get(r.espnTeam);
+      const playerId = pmap.get(r.espnPlayer);
+      if (teamId && playerId) out.push({ teamId, playerId, week: r.week, how: r.how });
+    }
+  } catch {
+    /* not ESPN-linked */
+  }
+  return out;
 }
