@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { useMemo, useState } from "react";
+import { Fragment, useMemo, useState } from "react";
 import { Crown, Medal, Swords, Trophy } from "lucide-react";
 
 import { useActiveLeague } from "@/lib/active-league";
@@ -39,6 +39,21 @@ const Section = ({ title, children }: { title: string; children: React.ReactNode
     {children}
   </section>
 );
+
+// Shows the first few rows, with a "Show all" toggle for the rest of a long list.
+export function ExpandList<T>({ items, initial = 5, render }: { items: T[]; initial?: number; render: (x: T) => React.ReactNode }) {
+  const [open, setOpen] = useState(false);
+  if (items.length <= initial) return <>{items.map((x, i) => <Fragment key={i}>{render(x)}</Fragment>)}</>;
+  const shown = open ? items : items.slice(0, initial);
+  return (
+    <>
+      {shown.map((x, i) => <Fragment key={i}>{render(x)}</Fragment>)}
+      <button onClick={() => setOpen(!open)} className="mt-2 text-xs font-bold uppercase tracking-widest text-primary hover:underline">
+        {open ? "Show less" : `Show all ${items.length}`}
+      </button>
+    </>
+  );
+}
 
 // ---------- Record book ----------
 export function RecordBook() {
