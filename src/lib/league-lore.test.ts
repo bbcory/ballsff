@@ -1,4 +1,4 @@
-import { draftGrades, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { headToHead, noTradeRecords, optimalScore, seasonTrophies, streaks, tradesFromRosters, type LoreGame, type LoreRosterRow } from "./league-lore";
 
 const g = (season: number, week: number, h: string, a: string, hp: number, ap: number, playoff = false): LoreGame => ({ id: `${season}-${week}-${h}-${a}`, season, week, homeId: h, awayId: a, homePts: hp, awayPts: ap, playoff, box: true });
