@@ -87,7 +87,7 @@ function SuperlativesPage() {
           )}
         </div>
         {wins.length > 0 && view === "season" && (
-          <div className="mt-2.5 flex gap-1.5 overflow-x-auto">
+          <div className="mt-2.5 flex gap-1.5 overflow-x-auto no-scrollbar">
             {wins.map(([t, n], i) => (
               <span key={t} className={`shrink-0 rounded-lg border border-border bg-surface-2 px-2 py-1 text-[11px] ${t === myTeamId ? "border-primary/50" : ""}`}>
                 {i === 0 && <Crown className="mr-1 inline h-3 w-3 text-warning" />}
@@ -108,7 +108,7 @@ function SuperlativesPage() {
 
       {view === "week" ? (
         <>
-          <div className="flex gap-1.5 overflow-x-auto">
+          <div className="flex gap-1.5 overflow-x-auto no-scrollbar">
             {weekly.map((w, i) => (
               <button key={w.week} type="button" onClick={() => setWeekIdx(i)}
                 className={`shrink-0 rounded-full px-3 py-1 text-[12px] font-semibold ${i === weekIdx ? "bg-primary text-primary-foreground" : "bg-surface-2 text-muted-foreground"}`}>
@@ -123,7 +123,7 @@ function SuperlativesPage() {
         </>
       ) : (
         <>
-          <div className="flex gap-1.5 overflow-x-auto">
+          <div className="flex gap-1.5 overflow-x-auto no-scrollbar">
             {CATS.map((c) => (
               <button key={c.key} type="button" onClick={() => setCat(c.key)}
                 className={`shrink-0 rounded-full px-3 py-1 text-[12px] font-semibold ${cat === c.key ? "bg-primary text-primary-foreground" : "bg-surface-2 text-muted-foreground"}`}>
