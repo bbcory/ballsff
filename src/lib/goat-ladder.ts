@@ -102,13 +102,12 @@ export function goatLadder(games: LoreGame[], rows: LoreRosterRow[], trades: Lor
       { label: "Regular-season #1", detail: `${crown} × ${W.regCrown}`, pts: crown * W.regCrown },
       { label: "Playoff trips", detail: `${c.playoffs} × ${W.playoff}`, pts: c.playoffs * W.playoff },
     ];
-    // Extra rings beyond the first break through the Hardware ceiling so dynasties always separate.
+    // Every ring beyond the first also adds an uncapped bonus, so dynasties always separate.
     const extraRings = Math.max(0, c.titles.length - 1);
     const ringBonus = extraRings * W.extraRing;
-    const hwBase = hw.reduce((s, l) => s + l.pts, 0) - ringBonus;
-    if (extraRings) hw.push({ label: "Dynasty rings", detail: `${extraRings} extra × ${W.extraRing} (not capped)`, pts: ringBonus });
-    hw[0] = { ...hw[0]!, pts: W.title * Math.min(1, c.titles.length), detail: `${Math.min(1, c.titles.length)} × ${W.title}` };
-    const hwRaw = Math.min(W.hardwareMax, hwBase) + ringBonus;
+    const hwBase = Math.min(W.hardwareMax, hw.reduce((s, l) => s + l.pts, 0));
+    if (extraRings) hw.push({ label: "Dynasty rings", detail: `${extraRings} extra × ${W.extraRing} (breaks the ${W.hardwareMax} cap)`, pts: ringBonus });
+    const hwRaw = hwBase + ringBonus;
 
     // B. Winning
     const wpPts = r1(clamp((wp - 0.3) / 0.4, 0, 1) * 15);
@@ -156,7 +155,7 @@ export function goatLadder(games: LoreGame[], rows: LoreRosterRow[], trades: Lor
     };
     const longPts = Math.min(W.longevityMax, n * W.perSeason);
     const categories = [
-      cat("hardware", "Hardware", W.hardwareMax, hw, hwRaw),
+      { key: "hardware" as const, label: "Hardware", max: W.hardwareMax, lines: hw, pts: r1(hwRaw) },
       steady(cat("winning", "Winning", W.winningMax, win)),
       steady(cat("scoring", "Scoring", W.scoringMax, sc)),
       steady(cat("iq", "Manager IQ", W.iqMax, iq)),
