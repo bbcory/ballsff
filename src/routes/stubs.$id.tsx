@@ -9,6 +9,7 @@ import { isSportKey } from "@/lib/sports-config";
 import { deleteStub, getStub, updateStub } from "@/lib/stubs.functions";
 import { stubDate, stubFinal, stubResult, stubWinner, type Stub, type StubSide } from "@/lib/stubs";
 import { Button } from "@/components/ui/button";
+import { ShareStubButton } from "@/components/stubs/stubs-extras";
 import { Input } from "@/components/ui/input";
 import { ResultPill, SideChip, sportLabel, StageChip, stageOptions, StubsShell, TeamMark } from "@/components/stubs/stubs-ui";
 
@@ -105,6 +106,8 @@ function StubDetail() {
           </Link>
         </Button>
       )}
+
+      <ShareStubButton stub={stub} />
 
       {editing ? <EditStub stub={stub} onDone={() => setEditing(false)} /> : <Actions stub={stub} onEdit={() => setEditing(true)} />}
     </StubsShell>
