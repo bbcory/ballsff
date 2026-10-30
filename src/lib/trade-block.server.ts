@@ -396,7 +396,7 @@ export async function suggestPackages(opts: {
       overpay: Math.max(0, c.value - opts.wantValue),
       miss: Math.abs(c.value - opts.wantValue),
     }))
-    .filter((c) => c.miss <= Math.max(12, opts.wantValue * 0.28))
+    .filter((c) => c.miss <= Math.max(isDailySport(league.sport) ? 1.5 : 12, opts.wantValue * 0.28))
     .sort((a, b) => a.miss + a.overpay * 0.4 - (b.miss + b.overpay * 0.4));
 
   const seen = new Set<string>();
@@ -411,7 +411,7 @@ export async function suggestPackages(opts: {
       value: Math.round(c.value * 10) / 10,
       gap: c.gap,
       label:
-        Math.abs(c.gap) <= 3
+        Math.abs(c.gap) <= (isDailySport(league.sport) ? Math.max(0.5, opts.wantValue * 0.08) : 3)
           ? "Close match"
           : c.gap > 0
             ? "Slight over"
