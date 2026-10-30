@@ -265,3 +265,34 @@ export function computeSuperlatives(input: SuperlativesInput): Award[] {
 
   return awards.filter((a) => a.rows.length > 0);
 }
+
+const DRAFT_REPL: Record<string, number> = { QB: 15, RB: 8, WR: 8, TE: 6, K: 7, DEF: 6 };
+
+/**
+ * Draft grading from season-to-date per-game production, ranked within each
+ * position among drafted players — so QBs' bigger raw totals don't swamp
+ * every other position.
+ */
+export function draftScores(draft: SuperlativesInput["draft"], facts: Map<string, RetroPlayerFacts>, weeks: number[]) {
+  const picks = draft.filter((p) => p.playerId && facts.get(p.playerId)).map((p) => {
+    const f = facts.get(p.playerId!)!;
+    const played = weeks.map((w) => f.pts[w]).filter((v): v is number => typeof v === "number" && v !== 0);
+    const total = played.reduce((a, b) => a + b, 0);
+    const byeOut = f.bye && weeks.includes(f.bye) ? 1 : 0;
+    return { teamId: p.teamId, round: p.round, overall: p.overall, name: f.name || p.name, pos: f.position, gp: played.length, total,
+      ppg: played.length ? total / played.length : 0, perWeek: total / Math.max(1, weeks.length - byeOut), draftRank: 0, ppgRank: 0, seasonRank: 0 };
+  });
+  const byPos = new Map<string, typeof picks>();
+  for (const p of picks) byPos.set(p.pos, [...(byPos.get(p.pos) ?? []), p]);
+  for (const list of byPos.values()) {
+    [...list].sort((a, b) => a.overall - b.overall).forEach((p, i) => { p.draftRank = i + 1; });
+    [...list].sort((a, b) => (b.gp >= 3 ? 1 : 0) - (a.gp >= 3 ? 1 : 0) || b.ppg - a.ppg).forEach((p, i) => { p.ppgRank = i + 1; });
+    [...list].sort((a, b) => b.perWeek - a.perWeek).forEach((p, i) => { p.seasonRank = i + 1; });
+  }
+  const byTeam = new Map<string, { value: number; top: string[] }>();
+  for (const [teamId, list] of Object.entries(Object.groupBy(picks, (p) => p.teamId))) {
+    const scored = (list ?? []).map((p) => ({ p, v: Math.max(0, p.ppg - (DRAFT_REPL[p.pos] ?? 0)) * p.gp })).sort((a, b) => b.v - a.v);
+    byTeam.set(teamId, { value: scored.reduce((a, x) => a + x.v, 0), top: scored.slice(0, 3).map((x) => x.p.name) });
+  }
+  return { picks, byTeam };
+}
