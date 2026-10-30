@@ -149,7 +149,7 @@ function WeeklyRankingsPage() {
         </button>
       )}
       {dailySport === "ncaaf" && myTeamId && (
-        <SaturdaySlate mine={(pool.data?.players ?? []).filter((x) => x.ownedByTeamId === myTeamId).map((x) => ({ name: x.name, team: (x as { team?: string | null }).team ?? null }))} />
+        <SaturdaySlate mine={(pool.data?.players ?? []).filter((x) => x.ownedByTeamId === myTeamId).map((x) => ({ name: x.name, team: x.nflTeam || null }))} />
       )}
       {dailySport && dailySport !== "ncaaf" && <GamesThisWeek players={(data?.players ?? []) as P[]} />}
 
