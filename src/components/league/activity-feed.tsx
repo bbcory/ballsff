@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { History } from "lucide-react";
 
@@ -27,16 +28,35 @@ function when(iso: string) {
 }
 
 /** Recent adds, drops, trades and commissioner actions in this league. */
+const FILTERS: { key: string; label: string; kinds: string[] | null }[] = [
+  { key: "all", label: "All", kinds: null },
+  { key: "trade", label: "Trades", kinds: ["trade", "trade_veto"] },
+  { key: "wire", label: "Waivers & adds", kinds: ["add", "drop", "add_drop", "waiver"] },
+  { key: "commish", label: "Commish", kinds: ["commish_move", "commish_lineup"] },
+];
+
 export function ActivityFeed({ limit = 8 }: { limit?: number }) {
   const { activeLeagueId } = useActiveLeague();
   const activity = useQuery(leagueTransactionsQuery(activeLeagueId));
-  const rows = (activity.data?.rows ?? []).slice(0, limit);
+  const [filter, setFilter] = useState("all");
+  const [shown, setShown] = useState(limit);
+  const kinds = FILTERS.find((x) => x.key === filter)?.kinds ?? null;
+  const all = (activity.data?.rows ?? []).filter((r) => !kinds || kinds.includes(r.kind));
+  const rows = all.slice(0, shown);
 
   return (
-    <SectionCard title="League activity" icon={History} collapsible defaultOpen={false} weight="quiet">
+    <SectionCard title="League wire" icon={History} collapsible defaultOpen>
+      <div className="mb-2 flex gap-1.5 overflow-x-auto [scrollbar-width:none]">
+        {FILTERS.map((x) => (
+          <button key={x.key} type="button" onClick={() => { setFilter(x.key); setShown(limit); }}
+            className={`h-7 shrink-0 rounded-full px-3 text-[10px] font-semibold uppercase ${filter === x.key ? "bg-primary text-primary-foreground" : "bg-surface-2 text-muted-foreground"}`}>
+            {x.label}
+          </button>
+        ))}
+      </div>
       {rows.length === 0 ? (
         <p className="text-sm text-muted-foreground">
-          {activity.isLoading ? "Loading activity…" : "No moves yet this season."}
+          {activity.isLoading ? "Loading activity…" : filter === "all" ? "No moves yet this season." : "Nothing of this kind yet."}
         </p>
       ) : (
         <ul className="space-y-1.5">
@@ -51,6 +71,13 @@ export function ActivityFeed({ limit = 8 }: { limit?: number }) {
               </span>
             </li>
           ))}
+          {all.length > shown && (
+            <li>
+              <button type="button" onClick={() => setShown((v) => v + 15)} className="h-9 w-full rounded-lg text-xs font-semibold text-primary">
+                Show more ({all.length - shown})
+              </button>
+            </li>
+          )}
         </ul>
       )}
     </SectionCard>
