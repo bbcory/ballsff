@@ -55,7 +55,7 @@ export function WhatsNewPopup() {
         <button type="button" onClick={dismiss} aria-label="Close" className="absolute right-3 top-3 flex h-8 w-8 items-center justify-center rounded-full text-muted-foreground hover:bg-surface-2">
           <X className="h-4 w-4" />
         </button>
-        <UpdateCard note={note} />
+        <UpdateCard note={note} onGo={dismiss} />
         <Button className="mt-5 w-full" onClick={dismiss}>Got it</Button>
       </div>
     </div>

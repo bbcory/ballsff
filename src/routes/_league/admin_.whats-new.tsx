@@ -9,7 +9,7 @@ import { AdminShell } from "@/components/admin/admin-shell";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { UpdateCard } from "@/components/whats-new/update-card";
-import { RECENT_HIGHLIGHTS, freshBullets, type UpdateNote } from "@/lib/whats-new";
+import { RECENT_HIGHLIGHTS, freshBullets, joinBullet, parseBullet, type UpdateNote } from "@/lib/whats-new";
 
 export const Route = createFileRoute("/_league/admin_/whats-new")({
   head: () => ({
@@ -45,6 +45,8 @@ function AdminWhatsNew() {
   const [busy, setBusy] = useState(false);
 
   const published = notes.filter((n) => n.status === "published" && n.id !== editId).map((n) => n.bullets);
+  const allPublished = notes.filter((n) => n.status === "published").map((n) => n.bullets);
+  const pending = freshBullets(RECENT_HIGHLIGHTS, allPublished);
   const reset = () => { setEditId(null); setTitle(""); setBullets([""]); };
   const refresh = () => qc.invalidateQueries({ queryKey: KEY }).then(() => qc.invalidateQueries({ queryKey: ["whats-new"] }));
 
@@ -75,7 +77,7 @@ function AdminWhatsNew() {
   }
 
   async function remove(n: UpdateNote) {
-    if (!window.confirm("Delete this draft?")) return;
+    if (!window.confirm(n.status === "draft" ? "Delete this draft?" : "Delete this note for good? It disappears from everyone's archive.")) return;
     await supabase.from("app_updates").delete().eq("id", n.id);
     if (editId === n.id) reset();
     void refresh();
@@ -93,25 +95,42 @@ function AdminWhatsNew() {
 
   return (
     <AdminShell title="What's New" description="Write short update notes. Each published note pops up once for every user.">
+      {pending.length > 0 && !editId && (
+        <section className="panel space-y-2 border-primary/40 p-4">
+          <p className="text-sm font-bold">Ready to announce · {pending.length}</p>
+          <p className="text-[11px] text-muted-foreground">Key changes shipped since your last published note (small fixes left out).</p>
+          <ul className="space-y-1 text-xs">
+            {pending.map((b) => { const p = parseBullet(b); return <li key={b}>• {p.text}{p.to && <span className="text-primary"> → {p.to}</span>}</li>; })}
+          </ul>
+          <Button size="sm" onClick={() => { setTitle((t) => t || "What's new"); setBullets(pending); }}>Load into new note</Button>
+        </section>
+      )}
+
       <section className="panel space-y-3 p-4">
         <p className="text-sm font-bold">{editId ? "Edit note" : "New note"}</p>
         <Input placeholder="Title (optional), e.g. Late October updates" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={80} className="bg-surface-2" />
         <div className="space-y-2">
-          {bullets.map((b, i) => (
+          {bullets.map((b, i) => {
+            const pb = parseBullet(b);
+            return (
             <div key={i} className="flex gap-2">
-              <Input value={b} onChange={(e) => setAt(i, e.target.value)} placeholder="Short, user-friendly change" maxLength={140} className="bg-surface-2" />
+              <div className="min-w-0 flex-1 space-y-1">
+                <Input value={pb.text} onChange={(e) => setAt(i, joinBullet(e.target.value, pb.to) || e.target.value)} placeholder="Short, user-friendly change" maxLength={140} className="bg-surface-2" />
+                <Input value={pb.to ?? ""} onChange={(e) => setAt(i, joinBullet(pb.text, e.target.value))} placeholder="Take me there link (optional), e.g. /history" maxLength={80} className="h-8 bg-surface-2 text-xs" />
+              </div>
               <Button size="icon" variant="ghost" aria-label="Remove bullet" onClick={() => setBullets((bs) => (bs.length > 1 ? bs.filter((_, j) => j !== i) : [""]))}>
                 <Trash2 className="h-4 w-4" />
               </Button>
             </div>
-          ))}
+            );
+          })}
         </div>
         <div className="flex flex-wrap gap-2">
           <Button size="sm" variant="outline" onClick={() => setBullets((bs) => [...bs, ""])}><Plus className="mr-1 h-4 w-4" />Bullet</Button>
           <Button size="sm" variant="outline" onClick={loadHighlights}>Load recent highlights</Button>
         </div>
         <p className="text-[11px] text-muted-foreground">"Load recent highlights" skips anything already in a published note.</p>
-        {preview.bullets.length > 0 && <div className="rounded-xl border border-border bg-background p-4"><UpdateCard note={preview} /></div>}
+        {preview.bullets.length > 0 && <div className="rounded-xl border border-border bg-background p-4"><UpdateCard note={preview} noLinks /></div>}
         <div className="flex gap-2">
           <Button disabled={busy} onClick={() => save("published")}>Publish</Button>
           <Button disabled={busy} variant="outline" onClick={() => save("draft")}>Save draft</Button>
@@ -124,12 +143,12 @@ function AdminWhatsNew() {
       {notes.map((n) => (
         <div key={n.id} className="panel space-y-3 p-4">
           <span className={`inline-block rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${n.status === "published" ? "bg-primary/15 text-primary" : "bg-surface-2 text-muted-foreground"}`}>{n.status}</span>
-          <UpdateCard note={n} />
+          <UpdateCard note={n} noLinks />
           <div className="flex flex-wrap gap-2">
             <Button size="sm" variant="outline" onClick={() => { setEditId(n.id); setTitle(n.title); setBullets(n.bullets.length ? n.bullets : [""]); window.scrollTo({ top: 0, behavior: "smooth" }); }}>Edit</Button>
             {n.status === "published" && <Button size="sm" variant="outline" onClick={() => setStatus(n, "unpublished")}>Unpublish</Button>}
             {n.status === "unpublished" && <Button size="sm" variant="outline" onClick={() => setStatus(n, "published")}>Republish</Button>}
-            {n.status === "draft" && <Button size="sm" variant="ghost" onClick={() => remove(n)}>Delete</Button>}
+            <Button size="sm" variant="ghost" onClick={() => remove(n)}>Delete</Button>
           </div>
         </div>
       ))}
