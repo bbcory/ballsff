@@ -122,9 +122,20 @@ export interface TradeHistory {
 
 export async function buildTradeHistory(leagueId: string): Promise<TradeHistory> {
   const db = await admin();
-  const { season, week } = await currentWeek();
-  const settings = await getLeagueSettings(leagueId);
-  const finalWeek = Math.max(...(settings.schedule.playoff_weeks?.length ? settings.schedule.playoff_weeks : [17]));
+  const { data: lg } = await db.from("leagues").select("sport").eq("id", leagueId).maybeSingle();
+  const { isDailySport } = await import("./fantasy-sports");
+  const daily = isDailySport(lg?.sport);
+  let season: number, week: number, finalWeek: number;
+  let dailyCtx: Awaited<ReturnType<typeof import("./hoops.server").hoopsTradeFacts>> | null = null;
+  if (daily) {
+    const { getHoopsWeekInfo } = await import("./hoops.server");
+    const info = await getHoopsWeekInfo(leagueId);
+    season = info.season; week = info.week; finalWeek = info.weeks;
+  } else {
+    ({ season, week } = await currentWeek());
+    const settings = await getLeagueSettings(leagueId);
+    finalWeek = Math.max(...(settings.schedule.playoff_weeks?.length ? settings.schedule.playoff_weeks : [17]));
+  }
   const lastFinal = await lastFinalWeek(leagueId, week);
   const [{ data: trades }, { data: teams }, { data: retros }] = await Promise.all([
     db.from("league_trades").select("id, from_team_id, to_team_id, resolved_at, created_at, source, effective_week").eq("league_id", leagueId).eq("status", "executed").order("resolved_at", { ascending: false }),
@@ -137,10 +148,18 @@ export async function buildTradeHistory(leagueId: string): Promise<TradeHistory>
     const { data } = await db.from("league_trade_items").select("trade_id, player_id, from_team_id, to_team_id").in("trade_id", part);
     items.push(...(data ?? []));
   }
-  const cols = await scoringCols(leagueId);
-  const facts = await loadFacts(items.map((i) => i.player_id).filter((x): x is string => !!x), season, cols);
+  const ids = items.map((i) => i.player_id).filter((x): x is string => !!x);
+  let facts: Map<string, RetroPlayerFacts>;
+  if (daily) {
+    const { hoopsTradeFacts } = await import("./hoops.server");
+    dailyCtx = await hoopsTradeFacts(leagueId, ids);
+    facts = dailyCtx.facts;
+  } else {
+    facts = await loadFacts(ids, season, await scoringCols(leagueId));
+  }
   const narrative = new Map((retros ?? []).map((r) => [r.trade_id, r.narrative]));
   const ctx = { lastFinal, currentWeek: week, finalWeek };
+  const weekAt = (at: Date) => (dailyCtx ? dailyCtx.weekAt(at.toISOString().slice(0, 10)) + 1 : effectiveWeekFor(season, at));
   const rows: TradeHistoryRow[] = (trades ?? []).map((t) => {
     const at = new Date(t.resolved_at ?? t.created_at);
     const r = retroTrade(
