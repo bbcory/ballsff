@@ -78,7 +78,7 @@ export function GoatLadder() {
           <div className="grid grid-cols-1 gap-2 border-t border-border p-4 text-xs sm:grid-cols-2">
             <Formula title={"Hardware · no cap"} lines={[`Every ring +${W.title}`, `Finals loss +${W.runnerUp}`, `Regular-season #1 +${W.regCrown}`, `Playoff trip +${W.playoff}`]} />
             <Formula title={`Winning · ${W.winningMax}`} lines={["Win rate: 30% = 0 → 70% = 15", "Playoff wins +1.5 each (no cap)", "Avg margin: +20/game = 4"]} />
-            <Formula title={`Scoring · ${W.scoringMax}`} lines={["PPG vs league avg: 7.5, ±1 per 3 pts (max 11)", `${W.boomWeek}+ point weeks +1 each (no cap)`]} />
+            <Formula title={`Scoring · ${W.scoringMax}`} lines={["PPG vs league avg: 7.5, ±1 per 3 pts (max 11)", `${W.boomWeek}+ point weeks +0.25 each (no cap)`]} />
             <Formula title={`Manager IQ · ${W.iqMax}`} lines={["Drafting: value vs draft slot (10)", "Lineup IQ: % of best possible lineup (8)", "Trading: net starter points (7)", "No data yet = neutral half credit"]} />
             <Formula title={"Longevity · no cap"} lines={[`+${W.perSeason} per season played`, "Winning, Scoring and IQ are pulled toward a below-average 35% anchor for short careers: 1 season counts 50% of the gap, 2 = 67%, 3 = 75%"]} />
             <p className="sm:col-span-2 rounded-md border border-destructive/40 bg-destructive/10 p-2 text-destructive">Sacko penalty: −{W.sacko} per dead-last finish. Shown in red on every résumé.</p>

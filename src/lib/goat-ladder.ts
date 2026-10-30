@@ -120,10 +120,10 @@ export function goatLadder(games: LoreGame[], rows: LoreRosterRow[], trades: Lor
     // C. Scoring
     const diff = ppg - leagueAvg;
     const ppgPts = r1(clamp(7.5 + diff / 3, 0, 11));
-    const boomPts = booms;
+    const boomPts = booms * 0.25;
     const sc: GoatLine[] = [
       { label: "PPG vs league", detail: `${ppg.toFixed(1)} vs ${leagueAvg.toFixed(1)} (7.5 ± 1 per 3 pts)`, pts: ppgPts },
-      { label: `${W.boomWeek}+ point weeks`, detail: `${booms} × 1`, pts: boomPts },
+      { label: `${W.boomWeek}+ point weeks`, detail: `${booms} × 0.25`, pts: boomPts },
     ];
 
     // D. Manager IQ (neutral half credit when the league has no data for it)
