@@ -96,9 +96,9 @@ async function loadFacts(ids: string[], season: number, cols: { pts: PtsCol; pro
 
 /** Last week whose fantasy scores are final. */
 async function lastFinalWeek(leagueId: string, current: number) {
-  const db = await admin();
-  const { data } = await db.from("team_week_scores").select("week").eq("league_id", leagueId).eq("is_final", true).order("week", { ascending: false }).limit(1).maybeSingle();
-  return Math.min(current - 1, data?.week ?? current - 1);
+  // The app's week only rolls once the prior week's games are final.
+  void leagueId;
+  return current - 1;
 }
 
 /** Trades made Thu night–Mon only take effect the next week. */

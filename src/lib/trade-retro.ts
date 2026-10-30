@@ -3,6 +3,7 @@
  *
  * "Then"  = each player's pre-game weekly projection at the trade week × weeks left.
  * "Now"   = real fantasy points scored since the trade + today's projection × weeks left.
+ * Only points above a waiver-level pickup count, so a 3-for-1 isn't won by bench bodies.
  * Both use the same points scale, so the swing between them is apples to apples.
  */
 
@@ -27,7 +28,12 @@ export interface RetroContext {
   currentWeek: number;
   /** Last fantasy week that counts (incl. playoffs). */
   finalWeek: number;
+  /** Weekly points a waiver pickup gives at each position; only points above it count. */
+  replacement?: Record<string, number>;
 }
+
+/** 10-team PPR waiver-level weekly points; bench bodies don't win trades. */
+export const DEFAULT_REPLACEMENT: Record<string, number> = { QB: 15, RB: 8, WR: 8, TE: 6, K: 7, DEF: 6 };
 
 export interface RetroTradeInput {
   id: string;
@@ -48,13 +54,16 @@ export interface RetroPlayer {
   to: string;
   rateThen: number;
   valueThen: number;
+  /** Raw fantasy points since the trade (display). */
   pointsSince: number;
   expectedSince: number;
   gamesPlayed: number;
   gamesMissed: number;
   ppgSince: number;
   rateNow: number;
+  /** Points above waiver level still to come. */
   rosNow: number;
+  /** Points above waiver level since the trade + still to come. */
   valueNow: number;
   weekly: { week: number; pts: number | null; proj: number }[];
   drivers: RetroDriver[];
@@ -132,7 +141,7 @@ function rateAt(p: RetroPlayerFacts, week: number) {
 /** Same scale as trade alerts: most real trades land B/C, only lopsided ones reach A+/F. */
 export function retroLetter(valueIn: number, valueOut: number) {
   const max = Math.max(valueIn, valueOut, 1);
-  const z = Math.tanh((valueIn - valueOut) / max / 0.5);
+  const z = Math.tanh((valueIn - valueOut) / max / 0.8);
   const table: [number, string][] = [
     [0.5, "A+"], [0.36, "A"], [0.24, "A-"], [0.13, "B+"], [0.05, "B"],
     [-0.05, "B-"], [-0.13, "C+"], [-0.24, "C"], [-0.36, "C-"], [-0.5, "D"],
@@ -146,8 +155,11 @@ export function verdictFor(margin: number): RetroVerdict {
 }
 
 function playerRetro(p: RetroPlayerFacts, to: string, eff: number, ctx: RetroContext): RetroPlayer {
+  const repl = (ctx.replacement ?? DEFAULT_REPLACEMENT)[p.position] ?? 0;
+  const above = (x: number) => Math.max(0, x - repl);
   const rateThen = rateAt(p, eff);
-  const valueThen = rateThen * weeksLeft(eff, ctx.finalWeek, p.bye);
+  const valueThen = above(rateThen) * weeksLeft(eff, ctx.finalWeek, p.bye);
+  let aboveSince = 0;
   let pointsSince = 0;
   let expectedSince = 0;
   let played = 0;
@@ -160,13 +172,14 @@ function playerRetro(p: RetroPlayerFacts, to: string, eff: number, ctx: RetroCon
     expectedSince += proj;
     if (typeof pts === "number") {
       pointsSince += pts;
+      aboveSince += above(pts);
       played++;
     } else missed++;
     weekly.push({ week: w, pts: typeof pts === "number" ? r1(pts) : null, proj: r1(proj) });
   }
   const nowStart = Math.max(ctx.lastFinal + 1, eff);
   const rateNow = rateAt(p, nowStart);
-  const rosNow = rateNow * weeksLeft(nowStart, ctx.finalWeek, p.bye);
+  const rosNow = above(rateNow) * weeksLeft(nowStart, ctx.finalWeek, p.bye);
   const ppgSince = played ? pointsSince / played : 0;
 
   const drivers: RetroDriver[] = [];
@@ -189,7 +202,7 @@ function playerRetro(p: RetroPlayerFacts, to: string, eff: number, ctx: RetroCon
     id: p.id, name: p.name, position: p.position, nflTeam: p.nflTeam, headshot: p.headshot, injury: p.injury, to,
     rateThen: r1(rateThen), valueThen: r1(valueThen), pointsSince: r1(pointsSince), expectedSince: r1(expectedSince),
     gamesPlayed: played, gamesMissed: missed, ppgSince: r1(ppgSince), rateNow: r1(rateNow), rosNow: r1(rosNow),
-    valueNow: r1(pointsSince + rosNow), weekly, drivers,
+    valueNow: r1(aboveSince + rosNow), weekly, drivers,
   };
 }
 
