@@ -5,7 +5,7 @@ import { ChevronDown, Plus } from "lucide-react";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 
-import { weeklyRankingsFor } from "@/lib/weekly-rankings.functions";
+import { mlbClosersQuery, weeklyRankingsFor } from "@/lib/weekly-rankings.functions";
 import { useActiveLeague } from "@/lib/active-league";
 import { useOpenPlayer } from "@/lib/player-sheet";
 import { PageHeader } from "@/components/league/page-header";
@@ -97,7 +97,10 @@ function WeeklyRankingsPage() {
   const [addingId, setAddingId] = useState<string | null>(null);
   const openPlayer = useOpenPlayer();
   const [twoStart, setTwoStart] = useState(false);
-  const rows = ((data?.players ?? []) as P[]).filter((p) => p.position === pos && (!twoStart || pos !== "SP" || (p.starts ?? 0) >= 2)).sort((a, b) => a.pos_rank - b.pos_rank);
+  const [closersOnly, setClosersOnly] = useState(false);
+  const closers = useQuery({ ...mlbClosersQuery(), enabled: dailySport === "mlb" });
+  const role = new Map((closers.data?.closers ?? []).map((c) => [c.id, c.role]));
+  const rows = ((data?.players ?? []) as P[]).filter((p) => p.position === pos && (!twoStart || pos !== "SP" || (p.starts ?? 0) >= 2) && (!closersOnly || pos !== "RP" || role.has(p.player_id))).sort((a, b) => a.pos_rank - b.pos_rank);
   const ownerByPlayer = new Map((pool.data?.players ?? []).map((player) => [player.id, player.ownedByTeamId]));
   const teamNames = new Map((bundle.data?.teams ?? []).map((team) => [team.id, team.name]));
   const myTeamId = bundle.data?.myTeamId ?? null;
@@ -139,6 +142,12 @@ function WeeklyRankingsPage() {
           {twoStart ? "Showing two-start pitchers" : "Show only two-start pitchers"}
         </button>
       )}
+      {dailySport === "mlb" && pos === "RP" && (
+        <button type="button" onClick={() => setClosersOnly((v) => !v)}
+          className={`min-h-9 rounded-md border px-3 text-[12px] font-bold ${closersOnly ? "border-primary bg-primary/15 text-foreground" : "text-muted-foreground"}`}>
+          {closersOnly ? "Showing closers + next in line" : "Show only closers"}
+        </button>
+      )}
       {dailySport && dailySport !== "ncaaf" && <GamesThisWeek players={(data?.players ?? []) as P[]} />}
 
       <div className="sticky top-0 z-10 -mx-1 flex gap-1 overflow-x-auto bg-background/95 px-1 py-1 backdrop-blur">
@@ -170,7 +179,7 @@ function WeeklyRankingsPage() {
                   {p.headshot_url ? <img src={p.headshot_url} alt="" loading="lazy" className="h-8 w-8 shrink-0 rounded-full border border-border object-cover" />
                     : <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full border border-border bg-card text-[9px] font-bold">{p.nfl_team}</span>}
                   <span className="min-w-0">
-                    <span className="flex items-center gap-1"><span className="truncate text-sm font-semibold">{p.full_name}</span><InjuryTag status={p.injury_status} /></span>
+                    <span className="flex items-center gap-1"><span className="truncate text-sm font-semibold">{p.full_name}</span>{role.get(p.player_id) && <span className="rounded bg-primary/15 px-1 text-[9px] font-bold uppercase text-foreground">{role.get(p.player_id) === "closer" ? "Closer" : "Next up"}</span>}<InjuryTag status={p.injury_status} /></span>
                     <span className="block text-[10px] uppercase text-muted-foreground">{p.nfl_team} · {p.opponent}</span>
                     <span className="flex min-w-0 items-center gap-1">
                       <span className={`truncate text-[10px] font-semibold ${isMine ? "text-primary" : ownerName ? "text-muted-foreground" : "text-success"}`}>{ownerName ?? "Free agent"}</span>
