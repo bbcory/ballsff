@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { Star } from "lucide-react";
+import { Pin, Star } from "lucide-react";
 
 import { periodText, sportHasClock, sportHasTeamProfiles, startEventLabel, type SportKey } from "@/lib/sports-config";
 import { GameViewers } from "@/components/live/game-viewers";
@@ -47,14 +47,17 @@ function Side({
   winning,
   favorite,
   bumped,
+  decided = false,
 }: {
   team: ScoreBoxTeam;
   game: ScoreBoxGame;
   winning: boolean;
   favorite: boolean;
   bumped: boolean;
+  decided?: boolean;
 }) {
   const pre = game.status === "pre";
+  const done = game.status === "post";
   const ufc = game.sport === "ufc";
   const hasProfiles = sportHasTeamProfiles(game.sport);
   const hasBall = game.status === "in" && Boolean(team.code) && game.possession === team.code;
@@ -87,8 +90,8 @@ function Side({
       <span className="flex min-w-0 flex-1 items-center gap-0.5">
         {team.rank != null && <span className="text-[9px] font-semibold text-muted-foreground">{team.rank}</span>}
         <span
-          className={`truncate text-[12px] font-semibold uppercase leading-none ${
-            pre || winning ? "text-foreground" : "text-muted-foreground"
+          className={`truncate text-[12px] uppercase leading-none ${
+            pre ? "font-semibold text-foreground" : winning ? "font-bold text-foreground" : "font-medium text-muted-foreground"
           }`}
         >
           {team.code || team.name}
@@ -96,17 +99,20 @@ function Side({
         {favorite && <Star className="h-2.5 w-2.5 shrink-0 fill-primary text-primary" />}
         {hasBall && <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-primary" aria-label="has possession" />}
       </span>
-      <span className="shrink-0 text-right text-[9px] leading-none text-muted-foreground">
-        {pre ? team.record || "" : ""}
-      </span>
+      {pre && (
+        <span className="shrink-0 text-right text-[9px] leading-none text-muted-foreground">{team.record || ""}</span>
+      )}
       {!pre && (
         <span
-          className={`w-6 shrink-0 text-right text-[14px] font-semibold leading-none tabular-nums transition-colors ${
-            bumped ? "text-primary" : winning ? "text-foreground" : "text-muted-foreground"
+          className={`min-w-7 shrink-0 text-right text-[19px] leading-none tabular-nums transition-colors ${
+            bumped ? "font-extrabold text-primary" : winning ? "font-extrabold text-foreground" : "font-semibold text-muted-foreground"
           }`}
         >
           {ufc ? (winning ? "W" : "") : team.score}
         </span>
+      )}
+      {done && decided && (
+        <span aria-label={winning ? "winner" : undefined} className={`-ml-0.5 w-1.5 shrink-0 text-[9px] leading-none ${winning ? "text-primary" : "text-transparent"}`}>◂</span>
       )}
     </div>
   );
@@ -119,15 +125,20 @@ export function ScoreBox({
   favorite = false,
   favoriteCodes = [],
   competition = "",
+  pinned = false,
+  onTogglePin,
 }: {
   game: ScoreBoxGame;
   date?: string | undefined;
   favorite?: boolean;
   favoriteCodes?: string[];
   competition?: string;
+  pinned?: boolean;
+  onTogglePin?: () => void;
 }) {
   const live = game.status === "in";
   const done = game.status === "post";
+  const pre = game.status === "pre";
 
   // Flash the box for a couple of seconds whenever a score moves.
   const prev = useRef(`${game.home.score}-${game.away.score}`);
@@ -152,6 +163,7 @@ export function ScoreBox({
     : game.statusDetail || periodText(game.sport, game.period, game.periodLabel);
   const status = live ? liveStatus : done ? "Final" : `${startLabel} ${timeLabel(game.startTime)}`;
 
+  const tie = game.home.score === game.away.score && game.sport !== "ufc";
   const homeWin = game.home.score >= game.away.score;
   const accent = (homeWin ? game.home.color : game.away.color) || "";
   // Top performer per side (first category the league lists). No betting lines.
@@ -185,12 +197,29 @@ export function ScoreBox({
             live ? "text-destructive" : "text-muted-foreground"
           }`}
         >
-          {live && <span className="mr-1 inline-block h-1.5 w-1.5 animate-pulse rounded-full bg-destructive" />}
-          {status}
+          {live ? (
+            <span className="mr-1 inline-flex items-center gap-0.5 rounded-sm bg-destructive px-1 py-px align-middle text-[8px] font-extrabold tracking-wider text-destructive-foreground">
+              <span className="h-1 w-1 animate-pulse rounded-full bg-destructive-foreground" />LIVE
+            </span>
+          ) : done ? (
+            <span className="mr-1 rounded-sm bg-foreground/10 px-1 py-px align-middle text-[8px] font-extrabold tracking-wider text-foreground">FINAL</span>
+          ) : null}
+          <span className={live ? "font-bold" : pre ? "font-bold text-foreground" : ""}>{done ? (game.statusDetail ?? "").replace(/^Final\s*\/?\s*/i, "").slice(0, 14) : status}</span>
         </span>
         <span className="flex shrink-0 flex-wrap items-center justify-end gap-0.5">
           <GameViewers gameId={game.externalId} />
           {favorite && <Star className="h-3 w-3 fill-primary text-primary" />}
+          {onTogglePin && (
+            <button
+              type="button"
+              aria-label={pinned ? "Unpin game" : "Pin game to top"}
+              aria-pressed={pinned}
+              onClick={(e) => { e.preventDefault(); e.stopPropagation(); onTogglePin(); }}
+              className="-m-1 flex h-6 w-6 items-center justify-center rounded text-muted-foreground active:bg-background/60"
+            >
+              <Pin className={`h-3 w-3 ${pinned ? "fill-primary text-primary" : ""}`} />
+            </button>
+          )}
           {game.seasonType === "preseason" && (
             <span className="rounded-full bg-muted px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-muted-foreground">
               Pre
@@ -213,14 +242,16 @@ export function ScoreBox({
         <Side
           team={game.away}
           game={game}
-          winning={!homeWin}
+          winning={tie || !homeWin}
+          decided={!tie}
           bumped={bumped}
           favorite={favoriteCodes.includes(game.away.code)}
         />
         <Side
           team={game.home}
           game={game}
-          winning={homeWin}
+          winning={tie || homeWin}
+          decided={!tie}
           bumped={bumped}
           favorite={favoriteCodes.includes(game.home.code)}
         />

@@ -37,6 +37,7 @@ import { IfPredict } from "@/components/predict/predict-gate";
 import { useWatchGame } from "@/lib/game-presence";
 import { GamePager } from "@/components/live/game-pager";
 import { GameHeader } from "@/components/live/game-header";
+import { FavoriteTeamsRow } from "@/components/live/favorite-teams-row";
 import { useGameNeighbors } from "@/lib/scoreboard-order";
 import { gameMomentsQuery } from "@/lib/sports-moments-queries";
 import { UfcFightCenter } from "@/components/live/ufc";
@@ -105,6 +106,7 @@ function GameCenterPage() {
   const latest = plays[0];
   const [refreshing, setRefreshing] = useState(false);
   const [tab, setTab] = useState<"feed" | "game" | "away" | "home">("feed");
+  const [preTab, setPreTab] = useState<"overview" | "injuries" | "matchup" | "chat">("overview");
   const feedView = "all" as "all" | "recent" | "key";
   const highlights = useMemo(() => topPlays(sport, plays, 60), [sport, plays]);
 
@@ -263,15 +265,28 @@ function GameCenterPage() {
              date={date}
            />
 
+          <FavoriteTeamsRow sport={sport} away={game.away} home={game.home} signedIn={Boolean(user)} />
+
+          {game.status === "pre" && !ufc && (
+            <div role="tablist" aria-label="Game sections" className="sticky top-0 z-20 mb-2 mt-2 grid grid-cols-4 border-b border-border bg-background/95 backdrop-blur">
+              {(["overview", "injuries", "matchup", "chat"] as const).map((t) => (
+                <button key={t} type="button" role="tab" aria-selected={preTab === t} onClick={() => setPreTab(t)}
+                  className={`relative h-10 text-[13px] font-semibold capitalize ${preTab === t ? "text-primary" : "text-foreground/80"}`}>
+                  {t === "injuries" ? `Injuries${preview?.injuries?.length ? ` ${preview.injuries.length}` : ""}` : t}
+                  {preTab === t ? <span className="absolute inset-x-3 bottom-0 h-0.5 rounded-full bg-primary" /> : null}
+                </button>
+              ))}
+            </div>
+          )}
           {/* Before the event starts, picks lead; once live, the feed comes first. */}
-          {game.status === "pre" && !ufc ? <PregameReady startTime={game.startTime ?? null} statusDetail={game.statusDetail} /> : null}
+          {game.status === "pre" && !ufc && preTab === "overview" ? <PregameReady startTime={game.startTime ?? null} statusDetail={game.statusDetail} /> : null}
           {game.status === "pre" && ufc ? <UfcFightCenter gameId={gameId} /> : null}
-          {game.status === "pre" && <IfPredict><PredictionPanel sport={sport} gameId={gameId} /></IfPredict>}
-          {game.status === "pre" && <IfPredict><DriveHook sport={sport} /></IfPredict>}
+          {game.status === "pre" && (ufc || preTab === "overview") && <IfPredict><PredictionPanel sport={sport} gameId={gameId} /></IfPredict>}
+          {game.status === "pre" && (ufc || preTab === "overview") && <IfPredict><DriveHook sport={sport} /></IfPredict>}
 
           {game.status === "pre" && preview && (
             <>
-              {(preview.venue || preview.odds || preview.broadcast) && (
+              {(ufc || preTab === "overview") && (preview.venue || preview.odds || preview.broadcast) && (
                 <section className="mt-2 grid grid-cols-2 border-y border-border/60">
                   {[
                     { label: "Venue", value: [preview.venue, preview.location].filter(Boolean).join(" · ") },
@@ -298,9 +313,17 @@ function GameCenterPage() {
                 </section>
               )}
 
-              <PreviewNotes weather={preview.weather ?? ""} injuries={preview.injuries ?? []} />
+              {(ufc || preTab === "overview" || preTab === "injuries") && (
+                <PreviewNotes
+                  weather={ufc || preTab === "overview" ? preview.weather ?? "" : ""}
+                  injuries={ufc || preTab === "injuries" ? preview.injuries ?? [] : []}
+                />
+              )}
+              {!ufc && preTab === "injuries" && !(preview.injuries ?? []).length && (
+                <p className="mt-2 rounded-xl border border-border bg-surface-2 p-4 text-sm text-muted-foreground">No injuries reported for this game.</p>
+              )}
 
-              {preview.probables.length > 0 && (
+              {(ufc || preTab === "matchup") && preview.probables.length > 0 && (
                 <section className="mt-2 border-t border-border/70 pt-2">
                   <h2 className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
                     Probable starters
@@ -319,7 +342,7 @@ function GameCenterPage() {
                 </section>
               )}
 
-              {preview.teamForm.some((t) => t.results.length > 0) && (
+              {(ufc || preTab === "matchup") && preview.teamForm.some((t) => t.results.length > 0) && (
                 <section className="mt-2 border-t border-border/70 pt-2">
                   <h2 className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
                     Recent form
@@ -350,7 +373,7 @@ function GameCenterPage() {
                 </section>
               )}
 
-              {preview.leaders.length > 0 && (
+              {(ufc || preTab === "matchup") && preview.leaders.length > 0 && (
                 <section className="mt-2 border-t border-border/70 pt-2">
                   <h2 className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
                     Players to watch
@@ -369,7 +392,7 @@ function GameCenterPage() {
                 </section>
               )}
 
-              {preview.lastMeetings.length > 0 && (
+              {(ufc || preTab === "matchup") && preview.lastMeetings.length > 0 && (
                 <section className="mt-2 border-t border-border/70 pt-2">
                   <h2 className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
                     Season series
@@ -384,7 +407,7 @@ function GameCenterPage() {
                 </section>
               )}
 
-              {preview.headlines.length > 0 && (
+              {(ufc || preTab === "matchup") && preview.headlines.length > 0 && (
                 <section className="mt-2 border-t border-border/70 pt-2">
                   <h2 className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
                     Around the game
@@ -505,7 +528,7 @@ function GameCenterPage() {
 
           {game.status === "in" && <IfPredict><LiveProps sport={sport} gameId={gameId} /></IfPredict>}
           {game.status !== "pre" && <IfPredict><PredictionPanel sport={sport} gameId={gameId} /></IfPredict>}
-          <GameSocial key={`${sport}:${activeCompetition}:${gameId}`} sport={sport} competition={activeCompetition} gameId={gameId} />
+          {(game.status !== "pre" || ufc || preTab === "chat") && <GameSocial key={`${sport}:${activeCompetition}:${gameId}`} sport={sport} competition={activeCompetition} gameId={gameId} />}
         </>
       )}
       </GamePager>
