@@ -118,7 +118,7 @@ async function loadAcquisitions(leagueId: string, lastFinal: number, trades: Tra
         const isMove = tx.type === "WAIVER" || tx.type === "FREEAGENT" || tx.type === "ROSTER";
         const how = tx.type === "WAIVER" || tx.type === "FREEAGENT" ? "pickup" : tx.type === "TRADE_ACCEPT" || tx.type === "TRADE_UPHOLD" ? "trade" : null;
         if (!how && !isMove) continue;
- for (const it of tx.items ?? []) {
+        for (const it of tx.items ?? []) {
           if (it.type === "DROP" && it.fromTeamId && it.playerId) rawDrops.push({ espnTeam: it.fromTeamId, espnPlayer: it.playerId, week: Number(tx.scoringPeriodId) || i + 1 });
           if (it.type !== "ADD" && it.type !== "TRADE") continue;
           if (!it.toTeamId || !it.playerId) continue;

@@ -61,14 +61,34 @@ export const leagueSuperlatives = createServerFn({ method: "POST" })
   .inputValidator((d: { leagueId: string }) => d)
   .handler(async ({ data, context }) => {
     await memberRole(data.leagueId, context.userId);
-    const { getSuperlatives } = await import("./superlatives.server");
-    return getSuperlatives(data.leagueId);
+    const { getSuperlatives, recordSuperlatives } = await import("./superlatives.server");
+    const out = await getSuperlatives(data.leagueId);
+    // Idempotent: records winners and pays each reward once.
+    await recordSuperlatives(data.leagueId).catch(() => null);
+    return out;
   });
 
 export const superlativesQuery = (leagueId: string | null) =>
   queryOptions({
     queryKey: ["engine", "superlatives", leagueId],
     queryFn: () => leagueSuperlatives({ data: { leagueId: leagueId! } }),
+    enabled: !!leagueId,
+    staleTime: 15 * 60_000,
+  });
+
+export const leagueSuperlativeWins = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { leagueId: string }) => d)
+  .handler(async ({ data, context }) => {
+    await memberRole(data.leagueId, context.userId);
+    const { listSuperlativeWins } = await import("./superlatives.server");
+    return listSuperlativeWins(data.leagueId);
+  });
+
+export const superlativeWinsQuery = (leagueId: string | null) =>
+  queryOptions({
+    queryKey: ["engine", "superlative-wins", leagueId],
+    queryFn: () => leagueSuperlativeWins({ data: { leagueId: leagueId! } }),
     enabled: !!leagueId,
     staleTime: 15 * 60_000,
   });
