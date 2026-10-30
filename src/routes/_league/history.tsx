@@ -30,6 +30,7 @@ export const Route = createFileRoute("/_league/history")({
 });
 
 const TABS = [
+  { key: "goat", label: "GOAT Ladder" },
   { key: "records", label: "Record Book" },
   { key: "trophies", label: "Trophy Room" },
   { key: "seasons", label: "Seasons" },
@@ -90,6 +91,7 @@ function HistoryPage() {
           </Link>
         ))}
       </div>
+      {tab === "goat" && <GoatLadder />}
       {tab === "records" && <RecordBook />}
       {tab === "trophies" && <TrophyCase />}
       {tab === "seasons" && <SeasonsList />}
