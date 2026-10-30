@@ -211,7 +211,10 @@ export function zGrades(values: number[]): number[] {
   return values.map((v) => Math.round(Math.min(99, Math.max(40, 75 + ((v - m) / sd) * 10))));
 }
 
-export const OVERALL_WEIGHTS = { starters: 0.55, depth: 0.35, upside: 0.1 };
+/** Overall is scored in weekly points: the lineup counts fully, bench cover it actually
+ *  supplies counts fully, and bench talent/upside count as partial points (they only
+ *  play when someone's hurt or traded) — so bench never outweighs a better lineup. */
+export const OVERALL_WEIGHTS = { starters: 1, depth: 1, assets: 0.25, upside: 0.2 };
 
 export interface RankedStrength extends TeamStrength {
   rank: number;
@@ -234,7 +237,9 @@ export function rankStrength(rows: TeamStrength[]): RankedStrength[] {
   const depthRaw = rows.map((r) => r.depth + r.assets * 0.6);
   const zd = z(depthRaw);
   const zu = z(rows.map((r) => r.upside));
-  const composite = rows.map((_, i) => zs[i]! * OVERALL_WEIGHTS.starters + zd[i]! * OVERALL_WEIGHTS.depth + zu[i]! * OVERALL_WEIGHTS.upside);
+  void zs; void zd; void zu;
+  const W = OVERALL_WEIGHTS;
+  const composite = rows.map((r) => r.starters * W.starters + r.depth * W.depth + r.assets * W.assets + r.upside * W.upside);
   const overall = zGrades(composite);
   const gS = zGrades(rows.map((r) => r.starters));
   const gD = zGrades(depthRaw);
