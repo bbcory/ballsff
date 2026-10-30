@@ -290,8 +290,10 @@ export function draftScores(draft: SuperlativesInput["draft"], facts: Map<string
     [...list].sort((a, b) => b.perWeek - a.perWeek).forEach((p, i) => { p.seasonRank = i + 1; });
   }
   const byTeam = new Map<string, { value: number; top: string[] }>();
-  for (const [teamId, list] of Object.entries(Object.groupBy(picks, (p) => p.teamId))) {
-    const scored = (list ?? []).map((p) => ({ p, v: Math.max(0, p.ppg - (DRAFT_REPL[p.pos] ?? 0)) * p.gp })).sort((a, b) => b.v - a.v);
+  const teamPicks = new Map<string, typeof picks>();
+  for (const p of picks) teamPicks.set(p.teamId, [...(teamPicks.get(p.teamId) ?? []), p]);
+  for (const [teamId, list] of teamPicks) {
+    const scored = list.map((p) => ({ p, v: Math.max(0, p.ppg - (DRAFT_REPL[p.pos] ?? 0)) * p.gp })).sort((a, b) => b.v - a.v);
     byTeam.set(teamId, { value: scored.reduce((a, x) => a + x.v, 0), top: scored.slice(0, 3).map((x) => x.p.name) });
   }
   return { picks, byTeam };
