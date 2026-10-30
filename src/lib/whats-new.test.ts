@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { freshBullets, noteToShow } from "./whats-new";
+import { freshBullets, noteToShow, parseBullet } from "./whats-new";
 
 const n = (id: string, at: string | null, status = "published") => ({ id, title: "", bullets: [], status, published_at: at });
 
@@ -15,5 +15,12 @@ describe("whats-new", () => {
   });
   it("never shows unpublished notes", () => {
     expect(noteToShow([n("a", "2026-01-01", "unpublished")], new Set())).toBeNull();
+  });
+  it("reads a Take me there link off a bullet", () => {
+    expect(parseBullet("GOAT Ladder | /history?tab=goat")).toEqual({ text: "GOAT Ladder", to: "/history?tab=goat" });
+    expect(parseBullet("Faster saves")).toEqual({ text: "Faster saves", to: null });
+  });
+  it("treats a linked bullet as already published when its words match", () => {
+    expect(freshBullets(["GOAT Ladder | /history"], [["GOAT Ladder"]])).toEqual([]);
   });
 });

@@ -1,20 +1,44 @@
 /** Pure helpers for What's New notes (tested). */
 
-/** Recent user-facing feature highlights the admin can load into a draft. Newest first. */
+/**
+ * Key user-facing changes waiting for a note, newest first. Add a line here
+ * whenever a notable feature ships (skip small bug fixes). "Text | /path"
+ * gives the bullet a "Take me there" link.
+ */
 export const RECENT_HIGHLIGHTS: string[] = [
-  "Superlatives: 44 season and weekly awards, with BB Points and badges for winners",
-  "Matchup talk: chat with your league right on any matchup screen",
+  "GOAT Ladder: an all-time ranking of every manager, with the full scoring formula shown | /history?tab=goat",
+  "League History hub: Record Book, Trophy Room, Seasons, Managers, Head-to-Head, Drafts, Trades and Superlatives | /history",
+  "Season recap pages and manager career pages, including former members | /history?tab=seasons",
+  "Past box scores: open any old matchup to see every player on both teams | /history?tab=h2h",
+  "Record with no trades: see how each team would have finished without their deals | /history?tab=trades",
+  "Reigning champion banner on the league home page | /",
+  "All-time rivalry records going back through past seasons | /rivalries",
+  "Game Day War Room: live matchup context and rivalry history | /war-room",
+  "Send feedback right from the app",
+  "What's New archive: every past update in one place | /whats-new",
+  "Superlatives: 44 season and weekly awards, with BB Points and badges for winners | /superlatives",
+  "Matchup talk: chat with your league right on any matchup screen | /matchups",
   "Share a weekly recap card with Matchup of the Week, Bad Beat and MVP",
-  "Trade Calculator now lives inside Trade Hub",
+  "Trade Calculator now lives inside Trade Hub | /trades",
   "Show your Stubs on your profile (off by default, in Privacy)",
-  "League home activity feed with Trades, Waivers and Commish filters",
   "Playoff odds on Standings, Rankings and My Team",
-  "Scores: pin games, favorite teams and a new My games group",
-  "Injury report flags players on your roster",
-  "Lab: weekly checklist, clearer Start/Sit verdicts and trade grades",
+  "Scores: pin games, favorite teams and a new My games group | /scores",
+  "Lab: weekly checklist, clearer Start/Sit verdicts and trade grades | /lab",
 ];
 
-const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+/** Split "Text | /path" into its words and optional in-app link. */
+export function parseBullet(raw: string): { text: string; to: string | null } {
+  const m = raw.match(/^(.*?)\s*\|\s*(\/\S*)\s*$/);
+  return m ? { text: m[1].trim(), to: m[2] } : { text: raw.trim(), to: null };
+}
+
+export function joinBullet(text: string, to: string | null | undefined): string {
+  const t = text.trim();
+  const l = (to ?? "").trim();
+  return l && t ? `${t} | ${l.startsWith("/") ? l : "/" + l}` : t;
+}
+
+const norm = (s: string) => parseBullet(s).text.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
 
 /** Drop blanks, duplicates, and anything already shipped in a published note. */
 export function freshBullets(candidates: string[], published: string[][]): string[] {
