@@ -55,6 +55,7 @@ function Side({
   bumped: boolean;
 }) {
   const pre = game.status === "pre";
+  const done = game.status === "post";
   const ufc = game.sport === "ufc";
   const hasProfiles = sportHasTeamProfiles(game.sport);
   const hasBall = game.status === "in" && Boolean(team.code) && game.possession === team.code;
