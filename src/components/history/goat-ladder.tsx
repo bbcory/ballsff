@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
-import { ChevronDown, Crown, Medal, Skull, Star } from "lucide-react";
+import { ChevronDown, Crown, Maximize2, Medal, Minimize2, Skull, Star } from "lucide-react";
 
 import { useLore, LoreState } from "./lore";
 import { GOAT_WEIGHTS } from "@/lib/goat-ladder";
@@ -28,11 +28,41 @@ export function GoatLadder() {
   const [sort, setSort] = useState<(typeof SORTS)[number]["key"]>("score");
   const [open, setOpen] = useState<string | null>(null);
   const [how, setHow] = useState(false);
+  const [full, setFull] = useState(false);
   const list = useMemo(() => {
     const s = SORTS.find((x) => x.key === sort)!;
     return [...(q.data?.goat ?? [])].sort((a, b) => s.v(b) - s.v(a));
   }, [q.data, sort]);
   const W = GOAT_WEIGHTS;
+
+  if (full && q.data) return (
+    <div className="fixed inset-0 z-[90] overflow-y-auto bg-background px-3 pb-6 pt-[max(env(safe-area-inset-top),12px)]">
+      <div className="mb-2 flex items-center justify-between">
+        <div>
+          <p className="text-[9px] font-bold uppercase tracking-[0.3em] text-primary">Hall of Fame</p>
+          <h2 className="font-display text-lg font-black leading-none">The GOAT Ladder</h2>
+        </div>
+        <button onClick={() => setFull(false)} aria-label="Exit full screen" className="flex h-8 w-8 items-center justify-center rounded-full border border-border"><Minimize2 className="h-4 w-4" /></button>
+      </div>
+      <ol className="divide-y divide-border rounded-xl border border-border bg-surface">
+        {list.map((r, i) => (
+          <li key={r.team} className="flex items-center gap-2 px-2 py-1.5">
+            <span className={`w-5 text-center font-display text-sm font-black ${i < 3 ? "text-primary" : "text-muted-foreground"}`}>{i + 1}</span>
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-[13px] font-bold leading-tight">{q.name(r.team)}</p>
+              <p className="flex items-center gap-1.5 text-[10px] text-muted-foreground">
+                <span className={`rounded border px-1 text-[9px] font-bold uppercase ${tierStyle[r.tier]}`}>{r.tier}</span>
+                {r.titles > 0 && <span className="flex items-center gap-0.5 text-primary"><Crown className="h-2.5 w-2.5" />{r.titles}</span>}
+                {r.sackos > 0 && <span className="flex items-center gap-0.5 text-destructive"><Skull className="h-2.5 w-2.5" />{r.sackos}</span>}
+                <span>{r.seasons}yr · {r.winPct}%</span>
+              </p>
+            </div>
+            <span className="font-display text-lg font-black">{r.score.toFixed(1)}</span>
+          </li>
+        ))}
+      </ol>
+    </div>
+  );
 
   return (
     <LoreState q={q}>
@@ -41,6 +71,7 @@ export function GoatLadder() {
           <p className="text-[10px] font-bold uppercase tracking-[0.3em] text-primary">Hall of Fame</p>
           <h2 className="font-display text-2xl font-black">The GOAT Ladder</h2>
           <p className="text-xs text-muted-foreground">Every manager who's ever played, ranked 0–100 on rings, winning, scoring and front-office smarts.</p>
+          <button onClick={() => setFull(true)} className="mr-4 mt-2 inline-flex items-center gap-1 text-xs font-semibold text-primary"><Maximize2 className="h-3 w-3" />Full screen</button>
           <button onClick={() => setHow(!how)} className="mt-2 text-xs font-semibold text-primary underline-offset-2 hover:underline">{how ? "Hide the formula" : "How is this scored?"}</button>
         </div>
         {how && (
@@ -49,6 +80,7 @@ export function GoatLadder() {
             <Formula title={`Winning · ${W.winningMax}`} lines={["Win rate: 30% = 0 → 70% = 15", "Playoff wins +1.5 each (max 6)", "Avg margin: +20/game = 4"]} />
             <Formula title={`Scoring · ${W.scoringMax}`} lines={["PPG vs league avg: 7.5, ±1 per 3 pts (max 11)", `${W.boomWeek}+ point weeks +1 each (max 4)`]} />
             <Formula title={`Manager IQ · ${W.iqMax}`} lines={["Drafting: value vs draft slot (10)", "Lineup IQ: % of best possible lineup (8)", "Trading: net starter points (7)", "No data yet = neutral half credit"]} />
+            <Formula title={`Longevity · ${W.longevityMax}`} lines={[`+${W.perSeason} per season played`, "Winning, Scoring and IQ are pulled toward average for short careers: 1 season counts 50% of the gap, 2 = 67%, 3 = 75%"]} />
             <p className="sm:col-span-2 rounded-md border border-destructive/40 bg-destructive/10 p-2 text-destructive">Sacko penalty: −{W.sacko} per dead-last finish. Shown in red on every résumé.</p>
           </div>
         )}
@@ -76,7 +108,7 @@ export function GoatLadder() {
                     {r.finals > 0 && <span className="flex items-center gap-0.5"><Medal className="h-3 w-3" />{r.finals}</span>}
                     {r.crowns > 0 && <span className="flex items-center gap-0.5"><Star className="h-3 w-3" />{r.crowns}</span>}
                     {r.sackos > 0 && <span className="flex items-center gap-0.5 text-destructive"><Skull className="h-3 w-3" />{r.sackos}</span>}
-                    <span>{r.winPct}% · {r.ppg} PPG</span>
+                    <span>{r.seasons}yr · {r.winPct}% · {r.ppg} PPG</span>
                   </div>
                 </div>
                 <div className="text-right">
