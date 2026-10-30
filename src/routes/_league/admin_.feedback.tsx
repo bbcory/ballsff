@@ -56,8 +56,8 @@ function AdminFeedback() {
   const { data: names = {} } = useQuery({
     queryKey: [...KEY, "names", ids.join(",")], enabled: ids.length > 0,
     queryFn: async () => {
-      const { data } = await supabase.from("profiles").select("id,username,display_name").in("id", ids);
-      return Object.fromEntries((data ?? []).map((p) => [p.id, p.display_name || p.username || "Member"])) as Record<string, string>;
+      const { data } = await supabase.from("profiles").select("user_id,username,display_name").in("user_id", ids);
+      return Object.fromEntries((data ?? []).map((p) => [p.user_id, p.display_name || p.username || "Member"])) as Record<string, string>;
     },
   });
   const { data: enabled = true } = useQuery({
