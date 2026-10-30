@@ -55,6 +55,23 @@ export async function getSuperlatives(leagueId: string): Promise<LeagueSuperlati
     (tradedIn.get(side.teamId) ?? tradedIn.set(side.teamId, new Set()).get(side.teamId)!).add(p.id);
   }
 
+  // Also exclude anything a trade log or commissioner move names for that team
+  // (older names in the log, ESPN-synced trades the retro rebuild missed).
+  const { data: tx } = await db.from("league_transactions").select("kind, team_id, other_team_id, summary, detail").eq("league_id", leagueId).in("kind", ["trade", "commish_move"]);
+  const add = (t: string | null, id: string) => { if (t) (tradedIn.get(t) ?? tradedIn.set(t, new Set()).get(t)!).add(id); };
+  for (const x of tx ?? []) {
+    if (x.kind === "commish_move") {
+      const pid = (x.detail as { playerId?: string } | null)?.playerId;
+      if (pid) for (const t of history.teams) add(t.id, pid);
+      continue;
+    }
+    for (const [id, f] of facts) if (f.name && x.summary.includes(f.name)) { add(x.team_id, id); add(x.other_team_id, id); }
+  }
+  for (const p of picks ?? []) {
+    if (p.player_id) continue;
+    for (const [id, f] of facts) if (f.name === p.player_name) add(p.team_id, id);
+  }
+
   const awards = computeSuperlatives({
     teams: history.teams,
     weeks,

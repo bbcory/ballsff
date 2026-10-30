@@ -38,7 +38,7 @@ export interface SuperlativesInput {
   draft: { teamId: string; playerId: string | null; round: number; overall: number; name: string }[];
   /** Net trade value per team (points above waiver level), W/L of trades. */
   trades: { teamId: string; net: number; wins: number; losses: number; count: number }[];
-  /** Players each team received by trade (to separate pickups from trade acquisitions). */
+  /** Players each team got by trade, commissioner move or draft — never counted as pickups. */
   tradedIn: Map<string, Set<string>>;
   whatIf: { teamId: string; draftedPf: number; movesWins: number; movesPoints: number }[];
 }
@@ -105,6 +105,13 @@ export function computeSuperlatives(input: SuperlativesInput): Award[] {
     for (const t of teams) { const l = input.lineup(t.id, w); if (l) for (const id of [...l.starters, ...l.bench, ...(l.ir ?? [])]) m.set(id, t.id); }
     ownerAt.set(w, m);
   }
+  // A week's snapshot only proves "on nobody's roster" when every team's saved roster is full.
+  const complete = new Map<string, boolean>();
+  for (const w of weeks) {
+    const sizes = teams.map((t) => { const l = input.lineup(t.id, w); return l ? l.starters.length + l.bench.length + (l.ir?.length ?? 0) : 0; });
+    const max = Math.max(0, ...sizes);
+    complete.set(String(w), max > 0 && sizes.every((n) => n >= max * 0.9));
+  }
   const how = new Map<string, "draft" | "trade" | "pickup">(); // `${team}:${player}` for the current stint
   const acquiredHow = (t: string, id: string, w: number): "draft" | "trade" | "pickup" => {
     const i = weeks.indexOf(w);
@@ -113,8 +120,13 @@ export function computeSuperlatives(input: SuperlativesInput): Award[] {
     const key = `${t}:${id}`;
     if (prevOwner === t && how.has(key)) return how.get(key)!;
     let v: "draft" | "trade" | "pickup";
-    if (prevW === null) v = drafted.get(t)?.has(id) || !input.draft.length ? "draft" : "pickup";
+    if (drafted.get(t)?.has(id) || input.tradedIn.get(t)?.has(id)) v = drafted.get(t)?.has(id) ? "draft" : "trade";
+    else if (prevW === null) v = "draft";
     else if (prevOwner && prevOwner !== t) v = "trade";
+    // Only a full roster snapshot the week before proves he came off waivers/free agency.
+    else if (!complete.get(String(prevW))) v = "draft";
+    // Drafted by someone and never seen on a roster since — the snapshot missed him, not a pickup.
+    else if (input.draft.some((d) => d.playerId === id) && !weeks.slice(0, i).some((x) => ownerAt.get(x)?.has(id))) v = "trade";
     else v = "pickup";
     how.set(key, v);
     return v;
