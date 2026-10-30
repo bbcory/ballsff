@@ -68,6 +68,7 @@ import { Route as LeagueTrophyRoomRouteImport } from './routes/_league/trophy-ro
 import { Route as LeagueWaiversRouteImport } from './routes/_league/waivers'
 import { Route as LeagueWatchlistRouteImport } from './routes/_league/watchlist'
 import { Route as LeagueWeeklyRankingsRouteImport } from './routes/_league/weekly-rankings'
+import { Route as LeagueWhatsNewRouteImport } from './routes/_league/whats-new'
 import { Route as LabIndexRouteImport } from './routes/lab.index'
 import { Route as LabAskRouteImport } from './routes/lab.ask'
 import { Route as LabBoomBustRouteImport } from './routes/lab.boom-bust'
@@ -122,6 +123,7 @@ import { Route as LeagueAdminNotificationsRouteImport } from './routes/_league/a
 import { Route as LeagueAdminPeopleRouteImport } from './routes/_league/admin_.people'
 import { Route as LeagueAdminRankGapsRouteImport } from './routes/_league/admin_.rank-gaps'
 import { Route as LeagueAdminTradeLabRouteImport } from './routes/_league/admin_.trade-lab'
+import { Route as LeagueAdminWhatsNewRouteImport } from './routes/_league/admin_.whats-new'
 import { Route as LeagueChatThreadIdRouteImport } from './routes/_league/chat_.$threadId'
 import { Route as LeaguePeopleUserIdRouteImport } from './routes/_league/people.$userId'
 import { Route as LeaguePlayersPlayerIdRouteImport } from './routes/_league/players.$playerId'
@@ -465,6 +467,11 @@ const LeagueWeeklyRankingsRoute = LeagueWeeklyRankingsRouteImport.update({
   path: '/weekly-rankings',
   getParentRoute: () => LeagueRouteRoute,
 } as any)
+const LeagueWhatsNewRoute = LeagueWhatsNewRouteImport.update({
+  id: '/whats-new',
+  path: '/whats-new',
+  getParentRoute: () => LeagueRouteRoute,
+} as any)
 const LabIndexRoute = LabIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -734,6 +741,11 @@ const LeagueAdminRankGapsRoute = LeagueAdminRankGapsRouteImport.update({
 const LeagueAdminTradeLabRoute = LeagueAdminTradeLabRouteImport.update({
   id: '/admin_/trade-lab',
   path: '/admin/trade-lab',
+  getParentRoute: () => LeagueRouteRoute,
+} as any)
+const LeagueAdminWhatsNewRoute = LeagueAdminWhatsNewRouteImport.update({
+  id: '/admin_/whats-new',
+  path: '/admin/whats-new',
   getParentRoute: () => LeagueRouteRoute,
 } as any)
 const LeagueChatThreadIdRoute = LeagueChatThreadIdRouteImport.update({
@@ -1058,6 +1070,7 @@ export interface FileRoutesByFullPath {
   '/waivers': typeof LeagueWaiversRoute
   '/watchlist': typeof LeagueWatchlistRoute
   '/weekly-rankings': typeof LeagueWeeklyRankingsRoute
+  '/whats-new': typeof LeagueWhatsNewRoute
   '/lab/ask': typeof LabAskRoute
   '/lab/boom-bust': typeof LabBoomBustRoute
   '/lab/breakouts': typeof LabBreakoutsRoute
@@ -1112,6 +1125,7 @@ export interface FileRoutesByFullPath {
   '/admin/people': typeof LeagueAdminPeopleRoute
   '/admin/rank-gaps': typeof LeagueAdminRankGapsRoute
   '/admin/trade-lab': typeof LeagueAdminTradeLabRoute
+  '/admin/whats-new': typeof LeagueAdminWhatsNewRoute
   '/chat/$threadId': typeof LeagueChatThreadIdRoute
   '/people/$userId': typeof LeaguePeopleUserIdRoute
   '/players/$playerId': typeof LeaguePlayersPlayerIdRoute
@@ -1215,6 +1229,7 @@ export interface FileRoutesByTo {
   '/waivers': typeof LeagueWaiversRoute
   '/watchlist': typeof LeagueWatchlistRoute
   '/weekly-rankings': typeof LeagueWeeklyRankingsRoute
+  '/whats-new': typeof LeagueWhatsNewRoute
   '/lab/ask': typeof LabAskRoute
   '/lab/boom-bust': typeof LabBoomBustRoute
   '/lab/breakouts': typeof LabBreakoutsRoute
@@ -1269,6 +1284,7 @@ export interface FileRoutesByTo {
   '/admin/people': typeof LeagueAdminPeopleRoute
   '/admin/rank-gaps': typeof LeagueAdminRankGapsRoute
   '/admin/trade-lab': typeof LeagueAdminTradeLabRoute
+  '/admin/whats-new': typeof LeagueAdminWhatsNewRoute
   '/chat/$threadId': typeof LeagueChatThreadIdRoute
   '/people/$userId': typeof LeaguePeopleUserIdRoute
   '/players/$playerId': typeof LeaguePlayersPlayerIdRoute
@@ -1377,6 +1393,7 @@ export interface FileRoutesById {
   '/_league/waivers': typeof LeagueWaiversRoute
   '/_league/watchlist': typeof LeagueWatchlistRoute
   '/_league/weekly-rankings': typeof LeagueWeeklyRankingsRoute
+  '/_league/whats-new': typeof LeagueWhatsNewRoute
   '/lab/ask': typeof LabAskRoute
   '/lab/boom-bust': typeof LabBoomBustRoute
   '/lab/breakouts': typeof LabBreakoutsRoute
@@ -1432,6 +1449,7 @@ export interface FileRoutesById {
   '/_league/admin_/people': typeof LeagueAdminPeopleRoute
   '/_league/admin_/rank-gaps': typeof LeagueAdminRankGapsRoute
   '/_league/admin_/trade-lab': typeof LeagueAdminTradeLabRoute
+  '/_league/admin_/whats-new': typeof LeagueAdminWhatsNewRoute
   '/_league/chat_/$threadId': typeof LeagueChatThreadIdRoute
   '/_league/people/$userId': typeof LeaguePeopleUserIdRoute
   '/_league/players/$playerId': typeof LeaguePlayersPlayerIdRoute
@@ -1541,6 +1559,7 @@ export interface FileRouteTypes {
     | '/waivers'
     | '/watchlist'
     | '/weekly-rankings'
+    | '/whats-new'
     | '/lab/ask'
     | '/lab/boom-bust'
     | '/lab/breakouts'
@@ -1595,6 +1614,7 @@ export interface FileRouteTypes {
     | '/admin/people'
     | '/admin/rank-gaps'
     | '/admin/trade-lab'
+    | '/admin/whats-new'
     | '/chat/$threadId'
     | '/people/$userId'
     | '/players/$playerId'
@@ -1698,6 +1718,7 @@ export interface FileRouteTypes {
     | '/waivers'
     | '/watchlist'
     | '/weekly-rankings'
+    | '/whats-new'
     | '/lab/ask'
     | '/lab/boom-bust'
     | '/lab/breakouts'
@@ -1752,6 +1773,7 @@ export interface FileRouteTypes {
     | '/admin/people'
     | '/admin/rank-gaps'
     | '/admin/trade-lab'
+    | '/admin/whats-new'
     | '/chat/$threadId'
     | '/people/$userId'
     | '/players/$playerId'
@@ -1859,6 +1881,7 @@ export interface FileRouteTypes {
     | '/_league/waivers'
     | '/_league/watchlist'
     | '/_league/weekly-rankings'
+    | '/_league/whats-new'
     | '/lab/ask'
     | '/lab/boom-bust'
     | '/lab/breakouts'
@@ -1914,6 +1937,7 @@ export interface FileRouteTypes {
     | '/_league/admin_/people'
     | '/_league/admin_/rank-gaps'
     | '/_league/admin_/trade-lab'
+    | '/_league/admin_/whats-new'
     | '/_league/chat_/$threadId'
     | '/_league/people/$userId'
     | '/_league/players/$playerId'
@@ -2440,6 +2464,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LeagueWeeklyRankingsRouteImport
       parentRoute: typeof LeagueRouteRoute
     }
+    '/_league/whats-new': {
+      id: '/_league/whats-new'
+      path: '/whats-new'
+      fullPath: '/whats-new'
+      preLoaderRoute: typeof LeagueWhatsNewRouteImport
+      parentRoute: typeof LeagueRouteRoute
+    }
     '/lab/': {
       id: '/lab/'
       path: '/'
@@ -2816,6 +2847,13 @@ declare module '@tanstack/react-router' {
       path: '/admin/trade-lab'
       fullPath: '/admin/trade-lab'
       preLoaderRoute: typeof LeagueAdminTradeLabRouteImport
+      parentRoute: typeof LeagueRouteRoute
+    }
+    '/_league/admin_/whats-new': {
+      id: '/_league/admin_/whats-new'
+      path: '/admin/whats-new'
+      fullPath: '/admin/whats-new'
+      preLoaderRoute: typeof LeagueAdminWhatsNewRouteImport
       parentRoute: typeof LeagueRouteRoute
     }
     '/_league/chat_/$threadId': {
@@ -3223,6 +3261,7 @@ interface LeagueRouteRouteChildren {
   LeagueWaiversRoute: typeof LeagueWaiversRoute
   LeagueWatchlistRoute: typeof LeagueWatchlistRoute
   LeagueWeeklyRankingsRoute: typeof LeagueWeeklyRankingsRoute
+  LeagueWhatsNewRoute: typeof LeagueWhatsNewRoute
   LeagueIndexRoute: typeof LeagueIndexRoute
   LeagueAdminEngagementRoute: typeof LeagueAdminEngagementRoute
   LeagueAdminHealthRoute: typeof LeagueAdminHealthRoute
@@ -3232,6 +3271,7 @@ interface LeagueRouteRouteChildren {
   LeagueAdminPeopleRoute: typeof LeagueAdminPeopleRoute
   LeagueAdminRankGapsRoute: typeof LeagueAdminRankGapsRoute
   LeagueAdminTradeLabRoute: typeof LeagueAdminTradeLabRoute
+  LeagueAdminWhatsNewRoute: typeof LeagueAdminWhatsNewRoute
   LeagueChatThreadIdRoute: typeof LeagueChatThreadIdRoute
   LeaguePeopleUserIdRoute: typeof LeaguePeopleUserIdRoute
   LeagueRostersTeamIdRoute: typeof LeagueRostersTeamIdRoute
@@ -3290,6 +3330,7 @@ const LeagueRouteRouteChildren: LeagueRouteRouteChildren = {
   LeagueWaiversRoute: LeagueWaiversRoute,
   LeagueWatchlistRoute: LeagueWatchlistRoute,
   LeagueWeeklyRankingsRoute: LeagueWeeklyRankingsRoute,
+  LeagueWhatsNewRoute: LeagueWhatsNewRoute,
   LeagueIndexRoute: LeagueIndexRoute,
   LeagueAdminEngagementRoute: LeagueAdminEngagementRoute,
   LeagueAdminHealthRoute: LeagueAdminHealthRoute,
@@ -3299,6 +3340,7 @@ const LeagueRouteRouteChildren: LeagueRouteRouteChildren = {
   LeagueAdminPeopleRoute: LeagueAdminPeopleRoute,
   LeagueAdminRankGapsRoute: LeagueAdminRankGapsRoute,
   LeagueAdminTradeLabRoute: LeagueAdminTradeLabRoute,
+  LeagueAdminWhatsNewRoute: LeagueAdminWhatsNewRoute,
   LeagueChatThreadIdRoute: LeagueChatThreadIdRoute,
   LeaguePeopleUserIdRoute: LeaguePeopleUserIdRoute,
   LeagueRostersTeamIdRoute: LeagueRostersTeamIdRoute,
