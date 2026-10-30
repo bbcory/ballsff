@@ -21,3 +21,26 @@ export const weeklyRankingsFor = (sport: "nfl" | "nba" | "nhl" | "mlb" | "ncaaf"
 
 export const weeklyRankingsQuery = weeklyRankingsFor("nfl");
 
+
+/** MLB closers from ESPN team depth charts (matched by athlete ID). Cached 6 h. */
+export const getMlbClosers = createServerFn({ method: "GET" }).handler(async () => {
+  const { durableLab } = await import("./lab-cache.server");
+  return durableLab("mlb-closers:v1", 6 * 3600_000, 24 * 3600_000, async () => {
+    const base = "https://site.api.espn.com/apis/site/v2/sports/baseball/mlb";
+    const out: { id: string; name: string; role: "closer" | "next" }[] = [];
+    try {
+      const t = await fetch(`${base}/teams`).then((r) => r.json());
+      const teams: string[] = (t?.sports?.[0]?.leagues?.[0]?.teams ?? []).map((x: any) => String(x.team?.id)).filter(Boolean);
+      await Promise.all(teams.map(async (id) => {
+        const d = await fetch(`${base}/teams/${id}/depthcharts`).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+        for (const dc of d?.depthchart ?? []) {
+          const cl = dc?.positions?.cl?.athletes ?? [];
+          cl.slice(0, 2).forEach((a: any, i: number) => a?.id && out.push({ id: String(a.id), name: a.displayName ?? "", role: i === 0 ? "closer" : "next" }));
+        }
+      }));
+    } catch (e) { console.error("mlb closers", e); }
+    return { closers: out };
+  });
+});
+
+export const mlbClosersQuery = () => queryOptions({ queryKey: ["mlb-closers"], queryFn: () => getMlbClosers(), staleTime: 1000 * 60 * 60 });
