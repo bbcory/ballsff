@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check, Loader2, MapPin, PencilLine, Search } from "lucide-react";
@@ -13,7 +13,8 @@ import type { StubSide } from "@/lib/stubs";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { SportGlyph } from "@/components/live/sport-glyph";
-import { StageChip, stageOptions, StubsShell, TeamMark } from "@/components/stubs/stubs-ui";
+import { StageChip, stageOptions, StubsShell, TeamMark, stubsQuery } from "@/components/stubs/stubs-ui";
+import { sportPrefsQuery } from "@/lib/sports-scores-queries";
 import { MatchupFinder } from "@/components/stubs/matchup-finder";
 
 export const Route = createFileRoute("/stubs/new")({
@@ -51,6 +52,18 @@ function LogGame() {
   const [teamFilter, setTeamFilter] = useState("");
   const [saving, setSaving] = useState(false);
 
+  const prefs = useQuery({ ...sportPrefsQuery });
+  const mine = useQuery(stubsQuery());
+  // Check-ins start on the sport you log most, when you haven't picked one.
+  const [sportTouched, setSportTouched] = useState(false);
+  useEffect(() => {
+    if (!here || sportTouched) return;
+    const counts = new Map<string, number>();
+    for (const st of mine.data?.stubs ?? []) counts.set(st.sport, (counts.get(st.sport) ?? 0) + 1);
+    const top = [...counts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0];
+    if (top && isSportKey(top) && top !== sport) setSport(top);
+  }, [here, sportTouched, mine.data]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const scope = sport === "soccer" ? competition : sport === "ncaaf" ? division : "";
   const canSearch = isSportKey(sport) && /^\d{4}-\d{2}-\d{2}$/.test(date);
   const games = useQuery({
@@ -62,10 +75,16 @@ function LogGame() {
   const list = useMemo(() => {
     const q = teamFilter.trim().toLowerCase();
     const all = games.data?.games ?? [];
-    return q ? all.filter((g) => `${g.home.name} ${g.away.name} ${g.home.code} ${g.away.code}`.toLowerCase().includes(q)) : all;
-  }, [games.data, teamFilter]);
+    const shown = q ? all.filter((g) => `${g.home.name} ${g.away.name} ${g.home.code} ${g.away.code}`.toLowerCase().includes(q)) : all;
+    // Check-ins: live games first, then your favorite teams, then upcoming.
+    const favs = new Set(((prefs.data?.favorites?.[sport] ?? []) as string[]));
+    const rank = (g: (typeof shown)[number]) => (g.status === "in" ? 0 : 2) + (favs.has(g.home.code) || favs.has(g.away.code) ? 0 : 1) + (g.status === "post" ? 2 : 0);
+    return here ? [...shown].sort((a, b) => rank(a) - rank(b)) : shown;
+  }, [games.data, teamFilter, here, prefs.data, sport]);
+  const suggested = here && !teamFilter && list[0] && list[0].status !== "post" ? list[0].externalId : null;
 
   const chooseSport = (k: string) => {
+    setSportTouched(true);
     setSport(k);
     setPicked(null);
     setManual(k === "other" || mode === "manual");
@@ -123,6 +142,24 @@ function LogGame() {
 
   return (
     <StubsShell title={here ? "I'm here now" : "Log a game"} subtitle="Add it to your stubs" back>
+      {!here && (
+        <div className="mb-3 flex gap-1.5">
+          {[["Today", 0], ["Yesterday", -1]].map(([label, off]) => {
+            const key = easternDayKey(new Date(), Number(off));
+            return (
+              <button key={String(label)} type="button" onClick={() => { setMode("date"); setManual(false); setDate(key); setPicked(null); }}
+                className={`h-8 rounded-full border px-3 text-[11px] font-semibold ${mode === "date" && date === key ? "border-primary bg-primary/12 text-primary" : "border-border bg-surface-2 text-muted-foreground"}`}>
+                {label}'s games
+              </button>
+            );
+          })}
+        </div>
+      )}
+      {here && (
+        <p className="mb-3 rounded-lg border border-primary/30 bg-primary/8 px-3 py-2 text-[12px] text-muted-foreground">
+          <span className="font-semibold text-foreground">Quick check-in.</span> Today's games are listed with live games and your favorite teams first. Tap yours, then save. Checking in on game day earns the I'm Here badge.
+        </p>
+      )}
       <Step n={1} title="Sport">
         <div className="grid grid-cols-5 gap-1.5">
           {[...SPORTS.map((s) => ({ key: s.key as string, label: s.label as string })), { key: "other", label: "Other" }].map((s) => (
@@ -214,6 +251,7 @@ function LogGame() {
                         </p>
                       </div>
                       <TeamMark logo={g.home.logo} code={g.home.code} name={g.home.name} color={g.home.color} size={26} />
+                      {!on && suggested === g.externalId && <span className="shrink-0 rounded bg-primary/15 px-1 text-[9px] font-bold uppercase text-primary">Likely</span>}
                       {on && <Check className="h-4 w-4 shrink-0 text-primary" />}
                     </button>
                   );

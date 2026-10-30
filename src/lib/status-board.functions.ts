@@ -1,4 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
 import { isSportKey, type SportKey } from "@/lib/sports-config";
 
@@ -51,4 +52,26 @@ export const getStatusExtrasData = createServerFn({ method: "GET" })
   .handler(async ({ data }) => {
     const { getStatusExtras } = await import("@/lib/status-extras.server");
     return getStatusExtras(data.sport).catch(() => ({ extras: {}, games: {}, returning: [] }));
+  });
+
+/** ESPN athlete ids on the signed-in user's fantasy rosters for one sport. */
+export const getMyStatusRoster = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: { sport?: string }) => ({
+    sport: (isSportKey(input?.sport) ? input.sport : "nfl") as SportKey,
+  }))
+  .handler(async ({ data, context }) => {
+    const db = context.supabase;
+    const { data: teams } = await db.from("teams_v2").select("id, league_id, leagues!inner(sport)").eq("owner_user_id", context.userId);
+    const mine = (teams ?? []).filter((t) => ((t as { leagues?: { sport?: string } }).leagues?.sport ?? "nfl") === data.sport).map((t) => t.id as string);
+    if (!mine.length) return { ids: [] as string[] };
+    if (data.sport === "nfl") {
+      const { data: spots } = await db.from("roster_spots").select("player_id").in("team_id", mine);
+      const pids = [...new Set((spots ?? []).map((s) => s.player_id as string))];
+      if (!pids.length) return { ids: [] as string[] };
+      const { data: ps } = await db.from("nfl_players").select("espn_id").in("id", pids);
+      return { ids: (ps ?? []).map((p) => String(p.espn_id ?? "")).filter(Boolean) };
+    }
+    const { data: ros } = await db.from("fantasy_rosters").select("player_id").in("team_id", mine);
+    return { ids: (ros ?? []).map((r) => String(r.player_id)) };
   });

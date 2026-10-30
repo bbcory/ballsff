@@ -2,11 +2,13 @@ import { WorldToggle } from "@/components/live/world-toggle";
 import { useMemo, useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowLeft, HeartPulse, ListFilter, PersonStanding, Users } from "lucide-react";
+import { ArrowLeft, ChevronDown, ClipboardList, HeartPulse, ListFilter, PersonStanding, Users } from "lucide-react";
+import { useAuth } from "@/lib/auth";
+import { sportPrefsQuery } from "@/lib/sports-scores-queries";
 
 import { APP_NAME } from "@/lib/app-config";
 import { SPORTS, isSportKey, type SportKey } from "@/lib/sports-config";
-import { getStatusBoardData, getStatusExtrasData } from "@/lib/status-board.functions";
+import { getMyStatusRoster, getStatusBoardData, getStatusExtrasData } from "@/lib/status-board.functions";
 import { StatusBodySheet } from "@/components/status/status-body-sheet";
 import { matchInjury } from "@/lib/injury-library";
 import { LEVEL_LABEL, LEVEL_ORDER, isJustUpdated, levelTone, returnLabel, type NextGame, type StatusEntry, type StatusExtra } from "@/lib/status-board";
@@ -55,7 +57,32 @@ function StatusPage() {
     queryFn: () => getStatusBoardData({ data: { sport } }),
     staleTime: 5 * 60_000,
   });
-  const rows = q.data?.rows ?? [];
+  const allRows = q.data?.rows ?? [];
+  const { user } = useAuth();
+  const mineQ = useQuery({
+    queryKey: ["status-my-roster", sport, user?.id ?? ""],
+    queryFn: () => getMyStatusRoster({ data: { sport } }),
+    enabled: Boolean(user),
+    staleTime: 10 * 60_000,
+  });
+  const prefs = useQuery({ ...sportPrefsQuery, enabled: Boolean(user) });
+  const myIds = useMemo(() => new Set(mineQ.data?.ids ?? []), [mineQ.data]);
+  const favTeams = useMemo(() => new Set(((prefs.data?.favorites?.[sport] ?? []) as string[]).map((c) => c.toUpperCase())), [prefs.data, sport]);
+  const myCount = allRows.filter((r) => myIds.has(r.athleteId)).length;
+  const teamCount = allRows.filter((r) => favTeams.has((r.teamCode ?? "").toUpperCase())).length;
+  const [scope, setScope] = useState<"all" | "players" | "teams">("all");
+  const [level, setLevel] = useState<"any" | "out" | "doubtful" | "gtd" | "new">("any");
+  const [sortBy, setSortBy] = useState<"status" | "rostered" | "recent">("status");
+  const activeScope = scope === "players" && myCount === 0 ? "all" : scope === "teams" && teamCount === 0 ? "all" : scope;
+  const rows = useMemo(() => allRows.filter((r) => {
+    if (activeScope === "players" && !myIds.has(r.athleteId)) return false;
+    if (activeScope === "teams" && !favTeams.has((r.teamCode ?? "").toUpperCase())) return false;
+    if (level === "out") return r.level === "out";
+    if (level === "doubtful") return r.level === "doubtful";
+    if (level === "gtd") return r.level !== "out" && r.level !== "doubtful";
+    if (level === "new") return isJustUpdated(r.updated);
+    return true;
+  }), [allRows, activeScope, myIds, favTeams, level]);
   const xq = useQuery({
     queryKey: ["status-extras", sport],
     queryFn: () => getStatusExtrasData({ data: { sport } }),
@@ -77,8 +104,8 @@ function StatusPage() {
     if (group === "status") {
       for (const lvl of LEVEL_ORDER) map.set(lvl, { title: LEVEL_LABEL[lvl], rows: [] });
       for (const r of rows) map.get(r.level)!.rows.push(r);
-      const rank = (r: StatusEntry) => extras[r.athleteId]?.rostered ?? -1;
-      for (const g of map.values()) g.rows.sort((a, b) => rank(b) - rank(a));
+      const rank = (r: StatusEntry) => (myIds.has(r.athleteId) ? 1000 : 0) + (extras[r.athleteId]?.rostered ?? -1);
+      for (const g of map.values()) g.rows.sort((a, b) => sortBy === "recent" ? b.updated.localeCompare(a.updated) : rank(b) - rank(a));
     } else {
       for (const r of [...rows].sort((a, b) => a.teamName.localeCompare(b.teamName))) {
         const g = map.get(r.teamId) ?? { title: r.teamName, logo: r.teamLogo, rows: [] };
@@ -87,8 +114,13 @@ function StatusPage() {
       }
       for (const g of map.values()) g.rows.sort((a, b) => LEVEL_ORDER.indexOf(a.level) - LEVEL_ORDER.indexOf(b.level));
     }
+    if (sortBy !== "status" && group === "status") {
+      const all = [...map.values()].flatMap((g) => g.rows);
+      all.sort((a, b) => sortBy === "recent" ? b.updated.localeCompare(a.updated) : (extras[b.athleteId]?.rostered ?? -1) - (extras[a.athleteId]?.rostered ?? -1));
+      return all.length ? [{ title: sortBy === "recent" ? "Most recent" : "Most rostered", rows: all }] : [];
+    }
     return [...map.values()].filter((g) => g.rows.length);
-  }, [rows, group, extras]);
+  }, [rows, group, extras, myIds, sortBy]);
 
   return (
     <main className="min-h-[100dvh] bg-background pb-[max(2rem,var(--safe-bottom))]">
@@ -123,13 +155,36 @@ function StatusPage() {
             </button>
           ))}
         </nav>
-
-
+        {allRows.length > 0 && (
+          <div className="flex items-center gap-1.5 overflow-x-auto px-3 pb-2 [scrollbar-width:none]">
+            {([
+              ["all", "All", allRows.length],
+              ...(myCount > 0 ? [["players", "My players", myCount]] : []),
+              ...(teamCount > 0 ? [["teams", "My teams", teamCount]] : []),
+            ] as Array<[typeof scope, string, number]>).map(([k, label, n]) => (
+              <button key={k} type="button" aria-pressed={activeScope === k} onClick={() => setScope(k)} className={`h-7 shrink-0 rounded-md border px-2.5 text-[11px] font-semibold ${activeScope === k ? "border-primary bg-primary/12 text-primary" : "border-border bg-surface-2 text-muted-foreground"}`}>
+                {label} <span className="tabular-nums opacity-70">{n}</span>
+              </button>
+            ))}
+            <span className="mx-0.5 h-4 w-px shrink-0 bg-border" />
+            <select aria-label="Filter by status" value={level} onChange={(e) => setLevel(e.target.value as typeof level)} className="h-7 shrink-0 rounded-md border border-border bg-surface-2 px-1.5 text-[11px] font-semibold text-foreground">
+              <option value="any">Any status</option><option value="out">Out</option><option value="doubtful">Doubtful</option><option value="gtd">Game-time</option><option value="new">New 24h</option>
+            </select>
+            <select aria-label="Sort" value={sortBy} onChange={(e) => setSortBy(e.target.value as typeof sortBy)} className="h-7 shrink-0 rounded-md border border-border bg-surface-2 px-1.5 text-[11px] font-semibold text-foreground">
+              <option value="status">Sort: Status</option><option value="rostered">Sort: Rostered %</option><option value="recent">Sort: Newest</option>
+            </select>
+          </div>
+        )}
       </header>
 
       <div className="mx-auto max-w-2xl px-3 pt-3">
         {q.isLoading ? (
           <div className="space-y-2 pt-2">{[0, 1, 2, 3].map((i) => <div key={i} className="panel h-28 animate-pulse" />)}</div>
+        ) : allRows.length > 0 && rows.length === 0 ? (
+          <div className="py-12 text-center text-sm text-muted-foreground">
+            <p className="font-semibold text-foreground">{activeScope === "players" ? "None of your players match" : activeScope === "teams" ? "None of your teams' players match" : "No players match these filters"}</p>
+            <button type="button" onClick={() => { setLevel("any"); setScope("all"); }} className="mt-3 h-8 rounded-md border border-primary/50 px-3 text-[11px] font-semibold uppercase text-primary">Show everyone</button>
+          </div>
         ) : rows.length === 0 ? (
           sport === "ncaaf" || sport === "ncaam" || sport === "ncaaw" ? (
             <div className="py-16 text-center text-sm text-muted-foreground">
@@ -137,7 +192,7 @@ function StatusPage() {
               <p className="mx-auto mt-1 max-w-xs">Colleges aren't required to publish injury reports, so ESPN doesn't have a list for them. Players will show here when one is posted.</p>
             </div>
           ) : (
-            <p className="py-16 text-center text-sm text-muted-foreground">No notable injuries right now.</p>
+            <div className="py-16 text-center text-sm text-muted-foreground"><p className="font-semibold text-foreground">No notable injuries right now</p>{q.dataUpdatedAt ? <p className="mt-1 text-[11px]">Checked {ago(new Date(q.dataUpdatedAt).toISOString())}</p> : null}</div>
           )
         ) : (
           <>
@@ -154,7 +209,13 @@ function StatusPage() {
               })}
             </div>
 
-            {(news.length > 0 || returning.length > 0) && (
+            {fresh.length === 0 && (
+              <p className="mb-4 rounded-lg border border-border/70 bg-surface-2/60 px-3 py-2 text-[12px] text-muted-foreground">
+                <span className="font-semibold text-foreground">No major injury updates in the last 24 hours.</span>
+                {q.dataUpdatedAt ? ` Checked ${ago(new Date(q.dataUpdatedAt).toISOString())}.` : ""}
+              </p>
+            )}
+            {activeScope === "all" && level === "any" && (news.length > 0 || returning.length > 0) && (
               <section className="mb-5">
                 <h2 className="mb-2 text-[11px] font-bold uppercase tracking-[0.2em] text-primary">Biggest news</h2>
                 <div className="-mx-3 flex gap-2 overflow-x-auto px-3 pb-1">
@@ -170,6 +231,7 @@ function StatusPage() {
                             <span className="block truncate text-[11px] text-muted-foreground">{[r.position, r.teamCode].filter(Boolean).join(" · ")}</span>
                           </span>
                         </span>
+                        {myIds.has(r.athleteId) && <RosterFlag />}
                         <span className="flex items-center gap-1.5 text-[11px] text-muted-foreground"><Chip row={r} /> <span className="truncate">{r.reason || "Undisclosed"}</span></span>
                         <span className="text-[10px] uppercase tracking-wider text-muted-foreground">{ago(r.updated)}{ex?.rostered != null ? ` · ${ex.rostered}% rostered` : ""}</span>
                       </PlayerLink>
@@ -196,7 +258,7 @@ function StatusPage() {
                 </h2>
                 <div className="space-y-2">
                   {g.rows.map((r) => (
-                    <PlayerCard key={`${r.athleteId}-${r.name}`} sport={sport} row={r} ex={extras[r.athleteId]} game={games[r.teamId]} highlight={!!player && player === r.athleteId} onBody={() => setBodyRow(r)} />
+                    <PlayerCard key={`${r.athleteId}-${r.name}`} sport={sport} row={r} ex={extras[r.athleteId]} game={games[r.teamId]} highlight={!!player && player === r.athleteId} mine={myIds.has(r.athleteId)} onBody={() => setBodyRow(r)} />
                   ))}
                 </div>
               </section>
@@ -242,7 +304,12 @@ function Fact({ label, value, sub }: { label: string; value: string; sub?: strin
   );
 }
 
-function PlayerCard({ sport, row: r, ex, game, highlight, onBody }: { sport: SportKey; row: StatusEntry; ex?: StatusExtra | undefined; game?: NextGame | undefined; highlight: boolean; onBody: () => void }) {
+function RosterFlag() {
+  return <span className="inline-flex w-fit items-center gap-0.5 rounded border border-primary/40 bg-primary/12 px-1 text-[9px] font-bold uppercase leading-4 text-primary"><ClipboardList className="h-2.5 w-2.5" />On your roster</span>;
+}
+
+function PlayerCard({ sport, row: r, ex, game, highlight, mine, onBody }: { sport: SportKey; row: StatusEntry; ex?: StatusExtra | undefined; game?: NextGame | undefined; highlight: boolean; mine: boolean; onBody: () => void }) {
+  const [open, setOpen] = useState(highlight);
   const tone = levelTone(r.level);
   const back = returnLabel(r.returnDate);
   const onDays = ex?.since ? daysBetween(ex.since, new Date().toISOString()) : null;
@@ -260,12 +327,17 @@ function PlayerCard({ sport, row: r, ex, game, highlight, onBody }: { sport: Spo
             </span>
             <span className="block truncate text-[11px] text-muted-foreground">{[r.position, r.teamCode, r.reason || "Undisclosed"].filter(Boolean).join(" · ")}</span>
             {back && <span className="mt-0.5 block truncate text-[12px] font-semibold text-foreground">{back}</span>}
+            {mine && <span className="mt-1 block"><RosterFlag /></span>}
           </span>
         </PlayerLink>
         <button type="button" aria-label={`Show ${r.name}'s injury on the body`} onClick={onBody} className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-border bg-surface-2 text-destructive">
           <PersonStanding className={`h-4 w-4 ${matchInjury(r.reason, r.detail) ? "" : "opacity-40"}`} />
         </button>
       </div>
+      <button type="button" aria-expanded={open} onClick={() => setOpen((o) => !o)} className="flex w-full items-center justify-center gap-1 border-t border-border/50 py-1.5 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+        {open ? "Less" : "Timeline, recovery & fantasy"}<ChevronDown className={`h-3 w-3 transition-transform ${open ? "rotate-180" : ""}`} />
+      </button>
+      {open && <>
       {r.detail.length > 24 && <p className="line-clamp-2 mx-4 mb-2.5 overflow-hidden text-[12px] leading-snug text-muted-foreground">{r.detail}</p>}
       <div className="grid grid-cols-2 gap-1.5 px-3 pb-3">
         <Fact label="Next game" value={game ? gameLabel(game) : "—"} sub={PLAY_ODDS[r.level]} />
@@ -277,6 +349,7 @@ function PlayerCard({ sport, row: r, ex, game, highlight, onBody }: { sport: Spo
           sub={ex?.fillIn ? `Next up: ${ex.fillIn.name}${ex.fillIn.rostered != null ? ` · ${ex.fillIn.rostered}%` : ""}` : ex?.proj != null ? `${ex.proj} proj pts` : undefined}
         />
       </div>
+      </>}
     </article>
   );
 }

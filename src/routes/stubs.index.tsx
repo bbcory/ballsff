@@ -6,6 +6,7 @@ import { ChevronRight, MapPin, Plus, Radio, Ticket, Medal } from "lucide-react";
 import { APP_NAME } from "@/lib/app-config";
 import { recordText, stubResult, stubStats, stubWinner, teamKey, type Stub } from "@/lib/stubs";
 import { Button } from "@/components/ui/button";
+import { StubBadgeProgress, StubHighlights } from "@/components/stubs/stubs-extras";
 import { sportLabel, StubCard, StubSkeleton, StubsShell, stubsQuery } from "@/components/stubs/stubs-ui";
 
 export const Route = createFileRoute("/stubs/")({
@@ -85,12 +86,25 @@ function StubsHome() {
         <Button asChild variant="outline" className="h-11 border-primary/40 text-primary"><Link to="/stubs/new" search={{ here: "1" }}><Radio className="mr-1.5 h-4 w-4" />I'm here now</Link></Button>
       </div>
 
-      <Button asChild variant="ghost" className="mt-2 h-10 w-full justify-between"><Link to="/badges" search={{ source: "stubs" }}><span className="flex items-center gap-2"><Medal className="h-4 w-4 text-primary" />Stubs badges</span><ChevronRight className="h-4 w-4" /></Link></Button>
+      {live.length > 0 && (
+        <Link to="/stubs/$id" params={{ id: live[0]!.id }} className="mt-3 flex items-center gap-2 rounded-xl border border-destructive/40 bg-destructive/10 px-3 py-2.5">
+          <span className="h-2 w-2 animate-pulse rounded-full bg-destructive" />
+          <span className="min-w-0 flex-1 truncate text-sm font-semibold">You're at {live[0]!.away_code || live[0]!.away_team} @ {live[0]!.home_code || live[0]!.home_team}</span>
+          <ChevronRight className="h-4 w-4 text-muted-foreground" />
+        </Link>
+      )}
 
-      {live.length > 0 && <p className="mt-4 flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-destructive"><span className="h-1.5 w-1.5 animate-pulse rounded-full bg-destructive" />You're at a game right now</p>}
+      {stubs.length > 0 ? (
+        <>
+          <StubHighlights stubs={stubs} />
+          <StubBadgeProgress stubs={stubs} />
+        </>
+      ) : (
+        <Button asChild variant="ghost" className="mt-2 h-10 w-full justify-between"><Link to="/badges" search={{ source: "stubs" }}><span className="flex items-center gap-2"><Medal className="h-4 w-4 text-primary" />Stubs badges</span><ChevronRight className="h-4 w-4" /></Link></Button>
+      )}
 
       <h2 className="mb-2 mt-5 flex items-center justify-between px-1 text-[10px] font-bold uppercase tracking-[0.2em] text-muted-foreground">
-        <span>Your stubs</span>
+        <span>Recent stubs</span>
         {stats.venues.length > 0 && <Link to="/stubs/venues" className="flex items-center gap-0.5 text-primary"><MapPin className="h-3 w-3" />Stadiums<ChevronRight className="h-3 w-3" /></Link>}
       </h2>
 
