@@ -51,7 +51,7 @@ function WarRoom() {
           <h2 className="mb-2 text-[11px] font-semibold uppercase tracking-widest text-muted-foreground">Your games</h2>
           <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
             {d.games.map((g) => (
-              <Link key={g.gameId} to="/live/$gameId" params={{ gameId: g.gameId }} className="panel w-44 shrink-0 p-3">
+              <Link key={g.gameId} to="/live/$gameId" params={{ gameId: g.gameId }} search={{ sport: "nfl" }} className="panel w-44 shrink-0 p-3">
                 <div className="flex items-center justify-between text-[10px] font-semibold uppercase">
                   <span className={g.status === "in" ? "text-destructive" : "text-muted-foreground"}>{g.status === "in" ? "Live" : g.status === "post" ? "Final" : "Upcoming"}</span>
                   <span className="truncate text-muted-foreground">{g.status === "pre" ? g.shortDetail : g.status === "in" ? g.shortDetail : ""}</span>
