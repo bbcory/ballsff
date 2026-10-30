@@ -151,7 +151,7 @@ function Calculator() {
               {[
                 { k: "Rest of season", v: sr.ros - sg.ros },
                 { k: "Playoffs", v: Math.round((sr.playoffs - sg.playoffs) * 10) / 10 },
-                { k: lineup ? "Your lineup" : "Value gap", v: lineup ? Math.round(((lineup as { weekly?: number }).weekly ?? (tv - gv)) * 10) / 10 : Math.round((tv - gv) * 10) / 10 },
+                { k: lineup ? "Lineup /wk" : "Value gap", v: lineup ? lineup.lineupDelta : Math.round((tv - gv) * 10) / 10 },
               ].map((t) => (
                 <div key={t.k} className="rounded-xl bg-surface-2/70 px-1 py-1.5">
                   <p className={`font-display text-lg leading-none tabular-nums ${t.v > 0 ? "text-success" : t.v < 0 ? "text-destructive" : ""}`}>{t.v > 0 ? "+" : ""}{t.v}</p>
