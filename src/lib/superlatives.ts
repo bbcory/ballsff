@@ -32,14 +32,18 @@ export interface SuperlativesInput {
   /** Actual / projected team scores per week. */
   score: (teamId: string, week: number) => { actual: number; projected: number } | null;
   /** Saved lineup per team-week: starters and bench player ids. */
-  lineup: (teamId: string, week: number) => { starters: string[]; bench: string[] } | null;
+  lineup: (teamId: string, week: number) => { starters: string[]; bench: string[]; ir?: string[] } | null;
   facts: Map<string, RetroPlayerFacts>;
   slots: SlotCount[];
   draft: { teamId: string; playerId: string | null; round: number; overall: number; name: string }[];
   /** Net trade value per team (points above waiver level), W/L of trades. */
   trades: { teamId: string; net: number; wins: number; losses: number; count: number }[];
-  /** Players each team received by trade (to separate pickups from trade acquisitions). */
-  tradedIn: Map<string, Set<string>>;
+  /**
+   * Logged roster moves (waiver/free-agent adds, trades). A started player
+   * counts as a pickup only when his latest move onto that team was a logged
+   * waiver or free-agent add — no log, no credit.
+   */
+  acquisitions: { teamId: string; playerId: string; week: number; how: "pickup" | "trade" }[];
   whatIf: { teamId: string; draftedPf: number; movesWins: number; movesPoints: number }[];
 }
 
@@ -96,6 +100,16 @@ export function computeSuperlatives(input: SuperlativesInput): Award[] {
   const drafted = new Map<string, Set<string>>();
   for (const p of input.draft) if (p.playerId) (drafted.get(p.teamId) ?? drafted.set(p.teamId, new Set()).get(p.teamId)!).add(p.playerId);
 
+  const acq = new Map<string, { week: number; how: "pickup" | "trade" }[]>();
+  for (const x of input.acquisitions) {
+    const k = `${x.teamId}:${x.playerId}`;
+    acq.set(k, [...(acq.get(k) ?? []), { week: x.week, how: x.how }].sort((p, q) => p.week - q.week));
+  }
+  const isPickup = (t: string, id: string, w: number) => {
+    const ev = (acq.get(`${t}:${id}`) ?? []).filter((e) => e.week <= w).at(-1);
+    return ev?.how === "pickup";
+  };
+
   const moments = { boom: [] as AwardRow[], dud: [] as AwardRow[], high: [] as AwardRow[], low: [] as AwardRow[], nail: [] as AwardRow[], beat: [] as AwardRow[], benchBomb: [] as AwardRow[], playerWeek: [] as AwardRow[] };
   const pickupByTeam = new Map<string, Map<string, { name: string; pts: number }>>();
 
@@ -145,7 +159,7 @@ export function computeSuperlatives(input: SuperlativesInput): Award[] {
           const p = input.facts.get(id);
           const v = pts(id, w);
           if (p && v > 0) moments.playerWeek.push({ teamId: t, value: r1(v), display: f1(v), detail: `${p.name} · Wk ${w}` });
-          if (!drafted.get(t)?.has(id) && !input.tradedIn.get(t)?.has(id) && v > 0) {
+          if (isPickup(t, id, w) && v > 0) {
             st.pickupPts += v;
             const m = pickupByTeam.get(t) ?? new Map();
             const e = m.get(id) ?? { name: p?.name ?? "Player", pts: 0 };
@@ -200,7 +214,7 @@ export function computeSuperlatives(input: SuperlativesInput): Award[] {
       rows: teams.map((t) => { const x = tr.get(t.id); return { teamId: t.id, value: r1(x?.net ?? 0), display: sgn(x?.net ?? 0), detail: x?.count ? `${x.wins}-${x.losses} in ${x.count}` : "No trades" }; }).sort((a, b) => a.value - b.value),
     });
   }
-  awards.push(team("waiver-wizard", "office", "Waiver Wire Wizard", "Most started points from players picked up off waivers or free agency.",
+  awards.push(team("waiver-wizard", "office", "Waiver Wire Wizard", "Most started points from players added off waivers or free agency (logged adds only).",
     (x) => x.pickupPts, (x) => f1(x.pickupPts), (x) => (x.pickupTop ? `Best: ${x.pickupTop.name} ${f1(x.pickupTop.pts)}` : undefined)));
   if (input.whatIf.length) {
     awards.push({
