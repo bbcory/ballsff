@@ -320,5 +320,6 @@ Plan: .lovable/plan/graphs-across-the-app-2026-10-20.md
 - [x] Games-per-week strip on daily-sport Weekly rankings (NBA/NHL/MLB).
 - [x] MLB two-start pitchers: start counts + filter on Weekly rankings (SP).
 - [x] NHL probable starting goalies from ESPN drive goalie projections + start counts.
-- [ ] Sport boards (NHL power-play units need a new source; MLB closers; CFB Saturday slate): NHL goalie starts/PP1, MLB two-start pitchers/closers, CFB Saturday slate.
+- [x] MLB closers + next-in-line tags/filter from ESPN depth charts.
+- [ ] Sport boards (NHL power-play units need a new source; CFB Saturday slate): NHL goalie starts/PP1, MLB two-start pitchers/closers, CFB Saturday slate.
 - [ ] Trade Lab parity (position scarcity, trade history) for other sports.
