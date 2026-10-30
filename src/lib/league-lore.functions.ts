@@ -30,7 +30,7 @@ async function gather(leagueId: string): Promise<Raw> {
   const { resolveFranchise, formerId } = await import("./league-history");
   const [{ data: teams }, { data: league }, { data: hf }, { data: hm }] = await Promise.all([
     a.from("teams_v2").select("id, name").eq("league_id", leagueId),
-    a.from("leagues").select("season_year").eq("id", leagueId).maybeSingle(),
+    a.from("leagues").select("season_year, sport").eq("id", leagueId).maybeSingle(),
     a.from("league_history_franchises").select("season, espn_team_id, team_name, owner_name, team_id, former_label").eq("league_id", leagueId),
     a.from("league_history_matchups").select("season, week, home_espn_id, away_espn_id, home_pts, away_pts, is_playoff").eq("league_id", leagueId),
   ]);
@@ -52,7 +52,15 @@ async function gather(leagueId: string): Promise<Raw> {
   }
   // Native BB season (every league): finished weeks only.
   const native: string[] = [];
-  if (!imported.has(yr)) {
+  const { isDailySport } = await import("./fantasy-sports");
+  if (isDailySport((league as any)?.sport)) {
+    const { hoopsLoreGames } = await import("./hoops.server");
+    const h = await hoopsLoreGames(leagueId).catch(() => null);
+    const season = h?.season ?? yr;
+    if (h && !imported.has(season)) {
+      for (const g of h.games) games.push({ id: `n-${g.week}-${g.home}`, season, week: g.week, homeId: g.home, awayId: g.away, homePts: g.homePts, awayPts: g.awayPts, playoff: g.playoff, box: false });
+    }
+  } else if (!imported.has(yr)) {
     const { currentWeek } = await import("./lineup.server");
     const [{ week }, { data: sched }, { data: scores }] = await Promise.all([
       currentWeek(),
@@ -128,7 +136,7 @@ export const getLore = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     await assertMember(context.supabase, data.leagueId, context.userId);
     const { durableLab } = await import("./lab-cache.server");
-    return durableLab(`lore:v5:${data.leagueId}`, 10 * 60_000, 6 * 3600_000, async () => {
+    return durableLab(`lore:v6:${data.leagueId}`, 10 * 60_000, 6 * 3600_000, async () => {
       const L = await import("./league-lore");
       const raw = await gather(data.leagueId);
       const seasons = L.seasonsOf(raw.games);

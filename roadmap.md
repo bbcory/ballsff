@@ -314,7 +314,7 @@ Plan: .lovable/plan/graphs-across-the-app-2026-10-20.md
 ## Other-sport parity (NBA/NHL/MLB/CFB)
 - [x] College weekly rankings load college players (QB/RB/WR/TE/Team) instead of NFL.
 - [x] Waiver game locks for daily sports: started-today players are claim-only until next morning.
-- [ ] History/Record Book/GOAT Ladder read native non-NFL seasons (hoops_matchups).
+- [x] History/Record Book/GOAT Ladder read native non-NFL seasons (scores; drafts/trades still football-only).
 - [ ] Superlatives for non-NFL leagues.
 - [ ] Game Day War Room for all sports.
 - [ ] Sport boards: NBA games-per-week, NHL goalie starts/PP1, MLB two-start pitchers/closers, CFB Saturday slate.
