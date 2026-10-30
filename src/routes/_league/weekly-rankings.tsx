@@ -5,7 +5,7 @@ import { ChevronDown, Plus } from "lucide-react";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 
-import { mlbClosersQuery, weeklyRankingsFor } from "@/lib/weekly-rankings.functions";
+import { collegeSlateQuery, mlbClosersQuery, weeklyRankingsFor } from "@/lib/weekly-rankings.functions";
 import { useActiveLeague } from "@/lib/active-league";
 import { useOpenPlayer } from "@/lib/player-sheet";
 import { PageHeader } from "@/components/league/page-header";
@@ -148,6 +148,9 @@ function WeeklyRankingsPage() {
           {closersOnly ? "Showing closers + next in line" : "Show only closers"}
         </button>
       )}
+      {dailySport === "ncaaf" && myTeamId && (
+        <SaturdaySlate mine={(pool.data?.players ?? []).filter((x) => x.ownedByTeamId === myTeamId).map((x) => ({ name: x.name, team: (x as { team?: string | null }).team ?? null }))} />
+      )}
       {dailySport && dailySport !== "ncaaf" && <GamesThisWeek players={(data?.players ?? []) as P[]} />}
 
       <div className="sticky top-0 z-10 -mx-1 flex gap-1 overflow-x-auto bg-background/95 px-1 py-1 backdrop-blur">
@@ -261,6 +264,26 @@ function GamesThisWeek({ players }: { players: P[] }) {
           </span>
         ))}
       </div>
+    </section>
+  );
+}
+
+/** My college players grouped by kickoff, so Saturday is easy to plan. */
+function SaturdaySlate({ mine }: { mine: { name: string; team: string | null }[] }) {
+  const { data } = useQuery(collegeSlateQuery());
+  const games = (data?.games ?? []).map((g) => ({ ...g, players: mine.filter((p) => p.team && (p.team === g.home || p.team === g.away)) })).filter((g) => g.players.length);
+  if (!games.length) return null;
+  return (
+    <section className="rounded-lg border bg-card p-2">
+      <p className="mb-1.5 text-[11px] font-bold uppercase text-muted-foreground">Your slate</p>
+      <ul className="space-y-1">
+        {games.map((g) => (
+          <li key={g.id} className="grid grid-cols-[5.5rem_minmax(0,1fr)] gap-2 text-[12px]">
+            <span className="text-muted-foreground">{new Date(g.starts).toLocaleString(undefined, { weekday: "short", hour: "numeric", minute: "2-digit" })}</span>
+            <span className="min-w-0"><span className="font-semibold">{g.away} @ {g.home}</span> <span className="text-muted-foreground">· {g.players.map((p) => p.name).join(", ")}</span></span>
+          </li>
+        ))}
+      </ul>
     </section>
   );
 }
