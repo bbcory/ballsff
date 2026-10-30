@@ -2680,6 +2680,7 @@ export type Database = {
       league_members: {
         Row: {
           created_at: string
+          hidden: boolean
           id: string
           league_id: string
           role: string
@@ -2688,6 +2689,7 @@ export type Database = {
         }
         Insert: {
           created_at?: string
+          hidden?: boolean
           id?: string
           league_id: string
           role?: string
@@ -2696,6 +2698,7 @@ export type Database = {
         }
         Update: {
           created_at?: string
+          hidden?: boolean
           id?: string
           league_id?: string
           role?: string
@@ -8952,6 +8955,10 @@ export type Database = {
       }
       is_dm_participant: {
         Args: { _thread_id: string; _user_id: string }
+        Returns: boolean
+      }
+      is_hidden_observer: {
+        Args: { _league_id: string; _user_id: string }
         Returns: boolean
       }
       is_league_commish: {
