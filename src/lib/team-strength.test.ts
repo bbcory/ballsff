@@ -69,3 +69,14 @@ describe("TE room grade", () => {
     expect(a.byGroup["TE"]!).toBeGreaterThan(b.byGroup["TE"]!);
   });
 });
+
+describe("overall rank", () => {
+  it("a clearly better starting lineup outranks a weaker lineup with a deep bench", () => {
+    const rows = [
+      { starters: 130, depth: 0, assets: 2, upside: 4 },
+      { starters: 122, depth: 0, assets: 12, upside: 15 },
+      { starters: 110, depth: 2, assets: 5, upside: 5 },
+    ].map((r, i) => ({ ...r, team_id: `t${i}`, byGroup: { QB: 20, RB: 30, WR: 40, TE: 10 }, lineup: [], bench: [], byeCrunch: [] }));
+    expect(rankStrength(rows as never)[0]!.team_id).toBe("t0");
+  });
+});
