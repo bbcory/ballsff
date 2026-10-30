@@ -12,6 +12,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { DraftsTab, HeadToHead, ManagersList, RecordBook, SeasonsList, SuperlativesTab, TradesTab, TrophyCase } from "@/components/history/lore";
+import { GoatLadder } from "@/components/history/goat-ladder";
 
 export const Route = createFileRoute("/_league/history")({
   head: () => ({
