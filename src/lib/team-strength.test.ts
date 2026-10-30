@@ -60,3 +60,12 @@ describe("team strength", () => {
     expect(rankStrength([thin, deep])[0]!.team_id).toBe("b");
   });
 });
+
+describe("TE room grade", () => {
+  it("TE1 + TE10 beats TE5 + TE14 even when the second TE plays flex", () => {
+    const base = [pl("q", "QB", 20), pl("r1", "RB", 15), pl("r2", "RB", 12), pl("w1", "WR", 15), pl("w2", "WR", 12), pl("w3", "WR", 6)];
+    const a = teamStrength("a", [...base, pl("te1", "TE", 16), pl("te10", "TE", 9)], slots1, weeks, repl);
+    const b = teamStrength("b", [...base, pl("te5", "TE", 11), pl("te14", "TE", 8)], slots1, weeks, repl);
+    expect(a.byGroup["TE"]!).toBeGreaterThan(b.byGroup["TE"]!);
+  });
+});

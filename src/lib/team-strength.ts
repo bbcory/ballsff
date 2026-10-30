@@ -138,7 +138,12 @@ export function teamStrength(
   for (const w of ws) {
     const all = skill.map((p) => ({ id: p.id, position: p.position, pts: p.weekly.get(w) ?? 0 }));
     const best = lineupFor(withReplacement(all, replacement), slots);
-    for (const b of best) byGroup[b.position] = (byGroup[b.position] ?? 0) + b.pts;
+    // Position grades judge the dedicated slot(s). A TE/RB/WR filling FLEX is
+    // credited to the room only lightly — otherwise TE5+TE14-at-flex beats TE1.
+    for (const b of best) {
+      const own = b.slot === b.position;
+      byGroup[b.position] = (byGroup[b.position] ?? 0) + (own || b.position !== "TE" ? b.pts : b.pts * 0.15);
+    }
     full += best.reduce((n, b) => n + b.pts, 0);
     // Core-only: core players in their slots, zero when they're out.
     const corePts = core.map((c) => byId.get(c.id)!.weekly.get(w) ?? 0);
