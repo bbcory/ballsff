@@ -1,0 +1,378 @@
+/**
+ * League lore (pure). One shape for every season — imported ESPN history and
+ * native BB seasons — keyed by resolved franchise id (team id or "former:" label).
+ */
+
+export interface LoreGame {
+  id: string;
+  season: number;
+  week: number;
+  homeId: string;
+  awayId: string;
+  homePts: number;
+  awayPts: number;
+  playoff: boolean;
+  /** Imported box score available (season-week-espnHome-espnAway). */
+  box: boolean;
+}
+
+export interface LoreRosterRow {
+  season: number;
+  week: number;
+  team: string; // franchise id
+  player: string;
+  name: string;
+  pos: string;
+  slot: string; // starter slot label or BE / IR
+  pts: number;
+}
+
+export interface LoreTrade {
+  id: string;
+  season: number;
+  week: number;
+  teamA: string;
+  teamB: string;
+  aGets: { id: string; name: string; pos: string }[];
+  bGets: { id: string; name: string; pos: string }[];
+}
+
+export interface LorePick {
+  season: number;
+  overall: number;
+  round: number;
+  team: string;
+  player: string;
+  name: string;
+  pos: string;
+}
+
+export const isStarter = (slot: string) => slot !== "BE" && slot !== "IR";
+const r1 = (n: number) => Math.round(n * 10) / 10;
+
+// ---------- standings / trophies ----------
+
+export interface SeasonRow { team: string; w: number; l: number; t: number; pf: number; pa: number }
+
+export function standings(games: LoreGame[], season: number): SeasonRow[] {
+  const m = new Map<string, SeasonRow>();
+  const get = (t: string) => m.get(t) ?? (m.set(t, { team: t, w: 0, l: 0, t: 0, pf: 0, pa: 0 }), m.get(t)!);
+  for (const g of games) {
+    if (g.season !== season || g.playoff) continue;
+    const h = get(g.homeId), a = get(g.awayId);
+    h.pf += g.homePts; h.pa += g.awayPts; a.pf += g.awayPts; a.pa += g.homePts;
+    if (g.homePts > g.awayPts) { h.w++; a.l++; } else if (g.homePts < g.awayPts) { a.w++; h.l++; } else { h.t++; a.t++; }
+  }
+  return [...m.values()].map((r) => ({ ...r, pf: r1(r.pf), pa: r1(r.pa) })).sort((x, y) => y.w - x.w || x.l - y.l || y.pf - x.pf);
+}
+
+export interface SeasonTrophies { season: number; champion: string | null; runnerUp: string | null; regTop: string | null; last: string | null; playoffTeams: string[] }
+
+export function seasonTrophies(games: LoreGame[], season: number): SeasonTrophies {
+  const st = standings(games, season);
+  const po = games.filter((g) => g.season === season && g.playoff);
+  const finalWeek = Math.max(0, ...po.map((g) => g.week));
+  const finals = po.filter((g) => g.week === finalWeek);
+  // The title game is the only playoff game in the last week (other games there are consolation).
+  const fin = finals.length === 1 ? finals[0] : null;
+  const won = fin && fin.homePts !== fin.awayPts ? (fin.homePts > fin.awayPts ? fin.homeId : fin.awayId) : null;
+  return {
+    season,
+    champion: won,
+    runnerUp: fin && won ? (won === fin.homeId ? fin.awayId : fin.homeId) : null,
+    regTop: st[0]?.team ?? null,
+    last: st.length ? st[st.length - 1].team : null,
+    playoffTeams: [...new Set(po.flatMap((g) => [g.homeId, g.awayId]))],
+  };
+}
+
+export const seasonsOf = (games: LoreGame[]) => [...new Set(games.map((g) => g.season))].sort((a, b) => b - a);
+
+// ---------- record book ----------
+
+export interface ScoreRec { game: LoreGame; team: string; opp: string; pts: number; oppPts: number }
+
+function sides(games: LoreGame[]): ScoreRec[] {
+  return games.flatMap((g) => [
+    { game: g, team: g.homeId, opp: g.awayId, pts: g.homePts, oppPts: g.awayPts },
+    { game: g, team: g.awayId, opp: g.homeId, pts: g.awayPts, oppPts: g.homePts },
+  ]);
+}
+
+export interface Streak { team: string; kind: "W" | "L"; len: number; from: string; to: string }
+
+export function recordBook(games: LoreGame[], top = 5) {
+  const s = sides(games).filter((x) => x.pts > 0 || x.oppPts > 0);
+  const wins = s.filter((x) => x.pts > x.oppPts);
+  const seasonPf = seasonsOf(games).flatMap((yr) => standings(games, yr).map((r) => ({ season: yr, team: r.team, pf: r.pf, w: r.w, l: r.l })));
+  return {
+    highs: [...s].sort((a, b) => b.pts - a.pts).slice(0, top),
+    lows: [...s].sort((a, b) => a.pts - b.pts).slice(0, top),
+    blowouts: [...wins].sort((a, b) => b.pts - b.oppPts - (a.pts - a.oppPts)).slice(0, top),
+    closest: [...wins].sort((a, b) => a.pts - a.oppPts - (b.pts - b.oppPts)).slice(0, top),
+    bestSeasons: [...seasonPf].sort((a, b) => b.pf - a.pf).slice(0, top),
+    bestRecords: [...seasonPf].sort((a, b) => b.w - a.w || b.pf - a.pf).slice(0, top),
+    streaks: streaks(games).slice(0, top * 2),
+    playoffHighs: [...s.filter((x) => x.game.playoff)].sort((a, b) => b.pts - a.pts).slice(0, top),
+  };
+}
+
+export function streaks(games: LoreGame[]): Streak[] {
+  const ordered = [...games].sort((a, b) => a.season - b.season || a.week - b.week);
+  const by = new Map<string, { res: "W" | "L" | "T"; label: string }[]>();
+  for (const x of sides(ordered)) {
+    const res = x.pts > x.oppPts ? "W" : x.pts < x.oppPts ? "L" : "T";
+    (by.get(x.team) ?? (by.set(x.team, []), by.get(x.team)!)).push({ res, label: `${x.game.season} W${x.game.week}` });
+  }
+  const out: Streak[] = [];
+  for (const [team, list] of by) {
+    for (const kind of ["W", "L"] as const) {
+      let best = { len: 0, from: "", to: "" }, len = 0, from = "";
+      for (const r of list) {
+        if (r.res === kind) { if (!len) from = r.label; len++; if (len > best.len) best = { len, from, to: r.label }; } else len = 0;
+      }
+      if (best.len >= 2) out.push({ team, kind, ...best });
+    }
+  }
+  return out.sort((a, b) => b.len - a.len);
+}
+
+// ---------- careers ----------
+
+export interface Career {
+  team: string; seasons: number[]; w: number; l: number; t: number; pf: number; pa: number;
+  pw: number; pl: number; titles: number[]; runnerUps: number[]; playoffs: number; lasts: number[];
+  best: { season: number; w: number; l: number; pf: number } | null; high: number;
+}
+
+export function careers(games: LoreGame[]): Career[] {
+  const m = new Map<string, Career>();
+  const get = (t: string) =>
+    m.get(t) ?? (m.set(t, { team: t, seasons: [], w: 0, l: 0, t: 0, pf: 0, pa: 0, pw: 0, pl: 0, titles: [], runnerUps: [], playoffs: 0, lasts: [], best: null, high: 0 }), m.get(t)!);
+  for (const yr of seasonsOf(games)) {
+    for (const r of standings(games, yr)) {
+      const c = get(r.team);
+      c.seasons.push(yr); c.w += r.w; c.l += r.l; c.t += r.t; c.pf += r.pf; c.pa += r.pa;
+      if (!c.best || r.w > c.best.w || (r.w === c.best.w && r.pf > c.best.pf)) c.best = { season: yr, w: r.w, l: r.l, pf: r.pf };
+    }
+    const tr = seasonTrophies(games, yr);
+    if (tr.champion) get(tr.champion).titles.push(yr);
+    if (tr.runnerUp) get(tr.runnerUp).runnerUps.push(yr);
+    if (tr.last) get(tr.last).lasts.push(yr);
+    for (const t of tr.playoffTeams) get(t).playoffs++;
+  }
+  for (const x of sides(games)) {
+    const c = get(x.team);
+    c.high = Math.max(c.high, x.pts);
+    if (x.game.playoff) { if (x.pts > x.oppPts) c.pw++; else if (x.pts < x.oppPts) c.pl++; }
+  }
+  return [...m.values()].map((c) => ({ ...c, pf: r1(c.pf), pa: r1(c.pa) })).sort((a, b) => b.titles.length - a.titles.length || b.w - a.w);
+}
+
+export const winPct = (c: { w: number; l: number; t: number }) => (c.w + c.l + c.t ? (c.w + c.t / 2) / (c.w + c.l + c.t) : 0);
+
+// ---------- head to head ----------
+
+export function headToHead(games: LoreGame[], a: string, b: string) {
+  const list = games
+    .filter((g) => (g.homeId === a && g.awayId === b) || (g.homeId === b && g.awayId === a))
+    .sort((x, y) => y.season - x.season || y.week - x.week)
+    .map((g) => {
+      const ap = g.homeId === a ? g.homePts : g.awayPts, bp = g.homeId === a ? g.awayPts : g.homePts;
+      return { game: g, ap, bp };
+    });
+  const aw = list.filter((x) => x.ap > x.bp).length, bw = list.filter((x) => x.bp > x.ap).length;
+  return { games: list, aw, bw, ties: list.length - aw - bw, apf: r1(list.reduce((s, x) => s + x.ap, 0)), bpf: r1(list.reduce((s, x) => s + x.bp, 0)) };
+}
+
+// ---------- optimal lineups ----------
+
+const FLEX: Record<string, string[]> = {
+  FLEX: ["RB", "WR", "TE"], "RB/WR": ["RB", "WR"], "WR/TE": ["WR", "TE"], "RB/WR/TE": ["RB", "WR", "TE"],
+  OP: ["QB", "RB", "WR", "TE"], SUPERFLEX: ["QB", "RB", "WR", "TE"], "QB/RB/WR/TE": ["QB", "RB", "WR", "TE"],
+};
+
+/** Best possible starting score from a pool given the slot labels a team used. */
+export function optimalScore(slots: string[], pool: { player: string; pos: string; pts: number }[]): number {
+  const used = new Set<string>();
+  const sorted = [...pool].sort((a, b) => b.pts - a.pts);
+  const order = [...slots].sort((a, b) => (FLEX[a]?.length ?? 1) - (FLEX[b]?.length ?? 1));
+  let total = 0;
+  for (const s of order) {
+    const ok = FLEX[s] ?? [s];
+    const p = sorted.find((x) => !used.has(x.player) && ok.includes(x.pos));
+    if (p) { used.add(p.player); total += p.pts; }
+  }
+  return r1(total);
+}
+
+// ---------- trades ----------
+
+/** Rebuild trades from week-to-week roster snapshots: players crossing directly between two teams both ways. */
+export function tradesFromRosters(rows: LoreRosterRow[], season: number): LoreTrade[] {
+  const byWeek = new Map<number, Map<string, LoreRosterRow>>();
+  for (const r of rows) if (r.season === season) (byWeek.get(r.week) ?? (byWeek.set(r.week, new Map()), byWeek.get(r.week)!)).set(r.player, r);
+  const weeks = [...byWeek.keys()].sort((a, b) => a - b);
+  const out: LoreTrade[] = [];
+  for (let i = 1; i < weeks.length; i++) {
+    const prev = byWeek.get(weeks[i - 1])!, cur = byWeek.get(weeks[i])!;
+    const pairs = new Map<string, { a: string; b: string; aGets: LoreRosterRow[]; bGets: LoreRosterRow[] }>();
+    for (const [pid, now] of cur) {
+      const was = prev.get(pid);
+      if (!was || was.team === now.team) continue;
+      const [a, b] = [was.team, now.team].sort();
+      const k = `${a}|${b}`;
+      const p = pairs.get(k) ?? (pairs.set(k, { a, b, aGets: [], bGets: [] }), pairs.get(k)!);
+      (now.team === a ? p.aGets : p.bGets).push(now);
+    }
+    for (const p of pairs.values()) {
+      if (!p.aGets.length || !p.bGets.length) continue;
+      const it = (r: LoreRosterRow) => ({ id: r.player, name: r.name, pos: r.pos });
+      out.push({ id: `${season}-${weeks[i]}-${p.a}-${p.b}`, season, week: weeks[i], teamA: p.a, teamB: p.b, aGets: p.aGets.map(it), bGets: p.bGets.map(it) });
+    }
+  }
+  return out;
+}
+
+/** Started points each side got from what they received, from the trade week on. */
+export function tradeValue(t: LoreTrade, rows: LoreRosterRow[]) {
+  const sum = (team: string, ids: string[]) =>
+    r1(rows.filter((r) => r.season === t.season && r.week >= t.week && r.team === team && ids.includes(r.player) && isStarter(r.slot)).reduce((s, r) => s + r.pts, 0));
+  return { a: sum(t.teamA, t.aGets.map((x) => x.id)), b: sum(t.teamB, t.bGets.map((x) => x.id)) };
+}
+
+/** Each team's record had no trade happened: re-score each week with the untraded roster's best lineup. */
+export function noTradeRecords(games: LoreGame[], rows: LoreRosterRow[], trades: LoreTrade[], season: number) {
+  const seasonRows = rows.filter((r) => r.season === season);
+  const key = (team: string, week: number) => `${team}:${week}`;
+  const roster = new Map<string, LoreRosterRow[]>();
+  const anyWeek = new Map<string, LoreRosterRow>(); // player:week -> row anywhere
+  for (const r of seasonRows) {
+    (roster.get(key(r.team, r.week)) ?? (roster.set(key(r.team, r.week), []), roster.get(key(r.team, r.week))!)).push(r);
+    anyWeek.set(`${r.player}:${r.week}`, r);
+  }
+  const st = trades.filter((t) => t.season === season).sort((a, b) => a.week - b.week);
+  const altScore = (team: string, g: LoreGame, actual: number) => {
+    const list = roster.get(key(team, g.week));
+    if (!list) return actual;
+    const gained = new Set<string>(), lost = new Set<string>();
+    for (const t of st) {
+      if (t.week > g.week) break;
+      const mine = t.teamA === team ? t.aGets : t.teamB === team ? t.bGets : null;
+      const theirs = t.teamA === team ? t.bGets : t.teamB === team ? t.aGets : null;
+      if (!mine || !theirs) continue;
+      for (const p of mine) { if (lost.has(p.id)) lost.delete(p.id); else gained.add(p.id); }
+      for (const p of theirs) { if (gained.has(p.id)) gained.delete(p.id); else lost.add(p.id); }
+    }
+    if (!gained.size && !lost.size) return actual;
+    const slots = list.filter((r) => isStarter(r.slot)).map((r) => r.slot);
+    const pool = list.filter((r) => !gained.has(r.player)).map((r) => ({ player: r.player, pos: r.pos, pts: r.pts }));
+    for (const id of lost) {
+      const r = anyWeek.get(`${id}:${g.week}`);
+      if (r && !pool.some((p) => p.player === id)) pool.push({ player: id, pos: r.pos, pts: r.pts });
+    }
+    const real = optimalScore(slots, list.map((r) => ({ player: r.player, pos: r.pos, pts: r.pts })));
+    return r1(actual + optimalScore(slots, pool) - real);
+  };
+  const out = new Map<string, { team: string; w: number; l: number; aw: number; al: number }>();
+  const get = (t: string) => out.get(t) ?? (out.set(t, { team: t, w: 0, l: 0, aw: 0, al: 0 }), out.get(t)!);
+  for (const g of games) {
+    if (g.season !== season || g.playoff) continue;
+    const h = altScore(g.homeId, g, g.homePts), a = altScore(g.awayId, g, g.awayPts);
+    const H = get(g.homeId), A = get(g.awayId);
+    if (g.homePts > g.awayPts) { H.aw++; A.al++; } else if (g.homePts < g.awayPts) { A.aw++; H.al++; }
+    if (h > a) { H.w++; A.l++; } else if (h < a) { A.w++; H.l++; }
+  }
+  return [...out.values()].sort((x, y) => y.w - x.w);
+}
+
+// ---------- drafts ----------
+
+export function draftGrades(picks: LorePick[], rows: LoreRosterRow[], season: number) {
+  const pts = new Map<string, number>();
+  for (const r of rows) if (r.season === season && isStarter(r.slot)) pts.set(r.player, (pts.get(r.player) ?? 0) + r.pts);
+  const sp = picks.filter((p) => p.season === season);
+  const ranked = [...sp].sort((a, b) => (pts.get(b.player) ?? 0) - (pts.get(a.player) ?? 0));
+  const rank = new Map(ranked.map((p, i) => [p.player, i + 1]));
+  const graded = sp.map((p) => ({ ...p, pts: r1(pts.get(p.player) ?? 0), value: p.overall - (rank.get(p.player) ?? sp.length) }));
+  const rounds = Math.max(0, ...sp.map((p) => p.round));
+  return {
+    picks: graded.sort((a, b) => a.overall - b.overall),
+    steals: graded.filter((p) => p.round > Math.min(4, rounds / 3)).sort((a, b) => b.value - a.value).slice(0, 5),
+    busts: graded.filter((p) => p.round <= 3).sort((a, b) => a.value - b.value).slice(0, 5),
+  };
+}
+
+// ---------- superlatives ----------
+
+export interface Superlative { key: string; title: string; blurb: string; team: string; value: string }
+
+export function superlatives(games: LoreGame[], rows: LoreRosterRow[], trades: LoreTrade[], picks: LorePick[], season: number | "all"): Superlative[] {
+  const yrs = season === "all" ? seasonsOf(games) : [season];
+  const gs = games.filter((g) => yrs.includes(g.season));
+  const add = (m: Map<string, number>, k: string, v: number) => m.set(k, (m.get(k) ?? 0) + v);
+  const top = (m: Map<string, number>, low = false) => [...m].sort((a, b) => (low ? a[1] - b[1] : b[1] - a[1]))[0];
+  const out: Superlative[] = [];
+  const push = (key: string, title: string, blurb: string, e: [string, number] | undefined, fmt: (n: number) => string) => {
+    if (e && Number.isFinite(e[1])) out.push({ key, title, blurb, team: e[0], value: fmt(e[1]) });
+  };
+  const pf = new Map<string, number>(), pa = new Map<string, number>(), heart = new Map<string, number>(), lucky = new Map<string, number>();
+  const s = sides(gs.filter((g) => !g.playoff));
+  for (const x of s) {
+    add(pf, x.team, x.pts); add(pa, x.team, x.oppPts);
+    if (x.pts < x.oppPts && x.oppPts - x.pts < 5) add(heart, x.team, 1);
+    if (x.pts > x.oppPts && x.pts - x.oppPts < 5) add(lucky, x.team, 1);
+  }
+  push("scorer", "Scoring Machine", "Most regular-season points", top(pf), (n) => `${r1(n)} pts`);
+  push("unlucky", "Cursed Schedule", "Most points scored against them", top(pa), (n) => `${r1(n)} against`);
+  push("heart", "Heartbreak Kid", "Most losses by under 5", top(heart), (n) => `${n} losses`);
+  push("escape", "Escape Artist", "Most wins by under 5", top(lucky), (n) => `${n} wins`);
+  const high = [...s].sort((a, b) => b.pts - a.pts)[0];
+  if (high) out.push({ key: "boom", title: "Boom Week", blurb: `Biggest single week (${high.game.season} W${high.game.week})`, team: high.team, value: `${r1(high.pts)} pts` });
+  // Box-score based
+  const yrRows = rows.filter((r) => yrs.includes(r.season));
+  if (yrRows.length) {
+    const bench = new Map<string, number>(), eff = new Map<string, number>(), opt = new Map<string, number>();
+    const tw = new Map<string, LoreRosterRow[]>();
+    for (const r of yrRows) (tw.get(`${r.season}:${r.week}:${r.team}`) ?? (tw.set(`${r.season}:${r.week}:${r.team}`, []), tw.get(`${r.season}:${r.week}:${r.team}`)!)).push(r);
+    for (const [k, list] of tw) {
+      const team = k.split(":").slice(2).join(":");
+      const started = list.filter((r) => isStarter(r.slot));
+      const act = started.reduce((a, r) => a + r.pts, 0);
+      add(bench, team, list.filter((r) => r.slot === "BE").reduce((a, r) => a + r.pts, 0));
+      add(eff, team, act); add(opt, team, optimalScore(started.map((r) => r.slot), list));
+    }
+    const ratio = new Map([...eff].map(([t, v]) => [t, opt.get(t) ? v / opt.get(t)! : 0]));
+    push("coach", "Lineup Genius", "Best start/sit accuracy", top(ratio), (n) => `${Math.round(n * 100)}% of best`);
+    push("benched", "Bench Warmer", "Most points left on the bench", top(bench), (n) => `${r1(n)} pts`);
+    push("sitter", "Wrong Guys", "Worst start/sit accuracy", top(ratio, true), (n) => `${Math.round(n * 100)}% of best`);
+  }
+  const yrTrades = trades.filter((t) => yrs.includes(t.season));
+  if (yrTrades.length) {
+    const net = new Map<string, number>(), count = new Map<string, number>();
+    for (const t of yrTrades) {
+      const v = tradeValue(t, rows);
+      add(net, t.teamA, v.a - v.b); add(net, t.teamB, v.b - v.a);
+      add(count, t.teamA, 1); add(count, t.teamB, 1);
+    }
+    push("trader", "Trade Shark", "Most net started points from trades", top(net), (n) => `${n > 0 ? "+" : ""}${r1(n)} pts`);
+    push("fleeced", "Got Fleeced", "Worst net from trades", top(net, true), (n) => `${r1(n)} pts`);
+    push("busy", "Wheeler Dealer", "Most trades made", top(count), (n) => `${n} trades`);
+  }
+  const drafted = yrs.flatMap((y) => draftGrades(picks, rows, y).picks);
+  if (drafted.some((p) => p.pts > 0)) {
+    const v = new Map<string, number>();
+    for (const p of drafted) add(v, p.team, p.pts);
+    push("drafter", "Draft Wizard", "Most started points from drafted players", top(v), (n) => `${r1(n)} pts`);
+  }
+  if (season === "all") {
+    const c = careers(games);
+    const tit = c.filter((x) => x.titles.length).sort((a, b) => b.titles.length - a.titles.length)[0];
+    if (tit) out.unshift({ key: "dynasty", title: "Dynasty", blurb: "Most championships", team: tit.team, value: `${tit.titles.length}x (${tit.titles.join(", ")})` });
+    const bridesmaid = c.filter((x) => x.playoffs && !x.titles.length).sort((a, b) => b.playoffs - a.playoffs)[0];
+    if (bridesmaid) out.push({ key: "bridesmaid", title: "Always a Bridesmaid", blurb: "Most playoff trips without a title", team: bridesmaid.team, value: `${bridesmaid.playoffs} trips` });
+    const sacko = c.filter((x) => x.lasts.length).sort((a, b) => b.lasts.length - a.lasts.length)[0];
+    if (sacko) out.push({ key: "sacko", title: "Basement Dweller", blurb: "Most last-place finishes", team: sacko.team, value: `${sacko.lasts.length}x` });
+  }
+  return out;
+}
