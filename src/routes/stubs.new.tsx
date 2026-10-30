@@ -13,7 +13,8 @@ import type { StubSide } from "@/lib/stubs";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { SportGlyph } from "@/components/live/sport-glyph";
-import { StageChip, stageOptions, StubsShell, TeamMark } from "@/components/stubs/stubs-ui";
+import { StageChip, stageOptions, StubsShell, TeamMark, stubsQuery } from "@/components/stubs/stubs-ui";
+import { sportPrefsQuery } from "@/lib/sports-scores-queries";
 import { MatchupFinder } from "@/components/stubs/matchup-finder";
 
 export const Route = createFileRoute("/stubs/new")({
@@ -144,8 +145,7 @@ function LogGame() {
       {!here && (
         <div className="mb-3 flex gap-1.5">
           {[["Today", 0], ["Yesterday", -1]].map(([label, off]) => {
-            const d = new Date(); d.setDate(d.getDate() + Number(off));
-            const key = easternDayKey(d);
+            const key = easternDayKey(new Date(), Number(off));
             return (
               <button key={String(label)} type="button" onClick={() => { setMode("date"); setManual(false); setDate(key); setPicked(null); }}
                 className={`h-8 rounded-full border px-3 text-[11px] font-semibold ${mode === "date" && date === key ? "border-primary bg-primary/12 text-primary" : "border-border bg-surface-2 text-muted-foreground"}`}>
