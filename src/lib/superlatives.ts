@@ -23,6 +23,12 @@ export interface Award {
   rows: AwardRow[];
   /** Moment awards (single week/player) can repeat a team. */
   moment?: boolean;
+  /** One casual line on what this measures. */
+  why?: string;
+  /** Entertaining award: surfaced first in the default view. */
+  fun?: boolean;
+  /** Embarrassing award: never pays BB Points or badges. */
+  negative?: boolean;
 }
 
 export interface SuperlativesInput {
@@ -45,6 +51,8 @@ export interface SuperlativesInput {
    */
   acquisitions: { teamId: string; playerId: string; week: number; how: "pickup" | "trade" }[];
   whatIf: { teamId: string; draftedPf: number; movesWins: number; movesPoints: number }[];
+  /** Logged drops (app + ESPN). Optional. */
+  drops?: { teamId: string; playerId: string; week: number }[];
 }
 
 const r1 = (n: number) => Math.round(n * 10) / 10;
@@ -92,10 +100,12 @@ export function computeSuperlatives(input: SuperlativesInput): Award[] {
     overProj: number; bench: number; actualStart: number; optimal: number; costly: number; costlyWeeks: number[];
     toughLosses: number; luckyWins: number; streak: number; bestStreak: number; scores: number[]; pickupPts: number; pickupTop: { name: string; pts: number } | null;
     marginSum: number; closeW: number; closeL: number;
+    steadyWeeks: number; assassinWeeks: number; giantWins: number; giantGames: number; botW: number; botL: number; topW: number; topL: number; qbPts: number; tePts: number; streamPts: number; streamTop: { name: string; pts: number } | null;
   };
   const S = new Map<string, T>(teams.map((t) => [t.id, {
     id: t.id, pf: 0, pa: 0, w: 0, l: 0, apW: 0, apL: 0, overProj: 0, bench: 0, actualStart: 0, optimal: 0, costly: 0, costlyWeeks: [],
     toughLosses: 0, luckyWins: 0, streak: 0, bestStreak: 0, scores: [], pickupPts: 0, pickupTop: null, marginSum: 0, closeW: 0, closeL: 0,
+    steadyWeeks: 0, assassinWeeks: 0, giantWins: 0, giantGames: 0, botW: 0, botL: 0, topW: 0, topL: 0, qbPts: 0, tePts: 0, streamPts: 0, streamTop: null,
   }]));
   const drafted = new Map<string, Set<string>>();
   for (const p of input.draft) if (p.playerId) (drafted.get(p.teamId) ?? drafted.set(p.teamId, new Set()).get(p.teamId)!).add(p.playerId);
@@ -116,6 +126,11 @@ export function computeSuperlatives(input: SuperlativesInput): Award[] {
   for (const w of weeks) {
     const wk = teams.map((t) => ({ t: t.id, s: input.score(t.id, w) })).filter((x): x is { t: string; s: { actual: number; projected: number } } => !!x.s);
     const median = [...wk].map((x) => x.s.actual).sort((a, b) => a - b)[Math.floor(wk.length / 2)] ?? 0;
+    // Records entering this week, before any of this week's results land.
+    const before = new Map([...S.values()].map((x) => [x.id, x.w + x.l ? x.w / (x.w + x.l) : 0.5]));
+    const sorted = [...wk].sort((a, b) => b.s.actual - a.s.actual);
+    const topHalf = new Set(sorted.slice(0, Math.floor(sorted.length / 2)).map((x) => x.t));
+    
     for (const { t, s } of wk) {
       const st = S.get(t)!;
       const o = opp(t, w);
@@ -124,6 +139,8 @@ export function computeSuperlatives(input: SuperlativesInput): Award[] {
       st.scores.push(s.actual);
       if (s.projected > 0) {
         st.overProj += s.actual - s.projected;
+        if (Math.abs(s.actual - s.projected) <= 10) st.steadyWeeks++;
+        if (s.actual - s.projected >= 15) st.assassinWeeks++;
         moments.boom.push({ teamId: t, value: r1(s.actual - s.projected), display: sgn(s.actual - s.projected), detail: `Wk ${w} · ${f1(s.actual)} vs ${f1(s.projected)} proj` });
         moments.dud.push({ teamId: t, value: r1(s.actual - s.projected), display: sgn(s.actual - s.projected), detail: `Wk ${w} · ${f1(s.actual)} vs ${f1(s.projected)} proj` });
       }
@@ -135,6 +152,8 @@ export function computeSuperlatives(input: SuperlativesInput): Award[] {
         const c = res(s.actual, os.actual);
         const margin = s.actual - os.actual;
         st.marginSum += margin;
+        if (w > 1 && (before.get(o) ?? 0.5) > (before.get(t) ?? 0.5)) { st.giantGames++; if (c > 0) st.giantWins++; }
+        if (topHalf.has(o)) { if (c > 0) st.topW++; else if (c < 0) st.topL++; } else { if (c > 0) st.botW++; else if (c < 0) st.botL++; }
         if (c > 0) { st.w++; st.streak = st.streak >= 0 ? st.streak + 1 : 1; if (s.actual < median) st.luckyWins++; if (margin < 10) st.closeW++; }
         if (c < 0) { st.l++; st.streak = st.streak <= 0 ? st.streak - 1 : -1; if (s.actual >= median) st.toughLosses++; if (-margin < 10) st.closeL++; }
         st.bestStreak = Math.max(st.bestStreak, st.streak);
@@ -158,6 +177,13 @@ export function computeSuperlatives(input: SuperlativesInput): Award[] {
         for (const id of lu.starters) {
           const p = input.facts.get(id);
           const v = pts(id, w);
+          if (p?.position === "QB") st.qbPts += v;
+          if (p?.position === "TE") st.tePts += v;
+          const ev = (acq.get(`${t}:${id}`) ?? []).filter((e) => e.week <= w).at(-1);
+          if (ev?.how === "pickup" && ev.week === w && v > 0) {
+            st.streamPts += v;
+            if (!st.streamTop || v > st.streamTop.pts) st.streamTop = { name: p?.name ?? "Player", pts: v };
+          }
           if (p && v > 0) moments.playerWeek.push({ teamId: t, value: r1(v), display: f1(v), detail: `${p.name} · Wk ${w}` });
           if (isPickup(t, id, w) && v > 0) {
             st.pickupPts += v;
@@ -263,7 +289,112 @@ export function computeSuperlatives(input: SuperlativesInput): Award[] {
   awards.push(moment("low", "scoring", "Rock Bottom", "Lowest single-week score.", moments.low, true));
   awards.push(moment("player-week", "scoring", "Player Week of the Year", "Biggest single-week game from a started player.", moments.playerWeek));
 
-  return awards.filter((a) => a.rows.length > 0);
+  // Roster moves
+  const addRows: AwardRow[] = [];
+  for (const [t, m] of pickupByTeam) for (const e of m.values()) if (e.pts > 0) addRows.push({ teamId: t, value: r1(e.pts), display: f1(e.pts), detail: `${e.name} · started points since the add` });
+  awards.push(moment("best-add", "office", "Best Waiver Add", "Started points from one waiver or free-agent pickup (logged adds only).", addRows));
+  const dropRows: AwardRow[] = [];
+  for (const d of input.drops ?? []) {
+    const f = input.facts.get(d.playerId);
+    if (!f) continue;
+    const back = (acq.get(`${d.teamId}:${d.playerId}`) ?? []).some((e) => e.week > d.week);
+    if (back) continue;
+    const after = weeks.filter((w) => w > d.week).reduce((a, w) => a + (f.pts[w] ?? 0), 0);
+    if (after > 0) dropRows.push({ teamId: d.teamId, value: r1(after), display: f1(after), detail: `${f.name} · dropped Wk ${d.week}, points since` });
+  }
+  awards.push(moment("worst-drop", "office", "Worst Drop", "Points a player has scored since this team cut him.", dropRows));
+  awards.push(team("streaming", "office", "Streaming King", "Started points from players picked up that same week.", (x) => x.streamPts, (x) => f1(x.streamPts), (x) => (x.streamTop ? `Best: ${x.streamTop.name} ${f1(x.streamTop.pts)}` : undefined)));
+
+  // Matchups
+  awards.push(team("giant-killer", "luck", "Giant Killer", "Wins over opponents with a better record entering the week.", (x) => x.giantWins + x.giantWins / (x.giantGames || 1) / 10, (x) => `${x.giantWins}`, (x) => `${x.giantWins}-${x.giantGames - x.giantWins} vs better records`));
+  awards.push(team("schedule-winner", "luck", "Schedule Winner", "Best record against opponents who scored in the bottom half that week.", (x) => (x.botW + x.botL ? x.botW / (x.botW + x.botL) : 0) * 100 + x.botW / 100, (x) => `${x.botW}-${x.botL}`));
+  awards.push(team("schedule-loser", "luck", "Schedule Loser", "Most losses to opponents who scored in the top half that week.", (x) => x.topL + (x.topW + x.topL ? x.topL / (x.topW + x.topL) : 0) / 10, (x) => `${x.topW}-${x.topL}`, (x) => `${x.topL} losses to hot opponents`));
+  const pfRank = new Map([...all].sort((a, b) => b.pf - a.pf).map((x, i) => [x.id, i + 1]));
+  const winRank = new Map([...all].sort((a, b) => b.w / games(b) - a.w / games(a) || b.pf - a.pf).map((x, i) => [x.id, i + 1]));
+  awards.push(team("empty-calories", "luck", "Empty Calories", "Scoring rank furthest ahead of standings rank.", (x) => (winRank.get(x.id) ?? 0) - (pfRank.get(x.id) ?? 0), (x) => `#${pfRank.get(x.id)} pts`, (x) => `#${winRank.get(x.id)} in the standings · ${x.w}-${x.l}`));
+
+  // Scoring
+  awards.push(team("floor", "scoring", "The Floor", "Highest worst week of the season.", (x) => (x.scores.length ? Math.min(...x.scores) : 0), (x) => f1(x.scores.length ? Math.min(...x.scores) : 0)));
+  awards.push(team("steady-eddie", "expect", "Steady Eddie", "Weeks within 10 points of the projection.", (x) => x.steadyWeeks, (x) => `${x.steadyWeeks}`, (x) => `of ${x.scores.length} weeks`));
+  awards.push(team("assassin", "expect", "Projection Assassin", "Weeks beating the projection by 15 or more.", (x) => x.assassinWeeks, (x) => `${x.assassinWeeks}`, (x) => `of ${x.scores.length} weeks`));
+  if (hasLineups) {
+    const avg = (f: (x: T) => number) => all.reduce((a, x) => a + f(x), 0) / (all.length || 1);
+    const qa = avg((x) => x.qbPts), ta = avg((x) => x.tePts);
+    awards.push(team("qb-factory", "scoring", "QB1 Factory", "Most started points from quarterbacks.", (x) => x.qbPts, (x) => f1(x.qbPts), (x) => `${sgn(x.qbPts - qa)} vs league avg`));
+    awards.push(team("te-premium", "scoring", "TE Premium", "Started tight end points above the league average.", (x) => x.tePts - ta, (x) => sgn(x.tePts - ta), (x) => `${f1(x.tePts)} TE pts`));
+  }
+
+  return awards.map((a) => ({ ...a, ...META[a.key] })).filter(meaningful);
+}
+
+/** Awards with nothing behind them (all zeros, all tied) are hidden, never shown as 0.0 winners. */
+const NEED_POSITIVE = new Set(["waiver-wizard", "streaming", "giant-killer", "tough-luck", "lucky-wins", "costly", "assassin", "steady-eddie", "empty-calories", "schedule-loser", "fleece", "moves", "best-add", "worst-drop", "bench-bomb", "head-in-hands"]);
+function meaningful(a: Award) {
+  if (NEED_POSITIVE.has(a.key)) a = Object.assign(a, { rows: a.rows.filter((r) => r.value > 0) });
+  if (a.key === "casualty") a = Object.assign(a, { rows: a.rows.filter((r) => r.value < 0) });
+  if (!a.rows.length) return false;
+  if (!a.moment && a.rows.length > 1 && a.rows.every((r) => r.value === a.rows[0]!.value)) return false;
+  return true;
+}
+
+const META: Record<string, Pick<Award, "why" | "fun" | "negative">> = {
+  "draft-genius": { why: "Whose draft room is carrying the season.", fun: true },
+  "draft-sim": { why: "How good the roster would be if nobody touched it after draft night." },
+  steal: { why: "Late pick, early-round production.", fun: true },
+  bust: { why: "The pick that cost a high price and paid back nothing.", fun: true, negative: true },
+  fleece: { why: "Came out of trades with the most.", fun: true },
+  casualty: { why: "Got worked in trade talks.", fun: true, negative: true },
+  "waiver-wizard": { why: "Points from the waiver wire that actually made the lineup." },
+  "best-add": { why: "The pickup that paid off most.", fun: true },
+  "worst-drop": { why: "Cut him, then watched him score.", fun: true, negative: true },
+  streaming: { why: "Grabbed someone mid-week and started him right away." },
+  moves: { why: "Wins earned by working the wire and trades." },
+  overachiever: { why: "Keeps beating what the projections expect.", fun: true },
+  disappointment: { why: "Keeps coming up short of the projections.", fun: true, negative: true },
+  boom: { why: "Biggest single-week score above projection.", fun: true },
+  dud: { why: "Biggest single-week flop against projection.", negative: true },
+  "steady-eddie": { why: "Projections basically nail this team." },
+  assassin: { why: "Weeks this team blew the projection away." },
+  tactician: { why: "Starts the right guys almost every week." },
+  "head-in-hands": { why: "Left the most points on the bench this season.", fun: true, negative: true },
+  costly: { why: "Losses the bench would have won.", fun: true, negative: true },
+  "bench-bomb": { why: "Most points left on the bench in one week.", negative: true },
+  horseshoe: { why: "Record is a lot better than the scoring.", fun: true },
+  heartbreak: { why: "Scores enough to win more than it does.", fun: true, negative: true },
+  "tough-luck": { why: "Put up a good score and still lost.", negative: true },
+  "lucky-wins": { why: "Had an off week and won anyway." },
+  "punching-bag": { why: "Opponents always seem to have their best week here.", negative: true },
+  clutch: { why: "Wins the close ones.", fun: true },
+  nailbiter: { why: "The closest finish of the year." , fun: true },
+  beatdown: { why: "The most lopsided win of the year.", fun: true },
+  "giant-killer": { why: "Beats teams that look better on paper.", fun: true },
+  "schedule-winner": { why: "Took care of business against cold opponents." },
+  "schedule-loser": { why: "Kept running into the opponent's best week.", negative: true },
+  "empty-calories": { why: "Lots of points, not many wins to show for it.", negative: true },
+  juggernaut: { why: "Most points scored, full stop.", fun: true },
+  steady: { why: "You know what you'll get every week." },
+  chaos: { why: "Huge week, tiny week, repeat." },
+  heater: { why: "Longest win streak of the season." },
+  dominance: { why: "Wins big and loses close." },
+  floor: { why: "Even the worst week wasn't bad." },
+  high: { why: "Highest single-week team score.", fun: true },
+  low: { why: "The week everyone wants to forget.", fun: true, negative: true },
+  "player-week": { why: "The best single game from a started player.", fun: true },
+  "qb-factory": { why: "Most production from the QB spot." },
+  "te-premium": { why: "Actually gets points from tight end." },
+};
+
+/** Keys that make sense for a single week, with week-specific titles. */
+export const WEEK_AWARDS: Record<string, string> = {
+  high: "Top Score of the Week", boom: "Boom of the Week", dud: "Dud of the Week", "player-week": "Player of the Week",
+  "best-add": "Best Waiver Add", "bench-bomb": "Bench Bomb", nailbiter: "Closest Win", beatdown: "Biggest Win", low: "Low Score of the Week",
+};
+
+/** Single-week awards for week `w`, built from the same engine with only that week in play. */
+export function computeWeekAwards(input: SuperlativesInput, w: number): Award[] {
+  const one = computeSuperlatives({ ...input, weeks: [w], draft: [], trades: [], whatIf: [] });
+  return Object.keys(WEEK_AWARDS).map((k) => one.find((a) => a.key === k)).filter((a): a is Award => !!a)
+    .map((a) => ({ ...a, title: WEEK_AWARDS[a.key]!, moment: true, rows: a.rows.slice(0, 5) }));
 }
 
 const DRAFT_REPL: Record<string, number> = { QB: 15, RB: 8, WR: 8, TE: 6, K: 7, DEF: 6 };

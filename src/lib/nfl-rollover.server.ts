@@ -112,6 +112,12 @@ export async function runNflRollover(mode: "rollover" | "touchup") {
     const th = await import("./trade-history.server");
     for (const l of (lgs ?? []).filter((x) => !x.sport || x.sport === "nfl")) await th.writeTradeRetros(l.id).catch(() => null);
   });
+  await step("Superlatives", async () => {
+    const db = (await import("@/integrations/supabase/client.server")).supabaseAdmin;
+    const { data: lgs } = await db.from("leagues").select("id, sport");
+    const sp = await import("./superlatives.server");
+    for (const l of (lgs ?? []).filter((x) => !x.sport || x.sport === "nfl")) await sp.recordSuperlatives(l.id).catch(() => null);
+  });
   (await import("./player-value.server")).clearPlayerValueCache();
 
   const now = new Date().toISOString();

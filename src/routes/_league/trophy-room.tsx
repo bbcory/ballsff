@@ -7,6 +7,10 @@ import { useAwards } from "@/lib/awards-hooks";
 import { useLeague, useMyLeagueTeam } from "@/lib/league-hooks";
 import { BadgeRow, badgeIcon } from "@/components/league/badge-row";
 import { PageHeader } from "@/components/league/page-header";
+import { useQuery } from "@tanstack/react-query";
+import { useActiveLeague } from "@/lib/active-league";
+import { leagueBundleQuery } from "@/lib/engine-queries";
+import { SuperlativesTrophySection } from "@/components/superlatives/superlative-wins";
 import { MINE_ROW, YouTag } from "@/components/league/you-tag";
 
 export const Route = createFileRoute("/_league/trophy-room")({
@@ -33,6 +37,9 @@ function TrophyRoom() {
   const { definitions, badges, awards } = useAwards();
   const { teamId: myTeamId } = useMyLeagueTeam();
   const [tab, setTab] = useState<"cases" | "weeks" | "leaders">("cases");
+  const { activeLeagueId } = useActiveLeague();
+  const bundle = useQuery(leagueBundleQuery(activeLeagueId));
+  const engineTeamId = bundle.data?.myTeamId ?? null;
 
   const teamByEspn = new Map(
     league.teams.filter((t) => t.espn_team_id != null).map((t) => [t.espn_team_id as number, t]),
@@ -91,6 +98,8 @@ function TrophyRoom() {
         ))}
       </div>
 
+      {tab === "cases" && <SuperlativesTrophySection leagueId={activeLeagueId} myTeamId={engineTeamId} mode="mine" />}
+      {tab === "leaders" && <SuperlativesTrophySection leagueId={activeLeagueId} myTeamId={engineTeamId} mode="leaders" />}
       {tab === "cases" && (
         <div className="grid gap-3 sm:grid-cols-2">
           {league.teams.map((team) => {

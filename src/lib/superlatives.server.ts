@@ -1,4 +1,4 @@
-import { computeSuperlatives, type Award } from "./superlatives";
+import { computeSuperlatives, computeWeekAwards, type Award, type SuperlativesInput } from "./superlatives";
 import { tradeRecord } from "./trade-retro";
 import { admin, buildDraftWhatIf, espnJson, espnPlayerMap, ESPN_BASE, buildTradeHistory, chunks, lastFinalWeek, loadFacts, scoringCols } from "./trade-history.server";
 import { getLeagueSettings } from "./engine.server";
@@ -11,11 +11,15 @@ export interface LeagueSuperlatives {
   throughWeek: number;
   teams: { id: string; name: string; logo: string | null }[];
   awards: Award[];
+  /** Single-week awards, newest finished week first. */
+  weekly: { week: number; awards: Award[] }[];
+  regularWeeks: number;
 }
 
 const cache = new Map<string, { at: number; data: LeagueSuperlatives }>();
 const TTL = 15 * 60_000;
 
+/* eslint-disable @typescript-eslint/no-explicit-any */
 export async function getSuperlatives(leagueId: string): Promise<LeagueSuperlatives> {
   const hit = cache.get(leagueId);
   if (hit && Date.now() - hit.at < TTL) return hit.data;
@@ -47,14 +51,14 @@ export async function getSuperlatives(leagueId: string): Promise<LeagueSuperlati
     (s.slot_type === "BN" ? e.bench : s.slot_type === "IR" ? e.ir : e.starters).push(s.player_id);
     lu.set(k, e);
   }
+  const { acq: acquisitions, drops } = await loadAcquisitions(leagueId, lastFinal, history.trades);
   const ids = new Set<string>(slotRows.map((s) => s.player_id).filter((x): x is string => !!x));
+  for (const d of drops) ids.add(d.playerId);
   for (const p of picks ?? []) if (p.player_id) ids.add(p.player_id);
   const facts = await loadFacts([...ids], season, await scoringCols(leagueId));
   const sc = new Map((scores ?? []).map((s) => [`${s.team_id}:${s.week}`, { actual: Number(s.actual), projected: Number(s.projected) }]));
 
-  const acquisitions = await loadAcquisitions(leagueId, lastFinal, history.trades);
-
-  const awards = computeSuperlatives({
+  const input: SuperlativesInput = {
     teams: history.teams,
     weeks,
     games: (games ?? []).map((g) => ({ week: g.week, home: g.home_team_id, away: g.away_team_id })),
@@ -69,12 +73,17 @@ export async function getSuperlatives(leagueId: string): Promise<LeagueSuperlati
     }),
     acquisitions,
     whatIf: whatIf.results.map((r) => ({ teamId: r.teamId, draftedPf: r.drafted.pf, movesWins: r.movesWins, movesPoints: r.movesPoints })),
-  });
-  const data: LeagueSuperlatives = { season, throughWeek: lastFinal, teams: history.teams, awards };
+    drops,
+  };
+  const awards = computeSuperlatives(input);
+  const weekly = [...weeks].reverse().map((w) => ({ week: w, awards: computeWeekAwards(input, w) }));
+  const regularWeeks = Number((settings as any)?.schedule?.regular_season_weeks ?? 14) || 14;
+  const data: LeagueSuperlatives = { season, throughWeek: lastFinal, teams: history.teams, awards, weekly, regularWeeks };
   cache.set(leagueId, { at: Date.now(), data });
   return data;
 }
 
+type Drop = { teamId: string; playerId: string; week: number };
 type Acq = { teamId: string; playerId: string; week: number; how: "pickup" | "trade" };
 
 /**
@@ -83,35 +92,46 @@ type Acq = { teamId: string; playerId: string; week: number; how: "pickup" | "tr
  * log, since most moves there happen on ESPN. Roster snapshots alone can't
  * tell a pickup from a missed trade, so they are never used for this.
  */
-async function loadAcquisitions(leagueId: string, lastFinal: number, trades: TradeHistoryRow[]): Promise<Acq[]> {
+async function loadAcquisitions(leagueId: string, lastFinal: number, trades: TradeHistoryRow[]): Promise<{ acq: Acq[]; drops: Drop[] }> {
   const db = await admin();
   const out: Acq[] = [];
+  const drops: Drop[] = [];
   for (const t of trades) for (const side of t.sides) for (const p of side.receives) out.push({ teamId: side.teamId, playerId: p.id, week: Math.max(1, t.effectiveWeek), how: "trade" });
-  const { data: adds } = await db.from("league_transactions").select("team_id, kind, detail").eq("league_id", leagueId).in("kind", ["add", "commish_move"]);
+  const { data: adds } = await db.from("league_transactions").select("team_id, kind, detail").eq("league_id", leagueId).in("kind", ["add", "drop", "commish_move"]);
   for (const a of adds ?? []) {
-    const d = (a.detail ?? {}) as { addPlayerId?: string; playerId?: string; week?: number };
+    const d = (a.detail ?? {}) as { addPlayerId?: string; dropPlayerId?: string; playerId?: string; week?: number };
+    if (a.team_id && d.dropPlayerId) drops.push({ teamId: a.team_id, playerId: d.dropPlayerId, week: Number(d.week) || 1 });
+    if (a.kind === "drop") continue;
     const pid = a.kind === "add" ? d.addPlayerId : d.playerId;
     if (a.team_id && pid) out.push({ teamId: a.team_id, playerId: pid, week: Number(d.week) || 1, how: a.kind === "add" ? "pickup" : "trade" });
   }
   try {
     const { map: teamMap, unmatched } = await mapEspnTeams(leagueId);
-    if (unmatched.length || teamMap.size === 0) return out;
+    if (unmatched.length || teamMap.size === 0) return { acq: out, drops };
     const raw: { espnTeam: number; espnPlayer: number; week: number; how: "pickup" | "trade" }[] = [];
+    const rawDrops: { espnTeam: number; espnPlayer: number; week: number }[] = [];
     // ESPN logs waivers that run Wednesday under the next scoring period; scan one past the last final week.
     const pages = await Promise.all(Array.from({ length: lastFinal + 1 }, (_, i) => espnJson(`${ESPN_BASE}?view=mTransactions2&scoringPeriodId=${i + 1}`).catch(() => null)));
     pages.forEach((page, i) => {
       for (const tx of (page?.["transactions"] ?? []) as any[]) {
         if (tx.status !== "EXECUTED") continue;
+        const isMove = tx.type === "WAIVER" || tx.type === "FREEAGENT" || tx.type === "ROSTER";
         const how = tx.type === "WAIVER" || tx.type === "FREEAGENT" ? "pickup" : tx.type === "TRADE_ACCEPT" || tx.type === "TRADE_UPHOLD" ? "trade" : null;
-        if (!how) continue;
+        if (!how && !isMove) continue;
         for (const it of tx.items ?? []) {
+          if (it.type === "DROP" && it.fromTeamId && it.playerId) rawDrops.push({ espnTeam: it.fromTeamId, espnPlayer: it.playerId, week: Number(tx.scoringPeriodId) || i + 1 });
           if (it.type !== "ADD" && it.type !== "TRADE") continue;
           if (!it.toTeamId || !it.playerId) continue;
-          raw.push({ espnTeam: it.toTeamId, espnPlayer: it.playerId, week: Number(tx.scoringPeriodId) || i + 1, how });
+          if (how) raw.push({ espnTeam: it.toTeamId, espnPlayer: it.playerId, week: Number(tx.scoringPeriodId) || i + 1, how });
         }
       }
     });
-    const pmap = await espnPlayerMap(raw.map((r) => r.espnPlayer));
+    const pmap = await espnPlayerMap([...raw.map((r) => r.espnPlayer), ...rawDrops.map((r) => r.espnPlayer)]);
+    for (const r of rawDrops) {
+      const teamId = teamMap.get(r.espnTeam);
+      const playerId = pmap.get(r.espnPlayer);
+      if (teamId && playerId) drops.push({ teamId, playerId, week: r.week });
+    }
     for (const r of raw) {
       const teamId = teamMap.get(r.espnTeam);
       const playerId = pmap.get(r.espnPlayer);
@@ -120,5 +140,63 @@ async function loadAcquisitions(leagueId: string, lastFinal: number, trades: Tra
   } catch {
     /* not ESPN-linked */
   }
-  return out;
+  return { acq: out, drops };
+}
+
+/* ------------------------------------------------------------ rewards */
+
+const WEEK_POINTS = 10;
+const SEASON_POINTS = 40;
+const WEEK_BADGE: Record<string, string> = { boom: "sp_boom", high: "sp_high", "best-add": "sp_waiver", "player-week": "sp_player" };
+const SEASON_BADGE: Record<string, string> = { tactician: "sp_tactician", clutch: "sp_clutch", juggernaut: "sp_juggernaut", fleece: "sp_fleece" };
+
+/**
+ * Records superlative winners and pays BB Points / badges once each.
+ * Weekly winners for the latest finished week pay points; earlier weeks are
+ * recorded for history only. Season awards are recorded and paid only once
+ * the regular season is final. Negative awards are recorded, never paid.
+ */
+export async function recordSuperlatives(leagueId: string) {
+  const data = await getSuperlatives(leagueId);
+  if (!data.throughWeek) return { recorded: 0 };
+  const db = await admin();
+  const { data: teams } = await db.from("teams_v2").select("id, owner_user_id").eq("league_id", leagueId);
+  const owner = new Map((teams ?? []).map((t: any) => [t.id, t.owner_user_id as string | null]));
+  const rows: any[] = [];
+  for (const wk of data.weekly) for (const a of wk.awards) {
+    const top = a.rows[0];
+    if (!top) continue;
+    const pay = !a.negative && wk.week === data.throughWeek ? WEEK_POINTS : 0;
+    rows.push({ league_id: leagueId, season: data.season, week: wk.week, scope: "week", award_key: a.key, title: a.title, team_id: top.teamId, user_id: owner.get(top.teamId) ?? null, display: top.display, detail: top.detail ?? null, points: pay, _badge: !a.negative ? WEEK_BADGE[a.key] : undefined });
+  }
+  if (data.throughWeek >= data.regularWeeks) for (const a of data.awards) {
+    const top = a.rows[0];
+    if (!top) continue;
+    rows.push({ league_id: leagueId, season: data.season, week: 0, scope: "season", award_key: a.key, title: a.title, team_id: top.teamId, user_id: owner.get(top.teamId) ?? null, display: top.display, detail: top.detail ?? null, points: a.negative ? 0 : SEASON_POINTS, _badge: !a.negative ? SEASON_BADGE[a.key] : undefined });
+  }
+  const { data: existing } = await db.from("superlative_wins").select("scope, week, award_key").eq("league_id", leagueId).eq("season", data.season);
+  const have = new Set((existing ?? []).map((e: any) => `${e.scope}:${e.week}:${e.award_key}`));
+  const fresh = rows.filter((r) => !have.has(`${r.scope}:${r.week}:${r.award_key}`));
+  if (!fresh.length) return { recorded: 0 };
+  await db.from("superlative_wins").upsert(fresh.map(({ _badge, ...r }) => r), { onConflict: "league_id,season,scope,week,award_key", ignoreDuplicates: true });
+  for (const r of fresh) {
+    if (!r.user_id) continue;
+    if (r.points > 0) {
+      const ref = `${leagueId}:${data.season}:${r.scope}:${r.week}:${r.award_key}`;
+      const { data: paid } = await db.from("predict_ledger").select("id").eq("user_id", r.user_id).eq("ref_type", "superlative").eq("ref_id", ref).limit(1);
+      if (!paid?.length) await db.rpc("predict_award", { _uid: r.user_id, _amount: r.points, _reason: `Superlative: ${r.title}`, _ref_type: "superlative", _ref_id: ref, _capped: false });
+    }
+    if (r._badge) await db.rpc("grant_badge", { _uid: r.user_id, _slug: r._badge, _detail: `${r.title}${r.week ? ` · Wk ${r.week}` : ""}`, _season: data.season, _league: leagueId });
+  }
+  return { recorded: fresh.length };
+}
+
+/** Recorded superlative wins for a league season (newest first). */
+export async function listSuperlativeWins(leagueId: string) {
+  const { season } = await currentWeek();
+  const db = await admin();
+  const { data } = await db.from("superlative_wins").select("scope, week, award_key, title, team_id, display, detail, points, created_at").eq("league_id", leagueId).eq("season", season).order("week", { ascending: false });
+  const { data: teams } = await db.from("teams_v2").select("id, name").eq("league_id", leagueId);
+  const nm = new Map((teams ?? []).map((t: any) => [t.id, t.name as string]));
+  return ((data ?? []) as any[]).map((r) => ({ ...r, team_name: nm.get(r.team_id) ?? "Team" })) as { scope: "week" | "season"; week: number; award_key: string; title: string; team_id: string; team_name: string; display: string; detail: string | null; points: number }[];
 }
