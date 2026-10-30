@@ -40,7 +40,7 @@ export async function waiverClearTime(leagueId: string) {
  * Returns the clear time, or null when his game hasn't started.
  */
 export async function gameLockedUntil(sport: WaiverSport, playerId: string) {
-  if (sport !== "nfl") return null;
+  if (sport !== "nfl") return dailyGameLock(sport, playerId);
   const db = await admin();
   const { data: p } = await db.from("nfl_players").select("nfl_team").eq("id", playerId).maybeSingle();
   if (!p?.nfl_team) return null;

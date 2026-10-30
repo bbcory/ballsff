@@ -35,6 +35,7 @@ const NFL_POS = ["QB", "RB", "WR", "TE", "K", "DEF"];
 const NBA_POS = ["G", "F", "C"];
 const NHL_POS = ["F", "D", "G"];
 const MLB_POS = ["IF", "OF", "SP", "RP"];
+const CFB_POS = ["QB", "RB", "WR", "TE", "TEAM"];
 const LABEL: Record<string, string> = { DEF: "D/ST" };
 
 type P = {
@@ -80,9 +81,9 @@ function summary(p: P) {
 function WeeklyRankingsPage() {
   const { activeLeague, activeLeagueId } = useActiveLeague();
   const leagueSport = activeLeague?.sport;
-  const dailySport = leagueSport === "nba" || leagueSport === "nhl" || leagueSport === "mlb" ? leagueSport : null;
+  const dailySport = leagueSport === "nba" || leagueSport === "nhl" || leagueSport === "mlb" || leagueSport === "ncaaf" ? leagueSport : null;
   const isNba = !!dailySport;
-  const POS = dailySport === "nhl" ? NHL_POS : dailySport === "mlb" ? MLB_POS : isNba ? NBA_POS : NFL_POS;
+  const POS = dailySport === "ncaaf" ? CFB_POS : dailySport === "nhl" ? NHL_POS : dailySport === "mlb" ? MLB_POS : isNba ? NBA_POS : NFL_POS;
   const { data, isLoading } = useQuery(weeklyRankingsFor(dailySport ?? "nfl", activeLeague?.id ?? null));
   const bundle = useQuery(leagueBundleQuery(activeLeagueId));
   const pool = useQuery(playerPoolQuery(activeLeagueId, "ALL", ""));
