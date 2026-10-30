@@ -157,15 +157,18 @@ export function handcuffBoard(players: LabPlayer[], intel: LabIntel | null): Han
     const bu = usageSummary(intel?.usage[backup.id]);
     const b = br.share ?? 0, t = third ? tr?.share ?? 0 : 0;
     const inherit = b + t > 0 ? b / (b + t) : 0.7;
-    // Backups rarely inherit the full job: committees, worse efficiency and fewer
-    // goal-line looks. He keeps his own work and picks up under half the gap.
-    // A backup who already has a real role (big share, receiving work) is proven
-    // in the offense and absorbs more of the vacated job than a pure reserve.
+    // NFL backs are replaceable: the next man up usually inherits most of the
+    // vacated work. Behind a bell-cow (one back owning the room) there's no
+    // committee waiting, so the cuff takes even more. A real current role and
+    // receiving work add a little more; a third back splits the rest.
     const gap = Math.max(0, starter.perWeek - backup.perWeek);
     const roleShare = Math.min(1, Math.max(0, ((br.share ?? 0) - 10) / 30));
-    const take = 0.4 + 0.3 * roleShare + ((bu.tgt ?? 0) >= 3 ? 0.05 : 0);
-    const cap = Math.max(starter.perWeek * 0.85, backup.perWeek * 1.1);
-    const ifOut = round1(Math.min(cap, backup.perWeek + gap * take * inherit));
+    const bellCow = Math.min(1, Math.max(0, ((sr.share ?? 0) - 55) / 25));
+    const take = Math.min(0.9, 0.6 + 0.15 * bellCow + 0.1 * roleShare + ((bu.tgt ?? 0) >= 3 ? 0.05 : 0));
+    const cap = Math.max(starter.perWeek * 0.95, backup.perWeek * 1.4);
+    // A backup already producing with the starter healthy only gains work when he sits.
+    const floor = backup.perWeek * 1.2;
+    const ifOut = round1(Math.max(floor, Math.min(cap, backup.perWeek + gap * take * inherit)));
     const startingNow = br.fillIn;
     const reason = startingNow
       ? `Starting while ${starter.name} is out — a waiver add for now, a handcuff once he's back.`
