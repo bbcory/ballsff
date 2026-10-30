@@ -218,7 +218,7 @@ export function computeSuperlatives(input: SuperlativesInput): Award[] {
   // Coaching
   const hasLineups = all.some((x) => x.optimal > 0);
   if (hasLineups) {
-    awards.push(team("tactician", "coach", "Master Tactician", "Highest share of the best possible lineup actually started.", (x) => (x.optimal ? x.actualStart / x.optimal : 0), (x) => pct(x.optimal ? x.actualStart / x.optimal : 0), (x) => `${f1(x.optimal - x.actualStart)} pts left`));
+    awards.push(team("tactician", "coach", "Master Tactician", "Highest share of the best possible lineup actually started.", (x) => (x.optimal ? (100 * x.actualStart) / x.optimal : 0), (x) => pct(x.optimal ? x.actualStart / x.optimal : 0), (x) => `${f1(x.optimal - x.actualStart)} pts left`));
     awards.push(team("head-in-hands", "coach", "Head in Hands", "Most points left on the bench versus the best possible lineup.", (x) => x.optimal - x.actualStart, (x) => f1(x.optimal - x.actualStart), (x) => `${f1(x.bench)} total bench pts`));
     awards.push(team("costly", "coach", "Costly Benchings", "Losses the best possible lineup would have won.", (x) => x.costly, (x) => `${x.costly}`, (x) => (x.costlyWeeks.length ? `Wk ${x.costlyWeeks.join(", ")}` : "None")));
     awards.push(moment("bench-bomb", "coach", "Bench Bomb", "Most points left on the bench in a single week.", moments.benchBomb));
@@ -226,9 +226,9 @@ export function computeSuperlatives(input: SuperlativesInput): Award[] {
 
   // Luck
   awards.push(team("horseshoe", "luck", "The Golden Horseshoe", "Real win % furthest above all-play win % (record better than the scoring).",
-    (x) => x.w / games(x) - x.apW / (x.apW + x.apL || 1), (x) => sgn((x.w / games(x) - x.apW / (x.apW + x.apL || 1)) * 100) + "%", (x) => `${x.w}-${x.l} real · ${x.apW}-${x.apL} all-play`));
+    (x) => 100 * (x.w / games(x) - x.apW / (x.apW + x.apL || 1)), (x) => sgn((x.w / games(x) - x.apW / (x.apW + x.apL || 1)) * 100) + "%", (x) => `${x.w}-${x.l} real · ${x.apW}-${x.apL} all-play`));
   awards.push(team("heartbreak", "luck", "The Heartbreak Kid", "Real win % furthest below all-play win %.",
-    (x) => x.w / games(x) - x.apW / (x.apW + x.apL || 1), (x) => sgn((x.w / games(x) - x.apW / (x.apW + x.apL || 1)) * 100) + "%", (x) => `${x.w}-${x.l} real · ${x.apW}-${x.apL} all-play`, true));
+    (x) => 100 * (x.w / games(x) - x.apW / (x.apW + x.apL || 1)), (x) => sgn((x.w / games(x) - x.apW / (x.apW + x.apL || 1)) * 100) + "%", (x) => `${x.w}-${x.l} real · ${x.apW}-${x.apL} all-play`, true));
   awards.push(team("tough-luck", "luck", "Tough-Luck Losses", "Losses while scoring in the top half of the league that week.", (x) => x.toughLosses, (x) => `${x.toughLosses}`));
   awards.push(team("lucky-wins", "luck", "Stole One", "Wins while scoring in the bottom half that week.", (x) => x.luckyWins, (x) => `${x.luckyWins}`));
   awards.push(team("punching-bag", "luck", "Punching Bag", "Most points scored against.", (x) => x.pa, (x) => f1(x.pa), (x) => `${f1(x.pa / games(x))} per game`));
