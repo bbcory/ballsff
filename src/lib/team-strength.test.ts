@@ -47,4 +47,16 @@ describe("team strength", () => {
     const ranked = rankStrength([up, qbs]);
     expect(ranked[0]!.team_id).toBe("a");
   });
+  it("a standalone bench piece out-values a spiky handcuff", () => {
+    const cuff = teamStrength("a", [...core("a"), pl("q", "QB", 20), pl("cuff", "RB", 5, undefined, 0, [2, 3, 24, 2, 22, 3])], slots1, weeks, repl);
+    const real = teamStrength("b", [...core("b"), pl("q", "QB", 20), pl("mon", "RB", 10.5, undefined, 0, [9, 12, 10, 11, 14, 10])], slots1, weeks, repl);
+    expect(real.upside).toBeGreaterThan(cuff.upside);
+    expect(real.assets).toBeGreaterThan(cuff.assets);
+  });
+  it("bench studs count even behind a stacked lineup", () => {
+    const thin = teamStrength("a", [...core("a"), pl("q", "QB", 20)], slots1, weeks, repl);
+    const deep = teamStrength("b", [...core("b"), pl("q", "QB", 20), pl("bw1", "WR", 14.7), pl("bw2", "WR", 13.5)], slots1, weeks, repl);
+    expect(deep.assets).toBeGreaterThan(thin.assets + 10);
+    expect(rankStrength([thin, deep])[0]!.team_id).toBe("b");
+  });
 });
