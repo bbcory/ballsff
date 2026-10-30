@@ -11,6 +11,7 @@ const TABS = [
   { to: "/admin/engagement", label: "Engagement" },
   { to: "/admin/notifications", label: "Notifications" },
   { to: "/admin/leagues", label: "Leagues" },
+  { to: "/admin/league-history", label: "League History" },
   { to: "/admin/health", label: "Health" },
   { to: "/admin/trade-lab", label: "Trade Lab" },
   { to: "/admin/rank-gaps", label: "Rank Gaps" },

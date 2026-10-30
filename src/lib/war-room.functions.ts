@@ -198,7 +198,14 @@ export const getRivalries = createServerFn({ method: "POST" })
       .map((g) => ({ g, h: pts.get(`${g.home_team_id}:${g.week}`), w: pts.get(`${g.away_team_id}:${g.week}`) }))
       .filter((x) => x.h != null && x.w != null)
       .map(({ g, h, w }) => ({ season: yr, week: g.week, homeId: g.home_team_id, awayId: g.away_team_id, homePts: Number(h), awayPts: Number(w), playoff: Boolean(g.is_playoff) }));
-    return { teams: teams ?? [], games };
+    // Imported older ESPN seasons (never the current season).
+    const [{ data: hf }, { data: hm }] = await Promise.all([
+      a.from("league_history_franchises").select("season, espn_team_id, owner_ids, team_name, team_id, former_label").eq("league_id", data.leagueId),
+      a.from("league_history_matchups").select("season, week, home_espn_id, away_espn_id, home_pts, away_pts, is_playoff").eq("league_id", data.leagueId).lt("season", yr),
+    ]);
+    const { historyGames, formerTeams } = await import("./league-history");
+    const past = historyGames((hf ?? []) as any, (hm ?? []) as any);
+    return { teams: [...(teams ?? []), ...formerTeams((hf ?? []) as any)], games: [...past, ...games] };
   });
 
 export const rivalriesQuery = (leagueId: string | null) =>
