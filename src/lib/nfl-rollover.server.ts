@@ -106,6 +106,12 @@ export async function runNflRollover(mode: "rollover" | "touchup") {
     }
   });
   await step("Power rankings", async () => { await (await import("./power-rankings-ai.server")).publishAllFootballRankings(); });
+  await step("Trade retros", async () => {
+    const db = (await import("@/integrations/supabase/client.server")).supabaseAdmin;
+    const { data: lgs } = await db.from("leagues").select("id, sport");
+    const th = await import("./trade-history.server");
+    for (const l of (lgs ?? []).filter((x) => !x.sport || x.sport === "nfl")) await th.writeTradeRetros(l.id).catch(() => null);
+  });
   (await import("./player-value.server")).clearPlayerValueCache();
 
   const now = new Date().toISOString();
