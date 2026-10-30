@@ -361,7 +361,17 @@ function MyTeamPage() {
 
   if (!teamId) {
     if (open.isPending || bundle.isPending) return <MyTeamSkeleton />;
-    return <p className="px-1 py-6 text-sm text-muted-foreground">You do not own a team in this league yet.</p>;
+    return <div className="mx-auto max-w-sm px-1 py-8 text-center">
+      <p className="text-sm font-semibold">You're viewing this league without a team</p>
+      <p className="mt-1 text-xs text-muted-foreground">You can still follow along: standings, matchups, trades and awards are all open. Setting a lineup, adding players and trading need a team — ask the commissioner for an invite to an open team.</p>
+      <div className="mt-4 grid grid-cols-2 gap-2">
+        <Link to="/schedule" search={{ rivalry: undefined }} className="rounded-lg border border-border bg-surface-2 py-2 text-xs font-semibold">Standings & schedule</Link>
+        <Link to="/matchups" className="rounded-lg border border-border bg-surface-2 py-2 text-xs font-semibold">Matchups</Link>
+        <Link to="/trades" className="rounded-lg border border-border bg-surface-2 py-2 text-xs font-semibold">Trades</Link>
+        <Link to="/superlatives" className="rounded-lg border border-border bg-surface-2 py-2 text-xs font-semibold">Superlatives</Link>
+      </div>
+      <Link to="/leagues" className="mt-3 block text-xs font-semibold text-primary">Back to my leagues</Link>
+    </div>;
   }
 
   const starters = slots.filter((s) => isStarterSlot(s.slot));
