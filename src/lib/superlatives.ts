@@ -11,7 +11,7 @@ export interface AwardRow {
   value: number;
   display: string;
   /** Short context, e.g. "Wk 4 vs Team Ben" or a player name. */
-  detail?: string;
+  detail?: string | undefined;
 }
 
 export interface Award {
