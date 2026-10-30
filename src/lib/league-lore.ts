@@ -289,18 +289,34 @@ export function noTradeRecords(games: LoreGame[], rows: LoreRosterRow[], trades:
 
 // ---------- drafts ----------
 
+/** Kickers and defenses are skipped in draft grading; QBs count at this share since they score more by default. */
+export const DRAFT_SKIP = new Set(["K", "PK", "DST", "D/ST", "DEF", "D"]);
+export const DRAFT_QB_WEIGHT = 0.7;
+
 export function draftGrades(picks: LorePick[], rows: LoreRosterRow[], season: number) {
   const pts = new Map<string, number>();
-  for (const r of rows) if (r.season === season && isStarter(r.slot)) pts.set(r.player, (pts.get(r.player) ?? 0) + r.pts);
+  const pos = new Map<string, string>();
+  for (const r of rows) {
+    if (r.season !== season) continue;
+    if (r.pos) pos.set(r.player, r.pos.toUpperCase());
+    if (isStarter(r.slot)) pts.set(r.player, (pts.get(r.player) ?? 0) + r.pts);
+  }
   const sp = picks.filter((p) => p.season === season);
-  const ranked = [...sp].sort((a, b) => (pts.get(b.player) ?? 0) - (pts.get(a.player) ?? 0));
-  const rank = new Map(ranked.map((p, i) => [p.player, i + 1]));
-  const graded = sp.map((p) => ({ ...p, pts: r1(pts.get(p.player) ?? 0), value: p.overall - (rank.get(p.player) ?? sp.length) }));
+  const skip = (p: LorePick) => DRAFT_SKIP.has(pos.get(p.player) ?? "");
+  const adj = (p: LorePick) => (pts.get(p.player) ?? 0) * (pos.get(p.player) === "QB" ? DRAFT_QB_WEIGHT : 1);
+  const live = sp.filter((p) => !skip(p));
+  const slot = new Map([...live].sort((a, b) => a.overall - b.overall).map((p, i) => [p.player, i + 1]));
+  const rank = new Map([...live].sort((a, b) => adj(b) - adj(a)).map((p, i) => [p.player, i + 1]));
+  const graded = sp.map((p) => ({
+    ...p, pts: r1(pts.get(p.player) ?? 0), skip: skip(p),
+    value: skip(p) ? 0 : (slot.get(p.player) ?? 0) - (rank.get(p.player) ?? live.length),
+  }));
   const rounds = Math.max(0, ...sp.map((p) => p.round));
+  const gradable = graded.filter((p) => !p.skip);
   return {
     picks: graded.sort((a, b) => a.overall - b.overall),
-    steals: graded.filter((p) => p.round > Math.min(4, rounds / 3)).sort((a, b) => b.value - a.value).slice(0, 5),
-    busts: graded.filter((p) => p.round <= 3).sort((a, b) => a.value - b.value).slice(0, 5),
+    steals: gradable.filter((p) => p.round > Math.min(4, rounds / 3)).sort((a, b) => b.value - a.value).slice(0, 5),
+    busts: gradable.filter((p) => p.round <= 3).sort((a, b) => a.value - b.value).slice(0, 5),
   };
 }
 
