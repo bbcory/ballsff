@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 
 import { PageHeader } from "@/components/league/page-header";
 import { SectionCard } from "@/components/league/section-card";
+import { RecapShareButton } from "@/components/league/recap-share";
 import { useActiveLeague } from "@/lib/active-league";
 import { leagueRecapListQuery, leagueRecapQuery } from "@/lib/engine-queries";
 
@@ -22,7 +23,7 @@ export const Route = createFileRoute("/_league/recap")({
 });
 
 function RecapPage() {
-  const { activeLeagueId } = useActiveLeague();
+  const { activeLeagueId, activeLeague } = useActiveLeague();
   const list = useQuery(leagueRecapListQuery(activeLeagueId));
   const [pick, setPick] = useState<{ season: number; week: number } | null>(null);
   const recapQ = useQuery(leagueRecapQuery(activeLeagueId, pick?.season, pick?.week));
@@ -64,6 +65,7 @@ function RecapPage() {
             <h2 className="mt-1 text-lg font-bold tracking-tight">{recap.headline}</h2>
             <p className="mt-1 text-sm text-muted-foreground">{recap.summary}</p>
           </div>
+          <RecapShareButton league={activeLeague?.name ?? "My league"} week={recap.data.week} matchups={recap.data.matchups} />
 
           <SectionCard title="Every matchup">
             <ul className="space-y-3">
