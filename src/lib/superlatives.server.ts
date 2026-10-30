@@ -100,7 +100,7 @@ async function loadAcquisitions(leagueId: string, lastFinal: number, trades: Tra
     // ESPN logs waivers that run Wednesday under the next scoring period; scan one past the last final week.
     const pages = await Promise.all(Array.from({ length: lastFinal + 1 }, (_, i) => espnJson(`${ESPN_BASE}?view=mTransactions2&scoringPeriodId=${i + 1}`).catch(() => null)));
     pages.forEach((page, i) => {
-      for (const tx of (page?.transactions ?? []) as any[]) {
+      for (const tx of (page?.["transactions"] ?? []) as any[]) {
         if (tx.status !== "EXECUTED") continue;
         const how = tx.type === "WAIVER" || tx.type === "FREEAGENT" ? "pickup" : tx.type === "TRADE_ACCEPT" || tx.type === "TRADE_UPHOLD" ? "trade" : null;
         if (!how) continue;
