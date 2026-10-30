@@ -25,7 +25,7 @@ export const Route = createFileRoute("/_league/history")({
       { property: "og:description", content: "Champions, records and legendary league moments." },
     ],
   }),
-  validateSearch: (s: Record<string, unknown>) => ({ tab: (TABS.some((t) => t.key === s.tab) ? s.tab : "records") as TabKey }),
+  validateSearch: (s: Record<string, unknown>) => ({ tab: TABS.some((t) => t.key === s.tab) ? (s.tab as TabKey) : undefined }),
   component: HistoryPage,
 });
 
@@ -52,7 +52,7 @@ function HistoryPage() {
   const remove = useServerFn(deleteHistoryEntry);
 
   const isCommish = useCommish();
-  const { tab } = Route.useSearch();
+  const tab = Route.useSearch().tab ?? "records";
   const [open, setOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [form, setForm] = useState(empty);
