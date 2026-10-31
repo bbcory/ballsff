@@ -379,7 +379,6 @@ export function Playoffs({ board, extras, model, teamId }: { board: LabBoard; ex
     def: model.fas.filter((a) => a.position === "DEF").map((a) => ({ a, p: weekProjection(a, w, board, extras) })).sort((x, y) => y.p - x.p).slice(0, 3),
     k: model.fas.filter((a) => a.position === "K").map((a) => ({ a, p: weekProjection(a, w, board, extras) })).sort((x, y) => y.p - x.p).slice(0, 2),
   }));
-  const ranked = [...model.sim.values()].sort((a, b) => b.title - a.title);
   const mySim = model.sim.get(teamId);
   const likelySeed = mySim ? Math.round(mySim.avgSeed) : null;
   const mine = rosterOf(board, teamId).map((a) => ({ a, po: playoffRow(a, board, extras) }));
@@ -389,8 +388,9 @@ export function Playoffs({ board, extras, model, teamId }: { board: LabBoard; ex
   return (
     <div className="space-y-3">
       <Takeaway>
-        Fantasy playoffs: weeks {board.playoffWeeks.join(", ")}. {best ? `${best.a.name} has your best playoff outlook.` : ""} {worst && worst.po.schedule < 40 ? `${worst.a.name}'s is tough — consider selling before then.` : ""}
+        Fantasy playoffs: weeks {board.playoffWeeks.join(", ")}.{likelySeed ? ` Most likely seed #${likelySeed}.` : ""} {best ? `${best.a.name} has your best playoff outlook.` : ""} {worst && worst.po.schedule < 40 ? `${worst.a.name}'s is tough — consider selling before then.` : ""}
       </Takeaway>
+      <TitleRace board={board} model={model} teamId={teamId} />
 
       <Panel title="Playoff matchups">
         <div className="mb-2 space-y-1.5">
