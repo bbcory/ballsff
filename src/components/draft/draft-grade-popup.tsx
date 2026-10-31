@@ -83,7 +83,7 @@ export function DraftGradePopup() {
         <p className="text-[11px] text-muted-foreground">Your best projected lineup is already set.</p>
         <div className="flex gap-2">
           <Button variant="secondary" className="flex-1" asChild onClick={close}>
-            <Link to="/draft-recap">All grades</Link>
+            <Link to="/draft-recap" search={{ player: undefined }}>All grades</Link>
           </Button>
           <Button className="flex-1" onClick={close}>Let's go</Button>
         </div>
