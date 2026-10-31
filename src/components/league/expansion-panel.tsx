@@ -2,7 +2,8 @@ import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { Crown, Shield, ShieldCheck, Sparkles } from "lucide-react";
+import { Crown, Radio, Shield, ShieldCheck, Sparkles } from "lucide-react";
+import { Link } from "@tanstack/react-router";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -18,13 +19,48 @@ import { ROOKIE_ENTRY_LABELS, type RookieEntry } from "@/lib/expansion";
 
 const key = (leagueId: string) => ["engine", "expansion", leagueId];
 
+/** League-wide "event" banner: shows on League Home while an expansion is underway. */
+export function ExpansionLiveBanner({ leagueId }: { leagueId: string | null }) {
+  const fetchState = useServerFn(getExpansion);
+  const q = useQuery({
+    queryKey: key(leagueId ?? ""),
+    queryFn: () => fetchState({ data: { leagueId: leagueId! } }),
+    enabled: Boolean(leagueId),
+    refetchInterval: (query) => (query.state.data?.expansion?.status === "draft" ? 4000 : 60000),
+  });
+  const s = q.data;
+  const exp = s?.expansion;
+  if (!s || !exp || (exp.status !== "draft" && exp.status !== "protect")) return null;
+  const name = (id: string | null) => s.teams.find((t) => t.id === id)?.name ?? "Team";
+  const last = "picks" in s && s.picks.length ? s.picks[s.picks.length - 1] : null;
+  const live = exp.status === "draft";
+  return (
+    <Link
+      to="/dynasty"
+      search={{ tab: "expansion" } as never}
+      className="block overflow-hidden rounded-2xl border border-dynasty/50 bg-gradient-to-br from-dynasty/25 via-dynasty/10 to-transparent p-3"
+    >
+      <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-dynasty">
+        {live ? <Radio className="size-3.5 animate-pulse" /> : <Crown className="size-3.5" />}
+        {live ? "Expansion Draft · Live" : "Expansion · Protection window"}
+      </div>
+      <div className="mt-1 text-base font-bold">
+        {live ? `Pick ${exp.currentPick + 1} of ${exp.totalPicks} — ${name(exp.onClock)} on the clock` : `${exp.newTeamIds.length} new franchise${exp.newTeamIds.length === 1 ? "" : "s"} coming. Protect ${exp.protectCount} players.`}
+      </div>
+      <div className="text-xs text-muted-foreground">
+        {live && last ? `Last: ${name(last.teamId)} took ${last.player.name} from ${name(last.fromTeamId)}` : live ? "Tap to watch every pick" : `${exp.submittedTeamIds.length} lists in · tap to set yours`}
+      </div>
+    </Link>
+  );
+}
+
 export function ExpansionPanel({ leagueId, isCommish }: { leagueId: string | null; isCommish: boolean }) {
   const fetchState = useServerFn(getExpansion);
   const q = useQuery({
     queryKey: key(leagueId ?? ""),
     queryFn: () => fetchState({ data: { leagueId: leagueId! } }),
     enabled: Boolean(leagueId),
-    refetchInterval: (query) => (query.state.data?.expansion?.status === "draft" ? 5000 : false),
+    refetchInterval: (query) => (query.state.data?.expansion?.status === "draft" ? 3000 : false),
   });
   if (!leagueId) return null;
   if (q.isLoading) return <p className="text-sm text-muted-foreground">Loading expansion…</p>;
@@ -249,12 +285,35 @@ function DraftStage({ leagueId, isCommish, state, teamName }: { leagueId: string
   });
   const positions = useMemo(() => ["ALL", ...new Set(state.pool.map((p) => p.position).filter(Boolean))], [state.pool]);
   const pool = state.pool.filter((p) => pos === "ALL" || p.position === pos);
+  const last = state.picks.length ? state.picks[state.picks.length - 1] : null;
+  const hit = [...new Set(state.picks.map((p) => p.fromTeamId))];
 
   return (
     <div className="space-y-3">
-      <div className="rounded-xl border border-dynasty/40 bg-dynasty/10 p-3 text-sm">
-        <div className="font-semibold">Pick {exp.currentPick + 1} of {exp.totalPicks}</div>
-        <div className="text-muted-foreground">On the clock: {exp.onClock ? teamName(exp.onClock) : "—"}{myTurn ? " (you)" : ""}</div>
+      <div className="overflow-hidden rounded-2xl border border-dynasty/50 bg-gradient-to-br from-dynasty/25 via-dynasty/10 to-transparent p-4">
+        <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-dynasty">
+          <Radio className="size-3.5 animate-pulse" /> Live · Pick {exp.currentPick + 1} of {exp.totalPicks}
+        </div>
+        <div className="mt-1 text-lg font-extrabold">{exp.onClock ? teamName(exp.onClock) : "—"} {myTurn ? "(you)" : ""}</div>
+        <div className="text-xs text-muted-foreground">is on the clock{!canPick ? " · you're watching live" : ""}</div>
+        {last && (
+          <div className="mt-3 flex items-center gap-3 rounded-xl border border-border bg-background/60 p-2">
+            {last.player.headshot ? <img src={last.player.headshot} alt="" className="size-11 rounded-full bg-muted object-cover" /> : <div className="size-11 rounded-full bg-muted" />}
+            <div className="min-w-0">
+              <div className="text-[11px] font-semibold uppercase text-muted-foreground">Pick {last.pickNo} · {teamName(last.teamId)}</div>
+              <div className="truncate text-sm font-bold">{last.player.name} <span className="font-normal text-muted-foreground">{last.player.position}</span></div>
+              <div className="text-xs text-muted-foreground">taken from {teamName(last.fromTeamId)}</div>
+            </div>
+          </div>
+        )}
+        {hit.length > 0 && (
+          <div className="mt-3">
+            <div className="mb-1 text-[11px] font-semibold uppercase text-muted-foreground">Already lost a player (safe now)</div>
+            <div className="flex flex-wrap gap-1">
+              {hit.map((id) => <span key={id} className="inline-flex items-center gap-1 rounded-full border border-border px-2 py-0.5 text-xs"><ShieldCheck className="size-3" />{teamName(id)}</span>)}
+            </div>
+          </div>
+        )}
       </div>
       <div className="flex gap-1.5 overflow-x-auto">
         {positions.map((p) => (
@@ -286,7 +345,7 @@ function Results({ state, teamName }: { state: Full; teamName: (id: string) => s
         <div className="rounded-xl border border-border bg-surface p-3">
           <div className="mb-1 text-sm font-semibold">Expansion picks</div>
           <ul className="space-y-1 text-sm">
-            {state.picks.map((p) => (
+            {(exp.status === "draft" ? [...state.picks].reverse() : state.picks).map((p) => (
               <li key={p.pickNo} className="flex gap-2">
                 <span className="w-6 text-muted-foreground">{p.pickNo}</span>
                 <span className="flex-1 truncate">{teamName(p.teamId)}: {p.player.name} <span className="text-muted-foreground">({p.player.position})</span></span>
