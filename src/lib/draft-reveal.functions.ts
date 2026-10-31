@@ -48,9 +48,7 @@ export const runDraftOrderLottery = createServerFn({ method: "POST" })
     if (r !== "commissioner" && r !== "co_commissioner") throw new Error("Commissioner only.");
     const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
     const { data: draft } = await db.from("drafts").select("status").eq("league_id", data.leagueId).maybeSingle();
-    if (draft && draft.status !== "scheduled" && draft.status !== "pending" && draft.status !== "complete") {
-      if (draft.status === "live" || draft.status === "paused") throw new Error("The draft has already started.");
-    }
+    if (draft && (draft.status === "live" || draft.status === "paused")) throw new Error("The draft has already started.");
     const { data: teams } = await db.from("teams_v2").select("id, name, logo_url").eq("league_id", data.leagueId);
     const list = teams ?? [];
     if (list.length < 2) throw new Error("Need at least two teams.");
