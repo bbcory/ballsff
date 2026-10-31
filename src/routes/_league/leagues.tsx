@@ -196,7 +196,7 @@ function LeaguesPage() {
           </div>
           <p className="text-[11px] text-muted-foreground">
             {sport === "nfl"
-              ? `${settings.teamCount} teams · ${scoringLabel(settings.scoring)} · ${settings.draft.type === "snake" ? "Snake" : "Linear"} draft · ${starterCount(settings.slots)} starters. You become the commissioner.`
+              ? `${settings.teamCount} teams · ${settings.format === "dynasty" ? "Dynasty" : "Redraft"} · ${scoringLabel(settings.scoring)} · ${settings.draft.type === "snake" ? "Snake" : "Linear"} draft · ${starterCount(settings.slots)} starters. You become the commissioner.`
               : `${settings.teamCount} teams · ${settings.draft.type === "snake" ? "Snake" : "Linear"} draft · ${starterCount(settings.slots)} starters with daily lineups. You become the commissioner.`}
           </p>
           <div className="flex items-center justify-between gap-3">
