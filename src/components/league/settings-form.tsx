@@ -219,6 +219,59 @@ export function LeagueSettingsForm({
         </Row>
       </Section>
 
+      {value.format !== "redraft" && (
+        <Section title="👑 Dynasty" hint="Rookie drafts, tradable future picks and the taxi squad. Rookie drafts start after your startup draft is done.">
+          <Row label="Rookie draft rounds">
+            <select className={selectClass} value={value.dynasty.rookieRounds} onChange={(e) => set({ dynasty: { ...value.dynasty, rookieRounds: Number(e.target.value) } })}>
+              {[2, 3, 4, 5, 6].map((n) => <option key={n} value={n}>{n} rounds</option>)}
+            </select>
+          </Row>
+          <Row label="Rookie pick clock">
+            <select className={selectClass} value={value.dynasty.rookieSecondsPerPick} onChange={(e) => set({ dynasty: { ...value.dynasty, rookieSecondsPerPick: Number(e.target.value) } })}>
+              {[[60, "1 min"], [90, "90s"], [120, "2 min"], [3600, "1 hour"], [14400, "4 hours"], [28800, "8 hours"], [86400, "24 hours"]].map(([s, l]) => <option key={s} value={s}>{l}</option>)}
+            </select>
+          </Row>
+          <Row label="Rookie draft order">
+            <select className={selectClass} value={value.dynasty.orderRule} onChange={(e) => set({ dynasty: { ...value.dynasty, orderRule: e.target.value as never } })}>
+              <option value="reverse">Reverse standings</option>
+              <option value="lottery">Lottery (non-playoff)</option>
+              <option value="toilet_bowl">Consolation bracket</option>
+              <option value="manual">Commissioner sets</option>
+            </select>
+          </Row>
+          {value.dynasty.orderRule === "lottery" && (
+            <Row label="Lottery odds for worst team">
+              <NumberField min={1} max={10} value={value.dynasty.lotteryWeight} onChange={(e) => set({ dynasty: { ...value.dynasty, lotteryWeight: num(e.target.value) || 1 } })} />
+            </Row>
+          )}
+          <Row label="Tradable future seasons">
+            <select className={selectClass} value={value.dynasty.pickYears} onChange={(e) => set({ dynasty: { ...value.dynasty, pickYears: Number(e.target.value) } })}>
+              {[1, 2, 3, 4].map((n) => <option key={n} value={n}>{n} {n === 1 ? "year" : "years"}</option>)}
+            </select>
+          </Row>
+          <Row label="Taxi squad">
+            <Switch checked={value.dynasty.taxiEnabled} onCheckedChange={(on) => set({ dynasty: { ...value.dynasty, taxiEnabled: on } })} />
+          </Row>
+          {value.dynasty.taxiEnabled && (
+            <>
+              <Row label="Taxi spots">
+                <NumberField min={1} max={10} value={value.dynasty.taxiSize} onChange={(e) => set({ dynasty: { ...value.dynasty, taxiSize: num(e.target.value) || 1 } })} />
+              </Row>
+              <Row label="Taxi eligibility">
+                <select className={selectClass} value={value.dynasty.taxiMaxYears} onChange={(e) => set({ dynasty: { ...value.dynasty, taxiMaxYears: Number(e.target.value) } })}>
+                  <option value={1}>Rookies only</option>
+                  <option value={2}>First 2 seasons</option>
+                  <option value={3}>First 3 seasons</option>
+                </select>
+              </Row>
+              <Row label="Lock taxi during season">
+                <Switch checked={value.dynasty.taxiLocksInSeason} onCheckedChange={(on) => set({ dynasty: { ...value.dynasty, taxiLocksInSeason: on } })} />
+              </Row>
+            </>
+          )}
+        </Section>
+      )}
+
       <Section title="Season">
         <Row label="Regular season weeks">
           <NumberField min={4} value={value.schedule.regular_season_weeks}
