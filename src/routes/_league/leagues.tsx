@@ -1,3 +1,4 @@
+import { DynastyCrown } from "@/components/league/dynasty-badge";
 import { Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { createFileRoute, useNavigate, useRouterState } from "@tanstack/react-router";
@@ -115,7 +116,7 @@ function LeaguesPage() {
             <div key={l.id} className="flex items-center gap-3 px-4 py-3">
               <Users className="h-4 w-4 shrink-0 text-primary" />
               <span className="min-w-0 flex-1">
-                <span className="block truncate text-sm font-semibold">{l.name}</span>
+                <span className="flex items-center gap-1.5"><span className="truncate text-sm font-semibold">{l.name}</span>{l.isDynasty && <DynastyCrown />}</span>
                 <span className="block text-[11px] uppercase text-muted-foreground">
                   {l.isTest ? "Test league" : `${l.season} season`} · {l.role === "member" ? "Member" : "Commissioner"}
                   {l.myTeamName ? ` · ${l.myTeamName}` : " · No team yet"}
