@@ -44,13 +44,12 @@ export const createRoom = createServerFn({ method: "POST" })
     await requireMember();
     const supabase = await db();
 
-    const { data: rankings } = await supabase
-      .from("player_rankings")
-      .select("id, rank, name, position, nfl_team")
-      .order("rank");
-    const board = ((rankings ?? []) as RoomBoardPlayer[])
-      .slice()
-      .sort((a, b) => sortKey(a) - sortKey(b));
+    const { requireLeague } = await import("./session.server");
+    const { leagueId } = await requireLeague();
+    const { getEnrichedCustomBoard } = await import("./draft-board.server");
+    const board: RoomBoardPlayer[] = (await getEnrichedCustomBoard(leagueId)).map((p) => ({
+      id: p.id, rank: p.rank, name: p.name, position: p.position, nfl_team: p.nflTeam,
+    }));
     if (board.length < data.teamCount * 3) {
       throw new Error("Import more players on the Player Rankings page first.");
     }

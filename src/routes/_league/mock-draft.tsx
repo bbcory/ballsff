@@ -41,6 +41,8 @@ export const Route = createFileRoute("/_league/mock-draft")({
         content:
           "Run a full 16-round snake mock draft against AI managers that pick off the league board with real roster needs.",
       },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
       { property: "og:title", content: "Mock Draft — BB Sports" },
       {
         property: "og:description",
@@ -75,7 +77,6 @@ function sortKey(p: { rank: number; position: string }) {
 
 function MockDraftPage() {
   const league = useLeague();
-  const { data: rankings = [] } = useQuery(playerRankingsQuery);
   const { espnTeamId, team: myTeam } = useMyLeagueTeam();
   const queryClient = useQueryClient();
 
@@ -100,27 +101,16 @@ function MockDraftPage() {
   const rounds = 16;
   const totalPicks = teamCount * rounds;
 
-  const board = useMemo<BoardPlayer[]>(
-    () =>
-      rankings
-        .map((r) => ({
-          id: r.id,
-          rank: r.rank,
-          name: r.name,
-          position: normalizePosition(r.position),
-          nfl_team: r.nfl_team,
-        }))
-        // Kickers and defenses are ranked on their own boards, so they sit below the skill players.
-        .sort((a, b) => sortKey(a) - sortKey(b)),
-    [rankings],
-  );
-
   const mockBoardFn = useServerFn(getMockBoard);
   const { data: enriched = [] } = useQuery({
-    queryKey: ["mock-board"],
+    queryKey: ["mock-board", league.id],
     queryFn: () => mockBoardFn(),
-    staleTime: 5 * 60 * 1000,
+    staleTime: 60_000,
   });
+  const board = useMemo<BoardPlayer[]>(() => enriched.map((p) => ({
+    id: p.id, rank: p.rank, name: p.name,
+    position: normalizePosition(p.position), nfl_team: p.nflTeam,
+  })), [enriched]);
   const displayById = useMemo(
     () => new Map(enriched.map((p) => [p.id, p])),
     [enriched],
