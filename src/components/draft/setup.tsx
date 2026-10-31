@@ -2,7 +2,11 @@
 import { useEffect, useState } from "react";
 import { ArrowDown, ArrowUp } from "lucide-react";
 import { Link } from "@tanstack/react-router";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
+import { toast } from "sonner";
+import { runDraftOrderLottery } from "@/lib/draft-reveal.functions";
+import { ReplayRevealButton } from "@/components/draft/order-reveal";
 
 import { useActiveLeague } from "@/lib/active-league";
 import { leagueSettingsQuery } from "@/lib/engine-queries";
@@ -122,6 +126,9 @@ export function DraftSetup({
         </Link>
       )}
 
+      {!isDynasty && isCommish && <LotteryCard teamCount={teams.length} />}
+      {!isDynasty && !isCommish && <div className="mt-3"><ReplayRevealButton /></div>}
+
       <section className="mt-3">
         <h3 className="mb-1.5 px-1 text-[11px] font-bold uppercase tracking-[0.18em] text-muted-foreground">Draft order</h3>
         <ul className="overflow-hidden rounded-xl border border-border">
@@ -176,6 +183,42 @@ export function DraftSetup({
           {starting ? "Starting…" : "Start draft"}
         </button>
       )}
+    </div>
+  );
+}
+
+function LotteryCard({ teamCount }: { teamCount: number }) {
+  const { activeLeagueId } = useActiveLeague();
+  const run = useServerFn(runDraftOrderLottery);
+  const qc = useQueryClient();
+  const [busy, setBusy] = useState(false);
+  return (
+    <div className="mt-3 rounded-xl border border-dynasty/50 bg-dynasty/5 p-3">
+      <h3 className="font-display text-sm font-bold uppercase tracking-widest text-dynasty">Draft order lottery</h3>
+      <p className="mt-1 text-xs text-muted-foreground">
+        Equal odds — every team has a {teamCount ? Math.round(1000 / teamCount) / 10 : 0}% shot at #1. The whole league gets a live envelope reveal.
+      </p>
+      <div className="mt-2 flex items-center gap-2">
+        <button
+          type="button"
+          disabled={busy || teamCount < 2}
+          onClick={() => {
+            if (!window.confirm("Run the official lottery? This replaces the current order.")) return;
+            setBusy(true);
+            void run({ data: { leagueId: activeLeagueId! } })
+              .then(() => {
+                toast.success("Order drawn — the reveal is live for everyone.");
+                void qc.invalidateQueries();
+              })
+              .catch((e: Error) => toast.error(e.message))
+              .finally(() => setBusy(false));
+          }}
+          className="h-10 flex-1 rounded-xl bg-dynasty text-xs font-bold uppercase tracking-widest text-background disabled:opacity-50"
+        >
+          {busy ? "Drawing…" : "Run live lottery"}
+        </button>
+        <ReplayRevealButton />
+      </div>
     </div>
   );
 }
