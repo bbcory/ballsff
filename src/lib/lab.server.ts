@@ -141,6 +141,11 @@ async function buildPoolFresh(scoring: ReturnType<typeof normalizeScoring>): Pro
   const table = await gradesMod.getGradeTable(season, rules, week).catch(() => null);
   const gradeOf = (opp: string, pos: string) => (table ? table.grade(opp, pos) : null);
 
+  // BB's own engine first, scored with these exact rules (TE premium, PPR,
+  // pass TD) — the same numbers leagues see. The outside feed only fills gaps.
+  const { appProjections } = await import("./projection.server");
+  const [appNow, appNext, appPrev] = await Promise.all([week, week + 1, week - 1].map((w) => (w >= 1 ? appProjections(season, w, rules as never).catch(() => new Map()) : Promise.resolve(new Map()))));
+  const appBy: Record<number, Map<string, { points: number; contributions: unknown }>> = { [week]: appNow, [week + 1]: appNext, [week - 1]: appPrev };
   const projBy = new Map<string, Record<number, number>>();
   for (const r of projections) {
     (projBy.get(r.player_id) ?? projBy.set(r.player_id, {}).get(r.player_id)!)[r.week] = n(r.proj_std) as number;
@@ -154,7 +159,11 @@ async function buildPoolFresh(scoring: ReturnType<typeof normalizeScoring>): Pro
     const pos = p.position;
     const team = canonicalTeamCode(p.nfl_team) ?? (p.nfl_team ?? "");
     const pr = projBy.get(p.id) as (Record<number, number> & Record<string, { rec: number; pass_td: number }>) | undefined;
-    const projAt = (w: number) => (pr && pr[w] !== undefined ? round1(pointsFor(pr[w]!, pr[`s${w}`], pos, scoring)) : null);
+    const projAt = (w: number) => {
+      const a = appBy[w]?.get(p.id);
+      if (a) return round1(a.points);
+      return pr && pr[w] !== undefined ? round1(pointsFor(pr[w]!, pr[`s${w}`], pos, scoring)) : null;
+    };
     const thisWeekRaw = projAt(week);
     const slotNow = sched[team]?.[week] ?? null;
     const onBye = scheduleKnown && !slotNow;
@@ -213,15 +222,64 @@ async function buildPoolFresh(scoring: ReturnType<typeof normalizeScoring>): Pro
       playoff: cells,
       playoffTotal: round1(cells.reduce((s, c) => s + c.proj, 0)),
       schedule: graded.length ? Math.round(graded.reduce((s, c) => s + easeScore(c.grade), 0) / graded.length) : 50,
+      why: whyFrom(appNow.get(p.id)?.contributions),
     });
   }
   const weeksLeft = Math.max(1, LAST_WEEK - week + 1);
   assignValues(out, scoring);
   for (const p of out) p.ros = round1(p.perWeek * weeksLeft);
   out.sort((a, b) => b.value - a.value || b.perWeek - a.perWeek);
+  await applyMovement(out, `${season}:${week}:${scoringKey(scoring)}`);
 
   const pool: LabPool = { season, week, weeksLeft, playoffWeeks: PLAYOFF_WEEKS, scoring, players: out, builtAt: new Date().toISOString() };
   return pool;
+}
+
+/** Plain-language drivers from the engine's stage-by-stage contributions. */
+function whyFrom(c: unknown): string[] {
+  const k = c as { matchup?: number; gameScript?: number; weather?: number; availability?: number; notes?: string[]; games?: number } | null | undefined;
+  if (!k) return [];
+  const out: string[] = [];
+  const sign = (v: number) => (v > 0 ? `+${v.toFixed(1)}` : v.toFixed(1));
+  if (Math.abs(k.availability ?? 0) >= 0.3) out.push(`Health ${sign(k.availability!)}`);
+  if (Math.abs(k.matchup ?? 0) >= 0.3) out.push(`Matchup ${sign(k.matchup!)}`);
+  if (Math.abs(k.gameScript ?? 0) >= 0.3) out.push(`Game script ${sign(k.gameScript!)}`);
+  if (Math.abs(k.weather ?? 0) >= 0.3) out.push(`Weather ${sign(k.weather!)}`);
+  for (const n of k.notes ?? []) if (out.length < 5 && !out.includes(n)) out.push(n);
+  return out.slice(0, 5);
+}
+
+/**
+ * Rank and projection movement since the week's opening board. The first build
+ * of each week saves the board; later builds compare against it.
+ */
+async function applyMovement(players: LabPlayer[], key: string) {
+  const byPos = new Map<string, LabPlayer[]>();
+  for (const p of players) (byPos.get(p.pos) ?? byPos.set(p.pos, []).get(p.pos)!).push(p);
+  for (const list of byPos.values()) {
+    list.sort((a, b) => b.week - a.week || b.value - a.value);
+    list.forEach((p, i) => (p.posRank = i + 1));
+  }
+  try {
+    const db = await admin();
+    const k = "open:" + key;
+    const { data } = await (db as any).from("lab_cache").select("payload").eq("key", k).maybeSingle();
+    const open = (data?.payload ?? null) as Record<string, [number, number]> | null;
+    if (!open) {
+      const snap: Record<string, [number, number]> = {};
+      for (const p of players) if (p.posRank) snap[p.id] = [p.posRank, p.week];
+      await (db as any).from("lab_cache").upsert({ key: k, payload: snap, built_at: new Date().toISOString() }, { onConflict: "key" });
+      return;
+    }
+    for (const p of players) {
+      const o = open[p.id];
+      if (!o || !p.posRank) continue;
+      p.rankMove = o[0] - p.posRank;
+      p.projMove = round1(p.week - o[1]);
+    }
+  } catch {
+    /* movement is a nice-to-have */
+  }
 }
 
 /* ------------------------------ Player matching ------------------------------ */
