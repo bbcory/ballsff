@@ -31,6 +31,7 @@ import { getMockBoard } from "@/lib/draft-room.functions";
 import type { DraftBoardPlayer } from "@/lib/draft-board.server";
 import { PlayerCard } from "@/components/draft/player-list";
 import { cn } from "@/lib/utils";
+import { useActiveLeague } from "@/lib/active-league";
 
 export const Route = createFileRoute("/_league/mock-draft")({
   head: () => ({
@@ -77,6 +78,7 @@ function sortKey(p: { rank: number; position: string }) {
 
 function MockDraftPage() {
   const league = useLeague();
+  const { activeLeagueId } = useActiveLeague();
   const { espnTeamId, team: myTeam } = useMyLeagueTeam();
   const queryClient = useQueryClient();
 
@@ -103,7 +105,7 @@ function MockDraftPage() {
 
   const mockBoardFn = useServerFn(getMockBoard);
   const { data: enriched = [] } = useQuery({
-    queryKey: ["mock-board", league.id],
+    queryKey: ["mock-board", activeLeagueId],
     queryFn: () => mockBoardFn(),
     staleTime: 60_000,
   });
