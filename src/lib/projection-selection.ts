@@ -6,10 +6,10 @@ export function selectWeeklyProjection(input: {
   position: string;
   injury?: string | null;
   onBye?: boolean;
-  appPoints?: number;
-  feedStats?: StatLine | null;
+  appPoints?: number | undefined;
+  feedStats?: StatLine | null | undefined;
   scoring: ScoringRules;
-  prior?: number[];
+  prior?: number[] | undefined;
 }) {
   if (input.onBye || /^(O|OUT|INACTIVE|IR|D|DOUBTFUL|PUP|NFI|SUS|SUSP|SUSPENDED|DNR)$/i.test((input.injury ?? "").trim())) return 0;
   if ((input.appPoints ?? 0) > 0) return input.appPoints ?? 0;
