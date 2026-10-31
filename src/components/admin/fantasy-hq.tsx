@@ -17,7 +17,7 @@ import {
   bestTradesFor, changesSince, closeCalls, dropCandidate, faabRange, leagueReports, letter, lineupGain, matchupScore,
   matchupWinChance, playoffRow, playoffStrength, rosterOf, simulateSeason, snapshotOf, strengthOfSchedule, teamTakeaways, tiers, tone,
   tradeCall, weekProjection, weekSlot, type HqExtras, type Snapshot,
-  envFlag,
+  envFlag, bracketByes, weeklyTeamStrength,
 } from "@/lib/fantasy-hq";
 
 /* ------------------------------ Model ------------------------------------ */
@@ -40,8 +40,8 @@ export function useHqModel(board: LabBoard, extras: HqExtras, teamId: string) {
     const wk = (a: LabAsset) => weekProjection(a, board.week, board, extras);
     const opponentGame = extras.schedule.find((g) => g.week === board.week && (g.home === teamId || g.away === teamId));
     const opponentId = opponentGame ? (opponentGame.home === teamId ? opponentGame.away : opponentGame.home) : null;
-    return { byId, reports, strength, sim, roster, fas, wk, opponentId, teamName: (id: string) => board.teams.find((t) => t.id === id)?.name ?? "Team" };
-  }, [board, extras, teamId]);
+    return { byId, reports, strength, weekly, sim, roster, fas, wk, opponentId, teamName: (id: string) => board.teams.find((t) => t.id === id)?.name ?? "Team" };
+  }, [league, board, extras, teamId]);
 }
 export type HqModel = ReturnType<typeof useHqModel>;
 
