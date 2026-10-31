@@ -58,6 +58,8 @@ const CALIBRATION_PIVOT = 8;
 
 /** Recency half-life, in games, for observed rates. */
 const RECENCY_HALF_LIFE = 3;
+/** Max points a 1–2 game sample may lift the baseline over the prior. */
+export const BREAKOUT_CAP = 4;
 /** League-average implied team total; game totals are compared against it. */
 const NEUTRAL_IMPLIED_TOTAL = 22.5;
 
@@ -254,7 +256,18 @@ export function projectPlayerWeek(input: ProjectInput): ProjectionResult {
 
   const prior = priorLine(position, Math.max(0, input.priorPoints));
   const { line: observed, games } = observedLine(input.observed, input.throughWeek);
-  const blended = games > 0 ? blendLines(prior, observed, games, params.priorStrength) : prior;
+  let blended = games > 0 ? blendLines(prior, observed, games, params.priorStrength) : prior;
+  // Small-sample guard: with under 3 real games, a hot start can lift the
+  // baseline by at most BREAKOUT_CAP points over the preseason expectation.
+  if (games > 0 && games < 3) {
+    const priorPts = neutralPoints(prior, position);
+    const blendPts = neutralPoints(blended, position);
+    const cap = priorPts + BREAKOUT_CAP;
+    if (blendPts > cap && blendPts > 0) {
+      blended = multiplyLine(blended, cap / blendPts, ["pts_allow"]);
+      notes.push("Small sample: breakout lift capped until the role holds");
+    }
+  }
   const basePoints = neutralPoints(blended, position);
   const priorWeight = 1 - games / (games + params.priorStrength);
 
