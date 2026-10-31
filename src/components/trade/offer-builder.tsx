@@ -302,7 +302,7 @@ export function TradeWorkspace({
         </section>
       )}
 
-      {grade && bothPlayers && (
+      {grade && completePackage && (
         <TradeAnalysis grade={grade} openPlayer={openPlayer} setOpenPlayer={setOpenPlayer} />
       )}
 
