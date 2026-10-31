@@ -483,7 +483,7 @@ function TitleRace({ board, model, teamId }: { board: LabBoard; model: HqModel; 
         <div className="mb-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
           <MiniStat label="Title" value={`${me.title}%`} strong />
           <MiniStat label="Reach final" value={`${me.finals}%`} />
-          <MiniStat label="Playoff power" value={`#${me.playoffPowerRank}`} sub={`${me.playoffPower} pts/wk · ${me.playoffPower >= avgPower ? "+" : ""}${round1(me.playoffPower - avgPower)} vs avg`} />
+          <MiniStat label="Playoff power" value={`#${me.playoffPowerRank}`} sub={`${me.playoffPower} pts/wk · ${me.playoffPower >= avgPower ? "+" : ""}${Math.round((me.playoffPower - avgPower) * 10) / 10} vs avg`} />
           <MiniStat label="Rest-of-season SOS" value={me.sosRank ? `#${me.sosRank}` : "—"} sub={me.sosRank ? "1 = easiest" : "Season done"} />
         </div>
       )}
