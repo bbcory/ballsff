@@ -82,7 +82,7 @@ function RankingsPage() {
                   return (
                     <details key={p.id} className="py-1"><summary className="cursor-pointer list-none"><PlayerLine p={p}
                       sub={`${rank}. ${p.pos} · ${p.team}${league ? (rostered.has(p.id) ? " · rostered" : " · available") : ""}${intel?.rosPrev[p.id] != null ? ` · ${(intel.rosPrev[p.id] ?? 0) - (overall.get(p.id) ?? 0) > 0 ? "▲" : "▼"}${Math.abs((intel.rosPrev[p.id] ?? 0) - (overall.get(p.id) ?? 0))} vs last week` : " · movement unavailable"}`}
-                      right={mode === "week" ? <span className="font-display text-sm tabular-nums">{p.week}</span> : <span className="flex items-center gap-2"><span className="text-[11px] text-muted-foreground">{p.perWeek}/wk</span><GradeChip score={p.value} /></span>} /></summary><p className="px-2 pb-2 text-xs text-muted-foreground">Floor–ceiling {p.floor}–{p.ceiling} · {p.opp ? `vs ${p.opp}` : "Bye"} · Playoffs {p.playoffTotal} pts · {p.games} games played</p></details>
+                      right={mode === "week" ? <span className="flex items-center gap-2"><MoveBadge p={p} /><span className="font-display text-sm tabular-nums">{p.week}</span></span> : <span className="flex items-center gap-2"><span className="text-[11px] text-muted-foreground">{p.perWeek}/wk</span><GradeChip score={p.value} /></span>} /></summary><p className="px-2 pb-2 text-xs text-muted-foreground">Floor–ceiling {p.floor}–{p.ceiling} · {p.opp ? `vs ${p.opp}` : "Bye"} · Playoffs {p.playoffTotal} pts · {p.games} games played</p>{(p.why?.length || p.projMove) ? <div className="flex flex-wrap gap-1 px-2 pb-2">{p.projMove ? <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${p.projMove > 0 ? "bg-success/15 text-success" : "bg-destructive/15 text-destructive"}`}>{p.projMove > 0 ? "+" : ""}{p.projMove} pts since Tuesday</span> : null}{p.why?.map((w) => <span key={w} className="rounded-full bg-muted px-2 py-0.5 text-[11px] text-muted-foreground">{w}</span>)}</div> : null}</details>
                   );
                 })}
               </div>
@@ -92,4 +92,11 @@ function RankingsPage() {
       )}
     </div>
   );
+}
+
+/** Spots moved at the position since the week's opening board. */
+function MoveBadge({ p }: { p: LabPlayer }) {
+  const m = p.rankMove ?? 0;
+  if (!m) return <span className="text-[11px] text-muted-foreground">—</span>;
+  return <span className={`text-[11px] font-bold tabular-nums ${m > 0 ? "text-success" : "text-destructive"}`}>{m > 0 ? "▲" : "▼"}{Math.abs(m)}</span>;
 }

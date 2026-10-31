@@ -110,3 +110,11 @@ describe("projectPlayerWeek", () => {
     expect(result.contributions.games).toBe(4);
   });
 });
+
+describe("breakout cap", () => {
+  it("limits a two-game spike to at most 4 points over the prior", () => {
+    const spike = { rec: 6, rec_yd: 110, rec_td: 1, tgt: 8 };
+    const r = projectPlayerWeek({ position: "WR", priorPoints: 6, observed: [{ week: 6, stats: spike }, { week: 7, stats: spike }], throughWeek: 7, context: neutralContext });
+    expect(r.contributions.base).toBeLessThanOrEqual(6 + 4 + 0.05);
+  });
+});
