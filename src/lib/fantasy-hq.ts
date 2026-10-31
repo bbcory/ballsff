@@ -223,51 +223,108 @@ export function seeded(seed = 42) {
   return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296);
 }
 
-export interface SimResult { teamId: string; playoff: number; title: number; avgWins: number; avgSeed: number; byeOdds: number }
+export interface SimResult {
+  teamId: string; playoff: number; title: number; avgWins: number; avgSeed: number; byeOdds: number;
+  /** Odds of reaching each playoff round (index 0 = making the field). */
+  rounds: number[];
+  /** Avg projected lineup points across the fantasy playoff weeks. */
+  playoffPower: number;
+  playoffPowerRank: number;
+  /** Avg remaining regular-season opponent projected lineup (lower = easier). */
+  sos: number | null;
+  sosRank: number | null;
+  finals: number;
+}
+
+/** First-round byes for a bracket: none when the field is a power of two (4, 8, 16). */
+export function bracketByes(playoffTeams: number) {
+  return playoffTeams <= 1 ? 0 : 2 ** Math.ceil(Math.log2(playoffTeams)) - playoffTeams;
+}
 
 /**
- * Monte Carlo over the remaining regular season, then a seeded bracket.
- * `strength` = projected weekly lineup points per team.
+ * Projected best-lineup points for each team in each remaining week —
+ * player byes, injuries and that week's opponent defenses included. Blended
+ * 70/30 with the team's normal weekly so one soft matchup can't dominate.
  */
-export function simulateSeason(board: LabBoard, extras: HqExtras, strength: Map<string, number>, sims = 2000, sd = 22): Map<string, SimResult> {
+export function weeklyTeamStrength(board: LabBoard, extras: HqExtras): Map<string, Map<number, number>> {
+  const last = Math.max(board.week, ...board.playoffWeeks, board.regularWeeks ?? 14);
+  const out = new Map<string, Map<number, number>>();
+  for (const t of board.teams) {
+    const roster = rosterOf(board, t.id);
+    const base = lineupBy(roster, board, (a) => a.weekly).total;
+    const m = new Map<number, number>();
+    for (let w = board.week; w <= last; w++) {
+      const wk = lineupBy(roster, board, (a) => weekProjection(a, w, board, extras)).total;
+      m.set(w, round1(wk > 0 ? wk * 0.7 + base * 0.3 : base));
+    }
+    out.set(t.id, m);
+  }
+  return out;
+}
+
+/**
+ * Monte Carlo over the remaining regular season, then the real bracket.
+ * Each game uses that week's projected lineup for both teams (schedule-aware),
+ * and each playoff round uses that playoff week's lineup — so a roster with
+ * soft Week 15–17 matchups is credited. Byes only exist when the field isn't
+ * a power of two (8-team playoffs have none).
+ */
+export function simulateSeason(board: LabBoard, extras: HqExtras, strength: Map<string, number>, sims = 3000, sd = 22, weekly?: Map<string, Map<number, number>>): Map<string, SimResult> {
   const rand = seeded(7);
   const teams = board.teams;
   const regEnd = board.regularWeeks ?? Math.min(...(board.playoffWeeks.length ? board.playoffWeeks : [15])) - 1;
   const games = extras.schedule.filter((g) => !g.playoff && g.week >= board.week && g.week <= regEnd);
   const n = Math.min(board.playoffTeams, teams.length);
-  const byes = n <= 1 ? 0 : 2 ** Math.ceil(Math.log2(n)) - n;
-  const tally = new Map(teams.map((t) => [t.id, { playoff: 0, title: 0, wins: 0, seed: 0, bye: 0 }]));
-  const draw = (id: string) => (strength.get(id) ?? 100) + gauss(rand) * sd;
+  const byes = bracketByes(n);
+  const pWeeks = [...board.playoffWeeks].sort((a, b) => a - b);
+  const totalRounds = Math.max(1, Math.ceil(Math.log2(Math.max(2, n))));
+  const mean = (id: string, w: number) => weekly?.get(id)?.get(w) ?? strength.get(id) ?? 100;
+  const tally = new Map(teams.map((t) => [t.id, { playoff: 0, title: 0, wins: 0, seed: 0, bye: 0, rounds: new Array(totalRounds + 1).fill(0) as number[] }]));
+  const draw = (id: string, w: number) => mean(id, w) + gauss(rand) * sd;
+  const ids = teams.map((t) => t.id);
   for (let i = 0; i < sims; i++) {
     const wins = new Map(teams.map((t) => [t.id, t.wins + t.ties * 0.5]));
     const pf = new Map(teams.map((t) => [t.id, t.pointsFor]));
     for (const g of games) {
-      const h = draw(g.home), a = draw(g.away);
+      const h = draw(g.home, g.week), a = draw(g.away, g.week);
       pf.set(g.home, (pf.get(g.home) ?? 0) + h); pf.set(g.away, (pf.get(g.away) ?? 0) + a);
       const w = h >= a ? g.home : g.away;
       wins.set(w, (wins.get(w) ?? 0) + 1);
     }
-    const order = [...teams].map((t) => t.id).sort((x, y) => (wins.get(y)! - wins.get(x)!) || (pf.get(y)! - pf.get(x)!));
-    order.forEach((id, idx) => { const t = tally.get(id)!; t.wins += wins.get(id)!; t.seed += idx + 1; if (idx < n) t.playoff++; if (idx < byes) t.bye++; });
-    // Bracket: top seeds take byes, then high seed plays low seed each round.
-    let alive = order.slice(0, n);
-    let waiting = alive.slice(0, byes);
-    let field = alive.slice(byes);
+    const order = [...ids].sort((x, y) => (wins.get(y)! - wins.get(x)!) || (pf.get(y)! - pf.get(x)!));
+    const seedOf = new Map(order.map((id, idx) => [id, idx]));
+    order.forEach((id, idx) => { const t = tally.get(id)!; t.wins += wins.get(id)!; t.seed += idx + 1; if (idx < n) { t.playoff++; t.rounds[0]!++; } if (idx < byes) t.bye++; });
+    let waiting = order.slice(0, byes);
+    let field = order.slice(byes, n);
+    let round = 0;
     while (field.length + waiting.length > 1) {
+      const w = pWeeks[round] ?? pWeeks[pWeeks.length - 1] ?? regEnd + 1 + round;
       const next: string[] = [];
       const f = [...field];
-      while (f.length > 1) { const hi = f.shift()!, lo = f.pop()!; next.push(draw(hi) >= draw(lo) ? hi : lo); }
+      while (f.length > 1) { const hi = f.shift()!, lo = f.pop()!; next.push(draw(hi, w) >= draw(lo, w) ? hi : lo); }
       if (f.length) next.push(f[0]!);
-      field = [...waiting, ...next].sort((a, b) => order.indexOf(a) - order.indexOf(b));
+      field = [...waiting, ...next].sort((a, b) => seedOf.get(a)! - seedOf.get(b)!);
       waiting = [];
-      alive = field;
-      if (field.length === 1) break;
+      round++;
+      for (const id of field) { const r = tally.get(id)!.rounds; if (round < r.length) r[round]!++; }
     }
-    if (alive[0]) tally.get(alive[0])!.title++;
+    if (field[0]) tally.get(field[0])!.title++;
   }
+  // Playoff power + remaining schedule, ranked across the league.
+  const power = new Map(ids.map((id) => [id, pWeeks.length ? pWeeks.reduce((s, w) => s + mean(id, w), 0) / pWeeks.length : mean(id, board.week)]));
+  const sos = new Map(ids.map((id) => {
+    const opp = games.filter((g) => g.home === id || g.away === id).map((g) => mean(g.home === id ? g.away : g.home, g.week));
+    return [id, opp.length ? opp.reduce((a, b) => a + b, 0) / opp.length : null] as const;
+  }));
+  const powerRank = new Map([...power].sort((a, b) => b[1] - a[1]).map(([id], i) => [id, i + 1]));
+  const sosRank = new Map([...sos].filter(([, v]) => v !== null).sort((a, b) => a[1]! - b[1]!).map(([id], i) => [id, i + 1]));
+  const pct = (v: number) => round1((v / sims) * 100);
   return new Map([...tally].map(([id, t]) => [id, {
-    teamId: id, playoff: round1((t.playoff / sims) * 100), title: round1((t.title / sims) * 100),
-    avgWins: round1(t.wins / sims), avgSeed: round1(t.seed / sims), byeOdds: round1((t.bye / sims) * 100),
+    teamId: id, playoff: pct(t.playoff), title: pct(t.title),
+    avgWins: round1(t.wins / sims), avgSeed: round1(t.seed / sims), byeOdds: pct(t.bye),
+    rounds: t.rounds.map(pct), finals: pct(t.rounds[totalRounds - 1] ?? 0),
+    playoffPower: round1(power.get(id)!), playoffPowerRank: powerRank.get(id)!,
+    sos: sos.get(id) === null ? null : round1(sos.get(id)!), sosRank: sosRank.get(id) ?? null,
   }]));
 }
 

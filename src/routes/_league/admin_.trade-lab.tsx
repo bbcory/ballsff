@@ -12,7 +12,7 @@ import { getTradeLab, HQ_UPDATE_STEPS, runHqUpdateStep, tradeLabQuery } from "@/
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { ValueBoard } from "@/components/admin/value-board";
-import { Briefing, HqBreakouts, GlobalSearch, HqHeader, HqPlayerProvider, League, Matchup, MyTeam, Players, Playoffs, useHqModel, Waivers } from "@/components/admin/fantasy-hq";
+import { Briefing, HqBreakouts, GlobalSearch, HqHeader, HqPlayerProvider, League, TitleRaceStrip, Matchup, MyTeam, Players, Playoffs, useHqModel, Waivers } from "@/components/admin/fantasy-hq";
 import {
   bestLineup,
   findPackages,
@@ -47,8 +47,8 @@ const SAVE_KEY = "bb-trade-lab-saved";
 
 type Tab = "briefing" | "team" | "trade" | "playoffs" | "waivers" | "breakouts" | "matchup" | "league" | "players" | "history";
 const TABS: { id: Tab; label: string }[] = [
-  { id: "briefing", label: "Briefing" }, { id: "team", label: "My Team" }, { id: "trade", label: "Trade Lab" },
-  { id: "playoffs", label: "Playoffs" }, { id: "waivers", label: "Waivers" }, { id: "breakouts", label: "Breakouts" }, { id: "matchup", label: "Matchup" },
+  { id: "briefing", label: "Briefing" }, { id: "playoffs", label: "🏆 Title Odds" }, { id: "team", label: "My Team" }, { id: "trade", label: "Trade Lab" },
+  { id: "waivers", label: "Waivers" }, { id: "breakouts", label: "Breakouts" }, { id: "matchup", label: "Matchup" },
   { id: "league", label: "League" }, { id: "players", label: "Players" }, { id: "history", label: "Trade history" },
 ];
 type Preset = { b: string; sendA: string[]; sendB: string[]; n: number } | null;
@@ -80,6 +80,7 @@ function Hub({ data, refresh, refreshing }: { data: Awaited<ReturnType<typeof ge
     <HqPlayerProvider board={board} extras={extras}>
       <div className="space-y-3">
         <HqHeader board={board} model={model} teamId={teamId} setTeamId={setTeamId} updatedAt={data.updatedAt} />
+        {tab !== "playoffs" && <TitleRaceStrip board={board} model={model} teamId={teamId} onOpen={() => setTab("playoffs")} />}
         <div className="flex items-center gap-2">
           <div className="min-w-0 flex-1"><GlobalSearch board={board} /></div>
           <Button size="sm" variant="outline" disabled={refreshing} onClick={refresh}>{refreshing ? "Loading…" : "Reload"}</Button>
