@@ -984,6 +984,36 @@ export type Database = {
         }
         Relationships: []
       }
+      draft_order_reveals: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          entries: Json
+          id: string
+          kind: string
+          league_id: string
+          method: string
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          entries?: Json
+          id?: string
+          kind?: string
+          league_id: string
+          method?: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          entries?: Json
+          id?: string
+          kind?: string
+          league_id?: string
+          method?: string
+        }
+        Relationships: []
+      }
       draft_picks: {
         Row: {
           created_at: string
