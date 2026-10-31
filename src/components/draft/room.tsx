@@ -323,7 +323,7 @@ export function DraftRoom({ leagueId }: { leagueId: string }) {
           <DraftSetup
             teams={data.teams}
             isCommish={data.isCommish}
-            isDynasty={data.isDynasty}
+            isDynasty={data.rookieMode}
             myTeamId={data.myTeamId}
             starting={starting}
             onStart={(rounds, seconds) => {

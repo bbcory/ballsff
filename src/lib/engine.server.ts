@@ -104,6 +104,11 @@ export async function createLeague(
     owner_user_id: i === 0 ? userId : null,
   }));
   await db.from("teams_v2").insert(teamRows);
+  // Dynasty leagues own future picks from day one so they can be traded.
+  if (safe.format !== "redraft") {
+    const { ensurePickAssets } = await import("./dynasty.server");
+    await ensurePickAssets(league.id).catch(() => null);
+  }
   await db.from("user_preferences").upsert(
     { user_id: userId, last_active_league_id: league.id, updated_at: new Date().toISOString() },
     { onConflict: "user_id" },

@@ -138,6 +138,12 @@ export const getDraftRoom = createServerFn({ method: "POST" })
       grades: grades.teams,
       leagueName: leagueRow.data?.name ?? "League",
       isDynasty: normalizeFormat(null, leagueRow.data?.league_format ?? null) !== "redraft",
+      // A brand-new dynasty league runs a full startup draft first; rookie
+      // drafts only take over once a draft has been completed.
+      rookieMode:
+        normalizeFormat(null, leagueRow.data?.league_format ?? null) !== "redraft" &&
+        !!d &&
+        (String(d["status"]) === "complete" || d["kind"] === "rookie"),
       now: new Date().toISOString(),
     };
   });
