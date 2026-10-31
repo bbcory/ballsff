@@ -27,6 +27,14 @@ export const Route = createFileRoute("/lab/start-sit")({
   component: StartSitPage,
 });
 
+/** This week's floor/ceiling: the projection stretched by the player's own week-to-week swing. */
+function weekRange(p: LabPlayer) {
+  if (p.week <= 0) return { lo: 0, hi: 0 };
+  const swing = p.ppg > 0 && p.ceiling > p.floor ? Math.min(1.3, Math.max(0.35, (p.ceiling - p.floor) / p.ppg)) : 0.7;
+  const r = (v: number) => Math.round(v * 10) / 10;
+  return { lo: r(Math.max(0, p.week * (1 - swing * 0.45))), hi: r(p.week * (1 + swing * 0.55)) };
+}
+
 function confidence(order: LabPlayer[]) {
   const [a, b] = order;
   if (!a || !b || a.week <= 0) return null;
@@ -59,7 +67,7 @@ function StartSitPage() {
   if (poolLoading || !pool) return <Loading />;
   const order = result?.order ?? picked;
   const [first, second] = order;
-  const verdictText = first && second ? `${first.name} projects for ${first.week} vs ${second.week} (${(first.week - second.week).toFixed(1)} points ahead), with a ${first.floor}–${first.ceiling} range versus ${second.floor}–${second.ceiling}. ${startReason(first, usageSummary(intel?.usage[first.id]), first.opp ? ranks.get(`${first.opp}|${first.pos}`) ?? null : null)} ${flagFor(first.team).join(". ")}` : "";
+  const verdictText = first && second ? `${first.name} projects for ${first.week} vs ${second.week} (${(first.week - second.week).toFixed(1)} points ahead), with a ${weekRange(first).lo}–${weekRange(first).hi} range versus ${weekRange(second).lo}–${weekRange(second).hi}. ${startReason(first, usageSummary(intel?.usage[first.id]), first.opp ? ranks.get(`${first.opp}|${first.pos}`) ?? null : null)} ${flagFor(first.team).join(". ")}` : "";
   return (
     <div>
       <PageTitle title="Start / Sit" sub={`Week ${pool.week}. Add any players — up to four — and we'll call it.`} />
@@ -151,21 +159,50 @@ function StartSitPage() {
                   <span className="block truncate text-[10px] text-muted-foreground">{p.pos} · {p.team} · {p.opp ? `vs ${p.opp}` : "bye"}</span>
                 </span>
               </div>
-              <div className="mt-2 flex items-end justify-between">
-                <span className={`font-display text-3xl leading-none tabular-nums ${win ? "text-success" : ""}`}>{p.week}</span>
-                <span className="text-right text-[10px] text-muted-foreground">range<br /><b className="text-foreground">{p.floor}–{p.ceiling}</b></span>
-              </div>
-              <div className="mt-2"><RangeStrip floor={p.floor} mid={p.week} ceiling={p.ceiling} max={Math.max(...order.map((o) => o.ceiling), 1)} win={Boolean(win)} /></div>
-              <dl className="mt-2 space-y-0.5 text-[11px] text-muted-foreground">
-                <Row k="Matchup" v={mr ? `#${mr} of 32${mr <= 8 ? " · soft" : mr >= 25 ? " · tough" : ""}` : "—"} />
-                <Row k={p.pos === "RB" ? "Carry share" : p.pos === "QB" ? "Last 3 avg" : "Target share"} v={p.pos === "QB" ? dash(u.last3Ppr) : dash(p.pos === "RB" ? u.carShare : u.tgtShare, "%")} />
-                <Row k="Last 3 / season" v={`${dash(u.last3Ppr)} / ${p.ppg}`} />
-                <Row k="Team total" v={imp === null ? "—" : `${imp} pts`} />
-                <Row k="Usage trend" v={(() => { const weeks = [...(intel?.usage[p.id] ?? [])].sort((a, b) => b.w - a.w); const key = p.pos === "RB" ? "carShare" : "tgtShare"; const a = weeks[0]?.[key], b = weeks[1]?.[key]; return a != null && b != null ? `${((a - b) * 100).toFixed(1)} pp vs prior game` : "Not available"; })()} />
-                <Row k="Projection trend" v={p.trend ? `${p.trend > 0 ? "▲" : "▼"} ${Math.abs(p.trend)}` : "flat"} />
-              </dl>
-              <p className="mt-2 text-[11px] leading-snug">{startReason(p, u, mr)}</p>
-              {(() => { const g = intel?.games.find((g) => g.week === pool.week && (g.home === p.team || g.away === p.team)); const w = intel?.weather.find((w) => w.home === g?.home); return <p className="mt-2 text-[10px] text-muted-foreground">{w ? w.dome ? "Dome · sheltered" : `${w.tempF ?? "—"}°F · wind ${w.windMph ?? "—"} mph · ${w.precipPct ?? "—"}% precip` : "Forecast not available"}</p>; })()}
+              {(() => {
+                const rg = weekRange(p);
+                const weeks = [...(intel?.usage[p.id] ?? [])].sort((a, b) => b.w - a.w);
+                const key = p.pos === "RB" ? "carShare" : "tgtShare";
+                const ua = weeks[0]?.[key], ub = weeks[1]?.[key];
+                const g = intel?.games.find((g) => g.week === pool.week && (g.home === p.team || g.away === p.team));
+                const w = intel?.weather.find((w) => w.home === g?.home);
+                const kick = p.kickoff ? new Date(p.kickoff).toLocaleString(undefined, { weekday: "short", hour: "numeric", minute: "2-digit" }) : null;
+                const maxHi = Math.max(...order.map((o) => weekRange(o).hi), 1);
+                return (
+                  <>
+                    <div className="mt-2 flex items-end justify-between">
+                      <span className={`font-display text-3xl leading-none tabular-nums ${win ? "text-success" : ""}`}>{p.week}</span>
+                      <span className="text-right text-[10px] text-muted-foreground">this week<br /><b className="text-foreground">{rg.lo}–{rg.hi}</b></span>
+                    </div>
+                    <div className="mt-2"><RangeStrip floor={rg.lo} mid={p.week} ceiling={rg.hi} max={maxHi} win={Boolean(win)} /></div>
+                    {(p.posRank || p.projMove) ? (
+                      <div className="mt-2 flex flex-wrap gap-1 text-[10px] font-semibold">
+                        {p.posRank ? <span className="rounded-full bg-surface-2 px-2 py-0.5">{p.pos}{p.posRank} this week{p.rankMove ? <span className={p.rankMove > 0 ? "text-success" : "text-destructive"}> {p.rankMove > 0 ? "▲" : "▼"}{Math.abs(p.rankMove)}</span> : null}</span> : null}
+                        {p.projMove ? <span className={`rounded-full px-2 py-0.5 ${p.projMove > 0 ? "bg-success/15 text-success" : "bg-destructive/15 text-destructive"}`}>{p.projMove > 0 ? "+" : ""}{p.projMove} since Tue</span> : null}
+                      </div>
+                    ) : null}
+                    <dl className="mt-2 space-y-0.5 text-[11px] text-muted-foreground">
+                      <Row k="Matchup" v={mr ? `#${mr} of 32${mr <= 8 ? " · soft" : mr >= 25 ? " · tough" : ""}` : "—"} />
+                      {p.pos !== "QB" && <Row k={p.pos === "RB" ? "Carry share" : "Target share"} v={dash(p.pos === "RB" ? u.carShare : u.tgtShare, "%")} />}
+                      {p.pos !== "QB" && <Row k="Volume / game" v={p.pos === "RB" ? `${dash(u.car)} car · ${dash(u.tgt)} tgt` : `${dash(u.tgt)} targets`} />}
+                      {(p.pos === "WR" || p.pos === "TE") && u.air != null && <Row k="Air-yard share" v={dash(u.air, "%")} />}
+                      <Row k="Last 3 / season" v={`${dash(u.last3Ppr)} / ${p.ppg}`} />
+                      <Row k="Boom rate" v={`${p.boom}%`} />
+                      <Row k="Team total" v={imp === null ? "—" : `${imp} pts`} />
+                      {ua != null && ub != null && <Row k="Usage vs last game" v={`${ua >= ub ? "+" : ""}${((ua - ub) * 100).toFixed(1)} pts`} />}
+                      <Row k="Proj vs last week" v={p.trend ? `${p.trend > 0 ? "▲" : "▼"} ${Math.abs(p.trend)}` : "flat"} />
+                    </dl>
+                    <p className="mt-2 text-[11px] leading-snug">{startReason(p, u, mr)}</p>
+                    {p.why && p.why.length > 0 && (
+                      <div className="mt-2">
+                        <p className="text-[9px] font-bold uppercase tracking-widest text-muted-foreground">Why this number</p>
+                        <div className="mt-1 flex flex-wrap gap-1">{p.why.map((x) => <span key={x} className="rounded-full bg-surface-2 px-2 py-0.5 text-[10px]">{x}</span>)}</div>
+                      </div>
+                    )}
+                    {(kick || w) && <p className="mt-2 text-[10px] text-muted-foreground">{[kick, w ? (w.dome ? "Dome" : `${w.tempF ?? "—"}°F · ${w.windMph ?? "—"} mph wind${(w.precipPct ?? 0) >= 30 ? ` · ${w.precipPct}% precip` : ""}`) : null].filter(Boolean).join(" · ")}</p>}
+                  </>
+                );
+              })()}
               {fl.map((f) => <p key={f} className="mt-1 text-[10px] font-semibold leading-snug text-warning">{f}</p>)}
             </div>
           );
