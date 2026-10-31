@@ -11,6 +11,7 @@ import { loadPlayerValues, normalizeGroup } from "./player-value.server";
 import type { LeagueSettings } from "./league-settings";
 import { rankedNflDraftPool } from "./draft-ranking.server";
 import { draftReplacementIndex } from "./draft-ranking";
+import { scoreStatLine, type StatLine } from "./scoring";
 
 async function db() {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -99,20 +100,20 @@ function byeWeeks(season: number) {
 }
 
 /** Fantasy points for the three most recent completed weeks, per player. */
-function recentForm(season: number, currentWeek: number, ids: string[]) {
-  return cached(`form:${season}:${currentWeek}`, 5 * 60 * 1000, async () => {
+function recentForm(season: number, currentWeek: number, ids: string[], settings: LeagueSettings, positions: Map<string, string>) {
+  return cached(`form:${season}:${currentWeek}:${JSON.stringify(settings.scoring)}:${ids.join(",")}`, 5 * 60 * 1000, async () => {
     const out = new Map<string, number[]>();
     if (ids.length === 0 || currentWeek < 1) return out;
     const conn = await db();
     const { data } = await conn
       .from("player_stats")
-      .select("player_id, week, pts_ppr")
+      .select("player_id, week, stats_json")
       .eq("season", season)
-      .lte("week", currentWeek).neq("source", "live")
+      .lt("week", currentWeek).neq("source", "live")
       .in("player_id", ids.slice(0, 400))
       .order("week", { ascending: false });
     for (const row of data ?? []) {
-      const pts = Number((row as { pts_ppr?: number | null }).pts_ppr);
+      const pts = scoreStatLine((row.stats_json ?? {}) as StatLine, positions.get(row.player_id) ?? "", settings.scoring);
       if (!Number.isFinite(pts)) continue;
       const list = out.get(row.player_id) ?? [];
       if (list.length < 3) list.push(pts);
@@ -168,7 +169,7 @@ export async function getEnrichedBoard(leagueId: string, limit = 400, includeRos
 
   const [values, form, bye] = await Promise.all([
     loadPlayerValues(settings, { throughWeek: Math.max(settings.schedule.regular_season_weeks, ...settings.schedule.playoff_weeks) }),
-    recentForm(state.season, state.week, ids),
+    recentForm(state.season, state.week, ids, settings, new Map(base.map((p) => [p.id, p.position]))),
     byeWeeks(state.season),
   ]);
 

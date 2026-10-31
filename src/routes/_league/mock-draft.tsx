@@ -102,7 +102,7 @@ function MockDraftPage() {
   const totalPicks = teamCount * rounds;
 
   const mockBoardFn = useServerFn(getMockBoard);
-  const { data: enriched = [] } = useQuery({
+  const { data: enriched = [], isPending: boardLoading, error: boardError } = useQuery({
     queryKey: ["mock-board", activeLeagueId],
     queryFn: () => mockBoardFn(),
     staleTime: 60_000,
@@ -331,17 +331,16 @@ function MockDraftPage() {
               ))}
             </div>
             <p className="mt-4 text-xs text-muted-foreground">
-              {board.length} players on the board · {teamCount} teams · {rounds} rounds ·{" "}
+              {boardLoading ? "Loading draft board…" : boardError ? "Draft board unavailable — please try again." : `${board.length} players on the board`} · {teamCount} teams · {rounds} rounds ·{" "}
               {totalPicks} total picks
-              {board.length < totalPicks && (
-                <span className="text-amber-300">
+              {!boardLoading && !boardError && board.length < totalPicks && (
+                <span className="text-warning">
                   {" "}
-                  — board runs out before round {Math.floor(board.length / teamCount) + 1}, import
-                  more players (including K and DEF) on Player Rankings.
+                  — the available pool cannot fill every round.
                 </span>
               )}
             </p>
-            <Button className="mt-4" onClick={start}>
+            <Button className="mt-4" onClick={start} disabled={boardLoading || !!boardError || board.length < teamCount * 2}>
               <Play className="h-4 w-4" /> Start mock draft
             </Button>
           </section>
