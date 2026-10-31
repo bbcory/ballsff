@@ -1,6 +1,6 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { RefreshCw, Sparkles } from "lucide-react";
+import { Maximize2, RefreshCw, Sparkles, X } from "lucide-react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { Crown, Users } from "lucide-react";
@@ -64,6 +64,8 @@ function StartSitPage() {
     for (const o of intel?.odds ?? []) { if (o.home === t) return o.impliedHome; if (o.away === t) return o.impliedAway; }
     return null;
   };
+  const [shot, setShot] = useState(false);
+  const [takeText, setTakeText] = useState("");
   const rostered = (id: string) => roster.some((r) => r.id === id);
   const flagFor = (t: string) => flags.find((f) => f.home === t || f.away === t)?.flags ?? [];
 
@@ -114,12 +116,14 @@ function StartSitPage() {
                 {chips.slice(0, 5).map((c) => <span key={c.t} className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold ${c.bad ? "border-warning/40 bg-warning/10 text-warning" : "border-success/40 bg-success/10 text-success"}`}>{c.t}</span>)}
               </div>
             )}
-            <TakeBox ids={order.map((p) => p.id).join(",")} team={team?.name ?? null} facts={order.slice(0, 4).map((p) => {
+            <TakeBox onTake={setTakeText} ids={order.map((p) => p.id).join(",")} team={team?.name ?? null} facts={order.slice(0, 4).map((p) => {
               const u = usageSummary(intel?.usage[p.id]);
               const r = p.opp ? ranks.get(`${p.opp}|${p.pos}`) ?? null : null;
               const rg = weekRange(p);
               return `${p.name} (${p.pos}, ${p.team}${p.opp ? ` vs ${p.opp}` : ", bye"}${p.injury ? `, ${p.injury}` : ""}${rostered(p.id) ? ", on manager's team" : ""}): proj ${p.week} (range ${rg.lo}-${rg.hi}), ${p.posRank ? `${p.pos}${p.posRank}, ` : ""}matchup rank ${r ?? "?"}/32 (1=easiest), season ${p.ppg} ppg, last3 ${u.last3Ppr ?? "?"}, ${p.pos === "RB" ? `carry share ${u.carShare ?? "?"}%` : `target share ${u.tgtShare ?? "?"}%`}, team total ${implied(p.team) ?? "?"}, boom ${p.boom}%${p.projMove ? `, proj moved ${p.projMove} since Tue` : ""}${p.why?.length ? `, drivers: ${p.why.join("; ")}` : ""}${flagFor(p.team).length ? `, notes: ${flagFor(p.team).join("; ")}` : ""}`;
             }).join("\n") + `\nModel pick: ${first.name}, confidence ${conf ?? "?"}.`} />
+            <button type="button" onClick={() => setShot(true)} className="mt-2 flex w-full items-center justify-center gap-1.5 rounded-xl border border-border bg-surface-2/60 py-2 text-[12px] font-semibold"><Maximize2 className="h-3.5 w-3.5" /> Full screen for screenshot</button>
+            {shot && <ShotView order={order} first={first} conf={conf} take={takeText} week={pool.week} mr={(p) => (p.opp ? ranks.get(`${p.opp}|${p.pos}`) ?? null : null)} usage={(p) => usageSummary(intel?.usage[p.id])} onClose={() => setShot(false)} />}
             <details className="mt-2 text-[11px] text-muted-foreground"><summary className="cursor-pointer font-semibold">Full breakdown</summary><p className="mt-1">{verdictText}</p></details>
           </section>
         );
@@ -270,7 +274,7 @@ function BestLineup() {
 }
 
 /** A fresh, personal written take — regenerates on demand so it never reads the same. */
-function TakeBox({ ids, facts, team }: { ids: string; facts: string; team: string | null }) {
+function TakeBox({ ids, facts, team, onTake }: { ids: string; facts: string; team: string | null; onTake: (t: string) => void }) {
   const write = useServerFn(startSitTake);
   const [n, setN] = useState(0);
   const q = useQuery({
@@ -280,6 +284,7 @@ function TakeBox({ ids, facts, team }: { ids: string; facts: string; team: strin
     retry: false,
   });
   const take = q.data?.take;
+  useEffect(() => { onTake(take ?? ""); }, [take, onTake]);
   if (!q.isFetching && !take) return null;
   return (
     <div className="mt-2 rounded-xl border border-lab/30 bg-lab/5 p-2.5">
@@ -288,6 +293,53 @@ function TakeBox({ ids, facts, team }: { ids: string; facts: string; team: strin
         <button type="button" onClick={() => setN((x) => x + 1)} disabled={q.isFetching} aria-label="New take" className="flex items-center gap-1 text-[10px] font-semibold text-muted-foreground disabled:opacity-50"><RefreshCw className={`h-3 w-3 ${q.isFetching ? "animate-spin" : ""}`} /> New take</button>
       </div>
       <p className="mt-1 text-[13px] leading-snug">{q.isFetching && !take ? <span className="text-muted-foreground">Thinking it over…</span> : take}</p>
+    </div>
+  );
+}
+
+/** Clean full-screen card of the whole call, sized for a phone screenshot. */
+function ShotView({ order, first, conf, take, week, mr, usage, onClose }: {
+  order: LabPlayer[]; first: LabPlayer; conf: string | null; take: string; week: number;
+  mr: (p: LabPlayer) => number | null; usage: (p: LabPlayer) => ReturnType<typeof usageSummary>; onClose: () => void;
+}) {
+  return (
+    <div className="fixed inset-0 z-[100] overflow-y-auto bg-background px-4 pb-8" style={{ paddingTop: "max(env(safe-area-inset-top), 16px)" }}>
+      <div className="mx-auto max-w-md">
+        <div className="flex items-center justify-between">
+          <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-lab">BB Lab · Start/Sit · Week {week}</p>
+          <button type="button" onClick={onClose} aria-label="Close" className="flex h-8 w-8 items-center justify-center rounded-full bg-surface-2"><X className="h-4 w-4" /></button>
+        </div>
+        <div className="mt-3 rounded-2xl border border-success/40 bg-gradient-to-br from-success/15 via-surface-1 to-surface-1 p-4 text-center">
+          {first.headshot && <img src={first.headshot} alt="" className="mx-auto h-20 w-20 rounded-full bg-surface-2 object-cover ring-2 ring-success/60" />}
+          <p className="mt-2 flex items-center justify-center gap-1 text-[10px] font-bold uppercase tracking-[0.2em] text-success"><Crown className="h-3 w-3" /> {conf === "Toss-up" ? "Slight lean" : "Start"}</p>
+          <p className="font-display text-3xl uppercase leading-none">{first.name}</p>
+          <p className="mt-1 text-[12px] text-muted-foreground">{first.pos} · {first.team} · {first.opp ? `vs ${first.opp}` : "bye"}{conf ? ` · ${conf === "Toss-up" ? "toss-up" : `${conf.toLowerCase()} confidence`}` : ""}</p>
+          {take && <p className="mt-3 text-left text-[13px] leading-snug">{take}</p>}
+        </div>
+        <div className="mt-3 space-y-2">
+          {order.map((p, i) => {
+            const rg = weekRange(p);
+            const u = usage(p);
+            const r = mr(p);
+            return (
+              <div key={p.id} className={`flex items-center gap-3 rounded-xl border p-2.5 ${i === 0 ? "border-success/50 bg-success/5" : "border-border bg-surface-1"}`}>
+                <span className="w-4 text-center font-display text-lg text-muted-foreground">{i + 1}</span>
+                {p.headshot ? <img src={p.headshot} alt="" className="h-11 w-11 shrink-0 rounded-full bg-surface-2 object-cover" /> : <span className="h-11 w-11 shrink-0 rounded-full bg-surface-2" />}
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-[13px] font-bold">{p.name}{p.injury ? <span className="ml-1 text-[10px] text-warning">{p.injury}</span> : null}</p>
+                  <p className="truncate text-[10px] text-muted-foreground">{p.pos}{p.posRank ? `${p.posRank}` : ""} · {p.opp ? `vs ${p.opp}` : "bye"}{r ? ` · matchup #${r}` : ""} · {p.pos === "RB" ? `${u.carShare ?? "—"}% carries` : p.pos === "QB" ? `${p.ppg} ppg` : `${u.tgtShare ?? "—"}% targets`}</p>
+                  {p.why?.[0] && <p className="truncate text-[10px] text-muted-foreground">{p.why.slice(0, 2).join(" · ")}</p>}
+                </div>
+                <div className="text-right">
+                  <p className={`font-display text-2xl leading-none tabular-nums ${i === 0 ? "text-success" : ""}`}>{p.week}</p>
+                  <p className="text-[9px] text-muted-foreground">{rg.lo}–{rg.hi}</p>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+        <p className="mt-4 text-center text-[10px] text-muted-foreground">bbsports.app/lab</p>
+      </div>
     </div>
   );
 }
