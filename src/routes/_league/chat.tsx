@@ -114,7 +114,7 @@ function ChatListPage() {
           )}
         </div>
       ) : tab === "requests" ? (
-        <SocialInbox />
+        <div className="space-y-5"><LeagueInvitesSection /><SocialInbox /></div>
       ) : (
         <FriendsTab threads={threads.data ?? []} />
       )}
