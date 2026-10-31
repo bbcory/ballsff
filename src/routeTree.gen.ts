@@ -37,6 +37,7 @@ import { Route as LeagueDynastyRankingsRouteImport } from './routes/_league/dyna
 import { Route as LeagueFormulasRouteImport } from './routes/_league/formulas'
 import { Route as LeagueFriendsRouteImport } from './routes/_league/friends'
 import { Route as LeagueHistoryRouteImport } from './routes/_league/history'
+import { Route as LeagueJoinRouteImport } from './routes/_league/join'
 import { Route as LeagueLeagueSettingsRouteImport } from './routes/_league/league-settings'
 import { Route as LeagueLeaguesRouteImport } from './routes/_league/leagues'
 import { Route as LeagueLineupRouteImport } from './routes/_league/lineup'
@@ -317,6 +318,11 @@ const LeagueFriendsRoute = LeagueFriendsRouteImport.update({
 const LeagueHistoryRoute = LeagueHistoryRouteImport.update({
   id: '/history',
   path: '/history',
+  getParentRoute: () => LeagueRouteRoute,
+} as any)
+const LeagueJoinRoute = LeagueJoinRouteImport.update({
+  id: '/join',
+  path: '/join',
   getParentRoute: () => LeagueRouteRoute,
 } as any)
 const LeagueLeagueSettingsRoute = LeagueLeagueSettingsRouteImport.update({
@@ -1089,6 +1095,7 @@ export interface FileRoutesByFullPath {
   '/formulas': typeof LeagueFormulasRoute
   '/friends': typeof LeagueFriendsRoute
   '/history': typeof LeagueHistoryRoute
+  '/join': typeof LeagueJoinRoute
   '/league-settings': typeof LeagueLeagueSettingsRoute
   '/leagues': typeof LeagueLeaguesRoute
   '/lineup': typeof LeagueLineupRoute
@@ -1257,6 +1264,7 @@ export interface FileRoutesByTo {
   '/formulas': typeof LeagueFormulasRoute
   '/friends': typeof LeagueFriendsRoute
   '/history': typeof LeagueHistoryRoute
+  '/join': typeof LeagueJoinRoute
   '/league-settings': typeof LeagueLeagueSettingsRoute
   '/leagues': typeof LeagueLeaguesRoute
   '/lineup': typeof LeagueLineupRoute
@@ -1428,6 +1436,7 @@ export interface FileRoutesById {
   '/_league/formulas': typeof LeagueFormulasRoute
   '/_league/friends': typeof LeagueFriendsRoute
   '/_league/history': typeof LeagueHistoryRoute
+  '/_league/join': typeof LeagueJoinRoute
   '/_league/league-settings': typeof LeagueLeagueSettingsRoute
   '/_league/leagues': typeof LeagueLeaguesRoute
   '/_league/lineup': typeof LeagueLineupRoute
@@ -1602,6 +1611,7 @@ export interface FileRouteTypes {
     | '/formulas'
     | '/friends'
     | '/history'
+    | '/join'
     | '/league-settings'
     | '/leagues'
     | '/lineup'
@@ -1770,6 +1780,7 @@ export interface FileRouteTypes {
     | '/formulas'
     | '/friends'
     | '/history'
+    | '/join'
     | '/league-settings'
     | '/leagues'
     | '/lineup'
@@ -1940,6 +1951,7 @@ export interface FileRouteTypes {
     | '/_league/formulas'
     | '/_league/friends'
     | '/_league/history'
+    | '/_league/join'
     | '/_league/league-settings'
     | '/_league/leagues'
     | '/_league/lineup'
@@ -2344,6 +2356,13 @@ declare module '@tanstack/react-router' {
       path: '/history'
       fullPath: '/history'
       preLoaderRoute: typeof LeagueHistoryRouteImport
+      parentRoute: typeof LeagueRouteRoute
+    }
+    '/_league/join': {
+      id: '/_league/join'
+      path: '/join'
+      fullPath: '/join'
+      preLoaderRoute: typeof LeagueJoinRouteImport
       parentRoute: typeof LeagueRouteRoute
     }
     '/_league/league-settings': {
@@ -3384,6 +3403,7 @@ interface LeagueRouteRouteChildren {
   LeagueFormulasRoute: typeof LeagueFormulasRoute
   LeagueFriendsRoute: typeof LeagueFriendsRoute
   LeagueHistoryRoute: typeof LeagueHistoryRoute
+  LeagueJoinRoute: typeof LeagueJoinRoute
   LeagueLeagueSettingsRoute: typeof LeagueLeagueSettingsRoute
   LeagueLeaguesRoute: typeof LeagueLeaguesRoute
   LeagueLineupRoute: typeof LeagueLineupRoute
@@ -3460,6 +3480,7 @@ const LeagueRouteRouteChildren: LeagueRouteRouteChildren = {
   LeagueFormulasRoute: LeagueFormulasRoute,
   LeagueFriendsRoute: LeagueFriendsRoute,
   LeagueHistoryRoute: LeagueHistoryRoute,
+  LeagueJoinRoute: LeagueJoinRoute,
   LeagueLeagueSettingsRoute: LeagueLeagueSettingsRoute,
   LeagueLeaguesRoute: LeagueLeaguesRoute,
   LeagueLineupRoute: LeagueLineupRoute,
