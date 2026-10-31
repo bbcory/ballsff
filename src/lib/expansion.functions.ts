@@ -68,7 +68,7 @@ export const startExpansionDraftFn = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     await requireCommish(data.leagueId, context.userId);
     const { startExpansionDraft } = await import("./expansion.server");
-    return startExpansionDraft(data.leagueId);
+    return startExpansionDraft(data.leagueId, context.userId);
   });
 
 export const makeExpansionPickFn = createServerFn({ method: "POST" })

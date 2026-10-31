@@ -17,6 +17,30 @@ async function admin() {
   return supabaseAdmin;
 }
 
+/** Broadcast expansion moments into league chat so the whole league follows along. */
+async function announce(leagueId: string, userId: string | null | undefined, body: string) {
+  if (!userId) return;
+  try {
+    const db = await admin();
+    await db.from("chat_messages").insert({
+      league_id: leagueId,
+      user_id: userId,
+      display_name: "Expansion Draft",
+      team_name: "League",
+      body,
+      mentions: [] as never,
+    } as never);
+  } catch {
+    /* chat is best-effort */
+  }
+}
+
+async function teamNames(leagueId: string, ids: string[]) {
+  const db = await admin();
+  const { data } = await db.from("teams_v2").select("id, name").eq("league_id", leagueId).in("id", ids);
+  return new Map((data ?? []).map((t) => [t.id, t.name as string]));
+}
+
 async function activeExpansion(leagueId: string) {
   const db = await admin();
   const { data } = await db
@@ -106,6 +130,11 @@ export async function startExpansion(opts: {
     .select("id")
     .single();
   if (expErr || !exp) throw new Error("Could not start the expansion.");
+  await announce(
+    opts.leagueId,
+    opts.userId,
+    `👑 EXPANSION IS HERE! ${newIds.length} new franchise${newIds.length === 1 ? "" : "s"} joining the league. Every team protects ${protectCount} players — lock in your list in Dynasty HQ → Expansion.`,
+  );
   return { expansionId: exp.id, newTeamIds: newIds };
 }
 
@@ -135,7 +164,7 @@ export async function saveProtections(opts: { leagueId: string; teamId: string; 
   return { saved: ids.length };
 }
 
-export async function startExpansionDraft(leagueId: string) {
+export async function startExpansionDraft(leagueId: string, userId?: string) {
   const db = await admin();
   const exp = await activeExpansion(leagueId);
   if (!exp || exp.status !== "protect") throw new Error("No expansion waiting on protections.");
@@ -153,6 +182,12 @@ export async function startExpansionDraft(leagueId: string) {
   }
   const order = expansionPickOrder(exp.new_team_ids, exp.rounds);
   await db.from("league_expansions").update({ status: "draft", pick_order: order, current_pick: 0, updated_at: new Date().toISOString() }).eq("id", exp.id);
+  const names = await teamNames(leagueId, exp.new_team_ids);
+  await announce(
+    leagueId,
+    userId,
+    `🚨 THE EXPANSION DRAFT IS LIVE! ${order.length} picks. ${names.get(order[0]!) ?? "The first expansion team"} is on the clock. Watch it in Dynasty HQ → Expansion.`,
+  );
   return { picks: order.length };
 }
 
@@ -215,6 +250,14 @@ export async function makeExpansionPick(opts: { leagueId: string; userId: string
     .from("league_expansions")
     .update({ current_pick: next, status: finished ? "complete" : "draft", updated_at: new Date().toISOString() })
     .eq("id", exp.id);
+  const [names, { data: pl }] = await Promise.all([
+    teamNames(opts.leagueId, [onClock, spot.team_id, ...(order[next] ? [order[next]!] : [])]),
+    db.from("nfl_players").select("full_name, position").eq("id", spot.player_id).maybeSingle(),
+  ]);
+  const who = pl ? `${pl.full_name}${pl.position ? ` (${pl.position})` : ""}` : "a player";
+  let line = `📣 Pick ${next}: ${names.get(onClock) ?? "Expansion team"} selects ${who} from ${names.get(spot.team_id) ?? "a team"}.`;
+  line += finished ? " 🏁 The expansion draft is complete — welcome to the league!" : order[next] ? ` ${names.get(order[next]!) ?? "Next team"} is on the clock.` : "";
+  await announce(opts.leagueId, opts.userId, line);
   return { finished };
 }
 
