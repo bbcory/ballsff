@@ -50,8 +50,8 @@ export async function startExpansion(opts: {
   leagueId: string;
   userId: string;
   addTeams: number;
-  protectCount?: number;
-  rounds?: number;
+  protectCount?: number | undefined;
+  rounds?: number | undefined;
   rookieEntry: RookieEntry;
 }) {
   const db = await admin();

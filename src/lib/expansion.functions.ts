@@ -40,7 +40,7 @@ export const getExpansionDefaults = createServerFn({ method: "GET" })
 
 export const startExpansionFn = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { leagueId: string; addTeams: number; protectCount?: number; rounds?: number; rookieEntry: RookieEntry }) => ({
+  .inputValidator((d: { leagueId: string; addTeams: number; protectCount?: number | undefined; rounds?: number | undefined; rookieEntry: RookieEntry }) => ({
     ...d,
     rookieEntry: d.rookieEntry === "reverse" ? ("reverse" as const) : ("lottery" as const),
   }))

@@ -131,7 +131,7 @@ function StartCard({ leagueId }: { leagueId: string }) {
   );
 }
 
-function Field({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) {
+function Field({ label, hint, children }: { label: string; hint?: string | undefined; children: React.ReactNode }) {
   return (
     <label className="flex items-center justify-between gap-3">
       <span className="text-sm">
