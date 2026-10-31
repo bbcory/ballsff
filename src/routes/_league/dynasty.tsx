@@ -58,6 +58,9 @@ function DynastyPage() {
   const qc = useQueryClient();
   const navigate = useNavigate();
   const [tab, setTab] = useState<Tab>("Teams");
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("tab") === "expansion") setTab("Expansion");
+  }, []);
 
   const data = overview.data;
   const season = data?.season ?? new Date().getFullYear();
