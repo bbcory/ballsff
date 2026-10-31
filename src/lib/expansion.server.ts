@@ -223,8 +223,7 @@ export async function cancelExpansion(leagueId: string) {
   const exp = await activeExpansion(leagueId);
   if (!exp) throw new Error("No expansion in progress.");
   if (exp.status !== "protect") throw new Error("The draft already started — it can't be cancelled now.");
-  await db.from("dynasty_pick_assets").delete().eq("league_id", leagueId).in("original_team_id", exp.new_team_ids).eq("current_team_id", exp.new_team_ids[0]!);
-  await db.from("dynasty_pick_assets").delete().eq("league_id", leagueId).in("current_team_id", exp.new_team_ids);
+  await db.from("dynasty_pick_assets").delete().eq("league_id", leagueId).in("original_team_id", exp.new_team_ids);
   await db.from("teams_v2").delete().in("id", exp.new_team_ids).is("owner_user_id", null);
   const { data: s } = await db.from("league_settings").select("team_count").eq("league_id", leagueId).maybeSingle();
   await db.from("league_settings").update({ team_count: Math.max(2, (s?.team_count ?? 0) - exp.new_team_ids.length) }).eq("league_id", leagueId);

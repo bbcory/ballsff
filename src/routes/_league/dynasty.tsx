@@ -6,6 +6,7 @@ import { ArrowRight, Dice5, RefreshCw, Sparkles, Undo2 } from "lucide-react";
 
 import { PageHeader } from "@/components/league/page-header";
 import { DynastyGuideButton } from "@/components/league/dynasty-guide";
+import { ExpansionPanel } from "@/components/league/expansion-panel";
 import { Button } from "@/components/ui/button";
 import { useActiveLeague } from "@/lib/active-league";
 import { dynastyOverviewQuery, rookieBoardQuery } from "@/lib/dynasty-queries";
@@ -47,7 +48,7 @@ export const Route = createFileRoute("/_league/dynasty")({
   component: DynastyPage,
 });
 
-const TABS = ["Teams", "Picks", "Rookies", "My squad"] as const;
+const TABS = ["Teams", "Picks", "Rookies", "My squad", "Expansion"] as const;
 type Tab = (typeof TABS)[number];
 
 function DynastyPage() {
@@ -209,6 +210,7 @@ function DynastyPage() {
       {tab === "Teams" && <TeamsTab profiles={data.profiles} myTeamId={data.myTeamId} />}
       {tab === "Picks" && <PicksTab picks={data.picks} teamName={teamName} teamAbbr={teamAbbr} season={season} />}
       {tab === "Rookies" && <RookiesTab season={season} />}
+      {tab === "Expansion" && <ExpansionPanel leagueId={leagueId} isCommish={isCommish} />}
       {tab === "My squad" && (
         <MySquadTab
           leagueId={leagueId}
