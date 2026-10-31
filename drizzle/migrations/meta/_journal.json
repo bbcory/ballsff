@@ -981,6 +981,13 @@
       "when": 1793411672099,
       "tag": "0139_league_invites",
       "breakpoints": true
+    },
+    {
+      "idx": 140,
+      "version": "7",
+      "when": 1793412546775,
+      "tag": "0140_league_expansion",
+      "breakpoints": true
     }
   ]
 }

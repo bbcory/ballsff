@@ -1361,6 +1361,76 @@ export type Database = {
         }
         Relationships: []
       }
+      expansion_picks: {
+        Row: {
+          created_at: string
+          expansion_id: string
+          from_team_id: string
+          id: string
+          pick_no: number
+          player_id: string
+          team_id: string
+        }
+        Insert: {
+          created_at?: string
+          expansion_id: string
+          from_team_id: string
+          id?: string
+          pick_no: number
+          player_id: string
+          team_id: string
+        }
+        Update: {
+          created_at?: string
+          expansion_id?: string
+          from_team_id?: string
+          id?: string
+          pick_no?: number
+          player_id?: string
+          team_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "expansion_picks_expansion_id_fkey"
+            columns: ["expansion_id"]
+            isOneToOne: false
+            referencedRelation: "league_expansions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      expansion_protections: {
+        Row: {
+          auto_filled: boolean
+          expansion_id: string
+          player_ids: string[]
+          submitted_at: string
+          team_id: string
+        }
+        Insert: {
+          auto_filled?: boolean
+          expansion_id: string
+          player_ids?: string[]
+          submitted_at?: string
+          team_id: string
+        }
+        Update: {
+          auto_filled?: boolean
+          expansion_id?: string
+          player_ids?: string[]
+          submitted_at?: string
+          team_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "expansion_protections_expansion_id_fkey"
+            columns: ["expansion_id"]
+            isOneToOne: false
+            referencedRelation: "league_expansions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       fantasy_market_roster_cache: {
         Row: {
           fetched_at: string
@@ -2811,6 +2881,65 @@ export type Database = {
             foreignKeyName: "league_espn_credentials_league_id_fkey"
             columns: ["league_id"]
             isOneToOne: true
+            referencedRelation: "leagues"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      league_expansions: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          current_pick: number
+          id: string
+          league_id: string
+          max_loss: number
+          new_team_ids: string[]
+          pick_order: Json
+          protect_count: number
+          rookie_entry: string
+          rounds: number
+          season: number
+          status: string
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          current_pick?: number
+          id?: string
+          league_id: string
+          max_loss?: number
+          new_team_ids?: string[]
+          pick_order?: Json
+          protect_count?: number
+          rookie_entry?: string
+          rounds?: number
+          season: number
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          current_pick?: number
+          id?: string
+          league_id?: string
+          max_loss?: number
+          new_team_ids?: string[]
+          pick_order?: Json
+          protect_count?: number
+          rookie_entry?: string
+          rounds?: number
+          season?: number
+          status?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "league_expansions_league_id_fkey"
+            columns: ["league_id"]
+            isOneToOne: false
             referencedRelation: "leagues"
             referencedColumns: ["id"]
           },
