@@ -9,7 +9,6 @@ import { PageHeader } from "@/components/league/page-header";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useLeague, useMyLeagueTeam } from "@/lib/league-hooks";
-import { playerRankingsQuery } from "@/lib/league-queries";
 import {
   deleteMockDraft,
   listMockDrafts,
@@ -51,7 +50,6 @@ export const Route = createFileRoute("/_league/mock-draft")({
       },
     ],
   }),
-  loader: ({ context }) => context.queryClient.ensureQueryData(playerRankingsQuery),
   component: MockDraftPage,
 });
 
