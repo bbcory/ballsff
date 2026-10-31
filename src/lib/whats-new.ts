@@ -6,6 +6,7 @@
  * gives the bullet a "Take me there" link.
  */
 export const RECENT_HIGHLIGHTS: string[] = [
+  "Draft boards now follow current remaining-season value in your league's scoring; dynasty startups rank long-term value and show age outlook | /draft",
   "Fantasy Graphs: explore targets, air yards, separation, expected points and more with touch selection, player cards and clear source notes | /lab/graphs",
   "Live draft lottery: commissioners draw the draft order and the whole league watches an envelope-by-envelope reveal | /draft-order",
   "Dynasty league expansion: add new franchises, protect your core, and run a real expansion draft — each team loses at most one player | /dynasty",

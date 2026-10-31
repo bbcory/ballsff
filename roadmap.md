@@ -1,10 +1,10 @@
 # Open work
 
 ## Current redraft and dynasty draft boards
-- [ ] Preserve dynasty format, custom scoring and projection source when creating/saving leagues; restore the affected Big Balls Dynasty league.
-- [ ] Rank full NFL live/mock pools by current remaining-season value or dynasty long-term value before availability limits.
-- [ ] Use league-scored production and age in daily-sport startup boards; keep rookie pools separate.
-- [ ] Show dynasty age/value context, add rule regressions and verify the signed-in draft board.
+- [x] Preserve dynasty format, custom scoring and projection source when creating/saving leagues; restored Big Balls Dynasty and 160 missing current/future picks.
+- [x] Rank full NFL live/mock pools by current remaining-season value or dynasty long-term value before availability limits; durable league/rules/week-keyed cache.
+- [x] Daily-sport startup boards use league-scored production and age rather than default/published preseason ranks; rookie filters preserved. Real daily-sport drafts were not run.
+- [x] Dynasty age/value cards verified signed-in on desktop and 402px phone; dynasty and redraft mocks start with distinct orders, no overflow/runtime errors. 345 tests passed; preview build OK. Real league draft intentionally not started.
 
 ## Interactive Lab graph hub
 - [x] Accessible graph hub with touch selection, name-to-player-card links, filters, explanations and source coverage; Home/Tools/search entries.

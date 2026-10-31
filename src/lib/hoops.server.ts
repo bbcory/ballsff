@@ -377,19 +377,14 @@ type Bundle = Awaited<ReturnType<typeof leagueBundle>>;
 /** Order the pool the way the draft room should list it: rookies-only for rookie drafts, dynasty value for dynasty startups, otherwise the admin's published basketball board, then projection. */
 async function draftPool(b: Bundle, pool: HoopsPlayer[]): Promise<HoopsPlayer[]> {
   if (b.eligible) pool = pool.filter(b.eligible);
-  if (b.isDynasty && b.sport === "nba") {
-    const { nbaDynastyBoard } = await import("./dynasty-rank.server");
-    const order = new Map((await nbaDynastyBoard()).map((r) => [r.id, r.dynastyRank]));
-    const sorted = [...pool].sort((x, y) => (order.get(x.id) ?? 9999) - (order.get(y.id) ?? 9999) || y.value - x.value);
-    return b.state.draft_kind === "rookie" ? sorted.filter((p) => p.experience === 0) : sorted;
-  }
-  if (b.isDynasty) {
-    const sorted = [...pool].sort((x, y) => dynastyScore(y) - dynastyScore(x));
-    return b.state.draft_kind === "rookie" ? sorted.filter((p) => p.experience === 0) : sorted;
-  }
-  const board = await boardRanks(b.conn, b.sport);
-  if (!board.size) return pool;
-  return [...pool].sort((x, y) => (board.get(x.id) ?? 9999) - (board.get(y.id) ?? 9999) || y.value - x.value);
+  // Use this league's scored live production, never a default-scoring board.
+  const { dynastyAgeMultiplier, nbaCurveKey } = await import("./dynasty-rank");
+  const score = (p: HoopsPlayer) => b.isDynasty
+    ? b.sport === "nba" ? p.value * dynastyAgeMultiplier(nbaCurveKey(p.positions), p.age, p.experience) : dynastyScore(p)
+    : p.value;
+  const sorted = [...pool].sort((x, y) => score(y) - score(x) || x.rank - y.rank);
+  const eligible = b.state.draft_kind === "rookie" ? sorted.filter((p) => p.experience === 0) : sorted;
+  return eligible.map((p, i) => ({ ...p, rank: i + 1 }));
 }
 
 /** Hockey/baseball dynasty value: production now, weighted toward youth. */
@@ -1579,7 +1574,10 @@ export async function getHoopsDraftRoom(leagueId: string, userId: string) {
       nflTeam: p.team ?? "",
       injury: p.injury ?? "",
       headshot: p.headshot,
-      rank: i + 1,
+      rank: p.rank,
+      age: p.age,
+      basis: b.isDynasty ? "dynasty" : "redraft",
+      dynastyValue: null,
       adp: null as number | null,
       proj: p.proj,
       vor: Math.max(0, p.value - repl),

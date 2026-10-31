@@ -1,6 +1,7 @@
 /** Player tab: searchable, filterable card board with queue + draft actions. */
 import { useMemo, useState } from "react";
-import { Bookmark, BookmarkCheck, ChevronDown, ChevronUp } from "lucide-react";
+import { Bookmark, BookmarkCheck, ChevronDown, ChevronUp, Crown } from "lucide-react";
+import { Button } from "@/components/ui/button";
 
 import type { DraftBoardPlayer } from "@/lib/draft-board.server";
 import { InjuryTag } from "@/components/league/injury-tag";
@@ -158,20 +159,28 @@ export function PlayerCard({
         </div>
         <div className="flex shrink-0 flex-col items-end gap-0.5">
           <span className="num text-sm font-bold text-primary">{player.proj.toFixed(1)}</span>
-          <span className="text-[9px] uppercase tracking-wide text-muted-foreground">proj/gm</span>
+          <span className="text-[9px] uppercase tracking-wide text-muted-foreground">{player.basis ? "ROS/gm" : "proj/gm"}</span>
         </div>
       </div>
 
-      <div className="mt-1.5 flex items-center gap-1.5">
+      <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
         <TierChip tier={player.tier} label={player.rookieLabel ?? player.tierLabel} />
+        {player.basis === "dynasty" && (
+          <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-dynasty">
+            <Crown className="h-3 w-3" />
+            {player.age != null ? `Age ${player.age}` : "Dynasty"}
+          </span>
+        )}
         {player.form.length > 0 && (
           <span className="num rounded border border-border bg-background px-1.5 py-0.5 text-[10px] text-muted-foreground">
             last 3: {player.form.map((f) => f.toFixed(1)).join(" · ")}
           </span>
         )}
         <span className="flex-1" />
-        <button
+        <Button
           type="button"
+          variant="outline"
+          size="icon"
           onClick={() => onQueueToggle(player.id)}
           aria-label={queued ? "Remove from queue" : "Add to queue"}
           className={`rounded-lg border p-1.5 ${
@@ -179,13 +188,13 @@ export function PlayerCard({
           }`}
         >
           {queued ? <BookmarkCheck className="h-4 w-4" /> : <Bookmark className="h-4 w-4" />}
-        </button>
+        </Button>
         {queued && queueIndex >= 0 && (
           <span className="num rounded bg-primary/15 px-1.5 py-0.5 text-[10px] font-bold text-primary">
             Q{queueIndex + 1}
           </span>
         )}
-        <button
+        <Button
           type="button"
           onClick={() => onDraft(player)}
           className={`h-8 rounded-lg px-3 text-xs font-bold uppercase tracking-wide ${
@@ -193,8 +202,14 @@ export function PlayerCard({
           }`}
         >
           Draft
-        </button>
+        </Button>
       </div>
+      {player.basis === "dynasty" && player.dynastyValue != null && (
+        <div className="mt-1 flex flex-wrap gap-x-3 text-[10px] text-muted-foreground">
+          <span className="num text-dynasty">Long-term value {player.dynastyValue.toFixed(1)}/100</span>
+          {player.ageMult != null && <span className="num">5-year age outlook {player.ageMult.toFixed(2)}×</span>}
+        </div>
+      )}
     </div>
   );
 }

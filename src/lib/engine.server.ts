@@ -209,7 +209,7 @@ export async function getLeagueSettings(leagueId: string) {
     db.from("league_settings").select("*").eq("league_id", leagueId).maybeSingle(),
     db.from("leagues").select("sport, scoring_format, league_format").eq("id", leagueId).maybeSingle(),
   ]);
-  const settings = normalizeSettings({ ...data, league_format: league?.league_format });
+  const settings = normalizeSettings({ ...data, league_format: league?.league_format ?? null });
   const sport = (league?.sport ?? "nfl") as FantasySport;
   if (sport !== "nfl") {
     const def = FANTASY_SPORTS[sport];

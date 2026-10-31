@@ -9,7 +9,6 @@ import { PageHeader } from "@/components/league/page-header";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useLeague, useMyLeagueTeam } from "@/lib/league-hooks";
-import { playerRankingsQuery } from "@/lib/league-queries";
 import {
   deleteMockDraft,
   listMockDrafts,
@@ -31,6 +30,7 @@ import { getMockBoard } from "@/lib/draft-room.functions";
 import type { DraftBoardPlayer } from "@/lib/draft-board.server";
 import { PlayerCard } from "@/components/draft/player-list";
 import { cn } from "@/lib/utils";
+import { useActiveLeague } from "@/lib/active-league";
 
 export const Route = createFileRoute("/_league/mock-draft")({
   head: () => ({
@@ -41,6 +41,8 @@ export const Route = createFileRoute("/_league/mock-draft")({
         content:
           "Run a full 16-round snake mock draft against AI managers that pick off the league board with real roster needs.",
       },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
       { property: "og:title", content: "Mock Draft — BB Sports" },
       {
         property: "og:description",
@@ -48,7 +50,6 @@ export const Route = createFileRoute("/_league/mock-draft")({
       },
     ],
   }),
-  loader: ({ context }) => context.queryClient.ensureQueryData(playerRankingsQuery),
   component: MockDraftPage,
 });
 
@@ -75,7 +76,7 @@ function sortKey(p: { rank: number; position: string }) {
 
 function MockDraftPage() {
   const league = useLeague();
-  const { data: rankings = [] } = useQuery(playerRankingsQuery);
+  const { activeLeagueId } = useActiveLeague();
   const { espnTeamId, team: myTeam } = useMyLeagueTeam();
   const queryClient = useQueryClient();
 
@@ -100,27 +101,16 @@ function MockDraftPage() {
   const rounds = 16;
   const totalPicks = teamCount * rounds;
 
-  const board = useMemo<BoardPlayer[]>(
-    () =>
-      rankings
-        .map((r) => ({
-          id: r.id,
-          rank: r.rank,
-          name: r.name,
-          position: normalizePosition(r.position),
-          nfl_team: r.nfl_team,
-        }))
-        // Kickers and defenses are ranked on their own boards, so they sit below the skill players.
-        .sort((a, b) => sortKey(a) - sortKey(b)),
-    [rankings],
-  );
-
   const mockBoardFn = useServerFn(getMockBoard);
-  const { data: enriched = [] } = useQuery({
-    queryKey: ["mock-board"],
+  const { data: enriched = [], isPending: boardLoading, error: boardError } = useQuery({
+    queryKey: ["mock-board", activeLeagueId],
     queryFn: () => mockBoardFn(),
-    staleTime: 5 * 60 * 1000,
+    staleTime: 60_000,
   });
+  const board = useMemo<BoardPlayer[]>(() => enriched.map((p) => ({
+    id: p.id, rank: p.rank, name: p.name,
+    position: normalizePosition(p.position), nfl_team: p.nflTeam,
+  })), [enriched]);
   const displayById = useMemo(
     () => new Map(enriched.map((p) => [p.id, p])),
     [enriched],
@@ -341,17 +331,16 @@ function MockDraftPage() {
               ))}
             </div>
             <p className="mt-4 text-xs text-muted-foreground">
-              {board.length} players on the board · {teamCount} teams · {rounds} rounds ·{" "}
+              {boardLoading ? "Loading draft board…" : boardError ? "Draft board unavailable — please try again." : `${board.length} players on the board`} · {teamCount} teams · {rounds} rounds ·{" "}
               {totalPicks} total picks
-              {board.length < totalPicks && (
-                <span className="text-amber-300">
+              {!boardLoading && !boardError && board.length < totalPicks && (
+                <span className="text-warning">
                   {" "}
-                  — board runs out before round {Math.floor(board.length / teamCount) + 1}, import
-                  more players (including K and DEF) on Player Rankings.
+                  — the available pool cannot fill every round.
                 </span>
               )}
             </p>
-            <Button className="mt-4" onClick={start}>
+            <Button className="mt-4" onClick={start} disabled={boardLoading || !!boardError || board.length < teamCount * 2}>
               <Play className="h-4 w-4" /> Start mock draft
             </Button>
           </section>
