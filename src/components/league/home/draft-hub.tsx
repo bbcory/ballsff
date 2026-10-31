@@ -1,3 +1,4 @@
+import { InviteMembersButton } from "@/components/league/invite-sheet";
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -154,6 +155,7 @@ export function DraftHub() {
                 >
                   {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
                 </Button>
+                <InviteMembersButton leagueId={activeLeague.id} leagueName={activeLeague.name} inviteCode={activeLeague.inviteCode} />
               </div>
             )}
 

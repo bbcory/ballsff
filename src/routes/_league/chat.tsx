@@ -13,6 +13,7 @@ import { createGroupThread, useChatThreads, useLeagueRooms } from "@/lib/chat-th
 import { useFriends, type Person } from "@/lib/friends";
 import { FriendsDirectory } from "@/components/account/friends-directory";
 import { SocialInbox } from "@/components/account/social-inbox";
+import { LeagueInvitesSection, useInboxCount } from "@/components/inbox/inbox-button";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { UserAvatar } from "@/components/league/identity";
 import { PageHeader } from "@/components/league/page-header";
@@ -61,6 +62,8 @@ function ChatListPage() {
     refetchInterval: 30000,
   });
 
+  const inboxCount = useInboxCount();
+  void inbox;
   return (
     <div className="mx-auto max-w-2xl space-y-4">
       <PageHeader title="Chats" description="League rooms, friends and group chats." />
@@ -73,7 +76,7 @@ function ChatListPage() {
           <TabsTrigger value="leagues">Leagues</TabsTrigger>
           <TabsTrigger value="friends">People</TabsTrigger>
           <TabsTrigger value="requests">
-            Requests {inbox.data?.requests.length ? `(${inbox.data.requests.length})` : ""}
+            Inbox {inboxCount ? `(${inboxCount})` : ""}
           </TabsTrigger>
         </TabsList>
       </Tabs>

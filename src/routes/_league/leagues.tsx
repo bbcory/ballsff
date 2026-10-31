@@ -13,6 +13,7 @@ import { useAuth } from "@/lib/auth";
 import { DEFAULT_SETTINGS, settingsForSport, scoringLabel, starterCount, type LeagueSettings } from "@/lib/league-settings";
 import { LeagueSettingsForm } from "@/components/league/settings-form";
 import { PageHeader } from "@/components/league/page-header";
+import { InviteMembersButton } from "@/components/league/invite-sheet";
 import { TeamLogo } from "@/components/league/identity";
 import { TeamEditDialog, type EditableTeam } from "@/components/league/team-edit-sheet";
 import { Button } from "@/components/ui/button";
@@ -134,6 +135,7 @@ function LeaguesPage() {
                 <Copy className="h-3 w-3" />
                 {copied === l.id ? "Copied" : l.inviteCode}
               </button>
+              <InviteMembersButton leagueId={l.id} leagueName={l.name} inviteCode={l.inviteCode} label="" className="h-7 w-8 px-0" />
             </div>
           ))}
         </div>
