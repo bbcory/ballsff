@@ -51,7 +51,7 @@ function RosPage() {
             <RankNum n={pos === "ALL" ? r.rank : i + 1} />
             <div className="min-w-0 flex-1"><PlayerLine p={r.player} sub={`${r.player.pos} · ${r.player.team || "FA"} · ${r.player.perWeek} proj pts/wk${league && rostered.has(r.player.id) ? " · rostered" : ""}`}
               right={<span className="flex items-center gap-2"><span className={`w-9 text-right text-[11px] font-bold tabular-nums ${mv && mv > 0 ? "text-success" : mv && mv < 0 ? "text-destructive" : "text-muted-foreground"}`}>{mv === null ? "—" : mv === 0 ? "=" : mv > 0 ? `▲${mv}` : `▼${-mv}`}</span><span className="w-9 text-right font-display text-base tabular-nums">{r.player.value}</span></span>} /></div>
-          </summary><p className="px-3 pb-3 text-xs text-muted-foreground">Floor–ceiling {r.player.floor}–{r.player.ceiling} · This week {r.player.week} pts · Playoffs {r.player.playoffTotal} pts · {r.player.opp ? `vs ${r.player.opp}` : "Bye"}</p></details></div>
+          </summary><p className="px-3 pb-3 text-xs text-muted-foreground">Season floor–ceiling {r.player.floor}–{r.player.ceiling} · This week {r.player.week} pts · Playoffs {r.player.playoffTotal} pts · {r.player.opp ? `vs ${r.player.opp}` : "Bye"}</p></details></div>
         );
       })}</div></Card>
     </ToolPage>

@@ -8,6 +8,7 @@ import { toast } from "sonner";
 
 import { useLab, useLabIntel } from "@/components/lab/lab-context";
 import { dash, gameFlags, matchupRanks, startReason, usageSummary } from "@/lib/lab-boards";
+import * as B from "@/lib/lab-boards";
 import { Card, InjuryTag, Loading, PageTitle, PlayerLine, PlayerPicker, ShareButton, TeamToggle, Why, shareLabCard } from "@/components/lab/lab-ui";
 import { createLabPoll, startSitTake } from "@/lib/lab.functions";
 import { lineupSwaps, myTeam, startSit, type LabPlayer } from "@/lib/lab";

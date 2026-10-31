@@ -59,7 +59,7 @@ export function AskAnswer({ question }: { question: string }) {
       <div>
         <Verdict tone="good" title={`Start ${r.pick!.name}`}>{r.line}</Verdict>
         <div className="divide-y divide-border rounded-2xl border border-border bg-surface-1 px-3">
-          {r.order.map((p) => <PlayerLine key={p.id} p={p} right={<span className="text-right"><span className="block font-display text-sm tabular-nums">{p.week}</span><span className="text-[10px] text-muted-foreground">{p.floor}–{p.ceiling}</span></span>} />)}
+          {r.order.map((p) => <PlayerLine key={p.id} p={p} right={<span className="text-right"><span className="block font-display text-sm tabular-nums">{p.week}</span><span className="text-[10px] text-muted-foreground">{B.dash(B.outcomeRange(p).floor)}–{B.dash(B.outcomeRange(p).ceiling)}</span></span>} />)}
         </div>
         <ToolLink to="/lab/start-sit" search={{ ids: ps.map((p) => p.id).join(",") }} label="Open in Start/Sit" />
       </div>
@@ -141,7 +141,7 @@ export function AskAnswer({ question }: { question: string }) {
     return (
       <div>
         <Verdict tone={p.value >= 72 ? "good" : p.value >= 45 ? "ok" : "bad"} title={`${p.name}: ${letter(p.value)} value, ${p.pos}${rank}`}>
-          {p.perWeek} pts/week rest of season ({p.ros} total). Averaging {p.ppg} over {p.games} games, range {p.floor}–{p.ceiling}. This week: {p.week}{p.opp ? ` vs ${p.opp}` : " (bye)"}.
+          {p.perWeek} pts/week rest of season ({p.ros} total). Averaging {p.ppg} over {p.games} games, season range {p.floor}–{p.ceiling}. This week: {p.week}{p.opp ? ` vs ${p.opp}` : " (bye)"}.
         </Verdict>
         <ToolLink to="/lab/rankings" label="See rankings" />
       </div>
