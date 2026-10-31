@@ -63,6 +63,9 @@ export interface GradeInput {
   playoffWeighted?: boolean;
   /** Grade a trade that already happened by moving traded players back first. */
   restoreSenders?: boolean;
+  /** Dynasty pick asset ids each side sends. */
+  picksA?: string[];
+  picksB?: string[];
 }
 
 type RosterRow = {
@@ -80,6 +83,44 @@ type RosterRow = {
 const round1 = (n: number) => Math.round(n * 10) / 10;
 
 export async function computeTradeGrade(data: GradeInput): Promise<TradeGrade> {
+  const grade = await computePlayerGrade(data);
+  const pickIds = [...(data.picksA ?? []), ...(data.picksB ?? [])];
+  if (pickIds.length === 0) return grade;
+  return addPickValue(grade, data);
+}
+
+/** Fold dynasty draft picks into a grade on the same trade-point scale. */
+async function addPickValue(grade: TradeGrade, data: GradeInput): Promise<TradeGrade> {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { pickValue } = await import("./dynasty");
+  const ids = [...(data.picksA ?? []), ...(data.picksB ?? [])];
+  const [{ data: picks }, { data: league }] = await Promise.all([
+    supabaseAdmin.from("dynasty_pick_assets").select("id, season, round, slot, current_team_id").eq("league_id", data.leagueId).in("id", ids),
+    supabaseAdmin.from("leagues").select("season_year").eq("id", data.leagueId).maybeSingle(),
+  ]);
+  const { count } = await supabaseAdmin.from("teams_v2").select("id", { count: "exact", head: true }).eq("league_id", data.leagueId);
+  const teams = Math.max(1, count ?? 12);
+  const season = league?.season_year ?? new Date().getFullYear();
+  const worth = (id: string) => {
+    const p = (picks ?? []).find((row: any) => row.id === id) as any;
+    if (!p) return 0;
+    const slotPct = p.slot ? (p.slot - 1) / Math.max(1, teams - 1) : null;
+    // Elite dynasty players sit near 10,000 on the pick curve's scale.
+    return toTradePoints(pickValue(p.round, slotPct, Math.max(0, p.season - season)), 10000);
+  };
+  const bump = (side: TradeSideTotals, ids: string[]): TradeSideTotals => {
+    const add = round1(ids.reduce((sum, id) => sum + worth(id), 0));
+    return { ...side, league: round1(side.league + add), market: round1(side.market + add), legacy: round1(side.legacy + add), blended: round1(side.blended + add) };
+  };
+  const a = bump(grade.a, data.picksA ?? []);
+  const b = bump(grade.b, data.picksB ?? []);
+  const max = Math.max(a.blended, b.blended);
+  const gap = max > 0 ? Math.abs(a.blended - b.blended) / max : 0;
+  const favors = gap <= 0.05 || a.blended === b.blended ? null : a.blended > b.blended ? "b" : "a";
+  return { ...grade, a, b, gap, verdict: verdictFor(gap), favors, valueShare: tradeValueShare(a.blended, b.blended) };
+}
+
+async function computePlayerGrade(data: GradeInput): Promise<TradeGrade> {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const { data: league } = await supabaseAdmin.from("leagues").select("sport").eq("id", data.leagueId).maybeSingle();
   if (isDailySport(league?.sport)) return computeNbaTradeGrade(data, supabaseAdmin, league!.sport as DailySport);

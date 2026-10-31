@@ -134,10 +134,10 @@ export function TradeWorkspace({
   const completePackage = packagePieces(sideA, picksA) > 0 && packagePieces(sideB, picksB) > 0;
 
   const gradeQuery = useQuery({
-    queryKey: ["trade-workspace-grade", leagueId, teamA, teamB, sideA, sideB],
+    queryKey: ["trade-workspace-grade", leagueId, teamA, teamB, sideA, sideB, picksA, picksB],
     queryFn: () =>
-      gradeFn({ data: { leagueId, teamAId: teamA, teamBId: teamB, sendA: sideA, sendB: sideB } }),
-    enabled: Boolean(teamA && teamB && teamA !== teamB && bothPlayers),
+      gradeFn({ data: { leagueId, teamAId: teamA, teamBId: teamB, sendA: sideA, sendB: sideB, picksA, picksB } }),
+    enabled: Boolean(teamA && teamB && teamA !== teamB && completePackage),
     staleTime: 60_000,
   });
   const grade = gradeQuery.data;
@@ -302,7 +302,7 @@ export function TradeWorkspace({
         </section>
       )}
 
-      {grade && bothPlayers && (
+      {grade && completePackage && (
         <TradeAnalysis grade={grade} openPlayer={openPlayer} setOpenPlayer={setOpenPlayer} />
       )}
 

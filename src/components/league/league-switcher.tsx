@@ -2,6 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { Check, ChevronDown, Plus } from "lucide-react";
 import { useState } from "react";
 import { useActiveLeague } from "@/lib/active-league";
+import { DynastyCrown } from "./dynasty-badge";
 
 /** Header control for switching between the leagues you belong to. */
 export function LeagueSwitcher() {
@@ -19,6 +20,7 @@ export function LeagueSwitcher() {
         onClick={() => setOpen((v) => !v)}
         className="flex h-8 w-full min-w-0 items-center gap-1 rounded-full border border-border bg-surface-2 px-2.5 text-[11px] font-semibold uppercase text-muted-foreground"
       >
+        {activeLeague?.isDynasty && <DynastyCrown compact />}
         <span className="min-w-0 flex-1 truncate text-left">{activeLeague?.name ?? "League"}</span>
         <ChevronDown className="h-3 w-3 shrink-0" />
       </button>
@@ -37,7 +39,7 @@ export function LeagueSwitcher() {
                 className="flex w-full items-center gap-2 px-3 py-2.5 text-left text-sm hover:bg-surface-2"
               >
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate">{l.name}</span>
+                  <span className="flex items-center gap-1.5"><span className="truncate">{l.name}</span>{l.isDynasty && <DynastyCrown compact />}</span>
                   <span className="block text-[10px] uppercase text-muted-foreground">
                     {l.isTest ? "Test league" : `${l.season} season`} · {l.role === "member" ? "member" : "commish"}
                   </span>

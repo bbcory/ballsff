@@ -627,6 +627,10 @@ export async function setTaxi(leagueId: string, teamId: string, playerId: string
   const db = await admin();
   const { rules } = await assertDynasty(leagueId);
   if (!rules.taxiEnabled) throw new Error("Taxi squads are off in this league.");
+  if (rules.taxiLocksInSeason) {
+    const { data: lg } = await db.from("leagues").select("status").eq("id", leagueId).maybeSingle();
+    if (lg?.status === "in_season") throw new Error("Taxi squads are locked during the season.");
+  }
   if (!on) {
     await db.from("taxi_spots").delete().eq("league_id", leagueId).eq("player_id", playerId);
     return { on: false };
@@ -757,6 +761,8 @@ export async function dynastyOverview(leagueId: string, userId: string) {
   const db = await admin();
   const { format, rules, season } = await leagueMeta(leagueId);
   if (format === "redraft") return { format, rules, season, enabled: false as const };
+  // Older leagues may have no future picks yet; create any missing ones.
+  await ensurePickAssets(leagueId).catch(() => null);
 
   const [{ data: myTeam }, stage, picks, profiles, taxi, contracts] = await Promise.all([
     db.from("teams_v2").select("id, name").eq("league_id", leagueId).eq("owner_user_id", userId).maybeSingle(),

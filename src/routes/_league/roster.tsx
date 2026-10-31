@@ -38,6 +38,7 @@ import {
 import { useOpenPlayer } from "@/lib/player-sheet";
 import { useActiveLeague } from "@/lib/active-league";
 import { MyPlayoffOddsCard } from "@/components/league/playoff-odds";
+import { TaxiSquadCard } from "@/components/league/my-team/taxi-squad";
 import {
   leagueBundleQuery,
   leagueWaiversQuery,
@@ -585,6 +586,8 @@ function MyTeamPage() {
       )}
 
       {teamId === myTeamId && <MyPlayoffOddsCard leagueId={activeLeagueId} teamId={myTeamId} />}
+
+      {teamId === myTeamId && sport === "nfl" && <TaxiSquadCard leagueId={activeLeagueId} teamId={myTeamId} roster={roster} />}
 
       {/* ---- Waivers ---- */}
       {teamId === myTeamId && waivers.data && (
