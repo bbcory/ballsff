@@ -1,0 +1,90 @@
+import { createServerFn } from "@tanstack/react-start";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import type { RevealEntry, RevealMethod } from "./draft-reveal";
+
+export type DraftReveal = { id: string; kind: "draft" | "rookie"; method: RevealMethod; entries: RevealEntry[]; createdAt: string };
+
+async function role(leagueId: string, userId: string) {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { data } = await supabaseAdmin
+    .from("league_members")
+    .select("role")
+    .eq("league_id", leagueId)
+    .eq("user_id", userId)
+    .eq("status", "active")
+    .maybeSingle();
+  if (!data) throw new Error("You are not in this league.");
+  return data.role as string;
+}
+
+/** Latest draft-order reveal for the league (members only via RLS). */
+export const getLatestReveal = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { leagueId: string }) => d)
+  .handler(async ({ data, context }): Promise<DraftReveal | null> => {
+    const { data: row } = await context.supabase
+      .from("draft_order_reveals")
+      .select("id, kind, method, entries, created_at")
+      .eq("league_id", data.leagueId)
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    if (!row) return null;
+    return {
+      id: row.id,
+      kind: row.kind as "draft" | "rookie",
+      method: row.method as RevealMethod,
+      entries: (row.entries ?? []) as unknown as RevealEntry[],
+      createdAt: row.created_at,
+    };
+  });
+
+/** Commissioner: draw the draft order live (equal odds), save it and broadcast the reveal. */
+export const runDraftOrderLottery = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { leagueId: string }) => d)
+  .handler(async ({ data, context }) => {
+    const r = await role(data.leagueId, context.userId);
+    if (r !== "commissioner" && r !== "co_commissioner") throw new Error("Commissioner only.");
+    const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
+    const { data: draft } = await db.from("drafts").select("status").eq("league_id", data.leagueId).maybeSingle();
+    if (draft && draft.status !== "scheduled" && draft.status !== "pending" && draft.status !== "complete") {
+      if (draft.status === "live" || draft.status === "paused") throw new Error("The draft has already started.");
+    }
+    const { data: teams } = await db.from("teams_v2").select("id, name, logo_url").eq("league_id", data.leagueId);
+    const list = teams ?? [];
+    if (list.length < 2) throw new Error("Need at least two teams.");
+    const { drawOrder, topOdds } = await import("./draft-reveal");
+    const odds = topOdds(list.map(() => 1));
+    const drawn = drawOrder(list.map((t) => ({ ...t, weight: 1 })));
+    for (const [i, t] of drawn.entries()) {
+      await db.from("teams_v2").update({ draft_slot: i + 1 }).eq("id", t.id);
+    }
+    const entries: RevealEntry[] = drawn.map((t, i) => ({
+      pick: i + 1,
+      teamId: t.id,
+      teamName: t.name,
+      logoUrl: t.logo_url ?? null,
+      oddsTop: odds[0] ?? 0,
+      projected: null,
+    }));
+    await saveReveal(data.leagueId, context.userId, "draft", "equal", entries);
+    return { ok: true };
+  });
+
+export async function saveReveal(leagueId: string, userId: string, kind: "draft" | "rookie", method: RevealMethod, entries: RevealEntry[]) {
+  const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
+  await db.from("draft_order_reveals").insert({ league_id: leagueId, kind, method, entries: entries as never, created_by: userId });
+  try {
+    await db.from("chat_messages").insert({
+      league_id: leagueId,
+      user_id: userId,
+      display_name: "Draft Lottery",
+      team_name: "League",
+      body: `🎟️ The official ${kind === "rookie" ? "rookie draft" : "draft"} order has been drawn! Open the app to watch the live envelope reveal.`,
+      mentions: [] as never,
+    } as never);
+  } catch {
+    /* chat is best-effort */
+  }
+}
