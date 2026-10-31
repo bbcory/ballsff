@@ -6,6 +6,7 @@ import { syncNflState, syncWeekProjections, syncWeekStats } from "./sleeper.serv
 import { anyGameLive, gameStateByTeam, liveHealth } from "./nfl-live.server";
 import { DEFAULT_SCORING, type ScoringRules } from "./league-settings";
 import { scoreBreakdown, scoreStatLine, type PointPart, type StatLine } from "./scoring";
+import { projectionFallback, selectWeeklyProjection } from "./projection-selection";
 import { ensureDvp, getGradeTable, type MatchupGradeDetail } from "./matchup-grade.server";
 import { formatStatLine } from "./stat-line";
 import { gameStillPending, resolveFantasyWeek, seasonForDate, weekForDate } from "./season-week";
@@ -177,16 +178,6 @@ export interface PlayerRow {
 }
 
 
-const POSITION_BASELINE: Record<string, number> = { QB: 17, RB: 10, WR: 9, TE: 7, K: 7, DEF: 7 };
-
-function projectionFallback(position: string, prior: number[]) {
-  const baseline = POSITION_BASELINE[position] ?? 6;
-  if (prior.length === 0) return { points: baseline, source: "baseline" as const };
-  const recent = prior.slice(-4);
-  const weighted = recent.reduce((sum, value, index) => sum + value * (index + 1), 0) /
-    recent.reduce((sum, _value, index) => sum + index + 1, 0);
-  return { points: round(weighted * 0.72 + baseline * 0.28), source: "recent_form" as const };
-}
 
 
 
@@ -266,7 +257,7 @@ async function rosterWithPoints(leagueId: string, teamIds: string[], season: num
     const game = games.get(p.nfl_team) ?? null;
     // On bye: no game this week means zero. Only trusted when the schedule loaded at all.
     const onBye = !game && games.size > 0;
-    const projected = ruledOut || onBye ? 0 : appPoints > 0 ? appPoints : feedPoints > 0 ? feedPoints : fallback.points;
+    const projected = selectWeeklyProjection({ position: p.position, injury: p.injury_status, onBye, appPoints, feedStats: feedProjection?.stats, scoring, prior: priorByPlayer.get(p.id) });
     const status: PlayerRow["gameStatus"] = game ? game.status : "bye";
     // A game we cannot currently see (stale feed) is treated as finished, so a
     // frozen scoreboard can never inflate anyone's projection.

@@ -1,5 +1,9 @@
 # Open work
 
+## Projection consistency correction
+- [x] Make Lab weekly projections read current engine rows with the selected league's full rules and source; share matchup fallback logic.
+- [x] 24 regression tests passed; signed-in Lab and full matchup match: Omar 12.4, Ja'Marr 21.3, DJ Moore 12.6. Build OK; no browser errors.
+
 ## League invites, inbox & dynasty guide
 - [x] In-app invites (friends/@username search + share link), pop-up on open, /join link page.
 - [x] Header Inbox tray + Chat Inbox tab with league invites, requests, connections.

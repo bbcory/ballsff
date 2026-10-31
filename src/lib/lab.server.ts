@@ -7,6 +7,9 @@
  */
 import { canonicalTeamCode } from "./nfl-team-codes";
 import { availability } from "./player-context";
+import { labProjectionRules, selectWeeklyProjection } from "./projection-selection";
+import { scoreStatLine, type StatLine } from "./scoring";
+import type { ScoringRules } from "./league-settings";
 import {
   DEFAULT_SLOTS,
   assignValues,
@@ -86,31 +89,65 @@ export async function nflState() {
   return currentWeek();
 }
 
-export async function buildPool(raw: Partial<LabScoring> | null | undefined): Promise<LabPool> {
+export async function buildPool(raw: Partial<LabScoring> | null | undefined, context?: { rules: Partial<ScoringRules> | null; useApp: boolean }): Promise<LabPool> {
   const scoring = normalizeScoring(raw);
+  const rules = labProjectionRules(scoring, context?.rules);
+  const useApp = context?.useApp ?? true;
   const st = await nflState();
-  const key = `${st.season}:${st.week}:${scoringKey(scoring)}`;
+  const key = `v2:${st.season}:${st.week}:${scoringKey(scoring)}:${useApp ? "app" : "feed"}:${JSON.stringify(rules)}`;
   const hit = poolCache.get(key);
-  if (hit && Date.now() - hit.at < POOL_TTL) return hit.pool;
   const { durableLab } = await import("./lab-cache.server");
-  const built = await durableLab<LabPool>("pool:" + key, 10 * 60_000, 6 * 3600_000, () => buildPoolFresh(scoring));
-  poolCache.set(key, { at: Date.now(), pool: built });
-  return built;
+  const built = hit && Date.now() - hit.at < POOL_TTL ? hit.pool : await durableLab<LabPool>("pool:" + key, 10 * 60_000, 6 * 3600_000, () => buildPoolFresh(scoring, rules, useApp));
+  if (!hit || Date.now() - hit.at >= POOL_TTL) poolCache.set(key, { at: Date.now(), pool: built });
+  // Heavy season/schedule intel may be cached; weekly points may not. Refresh
+  // directly from the same rows matchups read, even on a durable-cache hit.
+  return refreshWeeklyPoints(built, rules, useApp, key);
 }
 
-async function buildPoolFresh(scoring: ReturnType<typeof normalizeScoring>): Promise<LabPool> {
+async function refreshWeeklyPoints(pool: LabPool, rules: ScoringRules, useApp: boolean, key: string): Promise<LabPool> {
+  const db = await admin();
+  const { appProjections } = await import("./projection.server");
+  const weeks = [pool.week, pool.week + 1, pool.week - 1];
+  type Row = { player_id: string; week: number; stats_json: unknown };
+  const [apps, feeds, history] = await Promise.all([
+    Promise.all(weeks.map((week) => useApp && week >= 1 ? appProjections(pool.season, week, rules) : Promise.resolve(new Map()))),
+    pageAll<Row>((a, b) => db.from("player_projections").select("player_id, week, stats_json").eq("season", pool.season).in("week", weeks).range(a, b)),
+    pageAll<Row>((a, b) => db.from("player_stats").select("player_id, week, stats_json").eq("season", pool.season).lt("week", pool.week).order("week").range(a, b)),
+  ]);
+  const feedBy = new Map(feeds.map((r) => [`${r.week}:${r.player_id}`, r.stats_json as StatLine]));
+  const priorBy = new Map<string, Row[]>();
+  for (const r of history) {
+    const rows = priorBy.get(r.player_id) ?? [];
+    rows.push(r);
+    priorBy.set(r.player_id, rows);
+  }
+  const players = pool.players.map((p) => {
+    const valueAt = (index: number) => {
+      const week = weeks[index];
+      if (week === undefined || week < 1) return 0;
+      const prior = (priorBy.get(p.id) ?? []).filter((r) => r.week < week).map((r) => scoreStatLine(r.stats_json as StatLine, p.pos, rules));
+      return round1(selectWeeklyProjection({ position: p.pos, injury: p.injury, onBye: index === 0 && !p.opp, appPoints: apps[index]?.get(p.id)?.points, feedStats: feedBy.get(`${week}:${p.id}`), scoring: rules, prior }));
+    };
+    const week = valueAt(0);
+    return { ...p, week, next: valueAt(1), trend: round1(week - valueAt(2)), why: whyFrom(apps[0]?.get(p.id)?.contributions) };
+  });
+  await applyMovement(players, key);
+  return { ...pool, players };
+}
+
+async function buildPoolFresh(scoring: ReturnType<typeof normalizeScoring>, rules: ScoringRules, useApp: boolean): Promise<LabPool> {
 
   const db = await admin();
   const { season, week } = await nflState();
 
   type PRow = { id: string; full_name: string; position: string; nfl_team: string | null; headshot_url: string | null; injury_status: string | null; status: string | null; external_source: string | null; external_id: string | null; espn_id: string | null; search_rank: number | null };
-  type ProjRow = { player_id: string; week: number; proj_std: number | null; rec: unknown; ptd: unknown };
-  type StatRow = { player_id: string; week: number; pts_std: number | null; rec: unknown; ptd: unknown };
+  type ProjRow = { player_id: string; week: number; proj_std: number | null; rec: unknown; ptd: unknown; stats_json: unknown };
+  type StatRow = { player_id: string; week: number; pts_std: number | null; rec: unknown; ptd: unknown; stats_json: unknown };
 
   const [players, projections, stats, gamesRes, gradesMod] = await Promise.all([
     pageAll<PRow>((a, b) => db.from("nfl_players").select("id, full_name, position, nfl_team, headshot_url, injury_status, status, external_source, external_id, espn_id, search_rank").eq("is_fantasy", true).eq("is_active", true).in("position", POSITIONS).range(a, b)),
-    pageAll<ProjRow>((a, b) => db.from("player_projections").select("player_id, week, proj_std, rec:stats_json->rec, ptd:stats_json->pass_td").eq("season", season).in("week", [week - 1, week, week + 1]).range(a, b) as never),
-    pageAll<StatRow>((a, b) => db.from("player_stats").select("player_id, week, pts_std, rec:stats_json->rec, ptd:stats_json->pass_td").eq("season", season).lte("week", week).or("source.is.null,source.neq.live").range(a, b) as never),
+    pageAll<ProjRow>((a, b) => db.from("player_projections").select("player_id, week, proj_std, stats_json, rec:stats_json->rec, ptd:stats_json->pass_td").eq("season", season).in("week", [week - 1, week, week + 1]).range(a, b) as never),
+    pageAll<StatRow>((a, b) => db.from("player_stats").select("player_id, week, pts_std, stats_json, rec:stats_json->rec, ptd:stats_json->pass_td").eq("season", season).lte("week", week).or("source.is.null,source.neq.live").range(a, b) as never),
     db.from("nfl_games").select("week, home_team, away_team, kickoff").eq("season", season).gte("week", week).lte("week", LAST_WEEK),
     import("./matchup-grade.server"),
   ]);
@@ -136,19 +173,21 @@ async function buildPoolFresh(scoring: ReturnType<typeof normalizeScoring>): Pro
   for (const { w, gs } of await Promise.all(missing.map((w) => espnWeek(season, w).then((gs) => ({ w, gs }))))) for (const g of gs) put(w, g.home, g.away, g.kickoff);
   const scheduleKnown = Object.keys(sched).length > 0;
 
-  const { presetScoring } = await import("./league-settings");
-  const rules = { ...presetScoring("ppr"), preset: "custom" as const, rec: scoring.rec, rec_te_bonus: scoring.tePrem, pass_td: scoring.passTd };
   const table = await gradesMod.getGradeTable(season, rules, week).catch(() => null);
   const gradeOf = (opp: string, pos: string) => (table ? table.grade(opp, pos) : null);
 
   // BB's own engine first, scored with these exact rules (TE premium, PPR,
   // pass TD) — the same numbers leagues see. The outside feed only fills gaps.
   const { appProjections } = await import("./projection.server");
-  const [appNow = new Map(), appNext = new Map(), appPrev = new Map()] = await Promise.all([week, week + 1, week - 1].map((w) => (w >= 1 ? appProjections(season, w, rules as never).catch(() => new Map()) : Promise.resolve(new Map()))));
+  const [appNow = new Map(), appNext = new Map(), appPrev = new Map()] = await Promise.all([week, week + 1, week - 1].map((w) => (useApp && w >= 1 ? appProjections(season, w, rules) : Promise.resolve(new Map()))));
   const appBy: Record<number, Map<string, { points: number; contributions: unknown }>> = { [week]: appNow, [week + 1]: appNext, [week - 1]: appPrev };
   const projBy = new Map<string, Record<number, number>>();
+  const positionBy = new Map(players.map((p) => [p.id, p.position]));
   for (const r of projections) {
-    (projBy.get(r.player_id) ?? projBy.set(r.player_id, {}).get(r.player_id)!)[r.week] = n(r.proj_std) as number;
+    const pos = positionBy.get(r.player_id) ?? "";
+    const values = projBy.get(r.player_id) ?? {};
+    values[r.week] = scoreStatLine(r.stats_json as StatLine, pos, rules);
+    projBy.set(r.player_id, values);
     (projBy.get(r.player_id) as Record<string, unknown>)[`s${r.week}`] = { rec: n(r.rec), pass_td: n(r.ptd) };
   }
   const statBy = new Map<string, { week: number; std: number; rec: number; ptd: number }[]>();
@@ -162,7 +201,7 @@ async function buildPoolFresh(scoring: ReturnType<typeof normalizeScoring>): Pro
     const projAt = (w: number) => {
       const a = appBy[w]?.get(p.id);
       if (a) return round1(a.points);
-      return pr && pr[w] !== undefined ? round1(pointsFor(pr[w]!, pr[`s${w}`], pos, scoring)) : null;
+      return pr && pr[w] !== undefined ? round1(pr[w] ?? 0) : null;
     };
     const thisWeekRaw = projAt(week);
     const slotNow = sched[team]?.[week] ?? null;

@@ -34,6 +34,7 @@
 - Subfolders may have AGENTS.md; read first.
 - Public /lab never imports the admin HQ model (tested); feed gaps use public fallbacks (nflverse by ESPN id, ESPN lines, Open-Meteo), never invented values.
 - Lab: player-context.ts for roles/availability; roster advice only with 'Use my team'.
+- NFL weekly projections share projection-selection.ts; Lab refreshes weekly numbers outside its heavy analysis cache and resolves full selected-league scoring/source server-side — cached advice must never freeze or change matchup numbers.
 - Hot tables: skip_unchanged trigger cuts redundant writes.
 - NFL fantasy week: only currentWeek() (Tue 12 AM ET clock, held until prior games final), never nfl_state.week — feed lags; weekly work in nfl-rollover.server.ts; waivers separate.
 - Live game pages send a 1 s heartbeat (pingScoreGame); refresh-gate hot set (most-watched, capped) gets ~1 s shared pulls, per-host 429/5xx brake in fast-live — upstream load scales with watched games, not viewers.
