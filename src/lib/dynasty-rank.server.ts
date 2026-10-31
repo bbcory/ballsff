@@ -9,6 +9,8 @@
  * projected per-game fantasy value on the NBA age curve.
  */
 import { dynastyAgeMultiplier, nbaCurveKey, type DynastyRankRow } from "./dynasty-rank";
+import type { LeagueSettings } from "./league-settings";
+import type { PlayerValueInputs } from "./player-value.server";
 
 type Db = { from: (t: string) => any };
 
@@ -27,8 +29,8 @@ function norm(p: string | null | undefined) {
   return x;
 }
 
-export async function nflDynastyBoard(opts: { superflex?: boolean } = {}): Promise<DynastyRankRow[]> {
-  const key = `nfl:${opts.superflex ? "sf" : "1qb"}`;
+export async function nflDynastyBoard(opts: { superflex?: boolean; settings?: LeagueSettings; values?: PlayerValueInputs } = {}): Promise<DynastyRankRow[]> {
+  const key = `nfl:${opts.superflex ? "sf" : "1qb"}:${opts.settings ? JSON.stringify([opts.settings.scoring, opts.settings.slots, opts.values?.context]) : "default"}`;
   const hit = cache.get(key);
   if (hit && Date.now() - hit.at < TTL) return hit.rows;
   const conn = await db();
@@ -47,6 +49,9 @@ export async function nflDynastyBoard(opts: { superflex?: boolean } = {}): Promi
   const mkt = new Map<string, number>(
     ((market ?? []) as any[]).map((m) => [m.player_id, Number(opts.superflex ? m.sf_value : m.value) || 0]),
   );
+  const { loadPlayerValues } = await import("./player-value.server");
+  const { DEFAULT_SETTINGS } = await import("./league-settings");
+  const values = opts.values ?? await loadPlayerValues(opts.settings ?? DEFAULT_SETTINGS);
   const rows = ((players ?? []) as any[]).map((p) => {
     const pos = norm(p.position);
     const mult = dynastyAgeMultiplier(pos, p.age, p.years_exp);
@@ -56,7 +61,7 @@ export async function nflDynastyBoard(opts: { superflex?: boolean } = {}): Promi
       p,
       pos,
       mult,
-      model: Math.max(0, Number(p.proj_ppr ?? 0)) * mult * posDiscount,
+      model: Math.max(0, Number(values.healthyRate.get(p.id) ?? (values.ros.get(p.id) ?? 0) / values.context.weeksLeft)) * mult * posDiscount,
       market: mkt.get(p.id) ?? null,
     };
   });
@@ -68,7 +73,7 @@ export async function nflDynastyBoard(opts: { superflex?: boolean } = {}): Promi
     const score = k != null ? 0.6 * k + 0.4 * m : 0.9 * m;
     return { ...r, score };
   });
-  const redraft = [...scored].sort((a, b) => (a.p.ppr_rank ?? 9999) - (b.p.ppr_rank ?? 9999));
+  const redraft = [...scored].sort((a, b) => (values.ros.get(b.p.id) ?? 0) - (values.ros.get(a.p.id) ?? 0));
   const redraftRank = new Map(redraft.map((r, i) => [r.p.id, i + 1]));
   scored.sort((a, b) => b.score - a.score);
   const out: DynastyRankRow[] = scored

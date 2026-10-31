@@ -129,6 +129,9 @@ export function sanitizeSettings(input: LeagueSettings): LeagueSettings {
     schedule_json: input.schedule,
     lock_lineups_at: input.lockLineupsAt,
     week_lock_time: input.weekLockTime,
+    projection_source: input.projectionSource,
+    categories_json: input.categories,
+    dynasty_json: { ...input.dynasty, format: input.format },
   });
   s.teamCount = Math.min(16, Math.max(4, Math.floor(s.teamCount) || 10));
   if (s.teamCount % 2 === 1) s.teamCount += 1;
@@ -162,7 +165,8 @@ function sanitizeSettingsForSport(input: LeagueSettings, sport: FantasySport): L
     schedule_json: input.schedule,
     lock_lineups_at: input.lockLineupsAt,
     week_lock_time: input.weekLockTime,
-    dynasty_json: { format: input.format, ...input.dynasty },
+    projection_source: input.projectionSource,
+    dynasty_json: { ...clampDynasty(input.dynasty), format: input.format },
     college_json: input.college,
   });
   s.teamCount = Math.min(16, Math.max(4, Math.floor(s.teamCount) || 10));
@@ -203,9 +207,9 @@ export async function getLeagueSettings(leagueId: string) {
   const db = await admin();
   const [{ data }, { data: league }] = await Promise.all([
     db.from("league_settings").select("*").eq("league_id", leagueId).maybeSingle(),
-    db.from("leagues").select("sport, scoring_format").eq("id", leagueId).maybeSingle(),
+    db.from("leagues").select("sport, scoring_format, league_format").eq("id", leagueId).maybeSingle(),
   ]);
-  const settings = normalizeSettings(data);
+  const settings = normalizeSettings({ ...data, league_format: league?.league_format });
   const sport = (league?.sport ?? "nfl") as FantasySport;
   if (sport !== "nfl") {
     const def = FANTASY_SPORTS[sport];
@@ -592,31 +596,16 @@ export async function getAvailableBoard(leagueId: string, limit = 400) {
     const { rookieBoard } = await import("./dynasty.server");
     return rookieBoard(leagueId, draftKind.season ?? new Date().getFullYear(), limit);
   }
-  const [{ data: players }, { data: taken }] = await Promise.all([
-    db
-      .from("nfl_players")
-      .select("id, full_name, position, nfl_team, injury_status, headshot_url, ppr_rank")
-      .eq("is_fantasy", true)
-      .eq("is_active", true)
-      .not("ppr_rank", "is", null)
-      .order("ppr_rank", { ascending: true })
-      .limit(limit + 300),
+  const { rankedNflDraftPool } = await import("./draft-ranking.server");
+  const [players, { data: taken }] = await Promise.all([
+    rankedNflDraftPool(leagueId),
     db.from("roster_spots").select("player_id").eq("league_id", leagueId),
   ]);
 
   const gone = new Set((taken ?? []).map((r) => r.player_id));
-  return (players ?? [])
+  return players
     .filter((p) => !gone.has(p.id))
-    .slice(0, limit)
-    .map((p) => ({
-      id: p.id,
-      name: p.full_name,
-      position: p.position,
-      nflTeam: p.nfl_team,
-      injury: p.injury_status ?? "",
-      headshot: p.headshot_url,
-      rank: p.ppr_rank ?? 9999,
-    }));
+    .slice(0, limit);
 }
 
 export async function getDraftState(leagueId: string) {
