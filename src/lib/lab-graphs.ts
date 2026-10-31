@@ -44,7 +44,16 @@ export const GRAPH_METRICS: GraphMetric[] = [
   { key: "boom", label: "Boom-game rate", unit: "%", group: "Outcomes", source: "nflverse recorded weekly scoring", positions: skill, definition: "Percentage of recorded games reaching at least 1.5 times this sample's average PPR and at least 10 PPR points.", read: "A high rate shows past spikes, not a probability forecast for the next game.", value: (_i, _id, u) => u.ppr },
 ];
 
-export interface GraphPoint { id: string; name: string; pos: string; team: string; x: number; y: number; games: number; weeks: number[] }
+export interface GraphPoint { id: string; name: string; pos: string; team: string; x: number; y: number; games: number; weeks: number[]; avg?: number; rank?: number }
+
+/** Keep the top N by actual PPR per game in the same sample window; a pinned player stays visible with his rank. */
+export function topGraphPoints(points: GraphPoint[], top: number, pinId?: string | null): GraphPoint[] {
+  const ranked = [...points].sort((a, b) => (b.avg ?? b.y) - (a.avg ?? a.y)).map((p, i) => ({ ...p, rank: i + 1 }));
+  if (!top) return ranked;
+  const kept = ranked.slice(0, top);
+  const pin = pinId ? ranked.find((p) => p.id === pinId && p.rank! > top) : undefined;
+  return pin ? [...kept, pin] : kept;
+}
 const mean = (v: number[]) => v.reduce((a, b) => a + b, 0) / v.length;
 export const graphRound = (v: number) => Math.round(v * 10) / 10;
 const quantile = (v: number[], fraction: number) => [...v].sort((a, b) => a - b)[Math.floor((v.length - 1) * fraction)] ?? 0;
@@ -63,7 +72,7 @@ export function graphPoints(players: LabPlayer[], intel: LabIntel | null, metric
     if (metric.key === "floor") { x = quantile(ys, 0.2); y = quantile(ys, 0.8); }
     if (metric.key === "consistency") x = Math.sqrt(mean(ys.map((v) => (v - avg) ** 2)));
     if (metric.key === "boom") x = 100 * ys.filter((v) => v >= Math.max(10, avg * 1.5)).length / ys.length;
-    return [{ id: p.id, name: p.name, pos: p.pos, team: p.team, x: graphRound(x), y: graphRound(y), games: paired.length, weeks: paired.map((r) => r.w) }];
+    return [{ id: p.id, name: p.name, pos: p.pos, team: p.team, x: graphRound(x), y: graphRound(y), games: paired.length, weeks: paired.map((r) => r.w), avg: graphRound(avg) }];
   }).sort((a, b) => b.y - a.y);
 }
 
