@@ -48,6 +48,7 @@ import { cn } from "@/lib/utils";
 import { getMockBoard } from "@/lib/draft-room.functions";
 import type { DraftBoardPlayer } from "@/lib/draft-board.server";
 import { PlayerCard } from "@/components/draft/player-list";
+import { useActiveLeague } from "@/lib/active-league";
 
 export const Route = createFileRoute("/_league/live-draft")({
   head: () => ({
@@ -429,11 +430,12 @@ function DraftRoom({
   const close = useServerFn(closeRoom);
 
   const { room, seats, picks, board } = state;
+  const { activeLeagueId } = useActiveLeague();
   const mockBoardFn = useServerFn(getMockBoard);
   const { data: enriched = [] } = useQuery({
-    queryKey: ["mock-board"],
+    queryKey: ["mock-board", activeLeagueId],
     queryFn: () => mockBoardFn(),
-    staleTime: 5 * 60 * 1000,
+    staleTime: 60_000,
   });
   const enrichedByName = useMemo(
     () => new Map(enriched.map((p) => [p.name.toLowerCase(), p])),

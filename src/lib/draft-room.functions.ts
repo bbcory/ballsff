@@ -150,7 +150,7 @@ export const getDraftRoom = createServerFn({ method: "POST" })
     };
   });
 
-/** Enriched board for mock drafts: the league's custom rankings with headshots. */
+/** Same full current-value/dynasty board as live drafts, including rostered players. */
 export const getMockBoard = createServerFn({ method: "GET" })
   .handler(async () => {
     const { requireLeague } = await import("./session.server");

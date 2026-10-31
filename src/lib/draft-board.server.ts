@@ -167,7 +167,7 @@ export async function getEnrichedBoard(leagueId: string, limit = 400, includeRos
   const ids = base.map((p) => p.id);
 
   const [values, form, bye] = await Promise.all([
-    cached(`values:${leagueId}`, 5 * 60 * 1000, () => loadPlayerValues(settings, { throughWeek: Math.max(settings.schedule.regular_season_weeks, ...settings.schedule.playoff_weeks) })),
+    loadPlayerValues(settings, { throughWeek: Math.max(settings.schedule.regular_season_weeks, ...settings.schedule.playoff_weeks) }),
     recentForm(state.season, state.week, ids),
     byeWeeks(state.season),
   ]);
@@ -185,6 +185,8 @@ export async function getEnrichedBoard(leagueId: string, limit = 400, includeRos
     let tier = 4;
     if (isRookieBoard) {
       tier = ROOKIE_TIER_RANK[p.tier ?? ""] ?? 4;
+    } else if (p.basis === "dynasty") {
+      tier = p.rank <= settings.teamCount ? 1 : p.rank <= settings.teamCount * 3 ? 2 : p.rank <= settings.teamCount * 7 ? 3 : 4;
     } else {
       const pool = values.pool[pos] ?? [];
       const idx = pool.findIndex((v) => v <= ros && v > 0);
