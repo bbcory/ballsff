@@ -23,11 +23,18 @@ import {
 /* ------------------------------ Model ------------------------------------ */
 
 export function useHqModel(board: LabBoard, extras: HqExtras, teamId: string) {
-  return useMemo(() => {
+  // League-wide work (reports, weekly strengths, 3k-season sim) only reruns
+  // when the data changes — switching teams is instant.
+  const league = useMemo(() => {
     const byId = new Map(board.assets.map((a) => [a.id, a]));
     const reports = leagueReports(board, extras);
     const strength = new Map([...reports].map(([id, r]) => [id, r.weekly]));
-    const sim = simulateSeason(board, extras, strength);
+    const weekly = weeklyTeamStrength(board, extras);
+    const sim = simulateSeason(board, extras, strength, 3000, 22, weekly);
+    return { byId, reports, strength, weekly, sim };
+  }, [board, extras]);
+  return useMemo(() => {
+    const { byId, reports, strength, weekly, sim } = league;
     const roster = rosterOf(board, teamId);
     const fas = board.assets.filter((a) => a.kind === "fa");
     const wk = (a: LabAsset) => weekProjection(a, board.week, board, extras);
