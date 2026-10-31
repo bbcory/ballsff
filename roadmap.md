@@ -1,5 +1,10 @@
 # Open work
 
+## Interactive Lab graph hub
+- [x] Accessible graph hub with touch selection, name-to-player-card links, filters, explanations and source coverage; Home/Tools/search entries.
+- [x] 27 metric views using existing nflverse/PFR/NGS/ffopportunity/PFF records; unsupported history listed under Coverage. Historical PPR explicitly separate from league-scored projections.
+- [x] 32 regression tests passed; signed-in desktop/402px phone graph selection, full-screen, Ja'Marr card and advanced/defense views verified without overflow or runtime errors.
+
 ## Projection consistency correction
 - [x] Make Lab weekly projections read current engine rows with the selected league's full rules and source; share matchup fallback logic.
 - [x] 24 regression tests passed; signed-in Lab and full matchup match: Omar 12.4, Ja'Marr 21.3, DJ Moore 12.6. Build OK; no browser errors.

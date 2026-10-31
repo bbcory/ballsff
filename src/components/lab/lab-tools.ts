@@ -17,6 +17,7 @@ export interface LabTool {
 
 /** Single source for the home grid, Tools sheet and search. */
 export const LAB_TOOLS: LabTool[] = [
+  { key: "graphs", to: "/lab/graphs", label: "Fantasy Graphs", blurb: "Explore opportunity & production", group: "Key", icon: BarChart3, keywords: ["graphs", "charts", "scatter", "air yards", "separation", "expected", "red zone", "opportunity"] },
   { key: "trends", to: "/lab/trends", label: "Player Trends", blurb: "Follow every player’s usage", group: "Key", icon: Activity, keywords: ["trends", "player", "snap", "compare", "usage"] },
   { key: "trade", to: "/lab/trade", label: "Trade", blurb: "Grade any deal", group: "Key", icon: ArrowLeftRight, keywords: ["trade", "calculator", "deal", "fair", "finder"] },
   { key: "start-sit", to: "/lab/start-sit", label: "Start/Sit", blurb: "Who plays this week", group: "Key", icon: Users, keywords: ["start", "sit", "lineup", "who should i start"] },
