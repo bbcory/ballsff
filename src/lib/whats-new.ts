@@ -6,6 +6,7 @@
  * gives the bullet a "Take me there" link.
  */
 export const RECENT_HIGHLIGHTS: string[] = [
+  "Dynasty leagues: gold crown badge, full startup draft, commissioner dynasty settings, picks counted in trade grades, and a taxi squad on My Team | /dynasty",
   "History lists now expand: Record Book, steals/busts, head-to-head and trades can all show beyond the top few | /history",
   "GOAT Ladder: an all-time ranking of every manager, with the full scoring formula shown | /history?tab=goat",
   "League History hub: Record Book, Trophy Room, Seasons, Managers, Head-to-Head, Drafts, Trades and Superlatives | /history",
