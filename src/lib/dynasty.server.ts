@@ -761,6 +761,8 @@ export async function dynastyOverview(leagueId: string, userId: string) {
   const db = await admin();
   const { format, rules, season } = await leagueMeta(leagueId);
   if (format === "redraft") return { format, rules, season, enabled: false as const };
+  // Older leagues may have no future picks yet; create any missing ones.
+  await ensurePickAssets(leagueId).catch(() => null);
 
   const [{ data: myTeam }, stage, picks, profiles, taxi, contracts] = await Promise.all([
     db.from("teams_v2").select("id, name").eq("league_id", leagueId).eq("owner_user_id", userId).maybeSingle(),
