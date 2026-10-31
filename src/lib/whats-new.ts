@@ -6,6 +6,8 @@
  * gives the bullet a "Take me there" link.
  */
 export const RECENT_HIGHLIGHTS: string[] = [
+  "Invite friends to your league right in the app — they get a pop-up to join, and a new Inbox holds invites and friend requests | /leagues",
+  "Dynasty guide: a quick walkthrough of how dynasty works, shown when you first open a dynasty league and anytime from Dynasty HQ | /dynasty",
   "Dynasty leagues: gold crown badge, full startup draft, commissioner dynasty settings, picks counted in trade grades, and a taxi squad on My Team | /dynasty",
   "History lists now expand: Record Book, steals/busts, head-to-head and trades can all show beyond the top few | /history",
   "GOAT Ladder: an all-time ranking of every manager, with the full scoring formula shown | /history?tab=goat",
