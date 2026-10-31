@@ -290,7 +290,11 @@ export interface Range { floor: number | null; median: number; ceiling: number |
 
 export function outcomeRange(p: LabPlayer): Range {
   if (p.week <= 0 || p.ppg <= 0 || p.games < 2) return { floor: null, median: p.week, ceiling: null };
-  return { floor: round1(p.week * Math.min(1, p.floor / p.ppg)), median: p.week, ceiling: round1(p.week * Math.max(1, p.ceiling / p.ppg)) };
+  // Season floor/ceiling describe spread around the season average; re-center that spread on
+  // this week's projection so floor < projection < ceiling always holds.
+  const lo = Math.min(0.8, Math.max(0.3, 1 - p.floor / p.ppg));
+  const hi = Math.min(1.2, Math.max(0.3, p.ceiling / p.ppg - 1));
+  return { floor: round1(Math.max(0, p.week * (1 - lo))), median: p.week, ceiling: round1(p.week * (1 + hi)) };
 }
 
 /** Coefficient of variation over the last 4 games (lower = steadier). */
