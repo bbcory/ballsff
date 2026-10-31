@@ -974,6 +974,13 @@
       "when": 1793350747454,
       "tag": "0138_league_history_detail",
       "breakpoints": true
+    },
+    {
+      "idx": 139,
+      "version": "7",
+      "when": 1793411672099,
+      "tag": "0139_league_invites",
+      "breakpoints": true
     }
   ]
 }

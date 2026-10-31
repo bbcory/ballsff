@@ -8,6 +8,8 @@ import { WorldToggle } from "@/components/live/world-toggle";
 import { ChatTabBadge } from "@/components/chat/chat-tab-badge";
 import { OnlinePill } from "@/components/league/online-pill";
 import { FollowPopups, useNewFollowers } from "@/lib/new-followers";
+import { InboxButton } from "@/components/inbox/inbox-button";
+import { LeagueInvitePopup } from "@/lib/league-invites";
 
 /**
  * The one header shared by every section: top row = back, optional picker
@@ -62,6 +64,7 @@ export function AppTopBar({
         {user ? (
           <div className="flex shrink-0 items-center gap-1.5">
             <OnlinePill />
+            <InboxButton className={icon} />
             <Link to="/chat" aria-label="People and messages" className={`relative ${icon}`} activeProps={{ className: "border-primary/50 text-primary" }}>
               <MessageCircle className="h-4 w-4" />
               <ChatTabBadge />
@@ -80,6 +83,7 @@ export function AppTopBar({
               )}
             </Link>
             <FollowPopups />
+            <LeagueInvitePopup />
           </div>
         ) : (
           <Link to="/login" className="flex h-9 shrink-0 items-center rounded-full bg-primary px-4 text-xs font-semibold text-primary-foreground">Sign in</Link>

@@ -54,3 +54,4 @@
 - League lore (History tabs) is computed by pure src/lib/league-lore.ts via league-lore.functions.ts (durable lab_cache), merging imported ESPN seasons (league_history_* rosters/drafts/trades, trades rebuilt from roster snapshots) with the native BB season; game ids "season-week-espnHome-espnAway" open archived box scores — one lore engine for every league, ESPN only feeds extra seasons.
 - GOAT Ladder is pure src/lib/goat-ladder.ts over the same lore shapes (weights in GOAT_WEIGHTS, missing data = neutral half credit) — one formula for every league.
 - What's New: notable user-facing features get a line in RECENT_HIGHLIGHTS (src/lib/whats-new.ts, "Text | /path" adds Take me there) when shipped; admin editor surfaces unpublished ones as "Ready to announce" — skip minor fixes.
+- League invites: league_invites is read-only to clients (RLS select); all writes go through invites.functions.ts so membership/blocks are checked server-side.

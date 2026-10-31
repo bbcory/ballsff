@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { ArrowRight, Dice5, RefreshCw, Sparkles, Undo2 } from "lucide-react";
 
 import { PageHeader } from "@/components/league/page-header";
+import { DynastyGuideButton } from "@/components/league/dynasty-guide";
 import { Button } from "@/components/ui/button";
 import { useActiveLeague } from "@/lib/active-league";
 import { dynastyOverviewQuery, rookieBoardQuery } from "@/lib/dynasty-queries";
@@ -117,6 +118,7 @@ function DynastyPage() {
       <PageHeader
         title="Dynasty HQ"
         description={`${season} season · ${data.picks.filter((p) => !p.used).length} live picks on the board`}
+        action={<DynastyGuideButton />}
       />
 
       {/* Offseason calendar */}
