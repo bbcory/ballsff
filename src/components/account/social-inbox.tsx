@@ -41,27 +41,28 @@ export function SocialInbox() {
     }
   }
   return (
-    <div className="space-y-5">
-      <section>
-        <h2 className="flex items-center gap-2 border-b border-border pb-3 text-sm font-bold">
-          <Mail className="h-4 w-4 text-primary" />
-          Message requests{" "}
-          <span className="text-muted-foreground">{query.data?.requests.length ?? 0}</span>
+    <div className="space-y-3">
+      <section className="overflow-hidden rounded-2xl border border-border bg-surface">
+        <h2 className="flex items-center gap-2 px-4 py-3 text-xs font-bold uppercase tracking-wider">
+          <span className="grid size-7 place-items-center rounded-full bg-primary/15 text-primary"><Mail className="size-3.5" /></span>
+          Message requests
+          {(query.data?.requests.length ?? 0) > 0 && <span className="ml-auto rounded-full bg-primary px-2 py-0.5 text-[10px] text-primary-foreground">{query.data?.requests.length}</span>}
         </h2>
+        <div className="px-4 pb-1 [&>article:last-child]:border-b-0">
         {query.isLoading ? (
-          <p className="py-6 text-sm text-muted-foreground">Loading requests…</p>
+          <p className="pb-3 text-sm text-muted-foreground">Loading…</p>
         ) : query.isError ? (
           <Button variant="outline" onClick={() => void query.refetch()}>
             Retry inbox
           </Button>
         ) : query.data?.requests.length === 0 ? (
-          <p className="py-6 text-sm text-muted-foreground">No message requests.</p>
+          <p className="pb-3 text-sm text-muted-foreground">No requests right now.</p>
         ) : (
           query.data?.requests.map((r) => {
             const p = person(r.sender_id);
             const name = p?.display_name || p?.username || "Member";
             return (
-              <article key={r.id} className="space-y-3 border-b border-border py-4">
+              <article key={r.id} className="space-y-3 border-b border-t border-border py-4">
                 <Link
                   to="/people/$userId"
                   params={{ userId: r.sender_id }}
@@ -97,9 +98,17 @@ export function SocialInbox() {
             );
           })
         )}
+        </div>
       </section>
-      <section>
-        <h2 className="border-b border-border pb-3 text-sm font-bold">Connections</h2>
+      <section className="overflow-hidden rounded-2xl border border-border bg-surface">
+        <h2 className="flex items-center gap-2 px-4 py-3 text-xs font-bold uppercase tracking-wider">
+          <span className="grid size-7 place-items-center rounded-full bg-primary/15 text-primary"><UserPlus className="size-3.5" /></span>
+          New followers
+        </h2>
+        {(query.data?.events.filter((e) => e.kind === "follow").length ?? 0) === 0 && (
+          <p className="px-4 pb-4 text-sm text-muted-foreground">No new followers.</p>
+        )}
+        <div className="divide-y divide-border border-t border-border empty:hidden">
         {query.data?.events
           .filter((e) => e.kind === "follow")
           .map((e) => {
@@ -116,17 +125,17 @@ export function SocialInbox() {
                     .update({ read_at: new Date().toISOString() })
                     .eq("id", e.id);
                 }}
-                className="flex items-center gap-3 border-b border-border py-3"
+                className={`flex items-center gap-3 px-4 py-3 ${!e.read_at ? "bg-primary/5" : ""}`}
               >
                 <UserAvatar name={name} path={p?.avatar_path ?? null} />
                 <span className="min-w-0 flex-1 text-sm">
                   <b>{name}</b> followed you
                 </span>
-                <UserPlus className="h-4 w-4 text-primary" />
-                {!e.read_at && <span className="h-2 w-2 rounded-full bg-primary" />}
+                {!e.read_at ? <span className="h-2 w-2 shrink-0 rounded-full bg-primary" /> : <span className="text-xs text-muted-foreground">View</span>}
               </Link>
             );
           })}
+        </div>
       </section>
     </div>
   );
