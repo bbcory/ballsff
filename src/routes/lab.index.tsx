@@ -120,7 +120,7 @@ function LabHome() {
       <Link to="/lab/search" className="mb-3 flex h-12 items-center gap-2 rounded-2xl border border-primary/40 bg-surface-1 px-3 text-sm text-muted-foreground shadow-[var(--shadow-glow)]">
         <Search className="h-4 w-4 text-primary" /> Search players, tools or ask a question
       </Link>
-      <Link to="/lab/graphs" search={{ metric: "targets", pos: "ALL", window: 0, player: undefined }} className="mb-4 flex min-h-14 items-center gap-3 border-y border-lab/30 py-3">
+      <Link to="/lab/graphs" search={{ metric: "targets", pos: "ALL", window: 0, top: 0, player: undefined }} className="mb-4 flex min-h-14 items-center gap-3 border-y border-lab/30 py-3">
         <TrendingUp className="h-5 w-5 shrink-0 text-lab" /><span className="min-w-0 flex-1"><span className="block text-sm font-semibold">Fantasy Graphs</span><span className="block text-xs text-muted-foreground">Targets, air yards, opportunity & production</span></span><ChevronRight className="h-4 w-4 shrink-0 text-lab" />
       </Link>
 
