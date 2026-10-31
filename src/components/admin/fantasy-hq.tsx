@@ -439,19 +439,91 @@ export function Playoffs({ board, extras, model, teamId }: { board: LabBoard; ex
         </div>
         <p className="mt-2 text-[10px] text-muted-foreground">Grab them the week before so you aren't stuck behind waivers.</p>
       </Panel>
+    </div>
+  );
+}
 
-      <Panel title="Playoff path & title odds">
-        {likelySeed && <p className="mb-2 text-sm">Your most likely seed is <b>#{likelySeed}</b>{mySim && mySim.byeOdds > 0 ? ` · ${mySim.byeOdds}% chance at a bye` : ""}.</p>}
-        <div className="divide-y divide-border text-sm">
-          {ranked.map((s) => (
-            <div key={s.teamId} className={cn("flex items-center gap-2 py-1.5", s.teamId === teamId && "font-bold text-primary")}>
-              <span className="min-w-0 flex-1 truncate">{model.teamName(s.teamId)}</span>
-              <span className="num w-16 text-right text-xs">{s.playoff}% in</span>
-              <span className="num w-16 text-right text-xs">{s.title}% title</span>
-            </div>
-          ))}
+/* ------------------------------ Title race -------------------------------- */
+
+function oddsTone(v: number) { return v >= 25 ? "bg-success" : v >= 10 ? "bg-primary" : v >= 3 ? "bg-warning" : "bg-muted-foreground/40"; }
+
+/** One-line title odds strip under the HQ header — taps through to the full race. */
+export function TitleRaceStrip({ board, model, teamId, onOpen }: { board: LabBoard; model: HqModel; teamId: string; onOpen: () => void }) {
+  const me = model.sim.get(teamId);
+  if (!me) return null;
+  const rank = [...model.sim.values()].sort((a, b) => b.title - a.title).findIndex((s) => s.teamId === teamId) + 1;
+  return (
+    <button onClick={onOpen} className="flex w-full items-center gap-3 rounded-xl border border-primary/30 bg-gradient-to-r from-primary/15 via-surface-1 to-surface-1 px-3 py-2 text-left">
+      <div><p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Title odds</p><p className="num text-xl font-black leading-none">{me.title}%</p></div>
+      <div className="grid flex-1 grid-cols-3 gap-2 text-center text-[11px]">
+        <div><p className="num font-bold">{me.playoff}%</p><p className="text-muted-foreground">Playoffs</p></div>
+        <div><p className="num font-bold">#{me.playoffPowerRank}</p><p className="text-muted-foreground">Playoff power</p></div>
+        <div><p className="num font-bold">#{rank}</p><p className="text-muted-foreground">of {board.teams.length}</p></div>
+      </div>
+      <span className="text-xs font-semibold text-primary">Race ›</span>
+    </button>
+  );
+}
+
+function TitleRace({ board, model, teamId }: { board: LabBoard; model: HqModel; teamId: string }) {
+  const n = Math.min(board.playoffTeams, board.teams.length);
+  const byes = bracketByes(n);
+  const ranked = [...model.sim.values()].sort((a, b) => b.title - a.title);
+  const me = model.sim.get(teamId);
+  const roundNames = (len: number) => {
+    const names = ["Make it", "Semis", "Final", "Champ"];
+    if (len === 4) return ["Make it", "Quarters", "Semis", "Final"]; // 8 teams: R1 field, then 4 left, 2 left
+    return names.slice(0, len);
+  };
+  const labels = me ? roundNames(me.rounds.length) : [];
+  const avgPower = ranked.reduce((s, r) => s + r.playoffPower, 0) / Math.max(1, ranked.length);
+  return (
+    <Panel title="Title race" right={<span className="text-[10px] text-muted-foreground">{n}-team bracket · {byes ? `${byes} byes` : "no byes"}</span>}>
+      {me && (
+        <div className="mb-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
+          <MiniStat label="Title" value={`${me.title}%`} strong />
+          <MiniStat label="Reach final" value={`${me.finals}%`} />
+          <MiniStat label="Playoff power" value={`#${me.playoffPowerRank}`} sub={`${me.playoffPower} pts/wk · ${me.playoffPower >= avgPower ? "+" : ""}${round1(me.playoffPower - avgPower)} vs avg`} />
+          <MiniStat label="Rest-of-season SOS" value={me.sosRank ? `#${me.sosRank}` : "—"} sub={me.sosRank ? "1 = easiest" : "Season done"} />
         </div>
-      </Panel>
+      )}
+      <div className="space-y-1.5">
+        {ranked.map((s, i) => {
+          const t = board.teams.find((x) => x.id === s.teamId);
+          const mine = s.teamId === teamId;
+          return (
+            <div key={s.teamId} className={cn("rounded-lg border px-2 py-1.5", mine ? "border-primary/50 bg-primary/10" : "border-border bg-surface-2/50")}>
+              <div className="flex items-center gap-2 text-sm">
+                <span className="num w-4 text-xs font-bold text-muted-foreground">{i + 1}</span>
+                <span className={cn("min-w-0 flex-1 truncate font-semibold", mine && "text-primary")}>{t?.name ?? "Team"}</span>
+                <span className="text-[10px] text-muted-foreground">{t?.wins}-{t?.losses} · PP#{s.playoffPowerRank}</span>
+                <span className="num w-12 text-right font-black">{s.title}%</span>
+              </div>
+              <div className="mt-1 flex items-center gap-1">
+                {s.rounds.map((r, k) => (
+                  <div key={k} className="flex-1" title={`${labels[k] ?? `Round ${k}`}: ${r}%`}>
+                    <div className="h-1.5 overflow-hidden rounded-full bg-muted"><div className={cn("h-full rounded-full", oddsTone(r))} style={{ width: `${Math.min(100, r)}%` }} /></div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+      <div className="mt-2 flex gap-1 text-[9px] uppercase text-muted-foreground">{labels.map((l) => <span key={l} className="flex-1 text-center">{l}</span>)}</div>
+      <p className="mt-2 text-[10px] text-muted-foreground">
+        3,000 simulated seasons. Every remaining game uses both teams' projected lineups for that exact week (bye weeks, injuries, opponent defenses), and each playoff round uses that playoff week's matchups — record decides seeding, not the whole answer. PP = playoff power, avg lineup over weeks {board.playoffWeeks.join(", ")}.
+      </p>
+    </Panel>
+  );
+}
+
+function MiniStat({ label, value, sub, strong }: { label: string; value: string; sub?: string; strong?: boolean }) {
+  return (
+    <div className={cn("rounded-lg border px-2 py-1.5", strong ? "border-primary/40 bg-primary/10" : "border-border bg-surface-2")}>
+      <p className="text-[10px] uppercase tracking-wide text-muted-foreground">{label}</p>
+      <p className={cn("num font-black", strong ? "text-2xl text-primary" : "text-lg")}>{value}</p>
+      {sub && <p className="text-[10px] text-muted-foreground">{sub}</p>}
     </div>
   );
 }
