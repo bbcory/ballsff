@@ -988,6 +988,13 @@
       "when": 1793412546775,
       "tag": "0140_league_expansion",
       "breakpoints": true
+    },
+    {
+      "idx": 141,
+      "version": "7",
+      "when": 1793414363707,
+      "tag": "0141_draft_order_reveals",
+      "breakpoints": true
     }
   ]
 }

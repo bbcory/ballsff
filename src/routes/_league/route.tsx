@@ -52,6 +52,7 @@ import { OPEN_MENU_EVENT } from "@/components/league/walkthrough";
 import { UsernameGate } from "@/components/league/username-gate";
 import { BadgeReveal } from "@/components/badges/badge-bits";
 import { DynastyGuideAuto } from "@/components/league/dynasty-guide";
+import { DraftRevealAuto } from "@/components/draft/order-reveal";
 
 export const Route = createFileRoute("/_league")({
   // Never block paint on league data: warm it in the background instead.
@@ -308,6 +309,7 @@ function LeagueLayout() {
       <UsernameGate />
       <BadgeReveal />
       <DynastyGuideAuto />
+      <DraftRevealAuto />
 
 
       <Sheet open={sheetOpen} onOpenChange={setSheetOpen}>

@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 
 import { PageHeader } from "@/components/league/page-header";
 import { YouTag } from "@/components/league/you-tag";
+import { ReplayRevealButton } from "@/components/draft/order-reveal";
 import { useActiveLeague } from "@/lib/active-league";
 import { leagueBundleQuery, leagueSettingsQuery } from "@/lib/engine-queries";
 import {
@@ -66,6 +67,8 @@ function DraftOrderPage() {
         title="Draft order"
         description={`${totalRounds} rounds · ${isSnake ? "Snake" : "Linear"} order · ${order.length} teams`}
         action={
+          <div className="flex items-center gap-2">
+          <ReplayRevealButton />
           <Select value={roundFilter} onValueChange={setRoundFilter}>
             <SelectTrigger className="h-10 w-36 bg-surface-2">
               <SelectValue />
@@ -79,6 +82,7 @@ function DraftOrderPage() {
               ))}
             </SelectContent>
           </Select>
+          </div>
         }
       />
 

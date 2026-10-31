@@ -71,6 +71,29 @@ export const runRookieOrder = createServerFn({ method: "POST" })
     await requireCommish(data.leagueId, context.userId);
     const { setRookieOrder } = await import("./dynasty.server");
     const result = await setRookieOrder(data.leagueId, data.manualOrder ? { manualOrder: data.manualOrder } : undefined);
+    try {
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      const { topOdds } = await import("./draft-reveal");
+      const { saveReveal } = await import("./draft-reveal.functions");
+      const { data: teams } = await supabaseAdmin.from("teams_v2").select("id, name, logo_url").eq("league_id", data.leagueId);
+      const byId = new Map((teams ?? []).map((t) => [t.id, t]));
+      const lot = result.lottery as { entered: { teamId: string; weight: number }[] } | null;
+      const entered = lot?.entered ?? [];
+      const odds = topOdds(entered.map((e) => e.weight));
+      const oddsBy = new Map(entered.map((e, i) => [e.teamId, odds[i] ?? 0]));
+      const projBy = new Map(entered.map((e, i) => [e.teamId, i + 1]));
+      const entries = result.order.map((id: string, i: number) => ({
+        pick: i + 1,
+        teamId: id,
+        teamName: byId.get(id)?.name ?? "Team",
+        logoUrl: byId.get(id)?.logo_url ?? null,
+        oddsTop: oddsBy.get(id) ?? 0,
+        projected: lot ? (projBy.get(id) ?? i + 1) : null,
+      }));
+      await saveReveal(data.leagueId, context.userId, "rookie", lot ? "weighted" : data.manualOrder ? "manual" : "reverse", entries);
+    } catch {
+      /* reveal is best-effort */
+    }
     return { order: result.order, lotteryRan: Boolean(result.lottery) };
   });
 

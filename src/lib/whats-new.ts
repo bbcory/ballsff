@@ -6,6 +6,7 @@
  * gives the bullet a "Take me there" link.
  */
 export const RECENT_HIGHLIGHTS: string[] = [
+  "Live draft lottery: commissioners draw the draft order and the whole league watches an envelope-by-envelope reveal | /draft-order",
   "Dynasty league expansion: add new franchises, protect your core, and run a real expansion draft — each team loses at most one player | /dynasty",
   "Invite friends to your league right in the app — they get a pop-up to join, and a new Inbox holds invites and friend requests | /leagues",
   "Dynasty guide: a quick walkthrough of how dynasty works, shown when you first open a dynasty league and anytime from Dynasty HQ | /dynasty",
