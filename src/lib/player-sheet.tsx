@@ -17,7 +17,7 @@ export function useOpenPlayer() {
  * Global player card. Any screen can pop up a player's live line, news,
  * game log, schedule and add/drop actions without navigating away.
  */
-export function PlayerSheetProvider({ children }: { children: ReactNode }) {
+export function PlayerSheetProvider({ children, leagueId }: { children: ReactNode; leagueId?: string | null }) {
   const { activeLeagueId } = useActiveLeague();
   const [playerId, setPlayerId] = useState<string | null>(null);
 
@@ -25,7 +25,7 @@ export function PlayerSheetProvider({ children }: { children: ReactNode }) {
     <PlayerSheetContext.Provider value={{ openPlayer: setPlayerId }}>
       {children}
       <PlayerCardSheet
-        leagueId={activeLeagueId}
+        leagueId={leagueId === undefined ? activeLeagueId : leagueId}
         playerId={playerId}
         open={playerId !== null}
         onOpenChange={(open) => {

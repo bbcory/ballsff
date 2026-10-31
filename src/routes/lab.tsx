@@ -6,7 +6,7 @@ import { useAuth } from "@/lib/auth";
 import { Button } from "@/components/ui/button";
 import { ActiveLeagueProvider } from "@/lib/active-league";
 import { PlayerSheetProvider } from "@/lib/player-sheet";
-import { LabProvider } from "@/components/lab/lab-context";
+import { LabProvider, useLab } from "@/components/lab/lab-context";
 import { LabShell } from "@/components/lab/lab-ui";
 import { AppError } from "@/components/app-error";
 
@@ -69,13 +69,15 @@ function LabLayout() {
   }
   return (
     <ActiveLeagueProvider>
-      <PlayerSheetProvider>
-        <LabProvider>
-          <LabShell>
-            <Outlet />
-          </LabShell>
-        </LabProvider>
-      </PlayerSheetProvider>
+      <LabProvider>
+        <LabPlayerCards />
+      </LabProvider>
     </ActiveLeagueProvider>
   );
+}
+
+function LabPlayerCards() {
+  const { leagueKey } = useLab();
+  const leagueId = leagueKey?.startsWith("app:") ? leagueKey.slice(4) : null;
+  return <PlayerSheetProvider leagueId={leagueId}><LabShell><Outlet /></LabShell></PlayerSheetProvider>;
 }
