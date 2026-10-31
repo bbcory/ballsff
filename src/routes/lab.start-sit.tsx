@@ -31,10 +31,9 @@ export const Route = createFileRoute("/lab/start-sit")({
 
 /** This week's floor/ceiling: the projection stretched by the player's own week-to-week swing. */
 function weekRange(p: LabPlayer) {
-  if (p.week <= 0) return { lo: 0, hi: 0 };
-  const swing = p.ppg > 0 && p.ceiling > p.floor ? Math.min(1.3, Math.max(0.35, (p.ceiling - p.floor) / p.ppg)) : 0.7;
-  const r = (v: number) => Math.round(v * 10) / 10;
-  return { lo: r(Math.max(0, p.week * (1 - swing * 0.45))), hi: r(p.week * (1 + swing * 0.55)) };
+  const r = B.outcomeRange(p);
+  if (r.floor === null || r.ceiling === null) return { lo: Math.round(p.week * 6) / 10, hi: Math.round(p.week * 16) / 10 };
+  return { lo: r.floor, hi: r.ceiling };
 }
 
 function confidence(order: LabPlayer[]) {
