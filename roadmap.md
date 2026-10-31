@@ -1,5 +1,11 @@
 # Open work
 
+## League invites, inbox & dynasty guide
+- [x] In-app invites (friends/@username search + share link), pop-up on open, /join link page.
+- [x] Header Inbox tray + Chat Inbox tab with league invites, requests, connections.
+- [x] Dynasty guide: auto first visit per league, button in Dynasty HQ and Rules.
+- [ ] Signed-in two-account invite/accept check: no preview session available.
+
 ## Lab advice section
 - [x] Own section in the switcher, sized between Stubs and Fantasy/Scores; Home, Trade, Start/Sit, Waivers, Rankings, Playoffs, Ask, Polls, My leagues.
 - [x] BB/Sleeper/ESPN/manual teams, free Ask box, share cards, friend polls, anonymous trending; tests pass.
