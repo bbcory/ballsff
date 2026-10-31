@@ -627,6 +627,10 @@ export async function setTaxi(leagueId: string, teamId: string, playerId: string
   const db = await admin();
   const { rules } = await assertDynasty(leagueId);
   if (!rules.taxiEnabled) throw new Error("Taxi squads are off in this league.");
+  if (rules.taxiLocksInSeason) {
+    const { data: lg } = await db.from("leagues").select("status").eq("id", leagueId).maybeSingle();
+    if (lg?.status === "in_season") throw new Error("Taxi squads are locked during the season.");
+  }
   if (!on) {
     await db.from("taxi_spots").delete().eq("league_id", leagueId).eq("player_id", playerId);
     return { on: false };
