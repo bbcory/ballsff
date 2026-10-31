@@ -193,19 +193,37 @@ export async function setRookieOrder(leagueId: string, opts?: { manualOrder?: st
   const playoffTeams = Number((settingsRow?.schedule_json as { playoff_teams?: number } | null)?.playoff_teams ?? 6);
 
   // Worst record picks first.
-  const worstFirst = [...standings].reverse().map((t) => t.id);
+  const { data: expansion } = await db
+    .from("league_expansions")
+    .select("new_team_ids, rookie_entry")
+    .eq("league_id", leagueId)
+    .eq("season", season)
+    .eq("status", "complete")
+    .order("created_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  const expansionIds: string[] = expansion?.new_team_ids ?? [];
+  const { insertExpansionTeams } = await import("./expansion");
+  const worstFirst = insertExpansionTeams(
+    [...standings].reverse().map((t) => t.id),
+    expansionIds,
+    playoffTeams,
+    (expansion?.rookie_entry as "lottery" | "reverse") ?? "lottery",
+  );
   let order = worstFirst;
   let lottery: unknown = null;
 
   if (rules.orderRule === "manual" && opts?.manualOrder?.length) {
     order = opts.manualOrder;
   } else if (rules.orderRule === "lottery") {
-    const missed = worstFirst.slice(0, Math.max(0, standings.length - playoffTeams));
+    const missed = worstFirst.slice(0, Math.max(0, worstFirst.length - playoffTeams));
     const made = worstFirst.slice(missed.length);
-    const weighted = missed.map((teamId, i) => ({
-      teamId,
-      weight: 1 + (missed.length - 1 - i) * ((rules.lotteryWeight - 1) / Math.max(1, missed.length - 1)),
-    }));
+    const others = missed.filter((id) => !expansionIds.includes(id));
+    const weighted = missed.map((teamId) => {
+      // Expansion teams share the worst team's top odds.
+      const i = expansionIds.includes(teamId) ? 0 : others.indexOf(teamId);
+      return { teamId, weight: 1 + (others.length - 1 - i) * ((rules.lotteryWeight - 1) / Math.max(1, others.length - 1)) };
+    });
     const drawn = shuffleWeighted(weighted);
     order = [...drawn, ...made];
     lottery = { entered: weighted, result: drawn, drawnAt: new Date().toISOString() };
