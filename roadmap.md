@@ -1,5 +1,10 @@
 # Open work
 
+## Interactive Lab graph hub
+- [ ] Accessible graph hub with touch selection, name-to-player-card links, filters, explanations and source coverage.
+- [ ] Reliable usage, efficiency, QB/RB, outcomes and defense views; mark unsupported metrics rather than inventing data.
+- [ ] Regression tests and signed-in desktop/phone verification.
+
 ## Projection consistency correction
 - [x] Make Lab weekly projections read current engine rows with the selected league's full rules and source; share matchup fallback logic.
 - [x] 24 regression tests passed; signed-in Lab and full matchup match: Omar 12.4, Ja'Marr 21.3, DJ Moore 12.6. Build OK; no browser errors.
