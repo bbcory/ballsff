@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Inbox } from "lucide-react";
+import { Inbox, Trophy } from "lucide-react";
 
 import { useAuth } from "@/lib/auth";
 import { getSocialInbox } from "@/lib/social.functions";
@@ -13,16 +13,18 @@ export function LeagueInvitesSection() {
   const invites = useMyLeagueInvites();
   const list = invites.data ?? [];
   return (
-    <section>
-      <h2 className="flex items-center gap-2 border-b border-border pb-3 text-sm font-bold">
-        League invites <span className="text-muted-foreground">{list.length}</span>
+    <section className="overflow-hidden rounded-2xl border border-border bg-surface">
+      <h2 className="flex items-center gap-2 px-4 py-3 text-xs font-bold uppercase tracking-wider">
+        <span className="grid size-7 place-items-center rounded-full bg-primary/15 text-primary"><Trophy className="size-3.5" /></span>
+        League invites
+        {list.length > 0 && <span className="ml-auto rounded-full bg-primary px-2 py-0.5 text-[10px] text-primary-foreground">{list.length}</span>}
       </h2>
       {invites.isLoading ? (
-        <p className="py-6 text-sm text-muted-foreground">Loading invites…</p>
+        <p className="px-4 pb-4 text-sm text-muted-foreground">Loading…</p>
       ) : list.length === 0 ? (
-        <p className="py-6 text-sm text-muted-foreground">No league invites.</p>
+        <p className="px-4 pb-4 text-sm text-muted-foreground">No invites right now.</p>
       ) : (
-        list.map((i) => <LeagueInviteItem key={i.id} invite={i} />)
+        <div className="border-t border-border px-4">{list.map((i) => <LeagueInviteItem key={i.id} invite={i} />)}</div>
       )}
     </section>
   );
@@ -59,9 +61,14 @@ export function InboxButton({ className }: { className: string }) {
         )}
       </button>
       <Sheet open={open} onOpenChange={setOpen}>
-        <SheetContent side="right" className="w-full overflow-y-auto sm:max-w-md">
-          <SheetHeader className="text-left"><SheetTitle>Inbox</SheetTitle></SheetHeader>
-          <div className="mt-4 space-y-5" onClick={(e) => { if ((e.target as HTMLElement).closest("a")) setOpen(false); }}>
+        <SheetContent side="right" className="w-full overflow-y-auto pt-[max(1.5rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:max-w-md [&>button]:top-[max(1rem,env(safe-area-inset-top))]">
+          <SheetHeader className="text-left">
+            <SheetTitle className="flex items-center gap-2 text-2xl">
+              <Inbox className="size-5 text-primary" /> Inbox
+            </SheetTitle>
+            <p className="text-sm text-muted-foreground">{count ? `${count} new` : "You're all caught up"}</p>
+          </SheetHeader>
+          <div className="mt-5 space-y-3" onClick={(e) => { if ((e.target as HTMLElement).closest("a")) setOpen(false); }}>
             <LeagueInvitesSection />
             <SocialInbox />
           </div>
