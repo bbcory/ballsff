@@ -20,7 +20,7 @@ export const Route = createFileRoute("/_league/draft-recap")({
       { property: "og:description", content: "Every pick, every team grade, right after the draft." },
     ],
   }),
-  validateSearch: (s: Record<string, unknown>) => ({ player: typeof s.player === "string" ? s.player : undefined }),
+  validateSearch: (s: Record<string, unknown>) => ({ player: typeof s["player"] === "string" ? (s["player"] as string) : undefined } as { player?: string }),
   component: DraftRecapPage,
 });
 

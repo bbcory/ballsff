@@ -144,7 +144,7 @@ async function buildPoolFresh(scoring: ReturnType<typeof normalizeScoring>): Pro
   // BB's own engine first, scored with these exact rules (TE premium, PPR,
   // pass TD) — the same numbers leagues see. The outside feed only fills gaps.
   const { appProjections } = await import("./projection.server");
-  const [appNow, appNext, appPrev] = await Promise.all([week, week + 1, week - 1].map((w) => (w >= 1 ? appProjections(season, w, rules as never).catch(() => new Map()) : Promise.resolve(new Map()))));
+  const [appNow = new Map(), appNext = new Map(), appPrev = new Map()] = await Promise.all([week, week + 1, week - 1].map((w) => (w >= 1 ? appProjections(season, w, rules as never).catch(() => new Map()) : Promise.resolve(new Map()))));
   const appBy: Record<number, Map<string, { points: number; contributions: unknown }>> = { [week]: appNow, [week + 1]: appNext, [week - 1]: appPrev };
   const projBy = new Map<string, Record<number, number>>();
   for (const r of projections) {
