@@ -166,7 +166,7 @@ export async function getPlayerDetail(leagueId: string, playerId: string, userId
   ]);
   if (!player) throw new Error("That player is not in our database.");
 
-  const [{ data: spot }, { data: myTeam }, { data: waiver }, { data: statRows }, { data: projRow }, games] =
+  const [{ data: spot }, { data: myTeam }, { data: waiver }, { data: statRows }, { data: projRow }, games, { data: draftRow }, appProj] =
     await Promise.all([
       db
         .from("roster_spots")
@@ -196,6 +196,16 @@ export async function getPlayerDetail(leagueId: string, playerId: string, userId
         .eq("week", week)
         .maybeSingle(),
       gameStateByTeam(season, week).catch(() => new Map()),
+      db
+        .from("draft_picks_v2")
+        .select("round, pick_in_round, overall_pick, team_id, teams_v2(name)")
+        .eq("league_id", leagueId)
+        .eq("player_id", playerId)
+        .order("picked_at", { ascending: false })
+        .limit(1)
+        .maybeSingle(),
+      // Same engine and rules the league's matchups use, so numbers match everywhere.
+      import("./projection.server").then((m) => m.appProjections(season, week, scoring, [playerId])).catch(() => new Map()),
     ]);
 
   const game = (games as Map<string, TeamGameState>).get(player.nfl_team) ?? null;
@@ -230,8 +240,10 @@ export async function getPlayerDetail(leagueId: string, playerId: string, userId
   const seasonPoints = Math.round(log.reduce((t, r) => t + r.points, 0) * 100) / 100;
 
   const thisWeek = log.find((r) => r.week === week)?.points ?? 0;
-  const projected =
-    Math.round(scoreStatLine((projRow?.stats_json ?? {}) as StatLine, player.position, scoring) * 100) / 100;
+  const app = (appProj as Map<string, { points: number }>).get(playerId);
+  const projected = app
+    ? Math.round(app.points * 100) / 100
+    : Math.round(scoreStatLine((projRow?.stats_json ?? {}) as StatLine, player.position, scoring) * 100) / 100;
   const remainingShare = game && game.status === "in" ? Math.min(1, Math.max(0, game.secondsRemaining / 3600)) : 0;
   const liveProjected =
     game?.status === "post" ? thisWeek : game?.status === "in" ? Math.round((thisWeek + projected * remainingShare) * 100) / 100 : projected;
@@ -304,6 +316,14 @@ export async function getPlayerDetail(leagueId: string, playerId: string, userId
     waiverUntil,
     owner: owner ? { id: owner.id, name: owner.name, isMine: owner.owner_user_id === userId } : null,
     myTeamId: myTeam?.id ?? null,
+    draft: draftRow
+      ? {
+          round: draftRow.round,
+          pick: draftRow.pick_in_round,
+          overall: draftRow.overall_pick,
+          team: ((draftRow.teams_v2 as { name: string } | null)?.name) ?? "",
+        }
+      : null,
     rosterCount,
     rosterLimit,
     rosterFull: Boolean(myTeam) && rosterLimit > 0 && rosterCount >= rosterLimit,

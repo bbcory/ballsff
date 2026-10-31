@@ -166,6 +166,13 @@ export function PlayerCardSheet({
                   <Badge variant="outline">Vs teams ›</Badge>
                 </Link>
               )}
+              {d.draft ? (
+                <Link to="/draft-recap" search={{ player: d.player.id }} onClick={() => onOpenChange(false)}>
+                  <Badge className="border-dynasty/50 bg-dynasty/15 text-dynasty" variant="outline">
+                    Rd {d.draft.round}, Pick {d.draft.pick} · #{d.draft.overall} ›
+                  </Badge>
+                </Link>
+              ) : null}
               {d.owner ? (
                 <Badge variant="secondary">{d.owner.isMine ? "On your team" : d.owner.name}</Badge>
               ) : d.availability === "waivers" ? (
