@@ -11,7 +11,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
-import { GRAPH_METRICS, graphPoints, graphSeries, type GraphMetric, type GraphPoint } from "@/lib/lab-graphs";
+import { GRAPH_METRICS, graphPoints, graphSeries, topGraphPoints, type GraphMetric, type GraphPoint } from "@/lib/lab-graphs";
 import { useOpenPlayer } from "@/lib/player-sheet";
 
 export const Route = createFileRoute("/lab/graphs")({
@@ -19,6 +19,7 @@ export const Route = createFileRoute("/lab/graphs")({
     metric: typeof s["metric"] === "string" && (GRAPH_METRICS.some((m) => m.key === s["metric"]) || s["metric"] === "defense") ? s["metric"] : "targets",
     pos: typeof s["pos"] === "string" && ["ALL", "QB", "RB", "WR", "TE"].includes(s["pos"]) ? s["pos"] : "ALL",
     window: [0, 3, 5].includes(Number(s["window"])) ? Number(s["window"]) : 0,
+    top: [0, 12, 24, 30, 36, 50].includes(Number(s["top"])) ? Number(s["top"]) : 0,
     player: typeof s["player"] === "string" ? s["player"] : undefined,
   }),
   head: () => ({ meta: [
@@ -39,7 +40,8 @@ function Graphs() {
   const metric = GRAPH_METRICS.find((m) => m.key === search.metric) ?? GRAPH_METRICS[0];
   const isDefense = search.metric === "defense";
   const personalIds = useMemo(() => mine && lab.league ? new Set(lab.teamRoster.map((p) => p.id)) : undefined, [mine, lab.league, lab.teamRoster]);
-  const points = useMemo(() => metric ? graphPoints(lab.pool?.players ?? [], intel, metric, search.pos, search.window, minGames, personalIds) : [], [lab.pool, intel, metric, search.pos, search.window, minGames, personalIds]);
+  const allPoints = useMemo(() => metric ? graphPoints(lab.pool?.players ?? [], intel, metric, search.pos, search.window, minGames, personalIds) : [], [lab.pool, intel, metric, search.pos, search.window, minGames, personalIds]);
+  const points = useMemo(() => topGraphPoints(allPoints, search.top, search.player), [allPoints, search.top, search.player]);
   const selected = points.find((p) => p.id === search.player) ?? points[0] ?? null;
   const nameMatches = points.filter((p) => `${p.name} ${p.team}`.toLowerCase().includes(filter.toLowerCase()));
   const selectedPlayer = selected ? lab.byId.get(selected.id) : null;
@@ -49,7 +51,8 @@ function Graphs() {
   const xLabel = metric.key === "floor" ? "Observed floor · PPR" : `${metric.label} · ${metric.unit}`;
   const yLabel = metric.key === "floor" ? "Observed ceiling · PPR" : "Actual PPR / game";
   const graph = <>
-    <div className="flex items-center justify-between gap-3 text-xs"><span className="font-semibold">{yLabel}</span><span className="text-muted-foreground">{points.length} players · {search.window ? `last ${search.window} weeks` : "season"}</span></div>
+    <div className="flex items-center justify-between gap-3 text-xs"><span className="font-semibold">{yLabel}</span><span className="text-muted-foreground">{search.top ? `Top ${search.top}${search.pos === "ALL" ? "" : ` ${search.pos}`}` : `${points.length} players`} · {search.window ? `last ${search.window} weeks` : "season"}</span></div>
+    {search.top > 0 && selected?.rank && selected.rank > search.top && <p className="text-[11px] text-muted-foreground"><b className="text-foreground">{selected.name}</b> is #{selected.rank} in this window — pinned so you can compare him with the top {search.top}.</p>}
     <AnalysisScatter points={points} selectedId={selected?.id ?? null} onSelect={choose} xLabel={xLabel} yLabel={yLabel} diagonal={metric.key === "expected" || metric.key === "floor"} />
     <div className="flex flex-wrap gap-3 text-[11px] text-muted-foreground">{[["QB", "bg-chart-3"], ["RB", "bg-chart-1"], ["WR", "bg-lab"], ["TE", "bg-chart-4"]].filter(([p]) => points.some((x) => x.pos === p)).map(([p, color]) => <span key={p} className="inline-flex items-center gap-1.5"><span className={`h-2 w-2 rounded-full ${color}`} />{p}</span>)}</div>
     {selected && <SelectedPoint point={selected} metric={metric} xLabel={xLabel} yLabel={yLabel} onOpen={() => openPlayer(selected.id)} />}
