@@ -18,6 +18,7 @@ export interface LeagueSummary {
   inviteCode?: string;
   sport?: FantasySport;
   scoringFormat?: ScoringFormat;
+  isDynasty?: boolean;
   myTeamId?: string | null;
   myTeamName?: string | null;
 }
