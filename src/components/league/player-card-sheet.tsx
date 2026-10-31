@@ -148,7 +148,7 @@ export function PlayerCardSheet({
               </div>
             </SheetHeader>
 
-            <div className="mt-3 flex items-center gap-2 text-xs">
+            <div className="mt-3 flex flex-wrap items-center gap-2 text-xs">
               {d.player.injury ? (
                 d.player.espnId ? (
                   <Link to="/status" search={{ sport: "nfl", group: "status", player: d.player.espnId }} onClick={() => onOpenChange(false)}>

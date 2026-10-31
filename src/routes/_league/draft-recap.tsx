@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowRight, Sparkles, Trophy } from "lucide-react";
@@ -20,6 +20,7 @@ export const Route = createFileRoute("/_league/draft-recap")({
       { property: "og:description", content: "Every pick, every team grade, right after the draft." },
     ],
   }),
+  validateSearch: (s: Record<string, unknown>) => ({ player: typeof s.player === "string" ? s.player : undefined }),
   component: DraftRecapPage,
 });
 
@@ -42,6 +43,16 @@ function DraftRecapPage() {
   const teams = useMemo(() => recap.data?.teams ?? [], [recap.data]);
   const mine = teams.find((t) => t.isMine) ?? null;
   const [openTeam, setOpenTeam] = useState<string | null>(null);
+  const { player: spotlight } = Route.useSearch();
+  const board = useMemo(
+    () => teams.flatMap((t) => t.picks.map((p) => ({ ...p, team: t.name }))).sort((a, b) => a.overall - b.overall),
+    [teams],
+  );
+  useEffect(() => {
+    if (!spotlight || !board.length) return;
+    const el = document.getElementById(`pick-${spotlight}`);
+    el?.scrollIntoView({ behavior: "smooth", block: "center" });
+  }, [spotlight, board.length]);
 
   if (recap.isLoading) {
     return <p className="py-10 text-center text-sm text-muted-foreground">Grading the draft…</p>;
@@ -152,6 +163,28 @@ function DraftRecapPage() {
             </li>
           ))}
         </ul>
+      </SectionCard>
+      <SectionCard title="Full draft board" eyebrow={`${board.length} picks`} icon={Trophy}>
+        <ol className="divide-y divide-border rounded-lg border border-border">
+          {board.map((p, i) => {
+            const newRound = i === 0 || board[i - 1]!.round !== p.round;
+            const lit = p.playerId === spotlight;
+            return (
+              <li key={p.playerId} id={`pick-${p.playerId}`}>
+                {newRound && <p className="bg-muted/50 px-3 py-1 text-[10px] font-bold uppercase tracking-widest text-muted-foreground">Round {p.round}</p>}
+                <div className={`flex items-center gap-2 px-3 py-2 transition-colors ${lit ? "animate-pulse bg-dynasty/20 ring-2 ring-inset ring-dynasty" : ""}`}>
+                  <span className="num w-10 shrink-0 text-xs text-muted-foreground">{p.round}.{p.pickInRound}</span>
+                  {p.headshot ? <img src={p.headshot} alt="" loading="lazy" className="h-7 w-7 rounded-full bg-muted object-cover" /> : <span className="h-7 w-7 rounded-full bg-muted" />}
+                  <span className="min-w-0 flex-1">
+                    <span className={`block truncate text-sm ${lit ? "font-bold text-dynasty" : "font-semibold"}`}>{p.name}</span>
+                    <span className="block truncate text-[11px] text-muted-foreground">{p.position} · {p.nflTeam ?? "FA"} · {p.team}</span>
+                  </span>
+                  <span className="num text-[11px] text-muted-foreground">#{p.overall}</span>
+                </div>
+              </li>
+            );
+          })}
+        </ol>
       </SectionCard>
     </>
   );
