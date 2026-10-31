@@ -148,7 +148,7 @@ export function PlayerCardSheet({
               </div>
             </SheetHeader>
 
-            <div className="mt-3 flex items-center gap-2 text-xs">
+            <div className="mt-3 flex flex-wrap items-center gap-2 text-xs">
               {d.player.injury ? (
                 d.player.espnId ? (
                   <Link to="/status" search={{ sport: "nfl", group: "status", player: d.player.espnId }} onClick={() => onOpenChange(false)}>
@@ -166,6 +166,13 @@ export function PlayerCardSheet({
                   <Badge variant="outline">Vs teams ›</Badge>
                 </Link>
               )}
+              {d.draft ? (
+                <Link to="/draft-recap" search={{ player: d.player.id }} onClick={() => onOpenChange(false)}>
+                  <Badge className="border-dynasty/50 bg-dynasty/15 text-dynasty" variant="outline">
+                    Rd {d.draft.round}, Pick {d.draft.pick} · #{d.draft.overall} ›
+                  </Badge>
+                </Link>
+              ) : null}
               {d.owner ? (
                 <Badge variant="secondary">{d.owner.isMine ? "On your team" : d.owner.name}</Badge>
               ) : d.availability === "waivers" ? (

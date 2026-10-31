@@ -104,6 +104,14 @@ export interface LabPlayer {
   playoffTotal: number;
   /** 0 (hard) – 100 (easy) playoff schedule ease. */
   schedule: number;
+  /** Rank at the position (1 = best this week). */
+  posRank?: number;
+  /** Spots moved at the position since the week's opening board (+ = up). */
+  rankMove?: number;
+  /** Points this week's projection moved since the opening board. */
+  projMove?: number;
+  /** Short reasons behind the projection (role, health, matchup…). */
+  why?: string[];
 }
 
 export interface LabPool {
