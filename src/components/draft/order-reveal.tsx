@@ -108,7 +108,7 @@ export function RevealShow({ reveal, onClose }: { reveal: DraftReveal; onClose: 
 
   return (
     <div className="fixed inset-0 z-[100] flex flex-col overflow-hidden bg-background text-foreground">
-      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top,hsl(var(--dynasty)/0.22),transparent_60%)]" style={{ background: "radial-gradient(ellipse at top, color-mix(in oklab, var(--color-dynasty) 24%, transparent), transparent 62%)" }} />
+      <div className="pointer-events-none absolute inset-0" style={{ background: "radial-gradient(ellipse at top, color-mix(in oklab, var(--color-dynasty) 24%, transparent), transparent 62%)" }} />
       <header className="relative flex items-center justify-between px-4 pb-2 pt-[max(env(safe-area-inset-top),12px)]">
         <div>
           <p className="text-[10px] font-bold uppercase tracking-[0.3em] text-dynasty">Live · {REVEAL_METHOD_LABELS[reveal.method]}</p>

@@ -615,3 +615,10 @@ body {
   box-shadow: 0 0 0 1px color-mix(in oklab, var(--lab) 14%, transparent), 0 10px 28px -16px color-mix(in oklab, var(--lab) 40%, transparent);
 }
 .lab-look main :where(.text-muted-foreground) { color: color-mix(in oklab, var(--foreground) 68%, transparent); }
+
+@keyframes revealPop { 0% { opacity: 0; transform: scale(0.85); } 100% { opacity: 1; transform: scale(1); } }
+@keyframes revealSlideIn { 0% { opacity: 0; transform: translateY(18px); } 100% { opacity: 1; transform: translateY(0); } }
+@keyframes revealPulse { 0%, 100% { opacity: 0.75; transform: scale(1); } 50% { opacity: 1; transform: scale(1.06); } }
+.reveal-pop { animation: revealPop 0.5s ease-out both; }
+.reveal-slide-in { animation: revealSlideIn 0.45s ease-out both; }
+.reveal-pulse { animation: revealPulse 0.8s ease-in-out infinite; }
