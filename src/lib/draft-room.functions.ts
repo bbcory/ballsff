@@ -61,6 +61,8 @@ export interface DraftRoomState {
   grades: RecapTeam[];
   leagueName: string;
   isDynasty: boolean;
+  /** Dynasty league past its startup draft — new drafts are rookie drafts. */
+  rookieMode: boolean;
   now: string;
   /** Which sport's engine runs this room. Screens are identical; only rules differ. */
   sport?: "nfl" | "nba" | "nhl" | "mlb" | "ncaaf";
