@@ -90,7 +90,7 @@ function FootballDashboard() {
       <EngineHero />
       <TradeOffersStrip leagueId={activeLeagueId} />
       <ChampionBanner />
-      <ExpansionLiveBanner leagueId={leagueId ?? null} />
+      <ExpansionLiveBanner leagueId={activeLeagueId} />
       <WeekAwardsStrip leagueId={activeLeagueId} />
 
 
