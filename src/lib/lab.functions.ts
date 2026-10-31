@@ -221,3 +221,33 @@ export const getBreakoutCalls = createServerFn({ method: "POST" })
     const { readBreakoutCalls } = await import("./breakout.server");
     return readBreakoutCalls(data.sport, data.mode);
   });
+
+/** Fresh, conversational start/sit take written from the facts on screen. */
+export const startSitTake = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { facts: string; team?: string | null; fresh?: boolean }) => ({
+    facts: String(d?.facts ?? "").slice(0, 3000),
+    team: d?.team ? String(d.team).slice(0, 60) : null,
+    fresh: Boolean(d?.fresh),
+  }))
+  .handler(async ({ data }): Promise<{ take: string }> => {
+    const key = process.env["LOVABLE_API_KEY"];
+    if (!key || !data.facts) return { take: "" };
+    const angles = ["lead with the matchup", "lead with recent usage", "lead with the risk in the call", "lead with the upside", "lead with game environment", "lead with the gut-check for this manager"];
+    const angle = angles[Math.floor(Math.random() * angles.length)];
+    const res = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        model: "google/gemini-3-flash-preview",
+        temperature: 1,
+        messages: [
+          { role: "system", content: "You are a sharp, friendly fantasy football analyst texting a league-mate. Write 2-3 short sentences (max 60 words) giving a start/sit take. Use ONLY the facts given — never invent stats, injuries or news. Vary phrasing; no stock openers like 'Start X'. Mention one concrete number. Be personal and casual, not hype. Never use betting, gambling or cash language." },
+          { role: "user", content: `${data.team ? `Manager's team: ${data.team}. ` : ""}Angle: ${angle}.\n\nFacts:\n${data.facts}` },
+        ],
+      }),
+    }).catch(() => null);
+    if (!res || !res.ok) return { take: "" };
+    const j = (await res.json().catch(() => null)) as { choices?: { message?: { content?: string } }[] } | null;
+    return { take: (j?.choices?.[0]?.message?.content ?? "").trim() };
+  });
