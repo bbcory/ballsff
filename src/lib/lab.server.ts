@@ -98,7 +98,7 @@ export async function buildPool(raw: Partial<LabScoring> | null | undefined, con
   const hit = poolCache.get(key);
   const { durableLab } = await import("./lab-cache.server");
   const built = hit && Date.now() - hit.at < POOL_TTL ? hit.pool : await durableLab<LabPool>("pool:" + key, 10 * 60_000, 6 * 3600_000, () => buildPoolFresh(scoring, rules, useApp));
-  poolCache.set(key, { at: Date.now(), pool: built });
+  if (!hit || Date.now() - hit.at >= POOL_TTL) poolCache.set(key, { at: Date.now(), pool: built });
   // Heavy season/schedule intel may be cached; weekly points may not. Refresh
   // directly from the same rows matchups read, even on a durable-cache hit.
   return refreshWeeklyPoints(built, rules, useApp, key);
@@ -182,9 +182,12 @@ async function buildPoolFresh(scoring: ReturnType<typeof normalizeScoring>, rule
   const [appNow = new Map(), appNext = new Map(), appPrev = new Map()] = await Promise.all([week, week + 1, week - 1].map((w) => (useApp && w >= 1 ? appProjections(season, w, rules) : Promise.resolve(new Map()))));
   const appBy: Record<number, Map<string, { points: number; contributions: unknown }>> = { [week]: appNow, [week + 1]: appNext, [week - 1]: appPrev };
   const projBy = new Map<string, Record<number, number>>();
+  const positionBy = new Map(players.map((p) => [p.id, p.position]));
   for (const r of projections) {
-    const pos = players.find((p) => p.id === r.player_id)?.position ?? "";
-    (projBy.get(r.player_id) ?? projBy.set(r.player_id, {}).get(r.player_id)!)[r.week] = scoreStatLine(r.stats_json as StatLine, pos, rules);
+    const pos = positionBy.get(r.player_id) ?? "";
+    const values = projBy.get(r.player_id) ?? {};
+    values[r.week] = scoreStatLine(r.stats_json as StatLine, pos, rules);
+    projBy.set(r.player_id, values);
     (projBy.get(r.player_id) as Record<string, unknown>)[`s${r.week}`] = { rec: n(r.rec), pass_td: n(r.ptd) };
   }
   const statBy = new Map<string, { week: number; std: number; rec: number; ptd: number }[]>();
