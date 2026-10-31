@@ -252,10 +252,13 @@ function LeagueLayout() {
     vv.addEventListener("resize", update);
     vv.addEventListener("scroll", update);
     window.addEventListener("focusout", update);
+    const onFocusIn = () => { update(); setTimeout(update, 300); };
+    window.addEventListener("focusin", onFocusIn);
     return () => {
       vv.removeEventListener("resize", update);
       vv.removeEventListener("scroll", update);
       window.removeEventListener("focusout", update);
+      window.removeEventListener("focusin", onFocusIn);
     };
   }, []);
 
@@ -357,7 +360,7 @@ function LeagueLayout() {
         </SheetContent>
       </Sheet>
 
-      {!isDraftRoom && !(keyboard && pathname.startsWith("/chat/")) && (
+      {!isDraftRoom && !keyboard && (
       <nav className="shrink-0 border-t border-border bg-background pb-[var(--safe-bottom)]">
         <ul className="mx-auto flex max-w-md items-stretch">
           {TABS.map((tab) => (
