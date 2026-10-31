@@ -1,4 +1,6 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { RefreshCw, Sparkles } from "lucide-react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { Crown, Users } from "lucide-react";
@@ -7,7 +9,7 @@ import { toast } from "sonner";
 import { useLab, useLabIntel } from "@/components/lab/lab-context";
 import { dash, gameFlags, matchupRanks, startReason, usageSummary } from "@/lib/lab-boards";
 import { Card, InjuryTag, Loading, PageTitle, PlayerLine, PlayerPicker, ShareButton, TeamToggle, Why, shareLabCard } from "@/components/lab/lab-ui";
-import { createLabPoll } from "@/lib/lab.functions";
+import { createLabPoll, startSitTake } from "@/lib/lab.functions";
 import { lineupSwaps, myTeam, startSit, type LabPlayer } from "@/lib/lab";
 import { availability } from "@/lib/player-context";
 import { RangeStrip } from "@/components/charts/kit";
@@ -62,6 +64,7 @@ function StartSitPage() {
     for (const o of intel?.odds ?? []) { if (o.home === t) return o.impliedHome; if (o.away === t) return o.impliedAway; }
     return null;
   };
+  const rostered = (id: string) => roster.some((r) => r.id === id);
   const flagFor = (t: string) => flags.find((f) => f.home === t || f.away === t)?.flags ?? [];
 
   if (poolLoading || !pool) return <Loading />;
@@ -111,6 +114,12 @@ function StartSitPage() {
                 {chips.slice(0, 5).map((c) => <span key={c.t} className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold ${c.bad ? "border-warning/40 bg-warning/10 text-warning" : "border-success/40 bg-success/10 text-success"}`}>{c.t}</span>)}
               </div>
             )}
+            <TakeBox ids={order.map((p) => p.id).join(",")} team={team?.name ?? null} facts={order.slice(0, 4).map((p) => {
+              const u = usageSummary(intel?.usage[p.id]);
+              const r = p.opp ? ranks.get(`${p.opp}|${p.pos}`) ?? null : null;
+              const rg = weekRange(p);
+              return `${p.name} (${p.pos}, ${p.team}${p.opp ? ` vs ${p.opp}` : ", bye"}${p.injury ? `, ${p.injury}` : ""}${rostered(p.id) ? ", on manager's team" : ""}): proj ${p.week} (range ${rg.lo}-${rg.hi}), ${p.posRank ? `${p.pos}${p.posRank}, ` : ""}matchup rank ${r ?? "?"}/32 (1=easiest), season ${p.ppg} ppg, last3 ${u.last3Ppr ?? "?"}, ${p.pos === "RB" ? `carry share ${u.carShare ?? "?"}%` : `target share ${u.tgtShare ?? "?"}%`}, team total ${implied(p.team) ?? "?"}, boom ${p.boom}%${p.projMove ? `, proj moved ${p.projMove} since Tue` : ""}${p.why?.length ? `, drivers: ${p.why.join("; ")}` : ""}${flagFor(p.team).length ? `, notes: ${flagFor(p.team).join("; ")}` : ""}`;
+            }).join("\n") + `\nModel pick: ${first.name}, confidence ${conf ?? "?"}.`} />
             <details className="mt-2 text-[11px] text-muted-foreground"><summary className="cursor-pointer font-semibold">Full breakdown</summary><p className="mt-1">{verdictText}</p></details>
           </section>
         );
@@ -256,6 +265,29 @@ function BestLineup() {
     <div className="divide-y divide-border">
       {best.slots.map((s, i) => s.player ? <PlayerLine key={i} p={s.player} sub={`${s.slot} · ${s.player.opp ? `vs ${s.player.opp}` : "bye"}`} right={<span className="font-display text-sm tabular-nums">{s.player.week}</span>} /> : <p key={i} className="py-2 text-xs text-destructive">{s.slot}: empty</p>)}
       <p className="pt-2 text-right text-xs text-muted-foreground">Projected total <b className="text-foreground">{best.total}</b></p>
+    </div>
+  );
+}
+
+/** A fresh, personal written take — regenerates on demand so it never reads the same. */
+function TakeBox({ ids, facts, team }: { ids: string; facts: string; team: string | null }) {
+  const write = useServerFn(startSitTake);
+  const [n, setN] = useState(0);
+  const q = useQuery({
+    queryKey: ["lab-take", ids, n],
+    queryFn: () => write({ data: { facts, team, fresh: n > 0 } }),
+    staleTime: 10 * 60_000,
+    retry: false,
+  });
+  const take = q.data?.take;
+  if (!q.isFetching && !take) return null;
+  return (
+    <div className="mt-2 rounded-xl border border-lab/30 bg-lab/5 p-2.5">
+      <div className="flex items-center justify-between">
+        <p className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-[0.18em] text-lab"><Sparkles className="h-3 w-3" /> The take</p>
+        <button type="button" onClick={() => setN((x) => x + 1)} disabled={q.isFetching} aria-label="New take" className="flex items-center gap-1 text-[10px] font-semibold text-muted-foreground disabled:opacity-50"><RefreshCw className={`h-3 w-3 ${q.isFetching ? "animate-spin" : ""}`} /> New take</button>
+      </div>
+      <p className="mt-1 text-[13px] leading-snug">{q.isFetching && !take ? <span className="text-muted-foreground">Thinking it over…</span> : take}</p>
     </div>
   );
 }

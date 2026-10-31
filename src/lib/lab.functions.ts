@@ -221,3 +221,48 @@ export const getBreakoutCalls = createServerFn({ method: "POST" })
     const { readBreakoutCalls } = await import("./breakout.server");
     return readBreakoutCalls(data.sport, data.mode);
   });
+
+/** Fresh, conversational start/sit take written from the facts on screen. */
+export const startSitTake = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { facts: string; team?: string | null; fresh?: boolean }) => ({
+    facts: String(d?.facts ?? "").slice(0, 3000),
+    team: d?.team ? String(d.team).slice(0, 60) : null,
+    fresh: Boolean(d?.fresh),
+  }))
+  .handler(async ({ data }): Promise<{ take: string }> => {
+    const key = process.env["LOVABLE_API_KEY"];
+    if (!key || !data.facts) return { take: "" };
+    const angles = ["lead with the matchup", "lead with recent usage", "lead with the risk in the call", "lead with the upside", "lead with game environment", "lead with the gut-check for this manager"];
+    const angle = angles[Math.floor(Math.random() * angles.length)];
+    const system = "You are a sharp, friendly fantasy football analyst texting a league-mate. Write 2-3 short sentences (max 60 words) giving a start/sit take. Use ONLY the facts given — never invent stats, injuries or news. Vary phrasing; no stock openers like 'Start X'. Mention one concrete number. Be personal and casual, not hype. Never use betting, gambling or cash language.";
+    const res = await fetch("https://ai.gateway.lovable.dev/v1/responses", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json", "X-Lovable-AIG-SDK": "fetch" },
+      body: JSON.stringify({
+        model: "openai/gpt-6-astra", stream: true, store: false, reasoning: { effort: "low" },
+        instructions: system,
+        input: `${data.team ? `Manager's team: ${data.team}. ` : ""}Angle: ${angle}.\n\nFacts:\n${data.facts}`,
+      }),
+    }).catch(() => null);
+    if (!res || !res.ok || !res.body) return { take: "" };
+    const reader = res.body.getReader();
+    const dec = new TextDecoder();
+    let buf = "", text = "";
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buf += dec.decode(value, { stream: true });
+      let i: number;
+      while ((i = buf.indexOf("\n")) >= 0) {
+        const line = buf.slice(0, i).trim();
+        buf = buf.slice(i + 1);
+        if (!line.startsWith("data:")) continue;
+        try {
+          const ev = JSON.parse(line.slice(5).trim()) as { type?: string; delta?: string };
+          if (ev.type === "response.output_text.delta" && ev.delta) text += ev.delta;
+        } catch { /* partial */ }
+      }
+    }
+    return { take: text.trim() };
+  });
