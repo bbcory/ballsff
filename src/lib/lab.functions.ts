@@ -8,9 +8,16 @@ const REFRESH_MS = 15 * 60_000;
 /** The public player pool in a given scoring setup. */
 export const getLabPool = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { scoring?: Partial<LabScoring> | null }) => d ?? {})
-  .handler(async ({ data }): Promise<LabPool> => {
-    const { buildPool } = await import("./lab.server");
+  .inputValidator((d: { scoring?: Partial<LabScoring> | null; leagueKey?: string | null }) => d ?? {})
+  .handler(async ({ data, context }): Promise<LabPool> => {
+    const { buildPool, fetchAppLeague } = await import("./lab.server");
+    if (data.leagueKey?.startsWith("app:")) {
+      const id = data.leagueKey.slice(4);
+      const league = await fetchAppLeague(context.userId, id);
+      const { data: settings, error } = await context.supabase.from("league_settings").select("scoring_json, projection_source").eq("league_id", id).maybeSingle();
+      if (error) throw new Error("Unable to load your league's scoring rules.");
+      return buildPool(league.scoring, { rules: settings?.scoring_json as import("./league-settings").ScoringRules | null, useApp: settings?.projection_source !== "feed" });
+    }
     return buildPool(data.scoring ?? null);
   });
 

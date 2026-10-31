@@ -879,7 +879,8 @@ export async function appProjections(
       .eq("season", season)
       .eq("week", week);
     if (ids) query = query.in("player_id", ids);
-    const { data } = await query.range(page * 1000, page * 1000 + 999);
+    const { data, error } = await query.range(page * 1000, page * 1000 + 999);
+    if (error) throw new Error(`Unable to load BB projections: ${error.message}`);
     const batch = data ?? [];
     for (const row of batch) {
       const stats = (row.stats_json ?? {}) as StatLine;

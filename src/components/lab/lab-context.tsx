@@ -79,10 +79,11 @@ export function LabProvider({ children }: { children: ReactNode }) {
   const presetScoring = SCORING_PRESETS.find((p) => p.key === preset)?.scoring ?? SCORING_PRESETS[0]!.scoring;
   const scoring: LabScoring = league?.scoring ?? { ...DEFAULT_LAB_SCORING, ...presetScoring };
   const poolQ = useQuery({
-    queryKey: ["lab", "pool", scoring],
-    queryFn: () => poolFn({ data: { scoring } }),
+    queryKey: ["lab", "pool", "projection-parity-v2", leagueKey, scoring],
+    queryFn: () => poolFn({ data: { scoring, leagueKey } }),
     enabled: hydrated && (!leagueKey || !leagueQ.isLoading),
-    staleTime: 10 * 60_000,
+    staleTime: 30_000,
+    refetchInterval: 60_000,
   });
   const pool = poolQ.data ?? null;
 
@@ -143,6 +144,7 @@ export function LabProvider({ children }: { children: ReactNode }) {
       refetch: () => {
         void leaguesQ.refetch();
         void leagueQ.refetch();
+        void poolQ.refetch();
       },
     };
   }, [leagues, hydrated, leaguesQ, leagueKey, league, leagueQ, pool, poolQ, scoring, preset, useMyTeam]);
