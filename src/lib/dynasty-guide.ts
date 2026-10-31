@@ -1,0 +1,85 @@
+/**
+ * Plain-language dynasty rulebook, built from the league's own settings so the
+ * numbers shown always match how the league actually runs. Pure — tested.
+ */
+import type { DynastyRules } from "./dynasty";
+
+export type GuidePage = { title: string; lead: string; points: string[] };
+
+function clock(seconds: number) {
+  if (seconds < 3600) return `${Math.round(seconds / 60)} min`;
+  return `${Math.round(seconds / 3600)} hours`;
+}
+
+const ORDER: Record<string, string> = {
+  reverse: "Worst record picks first, best record last.",
+  lottery: "Non-playoff teams draw for the top picks; the worst team has the best odds.",
+  toilet_bowl: "The consolation bracket winner gets the top pick, so losing teams keep competing.",
+  manual: "The commissioner sets the order.",
+};
+
+export function dynastyGuide(r: Pick<DynastyRules, "rookieRounds" | "rookieSecondsPerPick" | "orderRule" | "pickYears" | "taxiEnabled" | "taxiSize" | "taxiMaxYears" | "taxiLocksInSeason">): GuidePage[] {
+  const yearsWord = r.taxiMaxYears <= 1 ? "rookies" : `players in their first ${r.taxiMaxYears} seasons`;
+  return [
+    {
+      title: "You keep your team",
+      lead: "In dynasty, your roster carries over every season. Nobody starts from scratch.",
+      points: [
+        "Every player you own stays yours until you trade or drop him.",
+        "Young players gain value as they grow; older players lose it. Plan for more than this year.",
+        "Rebuilding teams trade stars for young players and picks. Contenders do the opposite.",
+      ],
+    },
+    {
+      title: "The startup draft",
+      lead: "Year one opens with a full draft of every player — veterans and rookies.",
+      points: [
+        "The draft board ranks players by long-term value, not just this season.",
+        "It's a normal snake draft with your league's full roster size.",
+        "After it's done, every new season starts with a rookie draft instead.",
+      ],
+    },
+    {
+      title: "Rookie drafts",
+      lead: `Each offseason you draft the new rookie class — ${r.rookieRounds} rounds.`,
+      points: [
+        ORDER[r.orderRule] ?? ORDER["reverse"]!,
+        "The order is the same every round (not snake), so early picks stay valuable.",
+        `Each pick has a ${clock(r.rookieSecondsPerPick)} clock.`,
+      ],
+    },
+    {
+      title: "Trading future picks",
+      lead: `Your rookie picks for the next ${r.pickYears} season${r.pickYears === 1 ? "" : "s"} are tradable right now.`,
+      points: [
+        "A pick belongs to the team it came from: owning a last-place team's 1st means the top pick.",
+        "Picks count in the trade grader, so a star for picks is graded fairly.",
+        "Every pick you own is listed in Dynasty HQ.",
+      ],
+    },
+    r.taxiEnabled
+      ? {
+          title: "Taxi squad",
+          lead: `Stash up to ${r.taxiSize} young players without using a bench spot.`,
+          points: [
+            `Only ${yearsWord} can go on the taxi squad.`,
+            "Taxi players don't score. Promote one to use him in your lineup.",
+            r.taxiLocksInSeason ? "Taxi squads lock once the season starts — set yours before Week 1." : "You can stash or promote anytime.",
+          ],
+        }
+      : {
+          title: "Taxi squad",
+          lead: "This league has the taxi squad turned off.",
+          points: ["Every player counts against your normal roster.", "The commissioner can turn it on in league settings."],
+        },
+    {
+      title: "The offseason",
+      lead: "When the season ends, the league moves through a few steps before next year.",
+      points: [
+        "Season ends: the champion is crowned and the rookie order is set.",
+        "Rollover: everyone ages a year and a new year of picks appears.",
+        "Trading opens, then the rookie draft, then cut down to roster size before Week 1.",
+      ],
+    },
+  ];
+}
