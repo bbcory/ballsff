@@ -9,6 +9,8 @@ interface GradeInput {
   teamBId: string;
   sendA: string[];
   sendB: string[];
+  picksA?: string[];
+  picksB?: string[];
   marketWeight?: number;
   playoffWeighted?: boolean;
 }
