@@ -1,11 +1,13 @@
 # Open work
 
 ## Public promotion and traffic readiness
-- [ ] Public entry and guest exploration without exposing private leagues or admin tools.
-- [ ] Public sharing metadata and privacy-safe sharing; preserve existing graphic exports.
-- [ ] Manifest-only home-screen support and installation guidance; no offline caching.
-- [ ] Audit backend health, cached live ingestion, and practical traffic protections; no unsupported capacity promises.
-- [ ] Verify public desktop/phone flows, relevant regression tests, and document remaining production/load checks.
+- [x] Public welcome at / and /start; snapshot-only guest Start/Sit and trade checks at /explore with five public scoring presets; private league/admin actions remain protected.
+- [x] Public-only indexing and canonical metadata, stadium share photo, game-specific titles and scoped game links; invitation deep links survive login. Existing graphic exports preserved.
+- [x] Manifest-only home-screen support, icons and installation instructions; no offline caching.
+- [x] Audited backend health and HTTP database access; durable shared ingestion claims, bounded schedule requests and historical Lab cache added. Guest snapshots rotate through existing 15-minute maintenance, no new polling job.
+- [x] Guest Start/Sit and trade comparison with real players, five preset snapshot writes, public game metadata, protected maintenance rejection and invite return-path checked; 32 tests passed and preview build OK.
+- [ ] Publish, then confirm share photo availability, periodic public snapshot rotation and live collector duration. Blocked until user requests publishing.
+- [ ] Production load testing and signed-in account/league walkthrough. No specific traffic capacity guaranteed; authenticated checks blocked by unavailable authorized self-session.
 
 ## Live conversions and current-week accuracy
 - [x] Add successful passing/rushing/receiving two-point conversions to the live box-score pass, without extra feed requests or duplicate credit; final replay outcomes and team/role matching tested.
