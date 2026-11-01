@@ -287,7 +287,7 @@ export async function notifyTradeResolved(opts: {
   actorId: string;
   action: "accept" | "reject" | "cancel" | "approve" | "veto";
   /** Status after the action: pending (still waiting), in_review, executed… */
-  status?: string;
+  status?: string | undefined;
 }) {
   if (!opts.tradeId) return;
   const flows = await tradeFlows(opts.tradeId).catch(() => null);

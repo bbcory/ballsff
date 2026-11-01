@@ -77,7 +77,10 @@ export function MultiTeamBuilder({ leagueId, hub, onSent }: { leagueId: string; 
   }
 
   async function send() {
-    if (errors.length) return toast.error(errors[0]);
+    if (errors.length) {
+      toast.error(errors[0]);
+      return;
+    }
     setBusy(true);
     try {
       await propose({ data: { leagueId, proposerTeamId: me, teamIds, items, note } });
