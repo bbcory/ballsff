@@ -19,3 +19,30 @@ describe("balanceOptions", () => {
     expect(opts.some((o) => o.ids.includes("big"))).toBe(false);
   });
 });
+
+import { applyTrade } from "../src/lib/fantasy-hq";
+describe("applyTrade", () => {
+  it("moves sent players to the other team and what-if adds onto the roster", () => {
+    const asset = (id: string, teamId: string | null, kind = "player") => ({ id, teamId, kind } as never);
+    const board = { assets: [asset("x", "A"), asset("y", "B"), asset("fa", null, "fa")] } as never;
+    const out = applyTrade(board, { a: "A", b: "B", sendA: ["x"], sendB: ["y"], addA: ["fa"] });
+    const by = new Map(out.assets.map((p) => [p.id, p]));
+    expect(by.get("x")!.teamId).toBe("B");
+    expect(by.get("y")!.teamId).toBe("A");
+    expect(by.get("fa")!.teamId).toBe("A");
+    expect(by.get("fa")!.kind).toBe("player");
+  });
+});
+
+import { paceFactor, redZoneFactor } from "../src/lib/trade-lab";
+describe("pace and red-zone factors", () => {
+  it("stay small and point the right way", () => {
+    expect(paceFactor(70, 63)).toBeGreaterThan(1);
+    expect(paceFactor(200, 63)).toBeCloseTo(1.03);
+    expect(paceFactor(null, 63)).toBe(1);
+    expect(redZoneFactor(6, 20, 20, 100)).toBeGreaterThan(1);
+    expect(redZoneFactor(1, 20, 25, 100)).toBeLessThan(1);
+    expect(redZoneFactor(40, 40, 1, 100)).toBeCloseTo(1.04);
+    expect(redZoneFactor(1, 2, 20, 100)).toBe(1);
+  });
+});

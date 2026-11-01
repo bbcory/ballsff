@@ -412,3 +412,45 @@ export function changesSince(prev: Snapshot | null, assets: LabAsset[], ids: Set
   }
   return out.sort((a, b) => Math.abs(b.delta) - Math.abs(a.delta));
 }
+
+/* ------------------------- Trade title-odds shift ------------------------- */
+
+export interface TradeMove { a: string; b: string; sendA: string[]; sendB: string[]; addA?: string[]; addB?: string[] }
+export interface OddsShift { teamId: string; playoffBefore: number; playoffAfter: number; titleBefore: number; titleAfter: number }
+
+/** Same board with the traded players (and what-if free agents) moved to their new teams. */
+export function applyTrade(board: LabBoard, d: TradeMove): LabBoard {
+  const to = new Map<string, string>();
+  d.sendA.forEach((id) => to.set(id, d.b));
+  d.sendB.forEach((id) => to.set(id, d.a));
+  (d.addA ?? []).forEach((id) => to.set(id, d.a));
+  (d.addB ?? []).forEach((id) => to.set(id, d.b));
+  return {
+    ...board,
+    assets: board.assets.map((x) => {
+      const t = to.get(x.id);
+      return t ? { ...x, teamId: t, kind: x.kind === "fa" ? "player" : x.kind } : x;
+    }),
+  };
+}
+
+/**
+ * Title and playoff odds for both teams before and after a deal. Both runs use
+ * the same seeded simulation, so the difference is the trade, not noise.
+ */
+export function tradeOddsShift(board: LabBoard, extras: HqExtras, d: TradeMove, sims = 1500): OddsShift[] {
+  const run = (b: LabBoard) => {
+    const reports = leagueReports(b, extras);
+    const strength = new Map([...reports].map(([id, r]) => [id, r.weekly]));
+    return simulateSeason(b, extras, strength, sims, 22, weeklyTeamStrength(b, extras));
+  };
+  const before = run(board);
+  const after = run(applyTrade(board, d));
+  return [d.a, d.b].map((teamId) => ({
+    teamId,
+    playoffBefore: before.get(teamId)?.playoff ?? 0,
+    playoffAfter: after.get(teamId)?.playoff ?? 0,
+    titleBefore: before.get(teamId)?.title ?? 0,
+    titleAfter: after.get(teamId)?.title ?? 0,
+  }));
+}
