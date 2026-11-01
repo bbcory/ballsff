@@ -34,6 +34,7 @@
 - Subfolders may have AGENTS.md; read first.
 - Public /lab never imports the admin HQ model (tested); feed gaps use public fallbacks (nflverse by ESPN id, ESPN lines, Open-Meteo), never invented values.
 - Lab: player-context.ts for roles/availability; roster advice only with 'Use my team'. Start/Sit explanations share start-sit-reasoning.ts, preserving league-scored picks and honest evidence.
+- Start/Sit full-screen comparisons render in a body portal using loaded projections and shared evidence, not new valuation inputs — avoids layout clipping and scoring drift.
 - NFL weekly projections share projection-selection.ts; Lab refreshes weekly numbers outside its heavy analysis cache and resolves full selected-league scoring/source server-side — cached advice must never freeze or change matchup numbers.
 - Lab graphs use pure lab-graphs.ts over existing LabIntel, pairing axes on identical prior-week records; historical PPR stays labeled separately from league-scored projections — no guessed data or extra source pulls.
 - Hot tables: skip_unchanged trigger cuts redundant writes.
