@@ -98,6 +98,12 @@ async function priorPointsByPlayer(season: number, week: number) {
  * fills when its job runs; reading the source means a missed job can never
  * leave the model thinking everyone sat out.)
  */
+const USAGE_KEYS = ["off_snp", "def_snp", "st_snp", "pass_att", "rush_att", "rec_tgt", "rec", "fga", "xpa", "fgm", "xpm", "sack", "int", "pts_allow", "yds_allow"];
+/** Real participation, not just a roster "active" flag. */
+export function playedForReal(stats: StatLine): boolean {
+  return USAGE_KEYS.some((k) => Number(stats[k] ?? 0) > 0);
+}
+
 async function observedByPlayer(season: number, week: number) {
   const db = await admin();
   // Whole season so far: the model itself only reads the last LOOKBACK_WEEKS,
@@ -116,11 +122,11 @@ async function observedByPlayer(season: number, week: number) {
     const batch = data ?? [];
     for (const row of batch) {
       const stats = (row.stats_json ?? {}) as StatLine;
-      // Active-but-quiet weeks count as real games, so a two-week spike is
-      // judged against the whole season's role instead of standing alone.
-      const gp = Number(stats["gp"] ?? 0) + Number(stats["gms_active"] ?? 0);
-      const snaps = Number(stats["off_snp"] ?? 0) + Number(stats["def_snp"] ?? 0) + Number(stats["st_snp"] ?? 0);
-      if (!(gp > 0 || snaps > 0)) continue;
+      // Quiet weeks he actually played count as real games, so a two-week spike
+      // is judged against the whole season's role. A bare "active" flag with no
+      // snaps or touches is not a game: the feed marks injured/PUP players that
+      // way, and counting those as zeros buried returning starters.
+      if (!playedForReal(stats)) continue;
       const list = observed.get(row.player_id) ?? [];
       list.push({ week: row.week, stats });
       observed.set(row.player_id, list);
