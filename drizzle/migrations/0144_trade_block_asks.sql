@@ -1,0 +1,2 @@
+ALTER TABLE public.trade_block_entries ADD COLUMN IF NOT EXISTS asking text[] NOT NULL DEFAULT '{}';
+ALTER TABLE public.trade_block_entries ADD COLUMN IF NOT EXISTS listed_at timestamptz NOT NULL DEFAULT now();
