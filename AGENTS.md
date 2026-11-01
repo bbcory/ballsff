@@ -57,3 +57,4 @@
 - GOAT Ladder is pure src/lib/goat-ladder.ts over the same lore shapes (weights in GOAT_WEIGHTS, missing data = neutral half credit) — one formula for every league.
 - What's New: notable user-facing features get a line in RECENT_HIGHLIGHTS (src/lib/whats-new.ts, "Text | /path" adds Take me there) when shipped; admin editor surfaces unpublished ones as "Ready to announce" — skip minor fixes.
 - League invites: league_invites is read-only to clients (RLS select); all writes go through invites.functions.ts so membership/blocks are checked server-side.
+- Notifications: every alert goes through notify()/notifyDigest() in notify.server.ts, which saves it to user_notifications (inbox Activity) and pushes only when prefs, quiet hours and the pure burst cap in notify-burst.ts allow; news pushes are bundled per user per run — stops alert dumps without losing history.
