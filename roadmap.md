@@ -1,5 +1,8 @@
 # Open work
 
+## UFC and sports language audit
+- [ ] Correct UFC division labels across rankings, Analytics, fight cards, fighter profiles and history; check other sport feeds for the same language issue and verify the result.
+
 ## Scores sport analytics
 - [x] Simplified presentation: sport dropdown replaces 15-button grid; default Top-12 named leader bars, expanded stat labels and units, category/stat choices, optional two-stat comparisons and More options; player sheets show readable stats instead of overwhelming percentiles. Verified NBA Top-30 selection, scatter/table, name-to-card, NFL sport switch, recent-3-week results and desktop/402px full-screen with no overflow or runtime errors; 15 existing calculation/chart tests passed. Stats, scoring and sources unchanged.
 - [x] Add sport/competition-scoped non-fantasy Analytics hub accessible from Scores and Stats for all 15 registered sports. Published player/team leaders for supported feeds, ranked UFC career profiles, field-sport standings/event adapters and recorded team-result metrics.
