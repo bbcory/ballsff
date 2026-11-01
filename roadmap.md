@@ -1,9 +1,9 @@
 # Open work
 
 ## Native basketball analytics
-- [ ] Add touchable basketball scatter views, window-aware filters, player spotlight and metric explanations using real recorded stats.
-- [ ] Add player percentile profiles and game trends; explicitly distinguish unavailable impact/WOWY data.
-- [ ] Verify calculations and desktop/phone interactions; retain existing ranking and scoring behavior.
+- [x] Added 13 basketball metrics, four graph presets, season/last-3/last-5-week filters, position/top/minimum-game controls, spotlight and source explanations.
+- [x] Names open position-percentile player cards with game trends and full-profile links; proprietary impact/on-off/WOWY metrics explicitly unavailable without reliable evidence.
+- [x] Fifteen calculation/chart regression tests passed; signed-in real NBA graph selection, full-screen, player card and efficiency/PG/last-3-week filters verified on desktop/402px phone without overflow or browser errors. Build OK; existing league rankings/scoring unchanged. Not published.
 
 ## Current redraft and dynasty draft boards
 - [x] Preserve dynasty format, custom scoring and projection source when creating/saving leagues; restored Big Balls Dynasty and 160 missing current/future picks.
