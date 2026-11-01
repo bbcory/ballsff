@@ -1,5 +1,10 @@
 # Open work
 
+## Live conversions and current-week accuracy
+- [ ] Add successful passing/rushing/receiving two-point conversions to the live box-score pass, without extra feed requests or duplicate credit.
+- [ ] Refresh this week's official stat lines and active games; verify conversion counts and QB/D/ST totals against provider data.
+- [ ] Run scoring regression tests and verify saved corrections; authenticated matchup check requires an authorized preview session.
+
 ## Trade Center overhaul
 - [x] Trade HQ redesign: action strip + Deals/Build/Finder/Market/History; old tab links still work
 - [x] 3-4 team trades: per-team acceptance, per-asset routing, per-team fairness read

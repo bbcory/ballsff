@@ -281,9 +281,9 @@ export async function syncWeekProjections(season: number, week: number) {
   return { synced: await writeGrain(db, raw, season, week, "player_projections"), error: null };
 }
 
-/** Cheap change check: PPR points to two decimals. */
-function fingerprint(points: number) {
-  return (Math.round((Number(points) || 0) * 100) / 100).toFixed(2);
+/** Compare every stat: unchanged PPR can still hide custom-scoring corrections. */
+export function statFingerprint(stats: Record<string, number>) {
+  return JSON.stringify(Object.entries(stats).sort(([a], [b]) => a.localeCompare(b)));
 }
 
 async function writeGrain(
@@ -314,7 +314,7 @@ async function writeGrain(
   const existing = new Map<string, string>();
   const { data: current } = (await db
     .from(table)
-    .select(`player_id, ${pointsColumn}${isProj ? "" : ", source, updated_at"}`)
+    .select(`player_id, stats_json, ${pointsColumn}${isProj ? "" : ", source, updated_at"}`)
     .eq("season", season)
     .eq("week", week)
     .eq("season_type", "regular")) as unknown as { data: Array<Record<string, unknown>> | null };
@@ -327,7 +327,7 @@ async function writeGrain(
     }
     // Only an official row can be "already up to date"; a live row with the same
     // points must still be replaced so the final stat line and source land.
-    if (isProj || r["source"] !== "live") existing.set(String(r["player_id"]), fingerprint(Number(r[pointsColumn] ?? 0)));
+    if (isProj || r["source"] !== "live") existing.set(String(r["player_id"]), statFingerprint((r["stats_json"] ?? {}) as Record<string, number>));
   }
 
   const now = new Date().toISOString();
@@ -335,7 +335,7 @@ async function writeGrain(
     const ourId = idMap.get(extId);
     if (!ourId || freshLive.has(ourId)) return [];
     const s = raw[extId] ?? {};
-    if (existing.has(ourId) && existing.get(ourId) === fingerprint(s["pts_ppr"] ?? 0)) return [];
+    if (existing.has(ourId) && existing.get(ourId) === statFingerprint(s)) return [];
     const base = {
       player_id: ourId,
       season,
@@ -352,7 +352,8 @@ async function writeGrain(
   });
 
   for (let i = 0; i < rows.length; i += 500) {
-    await db.from(table).upsert(rows.slice(i, i + 500) as never, { onConflict: "player_id,season,week,season_type" });
+    const { error } = await db.from(table).upsert(rows.slice(i, i + 500) as never, { onConflict: "player_id,season,week,season_type" });
+    if (error) throw new Error(error.message);
   }
   return rows.length;
 }

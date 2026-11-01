@@ -7,6 +7,7 @@
  * takes over once a game has been final for a while, so stat corrections win.
  */
 import { canonicalTeamCode } from "./nfl-team-codes";
+import { espnJson } from "./espn-http.server";
 
 const SUMMARY = "https://site.api.espn.com/apis/site/v2/sports/football/nfl/summary";
 const MIN_INTERVAL_MS = 8_000;
@@ -23,10 +24,19 @@ interface BoxCategory {
   keys?: string[];
   athletes?: Array<{ athlete?: { id?: string; displayName?: string; lastName?: string }; stats?: string[] }>;
 }
-interface Summary {
+interface ConversionPlay {
+  id?: string;
+  text?: string;
+  team?: { abbreviation?: string; id?: string };
+  start?: { team?: { id?: string } };
+  type?: { text?: string };
+  valid?: boolean;
+}
+export interface Summary {
   boxscore?: { players?: Array<{ team?: { abbreviation?: string }; statistics?: BoxCategory[] }> };
   header?: { competitions?: Array<{ status?: { type?: { state?: string } }; competitors?: Array<{ homeAway?: string; score?: string; team?: { abbreviation?: string } }> }> };
-  scoringPlays?: Array<{ text?: string; team?: { abbreviation?: string }; type?: { text?: string } }>;
+  scoringPlays?: ConversionPlay[];
+  drives?: { previous?: Array<{ plays?: ConversionPlay[] }>; current?: { plays?: ConversionPlay[] } };
 }
 
 function num(v: string | undefined) {
@@ -47,6 +57,7 @@ export function boxToFantasyStats(json: Summary) {
   const kickers = new Map<string, { id: string; last: string }[]>();
   const teamDef = new Map<string, Stats>();
   const teamOf = new Map<string, string>();
+  const identities: Array<{ id: string; team: string; teamId: string; name: string; role: string }> = [];
   const get = (id: string) => {
     let s = athletes.get(id);
     if (!s) athletes.set(id, (s = {}));
@@ -66,6 +77,7 @@ export function boxToFantasyStats(json: Summary) {
         const r = a.stats;
         const s = get(id);
         teamOf.set(id, team);
+        identities.push({ id, team, teamId: String((side.team as { id?: string })?.id ?? ""), name: a.athlete?.displayName ?? "", role: cat.name ?? "" });
         switch (cat.name) {
           case "passing": {
             const [cmp, att] = pair(at(r, "completions/passingAttempts"));
@@ -118,6 +130,44 @@ export function boxToFantasyStats(json: Summary) {
           }
         }
       }
+    }
+  }
+
+  // The box-score columns omit conversions. The same summary carries their
+  // confirmed outcomes, so supplement only these missing counters. Resolve
+  // names inside the scoring team and offensive role, never globally.
+  const seen = new Set<string>();
+  const plays = [...(json.scoringPlays ?? []), ...(json.drives?.previous ?? []).flatMap((d) => d.plays ?? []), ...(json.drives?.current?.plays ?? [])];
+  for (const p of plays) {
+    if (p.valid === false) continue;
+    const text = p.text ?? "";
+    if (!/two[ -]point/i.test(text)) continue;
+    const key = p.id ?? text;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const attempt = text.split(/TWO-POINT CONVERSION ATTEMPT\./i).pop() ?? text;
+    if (/fail|no good|unsuccessful|no play|nullified/i.test(attempt)) continue;
+    const team = canonicalTeamCode(p.team?.abbreviation ?? "");
+    const teamId = p.team?.id ?? p.start?.team?.id;
+    const resolve = (name: string, role: string) => {
+      const normalized = norm(name);
+      const candidates = identities.filter((x) => x.role === role && (team ? x.team === team : Boolean(teamId) && x.teamId === teamId));
+      const matches = candidates.filter((x) => norm(x.name) === normalized || norm(`${x.name.charAt(0)}.${x.name.split(" ").slice(1).join(" ")}`) === normalized);
+      const ids = [...new Set(matches.map((x) => x.id))];
+      return ids.length === 1 ? ids[0] : undefined;
+    };
+    const pass = /\(([^()]+?) Pass to ([^()]+?) for Two[ -]Point Conversion\)/i.exec(attempt)
+      ?? /^\s*([^()]+?) pass to (.+?) is complete[\s\S]*ATTEMPT SUCCEEDS/i.exec(attempt);
+    const rush = /\(([^()]+?) (?:Run|Rush) for Two[ -]Point Conversion\)/i.exec(attempt)
+      ?? /^\s*([^()]+?) rushes[\s\S]*ATTEMPT SUCCEEDS/i.exec(attempt);
+    if (pass) {
+      const qb = resolve(pass[1] ?? "", "passing");
+      const receiver = resolve(pass[2] ?? "", "receiving");
+      if (qb) add(get(qb), "pass_2pt", 1);
+      if (receiver) add(get(receiver), "rec_2pt", 1);
+    } else if (rush) {
+      const runner = resolve(rush[1] ?? "", "rushing");
+      if (runner) add(get(runner), "rush_2pt", 1);
     }
   }
 
@@ -186,6 +236,7 @@ export function basePoints(s: Stats) {
   const std =
     g("pass_yd") / 25 + g("pass_td") * 4 - g("pass_int") * 2 +
     g("rush_yd") / 10 + g("rush_td") * 6 + g("rec_yd") / 10 + g("rec_td") * 6 - g("fum_lost") * 2 +
+    (g("pass_2pt") + g("rush_2pt") + g("rec_2pt")) * 2 +
     g("xpm") + (g("fgm_0_19") + g("fgm_20_29") + g("fgm_30_39")) * 3 + g("fgm_40_49") * 4 + (g("fgm_50_59") + g("fgm_60p")) * 5 +
     def;
   const r = (v: number) => Math.round(v * 100) / 100;
@@ -270,12 +321,9 @@ async function run(season: number, week: number) {
   const counts = await Promise.all(
     games.map(async (g) => {
       try {
-        const res = await fetch(`${SUMMARY}?event=${encodeURIComponent(g.external_id)}`, {
-          headers: { accept: "application/json", "user-agent": "Mozilla/5.0" },
-          signal: AbortSignal.timeout(6_000),
-        });
-        if (!res.ok) return 0;
-        const parsed = boxToFantasyStats((await res.json()) as Summary);
+        const json = await espnJson<Summary>(`${SUMMARY}?event=${encodeURIComponent(g.external_id)}`, { timeoutMs: 6_000 });
+        if (!json) throw new Error("Game summary unavailable");
+        const parsed = boxToFantasyStats(json);
         return await writeLive(db, season, week, parsed);
       } catch {
         return 0; /* one bad game shouldn't block the others */
@@ -328,14 +376,16 @@ async function writeLive(
 
   const now = new Date().toISOString();
   const rows = ids.flatMap((id) => {
-    const s = lines.get(id)!;
+    const s = lines.get(id);
+    if (!s) return [];
     const p = prev.get(id);
     if (p?.source === "official" && parsed.state === "post") return [];
     if (p && JSON.stringify(p.stats_json) === JSON.stringify(s)) return [];
     return [{ player_id: id, season, week, season_type: "regular", stats_json: s as never, ...basePoints(s), source: "live", updated_at: now }];
   });
   for (let i = 0; i < rows.length; i += 500) {
-    await db.from("player_stats").upsert(rows.slice(i, i + 500) as never, { onConflict: "player_id,season,week,season_type" });
+    const { error } = await db.from("player_stats").upsert(rows.slice(i, i + 500) as never, { onConflict: "player_id,season,week,season_type" });
+    if (error) throw new Error(error.message);
   }
   return rows.length;
 }
