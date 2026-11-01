@@ -42,11 +42,12 @@ interface TradeRow {
   note: string;
   createdAt: string;
   reviewUntil?: string | null;
-  items: { id: string; playerId: string | null; toTeamId: string; name: string; position: string; nflTeam: string }[];
+  parties: { teamId: string; isProposer: boolean; acceptedAt: string | null }[];
+  items: { id: string; playerId: string | null; fromTeamId: string; toTeamId: string; name: string; position: string; nflTeam: string }[];
 }
 
 /** Open offers, completed trades and the transaction log. */
-export function OffersTab({ leagueId, hub }: { leagueId: string; hub: TradeHubData }) {
+export function OffersTab({ leagueId, hub, onNew }: { leagueId: string; hub: TradeHubData; onNew?: () => void }) {
   const qc = useQueryClient();
   const trades = useQuery(leagueTradesQuery(leagueId));
   const log = useQuery(leagueTransactionsQuery(leagueId));
@@ -66,7 +67,9 @@ export function OffersTab({ leagueId, hub }: { leagueId: string; hub: TradeHubDa
 
   const all = trades.data?.trades ?? [];
   const live = all.filter((t) => t.status === "pending" || t.status === "in_review");
-  const done = all.filter((t) => t.status !== "pending" && t.status !== "in_review");
+  const done = all.filter((t) => t.status !== "pending" && t.status !== "in_review").slice(0, 8);
+  const needsMe = (t: TradeRow) => t.status === "pending" && t.parties.some((p) => p.teamId === myTeamId && !p.isProposer && !p.acceptedAt);
+  const ordered = [...live].sort((a, b) => Number(needsMe(b)) - Number(needsMe(a)));
 
   async function refresh() {
     await Promise.all([
@@ -86,8 +89,10 @@ export function OffersTab({ leagueId, hub }: { leagueId: string; hub: TradeHubDa
         res.status === "executed"
           ? "Trade completed — rosters updated"
           : res.status === "in_review"
-            ? "Accepted — waiting on commissioner review"
-            : `Trade ${res.status}`,
+            ? "Every team accepted — now in review"
+            : res.status === "pending"
+              ? "You're in — waiting on the other teams"
+              : `Trade ${res.status}`,
       );
       await refresh();
     } catch (e) {
@@ -132,17 +137,21 @@ export function OffersTab({ leagueId, hub }: { leagueId: string; hub: TradeHubDa
 
       <section>
         <h2 className="mb-2 text-[11px] font-bold uppercase tracking-widest text-muted-foreground">
-          Open offers · {live.length}
+          Open deals · {live.length}
         </h2>
         {live.length === 0 ? (
-          <p className="panel px-4 py-8 text-center text-sm text-muted-foreground">No open offers. Send one from the block or a team&apos;s roster and it shows up here.</p>
+          <div className="panel px-4 py-8 text-center">
+            <p className="text-sm text-muted-foreground">No open deals. Build one, or let the Trade Finder suggest a fit.</p>
+            {onNew && <Button size="sm" className="mt-3" onClick={onNew}>Build a trade</Button>}
+          </div>
         ) : (
           <div className="space-y-3">
-            {live.map((t) => {
+            {ordered.map((t) => {
               const iSent = t.fromTeamId === myTeamId;
-              const iReceived = t.toTeamId === myTeamId;
+              const iReceived = needsMe(t);
+              const inDeal = t.parties.some((p) => p.teamId === myTeamId);
               return (
-                <TradeCard key={t.id} trade={t} teamName={teamName} teamAbbr={teamAbbr}>
+                <TradeCard key={t.id} trade={t} teamName={teamName} teamAbbr={teamAbbr} highlight={iReceived}>
                   <div className="flex flex-wrap gap-2">
                     {t.status === "pending" && iReceived && (
                       <>
@@ -159,7 +168,7 @@ export function OffersTab({ leagueId, hub }: { leagueId: string; hub: TradeHubDa
                         Cancel offer
                       </Button>
                     )}
-                    {t.status === "in_review" && tradeWindow?.review === "league_vote" && !iSent && !iReceived && (
+                    {t.status === "in_review" && tradeWindow?.review === "league_vote" && !inDeal && (
                       <>
                         <Button size="sm" variant="outline" disabled={busy} onClick={() => castVote(t.id, "veto")}>
                           Vote to veto
@@ -190,7 +199,7 @@ export function OffersTab({ leagueId, hub }: { leagueId: string; hub: TradeHubDa
 
       <section>
         <h2 className="mb-2 text-[11px] font-bold uppercase tracking-widest text-muted-foreground">
-          Trade history · {done.length}
+          Recently settled
         </h2>
         {done.length === 0 ? (
           <p className="panel px-4 py-8 text-center text-sm text-muted-foreground">No completed trades yet. Finished deals land here with their grades.</p>
@@ -231,19 +240,22 @@ function TradeCard({
   teamName,
   teamAbbr,
   children,
+  highlight = false,
 }: {
   trade: TradeRow;
   teamName: (id: string | null) => string;
   teamAbbr: (id: string | null) => string;
   children?: ReactNode;
+  highlight?: boolean;
 }) {
+  const teamIds = trade.parties.length ? trade.parties.map((p) => p.teamId) : [trade.fromTeamId, trade.toTeamId];
+  const multi = teamIds.length > 2;
   return (
-    <article className="panel p-4">
+    <article className={`panel p-4 ${highlight ? "ring-2 ring-primary" : ""}`}>
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <span className="font-bold">
-            {teamAbbr(trade.fromTeamId)} ↔ {teamAbbr(trade.toTeamId)}
-          </span>
+        <div className="flex min-w-0 items-center gap-2">
+          <span className="truncate font-bold">{teamIds.map(teamAbbr).join(" ↔ ")}</span>
+          {multi && <span className="rounded-full bg-dynasty/15 px-2 py-0.5 text-[10px] font-bold uppercase text-dynasty">{teamIds.length}-team</span>}
           <StatusPill status={trade.status} />
         </div>
         <span className="text-[11px] uppercase tracking-widest text-muted-foreground">
@@ -252,23 +264,30 @@ function TradeCard({
             : new Date(trade.createdAt).toLocaleDateString()}
         </span>
       </div>
-      <div className="grid gap-3 sm:grid-cols-2">
-        {[trade.fromTeamId, trade.toTeamId].map((teamId) => {
+      {highlight && <p className="mb-2 text-[11px] font-bold uppercase tracking-wider text-primary">Waiting on your answer</p>}
+      <div className={`grid gap-2 ${multi ? "grid-cols-2" : "sm:grid-cols-2"}`}>
+        {teamIds.map((teamId) => {
           const received = trade.items.filter((i) => i.toTeamId === teamId);
+          const party = trade.parties.find((p) => p.teamId === teamId);
           return (
-            <div key={teamId} className="rounded-lg border border-border bg-surface-2 p-3">
-              <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-widest text-primary">
-                {teamName(teamId)} gets
-              </p>
+            <div key={teamId} className="rounded-lg border border-border bg-surface-2 p-2.5">
+              <div className="mb-1 flex items-center justify-between gap-1">
+                <p className="truncate text-[11px] font-semibold uppercase tracking-widest text-primary">{teamName(teamId)} gets</p>
+                {trade.status === "pending" && party && (
+                  <span className={`shrink-0 text-[9px] font-bold uppercase ${party.acceptedAt ? "text-success" : "text-muted-foreground"}`}>
+                    {party.acceptedAt ? (party.isProposer ? "Proposed" : "Accepted") : "Deciding"}
+                  </span>
+                )}
+              </div>
               {received.length === 0 ? (
                 <p className="text-sm text-muted-foreground">Nothing</p>
               ) : (
-                <ul className="space-y-0.5 text-sm">
+                <ul className="space-y-0.5 text-[13px]">
                   {received.map((i) => (
-                    <li key={i.id}>
+                    <li key={i.id} className="truncate">
                       {i.name}{" "}
-                      <span className="text-[11px] uppercase tracking-widest text-muted-foreground">
-                        {i.position} · {i.nflTeam}
+                      <span className="text-[10px] uppercase tracking-widest text-muted-foreground">
+                        {i.position}{multi ? ` · from ${teamAbbr(i.fromTeamId)}` : i.nflTeam ? ` · ${i.nflTeam}` : ""}
                       </span>
                     </li>
                   ))}
