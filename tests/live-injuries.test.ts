@@ -23,3 +23,9 @@ describe("live injuries", () => {
     expect(feed.map((f) => f.name)).toEqual(["J.Latham"]);
   });
 });
+
+describe("live injuries without jersey", () => {
+  it("keeps the team when the feed omits the number", () => {
+    expect(playInjuries("ARZ-Z.Knight was injured during the play.")[0]).toEqual({ team: "ARZ", jersey: "", name: "Z.Knight", status: "injured" });
+  });
+});
