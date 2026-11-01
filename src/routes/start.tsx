@@ -39,6 +39,12 @@ function StartPage() {
     return () => clearTimeout(t);
   }, []);
 
+  // Hide the page scrollbar while this screen is shown (scroll still works).
+  useEffect(() => {
+    document.documentElement.classList.add("start-screen-root");
+    return () => document.documentElement.classList.remove("start-screen-root");
+  }, []);
+
   useEffect(() => {
     if (timedOut && !ready) void navigate({ to: "/login", replace: true });
   }, [timedOut, ready, navigate]);
