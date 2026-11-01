@@ -162,19 +162,16 @@ function DetailStrip({
     const f = card as FootballSituation;
     const offense = f.possession === game.home.code ? game.home : f.possession === game.away.code ? game.away : null;
     const ballPct = f.ballPct ?? fallbackBallPct ?? null;
-    const raw = (f.downDistance || game.situation || "").trim();
-    if (ballPct == null && !raw) {
-      if (!game.situation) return null;
-      return (
-        <div className="flex min-h-7 items-center border-t border-border/50 bg-surface-2/70 px-3 py-1 pl-4"><BigChip>{game.situation}</BigChip></div>
-      );
-    }
+    // The game row's situation string is only trusted when it reads like a down.
+    const situationDown = /^\s*(1st|2nd|3rd|4th)\s*&/i.test(game.situation ?? "") ? game.situation : "";
+    const raw = (f.downDistance || situationDown || "").trim();
     const down = raw.replace(/\s+at\s+.*$/i, "");
     const spot = f.ballSpot || raw.match(/\s+at\s+(.*)$/i)?.[1] || "";
     const winLeader = f.winPct == null ? null : f.winPct >= 50 ? { code: game.home.code, pct: f.winPct } : { code: game.away.code, pct: 100 - f.winPct };
     const driveLine = [f.possession ? `${f.possession} drive` : "", f.driveSummary].filter(Boolean).join(" · ");
     return (
       <div className="border-t border-border/50 bg-surface-2/70 px-3 pb-1 pl-4 pt-1.5">
+      {ballPct != null || raw ? (
       <div className="flex items-center gap-3">
         <MicroFootballField
           className="min-w-0 flex-1"
@@ -190,6 +187,7 @@ function DetailStrip({
           {spot ? <p className="mt-1 text-[10px] font-semibold uppercase tabular-nums text-muted-foreground">{spot}</p> : null}
         </div>
       </div>
+      ) : null}
       {driveLine || winLeader || f.isRedZone ? (
         <div className="mt-0.5 flex items-center gap-2 text-[10px] font-semibold uppercase tabular-nums text-muted-foreground">
           {f.isRedZone ? <span className="rounded bg-destructive px-1 text-[9px] font-bold leading-4 text-destructive-foreground">Red zone</span> : null}
