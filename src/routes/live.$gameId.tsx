@@ -14,6 +14,7 @@ import { scoreGameQuery, liveSituationQuery, boxScoreQuery } from "@/lib/sports-
 import { buildStatLineIndex, playStatLine } from "@/lib/live-stat-lines";
 import { SituationPanel } from "@/components/live/situation";
 import { FootballField } from "@/components/live/field-map";
+import { LiveInjuryRibbon } from "@/components/live/live-injury-ribbon";
 
 import { getScoreGame } from "@/lib/sports-scores.functions";
 import { useGameFeedRealtime } from "@/lib/live-realtime";
@@ -492,6 +493,7 @@ function GameCenterPage() {
                     ) : ufc ? (
                       <div className="mb-2 opacity-90"><UfcFightCenter gameId={gameId} /></div>
                     ) : null}
+                    <LiveInjuryRibbon plays={plays} live={live} />
                     <BasketballSubstitutions sport={sport} plays={shownSubstitutions} />
                      {shownPlays.length === 0 ? (
                     <p className="rounded-xl border border-border bg-surface-2 p-4 text-sm text-muted-foreground">
