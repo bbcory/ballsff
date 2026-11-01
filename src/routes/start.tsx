@@ -18,6 +18,8 @@ export const Route = createFileRoute("/start")({
       { property: "og:description", content: "Start in your fantasy league or jump straight into live scores." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
+      { property: "og:image", content: "https://bbsports.app/media/bb-sports-stadium.jpg" },
+      { name: "twitter:image", content: "https://bbsports.app/media/bb-sports-stadium.jpg" },
     ],
   }),
   component: StartPage,

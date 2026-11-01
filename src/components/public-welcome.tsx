@@ -3,7 +3,7 @@ import { ArrowRight, FlaskConical, Radio, Trophy, Share2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { InstallApp } from "./install-app";
-import stadium from "@/assets/bb-sports-stadium.jpg";
+const stadium = "https://bbsports.app/media/bb-sports-stadium.jpg";
 
 export function PublicWelcome() {
   return <main className="min-h-[100dvh] bg-background">

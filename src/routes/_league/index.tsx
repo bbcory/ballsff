@@ -64,6 +64,8 @@ export const Route = createFileRoute("/_league/")({
       { property: "og:description", content: "Follow the action, try the Fantasy Lab, and build your league on BB Sports." },
       { name: "robots", content: "index, follow" },
       { property: "og:url", content: "https://bbsports.app/" },
+      { property: "og:image", content: "https://bbsports.app/media/bb-sports-stadium.jpg" },
+      { name: "twitter:image", content: "https://bbsports.app/media/bb-sports-stadium.jpg" },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],

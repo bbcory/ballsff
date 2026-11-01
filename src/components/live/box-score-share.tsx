@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
-import { Download, Image, Share2 } from "lucide-react";
+import { Download, Image, Share2, Link as LinkIcon } from "lucide-react";
+import { gameShareUrl } from "@/lib/growth";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -172,7 +173,7 @@ export async function renderGraphic({ sport, game, linescore, player }: { sport:
   return await new Promise<Blob>((resolve, reject) => canvas.toBlob((blob) => blob ? resolve(blob) : reject(new Error("Could not create image")), "image/png"));
 }
 
-export function BoxScoreShare({ sport, game, linescore, tables, playerId, open, onOpenChange }: { sport: SportKey; game: ShareGame; linescore: Linescore; tables: GraphicTable[]; playerId: string | null; open: boolean; onOpenChange: (open: boolean) => void }) {
+export function BoxScoreShare({ sport, competition = "", game, linescore, tables, playerId, open, onOpenChange }: { sport: SportKey; competition?: string; game: ShareGame; linescore: Linescore; tables: GraphicTable[]; playerId: string | null; open: boolean; onOpenChange: (open: boolean) => void }) {
   const player = useMemo(() => {
     if (!playerId) return null;
     const tablePlayer = playerForGraphic(sport, tables, playerId);
@@ -208,7 +209,7 @@ export function BoxScoreShare({ sport, game, linescore, tables, playerId, open, 
     const file = new File([blob], filename, { type: "image/png" });
     try {
       if (navigator.share && (!navigator.canShare || navigator.canShare({ files: [file] }))) {
-        await navigator.share({ files: [file], title: player ? `${player.name} box score` : `${game.away.code} vs ${game.home.code}` });
+        await navigator.share({ files: [file], title: player ? `${player.name} box score` : `${game.away.code} vs ${game.home.code}`, url: gameShareUrl(sport, game.externalId, competition) });
       } else save();
     } catch (error) {
       if (error instanceof DOMException && error.name === "AbortError") return;
@@ -224,6 +225,7 @@ export function BoxScoreShare({ sport, game, linescore, tables, playerId, open, 
       <div className="mx-auto mt-4 grid w-full max-w-md grid-cols-2 gap-2">
         <Button type="button" variant="outline" disabled={!blob || busy} onClick={() => void save()}><Download />Save image</Button>
         <Button type="button" disabled={!blob || busy} onClick={() => void share()}><Share2 />Share</Button>
+        <Button type="button" className="col-span-2" variant="ghost" onClick={async () => { try { await navigator.clipboard.writeText(gameShareUrl(sport, game.externalId, competition)); toast.success("Game link copied"); } catch { toast.error("Couldn't copy the game link"); } }}><LinkIcon /> Copy game link</Button>
       </div>
     </SheetContent>
   </Sheet>;
