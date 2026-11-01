@@ -1,5 +1,8 @@
 # Open work
 
+## Start/Sit reasoning
+- [ ] Replace projection-only verdicts with concrete comparative evidence, trade-offs and honest coverage; align written takes, breakdown and screenshot explanations without changing projections or league scoring.
+
 ## UFC and sports language audit
 - [x] Corrected French UFC snapshot headings through canonical division identities, including women's divisions and P4P classification; shared normalization covers rankings, Analytics, fight cards, profiles and history. Audited sport/competition registries and shared Scores/player/team/event feeds; added explicit English requests to prevent geographic language leakage. Real-data rankings, women’s P4P selector, fight-card classes and Analytics group data verified; 13 regression tests and preview build passed. Signed-in check unavailable (no matching self account), public UFC flow verified.
 
