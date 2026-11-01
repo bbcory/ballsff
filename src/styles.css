@@ -199,6 +199,17 @@
   }
 }
 
+/* Start screen: hide the page scrollbar (scroll still works on small phones). */
+.start-screen-root,
+.start-screen-root body {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.start-screen-root::-webkit-scrollbar,
+.start-screen-root body::-webkit-scrollbar {
+  display: none;
+}
+
 
 @keyframes rivalry-scan {
   from { transform: translateX(-120%); }
