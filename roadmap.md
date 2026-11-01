@@ -1,9 +1,10 @@
 # Open work
 
 ## Live conversions and current-week accuracy
-- [ ] Add successful passing/rushing/receiving two-point conversions to the live box-score pass, without extra feed requests or duplicate credit.
-- [ ] Refresh this week's official stat lines and active games; verify conversion counts and QB/D/ST totals against provider data.
-- [ ] Run scoring regression tests and verify saved corrections; authenticated matchup check requires an authorized preview session.
+- [x] Add successful passing/rushing/receiving two-point conversions to the live box-score pass, without extra feed requests or duplicate credit; final replay outcomes and team/role matching tested.
+- [x] Refresh 2026 Week 8 official stat lines and active games under a job lease; all four conversion players match the summary, Burrow's standard PPR baseline is 42.48, and 504 official rows exactly match the weekly source. One existing zero-point active-only Sarratt row is absent from the current source and was preserved rather than invented/deleted.
+- [x] 34 scoring/live-stat/week/HQ regressions passed; latest preview build OK. Full-stat fingerprints now detect corrections even when source PPR is unchanged.
+- [ ] Authenticated matchup readback: blocked because self-session mint found no matching account; saved data was verified directly. Future live conversion timing remains unobserved until a conversion occurs with this version running; changes are not published.
 
 ## Trade Center overhaul
 - [x] Trade HQ redesign: action strip + Deals/Build/Finder/Market/History; old tab links still work
