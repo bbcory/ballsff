@@ -10,4 +10,4 @@ export const getScoresAnalytics = createServerFn({method:'GET'})
     const {loadScoresAnalytics}=await import('./scores-analytics.server');
     return loadScoresAnalytics(data.sport,data.competition,data.mode);
   });
-export const scoresAnalyticsQuery=(sport:string,competition:string,mode:string)=>queryOptions({queryKey:['scores-analytics','v1',sport,competition,mode],queryFn:()=>getScoresAnalytics({data:{sport,competition,mode}}),staleTime:600_000});
+export const scoresAnalyticsQuery=(sport:string,competition:string,mode:string)=>queryOptions({queryKey:['scores-analytics','v2',sport,competition,mode],queryFn:()=>getScoresAnalytics({data:{sport,competition,mode}}),staleTime:600_000});

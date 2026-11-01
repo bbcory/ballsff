@@ -24,6 +24,7 @@ import type {
   EventProfile,
 } from "./event-sports-types";
 import { f1Points, nascarFinishPoints, pickSession, projectStandings, projectedCut, cutStatus, toPar } from "./event-math";
+import { englishSportsUrl } from "./sports-language";
 
 export type EventSport = "nascar" | "f1" | "golf" | "tennis";
 
@@ -39,7 +40,7 @@ async function cached<T>(key: string, ttlMs: number, load: () => Promise<T>): Pr
 
 async function json<T = any>(url: string, tries = 3): Promise<T | null> {
   try {
-    const res = await fetch(url, { headers: { accept: "application/json", "user-agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 Chrome/124 Safari/537.36" } });
+    const res = await fetch(englishSportsUrl(url), { headers: { accept: "application/json", "accept-language": "en-US,en;q=0.9", "user-agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 Chrome/124 Safari/537.36" } });
     // OpenF1 allows a few requests per second; back off briefly instead of dropping data.
     if (res.status === 429 && tries > 1) {
       await new Promise((r) => setTimeout(r, 450 * (4 - tries)));
