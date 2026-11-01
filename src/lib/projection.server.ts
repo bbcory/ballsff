@@ -98,7 +98,7 @@ async function priorPointsByPlayer(season: number, week: number) {
  * fills when its job runs; reading the source means a missed job can never
  * leave the model thinking everyone sat out.)
  */
-const USAGE_KEYS = ["off_snp", "def_snp", "st_snp", "pass_att", "rush_att", "rec_tgt", "rec", "fga", "xpa", "fgm", "xpm", "sack", "int", "pts_allow"];
+const USAGE_KEYS = ["off_snp", "def_snp", "st_snp", "pass_att", "rush_att", "rec_tgt", "rec", "fga", "xpa", "fgm", "xpm", "sack", "int", "pts_allow", "yds_allow"];
 /** Real participation, not just a roster "active" flag. */
 export function playedForReal(stats: StatLine): boolean {
   return USAGE_KEYS.some((k) => Number(stats[k] ?? 0) > 0);
