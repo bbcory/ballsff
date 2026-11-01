@@ -291,10 +291,13 @@ function ScoreboardPage() {
             </button>
           ))}
         </div>
-        <div className="ml-auto flex items-center gap-2.5 pr-1 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
-          <button type="button" aria-label="Search teams and players" onClick={() => setSearchOpen(true)} className="flex h-7 w-7 items-center justify-center rounded-md border border-border bg-surface-2 text-foreground">
+        <div className="ml-auto flex min-w-0 items-center gap-2.5 overflow-x-auto whitespace-nowrap pr-1 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          <button type="button" aria-label="Search teams and players" onClick={() => setSearchOpen(true)} className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-border bg-surface-2 text-foreground">
             <Search className="h-3.5 w-3.5" />
           </button>
+          <Link to="/live/analytics/$sport" params={{ sport }} search={{ competition: activeCompetition, mode: "players" }} className="flex items-center gap-1 text-primary active:opacity-70">
+            <ChartNoAxesCombined className="h-3.5 w-3.5" />Graphs
+          </Link>
           {sport !== "ufc" && !isEventSport(sport) && (
             <Link to="/live/compare" search={{ sport }} className="active:text-foreground">
               Compare
