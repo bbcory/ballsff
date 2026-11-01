@@ -26,6 +26,10 @@ export interface HubPlayer {
   status: BlockStatus | null;
   note: string;
   targetedBy: string[];
+  /** Positions the owner wants back for this player (optional). */
+  asking?: string[];
+  /** When the player went on the block (ISO), null if not listed. */
+  listedAt?: string | null;
 }
 
 export interface HubPick {

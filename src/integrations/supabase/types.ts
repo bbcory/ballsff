@@ -8345,8 +8345,10 @@ export type Database = {
       }
       trade_block_entries: {
         Row: {
+          asking: string[]
           id: string
           league_id: string
+          listed_at: string
           note: string
           player_id: string
           status: string
@@ -8354,8 +8356,10 @@ export type Database = {
           updated_at: string
         }
         Insert: {
+          asking?: string[]
           id?: string
           league_id: string
+          listed_at?: string
           note?: string
           player_id: string
           status?: string
@@ -8363,8 +8367,10 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          asking?: string[]
           id?: string
           league_id?: string
+          listed_at?: string
           note?: string
           player_id?: string
           status?: string

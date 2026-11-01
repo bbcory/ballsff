@@ -4,6 +4,11 @@ import { HubPlayerRow } from "./hub-bits";
 import { wantsLine, type TradeHubData } from "@/lib/trade-block-types";
 import { Input } from "@/components/ui/input";
 import { positionFilters } from "@/lib/fantasy-sports";
+import { blockFits, isFreshListing, listedAgo } from "@/lib/trade-block-match";
+import { PlayerHead } from "@/components/draft/shared";
+import { Sparkles } from "lucide-react";
+
+type SortKey = "value" | "newest" | "wanted";
 
 /** Everyone available across the league, best players first. */
 export function BlockTab({
@@ -17,6 +22,7 @@ export function BlockTab({
 }) {
   const [pos, setPos] = useState("ALL");
   const [q, setQ] = useState("");
+  const [sort, setSort] = useState<SortKey>("value");
   const positions = positionFilters(hub.sport);
 
   const teamName = (id: string) => hub.teams.find((t) => t.id === id)?.name ?? "Team";
@@ -30,9 +36,24 @@ export function BlockTab({
       hub.players
         .filter((p) => p.status === "shopping" || p.status === "listening")
         .filter((p) => (pos === "ALL" ? true : p.position.split("/").includes(pos)))
-        .filter((p) => (q ? p.name.toLowerCase().includes(q.toLowerCase()) : true)),
-    [hub.players, pos, q],
+        .filter((p) => (q ? p.name.toLowerCase().includes(q.toLowerCase()) : true))
+        .sort((a, b) =>
+          sort === "newest"
+            ? Date.parse(b.listedAt ?? "0") - Date.parse(a.listedAt ?? "0")
+            : sort === "wanted"
+              ? b.targetedBy.length - a.targetedBy.length || b.value - a.value
+              : b.value - a.value,
+        ),
+    [hub.players, pos, q, sort],
   );
+  const fits = useMemo(
+    () =>
+      hub.myTeamId
+        ? blockFits({ players: hub.players, wants: hub.wants, teamIds: hub.teams.map((t) => t.id), myTeamId: hub.myTeamId, sport: hub.sport, limit: 4 })
+        : [],
+    [hub.players, hub.wants, hub.teams, hub.myTeamId, hub.sport],
+  );
+  const freshCount = hub.players.filter((p) => (p.status === "shopping" || p.status === "listening") && isFreshListing(p.listedAt)).length;
 
   const blockPicks = hub.picks.filter((p) => p.status && p.status !== "untouchable");
   const shoppingTeams = hub.wants.filter((w) => wantsLine(w));
@@ -40,6 +61,34 @@ export function BlockTab({
 
   return (
     <div className="space-y-3">
+      {fits.length > 0 && (
+        <section className="panel p-3">
+          <p className="mb-2 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-widest text-primary">
+            <Sparkles className="h-3.5 w-3.5" /> Best fits for you
+          </p>
+          <ul className="space-y-2">
+            {fits.map((f) => (
+              <li key={f.player.playerId}>
+                <button
+                  type="button"
+                  onClick={() => onOffer(f.player.teamId, f.player.playerId)}
+                  className="flex w-full items-center gap-2.5 rounded-lg bg-surface-2 px-2.5 py-2 text-left"
+                >
+                  <PlayerHead name={f.player.name} headshot={f.player.headshot} position={f.player.position} nflTeam={f.player.nflTeam} size={30} round />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-[13px] font-semibold">
+                      {f.player.name} <span className="font-normal text-muted-foreground">· {teamName(f.player.teamId)}</span>
+                    </span>
+                    <span className="block truncate text-[11px] text-muted-foreground">{f.reasons.join(" · ")}</span>
+                  </span>
+                  <span className="shrink-0 text-[11px] font-semibold text-primary">Offer</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
       <Input
         value={q}
         onChange={(e) => setQ(e.target.value)}
@@ -61,6 +110,21 @@ export function BlockTab({
         ))}
       </div>
 
+      <div className="flex items-center gap-1.5 text-[11px]">
+        <span className="text-muted-foreground">Sort</span>
+        {([["value", "Best value"], ["newest", "Newest"], ["wanted", "Most wanted"]] as const).map(([k, label]) => (
+          <button
+            key={k}
+            type="button"
+            onClick={() => setSort(k)}
+            className={`h-7 rounded-md px-2.5 font-semibold ${sort === k ? "bg-foreground/10 text-foreground" : "text-muted-foreground"}`}
+          >
+            {label}
+          </button>
+        ))}
+        {freshCount > 0 && <span className="ml-auto font-semibold text-primary">{freshCount} new</span>}
+      </div>
+
       {listed.length === 0 ? (
         <p className="panel px-4 py-8 text-center text-sm text-muted-foreground">
           {q || pos !== "ALL" ? (
@@ -77,8 +141,8 @@ export function BlockTab({
       ) : (
         <div className="panel divide-y divide-border">
           {listed.map((p) => (
+            <div key={p.playerId}>
             <HubPlayerRow
-              key={p.playerId}
               player={p}
               ownerName={teamName(p.teamId)}
               targeted={myTargets.has(p.playerId)}
@@ -87,6 +151,18 @@ export function BlockTab({
               onTarget={() => onTarget(p.playerId)}
               maxValue={maxValue}
             />
+            {(isFreshListing(p.listedAt) || p.asking?.length || p.note || p.targetedBy.length > 0) && (
+              <div className="-mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 px-3 pb-2 pl-[58px] text-[11px] text-muted-foreground">
+                {isFreshListing(p.listedAt) && (
+                  <span className="rounded bg-primary/15 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-widest text-primary">New</span>
+                )}
+                {p.listedAt && <span>Listed {listedAgo(p.listedAt)}</span>}
+                {p.asking && p.asking.length > 0 && <span className="text-foreground">Wants {p.asking.join(", ")}</span>}
+                {p.targetedBy.length > 0 && <span className="text-amber-400">{p.targetedBy.length} interested</span>}
+                {p.note && <span className="w-full truncate italic">"{p.note}"</span>}
+              </div>
+            )}
+            </div>
           ))}
         </div>
       )}

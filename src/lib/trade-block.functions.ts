@@ -29,7 +29,7 @@ export const tradeHub = createServerFn({ method: "POST" })
 export const setBlockStatusFn = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator(
-    (d: { leagueId: string; teamId: string; playerId: string; status: BlockStatus | null; note?: string }) => d,
+    (d: { leagueId: string; teamId: string; playerId: string; status: BlockStatus | null; note?: string; asking?: string[] }) => d,
   )
   .handler(async ({ data, context }) => {
     const role = await member(data.leagueId, context.userId);
