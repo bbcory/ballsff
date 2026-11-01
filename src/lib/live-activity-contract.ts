@@ -1,3 +1,7 @@
+// Live Activities are hidden app-wide until the iPhone app ships push-to-start support.
+// Flip to true to restore the matchup banner button and the settings section.
+export const LIVE_ACTIVITIES_ENABLED = false;
+
 export const LIVE_ACTIVITY_SPORTS = ["nfl", "ncaaf", "nba", "ncaam", "ncaaw", "mlb", "nhl", "soccer", "fantasy"] as const;
 
 export type LiveActivitySport = (typeof LIVE_ACTIVITY_SPORTS)[number];

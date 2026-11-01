@@ -18,6 +18,7 @@ import { WinBar } from "@/components/league/win-bar";
 import { winChance } from "@/lib/win-probability";
 import { WinHistorySheet } from "@/components/league/win-history-sheet";
 import { LiveActivityButton } from "@/components/live/live-activity-button";
+import { LIVE_ACTIVITIES_ENABLED } from "@/lib/live-activity-contract";
 import { GamePager } from "@/components/live/game-pager";
 import { ManagerLink } from "@/components/account/manager-link";
 import { MatchupTalk } from "@/components/league/matchup-talk";
@@ -183,7 +184,7 @@ function MatchupDetail() {
                   className={`h-3.5 w-3.5 ${board.isFetching || homeWeek.isFetching || awayWeek.isFetching ? "animate-spin" : ""}`}
                 />
               </button>
-              {game && activeLeagueId && (
+              {LIVE_ACTIVITIES_ENABLED && game && activeLeagueId && (
                 <LiveActivityButton
                   sport="fantasy"
                   leagueId={activeLeagueId}
