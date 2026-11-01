@@ -6,6 +6,7 @@
  * gives the bullet a "Take me there" link.
  */
 export const RECENT_HIGHLIGHTS: string[] = [
+  "Scores Analytics: explore published sport statistics with interactive graphs, ranked bars, player profiles and clear source coverage — no fantasy scoring | /live/analytics/nfl",
   "Basketball Court Intelligence: interactive graphs, recent-week filters, player spotlights, position percentiles and game trends from recorded box scores | /lab/sport/nba?tab=analytics",
   "Draft boards now follow current remaining-season value in your league's scoring; dynasty startups rank long-term value and show age outlook | /draft",
   "Fantasy Graphs: explore targets, air yards, separation, expected points and more with touch selection, player cards and clear source notes | /lab/graphs",
