@@ -4,7 +4,6 @@ import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CalendarDays, ChevronDown, RefreshCw, Search } from "lucide-react";
 import { CFB_DIVISIONS, isScopedCompetition, normalizeCompetition } from "@/lib/college-divisions";
 import { ScoresSearch } from "@/components/live/scores-search";
-import { Button } from "@/components/ui/button";
 import { ChartNoAxesCombined } from "lucide-react";
 
 import { APP_NAME } from "@/lib/app-config";
@@ -86,6 +85,8 @@ function ScoreboardPage() {
   const [searchOpen, setSearchOpen] = useState(false);
   // Deliberately not saved: the Top 25 filter resets on every visit.
   const [top25Only, setTop25Only] = useState(false);
+  const [slate, setSlate] = useState<"all" | "live" | "mine">("all");
+  useEffect(() => setSlate("all"), [sport, date]);
 
   const prefs = useQuery({ ...sportPrefsQuery, enabled: Boolean(user) });
   const favorites = useMemo(
@@ -136,6 +137,16 @@ function ScoreboardPage() {
 
   const days = data?.days?.length ? data.days : day ? [day] : [];
   const liveCount = games.filter((g) => g.status === "in").length;
+  const isFavGame = (g: (typeof games)[number]) => favorites.includes(g.home.code) || favorites.includes(g.away.code);
+  const favoriteCount = games.filter(isFavGame).length;
+  const shownGames =
+    slate === "live" ? games.filter((g) => g.status === "in") : slate === "mine" ? games.filter(isFavGame) : games;
+  // Selected sport stays put; other sports with live games move to the front.
+  const orderedLeagues = useMemo(() => {
+    const live = leagues.filter((s) => (liveCounts[s.key] ?? 0) > 0);
+    const rest = leagues.filter((s) => !((liveCounts[s.key] ?? 0) > 0));
+    return [...live, ...rest];
+  }, [leagues, liveCounts]);
   // Next day in the feed's slate list after the one being viewed.
   const nextSlate = days.find((d) => d > day) ?? null;
   const moments = useQuery({ ...dayMomentsQuery(sport, day, liveCount > 0, activeCompetition), enabled: tab === "scores" && Boolean(day) });
@@ -186,34 +197,35 @@ function ScoreboardPage() {
 
   return (
     <LiveShell title="Scores" subtitle={subtitle} controls>
-      {/* Every sport fits without horizontal scrolling. */}
-      <div className="mb-2 grid grid-cols-3 gap-1" role="tablist" aria-label="Sport">
-            {leagues.map((s) => (
-                <button
-                  key={s.key}
-                  type="button"
-                  onClick={() => go({ sport: s.key })}
-                  aria-label={SPORT_LONG_NAMES[s.key]}
-                  className={`relative flex h-8 min-w-0 items-center gap-1.5 rounded-md border px-1.5 text-left transition-colors ${
-                    s.key === sport
-                      ? "border-primary bg-primary/12 text-primary"
-                      : "border-border/70 bg-surface-2/75 text-muted-foreground"
-                  }`}
-                >
-                  <span className={`flex h-5 w-5 shrink-0 items-center justify-center rounded ${s.key === sport ? "bg-primary text-primary-foreground" : "bg-background text-foreground"}`}>
-                    <SportGlyph sport={s.key} className="h-3.5 w-3.5" />
+      {/* One slim swipeable sport strip; sports with live games float forward. */}
+      <div className="-mx-1 mb-2 overflow-x-auto px-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" role="tablist" aria-label="Sport">
+        <div className="flex w-max gap-1">
+          {orderedLeagues.map((s) => {
+            const active = s.key === sport;
+            return (
+              <button
+                key={s.key}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => go({ sport: s.key })}
+                aria-label={SPORT_LONG_NAMES[s.key]}
+                className={`relative flex h-8 shrink-0 items-center gap-1 rounded-full border px-2.5 transition-colors ${
+                  active ? "border-primary bg-primary/12 text-primary" : "border-border/70 bg-surface-2/75 text-muted-foreground"
+                }`}
+              >
+                <SportGlyph sport={s.key} className="h-3.5 w-3.5" />
+                <span className="text-[10px] font-extrabold uppercase">{s.label}</span>
+                {liveCounts[s.key] > 0 && (
+                  <span className="inline-flex items-center gap-0.5 rounded-full bg-destructive/15 px-1 text-[8px] font-bold text-destructive tabular-nums">
+                    <span className="h-1 w-1 animate-pulse rounded-full bg-destructive" />
+                    {liveCounts[s.key]}
                   </span>
-                  <span className="min-w-0 truncate text-[10px] font-bold uppercase leading-tight">
-                    {s.label}
-                    {liveCounts[s.key] > 0 && (
-                      <span className="ml-1 inline-flex items-center gap-0.5 rounded-full bg-destructive/15 px-1 text-[8px] text-destructive tabular-nums">
-                        <span className="h-1 w-1 animate-pulse rounded-full bg-destructive" />
-                        {liveCounts[s.key]}
-                      </span>
-                    )}
-                  </span>
-                </button>
-            ))}
+                )}
+              </button>
+            );
+          })}
+        </div>
       </div>
 
       {sport === "ncaaf" && (
@@ -262,9 +274,6 @@ function ScoreboardPage() {
       )}
 
       {/* Scores / Standings, then the deeper league pages */}
-      <Button asChild variant="outline" className="mb-2 w-full justify-between border-primary/30 bg-primary/5">
-        <Link to="/live/analytics/$sport" params={{ sport }} search={{ competition: activeCompetition, mode: "players" }}><span className="flex items-center gap-2"><ChartNoAxesCombined className="h-4 w-4" />{sportConfig(sport).label} Analytics</span><span className="text-xs text-muted-foreground">Graphs & statistics</span></Link>
-      </Button>
       <div className="mb-2 flex items-center gap-2 border-y border-border bg-surface-2/40 px-1 py-1">
         <div className="flex shrink-0 gap-1">
           {(["scores", "standings"] as const).map((t) => (
@@ -281,10 +290,13 @@ function ScoreboardPage() {
             </button>
           ))}
         </div>
-        <div className="ml-auto flex items-center gap-2.5 pr-1 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
-          <button type="button" aria-label="Search teams and players" onClick={() => setSearchOpen(true)} className="flex h-7 w-7 items-center justify-center rounded-md border border-border bg-surface-2 text-foreground">
+        <div className="ml-auto flex min-w-0 items-center gap-2.5 overflow-x-auto whitespace-nowrap pr-1 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          <button type="button" aria-label="Search teams and players" onClick={() => setSearchOpen(true)} className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-border bg-surface-2 text-foreground">
             <Search className="h-3.5 w-3.5" />
           </button>
+          <Link to="/live/analytics/$sport" params={{ sport }} search={{ competition: activeCompetition, mode: "players" }} className="flex items-center gap-1 text-primary active:opacity-70">
+            <ChartNoAxesCombined className="h-3.5 w-3.5" />Graphs
+          </Link>
           {sport !== "ufc" && !isEventSport(sport) && (
             <Link to="/live/compare" search={{ sport }} className="active:text-foreground">
               Compare
@@ -343,8 +355,6 @@ function ScoreboardPage() {
       ) : (
         <>
           <IfPredict><ScoresGameStats sport={sport} /></IfPredict>
-          <TopPlaysRail sport={sport} competition={activeCompetition} />
-          <MomentRail moments={moments.data?.moments ?? []} />
           {/* Days + calendar */}
           <div className="mb-2 flex items-center gap-1.5">
             <div className="min-w-0 flex-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
@@ -383,23 +393,37 @@ function ScoreboardPage() {
             </button>
           </div>
 
-          <Freshness updatedAt={dataUpdatedAt} fetching={refreshing || (isFetching && liveCount === 0)} live={liveCount > 0} />
-
-          {isCollege(sport) && (
-            <div className="mb-2 flex justify-end">
+          <div className="mb-1.5 flex items-center gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+            {sport !== "ufc" && games.length > 0 && ([
+              ["all", `All ${games.length}`],
+              ...(liveCount > 0 ? [["live", `Live ${liveCount}`]] : []),
+              ...(favoriteCount > 0 ? [["mine", `My teams ${favoriteCount}`]] : []),
+            ] as Array<[typeof slate, string]>).map(([key, label]) => (
+              <button
+                key={key}
+                type="button"
+                onClick={() => setSlate(key)}
+                className={`h-6 shrink-0 rounded-full border px-2.5 text-[10px] font-bold uppercase tracking-wide ${
+                  slate === key ? "border-primary/60 bg-primary/12 text-primary" : "border-border bg-surface-2 text-muted-foreground"
+                }`}
+              >
+                {key === "live" && <span className="mr-1 inline-block h-1.5 w-1.5 animate-pulse rounded-full bg-destructive align-middle" />}
+                {label}
+              </button>
+            ))}
+            {isCollege(sport) && (
               <button
                 type="button"
                 onClick={() => setTop25Only(!top25Only)}
-                className={`h-6 rounded-full border px-2.5 text-[10px] font-semibold uppercase tracking-wide ${
-                  top25Only
-                    ? "border-primary/50 bg-primary/10 text-primary"
-                    : "border-border bg-surface-2 text-muted-foreground"
+                className={`h-6 shrink-0 rounded-full border px-2.5 text-[10px] font-bold uppercase tracking-wide ${
+                  top25Only ? "border-primary/50 bg-primary/10 text-primary" : "border-border bg-surface-2 text-muted-foreground"
                 }`}
               >
-                Top 25 only
+                Top 25
               </button>
-            </div>
-          )}
+            )}
+            <span className="ml-auto min-w-0 truncate pl-2 [&_*]:mb-0"><Freshness updatedAt={dataUpdatedAt} fetching={refreshing || (isFetching && liveCount === 0)} live={liveCount > 0} /></span>
+          </div>
 
           {isLoading && !data ? (
             <div className="grid grid-cols-2 gap-1.5">
@@ -428,8 +452,17 @@ function ScoreboardPage() {
           ) : (
             <>
                {sport === "ufc" ? <UfcCardList date={day} /> : (
-                 <ScoreSchedule games={games} date={day} favorites={favorites} competition={activeCompetition} />
+                 shownGames.length > 0 ? (
+                   <ScoreSchedule games={shownGames} date={day} favorites={favorites} competition={activeCompetition} />
+                 ) : (
+                   <p className="rounded-md border border-border/60 bg-surface-2/50 p-3 text-center text-[11px] text-muted-foreground">No games match this filter.</p>
+                 )
                )}
+              {/* Big plays sit under the slate so scores are the first thing you see. */}
+              <div className="mt-3">
+                <TopPlaysRail sport={sport} competition={activeCompetition} />
+                <MomentRail moments={moments.data?.moments ?? []} />
+              </div>
               {hasBBScore(sport) && day ? <TopGrades sport={sport} date={day} /> : null}
               <LiveBoardExtras sport={sport} date={day} games={games} />
               {/* Thin slates leave a lot of open screen, so quietly fill it. */}
