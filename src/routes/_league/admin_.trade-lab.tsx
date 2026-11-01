@@ -8,6 +8,7 @@ import { AdminShell, Stat } from "@/components/admin/admin-shell";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { valueGradeTier } from "@/lib/trade-scale";
+import { tradeOddsShift, type HqExtras } from "@/lib/fantasy-hq";
 import { valueGradeTone } from "@/components/trade/value-grade";
 import { cn } from "@/lib/utils";
 import { getTradeLab, HQ_UPDATE_STEPS, runHqUpdateStep, tradeLabQuery } from "@/lib/admin-trade-lab.functions";
@@ -101,7 +102,7 @@ function Hub({ data, refresh, refreshing }: { data: Awaited<ReturnType<typeof ge
         {tab === "trade" && (
           <>
             <ValueBoard board={board} myTeamId={teamId} onAdd={(x) => setPick({ asset: x, n: Date.now() })} />
-            <Builder board={board} myTeamId={teamId} preset={preset} pick={pick} />
+            <Builder board={board} extras={extras} myTeamId={teamId} preset={preset} pick={pick} />
             <Finder board={board} myTeamId={teamId} />
           </>
         )}
@@ -125,7 +126,7 @@ function useTeamsDefault(board: LabBoard, mine?: string) {
   return { a, b, setA, setB };
 }
 
-function Builder({ board, myTeamId, preset, pick }: { board: LabBoard; myTeamId?: string; preset?: Preset; pick?: Pick }) {
+function Builder({ board, extras, myTeamId, preset, pick }: { board: LabBoard; extras?: HqExtras; myTeamId?: string; preset?: Preset; pick?: Pick }) {
   const { a, b, setA, setB } = useTeamsDefault(board, myTeamId);
   const [sendA, setSendA] = useState<string[]>([]);
   const [sendB, setSendB] = useState<string[]>([]);
@@ -229,6 +230,7 @@ function Builder({ board, myTeamId, preset, pick }: { board: LabBoard; myTeamId?
               ))}
             </div>
             <LensGrid lenses={result.lenses} nameA={nameA} nameB={nameB} />
+            {extras && <TitleShift board={board} extras={extras} deal={{ a, b, sendA, sendB, addA, addB }} names={{ [a]: nameA, [b]: nameB }} />}
             {result.balance.length > 0 && (
               <div className="space-y-1.5 rounded-md border border-primary/30 bg-primary/10 p-2 text-xs">
                 <p className="text-[10px] font-bold uppercase text-primary">Make it fair — {result.balance[0]!.from} adds one of these</p>
@@ -661,5 +663,32 @@ function Dossier({ asset, board, onClose }: { asset: LabAsset | null; board: Lab
         )}
       </SheetContent>
     </Sheet>
+  );
+}
+
+function TitleShift({ board, extras, deal, names }: { board: LabBoard; extras: HqExtras; deal: Deal; names: Record<string, string> }) {
+  // The two 1,500-season runs are deferred a beat so taps stay instant.
+  const key = JSON.stringify(deal);
+  const [rows, setRows] = useState<ReturnType<typeof tradeOddsShift> | null>(null);
+  useEffect(() => {
+    setRows(null);
+    const t = setTimeout(() => { try { setRows(tradeOddsShift(board, extras, deal)); } catch { setRows([]); } }, 250);
+    return () => clearTimeout(t);
+  }, [key, board, extras]);
+  return (
+    <div className="rounded-md border border-dynasty/40 bg-dynasty/10 p-2 text-xs">
+      <p className="text-[10px] font-bold uppercase text-dynasty">Title odds shift · 1,500 simulated seasons each way</p>
+      {!rows ? <p className="mt-1 animate-pulse text-muted-foreground">Simulating the rest of the season…</p> : rows.length === 0 ? <p className="mt-1 text-muted-foreground">Schedule not available yet.</p> : (
+        <div className="mt-1 grid grid-cols-2 gap-2">
+          {rows.map((r) => (
+            <div key={r.teamId}>
+              <p className="truncate font-bold">{names[r.teamId] ?? "Team"}</p>
+              <p>🏆 {r.titleBefore}% → <b>{r.titleAfter}%</b><Delta v={r.titleAfter - r.titleBefore} small /></p>
+              <p className="text-muted-foreground">Playoffs {r.playoffBefore}% → <b className="text-foreground">{r.playoffAfter}%</b><Delta v={r.playoffAfter - r.playoffBefore} small /></p>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
   );
 }
