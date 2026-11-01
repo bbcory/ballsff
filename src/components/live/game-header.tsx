@@ -145,11 +145,13 @@ function DetailStrip({
   game,
   card,
   pre,
+  fallbackBallPct,
 }: {
   sport: SportKey;
   game: GameHeaderGame;
   card: SituationCard | null;
   pre: boolean;
+  fallbackBallPct?: number | null | undefined;
 }) {
   if (pre || card?.kind === "final") return null;
 
@@ -159,18 +161,24 @@ function DetailStrip({
   if (card?.kind === "football") {
     const f = card as FootballSituation;
     const offense = f.possession === game.home.code ? game.home : f.possession === game.away.code ? game.away : null;
-    if (f.ballPct == null && !f.downDistance) {
+    const ballPct = f.ballPct ?? fallbackBallPct ?? null;
+    const raw = (f.downDistance || game.situation || "").trim();
+    if (ballPct == null && !raw) {
       if (!game.situation) return null;
       return (
         <div className="flex min-h-7 items-center border-t border-border/50 bg-surface-2/70 px-3 py-1 pl-4"><BigChip>{game.situation}</BigChip></div>
       );
     }
-    const [down, spot] = [f.downDistance.replace(/\s+at\s+.*$/i, ""), f.ballSpot];
+    const down = raw.replace(/\s+at\s+.*$/i, "");
+    const spot = f.ballSpot || raw.match(/\s+at\s+(.*)$/i)?.[1] || "";
+    const winLeader = f.winPct == null ? null : f.winPct >= 50 ? { code: game.home.code, pct: f.winPct } : { code: game.away.code, pct: 100 - f.winPct };
+    const driveLine = [f.possession ? `${f.possession} drive` : "", f.driveSummary].filter(Boolean).join(" · ");
     return (
-      <div className="flex items-center gap-3 border-t border-border/50 bg-surface-2/70 px-3 pb-0.5 pl-4 pt-1.5">
+      <div className="border-t border-border/50 bg-surface-2/70 px-3 pb-1 pl-4 pt-1.5">
+      <div className="flex items-center gap-3">
         <MicroFootballField
           className="min-w-0 flex-1"
-          ballPct={f.ballPct}
+          ballPct={ballPct}
           firstDownPct={f.firstDownPct}
           logo={offense?.logo}
           code={offense?.code ?? f.possession}
@@ -181,6 +189,14 @@ function DetailStrip({
           <p className={`font-display text-[17px] font-bold tabular-nums ${f.isRedZone ? "text-destructive" : "text-foreground"}`}>{down || "—"}</p>
           {spot ? <p className="mt-1 text-[10px] font-semibold uppercase tabular-nums text-muted-foreground">{spot}</p> : null}
         </div>
+      </div>
+      {driveLine || winLeader || f.isRedZone ? (
+        <div className="mt-0.5 flex items-center gap-2 text-[10px] font-semibold uppercase tabular-nums text-muted-foreground">
+          {f.isRedZone ? <span className="rounded bg-destructive px-1 text-[9px] font-bold leading-4 text-destructive-foreground">Red zone</span> : null}
+          {driveLine ? <span className="min-w-0 truncate">{driveLine}</span> : null}
+          {winLeader ? <span className="ml-auto shrink-0 text-foreground">{winLeader.code} <span className="text-primary">{Math.round(winLeader.pct)}%</span> win</span> : null}
+        </div>
+      ) : null}
       </div>
     );
   } else if (card?.kind === "mlb") {
@@ -265,7 +281,9 @@ export function GameHeader({
   onRefresh,
   onFollow,
   date,
+  fallbackBallPct,
 }: {
+  fallbackBallPct?: number | null | undefined;
   sport: SportKey;
   competition: string;
   game: GameHeaderGame;
@@ -368,7 +386,7 @@ export function GameHeader({
         </div>
       </div>
 
-      <DetailStrip sport={sport} game={game} card={card} pre={pre} />
+      <DetailStrip sport={sport} game={game} card={card} pre={pre} fallbackBallPct={fallbackBallPct} />
     </section>
   );
 }

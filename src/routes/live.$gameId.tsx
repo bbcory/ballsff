@@ -254,6 +254,7 @@ function GameCenterPage() {
              statusLine={statusLine}
              live={live}
              card={situation.data?.card ?? null}
+             fallbackBallPct={footballField?.ballPct ?? null}
              gameId={gameId}
              signedIn={Boolean(user)}
              following={following}
@@ -468,7 +469,7 @@ function GameCenterPage() {
                 <BoxScore sport={sport} gameId={gameId} live={live} game={game} competition={activeCompetition} view={tab} />
               ) : (
                  <div className="min-w-0">
-                    {situation.data?.card ? (
+                    {situation.data?.card?.kind === "football" ? null : situation.data?.card ? (
                        <div className="mb-1.5 opacity-90">
                         <SituationPanel
                           card={situation.data.card}

@@ -16,7 +16,7 @@ export interface LiveInjury {
 }
 
 const NAME = "([A-Z][A-Za-z'.\\-]*(?:\\s?[A-Z][A-Za-z'.\\-]+){0,2})";
-const TAGGED = new RegExp(`(?:\\b([A-Z]{2,4})-(\\d{1,2})-)?${NAME}\\s+(?:was|is|has been)\\s+(?:injured|shaken up|hurt)`, "g");
+const TAGGED = new RegExp(`(?:\\b([A-Z]{2,4})-(?:(\\d{1,2})-)?)?${NAME}\\s+(?:was|is|has been)\\s+(?:injured|shaken up|hurt)`, "g");
 const STATUS = new RegExp(`${NAME}\\s+(?:is|has been|was)\\s+(?:ruled\\s+)?(questionable|doubtful|out)\\b(?:\\s+(?:to|for the|for)\\s+(?:return|game|rest of the game))?`, "g");
 const BACK = new RegExp(`${NAME}\\s+(?:has\\s+)?return(?:s|ed)\\s+to the game`, "g");
 
