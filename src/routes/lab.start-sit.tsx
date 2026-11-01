@@ -11,7 +11,7 @@ import { dash, gameFlags, matchupRanks, startReason, usageSummary } from "@/lib/
 import * as B from "@/lib/lab-boards";
 import { Card, InjuryTag, Loading, PageTitle, PlayerLine, PlayerPicker, ShareButton, TeamToggle, Why, shareLabCard } from "@/components/lab/lab-ui";
 import { createLabPoll, startSitTake } from "@/lib/lab.functions";
-import { lineupSwaps, myTeam, startSit, type LabPlayer } from "@/lib/lab";
+import { lineupSwaps, myTeam, type LabPlayer } from "@/lib/lab";
 import { availability } from "@/lib/player-context";
 import { RangeStrip } from "@/components/charts/kit";
 import { explainStartSit } from "@/lib/start-sit-reasoning";
@@ -81,7 +81,6 @@ function StartSitPage() {
 
       {result?.pick && first && second && (() => {
         const toss = conf === "Toss-up";
-        const mr = first.opp ? ranks.get(`${first.opp}|${first.pos}`) ?? null : null;
         const chips = order.slice(0, 2).flatMap((p) => {
           const out: { t: string; bad: boolean }[] = [];
           if (p.injury) out.push({ t: `${p.name.split(" ").slice(-1)[0]}: ${p.injury}`, bad: true });

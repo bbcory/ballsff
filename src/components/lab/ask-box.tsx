@@ -6,7 +6,7 @@ import { Search } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { ASK_EXAMPLES, buildNameIndex, parseQuestion, type AskResult } from "@/lib/lab-ask";
 import { bumpLabTrending } from "@/lib/lab.functions";
-import { bestPickups, checkTrade, dropCandidate, letter, playoffStrength, startSit, type LabPlayer } from "@/lib/lab";
+import { bestPickups, checkTrade, dropCandidate, letter, playoffStrength, type LabPlayer } from "@/lib/lab";
 import { useLab, useLabIntel } from "./lab-context";
 import * as B from "@/lib/lab-boards";
 import { GradeChip, PlayerLine, Verdict } from "./lab-ui";

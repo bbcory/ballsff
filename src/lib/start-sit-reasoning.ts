@@ -22,11 +22,11 @@ export function explainStartSit(players: LabPlayer[], intel: LabIntel | null) {
   if (pick.injury) add("availability", "caution", `${pick.name} is listed ${pick.injury}. Check his final status and have a replacement ready.`);
   if (pick.pos === other.pos && aWeeks.length >= 2 && bWeeks.length >= 2) {
     const a = usageSummary(aWeeks), b = usageSummary(bWeeks);
-    const av = pick.pos === "RB" ? a.car : ["WR", "TE"].includes(pick.pos) ? a.tgt : null;
-    const bv = pick.pos === "RB" ? b.car : ["WR", "TE"].includes(pick.pos) ? b.tgt : null;
+    const av = pick.pos === "RB" ? a.car : ["WR", "TE"].includes(pick.pos) && aWeeks.slice().sort((x, y) => y.w - x.w).slice(0, 3).filter((w) => w.tgt !== null).length >= 2 ? a.tgt : null;
+    const bv = pick.pos === "RB" ? b.car : ["WR", "TE"].includes(pick.pos) && bWeeks.slice().sort((x, y) => y.w - x.w).slice(0, 3).filter((w) => w.tgt !== null).length >= 2 ? b.tgt : null;
     if (av !== null && bv !== null && Math.abs(av - bv) >= 1) {
       const favors = av > bv ? "pick" : "alternative";
-      add("volume", favors, `${pick.name} averages ${av} ${pick.pos === "RB" ? "carries" : "targets"} per game versus ${bv} for ${other.name} over each player's last ${Math.min(3, aWeeks.length)}/${Math.min(3, bWeeks.length)} recorded games. ${av > bv ? "That gives him more opportunities without needing a touchdown." : `${other.name} has the stronger recent workload, so volume alone does not support this pick.`}`, [av, bv]);
+      add("volume", favors, `${pick.name} averages ${av} ${pick.pos === "RB" ? "carries" : "targets"} per game versus ${bv} for ${other.name} in their last three recorded games, using available counts. ${av > bv ? "That gives him more opportunities without needing a touchdown." : `${other.name} has the stronger recent workload, so volume alone does not support this pick.`}`, [av, bv]);
     }
     const va = volatility(aWeeks), vb = volatility(bWeeks);
     if (va && vb && Math.abs(va.cv - vb.cv) >= 0.2) {
