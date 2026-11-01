@@ -3,6 +3,7 @@
 - Body map: one merged Z-Anatomy GLB, per-vertex regions via body-regions.ts (tested) — one draw call.
 - Breakouts: pure breakout-model.ts (HQ: breakout-hq.ts); NFL weights from breakout-backtest.ts.
 - Charts: components/charts + lib/chart-series.ts; gaps never filled.
+- Scores analytics use scores-analytics.ts pure numeric/peer helpers and sport/competition/mode-keyed provider adapters; publish sample bounds, never substitute fantasy scores or unscoped statistics for unavailable competition data.
 - Basketball analytics use basketball-analytics.ts over paged completed current-season box scores; axes pair identical games, ratios use totals, and missing teammate rows never imply absence — preserves truthful samples without changing league projections.
 - Drafts share draft-ranking.server.ts for a durable full-pool league-scored NFL board before ownership/limits; live, autopick and mocks use the same order. Dynasty adds age/market value; daily drafts rank league-scored production on sport age curves, not frozen published boards.
 - Dynasty expansion: pure rules in src/lib/expansion.ts (tested), I/O in expansion.server.ts; protection lists stay server-only until the draft starts and setRookieOrder slots completed expansion teams — keeps lists secret and one rookie-order path.

@@ -1,5 +1,11 @@
 # Open work
 
+## Scores sport analytics
+- [x] Add sport/competition-scoped non-fantasy Analytics hub accessible from Scores and Stats for all 15 registered sports. Published player/team leaders for supported feeds, ranked UFC career profiles, field-sport standings/event adapters and recorded team-result metrics.
+- [x] Add scatter/bars/tables, spotlight, explained metrics, category/group/top/sample filters, player/team/fighter/event profile links and fixed-inset safe-area full-screen. Recorded team results support calendar 3/5-week windows and game scoring trends.
+- [x] Fifteen calculation/shared-chart regression tests passed; all 15 sport screens loaded, with current data on 14 (college baseball has no recorded last-90-day results). Real NBA selection, team card/profile, 3-week results, bars/table and desktop/402px phone full-screen checked; no overflow or runtime errors, latest build OK. Further position/Top-12 and player-profile click-through checks were inconclusive; not claimed verified. Not published.
+- [ ] Extensive advanced/history parity across every sport: blocked by unavailable verified player/telemetry/possession histories, especially college baseball offseason, UFC detailed fight metrics and field-sport longitudinal data. Current screens disclose sample bounds and unsupported metrics instead of fabricating them.
+
 ## Native basketball analytics
 - [x] Added 13 basketball metrics, four graph presets, season/last-3/last-5-week filters, position/top/minimum-game controls, spotlight and source explanations.
 - [x] Names open position-percentile player cards with game trends and full-profile links; proprietary impact/on-off/WOWY metrics explicitly unavailable without reliable evidence.

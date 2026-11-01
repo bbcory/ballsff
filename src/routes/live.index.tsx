@@ -4,6 +4,8 @@ import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CalendarDays, ChevronDown, RefreshCw, Search } from "lucide-react";
 import { CFB_DIVISIONS, isScopedCompetition, normalizeCompetition } from "@/lib/college-divisions";
 import { ScoresSearch } from "@/components/live/scores-search";
+import { Button } from "@/components/ui/button";
+import { ChartNoAxesCombined } from "lucide-react";
 
 import { APP_NAME } from "@/lib/app-config";
 import {
@@ -260,6 +262,9 @@ function ScoreboardPage() {
       )}
 
       {/* Scores / Standings, then the deeper league pages */}
+      <Button asChild variant="outline" className="mb-2 w-full justify-between border-primary/30 bg-primary/5">
+        <Link to="/live/analytics/$sport" params={{ sport }} search={{ competition: activeCompetition, mode: "players" }}><span className="flex items-center gap-2"><ChartNoAxesCombined className="h-4 w-4" />{sportConfig(sport).label} Analytics</span><span className="text-xs text-muted-foreground">Graphs & statistics</span></Link>
+      </Button>
       <div className="mb-2 flex items-center gap-2 border-y border-border bg-surface-2/40 px-1 py-1">
         <div className="flex shrink-0 gap-1">
           {(["scores", "standings"] as const).map((t) => (

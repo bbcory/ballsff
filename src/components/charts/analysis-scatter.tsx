@@ -4,8 +4,8 @@ import type { GraphPoint } from "@/lib/lab-graphs";
 const POSITION_COLOR: Record<string, string> = { QB: "var(--chart-3)", RB: "var(--chart-1)", WR: "var(--lab)", TE: "var(--chart-4)", PG: "var(--chart-1)", SG: "var(--lab)", SF: "var(--chart-3)", PF: "var(--chart-5)", C: "var(--chart-2)" };
 
 /** Touch/keyboard selection pins a detail outside the plot; hover is optional. */
-export function AnalysisScatter({ points, selectedId, onSelect, xLabel, yLabel, diagonal = false }: {
-  points: GraphPoint[]; selectedId: string | null; onSelect: (id: string) => void; xLabel: string; yLabel: string; diagonal?: boolean;
+export function AnalysisScatter({ points, selectedId, onSelect, xLabel, yLabel, diagonal = false, sampleLabel = "paired games" }: {
+  points: GraphPoint[]; selectedId: string | null; onSelect: (id: string) => void; xLabel: string; yLabel: string; diagonal?: boolean; sampleLabel?: string;
 }) {
   const max = Math.max(1, ...points.flatMap((p) => [p.x, p.y])) * 1.08;
   const sel = points.find((p) => p.id === selectedId) ?? null;
@@ -23,7 +23,7 @@ export function AnalysisScatter({ points, selectedId, onSelect, xLabel, yLabel, 
         {sel && <ReferenceLine y={sel.y} stroke="var(--foreground)" strokeOpacity={0.45} strokeDasharray="3 3" />}
         <Tooltip cursor={false} content={({ active, payload }) => {
           const p = active ? payload?.[0]?.payload as GraphPoint | undefined : undefined;
-          return p ? <div className="max-w-56 rounded-lg border border-border bg-popover p-2 text-xs shadow-lg"><b className="block">{p.name}</b><span>{xLabel}: {p.x} · {yLabel}: {p.y}</span><span className="block text-muted-foreground">{p.games} paired games</span></div> : null;
+          return p ? <div className="max-w-56 rounded-lg border border-border bg-popover p-2 text-xs shadow-lg"><b className="block">{p.name}</b><span>{xLabel}: {p.x} · {yLabel}: {p.y}</span><span className="block text-muted-foreground">{p.games > 0 ? `${p.games} ${sampleLabel}` : sampleLabel}</span></div> : null;
         }} />
         <Scatter data={ordered} isAnimationActive={false} shape={(props: unknown) => {
           const { cx, cy, payload } = props as { cx?: number; cy?: number; payload?: GraphPoint };
@@ -31,7 +31,7 @@ export function AnalysisScatter({ points, selectedId, onSelect, xLabel, yLabel, 
           const selected = payload.id === selectedId;
           const color = POSITION_COLOR[payload.pos] ?? "var(--primary)";
           const label = `${payload.name.split(" ").slice(-1)[0]}${payload.rank ? ` #${payload.rank}` : ""}`;
-          return <g role="button" tabIndex={0} aria-label={`${payload.name}, ${xLabel} ${payload.x}, ${yLabel} ${payload.y}, ${payload.games} games`} onClick={() => onSelect(payload.id)} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onSelect(payload.id); } }} className="cursor-pointer outline-none focus:opacity-60">
+          return <g role="button" tabIndex={0} aria-label={`${payload.name}, ${xLabel} ${payload.x}, ${yLabel} ${payload.y}, ${payload.games > 0 ? `${payload.games} ${sampleLabel}` : sampleLabel}`} onClick={() => onSelect(payload.id)} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onSelect(payload.id); } }} className="cursor-pointer outline-none focus:opacity-60">
             <circle cx={cx} cy={cy} r={14} fill="transparent" />
             {selected ? <>
               <circle cx={cx} cy={cy} r={15} fill={color} fillOpacity={0.18} />

@@ -8,6 +8,8 @@ import { isSportKey, SPORTS, sportHasTeamProfiles, type SportKey } from "@/lib/s
 import { playerStatsQuery, teamStatsQuery } from "@/lib/sports-teams-queries";
 import { LiveShell } from "@/components/live/live-shell";
 import { StatTable } from "@/components/live/stat-table";
+import { Button } from "@/components/ui/button";
+import { ChartNoAxesCombined } from "lucide-react";
 
 export const Route = createFileRoute("/live/stats/$sport")({
   validateSearch: (search: { player?: string }): { player?: string } =>
@@ -57,6 +59,7 @@ function StatsHubPage() {
 
   return (
     <LiveShell title="Stats" subtitle={table?.seasonLabel || undefined} back backSearch={{ sport }}>
+      <Button asChild variant="outline" className="mb-3 w-full"><Link to="/live/analytics/$sport" params={{ sport }} search={{ competition: "", mode: "players" }}><ChartNoAxesCombined />Analytics graphs</Link></Button>
       <div className="flex gap-1 overflow-x-auto border-y border-border/60 p-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {SPORTS.map((s) => (
           <Link
