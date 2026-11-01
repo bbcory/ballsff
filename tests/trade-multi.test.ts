@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { allAccepted, findTradeIdeas, ledgerByTeam, validateMultiTrade, waitingOn, type FinderPlayer } from "./trade-multi";
+import { allAccepted, findTradeIdeas, ledgerByTeam, validateMultiTrade, waitingOn, type FinderPlayer } from "../src/lib/trade-multi";
 
 describe("validateMultiTrade", () => {
   it("allows a 3-team deal where everyone sends and receives", () => {
