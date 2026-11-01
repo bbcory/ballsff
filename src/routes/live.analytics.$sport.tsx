@@ -10,7 +10,7 @@ import { LiveShell } from '@/components/live/live-shell';
 import { ScoresAnalyticsBoard } from '@/components/live/scores-analytics';
 import { Button } from '@/components/ui/button';
 export const Route=createFileRoute('/live/analytics/$sport')({
- validateSearch:(input:Record<string,unknown>)=>({competition:typeof input.competition==='string'?input.competition:'',mode:input.mode==='teams'?'teams':input.mode==='event'?'event':'players'}),
+ validateSearch:(input:Record<string,unknown>)=>({competition:typeof input['competition']==='string'?input['competition']:'',mode:input['mode']==='teams'?'teams':input['mode']==='event'?'event':'players'}),
  loaderDeps:({search})=>search,
  loader:({context,params,deps})=>context.queryClient.ensureQueryData(scoresAnalyticsQuery(params.sport,normalizeCompetition(params.sport,deps.competition),deps.mode)),
  head:({params})=>{const sport=isSportKey(params.sport)?SPORT_LONG_NAMES[params.sport]:'Sports';const title=`${sport} Analytics | ${APP_NAME}`;const description=`Explore ${sport} published statistics with interactive graphs, metric profiles and clear data coverage. Real sport analytics, without fantasy scoring.`;return {meta:[{title},{name:'description',content:description},{property:'og:title',content:title},{property:'og:description',content:description},{property:'og:type',content:'website'},{name:'twitter:card',content:'summary'}]};},
