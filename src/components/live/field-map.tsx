@@ -204,9 +204,9 @@ export function MicroFootballField({
   ballPct: number | null;
   firstDownPct?: number | null;
   driveStartPct?: number | null;
-  logo?: string;
-  code?: string;
-  color?: string;
+  logo?: string | undefined;
+  code?: string | undefined;
+  color?: string | undefined;
   redZone?: boolean;
   className?: string;
 }) {
@@ -217,8 +217,8 @@ export function MicroFootballField({
   // 0 and 100 are the goal lines; leave a little room for the end-zone label.
   const x = (pct: number) => 4 + (pct / 100) * 92;
   const towardHome = first !== null ? first >= ball : true;
-  const toGain = first !== null ? [Math.min(ball, first), Math.max(ball, first)] : null;
-  const trail = start !== null ? [Math.min(start, ball), Math.max(start, ball)] : null;
+  const toGain: [number, number] | null = first !== null ? [Math.min(ball, first), Math.max(ball, first)] : null;
+  const trail: [number, number] | null = start !== null ? [Math.min(start, ball), Math.max(start, ball)] : null;
   const ticks = [10, 20, 30, 40, 50, 60, 70, 80, 90];
   const labels: Array<[number, string]> = [[0, "G"], [20, "20"], [50, "50"], [80, "20"], [100, "G"]];
 
