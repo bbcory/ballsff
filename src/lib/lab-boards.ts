@@ -98,14 +98,14 @@ export function matchupRanks(intel: LabIntel | null) {
 
 /** One-sentence start/sit reason. */
 export function startReason(p: LabPlayer, u: UsageSummary, mRank: number | null) {
-  if (p.week === 0) return isOut(p.injury) ? `${p.name} is ruled out.` : `${p.team} is on bye.`;
+  if (p.week === 0) return isOut(p.injury) ? `${p.name} carries a ${p.injury} designation.` : p.opp ? "No positive projection is available; check his game status." : "No opponent is listed this week; check the schedule.";
   const bits: string[] = [];
   if (mRank !== null) bits.push(mRank <= 8 ? `soft matchup (${ord(mRank)} easiest vs ${p.pos})` : mRank >= 25 ? `tough matchup (${ord(mRank)} vs ${p.pos})` : `neutral matchup`);
   if (p.pos === "RB" && u.carShare !== null) bits.push(`${Math.round(u.carShare)}% of carries lately`);
   else if (u.tgtShare !== null && p.pos !== "QB") bits.push(`${Math.round(u.tgtShare)}% target share lately`);
-  if (p.trend >= 1.5) bits.push("projection rising");
-  if (p.trend <= -1.5) bits.push("projection slipping");
-  return bits.length ? `${cap(bits.join(", "))}.` : `Projected for ${p.week}.`;
+  if (p.injury) bits.push(`${p.injury} designation — check final availability`);
+  if (p.why?.length) bits.push(...p.why.slice(0, 2));
+  return bits.length ? `${cap(bits.join(", "))}.` : "Detailed workload and matchup context is unavailable; this is a model lean, not a confirmed role advantage.";
 }
 
 /* -------------------------------- Handcuffs -------------------------------- */
