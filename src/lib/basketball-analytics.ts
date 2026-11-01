@@ -47,7 +47,8 @@ export function basketballPoints(players: LabDailyPlayer[], history: BasketballH
     if (games.length < minGames) return [];
     const xv = basketballValue(games, x), yv = basketballValue(games, y);
     if (xv == null || yv == null) return [];
-    return [{ id: p.id, name: p.name, team: p.team, pos: p.pos[0] ?? "", x: xv, y: yv, games: games.length, weeks: [], avg: basketballValue(games, "fantasy") ?? undefined }];
+    const avg = basketballValue(games, "fantasy");
+    return [{ id: p.id, name: p.name, team: p.team, pos: p.pos[0] ?? "", x: xv, y: yv, games: games.length, weeks: [], ...(avg == null ? {} : { avg }) }];
   });
 }
 /** Midrank ties; missing peers are excluded rather than assigned zero. */
