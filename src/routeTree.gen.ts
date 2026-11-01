@@ -140,6 +140,7 @@ import { Route as LeagueScoresIndexRouteImport } from './routes/_league/scores.i
 import { Route as LeagueSettingsIndexRouteImport } from './routes/_league/settings.index'
 import { Route as LeagueSettingsNotificationsRouteImport } from './routes/_league/settings.notifications'
 import { Route as LabSportSportRouteImport } from './routes/lab.sport.$sport'
+import { Route as LiveAnalyticsSportRouteImport } from './routes/live.analytics.$sport'
 import { Route as LivePostseasonSportRouteImport } from './routes/live.postseason.$sport'
 import { Route as LiveSettingsIndexRouteImport } from './routes/live.settings.index'
 import { Route as LiveSettingsNotificationsRouteImport } from './routes/live.settings.notifications'
@@ -840,6 +841,11 @@ const LabSportSportRoute = LabSportSportRouteImport.update({
   path: '/sport/$sport',
   getParentRoute: () => LabRoute,
 } as any)
+const LiveAnalyticsSportRoute = LiveAnalyticsSportRouteImport.update({
+  id: '/live/analytics/$sport',
+  path: '/live/analytics/$sport',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const LivePostseasonSportRoute = LivePostseasonSportRouteImport.update({
   id: '/live/postseason/$sport',
   path: '/live/postseason/$sport',
@@ -1201,6 +1207,7 @@ export interface FileRoutesByFullPath {
   '/rosters/$teamId': typeof LeagueRostersTeamIdRoute
   '/settings/notifications': typeof LeagueSettingsNotificationsRoute
   '/lab/sport/$sport': typeof LabSportSportRoute
+  '/live/analytics/$sport': typeof LiveAnalyticsSportRoute
   '/live/postseason/$sport': typeof LivePostseasonSportRoute
   '/live/settings/notifications': typeof LiveSettingsNotificationsRoute
   '/live/stats/$sport': typeof LiveStatsSportRoute
@@ -1370,6 +1377,7 @@ export interface FileRoutesByTo {
   '/rosters/$teamId': typeof LeagueRostersTeamIdRoute
   '/settings/notifications': typeof LeagueSettingsNotificationsRoute
   '/lab/sport/$sport': typeof LabSportSportRoute
+  '/live/analytics/$sport': typeof LiveAnalyticsSportRoute
   '/live/postseason/$sport': typeof LivePostseasonSportRoute
   '/live/settings/notifications': typeof LiveSettingsNotificationsRoute
   '/live/stats/$sport': typeof LiveStatsSportRoute
@@ -1545,6 +1553,7 @@ export interface FileRoutesById {
   '/_league/rosters/$teamId': typeof LeagueRostersTeamIdRoute
   '/_league/settings/notifications': typeof LeagueSettingsNotificationsRoute
   '/lab/sport/$sport': typeof LabSportSportRoute
+  '/live/analytics/$sport': typeof LiveAnalyticsSportRoute
   '/live/postseason/$sport': typeof LivePostseasonSportRoute
   '/live/settings/notifications': typeof LiveSettingsNotificationsRoute
   '/live/stats/$sport': typeof LiveStatsSportRoute
@@ -1720,6 +1729,7 @@ export interface FileRouteTypes {
     | '/rosters/$teamId'
     | '/settings/notifications'
     | '/lab/sport/$sport'
+    | '/live/analytics/$sport'
     | '/live/postseason/$sport'
     | '/live/settings/notifications'
     | '/live/stats/$sport'
@@ -1889,6 +1899,7 @@ export interface FileRouteTypes {
     | '/rosters/$teamId'
     | '/settings/notifications'
     | '/lab/sport/$sport'
+    | '/live/analytics/$sport'
     | '/live/postseason/$sport'
     | '/live/settings/notifications'
     | '/live/stats/$sport'
@@ -2063,6 +2074,7 @@ export interface FileRouteTypes {
     | '/_league/rosters/$teamId'
     | '/_league/settings/notifications'
     | '/lab/sport/$sport'
+    | '/live/analytics/$sport'
     | '/live/postseason/$sport'
     | '/live/settings/notifications'
     | '/live/stats/$sport'
@@ -2139,6 +2151,7 @@ export interface RootRouteChildren {
   SupportDeleteAccountRoute: typeof SupportDeleteAccountRoute
   LiveIndexRoute: typeof LiveIndexRoute
   PredictIndexRoute: typeof PredictIndexRoute
+  LiveAnalyticsSportRoute: typeof LiveAnalyticsSportRoute
   LivePostseasonSportRoute: typeof LivePostseasonSportRoute
   LiveStatsSportRoute: typeof LiveStatsSportRoute
   LiveUfcRankingsRoute: typeof LiveUfcRankingsRoute
@@ -3091,6 +3104,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LabSportSportRouteImport
       parentRoute: typeof LabRoute
     }
+    '/live/analytics/$sport': {
+      id: '/live/analytics/$sport'
+      path: '/live/analytics/$sport'
+      fullPath: '/live/analytics/$sport'
+      preLoaderRoute: typeof LiveAnalyticsSportRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/live/postseason/$sport': {
       id: '/live/postseason/$sport'
       path: '/live/postseason/$sport'
@@ -3701,6 +3721,7 @@ const rootRouteChildren: RootRouteChildren = {
   SupportDeleteAccountRoute: SupportDeleteAccountRoute,
   LiveIndexRoute: LiveIndexRoute,
   PredictIndexRoute: PredictIndexRoute,
+  LiveAnalyticsSportRoute: LiveAnalyticsSportRoute,
   LivePostseasonSportRoute: LivePostseasonSportRoute,
   LiveStatsSportRoute: LiveStatsSportRoute,
   LiveUfcRankingsRoute: LiveUfcRankingsRoute,
