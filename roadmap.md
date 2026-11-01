@@ -1,6 +1,7 @@
 # Open work
 
 ## Scores sport analytics
+- [x] Simplified presentation: sport dropdown replaces 15-button grid; default Top-12 named leader bars, expanded stat labels and units, category/stat choices, optional two-stat comparisons and More options; player sheets show readable stats instead of overwhelming percentiles. Verified NBA Top-30 selection, scatter/table, name-to-card, NFL sport switch, recent-3-week results and desktop/402px full-screen with no overflow or runtime errors; 15 existing calculation/chart tests passed. Stats, scoring and sources unchanged.
 - [x] Add sport/competition-scoped non-fantasy Analytics hub accessible from Scores and Stats for all 15 registered sports. Published player/team leaders for supported feeds, ranked UFC career profiles, field-sport standings/event adapters and recorded team-result metrics.
 - [x] Add scatter/bars/tables, spotlight, explained metrics, category/group/top/sample filters, player/team/fighter/event profile links and fixed-inset safe-area full-screen. Recorded team results support calendar 3/5-week windows and game scoring trends.
 - [x] Fifteen calculation/shared-chart regression tests passed; all 15 sport screens loaded, with current data on 14 (college baseball has no recorded last-90-day results). Real NBA selection, team card/profile, 3-week results, bars/table and desktop/402px phone full-screen checked; no overflow or runtime errors, latest build OK. Further position/Top-12 and player-profile click-through checks were inconclusive; not claimed verified. Not published.
