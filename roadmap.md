@@ -1,10 +1,11 @@
 # Open work
 
 ## Trade Center overhaul
-- [ ] Trade HQ redesign: action strip + 4 focused tabs (Deals, Build, Finder, History)
-- [ ] 3-4 team trades: per-team acceptance, per-asset routing, grading per team
-- [ ] Trade Finder: roster surplus/need matching with one-tap offers
-- [ ] Trade push + in-app alerts for every party and every step
+- [x] Trade HQ redesign: action strip + Deals/Build/Finder/Market/History; old tab links still work
+- [x] 3-4 team trades: per-team acceptance, per-asset routing, per-team fairness read
+- [x] Trade Finder: roster thin/deep matching with even-swap and 2-for-1 ideas, one-tap load
+- [x] Trade push alerts for every party at every step; header/chat inbox shows offers needing an answer
+- [ ] Signed-in phone walkthrough of Trade HQ: blocked — preview has no account matching your login
 - [ ] REMIND USER after: they want to work through notifications/push questions
 
 ## Start/Sit reasoning

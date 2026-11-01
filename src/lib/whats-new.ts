@@ -6,6 +6,7 @@
  * gives the bullet a "Take me there" link.
  */
 export const RECENT_HIGHLIGHTS: string[] = [
+  "Trade HQ: one home for every deal — 3- and 4-team trades, a Trade Finder that matches your depth with other teams' needs, and alerts for every team at every step | /trades",
   "Scores Analytics: explore published sport statistics with interactive graphs, ranked bars, player profiles and clear source coverage — no fantasy scoring | /live/analytics/nfl",
   "Basketball Court Intelligence: interactive graphs, recent-week filters, player spotlights, position percentiles and game trends from recorded box scores | /lab/sport/nba?tab=analytics",
   "Draft boards now follow current remaining-season value in your league's scoring; dynasty startups rank long-term value and show age outlook | /draft",
