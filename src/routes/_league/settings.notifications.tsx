@@ -280,6 +280,7 @@ export function NotificationSettingsPage({ scoresMode = false }: { scoresMode?: 
         </Button>
       </section>
 
+      {LIVE_ACTIVITIES_ENABLED && (
       <section className="panel mt-4 space-y-1 p-4">
         <h2 className="mb-2 flex items-center gap-1.5 text-sm font-bold uppercase tracking-widest text-muted-foreground">
           <Smartphone className="h-4 w-4 text-primary" /> Lock-screen Live Activities
@@ -301,6 +302,7 @@ export function NotificationSettingsPage({ scoresMode = false }: { scoresMode?: 
           Start a banner from any game or fantasy matchup. The installed iPhone app update is required.
         </p>
       </section>
+      )}
 
       {GROUPS.filter((group) => predictEnabled || group.title !== "Daily Five").map((group) => (
         <section key={group.title} className="panel mt-4 space-y-1 p-4">

@@ -183,7 +183,7 @@ function MatchupDetail() {
                   className={`h-3.5 w-3.5 ${board.isFetching || homeWeek.isFetching || awayWeek.isFetching ? "animate-spin" : ""}`}
                 />
               </button>
-              {game && activeLeagueId && (
+              {LIVE_ACTIVITIES_ENABLED && game && activeLeagueId && (
                 <LiveActivityButton
                   sport="fantasy"
                   leagueId={activeLeagueId}
