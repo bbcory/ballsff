@@ -35,7 +35,7 @@ export function digestMessage(items: DigestItem[], label = "Player news"): Diges
   return {
     title: `${label} (${items.length} updates)`,
     body: `${lead.slice(0, 110)} · +${items.length - 1} more in Activity`,
-    path: "/inbox",
+    path: items[0]!.path ?? "/",
   };
 }
 
