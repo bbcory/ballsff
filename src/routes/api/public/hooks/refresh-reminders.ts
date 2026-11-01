@@ -27,7 +27,9 @@ export const Route = createFileRoute("/api/public/hooks/refresh-reminders")({
             sweepLineupAlerts().catch(() => null),
             sweepTradeExpiry().catch(() => null),
           ]);
-          return { season: state.season, week: state.week, stats, projections, lineups, tradesExpiring };
+          const { refreshPublicLab } = await import("@/lib/public-lab.server");
+          const publicLab = await refreshPublicLab().catch(() => null);
+          return { season: state.season, week: state.week, stats, projections, lineups, tradesExpiring, publicLab };
         });
 
         if (outcome.skipped) {
