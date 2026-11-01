@@ -422,7 +422,7 @@ function ScoreboardPage() {
                 Top 25
               </button>
             )}
-            <span className="ml-auto shrink-0 pl-2"><Freshness updatedAt={dataUpdatedAt} fetching={refreshing || (isFetching && liveCount === 0)} live={liveCount > 0} /></span>
+            <span className="ml-auto min-w-0 truncate pl-2 [&_*]:mb-0"><Freshness updatedAt={dataUpdatedAt} fetching={refreshing || (isFetching && liveCount === 0)} live={liveCount > 0} /></span>
           </div>
 
           {isLoading && !data ? (
