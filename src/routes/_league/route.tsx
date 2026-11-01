@@ -53,6 +53,8 @@ import { UsernameGate } from "@/components/league/username-gate";
 import { BadgeReveal } from "@/components/badges/badge-bits";
 import { DynastyGuideAuto } from "@/components/league/dynasty-guide";
 import { DraftRevealAuto } from "@/components/draft/order-reveal";
+import { PublicWelcome } from "@/components/public-welcome";
+import { safeReturnPath } from "@/lib/growth";
 
 export const Route = createFileRoute("/_league")({
   // Never block paint on league data: warm it in the background instead.
@@ -147,7 +149,7 @@ function LeagueGate({ children }: { children: ReactNode }) {
   const navigate = useNavigate();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const needsLeague = !loading && leagues.length === 0;
-  const allowed = pathname === "/leagues" || pathname === "/profile" || pathname.startsWith("/live");
+  const allowed = pathname === "/leagues" || pathname === "/join" || pathname === "/profile" || pathname.startsWith("/live");
 
   useEffect(() => {
     if (needsLeague && !allowed) void navigate({ to: "/leagues", replace: true });
@@ -211,7 +213,11 @@ function LeagueLayout() {
   }
 
   useEffect(() => {
-    if (ready && !user) void navigate({ to: "/login", replace: true });
+    if (ready && !user && pathname !== "/") {
+      const back = safeReturnPath(window.location.pathname + window.location.search);
+      if (back) sessionStorage.setItem("bb-after-login", back);
+      void navigate({ to: "/login", replace: true });
+    }
   }, [ready, user, navigate]);
 
   // First open of the app in this session: ask where to start, unless the user
@@ -275,6 +281,7 @@ function LeagueLayout() {
     };
   }, []);
 
+  if (pathname === "/" && !user) return <PublicWelcome />;
   if (!ready || !user || pendingChooser) return <Splash />;
 
   const kbOpen = keyboard !== null;

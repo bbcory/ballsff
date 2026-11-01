@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { rememberedUsername, useAuth } from "@/lib/auth";
 import { getEntryDefault } from "@/lib/entry-preference";
+import { safeReturnPath } from "@/lib/growth";
 import {
   DEMO_PASSWORD,
   DEMO_USERNAME,
@@ -20,27 +21,31 @@ import {
 } from "@/lib/account.functions";
 
 export const Route = createFileRoute("/login")({
-  validateSearch: (search: Record<string, unknown>): { demo?: "1" } =>
-    search["demo"] === "1" || search["demo"] === 1 ? { demo: "1" } : {},
+  validateSearch: (search: Record<string, unknown>): { demo?: "1"; mode?: "signup" } => ({
+    ...(search["demo"] === "1" || search["demo"] === 1 ? { demo: "1" as const } : {}),
+    ...(search["mode"] === "signup" ? { mode: "signup" as const } : {}),
+  }),
   head: () => ({
     meta: [
       { title: "Sign in — BB Sports" },
       {
         name: "description",
-        content: "Sign in to the private BB Sports fantasy football companion app.",
+        content: "Sign in or create your BB Sports account for fantasy leagues, friends and personalized sports alerts.",
       },
       { property: "og:title", content: "Sign in — BB Sports" },
-      { property: "og:description", content: "Private league access for BB Sports members." },
+      { property: "og:description", content: "Your leagues, friends and personalized sports alerts on BB Sports." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
     ],
   }),
   component: LoginPage,
 });
 
 function LoginPage() {
-  const { demo } = useSearch({ from: "/login" });
+  const { demo, mode: initialMode } = useSearch({ from: "/login" });
   const navigate = useNavigate();
   const { user, ready, signIn, refresh } = useAuth();
-  const [mode, setMode] = useState<"signin" | "signup">("signin");
+  const [mode, setMode] = useState<"signin" | "signup">(initialMode ?? "signin");
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [displayName, setDisplayName] = useState("");
@@ -53,10 +58,11 @@ function LoginPage() {
   const seedDemo = useServerFn(ensureDemoAccount);
 
   const openPreferredStart = () => {
-    const back = sessionStorage.getItem("bb-after-login");
-    if (back && back.startsWith("/stubs")) {
-      sessionStorage.removeItem("bb-after-login");
-      void navigate({ to: back as "/stubs", replace: true });
+    const back = safeReturnPath(sessionStorage.getItem("bb-after-login"));
+    sessionStorage.removeItem("bb-after-login");
+    if (back) {
+      // Validated same-origin deep link, including invite code and sport scope.
+      window.location.replace(back);
       return;
     }
     const pref = getEntryDefault();
@@ -139,6 +145,7 @@ function LoginPage() {
         )}
 
         <div className="mt-6 space-y-3">
+          <Button asChild variant="outline" className="w-full"><Link to="/live" search={{ sport: "nfl", tab: "scores", date: undefined }}>Explore scores without an account</Link></Button>
           <Field label="Username">
             <Input
               value={username}

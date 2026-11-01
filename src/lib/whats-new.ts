@@ -6,6 +6,7 @@
  * gives the bullet a "Take me there" link.
  */
 export const RECENT_HIGHLIGHTS: string[] = [
+  "Try BB Sports before joining: public welcome, guest Start/Sit and trade checks, shareable results, and home-screen support | /explore",
   "Trade Block upgrade: Best fits for you, asking positions on every listing, New and interest tags, sorting, plus alerts when a player you target hits the block | /trades?tab=market",
   "Trade HQ: one home for every deal — 3- and 4-team trades, a Trade Finder that matches your depth with other teams' needs, and alerts for every team at every step | /trades",
   "Scores Analytics: explore published sport statistics with interactive graphs, ranked bars, player profiles and clear source coverage — no fantasy scoring | /live/analytics/nfl",
