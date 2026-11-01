@@ -477,6 +477,24 @@ export function offenseFactor(teamPpg: number | null, leaguePpg: number, recentP
   return 1 + level + trend;
 }
 
+/** Pace: offensive plays per game vs league average (±3%) — more snaps, more chances. */
+export function paceFactor(playsPerGame: number | null, leagueAvg: number): number {
+  if (playsPerGame === null || !(leagueAvg > 0)) return 1;
+  return 1 + clamp((playsPerGame / leagueAvg - 1) * 0.3, -0.03, 0.03);
+}
+
+/**
+ * High-value role: his share of his team's red-zone targets vs his share of
+ * all targets (±4%). A receiver who gets the looks near the end zone scores
+ * more than his raw volume says. Needs 4+ team red-zone targets.
+ */
+export function redZoneFactor(rzTargets: number, teamRzTargets: number, targets: number, teamTargets: number): number {
+  if (teamRzTargets < 4 || !(teamTargets > 0) || targets <= 0) return 1;
+  const rzShare = rzTargets / teamRzTargets;
+  const share = targets / teamTargets;
+  return 1 + clamp(((rzShare - share) / Math.max(share, 0.05)) * 0.08, -0.04, 0.04);
+}
+
 /** Role direction: recent share of team volume vs his season share (±5%). */
 export function roleTrendFactor(seasonShare: number | null, recentShare: number | null): number {
   if (seasonShare === null || recentShare === null) return 1;

@@ -8,7 +8,7 @@
 import { getLeagueSettings } from "./engine.server";
 import { loadPlayerValues, marketValuesByPlayer, normalizeGroup } from "./player-value.server";
 import { qbTradeMultiplier, replacementLevels, starterLines } from "./player-value";
-import { contextSeries, lineFactor, offenseFactor, roleFactor, roleTrendFactor, sosMultiplier, streamerMultiplier, talentRate, touchShare, type LabFactor, type LabSlate } from "./trade-lab";
+import { contextSeries, lineFactor, offenseFactor, paceFactor, redZoneFactor, roleFactor, roleTrendFactor, sosMultiplier, streamerMultiplier, talentRate, touchShare, type LabFactor, type LabSlate } from "./trade-lab";
 import { canonicalTeamCode } from "./nfl-team-codes";
 import { unitGrades } from "./pff-model";
 import { scoreStatLine, type StatLine } from "./scoring";
@@ -153,12 +153,13 @@ export async function buildLabBoard(): Promise<LabBoard> {
   for (const row of stats) statsBy.set(row.player_id, [...(statsBy.get(row.player_id) ?? []), { week: row.week, s: (row.stats_json ?? {}) as never }]);
 
   const lastWeekNeeded = weeks[weeks.length - 1] ?? ctx.week;
-  const [prior, intel, pool, pffSeason, schedule] = await Promise.all([
+  const [prior, intel, pool, pffSeason, schedule, pbp] = await Promise.all([
     seasonStats(ctx.season - 1, people.map((x) => x.p.id)).catch(() => []),
     import("./lab-intel.server").then((m) => m.buildIntel(null)).catch(() => null as LabIntel | null),
     import("./lab.server").then((m) => m.buildPool(null)).catch(() => null),
     import("./pff.server").then((m) => m.readPffSeason("nfl", ctx.season)).catch(() => null),
     nflSchedule(ctx.season, ctx.week, lastWeekNeeded),
+    ctx.week > 1 ? import("./pbp-context.server").then((m) => m.loadPbpContext(ctx.season, ctx.week - 1)).catch(() => null) : Promise.resolve(null),
   ]);
   const priorBy = new Map<string, number[]>();
   const personById = new Map(people.map((x) => [x.p.id, x]));
@@ -208,6 +209,10 @@ export async function buildLabBoard(): Promise<LabBoard> {
   }
   const leaguePpg = teamPpg.size ? [...teamPpg.values()].reduce((a, b) => a + b.season, 0) / teamPpg.size : 0;
   const units = unitGrades(pffSeason, ctx.week - 1);
+  // Play-by-play: pace (plays/game) and red-zone looks, through last week only.
+  const offenseRows = Object.entries(pbp?.offense ?? {}).filter(([, o]) => o.games > 0);
+  const leaguePace = offenseRows.length ? offenseRows.reduce((n, [, o]) => n + o.plays / o.games, 0) / offenseRows.length : 0;
+  const paceOf = (t: string) => { const o = pbp?.offense?.[t]; return o && o.games > 0 ? o.plays / o.games : null; };
 
   const shareOf = (id: string, pos: string) => {
     const u = intel?.usage[id];
@@ -270,6 +275,11 @@ export async function buildLabBoard(): Promise<LabBoard> {
     const roleTrend = roleTrendFactor(sh.season, sh.recent);
     const unit = units[team];
     const line = !skill ? 1 : lineFactor(pos === "RB" ? unit?.rb : unit?.pb);
+    const pace = skill ? paceFactor(paceOf(team), leaguePace) : 1;
+    const rec = pbp?.receivers?.[p.id];
+    const teamOff = pbp?.offense?.[rec?.team ?? team];
+    const rz = skill && pos !== "QB" && rec && teamOff ? redZoneFactor(rec.rzTargets, teamOff.rzTargets, rec.targets, teamOff.targets) : 1;
+    const ctxMult = off * roleTrend * line * pace * rz;
     const share = touchShare(recentTouch.get(p.id) ?? 0, teamTouch.get(`${p.nfl_team}|${pos}`) ?? 0);
     const role = roleFactor(share);
     const sos = (w: number) => {
@@ -277,10 +287,10 @@ export async function buildLabBoard(): Promise<LabBoard> {
       return opp && skill ? sosMultiplier(allowed.get(`${opp}|${pos}`), allowedAvg.get(pos) ?? 0) : 1;
     };
     const isBye = (w: number) => scheduledWeeks.has(w) && !!team && !oppOf.has(`${team}|${w}`);
-    const series = contextSeries(weeks, values.healthyWeekly.get(p.id), rate, off * roleTrend * line, sos, isBye);
+    const series = contextSeries(weeks, values.healthyWeekly.get(p.id), rate, ctxMult, sos, isBye);
     const weekly = weeklyTradeValue({
       weekly: series,
-      healthyRate: rate * off * roleTrend * line,
+      healthyRate: rate * ctxMult,
       injury: p.injury_status,
       replacement: perWeekRepl,
       starterLine: lines[pos] ?? 0,
@@ -305,6 +315,8 @@ export async function buildLabBoard(): Promise<LabBoard> {
       { key: "offense", label: "Offense", pct: pct(off), note: teamPpg.get(team) ? `${team} ${round1(teamPpg.get(team)!.season)} fantasy pts/gm vs ${round1(leaguePpg)} avg` : "No team data" },
       { key: "role", label: "Role trend", pct: pct(roleTrend * role), note: sh.season !== null ? `${pos === "RB" ? "Carry" : "Target"} share ${Math.round(sh.season * 100)}%${sh.recent !== null ? ` → ${Math.round(sh.recent * 100)}% last 3` : ""}` : "No usage feed" },
       { key: "line", label: pos === "RB" ? "Run blocking" : "Pass blocking", pct: pct(line), note: (pos === "RB" ? unit?.rb : unit?.pb) != null ? `Unit grade ${Math.round((pos === "RB" ? unit!.rb : unit!.pb)!)}` : "No charting yet" },
+      { key: "pace", label: "Pace", pct: pct(pace), note: paceOf(team) !== null ? `${team} ${round1(paceOf(team)!)} plays/gm vs ${round1(leaguePace)} avg` : "No play-by-play yet" },
+      { key: "redzone", label: "Red-zone looks", pct: pct(rz), note: rec && teamOff && teamOff.rzTargets >= 4 ? `${rec.rzTargets} of ${teamOff.rzTargets} team red-zone targets (${Math.round((rec.rzTargets / teamOff.rzTargets) * 100)}%) vs ${Math.round((rec.targets / Math.max(1, teamOff.targets)) * 100)}% of all targets` : "Not enough red-zone targets yet" },
       { key: "sos", label: "Schedule", pct: pct(sosMean), note: sosAvg !== null ? `Avg opponent rank ${Math.round(sosAvg)}/32 (1 = easiest)` : "Schedule not posted" },
     ].filter((f) => skill || f.key === "talent" || f.key === "form");
     const modelVor = weekly.total * role;
