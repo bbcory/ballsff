@@ -164,13 +164,25 @@ export function toTradePoints(value: number, maxValue: number): number {
 
 /**
  * Convert any league-relative internal value into the public 1–99 Value Grade.
- * The 1.35 curve deliberately opens more room near the top of the board, where
- * small differences matter most, while keeping replacement players visible.
+ * A square-root curve: the league's best asset is 99, every-week starters
+ * land in the 70s–80s, flex pieces in the 50s–60s and true depth below that.
+ * (The old 1.35 power curve pushed solid starters into the 30s.)
  */
+export const VALUE_GRADE_CURVE = 0.5;
 export function tradeValueGrade(value: number, maxValue = TRADE_SCALE_MAX): number {
   if (value <= 0 || maxValue <= 0) return 1;
   const ratio = Math.min(1, value / maxValue);
-  return Math.min(VALUE_GRADE_MAX, Math.max(1, Math.round(1 + 98 * Math.pow(ratio, 1.35))));
+  return Math.min(VALUE_GRADE_MAX, Math.max(1, Math.round(1 + 98 * Math.pow(ratio, VALUE_GRADE_CURVE))));
+}
+
+/** Plain tier name for a Value Grade. */
+export function valueGradeTier(grade: number): string {
+  if (grade >= 90) return "Elite";
+  if (grade >= 80) return "Every-week starter";
+  if (grade >= 68) return "Solid starter";
+  if (grade >= 55) return "Flex";
+  if (grade >= 35) return "Bench";
+  return "Fringe";
 }
 
 /**
