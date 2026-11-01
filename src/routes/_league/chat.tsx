@@ -13,6 +13,7 @@ import { createGroupThread, useChatThreads, useLeagueRooms } from "@/lib/chat-th
 import { useFriends, type Person } from "@/lib/friends";
 import { FriendsDirectory } from "@/components/account/friends-directory";
 import { SocialInbox } from "@/components/account/social-inbox";
+import { ActivitySection } from "@/components/inbox/activity-section";
 import { LeagueInvitesSection, TradeActionsSection, useInboxCount } from "@/components/inbox/inbox-button";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { UserAvatar } from "@/components/league/identity";
@@ -114,7 +115,7 @@ function ChatListPage() {
           )}
         </div>
       ) : tab === "requests" ? (
-        <div className="space-y-5"><TradeActionsSection /><LeagueInvitesSection /><SocialInbox /></div>
+        <div className="space-y-5"><TradeActionsSection /><LeagueInvitesSection /><SocialInbox /><ActivitySection /></div>
       ) : (
         <FriendsTab threads={threads.data ?? []} />
       )}
