@@ -12,7 +12,7 @@ export function PublicWelcome() {
       <Button variant="ghost" asChild><Link to="/login">Sign in <ArrowRight /></Link></Button>
     </header>
     <section className="relative isolate flex min-h-[420px] items-end overflow-hidden sm:min-h-[520px]">
-      <img src={stadium} width={1536} height={1024} alt="Football action under stadium lights" className="absolute inset-0 -z-20 h-full w-full object-cover" />
+      <img src={stadium} onError={(e) => { e.currentTarget.onerror = null; e.currentTarget.src = "/media/bb-sports-stadium.jpg"; }} width={1200} height={630} alt="Football action under stadium lights" className="absolute inset-0 -z-20 h-full w-full object-cover" />
       <div className="absolute inset-0 -z-10 bg-background/60" />
       <div className="mx-auto w-full max-w-6xl px-5 py-8 sm:py-12">
         <p className="mb-2 flex items-center gap-2 text-sm font-semibold text-lab"><Radio className="h-4 w-4" /> Every game. Your perspective.</p>

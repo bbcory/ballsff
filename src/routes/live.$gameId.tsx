@@ -52,19 +52,32 @@ export const Route = createFileRoute("/live/$gameId")({
       : undefined,
     ...(isScopedCompetition(search.competition) ? { competition: search.competition } : {}),
   }),
-  head: () => ({
+  loaderDeps: ({ search }) => ({ sport: search.sport, competition: normalizeCompetition(search.sport, search.competition) }),
+  loader: ({ context, params, deps }) => context.queryClient.ensureQueryData(scoreGameQuery(deps.sport, params.gameId, deps.competition)),
+  head: ({ loaderData, params, match }) => {
+    const game = loaderData?.game;
+    const title = game ? `${game.away.name} vs ${game.home.name} — ${APP_NAME}` : `Live Game Tracker | ${APP_NAME}`;
+    const description = game ? `${game.away.name} ${game.away.score} · ${game.home.name} ${game.home.score}. ${game.statusDetail}. Live plays and box scores on BB Sports.` : "Live score, clock and play-by-play for this game.";
+    const url = new URL(`/live/${encodeURIComponent(params.gameId)}`, "https://bbsports.app");
+    url.searchParams.set("sport", match.search.sport);
+    const competition = normalizeCompetition(match.search.sport, match.search.competition);
+    if (competition) url.searchParams.set("competition", competition);
+    return {
     meta: [
-      { title: `Live Game Tracker | ${APP_NAME}` },
+      { title },
       {
         name: "description",
-        content: "Live score, clock and play-by-play for this game, updating as each play lands.",
+        content: description,
       },
-      { property: "og:title", content: `Live Game Tracker | ${APP_NAME}` },
-      { property: "og:description", content: "Score, clock and every play as it happens." },
+      { property: "og:title", content: title },
+      { property: "og:description", content: description },
+      { property: "og:url", content: url.toString() },
+      { name: "robots", content: game ? "index, follow" : "noindex, follow" },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],
-  }),
+    links: [{ rel: "canonical", href: url.toString() }],
+  }; },
   component: GameCenterPage,
 });
 

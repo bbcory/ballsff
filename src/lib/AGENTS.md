@@ -3,6 +3,7 @@
 - Body map: one merged Z-Anatomy GLB, per-vertex regions via body-regions.ts (tested) — one draw call.
 - Breakouts: pure breakout-model.ts (HQ: breakout-hq.ts); NFL weights from breakout-backtest.ts.
 - Charts: components/charts + lib/chart-series.ts; gaps never filled.
+- Shared feed-refresh cadence is claimed durably in live_refresh_claims before upstream reads; scheduler and viewer paths share it, and failed claims never bypass it.
 - Scores analytics use scores-analytics.ts pure numeric/peer helpers and sport/competition/mode-keyed provider adapters; publish sample bounds, never substitute fantasy scores or unscoped statistics for unavailable competition data.
 - Scores chart labels and unit wording are presentation-only in components/live/scores-analytics-labels.ts; keep real values unchanged and expose advanced comparisons only on demand so the default remains a readable leader chart.
 - UFC division identity is canonicalized by ufc-divisions.ts at ingestion and snapshot reads; shared sport feeds request English through sports-language.ts so geographic localization cannot change division gender, P4P classification or display labels.
