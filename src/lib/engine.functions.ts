@@ -919,6 +919,73 @@ export const proposeLeagueTrade = createServerFn({ method: "POST" })
     return result;
   });
 
+/** Propose a 2–4 team trade where every piece has its own destination. */
+export const proposeMultiTeamTrade = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator(
+    (d: {
+      leagueId: string;
+      proposerTeamId: string;
+      teamIds: string[];
+      items: { kind: "player" | "pick"; id: string; from: string; to: string }[];
+      note?: string;
+    }) => d,
+  )
+  .handler(async ({ data, context }) => {
+    const role = await assertMember(data.leagueId, context.userId);
+    await assertTeamOwner(data.leagueId, data.proposerTeamId, context.userId, role);
+    const result = await (await tx()).proposeMultiTrade({
+      leagueId: data.leagueId,
+      userId: context.userId,
+      proposerTeamId: data.proposerTeamId,
+      teamIds: data.teamIds.slice(0, 4),
+      items: data.items.slice(0, 40),
+      note: (data.note ?? "").slice(0, 500),
+    });
+    const n = await import("./notify.server");
+    await n
+      .notifyTradeProposed({ leagueId: data.leagueId, tradeId: result.tradeId, fromTeamId: data.proposerTeamId, proposerId: context.userId })
+      .catch(() => null);
+    return result;
+  });
+
+/** Trades waiting on my answer, across every league I'm in — for the inbox. */
+export const myTradeActions = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: teams } = await supabaseAdmin.from("teams_v2").select("id, league_id, name").eq("owner_user_id", context.userId);
+    const teamIds = (teams ?? []).map((t) => t.id);
+    if (!teamIds.length) return { items: [] };
+    const { data: parties } = await supabaseAdmin
+      .from("league_trade_parties")
+      .select("trade_id, team_id, league_id")
+      .in("team_id", teamIds)
+      .eq("is_proposer", false)
+      .is("accepted_at", null);
+    const tradeIds = [...new Set((parties ?? []).map((p) => p.trade_id))];
+    if (!tradeIds.length) return { items: [] };
+    const [{ data: trades }, { data: allParties }, { data: leagues }] = await Promise.all([
+      supabaseAdmin.from("league_trades").select("id, league_id, from_team_id, status, created_at").in("id", tradeIds).eq("status", "pending"),
+      supabaseAdmin.from("league_trade_parties").select("trade_id, team_id").in("trade_id", tradeIds),
+      supabaseAdmin.from("leagues").select("id, name").in("id", [...new Set((parties ?? []).map((p) => p.league_id))]),
+    ]);
+    const proposerIds = [...new Set((trades ?? []).map((t) => t.from_team_id))];
+    const { data: proposers } = proposerIds.length
+      ? await supabaseAdmin.from("teams_v2").select("id, name").in("id", proposerIds)
+      : { data: [] };
+    return {
+      items: (trades ?? []).map((t) => ({
+        tradeId: t.id,
+        leagueId: t.league_id,
+        leagueName: leagues?.find((l) => l.id === t.league_id)?.name ?? "League",
+        fromName: proposers?.find((p) => p.id === t.from_team_id)?.name ?? "A team",
+        teamCount: (allParties ?? []).filter((p) => p.trade_id === t.id).length,
+        createdAt: t.created_at,
+      })),
+    };
+  });
+
 export const respondLeagueTrade = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: { leagueId: string; tradeId: string; action: "accept" | "reject" | "cancel" | "approve" | "veto" }) => d)
@@ -948,6 +1015,7 @@ export const respondLeagueTrade = createServerFn({ method: "POST" })
           toTeamId: trade.to_team_id,
           actorId: context.userId,
           action: data.action,
+          status: (result as { status?: string }).status,
         })
         .catch(() => null);
     }
@@ -1031,8 +1099,10 @@ export const commishExecuteLeagueTrade = createServerFn({ method: "POST" })
         leagueId: data.leagueId,
         fromTeamId: data.fromTeamId,
         toTeamId: data.toTeamId,
+        tradeId: result.tradeId,
         actorId: context.userId,
         action: "approve",
+        status: "executed",
       })
       .catch(() => null);
     return result;
