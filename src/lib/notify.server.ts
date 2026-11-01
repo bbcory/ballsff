@@ -7,6 +7,7 @@
  * the body adds the one detail that makes someone act. No raw IDs, no essays.
  */
 import { sendPushToUsers, type PushMessage } from "./push.server";
+import { BURST_WINDOW_MS, URGENT_CATEGORIES, allowPush, digestMessage, groupByUser } from "./notify-burst";
 
 export type NotifyCategory =
   | "chat_all"
@@ -68,22 +69,57 @@ async function admin() {
   return supabaseAdmin;
 }
 
-/** Filter a recipient list down to users who want this kind of alert right now. */
-async function allowedRecipients(userIds: string[], category: NotifyCategory) {
+/**
+ * Split recipients: `feed` = users who want this kind of alert at all (saved to
+ * Activity), `push` = the subset who should get a phone buzz right now.
+ */
+async function audience(userIds: string[], category: NotifyCategory) {
   const unique = [...new Set(userIds)].filter(Boolean);
-  if (unique.length === 0) return [];
+  if (unique.length === 0) return { feed: [] as string[], push: [] as string[] };
   const db = await admin();
   const { data } = await db.from("notification_preferences").select("*").in("user_id", unique);
   const byUser = new Map((data ?? []).map((r) => [r.user_id, r as unknown as PrefRow]));
-  return unique.filter((id) => {
+  const feed: string[] = [];
+  const push: string[] = [];
+  for (const id of unique) {
     const row = byUser.get(id);
-    if (!row) return NOTIFY_DEFAULTS[category];
-    if (!row.push_enabled) return false;
+    if (!row) {
+      if (NOTIFY_DEFAULTS[category]) { feed.push(id); push.push(id); }
+      continue;
+    }
     const value = row[category];
-    if (value === false) return false;
-    if (value === undefined && !NOTIFY_DEFAULTS[category]) return false;
-    return !inQuietHours(row);
-  });
+    if (value === false || (value === undefined && !NOTIFY_DEFAULTS[category])) continue;
+    feed.push(id);
+    if (row.push_enabled && !inQuietHours(row)) push.push(id);
+  }
+  return { feed, push };
+}
+
+/** Drop users who already got too many non-urgent pushes in the burst window. */
+async function underBurstCap(userIds: string[], category: NotifyCategory) {
+  if (userIds.length === 0 || URGENT_CATEGORIES.has(category)) return userIds;
+  const db = await admin();
+  const since = new Date(Date.now() - BURST_WINDOW_MS).toISOString();
+  const { data } = await db
+    .from("user_notifications")
+    .select("user_id")
+    .in("user_id", userIds)
+    .eq("pushed", true)
+    .gte("created_at", since);
+  const counts = new Map<string, number>();
+  for (const r of data ?? []) counts.set(r.user_id, (counts.get(r.user_id) ?? 0) + 1);
+  return userIds.filter((id) => allowPush(category, counts.get(id) ?? 0));
+}
+
+async function saveFeed(
+  rows: Array<{ user_id: string; category: string; title: string; body: string; path?: string; pushed: boolean }>,
+) {
+  if (rows.length === 0) return;
+  const db = await admin();
+  const { error } = await db.from("user_notifications").insert(
+    rows.map((r) => ({ ...r, title: r.title.slice(0, 200), body: r.body.slice(0, 500), path: r.path ?? null })),
+  );
+  if (error) console.error("user_notifications insert failed", error.message);
 }
 
 /** Core entry point: every notification in the app goes through here. */
@@ -92,9 +128,44 @@ export async function notify(
   category: NotifyCategory,
   message: PushMessage,
 ) {
-  const recipients = await allowedRecipients(userIds, category);
-  if (recipients.length === 0) return { sent: 0 };
-  return sendPushToUsers(recipients, message);
+  const { feed, push } = await audience(userIds, category);
+  if (feed.length === 0) return { sent: 0 };
+  const pushTo = await underBurstCap(push, category);
+  const pushSet = new Set(pushTo);
+  await saveFeed(feed.map((user_id) => ({ user_id, category, ...message, pushed: pushSet.has(user_id) })));
+  if (pushTo.length === 0) return { sent: 0 };
+  return sendPushToUsers(pushTo, message);
+}
+
+/**
+ * Batch path for bursty sources (news): every item is saved to Activity, but
+ * each user gets at most one bundled push per run.
+ */
+export async function notifyDigest(
+  category: NotifyCategory,
+  entries: Array<{ users: string[]; item: PushMessage }>,
+  label: string,
+) {
+  const grouped = groupByUser(entries);
+  const all = [...grouped.keys()];
+  const { feed, push } = await audience(all, category);
+  const pushTo = new Set(await underBurstCap(push, category));
+  const rows: Parameters<typeof saveFeed>[0] = [];
+  for (const user of feed) {
+    for (const item of grouped.get(user) ?? []) rows.push({ user_id: user, category, ...item, pushed: false });
+  }
+  // Mark one row per pushed user so the burst cap counts the digest once.
+  const marked = new Set<string>();
+  for (const r of rows) if (pushTo.has(r.user_id) && !marked.has(r.user_id)) { r.pushed = true; marked.add(r.user_id); }
+  await saveFeed(rows);
+  let sent = 0;
+  for (const user of pushTo) {
+    const msg = digestMessage(grouped.get(user) ?? [], label);
+    if (!msg) continue;
+    const res = await sendPushToUsers([user], msg);
+    sent += res.sent;
+  }
+  return { sent };
 }
 
 /**
