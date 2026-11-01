@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Maximize2, RefreshCw, Sparkles, X } from "lucide-react";
+import { ArrowUpRight, Check, Clock3, Maximize2, RefreshCw, ShieldAlert, Sparkles, Target, X } from "lucide-react";
+import { createPortal } from "react-dom";
+import { Button } from "@/components/ui/button";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { Crown, Users } from "lucide-react";
@@ -14,7 +16,7 @@ import { createLabPoll, startSitTake } from "@/lib/lab.functions";
 import { lineupSwaps, myTeam, type LabPlayer } from "@/lib/lab";
 import { availability } from "@/lib/player-context";
 import { RangeStrip } from "@/components/charts/kit";
-import { explainStartSit } from "@/lib/start-sit-reasoning";
+import { explainStartSit, type StartSitEvidence } from "@/lib/start-sit-reasoning";
 
 export const Route = createFileRoute("/lab/start-sit")({
   validateSearch: (s: Record<string, unknown>) => ({ ids: typeof s["ids"] === "string" ? s["ids"] : undefined }),
@@ -123,8 +125,8 @@ function StartSitPage() {
               const rg = weekRange(p);
               return `${p.name} (${p.pos}, ${p.team}${p.opp ? ` vs ${p.opp}` : ", bye"}${p.injury ? `, ${p.injury}` : ""}${rostered(p.id) ? ", on manager's team" : ""}): proj ${p.week} (range ${rg.lo}-${rg.hi}), ${p.posRank ? `${p.pos}${p.posRank}, ` : ""}matchup rank ${r ?? "?"}/32 (1=easiest), season ${p.ppg} ppg, last3 ${u.last3Ppr ?? "?"}, ${p.pos === "RB" ? `carry share ${u.carShare ?? "?"}%` : `target share ${u.tgtShare ?? "?"}%`}, team total ${implied(p.team) ?? "?"}, boom ${p.boom}%${p.projMove ? `, proj moved ${p.projMove} since Tue` : ""}${p.why?.length ? `, drivers: ${p.why.join("; ")}` : ""}${flagFor(p.team).length ? `, notes: ${flagFor(p.team).join("; ")}` : ""}`;
             }).join("\n") + `\nModel pick: ${first.name}, confidence ${conf ?? "?"}.\nComparative evidence: ${result.evidence.map((e) => `${e.favors}: ${e.text}`).join("\n")}\nExplanation: ${result.summary}\nCaution: ${result.caveat}`} />
-            <button type="button" onClick={() => setShot(true)} className="mt-2 flex w-full items-center justify-center gap-1.5 rounded-xl border border-border bg-surface-2/60 py-2 text-[12px] font-semibold"><Maximize2 className="h-3.5 w-3.5" /> Full screen for screenshot</button>
-            {shot && <ShotView order={order} first={first} conf={conf} take={takeText} reasoning={verdictText} week={pool.week} mr={(p) => (p.opp ? ranks.get(`${p.opp}|${p.pos}`) ?? null : null)} usage={(p) => usageSummary(intel?.usage[p.id])} onClose={() => setShot(false)} />}
+            <Button variant="outline" onClick={() => setShot(true)} className="mt-2 w-full text-xs"><Maximize2 /> Full screen comparison</Button>
+            {shot && <ShotView order={order} first={first} conf={conf} take={takeText} reasoning={verdictText} evidence={result.evidence} week={pool.week} mr={(p) => (p.opp ? ranks.get(`${p.opp}|${p.pos}`) ?? null : null)} usage={(p) => usageSummary(intel?.usage[p.id])} onClose={() => setShot(false)} />}
             <details className="mt-2 text-[11px] text-muted-foreground"><summary className="cursor-pointer font-semibold">Full breakdown</summary><div className="mt-2 space-y-2">{result.evidence.map((e, i) => <p key={`${e.kind}-${i}`}><b className={e.favors === "pick" ? "text-success" : "text-warning"}>{e.favors === "pick" ? "Supports the pick" : e.favors === "alternative" ? "Other player's edge" : "Watch out"}: </b>{e.text}</p>)}{result.drivers.length > 0 && <p><b>Engine context: </b>{result.drivers.join("; ")}</p>}{!result.evidence.length && <p>{result.summary}</p>}</div></details>
           </section>
         );
@@ -298,49 +300,107 @@ function TakeBox({ ids, facts, team, onTake }: { ids: string; facts: string; tea
   );
 }
 
-/** Clean full-screen card of the whole call, sized for a phone screenshot. */
-function ShotView({ order, first, conf, take, reasoning, week, mr, usage, onClose }: {
-  order: LabPlayer[]; first: LabPlayer; conf: string | null; take: string; reasoning: string; week: number;
+/** Screenshot-ready comparison using the same loaded evidence and league projections. */
+function ShotView({ order, first, conf, take, reasoning, evidence, week, mr, usage, onClose }: {
+  order: LabPlayer[]; first: LabPlayer; conf: string | null; take: string; reasoning: string; evidence: StartSitEvidence[]; week: number;
   mr: (p: LabPlayer) => number | null; usage: (p: LabPlayer) => ReturnType<typeof usageSummary>; onClose: () => void;
 }) {
-  return (
-    <div className="fixed inset-0 z-[100] overflow-y-auto bg-background px-4 pb-8" style={{ paddingTop: "max(env(safe-area-inset-top), 16px)" }}>
-      <div className="mx-auto max-w-md">
-        <div className="flex items-center justify-between">
-          <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-lab">BB Lab · Start/Sit · Week {week}</p>
-          <button type="button" onClick={onClose} aria-label="Close" className="flex h-8 w-8 items-center justify-center rounded-full bg-surface-2"><X className="h-4 w-4" /></button>
+  useEffect(() => {
+    const previous = document.body.style.overflow;
+    const active = document.activeElement;
+    document.body.style.overflow = "hidden";
+    const handleKey = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
+    document.addEventListener("keydown", handleKey);
+    return () => {
+      document.body.style.overflow = previous;
+      document.removeEventListener("keydown", handleKey);
+      if (active instanceof HTMLElement) active.focus();
+    };
+  }, [onClose]);
+  const second = order[1];
+  const maxRange = Math.max(...order.map((p) => weekRange(p).hi), 1);
+  const gap = second ? Math.round((first.week - second.week) * 10) / 10 : null;
+  const labels: Record<StartSitEvidence["kind"], string> = { volume: "Workload", matchup: "Opponent", reliability: "Consistency", availability: "Availability", weather: "Weather", sample: "Data coverage" };
+  return createPortal(
+    <div role="dialog" aria-modal="true" aria-label="Start/Sit full screen comparison" className="fixed inset-0 z-[100] overflow-y-auto overscroll-contain bg-background px-4 pb-[max(env(safe-area-inset-bottom),24px)] pt-[max(env(safe-area-inset-top),16px)] motion-safe:animate-in motion-safe:fade-in-0 motion-safe:duration-200">
+      <div className="mx-auto w-full max-w-2xl">
+        <div className="flex items-center justify-between gap-3 border-b border-border pb-3">
+          <div>
+            <p className="flex items-center gap-1.5 text-[10px] font-bold uppercase text-lab"><Sparkles className="h-3.5 w-3.5" /> BB Lab · Week {week}</p>
+            <p className="mt-0.5 font-display text-xl uppercase">The start / sit call</p>
+          </div>
+          <Button autoFocus variant="secondary" size="icon" onClick={onClose} aria-label="Close comparison" title="Close comparison"><X /></Button>
         </div>
-        <div className="mt-3 rounded-2xl border border-success/40 bg-gradient-to-br from-success/15 via-surface-1 to-surface-1 p-4 text-center">
-          {first.headshot && <img src={first.headshot} alt="" className="mx-auto h-20 w-20 rounded-full bg-surface-2 object-cover ring-2 ring-success/60" />}
-          <p className="mt-2 flex items-center justify-center gap-1 text-[10px] font-bold uppercase tracking-[0.2em] text-success"><Crown className="h-3 w-3" /> {conf === "Toss-up" ? "Slight lean" : "Start"}</p>
-          <p className="font-display text-3xl uppercase leading-none">{first.name}</p>
-          <p className="mt-1 text-[12px] text-muted-foreground">{first.pos} · {first.team} · {first.opp ? `vs ${first.opp}` : "bye"}{conf ? ` · ${conf === "Toss-up" ? "toss-up" : `${conf.toLowerCase()} confidence`}` : ""}</p>
-          <p className="mt-3 text-left text-[13px] leading-snug">{take || reasoning}</p>
-        </div>
-        <div className="mt-3 space-y-2">
-          {order.map((p, i) => {
-            const rg = weekRange(p);
-            const u = usage(p);
-            const r = mr(p);
-            return (
-              <div key={p.id} className={`flex items-center gap-3 rounded-xl border p-2.5 ${i === 0 ? "border-success/50 bg-success/5" : "border-border bg-surface-1"}`}>
-                <span className="w-4 text-center font-display text-lg text-muted-foreground">{i + 1}</span>
-                {p.headshot ? <img src={p.headshot} alt="" className="h-11 w-11 shrink-0 rounded-full bg-surface-2 object-cover" /> : <span className="h-11 w-11 shrink-0 rounded-full bg-surface-2" />}
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-[13px] font-bold">{p.name}{p.injury ? <span className="ml-1 text-[10px] text-warning">{p.injury}</span> : null}</p>
-                  <p className="truncate text-[10px] text-muted-foreground">{p.pos}{p.posRank ? `${p.posRank}` : ""} · {p.opp ? `vs ${p.opp}` : "bye"}{r ? ` · matchup #${r}` : ""} · {p.pos === "RB" ? `${u.carShare ?? "—"}% carries` : p.pos === "QB" ? `${p.ppg} ppg` : `${u.tgtShare ?? "—"}% targets`}</p>
-                  {p.why?.[0] && <p className="truncate text-[10px] text-muted-foreground">{p.why.slice(0, 2).join(" · ")}</p>}
+
+        <section className="relative border-b border-success/30 py-5">
+          <div className="flex items-center gap-4">
+            <div className="relative shrink-0">
+              {first.headshot ? <img src={first.headshot} alt={first.name} className="h-20 w-20 rounded-full bg-surface-2 object-cover ring-2 ring-success/60 sm:h-24 sm:w-24" /> : <div className="flex h-20 w-20 items-center justify-center rounded-full bg-surface-2 font-display text-2xl ring-2 ring-success/60">{first.pos}</div>}
+              <span className="absolute -bottom-1 right-0 flex h-7 w-7 items-center justify-center rounded-full border-2 border-background bg-success text-success-foreground"><Crown className="h-4 w-4" /></span>
+            </div>
+            <div className="min-w-0 flex-1">
+              <p className="text-[10px] font-bold uppercase text-success">{conf === "Toss-up" ? "Slight lean" : "Recommended start"}</p>
+              <h2 className="mt-1 break-words font-display text-3xl uppercase leading-none sm:text-4xl">{first.name}</h2>
+              <p className="mt-2 text-xs text-muted-foreground">{first.pos} · {first.team} · {first.opp ? `vs ${first.opp}` : "Bye week"}</p>
+            </div>
+          </div>
+          <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-[11px] font-semibold">
+            {conf && <span className={`flex items-center gap-1.5 ${conf === "High" ? "text-success" : "text-warning"}`}><Target className="h-3.5 w-3.5" /> {conf === "Toss-up" ? "Close call" : `${conf} confidence`}</span>}
+            {gap !== null && <span className="flex items-center gap-1 text-foreground"><ArrowUpRight className="h-3.5 w-3.5 text-success" />{gap > 0 ? "+" : ""}{gap.toFixed(1)} projected point edge</span>}
+          </div>
+          <div className="mt-4 border-l-2 border-lab pl-3">
+            <p className="mb-1 flex items-center gap-1.5 text-[10px] font-bold uppercase text-lab"><Sparkles className="h-3 w-3" /> {take ? "The take" : "The reasoning"}</p>
+            <p className="text-[13px] leading-relaxed">{take || reasoning}</p>
+          </div>
+        </section>
+
+        <section className="py-4">
+          <h3 className="mb-3 text-[10px] font-bold uppercase text-muted-foreground">Side by side · This week</h3>
+          <div className="grid grid-cols-2 gap-2 sm:gap-3">
+            {order.map((p, i) => {
+              const rg = weekRange(p);
+              return <article key={p.id} className={`min-w-0 overflow-hidden rounded-lg border ${i === 0 ? "border-success/40 bg-success/5" : "border-border bg-surface-1"}`}>
+                <div className={`flex items-center justify-between border-b px-3 py-1.5 text-[9px] font-bold uppercase ${i === 0 ? "border-success/20 text-success" : "border-border text-muted-foreground"}`}><span>{i === 0 ? "Start" : `Alternative ${i}`}</span>{i === 0 ? <Crown className="h-3 w-3" /> : <span>#{i + 1}</span>}</div>
+                <div className="p-3">
+                  <div className="flex items-center gap-2">
+                    {p.headshot ? <img src={p.headshot} alt="" className="h-9 w-9 shrink-0 rounded-full bg-surface-2 object-cover" /> : <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-surface-2 text-xs font-bold">{p.pos}</span>}
+                    <div className="min-w-0"><p className="break-words text-xs font-bold leading-tight">{p.name}</p><p className="mt-1 text-[10px] text-muted-foreground">{p.pos}{p.posRank ? ` #${p.posRank}` : ""} · {p.team}</p></div>
+                  </div>
+                  {p.injury && <p className="mt-2 flex items-center gap-1 text-[10px] font-semibold text-warning"><ShieldAlert className="h-3 w-3 shrink-0" />{p.injury}</p>}
+                  <div className="mt-3 flex items-baseline gap-1.5"><p className={`font-display text-4xl leading-none tabular-nums ${i === 0 ? "text-success" : "text-lab"}`}>{p.week}</p><span className="text-[10px] text-muted-foreground">pts</span></div>
+                  <p className="mt-1 text-[9px] text-muted-foreground">Weekly projection</p>
+                  <div className="my-2.5"><RangeStrip floor={rg.lo} mid={p.week} ceiling={rg.hi} max={maxRange} win={i === 0} /></div>
+                  <div className="flex justify-between text-[10px] text-muted-foreground"><span>Low <b className="text-foreground">{rg.lo}</b></span><span>High <b className="text-foreground">{rg.hi}</b></span></div>
+                  <p className="mt-2 border-t border-border pt-2 text-[10px] text-muted-foreground">{p.opp ? `vs ${p.opp}` : "Bye week"}</p>
                 </div>
-                <div className="text-right">
-                  <p className={`font-display text-2xl leading-none tabular-nums ${i === 0 ? "text-success" : ""}`}>{p.week}</p>
-                  <p className="text-[9px] text-muted-foreground">{rg.lo}–{rg.hi}</p>
-                </div>
-              </div>
-            );
-          })}
-        </div>
-        <p className="mt-4 text-center text-[10px] text-muted-foreground">bbsports.app/lab</p>
+              </article>;
+            })}
+          </div>
+          <p className="mt-2 text-[10px] leading-relaxed text-muted-foreground">Model range, not a guaranteed floor or ceiling. Projections retain the selected scoring; historical averages below use PPR.</p>
+          <div className="mt-4 overflow-hidden rounded-lg border border-border">
+            <div className="grid grid-cols-[minmax(0,1.2fr)_repeat(2,minmax(0,1fr))] gap-2 bg-surface-2 px-3 py-2 text-[10px] font-bold">
+              <span className="text-muted-foreground">Key comparison</span><span className="break-words text-right text-success">{first.name}</span><span className="break-words text-right text-lab">{second?.name ?? "—"}</span>
+            </div>
+            {[
+              { label: "Recent workload / game", value: (p: LabPlayer) => { const u = usage(p); return p.pos === "RB" ? `${dash(u.car)} carries` : ["WR", "TE"].includes(p.pos) ? `${dash(u.tgt)} targets` : "—"; } },
+              { label: "Share of team workload", value: (p: LabPlayer) => { const u = usage(p); return p.pos === "RB" ? dash(u.carShare, "% carries") : ["WR", "TE"].includes(p.pos) ? dash(u.tgtShare, "% targets") : "—"; } },
+              { label: "Last 3 games · PPR / game", value: (p: LabPlayer) => dash(usage(p).last3Ppr) },
+              { label: "Season · PPR / game", value: (p: LabPlayer) => String(p.ppg) },
+              { label: "Opponent ease · 1 easiest", value: (p: LabPlayer) => mr(p) == null ? "—" : `#${mr(p)} / 32` },
+            ].map((row) => <div key={row.label} className="grid grid-cols-[minmax(0,1.2fr)_repeat(2,minmax(0,1fr))] items-center gap-2 border-t border-border px-3 py-2 text-[11px]"><span className="text-muted-foreground">{row.label}</span><span className="text-right font-semibold tabular-nums">{row.value(first)}</span><span className="text-right font-semibold tabular-nums">{second ? row.value(second) : "—"}</span></div>)}
+          </div>
+          {order.length > 2 && <p className="mt-2 text-[10px] text-muted-foreground">Key comparison shows the top two options.</p>}
+        </section>
+
+        {evidence.length > 0 && <section className="border-t border-border py-4">
+          <h3 className="mb-3 text-[10px] font-bold uppercase text-muted-foreground">What drives the decision</h3>
+          <div className="space-y-3">{evidence.map((e, i) => <div key={`${e.kind}-${i}`} className="flex items-start gap-2.5">
+            <span className={`mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full ${e.favors === "pick" ? "bg-success/15 text-success" : e.favors === "alternative" ? "bg-lab/15 text-lab" : "bg-warning/15 text-warning"}`}>{e.favors === "pick" ? <Check className="h-3.5 w-3.5" /> : e.favors === "alternative" ? <ArrowUpRight className="h-3.5 w-3.5" /> : <ShieldAlert className="h-3.5 w-3.5" />}</span>
+            <div className="min-w-0"><p className="text-[11px] font-bold">{labels[e.kind]} <span className="font-normal text-muted-foreground">· {e.favors === "pick" ? "Supports the start" : e.favors === "alternative" ? "Alternative’s edge" : "Keep in mind"}</span></p><p className="mt-1 text-xs leading-relaxed text-muted-foreground">{e.text}</p></div>
+          </div>)}</div>
+        </section>}
+        <footer className="flex items-center justify-between gap-3 border-t border-border py-3 text-[9px] text-muted-foreground"><span className="flex items-center gap-1"><Clock3 className="h-3 w-3" /> Week {week} · BB Lab</span><span>bbsports.app/lab</span></footer>
       </div>
-    </div>
+    </div>, document.body,
   );
 }
