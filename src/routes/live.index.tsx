@@ -4,7 +4,6 @@ import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CalendarDays, ChevronDown, RefreshCw, Search } from "lucide-react";
 import { CFB_DIVISIONS, isScopedCompetition, normalizeCompetition } from "@/lib/college-divisions";
 import { ScoresSearch } from "@/components/live/scores-search";
-import { Button } from "@/components/ui/button";
 import { ChartNoAxesCombined } from "lucide-react";
 
 import { APP_NAME } from "@/lib/app-config";
