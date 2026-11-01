@@ -46,6 +46,7 @@ export function boxToFantasyStats(json: Summary) {
   const athletes = new Map<string, Stats>();
   const kickers = new Map<string, { id: string; last: string }[]>();
   const teamDef = new Map<string, Stats>();
+  const teamOf = new Map<string, string>();
   const get = (id: string) => {
     let s = athletes.get(id);
     if (!s) athletes.set(id, (s = {}));
@@ -64,6 +65,7 @@ export function boxToFantasyStats(json: Summary) {
         if (!id) continue;
         const r = a.stats;
         const s = get(id);
+        teamOf.set(id, team);
         switch (cat.name) {
           case "passing": {
             const [cmp, att] = pair(at(r, "completions/passingAttempts"));
@@ -132,24 +134,60 @@ export function boxToFantasyStats(json: Summary) {
     add(get(k.id), bucket, 1);
   }
 
-  // Points allowed = opponent's score.
-  const comps = json.header?.competitions?.[0]?.competitors ?? [];
-  for (const c of comps) {
-    const team = canonicalTeamCode(c.team?.abbreviation ?? "");
-    const opp = comps.find((o) => o !== c);
+  // Safeties come from the scoring summary (credited to the scoring team's D/ST).
+  for (const sp of json.scoringPlays ?? []) {
+    if (!/safety/i.test(`${sp.type?.text ?? ""} ${sp.text ?? ""}`)) continue;
+    const team = canonicalTeamCode(sp.team?.abbreviation ?? "");
     const def = teamDef.get(team) ?? {};
-    def["pts_allow"] = num(opp?.score);
+    add(def, "safe", 1);
+    teamDef.set(team, def);
+  }
+
+  const comps = json.header?.competitions?.[0]?.competitors ?? [];
+  const codes = comps.map((c) => canonicalTeamCode(c.team?.abbreviation ?? ""));
+  // Fumble recoveries: a D/ST only earns the opponent's lost fumbles — the box
+  // score's "recovered" column also counts an offense falling on its own ball.
+  if (codes.length === 2) {
+    for (const [i, team] of codes.entries()) {
+      const opp = codes[1 - i];
+      const def = teamDef.get(team) ?? {};
+      delete def["fum_rec"];
+      let lost = 0;
+      for (const [eid, s] of athletes) if (s["fum_lost"] && teamOf.get(eid) === opp) lost += s["fum_lost"];
+      add(def, "fum_rec", lost);
+      teamDef.set(team, def);
+    }
+  }
+  // Points allowed = opponent's score minus points its D/ST scored itself
+  // (return/defensive TDs and safeties don't count against this defense).
+  for (const [i, c] of comps.entries()) {
+    const team = codes[i] ?? "";
+    const opp = comps.find((o) => o !== c);
+    const oppDef = teamDef.get(codes[1 - i] ?? "") ?? {};
+    const def = teamDef.get(team) ?? {};
+    const byOppDef = ((oppDef["def_td"] ?? 0) + (oppDef["st_td"] ?? 0)) * 6 + (oppDef["safe"] ?? 0) * 2;
+    def["pts_allow"] = Math.max(0, num(opp?.score) - byOppDef);
     teamDef.set(team, def);
   }
   return { athletes, teamDef, state: json.header?.competitions?.[0]?.status?.type?.state ?? "" };
 }
 
-function basePoints(s: Stats) {
+/** Standard ESPN-style points-allowed bracket for the baseline D/ST number. */
+function paPoints(pa: number) {
+  return pa === 0 ? 10 : pa <= 6 ? 7 : pa <= 13 ? 4 : pa <= 20 ? 1 : pa <= 27 ? 0 : pa <= 34 ? -1 : -4;
+}
+
+export function basePoints(s: Stats) {
   const g = (k: string) => s[k] ?? 0;
+  const isDef = "pts_allow" in s;
+  const def = isDef
+    ? g("sack") + g("def_int") * 2 + g("fum_rec") * 2 + (g("def_td") + g("st_td")) * 6 + g("safe") * 2 + paPoints(g("pts_allow"))
+    : 0;
   const std =
     g("pass_yd") / 25 + g("pass_td") * 4 - g("pass_int") * 2 +
     g("rush_yd") / 10 + g("rush_td") * 6 + g("rec_yd") / 10 + g("rec_td") * 6 - g("fum_lost") * 2 +
-    g("xpm") + (g("fgm_0_19") + g("fgm_20_29") + g("fgm_30_39")) * 3 + g("fgm_40_49") * 4 + (g("fgm_50_59") + g("fgm_60p")) * 5;
+    g("xpm") + (g("fgm_0_19") + g("fgm_20_29") + g("fgm_30_39")) * 3 + g("fgm_40_49") * 4 + (g("fgm_50_59") + g("fgm_60p")) * 5 +
+    def;
   const r = (v: number) => Math.round(v * 100) / 100;
   return { pts_std: r(std), pts_half_ppr: r(std + g("rec") * 0.5), pts_ppr: r(std + g("rec")) };
 }
@@ -228,21 +266,23 @@ async function run(season: number, week: number) {
     .or(`status.eq.in,and(status.eq.post,updated_at.gte.${recent})`);
   if (!games?.length) return { games: 0, written: 0 };
 
-  let written = 0;
-  for (const g of games) {
-    try {
-      const res = await fetch(`${SUMMARY}?event=${encodeURIComponent(g.external_id)}`, {
-        headers: { accept: "application/json", "user-agent": "Mozilla/5.0" },
-        signal: AbortSignal.timeout(8_000),
-      });
-      if (!res.ok) continue;
-      const parsed = boxToFantasyStats((await res.json()) as Summary);
-      written += await writeLive(db, season, week, parsed);
-    } catch {
-      /* one bad game shouldn't block the others */
-    }
-  }
-  return { games: games.length, written };
+  // All live games at once — one slow game no longer delays the rest.
+  const counts = await Promise.all(
+    games.map(async (g) => {
+      try {
+        const res = await fetch(`${SUMMARY}?event=${encodeURIComponent(g.external_id)}`, {
+          headers: { accept: "application/json", "user-agent": "Mozilla/5.0" },
+          signal: AbortSignal.timeout(6_000),
+        });
+        if (!res.ok) return 0;
+        const parsed = boxToFantasyStats((await res.json()) as Summary);
+        return await writeLive(db, season, week, parsed);
+      } catch {
+        return 0; /* one bad game shouldn't block the others */
+      }
+    }),
+  );
+  return { games: games.length, written: counts.reduce((a, b) => a + b, 0) };
 }
 
 async function writeLive(
