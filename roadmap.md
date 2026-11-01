@@ -1,5 +1,12 @@
 # Open work
 
+## Public promotion and traffic readiness
+- [ ] Public entry and guest exploration without exposing private leagues or admin tools.
+- [ ] Public sharing metadata and privacy-safe sharing; preserve existing graphic exports.
+- [ ] Manifest-only home-screen support and installation guidance; no offline caching.
+- [ ] Audit backend health, cached live ingestion, and practical traffic protections; no unsupported capacity promises.
+- [ ] Verify public desktop/phone flows, relevant regression tests, and document remaining production/load checks.
+
 ## Live conversions and current-week accuracy
 - [x] Add successful passing/rushing/receiving two-point conversions to the live box-score pass, without extra feed requests or duplicate credit; final replay outcomes and team/role matching tested.
 - [x] Refresh 2026 Week 8 official stat lines and active games under a job lease; all four conversion players match the summary, Burrow's standard PPR baseline is 42.48, and 504 official rows exactly match the weekly source. One existing zero-point active-only Sarratt row is absent from the current source and was preserved rather than invented/deleted.
