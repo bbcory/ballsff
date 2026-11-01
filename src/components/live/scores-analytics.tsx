@@ -8,11 +8,12 @@ import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Sheet, SheetContent, SheetTitle, SheetDescription } from '@/components/ui/sheet';
 import { metricPoints, metricRank, resultEntities, type ScoresAnalytics } from '@/lib/scores-analytics';
-import { readableMetric, displayStat, shortDefinition, usefulMetrics } from './scores-analytics-labels';
+import { readableMetric as metricLabel, displayStat, shortDefinition, usefulMetrics } from './scores-analytics-labels';
 function Choice({label,value,onChange,options}:{label:string;value:string;onChange:(v:string)=>void;options:{value:string;label:string}[]}) {
  return <div className="min-w-0 space-y-1"><p className="text-xs text-muted-foreground">{label}</p><Select value={value} onValueChange={onChange}><SelectTrigger aria-label={label} className="w-full text-sm"><SelectValue /></SelectTrigger><SelectContent>{options.map(o=><SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>)}</SelectContent></Select></div>;
 }
 export function ScoresAnalyticsBoard({data}:{data:ScoresAnalytics}) {
+ const readableMetric=(m: Parameters<typeof metricLabel>[0])=>metricLabel(m,data.sport);
  const sorted=usefulMetrics(data.metrics);
  const [metricKey,setMetricKey]=useState(sorted[0]?.key??''),[otherKey,setOtherKey]=useState(sorted[1]?.key??sorted[0]?.key??'');
  const [category,setCategory]=useState(sorted[0]?.group??''),[weeks,setWeeks]=useState(0),[group,setGroup]=useState('all'),[top,setTop]=useState(12),[minimum,setMinimum]=useState(0);
