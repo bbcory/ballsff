@@ -46,6 +46,7 @@ export function boxToFantasyStats(json: Summary) {
   const athletes = new Map<string, Stats>();
   const kickers = new Map<string, { id: string; last: string }[]>();
   const teamDef = new Map<string, Stats>();
+  const teamOf = new Map<string, string>();
   const get = (id: string) => {
     let s = athletes.get(id);
     if (!s) athletes.set(id, (s = {}));
@@ -64,6 +65,7 @@ export function boxToFantasyStats(json: Summary) {
         if (!id) continue;
         const r = a.stats;
         const s = get(id);
+        teamOf.set(id, team);
         switch (cat.name) {
           case "passing": {
             const [cmp, att] = pair(at(r, "completions/passingAttempts"));
