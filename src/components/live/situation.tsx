@@ -308,6 +308,7 @@ function Football({
         </>
       }
     >
+      <div className="live-visual-detail">
       <FootballField
         ballPct={card.ballPct ?? fallbackBallPct ?? null}
         firstDownPct={card.firstDownPct}
@@ -318,6 +319,7 @@ function Football({
         drive={drive}
         flash={flash}
       />
+      </div>
 
       {card.winPct != null ? (
         <WinChanceBar

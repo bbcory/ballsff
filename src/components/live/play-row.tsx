@@ -4,6 +4,7 @@ import {
   ArrowRight,
   ChevronDown,
   ChevronUp,
+  Cross,
   CircleDot,
   Crosshair,
   Flame,
@@ -24,6 +25,7 @@ import { specialTeamsPlay } from "@/lib/special-teams";
 import type { PlayContext } from "@/lib/play-tags";
 import { PlayScoreBadge } from "./career-moments";
 import { hoopsPlayName, shortName } from "@/lib/hoops-play-name";
+import { injuryLabel, playInjuries } from "@/lib/live-injuries";
 
 export interface LivePlay {
   sequence: number;
@@ -654,6 +656,7 @@ export function PlayRow({
 }) {
   const [expanded, setExpanded] = useState(false);
   const statLine = statFor?.(play) ?? "";
+  const injuries = useMemo(() => playInjuries(play.text), [play.text]);
   const when = [
     periodText(sport, play.period, play.periodLabel),
     sportHasClock(sport) ? play.clock : "",
@@ -860,6 +863,16 @@ export function PlayRow({
           </div>
         ) : null}
       </div>
+      {injuries.length > 0 ? (
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-destructive/30 bg-destructive/10 px-2.5 py-1.5">
+          {injuries.map((inj) => (
+            <span key={inj.name} className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-destructive">
+              <Cross className="size-3.5 shrink-0" strokeWidth={3} aria-hidden />
+              {injuryLabel(inj)}
+            </span>
+          ))}
+        </div>
+      ) : null}
       {latest && !special && detailItems.length > 0 ? (
         <div className={`grid border-t border-border/50 bg-surface-2/60 ${detailItems.length === 1 ? "grid-cols-1" : detailItems.length === 2 ? "grid-cols-2" : "grid-cols-3"}`}>
           {detailItems.map((item, index) => (

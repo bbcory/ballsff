@@ -10,6 +10,7 @@ import { Link } from "@tanstack/react-router";
 import { sportHasTeamProfiles, startEventLabel, type SportKey } from "@/lib/sports-config";
 import { GameViewers } from "@/components/live/game-viewers";
 import { GameActions } from "@/components/live/game-actions";
+import { MicroFootballField } from "@/components/live/field-map";
 import type {
   BasketballSituation,
   FootballSituation,
@@ -66,7 +67,9 @@ function TeamSide({
   date,
   hasBall,
   redZone,
+  timeouts = null,
 }: {
+  timeouts?: number | null;
   team: GameHeaderSide;
   game: GameHeaderGame;
   align: "left" | "right";
@@ -99,6 +102,13 @@ function TeamSide({
           {team.name || team.code}
         </p>
         {meta ? <p className="text-[10px] leading-tight text-muted-foreground">{meta}</p> : null}
+        {timeouts != null && live ? (
+          <span className={`mt-0.5 flex gap-1 ${align === "right" ? "justify-end" : ""}`} aria-label={`${timeouts} timeouts left`}>
+            {[0, 1, 2].map((i) => (
+              <span key={i} className={`h-1 w-2.5 rounded-full ${i < timeouts ? "bg-warning" : "bg-muted-foreground/25"}`} />
+            ))}
+          </span>
+        ) : null}
       </div>
       {redZone ? (
         <span className="shrink-0 rounded bg-destructive/20 px-1 py-0.5 text-[8px] font-bold uppercase leading-3 text-destructive">
@@ -135,11 +145,13 @@ function DetailStrip({
   game,
   card,
   pre,
+  fallbackBallPct,
 }: {
   sport: SportKey;
   game: GameHeaderGame;
   card: SituationCard | null;
   pre: boolean;
+  fallbackBallPct?: number | null | undefined;
 }) {
   if (pre || card?.kind === "final") return null;
 
@@ -148,33 +160,42 @@ function DetailStrip({
 
   if (card?.kind === "football") {
     const f = card as FootballSituation;
-    const timeouts = [f.timeouts.away, f.timeouts.home].some((t) => t != null);
-    if (!f.downDistance && !f.ballSpot && !timeouts && game.situation) {
-      // The situation feed has no drive detail yet; the raw string still beats nothing.
-      left = <BigChip>{game.situation}</BigChip>;
-    } else {
-      left = (
-        <>
-          {f.downDistance ? <BigChip>{f.downDistance}</BigChip> : null}
-          {f.ballSpot ? (
-            <span className="truncate text-[11px] uppercase tracking-wide text-muted-foreground">{f.ballSpot}</span>
-          ) : null}
-        </>
-      );
-    }
-    right = (
-      <>
-        {f.isRedZone ? (
-          <span className="rounded bg-destructive px-1.5 py-0.5 text-[9px] font-bold uppercase leading-4 text-destructive-foreground">
-            Red zone
-          </span>
-        ) : null}
-        {timeouts ? (
-          <span className="text-[10px] font-semibold uppercase tabular-nums text-muted-foreground">
-            TO {f.timeouts.away ?? "-"}/{f.timeouts.home ?? "-"}
-          </span>
-        ) : null}
-      </>
+    const offense = f.possession === game.home.code ? game.home : f.possession === game.away.code ? game.away : null;
+    const ballPct = f.ballPct ?? fallbackBallPct ?? null;
+    // The game row's situation string is only trusted when it reads like a down.
+    const situationDown = /^\s*(1st|2nd|3rd|4th)\s*&/i.test(game.situation ?? "") ? game.situation : "";
+    const raw = (f.downDistance || situationDown || "").trim();
+    const down = raw.replace(/\s+at\s+.*$/i, "");
+    const spot = f.ballSpot || raw.match(/\s+at\s+(.*)$/i)?.[1] || "";
+    const winLeader = f.winPct == null ? null : f.winPct >= 50 ? { code: game.home.code, pct: f.winPct } : { code: game.away.code, pct: 100 - f.winPct };
+    const driveLine = [f.possession ? `${f.possession} drive` : "", f.driveSummary].filter(Boolean).join(" · ");
+    return (
+      <div className="border-t border-border/50 bg-surface-2/70 px-3 pb-1 pl-4 pt-1.5">
+      {ballPct != null || raw ? (
+      <div className="flex items-center gap-3">
+        <MicroFootballField
+          className="min-w-0 flex-1"
+          ballPct={ballPct}
+          firstDownPct={f.firstDownPct}
+          logo={offense?.logo}
+          code={offense?.code ?? f.possession}
+          color={offense?.color}
+          redZone={f.isRedZone}
+        />
+        <div className="shrink-0 text-right leading-none">
+          <p className={`font-display text-[17px] font-bold tabular-nums ${f.isRedZone ? "text-destructive" : "text-foreground"}`}>{down || "—"}</p>
+          {spot ? <p className="mt-1 text-[10px] font-semibold uppercase tabular-nums text-muted-foreground">{spot}</p> : null}
+        </div>
+      </div>
+      ) : null}
+      {driveLine || winLeader || f.isRedZone ? (
+        <div className="mt-0.5 flex items-center gap-2 text-[10px] font-semibold uppercase tabular-nums text-muted-foreground">
+          {f.isRedZone ? <span className="rounded bg-destructive px-1 text-[9px] font-bold leading-4 text-destructive-foreground">Red zone</span> : null}
+          {driveLine ? <span className="min-w-0 truncate">{driveLine}</span> : null}
+          {winLeader ? <span className="ml-auto shrink-0 text-foreground">{winLeader.code} <span className="text-primary">{Math.round(winLeader.pct)}%</span> win</span> : null}
+        </div>
+      ) : null}
+      </div>
     );
   } else if (card?.kind === "mlb") {
     const m = card as MlbSituation;
@@ -258,7 +279,9 @@ export function GameHeader({
   onRefresh,
   onFollow,
   date,
+  fallbackBallPct,
 }: {
+  fallbackBallPct?: number | null | undefined;
   sport: SportKey;
   competition: string;
   game: GameHeaderGame;
@@ -342,6 +365,7 @@ export function GameHeader({
             date={date}
             hasBall={live && Boolean(game.possession) && game.possession === game.away.code}
             redZone={live && game.isRedZone && game.possession === game.away.code}
+            timeouts={card?.kind === "football" ? card.timeouts.away : null}
           />
           <span aria-hidden className="h-9 bg-border/60" />
           <TeamSide
@@ -355,11 +379,12 @@ export function GameHeader({
             date={date}
             hasBall={live && Boolean(game.possession) && game.possession === game.home.code}
             redZone={live && game.isRedZone && game.possession === game.home.code}
+            timeouts={card?.kind === "football" ? card.timeouts.home : null}
           />
         </div>
       </div>
 
-      <DetailStrip sport={sport} game={game} card={card} pre={pre} />
+      <DetailStrip sport={sport} game={game} card={card} pre={pre} fallbackBallPct={fallbackBallPct} />
     </section>
   );
 }

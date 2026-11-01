@@ -14,6 +14,7 @@ import { scoreGameQuery, liveSituationQuery, boxScoreQuery } from "@/lib/sports-
 import { buildStatLineIndex, playStatLine } from "@/lib/live-stat-lines";
 import { SituationPanel } from "@/components/live/situation";
 import { FootballField } from "@/components/live/field-map";
+import { LiveInjuryRibbon } from "@/components/live/live-injury-ribbon";
 
 import { getScoreGame } from "@/lib/sports-scores.functions";
 import { useGameFeedRealtime } from "@/lib/live-realtime";
@@ -253,6 +254,7 @@ function GameCenterPage() {
              statusLine={statusLine}
              live={live}
              card={situation.data?.card ?? null}
+             fallbackBallPct={footballField?.ballPct ?? null}
              gameId={gameId}
              signedIn={Boolean(user)}
              following={following}
@@ -467,7 +469,7 @@ function GameCenterPage() {
                 <BoxScore sport={sport} gameId={gameId} live={live} game={game} competition={activeCompetition} view={tab} />
               ) : (
                  <div className="min-w-0">
-                    {situation.data?.card ? (
+                    {situation.data?.card?.kind === "football" ? null : situation.data?.card ? (
                        <div className="mb-1.5 opacity-90">
                         <SituationPanel
                           card={situation.data.card}
@@ -492,6 +494,7 @@ function GameCenterPage() {
                     ) : ufc ? (
                       <div className="mb-2 opacity-90"><UfcFightCenter gameId={gameId} /></div>
                     ) : null}
+                    <LiveInjuryRibbon plays={plays} live={live} />
                     <BasketballSubstitutions sport={sport} plays={shownSubstitutions} />
                      {shownPlays.length === 0 ? (
                     <p className="rounded-xl border border-border bg-surface-2 p-4 text-sm text-muted-foreground">
