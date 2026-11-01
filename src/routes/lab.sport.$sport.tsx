@@ -8,10 +8,11 @@ import { getLabDailyData } from "@/lib/lab.functions";
 import { LAB_DAILY_SPORTS, isHurtOut, isLabDailySport, startScore, tradeScore, trendBoard, type LabDaily, type LabDailyPlayer, type LabDailySport } from "@/lib/lab-daily";
 import { BigStat, Card, Chip, Empty, Loading, Note, Segmented, ToolPage, Verdict } from "@/components/lab/lab-ui";
 import { Input } from "@/components/ui/input";
+import { BasketballAnalytics } from "@/components/lab/basketball-analytics";
 
-const TABS = ["rankings", "pickups", "trade", "start-sit", "trends", "leaders"] as const;
+const TABS = ["rankings", "analytics", "pickups", "trade", "start-sit", "trends", "leaders"] as const;
 type Tab = (typeof TABS)[number];
-const TAB_LABEL: Record<Tab, string> = { rankings: "Rankings", pickups: "Pickups", trade: "Trade", "start-sit": "Start/Sit", trends: "Trends", leaders: "Leaders" };
+const TAB_LABEL: Record<Tab, string> = { rankings: "Rankings", analytics: "Analytics", pickups: "Pickups", trade: "Trade", "start-sit": "Start/Sit", trends: "Trends", leaders: "Leaders" };
 
 export const Route = createFileRoute("/lab/sport/$sport")({
   validateSearch: (s: Record<string, unknown>): { tab?: Tab; player?: string } => ({
@@ -26,9 +27,9 @@ export const Route = createFileRoute("/lab/sport/$sport")({
     return {
       meta: [
         { title: `${label} Lab — Rankings, trades, pickups | BB Sports` },
-        { name: "description", content: `${label} fantasy rankings, trade checks, start/sit, pickups, trends and stat leaders.` },
+        { name: "description", content: `${label} fantasy rankings, trade checks, start/sit, pickups, trends and stat leaders. Basketball analytics include interactive graphs, position percentiles and recorded game trends.` },
         { property: "og:title", content: `${label} Lab | BB Sports` },
-        { property: "og:description", content: `${label} fantasy rankings, trade checks, start/sit, pickups, trends and stat leaders.` },
+        { property: "og:description", content: `${label} fantasy tools with basketball graphs, position profiles and recorded game trends.` },
         { property: "og:type", content: "website" },
         { name: "twitter:card", content: "summary" },
       ],
@@ -43,7 +44,7 @@ function SportLab() {
   const navigate = Route.useNavigate();
   const fn = useServerFn(getLabDailyData);
   const q = useQuery({ queryKey: ["lab", "daily", sport], queryFn: () => fn({ data: { sport } }), staleTime: 10 * 60_000 });
-  const label = LAB_DAILY_SPORTS.find((s) => s.key === sport)!.label;
+  const label = LAB_DAILY_SPORTS.find((s) => s.key === sport)?.label ?? "Sport";
 
   return (
     <ToolPage
@@ -59,13 +60,14 @@ function SportLab() {
       }
     >
       <div className="-mx-3 mb-3 flex gap-1.5 overflow-x-auto px-3">
-        {TABS.map((t) => (
+        {TABS.filter((t) => t !== "analytics" || sport === "nba").map((t) => (
           <Chip key={t} active={tab === t} onClick={() => void navigate({ search: { tab: t } })}>{TAB_LABEL[t]}</Chip>
         ))}
       </div>
       {q.isLoading ? <Loading /> : q.error || !q.data ? <Empty>Couldn't load {label.toLowerCase()} players right now.</Empty> : (
         <>
           {tab === "rankings" && <Rankings d={q.data} highlight={player} />}
+          {tab === "analytics" && (sport === "nba" ? <BasketballAnalytics data={q.data} /> : <Empty>Basketball analytics are available in the Basketball Lab.</Empty>)}
           {tab === "pickups" && <Pickups d={q.data} />}
           {tab === "trade" && <Trade d={q.data} />}
           {tab === "start-sit" && <StartSit d={q.data} />}

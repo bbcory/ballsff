@@ -1,7 +1,7 @@
 import { CartesianGrid, ReferenceLine, ResponsiveContainer, Scatter, ScatterChart, Tooltip, XAxis, YAxis, ZAxis } from "recharts";
 import type { GraphPoint } from "@/lib/lab-graphs";
 
-const POSITION_COLOR: Record<string, string> = { QB: "var(--chart-3)", RB: "var(--chart-1)", WR: "var(--lab)", TE: "var(--chart-4)" };
+const POSITION_COLOR: Record<string, string> = { QB: "var(--chart-3)", RB: "var(--chart-1)", WR: "var(--lab)", TE: "var(--chart-4)", PG: "var(--chart-1)", SG: "var(--lab)", SF: "var(--chart-3)", PF: "var(--chart-5)", C: "var(--chart-2)" };
 
 /** Touch/keyboard selection pins a detail outside the plot; hover is optional. */
 export function AnalysisScatter({ points, selectedId, onSelect, xLabel, yLabel, diagonal = false }: {
