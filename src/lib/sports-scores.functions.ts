@@ -124,6 +124,8 @@ export const pingScoreGame = createServerFn({ method: "POST" })
     gameId: String(input.gameId).slice(0, 40),
   }))
   .handler(async ({ data }) => {
+    const { claimRefresh } = await import("@/lib/shared-refresh.server");
+    if (!await claimRefresh(`heartbeat:${data.sport}:${data.competition}:${data.gameId}`, 1000)) return { live: true };
     const { getSportGameRow } = await import("@/lib/sports-scores.server");
     const game = await getSportGameRow(data.sport, data.gameId, data.competition);
     if (!game || game.status !== "in") return { live: false };

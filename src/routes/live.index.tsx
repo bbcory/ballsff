@@ -69,7 +69,10 @@ export const Route = createFileRoute("/live/")({
       { property: "og:description", content: "Every game, every league, play by play." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
+      { name: "robots", content: "index, follow" },
+      { property: "og:url", content: "https://bbsports.app/live" },
     ],
+    links: [{ rel: "canonical", href: "https://bbsports.app/live" }],
   }),
   component: ScoreboardPage,
 });

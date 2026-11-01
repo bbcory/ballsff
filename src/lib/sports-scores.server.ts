@@ -1425,10 +1425,12 @@ export async function listGamePlays(sport: SportKey, externalId: string, limit =
 }
 
 /** Run promises with a cap so one slow upstream call cannot stall a pass. */
-async function pooled<T>(items: T[], size: number, run: (item: T) => Promise<unknown>) {
+async function pooled<T, R>(items: T[], size: number, run: (item: T) => Promise<R>) {
+  const results: Array<R | null> = [];
   for (let i = 0; i < items.length; i += size) {
-    await Promise.all(items.slice(i, i + size).map((item) => run(item).catch(() => null)));
+    results.push(...await Promise.all(items.slice(i, i + size).map((item) => run(item).catch(() => null))));
   }
+  return results.filter((result): result is R => result !== null);
 }
 
 /**
