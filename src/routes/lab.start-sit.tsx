@@ -11,9 +11,10 @@ import { dash, gameFlags, matchupRanks, startReason, usageSummary } from "@/lib/
 import * as B from "@/lib/lab-boards";
 import { Card, InjuryTag, Loading, PageTitle, PlayerLine, PlayerPicker, ShareButton, TeamToggle, Why, shareLabCard } from "@/components/lab/lab-ui";
 import { createLabPoll, startSitTake } from "@/lib/lab.functions";
-import { lineupSwaps, myTeam, startSit, type LabPlayer } from "@/lib/lab";
+import { lineupSwaps, myTeam, type LabPlayer } from "@/lib/lab";
 import { availability } from "@/lib/player-context";
 import { RangeStrip } from "@/components/charts/kit";
+import { explainStartSit } from "@/lib/start-sit-reasoning";
 
 export const Route = createFileRoute("/lab/start-sit")({
   validateSearch: (s: Record<string, unknown>) => ({ ids: typeof s["ids"] === "string" ? s["ids"] : undefined }),
@@ -56,7 +57,7 @@ function StartSitPage() {
   const flags = useMemo(() => gameFlags(intel), [intel]);
   const picked = (ids ?? "").split(",").filter(Boolean).map((id) => byId.get(id)).filter(Boolean) as LabPlayer[];
   const set = (list: LabPlayer[]) => void navigate({ to: "/lab/start-sit", search: { ids: list.map((p) => p.id).join(",") || undefined }, replace: true });
-  const result = picked.length >= 2 ? startSit(picked) : null;
+  const result = picked.length >= 2 ? explainStartSit(picked, intel) : null;
   const conf = result ? confidence(result.order) : null;
   const team = myTeam(league);
   const swaps = useMemo(() => (useMyTeam && roster.length && team?.starters.length ? lineupSwaps(roster, slots, team.starters) : null), [useMyTeam, roster, slots, team]);
@@ -72,7 +73,7 @@ function StartSitPage() {
   if (poolLoading || !pool) return <Loading />;
   const order = result?.order ?? picked;
   const [first, second] = order;
-  const verdictText = first && second ? `${first.name} projects for ${first.week} vs ${second.week} (${(first.week - second.week).toFixed(1)} points ahead), with a ${weekRange(first).lo}–${weekRange(first).hi} range versus ${weekRange(second).lo}–${weekRange(second).hi}. ${startReason(first, usageSummary(intel?.usage[first.id]), first.opp ? ranks.get(`${first.opp}|${first.pos}`) ?? null : null)} ${flagFor(first.team).join(". ")}` : "";
+  const verdictText = result ? `${result.summary} ${result.caveat}` : "";
   return (
     <div>
       <PageTitle title="Start / Sit" sub={`Week ${pool.week}. Add any players — up to four — and we'll call it.`} />
@@ -80,7 +81,6 @@ function StartSitPage() {
 
       {result?.pick && first && second && (() => {
         const toss = conf === "Toss-up";
-        const mr = first.opp ? ranks.get(`${first.opp}|${first.pos}`) ?? null : null;
         const chips = order.slice(0, 2).flatMap((p) => {
           const out: { t: string; bad: boolean }[] = [];
           if (p.injury) out.push({ t: `${p.name.split(" ").slice(-1)[0]}: ${p.injury}`, bad: true });
@@ -105,9 +105,10 @@ function StartSitPage() {
                 <p className={`flex items-center gap-1 text-[10px] font-bold uppercase tracking-[0.18em] ${toss ? "text-warning" : "text-success"}`}><Crown className="h-3 w-3" /> {toss ? "Toss-up · slight lean" : "Start"}</p>
                 <p className="truncate font-display text-2xl uppercase leading-none">{first.name}</p>
                 <p className="mt-1 text-[13px] font-semibold leading-snug">
-                  {toss ? `Too close to call — ${first.name.split(" ").slice(-1)[0]} by ${(first.week - second.week).toFixed(1)}. Go with the matchup you trust.` : `${(first.week - second.week).toFixed(1)} points better than ${second.name}.`}
+                  {result.summary}
                 </p>
-                <p className="mt-0.5 text-[12px] text-muted-foreground">{startReason(first, usageSummary(intel?.usage[first.id]), mr)}</p>
+                <p className="mt-1 text-[12px] text-muted-foreground">{result.caveat}</p>
+                <p className="mt-1 text-[10px] text-muted-foreground">Projected {first.week} vs {second.week} · context is already included, not added again</p>
               </div>
               {conf && <span className={`shrink-0 rounded-full px-2 py-1 text-[10px] font-bold uppercase ${conf === "High" ? "bg-success/20 text-success" : conf === "Medium" ? "bg-warning/20 text-warning" : "bg-surface-2 text-muted-foreground"}`}>{conf === "Toss-up" ? "Toss-up" : `${conf} confidence`}</span>}
             </div>
@@ -121,10 +122,10 @@ function StartSitPage() {
               const r = p.opp ? ranks.get(`${p.opp}|${p.pos}`) ?? null : null;
               const rg = weekRange(p);
               return `${p.name} (${p.pos}, ${p.team}${p.opp ? ` vs ${p.opp}` : ", bye"}${p.injury ? `, ${p.injury}` : ""}${rostered(p.id) ? ", on manager's team" : ""}): proj ${p.week} (range ${rg.lo}-${rg.hi}), ${p.posRank ? `${p.pos}${p.posRank}, ` : ""}matchup rank ${r ?? "?"}/32 (1=easiest), season ${p.ppg} ppg, last3 ${u.last3Ppr ?? "?"}, ${p.pos === "RB" ? `carry share ${u.carShare ?? "?"}%` : `target share ${u.tgtShare ?? "?"}%`}, team total ${implied(p.team) ?? "?"}, boom ${p.boom}%${p.projMove ? `, proj moved ${p.projMove} since Tue` : ""}${p.why?.length ? `, drivers: ${p.why.join("; ")}` : ""}${flagFor(p.team).length ? `, notes: ${flagFor(p.team).join("; ")}` : ""}`;
-            }).join("\n") + `\nModel pick: ${first.name}, confidence ${conf ?? "?"}.`} />
+            }).join("\n") + `\nModel pick: ${first.name}, confidence ${conf ?? "?"}.\nComparative evidence: ${result.evidence.map((e) => `${e.favors}: ${e.text}`).join("\n")}\nExplanation: ${result.summary}\nCaution: ${result.caveat}`} />
             <button type="button" onClick={() => setShot(true)} className="mt-2 flex w-full items-center justify-center gap-1.5 rounded-xl border border-border bg-surface-2/60 py-2 text-[12px] font-semibold"><Maximize2 className="h-3.5 w-3.5" /> Full screen for screenshot</button>
-            {shot && <ShotView order={order} first={first} conf={conf} take={takeText} week={pool.week} mr={(p) => (p.opp ? ranks.get(`${p.opp}|${p.pos}`) ?? null : null)} usage={(p) => usageSummary(intel?.usage[p.id])} onClose={() => setShot(false)} />}
-            <details className="mt-2 text-[11px] text-muted-foreground"><summary className="cursor-pointer font-semibold">Full breakdown</summary><p className="mt-1">{verdictText}</p></details>
+            {shot && <ShotView order={order} first={first} conf={conf} take={takeText} reasoning={verdictText} week={pool.week} mr={(p) => (p.opp ? ranks.get(`${p.opp}|${p.pos}`) ?? null : null)} usage={(p) => usageSummary(intel?.usage[p.id])} onClose={() => setShot(false)} />}
+            <details className="mt-2 text-[11px] text-muted-foreground"><summary className="cursor-pointer font-semibold">Full breakdown</summary><div className="mt-2 space-y-2">{result.evidence.map((e, i) => <p key={`${e.kind}-${i}`}><b className={e.favors === "pick" ? "text-success" : "text-warning"}>{e.favors === "pick" ? "Supports the pick" : e.favors === "alternative" ? "Other player's edge" : "Watch out"}: </b>{e.text}</p>)}{result.drivers.length > 0 && <p><b>Engine context: </b>{result.drivers.join("; ")}</p>}{!result.evidence.length && <p>{result.summary}</p>}</div></details>
           </section>
         );
       })()}
@@ -231,7 +232,7 @@ function StartSitPage() {
 
       {result?.pick && (
         <div className="mb-3 flex flex-wrap gap-2">
-          <ShareButton onShare={() => void shareLabCard({ kicker: `Week ${pool.week} start/sit`, title: `Start ${result.pick!.name}`, lines: result.order.map((p) => ({ left: p.name, right: String(p.week) })), footer: result.line })} />
+          <ShareButton onShare={() => void shareLabCard({ kicker: `Week ${pool.week} start/sit`, title: `Start ${result.pick?.name ?? ""}`, lines: result.order.map((p) => ({ left: p.name, right: String(p.week) })), footer: verdictText })} />
           <button type="button" onClick={() => void poll({ data: { kind: "start", question: `Who do I start: ${picked.map((p) => p.name).join(" or ")}?`, options: picked.map((p) => p.name), closesAt: picked.map((p) => p.kickoff).filter(Boolean).sort()[0] ?? null } }).then(() => toast.success("Poll sent to your friends")).catch((e: Error) => toast.error(e.message))} className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-border px-3 text-xs font-semibold"><Users className="h-3.5 w-3.5" /> Ask friends to vote</button>
         </div>
       )}
@@ -278,7 +279,7 @@ function TakeBox({ ids, facts, team, onTake }: { ids: string; facts: string; tea
   const write = useServerFn(startSitTake);
   const [n, setN] = useState(0);
   const q = useQuery({
-    queryKey: ["lab-take", ids, n],
+    queryKey: ["lab-take", "reasoning-v2", ids, facts, team, n],
     queryFn: () => write({ data: { facts, team, fresh: n > 0 } }),
     staleTime: 10 * 60_000,
     retry: false,
@@ -298,8 +299,8 @@ function TakeBox({ ids, facts, team, onTake }: { ids: string; facts: string; tea
 }
 
 /** Clean full-screen card of the whole call, sized for a phone screenshot. */
-function ShotView({ order, first, conf, take, week, mr, usage, onClose }: {
-  order: LabPlayer[]; first: LabPlayer; conf: string | null; take: string; week: number;
+function ShotView({ order, first, conf, take, reasoning, week, mr, usage, onClose }: {
+  order: LabPlayer[]; first: LabPlayer; conf: string | null; take: string; reasoning: string; week: number;
   mr: (p: LabPlayer) => number | null; usage: (p: LabPlayer) => ReturnType<typeof usageSummary>; onClose: () => void;
 }) {
   return (
@@ -314,7 +315,7 @@ function ShotView({ order, first, conf, take, week, mr, usage, onClose }: {
           <p className="mt-2 flex items-center justify-center gap-1 text-[10px] font-bold uppercase tracking-[0.2em] text-success"><Crown className="h-3 w-3" /> {conf === "Toss-up" ? "Slight lean" : "Start"}</p>
           <p className="font-display text-3xl uppercase leading-none">{first.name}</p>
           <p className="mt-1 text-[12px] text-muted-foreground">{first.pos} · {first.team} · {first.opp ? `vs ${first.opp}` : "bye"}{conf ? ` · ${conf === "Toss-up" ? "toss-up" : `${conf.toLowerCase()} confidence`}` : ""}</p>
-          {take && <p className="mt-3 text-left text-[13px] leading-snug">{take}</p>}
+          <p className="mt-3 text-left text-[13px] leading-snug">{take || reasoning}</p>
         </div>
         <div className="mt-3 space-y-2">
           {order.map((p, i) => {

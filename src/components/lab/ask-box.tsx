@@ -6,10 +6,11 @@ import { Search } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { ASK_EXAMPLES, buildNameIndex, parseQuestion, type AskResult } from "@/lib/lab-ask";
 import { bumpLabTrending } from "@/lib/lab.functions";
-import { bestPickups, checkTrade, dropCandidate, letter, playoffStrength, startSit, type LabPlayer } from "@/lib/lab";
+import { bestPickups, checkTrade, dropCandidate, letter, playoffStrength, type LabPlayer } from "@/lib/lab";
 import { useLab, useLabIntel } from "./lab-context";
 import * as B from "@/lib/lab-boards";
 import { GradeChip, PlayerLine, Verdict } from "./lab-ui";
+import { explainStartSit } from "@/lib/start-sit-reasoning";
 
 /** Free question box. Compact mode jumps to the Ask page. */
 export function AskBox({ compact = false, initial = "" }: { compact?: boolean; initial?: string }) {
@@ -41,6 +42,7 @@ export function AskBox({ compact = false, initial = "" }: { compact?: boolean; i
 
 export function AskAnswer({ question }: { question: string }) {
   const { pool, roster, slots, free, league } = useLab();
+  const intel = useLabIntel().data ?? null;
   const bump = useServerFn(bumpLabTrending);
   const index = useMemo(() => buildNameIndex((pool?.players ?? []).map((p, i) => ({ id: p.id, name: p.name, rank: i }))), [pool]);
   const parsed: AskResult | null = useMemo(() => (pool ? parseQuestion(question, index) : null), [pool, question, index]);
@@ -54,10 +56,10 @@ export function AskAnswer({ question }: { question: string }) {
   const ps = parsed.players.map((r) => byId.get(r.id)).filter(Boolean) as LabPlayer[];
 
   if (parsed.intent === "startsit" && ps.length >= 2) {
-    const r = startSit(ps);
+    const r = explainStartSit(ps, intel);
     return (
       <div>
-        <Verdict tone="good" title={`Start ${r.pick!.name}`}>{r.line}</Verdict>
+        <Verdict tone={r.close ? "ok" : "good"} title={`Start ${r.pick?.name ?? ""}`}><p>{r.summary}</p><p className="mt-1 text-xs text-muted-foreground">{r.caveat}</p></Verdict>
         <div className="divide-y divide-border rounded-2xl border border-border bg-surface-1 px-3">
           {r.order.map((p) => <PlayerLine key={p.id} p={p} right={<span className="text-right"><span className="block font-display text-sm tabular-nums">{p.week}</span><span className="text-[10px] text-muted-foreground">{B.dash(B.outcomeRange(p).floor)}–{B.dash(B.outcomeRange(p).ceiling)}</span></span>} />)}
         </div>
