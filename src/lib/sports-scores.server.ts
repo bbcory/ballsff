@@ -249,9 +249,10 @@ async function getJson<T>(url: string, timeoutMs = 7_000): Promise<T | null> {
   const host = new URL(url).host;
   if (!hostUsable(host)) return null;
   try {
-    const res = await fetch(url, {
+    const { englishSportsUrl } = await import("./sports-language");
+    const res = await fetch(englishSportsUrl(url), {
       signal: AbortSignal.timeout(timeoutMs),
-      headers: { accept: "application/json", "user-agent": "curl/8.5.0" },
+      headers: { accept: "application/json", "user-agent": "curl/8.5.0", "accept-language": "en-US,en;q=0.9" },
     });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const json = (await res.json()) as T;

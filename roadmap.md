@@ -1,5 +1,8 @@
 # Open work
 
+## UFC and sports language audit
+- [x] Corrected French UFC snapshot headings through canonical division identities, including women's divisions and P4P classification; shared normalization covers rankings, Analytics, fight cards, profiles and history. Audited sport/competition registries and shared Scores/player/team/event feeds; added explicit English requests to prevent geographic language leakage. Real-data rankings, women’s P4P selector, fight-card classes and Analytics group data verified; 13 regression tests and preview build passed. Signed-in check unavailable (no matching self account), public UFC flow verified.
+
 ## Scores sport analytics
 - [x] Simplified presentation: sport dropdown replaces 15-button grid; default Top-12 named leader bars, expanded stat labels and units, category/stat choices, optional two-stat comparisons and More options; player sheets show readable stats instead of overwhelming percentiles. Verified NBA Top-30 selection, scatter/table, name-to-card, NFL sport switch, recent-3-week results and desktop/402px full-screen with no overflow or runtime errors; 15 existing calculation/chart tests passed. Stats, scoring and sources unchanged.
 - [x] Add sport/competition-scoped non-fantasy Analytics hub accessible from Scores and Stats for all 15 registered sports. Published player/team leaders for supported feeds, ranked UFC career profiles, field-sport standings/event adapters and recorded team-result metrics.

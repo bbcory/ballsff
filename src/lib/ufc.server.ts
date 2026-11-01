@@ -12,6 +12,8 @@ import type {
   UfcRank,
   UfcRankTag,
 } from "./ufc-types";
+import { canonicalUfcDivisions, ufcDivisionInfo, ufcWeightClass } from "./ufc-divisions";
+import { englishSportsUrl } from "./sports-language";
 
 const SITE = "https://site.api.espn.com/apis/site/v2/sports/mma/ufc";
 const CORE = "https://sports.core.api.espn.com/v2/sports/mma";
@@ -31,7 +33,7 @@ async function cached<T>(key: string, ttlMs: number, load: () => Promise<T>): Pr
 type J = any;
 async function getJson(url: string): Promise<J | null> {
   try {
-    const res = await fetch(url.replace("http://", "https://"), { headers: { accept: "application/json" } });
+    const res = await fetch(englishSportsUrl(url), { headers: { accept: "application/json", "accept-language": "en-US,en;q=0.9" } });
     if (!res.ok) return null;
     return (await res.json()) as J;
   } catch {
@@ -42,18 +44,6 @@ async function getJson(url: string): Promise<J | null> {
 export const headshotUrl = (id: string) => `https://a.espncdn.com/i/headshots/mma/players/full/${id}.png`;
 
 // ---------------------------------------------------------------- rankings
-
-function divisionName(raw: string) {
-  const women = /women/i.test(raw);
-  const p4p = /pound for pound/i.test(raw);
-  const base = raw
-    .replace(/\(.*\)/, "")
-    .replace(/women'?s/i, "")
-    .replace(/division|rankings|champions|pound for pound/gi, "")
-    .trim();
-  const limit = raw.match(/up to (\d+)/i)?.[1] ?? "";
-  return { women, p4p, base: p4p ? "Pound for Pound" : base, limit };
-}
 
 function rankRow(r: J): UfcRank {
   const a = r.athlete ?? {};
@@ -79,8 +69,9 @@ async function espnRankings(): Promise<UfcDivision[]> {
     const out: UfcDivision[] = [];
     for (const list of lists) {
       const name = String(list.name ?? "");
-      const info = divisionName(name);
-      const key = `${info.women ? "w" : "m"}-${info.base.toLowerCase().replace(/\s+/g, "-")}`;
+      const info = ufcDivisionInfo(name);
+      if (!info) continue;
+      const key = info.key;
       const rows = ((list.ranks ?? []) as J[]).map(rankRow).filter((r) => r.id);
       if (/champions/i.test(name)) {
         if (rows[0]) champs.set(key, { ...rows[0], rank: 0 });
@@ -116,7 +107,7 @@ const norm = (t: string) =>
   t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z]/g, "");
 
 export async function fetchOfficialRankings(): Promise<UfcDivision[]> {
-  const res = await fetch("https://www.ufc.com/rankings", { headers: { "user-agent": "Mozilla/5.0" } });
+  const res = await fetch("https://www.ufc.com/rankings", { headers: { "user-agent": "Mozilla/5.0", "accept-language": "en-US,en;q=0.9" } });
   if (!res.ok) throw new Error(`ufc.com ${res.status}`);
   const html = await res.text();
   const espn = await espnRankings().catch(() => [] as UfcDivision[]);
@@ -162,10 +153,9 @@ export async function fetchOfficialRankings(): Promise<UfcDivision[]> {
     const raw = decode(chunk.slice(0, chunk.indexOf("<")));
     if (!raw || seen.has(raw)) continue;
     seen.add(raw);
-    const women = /women/i.test(raw);
-    const p4p = /pound/i.test(raw);
-    const base = p4p ? "Pound for Pound" : raw.replace(/women'?s/i, "").trim();
-    const key = `${women ? "w" : "m"}-${base.toLowerCase().replace(/\s+/g, "-")}`;
+    const info = ufcDivisionInfo(raw);
+    if (!info) continue;
+    const { women, p4p, base, key } = info;
     const champName: string | undefined = chunk.match(/rankings--athlete--champion[\s\S]*?<h5><a[^>]*>([^<]+)<\/a>/)?.[1];
     const ranks: UfcRank[] = [];
     for (const m of chunk.matchAll(/weight-class-rank">\s*(\d+)\s*<\/td>[\s\S]*?views-field-title"><a[^>]*>([^<]+)<\/a>[\s\S]*?rank-change">([^<]*)<\/td>/g)) {
@@ -207,8 +197,13 @@ export async function getUfcRankings(): Promise<UfcDivision[]> {
     try {
       const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
       const { data } = await supabaseAdmin.from("ufc_rankings_snapshot").select("data").eq("id", 1).maybeSingle();
-      if (data?.data && Array.isArray(data.data) && data.data.length) return data.data as unknown as UfcDivision[];
-      return (await syncUfcRankings(), (await supabaseAdmin.from("ufc_rankings_snapshot").select("data").eq("id", 1).maybeSingle()).data?.data as unknown as UfcDivision[]);
+      if (data?.data && Array.isArray(data.data) && data.data.length) {
+        const normalized = canonicalUfcDivisions(data.data as unknown as UfcDivision[]);
+        if (normalized.length >= 8) return normalized;
+      }
+      await syncUfcRankings();
+      const fresh = (await supabaseAdmin.from("ufc_rankings_snapshot").select("data").eq("id", 1).maybeSingle()).data?.data;
+      return Array.isArray(fresh) ? canonicalUfcDivisions(fresh as unknown as UfcDivision[]) : espnRankings();
     } catch {
       return espnRankings();
     }
@@ -292,7 +287,7 @@ async function historyFight(item: J, fighterId: string): Promise<UfcHistoryFight
     opponentId: String(opp?.id ?? ""),
     opponent: oppAthlete?.displayName ?? "",
     opponentHeadshot: opp?.id ? headshotUrl(String(opp.id)) : "",
-    weightClass: comp.type?.text ?? "",
+    weightClass: ufcWeightClass(comp.type?.text ?? ""),
     result,
     method: status?.result?.shortDisplayName ?? status?.result?.displayName ?? "",
     methodDetail: status?.result?.displayDescription ?? "",
@@ -346,7 +341,7 @@ export async function getUfcFighter(id: string): Promise<UfcFighter | null> {
       stance: a.stance?.text ?? "",
       style: a.displayFightingStyle ?? "",
       team: a.association?.name ?? "",
-      weightClass: a.weightClass?.text ?? "",
+      weightClass: ufcWeightClass(a.weightClass?.text ?? ""),
       rank: ranks.get(id) ?? null,
       streak: streakOf(fights),
       history: fights,
@@ -394,7 +389,7 @@ export async function getUfcCard(date: string): Promise<UfcCardEvent[]> {
       return {
         id: String(comp.id ?? ""),
         segment,
-        weightClass: comp.type?.abbreviation ?? comp.type?.text ?? "",
+        weightClass: ufcWeightClass(comp.type?.abbreviation ?? comp.type?.text ?? ""),
         rounds,
         title: rounds === 5 && fighters.some((f) => f.rank?.champion),
         state,

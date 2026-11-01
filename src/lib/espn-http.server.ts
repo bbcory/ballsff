@@ -7,6 +7,7 @@
  * plain tool agent first and fall back to the older agent only if that fails.
  */
 const AGENTS = ["curl/8.5.0", "Mozilla/5.0 (compatible; BBFantasy/1.0)"];
+import { englishSportsUrl } from "./sports-language";
 
 export type EspnFetchInit = { timeoutMs?: number; accept?: string };
 
@@ -18,9 +19,9 @@ export async function espnFetch(url: string, init: EspnFetchInit = {}): Promise<
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
     try {
-      const res = await fetch(url, {
+      const res = await fetch(englishSportsUrl(url), {
         signal: controller.signal,
-        headers: { accept, "user-agent": agent },
+        headers: { accept, "user-agent": agent, "accept-language": "en-US,en;q=0.9" },
       });
       if (res.ok) return res;
       lastError = new Error(`HTTP ${res.status}`);

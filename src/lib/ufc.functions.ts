@@ -56,14 +56,14 @@ export const gradeUfcFinalFn = createServerFn({ method: "POST" })
   });
 
 export const ufcRankingsQuery = queryOptions({
-  queryKey: ["ufc", "rankings"],
+  queryKey: ["ufc", "rankings", "english-v2"],
   queryFn: () => getUfcRankingsFn(),
   staleTime: 30 * 60_000,
 });
 
 export const ufcFighterQuery = (id: string) =>
   queryOptions({
-    queryKey: ["ufc", "fighter", id],
+    queryKey: ["ufc", "fighter", id, "english-v2"],
     queryFn: () => getUfcFighterFn({ data: { id } }),
     staleTime: 30 * 60_000,
     enabled: Boolean(id),
@@ -71,7 +71,7 @@ export const ufcFighterQuery = (id: string) =>
 
 export const ufcCardQuery = (date: string) =>
   queryOptions({
-    queryKey: ["ufc", "card", date],
+    queryKey: ["ufc", "card", date, "english-v2"],
     queryFn: () => getUfcCardFn({ data: { date } }),
     staleTime: 10_000,
     refetchInterval: (q) => (q.state.data?.some((e) => e.fights.some((f) => f.state === "in")) ? 15_000 : 120_000),
@@ -80,7 +80,7 @@ export const ufcCardQuery = (date: string) =>
 
 export const ufcFightQuery = (gameId: string) =>
   queryOptions({
-    queryKey: ["ufc", "fight", gameId],
+    queryKey: ["ufc", "fight", gameId, "english-v2"],
     queryFn: () => getUfcFightFn({ data: { gameId } }),
     staleTime: 5_000,
     refetchInterval: (q) => (q.state.data?.state === "in" ? 7_000 : q.state.data?.state === "pre" ? 120_000 : false),
