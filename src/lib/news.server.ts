@@ -9,6 +9,7 @@
  * Everything is matched to our own players, stored once in `news_items`, and
  * anyone following (or rostering) that player gets a push.
  */
+import { NEWS_PUSH_WINDOW_MS } from "./notify-burst";
 
 const INJURY_FEED = "https://site.api.espn.com/apis/site/v2/sports/football/nfl/injuries";
 const HEADLINE_FEED = "https://site.api.espn.com/apis/site/v2/sports/football/nfl/news?limit=50";
