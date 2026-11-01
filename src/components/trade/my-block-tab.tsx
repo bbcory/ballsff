@@ -46,10 +46,10 @@ export function MyBlockTab({ leagueId, hub }: { leagueId: string; hub: TradeHubD
     return <p className="panel px-4 py-8 text-center text-sm text-muted-foreground">You don't have a team in this league.</p>;
   }
 
-  async function pickStatus(playerId: string, status: BlockStatus | null) {
+  async function pickStatus(playerId: string, status: BlockStatus | null, asking?: string[]) {
     setBusy(true);
     try {
-      await setStatus({ data: { leagueId, teamId: myTeamId!, playerId, status } });
+      await setStatus({ data: { leagueId, teamId: myTeamId!, playerId, status, asking } });
       await refresh();
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "That did not save.");
@@ -165,6 +165,26 @@ export function MyBlockTab({ leagueId, hub }: { leagueId: string; hub: TradeHubD
                   );
                 })}
               </div>
+              {(p.status === "shopping" || p.status === "listening") && (
+                <div className="mt-1.5 flex flex-wrap items-center gap-1">
+                  <span className="mr-0.5 text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">Asking</span>
+                  {positionOptions.map((pos) => {
+                    const ask = p.asking ?? [];
+                    const on = ask.includes(pos);
+                    return (
+                      <button
+                        key={pos}
+                        type="button"
+                        disabled={busy}
+                        onClick={() => pickStatus(p.playerId, p.status, on ? ask.filter((x) => x !== pos) : [...ask, pos])}
+                        className={`h-6 rounded px-2 text-[10px] font-semibold uppercase ${on ? "bg-primary text-primary-foreground" : "bg-surface-2 text-muted-foreground"}`}
+                      >
+                        {pos}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
             </div>
           ))}
         </div>
