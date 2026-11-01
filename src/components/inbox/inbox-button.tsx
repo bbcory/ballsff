@@ -1,9 +1,12 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Inbox, Trophy } from "lucide-react";
+import { Link } from "@tanstack/react-router";
+import { ArrowLeftRight, Inbox, Trophy } from "lucide-react";
 
 import { useAuth } from "@/lib/auth";
 import { getSocialInbox } from "@/lib/social.functions";
+import { myTradeActions } from "@/lib/engine.functions";
+import { useActiveLeague } from "@/lib/active-league";
 import { LeagueInviteItem, useMyLeagueInvites } from "@/lib/league-invites";
 import { SocialInbox } from "@/components/account/social-inbox";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
@@ -30,7 +33,53 @@ export function LeagueInvitesSection() {
   );
 }
 
+function useTradeActions() {
+  const { user } = useAuth();
+  return useQuery({
+    queryKey: ["trade-actions", user?.id],
+    queryFn: () => myTradeActions(),
+    enabled: Boolean(user),
+    refetchInterval: 30000,
+  });
+}
+
+/** Trade offers waiting on my answer, from any league. */
+export function TradeActionsSection() {
+  const q = useTradeActions();
+  const { switchLeague, activeLeagueId } = useActiveLeague();
+  const list = q.data?.items ?? [];
+  if (!q.isLoading && list.length === 0) return null;
+  return (
+    <section className="overflow-hidden rounded-2xl border border-border bg-surface">
+      <h2 className="flex items-center gap-2 px-4 py-3 text-xs font-bold uppercase tracking-wider">
+        <span className="grid size-7 place-items-center rounded-full bg-primary/15 text-primary"><ArrowLeftRight className="size-3.5" /></span>
+        Trade offers
+        {list.length > 0 && <span className="ml-auto rounded-full bg-primary px-2 py-0.5 text-[10px] text-primary-foreground">{list.length}</span>}
+      </h2>
+      <ul className="divide-y divide-border border-t border-border">
+        {list.map((t) => (
+          <li key={t.tradeId}>
+            <Link
+              to="/trades"
+              search={{ tab: "deals" }}
+              onClick={() => { if (t.leagueId !== activeLeagueId) switchLeague(t.leagueId); }}
+              className="flex items-center gap-3 px-4 py-3"
+            >
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-sm font-semibold">{t.teamCount > 2 ? `${t.teamCount}-team deal` : "Offer"} from {t.fromName}</p>
+                <p className="truncate text-xs text-muted-foreground">{t.leagueName} · needs your answer</p>
+              </div>
+              <span className="text-xs font-bold text-primary">Review ›</span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 export function useInboxCount() {
+  const trades = useTradeActions();
   const { user } = useAuth();
   const invites = useMyLeagueInvites();
   const social = useQuery({
@@ -40,6 +89,7 @@ export function useInboxCount() {
     refetchInterval: 30000,
   });
   return (
+    (trades.data?.items.length ?? 0) +
     (invites.data?.length ?? 0) +
     (social.data?.requests.length ?? 0) +
     (social.data?.events.filter((e) => e.kind === "follow" && !e.read_at).length ?? 0)
@@ -69,6 +119,7 @@ export function InboxButton({ className }: { className: string }) {
             <p className="text-sm text-muted-foreground">{count ? `${count} new` : "You're all caught up"}</p>
           </SheetHeader>
           <div className="mt-5 space-y-3" onClick={(e) => { if ((e.target as HTMLElement).closest("a")) setOpen(false); }}>
+            <TradeActionsSection />
             <LeagueInvitesSection />
             <SocialInbox />
           </div>

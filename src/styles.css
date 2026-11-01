@@ -79,6 +79,7 @@
   --primary: oklch(0.63 0.185 259);
 
   --dynasty: oklch(0.8 0.15 85);
+  --gradient-trade-hq: radial-gradient(120% 90% at 100% 0%, color-mix(in oklab, var(--primary) 26%, transparent), transparent 60%), linear-gradient(180deg, var(--card), var(--background));
   --primary-foreground: oklch(0.99 0.005 250);
 
   --secondary: oklch(0.255 0.025 263);

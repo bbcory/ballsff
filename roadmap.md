@@ -1,5 +1,13 @@
 # Open work
 
+## Trade Center overhaul
+- [x] Trade HQ redesign: action strip + Deals/Build/Finder/Market/History; old tab links still work
+- [x] 3-4 team trades: per-team acceptance, per-asset routing, per-team fairness read
+- [x] Trade Finder: roster thin/deep matching with even-swap and 2-for-1 ideas, one-tap load
+- [x] Trade push alerts for every party at every step; header/chat inbox shows offers needing an answer
+- [ ] Signed-in phone walkthrough of Trade HQ: blocked — preview has no account matching your login
+- [ ] REMIND USER after: they want to work through notifications/push questions
+
 ## Start/Sit reasoning
 - [x] Replace projection-only verdicts with concrete comparative usage/matchup/reliability evidence, opposing advantages and honest coverage; shared reasoning in Start/Sit, Ask, breakdown and screenshot fallback. Written-take prompt verified with a real AI response; 22 regression tests passed and preview build OK. Projections and league scoring unchanged.
 - [ ] Signed-in Start/Sit comparison and screenshot review: blocked because no authorized preview session is available and self-session mint found no matching account; signed-out page verified without browser errors.

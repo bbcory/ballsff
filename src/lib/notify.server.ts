@@ -216,50 +216,69 @@ export async function notifyDirectMessage(opts: {
 
 /* ---------- Trades ---------- */
 
-/** What each side is sending in a trade, by name. */
-async function tradeSides(tradeId: string) {
+/** Who sends and gets what in a trade, by name. Works for 2–4 team deals. */
+async function tradeFlows(tradeId: string) {
   const db = await admin();
-  const { data: items } = await db
-    .from("league_trade_items")
-    .select("player_id, from_team_id, to_team_id")
-    .eq("trade_id", tradeId);
-  const names = await playerNames((items ?? []).map((i) => i.player_id as string));
-  const byFromTeam = new Map<string, string[]>();
-  for (const item of items ?? []) {
-    const list = byFromTeam.get(item.from_team_id as string) ?? [];
-    list.push(names.get(item.player_id as string) ?? "a player");
-    byFromTeam.set(item.from_team_id as string, list);
+  const [{ data: items }, { data: parties }] = await Promise.all([
+    db.from("league_trade_items").select("player_key, player_id, pick_key, pick_id, from_team_id, to_team_id").eq("trade_id", tradeId),
+    db.from("league_trade_parties").select("team_id, is_proposer, accepted_at").eq("trade_id", tradeId),
+  ]);
+  const ids = (items ?? []).map((i) => (i.player_key ?? i.player_id) as string).filter(Boolean);
+  const names = await playerNames(ids);
+  const missing = ids.filter((id) => !names.has(id));
+  if (missing.length) {
+    const { data } = await db.from("fantasy_players").select("id, full_name").in("id", missing);
+    for (const p of data ?? []) names.set(p.id, p.full_name);
   }
-  return byFromTeam;
+  const sends = new Map<string, string[]>();
+  const gets = new Map<string, string[]>();
+  for (const i of items ?? []) {
+    const pid = (i.player_key ?? i.player_id) as string | null;
+    const label = pid ? (names.get(pid) ?? "a player") : "a draft pick";
+    sends.set(i.from_team_id, [...(sends.get(i.from_team_id) ?? []), label]);
+    gets.set(i.to_team_id, [...(gets.get(i.to_team_id) ?? []), label]);
+  }
+  const teamIds = (parties ?? []).length
+    ? [...(parties ?? [])].sort((a, b) => Number(b.is_proposer) - Number(a.is_proposer)).map((p) => p.team_id)
+    : [...new Set((items ?? []).flatMap((i) => [i.from_team_id, i.to_team_id]))];
+  const waiting = (parties ?? []).filter((p) => !p.accepted_at).map((p) => p.team_id);
+  return { sends, gets, teamIds, waiting };
 }
 
-/** A trade offer landed on someone's desk. */
+function dealLabel(names: string[]) {
+  return names.length > 2 ? `${names.length}-team trade` : "Trade";
+}
+
+/** A trade offer landed on someone's desk — every other team in the deal hears about it. */
 export async function notifyTradeProposed(opts: {
   leagueId: string;
   tradeId?: string | null;
   fromTeamId: string;
-  toTeamId: string;
+  toTeamId?: string;
   proposerId: string;
 }) {
-  const [from, to] = await Promise.all([teamOwner(opts.fromTeamId), teamOwner(opts.toTeamId)]);
-  if (!to.userId || to.userId === opts.proposerId) return;
-  let detail = `${from.name} wants to make a deal — open it to see the pieces.`;
-  if (opts.tradeId) {
-    const sides = await tradeSides(opts.tradeId).catch(() => null);
-    const incoming = sides?.get(opts.fromTeamId) ?? [];
-    const outgoing = sides?.get(opts.toTeamId) ?? [];
-    if (incoming.length || outgoing.length) {
-      detail = `You get ${nameList(incoming) || "nothing"} for ${nameList(outgoing) || "nothing"}.`;
-    }
+  if (!opts.tradeId) return;
+  const flows = await tradeFlows(opts.tradeId).catch(() => null);
+  const teamIds = flows?.teamIds.length ? flows.teamIds : [opts.fromTeamId, opts.toTeamId].filter(Boolean) as string[];
+  const owners = await Promise.all(teamIds.map((t) => teamOwner(t)));
+  const from = owners[0]!;
+  const others = owners.map((o, i) => ({ ...o, teamId: teamIds[i]! })).slice(1);
+  const multi = teamIds.length > 2;
+  for (const o of others) {
+    if (!o.userId || o.userId === opts.proposerId) continue;
+    const getN = flows?.gets.get(o.teamId) ?? [];
+    const sendN = flows?.sends.get(o.teamId) ?? [];
+    await notify([o.userId], "trades", {
+      title: multi ? `${teamIds.length}-team trade from ${from.name}` : `Trade offer from ${from.name}`,
+      body: getN.length || sendN.length
+        ? `You get ${nameList(getN) || "nothing"} for ${nameList(sendN) || "nothing"}.${multi ? " Every team has to accept." : ""}`
+        : `${from.name} wants to make a deal — open it to see the pieces.`,
+      path: "/trades?tab=deals",
+    });
   }
-  await notify([to.userId], "trades", {
-    title: `Trade offer from ${from.name}`,
-    body: detail,
-    path: "/trades",
-  });
 }
 
-/** A trade was answered — tell both sides, and the league when it goes through. */
+/** Something happened on a trade — tell the right people, never the person who did it. */
 export async function notifyTradeResolved(opts: {
   leagueId: string;
   tradeId?: string | null;
@@ -267,52 +286,56 @@ export async function notifyTradeResolved(opts: {
   toTeamId: string;
   actorId: string;
   action: "accept" | "reject" | "cancel" | "approve" | "veto";
+  /** Status after the action: pending (still waiting), in_review, executed… */
+  status?: string | undefined;
 }) {
-  const [from, to] = await Promise.all([teamOwner(opts.fromTeamId), teamOwner(opts.toTeamId)]);
-  const actorName = opts.actorId === from.userId ? from.name : opts.actorId === to.userId ? to.name : "The commissioner";
-  const parties = [from.userId, to.userId].filter(
-    (id): id is string => Boolean(id) && id !== opts.actorId,
-  );
+  if (!opts.tradeId) return;
+  const flows = await tradeFlows(opts.tradeId).catch(() => null);
+  const teamIds = flows?.teamIds.length ? flows.teamIds : [opts.fromTeamId, opts.toTeamId];
+  const owners = await Promise.all(teamIds.map((t) => teamOwner(t)));
+  const names = owners.map((o) => o.name);
+  const actor = owners.find((o) => o.userId === opts.actorId);
+  const actorName = actor?.name ?? "The commissioner";
+  const parties = owners.map((o) => o.userId).filter((id): id is string => Boolean(id) && id !== opts.actorId);
+  const label = dealLabel(names);
+  const pieces = flows
+    ? " " + teamIds.map((t, i) => `${names[i]} gets ${nameList(flows.gets.get(t) ?? []) || "nothing"}`).join("; ") + "."
+    : "";
+  const status = opts.status ?? (opts.action === "accept" ? "executed" : opts.action);
 
-  let pieces = "";
-  if (opts.tradeId) {
-    const sides = await tradeSides(opts.tradeId).catch(() => null);
-    const a = nameList(sides?.get(opts.fromTeamId) ?? []);
-    const b = nameList(sides?.get(opts.toTeamId) ?? []);
-    if (a || b) pieces = ` ${from.name} sends ${a || "nothing"}; ${to.name} sends ${b || "nothing"}.`;
+  let title = "";
+  let body = "";
+  if (opts.action === "accept" && status === "pending") {
+    const waitingNames = (flows?.waiting ?? []).map((t) => names[teamIds.indexOf(t)] ?? "a team");
+    title = `${actorName} accepted the ${label.toLowerCase()}`;
+    body = `Still waiting on ${nameList(waitingNames) || "the last team"}.`;
+  } else if ((opts.action === "accept" || opts.action === "approve") && status === "in_review") {
+    title = `${label} accepted — now in review`;
+    body = `Every team said yes. It goes through when the review window ends.${pieces}`;
+  } else if (opts.action === "accept" || opts.action === "approve") {
+    title = opts.action === "approve" ? `${label} approved` : `${label} complete`;
+    body = `Rosters are updated.${pieces}`;
+  } else if (opts.action === "reject") {
+    title = `${actorName} turned down the ${label.toLowerCase()}`;
+    body = `No deal this time — you can send a new offer.`;
+  } else if (opts.action === "cancel") {
+    title = `${label} called off`;
+    body = `${actorName} pulled the offer back.`;
+  } else {
+    title = `${label} vetoed`;
+    body = `Rosters are unchanged.${pieces}`;
   }
 
-  const titles: Record<typeof opts.action, string> = {
-    accept: `${actorName} accepted your trade`,
-    reject: `${actorName} turned down your trade`,
-    cancel: "A trade was called off",
-    approve: "Trade approved",
-    veto: "Trade vetoed",
-  };
-  const bodies: Record<typeof opts.action, string> = {
-    accept: `The deal is done.${pieces}`,
-    reject: `No deal this time — you can send a new offer.${pieces}`,
-    cancel: `${actorName} pulled the offer back.${pieces}`,
-    approve: `The commissioner pushed it through.${pieces}`,
-    veto: `The commissioner blocked it — rosters are unchanged.${pieces}`,
-  };
+  if (parties.length) await notify(parties, "trades", { title, body: body.trim(), path: "/trades?tab=deals" });
 
-  if (parties.length) {
-    await notify(parties, "trades", {
-      title: titles[opts.action],
-      body: bodies[opts.action].trim(),
-      path: "/trades",
-    });
-  }
-
-  if (opts.action === "accept" || opts.action === "approve") {
+  if ((opts.action === "accept" || opts.action === "approve") && status === "executed") {
     const league = await leagueMemberIds(opts.leagueId);
     const rest = league.filter((id) => !parties.includes(id) && id !== opts.actorId);
     if (rest.length) {
       await notify(rest, "trades", {
-        title: `Trade: ${from.name} ↔ ${to.name}`,
-        body: pieces.trim() || `${from.name} and ${to.name} completed a trade.`,
-        path: "/trades",
+        title: `${label}: ${names.join(" ↔ ")}`,
+        body: pieces.trim() || `${names.join(" and ")} completed a trade.`,
+        path: "/trades?tab=history",
       });
     }
   }

@@ -1,2 +1,3 @@
 - Trade Calculator and Trade Hub use the shared headshot-first two-roster workspace so selection, grading, and offers remain consistent.
 - Player trade value is displayed only as a league-relative 1–99 Value Grade; internal values remain private for package math.
+- Trades of 2–4 teams share one model: each league_trade_items row carries its own from/to, league_trade_parties tracks per-team acceptance (proposer pre-accepted), and review/execution start only when every party accepts; pure rules and the Trade Finder live in src/lib/trade-multi.ts (tested) — one path for two-team and multi-team deals.

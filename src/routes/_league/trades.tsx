@@ -1,12 +1,13 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { useState } from "react";
-import { Button } from "@/components/ui/button";
+import { useMemo, useState } from "react";
+import { ArrowLeftRight, Bell, Clock, Handshake, History, Search, Store, Users } from "lucide-react";
 import { toast } from "sonner";
 
 import { useActiveLeague } from "@/lib/active-league";
 import { tradeHubQuery } from "@/lib/trade-block-queries";
+import { leagueTradesQuery } from "@/lib/engine-queries";
 import { toggleTargetFn } from "@/lib/trade-block.functions";
 import { BlockTab } from "@/components/trade/block-tab";
 import { TeamsTab } from "@/components/trade/teams-tab";
@@ -16,66 +17,109 @@ import { OfferBuilder, emptyDraft, type OfferDraft } from "@/components/trade/of
 import { TradeNewsArchive } from "@/components/league/trade-news-archive";
 import { HistoryTab } from "@/components/trade/history-tab";
 import { TradeCalculator } from "@/components/trade/calc-tab";
+import { MultiTeamBuilder } from "@/components/trade/multi-team-builder";
+import { FinderTab } from "@/components/trade/finder-tab";
 
+type TabKey = "deals" | "build" | "finder" | "market" | "history";
+type LegacyTab = "block" | "teams" | "mine" | "offers" | "calc" | "grades";
+type MarketView = "block" | "teams" | "mine";
+type HistoryView = "trades" | "grades";
+
+const LEGACY: Record<LegacyTab, TabKey> = {
+  block: "market",
+  teams: "market",
+  mine: "market",
+  offers: "deals",
+  calc: "build",
+  grades: "history",
+};
+const ALL_TABS = ["deals", "build", "finder", "market", "history", ...Object.keys(LEGACY)];
 
 export const Route = createFileRoute("/_league/trades")({
   head: () => ({
     meta: [
-      { title: "Trade Hub — BB Sports" },
+      { title: "Trade HQ — BB Sports" },
       {
         name: "description",
         content:
-          "See who is available across your league, browse any team's block and untouchables, and build an offer that grades itself.",
+          "Every trade in your league in one place: offers, 2–4 team deals, the Trade Finder, the trade block and full history.",
       },
-      { property: "og:title", content: "Trade Hub — BB Sports" },
+      { property: "og:title", content: "Trade HQ — BB Sports" },
       {
         property: "og:description",
-        content: "The trade block, team shop windows and the offer builder in one place.",
+        content: "Offers, multi-team deals, Trade Finder ideas and the league trade block.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
   }),
-  validateSearch: (s: Record<string, unknown>): { tab?: TabKey; team?: string } => ({
-    ...(typeof s["tab"] === "string" && ["block", "teams", "mine", "offers", "calc", "grades", "history"].includes(s["tab"]) ? { tab: s["tab"] as TabKey } : {}),
+  validateSearch: (s: Record<string, unknown>): { tab?: TabKey | LegacyTab; team?: string } => ({
+    ...(typeof s["tab"] === "string" && ALL_TABS.includes(s["tab"]) ? { tab: s["tab"] as TabKey } : {}),
     ...(typeof s["team"] === "string" ? { team: s["team"] } : {}),
   }),
-  component: FootballTradeHubPage,
+  component: TradeHqPage,
 });
 
-type TabKey = "block" | "teams" | "mine" | "offers" | "calc" | "grades" | "history";
-
-const TABS: { key: TabKey; label: string }[] = [
-  { key: "block", label: "Block" },
-  { key: "teams", label: "Teams" },
-  { key: "mine", label: "Mine" },
-  { key: "offers", label: "Offers" },
-  { key: "calc", label: "Calculator" },
-  { key: "grades", label: "Alerts" },
-  { key: "history", label: "History" },
+const TABS: { key: TabKey; label: string; icon: typeof Handshake }[] = [
+  { key: "deals", label: "Deals", icon: Handshake },
+  { key: "build", label: "Build", icon: ArrowLeftRight },
+  { key: "finder", label: "Finder", icon: Search },
+  { key: "market", label: "Market", icon: Store },
+  { key: "history", label: "History", icon: History },
 ];
 
-function FootballTradeHubPage() {
+function resolveTab(t: TabKey | LegacyTab | undefined): TabKey {
+  if (!t) return "deals";
+  return (LEGACY as Record<string, TabKey>)[t] ?? (t as TabKey);
+}
+
+function TradeHqPage() {
   const { activeLeagueId: leagueId, isCommish } = useActiveLeague();
   const hubQuery = useQuery(tradeHubQuery(leagueId));
+  const tradesQuery = useQuery(leagueTradesQuery(leagueId));
   const target = useServerFn(toggleTargetFn);
   const search = Route.useSearch();
   const qc = useQueryClient();
 
-  const [tab, setTab] = useState<TabKey>(search.tab ?? "block");
+  const [tab, setTab] = useState<TabKey>(resolveTab(search.tab));
+  const [market, setMarket] = useState<MarketView>(
+    search.tab === "teams" || search.tab === "mine" ? search.tab : "block",
+  );
+  const [historyView, setHistoryView] = useState<HistoryView>(search.tab === "grades" ? "grades" : "trades");
+  const [buildMode, setBuildMode] = useState<"two" | "multi">("two");
   const [draft, setDraft] = useState<OfferDraft>(emptyDraft);
-  const [builderOpen, setBuilderOpen] = useState(false);
+
+  const hub = hubQuery.data;
+  const myTeam = hub?.myTeamId ?? null;
+
+  const strip = useMemo(() => {
+    const trades = tradesQuery.data?.trades ?? [];
+    const open = trades.filter((t) => t.status === "pending" || t.status === "in_review");
+    const needsMe = open.filter(
+      (t) => t.status === "pending" && t.parties.some((p) => p.teamId === myTeam && !p.isProposer && !p.acceptedAt),
+    ).length;
+    const waiting = open.filter(
+      (t) => t.status === "pending" && t.parties.some((p) => p.teamId === myTeam && p.acceptedAt) && t.parties.some((p) => !p.acceptedAt),
+    ).length;
+    const review = open.filter((t) => t.status === "in_review").length;
+    return { needsMe, waiting, review };
+  }, [tradesQuery.data, myTeam]);
+  const window = tradesQuery.data?.window ?? null;
 
   if (!leagueId) {
     return <p className="panel px-6 py-12 text-center text-sm text-muted-foreground">Pick a league first.</p>;
   }
 
-  const hub = hubQuery.data;
-
   function openOffer(teamId: string, playerId: string) {
     setDraft({ ...emptyDraft, otherTeam: teamId, receive: [playerId] });
-    setBuilderOpen(true);
-    setTab("offers");
+    setBuildMode("two");
+    setTab("build");
+  }
+
+  function loadIdea(teamId: string, give: string[], get: string[]) {
+    setDraft({ ...emptyDraft, otherTeam: teamId, send: give, receive: get });
+    setBuildMode("two");
+    setTab("build");
   }
 
   async function onTarget(playerId: string) {
@@ -91,86 +135,132 @@ function FootballTradeHubPage() {
 
   return (
     <div className="space-y-3">
-      <div className="flex items-center justify-between gap-2">
-        <h1 className="font-display text-lg uppercase leading-none">Trade hub</h1>
-        <Link to="/lab/trade" search={{ give: undefined, get: undefined }} className="text-[11px] font-semibold text-lab">Get advice in Lab ›</Link>
-      </div>
+      <header className="relative overflow-hidden rounded-2xl border border-border bg-[image:var(--gradient-trade-hq)] p-3.5">
+        <div className="flex items-start justify-between gap-2">
+          <div className="min-w-0">
+            <p className="text-[9px] font-bold uppercase tracking-[0.2em] text-primary">League trade center</p>
+            <h1 className="font-display text-2xl uppercase leading-none">Trade HQ</h1>
+            <p className="mt-1 flex items-center gap-1 text-[11px] text-muted-foreground">
+              <Clock className="h-3 w-3" />
+              {window
+                ? window.deadlineWeek
+                  ? window.open
+                    ? `Open through Week ${window.deadlineWeek}`
+                    : `Deadline passed (Week ${window.deadlineWeek})`
+                  : "No trade deadline"
+                : "Loading trade window…"}
+            </p>
+          </div>
+          <Link to="/lab/trade" search={{ give: undefined, get: undefined }} className="shrink-0 rounded-full border border-lab/40 px-2.5 py-1 text-[10px] font-bold uppercase text-lab">
+            Lab advice
+          </Link>
+        </div>
 
-      {hub && (
-        <div className="grid grid-cols-4 gap-1.5">
+        <div className="mt-3 grid grid-cols-4 gap-1.5">
           {[
-            { label: "Available", value: hub.counts.onBlock },
-            { label: "Untouchable", value: hub.counts.untouchable },
-            { label: "You listed", value: hub.counts.myListed },
-            { label: "Offers in", value: hub.counts.offersForMe },
+            { label: "Your answer", value: strip.needsMe, hot: strip.needsMe > 0, go: "deals" as TabKey, icon: Bell },
+            { label: "Waiting", value: strip.waiting, hot: false, go: "deals" as TabKey, icon: Clock },
+            { label: "In review", value: strip.review, hot: false, go: "deals" as TabKey, icon: Users },
+            { label: "On block", value: hub?.counts.onBlock ?? 0, hot: false, go: "market" as TabKey, icon: Store },
           ].map((c) => (
-            <div key={c.label} className="rounded-lg border border-border bg-surface-2 px-2 py-1.5 text-center">
-              <p className="num text-base font-bold leading-none">{c.value}</p>
-              <p className="mt-0.5 text-[9px] uppercase tracking-widest text-muted-foreground">{c.label}</p>
-            </div>
+            <button
+              key={c.label}
+              type="button"
+              onClick={() => setTab(c.go)}
+              className={`rounded-xl border px-1.5 py-2 text-center ${c.hot ? "border-primary bg-primary/15" : "border-border bg-background/40"}`}
+            >
+              <p className={`num text-lg font-black leading-none ${c.hot ? "text-primary" : ""}`}>{c.value}</p>
+              <p className="mt-1 text-[8.5px] font-bold uppercase tracking-wider text-muted-foreground">{c.label}</p>
+            </button>
           ))}
         </div>
-      )}
+      </header>
 
-      <div className="relative -mx-1">
-        <div className="flex gap-1.5 overflow-x-auto px-1 pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-          {TABS.map((t) => (
+      <nav className="grid grid-cols-5 gap-1 rounded-xl border border-border bg-surface-2 p-1" aria-label="Trade HQ sections">
+        {TABS.map((t) => {
+          const Icon = t.icon;
+          const active = tab === t.key;
+          return (
             <button
               key={t.key}
               type="button"
               onClick={() => setTab(t.key)}
-              className={`h-8 shrink-0 rounded-full px-3.5 text-[11px] font-semibold uppercase tracking-wide ${
-                tab === t.key ? "bg-primary text-primary-foreground" : "bg-surface-2 text-muted-foreground"
-              }`}
+              aria-current={active ? "page" : undefined}
+              className={`relative flex h-11 flex-col items-center justify-center gap-0.5 rounded-lg text-[10px] font-bold uppercase ${active ? "bg-primary text-primary-foreground" : "text-muted-foreground"}`}
             >
+              <Icon className="h-4 w-4" />
               {t.label}
+              {t.key === "deals" && strip.needsMe > 0 && !active && (
+                <span className="absolute right-1.5 top-1 h-2 w-2 rounded-full bg-primary" aria-label="Needs your answer" />
+              )}
             </button>
-          ))}
-        </div>
-        <div className="pointer-events-none absolute inset-y-0 right-0 w-6 bg-gradient-to-l from-background to-transparent" />
-      </div>
+          );
+        })}
+      </nav>
 
       {hubQuery.isLoading || !hub ? (
         <p className="panel px-4 py-10 text-center text-sm text-muted-foreground">Loading the league…</p>
-      ) : tab === "block" ? (
-        <BlockTab hub={hub} onOffer={openOffer} onTarget={onTarget} />
-      ) : tab === "teams" ? (
-        <TeamsTab hub={hub} onOffer={openOffer} onTarget={onTarget} />
-      ) : tab === "mine" ? (
-        <MyBlockTab leagueId={leagueId} hub={hub} />
-      ) : tab === "calc" ? (
-        <TradeCalculator showHeader={false} onSent={() => setTab("offers")} />
-      ) : tab === "history" ? (
-        <HistoryTab leagueId={leagueId} myTeamId={hub.myTeamId ?? null} isCommish={isCommish} initialTeam={search.team} />
-      ) : tab === "grades" ? (
+      ) : tab === "deals" ? (
+        <OffersTab leagueId={leagueId} hub={hub} onNew={() => setTab("build")} />
+      ) : tab === "build" ? (
         <div className="space-y-3">
-          <TradeNewsArchive mode="all" limit={30} />
-          <p className="px-2 text-center text-[11px] text-muted-foreground">
-            Every completed trade in this league, graded for both sides.
-          </p>
+          <div className="grid grid-cols-2 gap-1 rounded-lg bg-surface-2 p-1">
+            {(["two", "multi"] as const).map((m) => (
+              <button key={m} type="button" onClick={() => setBuildMode(m)} className={`h-8 rounded-md text-[11px] font-bold uppercase ${buildMode === m ? "bg-background text-foreground shadow-sm" : "text-muted-foreground"}`}>
+                {m === "two" ? "2 teams" : "3–4 teams"}
+              </button>
+            ))}
+          </div>
+          {buildMode === "multi" ? (
+            hub.myTeamId && hub.teams.length >= 3 ? (
+              <MultiTeamBuilder leagueId={leagueId} hub={hub} onSent={() => setTab("deals")} />
+            ) : (
+              <p className="panel px-4 py-8 text-center text-sm text-muted-foreground">Multi-team deals need your own team and at least three teams in the league.</p>
+            )
+          ) : hub.myTeamId ? (
+            <OfferBuilder leagueId={leagueId} myTeamId={hub.myTeamId} hub={hub} draft={draft} setDraft={setDraft} onSent={() => setTab("deals")} />
+          ) : (
+            <TradeCalculator showHeader={false} onSent={() => setTab("deals")} />
+          )}
+        </div>
+      ) : tab === "finder" ? (
+        <FinderTab hub={hub} onLoad={loadIdea} />
+      ) : tab === "market" ? (
+        <div className="space-y-3">
+          <SubPills value={market} onChange={setMarket} options={[["block", "Trade block"], ["teams", "Team shops"], ["mine", "My block"]]} />
+          {market === "block" ? (
+            <BlockTab hub={hub} onOffer={openOffer} onTarget={onTarget} />
+          ) : market === "teams" ? (
+            <TeamsTab hub={hub} onOffer={openOffer} onTarget={onTarget} />
+          ) : (
+            <MyBlockTab leagueId={leagueId} hub={hub} />
+          )}
         </div>
       ) : (
-        <div className="space-y-4">
-          {hub.myTeamId && (
+        <div className="space-y-3">
+          <SubPills value={historyView} onChange={setHistoryView} options={[["trades", "Trade history"], ["grades", "Grades"]]} />
+          {historyView === "trades" ? (
+            <HistoryTab leagueId={leagueId} myTeamId={hub.myTeamId ?? null} isCommish={isCommish} initialTeam={search.team} />
+          ) : (
             <>
-              <Button type="button" className="h-10 w-full text-[12px] uppercase" onClick={() => setBuilderOpen((v) => !v)}>
-                {builderOpen ? "Hide offer builder" : "Build an offer"}
-              </Button>
-              {builderOpen && (
-                <OfferBuilder
-                  leagueId={leagueId}
-                  myTeamId={hub.myTeamId}
-                  hub={hub}
-                  draft={draft}
-                  setDraft={setDraft}
-                  onSent={() => setBuilderOpen(false)}
-                />
-              )}
+              <TradeNewsArchive mode="all" limit={30} />
+              <p className="px-2 text-center text-[11px] text-muted-foreground">Every completed trade in this league, graded for every side.</p>
             </>
           )}
-          <OffersTab leagueId={leagueId} hub={hub} />
         </div>
       )}
+    </div>
+  );
+}
+
+function SubPills<T extends string>({ value, onChange, options }: { value: T; onChange: (v: T) => void; options: [T, string][] }) {
+  return (
+    <div className="flex gap-1.5 overflow-x-auto [scrollbar-width:none]">
+      {options.map(([k, label]) => (
+        <button key={k} type="button" onClick={() => onChange(k)} className={`h-8 shrink-0 rounded-full px-3.5 text-[11px] font-semibold uppercase ${value === k ? "bg-foreground text-background" : "bg-surface-2 text-muted-foreground"}`}>
+          {label}
+        </button>
+      ))}
     </div>
   );
 }

@@ -3431,6 +3431,44 @@ export type Database = {
           },
         ]
       }
+      league_trade_parties: {
+        Row: {
+          accepted_at: string | null
+          created_at: string
+          id: string
+          is_proposer: boolean
+          league_id: string
+          team_id: string
+          trade_id: string
+        }
+        Insert: {
+          accepted_at?: string | null
+          created_at?: string
+          id?: string
+          is_proposer?: boolean
+          league_id: string
+          team_id: string
+          trade_id: string
+        }
+        Update: {
+          accepted_at?: string | null
+          created_at?: string
+          id?: string
+          is_proposer?: boolean
+          league_id?: string
+          team_id?: string
+          trade_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "league_trade_parties_trade_id_fkey"
+            columns: ["trade_id"]
+            isOneToOne: false
+            referencedRelation: "league_trades"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       league_trade_votes: {
         Row: {
           created_at: string

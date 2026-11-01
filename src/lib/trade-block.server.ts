@@ -89,7 +89,7 @@ export async function getTradeHub(leagueId: string, userId: string, role: string
         ? db.from("hoops_draft_picks").select("id, owner_team, season, round").eq("league_id", leagueId).eq("used", false)
         : db.from("dynasty_pick_assets").select("id, current_team_id, season, round").eq("league_id", leagueId).eq("voided", false).is("used_player_id", null),
       db.from("trade_block_picks").select("pick_id, status, note").eq("league_id", leagueId),
-      db.from("league_trades").select("to_team_id, status").eq("league_id", leagueId),
+      db.from("league_trades").select("id, to_team_id, status").eq("league_id", leagueId),
     ]);
 
   const teams = (teamsRes.data ?? []).map((t) => ({
@@ -182,9 +182,11 @@ export async function getTradeHub(leagueId: string, userId: string, role: string
     note: w.note ?? "",
   }));
 
-  const offersForMe = (tradesRes.data ?? []).filter(
-    (t) => t.to_team_id === myTeamId && (t.status === "pending" || t.status === "in_review"),
-  ).length;
+  const { data: myParties } = myTeamId
+    ? await db.from("league_trade_parties").select("trade_id").eq("team_id", myTeamId).eq("is_proposer", false).is("accepted_at", null)
+    : { data: [] };
+  const waitingIds = new Set((myParties ?? []).map((p) => p.trade_id));
+  const offersForMe = (tradesRes.data ?? []).filter((t) => t.status === "pending" && waitingIds.has(t.id)).length;
 
   return {
     sport: league.sport,

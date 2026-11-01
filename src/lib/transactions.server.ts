@@ -6,6 +6,7 @@
 import { getLeagueSettings } from "./engine.server";
 import { currentWeek } from "./lineup.server";
 import { isDailySport, type DailySport } from "./fantasy-sports";
+import { allAccepted, validateMultiTrade, waitingOn, type MultiItem } from "./trade-multi";
 
 async function admin() {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -411,8 +412,97 @@ export async function proposeTrade(opts: {
   if (error || !trade) throw new Error("Could not save that trade.");
 
   await db.from("league_trade_items").insert(tradeItemRows(trade.id, opts.leagueId, opts.from, opts.to, sport));
+  await insertParties(trade.id, opts.leagueId, opts.from.teamId, [opts.to.teamId]);
 
   return { tradeId: trade.id };
+}
+
+async function insertParties(tradeId: string, leagueId: string, proposerTeamId: string, others: string[], allAccepted = false) {
+  const db = await admin();
+  const now = new Date().toISOString();
+  await db.from("league_trade_parties").insert([
+    { trade_id: tradeId, league_id: leagueId, team_id: proposerTeamId, is_proposer: true, accepted_at: now },
+    ...others.map((team_id) => ({ trade_id: tradeId, league_id: leagueId, team_id, is_proposer: false, accepted_at: allAccepted ? now : null })),
+  ]);
+}
+
+async function tradeParties(tradeId: string, fallback: { from_team_id: string; to_team_id: string }) {
+  const db = await admin();
+  const { data } = await db
+    .from("league_trade_parties")
+    .select("team_id, is_proposer, accepted_at")
+    .eq("trade_id", tradeId);
+  if (data && data.length >= 2) {
+    return data.map((p) => ({ teamId: p.team_id, isProposer: p.is_proposer, acceptedAt: p.accepted_at }));
+  }
+  return [
+    { teamId: fallback.from_team_id, isProposer: true, acceptedAt: new Date().toISOString() },
+    { teamId: fallback.to_team_id, isProposer: false, acceptedAt: null as string | null },
+  ];
+}
+
+/** Every team in a deal, in order: proposer first. */
+export async function tradeTeamIds(tradeId: string) {
+  const db = await admin();
+  const { data: t } = await db.from("league_trades").select("from_team_id, to_team_id").eq("id", tradeId).maybeSingle();
+  if (!t) return [];
+  const parties = await tradeParties(tradeId, t);
+  return [...parties].sort((a, b) => Number(b.isProposer) - Number(a.isProposer)).map((p) => p.teamId);
+}
+
+/**
+ * Propose a deal between 2–4 teams. Every asset carries its own destination,
+ * and every non-proposing team has to accept before review/execution starts.
+ */
+export async function proposeMultiTrade(opts: {
+  leagueId: string;
+  userId: string;
+  proposerTeamId: string;
+  teamIds: string[];
+  items: MultiItem[];
+  note: string;
+}) {
+  const teamIds = [opts.proposerTeamId, ...opts.teamIds.filter((t) => t !== opts.proposerTeamId)];
+  const errors = validateMultiTrade(teamIds, opts.items);
+  if (errors.length) throw new Error(errors[0]);
+  await assertTradesOpen(opts.leagueId);
+  for (const t of teamIds) {
+    await teamInLeague(opts.leagueId, t);
+    const players = opts.items.filter((i) => i.from === t && i.kind === "player").map((i) => i.id);
+    const picks = opts.items.filter((i) => i.from === t && i.kind === "pick").map((i) => i.id);
+    await assertOwnsAll(opts.leagueId, t, players);
+    await assertOwnsPicks(opts.leagueId, t, picks);
+  }
+  const sport = await leagueSport(opts.leagueId);
+  const db = await admin();
+  const { data: trade, error } = await db
+    .from("league_trades")
+    .insert({
+      league_id: opts.leagueId,
+      from_team_id: teamIds[0]!,
+      to_team_id: teamIds[1]!,
+      note: opts.note,
+      proposed_by: opts.userId,
+      status: "pending",
+    })
+    .select("id")
+    .single();
+  if (error || !trade) throw new Error("Could not save that trade.");
+  await db.from("league_trade_items").insert(
+    opts.items.map((i) => ({
+      trade_id: trade.id,
+      league_id: opts.leagueId,
+      player_key: i.kind === "player" ? i.id : null,
+      pick_key: i.kind === "pick" ? i.id : null,
+      asset_sport: sport,
+      player_id: i.kind === "player" && sport === "nfl" ? i.id : null,
+      pick_id: i.kind === "pick" && sport === "nfl" ? i.id : null,
+      from_team_id: i.from,
+      to_team_id: i.to,
+    })),
+  );
+  await insertParties(trade.id, opts.leagueId, teamIds[0]!, teamIds.slice(1));
+  return { tradeId: trade.id, teamIds };
 }
 
 /**
@@ -459,6 +549,7 @@ export async function commishExecuteTrade(opts: {
   if (error || !trade) throw new Error("Could not save that trade.");
 
   await db.from("league_trade_items").insert(tradeItemRows(trade.id, opts.leagueId, opts.from, opts.to, sport));
+  await insertParties(trade.id, opts.leagueId, opts.from.teamId, [opts.to.teamId], true);
 
   await executeTrade(opts.leagueId, trade.id, opts.userId);
   return { tradeId: trade.id, status: "executed" as const };
@@ -552,7 +643,7 @@ async function executeTrade(leagueId: string, tradeId: string, userId: string | 
     kind: "trade",
     teamId: trade?.from_team_id ?? null,
     otherTeamId: trade?.to_team_id ?? null,
-    summary: `Trade completed: ${teamName(trade?.from_team_id ?? "")} ↔ ${teamName(trade?.to_team_id ?? "")} — ${[
+    summary: `Trade completed: ${[...new Set((items ?? []).map((i) => i.from_team_id))].map(teamName).join(" ↔ ")} — ${[
       ...playerItems.map((i) => names.get(i.player_id)?.name ?? "player"),
       ...pickItems.map(() => "draft pick"),
     ].join(", ")}`,
@@ -583,6 +674,8 @@ export async function respondToTrade(opts: {
   if (trade.status === "executed") throw new Error("That trade is already done.");
 
   const mine = (id: string) => opts.myTeamIds.includes(id);
+  const parties = await tradeParties(trade.id, trade);
+  const myParty = parties.find((p) => !p.isProposer && mine(p.teamId));
 
   if (opts.action === "cancel") {
     if (!mine(trade.from_team_id) && !opts.isCommish) throw new Error("Only the proposing team can cancel.");
@@ -591,7 +684,7 @@ export async function respondToTrade(opts: {
   }
 
   if (opts.action === "reject") {
-    if (!mine(trade.to_team_id) && !opts.isCommish) throw new Error("Only the receiving team can reject.");
+    if (!myParty && !opts.isCommish) throw new Error("Only a team in the deal can turn it down.");
     await db.from("league_trades").update({ status: "rejected", resolved_at: new Date().toISOString() }).eq("id", trade.id);
     return { status: "rejected" as const };
   }
@@ -621,8 +714,18 @@ export async function respondToTrade(opts: {
   }
 
   // accept
-  if (!mine(trade.to_team_id) && !opts.isCommish) throw new Error("Only the receiving team can accept.");
+  if (!myParty && !opts.isCommish) throw new Error("Only a team in the deal can accept.");
+  if (trade.status !== "pending") throw new Error("That trade is not waiting on answers.");
   await assertTradesOpen(opts.leagueId);
+  const now = new Date().toISOString();
+  const accepting = myParty ? [myParty.teamId] : waitingOn(parties); // commish accepts for everyone
+  if (accepting.length) {
+    await db.from("league_trade_parties").update({ accepted_at: now }).eq("trade_id", trade.id).in("team_id", accepting);
+  }
+  const after = parties.map((p) => (accepting.includes(p.teamId) ? { ...p, acceptedAt: now } : p));
+  if (!allAccepted(after)) {
+    return { status: "pending" as const, waitingOn: waitingOn(after) };
+  }
   const settings = await getLeagueSettings(opts.leagueId);
   if (settings.trades.review === "none") {
     await executeTrade(opts.leagueId, trade.id, opts.userId);
@@ -760,6 +863,10 @@ export async function listTrades(leagueId: string) {
         .in("trade_id", ids)
     : { data: [] };
 
+  const { data: partyRows } = ids.length
+    ? await db.from("league_trade_parties").select("trade_id, team_id, is_proposer, accepted_at").in("trade_id", ids)
+    : { data: [] };
+
   const itemPlayerIds = (items ?? []).flatMap((item) => {
     const id = item.player_key ?? item.player_id;
     return id ? [id] : [];
@@ -786,6 +893,16 @@ export async function listTrades(leagueId: string) {
       createdAt: t.created_at,
       resolvedAt: t.resolved_at,
       reviewUntil: t.review_until,
+      parties: (() => {
+        const rows = (partyRows ?? []).filter((p) => p.trade_id === t.id);
+        const list = rows.length >= 2
+          ? rows.map((p) => ({ teamId: p.team_id, isProposer: p.is_proposer, acceptedAt: p.accepted_at }))
+          : [
+              { teamId: t.from_team_id, isProposer: true, acceptedAt: t.created_at },
+              { teamId: t.to_team_id, isProposer: false, acceptedAt: t.status === "executed" || t.status === "in_review" ? t.created_at : null },
+            ];
+        return list.sort((a, b) => Number(b.isProposer) - Number(a.isProposer));
+      })(),
       items: (items ?? [])
         .filter((i) => i.trade_id === t.id)
         .map((i) => {
