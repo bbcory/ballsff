@@ -10,6 +10,7 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as LeagueRouteRouteImport } from './routes/_league/route'
+import { Route as ExploreRouteImport } from './routes/explore'
 import { Route as FeedbackRouteImport } from './routes/feedback'
 import { Route as LabRouteImport } from './routes/lab'
 import { Route as LeagueRouteImport } from './routes/league'
@@ -170,6 +171,7 @@ import { Route as ApiPublicHooksRefreshNbaProjectionsRouteImport } from './route
 import { Route as ApiPublicHooksRefreshNewsRouteImport } from './routes/api/public/hooks/refresh-news'
 import { Route as ApiPublicHooksRefreshOddsWeatherRouteImport } from './routes/api/public/hooks/refresh-odds-weather'
 import { Route as ApiPublicHooksRefreshPffRouteImport } from './routes/api/public/hooks/refresh-pff'
+import { Route as ApiPublicHooksRefreshPublicLabRouteImport } from './routes/api/public/hooks/refresh-public-lab'
 import { Route as ApiPublicHooksRefreshRemindersRouteImport } from './routes/api/public/hooks/refresh-reminders'
 import { Route as ApiPublicHooksRefreshScoresRouteImport } from './routes/api/public/hooks/refresh-scores'
 import { Route as ApiPublicHooksRefreshStandingsRouteImport } from './routes/api/public/hooks/refresh-standings'
@@ -185,6 +187,11 @@ import { Route as LiveUfcFighterIdRouteImport } from './routes/live.ufc.fighter.
 
 const LeagueRouteRoute = LeagueRouteRouteImport.update({
   id: '/_league',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ExploreRoute = ExploreRouteImport.update({
+  id: '/explore',
+  path: '/explore',
   getParentRoute: () => rootRouteImport,
 } as any)
 const FeedbackRoute = FeedbackRouteImport.update({
@@ -1010,6 +1017,12 @@ const ApiPublicHooksRefreshPffRoute =
     path: '/api/public/hooks/refresh-pff',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicHooksRefreshPublicLabRoute =
+  ApiPublicHooksRefreshPublicLabRouteImport.update({
+    id: '/api/public/hooks/refresh-public-lab',
+    path: '/api/public/hooks/refresh-public-lab',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicHooksRefreshRemindersRoute =
   ApiPublicHooksRefreshRemindersRouteImport.update({
     id: '/api/public/hooks/refresh-reminders',
@@ -1081,6 +1094,7 @@ const LiveUfcFighterIdRoute = LiveUfcFighterIdRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof LeagueIndexRoute
+  '/explore': typeof ExploreRoute
   '/feedback': typeof FeedbackRoute
   '/lab': typeof LabRouteWithChildren
   '/league': typeof LeagueRoute
@@ -1240,6 +1254,7 @@ export interface FileRoutesByFullPath {
   '/api/public/hooks/refresh-news': typeof ApiPublicHooksRefreshNewsRoute
   '/api/public/hooks/refresh-odds-weather': typeof ApiPublicHooksRefreshOddsWeatherRoute
   '/api/public/hooks/refresh-pff': typeof ApiPublicHooksRefreshPffRoute
+  '/api/public/hooks/refresh-public-lab': typeof ApiPublicHooksRefreshPublicLabRoute
   '/api/public/hooks/refresh-reminders': typeof ApiPublicHooksRefreshRemindersRoute
   '/api/public/hooks/refresh-scores': typeof ApiPublicHooksRefreshScoresRoute
   '/api/public/hooks/refresh-standings': typeof ApiPublicHooksRefreshStandingsRoute
@@ -1254,6 +1269,7 @@ export interface FileRoutesByFullPath {
   '/live/ufc/fighter/$id': typeof LiveUfcFighterIdRoute
 }
 export interface FileRoutesByTo {
+  '/explore': typeof ExploreRoute
   '/feedback': typeof FeedbackRoute
   '/league': typeof LeagueRoute
   '/login': typeof LoginRoute
@@ -1410,6 +1426,7 @@ export interface FileRoutesByTo {
   '/api/public/hooks/refresh-news': typeof ApiPublicHooksRefreshNewsRoute
   '/api/public/hooks/refresh-odds-weather': typeof ApiPublicHooksRefreshOddsWeatherRoute
   '/api/public/hooks/refresh-pff': typeof ApiPublicHooksRefreshPffRoute
+  '/api/public/hooks/refresh-public-lab': typeof ApiPublicHooksRefreshPublicLabRoute
   '/api/public/hooks/refresh-reminders': typeof ApiPublicHooksRefreshRemindersRoute
   '/api/public/hooks/refresh-scores': typeof ApiPublicHooksRefreshScoresRoute
   '/api/public/hooks/refresh-standings': typeof ApiPublicHooksRefreshStandingsRoute
@@ -1426,6 +1443,7 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/_league': typeof LeagueRouteRouteWithChildren
+  '/explore': typeof ExploreRoute
   '/feedback': typeof FeedbackRoute
   '/lab': typeof LabRouteWithChildren
   '/league': typeof LeagueRoute
@@ -1586,6 +1604,7 @@ export interface FileRoutesById {
   '/api/public/hooks/refresh-news': typeof ApiPublicHooksRefreshNewsRoute
   '/api/public/hooks/refresh-odds-weather': typeof ApiPublicHooksRefreshOddsWeatherRoute
   '/api/public/hooks/refresh-pff': typeof ApiPublicHooksRefreshPffRoute
+  '/api/public/hooks/refresh-public-lab': typeof ApiPublicHooksRefreshPublicLabRoute
   '/api/public/hooks/refresh-reminders': typeof ApiPublicHooksRefreshRemindersRoute
   '/api/public/hooks/refresh-scores': typeof ApiPublicHooksRefreshScoresRoute
   '/api/public/hooks/refresh-standings': typeof ApiPublicHooksRefreshStandingsRoute
@@ -1603,6 +1622,7 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/explore'
     | '/feedback'
     | '/lab'
     | '/league'
@@ -1762,6 +1782,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/refresh-news'
     | '/api/public/hooks/refresh-odds-weather'
     | '/api/public/hooks/refresh-pff'
+    | '/api/public/hooks/refresh-public-lab'
     | '/api/public/hooks/refresh-reminders'
     | '/api/public/hooks/refresh-scores'
     | '/api/public/hooks/refresh-standings'
@@ -1776,6 +1797,7 @@ export interface FileRouteTypes {
     | '/live/ufc/fighter/$id'
   fileRoutesByTo: FileRoutesByTo
   to:
+    | '/explore'
     | '/feedback'
     | '/league'
     | '/login'
@@ -1932,6 +1954,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/refresh-news'
     | '/api/public/hooks/refresh-odds-weather'
     | '/api/public/hooks/refresh-pff'
+    | '/api/public/hooks/refresh-public-lab'
     | '/api/public/hooks/refresh-reminders'
     | '/api/public/hooks/refresh-scores'
     | '/api/public/hooks/refresh-standings'
@@ -1947,6 +1970,7 @@ export interface FileRouteTypes {
   id:
     | '__root__'
     | '/_league'
+    | '/explore'
     | '/feedback'
     | '/lab'
     | '/league'
@@ -2107,6 +2131,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/refresh-news'
     | '/api/public/hooks/refresh-odds-weather'
     | '/api/public/hooks/refresh-pff'
+    | '/api/public/hooks/refresh-public-lab'
     | '/api/public/hooks/refresh-reminders'
     | '/api/public/hooks/refresh-scores'
     | '/api/public/hooks/refresh-standings'
@@ -2123,6 +2148,7 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   LeagueRouteRoute: typeof LeagueRouteRouteWithChildren
+  ExploreRoute: typeof ExploreRoute
   FeedbackRoute: typeof FeedbackRoute
   LabRoute: typeof LabRouteWithChildren
   LeagueRoute: typeof LeagueRoute
@@ -2171,6 +2197,7 @@ export interface RootRouteChildren {
   ApiPublicHooksRefreshNewsRoute: typeof ApiPublicHooksRefreshNewsRoute
   ApiPublicHooksRefreshOddsWeatherRoute: typeof ApiPublicHooksRefreshOddsWeatherRoute
   ApiPublicHooksRefreshPffRoute: typeof ApiPublicHooksRefreshPffRoute
+  ApiPublicHooksRefreshPublicLabRoute: typeof ApiPublicHooksRefreshPublicLabRoute
   ApiPublicHooksRefreshRemindersRoute: typeof ApiPublicHooksRefreshRemindersRoute
   ApiPublicHooksRefreshScoresRoute: typeof ApiPublicHooksRefreshScoresRoute
   ApiPublicHooksRefreshStandingsRoute: typeof ApiPublicHooksRefreshStandingsRoute
@@ -2192,6 +2219,13 @@ declare module '@tanstack/react-router' {
       path: ''
       fullPath: '/'
       preLoaderRoute: typeof LeagueRouteRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/explore': {
+      id: '/explore'
+      path: '/explore'
+      fullPath: '/explore'
+      preLoaderRoute: typeof ExploreRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/feedback': {
@@ -3314,6 +3348,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicHooksRefreshPffRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/hooks/refresh-public-lab': {
+      id: '/api/public/hooks/refresh-public-lab'
+      path: '/api/public/hooks/refresh-public-lab'
+      fullPath: '/api/public/hooks/refresh-public-lab'
+      preLoaderRoute: typeof ApiPublicHooksRefreshPublicLabRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/hooks/refresh-reminders': {
       id: '/api/public/hooks/refresh-reminders'
       path: '/api/public/hooks/refresh-reminders'
@@ -3693,6 +3734,7 @@ const PredictMiniRouteWithChildren = PredictMiniRoute._addFileChildren(
 
 const rootRouteChildren: RootRouteChildren = {
   LeagueRouteRoute: LeagueRouteRouteWithChildren,
+  ExploreRoute: ExploreRoute,
   FeedbackRoute: FeedbackRoute,
   LabRoute: LabRouteWithChildren,
   LeagueRoute: LeagueRoute,
@@ -3742,6 +3784,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicHooksRefreshNewsRoute: ApiPublicHooksRefreshNewsRoute,
   ApiPublicHooksRefreshOddsWeatherRoute: ApiPublicHooksRefreshOddsWeatherRoute,
   ApiPublicHooksRefreshPffRoute: ApiPublicHooksRefreshPffRoute,
+  ApiPublicHooksRefreshPublicLabRoute: ApiPublicHooksRefreshPublicLabRoute,
   ApiPublicHooksRefreshRemindersRoute: ApiPublicHooksRefreshRemindersRoute,
   ApiPublicHooksRefreshScoresRoute: ApiPublicHooksRefreshScoresRoute,
   ApiPublicHooksRefreshStandingsRoute: ApiPublicHooksRefreshStandingsRoute,

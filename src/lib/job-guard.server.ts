@@ -48,7 +48,8 @@ export async function runJob<T>(job: string, ttlMs: number, fn: () => Promise<T>
     p_job: job,
     p_ttl_ms: ttlMs,
   });
-  if (error || !acquired) return { skipped: true };
+  if (error) throw new Error(`Unable to acquire job lease: ${error.message}`);
+  if (!acquired) return { skipped: true };
 
   const started = Date.now();
   try {

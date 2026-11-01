@@ -7,6 +7,7 @@ import { clearEntryDefault, getEntryDefault, setEntryDefault, type EntryDestinat
 import { useAuth } from "@/lib/auth";
 import { Button } from "@/components/ui/button";
 import { BrandSplash } from "@/components/brand-splash";
+import { PublicWelcome } from "@/components/public-welcome";
 
 export const Route = createFileRoute("/start")({
   head: () => ({
@@ -17,6 +18,8 @@ export const Route = createFileRoute("/start")({
       { property: "og:description", content: "Start in your fantasy league or jump straight into live scores." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
+      { property: "og:image", content: "https://bbsports.app/media/bb-sports-stadium.jpg" },
+      { name: "twitter:image", content: "https://bbsports.app/media/bb-sports-stadium.jpg" },
     ],
   }),
   component: StartPage,
@@ -46,11 +49,11 @@ function StartPage() {
   }, []);
 
   useEffect(() => {
-    if (timedOut && !ready) void navigate({ to: "/login", replace: true });
+    if (timedOut && !ready) return;
   }, [timedOut, ready, navigate]);
 
   useEffect(() => {
-    if (ready && !user) void navigate({ to: "/login", replace: true });
+    if (ready && !user) return;
   }, [ready, user, navigate]);
 
   const saveDefault = (dest: EntryDestination) => {
@@ -68,7 +71,7 @@ function StartPage() {
   if (!ready && !timedOut) {
     return <BrandSplash />;
   }
-  if (!user) return <BrandSplash />;
+  if (!user) return <PublicWelcome />;
 
   return (
     <main className="min-h-[100dvh] bg-background px-5 pb-[max(2rem,var(--safe-bottom))] pt-[max(2rem,var(--safe-top))]">

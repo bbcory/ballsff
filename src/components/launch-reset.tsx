@@ -8,7 +8,7 @@ import { useEffect } from "react";
 const AWAY_KEY = "bb-last-hidden";
 const SEEN_KEY = "bb-launch-seen";
 const AWAY_MS = 15 * 60_000;
-const SKIP = ["/login", "/start", "/draft", "/privacy", "/terms", "/support", "/reset-password", "/auth"];
+const SKIP = ["/login", "/start", "/draft", "/privacy", "/terms", "/support", "/reset-password", "/auth", "/live", "/lab", "/explore", "/join"];
 
 function restart() {
   const path = window.location.pathname;
@@ -28,10 +28,8 @@ export function LaunchReset() {
     // Cold start that restored an old screen.
     if (!sessionStorage.getItem(SEEN_KEY)) {
       sessionStorage.setItem(SEEN_KEY, "1");
-      if (window.location.pathname !== "/" && awayTooLong()) {
-        localStorage.removeItem(AWAY_KEY);
-        if (restart()) return;
-      }
+      // A cold navigation may be an explicit shared link. Never consume it.
+      localStorage.removeItem(AWAY_KEY);
     }
     const onVis = () => {
       if (document.visibilityState === "hidden") {

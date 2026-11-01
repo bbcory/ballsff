@@ -83,7 +83,7 @@ export function BoxScore({ sport, gameId, live, game, competition = "", view = "
           </div>
         </section>
         <p className="px-3 text-sm text-muted-foreground">Detailed public round stats are not reliably published yet.</p>
-        <BoxScoreShare sport={sport} game={game} linescore={null} tables={[]} playerId={sharePlayerId} open={shareOpen} onOpenChange={setShareOpen} />
+        <BoxScoreShare sport={sport} competition={competition} game={game} linescore={null} tables={[]} playerId={sharePlayerId} open={shareOpen} onOpenChange={setShareOpen} />
       </div>
     );
     return (
@@ -230,7 +230,7 @@ export function BoxScore({ sport, gameId, live, game, competition = "", view = "
           </div>
         </section>
       )}
-      {part !== "stats" ? <BoxScoreShare sport={sport} game={game} linescore={linescore} tables={tables} playerId={sharePlayerId} open={shareOpen} onOpenChange={setShareOpen} /> : null}
+      {part !== "stats" ? <BoxScoreShare sport={sport} competition={competition} game={game} linescore={linescore} tables={tables} playerId={sharePlayerId} open={shareOpen} onOpenChange={setShareOpen} /> : null}
     </div>
   );
 }

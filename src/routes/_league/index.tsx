@@ -55,16 +55,21 @@ export const Route = createFileRoute("/_league/")({
 
   head: () => ({
     meta: [
-      { title: "League Dashboard — BB Sports" },
+      { title: "BB Sports — Live Scores, Fantasy & Player Intel" },
       {
         name: "description",
-        content: "Your live matchup, the league scoreboard, standings, power rankings and weekly awards.",
+        content: "Follow live sports, explore player intel, and build fantasy leagues with custom scoring, dynasty and multi-team trades.",
       },
-      { property: "og:title", content: "League Dashboard — BB Sports" },
-      { property: "og:description", content: "Your live matchup, league scoreboard and weekly awards." },
+      { property: "og:title", content: "BB Sports — Live Scores, Fantasy & Player Intel" },
+      { property: "og:description", content: "Follow the action, try the Fantasy Lab, and build your league on BB Sports." },
+      { name: "robots", content: "index, follow" },
+      { property: "og:url", content: "https://bbsports.app/" },
+      { property: "og:image", content: "https://bbsports.app/media/bb-sports-stadium.jpg" },
+      { name: "twitter:image", content: "https://bbsports.app/media/bb-sports-stadium.jpg" },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],
+    links: [{ rel: "canonical", href: "https://bbsports.app/" }],
   }),
   component: DashboardSwitch,
 });

@@ -57,3 +57,6 @@
 - League invites: league_invites is read-only to clients (RLS select); all writes go through invites.functions.ts so membership/blocks are checked server-side.
 - Notifications: every alert goes through notify()/notifyDigest() in notify.server.ts, which saves it to user_notifications (inbox Activity) and pushes only when prefs, quiet hours and the pure burst cap in notify-burst.ts allow; news pushes are bundled per user per run — stops alert dumps without losing history.
 - Subdirectories (src/lib, src/components/*) have their own AGENTS.md; read before changing files there.
+- Public welcome lives at the existing root league index's signed-out boundary; never create a second index route or mount league data for guests.
+- Guest Lab reads only scheduled public preset snapshots, never private league/cache keys or admin HQ models; account actions remain authenticated.
+- Home-screen installation is manifest-only; preserve messaging workers and never introduce app-shell caching without explicit offline requirements.

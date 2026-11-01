@@ -1,5 +1,14 @@
 # Open work
 
+## Public promotion and traffic readiness
+- [x] Public welcome at / and /start; snapshot-only guest Start/Sit and trade checks at /explore with five public scoring presets; private league/admin actions remain protected.
+- [x] Public-only indexing and canonical metadata, stadium share photo, game-specific titles and scoped game links; invitation deep links survive login. Existing graphic exports preserved.
+- [x] Manifest-only home-screen support, icons and installation instructions; no offline caching.
+- [x] Audited backend health and HTTP database access; durable shared ingestion claims, bounded schedule requests and historical Lab cache added. Guest snapshots rotate through existing 15-minute maintenance, no new polling job.
+- [x] Guest Start/Sit and trade comparison with real players, five preset snapshot writes, public game metadata, protected maintenance rejection and invite return-path checked; 32 tests passed and preview build OK.
+- [ ] Publish, then confirm share photo availability, periodic public snapshot rotation and live collector duration. Blocked until user requests publishing.
+- [ ] Production load testing and signed-in account/league walkthrough. No specific traffic capacity guaranteed; authenticated checks blocked by unavailable authorized self-session.
+
 ## Live conversions and current-week accuracy
 - [x] Add successful passing/rushing/receiving two-point conversions to the live box-score pass, without extra feed requests or duplicate credit; final replay outcomes and team/role matching tested.
 - [x] Refresh 2026 Week 8 official stat lines and active games under a job lease; all four conversion players match the summary, Burrow's standard PPR baseline is 42.48, and 504 official rows exactly match the weekly source. One existing zero-point active-only Sarratt row is absent from the current source and was preserved rather than invented/deleted.

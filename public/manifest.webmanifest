@@ -1,0 +1,14 @@
+{
+  "id": "/",
+  "name": "BB Sports",
+  "short_name": "BB Sports",
+  "start_url": "/start",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#050A15",
+  "theme_color": "#050A15",
+  "icons": [
+    { "src": "/app-icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/app-icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+  ]
+}
