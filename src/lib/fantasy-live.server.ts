@@ -151,9 +151,9 @@ export function boxToFantasyStats(json: Summary) {
     for (const [i, team] of codes.entries()) {
       const opp = codes[1 - i];
       const def = teamDef.get(team) ?? {};
-      delete def.fum_rec;
+      delete def["fum_rec"];
       let lost = 0;
-      for (const [eid, s] of athletes) if (s.fum_lost && teamOf.get(eid) === opp) lost += s.fum_lost;
+      for (const [eid, s] of athletes) if (s["fum_lost"] && teamOf.get(eid) === opp) lost += s["fum_lost"];
       add(def, "fum_rec", lost);
       teamDef.set(team, def);
     }
@@ -161,11 +161,11 @@ export function boxToFantasyStats(json: Summary) {
   // Points allowed = opponent's score minus points its D/ST scored itself
   // (return/defensive TDs and safeties don't count against this defense).
   for (const [i, c] of comps.entries()) {
-    const team = codes[i];
+    const team = codes[i] ?? "";
     const opp = comps.find((o) => o !== c);
     const oppDef = teamDef.get(codes[1 - i] ?? "") ?? {};
     const def = teamDef.get(team) ?? {};
-    const byOppDef = ((oppDef.def_td ?? 0) + (oppDef.st_td ?? 0)) * 6 + (oppDef.safe ?? 0) * 2;
+    const byOppDef = ((oppDef["def_td"] ?? 0) + (oppDef["st_td"] ?? 0)) * 6 + (oppDef["safe"] ?? 0) * 2;
     def["pts_allow"] = Math.max(0, num(opp?.score) - byOppDef);
     teamDef.set(team, def);
   }
