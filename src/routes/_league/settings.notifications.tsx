@@ -5,7 +5,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ChevronLeft, Moon, Send, Smartphone, Star, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { getLiveActivityPrefs, saveLiveActivityPrefs } from "@/lib/live-activities.functions";
-import { LIVE_ACTIVITY_SPORTS, type LiveActivitySport } from "@/lib/live-activity-contract";
+import { LIVE_ACTIVITIES_ENABLED, LIVE_ACTIVITY_SPORTS, type LiveActivitySport } from "@/lib/live-activity-contract";
 
 import { sportsFollowsQuery } from "@/lib/sports-players-queries";
 import { removeSportsFollow } from "@/lib/sports-follows.functions";
