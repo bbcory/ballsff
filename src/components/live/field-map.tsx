@@ -187,6 +187,76 @@ export function FootballField({
   );
 }
 
+/**
+ * Slim broadcast field track for the scoreboard: yard ticks, the drive so far,
+ * the line to gain, and the offence's logo riding on the ball spot.
+ */
+export function MicroFootballField({
+  ballPct,
+  firstDownPct,
+  driveStartPct,
+  logo,
+  code,
+  color,
+  redZone = false,
+  className,
+}: {
+  ballPct: number | null;
+  firstDownPct?: number | null;
+  driveStartPct?: number | null;
+  logo?: string;
+  code?: string;
+  color?: string;
+  redZone?: boolean;
+  className?: string;
+}) {
+  const ball = clampPct(ballPct);
+  if (ball === null) return null;
+  const first = clampPct(firstDownPct ?? null);
+  const start = clampPct(driveStartPct ?? null);
+  // 0 and 100 are the goal lines; leave a little room for the end-zone label.
+  const x = (pct: number) => 4 + (pct / 100) * 92;
+  const towardHome = first !== null ? first >= ball : true;
+  const toGain = first !== null ? [Math.min(ball, first), Math.max(ball, first)] : null;
+  const trail = start !== null ? [Math.min(start, ball), Math.max(start, ball)] : null;
+  const ticks = [10, 20, 30, 40, 50, 60, 70, 80, 90];
+  const labels: Array<[number, string]> = [[0, "G"], [20, "20"], [50, "50"], [80, "20"], [100, "G"]];
+
+  return (
+    <div className={cn("relative h-9 select-none", className)} aria-label={`Ball at ${Math.round(ball)} percent of the field`}>
+      {/* track */}
+      <div className="absolute inset-x-0 top-[9px] h-[3px] rounded-full bg-muted-foreground/25" />
+      {redZone ? (
+        <div className="absolute top-[9px] h-[3px] rounded-full bg-destructive/50" style={{ left: `${x(towardHome ? 80 : 0)}%`, width: `${0.2 * 92}%` }} />
+      ) : null}
+      {trail && trail[1] - trail[0] > 0.5 ? (
+        <div className={cn("absolute top-[9px] h-[3px] bg-foreground/35", MOVE)} style={{ left: `${x(trail[0])}%`, width: `${((trail[1] - trail[0]) / 100) * 92}%` }} />
+      ) : null}
+      {toGain ? (
+        <div className={cn("absolute top-[8px] h-[5px] rounded-full bg-chart-2", MOVE)} style={{ left: `${x(toGain[0])}%`, width: `${((toGain[1] - toGain[0]) / 100) * 92}%` }} />
+      ) : null}
+      {ticks.map((t) => (
+        <span key={t} className="absolute top-[5px] h-[11px] w-px bg-muted-foreground/40" style={{ left: `${x(t)}%` }} />
+      ))}
+      {first !== null ? (
+        <span className={cn("absolute top-[2px] h-[17px] w-[2px] rounded bg-warning", MOVE)} style={{ left: `${x(first)}%` }} />
+      ) : null}
+      {labels.map(([p, l], i) => (
+        <span key={i} className="absolute top-[21px] -translate-x-1/2 text-[9px] font-semibold tabular-nums text-muted-foreground" style={{ left: `${x(p)}%` }}>
+          {l}
+        </span>
+      ))}
+      {/* ball: the offence's logo token */}
+      <span
+        className={cn("absolute top-[10px] flex size-[22px] -translate-x-1/2 -translate-y-1/2 items-center justify-center overflow-hidden rounded-full border-2 border-background bg-surface shadow-md ring-1 ring-foreground/20", MOVE)}
+        style={{ left: `${x(ball)}%`, backgroundColor: color ? `${color}` : undefined }}
+      >
+        {logo ? <img src={logo} alt="" className="size-[16px] object-contain" /> : <span className="text-[7px] font-bold text-foreground">{code}</span>}
+      </span>
+    </div>
+  );
+}
+
 /** Live win chance, as one thin bar with both team codes on it. */
 export function WinChanceBar({
   homePct,
