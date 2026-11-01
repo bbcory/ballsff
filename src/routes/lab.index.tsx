@@ -117,7 +117,6 @@ function LabHome() {
           <Link key={s.key} to="/lab/sport/$sport" params={{ sport: s.key }} search={{}} className="flex h-8 shrink-0 items-center rounded-full border border-border bg-surface-2 px-3 text-[11px] font-semibold text-muted-foreground">{s.label}</Link>
         ))}
       </div>
-      <Link to="/lab/sport/$sport" params={{ sport: "nba" }} search={{ tab: "analytics" }} className="mb-3 flex items-center justify-between gap-3 border-l-2 border-chart-3 bg-surface-2 px-3 py-3"><span><span className="block text-sm font-semibold">Basketball · Court Intelligence</span><span className="text-xs text-muted-foreground">Player profiles, efficiency & recorded game trends</span></span><ChevronRight className="h-4 w-4 shrink-0 text-chart-3" /></Link>
       <Link to="/lab/search" className="mb-3 flex h-12 items-center gap-2 rounded-2xl border border-primary/40 bg-surface-1 px-3 text-sm text-muted-foreground shadow-[var(--shadow-glow)]">
         <Search className="h-4 w-4 text-primary" /> Search players, tools or ask a question
       </Link>
