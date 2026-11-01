@@ -9,6 +9,7 @@
  * Everything is matched to our own players, stored once in `news_items`, and
  * anyone following (or rostering) that player gets a push.
  */
+import { NEWS_PUSH_WINDOW_MS } from "./notify-burst";
 
 const INJURY_FEED = "https://site.api.espn.com/apis/site/v2/sports/football/nfl/injuries";
 const HEADLINE_FEED = "https://site.api.espn.com/apis/site/v2/sports/football/nfl/news?limit=50";
@@ -370,7 +371,8 @@ export async function refreshNews() {
 
   let stored = 0;
   const fresh: { headline: string; summary: string; playerIds: string[]; severity: string }[] = [];
-  const cutoff = Date.now() - 6 * 60 * 60_000;
+  // Only push genuinely fresh stories; older catch-up items are stored silently.
+  const cutoff = Date.now() - NEWS_PUSH_WINDOW_MS;
 
   for (const item of items) {
     const { data, error } = await db
@@ -406,7 +408,8 @@ export async function refreshNews() {
   await db.from("news_sync_state").upsert({ id: true, fetched_at: new Date().toISOString() });
 
   if (fresh.length > 0) {
-    const { notify } = await import("./notify.server");
+    const { notifyDigest } = await import("./notify.server");
+    const entries: Array<{ users: string[]; item: { title: string; body: string; path: string } }> = [];
     for (const item of fresh.slice(0, 25)) {
       // Injury pushes are de-duped per player so one story only pings you once.
       const playerIds =
@@ -414,12 +417,17 @@ export async function refreshNews() {
       if (playerIds.length === 0) continue;
       const users = await recipientsFor(playerIds, item.headline);
       if (users.length === 0) continue;
-      await notify(users, "player_news", {
-        title: item.severity === "injury" ? "Injury update" : "Player news",
-        body: item.headline.slice(0, 150),
-        path: "/players",
+      entries.push({
+        users,
+        item: {
+          title: item.severity === "injury" ? "Injury update" : "Player news",
+          body: item.headline.slice(0, 150),
+          path: "/players",
+        },
       });
     }
+    // One bundled push per user per run, every item kept in Activity.
+    if (entries.length > 0) await notifyDigest("player_news", entries, "Team news");
   }
 
   return { checked: items.length, stored, alerted: fresh.length, statusesUpdated };

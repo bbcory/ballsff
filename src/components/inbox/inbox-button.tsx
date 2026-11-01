@@ -9,6 +9,7 @@ import { myTradeActions } from "@/lib/engine.functions";
 import { useActiveLeague } from "@/lib/active-league";
 import { LeagueInviteItem, useMyLeagueInvites } from "@/lib/league-invites";
 import { SocialInbox } from "@/components/account/social-inbox";
+import { ActivitySection, useActivity } from "@/components/inbox/activity-section";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 
 /** League invites, shown at the top of every inbox. */
@@ -80,6 +81,7 @@ export function TradeActionsSection() {
 
 export function useInboxCount() {
   const trades = useTradeActions();
+  const activity = useActivity();
   const { user } = useAuth();
   const invites = useMyLeagueInvites();
   const social = useQuery({
@@ -90,6 +92,7 @@ export function useInboxCount() {
   });
   return (
     (trades.data?.items.length ?? 0) +
+    (activity.data?.filter((r) => !r.read_at).length ?? 0) +
     (invites.data?.length ?? 0) +
     (social.data?.requests.length ?? 0) +
     (social.data?.events.filter((e) => e.kind === "follow" && !e.read_at).length ?? 0)
@@ -122,6 +125,7 @@ export function InboxButton({ className }: { className: string }) {
             <TradeActionsSection />
             <LeagueInvitesSection />
             <SocialInbox />
+            <ActivitySection />
           </div>
         </SheetContent>
       </Sheet>
