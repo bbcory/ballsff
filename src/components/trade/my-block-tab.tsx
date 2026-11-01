@@ -49,7 +49,7 @@ export function MyBlockTab({ leagueId, hub }: { leagueId: string; hub: TradeHubD
   async function pickStatus(playerId: string, status: BlockStatus | null, asking?: string[]) {
     setBusy(true);
     try {
-      await setStatus({ data: { leagueId, teamId: myTeamId!, playerId, status, asking } });
+      await setStatus({ data: { leagueId, teamId: myTeamId!, playerId, status, ...(asking ? { asking } : {}) } });
       await refresh();
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "That did not save.");
