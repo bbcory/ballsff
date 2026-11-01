@@ -6,6 +6,8 @@ import { ArrowDown, ArrowRight, ArrowUp, Bookmark, Share2, Trash2, X } from "luc
 import { useAuth } from "@/lib/auth";
 import { AdminShell, Stat } from "@/components/admin/admin-shell";
 import { Button } from "@/components/ui/button";
+import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { valueGradeTier } from "@/lib/trade-scale";
 import { valueGradeTone } from "@/components/trade/value-grade";
 import { cn } from "@/lib/utils";
 import { getTradeLab, HQ_UPDATE_STEPS, runHqUpdateStep, tradeLabQuery } from "@/lib/admin-trade-lab.functions";
@@ -14,7 +16,9 @@ import { toast } from "sonner";
 import { ValueBoard } from "@/components/admin/value-board";
 import { Briefing, HqBreakouts, GlobalSearch, HqHeader, HqPlayerProvider, League, TitleRaceStrip, Matchup, MyTeam, Players, Playoffs, useHqModel, Waivers } from "@/components/admin/fantasy-hq";
 import {
+  balanceOptions,
   bestLineup,
+  dealLenses,
   findPackages,
   labVerdict,
   makeItFair,
@@ -152,6 +156,7 @@ function Builder({ board, myTeamId, preset, pick }: { board: LabBoard; myTeamId?
     toast.success(`${x.name} added to the trade`);
     document.getElementById("trade-builder")?.scrollIntoView({ behavior: "smooth", block: "start" });
   }, [pick?.n]);
+  const [dossier, setDossier] = useState<LabAsset | null>(null);
   const persist = (next: Saved[]) => { setSaved(next); localStorage.setItem(SAVE_KEY, JSON.stringify(next)); };
 
   const byId = useMemo(() => new Map(board.assets.map((x) => [x.id, x])), [board]);
@@ -210,20 +215,32 @@ function Builder({ board, myTeamId, preset, pick }: { board: LabBoard; myTeamId?
                 <Button size="icon" variant="outline" className="h-8 w-8" aria-label="Share card" onClick={() => void shareCard(nameA, nameB, result, byId)}><Share2 className="h-4 w-4" /></Button>
               </div>
             </div>
+            <BalanceMeter nameA={nameA} nameB={nameB} shareA={result.share.a} />
             <div className="grid grid-cols-2 gap-2">
-              {[{ n: nameA, s: result.recvA, pct: result.share.a }, { n: nameB, s: result.recvB, pct: result.share.b }].map((x) => (
+              {[{ n: nameA, s: result.recvA, pct: result.share.a, ids: sendB }, { n: nameB, s: result.recvB, pct: result.share.b, ids: sendA }].map((x) => (
                 <div key={x.n} className="rounded-lg bg-surface-2 p-2">
                   <p className="truncate text-xs font-bold">{x.n} receives</p>
+                  <div className="my-1 flex -space-x-2">
+                    {x.ids.map((id) => byId.get(id)).filter(Boolean).slice(0, 5).map((p) => <Head key={p!.id} asset={p!} size={30} />)}
+                  </div>
                   <p className="num text-xl font-black">{x.pct}%</p>
                   <p className="text-[10px] text-muted-foreground">Range {Math.round(x.s.low)}–{Math.round(x.s.high)} · likely {Math.round(x.s.likely)}</p>
                 </div>
               ))}
             </div>
-            {result.fair && (
-              <p className="rounded-md border border-primary/30 bg-primary/10 px-2 py-1.5 text-xs">
-                <b>Make it fair:</b> {result.fair.to} should also get <b>{byId.get(result.fair.id)?.name}</b> from {result.fair.from}.
-                <button className="ml-2 font-bold text-primary underline" onClick={() => result.fair!.fromA ? setSendA([...sendA, result.fair!.id]) : setSendB([...sendB, result.fair!.id])}>Add it</button>
-              </p>
+            <LensGrid lenses={result.lenses} nameA={nameA} nameB={nameB} />
+            {result.balance.length > 0 && (
+              <div className="space-y-1.5 rounded-md border border-primary/30 bg-primary/10 p-2 text-xs">
+                <p className="text-[10px] font-bold uppercase text-primary">Make it fair — {result.balance[0]!.from} adds one of these</p>
+                {result.balance.map((o) => (
+                  <div key={o.ids.join("+")} className="flex items-center gap-2">
+                    <div className="flex -space-x-2">{o.ids.map((id) => byId.get(id)).filter(Boolean).map((p) => <Head key={p!.id} asset={p!} size={26} />)}</div>
+                    <span className="min-w-0 flex-1 truncate font-semibold">{o.ids.map((id) => byId.get(id)?.name).join(" + ")}</span>
+                    <span className="num text-[10px] text-muted-foreground">{o.diff > 0 ? "+" : ""}{o.diff}%</span>
+                    <button className="font-bold text-primary underline" onClick={() => o.fromA ? setSendA([...sendA, ...o.ids]) : setSendB([...sendB, ...o.ids])}>Add</button>
+                  </div>
+                ))}
+              </div>
             )}
             {result.counter && <p className="text-xs text-muted-foreground"><b>Counter-offer helper:</b> if you're {result.counter.team}, ask for {result.counter.names} to even it up.</p>}
           </section>
@@ -249,11 +266,13 @@ function Builder({ board, myTeamId, preset, pick }: { board: LabBoard; myTeamId?
 
           <section className="panel divide-y divide-border">
             <p className="px-3 py-2 text-sm font-bold">Player breakdown</p>
-            {[...sendA, ...sendB, ...addA, ...addB].map((id) => byId.get(id)).filter(Boolean).map((x) => <Breakdown key={x!.id} asset={x!} />)}
+            <p className="px-3 pb-2 text-[10px] text-muted-foreground">Tap a player for the full dossier.</p>
+            {[...sendA, ...sendB, ...addA, ...addB].map((id) => byId.get(id)).filter(Boolean).map((x) => <button key={x!.id} className="block w-full text-left hover:bg-surface-2" onClick={() => setDossier(x!)}><Breakdown asset={x!} /></button>)}
           </section>
         </>
       )}
 
+      <Dossier asset={dossier} board={board} onClose={() => setDossier(null)} />
       {saved.length > 0 && (
         <section className="panel divide-y divide-border">
           <p className="px-3 py-2 text-sm font-bold">Saved deals — tap to compare</p>
@@ -348,7 +367,11 @@ function grade(board: LabBoard, d: Deal, val: (x: LabAsset) => number) {
   const counterPkgs = verdict === "Fair" ? [] : findPackages(gap, candidates, 1);
   const counter = counterPkgs[0] ? { team: nameOf(shortA ? d.a : d.b), names: counterPkgs[0].ids.map((id) => byId.get(id)?.name).join(" + ") } : null;
 
+  const assetsOf = (ids: string[]) => ids.map((id) => byId.get(id)).filter((x): x is LabAsset => !!x);
+  const lenses = dealLenses(assetsOf(d.sendB), assetsOf(d.sendA));
+  const balance = verdict === "Fair" ? [] : balanceOptions(gap, candidates, 3).map((o) => ({ ...o, fromA: !shortA, from: nameOf(fromTeam) }));
   return {
+    lenses, balance,
     recvA, recvB, share: { a: shareA, b: 100 - shareA }, verdict, favors, impactA, impactB, fair, counter,
     playoffDelta: Math.round((impactA.playoffGain - impactB.playoffGain) * 10) / 10,
   };
@@ -374,6 +397,7 @@ function AssetRow({ asset, value, selected, onClick }: { asset: LabAsset; value:
   return (
     <button onClick={onClick} className={cn("flex w-full items-center gap-2 rounded-md border px-2 py-1 text-left", selected ? "border-primary bg-primary/10" : "border-transparent hover:bg-surface-2")}>
       <GradeChip value={value} />
+      <Head asset={asset} size={28} />
       <span className="min-w-0 flex-1">
         <span className="flex items-center gap-1 truncate text-xs font-semibold">{asset.name}<TrendIcon t={asset.trend} />{asset.injury && <span className="text-[9px] text-destructive">{asset.injury}</span>}</span>
         <span className="block text-[10px] text-muted-foreground">{asset.position} {asset.nflTeam} {asset.kind !== "pick" && `· ${asset.weekly}/wk`}</span>
@@ -519,5 +543,123 @@ function UpdateValues({ onDone }: { onDone: () => void }) {
       {busy && <p className="absolute right-0 top-full z-10 mt-1 whitespace-nowrap rounded-md border border-border bg-surface-1 px-2 py-1 text-[11px] text-muted-foreground shadow">{HQ_UPDATE_STEPS[at!]!.label}…</p>}
       {!busy && failed.length > 0 && <span className="sr-only">Some steps failed</span>}
     </div>
+  );
+}
+
+function Head({ asset, size }: { asset: LabAsset; size: number }) {
+  const style = { width: size, height: size };
+  return asset.headshot
+    ? <img src={asset.headshot} alt="" loading="lazy" style={style} className="shrink-0 rounded-full border-2 border-surface-1 bg-surface-3 object-cover" />
+    : <span style={style} className="flex shrink-0 items-center justify-center rounded-full border-2 border-surface-1 bg-surface-3 text-[9px] font-bold">{asset.kind === "pick" ? "PK" : asset.position}</span>;
+}
+
+function BalanceMeter({ nameA, nameB, shareA }: { nameA: string; nameB: string; shareA: number }) {
+  return (
+    <div>
+      <div className="relative h-3 overflow-hidden rounded-full bg-surface-3">
+        <div className="absolute inset-y-0 left-0 bg-primary transition-all" style={{ width: `${shareA}%` }} />
+        <div className="absolute inset-y-0 left-[45%] w-[10%] border-x border-background/60 bg-success/25" aria-hidden />
+        <div className="absolute inset-y-[-2px] left-1/2 w-0.5 bg-foreground" aria-hidden />
+      </div>
+      <div className="mt-1 flex justify-between text-[10px] font-semibold text-muted-foreground">
+        <span className="truncate">{nameA} gets {shareA}%</span><span className="text-success">fair zone</span><span className="truncate">{nameB} gets {100 - shareA}%</span>
+      </div>
+    </div>
+  );
+}
+
+function LensGrid({ lenses, nameA, nameB }: { lenses: ReturnType<typeof dealLenses>; nameA: string; nameB: string }) {
+  return (
+    <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
+      {lenses.map((l) => (
+        <div key={l.key} className="rounded-md border border-border bg-surface-2 p-2" title={l.hint}>
+          <p className="text-[10px] font-bold uppercase text-muted-foreground">{l.label}</p>
+          <p className={cn("truncate text-xs font-extrabold", l.edge ? "text-primary" : "text-foreground")}>{l.edge === "a" ? nameA : l.edge === "b" ? nameB : "Even"}</p>
+          <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-surface-3"><div className="h-full bg-primary" style={{ width: `${l.shareA}%` }} /></div>
+          <p className="num mt-0.5 text-[10px] text-muted-foreground">{l.a} vs {l.b}</p>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function Dossier({ asset, board, onClose }: { asset: LabAsset | null; board: LabBoard; onClose: () => void }) {
+  const g = asset ? tradeValueGrade(asset.value) : 0;
+  const weeks = asset ? Object.entries(asset.byWeek).map(([w, p]) => ({ w: Number(w), p })).sort((a, b) => a.w - b.w) : [];
+  const peak = Math.max(1, ...weeks.map((x) => x.p));
+  const recent = asset?.recent ?? [];
+  const rPeak = Math.max(1, ...recent);
+  return (
+    <Sheet open={!!asset} onOpenChange={(o) => !o && onClose()}>
+      <SheetContent side="bottom" className="max-h-[88vh] overflow-y-auto pb-[max(1rem,env(safe-area-inset-bottom))]">
+        {asset && (
+          <div className="space-y-3 text-xs">
+            <SheetHeader className="text-left">
+              <div className="flex items-center gap-3">
+                <Head asset={asset} size={56} />
+                <div className="min-w-0 flex-1">
+                  <SheetTitle className="truncate">{asset.name}</SheetTitle>
+                  <p className="text-muted-foreground">{asset.position} {asset.nflTeam}{asset.injury && <span className="text-destructive"> · {asset.injury}</span>}</p>
+                </div>
+                <div className="text-right"><GradeChip value={asset.value} /><p className="mt-0.5 text-[9px] font-bold uppercase text-muted-foreground">{valueGradeTier(g)}</p></div>
+              </div>
+            </SheetHeader>
+            <div className="grid grid-cols-4 gap-1.5">
+              <Stat label="This week" value={asset.nowPoints ?? asset.weekly} />
+              <Stat label="Per week" value={asset.weekly} />
+              <Stat label="Pts left" value={asset.expectedPoints || "—"} />
+              <Stat label="Range" value={`${tradeValueGrade(asset.low)}–${tradeValueGrade(asset.high)}`} />
+            </div>
+            {weeks.length > 0 && (
+              <div>
+                <p className="mb-1 text-[10px] font-bold uppercase text-muted-foreground">Remaining weeks (gold = fantasy playoffs)</p>
+                <div className="flex h-24 items-end gap-1">
+                  {weeks.map((x) => {
+                    const slate = asset.slate?.find((s) => s.week === x.w);
+                    const po = board.playoffWeeks.includes(x.w);
+                    return (
+                      <div key={x.w} className="flex flex-1 flex-col items-center gap-0.5" title={slate?.opp ? `vs ${slate.opp}, rank ${slate.rank ?? "—"}` : "Bye/out"}>
+                        <span className="num text-[9px]">{x.p ? Math.round(x.p) : "–"}</span>
+                        <div className={cn("w-full rounded-t", po ? "bg-dynasty" : "bg-primary/70", !x.p && "bg-destructive/30")} style={{ height: `${Math.max(4, (x.p / peak) * 64)}px` }} />
+                        <span className="text-[9px] text-muted-foreground">{x.w}</span>
+                        <span className="max-w-full truncate text-[8px] text-muted-foreground">{slate?.opp ?? "BYE"}</span>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+            {recent.length > 0 && (
+              <div>
+                <p className="mb-1 text-[10px] font-bold uppercase text-muted-foreground">Last {recent.length} games</p>
+                <div className="flex h-14 items-end gap-1">
+                  {recent.map((p, i) => <div key={i} className="flex flex-1 flex-col items-center"><span className="num text-[9px]">{p}</span><div className="w-full rounded-t bg-surface-3" style={{ height: `${Math.max(3, (p / rPeak) * 36)}px` }} /></div>)}
+                </div>
+              </div>
+            )}
+            {asset.factors && asset.factors.length > 0 && (
+              <div>
+                <p className="mb-1 text-[10px] font-bold uppercase text-muted-foreground">What moves his value</p>
+                <div className="space-y-1">
+                  {asset.factors.map((f) => (
+                    <div key={f.key} className="flex items-center gap-2">
+                      <span className={cn("num w-12 shrink-0 text-right font-bold", f.pct > 0 ? "text-success" : f.pct < 0 ? "text-destructive" : "text-muted-foreground")}>{f.pct > 0 ? "+" : ""}{f.pct}%</span>
+                      <span className="min-w-0"><b>{f.label}</b> <span className="text-muted-foreground">{f.note}</span></span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+            <div className="grid grid-cols-2 gap-1.5 text-[11px]">
+              <p className="rounded-md bg-surface-2 p-2">Floor / ceiling <b>{asset.floor ?? "—"} / {asset.ceiling ?? "—"}</b></p>
+              <p className="rounded-md bg-surface-2 p-2">Boom / bust <b>{asset.boomRate == null ? "—" : `${Math.round(asset.boomRate * 100)}%`} / {asset.bustRate == null ? "—" : `${Math.round(asset.bustRate * 100)}%`}</b></p>
+              <p className="rounded-md bg-surface-2 p-2">Workload share <b>{asset.roleShare == null ? "—" : `${Math.round(asset.roleShare * 100)}%`}</b> <TrendIcon t={asset.trend} /></p>
+              <p className="rounded-md bg-surface-2 p-2">Schedule rank <b>{asset.sosRank ?? "—"}</b> <span className="text-muted-foreground">(1 = easiest)</span></p>
+              <p className="col-span-2 rounded-md bg-surface-2 p-2">Model #{asset.modelRank ?? "—"} vs market #{asset.marketRank ?? "—"}{asset.signal ? ` — ${asset.signal === "sell-high" ? "the market likes him more than we do: sell high" : "the market is lower than our model: buy low"}` : " — model and market agree"}</p>
+            </div>
+          </div>
+        )}
+      </SheetContent>
+    </Sheet>
   );
 }

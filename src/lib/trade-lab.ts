@@ -286,6 +286,54 @@ export function timingLine(nameA: string, nameB: string, nowDelta: number, playo
 
 export { tradeValueGrade };
 
+/* ----------------------------- Deal lenses ----------------------------- */
+
+export type LensKey = "now" | "ros" | "playoffs" | "season";
+export interface DealLens { key: LensKey; label: string; hint: string; a: number; b: number; edge: "a" | "b" | null; shareA: number }
+type LensAsset = Pick<LabAsset, "value" | "playoffValue" | "nowValue" | "rosValue">;
+
+/**
+ * What each side RECEIVES, read through four lenses: this week, rest of
+ * season, fantasy playoffs, and overall value. A side wins a lens when it
+ * gets more than 8% extra there.
+ */
+export function dealLenses(recvA: LensAsset[], recvB: LensAsset[]): DealLens[] {
+  const sum = (xs: LensAsset[], f: (x: LensAsset) => number) => xs.reduce((n, x) => n + Math.max(0, f(x)), 0);
+  const defs: { key: LensKey; label: string; hint: string; f: (x: LensAsset) => number }[] = [
+    { key: "now", label: "This week", hint: "Value from the upcoming game only", f: (x) => x.nowValue ?? 0 },
+    { key: "ros", label: "Rest of season", hint: "Later regular-season and playoff weeks", f: (x) => x.rosValue ?? x.value },
+    { key: "playoffs", label: "Playoffs", hint: "Only your league's fantasy playoff weeks", f: (x) => x.playoffValue },
+    { key: "season", label: "Overall", hint: "Full model value with range", f: (x) => x.value },
+  ];
+  return defs.map((d) => {
+    const a = Math.round(sum(recvA, d.f));
+    const b = Math.round(sum(recvB, d.f));
+    const top = Math.max(a, b);
+    const gap = top > 0 ? Math.abs(a - b) / top : 0;
+    return { key: d.key, label: d.label, hint: d.hint, a, b, edge: gap <= 0.08 ? null : a > b ? "a" : "b", shareA: a + b > 0 ? Math.round((a / (a + b)) * 100) : 50 };
+  });
+}
+
+/** Up to `limit` distinct ways to balance a gap from one roster (1–2 pieces, within ±25%). */
+export function balanceOptions(gap: number, roster: { id: string; value: number }[], limit = 3) {
+  if (gap <= 0) return [];
+  const pool = roster.filter((r) => r.value > 0).sort((a, b) => b.value - a.value).slice(0, 18);
+  const out: { ids: string[]; value: number; diff: number }[] = [];
+  const push = (ids: string[], value: number) => {
+    const diff = (value - gap) / gap;
+    if (Math.abs(diff) <= 0.25) out.push({ ids, value: Math.round(value), diff: Math.round(diff * 1000) / 10 });
+  };
+  pool.forEach((p, i) => {
+    push([p.id], p.value);
+    for (let j = i + 1; j < pool.length; j += 1) push([p.id, pool[j]!.id], p.value + pool[j]!.value);
+  });
+  const seen = new Set<string>();
+  return out
+    .sort((a, b) => a.ids.length - b.ids.length || Math.abs(a.diff) - Math.abs(b.diff))
+    .filter((o) => { const k = o.ids[0]!; if (seen.has(k)) return false; seen.add(k); return true; })
+    .slice(0, limit);
+}
+
 /* ----------------------------- Rankings gaps ----------------------------- */
 
 export interface GapRow {

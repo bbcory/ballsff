@@ -55,10 +55,12 @@ describe("scale and roster cost", () => {
     expect(tradeValueGrade(20000)).toBe(99);
   });
 
-  it("keeps more separation among elite players", () => {
-    const eliteGap = tradeValueGrade(10000) - tradeValueGrade(9000);
-    const lowGap = tradeValueGrade(2000) - tradeValueGrade(1000);
-    expect(eliteGap).toBeGreaterThan(lowGap);
+  it("grades solid starters as starters, not cuts", () => {
+    // Half the league-best value is a starter (70s), not a red 30-something.
+    expect(tradeValueGrade(5000)).toBeGreaterThanOrEqual(68);
+    expect(tradeValueGrade(2500)).toBeGreaterThanOrEqual(45);
+    expect(tradeValueGrade(2500)).toBeLessThan(68);
+    expect(tradeValueGrade(9000)).toBeGreaterThanOrEqual(90);
   });
 
   it("charges the lowest-valued drops when over the limit", () => {
