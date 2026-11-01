@@ -132,10 +132,13 @@ async function ensureWeekData(season: number, week: number) {
       .then(async (m) => m.ensureLinked((await import("@/integrations/supabase/client.server")).supabaseAdmin))
       .catch(() => null);
     // Live games: fantasy points come from the same box scores as Scores.
+    // The scheduled live job is the main writer; here we wait briefly (capped)
+    // so an opened matchup shows the freshest numbers instead of racing them.
     if (live) {
-      void import("./fantasy-live.server")
+      const sync = import("./fantasy-live.server")
         .then((m) => m.syncLiveFantasyStats(season, week))
         .catch(() => null);
+      await Promise.race([sync, new Promise((r) => setTimeout(r, 2_500))]);
     }
     return { live, stale: live && health.stale, lastSyncedAt: health.lastSyncedAt };
   });

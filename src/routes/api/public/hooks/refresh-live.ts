@@ -37,11 +37,18 @@ export const Route = createFileRoute("/api/public/hooks/refresh-live")({
             error: e instanceof Error ? e.message : "failed",
           }));
           const live = await anyGameLive(state.season, week).catch(() => false);
+          let fantasy: unknown = null;
           if (live) {
-            await syncLivePlays(state.season, week).catch(() => null);
+            const { syncLiveFantasyStats } = await import("@/lib/fantasy-live.server");
+            // Plays and fantasy points refresh side by side from the same feed.
+            const [, f] = await Promise.all([
+              syncLivePlays(state.season, week).catch(() => null),
+              syncLiveFantasyStats(state.season, week).catch(() => null),
+            ]);
+            fantasy = f;
           }
 
-          return { season: state.season, week, games, live };
+          return { season: state.season, week, games, live, fantasy };
         });
 
         if (outcome.skipped) {
