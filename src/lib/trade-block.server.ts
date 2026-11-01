@@ -82,7 +82,7 @@ export async function getTradeHub(leagueId: string, userId: string, role: string
     await Promise.all([
       db.from("teams_v2").select("id, name, abbr, owner_user_id").eq("league_id", leagueId),
       db.from(isDailySport(league.sport) ? "fantasy_rosters" : "roster_spots").select("player_id, team_id").eq("league_id", leagueId),
-      db.from("trade_block_entries").select("team_id, player_id, status, note").eq("league_id", leagueId),
+      db.from("trade_block_entries").select("team_id, player_id, status, note, asking, listed_at").eq("league_id", leagueId),
       db.from("trade_targets").select("team_id, player_id").eq("league_id", leagueId),
       db.from("trade_wants").select("team_id, positions, rounds, note").eq("league_id", leagueId),
       isDailySport(league.sport)
@@ -123,7 +123,7 @@ export async function getTradeHub(leagueId: string, userId: string, role: string
   // A block listing belongs to the team that set it. Once a player is traded
   // away, the old owner's listing no longer applies, so it drops off.
   const entryBy = new Map(
-    (entriesRes.data ?? []).map((e) => [`${e.team_id}|${e.player_id}`, { status: e.status as BlockStatus, note: e.note ?? "" }]),
+    (entriesRes.data ?? []).map((e) => [`${e.team_id}|${e.player_id}`, { status: e.status as BlockStatus, note: e.note ?? "", asking: (e.asking ?? []) as string[], listedAt: (e.listed_at ?? null) as string | null }]),
   );
   const targets = (targetsRes.data ?? []).map((t) => ({ teamId: t.team_id, playerId: t.player_id }));
   const targetsByPlayer = new Map<string, string[]>();
@@ -150,6 +150,8 @@ export async function getTradeHub(leagueId: string, userId: string, role: string
         status: entry?.status ?? null,
         note: entry?.note ?? "",
         targetedBy: targetsByPlayer.get(s.player_id) ?? [],
+        asking: entry?.asking ?? [],
+        listedAt: entry?.listedAt ?? null,
       },
     ];
   });
@@ -221,12 +223,15 @@ export async function setBlockStatus(opts: {
   playerId: string;
   status: BlockStatus | null;
   note?: string;
+  asking?: string[];
   userId: string;
   isCommish: boolean;
 }) {
   await assertOwnsTeam(opts.leagueId, opts.teamId, opts.userId, opts.isCommish);
   const db = await admin();
   const sport = (await leagueSport(opts.leagueId)).sport;
+  const { data: prev } = await db.from("trade_block_entries").select("status, note, asking, listed_at")
+    .eq("league_id", opts.leagueId).eq("player_id", opts.playerId).eq("team_id", opts.teamId).maybeSingle();
   if (!opts.status) {
     await db
       .from("trade_block_entries")
@@ -242,13 +247,64 @@ export async function setBlockStatus(opts: {
       team_id: opts.teamId,
       player_id: opts.playerId,
       status: opts.status,
-      note: opts.note ?? "",
+      note: opts.note ?? prev?.note ?? "",
+      asking: (opts.asking ?? (prev?.asking as string[] | null) ?? []).slice(0, 6),
+      listed_at: wasListed(prev?.status) && isListed(opts.status) && prev?.listed_at ? prev.listed_at : new Date().toISOString(),
       updated_at: new Date().toISOString(),
     },
     { onConflict: "league_id,player_id" },
   );
+  if (!wasListed(prev?.status) && isListed(opts.status)) {
+    void alertTargeters(opts.leagueId, opts.teamId, opts.playerId, sport).catch(() => undefined);
+  }
   if (sport === "nfl") await db.from("roster_spots").update({ trade_block: opts.status !== "untouchable" }).eq("league_id", opts.leagueId).eq("player_id", opts.playerId);
   return { status: opts.status };
+}
+
+function isListed(s: string | null | undefined) {
+  return s === "shopping" || s === "listening";
+}
+const wasListed = isListed;
+
+async function playerName(playerId: string, sport: string) {
+  const db = await admin();
+  const { data } = isDailySport(sport)
+    ? await db.from("fantasy_players").select("full_name").eq("id", playerId).maybeSingle()
+    : await db.from("nfl_players").select("full_name").eq("id", playerId).maybeSingle();
+  return data?.full_name ?? "A player";
+}
+
+/** Tell every team that starred this player that he just hit the block. */
+async function alertTargeters(leagueId: string, teamId: string, playerId: string, sport: string) {
+  const db = await admin();
+  const { data: rows } = await db.from("trade_targets").select("team_id").eq("league_id", leagueId).eq("player_id", playerId).neq("team_id", teamId);
+  const teamIds = [...new Set((rows ?? []).map((r) => r.team_id))];
+  if (!teamIds.length) return;
+  const [{ data: teams }, name] = await Promise.all([
+    db.from("teams_v2").select("id, owner_user_id, name").in("id", [...teamIds, teamId]),
+    playerName(playerId, sport),
+  ]);
+  const seller = (teams ?? []).find((t) => t.id === teamId)?.name ?? "A team";
+  const users = (teams ?? []).filter((t) => t.id !== teamId).map((t) => t.owner_user_id).filter(Boolean) as string[];
+  const { notify } = await import("./notify.server");
+  await notify(users, "trades", { title: `${name} is on the block`, body: `${seller} just listed a player you're targeting. Make an offer.`, path: "/trades?tab=market" });
+}
+
+/** Tell the owner when a team stars one of his listed players. */
+async function alertSeller(leagueId: string, buyerTeamId: string, playerId: string) {
+  const db = await admin();
+  const { data: entry } = await db.from("trade_block_entries").select("team_id, status").eq("league_id", leagueId).eq("player_id", playerId).maybeSingle();
+  if (!entry || !isListed(entry.status) || entry.team_id === buyerTeamId) return;
+  const sport = (await leagueSport(leagueId)).sport;
+  const [{ data: teams }, name] = await Promise.all([
+    db.from("teams_v2").select("id, owner_user_id, name").in("id", [entry.team_id, buyerTeamId]),
+    playerName(playerId, sport),
+  ]);
+  const owner = (teams ?? []).find((t) => t.id === entry.team_id)?.owner_user_id;
+  const buyer = (teams ?? []).find((t) => t.id === buyerTeamId)?.name ?? "A team";
+  if (!owner) return;
+  const { notify } = await import("./notify.server");
+  await notify([owner], "trades", { title: `Interest in ${name}`, body: `${buyer} is targeting ${name} from your block.`, path: "/trades?tab=market" });
 }
 
 export async function setPickBlock(opts: {
@@ -305,6 +361,7 @@ export async function toggleTarget(opts: {
     team_id: opts.teamId,
     player_id: opts.playerId,
   });
+  void alertSeller(opts.leagueId, opts.teamId, opts.playerId).catch(() => undefined);
   return { targeting: true };
 }
 
