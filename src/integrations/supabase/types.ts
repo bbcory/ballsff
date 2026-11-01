@@ -4168,6 +4168,21 @@ export type Database = {
         }
         Relationships: []
       }
+      live_refresh_claims: {
+        Row: {
+          key: string
+          next_at: string
+        }
+        Insert: {
+          key: string
+          next_at: string
+        }
+        Update: {
+          key?: string
+          next_at?: string
+        }
+        Relationships: []
+      }
       market_values: {
         Row: {
           fetched_at: string
@@ -7060,6 +7075,27 @@ export type Database = {
         }
         Relationships: []
       }
+      public_lab_snapshots: {
+        Row: {
+          built_at: string
+          intel: Json
+          pool: Json
+          preset: string
+        }
+        Insert: {
+          built_at?: string
+          intel: Json
+          pool: Json
+          preset: string
+        }
+        Update: {
+          built_at?: string
+          intel?: Json
+          pool?: Json
+          preset?: string
+        }
+        Relationships: []
+      }
       push_device_tokens: {
         Row: {
           created_at: string
@@ -9615,6 +9651,10 @@ export type Database = {
       }
       bb_week_key: { Args: never; Returns: string }
       can_message: { Args: { _me: string; _other: string }; Returns: boolean }
+      claim_live_refresh: {
+        Args: { p_interval_ms: number; p_key: string }
+        Returns: boolean
+      }
       delete_old_activity: { Args: never; Returns: number }
       expire_titles: { Args: never; Returns: number }
       finish_job_lock: {
