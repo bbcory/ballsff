@@ -116,11 +116,11 @@ async function observedByPlayer(season: number, week: number) {
     const batch = data ?? [];
     for (const row of batch) {
       const stats = (row.stats_json ?? {}) as StatLine;
-      // Active-but-quiet weeks count as real games, so a two-week spike is
-      // judged against the whole season's role instead of standing alone.
-      const gp = Number(stats["gp"] ?? 0) + Number(stats["gms_active"] ?? 0);
-      const snaps = Number(stats["off_snp"] ?? 0) + Number(stats["def_snp"] ?? 0) + Number(stats["st_snp"] ?? 0);
-      if (!(gp > 0 || snaps > 0)) continue;
+      // Quiet weeks he actually played count as real games, so a two-week spike
+      // is judged against the whole season's role. A bare "active" flag with no
+      // snaps or touches is not a game: the feed marks injured/PUP players that
+      // way, and counting those as zeros buried returning starters.
+      if (!playedForReal(stats)) continue;
       const list = observed.get(row.player_id) ?? [];
       list.push({ week: row.week, stats });
       observed.set(row.player_id, list);
