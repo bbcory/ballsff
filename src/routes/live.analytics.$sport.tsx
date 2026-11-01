@@ -1,4 +1,4 @@
-import { createFileRoute, Link } from '@tanstack/react-router';
+import { createFileRoute } from '@tanstack/react-router';
 import { useSuspenseQuery } from '@tanstack/react-query';
 import { APP_NAME } from '@/lib/app-config';
 import { SPORTS, isSportKey, isEventSport, SPORT_LONG_NAMES } from '@/lib/sports-config';
@@ -9,6 +9,7 @@ import { scoresAnalyticsQuery } from '@/lib/scores-analytics.functions';
 import { LiveShell } from '@/components/live/live-shell';
 import { ScoresAnalyticsBoard } from '@/components/live/scores-analytics';
 import { Button } from '@/components/ui/button';
+import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '@/components/ui/select';
 export const Route=createFileRoute('/live/analytics/$sport')({
  validateSearch:(input:Record<string,unknown>)=>({competition:typeof input['competition']==='string'?input['competition']:'',mode:input['mode']==='results'?'results':input['mode']==='teams'?'teams':input['mode']==='event'?'event':'players'}),
  loaderDeps:({search})=>search,
@@ -24,5 +25,9 @@ function AnalyticsPage(){
  const {data}=useSuspenseQuery(scoresAnalyticsQuery(sport,competition,search.mode));
  const choices=sport==='soccer'?SOCCER_COMPETITIONS:sport==='ncaaf'?CFB_DIVISIONS:isEventSport(sport)?EVENT_COMPETITIONS[sport as 'f1']:[];
  const modes=isEventSport(sport)?[{key:'players',label:'Season standings'},{key:'event',label:'Current event'}]:sport==='ufc'||sport==='soccer'||sport==='ncaaf'?[]:[{key:'players',label:'Players'},{key:'teams',label:'Teams'},{key:'results',label:'Recent results'}];
- return <LiveShell title="Analytics" subtitle={SPORT_LONG_NAMES[sport]} back backSearch={{sport,competition}}><div className="mb-3 grid grid-cols-3 gap-1">{SPORTS.map(s=><Button key={s.key} asChild size="sm" variant={s.key===sport?'default':'outline'} className="min-w-0 text-[10px]"><Link to="/live/analytics/$sport" params={{sport:s.key}} search={{competition:'',mode:'players'}}>{s.label}</Link></Button>)}</div>{choices.length>1&&<label className="mb-3 block text-xs text-muted-foreground">Competition<select aria-label="Analytics competition" value={competition} onChange={e=>void navigate({search:{...search,competition:e.target.value}})} className="mt-1 h-9 w-full rounded-md border border-border bg-background px-2 text-foreground">{choices.map(c=><option key={c.id} value={c.id}>{c.label}</option>)}</select></label>}{modes.length>0&&<div className="mb-4 flex gap-2">{modes.map(m=><Button size="sm" key={m.key} variant={search.mode===m.key?'default':'outline'} onClick={()=>void navigate({search:{...search,mode:m.key}})}>{m.label}</Button>)}</div>}<ScoresAnalyticsBoard key={`${sport}:${competition}:${search.mode}:${data.updatedAt}`} data={data}/></LiveShell>;
+ return <LiveShell title="Analytics" subtitle={SPORT_LONG_NAMES[sport]} back backSearch={{sport,competition}}>
+ <div className="mb-3 grid grid-cols-2 gap-3"><div><p className="mb-1 text-xs text-muted-foreground">Sport</p><Select value={sport} onValueChange={value=>{if(isSportKey(value))void navigate({params:{sport:value},search:{competition:'',mode:'players'}});}}><SelectTrigger aria-label="Analytics sport"><SelectValue/></SelectTrigger><SelectContent>{SPORTS.map(s=><SelectItem key={s.key} value={s.key}>{SPORT_LONG_NAMES[s.key]}</SelectItem>)}</SelectContent></Select></div>
+ {choices.length>1&&<div><p className="mb-1 text-xs text-muted-foreground">Competition</p><Select value={competition||'default'} onValueChange={v=>void navigate({search:{...search,competition:v==='default'?'':v}})}><SelectTrigger aria-label="Analytics competition"><SelectValue/></SelectTrigger><SelectContent>{choices.map(c=><SelectItem key={c.id||'default'} value={c.id||'default'}>{c.label}</SelectItem>)}</SelectContent></Select></div>}</div>
+ {modes.length>0&&<div className="mb-4 flex flex-wrap gap-1 border-b border-border pb-3">{modes.map(m=><Button size="sm" key={m.key} variant={search.mode===m.key?'default':'ghost'} onClick={()=>void navigate({search:{...search,mode:m.key}})}>{m.label}</Button>)}</div>}
+ <ScoresAnalyticsBoard key={`${sport}:${competition}:${search.mode}:${data.updatedAt}`} data={data}/></LiveShell>;
 }
