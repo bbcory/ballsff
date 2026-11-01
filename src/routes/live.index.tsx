@@ -86,6 +86,8 @@ function ScoreboardPage() {
   const [searchOpen, setSearchOpen] = useState(false);
   // Deliberately not saved: the Top 25 filter resets on every visit.
   const [top25Only, setTop25Only] = useState(false);
+  const [slate, setSlate] = useState<"all" | "live" | "mine">("all");
+  useEffect(() => setSlate("all"), [sport, date]);
 
   const prefs = useQuery({ ...sportPrefsQuery, enabled: Boolean(user) });
   const favorites = useMemo(
@@ -136,6 +138,16 @@ function ScoreboardPage() {
 
   const days = data?.days?.length ? data.days : day ? [day] : [];
   const liveCount = games.filter((g) => g.status === "in").length;
+  const isFavGame = (g: (typeof games)[number]) => favorites.includes(g.home.code) || favorites.includes(g.away.code);
+  const favoriteCount = games.filter(isFavGame).length;
+  const shownGames =
+    slate === "live" ? games.filter((g) => g.status === "in") : slate === "mine" ? games.filter(isFavGame) : games;
+  // Selected sport stays put; other sports with live games move to the front.
+  const orderedLeagues = useMemo(() => {
+    const live = leagues.filter((s) => (liveCounts[s.key] ?? 0) > 0);
+    const rest = leagues.filter((s) => !((liveCounts[s.key] ?? 0) > 0));
+    return [...live, ...rest];
+  }, [leagues, liveCounts]);
   // Next day in the feed's slate list after the one being viewed.
   const nextSlate = days.find((d) => d > day) ?? null;
   const moments = useQuery({ ...dayMomentsQuery(sport, day, liveCount > 0, activeCompetition), enabled: tab === "scores" && Boolean(day) });
