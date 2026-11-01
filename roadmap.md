@@ -1,5 +1,10 @@
 # Open work
 
+## Scores sport analytics
+- [ ] Add accessible sport/competition-scoped, non-fantasy graph hub for every Scores sport, using verified real statistics.
+- [ ] Add touch selection, comparisons, metric explanations, filters, player/team links and safe full-screen charts.
+- [ ] Test calculations and verify real-data desktop/phone flows; document unavailable advanced data honestly.
+
 ## Native basketball analytics
 - [x] Added 13 basketball metrics, four graph presets, season/last-3/last-5-week filters, position/top/minimum-game controls, spotlight and source explanations.
 - [x] Names open position-percentile player cards with game trends and full-profile links; proprietary impact/on-off/WOWY metrics explicitly unavailable without reliable evidence.
