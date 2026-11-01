@@ -112,7 +112,8 @@ async function refreshWeeklyPoints(pool: LabPool, rules: ScoringRules, useApp: b
   const [apps, feeds, history] = await Promise.all([
     Promise.all(weeks.map((week) => useApp && week >= 1 ? appProjections(pool.season, week, rules) : Promise.resolve(new Map()))),
     pageAll<Row>((a, b) => db.from("player_projections").select("player_id, week, stats_json").eq("season", pool.season).in("week", weeks).range(a, b)),
-    pageAll<Row>((a, b) => db.from("player_stats").select("player_id, week, stats_json").eq("season", pool.season).lt("week", pool.week).order("week").range(a, b)),
+    import("./lab-cache.server").then(({ durableLab }) => durableLab<Row[]>(`weekly-history:${pool.season}:${pool.week}`, 60_000, 60_000,
+      () => pageAll<Row>((a, b) => db.from("player_stats").select("player_id, week, stats_json").eq("season", pool.season).lt("week", pool.week).order("week").range(a, b)))),
   ]);
   const feedBy = new Map(feeds.map((r) => [`${r.week}:${r.player_id}`, r.stats_json as StatLine]));
   const priorBy = new Map<string, Row[]>();

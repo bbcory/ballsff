@@ -531,6 +531,8 @@ function teamCodeKey(sport: SportKey, value: string | null | undefined) {
 export async function overlayFastLive(sport: SportKey, date: string) {
   const { hasFastScores, fetchFastGames } = await import("./fast-live.server");
   if (!hasFastScores(sport)) return 0;
+  const { claimRefresh } = await import("./shared-refresh.server");
+  if (!await claimRefresh(`feed-fast:${sport}:${date}`, 1000)) return 0;
   const fast = await fetchFastGames(sport, date).catch(() => null);
   if (!fast || fast.length === 0) return 0;
 
@@ -593,6 +595,8 @@ export async function overlayFastLive(sport: SportKey, date: string) {
 /** Pull one league's scoreboard for a day and store it. */
 export async function syncScoreboard(sport: SportKey, date: string, competition = "") {
   const selected = normalizeCompetition(sport, competition);
+  const { claimRefresh } = await import("./shared-refresh.server");
+  if (!await claimRefresh(`feed-board:${sport}:${selected}:${date}`, 4000)) return { ok: true, games: 0 };
   const events = await fetchEvents(sport, date.replaceAll("-", ""), selected);
   if (!events) return { ok: false, games: 0 };
   const rows = eventRows(sport, events, date, selected);
@@ -620,6 +624,8 @@ function shiftMonth(month: string, delta: number) {
  * `YYYYMM`, which is what every league answers with a full month for.
  */
 export async function syncMonth(sport: SportKey, month: string, competition = "") {
+  const { claimRefresh } = await import("./shared-refresh.server");
+  if (!await claimRefresh(`feed-month:${sport}:${normalizeCompetition(sport, competition)}:${month}`, 900000)) return { ok: true, games: 0 };
   let events: EspnEvent[] | null;
   if (isCollege(sport)) {
     // A month request only ever answers with the first weekend for college, so
@@ -631,9 +637,9 @@ export async function syncMonth(sport: SportKey, month: string, competition = ""
     const collected: EspnEvent[] = [];
     let anyOk = false;
     const busyDays: string[] = [];
-    for (let i = 0; i < days.length; i += 8) {
+    for (let i = 0; i < days.length; i += 6) {
       const batch = await Promise.all(
-        days.slice(i, i + 8).map(async (d) => ({
+        days.slice(i, i + 6).map(async (d) => ({
           day: d,
           page: await fetchScoreboard(sport, d.replaceAll("-", ""), sport === "ncaaf" ? (isCfbDivision(competition) ? CFB_DIVISION_GROUPS[competition][0] : "80") : "50").catch(() => null),
         })),
@@ -658,7 +664,7 @@ export async function syncMonth(sport: SportKey, month: string, competition = ""
       const mon = Number(month.slice(5, 7));
       const lastDay = new Date(year, mon, 0).getDate();
       const days = Array.from({ length: lastDay }, (_, index) => `${month}-${String(index + 1).padStart(2, "0")}`);
-      const pages = await Promise.all(days.map((day) => fetchScoreboard(sport, day.replaceAll("-", ""), undefined, competition).catch(() => null)));
+      const pages = await pooled(days, 6, (day) => fetchScoreboard(sport, day.replaceAll("-", ""), undefined, competition).catch(() => null));
       events = pages.some(Boolean) ? pages.flatMap((page) => page ?? []) : null;
     } else {
       events = await fetchScoreboard(sport, month.replace("-", ""));
@@ -1157,7 +1163,11 @@ export async function syncPlays(sport: SportKey, externalId: string, competition
   if (pending) return pending;
   const last = lastPlaySync.get(key) ?? 0;
   if (Date.now() - last < PLAY_SYNC_MIN_MS) return { ok: true, plays: 0 };
-  const run = runPlaySync(sport, externalId, competition).finally(() => {
+  const run = (async () => {
+    const { claimRefresh } = await import("./shared-refresh.server");
+    if (!await claimRefresh(`feed-plays:${sport}:${normalizeCompetition(sport, competition)}:${externalId}`, 1000)) return { ok: true, plays: 0 };
+    return runPlaySync(sport, externalId, competition);
+  })().finally(() => {
     lastPlaySync.set(key, Date.now());
     inFlightPlaySync.delete(key);
   });
@@ -1432,8 +1442,7 @@ async function pooled<T>(items: T[], size: number, run: (item: T) => Promise<unk
  */
 export async function collectLiveSports(dates: string[], sports: SportKey[], liveOnly = false) {
   const { hasFastScores } = await import("./fast-live.server");
-  return Promise.all(
-    sports.map(async (sport) => {
+  return pooled(sports, 1, async (sport) => {
       let wrote = 0;
       let feedOk = false;
       if (liveOnly && hasFastScores(sport)) {
@@ -1457,7 +1466,7 @@ export async function collectLiveSports(dates: string[], sports: SportKey[], liv
         .eq("status", "in");
       const rows = (data ?? []).slice(0, 20);
       const ids = rows.map((r) => r.external_id as string);
-      await pooled(ids, 8, (id) => syncPlays(sport, id));
+      await pooled(ids, 3, (id) => syncPlays(sport, id));
       return {
         sport,
         live: ids.length,
@@ -1465,8 +1474,7 @@ export async function collectLiveSports(dates: string[], sports: SportKey[], liv
         feedOk,
         liveDates: [...new Set(rows.map((r) => r.game_date as string))],
       };
-    }),
-  );
+    });
 }
 
 /* -------------------------------------------------------------- standings */
