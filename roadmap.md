@@ -1,5 +1,10 @@
 # Open work
 
+## Native basketball analytics
+- [ ] Add touchable basketball scatter views, window-aware filters, player spotlight and metric explanations using real recorded stats.
+- [ ] Add player percentile profiles and game trends; explicitly distinguish unavailable impact/WOWY data.
+- [ ] Verify calculations and desktop/phone interactions; retain existing ranking and scoring behavior.
+
 ## Current redraft and dynasty draft boards
 - [x] Preserve dynasty format, custom scoring and projection source when creating/saving leagues; restored Big Balls Dynasty and 160 missing current/future picks.
 - [x] Rank full NFL live/mock pools by current remaining-season value or dynasty long-term value before availability limits; durable league/rules/week-keyed cache.
