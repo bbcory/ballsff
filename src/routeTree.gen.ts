@@ -75,6 +75,7 @@ import { Route as LeagueWarRoomRouteImport } from './routes/_league/war-room'
 import { Route as LeagueWatchlistRouteImport } from './routes/_league/watchlist'
 import { Route as LeagueWeeklyRankingsRouteImport } from './routes/_league/weekly-rankings'
 import { Route as LeagueWhatsNewRouteImport } from './routes/_league/whats-new'
+import { Route as AdminCreatorRouteImport } from './routes/admin.creator'
 import { Route as LabIndexRouteImport } from './routes/lab.index'
 import { Route as LabAskRouteImport } from './routes/lab.ask'
 import { Route as LabBoomBustRouteImport } from './routes/lab.boom-bust'
@@ -515,6 +516,11 @@ const LeagueWhatsNewRoute = LeagueWhatsNewRouteImport.update({
   id: '/whats-new',
   path: '/whats-new',
   getParentRoute: () => LeagueRouteRoute,
+} as any)
+const AdminCreatorRoute = AdminCreatorRouteImport.update({
+  id: '/admin/creator',
+  path: '/admin/creator',
+  getParentRoute: () => rootRouteImport,
 } as any)
 const LabIndexRoute = LabIndexRouteImport.update({
   id: '/',
@@ -1164,6 +1170,7 @@ export interface FileRoutesByFullPath {
   '/watchlist': typeof LeagueWatchlistRoute
   '/weekly-rankings': typeof LeagueWeeklyRankingsRoute
   '/whats-new': typeof LeagueWhatsNewRoute
+  '/admin/creator': typeof AdminCreatorRoute
   '/lab/ask': typeof LabAskRoute
   '/lab/boom-bust': typeof LabBoomBustRoute
   '/lab/breakouts': typeof LabBreakoutsRoute
@@ -1337,6 +1344,7 @@ export interface FileRoutesByTo {
   '/watchlist': typeof LeagueWatchlistRoute
   '/weekly-rankings': typeof LeagueWeeklyRankingsRoute
   '/whats-new': typeof LeagueWhatsNewRoute
+  '/admin/creator': typeof AdminCreatorRoute
   '/lab/ask': typeof LabAskRoute
   '/lab/boom-bust': typeof LabBoomBustRoute
   '/lab/breakouts': typeof LabBreakoutsRoute
@@ -1515,6 +1523,7 @@ export interface FileRoutesById {
   '/_league/watchlist': typeof LeagueWatchlistRoute
   '/_league/weekly-rankings': typeof LeagueWeeklyRankingsRoute
   '/_league/whats-new': typeof LeagueWhatsNewRoute
+  '/admin/creator': typeof AdminCreatorRoute
   '/lab/ask': typeof LabAskRoute
   '/lab/boom-bust': typeof LabBoomBustRoute
   '/lab/breakouts': typeof LabBreakoutsRoute
@@ -1695,6 +1704,7 @@ export interface FileRouteTypes {
     | '/watchlist'
     | '/weekly-rankings'
     | '/whats-new'
+    | '/admin/creator'
     | '/lab/ask'
     | '/lab/boom-bust'
     | '/lab/breakouts'
@@ -1868,6 +1878,7 @@ export interface FileRouteTypes {
     | '/watchlist'
     | '/weekly-rankings'
     | '/whats-new'
+    | '/admin/creator'
     | '/lab/ask'
     | '/lab/boom-bust'
     | '/lab/breakouts'
@@ -2045,6 +2056,7 @@ export interface FileRouteTypes {
     | '/_league/watchlist'
     | '/_league/weekly-rankings'
     | '/_league/whats-new'
+    | '/admin/creator'
     | '/lab/ask'
     | '/lab/boom-bust'
     | '/lab/breakouts'
@@ -2174,6 +2186,7 @@ export interface RootRouteChildren {
   SupportRoute: typeof SupportRoute
   TermsRoute: typeof TermsRoute
   UnlockRoute: typeof UnlockRoute
+  AdminCreatorRoute: typeof AdminCreatorRoute
   LiveGameIdRoute: typeof LiveGameIdRoute
   LiveBbLeadersRoute: typeof LiveBbLeadersRoute
   LiveCompareRoute: typeof LiveCompareRoute
@@ -2688,6 +2701,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/whats-new'
       preLoaderRoute: typeof LeagueWhatsNewRouteImport
       parentRoute: typeof LeagueRouteRoute
+    }
+    '/admin/creator': {
+      id: '/admin/creator'
+      path: '/admin/creator'
+      fullPath: '/admin/creator'
+      preLoaderRoute: typeof AdminCreatorRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/lab/': {
       id: '/lab/'
@@ -3768,6 +3788,7 @@ const rootRouteChildren: RootRouteChildren = {
   SupportRoute: SupportRoute,
   TermsRoute: TermsRoute,
   UnlockRoute: UnlockRoute,
+  AdminCreatorRoute: AdminCreatorRoute,
   LiveGameIdRoute: LiveGameIdRoute,
   LiveBbLeadersRoute: LiveBbLeadersRoute,
   LiveCompareRoute: LiveCompareRoute,
