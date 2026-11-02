@@ -395,37 +395,49 @@ function PackageSummary({
         : grade
           ? grade.verdict
           : "Ready to grade";
+  const favoredName = grade?.favors ? teamName(hub, grade.favors === "a" ? teamA : teamB) : null;
+  const tone =
+    !grade || grade.verdict === "Fair"
+      ? "text-success"
+      : grade.verdict === "Slight edge"
+        ? "text-value-mid"
+        : grade.verdict === "Clear win"
+          ? "text-warning"
+          : "text-destructive";
   return (
-    <section className="overflow-hidden rounded-lg border border-border bg-surface-1">
-      <div className="flex items-center justify-between border-b border-border px-3 py-2">
-        <div>
-          <p className="text-[9px] font-bold uppercase text-muted-foreground">Trade value split</p>
-          {grade ? (
-            <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-              <h2 className="text-base font-bold tabular-nums text-primary">
-                {teamName(hub, teamA)} {grade.valueShare.a}%
-              </h2>
-              <span className="text-[10px] font-bold uppercase text-muted-foreground">
-                {verdict}
-              </span>
-              <h2 className="text-base font-bold tabular-nums text-success">
-                {teamName(hub, teamB)} {grade.valueShare.b}%
-              </h2>
-            </div>
-          ) : (
-            <h2 className="text-sm font-bold">{verdict}</h2>
-          )}
+    <section className="overflow-hidden rounded-xl border border-border bg-surface-1 shadow-sm">
+      <div className="relative border-b border-border bg-[image:var(--gradient-trade-hq)] px-3 pb-3 pt-2.5">
+        <div className="flex items-start justify-between gap-2">
+          <p className="text-[9px] font-bold uppercase tracking-[0.2em] text-muted-foreground">Trade verdict</p>
+          <Button type="button" variant="ghost" size="icon" className="-mr-1 -mt-1 h-8 w-8" onClick={onReset} aria-label="Reset trade">
+            <RotateCcw className="h-4 w-4" />
+          </Button>
         </div>
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          className="h-8 w-8"
-          onClick={onReset}
-          aria-label="Reset trade"
-        >
-          <RotateCcw className="h-4 w-4" />
-        </Button>
+        <div className="text-center">
+          <p className={`font-display text-4xl uppercase leading-none ${grade ? tone : "text-foreground"} ${loading ? "animate-pulse" : ""}`}>
+            {verdict}
+          </p>
+          <p className="mt-1 text-[11px] text-muted-foreground">
+            {grade
+              ? favoredName && grade.verdict !== "Fair"
+                ? `Edge: ${favoredName}`
+                : "Both sides get comparable value"
+              : "Add players or picks to both sides"}
+          </p>
+        </div>
+        {grade && (
+          <div className="mt-2.5 grid grid-cols-[1fr_auto_1fr] items-end gap-2">
+            <div className="min-w-0">
+              <p className="num text-3xl font-black leading-none tabular-nums text-primary">{grade.valueShare.a}%</p>
+              <p className="truncate text-[10px] font-bold uppercase text-muted-foreground">{teamName(hub, teamA)}</p>
+            </div>
+            <span className="pb-3 text-[9px] font-bold uppercase text-muted-foreground">value</span>
+            <div className="min-w-0 text-right">
+              <p className="num text-3xl font-black leading-none tabular-nums text-success">{grade.valueShare.b}%</p>
+              <p className="truncate text-[10px] font-bold uppercase text-muted-foreground">{teamName(hub, teamB)}</p>
+            </div>
+          </div>
+        )}
       </div>
       <div className="grid grid-cols-[minmax(0,1fr)_2rem_minmax(0,1fr)] items-stretch">
         <ManagerLink teamId={teamA} />
