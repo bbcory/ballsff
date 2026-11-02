@@ -62,6 +62,9 @@ export function CreatorStage({ title, kicker, caption, children, verdict, footer
       const detailsBottom = details?.getBoundingClientRect().bottom;
       if (social && (node.scrollHeight > node.clientHeight + 2 || (content && detailsBottom !== undefined && detailsBottom > content.getBoundingClientRect().bottom + 2))) { toast.error("This post is too full. Shorten your notes or use fewer players."); return; }
       const { toBlob } = await import("html-to-image");
+      // iOS Safari often paints embedded images only after a warm-up render; prime it first.
+      const exportOptions = { width: node.offsetWidth, height: node.scrollHeight, pixelRatio: 1080 / node.offsetWidth, cacheBust: false, fontEmbedCSS: await creatorFonts(), style: { margin: "0px", marginInline: "0px", maxWidth: "none", width: `${node.offsetWidth}px` }, filter: (el: Node) => !(el instanceof HTMLElement && el.dataset["noexport"] === "true") };
+      await toBlob(node, exportOptions).catch(() => null); await toBlob(node, exportOptions).catch(() => null);
       const blob = await toBlob(node, { width: node.offsetWidth, height: node.scrollHeight, pixelRatio: 1080 / node.offsetWidth, cacheBust: false, fontEmbedCSS: await creatorFonts(), style: { margin: "0px", marginInline: "0px", maxWidth: "none", width: `${node.offsetWidth}px` }, filter: (el) => !(el instanceof HTMLElement && el.dataset["noexport"] === "true") });
       restoreImages();
       restoreImages = undefined;

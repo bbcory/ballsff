@@ -59,7 +59,8 @@ export function GraphicPlayers({ players, intel, config, onDetail }: { players: 
       const rating = config.ratings[p.id] ?? suggestRating(config.template, ctx.facts);
       const summary = config.notes[p.id] || draftSummary(config.template, ctx.facts, rating, 0, i);
       const lead = players.length <= 1 || (config.layout === "hero" && i === 0);
-      const limit = players.length <= 1 ? 5 : lead || players.length === 2 ? 3 : 2;
+      // Big lists keep one section per card so the post stays readable instead of shrinking.
+      const limit = players.length <= 1 ? 5 : players.length >= 4 ? (lead ? 2 : 1) : lead || players.length === 2 ? 3 : 2;
       const ratingFirst = RATING_CENTRIC.has(config.template);
       const tone = toneClass[config.template];
       return <article key={p.id} className={`social-player social-player-rich social-t-${config.template} ${tone} ${lead && players.length > 1 ? "social-player-hero" : ""}`}>
