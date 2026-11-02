@@ -7,7 +7,7 @@
 .creator-story { min-height: 960px; }
 .creator-square { min-height: 540px; }
 .creator-graphic > * { flex-shrink: 0; }
-.creator-graphic > div { flex: 0 0 auto; }
+.creator-graphic > div { flex: none; min-height: max-content; }
 .creator-graphic > footer { margin-top: auto; }
 .creator-graphic .creator-plot { min-height: 288px; }
 .creator-stamp { animation: creator-reveal 180ms ease-out; }
