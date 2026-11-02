@@ -1,5 +1,8 @@
 # Open work
 
+## Guest Lab emphasis
+- [ ] Lead the signed-out welcome and public snapshot experience with trade calculator/analyzer, surface the full Lab's tools, and verify guest navigation and phone layout without changing scoring or private access.
+
 ## Creator Studio social graphics
 - [x] Richer topic-specific evidence, recent-PPR mini charts, stronger player accents and larger portraits added; phone composition stays above promotion footer. Evidence regressions verified; private authenticated save remains blocked below.
 - [x] Added lazy-loaded Graphics Desk with 12 templates, three-player candidate fill/manual selection, editable ordering/headline/notes/verdict labels, typed saved graphics, story/square formats and contextual BB Sports promotion with optional QR. Historical recaps use earlier PPR averages; buy/sell are research candidates, not invented market advice.
