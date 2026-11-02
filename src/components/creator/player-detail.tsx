@@ -1,6 +1,7 @@
 import { useEffect, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { X } from "lucide-react";
+import { Link } from "@tanstack/react-router";
+import { ArrowUpRight, X } from "lucide-react";
 
 import type { LabPlayer } from "@/lib/lab";
 import type { LabIntel } from "@/lib/lab-boards";
@@ -101,6 +102,16 @@ export function CreatorPlayerDetail({ player, intel, onClose }: { player: LabPla
             <div className="mt-1 flex justify-between text-[10px] text-muted-foreground"><span>Floor {f1(player.floor)}</span><span>Ceiling {f1(player.ceiling)}</span></div>
           </div>
         </header>
+
+        {player.espnId && (
+          <Link
+            to="/live/player/$sport/$playerId"
+            params={{ sport: "nfl", playerId: player.espnId }}
+            className="mt-2 flex items-center justify-center gap-1.5 rounded-xl border border-lab/40 bg-lab/10 py-2.5 text-xs font-bold uppercase tracking-wide text-lab"
+          >
+            Full player profile <ArrowUpRight className="h-3.5 w-3.5" />
+          </Link>
+        )}
 
         <div className="mt-3 grid grid-cols-4 gap-1.5">
           <Stat label="Value /99" value={String(player.value)} tone="text-dynasty" />
