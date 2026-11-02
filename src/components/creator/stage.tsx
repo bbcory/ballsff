@@ -6,6 +6,7 @@ import { createPortal } from "react-dom";
 import { Download, Maximize, X, Eye, EyeOff, RotateCcw, SlidersHorizontal } from "lucide-react";
 import { toast } from "sonner";
 import { saveImageToPhotos } from "@/lib/median-native";
+import { embedExportImages } from "./export-images";
 let embeddedFonts: Promise<string> | undefined;
 function creatorFonts() {
   embeddedFonts ??= (async () => {
@@ -51,9 +52,10 @@ export function CreatorStage({ title, kicker, caption, children, verdict, footer
   async function download() {
     const node = ref.current; if (!node) return;
     setExporting(true);
+    let restoreImages: (() => void) | undefined;
     try {
       await document.fonts.ready;
-      await Promise.all([...node.querySelectorAll("img")].map((img) => img.decode().catch(() => undefined)));
+      restoreImages = await embedExportImages(node);
       if (qr && !qrImage) throw new Error("QR code is still loading");
       const content = node.querySelector<HTMLElement>(".social-content");
       const details = content?.querySelector<HTMLElement>(".social-content-inner");
@@ -61,6 +63,8 @@ export function CreatorStage({ title, kicker, caption, children, verdict, footer
       if (social && (node.scrollHeight > node.clientHeight + 2 || (content && detailsBottom !== undefined && detailsBottom > content.getBoundingClientRect().bottom + 2))) { toast.error("This post is too full. Shorten your notes or use fewer players."); return; }
       const { toBlob } = await import("html-to-image");
       const blob = await toBlob(node, { width: node.offsetWidth, height: node.scrollHeight, pixelRatio: 1080 / node.offsetWidth, cacheBust: false, fontEmbedCSS: await creatorFonts(), style: { margin: "0px", marginInline: "0px", maxWidth: "none", width: `${node.offsetWidth}px` }, filter: (el) => !(el instanceof HTMLElement && el.dataset["noexport"] === "true") });
+      restoreImages();
+      restoreImages = undefined;
       if (!blob) throw new Error("Export failed");
       const image = await createImageBitmap(blob);
       const canvas = document.createElement("canvas"); canvas.width=1080; canvas.height=format === "story" ? 1920 : 1080;
@@ -77,7 +81,7 @@ export function CreatorStage({ title, kicker, caption, children, verdict, footer
       }
       const url = URL.createObjectURL(finalBlob); const link = document.createElement("a"); link.href=url; link.download=filename; link.click(); URL.revokeObjectURL(url);
       toast.success("Graphic downloaded");
-    } catch (error) { console.error("Creator graphic export failed", error); toast.error("Couldn't export this graphic. Please try again."); } finally { setExporting(false); }
+    } catch (error) { console.error("Creator graphic export failed", error); toast.error("Couldn't export this graphic with all its images. Please try again."); } finally { restoreImages?.(); setExporting(false); }
   }
   const graphic = <div ref={ref} className={`creator-graphic ${format === "story" ? "creator-story" : "creator-square"} ${social ? `social-graphic ${safe ? "social-safe" : ""}` : ""} mx-auto flex w-full max-w-[600px] flex-col border border-border bg-background p-4 sm:p-6`}><header className="flex items-center justify-between gap-2 border-b-2 border-lab pb-3"><div className="flex min-w-0 items-center gap-2"><BrandLogo className="h-12 w-12 shrink-0" /><div><span className="block font-display text-2xl">BB SPORTS</span><span className="block text-[9px] font-bold uppercase text-lab">{social ? "Free fantasy app" : "Fantasy • The creator desk"}</span></div></div><span className="font-mono text-[10px] font-semibold text-dynasty">{social ? "bbsports.app" : "CORY’S DESK"}</span></header><p className="social-kicker mt-5 text-xs font-bold uppercase text-dynasty">{kicker}</p><h2 className="social-title mt-2 break-words text-4xl leading-none">{title}</h2>{verdict && revealed && <div key={replay} className="creator-stamp my-3 border-y-2 border-dynasty py-4 text-center font-display text-4xl text-dynasty">{verdict}</div>}{caption && <p className="social-caption mt-3 whitespace-pre-wrap break-words text-sm text-muted-foreground">{caption}</p>}{social ? <SocialContent>{children}</SocialContent> : <div className="social-content my-4 min-h-0 flex-1">{children}</div>}<footer className="mt-auto border-t border-border pt-3">{promotion && <div className="social-promotion mb-2 flex items-center gap-3"><div className="min-w-0 flex-1"><p className="font-display text-xl text-foreground">{promotion}</p><p className="mt-1 font-mono text-sm font-bold text-lab">bbsports.app</p></div>{qr && qrImage && <img src={qrImage} alt="Scan to open BB Sports" className="h-14 w-14 shrink-0 rounded-sm" />}</div>}<p className="text-[10px] text-muted-foreground">{footer ?? "BB Sports public preset snapshot · Not live league projections"}</p>{!promotion && <p className="mt-2 font-mono text-xs text-lab">bbsports.app/ask</p>}</footer></div>;
   const toolbar = <div data-noexport="true" className="flex flex-wrap items-center gap-2 border-b border-border bg-background py-2">

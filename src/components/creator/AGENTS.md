@@ -1,3 +1,4 @@
 - CreatorStage owns presentation controls and clean-view visibility; keep interactions available in the same mounted stage so recording does not reset tool state.
+- CreatorStage embeds decoded images as PNG data before capture and restores them afterward; never silently export missing portraits or rely on a second CDN fetch.
 - Presentation and dossiers reuse loaded preset players/intel, never recalculate league projections or infer missing evidence.
 - Social post cards come from cardContext() in graphic-model.ts (one builder per topic) and first-person drafts from graphic-summary.ts; recaps compare to saved pre-game projections (intel.projByWeek), falling back to labeled earlier averages — never today's projections or invented facts.
