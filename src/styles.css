@@ -23,6 +23,11 @@
 .creator-navigation { border-bottom: 1px solid var(--border); }
 .creator-navigation [aria-current="page"] { border-bottom: 3px solid var(--lab); color: var(--lab); background: var(--surface); }
 .creator-stamp { background: var(--creator-selected); }
+.creator-presentation .creator-graphic { min-height: calc(100dvh - 6rem); max-width: 900px; }
+.creator-presentation .creator-graphic > div { flex: 1; }
+.creator-presentation .creator-player { margin-bottom: 0.75rem; }
+.creator-presentation { scrollbar-width: none; }
+.creator-presentation::-webkit-scrollbar { display: none; }
 @keyframes creator-reveal { from { transform: scale(1.12); opacity: 0; } to { transform: scale(1); opacity: 1; } }
 @media (max-width: 600px) { .creator-story { min-height: 640px; } .creator-square { min-height: 370px; } }
 @media (prefers-reduced-motion: reduce) { .creator-stamp { animation: none; } }
