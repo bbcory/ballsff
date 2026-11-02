@@ -1,6 +1,7 @@
 # Open work
 
 ## Creator Studio social graphics
+- [x] Richer topic-specific evidence, recent-PPR mini charts, stronger player accents and larger portraits added; phone composition stays above promotion footer. Evidence regressions verified; private authenticated save remains blocked below.
 - [x] Added lazy-loaded Graphics Desk with 12 templates, three-player candidate fill/manual selection, editable ordering/headline/notes/verdict labels, typed saved graphics, story/square formats and contextual BB Sports promotion with optional QR. Historical recaps use earlier PPR averages; buy/sell are research candidates, not invented market advice.
 - [x] Real public snapshot isolated graphics verified at desktop/402px: three-player fill, both PNG downloads (1080×1080 and 1080×1920), player-detail opening/return, Present controls, QR and no horizontal overflow. 14 regressions passed; preview build OK. Signed-out private access verified.
 - [ ] Authenticated graphic save/reopen walkthrough blocked: no account matches the requesting user for self-session mint; saving implemented behind existing admin checks but not browser-verified. Not published.
