@@ -4,6 +4,13 @@
 
 @custom-variant dark (&:is(.dark *));
 
+.creator-story { min-height: 960px; }
+.creator-square { min-height: 540px; }
+.creator-stamp { animation: creator-reveal 180ms ease-out; }
+@keyframes creator-reveal { from { transform: scale(1.12); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+@media (max-width: 600px) { .creator-story { min-height: 640px; } .creator-square { min-height: 370px; } }
+@media (prefers-reduced-motion: reduce) { .creator-stamp { animation: none; } }
+
 /*
  * League companion design system — dark cobalt.
  * All colors are oklch tokens. Never hardcode colors in components.

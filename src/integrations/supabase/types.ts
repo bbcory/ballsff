@@ -660,6 +660,27 @@ export type Database = {
         }
         Relationships: []
       }
+      creator_content: {
+        Row: {
+          config: Json
+          created_at: string
+          id: string
+          title: string
+        }
+        Insert: {
+          config: Json
+          created_at?: string
+          id?: string
+          title: string
+        }
+        Update: {
+          config?: Json
+          created_at?: string
+          id?: string
+          title?: string
+        }
+        Relationships: []
+      }
       daily_lineups: {
         Row: {
           id: string
@@ -8036,6 +8057,60 @@ export type Database = {
         }
         Relationships: []
       }
+      stream_submissions: {
+        Row: {
+          answered_at: string | null
+          created_at: string
+          creator_note: string
+          id: string
+          is_app_user: boolean
+          mode: string
+          note: string
+          preset: string
+          side_a: Json
+          side_b: Json
+          slots: Json
+          status: string
+          ticket: number
+          verdict: string | null
+          viewer_handle: string
+        }
+        Insert: {
+          answered_at?: string | null
+          created_at?: string
+          creator_note?: string
+          id?: string
+          is_app_user?: boolean
+          mode: string
+          note?: string
+          preset: string
+          side_a: Json
+          side_b?: Json
+          slots?: Json
+          status?: string
+          ticket?: never
+          verdict?: string | null
+          viewer_handle: string
+        }
+        Update: {
+          answered_at?: string | null
+          created_at?: string
+          creator_note?: string
+          id?: string
+          is_app_user?: boolean
+          mode?: string
+          note?: string
+          preset?: string
+          side_a?: Json
+          side_b?: Json
+          slots?: Json
+          status?: string
+          ticket?: never
+          verdict?: string | null
+          viewer_handle?: string
+        }
+        Relationships: []
+      }
       superlative_wins: {
         Row: {
           award_key: string
@@ -9844,6 +9919,7 @@ export type Database = {
         Args: { tid: string; uid: string }
         Returns: boolean
       }
+      submit_stream_question: { Args: { payload: Json }; Returns: Json }
     }
     Enums: {
       app_role: "commish" | "member" | "admin"

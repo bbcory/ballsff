@@ -31,7 +31,7 @@
 - Scores uses one sport/competition-keyed bottom news feed, separate from NFL alerts, to prevent cross-sport and duplicate headlines.
 - Profile honors are separate cosmetic storage/insignia; server admin checks and admin-only RLS guard awards/removal.
 - Account/Chat share FriendsDirectory and ContactMember; scoped game conversations and expiring friend presence use RLS for privacy.
-- Subfolders may have AGENTS.md; read first.
+- Creator Studio /admin/creator is independent and lazy-loads charts; /ask uses write-only validated RPC, admin reads check caller has_role, and device priority never grants access. Reuse preset snapshots; judgments stay separate from model evidence.
 - Public /lab never imports the admin HQ model (tested); feed gaps use public fallbacks (nflverse by ESPN id, ESPN lines, Open-Meteo), never invented values.
 - Lab: player-context.ts for roles/availability; roster advice only with 'Use my team'. Start/Sit explanations share start-sit-reasoning.ts, preserving league-scored picks and honest evidence.
 - Start/Sit full-screen comparisons render in a body portal using loaded projections and shared evidence, not new valuation inputs — avoids layout clipping and scoring drift.

@@ -8,7 +8,7 @@ import { useEffect } from "react";
 const AWAY_KEY = "bb-last-hidden";
 const SEEN_KEY = "bb-launch-seen";
 const AWAY_MS = 15 * 60_000;
-const SKIP = ["/login", "/start", "/draft", "/privacy", "/terms", "/support", "/reset-password", "/auth", "/live", "/lab", "/explore", "/join"];
+const SKIP = ["/login", "/start", "/draft", "/privacy", "/terms", "/support", "/reset-password", "/auth", "/live", "/lab", "/explore", "/join", "/ask", "/admin/creator"];
 
 function restart() {
   const path = window.location.pathname;

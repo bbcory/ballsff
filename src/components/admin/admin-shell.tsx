@@ -5,6 +5,7 @@ import { Shield } from "lucide-react";
 import { useAuth } from "@/lib/auth";
 
 const TABS = [
+  { to: "/admin/creator", label: "Creator Studio" },
   { to: "/admin", label: "Overview" },
   { to: "/admin/people", label: "People" },
   { to: "/admin/honors", label: "Honors" },
