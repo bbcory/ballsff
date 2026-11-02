@@ -446,7 +446,7 @@ export function LeagueSettingsForm({
       <Section title="Defense / special teams">
         {defFields.map((f) => (
           <Row key={f.key} label={f.label}>
-            <NumberField value={value.scoring[f.key] as number}
+            <NumberField value={Number(value.scoring[f.key] ?? 0)}
               onChange={(e) => setScoring({ [f.key]: num(e.target.value) } as Partial<ScoringRules>)}
             />
           </Row>
