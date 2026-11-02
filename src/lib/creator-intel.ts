@@ -32,5 +32,5 @@ export function recentPpr(intel: LabIntel | null, id: string, window: number): n
 }
 
 export function intelTeams(players: LabPlayer[], intel: LabIntel | null) {
-  return [...new Set([...players.map((p) => p.team), ...(intel?.games ?? []).flatMap((g) => [g.home, g.away]), ...(intel?.allowed ?? []).map((r) => r.team)])].filter(Boolean).sort();
+  return [...new Set([...players.map((p) => p.team), ...(intel?.games ?? []).flatMap((g) => [g.home, g.away]), ...(intel?.allowed ?? []).map((r) => r.team)])].filter((team) => Boolean(team) && !["FA", "UNK", "N/A"].includes(team)).sort();
 }
