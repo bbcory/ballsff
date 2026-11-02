@@ -18,6 +18,7 @@ import type { IntelSelection } from "@/components/creator/intel-database";
 import { BroadcastPlayer, CreatorStage } from "@/components/creator/stage";
 const IntelDatabase = lazy(() => import("@/components/creator/intel-database"));
 const ContentMaker = lazy(() => import("@/components/creator/content-maker"));
+const GraphicBuilder = lazy(() => import("@/components/creator/graphic-builder"));
 export const Route = createFileRoute("/admin/creator")({ head: () => ({ meta: [{ title: "Creator Studio — BB Sports" }, { name:"description",content:"Cory’s private live review desk, content library and BB Sports graphics studio." }, { property:"og:title",content:"Creator Studio — BB Sports" }, { property:"og:description",content:"Private streaming and social content workspace." }, { property:"og:type",content:"website" }, { name:"twitter:card",content:"summary" }, { name:"robots",content:"noindex, nofollow" }] }), component: CreatorRoute });
 function CreatorRoute() {
   const { ready,isSiteAdmin } = useAuth();
@@ -29,7 +30,7 @@ function Studio() {
   const [tab,setTab] = useState<StudioTab>("queue");
   const [contentPlayer, setContentPlayer] = useState<IntelSelection | undefined>();
   function sendToContent(selection: IntelSelection) { setContentPlayer(selection); setTab("content"); }
-  return <CreatorWorkspace tab={tab} onTab={setTab}>{tab==="content" ? <Suspense fallback={<p className="py-8 text-muted-foreground">Opening content tools…</p>}><ContentMaker initial={contentPlayer} /></Suspense> : tab==="intel" ? <Suspense fallback={<p className="py-8 text-muted-foreground">Opening intel database…</p>}><IntelDatabase onContent={sendToContent} /></Suspense> : <StreamDesk history={tab==="history"} onContent={sendToContent} />}</CreatorWorkspace>;
+  return <CreatorWorkspace tab={tab} onTab={setTab}>{tab==="graphics" ? <Suspense fallback={<p className="py-8 text-muted-foreground">Opening graphics desk…</p>}><GraphicBuilder /></Suspense> : tab==="content" ? <Suspense fallback={<p className="py-8 text-muted-foreground">Opening content tools…</p>}><ContentMaker initial={contentPlayer} /></Suspense> : tab==="intel" ? <Suspense fallback={<p className="py-8 text-muted-foreground">Opening intel database…</p>}><IntelDatabase onContent={sendToContent} /></Suspense> : <StreamDesk history={tab==="history"} onContent={sendToContent} />}</CreatorWorkspace>;
 }
 function StreamDesk({ history, onContent }: { history:boolean; onContent:(selection:IntelSelection) => void }) {
   const [lookup, setLookup] = useState<IntelSelection | null>(null);

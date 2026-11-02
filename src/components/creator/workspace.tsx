@@ -5,8 +5,8 @@ import { toast } from "sonner";
 import { BrandLogo } from "@/components/brand-logo";
 import { Button } from "@/components/ui/button";
 
-export type StudioTab = "queue" | "content" | "intel" | "history";
-const tabs = [{ key: "queue", label: "Live desk", detail: "Viewer decisions", icon: Radio }, { key: "content", label: "Content maker", detail: "Create & export", icon: Wand2 }, { key: "intel", label: "Intel database", detail: "Players & matchups", icon: Database }, { key: "history", label: "Review archive", detail: "Your saved takes", icon: History }] as const;
+export type StudioTab = "queue" | "graphics" | "content" | "intel" | "history";
+const tabs = [{ key: "queue", label: "Live desk", detail: "Viewer decisions", icon: Radio }, { key: "graphics", label: "Graphics desk", detail: "Social posts", icon: Wand2 }, { key: "content", label: "Content maker", detail: "Presentations & charts", icon: Wand2 }, { key: "intel", label: "Intel database", detail: "Players & matchups", icon: Database }, { key: "history", label: "Review archive", detail: "Your saved takes", icon: History }] as const;
 
 export function CreatorWorkspace({ tab, onTab, children }: { tab: StudioTab; onTab: (tab: StudioTab) => void; children: ReactNode }) {
   return <main className="creator-hub min-h-[100dvh] pb-[max(2rem,var(--safe-bottom))]">

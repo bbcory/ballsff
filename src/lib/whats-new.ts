@@ -6,6 +6,7 @@
  * gives the bullet a "Take me there" link.
  */
 export const RECENT_HIGHLIGHTS: string[] = [
+  "Creator Studio Graphics Desk: weekly booms/duds, waiver targets, trade radar, rankings and playoff posts with player intel, custom takes, BB Sports branding and square/story exports | /admin/creator",
   "Creator Studio: interactive presentations, clean view, replayable verdict reveals, player details and live chart controls across content, reviews and Intel | /admin/creator",
   "Ask Cory: submit Start/Sit decisions, trades and your lineup for a BB Sports stream review | /ask",
   "Try BB Sports before joining: public welcome, guest Start/Sit and trade checks, shareable results, and home-screen support | /explore",
