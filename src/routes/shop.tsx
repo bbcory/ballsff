@@ -135,7 +135,7 @@ function ShopPage() {
   return (
     <div className="flex min-h-[100dvh] flex-col bg-background">
       <div className="sticky top-0 z-20">
-        <AppTopBar title="Shop" subtitle="Spend your BB Points" onBack={() => router.history.back()} settingsTo="/live/settings" />
+        <AppTopBar title="Shop" subtitle="Spend your BB Points" onBack={() => smartBack(router, () => void navigate({ to: "/" }))} settingsTo="/live/settings" />
       </div>
       <main className="mx-auto w-full max-w-3xl flex-1 space-y-3 px-3 pb-[max(2rem,var(--safe-bottom))] pt-3">
         {!user ? (

@@ -20,11 +20,7 @@ export function sportLabel(key: string) {
 export function StubsShell({ title, subtitle, back, children }: { title: string; subtitle?: string; back?: boolean; children: ReactNode }) {
   const router = useRouter();
   const navigate = useNavigate();
-  const goBack = () => {
-    const idx = (router.state.location.state as { __TSR_index?: number }).__TSR_index ?? 0;
-    if (idx > 0) router.history.back();
-    else void navigate({ to: "/stubs" });
-  };
+  const goBack = () => smartBack(router, () => void navigate({ to: "/stubs" }));
   return (
     <div className="flex min-h-[100dvh] flex-col bg-background">
       <div className="sticky top-0 z-40">
