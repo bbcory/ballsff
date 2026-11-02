@@ -1,8 +1,9 @@
 # Open work
 
 ## Creator Studio social graphics
-- [ ] Build a dedicated graphics desk with multi-player templates, evidence-rich layouts, editable commentary/order, saved posts, square/story exports and contextual BB Sports promotion.
-- [ ] Verify real-data graphics, export sizes and phone/desktop layouts; preserve private Studio access and existing presentation tools.
+- [x] Added lazy-loaded Graphics Desk with 12 templates, three-player candidate fill/manual selection, editable ordering/headline/notes/verdict labels, typed saved graphics, story/square formats and contextual BB Sports promotion with optional QR. Historical recaps use earlier PPR averages; buy/sell are research candidates, not invented market advice.
+- [x] Real public snapshot isolated graphics verified at desktop/402px: three-player fill, both PNG downloads (1080×1080 and 1080×1920), player-detail opening/return, Present controls, QR and no horizontal overflow. 14 regressions passed; preview build OK. Signed-out private access verified.
+- [ ] Authenticated graphic save/reopen walkthrough blocked: no account matches the requesting user for self-session mint; saving implemented behind existing admin checks but not browser-verified. Not published.
 
 ## First BB Sports signup campaign and calculator follow-up
 - [ ] Finish Google Search signup campaign preparation with trade analysis and rankings as the dominant angle. Confirmed: English-speaking US customers, currently entirely free tools/leagues; advanced subscriptions are a future possibility only. Google Ads account created and access verified (USD, America/New_York); billing inactive. Public trade check verified; successful signup and authenticated rankings still unverified. Next: brand profile, keyword research/approval, copy approval, consent/tracking and creation approval. No campaign or spend started.
