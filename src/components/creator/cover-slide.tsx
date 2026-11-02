@@ -16,14 +16,6 @@ import { PlayerPhoto } from "./player-photo";
  */
 const W = 1080, H = 1920;
 const INK = "#060b1a", NAVY = "#0d1a3a", GOLD = "#f5c242", WHITE = "#ffffff", SOFT = "rgba(255,255,255,0.72)";
-const TEAM: Record<string, string> = {
-  ARI: "#97233f", ATL: "#a71930", BAL: "#241773", BUF: "#00338d", CAR: "#0085ca", CHI: "#c83803", CIN: "#fb4f14", CLE: "#ff3c00",
-  DAL: "#003594", DEN: "#fb4f14", DET: "#0076b6", GB: "#203731", HOU: "#a71930", IND: "#002c5f", JAX: "#006778", KC: "#e31837",
-  LV: "#a5acaf", LAC: "#0080c6", LAR: "#003594", MIA: "#008e97", MIN: "#4f2683", NE: "#c60c30", NO: "#d3bc8d", NYG: "#0b2265",
-  NYJ: "#125740", PHI: "#004c54", PIT: "#ffb612", SF: "#aa0000", SEA: "#69be28", TB: "#d50a0a", TEN: "#4b92db", WAS: "#773141", WSH: "#773141",
-};
-const teamColor = (t: string) => TEAM[t?.toUpperCase()] ?? "#2f6bff";
-
 export type CoverPlayer = { player: LabPlayer; stat: string };
 
 function loadImage(src: string): Promise<HTMLImageElement | null> {
@@ -39,95 +31,78 @@ function fitText(ctx: CanvasRenderingContext2D, text: string, max: number, start
   do { ctx.font = `${size}px ${family}`; size -= 4; } while (ctx.measureText(text).width > max && size > 40);
   return size + 4;
 }
-function wrapTitle(title: string): string[] {
-  const words = title.toUpperCase().split(/\s+/).filter(Boolean);
-  if (words.length <= 2) return [words.join(" ")];
-  const lines: string[] = []; let line = "";
-  for (const w of words) { if ((line + " " + w).trim().length > 11 && line) { lines.push(line); line = w; } else line = (line + " " + w).trim(); }
-  if (line) lines.push(line);
-  return lines.slice(0, 3);
-}
-
 export async function paintCover(canvas: HTMLCanvasElement, opts: { title: string; kicker: string; players: CoverPlayer[] }) {
   const ctx = canvas.getContext("2d"); if (!ctx) return;
   await document.fonts.load('100px "Bebas Neue"').catch(() => undefined);
   await document.fonts.load('700 40px "Barlow"').catch(() => undefined);
   const display = '"Bebas Neue", Impact, sans-serif', sans = '"Barlow", system-ui, sans-serif';
   const [hero, ...rest] = opts.players;
-  const accent = hero ? teamColor(hero.player.team) : "#2f6bff";
   const [heroImg, ...restImgs] = await Promise.all(opts.players.map((p) => headshot(p.player)));
   const logoImg = await loadImage(logo.url);
 
-  // Backdrop: deep navy, team-colour bloom, diagonal speed stripes.
+  // Topic-first editorial cover: angular field markings, oversized type, supporting portraits.
   ctx.fillStyle = INK; ctx.fillRect(0, 0, W, H);
-  let g = ctx.createRadialGradient(W / 2, 1060, 60, W / 2, 1060, 900);
-  g.addColorStop(0, accent + "cc"); g.addColorStop(0.45, accent + "44"); g.addColorStop(1, "transparent");
-  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
-  g = ctx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, NAVY + "00"); g.addColorStop(0.75, INK + "00"); g.addColorStop(1, INK);
-  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
-  ctx.save(); ctx.globalAlpha = 0.07; ctx.fillStyle = WHITE;
-  for (let x = -H; x < W; x += 70) { ctx.beginPath(); ctx.moveTo(x, H); ctx.lineTo(x + 18, H); ctx.lineTo(x + 18 + H * 0.6, 0); ctx.lineTo(x + H * 0.6, 0); ctx.fill(); }
+  ctx.fillStyle = NAVY;
+  ctx.beginPath(); ctx.moveTo(0, 980); ctx.lineTo(W, 760); ctx.lineTo(W, 1570); ctx.lineTo(0, 1570); ctx.fill();
+  ctx.save(); ctx.strokeStyle = WHITE; ctx.globalAlpha = 0.09; ctx.lineWidth = 2;
+  for (let x = 72; x < W; x += 156) { ctx.beginPath(); ctx.moveTo(x, 950); ctx.lineTo(x, 1550); ctx.stroke(); }
+  for (let y = 980; y < 1550; y += 120) { ctx.beginPath(); ctx.moveTo(60, y); ctx.lineTo(W - 60, y); ctx.stroke(); }
   ctx.restore();
-  // Giant ghost number / initials behind the hero.
-  if (hero) { ctx.save(); ctx.globalAlpha = 0.08; ctx.fillStyle = WHITE; ctx.font = `760px ${display}`; ctx.textAlign = "center"; ctx.fillText(hero.player.team, W / 2, 1320); ctx.restore(); }
-
-  // Players.
-  const drawPhoto = (img: HTMLImageElement | null, cx: number, bottom: number, h: number, color: string) => {
-    const r = h * 0.42;
-    const ring = ctx.createRadialGradient(cx, bottom - h * 0.45, r * 0.2, cx, bottom - h * 0.45, r * 1.25);
-    ring.addColorStop(0, color + "aa"); ring.addColorStop(1, "transparent");
-    ctx.fillStyle = ring; ctx.beginPath(); ctx.arc(cx, bottom - h * 0.45, r * 1.25, 0, Math.PI * 2); ctx.fill();
-    if (!img) return;
-    const w = h * (img.naturalWidth / img.naturalHeight);
-    ctx.save(); ctx.shadowColor = "rgba(0,0,0,0.6)"; ctx.shadowBlur = 40; ctx.drawImage(img, cx - w / 2, bottom - h, w, h); ctx.restore();
-  };
-  const plate = (cp: CoverPlayer, cx: number, top: number, scale: number) => {
-    const name = cp.player.name.toUpperCase();
-    const size = fitText(ctx, name, (rest.length ? 460 : 880) * scale, 120 * scale, display);
-    ctx.textAlign = "center"; ctx.font = `${size}px ${display}`; ctx.fillStyle = WHITE; ctx.fillText(name, cx, top + size * 0.8);
-    ctx.font = `700 ${Math.round(34 * scale)}px ${sans}`; ctx.fillStyle = SOFT;
-    ctx.fillText(`${cp.player.pos} · ${cp.player.team}`, cx, top + size * 0.8 + 50 * scale);
-    if (cp.stat) {
-      ctx.font = `800 ${Math.round(40 * scale)}px ${sans}`;
-      const sw = ctx.measureText(cp.stat).width + 48 * scale, sy = top + size * 0.8 + 76 * scale;
-      ctx.fillStyle = teamColor(cp.player.team); ctx.beginPath(); ctx.roundRect(cx - sw / 2, sy, sw, 60 * scale, 30 * scale); ctx.fill();
-      ctx.fillStyle = WHITE; ctx.fillText(cp.stat, cx, sy + 43 * scale);
-    }
-  };
-  const photoBottom = 1390;
-  if (rest.length) {
-    const side = rest.length === 1 ? [W * 0.74] : [W * 0.2, W * 0.8];
-    rest.forEach((cp, i) => drawPhoto(restImgs[i] ?? null, side[i] ?? W / 2, photoBottom - 40, 470, teamColor(cp.player.team)));
-    if (hero) drawPhoto(heroImg ?? null, rest.length === 1 ? W * 0.34 : W / 2, photoBottom, 720, accent);
-  } else if (hero) drawPhoto(heroImg ?? null, W / 2, photoBottom, 780, accent);
-  // Fade photos into the name zone.
-  g = ctx.createLinearGradient(0, photoBottom - 220, 0, photoBottom + 20); g.addColorStop(0, INK + "00"); g.addColorStop(1, INK);
-  ctx.fillStyle = g; ctx.fillRect(0, photoBottom - 220, W, 260);
-  ctx.fillStyle = INK; ctx.fillRect(0, photoBottom + 20, W, H);
-  ctx.fillStyle = GOLD; ctx.fillRect(W / 2 - 60, photoBottom + 12, 120, 6);
-  if (hero && rest.length === 0) plate(hero, W / 2, photoBottom + 30, 0.82);
-  else if (hero) {
-    const all = [hero, ...rest], cols = all.length === 2 ? [W * 0.27, W * 0.73] : [W / 6, W / 2, (W * 5) / 6];
-    const order = all.length === 2 ? [hero, rest[0]!] : [rest[0]!, hero, rest[1]!];
-    order.forEach((cp, i) => plate(cp, cols[i]!, photoBottom + 40, cp === hero ? 0.62 : 0.52));
+  // Corner brackets and diagonal rails give the headline a broadcast frame.
+  ctx.strokeStyle = GOLD; ctx.lineWidth = 8;
+  ctx.beginPath(); ctx.moveTo(62, 330); ctx.lineTo(62, 252); ctx.lineTo(180, 252);
+  ctx.moveTo(W - 180, 925); ctx.lineTo(W - 62, 925); ctx.lineTo(W - 62, 847); ctx.stroke();
+  ctx.fillStyle = GOLD;
+  for (let i = 0; i < 5; i++) {
+    const x = 76 + i * 40;
+    ctx.beginPath(); ctx.moveTo(x, 980); ctx.lineTo(x + 18, 980); ctx.lineTo(x + 54, 938); ctx.lineTo(x + 36, 938); ctx.fill();
   }
+  ctx.font = `700 30px ${sans}`; ctx.textAlign = "left"; ctx.fillStyle = SOFT;
+  ctx.fillText("BB SPORTS / FANTASY FOOTBALL", 76, 150);
+  ctx.fillStyle = GOLD; ctx.fillRect(76, 187, W - 152, 5);
 
-  // Top kicker pill.
-  ctx.font = `700 34px ${sans}`; ctx.textAlign = "left";
-  const kw = ctx.measureText(opts.kicker.toUpperCase()).width + 56;
-  ctx.fillStyle = GOLD; ctx.beginPath(); ctx.roundRect((W - kw) / 2, 120, kw, 64, 32); ctx.fill();
-  ctx.fillStyle = INK; ctx.textAlign = "center"; ctx.fillText(opts.kicker.toUpperCase(), W / 2, 164);
-
-  // Title, last line in gold with a hard drop shadow.
-  const lines = wrapTitle(opts.title || "Top players this week");
-  let y = 340;
+  // Full headline is the focal point; wrap by measured width, never truncate words.
+  const words = (opts.title || "Top players this week").toUpperCase().split(/\s+/).filter(Boolean);
+  let titleSize = 208, lines: string[] = [];
+  while (titleSize >= 72) {
+    ctx.font = `${titleSize}px ${display}`;
+    lines = []; let line = "";
+    for (const word of words) {
+      const next = line ? `${line} ${word}` : word;
+      if (line && ctx.measureText(next).width > W - 184) { lines.push(line); line = word; }
+      else line = next;
+    }
+    if (line) lines.push(line);
+    if (lines.length * titleSize * 0.96 <= 570 && lines.every((line) => ctx.measureText(line).width <= W - 184)) break;
+    titleSize -= 4;
+  }
+  const titleTop = 335 + (570 - lines.length * titleSize * 0.96) / 2;
+  ctx.textAlign = "left";
   lines.forEach((line, i) => {
-    const size = fitText(ctx, line, W - 120, lines.length > 2 ? 190 : 220, display);
-    ctx.font = `${size}px ${display}`; ctx.textAlign = "center";
-    ctx.fillStyle = "rgba(0,0,0,0.55)"; ctx.fillText(line, W / 2 + 8, y + 10);
-    ctx.fillStyle = i === lines.length - 1 && lines.length > 1 ? GOLD : WHITE; ctx.fillText(line, W / 2, y);
-    y += size * 0.88;
+    ctx.font = `${titleSize}px ${display}`;
+    ctx.fillStyle = i === lines.length - 1 ? GOLD : WHITE;
+    ctx.fillText(line, 92, titleTop + titleSize * 0.8 + i * titleSize * 0.96);
   });
+
+  // Smaller portraits support the post topic without revealing individual player details.
+  const all = hero ? [hero, ...rest] : [];
+  const imgs = [heroImg, ...restImgs];
+  const centers = all.length === 1 ? [540] : all.length === 2 ? [350, 730] : [250, 540, 830];
+  all.forEach((cp, i) => {
+    const img = imgs[i]; if (!img) return;
+    const cx = centers[i] ?? 540;
+    const h = all.length === 1 ? 470 : i === 0 ? 450 : 380;
+    const width = h * img.naturalWidth / img.naturalHeight;
+    ctx.save(); ctx.beginPath(); ctx.rect(50, 1030, W - 100, 510); ctx.clip();
+    ctx.drawImage(img, cx - width / 2, 1500 - h, width, h); ctx.restore();
+  });
+  ctx.fillStyle = INK; ctx.fillRect(0, 1500, W, H - 1500);
+  ctx.strokeStyle = GOLD; ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.moveTo(76, 1510); ctx.lineTo(W - 76, 1510); ctx.stroke();
+  ctx.font = `700 36px ${sans}`;
+  const kickerText = opts.kicker.toUpperCase();
+  fitText(ctx, kickerText, W - 152, 36, sans);
+  ctx.textAlign = "center"; ctx.fillStyle = GOLD; ctx.fillText(kickerText, W / 2, 1580);
 
   // Brought to you by BB Sports — kept above TikTok's bottom caption zone.
   const by = 1690;
@@ -147,7 +122,7 @@ export function CoverSlide({ players, title, kicker }: { players: CoverPlayer[];
   const [saving, setSaving] = useState(false);
   const available = players.map((p) => p.player.id);
   const ids = heroIds.filter((id) => available.includes(id));
-  const picked = (ids.length ? ids : available.slice(0, 1)).map((id) => players.find((p) => p.player.id === id)!).filter(Boolean);
+  const picked = (ids.length ? ids : available.slice(0, 1)).map((id) => players.find((p) => p.player.id === id)).filter((p): p is CoverPlayer => Boolean(p));
   const text = customTitle ?? title;
   const key = `${text}|${kicker}|${picked.map((p) => p.player.id + p.stat).join(",")}`;
   useEffect(() => { setCustomTitle(null); }, [title]);
@@ -178,8 +153,7 @@ export function CoverSlide({ players, title, kicker }: { players: CoverPlayer[];
   return <section aria-label="TikTok cover slide" className="space-y-3 rounded-md border border-border p-4">
     <div className="flex items-center justify-between gap-2"><p className="flex items-center gap-2 font-semibold"><Images className="h-4 w-4 text-dynasty" />TikTok cover slide</p><Button size="sm" disabled={saving} onClick={() => void save()}><Download className="h-4 w-4" />{saving ? "Saving…" : "Save cover"}</Button></div>
     <Input aria-label="Cover title" value={text} onChange={(e) => setCustomTitle(e.target.value)} maxLength={40} />
-    <div className="flex flex-wrap gap-2" aria-label="Cover players">{players.map((p) => { const on = picked.some((x) => x.player.id === p.player.id); return <Button key={p.player.id} variant="outline" size="sm" aria-pressed={on} className={`h-11 gap-2 ${on ? "border-dynasty bg-dynasty/10" : ""}`} onClick={() => toggle(p.player.id)}><PlayerPhoto player={p.player} className="h-8 w-8" />{p.player.name.split(" ").slice(-1)[0]}{picked[0]?.player.id === p.player.id && <span className="text-[9px] uppercase text-dynasty">Hero</span>}</Button>; })}</div>
-    <p className="text-xs text-muted-foreground">Tap up to 3 players. The first one picked is the big hero.</p>
+    <div className="flex flex-wrap gap-2" aria-label="Cover players">{players.map((p) => { const on = picked.some((x) => x.player.id === p.player.id); return <Button key={p.player.id} variant="outline" size="sm" aria-pressed={on} className={`h-11 gap-2 ${on ? "border-dynasty bg-dynasty/10" : ""}`} onClick={() => toggle(p.player.id)}><PlayerPhoto player={p.player} className="h-8 w-8" />{p.player.name.split(" ").slice(-1)[0]}</Button>; })}</div>
     <canvas ref={ref} width={W} height={H} className="mx-auto block w-full max-w-[300px] rounded-md" aria-label="Cover slide preview" />
   </section>;
 }
