@@ -11,7 +11,7 @@ const f1 = (v: number | null | undefined) => (v === null || v === undefined || N
 const pct = (v: number | null | undefined) => (v === null || v === undefined ? "—" : `${Math.round(v <= 1 ? v * 100 : v)}%`);
 const signed = (v: number | null | undefined, d = 1) => (v === null || v === undefined ? "—" : `${v > 0 ? "+" : ""}${v.toFixed(d)}`);
 
-function Section({ title, sub, children }: { title: string; sub?: string; children: ReactNode }) {
+function Section({ title, sub, children }: { title: string; sub?: string | undefined; children: ReactNode }) {
   return (
     <section className="mt-4 rounded-xl border border-border bg-surface-1 p-3">
       <div className="mb-2 flex items-baseline justify-between gap-2">
@@ -32,7 +32,7 @@ function Stat({ label, value, tone = "" }: { label: string; value: string; tone?
   );
 }
 
-export function CreatorPlayerDetail({ player, intel, onClose }: { player: LabPlayer | undefined; intel?: LabIntel | null; onClose: () => void }) {
+export function CreatorPlayerDetail({ player, intel, onClose }: { player: LabPlayer | undefined; intel?: LabIntel | null | undefined; onClose: () => void }) {
   useEffect(() => {
     if (!player) return;
     const prev = document.body.style.overflow;
