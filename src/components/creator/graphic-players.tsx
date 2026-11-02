@@ -5,7 +5,7 @@ import { PlayerPhoto } from "./player-photo";
 import { cardContext, FAAB_RANGE, ratingLabel, RATING_SCALES, suggestRating, type CardSection, type GraphicConfig, type GraphicRating, type Tone } from "./graphic-model";
 import { draftSummary } from "./graphic-summary";
 
-const toneClass = { booms: "text-success", duds: "text-destructive", waiver: "text-dynasty", buy_low: "text-lab", sell_high: "text-warning", smash: "text-success", panic: "text-destructive", plays: "text-dynasty", risers: "text-lab", playoffs: "text-dynasty", spotlight: "text-lab", start_sit: "text-lab" };
+const toneClass = { booms: "text-success", duds: "text-destructive", waiver: "text-dynasty", buy_low: "text-lab", sell_high: "text-warning", smash: "text-success", panic: "text-destructive", plays: "text-dynasty", risers: "text-lab", playoffs: "text-dynasty", spotlight: "text-lab", outlook: "text-dynasty", start_sit: "text-lab" };
 const toneText = (t?: Tone) => t === "good" ? "text-success" : t === "bad" ? "text-destructive" : "text-foreground";
 const RATING_CENTRIC = new Set(["buy_low", "sell_high", "panic"]);
 
@@ -19,7 +19,7 @@ function RatingBadge({ template, rating }: { template: GraphicConfig["template"]
   return <div className="social-rating"><span>{RATING_SCALES[template].name}</span><b>{label}</b><i className="social-meter" aria-label={`${rating} of 5`}>{[1, 2, 3, 4, 5].map((n) => <em key={n} className={n <= rating ? "on" : ""} />)}</i>{template === "waiver" && <small>FAAB {FAAB_RANGE[rating - 1]}</small>}</div>;
 }
 
-function Section({ s }: { s: CardSection }) {
+export function Section({ s }: { s: CardSection }) {
   const head = <p className="social-section-title">{s.title}</p>;
   if (s.kind === "compare") {
     const max = Math.max(1, ...s.rows.map((r) => r.value));

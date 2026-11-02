@@ -14,6 +14,7 @@ export const GRAPHIC_TEMPLATES = [
   { key: "risers", title: "Players on the rise", category: "Rankings", tone: "lab", cta: "Follow ranking movement and the reasons behind it." },
   { key: "playoffs", title: "Fantasy playoff targets", category: "Long view", tone: "dynasty", cta: "Build for the playoff run with BB Sports intel." },
   { key: "spotlight", title: "Player deep dive", category: "Deep dive", tone: "lab", cta: "Your players. The full picture. Free on BB Sports." },
+  { key: "outlook", title: "Fantasy outlook", category: "Full outlook", tone: "dynasty", cta: "Now, the season and the future. All on BB Sports." },
   { key: "start_sit", title: "Who gets the start?", category: "Start / Sit", tone: "lab", cta: "Compare the matchup, the workload and the upside." },
 ] as const;
 export type GraphicTemplate = typeof GRAPHIC_TEMPLATES[number]["key"];
@@ -31,6 +32,8 @@ export const graphicConfigSchema = z.object({
   headline: z.string().max(100), caption: z.string().max(280), week: z.number().int().min(1).max(18),
   format: z.enum(["story", "square"]), layout: z.enum(["stack", "hero"]), position: z.string().max(8),
   notes: z.record(z.string().max(320)), tags: z.record(z.string().max(40)).default({}), ratings: z.record(ratingSchema).default({}), qr: z.boolean(), safe: z.boolean(),
+  /** Outlook tiles the creator chose to call out (tile keys from outlook-model). */
+  highlights: z.array(z.string().max(20)).max(8).default([]),
 }).superRefine((c, ctx) => {
   if (new Set(c.ids).size !== c.ids.length) ctx.addIssue({ code: "custom", message: "A player can only appear once." });
 });
@@ -55,6 +58,7 @@ export const RATING_SCALES: Record<GraphicTemplate, { name: string; labels: stri
   risers: { name: "Rise level", labels: ["Watch", "Rising", "Surging", "Breakout", "Must-roster"] },
   playoffs: { name: "Target level", labels: ["Nice-to-have", "Useful", "Target", "Priority", "League-winner"] },
   spotlight: { name: "Outlook", labels: ["Fade", "Cautious", "Steady", "Rising", "Elite"] },
+  outlook: { name: "Overall outlook", labels: ["Fade", "Cautious", "Steady", "Rising", "Elite"] },
   start_sit: { name: "Confidence", labels: ["Coin flip", "Lean", "Confident", "Strong", "No-brainer"] },
 };
 export const PANIC_CALLS = ["hold", "bench", "move"] as const;
