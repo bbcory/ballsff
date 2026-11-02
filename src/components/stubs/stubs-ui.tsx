@@ -4,6 +4,7 @@ import { queryOptions } from "@tanstack/react-query";
 import { MapPin, Ticket } from "lucide-react";
 
 import { AppTopBar } from "@/components/app-top-bar";
+import { smartBack } from "@/lib/nav-history";
 import { listStubs } from "@/lib/stubs.functions";
 import { stubDate, stubResult, type Stub, type StubResult } from "@/lib/stubs";
 import { SPORTS } from "@/lib/sports-config";
