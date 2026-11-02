@@ -29,6 +29,12 @@ export function routePattern(pathname: string): string {
 let stack: string[] = [];
 let wired = false;
 
+/** Test-only: clear the tracked stack so each test starts fresh. */
+export function __resetNavHistoryForTests() {
+  stack = [];
+  wired = false;
+}
+
 export function trackNavigation(router: RouterLike) {
   if (wired) return;
   wired = true;
