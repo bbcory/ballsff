@@ -1,6 +1,7 @@
 # Open work
 
 ## Graphics Desk Week 8
+- [x] Old published refresh kept overwriting PPR/Half with Week 7 data; database now refuses any snapshot that drops a newer week (tested). All five presets hold Week 8.
 - [x] Snapshot maintenance was republishing stale cached intel with fresh timestamps. It now awaits fresh intel; all five snapshots refreshed with Week 8 outcomes and partial-week labels. Graphics Desk rechecks snapshots every two minutes. Isolated real-snapshot phone rendering verified Week 8 selection and candidate fill, 15 regressions passed, build OK; private save workflow not exercised, changes not published.
 
 ## Guest Lab emphasis
