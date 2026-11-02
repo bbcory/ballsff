@@ -1,4 +1,4 @@
-import { BrandLogo } from "@/components/brand-logo";
+import { Shield } from "lucide-react";
 
 import { APP_NAME } from "@/lib/app-config";
 import { SportGlyph } from "@/components/live/sport-glyph";
@@ -45,7 +45,9 @@ export function BrandSplash() {
       />
 
       <div className="relative flex flex-col items-center px-6">
-        <BrandLogo className="bb-splash-mark h-20 w-20" />
+        <span className="bb-splash-mark flex h-16 w-16 items-center justify-center rounded-2xl border border-border bg-surface-2 shadow-[var(--shadow-glow)]">
+          <Shield className="h-8 w-8 text-primary" />
+        </span>
 
         <h1 className="mt-4 font-display text-4xl uppercase leading-none tracking-wide">
           {APP_NAME}
@@ -78,7 +80,9 @@ export function BrandSplash() {
 export function RouteLoading() {
   return (
     <div className="flex min-h-[50vh] flex-col items-center justify-center gap-4 px-6">
-      <BrandLogo className="bb-splash-mark h-20 w-20" />
+      <span className="bb-splash-mark flex h-11 w-11 items-center justify-center rounded-xl border border-border bg-surface-2">
+        <Shield className="h-5 w-5 text-primary" />
+      </span>
       <div className="bb-splash-bar h-1 w-32 overflow-hidden rounded-full bg-surface-2">
         <div className="bb-splash-bar-fill h-full w-1/3 rounded-full bg-primary" />
       </div>

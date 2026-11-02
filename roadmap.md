@@ -1,5 +1,8 @@
 # Open work
 
+## Loading artwork restoration
+- [x] Restore the original animated shield in launch and in-page loaders; keep the supplied BB SPORTS logo in normal branding and exports.
+
 ## Recurring defense scoring
 - [x] Exact root cause: Big Balls omitted ESPN yards-allowed brackets, making Bengals 5 vs ESPN 2 and Lions 6 vs ESPN 8. Added optional league-specific brackets to scorer, breakdown and settings; restored verified ESPN bracket values only for Big Balls, preserving TE premium/all other leagues. All 10 rostered ESPN Week-8 defense totals match saved-data recomputation. Live opponent team totals now include net yards and lost fumbles; real CIN live summary yields 2. 38 regressions passed, preview build OK. No player-stat edits needed: official raw stats were correct. Not published.
 - [ ] Signed-in matchup readback blocked: self-session mint has no matching authorized account; private matchup was not browser-verified.

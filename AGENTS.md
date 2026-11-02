@@ -59,4 +59,4 @@
 - Subdirectories (src/lib, src/components/*) have their own AGENTS.md; read before changing files there.
 - Public welcome lives at the existing root league index's signed-out boundary; never create a second index route or mount league data for guests.
 - Guest Lab reads only scheduled public preset snapshots, never private league/cache keys or admin HQ models; account actions remain authenticated.
-- Installation is manifest-only; no app-shell caching without offline requirements. BrandLogo shares the supplied CDN logo across chrome/exports; manifest and push use CDN icons, favicon stays a real file.
+- Manifest-only; no offline shell cache. BrandLogo shares CDN branding across chrome/exports; manifest/push use CDN icons, favicon is a file. BrandSplash/RouteLoading keep separate artwork to avoid logo coupling.
