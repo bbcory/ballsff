@@ -1,8 +1,9 @@
 # Open work
 
 ## Interactive Creator Studio
-- [ ] Make full-screen presentations retain live controls, player inspection, graph filters and replayable verdict reveals across Content Maker, viewer reviews and Intel.
-- [ ] Verify phone/desktop presentation flows and existing Creator tests; keep recording external, with no camera/microphone capture.
+- [x] Full-screen controls, clean view and replayable verdict reveals shared across Content Maker/viewer reviews/Intel. Content cards/rankings open player details; graph filters and spotlight remain interactive in Present; viewer reviews expose grading/evidence/save-next/question selection inside Present.
+- [x] Real public snapshot isolated Content Maker verified at 402px/desktop: player selection, reveal/replay, clean toggle, metric/top/window/position filters and detail open/close; no runtime errors, eight Creator tests passed and preview build OK. No recorder/camera/microphone added. Not published.
+- [ ] Signed-in complete viewer queue/history/library walkthrough blocked: self-session mint found no matching authorized account. Full private workflow not verified.
 
 ## Loading artwork restoration
 - [x] Restore the original animated shield in launch and in-page loaders; keep the supplied BB SPORTS logo in normal branding and exports.
