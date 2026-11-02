@@ -1,6 +1,8 @@
 # Open work
 
 ## Creator Studio
+- [ ] Player/team Intel database: searchable snapshot pool, source-backed metrics and highlighted peer graphs, game logs, defense-by-position and roster context.
+- [ ] Live-desk dossier lookup without losing the active question; send selected players to Content Maker; tests and desktop/phone checks.
 - [x] Public /ask: Start/Sit, trade and interactive lineup submissions, private tickets and restrained App Store promotion.
 - [x] Admin-only /admin/creator: live queue, saved verdicts/history, presentation controls and signed-in app-priority hint; Settings and admin-tab entry points.
 - [x] On-demand Content Maker: comparisons, player spotlight, buy/sell, breakout watch, rankings and existing 27-metric graphs; saved content library; square/vertical PNGs and fullscreen. Manual content selection and judgments; no fabricated automatic buy/sell or championship labels.
