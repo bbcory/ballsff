@@ -1,6 +1,8 @@
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { routePattern, smartBack, trackNavigation } from "./nav-history";
+import { __resetNavHistoryForTests, routePattern, smartBack, trackNavigation } from "./nav-history";
+
+beforeEach(() => __resetNavHistoryForTests());
 
 function fakeRouter() {
   const cbs: (() => void)[] = [];
