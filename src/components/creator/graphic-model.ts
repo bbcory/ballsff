@@ -90,7 +90,7 @@ export function graphicContext(player: LabPlayer, intel: LabIntel | null | undef
       if (recent.share !== null) facts.push({ label: "Target share", value: percentLabel(recent.share) });
     }
   };
-  const allowed = intel?.allowed.find((r) => r.team === player.opp && r.pos === player.pos);
+  const allowed = intel?.allowed?.find((r) => r.team === player.opp && r.pos === player.pos);
   const gap = recent.ppr !== null && player.ppg > 0 ? (recent.ppr / player.ppg - 1) * 100 : null;
   let heading = "The full picture", signal = "", caution = "";
   if (template === "booms" || template === "duds") {
