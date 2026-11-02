@@ -1,5 +1,9 @@
 # Open work
 
+## Creator Studio social graphics
+- [ ] Build a dedicated graphics desk with multi-player templates, evidence-rich layouts, editable commentary/order, saved posts, square/story exports and contextual BB Sports promotion.
+- [ ] Verify real-data graphics, export sizes and phone/desktop layouts; preserve private Studio access and existing presentation tools.
+
 ## First BB Sports signup campaign and calculator follow-up
 - [ ] Finish Google Search signup campaign preparation with trade analysis and rankings as the dominant angle. Confirmed: English-speaking US customers, currently entirely free tools/leagues; advanced subscriptions are a future possibility only. Google Ads account created and access verified (USD, America/New_York); billing inactive. Public trade check verified; successful signup and authenticated rankings still unverified. Next: brand profile, keyword research/approval, copy approval, consent/tracking and creation approval. No campaign or spend started.
 - [ ] After campaign preparation is finished, make the in-app trade calculator a stronger focal point and enhance its appearance and functionality; scope the upgrades against the existing shared calculator before implementation.
