@@ -1,6 +1,9 @@
 # Open work
 
 ## Creator Studio
+- [x] Player/team Intel database: searchable snapshot pool, source-backed metrics and highlighted peer graphs, game logs, defense-by-position and roster context. Unavailable team telemetry and model confidence explicitly disclosed, never invented.
+- [x] Live-desk dossier sheet and Content Maker handoff implemented; 17 tests passed. Real-data isolated dossier checks verified Ja’Marr/Burrow, team allowances, filters, handoff and desktop/402px layouts without errors. Preview build OK.
+- [ ] Signed-in Studio tab/sheet-to-queue end-to-end check: blocked because self-session mint has no matching authorized account. Dossiers tested separately with real public snapshots; signed-out Studio privacy verified. Not published.
 - [x] Public /ask: Start/Sit, trade and interactive lineup submissions, private tickets and restrained App Store promotion.
 - [x] Admin-only /admin/creator: live queue, saved verdicts/history, presentation controls and signed-in app-priority hint; Settings and admin-tab entry points.
 - [x] On-demand Content Maker: comparisons, player spotlight, buy/sell, breakout watch, rankings and existing 27-metric graphs; saved content library; square/vertical PNGs and fullscreen. Manual content selection and judgments; no fabricated automatic buy/sell or championship labels.
