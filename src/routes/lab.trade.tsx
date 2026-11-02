@@ -217,7 +217,17 @@ function Calculator() {
           )}
 
           <div className="mt-2 flex flex-wrap gap-2">
-            <ShareButton onShare={() => void shareLabCard({ kicker: `Trade check · ${verdict}`, title: headline, lines: [...give.map((p) => ({ left: `${labelGive}: ${p.name}`, right: String(p.value) })), ...get.map((p) => ({ left: `${labelGet.split(" · ")[0]}: ${p.name}`, right: String(p.value) }))] })} />
+            {(() => {
+              // Public link opens the same players in the guest Lab (public preset numbers, no league data).
+              const u = new URL("/explore", "https://bbsports.app");
+              u.searchParams.set("mode", "trade"); u.searchParams.set("a", give.slice(0, 4).map((p) => p.id).join(",")); u.searchParams.set("b", get.slice(0, 4).map((p) => p.id).join(","));
+              const card = { kicker: `Trade check · ${verdict}`, title: headline, lines: [...give.map((p) => ({ left: `${labelGive}: ${p.name}`, right: String(p.value) })), ...get.map((p) => ({ left: `${labelGet.split(" · ")[0]}: ${p.name}`, right: String(p.value) }))], link: u.toString() };
+              return <>
+                <ShareButton onShare={() => void shareLabCard(card)} />
+                <ShareButton label="Story" onShare={() => void shareLabCard(card, "story")} />
+                <ShareButton label="Public link" onShare={() => void navigator.clipboard.writeText(u.toString()).then(() => toast.success("Link copied — anyone can open it")).catch(() => toast.error("Couldn't copy the link"))} />
+              </>;
+            })()}
             <button type="button" onClick={() => void save()} className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-border px-3 text-xs font-semibold"><Bookmark className="h-3.5 w-3.5" /> Save</button>
             <button type="button" onClick={() => void poll({ data: { kind: "trade", question: `Would you do ${give.map((p) => p.name).join(" + ")} for ${get.map((p) => p.name).join(" + ")}?`, options: ["Accept", "Decline"] } }).then(() => toast.success("Sent to your friends")).catch((e: Error) => toast.error(e.message))} className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-border px-3 text-xs font-semibold"><Users className="h-3.5 w-3.5" /> Ask friends</button>
             {(give.length || get.length) > 0 && <button type="button" onClick={() => set([], [])} className="inline-flex h-9 items-center px-3 text-xs font-semibold text-muted-foreground">Clear</button>}
