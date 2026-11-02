@@ -1,7 +1,8 @@
 # Open work
 
 ## Recurring defense scoring
-- [ ] Identify current matchup defenses and compare source stat lines, league scoring and ESPN; fix shared ingestion/scoring defects, correct this week's rows and add regression tests. Verify matchup readback where authorized access is available.
+- [x] Exact root cause: Big Balls omitted ESPN yards-allowed brackets, making Bengals 5 vs ESPN 2 and Lions 6 vs ESPN 8. Added optional league-specific brackets to scorer, breakdown and settings; restored verified ESPN bracket values only for Big Balls, preserving TE premium/all other leagues. All 10 rostered ESPN Week-8 defense totals match saved-data recomputation. Live opponent team totals now include net yards and lost fumbles; real CIN live summary yields 2. 38 regressions passed, preview build OK. No player-stat edits needed: official raw stats were correct. Not published.
+- [ ] Signed-in matchup readback blocked: self-session mint has no matching authorized account; private matchup was not browser-verified.
 
 ## Creator Studio
 - [x] Restore Studio portraits using ESPN-ID-first URLs with stored/archive/initial fallback across cards, picker, rankings and dossiers. Creator graphs show player portraits, gold selected marker/name, external values and searchable spotlight pinned through top/window/metric filters; saved configs retain selection. Real-public-snapshot isolated Content Maker/Intel, 402px/desktop, presentation and 1080×1920 PNG verified; 20 tests passed, preview build OK. Signed-in private queue/library checks remain blocked below; not published.
