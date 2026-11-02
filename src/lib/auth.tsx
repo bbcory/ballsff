@@ -102,7 +102,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     let active = true;
     void (async () => {
-      await enforceRememberMe();
       const { data } = await supabase.auth.getSession();
       if (!active) return;
       await hydrate(data.session?.user ?? null);
