@@ -12,7 +12,7 @@ import { shareLabCard } from "@/components/lab/lab-ui";
 
 const list = (v: unknown) => (typeof v === "string" ? v.split(",").filter((x) => /^[\w-]{1,40}$/.test(x)).slice(0, 4).join(",") || undefined : undefined);
 export const Route = createFileRoute("/explore")({
-  validateSearch: (s: Record<string, unknown>) => ({
+  validateSearch: (s: Record<string, unknown>): { mode?: "trade"; preset?: string; a?: string; b?: string } => ({
     mode: s["mode"] === "trade" ? ("trade" as const) : undefined,
     preset: typeof s["preset"] === "string" && SCORING_PRESETS.some((p) => p.key === s["preset"]) ? (s["preset"] as string) : undefined,
     a: list(s["a"]),
