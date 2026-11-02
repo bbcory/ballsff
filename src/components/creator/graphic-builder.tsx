@@ -30,13 +30,15 @@ export default function GraphicBuilder() {
   const maxPlayers = config.template === "spotlight" ? 1 : config.template === "start_sit" ? 2 : 5;
   const recap = config.template === "booms" || config.template === "duds";
   const weeks = [...new Set(Object.values(intel?.usage ?? {}).flatMap((u) => u.map((w) => w.w)))].sort((a, b) => b - a);
+  const partial = new Set(intel?.partialWeeks ?? []);
+  const isPartial = partial.has(config.week);
   const reason = config.template === "start_sit" && chosen.length === 2 ? explainStartSit(chosen, intel ?? null) : null;
   function update(patch: Partial<GraphicConfig>) { setConfig((c) => ({ ...c, ...patch })); }
   function changeTemplate(template: GraphicTemplate) { update({ template, headline: templateInfo(template).title, ids: [], notes: {}, tags: {}, caption: "" }); }
   function move(index: number, direction: number) { const ids = [...config.ids]; const other = ids[index + direction], current = ids[index]; if (!other || !current) return; ids[index] = other; ids[index + direction] = current; update({ ids }); }
   async function save() { if (!chosen.length || saving) return; setSaving(true); try { await saveContent({ data: { title: config.headline || info.title, config } }); await queryClient.invalidateQueries({ queryKey: ["admin", "creator-library"] }); toast.success("Graphic saved to your library"); } catch { toast.error("Couldn’t save this graphic"); } finally { setSaving(false); } }
   async function copyCaption() {
-    const text = [config.headline, config.caption, ...chosen.map((p, i) => `${i + 1}. ${p.name} (${p.pos}, ${p.team})${config.notes[p.id] ? ` — ${config.notes[p.id]}` : ""}`), info.cta, "https://bbsports.app", recap ? `Week ${config.week} recorded PPR outcomes; not current projections.` : `${SCORING_PRESETS.find((p) => p.key === config.preset)?.label} public preset projections.`].filter(Boolean).join("\n\n");
+    const text = [config.headline, config.caption, ...chosen.map((p, i) => `${i + 1}. ${p.name} (${p.pos}, ${p.team})${config.notes[p.id] ? ` — ${config.notes[p.id]}` : ""}`), info.cta, "https://bbsports.app", recap ? (isPartial ? `Week ${config.week} PPR so far from live box scores; week still in progress.` : `Week ${config.week} recorded PPR outcomes; not current projections.`) : `${SCORING_PRESETS.find((p) => p.key === config.preset)?.label} public preset projections.`].filter(Boolean).join("\n\n");
     try { await navigator.clipboard.writeText(text); toast.success("Post caption copied"); } catch { toast.error("Couldn’t copy caption"); }
   }
   const controls = <div className="space-y-3"><select aria-label="Presentation graphic template" value={config.template} onChange={(e) => changeTemplate(e.target.value as GraphicTemplate)} className="h-10 w-full rounded-md border border-border bg-surface px-2 text-sm">{GRAPHIC_TEMPLATES.map((t) => <option key={t.key} value={t.key}>{t.title}</option>)}</select><Button variant="outline" size="sm" onClick={() => update({ ids: candidates.slice(0, Math.min(3, maxPlayers)).map((p) => p.id) })} disabled={!candidates.length}><Sparkles className="h-4 w-4" />Fill candidates</Button><PlayerPicker players={players} excluded={config.ids} onPick={(p) => update({ ids: [...config.ids, p.id].slice(0, maxPlayers) })} /></div>;
