@@ -1,7 +1,7 @@
 # Open work
 
 ## Creator Studio
-- [ ] Make Start/Sit and trade review cards selectable with named verdicts and richer broadcast detail; preserve separate dossier actions.
+- [x] Start/Sit and trade review cards select named verdicts; larger player portraits, floor/ceiling/season/ROS details, selected states and separate dossier actions. Removed generic logo from Studio stage/header; real snapshot card switching and fullscreen verified on desktop/402px, eight regressions passed, build OK. Authenticated queue save remains unverified as above.
 - [ ] Replace every old blue football brand logo with Cory’s new logo. Blocked until the new image is attached; do not substitute a generic logo.
 - [x] Player/team Intel database: searchable snapshot pool, source-backed metrics and highlighted peer graphs, game logs, defense-by-position and roster context. Unavailable team telemetry and model confidence explicitly disclosed, never invented.
 - [x] Live-desk dossier sheet and Content Maker handoff implemented; 17 tests passed. Real-data isolated dossier checks verified Ja’Marr/Burrow, team allowances, filters, handoff and desktop/402px layouts without errors. Preview build OK.
