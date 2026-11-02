@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { useNavigate, useRouter } from "@tanstack/react-router";
 
 import { AppTopBar } from "@/components/app-top-bar";
+import { smartBack } from "@/lib/nav-history";
 
 /** Frame for the public Live Scores area. Works signed out. */
 export function LiveShell({
