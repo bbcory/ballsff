@@ -262,7 +262,7 @@ export function cardContext(player: LabPlayer, intel: LabIntel | null | undefine
       headline: { value: "", unit: RATING_SCALES[template].name, sub: isNum(recent.ppr) ? `${numberLabel(recent.ppr)} lately vs ${numberLabel(player.ppg)} season` : "" },
       sections: [lastGames, { kind: "facts", title: buy ? "Opportunity vs results" : "What's carrying it", facts: facts.slice(0, 4) }, { kind: "schedule", title: "What's ahead", games: ahead }],
       caution: injuryNote,
-      facts: { ...base, recentPpr: recent.ppr, recentTouches, seasonTouches, xfp, tdShare: recentTd, nextOpps, easyAhead, hardAhead, delta: gap ?? undefined },
+      facts: { ...base, recentPpr: recent.ppr, recentTouches, seasonTouches, xfp, tdShare: player.pos === "QB" ? null : recentTd, nextOpps, easyAhead, hardAhead, delta: gap ?? undefined },
     };
   }
 
