@@ -44,3 +44,13 @@ export const saveCreatorContent = createServerFn({ method: "POST" }).middleware(
     if (error) throw new Error("Could not save content.");
     return { ok: true };
   });
+/** Age and experience for the Creator outlook's dynasty section (site admin only). */
+export const getCreatorPlayerAge = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => z.object({ id: z.string().min(1).max(40) }).parse(input))
+  .handler(async ({ data, context }): Promise<{ age: number | null; yearsExp: number | null }> => {
+    const { data: admin } = await context.supabase.rpc("has_role", { _user_id: context.userId, _role: "admin" });
+    if (!admin) throw new Error("Site admin only.");
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: row } = await supabaseAdmin.from("nfl_players").select("age, years_exp").eq("id", data.id).maybeSingle();
+    return { age: typeof row?.age === "number" ? row.age : null, yearsExp: typeof row?.years_exp === "number" ? row.years_exp : null };
+  });
