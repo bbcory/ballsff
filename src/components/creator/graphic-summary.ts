@@ -16,6 +16,7 @@ export function draftSummary(template: GraphicTemplate, f: SummaryFacts, rating:
   const L = f.last, out: string[] = [];
   const say = (...opts: (string | null | false | undefined)[]) => { const ok = opts.filter((o): o is string => Boolean(o)); if (ok.length) out.push(pick(ok, seed, out.length)); };
   const label = ratingLabel(template, rating);
+  const r = typeof rating === "number" ? rating : 3;
 
   switch (template) {
     case "booms": {
@@ -23,14 +24,14 @@ export function draftSummary(template: GraphicTemplate, f: SummaryFacts, rating:
       if (isNum(f.tdPoints) && isNum(f.points) && f.tdPoints / f.points >= 0.45) say(`I'll be honest, the touchdowns did a lot of the work (${f.tdPoints} of his points), so I wouldn't chase it blindly.`, `Most of it came on scores, so I'm not calling it a new normal yet.`);
       else if (f.line) say(`It wasn't just a TD: ${f.line}. That's real volume.`, `The line backs it up: ${f.line}.`);
       if (f.seasonRank?.rank === 1 && f.seasonRank.of >= 3) say(`His best game of the year, and it's not close.`, `Easily his high-water mark this season.`);
-      else say(rating >= 4 && `I'm treating this one as a ${label.toLowerCase()} performance.`, rating <= 2 && `Fun week, but I'm calling it a ${label.toLowerCase()} until he does it again.`);
+      else say(r >= 4 && `I'm treating this one as a ${label.toLowerCase()} performance.`, r <= 2 && `Fun week, but I'm calling it a ${label.toLowerCase()} until he does it again.`);
       break;
     }
     case "duds": {
       say(isNum(f.delta) && isNum(f.projected) && f.basis === "projection" && `${L} came in ${f1(Math.abs(f.delta))} points under his ${f1(f.projected)} projection.`, isNum(f.points) && `Just ${f1(f.points)} points from ${L}. Rough one.`, `${L} let a lot of people down this week.`);
       if (isNum(f.snap) && f.snap < 50) say(`He only played ${Math.round(f.snap)}% of the snaps, so watch the injury report and the depth chart.`);
       else if (f.line) say(`The line: ${f.line}. ${f.tdPoints ? "" : "No touchdown to save it."}`.trim(), `${f.line}. Not much to work with.`);
-      say(rating === 1 && `I'm not worried. One bad week doesn't change his role.`, rating === 2 && `Small concern for me, nothing more yet.`, rating >= 4 && `This is a ${label.toLowerCase()} for me. I'd have a backup plan ready.`, rating === 3 && `Worth watching. One more of these and I'm moving.`);
+      say(rating === 1 && `I'm not worried. One bad week doesn't change his role.`, rating === 2 && `Small concern for me, nothing more yet.`, r >= 4 && `This is a ${label.toLowerCase()} for me. I'd have a backup plan ready.`, rating === 3 && `Worth watching. One more of these and I'm moving.`);
       break;
     }
     case "waiver": {

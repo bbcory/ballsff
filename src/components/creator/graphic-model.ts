@@ -247,7 +247,7 @@ export function cardContext(player: LabPlayer, intel: LabIntel | null | undefine
   if (template === "buy_low" || template === "sell_high") {
     const buy = template === "buy_low";
     const gap = isNum(xfp) && isNum(recent.ppr) ? recent.ppr - xfp : null;
-    const facts: { label: string; value: string; tone?: Tone }[] = [
+    const facts: { label: string; value: string; tone?: Tone | undefined }[] = [
       { label: "Last 3 PPG", value: numberLabel(recent.ppr), tone: buy ? "bad" : "good" },
       { label: "Season PPG", value: numberLabel(player.ppg) },
     ];
@@ -264,12 +264,12 @@ export function cardContext(player: LabPlayer, intel: LabIntel | null | undefine
 
   if (template === "smash" || template === "start_sit" || template === "plays") {
     const dv = defenseVs(intel, player.opp, player.pos), env = gameEnv(player, intel), wx = weatherLabel(env.weather);
-    const envFacts: { label: string; value: string; tone?: Tone }[] = [];
+    const envFacts: { label: string; value: string; tone?: Tone | undefined }[] = [];
     if (isNum(env.total)) envFacts.push({ label: "Game total", value: env.total.toFixed(1), tone: env.total >= 47 ? "good" : env.total <= 40 ? "bad" : undefined });
     if (isNum(env.implied)) envFacts.push({ label: `${player.team} implied`, value: env.implied.toFixed(1), tone: env.implied >= 25 ? "good" : env.implied <= 19 ? "bad" : undefined });
     if (isNum(env.spread)) envFacts.push({ label: "Spread", value: env.spread > 0 ? `+${env.spread}` : String(env.spread) });
     if (wx) envFacts.push({ label: "Conditions", value: wx });
-    const dFacts: { label: string; value: string; tone?: Tone }[] = dv ? [
+    const dFacts: { label: string; value: string; tone?: Tone | undefined }[] = dv ? [
       { label: `${player.pos} pts allowed`, value: numberLabel(dv.season) },
       { label: "Last 3 allowed", value: numberLabel(dv.last3) },
       { label: "League rank", value: `${ordinal(dv.rank)} most`, tone: dv.rank <= dv.of / 3 ? "good" : dv.rank > (dv.of * 2) / 3 ? "bad" : undefined },
@@ -321,7 +321,7 @@ export function cardContext(player: LabPlayer, intel: LabIntel | null | undefine
     const to = player.posRank, from = to && player.rankMove ? to + player.rankMove : undefined;
     const before = all.slice(-6, -2), after = all.slice(-2);
     const bT = mean(before.map(touches)), aT = mean(after.map(touches)), bS = mean(before.map((r) => snapOf(player, intel, r.w))), aS = mean(after.map((r) => snapOf(player, intel, r.w)));
-    const cmp: { label: string; value: string; tone?: Tone }[] = [];
+    const cmp: { label: string; value: string; tone?: Tone | undefined }[] = [];
     if (isNum(bT) && isNum(aT)) cmp.push({ label: "Touches/g", value: `${bT.toFixed(1)} → ${aT.toFixed(1)}`, tone: aT > bT ? "good" : undefined });
     if (isNum(bS) && isNum(aS)) cmp.push({ label: "Snap share", value: `${Math.round(bS)}% → ${Math.round(aS)}%`, tone: aS > bS ? "good" : undefined });
     const bP = mean(before.map((r) => r.ppr)), aP = mean(after.map((r) => r.ppr));
