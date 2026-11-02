@@ -8,6 +8,7 @@ import {
   LifeBuoy,
   LogOut,
   MessageSquareHeart,
+  Radio,
   User,
 } from "lucide-react";
 
@@ -60,7 +61,7 @@ function Row({
 }
 
 export function SettingsPage({ scoresMode = false }: { scoresMode?: boolean } = {}) {
-  const { profile, signOut } = useAuth();
+  const { profile, signOut, isSiteAdmin } = useAuth();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   async function handleSignOut() {
@@ -81,6 +82,8 @@ export function SettingsPage({ scoresMode = false }: { scoresMode?: boolean } = 
       )}
 
       <section className="panel overflow-hidden p-0">
+        {isSiteAdmin && <Row to="/admin/creator" icon={<Radio className="h-5 w-5" />} title="Creator Studio" hint="Your stream desk and social content" />}
+        <Row to="/ask" icon={<MessageSquareHeart className="h-5 w-5" />} title="Ask Cory" hint="Send a Start/Sit, trade or lineup for stream review" />
         {!scoresMode && <Row
           to="/profile"
           icon={<User className="h-5 w-5" />}

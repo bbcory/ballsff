@@ -26,7 +26,7 @@ export function CreatorStage({ title, kicker, caption, children, verdict, footer
     try {
       await document.fonts.ready;
       const { toBlob } = await import("html-to-image");
-      const blob = await toBlob(node, { pixelRatio: 1080 / node.offsetWidth, cacheBust: false, filter: (el) => !(el instanceof HTMLElement && el.dataset["noexport"] === "true") });
+      const blob = await toBlob(node, { pixelRatio: 1080 / node.offsetWidth, cacheBust: false, style: { margin: "0", maxWidth: "none", width: `${node.offsetWidth}px`, boxSizing: "border-box" }, filter: (el) => !(el instanceof HTMLElement && el.dataset["noexport"] === "true") });
       if (!blob) throw new Error("Export failed");
       const image = await createImageBitmap(blob);
       const canvas = document.createElement("canvas"); canvas.width=1080; canvas.height=format === "story" ? 1920 : 1080;
