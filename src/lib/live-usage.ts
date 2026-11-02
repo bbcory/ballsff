@@ -5,13 +5,15 @@
  * missing from recaps. A merged week is never overwritten and is reported
  * back so the UI can label it as still in progress.
  */
+import { pointsFor, type LabScoring } from "./lab";
 import type { UsageWeek } from "./lab-boards";
-import type { ScoringRules } from "./league-settings";
-import { scoreStatLine, type StatLine } from "./scoring";
+import type { StatLine } from "./scoring";
 
 export interface LiveUsageRow {
   player_id: string;
   week: number;
+  /** Standard-scoring base points stored with the row. */
+  pts_std: number | null;
   stats_json: unknown;
 }
 
@@ -23,15 +25,16 @@ export function playedLine(s: StatLine): boolean {
 }
 
 /**
- * Adds live rows as usage weeks where the slow feed has none yet. Returns the
- * week numbers that were merged, ascending. Existing (feed-backed) weeks for a
+ * Adds live rows as usage weeks where the slow feed has none yet, scored with
+ * the same pointsFor engine the rest of the Lab uses. Returns the week
+ * numbers that were merged, ascending. Existing (feed-backed) weeks for a
  * player are always kept over the live row for that same week.
  */
 export function mergeLiveUsage(
   usage: Record<string, UsageWeek[]>,
   rows: LiveUsageRow[],
   posById: Map<string, string>,
-  scoring: ScoringRules,
+  scoring: LabScoring,
 ): number[] {
   const merged = new Set<number>();
   for (const r of rows) {
@@ -47,7 +50,7 @@ export function mergeLiveUsage(
       air: null,
       car: s["rush_att"] ?? 0,
       carShare: null,
-      ppr: Math.round(scoreStatLine(s, pos, scoring) * 10) / 10,
+      ppr: Math.round(pointsFor(r.pts_std ?? 0, s, pos, scoring) * 10) / 10,
       rec: s["rec"] ?? null,
       recYd: s["rec_yd"] ?? null,
       rushYd: s["rush_yd"] ?? null,

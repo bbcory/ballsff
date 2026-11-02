@@ -89,8 +89,8 @@ async function buildIntelFresh(scoring: ReturnType<typeof normalizeScoring>): Pr
   // feed (nflverse) publishes days later — merge so Monday recaps include
   // Sunday's games. A feed-backed week always wins over the live row.
   const posById = new Map(pool.players.map((p) => [p.id, p.pos]));
-  const liveRows = await pageAll<{ player_id: string; week: number; stats_json: unknown }>((a, b) =>
-    db.from("player_stats").select("player_id, week, stats_json").eq("season", season).eq("season_type", "regular").gt("week", lastWeek ?? 0).range(a, b));
+  const liveRows = await pageAll<{ player_id: string; week: number; pts_std: number | null; stats_json: unknown }>((a, b) =>
+    db.from("player_stats").select("player_id, week, pts_std, stats_json").eq("season", season).eq("season_type", "regular").gt("week", lastWeek ?? 0).range(a, b));
   const { mergeLiveUsage } = await import("./live-usage");
   const partialWeeks = mergeLiveUsage(usage, liveRows, posById, scoring);
   for (const w of partialWeeks) lastWeek = Math.max(lastWeek ?? 0, w);

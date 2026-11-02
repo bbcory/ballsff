@@ -10,7 +10,7 @@ describe("Live box-score usage merge", () => {
   it("adds the in-progress week scored with the requested scoring rules", () => {
     const usage: Record<string, UsageWeek[]> = { a: [{ w: 7, tgt: 8, tgtShare: null, air: null, car: 0, carShare: null, ppr: 12 }] };
     const merged = mergeLiveUsage(usage, [
-      { player_id: "a", week: 8, stats_json: { rec_tgt: 12, rec: 10, rec_yd: 80, rec_td: 1 } },
+      { player_id: "a", week: 8, pts_std: 14, stats_json: { rec_tgt: 12, rec: 10, rec_yd: 80, rec_td: 1 } },
     ], pos, ppr);
     expect(merged).toEqual([8]);
     const w8 = usage["a"]!.find((u) => u.w === 8)!;
