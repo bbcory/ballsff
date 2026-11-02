@@ -1,22 +1,25 @@
 import { useEffect, useRef } from "react";
 import { useRouter } from "@tanstack/react-router";
+import { ChevronLeft } from "lucide-react";
+
+import { smartBack, trackNavigation } from "@/lib/nav-history";
 
 /**
  * Native-style edge-swipe-back: swiping right from the left edge of the screen
- * goes back to the previous screen the user was on. Only claims gestures that
- * start within the edge zone and move horizontally, so vertical scrolling and
- * horizontal carousels (game pager) keep working. Opt a subtree out with
- * `data-no-swipe-back` on any ancestor.
+ * goes back to the previous meaningfully different screen (see nav-history).
+ * Only claims gestures that start within the edge zone and move horizontally,
+ * so vertical scrolling and horizontal carousels (game pager) keep working.
+ * Opt a subtree out with `data-no-swipe-back` on any ancestor.
  */
 const EDGE_ZONE_PX = 28;
 const TRIGGER_PX = 80;
-const FULL_SWIPE_PX = 120; // distance that maps to 100% edge-bar progress
+const FULL_SWIPE_PX = 120; // distance that maps to 100% pill progress
 const DOMINANCE = 1.35; // vertical movement must not exceed this vs horizontal
 const SLOP_PX = 10;
 
 export function SwipeBackNavigator() {
   const router = useRouter();
-  const barRef = useRef<HTMLDivElement | null>(null);
+  const pillRef = useRef<HTMLDivElement | null>(null);
   const state = useRef({
     startX: 0,
     startY: 0,
@@ -27,26 +30,31 @@ export function SwipeBackNavigator() {
   });
 
   useEffect(() => {
+    trackNavigation(router);
     const st = state.current;
 
-    const setBar = (progress: number) => {
-      const bar = barRef.current;
-      if (!bar) return;
+    const setPill = (progress: number) => {
+      const pill = pillRef.current;
+      if (!pill) return;
       if (progress > 0) {
-        bar.style.transition = "none";
-        bar.style.transform = `scaleX(${progress})`;
-        bar.style.opacity = String(0.35 + progress * 0.65);
+        pill.style.transition = "none";
+        // Slide in from off-screen left to a resting spot 14px from the edge.
+        pill.style.transform = `translate(${-52 + progress * 66}px, -50%) scale(${0.85 + progress * 0.15})`;
+        pill.style.opacity = String(Math.min(1, progress * 1.4));
       } else {
-        bar.style.transition = "transform 160ms ease-out, opacity 160ms ease-out";
-        bar.style.transform = "scaleX(0)";
-        bar.style.opacity = "0";
+        pill.style.transition = "transform 180ms ease-out, opacity 180ms ease-out";
+        pill.style.transform = "translate(-52px, -50%) scale(0.85)";
+        pill.style.opacity = "0";
       }
     };
 
     const reset = () => {
       st.progress = 0;
-      setBar(0);
+      setPill(0);
     };
+
+    const goBack = () =>
+      smartBack(router, () => void router.navigate({ to: "/" }));
 
     const isExcluded = (target: EventTarget | null) =>
       target instanceof Element &&
@@ -89,20 +97,20 @@ export function SwipeBackNavigator() {
       e.stopPropagation();
 
       st.progress = Math.max(0, Math.min(1, dx / FULL_SWIPE_PX));
-      setBar(st.progress);
+      setPill(st.progress);
 
       if (dx >= TRIGGER_PX && !st.fired) {
         st.fired = true;
         st.tracking = false;
         st.claimed = false;
         reset();
-        router.history.back();
+        goBack();
       }
     };
 
     const onTouchEnd = () => {
       if (st.claimed && !st.fired && st.progress > 0.6) {
-        router.history.back();
+        goBack();
       }
       st.tracking = false;
       st.claimed = false;
@@ -125,10 +133,14 @@ export function SwipeBackNavigator() {
 
   return (
     <div
-      ref={barRef}
+      ref={pillRef}
       aria-hidden
-      className="pointer-events-none fixed left-0 z-[90] w-1 origin-left scale-x-0 rounded-r-sm bg-primary opacity-0"
-      style={{ top: "var(--safe-top, 0px)", bottom: "var(--safe-bottom, 0px)" }}
-    />
+      className="pointer-events-none fixed left-0 top-1/2 z-[90] opacity-0"
+      style={{ transform: "translate(-52px, -50%)" }}
+    >
+      <div className="flex h-11 w-11 items-center justify-center rounded-full border border-border bg-surface-1 shadow-lg shadow-black/30">
+        <ChevronLeft className="h-5 w-5 text-primary" />
+      </div>
+    </div>
   );
 }
