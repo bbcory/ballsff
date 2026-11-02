@@ -40,6 +40,8 @@ export interface LabIntel {
   /** Latest week with usage data. */
   lastWeek: number | null;
   usage: Record<string, UsageWeek[]>;
+  /** Weeks merged from our own live box scores before the slow public feed publishes them — label as in progress. */
+  partialWeeks?: number[];
   /** PPR points allowed per game by defense/position. */
   allowed: { team: string; pos: string; season: number | null; last3: number | null; games: number }[];
   /** Full-season schedule (weeks we know). */
