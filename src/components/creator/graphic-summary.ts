@@ -9,7 +9,7 @@ const isNum = (v: unknown): v is number => typeof v === "number" && Number.isFin
 const f1 = (n: number) => n.toFixed(1);
 function hash(s: string) { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return h >>> 0; }
 function pick<T>(list: T[], seed: number, slot: number): T { return list[(seed + slot * 7) % list.length]!; }
-const oppList = (o?: { opp: string; grade?: string }[]) => (o ?? []).map((g) => g.opp).join(", ");
+const oppList = (o?: { opp: string }[] | undefined) => (o ?? []).map((g) => g.opp).join(", ");
 
 export function draftSummary(template: GraphicTemplate, f: SummaryFacts, rating: GraphicRating, variant = 0): string {
   const seed = hash(`${f.name}|${template}`) + variant * 3;
