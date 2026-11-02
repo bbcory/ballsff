@@ -1,5 +1,9 @@
 # Open work
 
+## First BB Sports signup campaign and calculator follow-up
+- [ ] Finish Google Search signup campaign preparation with trade analysis and rankings as the dominant angle; country/language and eligibility confirmation are next, followed by signup readiness/account setup, brand grounding, keywords/copy approval, consent/tracking and creation approval.
+- [ ] After campaign preparation is finished, make the in-app trade calculator a stronger focal point and enhance its appearance and functionality; scope the upgrades against the existing shared calculator before implementation.
+
 ## Interactive Creator Studio
 - [x] Full-screen controls, clean view and replayable verdict reveals shared across Content Maker/viewer reviews/Intel. Content cards/rankings open player details; graph filters and spotlight remain interactive in Present; viewer reviews expose grading/evidence/save-next/question selection inside Present.
 - [x] Real public snapshot isolated Content Maker verified at 402px/desktop: player selection, reveal/replay, clean toggle, metric/top/window/position filters and detail open/close; no runtime errors, eight Creator tests passed and preview build OK. No recorder/camera/microphone added. Not published.
