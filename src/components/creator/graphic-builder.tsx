@@ -37,8 +37,8 @@ export default function GraphicBuilder() {
   const reason = config.template === "start_sit" && chosen.length === 2 ? explainStartSit(chosen, intel ?? null) : null;
   const [variants, setVariants] = useState<Record<string, number>>({});
   const ratingOf = (p: LabPlayer): GraphicRating => config.ratings[p.id] ?? suggestRating(config.template, cardContext(p, intel, config.template, config.week).facts);
-  const summaryOf = (p: LabPlayer) => config.notes[p.id] || draftSummary(config.template, cardContext(p, intel, config.template, config.week).facts, ratingOf(p), variants[p.id] ?? 0);
-  function redraft(p: LabPlayer) { const v = (variants[p.id] ?? 0) + 1; setVariants({ ...variants, [p.id]: v }); update({ notes: { ...config.notes, [p.id]: draftSummary(config.template, cardContext(p, intel, config.template, config.week).facts, ratingOf(p), v) } }); }
+  const summaryOf = (p: LabPlayer) => config.notes[p.id] || draftSummary(config.template, cardContext(p, intel, config.template, config.week).facts, ratingOf(p), variants[p.id] ?? 0, Math.max(0, chosen.indexOf(p)));
+  function redraft(p: LabPlayer) { const v = (variants[p.id] ?? 0) + 1; setVariants({ ...variants, [p.id]: v }); update({ notes: { ...config.notes, [p.id]: draftSummary(config.template, cardContext(p, intel, config.template, config.week).facts, ratingOf(p), v, Math.max(0, chosen.indexOf(p))) } }); }
   function update(patch: Partial<GraphicConfig>) { setConfig((c) => ({ ...c, ...patch })); }
   function changeTemplate(template: GraphicTemplate) { update({ template, headline: templateInfo(template).title, ids: [], notes: {}, tags: {}, ratings: {}, caption: "" }); }
   function move(index: number, direction: number) { const ids = [...config.ids]; const other = ids[index + direction], current = ids[index]; if (!other || !current) return; ids[index] = other; ids[index + direction] = current; update({ ids }); }
