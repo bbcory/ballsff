@@ -23,7 +23,7 @@ export function draftSummary(template: GraphicTemplate, f: SummaryFacts, rating:
   const say = (...opts: Opt[]) => {
     const specific = opts.filter((o): o is string => typeof o === "string" && o.length > 0);
     const generic = opts.filter((o): o is Generic => o instanceof Generic).map((o) => o.text);
-    const ok = specific.length ? specific : out.length ? [] : generic;
+    const ok = specific.length ? specific : out.length < 2 ? generic : [];
     if (ok.length) out.push(pick(ok, seed, out.length));
   };
   const label = ratingLabel(template, rating);
