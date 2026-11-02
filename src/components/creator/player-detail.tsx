@@ -107,6 +107,7 @@ export function CreatorPlayerDetail({ player, intel, onClose }: { player: LabPla
           <Link
             to="/live/player/$sport/$playerId"
             params={{ sport: "nfl", playerId: player.espnId }}
+            search={{ date: undefined }}
             className="mt-2 flex items-center justify-center gap-1.5 rounded-xl border border-lab/40 bg-lab/10 py-2.5 text-xs font-bold uppercase tracking-wide text-lab"
           >
             Full player profile <ArrowUpRight className="h-3.5 w-3.5" />
