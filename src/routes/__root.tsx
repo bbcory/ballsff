@@ -22,6 +22,7 @@ import { APPEARANCE_BOOT_SCRIPT } from "@/lib/appearance";
 import { SwipeBackNavigator } from "@/components/swipe-back";
 import { LaunchReset } from "@/components/launch-reset";
 import { WhatsNewPopup } from "@/components/whats-new/whats-new-popup";
+import { GetAppBanner } from "@/components/get-app-banner";
 
 function NotFoundComponent() {
   return (
@@ -109,6 +110,7 @@ function RootComponent() {
         <SwipeBackNavigator />
         <ActivityTracker />
         <LaunchReset />
+        <GetAppBanner />
         <Outlet />
         <WhatsNewPopup />
         {/* Offset below the notch/status bar so native-app toasts are never
