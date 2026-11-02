@@ -169,7 +169,8 @@ export interface SummaryFacts {
 }
 
 function scheduleAhead(player: LabPlayer, intel: LabIntel | null | undefined, n = 3) {
-  const from = intel?.week ?? 1;
+  // Next unplayed week: on a Monday the current week is already in the books.
+  const from = Math.max(intel?.week ?? 1, (intel?.lastWeek ?? 0) + 1);
   return upcomingGames(player, intel, from, n).map((g) => {
     const d = defenseVs(intel, g.opp, player.pos);
     return { w: g.week, opp: g.opp, grade: d?.grade, detail: d && isNum(d.season) ? `${d.season.toFixed(1)} allowed` : undefined, tone: d ? (d.rank <= d.of / 3 ? "good" : d.rank > (d.of * 2) / 3 ? "bad" : "neutral") as Tone : undefined };
@@ -248,10 +249,10 @@ export function cardContext(player: LabPlayer, intel: LabIntel | null | undefine
     const buy = template === "buy_low";
     const gap = isNum(xfp) && isNum(recent.ppr) ? recent.ppr - xfp : null;
     const facts: { label: string; value: string; tone?: Tone | undefined }[] = [
-      { label: "Last 3 PPG", value: numberLabel(recent.ppr), tone: buy ? "bad" : "good" },
+      { label: "Last 3 PPG", value: numberLabel(recent.ppr), tone: isNum(recent.ppr) ? (recent.ppr < player.ppg ? "bad" : "good") : undefined },
       { label: "Season PPG", value: numberLabel(player.ppg) },
     ];
-    if (isNum(xfp)) facts.push({ label: "Expected pts/g", value: numberLabel(xfp), tone: buy ? "good" : "bad" });
+    if (isNum(xfp) && isNum(recent.ppr)) facts.push({ label: "Expected pts/g", value: numberLabel(xfp), tone: buy ? (xfp > recent.ppr ? "good" : undefined) : (xfp < recent.ppr ? "bad" : undefined) });
     if (isNum(recentTouches) && isNum(seasonTouches)) facts.push({ label: "Touches/g · season", value: `${recentTouches.toFixed(1)} · ${seasonTouches.toFixed(1)}` });
     if (isNum(recentTd)) facts.push({ label: "Pts from TDs", value: `${Math.round(recentTd * 100)}%`, tone: buy ? undefined : recentTd >= 0.35 ? "bad" : undefined });
     return {
@@ -369,8 +370,8 @@ export function cardContext(player: LabPlayer, intel: LabIntel | null | undefine
 export function suggestRating(template: GraphicTemplate, f: SummaryFacts): GraphicRating {
   const clamp = (n: number) => Math.max(1, Math.min(5, Math.round(n)));
   switch (template) {
-    case "booms": return clamp(1 + (f.delta ?? 0) / 4.5);
-    case "duds": return clamp(1 + -(f.delta ?? 0) / 4.5 - ((f.snap ?? 100) < 50 ? -1 : 0));
+    case "booms": return clamp(1 + ((f.delta ?? 0) / Math.max(6, f.projected ?? 10)) * 2);
+    case "duds": return clamp(1 + (-(f.delta ?? 0) / Math.max(6, f.projected ?? 10)) * 4 + ((f.snap ?? 100) < 50 ? 1 : 0));
     case "waiver": return clamp(1 + (f.projection ?? 0) / 3.5 + ((f.snapJump ?? 0) >= 10 ? 1 : 0));
     case "buy_low": return clamp(2 + ((f.xfp ?? f.ppg ?? 0) - (f.recentPpr ?? 0)) / 3 + (f.easyAhead ?? 0) * 0.4);
     case "sell_high": return clamp(2 + ((f.recentPpr ?? 0) - (f.xfp ?? f.ppg ?? 0)) / 3 + (f.hardAhead ?? 0) * 0.4);
@@ -394,7 +395,10 @@ export function graphicCandidates(players: LabPlayer[], intel: LabIntel | null |
   if (template === "buy_low" || template === "sell_high" || template === "panic") {
     return healthy.filter((p) => {
       const r = recentEvidence(p, intel); return r.rows.length >= 3 && r.ppr !== null && (template === "sell_high" ? r.ppr > p.ppg : r.ppr < p.ppg);
-    }).sort((a, b) => template === "sell_high" ? (recentEvidence(b, intel).ppr ?? 0) - b.ppg - ((recentEvidence(a, intel).ppr ?? 0) - a.ppg) : b.value - a.value);
+    }).map((p) => { const r = recentEvidence(p, intel), x = mean(r.rows.map((u) => u.x?.["xfp"])); const gap = (r.ppr ?? 0) - (x ?? p.ppg); return { p, gap, slump: (r.ppr ?? 0) - p.ppg }; })
+      // Buy: biggest shortfall vs expected/season among real starters. Sell: running hottest vs expected.
+      .filter(({ p, gap, slump }) => template === "sell_high" ? gap > 1.5 : p.ppg >= 9 && (template === "panic" ? slump < -2 : gap < -1.5 || slump < -3))
+      .sort((a, b) => template === "sell_high" ? b.gap - a.gap : template === "panic" ? b.p.ppg - a.p.ppg : (a.gap + a.slump) - (b.gap + b.slump)).map(({ p }) => p);
   }
   if (template === "smash") return healthy.map((p) => ({ p, d: defenseVs(intel, p.opp, p.pos) })).filter(({ d, p }) => d && d.rank <= 8 && p.week >= 8).sort((a, b) => b.p.week - a.p.week).map(({ p }) => p);
   if (template === "plays") return healthy.filter((p) => p.ceiling > p.week * 1.3).sort((a, b) => b.ceiling - a.ceiling);
