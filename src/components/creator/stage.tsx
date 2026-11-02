@@ -68,7 +68,13 @@ export function CreatorStage({ title, kicker, caption, children, verdict, footer
       const scale=Math.min(canvas.width/image.width,canvas.height/image.height);
       ctx.drawImage(image,(canvas.width-image.width*scale)/2,(canvas.height-image.height*scale)/2,image.width*scale,image.height*scale); image.close();
       const finalBlob=await new Promise<Blob|null>((resolve) => canvas.toBlob(resolve,"image/png")); if (!finalBlob) throw new Error("Export failed");
-      const url = URL.createObjectURL(finalBlob); const link = document.createElement("a"); link.href=url; link.download=`bb-sports-${format}-${Date.now()}.png`; link.click(); URL.revokeObjectURL(url);
+      const filename=`bb-sports-${format}-${Date.now()}.png`;
+      try { if (await saveImageToPhotos(finalBlob)) { toast.success("Saved to your camera roll"); return; } } catch { /* fall back to browser save */ }
+      const file = new File([finalBlob], filename, { type: "image/png" });
+      if (navigator.share && (!navigator.canShare || navigator.canShare({ files: [file] }))) {
+        try { await navigator.share({ files: [file], title: "BB Sports graphic" }); return; } catch (e) { if (e instanceof Error && e.name === "AbortError") return; /* fall back */ }
+      }
+      const url = URL.createObjectURL(finalBlob); const link = document.createElement("a"); link.href=url; link.download=filename; link.click(); URL.revokeObjectURL(url);
       toast.success("Graphic downloaded");
     } catch (error) { console.error("Creator graphic export failed", error); toast.error("Couldn't export this graphic. Please try again."); } finally { setExporting(false); }
   }
