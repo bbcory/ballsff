@@ -10,14 +10,15 @@ import { AnalysisScatter } from "@/components/charts/analysis-scatter";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { PlayerPicker, SelectedPlayer } from "./player-picker";
+import type { IntelSelection } from "./intel-database";
 import { BroadcastPlayer, CreatorStage } from "./stage";
 
 const TEMPLATES = [{ key: "start_sit", label: "Start / Sit" }, { key: "trade", label: "Trade showdown" }, { key: "spotlight", label: "Player deep dive" }, { key: "buy_sell", label: "Buy low / Sell high" }, { key: "waivers", label: "Breakout watch" }, { key: "rankings", label: "Lineup rankings" }, { key: "graph", label: "Viral charts" }] as const;
 type Template = typeof TEMPLATES[number]["key"];
-export default function ContentMaker() {
+export default function ContentMaker({ initial }: { initial?: IntelSelection }) {
   const client = useQueryClient();
-  const [template,setTemplate] = useState<Template>("spotlight"), [preset,setPreset] = useState<"ppr"|"half"|"std"|"sf"|"tep">("ppr");
-  const [ids,setIds] = useState<string[]>([]), [headline,setHeadline] = useState("Player spotlight"), [caption,setCaption] = useState("");
+  const [template,setTemplate] = useState<Template>("spotlight"), [preset,setPreset] = useState<"ppr"|"half"|"std"|"sf"|"tep">(initial?.preset as "ppr"|"half"|"std"|"sf"|"tep" ?? "ppr");
+  const [ids,setIds] = useState<string[]>(initial ? [initial.id] : []), [headline,setHeadline] = useState("Player spotlight"), [caption,setCaption] = useState("");
   const [metric,setMetric] = useState("targets"), [position,setPosition] = useState("WR"), [window,setWindow] = useState(3), [top,setTop] = useState(12);
   const [selected,setSelected] = useState<string | null>(null), [library,setLibrary] = useState(false), [saving,setSaving] = useState(false);
   const q = useQuery({ queryKey:["guest-lab",preset], queryFn:() => getGuestLab({ data:{ preset } }), staleTime:60_000 });
