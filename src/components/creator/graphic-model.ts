@@ -140,32 +140,32 @@ const weatherLabel = (w: LabIntel["weather"][number] | null) => !w ? null : w.do
 /* ---------- Card model ---------- */
 export type Tone = "good" | "bad" | "neutral";
 export type CardSection =
-  | { kind: "compare"; title: string; rows: { label: string; value: number; tone?: Tone }[]; note?: string }
-  | { kind: "facts"; title: string; facts: { label: string; value: string; tone?: Tone }[] }
-  | { kind: "games"; title: string; games: { w: number; line: string; ppr: number; tone?: Tone }[] }
-  | { kind: "schedule"; title: string; games: { w: number; opp: string; grade?: string; detail?: string; tone?: Tone }[] }
+  | { kind: "compare"; title: string; rows: { label: string; value: number; tone?: Tone  | undefined}[]; note?: string  | undefined}
+  | { kind: "facts"; title: string; facts: { label: string; value: string; tone?: Tone  | undefined}[] }
+  | { kind: "games"; title: string; games: { w: number; line: string; ppr: number; tone?: Tone  | undefined}[] }
+  | { kind: "schedule"; title: string; games: { w: number; opp: string; grade?: string | undefined; detail?: string | undefined; tone?: Tone  | undefined}[] }
   | { kind: "bullets"; title: string; items: string[] }
   | { kind: "chart"; title: string; points: { w: number; actual: number; proj: number | null }[] }
   | { kind: "usage"; title: string; points: { w: number; touches: number; snap: number | null }[] }
   | { kind: "split"; title: string; parts: { label: string; value: number }[] };
 export interface CardContext {
-  headline: { value: string; unit: string; sub: string; tone?: Tone };
+  headline: { value: string; unit: string; sub: string; tone?: Tone  | undefined};
   sections: CardSection[];
   /** Plain facts the summary composer may use; absent facts stay absent. */
   facts: SummaryFacts;
-  caution?: string;
+  caution?: string | undefined;
 }
 export interface SummaryFacts {
-  name: string; last: string; pos: string; team: string; opp?: string | null;
-  points?: number; projected?: number | null; delta?: number; basis?: "projection" | "average";
-  line?: string; tdPoints?: number; snap?: number | null; seasonRank?: { rank: number; of: number };
-  recentPpr?: number | null; ppg?: number; recentTouches?: number | null; seasonTouches?: number | null;
-  xfp?: number | null; tdShare?: number | null; rostered?: number | null; snapJump?: number | null; touchTrend?: number | null;
-  defense?: ReturnType<typeof defenseVs>; nextOpps?: { opp: string; grade?: string }[]; easyAhead?: number; hardAhead?: number;
-  implied?: number | null; total?: number | null; spread?: number | null; weather?: string | null;
-  projection?: number; ceiling?: number; floor?: number; boom?: number;
-  rankFrom?: number; rankTo?: number; projMove?: number; reasons?: string[]; ros?: number;
-  playoffTotal?: number; playoffGrade?: string; slump?: number; injury?: string;
+  name: string; last: string; pos: string; team: string; opp?: string | null | undefined;
+  points?: number | undefined; projected?: number | null | undefined; delta?: number | undefined; basis?: "projection" | "average" | undefined;
+  line?: string | undefined; tdPoints?: number | undefined; snap?: number | null | undefined; seasonRank?: { rank: number | undefined; of: number };
+  recentPpr?: number | null | undefined; ppg?: number | undefined; recentTouches?: number | null | undefined; seasonTouches?: number | null | undefined;
+  xfp?: number | null | undefined; tdShare?: number | null | undefined; rostered?: number | null | undefined; snapJump?: number | null | undefined; touchTrend?: number | null | undefined;
+  defense?: ReturnType<typeof defenseVs> | undefined; nextOpps?: { opp: string | undefined; grade?: string  | undefined}[]; easyAhead?: number | undefined; hardAhead?: number | undefined;
+  implied?: number | null | undefined; total?: number | null | undefined; spread?: number | null | undefined; weather?: string | null | undefined;
+  projection?: number | undefined; ceiling?: number | undefined; floor?: number | undefined; boom?: number | undefined;
+  rankFrom?: number | undefined; rankTo?: number | undefined; projMove?: number | undefined; reasons?: string[] | undefined; ros?: number | undefined;
+  playoffTotal?: number | undefined; playoffGrade?: string | undefined; slump?: number | undefined; injury?: string | undefined;
 }
 
 function scheduleAhead(player: LabPlayer, intel: LabIntel | null | undefined, n = 3) {
