@@ -2,32 +2,74 @@ import type { LabPlayer } from "@/lib/lab";
 import type { LabIntel } from "@/lib/lab-boards";
 import { Button } from "@/components/ui/button";
 import { PlayerPhoto } from "./player-photo";
-import { graphicContext, numberLabel, percentLabel, recentEvidence, upcomingGames, weekEvidence, workload, type GraphicConfig } from "./graphic-model";
+import { cardContext, FAAB_RANGE, ratingLabel, RATING_SCALES, suggestRating, type CardSection, type GraphicConfig, type GraphicRating, type Tone } from "./graphic-model";
+import { draftSummary } from "./graphic-summary";
 
-const toneClass = { booms: "text-success", duds: "text-destructive", waiver: "text-dynasty", buy_low: "text-lab", sell_high: "text-warning", smash: "text-success", panic: "text-destructive", rankings: "text-dynasty", risers: "text-lab", playoffs: "text-dynasty", spotlight: "text-lab", start_sit: "text-lab" };
+const toneClass = { booms: "text-success", duds: "text-destructive", waiver: "text-dynasty", buy_low: "text-lab", sell_high: "text-warning", smash: "text-success", panic: "text-destructive", plays: "text-dynasty", risers: "text-lab", playoffs: "text-dynasty", spotlight: "text-lab", start_sit: "text-lab" };
+const toneText = (t?: Tone) => t === "good" ? "text-success" : t === "bad" ? "text-destructive" : "text-foreground";
+const RATING_CENTRIC = new Set(["buy_low", "sell_high", "panic"]);
+
+export function playerRating(config: GraphicConfig, player: LabPlayer, intel: LabIntel | null | undefined): GraphicRating {
+  return config.ratings[player.id] ?? suggestRating(config.template, cardContext(player, intel, config.template, config.week).facts);
+}
+
+function RatingBadge({ template, rating }: { template: GraphicConfig["template"]; rating: GraphicRating }) {
+  const label = ratingLabel(template, rating);
+  if (typeof rating === "string") return <div className={`social-rating social-call-${rating}`}><span>{RATING_SCALES[template].name}</span><b>{label}</b></div>;
+  return <div className="social-rating"><span>{RATING_SCALES[template].name}</span><b>{label}</b><i className="social-meter" aria-label={`${rating} of 5`}>{[1, 2, 3, 4, 5].map((n) => <em key={n} className={n <= rating ? "on" : ""} />)}</i>{template === "waiver" && <small>FAAB {FAAB_RANGE[rating - 1]}</small>}</div>;
+}
+
+function Section({ s }: { s: CardSection }) {
+  const head = <p className="social-section-title">{s.title}</p>;
+  if (s.kind === "compare") {
+    const max = Math.max(1, ...s.rows.map((r) => r.value));
+    return <div className="social-section">{head}<div className="social-compare">{s.rows.map((r) => <div key={r.label}><span className="text-muted-foreground">{r.label}</span><span className="social-bar"><i className={r.tone ? toneText(r.tone) : "text-muted-foreground"} style={{ width: `${Math.max(3, (r.value / max) * 100)}%` }} /></span><b className={`font-mono ${toneText(r.tone)}`}>{r.value.toFixed(1)}</b></div>)}</div></div>;
+  }
+  if (s.kind === "facts") return <div className="social-section">{head}<div className="social-facts">{s.facts.map((f) => <div key={f.label}><strong className={`font-mono ${toneText(f.tone)}`}>{f.value}</strong><span className="text-muted-foreground">{f.label}</span></div>)}</div></div>;
+  if (s.kind === "games") return <div className="social-section">{head}<div className="social-games">{s.games.map((g) => <div key={g.w}><b className="text-lab">W{g.w}</b><span className="truncate">{g.line}</span><strong className={`font-mono ${toneText(g.tone)}`}>{g.ppr.toFixed(1)}</strong></div>)}</div></div>;
+  if (s.kind === "schedule") return s.games.length ? <div className="social-section">{head}<div className="social-sched">{s.games.map((g) => <div key={g.w} className={g.tone === "good" ? "is-good" : g.tone === "bad" ? "is-bad" : ""}><span className="text-muted-foreground">W{g.w}</span><b>{g.opp}</b>{g.grade && <em className={toneText(g.tone)}>{g.grade}</em>}{g.detail && <small className="text-muted-foreground">{g.detail}</small>}</div>)}</div></div> : null;
+  if (s.kind === "bullets") return <div className="social-section">{head}<ul className="social-bullets">{s.items.map((t) => <li key={t}>{t}</li>)}</ul></div>;
+  if (s.kind === "split") {
+    const total = s.parts.reduce((a, p) => a + p.value, 0) || 1;
+    const colors = ["bg-lab", "bg-dynasty", "bg-success", "bg-muted-foreground"];
+    return <div className="social-section">{head}<div className="social-split">{s.parts.map((p, i) => <i key={p.label} className={colors[i]} style={{ width: `${(p.value / total) * 100}%` }} />)}</div><div className="social-split-legend">{s.parts.map((p, i) => <span key={p.label}><i className={colors[i]} />{p.label} <b className="font-mono">{Math.round((p.value / total) * 100)}%</b></span>)}</div></div>;
+  }
+  if (s.kind === "usage") {
+    if (!s.points.length) return null;
+    const max = Math.max(1, ...s.points.map((p) => p.touches));
+    return <div className="social-section">{head}<div className="social-usage">{s.points.map((p) => <div key={p.w}><span className="social-usage-col"><i className="bg-lab" style={{ height: `${Math.max(4, (p.touches / max) * 100)}%` }} /></span><b className="font-mono">{p.touches}</b><span className="text-muted-foreground">W{p.w}{p.snap !== null ? ` · ${Math.round(p.snap)}%` : ""}</span></div>)}</div></div>;
+  }
+  // chart
+  const pts = s.points; if (pts.length < 2) return null;
+  const W = 520, H = 110, max = Math.max(1, ...pts.flatMap((p) => [p.actual, p.proj ?? 0])) * 1.1;
+  const x = (i: number) => 14 + (i / (pts.length - 1)) * (W - 28), y = (v: number) => H - 16 - (v / max) * (H - 28);
+  const actual = pts.map((p, i) => `${x(i)},${y(p.actual)}`).join(" ");
+  const proj = pts.map((p, i) => p.proj !== null ? `${x(i)},${y(p.proj)}` : null).filter(Boolean).join(" ");
+  return <div className="social-section">{head}<svg viewBox={`0 0 ${W} ${H}`} className="social-chart" role="img" aria-label={s.title}>
+    {proj && <polyline points={proj} fill="none" className="stroke-muted-foreground" strokeWidth="2" strokeDasharray="5 4" />}
+    <polyline points={actual} fill="none" className="stroke-lab" strokeWidth="3" />
+    {pts.map((p, i) => <g key={p.w}><circle cx={x(i)} cy={y(p.actual)} r="4" className={p.proj !== null ? p.actual >= p.proj ? "fill-success" : "fill-destructive" : "fill-lab"} /><text x={x(i)} y={y(p.actual) - 8} textAnchor="middle" className="fill-foreground" fontSize="10" fontWeight="700">{p.actual.toFixed(0)}</text><text x={x(i)} y={H - 2} textAnchor="middle" className="fill-muted-foreground" fontSize="9">W{p.w}</text></g>)}
+  </svg><p className="social-chart-key text-muted-foreground"><span className="text-lab">━ Actual</span> <span>┅ Projected</span> · green = beat it</p></div>;
+}
+
 export function GraphicPlayers({ players, intel, config, onDetail }: { players: LabPlayer[]; intel: LabIntel | null | undefined; config: GraphicConfig; onDetail: (id: string) => void }) {
   return <div className={`social-player-list ${config.layout === "hero" ? "social-hero-list" : ""}`}>
     {players.map((p, i) => {
-      const weekly = weekEvidence(p, intel, config.week), recent = recentEvidence(p, intel);
-      const context = graphicContext(p, intel, config.template, config.week);
-      const recap = config.template === "booms" || config.template === "duds";
-      const valueStory = ["buy_low", "sell_high", "panic"].includes(config.template);
-      const headline = recap ? numberLabel(weekly.game?.ppr) : config.template === "playoffs" ? numberLabel(p.playoffTotal) : valueStory ? String(p.value) : config.template === "risers" ? `+${p.rankMove ?? 0}` : numberLabel(p.week);
-      const unit = recap ? "Recorded PPR" : config.template === "playoffs" ? "Playoff points" : valueStory ? "BB value / 99" : config.template === "risers" ? "Rank spots" : "Projected pts";
-      const delta = recap ? weekly.delta !== null ? `${weekly.delta > 0 ? "+" : ""}${weekly.delta.toFixed(1)} vs prior avg` : "Prior baseline unavailable" : config.template === "waiver" ? `${numberLabel(intel?.rostered[p.id])}% rostered` : config.template === "risers" ? `${numberLabel(p.projMove)} pts movement` : p.opp ? `vs ${p.opp}` : "No matchup listed";
-      const stats = recap ? [["Prior PPR avg", numberLabel(weekly.baseline)], ["Earlier games", String(weekly.sample)], ["Snap share", percentLabel(intel?.extra?.[p.id]?.snap[String(config.week)])]] : valueStory ? [["Recent PPR", numberLabel(recent.ppr)], ["Season PPG", numberLabel(p.ppg)], ["ROS / week", numberLabel(p.perWeek)]] : config.template === "playoffs" ? [["Weekly rate", numberLabel(p.perWeek)], ["Schedule ease", `${p.schedule}/100`], ["BB value", `${p.value}/99`]] : [["Floor", numberLabel(p.floor)], ["Ceiling", numberLabel(p.ceiling)], ["BB value", `${p.value}/99`]];
-      const evidence = recap ? workload(weekly.game) : recent.rows.length ? p.pos === "QB" ? `${recent.rows.length}-game PPR average: ${numberLabel(recent.ppr)}` : `${recent.rows.length}-game usage · ${numberLabel(recent.targets)} targets/g · ${numberLabel(recent.carries)} carries/g${recent.share != null ? ` · ${Math.round(recent.share * 100)}% target share` : ""}` : "Recent usage coverage unavailable";
-      const schedule = config.template === "playoffs" ? p.playoff.map((g) => ({ week: g.week, opp: g.opp ?? "BYE", proj: g.proj })) : upcomingGames(p, intel, intel?.week ?? config.week).map((g) => ({ ...g, proj: undefined }));
-      return <article key={p.id} className={`social-player social-player-rich ${toneClass[config.template]} ${config.layout === "hero" && i === 0 ? "social-player-hero" : ""}`}>
-        <div className="social-player-top"><span className={`font-display text-xl ${toneClass[config.template]}`}>0{i + 1}</span><span className="text-[10px] font-bold uppercase text-muted-foreground">{p.pos} · {p.team}{p.posRank ? ` · ${p.pos}${p.posRank}` : ""}</span>{p.injury && <span className="ml-auto text-[10px] font-bold text-destructive">{p.injury}</span>}{config.tags[p.id] && <span className={`ml-auto text-[10px] font-bold uppercase ${toneClass[config.template]}`}>{config.tags[p.id]}</span>}</div>
-        <div className="social-player-identity"><PlayerPhoto player={p} className="social-portrait" /><div className="min-w-0 flex-1"><Button variant="ghost" className="social-player-name h-auto w-full justify-start whitespace-normal p-0 text-left font-display hover:bg-transparent" onClick={() => onDetail(p.id)} aria-label={`Inspect ${p.name}`}>{p.name}</Button><p className={`mt-1 text-[11px] font-semibold ${toneClass[config.template]}`}>{delta}</p></div><div className="social-player-number"><strong className={`font-display ${toneClass[config.template]}`}>{headline}</strong><span className="block text-[9px] font-bold uppercase text-muted-foreground">{unit}</span></div></div>
-        <div className="social-stat-line">{stats.map(([label, value]) => <div key={label}><span className="font-mono text-sm font-semibold">{value}</span><span className="block text-[9px] uppercase text-muted-foreground">{label}</span></div>)}</div>
-        {recap && <p className="social-evidence text-[11px] text-muted-foreground">{evidence}</p>}
-        <div className="social-topic-evidence"><div className="social-evidence-heading"><span>{context.heading}</span>{context.signal && <b>{context.signal}</b>}</div><div className="social-context-facts">{context.facts.map((fact) => <div key={fact.label}><strong className="text-foreground font-mono">{fact.value}</strong><span className="text-muted-foreground">{fact.label}</span></div>)}</div></div>
-        {context.history.length > 0 && <div className="social-form"><span className="social-form-label text-muted-foreground">Recent PPR</span><div className="social-form-bars">{context.history.map((row) => <div className="social-form-week" key={row.w}><span className="social-form-track"><i style={{ width: `${Math.max(2, Math.min(100, row.ppr / Math.max(1, ...context.history.map((r) => r.ppr)) * 100))}%` }} /></span><span className="text-muted-foreground">W{row.w}</span><b className="font-mono text-foreground">{numberLabel(row.ppr)}</b></div>)}</div></div>}
-        {(config.notes[p.id] || (!recap && p.why?.[0])) && <p className="social-take text-xs">{config.notes[p.id] ? <><span className="font-bold text-dynasty">Cory’s take · </span>{config.notes[p.id]}</> : p.why?.[0]}</p>}
-        {schedule.length > 0 && ["waiver", "buy_low", "sell_high", "playoffs", "spotlight"].includes(config.template) && <div className="social-schedule">{schedule.map((g) => <span key={g.week}><b className="text-lab">W{g.week}</b> {g.opp}{g.proj !== undefined ? ` · ${g.proj.toFixed(1)}` : ""}</span>)}</div>}
-        {context.caution && <p className="social-caution text-muted-foreground">{context.caution}</p>}
+      const ctx = cardContext(p, intel, config.template, config.week);
+      const rating = config.ratings[p.id] ?? suggestRating(config.template, ctx.facts);
+      const summary = config.notes[p.id] || draftSummary(config.template, ctx.facts, rating);
+      const lead = players.length <= 1 || (config.layout === "hero" && i === 0);
+      const limit = players.length <= 1 ? 5 : lead || players.length === 2 ? 3 : 2;
+      const ratingFirst = RATING_CENTRIC.has(config.template);
+      const tone = toneClass[config.template];
+      return <article key={p.id} className={`social-player social-player-rich social-t-${config.template} ${tone} ${lead && players.length > 1 ? "social-player-hero" : ""}`}>
+        <div className="social-player-top"><span className={`font-display text-xl ${tone}`}>0{i + 1}</span><span className="text-[10px] font-bold uppercase text-muted-foreground">{p.pos} · {p.team}{p.posRank ? ` · ${p.pos}${p.posRank}` : ""}</span>{p.injury && <span className="ml-auto text-[10px] font-bold text-destructive">{p.injury}</span>}</div>
+        <div className="social-player-identity"><PlayerPhoto player={p} className="social-portrait" /><div className="min-w-0 flex-1"><Button variant="ghost" className="social-player-name h-auto w-full justify-start whitespace-normal p-0 text-left font-display hover:bg-transparent" onClick={() => onDetail(p.id)} aria-label={`Inspect ${p.name}`}>{p.name}</Button>{ctx.headline.sub && <p className={`mt-1 text-[11px] font-semibold ${tone}`}>{ctx.headline.sub}</p>}{!ratingFirst && <RatingBadge template={config.template} rating={rating} />}</div>
+          {ratingFirst ? <div className="social-player-number social-number-rating"><RatingBadge template={config.template} rating={rating} /></div> : <div className="social-player-number"><strong className={`font-display ${ctx.headline.tone ? toneText(ctx.headline.tone) : tone}`}>{ctx.headline.value}</strong><span className="block text-[9px] font-bold uppercase text-muted-foreground">{ctx.headline.unit}</span></div>}
+        </div>
+        <div className="social-sections">{ctx.sections.slice(0, limit).map((s, k) => <Section key={`${s.kind}-${k}`} s={s} />)}</div>
+        {summary && <p className="social-take text-xs">{summary}</p>}
+        {ctx.caution && <p className="social-caution text-muted-foreground">{ctx.caution}</p>}
       </article>;
     })}
   </div>;
