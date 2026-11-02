@@ -1,5 +1,6 @@
 import { PlayerPhoto } from "./player-photo";
 import { BrandLogo } from "@/components/brand-logo";
+import { GraphicSurface } from "./graphic-surface";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Download, Maximize, X, Eye, EyeOff, RotateCcw, SlidersHorizontal } from "lucide-react";
@@ -77,10 +78,11 @@ export function CreatorStage({ title, kicker, caption, children, verdict, footer
     {full ? <><Button variant="ghost" size="icon" title="Clean view" aria-label="Clean view" onClick={() => setClean(true)}><EyeOff className="h-4 w-4" /></Button><Button variant="ghost" size="icon" aria-label="Close presentation" onClick={() => { setFull(false); setClean(false); }}><X className="h-4 w-4" /></Button></> : <Button variant="outline" size="sm" onClick={() => { setFull(true); setClean(false); }}><Maximize className="h-4 w-4" />Present</Button>}
     {tools && controls && <div className="w-full space-y-2 border-t border-border pt-3">{controls}</div>}
   </div>;
-  return <>{!full && <>{toolbar}{graphic}</>}{full && createPortal(<div className="creator-presentation fixed inset-0 z-[100] overflow-y-auto bg-background px-3 pb-[max(1rem,var(--safe-bottom))] pt-[max(0.5rem,var(--safe-top))]" role="dialog" aria-modal="true" aria-label="Creator presentation">
+  const surface = social ? <GraphicSurface format={format}>{graphic}</GraphicSurface> : graphic;
+  return <>{!full && <>{toolbar}{surface}</>}{full && createPortal(<div className="creator-presentation fixed inset-0 z-[100] overflow-y-auto bg-background px-3 pb-[max(1rem,var(--safe-bottom))] pt-[max(0.5rem,var(--safe-top))]" role="dialog" aria-modal="true" aria-label="Creator presentation">
     {!clean && <div className="sticky top-0 z-20 mx-auto mb-3 w-full max-w-[900px]">{toolbar}</div>}
     {clean && <Button variant="ghost" size="icon" className="fixed right-2 top-[max(0.5rem,var(--safe-top))] z-30" aria-label="Show presentation controls" title="Show presentation controls" onClick={() => setClean(false)}><SlidersHorizontal className="h-4 w-4" /></Button>}
-    {graphic}
+    {surface}
   </div>,document.body)}</>;
 }
 
