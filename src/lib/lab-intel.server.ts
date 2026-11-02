@@ -5,7 +5,7 @@
  */
 import { canonicalTeamCode } from "./nfl-team-codes";
 import { admin, buildPool, espnWeek, nflState, pageAll } from "./lab.server";
-import { scoringKey, normalizeScoring, type LabScoring } from "./lab";
+import { pointsFor, scoringKey, normalizeScoring, type LabScoring } from "./lab";
 import { rosRanks, type LabIntel, type UsageWeek } from "./lab-boards";
 
 const cache = new Map<string, { at: number; intel: LabIntel }>();
@@ -102,6 +102,26 @@ async function buildIntelFresh(scoring: ReturnType<typeof normalizeScoring>): Pr
   const partialWeeks = mergeLiveUsage(usage, liveRows, posById, scoring);
   for (const w of partialWeeks) lastWeek = Math.max(lastWeek ?? 0, w);
 
+  // Pre-game projections we saved for each played week, scored for this
+  // preset — recaps compare outcomes to what we projected, never to today's
+  // numbers. Same source order as the weekly board: app model, then feed.
+  type PRow = { player_id: string; week: number; points_ppr?: number | null; proj_std?: number | null; rec: unknown; ptd: unknown };
+  const [appProj, feedProj] = await Promise.all([
+    pageAll<PRow>((a, b) => db.from("player_projections_app").select("player_id, week, points_ppr, rec:stats_json->rec, ptd:stats_json->pass_td").eq("season", season).lte("week", week).gt("points_ppr", 0).range(a, b) as never).catch(() => [] as PRow[]),
+    pageAll<PRow>((a, b) => db.from("player_projections").select("player_id, week, proj_std, rec:stats_json->rec, ptd:stats_json->pass_td").eq("season", season).eq("season_type", "regular").lte("week", week).gt("proj_std", 0).range(a, b) as never).catch(() => [] as PRow[]),
+  ]);
+  const projByWeek: Record<string, Record<string, number>> = {};
+  const putProj = (r: PRow, std: number) => {
+    const pos = posById.get(r.player_id);
+    if (!pos || !["QB", "RB", "WR", "TE"].includes(pos) || !usage[r.player_id]) return;
+    const slot = (projByWeek[r.player_id] ??= {});
+    if (slot[String(r.week)] !== undefined) return;
+    const pts = pointsFor(std, { rec: num(r.rec) ?? 0, pass_td: num(r.ptd) ?? 0 }, pos, scoring);
+    if (pts > 0) slot[String(r.week)] = Math.round(pts * 10) / 10;
+  };
+  for (const r of appProj) putProj(r, (r.points_ppr ?? 0) - (num(r.rec) ?? 0));
+  for (const r of feedProj) putProj(r, r.proj_std ?? 0);
+
   // Points allowed by defense and position (PPR), season and last three games.
   const per = new Map<string, Map<number, number>>();
   for (const r of weeks) {
@@ -196,7 +216,7 @@ async function buildIntelFresh(scoring: ReturnType<typeof normalizeScoring>): Pr
   const intel: LabIntel = {
     statsThrough, statsPulledAt: timestamps[0] ?? null, expectedThrough: expected > 0 && finalWeeks.has(expected) ? expected : null,
     season, week, lastWeek, usage, ...(partialWeeks.length ? { partialWeeks } : {}), allowed, games, odds, weather,
-    rostered, ...(Object.keys(started).length ? { started } : {}), extra, rosPrev, profile,
+    rostered, ...(Object.keys(started).length ? { started } : {}), extra, rosPrev, profile, projByWeek,
   };
   return intel;
 }
