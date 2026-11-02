@@ -85,6 +85,16 @@ async function buildIntelFresh(scoring: ReturnType<typeof normalizeScoring>): Pr
     lastWeek = Math.max(lastWeek ?? 0, r.week);
   }
 
+  // Current-week games our live box scores already have but the slow public
+  // feed (nflverse) publishes days later — merge so Monday recaps include
+  // Sunday's games. A feed-backed week always wins over the live row.
+  const posById = new Map(pool.players.map((p) => [p.id, p.pos]));
+  const liveRows = await pageAll<{ player_id: string; week: number; pts_std: number | null; stats_json: unknown }>((a, b) =>
+    db.from("player_stats").select("player_id, week, pts_std, stats_json").eq("season", season).eq("season_type", "regular").gt("week", lastWeek ?? 0).range(a, b));
+  const { mergeLiveUsage } = await import("./live-usage");
+  const partialWeeks = mergeLiveUsage(usage, liveRows, posById, scoring);
+  for (const w of partialWeeks) lastWeek = Math.max(lastWeek ?? 0, w);
+
   // Points allowed by defense and position (PPR), season and last three games.
   const per = new Map<string, Map<number, number>>();
   for (const r of weeks) {
@@ -178,7 +188,7 @@ async function buildIntelFresh(scoring: ReturnType<typeof normalizeScoring>): Pr
   const timestamps = [latest.data?.[0]?.updated_at, extraFetch.data?.fetched_at].filter((v): v is string => Boolean(v)).sort((a,b) => Date.parse(b)-Date.parse(a));
   const intel: LabIntel = {
     statsThrough, statsPulledAt: timestamps[0] ?? null, expectedThrough: expected > 0 && finalWeeks.has(expected) ? expected : null,
-    season, week, lastWeek, usage, allowed, games, odds, weather,
+    season, week, lastWeek, usage, ...(partialWeeks.length ? { partialWeeks } : {}), allowed, games, odds, weather,
     rostered, ...(Object.keys(started).length ? { started } : {}), extra, rosPrev, profile,
   };
   return intel;
