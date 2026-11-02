@@ -45,7 +45,7 @@
 .social-player-identity { display: flex; align-items: center; gap: 10px; padding-block: 6px; }
 .social-portrait { width: 68px; height: 68px; flex-shrink: 0; object-fit: contain; }
 .social-player-name { font-size: 26px; line-height: 1; word-break: normal; overflow-wrap: anywhere; }
-.social-player-number { width: 76px; text-align: right; flex-shrink: 0; }
+.social-player-number { width: auto; min-width: 76px; text-align: right; flex-shrink: 0; }
 .social-player-number strong { font-size: 44px; line-height: 1; }
 .social-stat-line { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; border-top: 1px solid var(--border); padding-top: 6px; }
 .social-evidence { margin-top: 6px; line-height: 1.35; }
@@ -748,3 +748,55 @@ body {
 .reveal-pop { animation: revealPop 0.5s ease-out both; }
 .reveal-slide-in { animation: revealSlideIn 0.45s ease-out both; }
 .reveal-pulse { animation: revealPulse 0.8s ease-in-out infinite; }
+
+/* Social graphics: topic sections */
+.social-sections { display: grid; gap: 7px; margin-top: 6px; }
+.social-section { border-top: 1px solid var(--border); padding-top: 5px; }
+.social-section-title { font-size: 9px; font-weight: 800; text-transform: uppercase; letter-spacing: .06em; margin-bottom: 4px; }
+.social-compare > div { display: grid; grid-template-columns: 64px 1fr 44px; align-items: center; gap: 8px; font-size: 10px; margin-top: 3px; }
+.social-bar { height: 8px; background: var(--muted); border-radius: 4px; overflow: hidden; }
+.social-bar i { display: block; height: 100%; background: currentColor; border-radius: 4px; }
+.social-compare b { text-align: right; font-size: 13px; }
+.social-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(90px, 1fr)); gap: 6px 10px; }
+.social-facts strong { display: block; font-size: 13px; line-height: 1.15; }
+.social-facts span { display: block; font-size: 9px; line-height: 1.2; }
+.social-games > div { display: grid; grid-template-columns: 30px 1fr 40px; gap: 8px; align-items: baseline; font-size: 11px; padding-block: 2px; color: var(--foreground); }
+.social-games strong { text-align: right; font-size: 13px; }
+.social-sched { display: grid; grid-template-columns: repeat(auto-fit, minmax(80px, 1fr)); gap: 6px; }
+.social-sched > div { border: 1px solid var(--border); border-radius: 5px; padding: 4px 6px; display: grid; grid-template-columns: auto 1fr auto; column-gap: 5px; align-items: baseline; font-size: 10px; color: var(--foreground); }
+.social-sched > div.is-good { border-color: color-mix(in oklab, var(--success) 55%, transparent); }
+.social-sched > div.is-bad { border-color: color-mix(in oklab, var(--destructive) 55%, transparent); }
+.social-sched em { font-style: normal; font-weight: 800; }
+.social-sched small { grid-column: 1 / -1; font-size: 8px; }
+.social-bullets { display: grid; gap: 2px; font-size: 11px; color: var(--foreground); }
+.social-bullets li { padding-left: 12px; position: relative; line-height: 1.3; }
+.social-bullets li::before { content: ""; position: absolute; left: 0; top: .5em; width: 6px; height: 6px; border-radius: 2px; background: currentColor; opacity: .8; }
+.social-player .social-bullets li::before { background: var(--lab); }
+.social-split { display: flex; height: 10px; border-radius: 5px; overflow: hidden; }
+.social-split-legend { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 4px; font-size: 9px; color: var(--foreground); }
+.social-split-legend i { display: inline-block; width: 7px; height: 7px; border-radius: 2px; margin-right: 4px; }
+.social-usage { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 6px; }
+.social-usage > div { display: grid; justify-items: center; font-size: 9px; color: var(--foreground); }
+.social-usage-col { height: 38px; width: 60%; display: flex; align-items: flex-end; background: var(--muted); border-radius: 3px; overflow: hidden; }
+.social-usage-col i { display: block; width: 100%; border-radius: 3px 3px 0 0; }
+.social-chart { width: 100%; height: auto; display: block; }
+.social-chart-key { font-size: 8px; }
+.social-rating { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin-top: 5px; border: 1px solid currentColor; border-radius: 999px; padding: 3px 10px; }
+.social-rating > span { font-size: 8px; font-weight: 800; text-transform: uppercase; color: var(--muted-foreground); }
+.social-rating > b { font-size: 12px; font-weight: 900; text-transform: uppercase; }
+.social-rating > small { font-size: 9px; color: var(--foreground); font-weight: 700; }
+.social-meter { display: inline-flex; gap: 2px; }
+.social-meter em { width: 10px; height: 5px; border-radius: 2px; background: var(--muted); }
+.social-meter em.on { background: currentColor; }
+.social-number-rating { width: auto; max-width: 150px; }
+.social-number-rating .social-rating { flex-direction: column; align-items: flex-end; border-radius: 10px; padding: 6px 10px; margin-top: 0; }
+.social-number-rating .social-rating > b { font-size: 18px; line-height: 1; text-align: right; }
+.social-call-hold { color: var(--success); } .social-call-bench { color: var(--warning); } .social-call-move { color: var(--destructive); }
+.social-t-booms { background-image: linear-gradient(110deg, color-mix(in oklab, var(--success) 14%, transparent), transparent 55%); }
+.social-t-duds, .social-t-panic { background-image: linear-gradient(110deg, color-mix(in oklab, var(--destructive) 14%, transparent), transparent 55%); }
+.social-t-sell_high { background-image: linear-gradient(110deg, color-mix(in oklab, var(--warning) 14%, transparent), transparent 55%); }
+.social-t-waiver, .social-t-plays, .social-t-playoffs { background-image: linear-gradient(110deg, color-mix(in oklab, var(--dynasty) 14%, transparent), transparent 55%); }
+.social-t-buy_low, .social-t-risers, .social-t-spotlight, .social-t-smash { background-image: linear-gradient(110deg, color-mix(in oklab, var(--lab) 12%, transparent), transparent 55%); }
+.social-graphic.creator-square .social-sections { gap: 3px; margin-top: 3px; }
+.social-graphic.creator-square .social-section { padding-top: 2px; }
+.social-graphic.creator-square .social-section-title { font-size: 8px; margin-bottom: 2px; }

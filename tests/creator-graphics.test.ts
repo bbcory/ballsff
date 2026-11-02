@@ -1,18 +1,39 @@
 import { describe, expect, it } from "vitest";
-import { graphicContext, graphicCandidates, graphicConfigSchema, percentLabel, weekEvidence } from "../src/components/creator/graphic-model";
+import { cardContext, graphicCandidates, graphicConfigSchema, percentLabel, recapDelta, suggestRating, weekEvidence } from "../src/components/creator/graphic-model";
+import { draftSummary } from "../src/components/creator/graphic-summary";
 import type { LabPlayer } from "../src/lib/lab";
 import type { LabIntel } from "../src/lib/lab-boards";
-const player = (id: string, value = 80) => ({ id, pos: "WR", injury: "", week: 20, value, vor: value, ppg: 15 } as LabPlayer);
-const intel = { usage: { a: [{ w: 1, ppr: 10 }, { w: 2, ppr: 20 }, { w: 3, ppr: 30 }], b: [{ w: 3, ppr: 3 }] }, rostered: { a: 49, b: 50 } } as unknown as LabIntel;
+const player = (id: string, value = 80) => ({ id, name: "Test Player", team: "AAA", opp: null, pos: "WR", injury: "", week: 20, floor: 10, ceiling: 30, value, vor: value, ppg: 15, playoff: [], why: [] } as unknown as LabPlayer);
+const intel = { games: [], allowed: [], odds: [], weather: [], usage: { a: [{ w: 1, ppr: 10 }, { w: 2, ppr: 20 }, { w: 3, ppr: 30 }], b: [{ w: 3, ppr: 3 }] }, rostered: { a: 49, b: 50 } } as unknown as LabIntel;
 describe("Creator graphic evidence", () => {
-  it("uses recent versus season production for trade context without fabricating missing usage", () => {
-    const result = graphicContext(player("a"), intel, "buy_low", 3);
-    expect(result.signal).toBe("33% above season PPG lately");
-    expect(result.facts).toEqual([]);
-    expect(result.history.map((r) => r.ppr)).toEqual([10, 20, 30]);
+  it("booms compare the score to the saved pre-game projection: 26.0 vs 17.4 = +8.6", () => {
+    const withProj = { ...intel, usage: { ...intel.usage, a: [{ w: 1, ppr: 10 }, { w: 2, ppr: 26 }] }, projByWeek: { a: { "2": 17.4 } } } as unknown as LabIntel;
+    const d = recapDelta(player("a"), withProj, 2)!;
+    expect(d.basis).toBe("projection"); expect(d.value).toBeCloseTo(8.6, 5);
+    expect(cardContext(player("a"), withProj, "booms", 2).headline).toMatchObject({ value: "+8.6", unit: "vs projection" });
   });
-  it("recap chart excludes future outcomes", () => {
-    expect(graphicContext(player("a"), intel, "booms", 2).history.map((r) => r.w)).toEqual([1, 2]);
+  it("falls back to the earlier average and labels it when no projection was saved", () => {
+    const ctx = cardContext(player("a"), intel, "booms", 3);
+    expect(ctx.headline.unit).toBe("vs his avg");
+    expect(ctx.caution).toMatch(/No saved projection/);
+  });
+  it("waiver cards lead with rostered percent from other platforms", () => {
+    const ctx = cardContext(player("a"), intel, "waiver", 3);
+    expect(ctx.headline.value).toBe("49%"); expect(ctx.headline.sub).toBe("On other platforms");
+  });
+  it("old 'rankings' graphics load as My plays of the week", () => {
+    const parsed = graphicConfigSchema.parse({ kind: "social_graphic", template: "rankings", preset: "ppr", ids: [], headline: "x", caption: "", week: 3, format: "story", layout: "stack", position: "ALL", notes: {}, tags: {}, qr: false, safe: true });
+    expect(parsed.template).toBe("plays"); expect(parsed.ratings).toEqual({});
+  });
+  it("hold/bench/move suggestion follows the role, not just the score", () => {
+    expect(suggestRating("panic", { name: "A B", last: "B", pos: "WR", team: "X", touchTrend: -4 })).toBe("move");
+    expect(suggestRating("panic", { name: "A B", last: "B", pos: "WR", team: "X", slump: 3, touchTrend: 0 })).toBe("bench");
+    expect(suggestRating("panic", { name: "A B", last: "B", pos: "WR", team: "X", slump: 1, touchTrend: 0.5 })).toBe("hold");
+  });
+  it("summaries never mention facts that are missing", () => {
+    const text = draftSummary("buy_low", { name: "Joe Mixon", last: "Mixon", pos: "RB", team: "HOU" }, 4);
+    expect(text).not.toMatch(/undefined|null|NaN/);
+    expect(text).toMatch(/Mixon/);
   });
   it("handles both feed percentage formats without multiplying a percentage twice", () => {
     expect(percentLabel(75)).toBe("75%"); expect(percentLabel(0.75)).toBe("75%"); expect(percentLabel(null)).toBe("—");
@@ -35,6 +56,6 @@ describe("Creator graphic evidence", () => {
     expect(graphicCandidates([player("a"), player("b"), player("unknown", 99)], intel, "waiver", 3, "ALL").map((p) => p.id)).toEqual(["a"]);
   });
   it("rank risers require an actual positive rank movement", () => {
-    expect(graphicCandidates([{ ...player("a"), rankMove: 3 }, { ...player("b"), rankMove: -2 }, player("unknown")], intel, "risers", 3, "ALL").map((p) => p.id)).toEqual(["a"]);
+    expect(graphicCandidates([{ ...player("a"), rankMove: 3, posRank: 10 }, { ...player("deep"), rankMove: 9, posRank: 120 }, { ...player("b"), rankMove: -2 }, player("unknown")], intel, "risers", 3, "ALL").map((p) => p.id)).toEqual(["a"]);
   });
 });

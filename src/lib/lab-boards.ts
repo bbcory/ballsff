@@ -58,6 +58,8 @@ export interface LabIntel {
   rosPrev: Record<string, number>;
   /** Age and NFL seasons by pool id. */
   profile?: Record<string, { age: number | null; exp: number | null }>;
+  /** Pre-game projection we saved per played week (week -> pts, this scoring), by pool id. */
+  projByWeek?: Record<string, Record<string, number>>;
 }
 
 export const SKILL = ["QB", "RB", "WR", "TE"] as const;
