@@ -131,7 +131,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (typeof window !== "undefined") {
       window.localStorage.setItem(REMEMBER_KEY, remember ? "1" : "0");
       window.localStorage.setItem(LAST_USER_KEY, remember ? username.trim() : "");
-      window.sessionStorage.setItem(LAUNCH_KEY, "1");
     }
   }, []);
 
