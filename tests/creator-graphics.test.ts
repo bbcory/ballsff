@@ -1,10 +1,19 @@
 import { describe, expect, it } from "vitest";
-import { graphicCandidates, graphicConfigSchema, percentLabel, weekEvidence } from "../src/components/creator/graphic-model";
+import { graphicContext, graphicCandidates, graphicConfigSchema, percentLabel, weekEvidence } from "../src/components/creator/graphic-model";
 import type { LabPlayer } from "../src/lib/lab";
 import type { LabIntel } from "../src/lib/lab-boards";
 const player = (id: string, value = 80) => ({ id, pos: "WR", injury: "", week: 20, value, vor: value, ppg: 15 } as LabPlayer);
 const intel = { usage: { a: [{ w: 1, ppr: 10 }, { w: 2, ppr: 20 }, { w: 3, ppr: 30 }], b: [{ w: 3, ppr: 3 }] }, rostered: { a: 49, b: 50 } } as unknown as LabIntel;
 describe("Creator graphic evidence", () => {
+  it("uses recent versus season production for trade context without fabricating missing usage", () => {
+    const result = graphicContext(player("a"), intel, "buy_low", 3);
+    expect(result.signal).toBe("33% above season PPG lately");
+    expect(result.facts).toEqual([]);
+    expect(result.history.map((r) => r.ppr)).toEqual([10, 20, 30]);
+  });
+  it("recap chart excludes future outcomes", () => {
+    expect(graphicContext(player("a"), intel, "booms", 2).history.map((r) => r.w)).toEqual([1, 2]);
+  });
   it("handles both feed percentage formats without multiplying a percentage twice", () => {
     expect(percentLabel(75)).toBe("75%"); expect(percentLabel(0.75)).toBe("75%"); expect(percentLabel(null)).toBe("—");
   });

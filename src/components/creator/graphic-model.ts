@@ -71,3 +71,59 @@ export function workload(game: UsageWeek | null) {
   const facts = [game.tgt != null ? `${game.tgt} targets` : null, game.car > 0 ? `${game.car} carries` : null, game.recYd != null ? `${game.recYd} receiving yds` : null, game.rushYd != null && game.rushYd > 0 ? `${game.rushYd} rushing yds` : null, game.tds != null ? `${game.tds} TD` : null].filter(Boolean);
   return facts.join(" · ") || "Detailed workload unavailable";
 }
+
+/** Topic-specific facts from the loaded snapshot; absent evidence stays absent. */
+export function graphicContext(player: LabPlayer, intel: LabIntel | null | undefined, template: GraphicTemplate, week: number) {
+  const recent = recentEvidence(player, intel), weekly = weekEvidence(player, intel, week);
+  const facts: { label: string; value: string }[] = [];
+  const add = (label: string, value: number | null | undefined, unit = "") => {
+    if (typeof value === "number" && Number.isFinite(value)) facts.push({ label, value: numberLabel(value, unit) });
+  };
+  const usage = () => {
+    if (player.pos === "QB") {
+      const attempts = recent.rows.map((r) => r.att).filter((v): v is number => typeof v === "number");
+      if (attempts.length) add("Pass attempts/g", attempts.reduce((a, b) => a + b, 0) / attempts.length);
+      add("Carries/g", recent.carries);
+    } else {
+      add("Targets/g", recent.targets);
+      if (player.pos === "RB") add("Carries/g", recent.carries);
+      if (recent.share !== null) facts.push({ label: "Target share", value: percentLabel(recent.share) });
+    }
+  };
+  const allowed = intel?.allowed?.find((r) => r.team === player.opp && r.pos === player.pos);
+  const gap = recent.ppr !== null && player.ppg > 0 ? (recent.ppr / player.ppg - 1) * 100 : null;
+  let heading = "The full picture", signal = "", caution = "";
+  if (template === "booms" || template === "duds") {
+    heading = "Behind the performance";
+    add("Pass attempts", weekly.game?.att); add("Receptions", weekly.game?.rec); add("Touchdowns", weekly.game?.tds);
+    const before = (intel?.usage[player.id] ?? []).filter((r) => r.w < week).sort((a, b) => a.w - b.w).slice(-3);
+    const previousTargets = before.map((r) => r.tgt).filter((v): v is number => typeof v === "number");
+    if (weekly.game?.tgt != null && previousTargets.length) add("Target change", weekly.game.tgt - previousTargets.reduce((a, b) => a + b, 0) / previousTargets.length);
+    signal = weekly.delta !== null ? `${weekly.delta >= 0 ? "+" : ""}${numberLabel(weekly.delta)} PPR vs earlier average` : "Earlier baseline unavailable";
+  } else if (["buy_low", "sell_high", "panic"].includes(template)) {
+    heading = template === "buy_low" ? "The rebound case" : template === "sell_high" ? "The sustainability check" : "The role check";
+    signal = gap !== null ? `${Math.abs(gap).toFixed(0)}% ${gap < 0 ? "below" : "above"} season PPG lately` : "Recent scoring baseline unavailable";
+    usage(); add("Snap share", recent.snap === null ? null : recent.snap <= 1 ? recent.snap * 100 : recent.snap, "%");
+    caution = "Research signal · Not a measured market discount";
+  } else if (template === "waiver") {
+    heading = "Opportunity & availability";
+    add("Rostered", intel?.rostered[player.id], "%"); add("Above replacement", player.vor, " pts"); usage();
+    caution = "Outside-league roster rate · Check your league";
+  } else if (template === "playoffs") {
+    heading = "The playoff path";
+    add("Playoff games", player.playoff.filter((g) => g.opp).length);
+    if (player.playoff.length) add("Best week", Math.max(...player.playoff.map((g) => g.proj)), " pts");
+    signal = `${player.schedule}/100 playoff schedule ease`;
+  } else if (template === "risers") {
+    heading = "What moved";
+    add("Rank change", player.rankMove); add("Projection change", player.projMove, " pts"); usage();
+    signal = player.why?.[0] ?? "Movement recorded; driver detail unavailable";
+  } else {
+    heading = template === "smash" || template === "start_sit" ? "Matchup & opportunity" : "Form & opportunity";
+    add("Opponent PPR allowed", allowed?.season); add("Last 3 allowed", allowed?.last3); usage();
+    add("Above replacement", player.vor, " pts");
+  }
+  if (player.injury) caution = `${player.injury} · Check final availability${caution ? ` · ${caution}` : ""}`;
+  const history = [...(intel?.usage[player.id] ?? [])].filter((r) => template !== "booms" && template !== "duds" || r.w <= week).sort((a, b) => a.w - b.w).slice(-4);
+  return { heading, signal, caution, facts: facts.slice(0, 4), history };
+}
