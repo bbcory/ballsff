@@ -15,7 +15,7 @@ const PUBLIC_PATHS = ["/", "/start", "/live", "/explore"];
  * on desktop. Dismissal is remembered on the device.
  */
 export function GetAppBanner() {
-  const { user, loading } = useAuth();
+  const { user, ready } = useAuth();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const [visible, setVisible] = useState(false);
 
@@ -28,7 +28,7 @@ export function GetAppBanner() {
     setVisible(true);
   }, []);
 
-  if (!visible || loading || user) return null;
+  if (!visible || !ready || user) return null;
   if (!PUBLIC_PATHS.some((p) => (p === "/" ? pathname === "/" : pathname.startsWith(p)))) return null;
 
   const dismiss = () => {
