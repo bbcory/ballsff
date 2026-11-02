@@ -1,8 +1,9 @@
 # Open work
 
 ## Creator Studio
+- [x] Visual overhaul: branded broadcast masthead/navigation, textured player cards, gold verdicts, larger player art, stage framing and visual template controls. Real-data isolated desktop/402px workspace, card switching, fullscreen, chart tools and Intel navigation verified; 17 tests passed, build OK. Signed-in queue remains unverified below.
 - [x] Start/Sit and trade review cards select named verdicts; larger player portraits, floor/ceiling/season/ROS details, selected states and separate dossier actions. Removed generic logo from Studio stage/header; real snapshot card switching and fullscreen verified on desktop/402px, eight regressions passed, build OK. Authenticated queue save remains unverified as above.
-- [ ] Replace every old blue football brand logo with Cory’s new logo. Blocked until the new image is attached; do not substitute a generic logo.
+- [x] Supplied BB SPORTS logo now used in welcome, login/start/loading screens, app banner, Ask footer, Creator workspace and exported graphics; manifest/push/touch icons updated, favicon replaced. Removed old icon assets and references; new logo renders in browser. Installed-app/App Store icon updates outside this project are not changed.
 - [x] Player/team Intel database: searchable snapshot pool, source-backed metrics and highlighted peer graphs, game logs, defense-by-position and roster context. Unavailable team telemetry and model confidence explicitly disclosed, never invented.
 - [x] Live-desk dossier sheet and Content Maker handoff implemented; 17 tests passed. Real-data isolated dossier checks verified Ja’Marr/Burrow, team allowances, filters, handoff and desktop/402px layouts without errors. Preview build OK.
 - [ ] Signed-in Studio tab/sheet-to-queue end-to-end check: blocked because self-session mint has no matching authorized account. Dossiers tested separately with real public snapshots; signed-out Studio privacy verified. Not published.

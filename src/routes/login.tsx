@@ -1,7 +1,8 @@
+import { BrandLogo } from "@/components/brand-logo";
 import { useEffect, useState } from "react";
 import { createFileRoute, Link, useNavigate, useSearch } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { Eye, EyeOff, Shield } from "lucide-react";
+import { Eye, EyeOff } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -131,9 +132,7 @@ function LoginPage() {
     <div className="flex min-h-screen flex-col bg-background px-5 pt-[max(2rem,var(--safe-top))] pb-[max(1.5rem,var(--safe-bottom))]">
       <div className="mx-auto flex w-full max-w-sm flex-1 flex-col justify-center">
         <div className="flex flex-col items-center text-center">
-          <span className="flex h-14 w-14 items-center justify-center rounded-2xl border border-border bg-surface-2">
-            <Shield className="h-7 w-7 text-primary" />
-          </span>
+          <BrandLogo className="h-20 w-20" />
           <h1 className="mt-4 text-2xl font-extrabold uppercase tracking-tight">BB Sports</h1>
           <p className="mt-1 text-sm text-muted-foreground">Sports and Fantasy your way</p>
         </div>
