@@ -71,23 +71,6 @@ export async function paintCover(canvas: HTMLCanvasElement, opts: { title: strin
   // Giant ghost number / initials behind the hero.
   if (hero) { ctx.save(); ctx.globalAlpha = 0.08; ctx.fillStyle = WHITE; ctx.font = `760px ${display}`; ctx.textAlign = "center"; ctx.fillText(hero.player.team, W / 2, 1320); ctx.restore(); }
 
-  // Top kicker pill.
-  ctx.font = `700 34px ${sans}`; ctx.textAlign = "left";
-  const kw = ctx.measureText(opts.kicker.toUpperCase()).width + 56;
-  ctx.fillStyle = GOLD; ctx.beginPath(); ctx.roundRect((W - kw) / 2, 120, kw, 64, 32); ctx.fill();
-  ctx.fillStyle = INK; ctx.textAlign = "center"; ctx.fillText(opts.kicker.toUpperCase(), W / 2, 164);
-
-  // Title, last line in gold with a hard drop shadow.
-  const lines = wrapTitle(opts.title || "Top players this week");
-  let y = 340;
-  lines.forEach((line, i) => {
-    const size = fitText(ctx, line, W - 120, lines.length > 2 ? 190 : 220, display);
-    ctx.font = `${size}px ${display}`; ctx.textAlign = "center";
-    ctx.fillStyle = "rgba(0,0,0,0.55)"; ctx.fillText(line, W / 2 + 8, y + 10);
-    ctx.fillStyle = i === lines.length - 1 && lines.length > 1 ? GOLD : WHITE; ctx.fillText(line, W / 2, y);
-    y += size * 0.88;
-  });
-
   // Players.
   const drawPhoto = (img: HTMLImageElement | null, cx: number, bottom: number, h: number, color: string) => {
     const r = h * 0.42;
@@ -116,21 +99,38 @@ export async function paintCover(canvas: HTMLCanvasElement, opts: { title: strin
     const side = rest.length === 1 ? [W * 0.74] : [W * 0.2, W * 0.8];
     rest.forEach((cp, i) => drawPhoto(restImgs[i] ?? null, side[i] ?? W / 2, photoBottom - 40, 470, teamColor(cp.player.team)));
     if (hero) drawPhoto(heroImg ?? null, rest.length === 1 ? W * 0.34 : W / 2, photoBottom, 720, accent);
-  } else if (hero) drawPhoto(heroImg ?? null, W / 2, photoBottom, 860, accent);
+  } else if (hero) drawPhoto(heroImg ?? null, W / 2, photoBottom, 780, accent);
   // Fade photos into the name zone.
   g = ctx.createLinearGradient(0, photoBottom - 220, 0, photoBottom + 20); g.addColorStop(0, INK + "00"); g.addColorStop(1, INK);
   ctx.fillStyle = g; ctx.fillRect(0, photoBottom - 220, W, 260);
   ctx.fillStyle = INK; ctx.fillRect(0, photoBottom + 20, W, H);
   ctx.fillStyle = GOLD; ctx.fillRect(W / 2 - 60, photoBottom + 12, 120, 6);
-  if (hero && rest.length === 0) plate(hero, W / 2, photoBottom + 40, 1);
+  if (hero && rest.length === 0) plate(hero, W / 2, photoBottom + 30, 0.82);
   else if (hero) {
     const all = [hero, ...rest], cols = all.length === 2 ? [W * 0.27, W * 0.73] : [W / 6, W / 2, (W * 5) / 6];
     const order = all.length === 2 ? [hero, rest[0]!] : [rest[0]!, hero, rest[1]!];
     order.forEach((cp, i) => plate(cp, cols[i]!, photoBottom + 40, cp === hero ? 0.62 : 0.52));
   }
 
+  // Top kicker pill.
+  ctx.font = `700 34px ${sans}`; ctx.textAlign = "left";
+  const kw = ctx.measureText(opts.kicker.toUpperCase()).width + 56;
+  ctx.fillStyle = GOLD; ctx.beginPath(); ctx.roundRect((W - kw) / 2, 120, kw, 64, 32); ctx.fill();
+  ctx.fillStyle = INK; ctx.textAlign = "center"; ctx.fillText(opts.kicker.toUpperCase(), W / 2, 164);
+
+  // Title, last line in gold with a hard drop shadow.
+  const lines = wrapTitle(opts.title || "Top players this week");
+  let y = 340;
+  lines.forEach((line, i) => {
+    const size = fitText(ctx, line, W - 120, lines.length > 2 ? 190 : 220, display);
+    ctx.font = `${size}px ${display}`; ctx.textAlign = "center";
+    ctx.fillStyle = "rgba(0,0,0,0.55)"; ctx.fillText(line, W / 2 + 8, y + 10);
+    ctx.fillStyle = i === lines.length - 1 && lines.length > 1 ? GOLD : WHITE; ctx.fillText(line, W / 2, y);
+    y += size * 0.88;
+  });
+
   // Brought to you by BB Sports — kept above TikTok's bottom caption zone.
-  const by = 1620;
+  const by = 1690;
   ctx.textAlign = "center"; ctx.font = `700 26px ${sans}`; ctx.fillStyle = SOFT;
   ctx.fillText("BROUGHT TO YOU BY", W / 2, by);
   const lw = 88, label = "BB SPORTS";
