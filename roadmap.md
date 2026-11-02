@@ -1,5 +1,9 @@
 # Open work
 
+## Interactive Creator Studio
+- [ ] Make full-screen presentations retain live controls, player inspection, graph filters and replayable verdict reveals across Content Maker, viewer reviews and Intel.
+- [ ] Verify phone/desktop presentation flows and existing Creator tests; keep recording external, with no camera/microphone capture.
+
 ## Loading artwork restoration
 - [x] Restore the original animated shield in launch and in-page loaders; keep the supplied BB SPORTS logo in normal branding and exports.
 

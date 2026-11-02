@@ -2,7 +2,7 @@ import { PlayerPhoto } from "./player-photo";
 import { BrandLogo } from "@/components/brand-logo";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { Download, Maximize, X } from "lucide-react";
+import { Download, Maximize, X, Eye, EyeOff, RotateCcw, SlidersHorizontal } from "lucide-react";
 import { toast } from "sonner";
 let embeddedFonts: Promise<string> | undefined;
 function creatorFonts() {
@@ -24,17 +24,19 @@ export function BroadcastPlayer({ player, metric = "week", label, onChoose, sele
   return onChoose ? <Button variant="ghost" aria-label={`Choose ${player.name}`} aria-pressed={selected} onClick={onChoose} className={`${classes} block h-auto whitespace-normal hover:bg-surface-2`}>{content}</Button> : <div className={classes}>{content}</div>;
 }
 
-export function CreatorStage({ title, kicker, caption, children, verdict, footer }: { title: string; kicker: string; caption?: string; children: ReactNode; verdict?: string | null; footer?: string }) {
+export function CreatorStage({ title, kicker, caption, children, verdict, footer, controls, revealKey }: { title: string; kicker: string; caption?: string; children: ReactNode; verdict?: string | null; footer?: string; controls?: ReactNode; revealKey?: string }) {
   const [format, setFormat] = useState<"story" | "square">("story");
   const [full, setFull] = useState(false), [exporting, setExporting] = useState(false);
+  const [clean, setClean] = useState(false), [tools, setTools] = useState(false), [revealed, setRevealed] = useState(false), [replay, setReplay] = useState(0);
+  useEffect(() => { setRevealed(false); }, [revealKey, verdict]);
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!full) return;
     const previous = document.body.style.overflow; document.body.style.overflow = "hidden";
-    const close = (e: KeyboardEvent) => { if (e.key === "Escape") setFull(false); };
+    const close = (e: KeyboardEvent) => { if (e.key === "Escape") { if (clean) setClean(false); else setFull(false); } };
     window.addEventListener("keydown", close);
     return () => { document.body.style.overflow = previous; window.removeEventListener("keydown",close); };
-  },[full]);
+  },[full, clean]);
   async function download() {
     const node = ref.current; if (!node) return;
     setExporting(true);
@@ -54,6 +56,23 @@ export function CreatorStage({ title, kicker, caption, children, verdict, footer
       toast.success("Graphic downloaded");
     } catch (error) { console.error("Creator graphic export failed", error); toast.error("Couldn't export this graphic. Please try again."); } finally { setExporting(false); }
   }
-  const graphic = <div ref={ref} className={`creator-graphic ${format === "story" ? "creator-story" : "creator-square"} mx-auto flex w-full max-w-[600px] flex-col border border-border bg-background p-4 sm:p-6`}><header className="flex items-center justify-between border-b-2 border-lab pb-3"><div className="flex items-center gap-2"><BrandLogo className="h-12 w-12" /><div><span className="block font-display text-2xl">BB SPORTS</span><span className="block text-[9px] uppercase text-muted-foreground">Fantasy • The creator desk</span></div></div><span className="font-mono text-[10px] font-semibold text-dynasty">CORY’S DESK</span></header><p className="mt-5 text-xs font-bold uppercase text-dynasty">{kicker}</p><h2 className="mt-2 break-words text-4xl leading-none">{title}</h2>{caption && <p className="mt-3 whitespace-pre-wrap break-words text-sm text-muted-foreground">{caption}</p>}<div className="my-4 min-h-0 flex-1">{children}</div>{verdict && <div className="creator-stamp my-3 border-y-2 border-dynasty py-4 text-center font-display text-4xl text-dynasty">{verdict}</div>}<footer className="mt-auto border-t border-border pt-3"><p className="text-[10px] text-muted-foreground">{footer ?? "BB Sports public preset snapshot · Not live league projections"}</p><p className="mt-2 font-mono text-xs text-lab">bbsports.app/ask</p></footer></div>;
-  return <><div className="mb-3 flex flex-wrap items-center gap-2"><select aria-label="Graphic format" value={format} onChange={(e) => setFormat(e.target.value as "story" | "square")} className="h-9 rounded-md border border-border bg-surface px-2 text-sm"><option value="story">Story · 9:16</option><option value="square">Post · 1:1</option></select><Button variant="outline" size="sm" disabled={exporting} onClick={() => void download()}><Download className="h-4 w-4" />{exporting ? "Exporting…" : "PNG"}</Button><Button variant="outline" size="sm" onClick={() => setFull(true)}><Maximize className="h-4 w-4" />Present</Button></div>{!full && graphic}{full && createPortal(<div className="fixed inset-0 z-[100] flex flex-col overflow-y-auto bg-background px-3 pb-[max(1rem,var(--safe-bottom))] pt-[max(1rem,var(--safe-top))]" role="dialog" aria-modal="true" aria-label="Creator presentation"><div className="mx-auto mb-2 flex w-full max-w-[600px] justify-end"><Button variant="ghost" size="icon" aria-label="Close presentation" onClick={() => setFull(false)}><X /></Button></div>{graphic}</div>,document.body)}</>;
+  const graphic = <div ref={ref} className={`creator-graphic ${format === "story" ? "creator-story" : "creator-square"} mx-auto flex w-full max-w-[600px] flex-col border border-border bg-background p-4 sm:p-6`}><header className="flex items-center justify-between border-b-2 border-lab pb-3"><div className="flex items-center gap-2"><BrandLogo className="h-12 w-12" /><div><span className="block font-display text-2xl">BB SPORTS</span><span className="block text-[9px] uppercase text-muted-foreground">Fantasy • The creator desk</span></div></div><span className="font-mono text-[10px] font-semibold text-dynasty">CORY’S DESK</span></header><p className="mt-5 text-xs font-bold uppercase text-dynasty">{kicker}</p><h2 className="mt-2 break-words text-4xl leading-none">{title}</h2>{caption && <p className="mt-3 whitespace-pre-wrap break-words text-sm text-muted-foreground">{caption}</p>}<div className="my-4 min-h-0 flex-1">{children}</div>{verdict && revealed && <div key={replay} className="creator-stamp my-3 border-y-2 border-dynasty py-4 text-center font-display text-4xl text-dynasty">{verdict}</div>}<footer className="mt-auto border-t border-border pt-3"><p className="text-[10px] text-muted-foreground">{footer ?? "BB Sports public preset snapshot · Not live league projections"}</p><p className="mt-2 font-mono text-xs text-lab">bbsports.app/ask</p></footer></div>;
+  const toolbar = <div data-noexport="true" className="flex flex-wrap items-center gap-2 border-b border-border bg-background py-2">
+    <select aria-label="Graphic format" value={format} onChange={(e) => setFormat(e.target.value as "story" | "square")} className="h-9 min-w-0 rounded-md border border-border bg-surface px-2 text-sm"><option value="story">Story · 9:16</option><option value="square">Post · 1:1</option></select>
+    <Button variant="outline" size="icon" title="Download PNG" aria-label="Download PNG" disabled={exporting} onClick={() => void download()}><Download className="h-4 w-4" /></Button>
+    {verdict && <><Button size="sm" variant={revealed ? "outline" : "default"} onClick={() => { setRevealed(!revealed); setReplay((n) => n + 1); }}>{revealed ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}{revealed ? "Hide verdict" : "Reveal verdict"}</Button>{revealed && <Button size="icon" variant="ghost" aria-label="Replay verdict" title="Replay verdict" onClick={() => setReplay((n) => n + 1)}><RotateCcw className="h-4 w-4" /></Button>}</>}
+    {controls && <Button size="icon" variant={tools ? "secondary" : "ghost"} aria-label="Presentation controls" title="Presentation controls" aria-pressed={tools} onClick={() => setTools(!tools)}><SlidersHorizontal className="h-4 w-4" /></Button>}
+    {full ? <><Button variant="ghost" size="icon" title="Clean view" aria-label="Clean view" onClick={() => setClean(true)}><EyeOff className="h-4 w-4" /></Button><Button variant="ghost" size="icon" aria-label="Close presentation" onClick={() => { setFull(false); setClean(false); }}><X className="h-4 w-4" /></Button></> : <Button variant="outline" size="sm" onClick={() => { setFull(true); setClean(false); }}><Maximize className="h-4 w-4" />Present</Button>}
+    {tools && controls && <div className="w-full space-y-2 border-t border-border pt-3">{controls}</div>}
+  </div>;
+  return <>{!full && <>{toolbar}{graphic}</>}{full && createPortal(<div className="creator-presentation fixed inset-0 z-[100] overflow-y-auto bg-background px-3 pb-[max(1rem,var(--safe-bottom))] pt-[max(0.5rem,var(--safe-top))]" role="dialog" aria-modal="true" aria-label="Creator presentation">
+    {!clean && <div className="sticky top-0 z-20 mx-auto mb-3 w-full max-w-[900px]">{toolbar}</div>}
+    {clean && <Button variant="ghost" size="icon" className="fixed right-2 top-[max(0.5rem,var(--safe-top))] z-30" aria-label="Show presentation controls" title="Show presentation controls" onClick={() => setClean(false)}><SlidersHorizontal className="h-4 w-4" /></Button>}
+    {graphic}
+  </div>,document.body)}</>;
+}
+
+export function CreatorPlayerDetail({ player, onClose }: { player: LabPlayer | undefined; onClose: () => void }) {
+  if (!player) return null;
+  return <div className="fixed inset-0 z-[130] overflow-y-auto bg-background px-4 pb-[max(1rem,var(--safe-bottom))] pt-[max(1rem,var(--safe-top))]" role="dialog" aria-modal="true" aria-label={`${player.name} player detail`}><div className="mx-auto max-w-[600px]"><div className="sticky top-0 z-10 mb-3 flex justify-end bg-background"><Button variant="ghost" size="icon" aria-label="Back to presentation" onClick={onClose}><X /></Button></div><BroadcastPlayer player={player} /><div className="grid grid-cols-2 gap-4 border-y border-border py-4"><div><p className="text-xs text-muted-foreground">ROS / week</p><p className="font-mono text-2xl text-lab">{player.perWeek.toFixed(1)}</p></div><div><p className="text-xs text-muted-foreground">Playoff points</p><p className="font-mono text-2xl text-dynasty">{player.playoffTotal.toFixed(1)}</p></div></div>{player.why?.map((why, i) => <p key={i} className="mt-4 border-l-2 border-lab pl-3 text-sm">{why}</p>)}<div className="mt-5 divide-y divide-border">{player.playoff.map((w) => <div key={w.week} className="flex justify-between py-3 text-sm"><span>W{w.week} · {w.opp ?? "BYE"}</span><span className="font-mono">{w.proj.toFixed(1)} pts</span></div>)}</div></div></div>;
 }
