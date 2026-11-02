@@ -280,7 +280,7 @@ function cssVar(name: string, fallback: string) {
 }
 
 /** Draws a simple Lab card on a canvas and shares or downloads it. */
-export async function shareLabCard(card: { kicker: string; title: string; lines: { left: string; right?: string }[]; footer?: string }) {
+export async function shareLabCard(card: { kicker: string; title: string; lines: { left: string; right?: string }[]; footer?: string; link?: string }, format: "post" | "story" = "post") {
   const W = 1080, H = 1350;
   const c = document.createElement("canvas");
   c.width = W; c.height = H;
@@ -303,16 +303,11 @@ export async function shareLabCard(card: { kicker: string; title: string; lines:
   }
   if (card.footer) { ctx.fillStyle = muted; ctx.font = "500 34px system-ui, sans-serif"; wrap(ctx, card.footer, 80, H - 150, W - 160, 44).slice(0, 2).forEach((l, i) => ctx.fillText(l, 80, H - 150 + i * 44)); }
   ctx.fillStyle = lab; ctx.font = "bold 36px system-ui, sans-serif"; ctx.fillText("BB SPORTS LAB", 80, H - 50);
-  const blob = await new Promise<Blob | null>((r) => c.toBlob(r, "image/png"));
-  if (!blob) return;
-  const file = new File([blob], "bb-lab.png", { type: "image/png" });
-  const nav = navigator as Navigator & { canShare?: (d: unknown) => boolean };
-  if (nav.canShare?.({ files: [file] })) {
-    try { await navigator.share({ files: [file], title: card.title }); return; } catch { /* fall through */ }
-  }
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a"); a.href = url; a.download = "bb-lab.png"; a.click();
-  setTimeout(() => URL.revokeObjectURL(url), 2000);
+  const raw = await new Promise<Blob | null>((r) => c.toBlob(r, "image/png"));
+  if (!raw) return;
+  const { toStory, shareImage } = await import("@/lib/story-card");
+  const blob = format === "story" ? await toStory(raw, { kicker: card.kicker, link: card.link ?? "bbsports.app" }) : raw;
+  await shareImage(blob, format === "story" ? "bb-lab-story.png" : "bb-lab.png", card.title, card.link);
 }
 
 function wrap(ctx: CanvasRenderingContext2D, text: string, _x: number, _y: number, max: number, _lh: number) {
