@@ -399,3 +399,7 @@ Plan: .lovable/plan/graphs-across-the-app-2026-10-20.md
 - [x] CFB "Your slate": my players grouped by kickoff on Weekly rankings.
 - [ ] Sport boards (NHL power-play units need a new source;): NHL goalie starts/PP1, MLB two-start pitchers/closers, CFB Saturday slate.
 - [ ] Trade Lab parity (position scarcity, trade history) for other sports.
+
+## Auth persistence
+- [ ] Investigate and fix: user landed signed-out on app open; session must persist reliably (reported 2026-11-02)
+- [ ] Retry publish (previous attempt cancelled by new message)
