@@ -2,11 +2,22 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Download, Maximize, X } from "lucide-react";
 import { toast } from "sonner";
+let embeddedFonts: Promise<string> | undefined;
+function creatorFonts() {
+  embeddedFonts ??= (async () => {
+    const css = await (await fetch("https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Bebas+Neue&family=JetBrains+Mono:wght@500;600&display=swap")).text();
+    const urls = [...new Set([...css.matchAll(/url\((https:[^)]+)\)/g)].map((m) => m[1]).filter((u): u is string => Boolean(u)))];
+    let result = css;
+    for (const url of urls) { const blob = await (await fetch(url)).blob(); const data = await new Promise<string>((resolve,reject) => { const reader=new FileReader(); reader.onload=() => resolve(String(reader.result)); reader.onerror=reject; reader.readAsDataURL(blob); }); result=result.split(url).join(data); }
+    return result;
+  })();
+  return embeddedFonts;
+}
 import type { LabPlayer } from "@/lib/lab";
 import { Button } from "@/components/ui/button";
 
 export function BroadcastPlayer({ player, metric = "week", label }: { player: LabPlayer; metric?: "week" | "value" | "perWeek"; label?: string | undefined }) {
-  return <div className="relative min-w-0 overflow-hidden border-b border-border py-3"><div className="flex items-end gap-3">{player.headshot && <img crossOrigin="anonymous" src={player.headshot} alt="" className="h-24 w-24 shrink-0 object-contain sm:h-32 sm:w-32" />}<div className="min-w-0 flex-1 pb-2"><p className="text-xs font-bold uppercase text-lab">{label ?? player.pos} · {player.team}</p><h3 className="mt-1 break-words text-2xl leading-none sm:text-3xl">{player.name}</h3><p className="mt-2 text-xs text-muted-foreground">{player.opp ? `vs ${player.opp}` : "No matchup listed"}{player.injury ? ` · ${player.injury}` : ""}</p></div><div className="shrink-0 pb-2 text-right"><p className="font-display text-4xl text-dynasty">{player[metric].toFixed(1)}</p><p className="text-[10px] uppercase text-muted-foreground">{metric === "week" ? "Projected" : metric === "value" ? "Value grade" : "ROS / week"}</p></div></div><div className="mt-2 flex justify-between text-xs text-muted-foreground"><span>Floor {player.floor.toFixed(1)} · Ceiling {player.ceiling.toFixed(1)}</span><span>{player.games} games</span></div></div>;
+  return <div className="relative min-w-0 overflow-hidden border-b border-border py-3"><div className="flex items-end gap-3">{player.headshot && <img crossOrigin="anonymous" src={player.espnId ? `https://a.espncdn.com/i/headshots/nfl/players/full/${player.espnId}.png` : player.headshot} alt="" className="h-24 w-24 shrink-0 object-contain sm:h-32 sm:w-32" />}<div className="min-w-0 flex-1 pb-2"><p className="text-xs font-bold uppercase text-lab">{label ?? player.pos} · {player.team}</p><h3 className="mt-1 break-words text-2xl leading-none sm:text-3xl">{player.name}</h3><p className="mt-2 text-xs text-muted-foreground">{player.opp ? `vs ${player.opp}` : "No matchup listed"}{player.injury ? ` · ${player.injury}` : ""}</p></div><div className="shrink-0 pb-2 text-right"><p className="font-display text-4xl text-dynasty">{player[metric].toFixed(1)}</p><p className="text-[10px] uppercase text-muted-foreground">{metric === "week" ? "Projected" : metric === "value" ? "Value grade" : "ROS / week"}</p></div></div><div className="mt-2 flex justify-between text-xs text-muted-foreground"><span>Floor {player.floor.toFixed(1)} · Ceiling {player.ceiling.toFixed(1)}</span><span>{player.games} games</span></div></div>;
 }
 
 export function CreatorStage({ title, kicker, caption, children, verdict, footer, onChoice }: { title: string; kicker: string; caption?: string; children: ReactNode; verdict?: string | null; footer?: string; onChoice?: ((side: "A" | "B") => void) | undefined }) {
@@ -26,7 +37,7 @@ export function CreatorStage({ title, kicker, caption, children, verdict, footer
     try {
       await document.fonts.ready;
       const { toBlob } = await import("html-to-image");
-      const blob = await toBlob(node, { pixelRatio: 1080 / node.offsetWidth, cacheBust: false, filter: (el) => !(el instanceof HTMLElement && el.dataset["noexport"] === "true") });
+      const blob = await toBlob(node, { width: node.offsetWidth, height: node.scrollHeight, pixelRatio: 1080 / node.offsetWidth, cacheBust: false, fontEmbedCSS: await creatorFonts(), imagePlaceholder: "/icon.png", style: { margin: "0px", marginInline: "0px", maxWidth: "none", width: `${node.offsetWidth}px` }, filter: (el) => !(el instanceof HTMLElement && el.dataset["noexport"] === "true") });
       if (!blob) throw new Error("Export failed");
       const image = await createImageBitmap(blob);
       const canvas = document.createElement("canvas"); canvas.width=1080; canvas.height=format === "story" ? 1920 : 1080;
@@ -37,7 +48,7 @@ export function CreatorStage({ title, kicker, caption, children, verdict, footer
       const finalBlob=await new Promise<Blob|null>((resolve) => canvas.toBlob(resolve,"image/png")); if (!finalBlob) throw new Error("Export failed");
       const url = URL.createObjectURL(finalBlob); const link = document.createElement("a"); link.href=url; link.download=`bb-sports-${format}-${Date.now()}.png`; link.click(); URL.revokeObjectURL(url);
       toast.success("Graphic downloaded");
-    } catch { toast.error("Couldn't export this graphic. Please try again."); } finally { setExporting(false); }
+    } catch (error) { console.error("Creator graphic export failed", error); toast.error("Couldn't export this graphic. Please try again."); } finally { setExporting(false); }
   }
   const graphic = <div ref={ref} className={`creator-graphic ${format === "story" ? "creator-story" : "creator-square"} mx-auto flex w-full max-w-[540px] flex-col border border-border bg-background p-5 sm:p-6`}><header className="flex items-center justify-between border-b-2 border-lab pb-3"><div className="flex items-center gap-2"><img src="/icon.png" alt="" className="h-8 w-8 rounded-sm" /><span className="font-display text-2xl">BB SPORTS</span></div><span className="font-mono text-[10px] font-semibold text-lab">CORY’S DESK</span></header><p className="mt-5 text-xs font-bold uppercase text-dynasty">{kicker}</p><h2 className="mt-2 break-words text-4xl leading-none">{title}</h2>{caption && <p className="mt-3 whitespace-pre-wrap break-words text-sm text-muted-foreground">{caption}</p>}<div className="my-4 min-h-0 flex-1">{children}</div>{verdict && <div className="creator-stamp my-3 border-y-4 border-success py-3 text-center font-display text-4xl text-success">{verdict}</div>}{onChoice && <div className="mb-4 grid grid-cols-2 gap-2" data-noexport="true"><Button variant="outline" onClick={() => onChoice("A")}>Choose A</Button><Button variant="outline" onClick={() => onChoice("B")}>Choose B</Button></div>}<footer className="mt-auto border-t border-border pt-3"><p className="text-[10px] text-muted-foreground">{footer ?? "BB Sports public preset snapshot · Not live league projections"}</p><p className="mt-2 font-mono text-xs text-lab">bbsports.app/ask</p></footer></div>;
   return <><div className="mb-3 flex flex-wrap items-center gap-2"><select aria-label="Graphic format" value={format} onChange={(e) => setFormat(e.target.value as "story" | "square")} className="h-9 rounded-md border border-border bg-surface px-2 text-sm"><option value="story">Story · 9:16</option><option value="square">Post · 1:1</option></select><Button variant="outline" size="sm" disabled={exporting} onClick={() => void download()}><Download className="h-4 w-4" />{exporting ? "Exporting…" : "PNG"}</Button><Button variant="outline" size="sm" onClick={() => setFull(true)}><Maximize className="h-4 w-4" />Present</Button></div>{!full && graphic}{full && createPortal(<div className="fixed inset-0 z-[100] flex flex-col overflow-y-auto bg-background px-3 pb-[max(1rem,var(--safe-bottom))] pt-[max(1rem,var(--safe-top))]" role="dialog" aria-modal="true" aria-label="Creator presentation"><div className="mx-auto mb-2 flex w-full max-w-[540px] justify-end"><Button variant="ghost" size="icon" aria-label="Close presentation" onClick={() => setFull(false)}><X /></Button></div>{graphic}</div>,document.body)}</>;

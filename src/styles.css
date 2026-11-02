@@ -6,6 +6,10 @@
 
 .creator-story { min-height: 960px; }
 .creator-square { min-height: 540px; }
+.creator-graphic > * { flex-shrink: 0; }
+.creator-graphic > div { flex: none; min-height: max-content; }
+.creator-graphic > footer { margin-top: auto; }
+.creator-graphic .creator-plot { min-height: 288px; }
 .creator-stamp { animation: creator-reveal 180ms ease-out; }
 @keyframes creator-reveal { from { transform: scale(1.12); opacity: 0; } to { transform: scale(1); opacity: 1; } }
 @media (max-width: 600px) { .creator-story { min-height: 640px; } .creator-square { min-height: 370px; } }
