@@ -449,7 +449,8 @@ function PackageSummary({
         <PackageSide hub={hub} teamId={teamB} ids={sideB} picks={picksB} onRemove={onRemoveB} />
       </div>
       <div className="border-t border-border px-3 py-2">
-        <div className="flex h-2 overflow-hidden rounded-full bg-surface-2">
+        <div className="relative flex h-3 overflow-hidden rounded-full bg-surface-2">
+          <span className="pointer-events-none absolute inset-y-0 left-1/2 z-10 w-0.5 -translate-x-1/2 bg-foreground/70" aria-hidden />
           <span
             className="bg-primary transition-[width]"
             style={{ width: `${grade ? share : 50}%` }}
