@@ -32,6 +32,56 @@
 @media (max-width: 600px) { .creator-story { min-height: 640px; } .creator-square { min-height: 370px; } }
 @media (prefers-reduced-motion: reduce) { .creator-stamp { animation: none; } }
 
+/* Social graphics keep a stable print composition, independent of presentation height. */
+.creator-graphic.social-graphic { min-height: 0; height: auto; aspect-ratio: 9 / 16; padding: 24px; overflow: hidden; }
+.creator-graphic.social-graphic.creator-square { aspect-ratio: 1; }
+.creator-graphic.social-graphic.social-safe.creator-story { padding-top: 48px; padding-bottom: 62px; padding-right: 44px; }
+.creator-graphic.social-graphic > .social-content { flex: 1; min-height: 0; margin-block: 16px; }
+.social-player-list { display: grid; gap: 10px; }
+.social-player { min-width: 0; border: 1px solid var(--border); border-radius: 6px; background: var(--creator-player); padding: 10px 12px; overflow: hidden; }
+.social-player-top { display: flex; align-items: center; gap: 8px; border-bottom: 1px solid var(--border); padding-bottom: 4px; }
+.social-player-identity { display: flex; align-items: center; gap: 10px; padding-block: 6px; }
+.social-portrait { width: 68px; height: 68px; flex-shrink: 0; object-fit: contain; }
+.social-player-name { font-size: 26px; line-height: 1; word-break: normal; overflow-wrap: anywhere; }
+.social-player-number { width: 76px; text-align: right; flex-shrink: 0; }
+.social-player-number strong { font-size: 44px; line-height: 1; }
+.social-stat-line { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; border-top: 1px solid var(--border); padding-top: 6px; }
+.social-evidence { margin-top: 6px; line-height: 1.35; }
+.social-take { margin-top: 6px; border-left: 2px solid var(--lab); padding-left: 8px; line-height: 1.35; overflow-wrap: anywhere; }
+.social-schedule { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; font-size: 10px; }
+.social-player-hero .social-portrait { height: 92px; width: 82px; }
+.social-player-hero .social-player-name { font-size: 32px; }
+.social-player-hero .social-player-number strong { font-size: 54px; }
+.social-promotion { border-left: 3px solid var(--dynasty); padding-left: 10px; }
+.social-comparison { margin-top: 10px; border-top: 1px solid var(--border); padding-top: 8px; }
+.social-graphic.creator-square { padding: 16px; }
+.social-graphic.creator-square header { padding-bottom: 6px; }
+.social-graphic.creator-square header img { width: 32px; height: 32px; }
+.social-graphic.creator-square .social-kicker { margin-top: 10px; font-size: 10px; }
+.social-graphic.creator-square .social-title { margin-top: 4px; font-size: 30px; }
+.social-graphic.creator-square .social-caption { font-size: 11px; margin-top: 5px; }
+.social-graphic.creator-square > .social-content { margin-block: 8px; }
+.social-graphic.creator-square .social-player-list { gap: 6px; }
+.social-graphic.creator-square .social-player { padding: 6px 8px; }
+.social-graphic.creator-square .social-player-top { border: none; padding: 0; }
+.social-graphic.creator-square .social-portrait { height: 40px; width: 44px; }
+.social-graphic.creator-square .social-player-identity { padding-block: 2px; }
+.social-graphic.creator-square .social-player-name { font-size: 22px; }
+.social-graphic.creator-square .social-player-number strong { font-size: 32px; }
+.social-graphic.creator-square .social-stat-line { border: none; padding-top: 2px; }
+.social-graphic.creator-square .social-stat-line > div { display: flex; gap: 4px; align-items: baseline; }
+.social-graphic.creator-square .social-stat-line > div > span:first-child { font-size: 11px; }
+.social-graphic.creator-square .social-evidence, .social-graphic.creator-square .social-take { margin-top: 4px; font-size: 10px; }
+.social-graphic.creator-square .social-schedule { display: none; }
+.social-graphic.creator-square .social-promotion p:first-child { font-size: 16px; }
+.social-graphic.creator-square footer { padding-top: 6px; }
+.social-graphic.creator-square footer > p { font-size: 8px; }
+@media (max-width: 600px) {
+  /* The editor scrolls; the print surface retains full readable resolution. */
+  .creator-graphic.social-graphic { width: 600px; max-width: none; flex-shrink: 0; }
+  .social-preview-scroll { overflow-x: auto; scrollbar-width: thin; }
+}
+
 /*
  * League companion design system — dark cobalt.
  * All colors are oklch tokens. Never hardcode colors in components.

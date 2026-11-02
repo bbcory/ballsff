@@ -24,8 +24,17 @@ export function BroadcastPlayer({ player, metric = "week", label, onChoose, sele
   return onChoose ? <Button variant="ghost" aria-label={`Choose ${player.name}`} aria-pressed={selected} onClick={onChoose} className={`${classes} block h-auto whitespace-normal hover:bg-surface-2`}>{content}</Button> : <div className={classes}>{content}</div>;
 }
 
-export function CreatorStage({ title, kicker, caption, children, verdict, footer, controls, revealKey }: { title: string; kicker: string; caption?: string; children: ReactNode; verdict?: string | null; footer?: string; controls?: ReactNode; revealKey?: string }) {
-  const [format, setFormat] = useState<"story" | "square">("story");
+export function CreatorStage({ title, kicker, caption, children, verdict, footer, controls, revealKey, promotion, qr = false, social = false, safe = true, formatValue, onFormatChange }: { title: string; kicker: string; caption?: string; children: ReactNode; verdict?: string | null; footer?: string; controls?: ReactNode; revealKey?: string; promotion?: string; qr?: boolean; social?: boolean; safe?: boolean; formatValue?: "story" | "square"; onFormatChange?: (format: "story" | "square") => void }) {
+  const [localFormat, setLocalFormat] = useState<"story" | "square">("story");
+  const format = formatValue ?? localFormat;
+  const setFormat = (value: "story" | "square") => { setLocalFormat(value); onFormatChange?.(value); };
+  const [qrImage, setQrImage] = useState<string>();
+  useEffect(() => {
+    if (!qr) { setQrImage(undefined); return; }
+    let active = true;
+    import("qrcode").then((module) => module.default.toDataURL("https://bbsports.app", { width: 160, margin: 1, errorCorrectionLevel: "M" })).then((image) => { if (active) setQrImage(image); }).catch(() => { if (active) toast.error("Couldn’t load app QR code"); });
+    return () => { active = false; };
+  }, [qr]);
   const [full, setFull] = useState(false), [exporting, setExporting] = useState(false);
   const [clean, setClean] = useState(false), [tools, setTools] = useState(false), [revealed, setRevealed] = useState(false), [replay, setReplay] = useState(0);
   useEffect(() => { setRevealed(false); }, [revealKey, verdict]);
@@ -42,6 +51,9 @@ export function CreatorStage({ title, kicker, caption, children, verdict, footer
     setExporting(true);
     try {
       await document.fonts.ready;
+      await Promise.all([...node.querySelectorAll("img")].map((img) => img.decode().catch(() => undefined)));
+      if (qr && !qrImage) throw new Error("QR code is still loading");
+      if (social && node.scrollHeight > node.clientHeight + 2) { toast.error("This post is too full. Shorten your notes or use fewer players."); return; }
       const { toBlob } = await import("html-to-image");
       const blob = await toBlob(node, { width: node.offsetWidth, height: node.scrollHeight, pixelRatio: 1080 / node.offsetWidth, cacheBust: false, fontEmbedCSS: await creatorFonts(), style: { margin: "0px", marginInline: "0px", maxWidth: "none", width: `${node.offsetWidth}px` }, filter: (el) => !(el instanceof HTMLElement && el.dataset["noexport"] === "true") });
       if (!blob) throw new Error("Export failed");
@@ -56,7 +68,7 @@ export function CreatorStage({ title, kicker, caption, children, verdict, footer
       toast.success("Graphic downloaded");
     } catch (error) { console.error("Creator graphic export failed", error); toast.error("Couldn't export this graphic. Please try again."); } finally { setExporting(false); }
   }
-  const graphic = <div ref={ref} className={`creator-graphic ${format === "story" ? "creator-story" : "creator-square"} mx-auto flex w-full max-w-[600px] flex-col border border-border bg-background p-4 sm:p-6`}><header className="flex items-center justify-between border-b-2 border-lab pb-3"><div className="flex items-center gap-2"><BrandLogo className="h-12 w-12" /><div><span className="block font-display text-2xl">BB SPORTS</span><span className="block text-[9px] uppercase text-muted-foreground">Fantasy • The creator desk</span></div></div><span className="font-mono text-[10px] font-semibold text-dynasty">CORY’S DESK</span></header><p className="mt-5 text-xs font-bold uppercase text-dynasty">{kicker}</p><h2 className="mt-2 break-words text-4xl leading-none">{title}</h2>{verdict && revealed && <div key={replay} className="creator-stamp my-3 border-y-2 border-dynasty py-4 text-center font-display text-4xl text-dynasty">{verdict}</div>}{caption && <p className="mt-3 whitespace-pre-wrap break-words text-sm text-muted-foreground">{caption}</p>}<div className="my-4 min-h-0 flex-1">{children}</div><footer className="mt-auto border-t border-border pt-3"><p className="text-[10px] text-muted-foreground">{footer ?? "BB Sports public preset snapshot · Not live league projections"}</p><p className="mt-2 font-mono text-xs text-lab">bbsports.app/ask</p></footer></div>;
+  const graphic = <div ref={ref} className={`creator-graphic ${format === "story" ? "creator-story" : "creator-square"} ${social ? `social-graphic ${safe ? "social-safe" : ""}` : ""} mx-auto flex w-full max-w-[600px] flex-col border border-border bg-background p-4 sm:p-6`}><header className="flex items-center justify-between gap-2 border-b-2 border-lab pb-3"><div className="flex min-w-0 items-center gap-2"><BrandLogo className="h-12 w-12 shrink-0" /><div><span className="block font-display text-2xl">BB SPORTS</span><span className="block text-[9px] font-bold uppercase text-lab">{social ? "Free fantasy app" : "Fantasy • The creator desk"}</span></div></div><span className="font-mono text-[10px] font-semibold text-dynasty">{social ? "bbsports.app" : "CORY’S DESK"}</span></header><p className="social-kicker mt-5 text-xs font-bold uppercase text-dynasty">{kicker}</p><h2 className="social-title mt-2 break-words text-4xl leading-none">{title}</h2>{verdict && revealed && <div key={replay} className="creator-stamp my-3 border-y-2 border-dynasty py-4 text-center font-display text-4xl text-dynasty">{verdict}</div>}{caption && <p className="social-caption mt-3 whitespace-pre-wrap break-words text-sm text-muted-foreground">{caption}</p>}<div className="social-content my-4 min-h-0 flex-1">{children}</div><footer className="mt-auto border-t border-border pt-3">{promotion && <div className="social-promotion mb-2 flex items-center gap-3"><div className="min-w-0 flex-1"><p className="font-display text-xl text-foreground">{promotion}</p><p className="mt-1 font-mono text-sm font-bold text-lab">bbsports.app</p></div>{qr && qrImage && <img src={qrImage} alt="Scan to open BB Sports" className="h-14 w-14 shrink-0 rounded-sm" />}</div>}<p className="text-[10px] text-muted-foreground">{footer ?? "BB Sports public preset snapshot · Not live league projections"}</p>{!promotion && <p className="mt-2 font-mono text-xs text-lab">bbsports.app/ask</p>}</footer></div>;
   const toolbar = <div data-noexport="true" className="flex flex-wrap items-center gap-2 border-b border-border bg-background py-2">
     <select aria-label="Graphic format" value={format} onChange={(e) => setFormat(e.target.value as "story" | "square")} className="h-9 min-w-0 rounded-md border border-border bg-surface px-2 text-sm"><option value="story">Story · 9:16</option><option value="square">Post · 1:1</option></select>
     <Button variant="outline" size="icon" title="Download PNG" aria-label="Download PNG" disabled={exporting} onClick={() => void download()}><Download className="h-4 w-4" /></Button>
