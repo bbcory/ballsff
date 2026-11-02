@@ -151,9 +151,14 @@ function TradeHqPage() {
                 : "Loading trade window…"}
             </p>
           </div>
-          <Link to="/lab/trade" search={{ give: undefined, get: undefined }} className="shrink-0 rounded-full border border-lab/40 px-2.5 py-1 text-[10px] font-bold uppercase text-lab">
-            Lab advice
-          </Link>
+          <div className="flex shrink-0 flex-col items-end gap-1.5">
+            <button type="button" onClick={() => setTab("build")} className="rounded-full bg-primary px-3 py-1.5 text-[10px] font-bold uppercase text-primary-foreground shadow-sm">
+              Trade calculator
+            </button>
+            <Link to="/lab/trade" search={{ give: undefined, get: undefined }} className="rounded-full border border-lab/40 px-2.5 py-1 text-[10px] font-bold uppercase text-lab">
+              Lab advice
+            </Link>
+          </div>
         </div>
 
         <div className="mt-3 grid grid-cols-4 gap-1.5">
