@@ -1,0 +1,2 @@
+- CreatorStage owns presentation controls and clean-view visibility; keep interactions available in the same mounted stage so recording does not reset tool state.
+- Presentation and dossiers reuse loaded preset players/intel, never recalculate league projections or infer missing evidence.
