@@ -1,5 +1,27 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
+/** Reserve the footer's space and fit all player details inside the remaining area. */
+export function SocialContent({ children }: { children: ReactNode }) {
+  const frame = useRef<HTMLDivElement>(null);
+  const content = useRef<HTMLDivElement>(null);
+  const [scale, setScale] = useState(1);
+  useEffect(() => {
+    const outer = frame.current, inner = content.current;
+    if (!outer || !inner) return;
+    const fit = () => {
+      const available = outer.clientHeight;
+      const natural = inner.scrollHeight;
+      setScale(natural > 0 ? Math.min(1, available / natural) : 1);
+    };
+    const observer = new ResizeObserver(fit);
+    observer.observe(outer);
+    observer.observe(inner);
+    fit();
+    return () => observer.disconnect();
+  }, [children]);
+  return <div ref={frame} className="social-content social-content-fit"><div ref={content} className="social-content-inner" style={{ transform: `scale(${scale})`, transformOrigin: "top center" }}>{children}</div></div>;
+}
+
 /** Fit the print surface to the viewport without changing its export layout. */
 export function GraphicSurface({ children, format }: { children: ReactNode; format: "story" | "square" }) {
   const ref = useRef<HTMLDivElement>(null);

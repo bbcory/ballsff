@@ -1,6 +1,6 @@
 import { PlayerPhoto } from "./player-photo";
 import { BrandLogo } from "@/components/brand-logo";
-import { GraphicSurface } from "./graphic-surface";
+import { GraphicSurface, SocialContent } from "./graphic-surface";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Download, Maximize, X, Eye, EyeOff, RotateCcw, SlidersHorizontal } from "lucide-react";
@@ -55,7 +55,9 @@ export function CreatorStage({ title, kicker, caption, children, verdict, footer
       await Promise.all([...node.querySelectorAll("img")].map((img) => img.decode().catch(() => undefined)));
       if (qr && !qrImage) throw new Error("QR code is still loading");
       const content = node.querySelector<HTMLElement>(".social-content");
-      if (social && (node.scrollHeight > node.clientHeight + 2 || (content && content.scrollHeight > content.clientHeight + 2))) { toast.error("This post is too full. Shorten your notes or use fewer players."); return; }
+      const details = content?.querySelector<HTMLElement>(".social-content-inner");
+      const detailsBottom = details?.getBoundingClientRect().bottom;
+      if (social && (node.scrollHeight > node.clientHeight + 2 || (content && detailsBottom !== undefined && detailsBottom > content.getBoundingClientRect().bottom + 2))) { toast.error("This post is too full. Shorten your notes or use fewer players."); return; }
       const { toBlob } = await import("html-to-image");
       const blob = await toBlob(node, { width: node.offsetWidth, height: node.scrollHeight, pixelRatio: 1080 / node.offsetWidth, cacheBust: false, fontEmbedCSS: await creatorFonts(), style: { margin: "0px", marginInline: "0px", maxWidth: "none", width: `${node.offsetWidth}px` }, filter: (el) => !(el instanceof HTMLElement && el.dataset["noexport"] === "true") });
       if (!blob) throw new Error("Export failed");

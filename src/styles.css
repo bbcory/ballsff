@@ -33,10 +33,12 @@
 @media (prefers-reduced-motion: reduce) { .creator-stamp { animation: none; } }
 
 /* Social graphics keep a stable print composition, independent of presentation height. */
-.creator-graphic.social-graphic { min-height: 0; height: auto; aspect-ratio: 9 / 16; padding: 24px; overflow: hidden; }
-.creator-graphic.social-graphic.creator-square { aspect-ratio: 1; }
+.creator-graphic.social-graphic { min-height: 0; height: 1066.667px; aspect-ratio: 9 / 16; padding: 24px; overflow: hidden; }
+.creator-graphic.social-graphic.creator-square { height: 600px; aspect-ratio: 1; }
 .creator-graphic.social-graphic.social-safe.creator-story { padding-top: 48px; padding-bottom: 62px; padding-right: 44px; }
 .creator-graphic.social-graphic > .social-content { flex: 1; min-height: 0; margin-block: 16px; }
+.creator-graphic.social-graphic > .social-content-fit { flex: 1 1 0; min-height: 0; position: relative; }
+.social-content-inner { width: 100%; }
 .social-player-list { display: grid; gap: 10px; }
 .social-player { min-width: 0; border: 1px solid var(--border); border-radius: 6px; background: var(--creator-player); padding: 10px 12px; overflow: hidden; }
 .social-player-top { display: flex; align-items: center; gap: 8px; border-bottom: 1px solid var(--border); padding-bottom: 4px; }
