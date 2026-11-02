@@ -96,6 +96,7 @@ export function draftSummary(template: GraphicTemplate, f: SummaryFacts, rating:
       say(isNum(f.recentPpr) && `He's already playing well at ${f1(f.recentPpr)} a game, so the price only goes up.`, G`Trade for him now while nobody is looking at the schedule.`);
       break;
     }
+    case "outlook":
     case "spotlight": {
       say(isNum(f.ppg) && `${L} is averaging ${f1(f.ppg)} a game, and here's what's behind it.`, G`Let's dig into ${L}.`, G`${L} deserves a closer look.`);
       say(isNum(f.tdShare) && f.tdShare >= 0.35 && `About ${Math.round(f.tdShare * 100)}% of his points are touchdowns, so there's some volatility baked in.`, isNum(f.recentTouches) && isNum(f.seasonTouches) && f.recentTouches > f.seasonTouches + 1 && `His role is growing: ${f1(f.recentTouches)} touches a game lately vs ${f1(f.seasonTouches)} on the year.`, isNum(f.recentPpr) && isNum(f.ppg) && `He's at ${f1(f.recentPpr)} over his last three.`);
