@@ -20,7 +20,7 @@ const initialConfig: GraphicConfig = { kind: "social_graphic", template: "booms"
 export default function GraphicBuilder() {
   const [config, setConfig] = useState<GraphicConfig>(initialConfig), [detail, setDetail] = useState<string | null>(null), [library, setLibrary] = useState(false), [saving, setSaving] = useState(false), [initialized, setInitialized] = useState(false);
   const queryClient = useQueryClient(), load = useServerFn(getGuestLab), saveContent = useServerFn(saveCreatorContent), loadLibrary = useServerFn(getCreatorLibrary);
-  const q = useQuery({ queryKey: ["guest-lab", config.preset], queryFn: () => load({ data: { preset: config.preset } }), staleTime: 60_000 });
+  const q = useQuery({ queryKey: ["guest-lab", config.preset], queryFn: () => load({ data: { preset: config.preset } }), staleTime: 60_000, refetchInterval: 120_000 });
   const saved = useQuery({ queryKey: ["admin", "creator-library"], queryFn: () => loadLibrary(), enabled: library, staleTime: 30_000 });
   const players = q.data?.pool.players ?? [], intel = q.data?.intel, info = templateInfo(config.template);
   // Initialize from the loaded feed week, never from the device date.

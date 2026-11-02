@@ -14,7 +14,7 @@ export async function refreshPublicLab(presetKey?: string) {
     try {
       const scoring = { ...DEFAULT_LAB_SCORING, ...preset.scoring };
       const pool = await buildPool(scoring);
-      const intel = await buildIntel(scoring);
+      const intel = await buildIntel(scoring, { fresh: true });
       const { error } = await supabaseAdmin.from("public_lab_snapshots").upsert({ preset: preset.key, pool: pool as never, intel: intel as never, built_at: new Date().toISOString() });
       if (error) throw error;
       results.push({ preset: preset.key, players: pool.players.length });

@@ -21,10 +21,17 @@ function deepOf(j: unknown) {
   return out;
 }
 
-export async function buildIntel(raw: Partial<LabScoring> | null | undefined): Promise<LabIntel> {
+export async function buildIntel(raw: Partial<LabScoring> | null | undefined, options: { fresh?: boolean } = {}): Promise<LabIntel> {
   const scoring = normalizeScoring(raw);
   const st = await nflState();
   const key = `${st.season}:${st.week}:${scoringKey(scoring)}`;
+  // Scheduled snapshot writes must await current facts, not republish the
+  // stale-while-rebuild result with a misleading new snapshot timestamp.
+  if (options.fresh) {
+    const built = await buildIntelFresh(scoring);
+    cache.set(key, { at: Date.now(), intel: built });
+    return built;
+  }
   const hit = cache.get(key);
   if (hit && Date.now() - hit.at < TTL) return hit.intel;
   const { durableLab } = await import("./lab-cache.server");
