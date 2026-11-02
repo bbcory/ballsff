@@ -2,6 +2,17 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Download, Maximize, X } from "lucide-react";
 import { toast } from "sonner";
+let embeddedFonts: Promise<string> | undefined;
+function creatorFonts() {
+  embeddedFonts ??= (async () => {
+    const css = await (await fetch("https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Bebas+Neue&family=JetBrains+Mono:wght@500;600&display=swap")).text();
+    const urls = [...new Set([...css.matchAll(/url\((https:[^)]+)\)/g)].map((m) => m[1]).filter((u): u is string => Boolean(u)))];
+    let result = css;
+    for (const url of urls) { const blob = await (await fetch(url)).blob(); const data = await new Promise<string>((resolve,reject) => { const reader=new FileReader(); reader.onload=() => resolve(String(reader.result)); reader.onerror=reject; reader.readAsDataURL(blob); }); result=result.split(url).join(data); }
+    return result;
+  })();
+  return embeddedFonts;
+}
 import type { LabPlayer } from "@/lib/lab";
 import { Button } from "@/components/ui/button";
 
@@ -26,7 +37,7 @@ export function CreatorStage({ title, kicker, caption, children, verdict, footer
     try {
       await document.fonts.ready;
       const { toBlob } = await import("html-to-image");
-      const blob = await toBlob(node, { width: node.offsetWidth, height: node.scrollHeight, pixelRatio: 1080 / node.offsetWidth, cacheBust: false, skipFonts: true, imagePlaceholder: "/icon.png", style: { marginLeft: "0px", marginRight: "0px" }, filter: (el) => !(el instanceof HTMLElement && el.dataset["noexport"] === "true") });
+      const blob = await toBlob(node, { width: node.offsetWidth, height: node.scrollHeight, pixelRatio: 1080 / node.offsetWidth, cacheBust: false, fontEmbedCSS: await creatorFonts(), imagePlaceholder: "/icon.png", style: { margin: "0px", marginInline: "0px", maxWidth: "none", width: `${node.offsetWidth}px` }, filter: (el) => !(el instanceof HTMLElement && el.dataset["noexport"] === "true") });
       if (!blob) throw new Error("Export failed");
       const image = await createImageBitmap(blob);
       const canvas = document.createElement("canvas"); canvas.width=1080; canvas.height=format === "story" ? 1920 : 1080;
