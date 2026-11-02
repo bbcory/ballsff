@@ -287,9 +287,12 @@
   }
 }
 
-/* Start screen: hide the page scrollbar (scroll still works on small phones). */
+/* Start screen: the choice screen fits one viewport — no scroll at all. */
 .start-screen-root,
 .start-screen-root body {
+  overflow: hidden;
+  height: 100dvh;
+  overscroll-behavior: none;
   scrollbar-width: none;
   -ms-overflow-style: none;
 }

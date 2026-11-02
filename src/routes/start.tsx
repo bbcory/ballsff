@@ -43,11 +43,13 @@ function StartPage() {
     return () => clearTimeout(t);
   }, []);
 
-  // Hide the page scrollbar while this screen is shown (scroll still works).
+  // Lock page scrolling on the signed-in choice screen only — the signed-out
+  // welcome page is longer and must keep scrolling.
   useEffect(() => {
+    if (!user) return;
     document.documentElement.classList.add("start-screen-root");
     return () => document.documentElement.classList.remove("start-screen-root");
-  }, []);
+  }, [user]);
 
   useEffect(() => {
     if (timedOut && !ready) return;
