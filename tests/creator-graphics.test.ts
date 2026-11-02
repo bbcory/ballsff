@@ -3,8 +3,8 @@ import { cardContext, graphicCandidates, graphicConfigSchema, percentLabel, reca
 import { draftSummary } from "../src/components/creator/graphic-summary";
 import type { LabPlayer } from "../src/lib/lab";
 import type { LabIntel } from "../src/lib/lab-boards";
-const player = (id: string, value = 80) => ({ id, pos: "WR", injury: "", week: 20, value, vor: value, ppg: 15 } as LabPlayer);
-const intel = { usage: { a: [{ w: 1, ppr: 10 }, { w: 2, ppr: 20 }, { w: 3, ppr: 30 }], b: [{ w: 3, ppr: 3 }] }, rostered: { a: 49, b: 50 } } as unknown as LabIntel;
+const player = (id: string, value = 80) => ({ id, name: "Test Player", team: "AAA", opp: null, pos: "WR", injury: "", week: 20, floor: 10, ceiling: 30, value, vor: value, ppg: 15, playoff: [], why: [] } as unknown as LabPlayer);
+const intel = { games: [], allowed: [], odds: [], weather: [], usage: { a: [{ w: 1, ppr: 10 }, { w: 2, ppr: 20 }, { w: 3, ppr: 30 }], b: [{ w: 3, ppr: 3 }] }, rostered: { a: 49, b: 50 } } as unknown as LabIntel;
 describe("Creator graphic evidence", () => {
   it("booms compare the score to the saved pre-game projection: 26.0 vs 17.4 = +8.6", () => {
     const withProj = { ...intel, usage: { ...intel.usage, a: [{ w: 1, ppr: 10 }, { w: 2, ppr: 26 }] }, projByWeek: { a: { "2": 17.4 } } } as unknown as LabIntel;
