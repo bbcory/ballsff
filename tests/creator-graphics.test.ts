@@ -56,6 +56,6 @@ describe("Creator graphic evidence", () => {
     expect(graphicCandidates([player("a"), player("b"), player("unknown", 99)], intel, "waiver", 3, "ALL").map((p) => p.id)).toEqual(["a"]);
   });
   it("rank risers require an actual positive rank movement", () => {
-    expect(graphicCandidates([{ ...player("a"), rankMove: 3 }, { ...player("b"), rankMove: -2 }, player("unknown")], intel, "risers", 3, "ALL").map((p) => p.id)).toEqual(["a"]);
+    expect(graphicCandidates([{ ...player("a"), rankMove: 3, posRank: 10 }, { ...player("deep"), rankMove: 9, posRank: 120 }, { ...player("b"), rankMove: -2 }, player("unknown")], intel, "risers", 3, "ALL").map((p) => p.id)).toEqual(["a"]);
   });
 });
