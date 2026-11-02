@@ -188,7 +188,7 @@ async function buildIntelFresh(scoring: ReturnType<typeof normalizeScoring>): Pr
   const timestamps = [latest.data?.[0]?.updated_at, extraFetch.data?.fetched_at].filter((v): v is string => Boolean(v)).sort((a,b) => Date.parse(b)-Date.parse(a));
   const intel: LabIntel = {
     statsThrough, statsPulledAt: timestamps[0] ?? null, expectedThrough: expected > 0 && finalWeeks.has(expected) ? expected : null,
-    season, week, lastWeek, usage, allowed, games, odds, weather,
+    season, week, lastWeek, usage, ...(partialWeeks.length ? { partialWeeks } : {}), allowed, games, odds, weather,
     rostered, ...(Object.keys(started).length ? { started } : {}), extra, rosPrev, profile,
   };
   return intel;
