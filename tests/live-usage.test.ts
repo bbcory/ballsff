@@ -24,7 +24,7 @@ describe("Live box-score usage merge", () => {
   it("ignores rows with no real usage so a bare active flag is not a game played", () => {
     const usage: Record<string, UsageWeek[]> = {};
     const merged = mergeLiveUsage(usage, [
-      { player_id: "b", week: 8, stats_json: { gp: 1 } },
+      { player_id: "b", week: 8, pts_std: 0, stats_json: { gp: 1 } },
     ], pos, ppr);
     expect(merged).toEqual([]);
     expect(usage["b"]).toBeUndefined();
@@ -33,7 +33,7 @@ describe("Live box-score usage merge", () => {
   it("never overwrites a week the slow feed already published", () => {
     const usage: Record<string, UsageWeek[]> = { c: [{ w: 8, tgt: 5, tgtShare: 0.2, air: null, car: 0, carShare: null, ppr: 9.5 }] };
     const merged = mergeLiveUsage(usage, [
-      { player_id: "c", week: 8, stats_json: { rec_tgt: 12, rec: 10, rec_yd: 80, rec_td: 1 } },
+      { player_id: "c", week: 8, pts_std: 14, stats_json: { rec_tgt: 12, rec: 10, rec_yd: 80, rec_td: 1 } },
     ], pos, ppr);
     expect(merged).toEqual([]);
     expect(usage["c"]!.find((u) => u.w === 8)!.ppr).toBe(9.5);
