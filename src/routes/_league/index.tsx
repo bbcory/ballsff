@@ -55,13 +55,13 @@ export const Route = createFileRoute("/_league/")({
 
   head: () => ({
     meta: [
-      { title: "BB Sports — Live Scores, Fantasy & Player Intel" },
+      { title: "BB Sports — Fantasy Trade Analyzer & Player Intel" },
       {
         name: "description",
-        content: "Follow live sports, explore player intel, and build fantasy leagues with custom scoring, dynasty and multi-team trades.",
+        content: "Try the free fantasy trade calculator and Start/Sit preview. Explore player rankings, matchup intel and leagues with your own custom scoring.",
       },
-      { property: "og:title", content: "BB Sports — Live Scores, Fantasy & Player Intel" },
-      { property: "og:description", content: "Follow the action, try the Fantasy Lab, and build your league on BB Sports." },
+      { property: "og:title", content: "BB Sports — Fantasy Trade Analyzer & Player Intel" },
+      { property: "og:description", content: "A better trade starts in the Lab. Compare player packages, remaining-season outlooks and playoff points—no account needed to try." },
       { name: "robots", content: "index, follow" },
       { property: "og:url", content: "https://bbsports.app/" },
       { property: "og:image", content: "https://bbsports.app/media/bb-sports-stadium.jpg" },
