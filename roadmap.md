@@ -1,5 +1,8 @@
 # Open work
 
+## Graphics Desk Week 8
+- [ ] Diagnose why current-week outcomes are missing from Creator snapshots, repair the shared data path, and verify Week 8 is selectable with real outcomes.
+
 ## Guest Lab emphasis
 - [x] Signed-out welcome leads with Analyze a trade; guest snapshots default to Trade analyzer with explicit Start/Sit links and full-Lab tool coverage. Real-player comparison, mode persistence and phone/desktop layouts verified without runtime errors; scoring/private access unchanged. Not published.
 
