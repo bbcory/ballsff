@@ -4,10 +4,10 @@
 // Median native wrapper). Store URLs are placeholders until the real
 // App Store / Google Play listings exist — swap them here when live.
 
-export const APP_STORE_URL = "https://apps.apple.com/app/bb-sports"; // TODO: replace with real App Store link
-export const GOOGLE_PLAY_URL = "https://play.google.com/store/apps/details?id=app.bbsports"; // TODO: replace with real Play link
+export const APP_STORE_URL = "https://apps.apple.com/us/app/bb-sports-and-fantasy/id6812089479";
+export const GOOGLE_PLAY_URL = "https://play.google.com/store/apps/details?id=app.bbsports"; // TODO: replace with real Play link when listed
 
-export const STORE_LINKS_LIVE = false; // flip to true once the listings above are real
+export const STORE_LINKS_LIVE = true; // App Store listing is live; Play link is still a placeholder
 
 /** True when the app is running as an installed app, not a website tab. */
 export function isInstalledApp(): boolean {
