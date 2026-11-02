@@ -281,7 +281,9 @@ function LeagueLayout() {
     };
   }, []);
 
-  if (pathname === "/" && !user) return <PublicWelcome />;
+  // Only show the guest welcome once the saved login has been checked —
+  // otherwise signed-in people see it flash while their session restores.
+  if (pathname === "/" && ready && !user) return <PublicWelcome />;
   if (!ready || !user || pendingChooser) return <Splash />;
 
   const kbOpen = keyboard !== null;
