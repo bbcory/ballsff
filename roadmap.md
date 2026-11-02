@@ -1,10 +1,10 @@
 # Open work
 
 ## Creator Studio
-- [ ] Public /ask: Start/Sit, trade and interactive lineup submissions, private tickets and restrained App Store promotion.
-- [ ] Admin-only /admin/creator: live queue, saved verdicts/history, presentation controls and app-priority submissions.
-- [ ] On-demand Content Maker: comparisons, player spotlight, buy/sell, rankings and existing 27-metric graphs; saved content library; square/vertical PNGs and fullscreen.
-- [ ] Validate submission-to-admin-review flow, privacy, scoring labels and desktop/phone presentation; record any access blockers.
+- [x] Public /ask: Start/Sit, trade and interactive lineup submissions, private tickets and restrained App Store promotion.
+- [x] Admin-only /admin/creator: live queue, saved verdicts/history, presentation controls and signed-in app-priority hint; Settings and admin-tab entry points.
+- [x] On-demand Content Maker: comparisons, player spotlight, buy/sell, breakout watch, rankings and existing 27-metric graphs; saved content library; square/vertical PNGs and fullscreen. Manual content selection and judgments; no fabricated automatic buy/sell or championship labels.
+- [x] Verified real public Start/Sit submission through Cory's admin review, saved verdict in History, library save/readback, both exact PNG dimensions and 402px presentation; 19 tests passed and build OK. Uses labeled public preset snapshots, never overwrites league scoring. Not published.
 
 ## Public promotion and traffic readiness
 - [x] Public welcome at / and /start; snapshot-only guest Start/Sit and trade checks at /explore with five public scoring presets; private league/admin actions remain protected.
