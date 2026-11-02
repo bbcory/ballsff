@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { APP_NAME } from "@/lib/app-config";
 import { useAuth } from "@/lib/auth";
 import { AppTopBar } from "@/components/app-top-bar";
+import { smartBack } from "@/lib/nav-history";
 import { pointsLabel } from "@/components/predict/bank";
 import { bankQuery } from "@/lib/mini-queries";
 import { buyItem, equipItem, type ShopItemRow } from "@/lib/bank.functions";
@@ -135,7 +136,7 @@ function ShopPage() {
   return (
     <div className="flex min-h-[100dvh] flex-col bg-background">
       <div className="sticky top-0 z-20">
-        <AppTopBar title="Shop" subtitle="Spend your BB Points" onBack={() => smartBack(router, () => void navigate({ to: "/" }))} settingsTo="/live/settings" />
+        <AppTopBar title="Shop" subtitle="Spend your BB Points" onBack={() => smartBack(router, () => void router.navigate({ to: "/" }))} settingsTo="/live/settings" />
       </div>
       <main className="mx-auto w-full max-w-3xl flex-1 space-y-3 px-3 pb-[max(2rem,var(--safe-bottom))] pt-3">
         {!user ? (
