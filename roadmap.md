@@ -1,7 +1,7 @@
 # Open work
 
 ## Graphics Desk Week 8
-- [ ] Diagnose why current-week outcomes are missing from Creator snapshots, repair the shared data path, and verify Week 8 is selectable with real outcomes.
+- [x] Snapshot maintenance was republishing stale cached intel with fresh timestamps. It now awaits fresh intel; all five snapshots refreshed with Week 8 outcomes and partial-week labels. Graphics Desk rechecks snapshots every two minutes. Isolated real-snapshot phone rendering verified Week 8 selection and candidate fill, 15 regressions passed, build OK; private save workflow not exercised, changes not published.
 
 ## Guest Lab emphasis
 - [x] Signed-out welcome leads with Analyze a trade; guest snapshots default to Trade analyzer with explicit Start/Sit links and full-Lab tool coverage. Real-player comparison, mode persistence and phone/desktop layouts verified without runtime errors; scoring/private access unchanged. Not published.
