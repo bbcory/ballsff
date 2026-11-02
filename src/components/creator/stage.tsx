@@ -54,7 +54,8 @@ export function CreatorStage({ title, kicker, caption, children, verdict, footer
       await document.fonts.ready;
       await Promise.all([...node.querySelectorAll("img")].map((img) => img.decode().catch(() => undefined)));
       if (qr && !qrImage) throw new Error("QR code is still loading");
-      if (social && node.scrollHeight > node.clientHeight + 2) { toast.error("This post is too full. Shorten your notes or use fewer players."); return; }
+      const content = node.querySelector<HTMLElement>(".social-content");
+      if (social && (node.scrollHeight > node.clientHeight + 2 || (content && content.scrollHeight > content.clientHeight + 2))) { toast.error("This post is too full. Shorten your notes or use fewer players."); return; }
       const { toBlob } = await import("html-to-image");
       const blob = await toBlob(node, { width: node.offsetWidth, height: node.scrollHeight, pixelRatio: 1080 / node.offsetWidth, cacheBust: false, fontEmbedCSS: await creatorFonts(), style: { margin: "0px", marginInline: "0px", maxWidth: "none", width: `${node.offsetWidth}px` }, filter: (el) => !(el instanceof HTMLElement && el.dataset["noexport"] === "true") });
       if (!blob) throw new Error("Export failed");

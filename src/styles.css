@@ -63,7 +63,8 @@
 .social-graphic.creator-square > .social-content { margin-block: 8px; }
 .social-graphic.creator-square .social-player-list { gap: 6px; }
 .social-graphic.creator-square .social-player { padding: 6px 8px; }
-.social-graphic.creator-square .social-player-top { border: none; padding: 0; }
+.social-graphic.creator-square .social-player-top { border: none; padding: 0; line-height: 1; }
+.social-graphic.creator-square .social-player-top > span:first-child { font-size: 16px; }
 .social-graphic.creator-square .social-portrait { height: 40px; width: 44px; }
 .social-graphic.creator-square .social-player-identity { padding-block: 2px; }
 .social-graphic.creator-square .social-player-name { font-size: 22px; }
@@ -71,7 +72,7 @@
 .social-graphic.creator-square .social-stat-line { border: none; padding-top: 2px; }
 .social-graphic.creator-square .social-stat-line > div { display: flex; gap: 4px; align-items: baseline; }
 .social-graphic.creator-square .social-stat-line > div > span:first-child { font-size: 11px; }
-.social-graphic.creator-square .social-evidence, .social-graphic.creator-square .social-take { margin-top: 4px; font-size: 10px; }
+.social-graphic.creator-square .social-evidence, .social-graphic.creator-square .social-take { margin-top: 3px; font-size: 10px; line-height: 1.2; }
 .social-graphic.creator-square .social-schedule { display: none; }
 .social-graphic.creator-square .social-promotion p:first-child { font-size: 16px; }
 .social-graphic.creator-square footer { padding-top: 6px; }

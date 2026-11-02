@@ -1,10 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { graphicCandidates, graphicConfigSchema, weekEvidence } from "../src/components/creator/graphic-model";
+import { graphicCandidates, graphicConfigSchema, percentLabel, weekEvidence } from "../src/components/creator/graphic-model";
 import type { LabPlayer } from "../src/lib/lab";
 import type { LabIntel } from "../src/lib/lab-boards";
 const player = (id: string, value = 80) => ({ id, pos: "WR", injury: "", week: 20, value, vor: value, ppg: 15 } as LabPlayer);
 const intel = { usage: { a: [{ w: 1, ppr: 10 }, { w: 2, ppr: 20 }, { w: 3, ppr: 30 }], b: [{ w: 3, ppr: 3 }] }, rostered: { a: 49, b: 50 } } as unknown as LabIntel;
 describe("Creator graphic evidence", () => {
+  it("handles both feed percentage formats without multiplying a percentage twice", () => {
+    expect(percentLabel(75)).toBe("75%"); expect(percentLabel(0.75)).toBe("75%"); expect(percentLabel(null)).toBe("—");
+  });
   it("supports a three-player graphic and rejects duplicate identities", () => {
     const config = { kind: "social_graphic", template: "booms", preset: "ppr", ids: ["a", "b", "c"], headline: "Week recap", caption: "", week: 3, format: "story", layout: "stack", position: "ALL", notes: {}, tags: {}, qr: false, safe: true };
     expect(graphicConfigSchema.safeParse(config).success).toBe(true);

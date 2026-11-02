@@ -29,6 +29,7 @@ export const graphicConfigSchema = z.object({
 export type GraphicConfig = z.infer<typeof graphicConfigSchema>;
 export const templateInfo = (key: GraphicTemplate) => GRAPHIC_TEMPLATES.find((t) => t.key === key) ?? GRAPHIC_TEMPLATES[0];
 export const numberLabel = (n: number | null | undefined, suffix = "") => typeof n === "number" && Number.isFinite(n) ? `${n.toFixed(1)}${suffix}` : "—";
+export const percentLabel = (n: number | null | undefined) => typeof n === "number" && Number.isFinite(n) ? `${Math.round(n <= 1 ? n * 100 : n)}%` : "—";
 
 export function weekEvidence(player: LabPlayer, intel: LabIntel | null | undefined, week: number) {
   const rows = intel?.usage[player.id] ?? [];
