@@ -1,5 +1,8 @@
 # Open work
 
+## Recurring defense scoring
+- [ ] Identify current matchup defenses and compare source stat lines, league scoring and ESPN; fix shared ingestion/scoring defects, correct this week's rows and add regression tests. Verify matchup readback where authorized access is available.
+
 ## Creator Studio
 - [x] Restore Studio portraits using ESPN-ID-first URLs with stored/archive/initial fallback across cards, picker, rankings and dossiers. Creator graphs show player portraits, gold selected marker/name, external values and searchable spotlight pinned through top/window/metric filters; saved configs retain selection. Real-public-snapshot isolated Content Maker/Intel, 402px/desktop, presentation and 1080×1920 PNG verified; 20 tests passed, preview build OK. Signed-in private queue/library checks remain blocked below; not published.
 - [x] Visual overhaul: branded broadcast masthead/navigation, textured player cards, gold verdicts, larger player art, stage framing and visual template controls. Real-data isolated desktop/402px workspace, card switching, fullscreen, chart tools and Intel navigation verified; 17 tests passed, build OK. Signed-in queue remains unverified below.
