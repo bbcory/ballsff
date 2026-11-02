@@ -1,5 +1,11 @@
 # Open work
 
+## Creator Studio
+- [ ] Public /ask: Start/Sit, trade and interactive lineup submissions, private tickets and restrained App Store promotion.
+- [ ] Admin-only /admin/creator: live queue, saved verdicts/history, presentation controls and app-priority submissions.
+- [ ] On-demand Content Maker: comparisons, player spotlight, buy/sell, rankings and existing 27-metric graphs; saved content library; square/vertical PNGs and fullscreen.
+- [ ] Validate submission-to-admin-review flow, privacy, scoring labels and desktop/phone presentation; record any access blockers.
+
 ## Public promotion and traffic readiness
 - [x] Public welcome at / and /start; snapshot-only guest Start/Sit and trade checks at /explore with five public scoring presets; private league/admin actions remain protected.
 - [x] Public-only indexing and canonical metadata, stadium share photo, game-specific titles and scoped game links; invitation deep links survive login. Existing graphic exports preserved.
