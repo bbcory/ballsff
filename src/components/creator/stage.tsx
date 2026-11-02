@@ -65,7 +65,7 @@ export function CreatorStage({ title, kicker, caption, children, verdict, footer
       // iOS Safari often paints embedded images only after a warm-up render; prime it first.
       const exportOptions = { width: node.offsetWidth, height: node.scrollHeight, pixelRatio: 1080 / node.offsetWidth, cacheBust: false, fontEmbedCSS: await creatorFonts(), style: { margin: "0px", marginInline: "0px", maxWidth: "none", width: `${node.offsetWidth}px` }, filter: (el: Node) => !(el instanceof HTMLElement && el.dataset["noexport"] === "true") };
       await toBlob(node, exportOptions).catch(() => null); await toBlob(node, exportOptions).catch(() => null);
-      const blob = await toBlob(node, { width: node.offsetWidth, height: node.scrollHeight, pixelRatio: 1080 / node.offsetWidth, cacheBust: false, fontEmbedCSS: await creatorFonts(), style: { margin: "0px", marginInline: "0px", maxWidth: "none", width: `${node.offsetWidth}px` }, filter: (el) => !(el instanceof HTMLElement && el.dataset["noexport"] === "true") });
+      const blob = await toBlob(node, exportOptions);
       restoreImages();
       restoreImages = undefined;
       if (!blob) throw new Error("Export failed");
