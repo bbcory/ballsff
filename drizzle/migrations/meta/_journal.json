@@ -1030,6 +1030,13 @@
       "when": 1793589307427,
       "tag": "0146_creator_studio",
       "breakpoints": true
+    },
+    {
+      "idx": 147,
+      "version": "7",
+      "when": 1793613998835,
+      "tag": "0147_guard_lab_snapshot_weeks",
+      "breakpoints": true
     }
   ]
 }
