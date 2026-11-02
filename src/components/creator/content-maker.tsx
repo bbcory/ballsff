@@ -15,7 +15,7 @@ import { BroadcastPlayer, CreatorStage } from "./stage";
 
 const TEMPLATES = [{ key: "start_sit", label: "Start / Sit" }, { key: "trade", label: "Trade showdown" }, { key: "spotlight", label: "Player deep dive" }, { key: "buy_sell", label: "Buy low / Sell high" }, { key: "waivers", label: "Breakout watch" }, { key: "rankings", label: "Lineup rankings" }, { key: "graph", label: "Viral charts" }] as const;
 type Template = typeof TEMPLATES[number]["key"];
-export default function ContentMaker({ initial }: { initial?: IntelSelection }) {
+export default function ContentMaker({ initial }: { initial?: IntelSelection | undefined }) {
   const client = useQueryClient();
   const [template,setTemplate] = useState<Template>("spotlight"), [preset,setPreset] = useState<"ppr"|"half"|"std"|"sf"|"tep">(initial?.preset as "ppr"|"half"|"std"|"sf"|"tep" ?? "ppr");
   const [ids,setIds] = useState<string[]>(initial ? [initial.id] : []), [headline,setHeadline] = useState("Player spotlight"), [caption,setCaption] = useState("");
