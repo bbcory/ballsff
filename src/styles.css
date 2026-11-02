@@ -11,6 +11,18 @@
 .creator-graphic > footer { margin-top: auto; }
 .creator-graphic .creator-plot { min-height: 288px; }
 .creator-stamp { animation: creator-reveal 180ms ease-out; }
+.creator-hub { background: var(--creator-workspace); }
+.creator-masthead { background: var(--creator-masthead); border-bottom: 1px solid var(--border); }
+.creator-graphic { background: var(--creator-stage); box-shadow: var(--creator-shadow); border-top: 3px solid var(--lab); }
+.creator-player { position: relative; overflow: hidden; background: var(--creator-player); }
+.creator-player[aria-pressed="true"] { background: var(--creator-selected); border-color: var(--dynasty); box-shadow: inset 4px 0 var(--dynasty); }
+.creator-player::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: var(--creator-lines); }
+.creator-player > * { position: relative; z-index: 1; }
+.creator-player img { filter: drop-shadow(var(--creator-portrait-shadow)); }
+.creator-tools { border-left: 2px solid var(--lab); padding-left: 1rem; }
+.creator-navigation { border-bottom: 1px solid var(--border); }
+.creator-navigation [aria-current="page"] { border-bottom: 3px solid var(--lab); color: var(--lab); background: var(--surface); }
+.creator-stamp { background: var(--creator-selected); }
 @keyframes creator-reveal { from { transform: scale(1.12); opacity: 0; } to { transform: scale(1); opacity: 1; } }
 @media (max-width: 600px) { .creator-story { min-height: 640px; } .creator-square { min-height: 370px; } }
 @media (prefers-reduced-motion: reduce) { .creator-stamp { animation: none; } }
@@ -90,6 +102,14 @@
   --primary: oklch(0.63 0.185 259);
 
   --dynasty: oklch(0.8 0.15 85);
+  --creator-workspace: linear-gradient(180deg, var(--surface) 0%, var(--background) 380px);
+  --creator-masthead: linear-gradient(115deg, var(--surface-2), var(--background));
+  --creator-stage: linear-gradient(155deg, color-mix(in oklab, var(--lab) 8%, var(--background)), var(--background) 45%, color-mix(in oklab, var(--dynasty) 6%, var(--background)));
+  --creator-player: linear-gradient(120deg, var(--surface-2), var(--surface) 60%);
+  --creator-selected: linear-gradient(115deg, color-mix(in oklab, var(--dynasty) 14%, var(--surface)), var(--surface));
+  --creator-lines: repeating-linear-gradient(135deg, transparent 0 35px, color-mix(in oklab, var(--foreground) 3%, transparent) 35px 36px);
+  --creator-shadow: 0 18px 60px color-mix(in oklab, var(--background) 80%, transparent);
+  --creator-portrait-shadow: 0 8px 14px color-mix(in oklab, var(--background) 75%, transparent);
   --gradient-trade-hq: radial-gradient(120% 90% at 100% 0%, color-mix(in oklab, var(--primary) 26%, transparent), transparent 60%), linear-gradient(180deg, var(--card), var(--background));
   --primary-foreground: oklch(0.99 0.005 250);
 
