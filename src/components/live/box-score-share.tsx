@@ -192,17 +192,20 @@ export function BoxScoreShare({ sport, competition = "", game, linescore, tables
   const [url, setUrl] = useState("");
   const [blob, setBlob] = useState<Blob | null>(null);
   const [busy, setBusy] = useState(false);
+  const [story, setStory] = useState(false);
+  const link = gameShareUrl(sport, game.externalId, competition);
   useEffect(() => {
     if (!open) return;
     let active = true; let objectUrl = "";
     setBusy(true); setUrl(""); setBlob(null);
-    void renderGraphic({ sport, game, linescore, player }).then((next) => {
+    void renderGraphic({ sport, game, linescore, player }).then(async (square) => {
+      const next = story ? await (await import("@/lib/story-card")).toStory(square, { kicker: player ? `${player.name} · ${game.away.code} vs ${game.home.code}` : `${game.away.code} vs ${game.home.code}`, link }) : square;
       if (!active) return;
       objectUrl = URL.createObjectURL(next); setBlob(next); setUrl(objectUrl);
     }).catch(() => toast.error("Couldn't create this graphic")).finally(() => active && setBusy(false));
     return () => { active = false; if (objectUrl) URL.revokeObjectURL(objectUrl); };
-  }, [game, linescore, open, player, sport]);
-  const filename = graphicFilename(player ? "player" : "game", game.externalId, player?.name);
+  }, [game, linescore, open, player, sport, story, link]);
+  const filename = graphicFilename(player ? "player" : "game", game.externalId, player?.name).replace(/\.png$/, story ? "-story.png" : ".png");
   const save = async () => { if (!url || !blob) return; try { if (await saveImageToPhotos(blob)) { toast.success("Saved to Photos"); return; } } catch { /* fall back */ } const link = document.createElement("a"); link.href = url; link.download = filename; link.click(); toast.success("Image saved"); };
   const share = async () => {
     if (!blob) return;
@@ -218,8 +221,12 @@ export function BoxScoreShare({ sport, competition = "", game, linescore, tables
   };
   return <Sheet open={open} onOpenChange={onOpenChange}>
     <SheetContent side="bottom" data-no-game-swipe data-no-swipe-back className="max-h-[94dvh] overflow-y-auto rounded-t-xl border-border bg-background px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-5">
-      <SheetHeader className="pr-8 text-left"><SheetTitle className="font-display text-2xl uppercase">{player ? "Player graphic" : "Game graphic"}</SheetTitle><SheetDescription>Ready for a square post.</SheetDescription></SheetHeader>
-      <div className="mx-auto mt-4 aspect-square w-full max-w-md overflow-hidden rounded-md border border-border bg-card shadow-[var(--shadow-card)]">
+      <SheetHeader className="pr-8 text-left"><SheetTitle className="font-display text-2xl uppercase">{player ? "Player graphic" : "Game graphic"}</SheetTitle><SheetDescription>{story ? "Sized for Instagram, TikTok and X stories, with your game link." : "Ready for a square post."}</SheetDescription></SheetHeader>
+      <div className="mx-auto mt-3 grid w-full max-w-md grid-cols-2 gap-2" role="group" aria-label="Graphic size">
+        <Button type="button" size="sm" variant={story ? "outline" : "default"} onClick={() => setStory(false)}>Post 1:1</Button>
+        <Button type="button" size="sm" variant={story ? "default" : "outline"} onClick={() => setStory(true)}>Story 9:16</Button>
+      </div>
+      <div className={`mx-auto mt-4 w-full overflow-hidden rounded-md border border-border bg-card shadow-[var(--shadow-card)] ${story ? "aspect-[9/16] max-w-[17rem]" : "aspect-square max-w-md"}`}>
         {busy ? <div className="flex h-full items-center justify-center text-sm text-muted-foreground">Building graphic…</div> : url ? <img src={url} alt="Share graphic preview" className="h-full w-full object-contain" /> : null}
       </div>
       <div className="mx-auto mt-4 grid w-full max-w-md grid-cols-2 gap-2">
