@@ -13,7 +13,23 @@ export function TradeOffersStrip({ leagueId }: { leagueId: string | null }) {
   const pending = trades.data.trades.filter((t) => t.status === "pending");
   const incoming = pending.filter((t) => t.toTeamId === me).length;
   const outgoing = pending.filter((t) => t.fromTeamId === me).length;
-  if (!incoming && !outgoing) return null;
+  if (!incoming && !outgoing) {
+    return (
+      <Link
+        to="/trade-calc"
+        className="panel relative flex items-center gap-3 overflow-hidden p-3 transition-colors hover:bg-surface-2"
+      >
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground">
+          <ArrowLeftRight className="h-5 w-5" />
+        </span>
+        <div className="min-w-0 flex-1">
+          <p className="font-display text-lg uppercase leading-none">Trade calculator</p>
+          <p className="mt-0.5 text-[11px] text-muted-foreground">Grade any deal with your league's scoring in seconds</p>
+        </div>
+        <ChevronRight className="h-4 w-4 text-muted-foreground" />
+      </Link>
+    );
+  }
   return (
     <Link
       to="/trades"
