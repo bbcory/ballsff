@@ -158,10 +158,10 @@ export interface CardContext {
 export interface SummaryFacts {
   name: string; last: string; pos: string; team: string; opp?: string | null | undefined;
   points?: number | undefined; projected?: number | null | undefined; delta?: number | undefined; basis?: "projection" | "average" | undefined;
-  line?: string | undefined; tdPoints?: number | undefined; snap?: number | null | undefined; seasonRank?: { rank: number | undefined; of: number };
+  line?: string | undefined; tdPoints?: number | undefined; snap?: number | null | undefined; seasonRank?: { rank: number; of: number } | undefined;
   recentPpr?: number | null | undefined; ppg?: number | undefined; recentTouches?: number | null | undefined; seasonTouches?: number | null | undefined;
   xfp?: number | null | undefined; tdShare?: number | null | undefined; rostered?: number | null | undefined; snapJump?: number | null | undefined; touchTrend?: number | null | undefined;
-  defense?: ReturnType<typeof defenseVs> | undefined; nextOpps?: { opp: string | undefined; grade?: string  | undefined}[]; easyAhead?: number | undefined; hardAhead?: number | undefined;
+  defense?: ReturnType<typeof defenseVs> | undefined; nextOpps?: { opp: string; grade?: string | undefined }[] | undefined; easyAhead?: number | undefined; hardAhead?: number | undefined;
   implied?: number | null | undefined; total?: number | null | undefined; spread?: number | null | undefined; weather?: string | null | undefined;
   projection?: number | undefined; ceiling?: number | undefined; floor?: number | undefined; boom?: number | undefined;
   rankFrom?: number | undefined; rankTo?: number | undefined; projMove?: number | undefined; reasons?: string[] | undefined; ros?: number | undefined;
