@@ -256,8 +256,8 @@ export function cardContext(player: LabPlayer, intel: LabIntel | null | undefine
       { label: "Season PPG", value: numberLabel(player.ppg) },
     ];
     if (isNum(xfp) && isNum(recent.ppr)) facts.push({ label: "Expected pts/g", value: numberLabel(xfp), tone: buy ? (xfp > recent.ppr ? "good" : undefined) : (xfp < recent.ppr ? "bad" : undefined) });
-    if (isNum(recentTouches) && isNum(seasonTouches)) facts.push({ label: "Touches/g · season", value: `${recentTouches.toFixed(1)} · ${seasonTouches.toFixed(1)}` });
-    if (isNum(recentTd)) facts.push({ label: "Pts from TDs", value: `${Math.round(recentTd * 100)}%`, tone: buy ? undefined : recentTd >= 0.35 ? "bad" : undefined });
+    if (player.pos !== "QB" && isNum(recentTouches) && isNum(seasonTouches)) facts.push({ label: "Touches/g · season", value: `${recentTouches.toFixed(1)} · ${seasonTouches.toFixed(1)}` });
+    if (player.pos !== "QB" && isNum(recentTd)) facts.push({ label: "Pts from TDs", value: `${Math.round(recentTd * 100)}%`, tone: buy ? undefined : recentTd >= 0.35 ? "bad" : undefined });
     return {
       headline: { value: "", unit: RATING_SCALES[template].name, sub: isNum(recent.ppr) ? `${numberLabel(recent.ppr)} lately vs ${numberLabel(player.ppg)} season` : "" },
       sections: [lastGames, { kind: "facts", title: buy ? "Opportunity vs results" : "What's carrying it", facts: facts.slice(0, 4) }, { kind: "schedule", title: "What's ahead", games: ahead }],
