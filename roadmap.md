@@ -1,6 +1,7 @@
 # Open work
 
 ## Creator Studio
+- [ ] Visual overhaul: distinctive broadcast workspace, stronger navigation, player art, stage framing, content tools and mobile presentation.
 - [x] Start/Sit and trade review cards select named verdicts; larger player portraits, floor/ceiling/season/ROS details, selected states and separate dossier actions. Removed generic logo from Studio stage/header; real snapshot card switching and fullscreen verified on desktop/402px, eight regressions passed, build OK. Authenticated queue save remains unverified as above.
 - [ ] Replace every old blue football brand logo with Cory’s new logo. Blocked until the new image is attached; do not substitute a generic logo.
 - [x] Player/team Intel database: searchable snapshot pool, source-backed metrics and highlighted peer graphs, game logs, defense-by-position and roster context. Unavailable team telemetry and model confidence explicitly disclosed, never invented.
