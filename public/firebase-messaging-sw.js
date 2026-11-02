@@ -11,7 +11,7 @@ messaging.onBackgroundMessage((payload) => {
   const body = payload.notification?.body || payload.data?.body || '';
   self.registration.showNotification(title, {
     body,
-    icon: '/icon.png',
+    icon: '/__l5e/assets-v1/46e90c10-10b6-49af-a371-43e20490f988/bb-sports-logo.jpeg',
     data: payload.data || {},
   });
 });

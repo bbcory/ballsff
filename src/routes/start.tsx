@@ -1,6 +1,7 @@
+import { BrandLogo } from "@/components/brand-logo";
 import { useEffect, useState } from "react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { BarChart3, ChevronDown, FlaskConical, HeartPulse, Radio, Shield, Sparkles, Ticket, Trophy } from "lucide-react";
+import { BarChart3, ChevronDown, FlaskConical, HeartPulse, Radio, Sparkles, Ticket, Trophy } from "lucide-react";
 
 import { APP_NAME } from "@/lib/app-config";
 import { clearEntryDefault, getEntryDefault, setEntryDefault, type EntryDestination } from "@/lib/entry-preference";
@@ -77,9 +78,7 @@ function StartPage() {
     <main className="min-h-[100dvh] bg-background px-5 pb-[max(2rem,var(--safe-bottom))] pt-[max(2rem,var(--safe-top))]">
       <div className="mx-auto flex min-h-[calc(100dvh-4rem)] max-w-md flex-col justify-center">
         <div className="mb-6 text-center">
-          <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl border border-border bg-surface-2 shadow-[var(--shadow-glow)]">
-            <Shield className="h-7 w-7 text-primary" />
-          </span>
+          <BrandLogo className="h-20 w-20" />
           <p className="mt-4 text-[11px] font-semibold uppercase tracking-[0.22em] text-primary">Welcome back</p>
           <h1 className="mt-1 text-3xl font-extrabold uppercase tracking-tight">Where do you want to start?</h1>
         </div>

@@ -1,3 +1,4 @@
+import brandLogo from "@/assets/bb-sports-logo.jpeg.asset.json";
 import { Link } from "@tanstack/react-router";
 import { ArrowRight, FlaskConical, Radio, Trophy, Share2 } from "lucide-react";
 import { toast } from "sonner";
@@ -7,7 +8,7 @@ const stadium = "/media/bb-sports-stadium.jpg";
 export function PublicWelcome() {
   return <main className="min-h-[100dvh] bg-background">
     <header className="mx-auto flex max-w-6xl items-center justify-between px-5 py-4 pt-[max(1rem,var(--safe-top))]">
-      <Link to="/" className="flex items-center gap-2 font-display text-2xl"><img src="/icon.png" width="36" height="36" alt="" /> BB SPORTS</Link>
+      <Link to="/" className="flex items-center gap-2 font-display text-2xl"><img src={brandLogo.url} width="36" height="36" alt="" /> BB SPORTS</Link>
       <Button variant="ghost" asChild><Link to="/login">Sign in <ArrowRight /></Link></Button>
     </header>
     <section className="relative isolate flex min-h-[420px] items-end overflow-hidden sm:min-h-[520px]">
