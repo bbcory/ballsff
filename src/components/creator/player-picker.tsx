@@ -4,7 +4,7 @@ import type { LabPlayer } from "@/lib/lab";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
-export function PlayerPicker({ players, excluded, onPick, position }: { players: LabPlayer[]; excluded: string[]; onPick: (p: LabPlayer) => void; position?: (pos: string) => boolean }) {
+export function PlayerPicker({ players, excluded, onPick, position }: { players: LabPlayer[]; excluded: string[]; onPick: (p: LabPlayer) => void; position?: ((pos: string) => boolean) | undefined }) {
   const [term, setTerm] = useState("");
   const [pos, setPos] = useState("ALL");
   const results = useMemo(() => players.filter((p) => !excluded.includes(p.id) && (!position || position(p.pos)) && (pos === "ALL" || p.pos === pos) && `${p.name} ${p.team}`.toLowerCase().includes(term.toLowerCase())).sort((a, b) => b.week - a.week).slice(0, term ? 20 : 8), [players, excluded, position, pos, term]);
