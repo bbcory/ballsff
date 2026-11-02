@@ -62,7 +62,7 @@
 .social-graphic.creator-square .social-caption { font-size: 11px; margin-top: 5px; }
 .social-graphic.creator-square > .social-content { margin-block: 8px; }
 .social-graphic.creator-square .social-player-list { gap: 6px; }
-.social-graphic.creator-square .social-player { padding: 6px 8px; }
+.social-graphic.creator-square .social-player { padding: 5px 8px; }
 .social-graphic.creator-square .social-player-top { border: none; padding: 0; line-height: 1; }
 .social-graphic.creator-square .social-player-top > span:first-child { font-size: 16px; }
 .social-graphic.creator-square .social-portrait { height: 40px; width: 44px; }
