@@ -48,7 +48,7 @@ function wrapTitle(title: string): string[] {
   return lines.slice(0, 3);
 }
 
-async function paint(canvas: HTMLCanvasElement, opts: { title: string; kicker: string; players: CoverPlayer[] }) {
+export async function paintCover(canvas: HTMLCanvasElement, opts: { title: string; kicker: string; players: CoverPlayer[] }) {
   const ctx = canvas.getContext("2d"); if (!ctx) return;
   await document.fonts.load('100px "Bebas Neue"').catch(() => undefined);
   await document.fonts.load('700 40px "Barlow"').catch(() => undefined);
@@ -151,7 +151,7 @@ export function CoverSlide({ players, title, kicker }: { players: CoverPlayer[];
   const text = customTitle ?? title;
   const key = `${text}|${kicker}|${picked.map((p) => p.player.id + p.stat).join(",")}`;
   useEffect(() => { setCustomTitle(null); }, [title]);
-  useEffect(() => { if (ref.current) void paint(ref.current, { title: text, kicker, players: picked }); }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (ref.current) void paintCover(ref.current, { title: text, kicker, players: picked }); }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
 
   function toggle(id: string) {
     const cur = ids.length ? ids : available.slice(0, 1);
@@ -162,7 +162,7 @@ export function CoverSlide({ players, title, kicker }: { players: CoverPlayer[];
   async function save() {
     const canvas = ref.current; if (!canvas || saving) return; setSaving(true);
     try {
-      await paint(canvas, { title: text, kicker, players: picked });
+      await paintCover(canvas, { title: text, kicker, players: picked });
       const blob = await new Promise<Blob | null>((r) => canvas.toBlob(r, "image/png")); if (!blob) throw new Error("Export failed");
       try { if (await saveImageToPhotos(blob)) { toast.success("Cover saved to your camera roll"); return; } } catch { /* fall back */ }
       const file = new File([blob], `bb-sports-cover-${Date.now()}.png`, { type: "image/png" });
