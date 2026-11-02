@@ -3,6 +3,7 @@
  * Stat keys come from our cached NFL feed (stats_json).
  */
 import type { ScoringRules } from "./league-settings";
+import { defenseYardsPoints } from "./defense-scoring";
 
 export type StatLine = Record<string, number>;
 
@@ -58,6 +59,7 @@ export function scoreStatLine(stats: StatLine | null | undefined, position: stri
     pts += tds * s.def_td;
     pts += n(st, "safe") * s.def_safety;
     pts += n(st, "blk_kick") * (s.def_block_kick ?? 0);
+    pts += defenseYardsPoints(st["yds_allow"], s);
 
     if (st["pts_allow"] !== undefined) {
       const pa = n(st, "pts_allow");
@@ -119,6 +121,7 @@ export function scoreBreakdown(stats: StatLine | null | undefined, position: str
     add("Defensive/ST TD", st["def_st_td"] !== undefined ? n(st, "def_st_td") : n(st, "def_td") + n(st, "st_td"), s.def_td);
     add("Safeties", n(st, "safe"), s.def_safety);
     add("Blocked kicks", n(st, "blk_kick"), s.def_block_kick ?? 0);
+    if (st["yds_allow"] !== undefined) out.push({ label: "Yards allowed", value: String(n(st, "yds_allow")), points: defenseYardsPoints(st["yds_allow"], s) });
     if (st["pts_allow"] !== undefined) {
       const pa = n(st, "pts_allow");
       const pts = pa === 0 ? s.def_pa_0 : pa <= 6 ? s.def_pa_1_6 : pa <= 13 ? s.def_pa_7_13 : pa <= 17 ? s.def_pa_14_17 : pa <= 27 ? s.def_pa_18_27 : pa <= 34 ? s.def_pa_28_34 : pa <= 45 ? s.def_pa_35_45 : s.def_pa_46_plus;

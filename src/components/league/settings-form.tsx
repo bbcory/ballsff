@@ -157,6 +157,15 @@ export function LeagueSettingsForm({
     { key: "def_pa_28_34", label: "28–34 allowed" },
     { key: "def_pa_35_45", label: "35–45 allowed" },
     { key: "def_pa_46_plus", label: "46+ allowed" },
+    { key: "def_ya_0_99", label: "0–99 yards allowed" },
+    { key: "def_ya_100_199", label: "100–199 yards allowed" },
+    { key: "def_ya_200_299", label: "200–299 yards allowed" },
+    { key: "def_ya_300_349", label: "300–349 yards allowed" },
+    { key: "def_ya_350_399", label: "350–399 yards allowed" },
+    { key: "def_ya_400_449", label: "400–449 yards allowed" },
+    { key: "def_ya_450_499", label: "450–499 yards allowed" },
+    { key: "def_ya_500_549", label: "500–549 yards allowed" },
+    { key: "def_ya_550_plus", label: "550+ yards allowed" },
   ];
 
   const basketball = isDailySport(sport);

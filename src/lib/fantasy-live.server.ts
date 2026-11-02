@@ -33,7 +33,7 @@ interface ConversionPlay {
   valid?: boolean;
 }
 export interface Summary {
-  boxscore?: { players?: Array<{ team?: { abbreviation?: string }; statistics?: BoxCategory[] }> };
+  boxscore?: { players?: Array<{ team?: { abbreviation?: string }; statistics?: BoxCategory[] }>; teams?: Array<{ team?: { abbreviation?: string }; statistics?: Array<{ name?: string; displayValue?: string }> }> };
   header?: { competitions?: Array<{ status?: { type?: { state?: string } }; competitors?: Array<{ homeAway?: string; score?: string; team?: { abbreviation?: string } }> }> };
   scoringPlays?: ConversionPlay[];
   drives?: { previous?: Array<{ plays?: ConversionPlay[] }>; current?: { plays?: ConversionPlay[] } };
@@ -195,6 +195,9 @@ export function boxToFantasyStats(json: Summary) {
 
   const comps = json.header?.competitions?.[0]?.competitors ?? [];
   const codes = comps.map((c) => canonicalTeamCode(c.team?.abbreviation ?? ""));
+  // Net offensive yards and lost fumbles belong to the opponent. Team totals
+  // cover plays without an athlete entry and do not double-count recoveries.
+  const teamStats = new Map((json.boxscore?.teams ?? []).map((side) => [canonicalTeamCode(side.team?.abbreviation ?? ""), new Map((side.statistics ?? []).map((stat) => [stat.name, stat.displayValue]))]));
   // Fumble recoveries: a D/ST only earns the opponent's lost fumbles — the box
   // score's "recovered" column also counts an offense falling on its own ball.
   if (codes.length === 2) {
@@ -204,7 +207,10 @@ export function boxToFantasyStats(json: Summary) {
       delete def["fum_rec"];
       let lost = 0;
       for (const [eid, s] of athletes) if (s["fum_lost"] && teamOf.get(eid) === opp) lost += s["fum_lost"];
+      const totals = teamStats.get(opp ?? "");
+      if (totals?.has("fumblesLost")) lost = num(totals.get("fumblesLost"));
       add(def, "fum_rec", lost);
+      if (totals?.has("totalYards")) def["yds_allow"] = num(totals.get("totalYards"));
       teamDef.set(team, def);
     }
   }

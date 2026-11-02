@@ -80,6 +80,16 @@ export interface ScoringRules {
   def_pa_28_34: number;
   def_pa_35_45: number;
   def_pa_46_plus: number;
+  // Optional, zero by default: existing leagues retain their chosen scoring.
+  def_ya_0_99?: number;
+  def_ya_100_199?: number;
+  def_ya_200_299?: number;
+  def_ya_300_349?: number;
+  def_ya_350_399?: number;
+  def_ya_400_449?: number;
+  def_ya_450_499?: number;
+  def_ya_500_549?: number;
+  def_ya_550_plus?: number;
 }
 
 const BASE_SCORING: Omit<ScoringRules, "preset" | "rec"> = {
