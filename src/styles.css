@@ -56,6 +56,28 @@
 .social-player-hero .social-player-number strong { font-size: 54px; }
 .social-promotion { border-left: 3px solid var(--dynasty); padding-left: 10px; }
 .social-comparison { margin-top: 10px; border-top: 1px solid var(--border); padding-top: 8px; }
+.social-player-rich { border-left: 3px solid currentColor; position: relative; }
+.social-player-rich .social-player-identity { background: var(--creator-lines); }
+.social-player-rich .social-portrait { width: 82px; height: 82px; filter: drop-shadow(var(--creator-portrait-shadow)); }
+.social-player-rich .social-player-number strong { font-size: 52px; }
+.social-topic-evidence { margin-top: 8px; padding-top: 6px; border-top: 1px solid var(--border); }
+.social-evidence-heading { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; font-size: 10px; }
+.social-evidence-heading > span { font-weight: 700; text-transform: uppercase; }
+.social-evidence-heading > b { color: var(--foreground); font-size: 10px; text-align: right; }
+.social-context-facts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-top: 5px; }
+.social-context-facts strong { display: block; font-size: 13px; }
+.social-context-facts span { display: block; font-size: 9px; line-height: 1.2; }
+.social-form { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
+.social-form-label { width: 48px; flex-shrink: 0; text-transform: uppercase; font-size: 9px; line-height: 1.2; }
+.social-form-bars { flex: 1; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.social-form-week { display: grid; grid-template-columns: 1fr auto; font-size: 9px; gap: 3px; }
+.social-form-track { grid-column: 1 / -1; height: 4px; background: var(--muted); }
+.social-form-track i { display: block; height: 100%; background: currentColor; }
+.social-caution { font-size: 8px; margin-top: 5px; }
+.social-graphic.creator-square .social-player-rich .social-portrait { width: 44px; height: 40px; }
+.social-graphic.creator-square .social-player-rich .social-player-number strong { font-size: 32px; }
+.social-graphic.creator-square .social-topic-evidence { margin-top: 4px; padding-top: 3px; }
+.social-graphic.creator-square .social-form { margin-top: 4px; }
 .social-graphic.creator-square { padding: 16px; }
 .social-graphic.creator-square header { padding-bottom: 6px; }
 .social-graphic.creator-square header img { width: 32px; height: 32px; }
