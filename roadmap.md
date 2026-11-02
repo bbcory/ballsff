@@ -1,7 +1,7 @@
 # Open work
 
 ## Guest Lab emphasis
-- [ ] Lead the signed-out welcome and public snapshot experience with trade calculator/analyzer, surface the full Lab's tools, and verify guest navigation and phone layout without changing scoring or private access.
+- [x] Signed-out welcome leads with Analyze a trade; guest snapshots default to Trade analyzer with explicit Start/Sit links and full-Lab tool coverage. Real-player comparison, mode persistence and phone/desktop layouts verified without runtime errors; scoring/private access unchanged. Not published.
 
 ## Creator Studio social graphics
 - [x] Richer topic-specific evidence, recent-PPR mini charts, stronger player accents and larger portraits added; phone composition stays above promotion footer. Evidence regressions verified; private authenticated save remains blocked below.

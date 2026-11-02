@@ -18,7 +18,7 @@ export const Route = createFileRoute("/explore")({
     a: list(s["a"]),
     b: list(s["b"]),
   }),
-  head: () => ({ meta: [{ title: "Try the Fantasy Lab — BB Sports" }, { name: "description", content: "Compare players and check fantasy trades with public scoring presets, no account required." }, { property: "og:title", content: "Try the Fantasy Lab — BB Sports" }, { property: "og:description", content: "Real player evidence for Start/Sit and trade decisions. Try before joining." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary_large_image" }, { name: "robots", content: "index, follow" }, { property: "og:url", content: "https://bbsports.app/explore" }], links: [{ rel: "canonical", href: "https://bbsports.app/explore" }] }),
+  head: () => ({ meta: [{ title: "Free Fantasy Trade Calculator & Start/Sit — BB Sports Lab" }, { name: "description", content: "Analyze fantasy trade packages with player value, remaining-season outlooks and playoff points. Try five scoring presets and Start/Sit with no account required." }, { property: "og:title", content: "Free Fantasy Trade Calculator & Start/Sit — BB Sports Lab" }, { property: "og:description", content: "A better trade starts in the Lab. Compare what you give and get, then explore the evidence behind your next lineup decision." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary_large_image" }, { name: "robots", content: "index, follow" }, { property: "og:url", content: "https://bbsports.app/explore" }], links: [{ rel: "canonical", href: "https://bbsports.app/explore" }] }),
   component: GuestLab,
 });
 function GuestLab() {
