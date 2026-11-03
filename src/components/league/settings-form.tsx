@@ -228,7 +228,7 @@ export function LeagueSettingsForm({
         </Row>
       </Section>
 
-      {value.format !== "redraft" && (
+      {isDynastyFormat(value.format) && (
         <Section title="👑 Dynasty" hint="Rookie drafts, tradable future picks and the taxi squad. Rookie drafts start after your startup draft is done.">
           <Row label="Rookie draft rounds">
             <select className={selectClass} value={value.dynasty.rookieRounds} onChange={(e) => set({ dynasty: { ...value.dynasty, rookieRounds: Number(e.target.value) } })}>

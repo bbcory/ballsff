@@ -3,7 +3,7 @@ import { FANTASY_SPORTS, isFantasySport, type FantasySport, type ScoringFormat }
  * League engine — our database is the only source of truth.
  * Sleeper supplies players/stats only; it never owns league state.
  */
-import { clampDynasty } from "./dynasty";
+import { clampDynasty, isDynastyFormat } from "./dynasty";
 import { collegeSlots, normalizeCollegeRules } from "./college-fantasy";
 import { syncNflPlayers, syncNflState, syncSeasonRanks } from "./sleeper.server";
 import {
@@ -160,11 +160,14 @@ export function sanitizeSettings(input: LeagueSettings): LeagueSettings {
   s.schedule.playoff_teams = Math.min(s.teamCount, Math.max(2, Math.floor(s.schedule.playoff_teams) || 6));
   s.schedule.rivalry.week = Math.min(s.schedule.regular_season_weeks, Math.max(1, Math.floor(s.schedule.rivalry.week) || 1));
   s.schedule.rivalry.name = s.schedule.rivalry.name.trim().slice(0, 32) || "Rivalry Week";
+  if (s.format === "knockout") applyKnockoutShape(s);
   return s;
 }
 
 function sanitizeSettingsForSport(input: LeagueSettings, sport: FantasySport): LeagueSettings {
   if (sport === "nfl") return sanitizeSettings(input);
+  // Knockout runs on the NFL week engine only.
+  if (input.format === "knockout") input = { ...input, format: "redraft" };
   const def = FANTASY_SPORTS[sport];
   const s = normalizeSettings({
     team_count: input.teamCount,
