@@ -196,7 +196,7 @@ export function topPerformers(sport: SportKey, tables: GraphicTable[], grades: A
   const key = (p: (typeof players)[number]) => {
     const primary = rank === "ppr" && football ? p.ppr : p.bbScore;
     const secondary = rank === "ppr" ? p.bbScore : p.ppr;
-    return [primary ?? -Infinity, secondary ?? -Infinity, p.weight];
+    return [primary ?? -1e9, secondary ?? -1e9, p.weight];
   };
   return players
     .sort((a, b) => { const ka = key(a), kb = key(b); for (let i = 0; i < 3; i++) if (kb[i]! !== ka[i]!) return kb[i]! - ka[i]!; return 0; })
