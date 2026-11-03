@@ -1,0 +1,3 @@
+ALTER TABLE public.league_history_rosters ADD COLUMN IF NOT EXISTS matchup_week integer;
+COMMENT ON COLUMN public.league_history_rosters.matchup_week IS 'Fantasy matchup week for daily ESPN sports; week retains the provider scoring-period identity. NULL preserves football history.';
+CREATE INDEX IF NOT EXISTS league_history_rosters_matchup_week_idx ON public.league_history_rosters (league_id, season, matchup_week);
