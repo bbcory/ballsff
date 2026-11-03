@@ -7,6 +7,7 @@
  */
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { historyJson } from "./espn-history.server";
+import { confirmedHistoryGames, historyRosterRows } from "./espn-history";
 
 type Link = {
   league_id: string;
@@ -32,7 +33,6 @@ function addDays(day: string, n: number) {
 function diffDays(a: string, b: string) {
   return Math.round((Date.parse(`${a}T12:00:00Z`) - Date.parse(`${b}T12:00:00Z`)) / 86_400_000);
 }
-const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, "");
 
 type EspnTeam = { id: number; name?: string; roster?: { entries: { playerId: number; lineupSlotId: number }[] } };
 
@@ -106,9 +106,17 @@ export async function syncEspnHoopsLeague(l: Link) {
   const seasonData = await historyJson(source, source.season, "view=mTeam&view=mMatchupScore&view=mSettings", null);
   const members = new Map((seasonData.members ?? []).map((m: any) => [String(m.id), [m.firstName, m.lastName].filter(Boolean).join(" ") || m.displayName || ""]));
   const franchises = (seasonData.teams ?? []).map((t: any) => ({ league_id: l.league_id, season: source.season, espn_team_id: Number(t.id), team_id: teams[t.id], team_name: t.name ?? `Team ${t.id}`, owner_ids: (t.owners ?? []).map(String), owner_name: (t.owners ?? []).map((id: string) => members.get(id)).filter(Boolean).join(", ") }));
-  const finals = (seasonData.schedule ?? []).filter((g: any) => g.home?.teamId != null && g.away?.teamId != null && g.winner && g.winner !== "UNDECIDED").map((g: any) => ({ league_id: l.league_id, season: source.season, week: Number(g.matchupPeriodId), home_espn_id: Number(g.home.teamId), away_espn_id: Number(g.away.teamId), home_pts: Number(g.home.totalPoints), away_pts: Number(g.away.totalPoints), is_playoff: g.playoffTierType === "WINNERS_BRACKET" }));
+  const finals = confirmedHistoryGames(seasonData).map((g: { week: number; home: number; away: number; hp: number; ap: number; playoff: boolean }) => ({ league_id: l.league_id, season: source.season, week: g.week, home_espn_id: g.home, away_espn_id: g.away, home_pts: g.hp, away_pts: g.ap, is_playoff: g.playoff }));
   if (franchises.length) { const { error } = await supabaseAdmin.from("league_history_franchises").upsert(franchises, { onConflict: "league_id,season,espn_team_id" }); if (error) throw new Error(error.message); }
   if (finals.length) { const { error } = await supabaseAdmin.from("league_history_matchups").upsert(finals, { onConflict: "league_id,season,week,home_espn_id" }); if (error) throw new Error(error.message); }
+  // Keep the two latest published days corrected; full-season backfill is an explicit admin action.
+  const latest = Number(seasonData.status?.latestScoringPeriod ?? 0);
+  for (let period = Math.max(1, latest - 1); period <= latest; period++) {
+    const day = await historyJson(source, source.season, `view=mMatchup&view=mMatchupScore&scoringPeriodId=${period}`, null);
+    const rows = historyRosterRows(source, l.league_id, source.season, period, day, seasonData);
+    const { error } = await supabaseAdmin.from("league_history_rosters").upsert(rows, { onConflict: "league_id,season,week,espn_team_id,player_espn_id" });
+    if (error) throw new Error(error.message);
+  }
   return { link: { ...l, teams, seen }, added, dropped, daysWritten };
 }
 

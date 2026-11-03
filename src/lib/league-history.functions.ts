@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { suggestTeam } from "./league-history";
-import { historySlots, historyPositions, matchupWeek, historySeason, type HistorySource } from "./espn-history";
+import { confirmedHistoryGames, historyRosterRows, historySeason, type HistorySource } from "./espn-history";
 import { historySource, historyJson } from "./espn-history.server";
 
 
@@ -27,16 +27,7 @@ async function pullSeason(source: HistorySource, season: number, cookie: string 
     const name = String(t.name ?? [t.location, t.nickname].filter(Boolean).join(" ") ?? `Team ${t.id}`);
     return { id: Number(t.id), name, ownerIds, ownerName: ownerIds.map((o: string) => members.get(o)).filter(Boolean).join(", ") };
   });
-  const games = (d.schedule ?? [])
-    .filter((g: any) => g.home?.teamId != null && g.away?.teamId != null && g.winner && g.winner !== "UNDECIDED")
-    .map((g: any) => ({
-      week: Number(g.matchupPeriodId),
-      home: Number(g.home.teamId),
-      away: Number(g.away.teamId),
-      hp: Number(g.home.totalPoints ?? 0),
-      ap: Number(g.away.totalPoints ?? 0),
-      playoff: g.playoffTierType === "WINNERS_BRACKET",
-    }));
+  const games = confirmedHistoryGames(d);
   return { teams, games };
 }
 
@@ -46,7 +37,7 @@ export const getHistoryAdmin = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const a = await admin(context);
     const [{ data: cred }, { data: franchises }, { data: teams }, { data: games }] = await Promise.all([
-      a.from("league_espn_credentials").select("updated_at").eq("league_id", data.leagueId).maybeSingle(),
+      a.from("league_espn_credentials").select("updated_at,swid,espn_s2").eq("league_id", data.leagueId).maybeSingle(),
       a.from("league_history_franchises").select("id, season, espn_team_id, team_name, owner_name, owner_ids, team_id, former_label").eq("league_id", data.leagueId).order("season").order("espn_team_id"),
       a.from("teams_v2").select("id, name").eq("league_id", data.leagueId).order("name"),
       a.from("league_history_matchups").select("season").eq("league_id", data.leagueId),
@@ -55,7 +46,7 @@ export const getHistoryAdmin = createServerFn({ method: "POST" })
     let availableSeasons: number[] = [];
     let sourceError: string | null = null;
     try {
-      const current = await historyJson(source, source.season, "view=mTeam&view=mSettings", null);
+      const current = await historyJson(source, source.season, "view=mTeam&view=mSettings", cred ? `SWID=${cred.swid}; espn_s2=${cred.espn_s2}` : null);
       availableSeasons = [...(current.status?.previousSeasons ?? []).map((s: number) => historySeason(source, s)), source.season];
     } catch (e) { sourceError = e instanceof Error ? e.message : "ESPN unavailable"; }
     const counts: Record<string, number> = {};
@@ -94,13 +85,20 @@ export const importHistory = createServerFn({ method: "POST" })
     const source = await historySource(a, data.leagueId);
     const cookie = cred ? `SWID=${cred.swid}; espn_s2=${cred.espn_s2}` : null;
 
-    // Owner GUID -> current team: from existing mappings, then from the current ESPN season by team name.
+    // Owner GUIDs only; conflicting ownership stays unresolved for manual mapping.
     const [{ data: teams }, { data: existing }] = await Promise.all([
       a.from("teams_v2").select("id, name").eq("league_id", data.leagueId),
       a.from("league_history_franchises").select("season, espn_team_id, owner_ids, team_id, former_label").eq("league_id", data.leagueId),
     ]);
     const ownerToTeam: Map<string, string> = new Map();
-    for (const f of existing ?? []) if (f.team_id) for (const o of f.owner_ids ?? []) ownerToTeam.set(o, f.team_id);
+    const conflicted = new Set<string>();
+    const mapOwner = (owner: string, team: string) => {
+      if (conflicted.has(owner)) return;
+      const old = ownerToTeam.get(owner);
+      if (old && old !== team) { ownerToTeam.delete(owner); conflicted.add(owner); }
+      else ownerToTeam.set(owner, team);
+    };
+    for (const f of existing ?? []) if (f.team_id) for (const o of f.owner_ids ?? []) mapOwner(o, f.team_id);
     try {
       const cur = await pullSeason(source, source.season, cookie);
       const validTeams = new Set((teams ?? []).map((t: any) => String(t.id)));
@@ -108,7 +106,7 @@ export const importHistory = createServerFn({ method: "POST" })
       for (const f of existing ?? []) if (f.season === source.season && f.team_id && validTeams.has(f.team_id)) byEspn.set(String(f.espn_team_id), f.team_id);
       for (const t of cur.teams) {
         const id = byEspn.get(String(t.id));
-        if (id) for (const o of t.ownerIds) if (!ownerToTeam.has(o)) ownerToTeam.set(o, String(id));
+        if (id) for (const o of t.ownerIds) mapOwner(o, String(id));
       }
     } catch { /* current season optional for suggestions */ }
     const prev = new Map((existing ?? []).map((f: any) => [`${f.season}:${f.espn_team_id}`, f]));
@@ -129,10 +127,9 @@ export const importHistory = createServerFn({ method: "POST" })
         });
         const { error: fe } = await a.from("league_history_franchises").upsert(rows, { onConflict: "league_id,season,espn_team_id" });
         if (fe) throw new Error(fe.message);
-        await a.from("league_history_matchups").delete().eq("league_id", data.leagueId).eq("season", season);
         if (s.games.length) {
-          const { error: me } = await a.from("league_history_matchups").insert(
-            s.games.map((g) => ({ league_id: data.leagueId, season, week: g.week, home_espn_id: g.home, away_espn_id: g.away, home_pts: g.hp, away_pts: g.ap, is_playoff: g.playoff })),
+          const { error: me } = await a.from("league_history_matchups").upsert(
+            s.games.map((g) => ({ league_id: data.leagueId, season, week: g.week, home_espn_id: g.home, away_espn_id: g.away, home_pts: g.hp, away_pts: g.ap, is_playoff: g.playoff })), { onConflict: "league_id,season,week,home_espn_id" },
           );
           if (me) throw new Error(me.message);
         }
@@ -153,12 +150,17 @@ export const saveHistoryMapping = createServerFn({ method: "POST" })
   }))
   .handler(async ({ data, context }) => {
     const a = await admin(context);
+    const { data: leagueTeams, error: teamError } = await a.from("teams_v2").select("id").eq("league_id", data.leagueId);
+    if (teamError) throw new Error(teamError.message);
+    const allowed = new Set((leagueTeams ?? []).map((t: any) => t.id));
+    if (data.rows.some((r) => r.team_id && !allowed.has(r.team_id))) throw new Error("Mapped teams must belong to this league");
     for (const r of data.rows) {
       const { error } = await a.from("league_history_franchises")
         .update({ team_id: r.team_id, former_label: r.former_label, updated_at: new Date().toISOString() })
         .eq("id", r.id).eq("league_id", data.leagueId);
       if (error) throw new Error(error.message);
     }
+    await a.from("lab_cache").delete().like("key", `lore:%:${data.leagueId}`);
     return { ok: true, saved: data.rows.length };
   });
 
@@ -173,7 +175,6 @@ export const importHistoryDetail = createServerFn({ method: "POST" })
     const cookie = cred ? `SWID=${cred.swid}; espn_s2=${cred.espn_s2}` : null;
     const { season, leagueId } = data;
     const base = await historyJson(source, season, "view=mSettings&view=mDraftDetail&view=mTeam&view=mMatchupScore", cookie);
-    const SLOT = historySlots(source.sport), POS = historyPositions(source.sport);
     const last = Number(base.status?.finalScoringPeriod ?? base.settings?.scheduleSettings?.matchupPeriodCount ?? 17) || 17;
     const rows: any[] = [];
     const names = new Map<string, { name: string; pos: string }>();
@@ -183,22 +184,9 @@ export const importHistoryDetail = createServerFn({ method: "POST" })
     for (let i = 0; i < weeks.length; i += 6) {
       const chunk = await Promise.all(weeks.slice(i, i + 6).map((w) => historyJson(source, season, `view=mMatchup&view=mMatchupScore&scoringPeriodId=${w}`, cookie).then((d) => ({ w, d }))));
       for (const { w, d } of chunk) {
-        const mw = source.sport === "nba" ? matchupWeek(base, w) : w;
-        if (mw == null) throw new Error(`ESPN did not identify matchup week for scoring period ${w}`);
-        for (const g of d.schedule ?? []) {
-          for (const side of [g.home, g.away]) {
-            const entries = side?.rosterForCurrentScoringPeriod?.entries;
-            if (!side || !entries) continue;
-            for (const e of entries) {
-              const p = e.playerPoolEntry?.player ?? {};
-              const pid = String(e.playerId ?? p.id);
-              const pos = POS[Number(p.defaultPositionId)] ?? "";
-              const name = String(p.fullName ?? "");
-              names.set(pid, { name, pos });
-              rows.push({ league_id: leagueId, season, week: w, matchup_week: mw, espn_team_id: Number(side.teamId), player_espn_id: pid, player_name: name, position: pos, slot: SLOT[Number(e.lineupSlotId)] ?? "BE", points: Number(e.playerPoolEntry?.appliedStatTotal ?? 0) });
-          }
-          }
-        }
+        const daily = historyRosterRows(source, leagueId, season, w, d, base);
+        for (const r of daily) names.set(r.player_espn_id, { name: r.player_name, pos: r.position });
+        rows.push(...daily);
       }
     }
     const dedup = [...new Map(rows.map((r) => [`${r.week}:${r.espn_team_id}:${r.player_espn_id}`, r])).values()];
@@ -224,8 +212,11 @@ export const importHistoryDetail = createServerFn({ method: "POST" })
     }
     const lore = (source.sport === "nba" ? [] : savedRows ?? []).map((r: any) => ({ season, week: r.week, team: String(r.espn_team_id), player: r.player_espn_id, name: r.player_name, pos: r.position, slot: r.slot, pts: r.points }));
     const trades = tradesFromRosters(lore, season);
-    if (endPeriod >= lastAvailable && source.sport === "nfl") await a.from("league_history_trades").delete().eq("league_id", leagueId).eq("season", season);
-    if (endPeriod >= lastAvailable && trades.length) {
+    const coveredPeriods = new Set(savedRows.map((r) => Number(r.week)));
+    const complete = Array.from({ length: lastAvailable }, (_, i) => i + 1).every((w) => coveredPeriods.has(w));
+    if (endPeriod >= lastAvailable && source.sport === "nfl" && !complete) throw new Error("Import all earlier scoring periods before rebuilding trades; existing trades were preserved");
+    if (complete && source.sport === "nfl") { const { error } = await a.from("league_history_trades").delete().eq("league_id", leagueId).eq("season", season); if (error) throw new Error(error.message); }
+    if (complete && trades.length) {
       const { error } = await a.from("league_history_trades").insert(trades.map((t) => ({ league_id: leagueId, season, week: t.week, team_a: Number(t.teamA), team_b: Number(t.teamB), a_gets: t.aGets, b_gets: t.bGets })));
       if (error) throw new Error(error.message);
     }
