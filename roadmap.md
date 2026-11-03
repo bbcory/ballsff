@@ -1,10 +1,12 @@
 # Open work
 
 ## Full ESPN basketball sync
-- [ ] Remove football-only league/season assumptions from the shared ESPN history importer; use the linked basketball league and stable team IDs.
-- [ ] Import basketball seasons, matchup results, player box scores, drafts and evidence-backed trades into shared History/Rivalries/GOAT Ladder.
-- [ ] Extend ongoing basketball mirroring to confirmed results and expose league-specific full sync controls; preserve custom scoring and BB lineup edits.
-- [ ] Verify real ESPN basketball data, regression tests and authenticated readback where an authorized session is available.
+- [x] Shared ESPN history importer supports the linked basketball league, provider ending-year seasons, stable team IDs and daily scoring periods mapped to matchup weeks.
+- [x] Current basketball import: 10 confirmed matchups, 2,083 player-day rows through period 14 and 130 draft picks. History, Record Book, rivalries and GOAT Ladder use shared calculations; coaching uses separate daily evidence.
+- [x] Ongoing basketball mirroring includes confirmed results and latest two published player-day snapshots. Native league scoring/player stats and unchanged BB lineup edits are preserved. Admin controls select a league, show progress/errors and refresh successful partial imports.
+- [x] Authenticated Cory readback: basketball GOAT Ladder renders all 10 managers, big balls 38.1 and osama bin buckets 37.9 at verification; no browser errors. 27 regression tests passed; preview build OK.
+- [ ] Older basketball seasons 2023–2025: ESPN advertises them but returns no accessible league data without valid league cookies. No credentials are stored for this league yet.
+- [ ] Basketball historical trade evidence: public feed does not supply verified trade assets; missing trade credit remains neutral rather than inferred from daily add/drop churn. Full trade parity waits on accessible ESPN transaction evidence.
 
 ## Graphic summary writing
 - [x] Replace canned takes with one/two-sentence conversational topic-specific evidence angles; remove unsupported causal claims and generic hype, preserve graphic layout/manual edits, and resolve identical text for preview/caption/save.

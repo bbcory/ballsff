@@ -179,8 +179,8 @@ export const getLoreGame = createServerFn({ method: "POST" })
     const [season = NaN, week = NaN, home = NaN, away = NaN] = data.gameId.split("-").map(Number);
     if (![season, week, home, away].every(Number.isFinite)) throw new Error("Unknown game");
     const a = await db();
-    const [{ data: rows }, { data: game }, { data: hf }] = await Promise.all([
-      a.from("league_history_rosters").select("espn_team_id, player_name, position, slot, points, week, matchup_week").eq("league_id", data.leagueId).eq("season", season).or(`matchup_week.eq.${week},and(matchup_week.is.null,week.eq.${week})`).in("espn_team_id", [home, away]),
+    const [rows, { data: game }, { data: hf }] = await Promise.all([
+      all(() => a.from("league_history_rosters").select("espn_team_id, player_espn_id, player_name, position, slot, points, week, matchup_week").eq("league_id", data.leagueId).eq("season", season).or(`matchup_week.eq.${week},and(matchup_week.is.null,week.eq.${week})`).in("espn_team_id", [home, away]).order("id")),
       a.from("league_history_matchups").select("home_pts, away_pts, is_playoff").eq("league_id", data.leagueId).eq("season", season).eq("week", week).eq("home_espn_id", home).eq("away_espn_id", away).maybeSingle(),
       a.from("league_history_franchises").select("espn_team_id, team_name, owner_name").eq("league_id", data.leagueId).eq("season", season).in("espn_team_id", [home, away]),
     ]);
@@ -190,7 +190,7 @@ export const getLoreGame = createServerFn({ method: "POST" })
       name: (hf ?? []).find((f: any) => f.espn_team_id === id)?.team_name ?? "Team",
       owner: (hf ?? []).find((f: any) => f.espn_team_id === id)?.owner_name ?? "",
       players: [...(rows ?? []).filter((r: any) => r.espn_team_id === id).reduce((m: Map<string, any>, r: any) => {
-          const key = `${r.player_name}:${r.position}:${r.slot}`;
+          const key = `${r.player_espn_id}:${r.slot}`;
           const old = m.get(key); m.set(key, { name: r.player_name, pos: r.position, slot: r.slot, pts: (old?.pts ?? 0) + Number(r.points) }); return m;
         }, new Map<string, any>()).values()]
         .sort((x: any, y: any) => ORDER.indexOf(x.slot) - ORDER.indexOf(y.slot) || y.pts - x.pts),
