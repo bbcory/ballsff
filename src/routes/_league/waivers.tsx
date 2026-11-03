@@ -8,6 +8,8 @@ import { useActiveLeague } from "@/lib/active-league";
 import { leagueWaiversQuery } from "@/lib/engine-queries";
 import { cancelWaiverClaim, processWaiversNow } from "@/lib/engine.functions";
 import { useOpenPlayer } from "@/lib/player-sheet";
+import { knockoutBoardQuery } from "@/lib/knockout-queries";
+import { LootDrop } from "@/components/league/knockout-panels";
 
 export const Route = createFileRoute("/_league/waivers")({
   head: () => ({
@@ -22,6 +24,13 @@ export const Route = createFileRoute("/_league/waivers")({
   }),
   component: WaiversPage,
 });
+
+function KnockoutLoot() {
+  const { activeLeagueId, activeLeague } = useActiveLeague();
+  const q = useQuery({ ...knockoutBoardQuery(activeLeagueId), enabled: Boolean(activeLeagueId && activeLeague?.isKnockout) });
+  if (!activeLeague?.isKnockout || !q.data?.enabled) return null;
+  return <LootDrop board={q.data} />;
+}
 
 function WaiversPage() {
   const { activeLeagueId, isCommish } = useActiveLeague();

@@ -1,3 +1,4 @@
+import { KnockoutHomeCard } from "@/components/league/knockout-panels";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery } from "@tanstack/react-query";
@@ -92,7 +93,8 @@ function FootballDashboard() {
   return (
     <>
       <PinnedNote />
-      <EngineHero />
+      <KnockoutHomeCard />
+      {!activeLeague?.isKnockout && <EngineHero />}
       <TradeOffersStrip leagueId={activeLeagueId} />
       <ChampionBanner />
       <ExpansionLiveBanner leagueId={activeLeagueId} />
