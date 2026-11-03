@@ -1,5 +1,9 @@
 # Open work
 
+## Graphic summary writing
+- [ ] Replace canned takes with short conversational, topic-specific evidence and varied framing; preserve graphic layouts and manual edits.
+- [ ] Keep prior drafts out of regeneration choices and verify summary evidence/variation rules and the existing controls.
+
 ## Top Performers finished-game correction
 - [x] Replace weekly-snapshot default with exact-game selection, verified athlete identity and refreshed game box-score scoring. Real Bears–Seahawks source verified: Swift 27.9, Smith-Njigba 23.8, Burden 18.6 PPR; 22 tests pass and build OK. Box feed lacks two-point conversions and labels this limitation. Admin page walkthrough remains unverified because self-session mint cannot find the requesting account; not published.
 
