@@ -60,7 +60,7 @@ function spotlightSections(p: LabPlayer, intel: LabIntel | null | undefined, con
 }
 
 /** rank: position in the full post when this renders one carousel slide (keeps "02" on player two's slide). */
-export function GraphicPlayers({ players, intel, config, onDetail, rank, spotlight = false }: { players: LabPlayer[]; intel: LabIntel | null | undefined; config: GraphicConfig; onDetail: (id: string) => void; rank?: number; spotlight?: boolean }) {
+export function GraphicPlayers({ players, intel, config, onDetail, rank, spotlight = false }: { players: LabPlayer[]; intel: LabIntel | null | undefined; config: GraphicConfig; onDetail: (id: string) => void; rank?: number | undefined; spotlight?: boolean }) {
   return <div className={`social-player-list ${config.layout === "hero" ? "social-hero-list" : ""}`}>
     {players.map((p, i) => {
       const ctx = cardContext(p, intel, config.template, config.week);
