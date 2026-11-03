@@ -1,7 +1,7 @@
 # Open work
 
 ## Top Performers finished-game correction
-- [ ] Replace weekly-snapshot default with exact-game selection, verified athlete identity and refreshed game box-score scoring; test final-game values and missing-row isolation.
+- [x] Replace weekly-snapshot default with exact-game selection, verified athlete identity and refreshed game box-score scoring. Real Bears–Seahawks source verified: Swift 27.9, Smith-Njigba 23.8, Burden 18.6 PPR; 22 tests pass and build OK. Box feed lacks two-point conversions and labels this limitation. Admin page walkthrough remains unverified because self-session mint cannot find the requesting account; not published.
 
 ## Real-inspired live game screens
 - [x] Connected play rows with integrated score/time/down headers, explicit penalty acceptance and team/role-resolved secondary athletes; player stat reads prefer exact athlete IDs.

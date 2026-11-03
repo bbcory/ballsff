@@ -33,6 +33,7 @@
 - Profile honors are separate cosmetic storage/insignia; server admin checks and admin-only RLS guard awards/removal.
 - Account/Chat share FriendsDirectory and ContactMember; scoped game conversations and expiring friend presence use RLS for privacy.
 - Creator Studio lazy-loads tools; admin RPCs verify roles. Dossiers/graphics reuse preset intel, never guessed telemetry. Social configs are typed; recap deltas use earlier PPR, not current projections. Shared stage owns fixed-format exports/controls. Portraits use player-photo.ts ID fallbacks.
+- Creator game recaps use creator-game.ts to replace weekly snapshot outcomes with the selected ESPN event's box-score evidence, matched by athlete ID; gameId persists and missing rows never inherit weekly scores.
 - Public /lab never imports the admin HQ model (tested); feed gaps use public fallbacks (nflverse by ESPN id, ESPN lines, Open-Meteo), never invented values.
 - Lab: player-context.ts for roles/availability; roster advice only with 'Use my team'. Start/Sit explanations share start-sit-reasoning.ts, preserving league-scored picks and honest evidence.
 - Start/Sit full-screen comparisons render in a body portal using loaded projections and shared evidence, not new valuation inputs — avoids layout clipping and scoring drift.
