@@ -460,5 +460,5 @@ Plan: .lovable/plan/graphs-across-the-app-2026-10-20.md
 - [x] Knockout format (NFL): create/settings controls, chop schedule, tiebreakers, trades off, $0-bid knob, short bench + $1,000 FAAB defaults
 - [x] Chopping Block (Scores/Home/menu), Graveyard, Loot Drop on Waivers, first-open Knockout guide
 - [x] Tuesday rollover chop + commissioner "Settle now"; knocked-out teams locked out of lineups/claims/trades
-- [ ] Save knockout results table in the database (backend connection timed out twice; retry)
+- [x] Save knockout results table in the database
 - [x] In-game injury zero-out for live projections
