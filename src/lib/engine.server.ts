@@ -443,6 +443,7 @@ export async function listUserLeagues(userId: string) {
         sport: (r.leagues!.sport ?? "nfl") as FantasySport,
         scoringFormat: (r.leagues!.scoring_format ?? "points") as ScoringFormat,
         isDynasty: r.leagues!.league_format === "dynasty" || r.leagues!.league_format === "keeper",
+        isKnockout: r.leagues!.league_format === "knockout",
         myTeamId: mine?.id ?? null,
         myTeamName: mine?.name ?? null,
       };
