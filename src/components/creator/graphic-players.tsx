@@ -52,23 +52,33 @@ export function Section({ s }: { s: CardSection }) {
   </svg><p className="social-chart-key text-muted-foreground"><span className="text-lab">━ Actual</span> <span>┅ Projected</span> · green = beat it</p></div>;
 }
 
-export function GraphicPlayers({ players, intel, config, onDetail }: { players: LabPlayer[]; intel: LabIntel | null | undefined; config: GraphicConfig; onDetail: (id: string) => void }) {
+/** Spotlight slides add the outlook sections (schedule, usage) the topic card does not already carry. */
+function spotlightSections(p: LabPlayer, intel: LabIntel | null | undefined, config: GraphicConfig, own: CardSection[]) {
+  const kinds = new Set(own.map((s) => s.kind));
+  const extra = cardContext(p, intel, "spotlight", config.week).sections.filter((s) => !kinds.has(s.kind));
+  return [...own, ...extra].slice(0, 6);
+}
+
+/** rank: position in the full post when this renders one carousel slide (keeps "02" on player two's slide). */
+export function GraphicPlayers({ players, intel, config, onDetail, rank, spotlight = false }: { players: LabPlayer[]; intel: LabIntel | null | undefined; config: GraphicConfig; onDetail: (id: string) => void; rank?: number | undefined; spotlight?: boolean }) {
   return <div className={`social-player-list ${config.layout === "hero" ? "social-hero-list" : ""}`}>
     {players.map((p, i) => {
       const ctx = cardContext(p, intel, config.template, config.week);
       const rating = config.ratings[p.id] ?? suggestRating(config.template, ctx.facts);
-      const summary = config.notes[p.id] || draftSummary(config.template, ctx.facts, rating, 0, i);
+      const n = rank ?? i;
+      const summary = config.notes[p.id] || draftSummary(config.template, ctx.facts, rating, 0, n);
+      const sections = spotlight ? spotlightSections(p, intel, config, ctx.sections) : ctx.sections;
       const lead = players.length <= 1 || (config.layout === "hero" && i === 0);
       // Big lists keep one section per card so the post stays readable instead of shrinking.
-      const limit = players.length <= 1 ? 5 : players.length >= 4 ? (lead ? 2 : 1) : lead || players.length === 2 ? 3 : 2;
+      const limit = spotlight ? 6 : players.length <= 1 ? 5 : players.length >= 4 ? (lead ? 2 : 1) : lead || players.length === 2 ? 3 : 2;
       const ratingFirst = RATING_CENTRIC.has(config.template);
       const tone = toneClass[config.template];
       return <article key={p.id} className={`social-player social-player-rich social-t-${config.template} ${tone} ${lead && players.length > 1 ? "social-player-hero" : ""}`}>
-        <div className="social-player-top"><span className={`font-display text-xl ${tone}`}>0{i + 1}</span><span className="text-[10px] font-bold uppercase text-muted-foreground">{p.pos} · {p.team}{p.posRank ? ` · ${p.pos}${p.posRank}` : ""}</span>{p.injury && <span className="ml-auto text-[10px] font-bold text-destructive">{p.injury}</span>}</div>
+        <div className="social-player-top"><span className={`font-display text-xl ${tone}`}>0{n + 1}</span><span className="text-[10px] font-bold uppercase text-muted-foreground">{p.pos} · {p.team}{p.posRank ? ` · ${p.pos}${p.posRank}` : ""}</span>{p.injury && <span className="ml-auto text-[10px] font-bold text-destructive">{p.injury}</span>}</div>
         <div className="social-player-identity"><PlayerPhoto player={p} className="social-portrait" /><div className="min-w-0 flex-1"><Button variant="ghost" className="social-player-name h-auto w-full justify-start whitespace-normal p-0 text-left font-display hover:bg-transparent" onClick={() => onDetail(p.id)} aria-label={`Inspect ${p.name}`}>{p.name}</Button>{ctx.headline.sub && <p className={`mt-1 text-[11px] font-semibold ${tone}`}>{ctx.headline.sub}</p>}{!ratingFirst && <RatingBadge template={config.template} rating={rating} />}</div>
           {ratingFirst ? <div className="social-player-number social-number-rating"><RatingBadge template={config.template} rating={rating} /></div> : <div className="social-player-number"><strong className={`font-display ${ctx.headline.tone ? toneText(ctx.headline.tone) : tone}`}>{ctx.headline.value}</strong><span className="block text-[9px] font-bold uppercase text-muted-foreground">{ctx.headline.unit}</span></div>}
         </div>
-        <div className="social-sections">{ctx.sections.slice(0, limit).map((s, k) => <Section key={`${s.kind}-${k}`} s={s} />)}</div>
+        <div className="social-sections">{sections.slice(0, limit).map((s, k) => <Section key={`${s.kind}-${k}`} s={s} />)}</div>
         {summary && <p className="social-take text-xs">{summary}</p>}
         {ctx.caution && <p className="social-caution text-muted-foreground">{ctx.caution}</p>}
       </article>;

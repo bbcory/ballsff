@@ -31,7 +31,16 @@ function fitText(ctx: CanvasRenderingContext2D, text: string, max: number, start
   do { ctx.font = `${size}px ${family}`; size -= 4; } while (ctx.measureText(text).width > max && size > 40);
   return size + 4;
 }
-export async function paintCover(canvas: HTMLCanvasElement, opts: { title: string; kicker: string; players: CoverPlayer[] }) {
+/** Blacked-out cutout of the real headshot with a gold rim glow; the pose stays, the face doesn't. */
+function drawSilhouette(ctx: CanvasRenderingContext2D, img: HTMLImageElement, x: number, y: number, w: number, h: number) {
+  const off = document.createElement("canvas"); off.width = Math.round(w); off.height = Math.round(h);
+  const o = off.getContext("2d"); if (!o) return;
+  o.drawImage(img, 0, 0, off.width, off.height);
+  o.globalCompositeOperation = "source-in"; o.fillStyle = "#02050d"; o.fillRect(0, 0, off.width, off.height);
+  ctx.save(); ctx.shadowColor = GOLD; ctx.shadowBlur = 38; ctx.drawImage(off, x, y, w, h); ctx.shadowBlur = 14; ctx.drawImage(off, x, y, w, h); ctx.restore();
+}
+
+export async function paintCover(canvas: HTMLCanvasElement, opts: { title: string; kicker: string; players: CoverPlayer[]; mystery?: boolean }) {
   const ctx = canvas.getContext("2d"); if (!ctx) return;
   await document.fonts.load('100px "Bebas Neue"').catch(() => undefined);
   await document.fonts.load('700 40px "Barlow"').catch(() => undefined);
@@ -94,11 +103,22 @@ export async function paintCover(canvas: HTMLCanvasElement, opts: { title: strin
     const h = all.length === 1 ? 470 : i === 0 ? 450 : 380;
     const width = h * img.naturalWidth / img.naturalHeight;
     ctx.save(); ctx.beginPath(); ctx.rect(50, 1030, W - 100, 510); ctx.clip();
-    ctx.drawImage(img, cx - width / 2, 1500 - h, width, h); ctx.restore();
+    if (opts.mystery) drawSilhouette(ctx, img, cx - width / 2, 1500 - h, width, h);
+    else ctx.drawImage(img, cx - width / 2, 1500 - h, width, h);
+    ctx.restore();
+    if (opts.mystery) {
+      ctx.textAlign = "center"; ctx.font = `${all.length === 1 ? 150 : 110}px ${display}`; ctx.fillStyle = GOLD;
+      ctx.shadowColor = INK; ctx.shadowBlur = 24; ctx.fillText("?", cx, 1500 - h * 0.42); ctx.shadowBlur = 0;
+    }
   });
   ctx.fillStyle = INK; ctx.fillRect(0, 1500, W, H - 1500);
   ctx.strokeStyle = GOLD; ctx.lineWidth = 3;
   ctx.beginPath(); ctx.moveTo(76, 1510); ctx.lineTo(W - 76, 1510); ctx.stroke();
+  if (opts.mystery) {
+    ctx.font = `700 30px ${sans}`; ctx.textAlign = "center";
+    const tag = "WHO ARE THEY?  ·  SWIPE TO REVEAL", tw = ctx.measureText(tag).width + 56;
+    ctx.fillStyle = GOLD; ctx.fillRect((W - tw) / 2, 1040, tw, 54); ctx.fillStyle = INK; ctx.fillText(tag, W / 2, 1078);
+  }
   ctx.font = `700 36px ${sans}`;
   const kickerText = opts.kicker.toUpperCase();
   fitText(ctx, kickerText, W - 152, 36, sans);
@@ -120,13 +140,14 @@ export function CoverSlide({ players, title, kicker }: { players: CoverPlayer[];
   const [heroIds, setHeroIds] = useState<string[]>([]);
   const [customTitle, setCustomTitle] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [mystery, setMystery] = useState(false);
   const available = players.map((p) => p.player.id);
   const ids = heroIds.filter((id) => available.includes(id));
   const picked = (ids.length ? ids : available.slice(0, 1)).map((id) => players.find((p) => p.player.id === id)).filter((p): p is CoverPlayer => Boolean(p));
   const text = customTitle ?? title;
-  const key = `${text}|${kicker}|${picked.map((p) => p.player.id + p.stat).join(",")}`;
+  const key = `${text}|${kicker}|${mystery}|${picked.map((p) => p.player.id + p.stat).join(",")}`;
   useEffect(() => { setCustomTitle(null); }, [title]);
-  useEffect(() => { if (ref.current) void paintCover(ref.current, { title: text, kicker, players: picked }); }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (ref.current) void paintCover(ref.current, { title: text, kicker, players: picked, mystery }); }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
 
   function toggle(id: string) {
     const cur = ids.length ? ids : available.slice(0, 1);
@@ -137,7 +158,7 @@ export function CoverSlide({ players, title, kicker }: { players: CoverPlayer[];
   async function save() {
     const canvas = ref.current; if (!canvas || saving) return; setSaving(true);
     try {
-      await paintCover(canvas, { title: text, kicker, players: picked });
+      await paintCover(canvas, { title: text, kicker, players: picked, mystery });
       const blob = await new Promise<Blob | null>((r) => canvas.toBlob(r, "image/png")); if (!blob) throw new Error("Export failed");
       try { if (await saveImageToPhotos(blob)) { toast.success("Cover saved to your camera roll"); return; } } catch { /* fall back */ }
       const file = new File([blob], `bb-sports-cover-${Date.now()}.png`, { type: "image/png" });
@@ -152,6 +173,7 @@ export function CoverSlide({ players, title, kicker }: { players: CoverPlayer[];
   if (!players.length) return <section aria-label="TikTok cover slide" className="rounded-md border border-dashed border-border p-4 text-sm text-muted-foreground"><p className="flex items-center gap-2 font-semibold text-foreground"><Images className="h-4 w-4" />TikTok cover slide</p><p className="mt-1">Add players to your post and a first-slide cover will be built from them.</p></section>;
   return <section aria-label="TikTok cover slide" className="space-y-3 rounded-md border border-border p-4">
     <div className="flex items-center justify-between gap-2"><p className="flex items-center gap-2 font-semibold"><Images className="h-4 w-4 text-dynasty" />TikTok cover slide</p><Button size="sm" disabled={saving} onClick={() => void save()}><Download className="h-4 w-4" />{saving ? "Saving…" : "Save cover"}</Button></div>
+    <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={mystery} onChange={(e) => setMystery(e.target.checked)} />Mystery silhouette (hide who it is)</label>
     <Input aria-label="Cover title" value={text} onChange={(e) => setCustomTitle(e.target.value)} maxLength={40} />
     <div className="flex flex-wrap gap-2" aria-label="Cover players">{players.map((p) => { const on = picked.some((x) => x.player.id === p.player.id); return <Button key={p.player.id} variant="outline" size="sm" aria-pressed={on} className={`h-11 gap-2 ${on ? "border-dynasty bg-dynasty/10" : ""}`} onClick={() => toggle(p.player.id)}><PlayerPhoto player={p.player} className="h-8 w-8" />{p.player.name.split(" ").slice(-1)[0]}</Button>; })}</div>
     <canvas ref={ref} width={W} height={H} className="mx-auto block w-full max-w-[300px] rounded-md" aria-label="Cover slide preview" />
