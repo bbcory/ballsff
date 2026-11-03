@@ -1,10 +1,20 @@
 import { describe, expect, it } from "vitest";
-import { historySeason, historyUrl, historySlots, historyPositions, matchupWeek } from "../src/lib/espn-history";
+import { confirmedHistoryGames, historyRosterRows, historySeason, historyUrl, historySlots, historyPositions, matchupWeek } from "../src/lib/espn-history";
 import { isStarter, optimalScore, careers, type LoreGame } from "../src/lib/league-lore";
 import { goatLadder } from "../src/lib/goat-ladder";
 
 const source = { sport: "nba" as const, espnId: "1004722371", season: 2026, teams: {} };
 describe("football-equivalent ESPN basketball history", () => {
+  it("imports published matchup points without adding the same daily totals twice", () => {
+    const game = { matchupPeriodId: 1, winner: "HOME", home: { teamId: 1, totalPoints: 1343, pointsByScoringPeriod: { 1: 1000, 2: 343 } }, away: { teamId: 9, totalPoints: 1000 } };
+    expect(confirmedHistoryGames({ schedule: [game, { ...game, winner: "UNDECIDED" }] })).toEqual([{ week: 1, home: 1, away: 9, hp: 1343, ap: 1000, playoff: false }]);
+  });
+  it("imports only the selected day's athlete and ignores another matchup's stale roster", () => {
+    const side = { teamId: 1, pointsByScoringPeriod: { 6: 38 }, rosterForCurrentScoringPeriod: { entries: [{ playerId: 5104157, lineupSlotId: 5, playerPoolEntry: { appliedStatTotal: 38, player: { fullName: "Guard", defaultPositionId: 1 } } }] } };
+    const data = { schedule: [{ matchupPeriodId: 1, home: side }, { matchupPeriodId: 2, home: { ...side, pointsByScoringPeriod: { 7: 100 }, rosterForCurrentScoringPeriod: { entries: [{ ...side.rosterForCurrentScoringPeriod.entries[0], playerPoolEntry: { appliedStatTotal: 999 } }] } } }] };
+    const rows = historyRosterRows(source, "league", 2026, 6, data, data);
+    expect(rows).toHaveLength(1); expect(rows[0]?.points).toBe(38); expect(rows[0]?.player_espn_id).toBe("5104157"); expect(rows[0]?.matchup_week).toBe(1);
+  });
   it("selects the basketball league and ending-year provider season", () => {
     expect(historyUrl(source, 2026, "view=mTeam")).toBe("https://lm-api-reads.fantasy.espn.com/apis/v3/games/fba/seasons/2027/segments/0/leagues/1004722371?view=mTeam");
     expect(historySeason(source, 2024)).toBe(2023);

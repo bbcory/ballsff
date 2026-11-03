@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { suggestTeam } from "./league-history";
-import { historySlots, historyPositions, matchupWeek, historySeason, type HistorySource } from "./espn-history";
+import { confirmedHistoryGames, historyRosterRows, historySeason, type HistorySource } from "./espn-history";
 import { historySource, historyJson } from "./espn-history.server";
 
 
@@ -27,16 +27,7 @@ async function pullSeason(source: HistorySource, season: number, cookie: string 
     const name = String(t.name ?? [t.location, t.nickname].filter(Boolean).join(" ") ?? `Team ${t.id}`);
     return { id: Number(t.id), name, ownerIds, ownerName: ownerIds.map((o: string) => members.get(o)).filter(Boolean).join(", ") };
   });
-  const games = (d.schedule ?? [])
-    .filter((g: any) => g.home?.teamId != null && g.away?.teamId != null && g.winner && g.winner !== "UNDECIDED")
-    .map((g: any) => ({
-      week: Number(g.matchupPeriodId),
-      home: Number(g.home.teamId),
-      away: Number(g.away.teamId),
-      hp: Number(g.home.totalPoints ?? 0),
-      ap: Number(g.away.totalPoints ?? 0),
-      playoff: g.playoffTierType === "WINNERS_BRACKET",
-    }));
+  const games = confirmedHistoryGames(d);
   return { teams, games };
 }
 
@@ -184,7 +175,6 @@ export const importHistoryDetail = createServerFn({ method: "POST" })
     const cookie = cred ? `SWID=${cred.swid}; espn_s2=${cred.espn_s2}` : null;
     const { season, leagueId } = data;
     const base = await historyJson(source, season, "view=mSettings&view=mDraftDetail&view=mTeam&view=mMatchupScore", cookie);
-    const SLOT = historySlots(source.sport), POS = historyPositions(source.sport);
     const last = Number(base.status?.finalScoringPeriod ?? base.settings?.scheduleSettings?.matchupPeriodCount ?? 17) || 17;
     const rows: any[] = [];
     const names = new Map<string, { name: string; pos: string }>();
@@ -194,26 +184,9 @@ export const importHistoryDetail = createServerFn({ method: "POST" })
     for (let i = 0; i < weeks.length; i += 6) {
       const chunk = await Promise.all(weeks.slice(i, i + 6).map((w) => historyJson(source, season, `view=mMatchup&view=mMatchupScore&scoringPeriodId=${w}`, cookie).then((d) => ({ w, d }))));
       for (const { w, d } of chunk) {
-        const mw = source.sport === "nba" ? matchupWeek(base, w) : w;
-        if (mw == null) throw new Error(`ESPN did not identify matchup week for scoring period ${w}`);
-        let periodRows = 0;
-        for (const g of d.schedule ?? []) {
-          if (Number(g.matchupPeriodId) !== mw) continue;
-          for (const side of [g.home, g.away]) {
-            const entries = side?.rosterForCurrentScoringPeriod?.entries;
-            if (!side || !entries) continue;
-            for (const e of entries) {
-              const p = e.playerPoolEntry?.player ?? {};
-              const pid = String(e.playerId ?? p.id);
-              const pos = POS[Number(p.defaultPositionId)] ?? "";
-              const name = String(p.fullName ?? "");
-              names.set(pid, { name, pos });
-              rows.push({ league_id: leagueId, season, week: w, matchup_week: mw, espn_team_id: Number(side.teamId), player_espn_id: pid, player_name: name, position: pos, slot: SLOT[Number(e.lineupSlotId)] ?? "BE", points: Number(e.playerPoolEntry?.appliedStatTotal ?? 0) });
-              periodRows++;
-          }
-          }
-        }
-        if (!periodRows) throw new Error(`ESPN returned no roster evidence for scoring period ${w}; existing history was preserved`);
+        const daily = historyRosterRows(source, leagueId, season, w, d, base);
+        for (const r of daily) names.set(r.player_espn_id, { name: r.player_name, pos: r.position });
+        rows.push(...daily);
       }
     }
     const dedup = [...new Map(rows.map((r) => [`${r.week}:${r.espn_team_id}:${r.player_espn_id}`, r])).values()];

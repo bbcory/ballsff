@@ -18,3 +18,29 @@ export function matchupWeek(d: any, period: number): number | null {
   }
   return weeks.size === 1 ? [...weeks][0] ?? null : null;
 }
+
+/** The provider's published matchup total, never a running season total. */
+export function confirmedHistoryGames(d: any) {
+  return (d.schedule ?? []).filter((g: any) => g.home?.teamId != null && g.away?.teamId != null && g.winner && g.winner !== "UNDECIDED" && Number.isFinite(g.home.totalPoints) && Number.isFinite(g.away.totalPoints))
+    .map((g: any) => ({ week: Number(g.matchupPeriodId), home: Number(g.home.teamId), away: Number(g.away.teamId), hp: Number(g.home.totalPoints), ap: Number(g.away.totalPoints), playoff: g.playoffTierType === "WINNERS_BRACKET" }));
+}
+
+/** Read only the selected matchup's daily roster evidence. */
+export function historyRosterRows(source: HistorySource, leagueId: string, season: number, period: number, d: any, metadata: any) {
+  const week = source.sport === "nba" ? matchupWeek(metadata, period) : period;
+  if (week == null) throw new Error(`ESPN did not identify matchup week for scoring period ${period}`);
+  const slots = historySlots(source.sport), positions = historyPositions(source.sport);
+  const rows = [];
+  for (const game of d.schedule ?? []) {
+    if (Number(game.matchupPeriodId) !== week) continue;
+    for (const side of [game.home, game.away]) for (const e of side?.rosterForCurrentScoringPeriod?.entries ?? []) {
+      const player = e.playerPoolEntry?.player ?? {};
+      const id = e.playerId ?? player.id;
+      const points = e.playerPoolEntry?.appliedStatTotal;
+      if (id == null || side.teamId == null || !Number.isFinite(points)) throw new Error(`ESPN returned incomplete player evidence for scoring period ${period}`);
+      rows.push({ league_id: leagueId, season, week: period, matchup_week: source.sport === "nba" ? week : null, espn_team_id: Number(side.teamId), player_espn_id: String(id), player_name: String(player.fullName ?? ""), position: positions[Number(player.defaultPositionId)] ?? "", slot: slots[Number(e.lineupSlotId)] ?? "BE", points: Number(points) });
+    }
+  }
+  if (!rows.length) throw new Error(`ESPN returned no roster evidence for scoring period ${period}; existing history was preserved`);
+  return [...new Map(rows.map((r) => [`${r.espn_team_id}:${r.player_espn_id}`, r])).values()];
+}
