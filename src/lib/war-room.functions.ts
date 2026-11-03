@@ -225,6 +225,21 @@ export const getRivalries = createServerFn({ method: "POST" })
   .handler(async ({ data, context }): Promise<RivalryData> => {
     await assertMember(data.leagueId, context.userId);
     const a = await db();
+    const { data: sportLeague } = await a.from("leagues").select("sport").eq("id", data.leagueId).maybeSingle();
+    const { isDailySport } = await import("./fantasy-sports");
+    if (isDailySport(sportLeague?.sport)) {
+      const [{ hoopsLoreGames }, { historyGames, formerTeams }] = await Promise.all([import("./hoops.server"), import("./league-history")]);
+      const [{ data: teams }, { data: hf }, { data: hm }, native] = await Promise.all([
+        a.from("teams_v2").select("id,name,owner_user_id").eq("league_id", data.leagueId),
+        a.from("league_history_franchises").select("season,espn_team_id,owner_ids,team_name,team_id,former_label").eq("league_id", data.leagueId),
+        a.from("league_history_matchups").select("season,week,home_espn_id,away_espn_id,home_pts,away_pts,is_playoff").eq("league_id", data.leagueId),
+        hoopsLoreGames(data.leagueId),
+      ]);
+      const imported = historyGames((hf ?? []) as any, (hm ?? []) as any);
+      const covered = new Set(imported.map((g) => `${g.season}:${g.week}:${[g.homeId, g.awayId].sort().join(":")}`));
+      const current = native.games.filter((g) => !covered.has(`${native.season}:${g.week}:${[g.home, g.away].sort().join(":")}`)).map((g) => ({ season: native.season, week: g.week, homeId: g.home, awayId: g.away, homePts: g.homePts, awayPts: g.awayPts, playoff: g.playoff }));
+      return { teams: [...(teams ?? []), ...formerTeams((hf ?? []) as any)], games: [...imported, ...current] };
+    }
     const { currentWeek } = await import("./lineup.server");
     const [{ season, week }, { data: teams }, { data: league }, { data: sched }, { data: scores }] = await Promise.all([
       currentWeek(),
