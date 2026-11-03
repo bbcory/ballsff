@@ -620,6 +620,12 @@ export async function saveLineup(
 /** Randomised, balanced round-robin schedule for the whole regular season. */
 export async function generateSchedule(leagueId: string) {
   const db = await admin();
+  // Knockout leagues are all-play: no head-to-head pairings at all.
+  const { data: fmt } = await db.from("leagues").select("league_format").eq("id", leagueId).maybeSingle();
+  if (fmt?.league_format === "knockout") {
+    await db.from("schedule_matchups").delete().eq("league_id", leagueId);
+    return { weeks: 0, games: 0 };
+  }
   const weeks = await leagueWeeks(leagueId);
   const { data: teams } = await db.from("teams_v2").select("id, draft_slot").eq("league_id", leagueId).order("draft_slot");
   const list = (teams ?? []).map((t) => t.id);
