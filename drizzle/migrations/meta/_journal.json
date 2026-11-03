@@ -1051,6 +1051,13 @@
       "when": 1793744070811,
       "tag": "0149_create_knockout_results",
       "breakpoints": true
+    },
+    {
+      "idx": 150,
+      "version": "7",
+      "when": 1793746233100,
+      "tag": "0150_power_rankings_per_league",
+      "breakpoints": true
     }
   ]
 }
