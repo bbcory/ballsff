@@ -84,6 +84,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [isCommish, setIsCommish] = useState(false);
   const [isSiteAdmin, setIsSiteAdmin] = useState(false);
 
+  const userIdRef = useRef<string | null>(null);
   const hydrate = useCallback(async (nextUser: User | null) => {
     setUser(nextUser);
     if (!nextUser) {
@@ -102,13 +103,29 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     let active = true;
     void (async () => {
-      const { data } = await supabase.auth.getSession();
+      // A slow backend or flaky phone network can make the first restore fail
+      // even though a valid login is stored. Retry instead of showing the
+      // signed-out screen; supabase keeps the stored session on network errors.
+      let session = null as Awaited<ReturnType<typeof supabase.auth.getSession>>["data"]["session"];
+      for (let attempt = 0; attempt < 4; attempt++) {
+        const { data, error } = await supabase.auth.getSession();
+        session = data.session;
+        if (session || !error) break;
+        await new Promise((r) => setTimeout(r, 800 * (attempt + 1)));
+        if (!active) return;
+      }
       if (!active) return;
-      await hydrate(data.session?.user ?? null);
+      userIdRef.current = session?.user?.id ?? null;
+      await hydrate(session?.user ?? null);
       if (active) setReady(true);
     })();
     const { data: sub } = supabase.auth.onAuthStateChange((event, session) => {
-      if (event === "TOKEN_REFRESHED" || event === "INITIAL_SESSION") return;
+      const nextId = session?.user?.id ?? null;
+      // Token refreshes are ignored only when they don't change who is signed in;
+      // a late successful refresh must restore a login the launch missed.
+      if ((event === "TOKEN_REFRESHED" || event === "INITIAL_SESSION") && nextId === userIdRef.current) return;
+      if (event === "INITIAL_SESSION" && !nextId) return;
+      userIdRef.current = nextId;
       void hydrate(session?.user ?? null);
     });
     return () => {
