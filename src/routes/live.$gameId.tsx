@@ -4,7 +4,7 @@ import { GameFlowSections } from "@/components/live/game-flow";
 import { GameSocial } from "@/components/live/game-social";
 import { useEffect, useMemo, useState } from "react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useSuspenseQuery, useQueryClient } from "@tanstack/react-query";
 
 import { APP_NAME } from "@/lib/app-config";
 import { isSportKey, periodText, sportHasClock, startEventLabel, type SportKey } from "@/lib/sports-config";
@@ -87,7 +87,7 @@ function GameCenterPage() {
   const { gameId } = Route.useParams();
   const { sport, competition, date } = Route.useSearch();
   const activeCompetition = normalizeCompetition(sport, competition);
-  const gameQuery = useQuery(scoreGameQuery(sport, gameId, activeCompetition));
+  const gameQuery = useSuspenseQuery(scoreGameQuery(sport, gameId, activeCompetition));
   const { data } = gameQuery;
   const { user } = useAuth();
   const queryClient = useQueryClient();

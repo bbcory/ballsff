@@ -782,7 +782,7 @@ export function PlayRow({
               {[hoops ? "" : tagged.shot, tagged.blockedBy ? `Blocked by ${tagged.blockedBy}` : ""].filter(Boolean).join(" · ")}
             </p>
           ) : null}
-          {tagged?.context ? (
+          {tagged?.context && !(hoops && /straight .*points|on a \d+-0 run/i.test(tagged.context)) ? (
             <p className="mt-0.5 truncate text-[10px] font-semibold text-primary/90">{tagged.context}</p>
           ) : null}
           {tagged && tagged.tags.length > 0 ? (

@@ -40,6 +40,7 @@ export function footballPlayAthletes(sport: SportKey, play: LivePlay, tables: At
 
 export function isFoulRibbon(sport: SportKey, play: LivePlay) {
   return isHoops(sport) && !play.isScoring && !play.isTurnover
+    && !/turnover/i.test(`${play.playType} ${play.text}`)
     && /\bfoul\b|timeout|violation|jump ball/i.test(`${play.playType} ${play.text}`);
 }
 
