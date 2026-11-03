@@ -11,6 +11,9 @@ import {
   Footprints,
   Goal,
   Hand,
+  Hourglass,
+  TrendingUp,
+  RotateCcw,
   Shield,
   TriangleAlert,
   Trophy,
@@ -26,6 +29,7 @@ import type { PlayContext } from "@/lib/play-tags";
 import { PlayScoreBadge } from "./career-moments";
 import { hoopsPlayName, shortName } from "@/lib/hoops-play-name";
 import { injuryLabel, playInjuries } from "@/lib/live-injuries";
+import { isFoulRibbon, unresolvedPlay, type FeedChip, type PlayAthlete } from "@/lib/live-feed-details";
 
 export interface LivePlay {
   sequence: number;
@@ -307,7 +311,7 @@ function playCue(sport: SportKey, play: LivePlay): PlayCue {
 /** The specific penalty call, who it's on, and the yardage, from the feed's play text. */
 export function penaltyCall(text: string) {
   if (!/penalt/i.test(text)) return null;
-  const known = text.match(/\b(defensive |offensive |pass interference|face mask|facemask|holding|false start|encroachment|offsides?|delay of game|unnecessary roughness|unsportsmanlike conduct|roughing the (?:passer|kicker|punter)|illegal (?:block|contact|formation|motion|shift|hands|use of hands|forward pass|man downfield|blindside block)|clipping|chop block|intentional grounding|personal foul|tripping|horse ?collar|taunting|neutral zone infraction|ineligible (?:receiver )?downfield|kick catch interference|fair catch interference|running into the kicker|leverage|leaping|low block|targeting|disqualification)\b/i)?.[0];
+  const known = text.match(/\b((?:defensive |offensive )?(?:pass interference|face mask|facemask|holding|false start|encroachment|offsides?|delay of game|unnecessary roughness|unsportsmanlike conduct|roughing the (?:passer|kicker|punter)|illegal (?:block|contact|formation|motion|shift|hands|use of hands|forward pass|man downfield|blindside block)|clipping|chop block|intentional grounding|personal foul|tripping|horse ?collar|taunting|neutral zone infraction|ineligible (?:receiver )?downfield|kick catch interference|fair catch interference|running into the kicker|leverage|leaping|low block|targeting|disqualification))\b/i)?.[0];
   const call = known
     ? known.replace(/\b\w/g, (c) => c.toUpperCase()).replace(/\bOf\b|\bThe\b|\bInto\b|\bOn\b/g, (m) => m.toLowerCase())
     : null;
@@ -585,7 +589,8 @@ export function resultHeadline(sport: SportKey, play: LivePlay, cue: Pick<PlayCu
     if (pen) {
       const call = pen.call ?? "Penalty";
       if (pen.declined) return `${call} — declined`;
-      return pen.yards ? `${call} — ${pen.yards} yds` : call;
+      const accepted = /accepted|enforced/i.test(text) ? ", accepted" : "";
+      return `${pen.yards ? `${pen.yards}-yd ` : ""}${call}${accepted}${pen.noPlay ? " · No play" : ""}`;
     }
     if (/sack/i.test(all)) return yards ? `Sacked for ${Math.abs(Number(yards))} yds` : "Sack";
     if (/intercept/i.test(all)) return "Interception";
@@ -641,6 +646,9 @@ export function PlayRow({
   milestones = [],
   statFor,
   tagged,
+  athletes = [],
+  chips = [],
+  live = false,
 }: {
   sport: SportKey;
   play: LivePlay;
@@ -653,6 +661,9 @@ export function PlayRow({
   statFor?: (play: LivePlay) => string;
   /** Objective situation/style tags and a short player context line. */
   tagged?: PlayContext | undefined;
+  athletes?: PlayAthlete[];
+  chips?: FeedChip[];
+  live?: boolean;
 }) {
   const [expanded, setExpanded] = useState(false);
   const statLine = statFor?.(play) ?? "";
@@ -678,6 +689,8 @@ export function PlayRow({
   const pitchTrail = isBaseball(sport) ? play.text.match(/Pitches:\s*([^—]+)/)?.[1]?.trim() ?? "" : "";
   const hoops = isHoops(sport);
   const hoopsStat = hoops ? statLine : "";
+  const football = sport === "nfl" || sport === "ncaaf";
+  const pending = unresolvedPlay(play, live, latest);
   const assistStat = hoops && play.assistName
     ? (statFor?.({ ...play, athleteId: "", athleteName: play.assistName, athleteRole: "", text: `${play.assistName} assists`, playType: "Assist" }) ?? "")
         .trim()
@@ -704,15 +717,19 @@ export function PlayRow({
     }).score;
   }, [sport, play, home]);
 
+  if (isFoulRibbon(sport, play)) return (
+    <li className="border-b border-border/60 bg-surface-2/35 px-3 py-2">
+      <div className="flex items-start gap-2 text-[12px]">
+        {logoFor(play.team) ? <img src={logoFor(play.team)} alt={play.team} className="size-5 shrink-0 object-contain" /> : <TriangleAlert className="size-4 shrink-0 text-warning" />}
+        <div className="min-w-0 flex-1"><span className="break-words text-foreground/90">{mainText}</span>{statLine ? <span className="ml-1 text-muted-foreground"> · {statLine}</span> : null}</div>
+        <span className="shrink-0 text-[9px] tabular-nums text-muted-foreground">{when}</span>
+      </div>
+    </li>
+  );
+
   return (
-    <li
-      className={`group relative mb-2.5 overflow-hidden rounded-lg border border-l-4 shadow-[var(--shadow-card)] transition-[background-color,border-color,transform] last:mb-0 ${cue.railClass} ${
-        major ? "border-y-primary/40 border-r-primary/30 bg-gradient-to-r from-primary/10 via-surface-2 to-surface-2 ring-1 ring-primary/15" : "border-y-border/60 border-r-border/60 bg-surface-2/60"
-      } ${
-        latest ? `live-play-arrival live-play-arrival-${sport} animate-[playFlash_900ms_ease-out_1] border-y-primary/40 border-r-primary/30 bg-primary/5 shadow-lg` : ""
-      } ${
-        latest && playScore >= 7 ? "big-play-glow-major" : latest && playScore >= 5 ? "big-play-glow" : ""
-      } ${firstDown ? "border-l-success border-y-success/30 border-r-success/30" : ""} ${topMilestone ? `moment-${sport === "nfl" || sport === "ncaaf" ? "football" : isHoops(sport) ? "basketball" : isBaseball(sport) ? "baseball" : sport === "nhl" ? "hockey" : sport}` : ""}`}
+    <li data-play-sequence={play.sequence}
+      className={`group relative overflow-hidden border-b border-l-[3px] border-border/60 transition-colors ${firstDown ? "border-l-success" : cue.railClass} ${major ? "bg-primary/5" : "bg-surface-2/25"} ${latest ? `live-play-arrival live-play-arrival-${sport} bg-primary/5` : ""}`}
     >
       {topMilestone ? (
         <div className="flex items-center gap-1.5 border-b border-primary/25 bg-primary/10 px-2.5 py-1.5 text-primary">
@@ -721,19 +738,20 @@ export function PlayRow({
           {topMilestone.summary ? <span className="ml-auto hidden max-w-[55%] truncate text-[10px] text-muted-foreground sm:block">{topMilestone.summary}</span> : null}
         </div>
       ) : null}
-      <div className={`flex min-w-0 items-center gap-1 border-b border-border/50 px-2.5 py-1.5 text-[9px] font-semibold uppercase text-muted-foreground ${latest ? "bg-primary/10" : "bg-surface-2/50"}`}>
+      <div className={`flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1 border-b border-border/40 px-2.5 py-1.5 text-[10px] font-semibold uppercase text-muted-foreground ${latest ? "bg-primary/10" : "bg-surface-2/50"}`}>
         {latest ? <span className="mr-0.5 flex items-center gap-1 text-primary"><span className="size-1.5 rounded-full bg-destructive animate-pulse" />Latest</span> : null}
         <span className="shrink-0 tabular-nums">{away} {play.awayScore}–{play.homeScore} {home}</span>
         <span aria-hidden>·</span>
         <span className="shrink-0 tabular-nums">{when}</span>
-        <span className={`ml-auto rounded px-1.5 py-0.5 ${cue.labelClass}`}>{cue.label}</span>
+        {downPlate ? <><span aria-hidden>·</span><DownPlate info={downPlate} featured={false} /></> : null}
+        {pending ? <span className="inline-flex items-center gap-1 rounded bg-warning/15 px-1.5 py-0.5 text-warning"><Hourglass className="size-3" />In progress</span> : null}
+        <span className="ml-auto" />
         {playScore >= 3 ? <PlayScoreBadge score={playScore} className={`h-4 text-[10px] ${latest ? "big-play-badge" : ""}`} /> : null}
       </div>
       <div className={`grid grid-cols-[auto_minmax(0,1fr)] gap-2.5 sm:grid-cols-[auto_minmax(0,1fr)_auto] ${latest ? "px-3 py-3" : "px-2.5 py-2.5"}`}>
-        <Face sport={sport} play={play} teamLogo={logoFor(play.team)} cue={cue} featured={latest} />
+        <Face sport={sport} play={athletes[0]?.role === "penalty" ? { ...play, athleteId: athletes[0].id, athleteName: athletes[0].name, team: athletes[0].team } : play} teamLogo={logoFor(athletes[0]?.role === "penalty" ? athletes[0].team : play.team)} cue={cue} featured={latest} />
         <div className="min-w-0 flex-1">
           <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1">
-            {downPlate ? <DownPlate info={downPlate} featured={latest} /> : null}
             <h3 className={`min-w-0 break-words font-bold leading-[1.05] ${hoops ? "" : "uppercase"} ${hoops && !play.shotMade && play.shootingPlay ? "text-foreground/80" : "text-foreground"} ${latest ? "text-[20px]" : hoops ? "text-[18px]" : "text-[16px]"} ${latest && playScore >= 7 ? "big-play-headline" : ""}`}>
               {headDistance ? (<>{headDistance[1] ?? ""}<span className={play.shotMade ? "text-primary" : ""}>{headDistance[2]}</span> {headDistance[3]}</>) : headline}
             </h3>
@@ -744,41 +762,27 @@ export function PlayRow({
             ) : null}
             {impact && !headDistance ? <span className="shrink-0 text-[10px] font-bold uppercase text-primary">{impact}</span> : null}
           </div>
-          {tdPair ? (
-            <div className="mt-0.5 flex min-w-0 items-baseline gap-1 text-[11px] text-muted-foreground">
-              <span className="min-w-0 truncate font-semibold text-foreground">{tdPair.receiver}</span>
-              <span className="shrink-0 font-bold text-primary/80" aria-hidden>/</span>
-              <span className="min-w-0 truncate font-semibold text-muted-foreground">{tdPair.passer}</span>
+          {football && athletes.length > 0 && !special ? (
+            <div className="mt-1 space-y-0.5">
+              {athletes.map(athlete => {
+                const line = statFor?.({ ...play, athleteId: athlete.id, athleteName: athlete.name, athleteRole: athlete.role, team: athlete.team }) ?? "";
+                return <p key={`${athlete.id}-${athlete.role}`} className="break-words text-[12px] leading-4 text-muted-foreground"><span className="font-semibold text-foreground">{shortName(athlete.name)}</span>{athlete.role === "passer" || athlete.role === "tackler" ? <span className="text-[9px]"> · {athlete.role === "passer" ? "Pass" : "Tackle"}</span> : null}{line ? <span className="tabular-nums"> · {line}</span> : null}</p>;
+              })}
             </div>
           ) : (
-            hoops ? (
-              <>
-                <p className="mt-0.5 break-words text-[13px] leading-4 text-muted-foreground">
-                  <span className="font-semibold text-foreground">{play.athleteName ? shortName(play.athleteName) : play.team || "—"}</span>
-                  {hoopsStat ? <span className="tabular-nums"> · {hoopsStat}</span> : null}
-                </p>
-                {play.assistName ? (
-                  <p className="mt-0.5 break-words text-[12px] leading-4 text-muted-foreground">
-                    <span className="text-[9px] font-bold uppercase text-muted-foreground/80">Ast </span>
-                    <span className="font-medium text-foreground/80">{shortName(play.assistName)}</span>
-                    {assistStat ? <span className="tabular-nums"> · {assistStat}</span> : null}
-                  </p>
-                ) : null}
-              </>
-            ) : (
-            <p className="mt-0.5 break-words text-[12px] leading-4 text-muted-foreground">
-              <span className="font-semibold text-foreground">{special?.kicker || play.athleteName || play.team || "—"}</span>
-              {play.athleteRole ? ` · ${play.athleteRole}` : ""}
-              {play.assistName ? ` · Assist: ${play.assistName}` : ""}
-            </p>
-            )
+            <>
+              <p className="mt-0.5 break-words text-[12px] leading-4 text-muted-foreground"><span className="font-semibold text-foreground">{special?.kicker || (play.athleteName ? shortName(play.athleteName) : play.team || "—")}</span>{hoopsStat ? <span className="tabular-nums"> · {hoopsStat}</span> : null}</p>
+              {play.assistName ? <p className="mt-0.5 break-words text-[12px] leading-4 text-muted-foreground"><span className="text-[9px]">Ast </span>{shortName(play.assistName)}{assistStat ? <span className="tabular-nums"> · {assistStat}</span> : null}</p> : null}
+              {tdPair ? <p className="text-[11px] text-muted-foreground">{tdPair.receiver} / {tdPair.passer}</p> : null}
+            </>
           )}
+          {chips.length > 0 ? <div className="mt-1.5 flex flex-wrap gap-1.5">{chips.map(chip => <span key={chip.kind} className="inline-flex items-center gap-1 rounded border border-primary/30 bg-primary/10 px-1.5 py-0.5 text-[10px] font-semibold text-primary">{chip.kind === "run" ? <Flame className="size-3" /> : chip.kind === "shots" ? <TrendingUp className="size-3" /> : <RotateCcw className="size-3" />}{chip.label}</span>)}</div> : null}
           {(!hoops && tagged?.shot) || tagged?.blockedBy ? (
             <p className="mt-0.5 truncate text-[10px] text-muted-foreground">
               {[hoops ? "" : tagged.shot, tagged.blockedBy ? `Blocked by ${tagged.blockedBy}` : ""].filter(Boolean).join(" · ")}
             </p>
           ) : null}
-          {tagged?.context ? (
+          {tagged?.context && !(hoops && /straight .*points|on a \d+-0 run/i.test(tagged.context)) ? (
             <p className="mt-0.5 truncate text-[10px] font-semibold text-primary/90">{tagged.context}</p>
           ) : null}
           {tagged && tagged.tags.length > 0 ? (
@@ -842,7 +846,7 @@ export function PlayRow({
             </div>
           )}
         </div>
-        {statLine ? (
+        {statLine && !(football && athletes.length > 0 && !special) ? (
           <div className={`col-start-2 ${hoops ? "hidden" : "flex"} min-w-0 flex-col border-t border-border/50 pt-1.5 sm:col-start-auto sm:row-start-auto sm:shrink-0 sm:items-end sm:justify-center sm:border-l sm:border-t-0 sm:pt-0 ${latest ? "sm:pl-2.5" : "sm:pl-2"}`}>
             <span className="text-[8px] font-bold uppercase tracking-wide text-muted-foreground">Today</span>
             <div className={`mt-0.5 flex min-w-0 flex-wrap gap-x-2 gap-y-0.5 sm:block sm:space-y-0.5 sm:text-right ${latest ? "text-[11px]" : "text-[9px]"}`}>

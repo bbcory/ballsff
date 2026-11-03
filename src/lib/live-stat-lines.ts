@@ -12,7 +12,7 @@ export type StatTable = {
   team: string;
   title: string;
   columns: string[];
-  rows: Array<{ name: string; values: string[] }>;
+  rows: Array<{ athleteId?: string; name: string; values: string[] }>;
 };
 
 type StatEntry = { line: string; priority: number; columns?: string[]; values?: string[]; sport?: SportKey };
@@ -175,6 +175,10 @@ export function buildStatLineIndex(
       if (!name) continue;
       const entry: StatEntry = { line, priority, columns: table.columns, values: row.values, sport };
       const cat = tableCategory(title);
+      if (row.athleteId) {
+        put(`id:${row.athleteId}`, entry);
+        if (cat) put(`id:${row.athleteId}|cat:${cat}`, entry);
+      }
       put(`${table.team}|${name}`, entry);
       put(`${table.team}|${name}|${isPitching ? "pitch" : "bat"}`, entry);
       if (cat) {
@@ -272,13 +276,16 @@ export function hoopsPlayStat(columns: string[], values: string[], play: { text?
 
 export function playStatLine(
   index: Map<string, StatEntry>,
-  play: { team?: string; athleteName?: string; athleteRole?: string; text?: string; playType?: string },
+  play: { team?: string; athleteId?: string; athleteName?: string; athleteRole?: string; text?: string; playType?: string },
 ): string {
   if (!play.athleteName) return "";
   const name = lastName(play.athleteName);
   if (!name) return "";
   const teamKey = play.team ? `${play.team}|` : "";
   const cat = playCategory(play, name);
+  const idHit = play.athleteId ? (cat ? index.get(`id:${play.athleteId}|cat:${cat}`) : undefined) ?? index.get(`id:${play.athleteId}`) : undefined;
+  if (idHit) return idHit.sport && isHoops(idHit.sport) && idHit.columns && idHit.values ? hoopsPlayStat(idHit.columns, idHit.values, play) : idHit.line;
+  if (play.athleteId) return "";
   if (cat) {
     const hit = (teamKey && index.get(`${teamKey}${name}|cat:${cat}`)) || index.get(`${name}|cat:${cat}`);
     if (hit) return hit.line;
@@ -290,9 +297,9 @@ export function playStatLine(
   }
   const isPitcher = /pitch/i.test(play.athleteRole ?? "");
   if (teamKey) {
-    if (isPitcher && index.has(`${teamKey}${name}|pitch`)) return index.get(`${teamKey}${name}|pitch`)!.line;
-    if (index.has(`${teamKey}${name}`)) return index.get(`${teamKey}${name}`)!.line;
-    if (!isPitcher && index.has(`${teamKey}${name}|bat`)) return index.get(`${teamKey}${name}|bat`)!.line;
+    if (isPitcher && index.has(`${teamKey}${name}|pitch`)) return index.get(`${teamKey}${name}|pitch`)?.line ?? "";
+    if (index.has(`${teamKey}${name}`)) return index.get(`${teamKey}${name}`)?.line ?? "";
+    if (!isPitcher && index.has(`${teamKey}${name}|bat`)) return index.get(`${teamKey}${name}|bat`)?.line ?? "";
   }
   return index.get(name)?.line ?? "";
 }

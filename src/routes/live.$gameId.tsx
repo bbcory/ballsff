@@ -4,13 +4,14 @@ import { GameFlowSections } from "@/components/live/game-flow";
 import { GameSocial } from "@/components/live/game-social";
 import { useEffect, useMemo, useState } from "react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useSuspenseQuery, useQueryClient } from "@tanstack/react-query";
 
 import { APP_NAME } from "@/lib/app-config";
 import { isSportKey, periodText, sportHasClock, startEventLabel, type SportKey } from "@/lib/sports-config";
 import { topPlays } from "@/lib/play-highlights";
 
 import { scoreGameQuery, liveSituationQuery, boxScoreQuery } from "@/lib/sports-scores-queries";
+import { basketballFeedChips, footballPlayAthletes } from "@/lib/live-feed-details";
 import { buildStatLineIndex, playStatLine } from "@/lib/live-stat-lines";
 import { SituationPanel } from "@/components/live/situation";
 import { FootballField } from "@/components/live/field-map";
@@ -86,7 +87,7 @@ function GameCenterPage() {
   const { gameId } = Route.useParams();
   const { sport, competition, date } = Route.useSearch();
   const activeCompetition = normalizeCompetition(sport, competition);
-  const gameQuery = useQuery(scoreGameQuery(sport, gameId, activeCompetition));
+  const gameQuery = useSuspenseQuery(scoreGameQuery(sport, gameId, activeCompetition));
   const { data } = gameQuery;
   const { user } = useAuth();
   const queryClient = useQueryClient();
@@ -185,6 +186,17 @@ function GameCenterPage() {
     () => buildStatLineIndex(sport, boxForStats.data?.tables ?? [], game?.status ?? "pre"),
     [sport, boxForStats.data, game?.status],
   );
+
+  const feedChips = useMemo(() => {
+    const totals = new Map<string, number>();
+    const stats = boxForStats.data?.teamStats;
+    const row = stats?.rows.find(r => /^(TO|turnovers|total turnovers)$/i.test(r.label));
+    if (row) stats?.columns.forEach((team, i) => {
+      const value = row.values[i];
+      if (value && /^\d+$/.test(value)) totals.set(team, Number(value));
+    });
+    return basketballFeedChips(sport, plays, totals);
+  }, [sport, plays, boxForStats.data]);
 
 
   const liveStatus = !game
@@ -523,7 +535,7 @@ function GameCenterPage() {
                            const playMoments = play.groupedSequences.flatMap((sequence) => momentsBySequence.get(sequence) ?? []);
                            return (
                          <PlayRow
-                           key={`${play.sequence}:${play.homeScore}:${play.awayScore}:${play.text}`}
+                           key={`${sport}:${activeCompetition}:${gameId}:${play.sequence}`}
                           sport={sport}
                           play={play}
                           home={game.home.code}
@@ -531,6 +543,9 @@ function GameCenterPage() {
                           logoFor={logoFor}
                            latest={separatedPlays.action[0]?.sequence === play.sequence}
                             milestones={playMoments}
+                           live={live}
+                           athletes={footballPlayAthletes(sport, play, boxForStats.data?.tables ?? [])}
+                           chips={play.groupedSequences.flatMap(sequence => feedChips.get(sequence) ?? [])}
                            statFor={(play) => playStatLine(statIndex, play)}
                            tagged={play.groupedSequences.map((s) => playTags.get(s)).find(Boolean)}
                          />

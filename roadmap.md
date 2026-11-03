@@ -1,5 +1,11 @@
 # Open work
 
+## Real-inspired live game screens
+- [x] Connected play rows with integrated score/time/down headers, explicit penalty acceptance and team/role-resolved secondary athletes; player stat reads prefer exact athlete IDs.
+- [x] Basketball foul ribbons and evidence-backed turnover/run/made-field-goal chips. In-progress labels require explicit unresolved review/action language; missing yardage never fabricates a status.
+- [x] Team-wide synchronized box-score scrolling, fixed identities, team totals and starter/bench sections. On-court labels remain unavailable because the current box feed supplies starters, not confirmed live lineups; no invented team rating or EPA.
+- [x] Real Kings–Mavericks phone/desktop scroll verified: names stay pinned, no nested row scrollers or page overflow; live Bears–Seahawks receiver/passer and rusher/tackler lines verified on phone without browser errors. Hydration mismatch fixed with the loader-backed suspense subscription; scoring and feed cadence unchanged. Regression suite passed; not published.
+
 ## Graphics Desk Week 8
 - [x] Old published refresh kept overwriting PPR/Half with Week 7 data; database now refuses any snapshot that drops a newer week (tested). All five presets hold Week 8.
 - [x] Snapshot maintenance was republishing stale cached intel with fresh timestamps. It now awaits fresh intel; all five snapshots refreshed with Week 8 outcomes and partial-week labels. Graphics Desk rechecks snapshots every two minutes. Isolated real-snapshot phone rendering verified Week 8 selection and candidate fill, 15 regressions passed, build OK; private save workflow not exercised, changes not published.
