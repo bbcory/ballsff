@@ -45,6 +45,12 @@ export function draftSummary(template: GraphicTemplate, f: SummaryFacts, rating:
       say(rating === 1 && `I'm not worried. One bad week doesn't change his role.`, rating === 2 && `Small concern for me, nothing more yet.`, r >= 4 && `This is a ${label.toLowerCase()} for me. I'd have a backup plan ready.`, rating === 3 && `Worth watching. One more of these and I'm moving.`);
       break;
     }
+    case "top_performers": {
+      say(isNum(f.points) && `${f1(f.points)} points from ${L}${f.opp ? ` against ${f.opp}` : ""}. One of the week's best.`, f.line && f.line !== "Detailed workload unavailable" && `${L} went for ${f.line}${f.opp ? ` vs ${f.opp}` : ""}.`, G`${L} put on a show this week.`);
+      say(isNum(f.delta) && isNum(f.projected) && f.basis === "projection" && f.delta > 0 && `That beat his ${f1(f.projected)}-point projection by ${f1(f.delta)}.`, f.seasonRank?.rank === 1 && f.seasonRank.of >= 3 && `His best game of the season so far.`, isNum(f.snap) && f.snap >= 75 && `He played ${Math.round(f.snap)}% of the snaps — a full workload, not a fluke.`, G`The volume matched the score.`);
+      say(r >= 4 && `A ${label.toLowerCase()} performance. That's a weekly award winner.`, r <= 2 && `A ${label.toLowerCase()} week — good, not legendary.`, G`One of the names you needed in your lineup this week.`);
+      break;
+    }
     case "waiver": {
       say(isNum(f.rostered) && f.rostered < 25 && `${L} is still sitting there in most leagues (${Math.round(f.rostered)}% rostered).`, G`${L} is my add of the week.`, G`If ${L} is on your wire, go get him.`);
       say(isNum(f.snapJump) && f.snapJump >= 8 && `His snaps jumped ${Math.round(f.snapJump)} points lately; that's a role change, not noise.`, isNum(f.touchTrend) && f.touchTrend >= 2.5 && isNum(f.recentTouches) && `He's up to ${f1(f.recentTouches)} touches a game, and that's the part I care about.`, f.reasons?.[0] && `What I like: ${f.reasons[0].charAt(0).toLowerCase()}${f.reasons[0].slice(1)}.`);

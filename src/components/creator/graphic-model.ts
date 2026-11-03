@@ -5,6 +5,7 @@ import type { LabIntel, UsageWeek } from "@/lib/lab-boards";
 export const GRAPHIC_TEMPLATES = [
   { key: "booms", title: "Biggest booms of the week", category: "Weekly recap", tone: "success", cta: "Follow the performances. Win the next decision." },
   { key: "duds", title: "Biggest duds of the week", category: "Weekly recap", tone: "destructive", cta: "Go beyond the box score with BB Sports." },
+  { key: "top_performers", title: "Top performers of the week", category: "Weekly recap", tone: "lab", cta: "Every game's best, ranked. Free on BB Sports." },
   { key: "waiver", title: "Waiver wire priorities", category: "Roster moves", tone: "dynasty", cta: "Find your next difference-maker. Free on BB Sports." },
   { key: "buy_low", title: "Top buy-low targets", category: "Trade radar", tone: "lab", cta: "Check the value. Analyze your trade on BB Sports." },
   { key: "sell_high", title: "Top sell-high candidates", category: "Trade radar", tone: "warning", cta: "Know what your players are worth. Try the trade analyzer." },
@@ -49,6 +50,7 @@ const mean = (values: (number | null | undefined)[]) => { const n = values.filte
 export const RATING_SCALES: Record<GraphicTemplate, { name: string; labels: string[] }> = {
   booms: { name: "Boom level", labels: ["Fluke", "Nice day", "Big game", "League-winner", "Season-best"] },
   duds: { name: "Concern level", labels: ["Shrug it off", "Mild concern", "Worrying", "Red flag", "Panic"] },
+  top_performers: { name: "Performance", labels: ["Solid", "Strong", "Star", "Dominant", "Historic"] },
   waiver: { name: "Priority", labels: ["Deep add", "Speculative", "Worth a claim", "High priority", "Top priority"] },
   buy_low: { name: "Buy rating", labels: ["Kick the tires", "Light buy", "Solid buy", "Strong buy", "Smash buy"] },
   sell_high: { name: "Sell rating", labels: ["Hold firm", "Listen to offers", "Shop him", "Sell now", "Sell yesterday"] },
@@ -194,6 +196,23 @@ export function cardContext(player: LabPlayer, intel: LabIntel | null | undefine
   const earlier = all.slice(0, -3);
   const seasonTouches = mean(all.map(touches)), recentTouches = mean(recent.rows.map(touches));
   const injuryNote = player.injury ? `${player.injury} · Check final availability` : undefined;
+
+  if (template === "top_performers") {
+    const e = weekEvidence(player, intel, week), d = recapDelta(player, intel, week);
+    const game = e.game, played = all.filter((r) => r.w <= week);
+    const rank = game ? [...played].sort((a, b) => b.ppr - a.ppr).findIndex((r) => r.w === week) + 1 : 0;
+    const snap = snapOf(player, intel, week);
+    const opp = intel?.games.find((g) => g.week === week && (g.home === player.team || g.away === player.team));
+    const oppTeam = opp ? (opp.home === player.team ? opp.away : opp.home) : null;
+    const sections: CardSection[] = [];
+    if (game) sections.push({ kind: "facts", title: `The line${oppTeam ? ` vs ${oppTeam}` : ""}`, facts: [{ label: "Box score", value: gameLine(game, player.pos) }, ...(isNum(snap) ? [{ label: "Snaps", value: `${Math.round(snap)}%` }] : []), ...(rank ? [{ label: "Season rank", value: `${ordinal(rank)} of ${played.length}` }] : [])] });
+    if (game && d) sections.push({ kind: "compare", title: d.basis === "projection" ? "Projected vs actual" : "Season average vs actual", rows: [{ label: d.basis === "projection" ? "Projected" : "Avg before", value: d.against ?? 0 }, { label: "Scored", value: game.ppr, tone: "good" }] });
+    return {
+      headline: { value: numberLabel(game?.ppr), unit: "Points", sub: d ? `${d.basis === "projection" ? "Projected" : "Averaging"} ${numberLabel(d.against)} → scored ${game!.ppr.toFixed(1)}` : "No baseline recorded", tone: "good" },
+      sections, caution: d?.basis === "average" ? "No saved projection for this game · Compared to his earlier average" : undefined,
+      facts: { ...base, opp: oppTeam, points: game?.ppr, projected: d?.against ?? null, delta: d?.value, basis: d?.basis, line: game ? gameLine(game, player.pos) : undefined, snap, seasonRank: rank ? { rank, of: played.length } : undefined },
+    };
+  }
 
   if (template === "booms" || template === "duds") {
     const e = weekEvidence(player, intel, week), d = recapDelta(player, intel, week);
@@ -378,6 +397,7 @@ export function suggestRating(template: GraphicTemplate, f: SummaryFacts): Graph
   const clamp = (n: number) => Math.max(1, Math.min(5, Math.round(n)));
   switch (template) {
     case "booms": return clamp(1 + ((f.delta ?? 0) / Math.max(6, f.projected ?? 10)) * 2);
+    case "top_performers": return clamp(1 + (f.points ?? 0) / 8);
     case "duds": return clamp(1 + (-(f.delta ?? 0) / Math.max(6, f.projected ?? 10)) * 4 + ((f.snap ?? 100) < 50 ? 1 : 0));
     case "waiver": return clamp(1 + (f.projection ?? 0) / 3.5 + ((f.snapJump ?? 0) >= 10 ? 1 : 0));
     case "buy_low": return clamp(1.5 + ((isNum(f.xfp) ? (f.xfp + (f.ppg ?? 0)) / 2 : f.ppg ?? 0) - (f.recentPpr ?? 0)) / 4 + (f.easyAhead ?? 0) * 0.4);
@@ -397,6 +417,9 @@ export function graphicCandidates(players: LabPlayer[], intel: LabIntel | null |
   const pool = players.filter((p) => ["QB", "RB", "WR", "TE"].includes(p.pos) && (position === "ALL" || p.pos === position));
   if (template === "booms" || template === "duds") {
     return pool.map((p) => ({ p, d: weekEvidence(p, intel, week).game ? recapDelta(p, intel, week) : null })).filter(({ d }) => d && (template === "booms" ? d.value > 0 : d.value < 0)).sort((a, b) => template === "booms" ? (b.d!.value) - (a.d!.value) : (a.d!.value) - (b.d!.value)).map(({ p }) => p);
+  }
+  if (template === "top_performers") {
+    return pool.map((p) => ({ p, g: weekEvidence(p, intel, week).game })).filter(({ g }) => g).sort((a, b) => b.g!.ppr - a.g!.ppr).map(({ p }) => p);
   }
   const healthy = pool.filter((p) => !isOut(p.injury) && p.week > 0);
   if (template === "waiver") return healthy.filter((p) => intel?.rostered[p.id] !== undefined && (intel.rostered[p.id] ?? 100) < 50).sort((a, b) => b.vor - a.vor);
