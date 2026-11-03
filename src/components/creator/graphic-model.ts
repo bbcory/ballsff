@@ -206,7 +206,7 @@ export function cardContext(player: LabPlayer, intel: LabIntel | null | undefine
     const oppTeam = opp ? (opp.home === player.team ? opp.away : opp.home) : null;
     const sections: CardSection[] = [];
     if (game) sections.push({ kind: "facts", title: `The line${oppTeam ? ` vs ${oppTeam}` : ""}`, facts: [{ label: "Box score", value: gameLine(game, player.pos) }, ...(isNum(snap) ? [{ label: "Snaps", value: `${Math.round(snap)}%` }] : []), ...(rank ? [{ label: "Season rank", value: `${ordinal(rank)} of ${played.length}` }] : [])] });
-    if (game && d) sections.push({ kind: "compare", title: d.basis === "projection" ? "Projected vs actual" : "Season average vs actual", rows: [{ label: d.basis === "projection" ? "Projected" : "Avg before", value: d.against }, { label: "Scored", value: game.ppr, tone: "good" }] });
+    if (game && d) sections.push({ kind: "compare", title: d.basis === "projection" ? "Projected vs actual" : "Season average vs actual", rows: [{ label: d.basis === "projection" ? "Projected" : "Avg before", value: d.against ?? 0 }, { label: "Scored", value: game.ppr, tone: "good" }] });
     return {
       headline: { value: numberLabel(game?.ppr), unit: "Points", sub: d ? `${d.basis === "projection" ? "Projected" : "Averaging"} ${numberLabel(d.against)} → scored ${game!.ppr.toFixed(1)}` : "No baseline recorded", tone: "good" },
       sections, caution: d?.basis === "average" ? "No saved projection for this game · Compared to his earlier average" : undefined,
