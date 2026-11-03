@@ -108,8 +108,8 @@ const touches = (u: UsageWeek) => (u.tgt ?? 0) + u.car;
 export function gameLine(u: UsageWeek, pos: string) {
   const parts: string[] = [];
   if (pos === "QB") {
-    if (isNum(u.x?.pass_yd)) parts.push(`${u.x.pass_yd} pass yd`);
-    if (isNum(u.x?.pass_td)) parts.push(`${u.x.pass_td} pass TD`);
+    if (isNum(u.x?.["pass_yd"])) parts.push(`${u.x["pass_yd"]} pass yd`);
+    if (isNum(u.x?.["pass_td"])) parts.push(`${u.x["pass_td"]} pass TD`);
     if (isNum(u.att)) parts.push(`${u.att} att`);
     if (u.car > 0) parts.push(`${u.car} car${isNum(u.rushYd) ? ` ${u.rushYd} yd` : ""}`);
   } else if (pos === "RB") {
