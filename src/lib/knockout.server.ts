@@ -221,9 +221,11 @@ export async function runKnockoutChop(leagueId: string, week: number, opts: { by
   const chopped = pickEliminated(alive, cuts);
   const survivors = alive.length - chopped.length;
   for (const c of chopped) {
-    const released = await releaseRoster(leagueId, c.teamId, season, week);
-    const { error } = await (t as any).insert({ league_id: leagueId, season, week, team_id: c.teamId, outcome: "eliminated", score: c.points, margin: c.margin, survivors, released, by_commish: Boolean(opts.byCommish) });
+    // Record the knockout first: a roster is only ever released for a saved result.
+    const { error } = await (t as any).insert({ league_id: leagueId, season, week, team_id: c.teamId, outcome: "eliminated", score: c.points, margin: c.margin, survivors, released: [], by_commish: Boolean(opts.byCommish) });
     if (error) throw new Error("Could not record the knockout.");
+    const released = await releaseRoster(leagueId, c.teamId, season, week);
+    await ((await results()) as any).update({ released }).eq("league_id", leagueId).eq("season", season).eq("team_id", c.teamId);
     const name = (teams ?? []).find((x) => x.id === c.teamId)?.name ?? "A team";
     const stars = released.slice(0, 3).map((p) => p.name).join(", ");
     await announce(leagueId, {
