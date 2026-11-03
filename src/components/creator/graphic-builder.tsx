@@ -36,7 +36,7 @@ export default function GraphicBuilder() {
   const chosen = config.ids.map((id) => players.find((p) => p.id === id)).filter((p): p is LabPlayer => Boolean(p));
   const candidates = useMemo(() => graphicCandidates(players, intel, config.template, config.week, config.position), [players, intel, config.template, config.week, config.position]);
   const maxPlayers = config.template === "spotlight" || config.template === "outlook" ? 1 : config.template === "start_sit" ? 2 : 5;
-  const recap = config.template === "booms" || config.template === "duds";
+  const recap = config.template === "booms" || config.template === "duds" || config.template === "top_performers";
   const weeks = [...new Set(Object.values(intel?.usage ?? {}).flatMap((u) => u.map((w) => w.w)))].sort((a, b) => b - a);
   const partial = new Set(intel?.partialWeeks ?? []);
   const isPartial = partial.has(config.week);
