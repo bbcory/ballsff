@@ -749,7 +749,7 @@ export function PlayRow({
         {playScore >= 3 ? <PlayScoreBadge score={playScore} className={`h-4 text-[10px] ${latest ? "big-play-badge" : ""}`} /> : null}
       </div>
       <div className={`grid grid-cols-[auto_minmax(0,1fr)] gap-2.5 sm:grid-cols-[auto_minmax(0,1fr)_auto] ${latest ? "px-3 py-3" : "px-2.5 py-2.5"}`}>
-        <Face sport={sport} play={play} teamLogo={logoFor(play.team)} cue={cue} featured={latest} />
+        <Face sport={sport} play={athletes[0]?.role === "penalty" ? { ...play, athleteId: athletes[0].id, athleteName: athletes[0].name, team: athletes[0].team } : play} teamLogo={logoFor(athletes[0]?.role === "penalty" ? athletes[0].team : play.team)} cue={cue} featured={latest} />
         <div className="min-w-0 flex-1">
           <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1">
             <h3 className={`min-w-0 break-words font-bold leading-[1.05] ${hoops ? "" : "uppercase"} ${hoops && !play.shotMade && play.shootingPlay ? "text-foreground/80" : "text-foreground"} ${latest ? "text-[20px]" : hoops ? "text-[18px]" : "text-[16px]"} ${latest && playScore >= 7 ? "big-play-headline" : ""}`}>

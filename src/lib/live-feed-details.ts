@@ -26,7 +26,18 @@ export function footballPlayAthletes(sport: SportKey, play: LivePlay, tables: At
     return row ? { id: row.athleteId, name: row.name, role, team: row.team } : null;
   };
   const lead: PlayAthlete[] = play.athleteId && play.athleteName ? [{ id: play.athleteId, name: play.athleteName, role: play.athleteRole ?? "", team: play.team }] : [];
-  if (penalty) return lead;
+  if (penalty) {
+    const on = text.match(/penalty on\s+([^,;]+)/i)?.[1]?.trim();
+    if (!on) return lead;
+    const needle = normalize(on);
+    const found = candidates.filter(row => {
+      const words = row.name.trim().split(/\s+/);
+      return row.athleteId && (normalize(row.name) === needle || normalize(`${words[0]?.[0] ?? ""}${words.slice(1).join("")}`) === needle);
+    });
+    const unique = [...new Map(found.map(row => [row.athleteId, row])).values()];
+    const row = unique.length === 1 ? unique[0] : undefined;
+    return row ? [{ id: row.athleteId, name: row.name, role: "penalty", team: row.team }] : [];
+  }
   const passerText = text.match(/^(.+?)\s+pass\b/i)?.[1] ?? text.match(/\bpass from\s+(.+?)(?:\s*\(|,|$)/i)?.[1];
   const passer = passerText ? match(passerText.trim(), "passer", true) : null;
   if (passer && !lead.some(a => a.id === passer.id)) lead.push(passer);

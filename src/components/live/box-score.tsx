@@ -157,7 +157,7 @@ export function BoxScore({ sport, gameId, live, game, competition = "", view = "
             
             return (
               <section key={`${table.team}-${table.title}-${idx}`} className="mb-4 last:mb-0">
-                {table.totals.length > 0 ? (
+                {table.totals.length > 0 && activeTables.length > 1 ? (
                   <div className="flex items-start gap-3 border-b border-border/60 pb-3">
                     
                     <div className="min-w-0 flex-1 overflow-x-auto overscroll-x-contain">

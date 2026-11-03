@@ -44,4 +44,8 @@ describe("confirmed play evidence", () => {
     expect(result.map(a => a.id)).toEqual(["wr", "qb"]);
     expect(result[1]?.role).toBe("passer");
   });
+  it("puts the named penalized defender on the penalty, not the offensive play lead", () => {
+    const row = play(1, { team: "SEA", playType: "Penalty", text: "Penalty on K.Gordon, Defensive Holding, 5 yards, accepted.", athleteId: "wr", athleteName: "T. Horton" });
+    expect(footballPlayAthletes("nfl", row, [{ team: "CHI", title: "defensive", rows: [{ athleteId: "db", name: "K. Gordon" }] }])).toEqual([{ id: "db", name: "K. Gordon", role: "penalty", team: "CHI" }]);
+  });
 });
