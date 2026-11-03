@@ -139,7 +139,7 @@ export function situationalLiveProjection(input: {
   /** Feed confirmed the player is out for the rest of the game. */
   outForGame?: boolean;
   /** In-game injury code from the live feed's play text (see LIVE_INJURY_KEY). */
-  liveInjury?: number;
+  liveInjury?: number | undefined;
 }): { liveProjected: number; script: LiveScript } {
   const { points, projected, position, game } = input;
   if (!game) return { liveProjected: points, script: "normal" };
