@@ -16,7 +16,7 @@ async function memberRole(leagueId: string, userId: string) {
 
 export const getKnockoutBoard = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { leagueId: string; week?: number }) => ({ leagueId: String(d.leagueId), week: d.week ? Math.max(1, Math.min(18, Math.floor(d.week))) : undefined }))
+  .inputValidator((d: { leagueId: string; week?: number | undefined }) => ({ leagueId: String(d.leagueId), week: d.week ? Math.max(1, Math.min(18, Math.floor(d.week))) : undefined }))
   .handler(async ({ data, context }) => {
     await memberRole(data.leagueId, context.userId);
     const { knockoutBoard } = await import("./knockout.server");
