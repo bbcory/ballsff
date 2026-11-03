@@ -2,7 +2,7 @@ import { isHoops } from "@/lib/sports-config";
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { Image, Share2 } from "lucide-react";
+import { Image, Share2, Trophy } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { bbTone, hasBBScore } from "@/lib/bb-score";
@@ -41,6 +41,7 @@ export function BoxScore({ sport, gameId, live, game, competition = "", view = "
   const [selectedTeam] = useState("");
   const [shareOpen, setShareOpen] = useState(false);
   const [sharePlayerId, setSharePlayerId] = useState<string | null>(null);
+  const [shareTop, setShareTop] = useState(false);
 
   if (isPending && !data) {
     return (
@@ -97,9 +98,12 @@ export function BoxScore({ sport, gameId, live, game, competition = "", view = "
     <div className="space-y-4" data-no-game-swipe data-no-swipe-back>
       {view === "game" && part !== "stats" ? (
         <div className="flex justify-end px-1">
-          <Button type="button" size="sm" variant="ghost" className="h-7 px-2 text-[11px]" onClick={() => { setSharePlayerId(null); setShareOpen(true); }}>
+          <Button type="button" size="sm" variant="ghost" className="h-7 px-2 text-[11px]" onClick={() => { setSharePlayerId(null); setShareTop(false); setShareOpen(true); }}>
             <Share2 />Share game
           </Button>
+          {tables.length > 0 ? <Button type="button" size="sm" variant="ghost" className="h-7 px-2 text-[11px]" onClick={() => { setSharePlayerId(null); setShareTop(true); setShareOpen(true); }}>
+            <Trophy />Top performers
+          </Button> : null}
         </div>
       ) : null}
       {view === "game" && part !== "stats" && linescore && (
@@ -170,7 +174,7 @@ export function BoxScore({ sport, gameId, live, game, competition = "", view = "
                     <ul>
                       {group.rows.map((row, rowIndex) => {
                         const grade = gradeByAthlete.get(row.athleteId);
-                        const openShare = () => { if (!row.athleteId) return; setSharePlayerId(row.athleteId); setShareOpen(true); };
+                        const openShare = () => { if (!row.athleteId) return; setShareTop(false); setSharePlayerId(row.athleteId); setShareOpen(true); };
                         return (
                           <li key={`${row.athleteId || row.name}-${rowIndex}`} role={row.athleteId ? "button" : undefined} tabIndex={row.athleteId ? 0 : undefined} onClick={openShare} onKeyDown={(e) => { if (e.key === "Enter") openShare(); }} className="flex cursor-pointer items-start gap-3 py-2 active:bg-primary/5">
                             {row.athleteId ? (
@@ -230,7 +234,7 @@ export function BoxScore({ sport, gameId, live, game, competition = "", view = "
           </div>
         </section>
       )}
-      {part !== "stats" ? <BoxScoreShare sport={sport} competition={competition} game={game} linescore={linescore} tables={tables} playerId={sharePlayerId} open={shareOpen} onOpenChange={setShareOpen} /> : null}
+      {part !== "stats" ? <BoxScoreShare sport={sport} competition={competition} game={game} linescore={linescore} tables={tables} playerId={sharePlayerId} open={shareOpen} onOpenChange={setShareOpen} grades={gradeRows} initialTop={shareTop && !sharePlayerId} /> : null}
     </div>
   );
 }
