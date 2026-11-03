@@ -3146,6 +3146,7 @@ export type Database = {
           espn_team_id: number
           id: string
           league_id: string
+          matchup_week: number | null
           player_espn_id: string
           player_name: string
           points: number
@@ -3158,6 +3159,7 @@ export type Database = {
           espn_team_id: number
           id?: string
           league_id: string
+          matchup_week?: number | null
           player_espn_id: string
           player_name?: string
           points?: number
@@ -3170,6 +3172,7 @@ export type Database = {
           espn_team_id?: number
           id?: string
           league_id?: string
+          matchup_week?: number | null
           player_espn_id?: string
           player_name?: string
           points?: number

@@ -6,6 +6,7 @@
  * gives the bullet a "Take me there" link.
  */
 export const RECENT_HIGHLIGHTS: string[] = [
+  "ESPN basketball history sync: league-specific seasons, results, box scores and drafts feed the shared Record Book, rivalries and GOAT Ladder | /admin/league-history",
   "Scores game screens: connected play cards, score/time/down headers, passer and receiver stat lines, compact basketball fouls and game-backed streaks; team box scores scroll together with player names pinned",
   "Top Performers graphics: in Creator Studio’s Graphics Desk, rank the week’s highest scorers with full cards and carousel slides; or open any game’s box score and share its top 3–5 players by PPR or BB Score — perfect for TNF and MNF | /admin/creator",
   "Creator Studio Graphics Desk: weekly booms/duds, waiver targets, trade radar, rankings and playoff posts with player intel, custom takes, BB Sports branding and square/story exports | /admin/creator",

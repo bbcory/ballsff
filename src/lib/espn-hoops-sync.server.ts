@@ -6,6 +6,7 @@
  * made in BB stay until the owner changes that day on ESPN.
  */
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { historyJson } from "./espn-history.server";
 
 type Link = {
   league_id: string;
@@ -48,16 +49,11 @@ export async function syncEspnHoopsLeague(l: Link) {
   const todayPeriod = diffDays(today, l.first_day) + 1;
   const current = await fetchPeriod(l, Math.max(1, todayPeriod));
 
-  // Team map: stored, else match by current team name.
+  // Only stable, persisted ESPN team mappings may mutate a linked roster.
   const teams = { ...(l.teams ?? {}) };
-  if (current.some((t) => !teams[t.id])) {
-    const { data } = await supabaseAdmin.from("teams_v2").select("id,name").eq("league_id", l.league_id);
-    for (const t of current) {
-      if (teams[t.id]) continue;
-      const hit = (data ?? []).find((x) => norm(x.name ?? "") === norm(t.name ?? ""));
-      if (hit) teams[t.id] = hit.id;
-    }
-  }
+  const { data: localTeams } = await supabaseAdmin.from("teams_v2").select("id").eq("league_id", l.league_id);
+  const validTeams = new Set((localTeams ?? []).map((t) => t.id));
+  if (!current.length || current.some((t) => !teams[t.id] || !validTeams.has(teams[t.id] ?? ""))) throw new Error("ESPN team mappings are incomplete; no rosters changed");
 
   // Rosters: mirror today's ESPN rosters.
   let added = 0, dropped = 0;
@@ -106,6 +102,13 @@ export async function syncEspnHoopsLeague(l: Link) {
   }
   // Keep the change memory small: drop days older than a week.
   for (const k of Object.keys(seen)) if ((k.split("|")[1] ?? "") < addDays(today, -7)) delete seen[k];
+  const source = { sport: "nba" as const, espnId: l.espn_id, season: l.season - 1, teams };
+  const seasonData = await historyJson(source, source.season, "view=mTeam&view=mMatchupScore&view=mSettings", null);
+  const members = new Map((seasonData.members ?? []).map((m: any) => [String(m.id), [m.firstName, m.lastName].filter(Boolean).join(" ") || m.displayName || ""]));
+  const franchises = (seasonData.teams ?? []).map((t: any) => ({ league_id: l.league_id, season: source.season, espn_team_id: Number(t.id), team_id: teams[t.id], team_name: t.name ?? `Team ${t.id}`, owner_ids: (t.owners ?? []).map(String), owner_name: (t.owners ?? []).map((id: string) => members.get(id)).filter(Boolean).join(", ") }));
+  const finals = (seasonData.schedule ?? []).filter((g: any) => g.home?.teamId != null && g.away?.teamId != null && g.winner && g.winner !== "UNDECIDED").map((g: any) => ({ league_id: l.league_id, season: source.season, week: Number(g.matchupPeriodId), home_espn_id: Number(g.home.teamId), away_espn_id: Number(g.away.teamId), home_pts: Number(g.home.totalPoints), away_pts: Number(g.away.totalPoints), is_playoff: g.playoffTierType === "WINNERS_BRACKET" }));
+  if (franchises.length) { const { error } = await supabaseAdmin.from("league_history_franchises").upsert(franchises, { onConflict: "league_id,season,espn_team_id" }); if (error) throw new Error(error.message); }
+  if (finals.length) { const { error } = await supabaseAdmin.from("league_history_matchups").upsert(finals, { onConflict: "league_id,season,week,home_espn_id" }); if (error) throw new Error(error.message); }
   return { link: { ...l, teams, seen }, added, dropped, daysWritten };
 }
 

@@ -59,6 +59,9 @@ async function gather(leagueId: string): Promise<Raw> {
     const season = h?.season ?? yr;
     if (h && !imported.has(season)) {
       for (const g of h.games) games.push({ id: `n-${g.week}-${g.home}`, season, week: g.week, homeId: g.home, awayId: g.away, homePts: g.homePts, awayPts: g.awayPts, playoff: g.playoff, box: false });
+    } else if (h) {
+      const covered = new Set(games.filter((g) => g.season === season).map((g) => `${g.week}:${[g.homeId, g.awayId].sort().join(":")}`));
+      for (const g of h.games) if (!covered.has(`${g.week}:${[g.home, g.away].sort().join(":")}`)) games.push({ id: `n-${g.week}-${g.home}`, season, week: g.week, homeId: g.home, awayId: g.away, homePts: g.homePts, awayPts: g.awayPts, playoff: g.playoff, box: false });
     }
   } else if (!imported.has(yr)) {
     const { currentWeek } = await import("./lineup.server");
@@ -77,7 +80,7 @@ async function gather(leagueId: string): Promise<Raw> {
   }
   // Imported box scores, drafts and trades.
   const [rr, dr, tr] = await Promise.all([
-    all(() => a.from("league_history_rosters").select("season, week, espn_team_id, player_espn_id, player_name, position, slot, points").eq("league_id", leagueId).order("id")),
+    all(() => a.from("league_history_rosters").select("season, week, espn_team_id, player_espn_id, player_name, position, slot, points, matchup_week").eq("league_id", leagueId).order("id")),
     a.from("league_history_drafts").select("season, overall_pick, round, espn_team_id, player_espn_id, player_name, position").eq("league_id", leagueId),
     a.from("league_history_trades").select("id, season, week, team_a, team_b, a_gets, b_gets").eq("league_id", leagueId),
   ]);
@@ -87,7 +90,7 @@ async function gather(leagueId: string): Promise<Raw> {
     const team = fr.get(`${r.season}:${r.espn_team_id}`);
     if (!team) continue;
     pname.set(r.player_espn_id, { name: r.player_name, pos: r.position });
-    rows.push({ season: r.season, week: r.week, team, player: r.player_espn_id, name: r.player_name, pos: r.position, slot: r.slot, pts: Number(r.points) });
+    rows.push({ season: r.season, week: r.matchup_week ?? r.week, period: r.matchup_week != null ? r.week : undefined, team, player: r.player_espn_id, name: r.player_name, pos: r.position, slot: r.slot, pts: Number(r.points) });
   }
   const boxSeasons = [...new Set(rows.map((r) => r.season))];
   for (const g of games) if (boxSeasons.includes(g.season) && !g.id.startsWith("n-")) g.box = true;
@@ -136,7 +139,7 @@ export const getLore = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     await assertMember(context.supabase, data.leagueId, context.userId);
     const { durableLab } = await import("./lab-cache.server");
-    return durableLab(`lore:v6:${data.leagueId}`, 10 * 60_000, 6 * 3600_000, async () => {
+    return durableLab(`lore:v7:${data.leagueId}`, 10 * 60_000, 6 * 3600_000, async () => {
       const L = await import("./league-lore");
       const raw = await gather(data.leagueId);
       const seasons = L.seasonsOf(raw.games);
@@ -177,17 +180,19 @@ export const getLoreGame = createServerFn({ method: "POST" })
     if (![season, week, home, away].every(Number.isFinite)) throw new Error("Unknown game");
     const a = await db();
     const [{ data: rows }, { data: game }, { data: hf }] = await Promise.all([
-      a.from("league_history_rosters").select("espn_team_id, player_name, position, slot, points").eq("league_id", data.leagueId).eq("season", season).eq("week", week).in("espn_team_id", [home, away]),
+      a.from("league_history_rosters").select("espn_team_id, player_name, position, slot, points, week, matchup_week").eq("league_id", data.leagueId).eq("season", season).or(`matchup_week.eq.${week},and(matchup_week.is.null,week.eq.${week})`).in("espn_team_id", [home, away]),
       a.from("league_history_matchups").select("home_pts, away_pts, is_playoff").eq("league_id", data.leagueId).eq("season", season).eq("week", week).eq("home_espn_id", home).eq("away_espn_id", away).maybeSingle(),
       a.from("league_history_franchises").select("espn_team_id, team_name, owner_name").eq("league_id", data.leagueId).eq("season", season).in("espn_team_id", [home, away]),
     ]);
     if (!game) throw new Error("Game not found");
-    const ORDER = ["QB", "RB", "WR", "TE", "RB/WR", "WR/TE", "FLEX", "OP", "D/ST", "K", "BE", "IR"];
+    const ORDER = ["PG", "SG", "SF", "PF", "C", "G", "F", "UTIL", "QB", "RB", "WR", "TE", "RB/WR", "WR/TE", "FLEX", "OP", "D/ST", "K", "BE", "IR"];
     const side = (id: number) => ({
       name: (hf ?? []).find((f: any) => f.espn_team_id === id)?.team_name ?? "Team",
       owner: (hf ?? []).find((f: any) => f.espn_team_id === id)?.owner_name ?? "",
-      players: (rows ?? []).filter((r: any) => r.espn_team_id === id)
-        .map((r: any) => ({ name: r.player_name, pos: r.position, slot: r.slot, pts: Number(r.points) }))
+      players: [...(rows ?? []).filter((r: any) => r.espn_team_id === id).reduce((m: Map<string, any>, r: any) => {
+          const key = `${r.player_name}:${r.position}:${r.slot}`;
+          const old = m.get(key); m.set(key, { name: r.player_name, pos: r.position, slot: r.slot, pts: (old?.pts ?? 0) + Number(r.points) }); return m;
+        }, new Map<string, any>()).values()]
         .sort((x: any, y: any) => ORDER.indexOf(x.slot) - ORDER.indexOf(y.slot) || y.pts - x.pts),
     });
     return { season, week, playoff: game.is_playoff, homePts: Number(game.home_pts), awayPts: Number(game.away_pts), home: side(home), away: side(away) };

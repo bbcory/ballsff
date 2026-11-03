@@ -1,5 +1,11 @@
 # Open work
 
+## Full ESPN basketball sync
+- [ ] Remove football-only league/season assumptions from the shared ESPN history importer; use the linked basketball league and stable team IDs.
+- [ ] Import basketball seasons, matchup results, player box scores, drafts and evidence-backed trades into shared History/Rivalries/GOAT Ladder.
+- [ ] Extend ongoing basketball mirroring to confirmed results and expose league-specific full sync controls; preserve custom scoring and BB lineup edits.
+- [ ] Verify real ESPN basketball data, regression tests and authenticated readback where an authorized session is available.
+
 ## Graphic summary writing
 - [x] Replace canned takes with one/two-sentence conversational topic-specific evidence angles; remove unsupported causal claims and generic hype, preserve graphic layout/manual edits, and resolve identical text for preview/caption/save.
 - [x] Account-scoped device history excludes previous drafts across return visits; varied openings/evidence and exhaustion handling never recycle known text. 26 tests passed, including 200 unique repeated drafts; browser generation/storage verified without page errors and preview build OK. History does not sync across devices and can be lost if browser storage is cleared/unavailable.

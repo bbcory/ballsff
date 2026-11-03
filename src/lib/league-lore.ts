@@ -19,6 +19,8 @@ export interface LoreGame {
 export interface LoreRosterRow {
   season: number;
   week: number;
+  /** Daily evidence period, while week remains the fantasy matchup identity. */
+  period?: number;
   team: string; // franchise id
   player: string;
   name: string;
@@ -47,7 +49,7 @@ export interface LorePick {
   pos: string;
 }
 
-export const isStarter = (slot: string) => slot !== "BE" && slot !== "IR";
+export const isStarter = (slot: string) => slot !== "BE" && slot !== "BN" && slot !== "IR";
 const r1 = (n: number) => Math.round(n * 10) / 10;
 
 // ---------- standings / trophies ----------
@@ -188,6 +190,7 @@ export function headToHead(games: LoreGame[], a: string, b: string) {
 // ---------- optimal lineups ----------
 
 const FLEX: Record<string, string[]> = {
+  G: ["PG", "SG"], F: ["SF", "PF"], UTIL: ["PG", "SG", "SF", "PF", "C"],
   FLEX: ["RB", "WR", "TE"], "RB/WR": ["RB", "WR"], "WR/TE": ["WR", "TE"], "RB/WR/TE": ["RB", "WR", "TE"],
   OP: ["QB", "RB", "WR", "TE"], SUPERFLEX: ["QB", "RB", "WR", "TE"], "QB/RB/WR/TE": ["QB", "RB", "WR", "TE"],
 };
@@ -352,7 +355,7 @@ export function superlatives(games: LoreGame[], rows: LoreRosterRow[], trades: L
   if (yrRows.length) {
     const bench = new Map<string, number>(), eff = new Map<string, number>(), opt = new Map<string, number>();
     const tw = new Map<string, LoreRosterRow[]>();
-    for (const r of yrRows) (tw.get(`${r.season}:${r.week}:${r.team}`) ?? (tw.set(`${r.season}:${r.week}:${r.team}`, []), tw.get(`${r.season}:${r.week}:${r.team}`)!)).push(r);
+    for (const r of yrRows) (tw.get(`${r.season}:${r.period ?? r.week}:${r.team}`) ?? (tw.set(`${r.season}:${r.period ?? r.week}:${r.team}`, []), tw.get(`${r.season}:${r.period ?? r.week}:${r.team}`)!)).push(r);
     for (const [k, list] of tw) {
       const team = k.split(":").slice(2).join(":");
       const started = list.filter((r) => isStarter(r.slot));
