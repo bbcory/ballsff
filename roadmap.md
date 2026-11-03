@@ -1,5 +1,10 @@
 # Open work
 
+## Graphic summary writing
+- [x] Replace canned takes with one/two-sentence conversational topic-specific evidence angles; remove unsupported causal claims and generic hype, preserve graphic layout/manual edits, and resolve identical text for preview/caption/save.
+- [x] Account-scoped device history excludes previous drafts across return visits; varied openings/evidence and exhaustion handling never recycle known text. 26 tests passed, including 200 unique repeated drafts; browser generation/storage verified without page errors and preview build OK. History does not sync across devices and can be lost if browser storage is cleared/unavailable.
+- [ ] Signed-in Studio control/save walkthrough blocked: no authorized account matches the requesting user's email; summary/browser modules verified separately, not the private page. Not published.
+
 ## Top Performers finished-game correction
 - [x] Replace weekly-snapshot default with exact-game selection, verified athlete identity and refreshed game box-score scoring. Real Bears–Seahawks source verified: Swift 27.9, Smith-Njigba 23.8, Burden 18.6 PPR; 22 tests pass and build OK. Box feed lacks two-point conversions and labels this limitation. Admin page walkthrough remains unverified because self-session mint cannot find the requesting account; not published.
 

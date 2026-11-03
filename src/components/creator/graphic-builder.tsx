@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { ArrowDown, ArrowUp, Check, Copy, FolderOpen, RefreshCw, Save, Sparkles, X } from "lucide-react";
@@ -21,9 +21,12 @@ import { OutlookGraphic } from "./outlook-graphic";
 import { outlookModel } from "./outlook-model";
 import { creatorGameEvidence } from "@/lib/creator-game";
 import { getCreatorPlayerAge } from "@/lib/creator.functions";
+import { useAuth } from "@/lib/auth";
+import { readTakeHistory, rememberTakes, writeTakeHistory } from "./graphic-summary-history";
 
 const initialConfig: GraphicConfig = { kind: "social_graphic", template: "booms", preset: "ppr", ids: [], headline: "Biggest booms of the week", caption: "", week: 1, format: "story", layout: "stack", position: "ALL", notes: {}, tags: {}, ratings: {}, qr: false, safe: true, highlights: [], gameId: "" };
 export default function GraphicBuilder() {
+  const { user } = useAuth();
   const [config, setConfig] = useState<GraphicConfig>(initialConfig), [detail, setDetail] = useState<string | null>(null), [library, setLibrary] = useState(false), [saving, setSaving] = useState(false), [initialized, setInitialized] = useState(false);
   const queryClient = useQueryClient(), load = useServerFn(getGuestLab), saveContent = useServerFn(saveCreatorContent), loadLibrary = useServerFn(getCreatorLibrary);
   const q = useQuery({ queryKey: ["guest-lab", config.preset], queryFn: () => load({ data: { preset: config.preset } }), staleTime: 60_000, refetchInterval: 120_000 });
@@ -52,14 +55,42 @@ export default function GraphicBuilder() {
   const reason = config.template === "start_sit" && chosen.length === 2 ? explainStartSit(chosen, intel ?? null) : null;
   const [slide, setSlide] = useState<string>("all");
   const slidePlayer = chosen.find((p) => p.id === slide) ?? null;
-  const [variants, setVariants] = useState<Record<string, number>>({});
+  const history = useRef<string[]>([]);
+  const [historyAccount, setHistoryAccount] = useState<string | null>(null);
+  const [drafts, setDrafts] = useState<Record<string, { key: string; text: string }>>({});
   const ratingOf = (p: LabPlayer): GraphicRating => config.ratings[p.id] ?? suggestRating(config.template, cardContext(p, intel, config.template, config.week).facts);
-  const summaryOf = (p: LabPlayer) => config.notes[p.id] || draftSummary(config.template, cardContext(p, intel, config.template, config.week).facts, ratingOf(p), variants[p.id] ?? 0, Math.max(0, chosen.indexOf(p)));
-  function redraft(p: LabPlayer) { const v = (variants[p.id] ?? 0) + 1; setVariants({ ...variants, [p.id]: v }); update({ notes: { ...config.notes, [p.id]: draftSummary(config.template, cardContext(p, intel, config.template, config.week).facts, ratingOf(p), v, Math.max(0, chosen.indexOf(p))) } }); }
+  const summaryInputs = chosen.map((p) => ({ id: p.id, facts: cardContext(p, intel, config.template, config.week).facts, rating: ratingOf(p) }));
+  const summaryKey = JSON.stringify([config.template, config.week, config.gameId, summaryInputs]);
+  useEffect(() => {
+    history.current = user ? readTakeHistory(window.localStorage, user.id) : [];
+    setDrafts({}); setHistoryAccount(user?.id ?? null);
+  }, [user?.id]);
+  useEffect(() => {
+    if (!user || historyAccount !== user.id) return;
+    const [, , , inputs] = JSON.parse(summaryKey) as [GraphicTemplate, number, string, typeof summaryInputs];
+    const next = { ...drafts };
+      inputs.forEach((input, index) => {
+        if (config.notes[input.id] !== undefined || drafts[input.id]?.key === summaryKey) return;
+        const text = draftSummary(config.template, input.facts, input.rating, history.current.length, index, history.current);
+        if (text) { next[input.id] = { key: summaryKey, text }; history.current = rememberTakes(history.current, [text]); }
+      });
+      writeTakeHistory(window.localStorage, user.id, history.current);
+    setDrafts(next);
+  }, [summaryKey, historyAccount, user?.id, config.notes, config.template]);
+  const summaryOf = (p: LabPlayer) => config.notes[p.id] ?? (drafts[p.id]?.key === summaryKey ? drafts[p.id]?.text ?? "" : "");
+  const resolvedConfig = { ...config, notes: { ...Object.fromEntries(chosen.map((p) => [p.id, summaryOf(p)])), ...config.notes } };
+  function redraft(p: LabPlayer) {
+    history.current = rememberTakes(history.current, [...chosen.map(summaryOf), ...Object.values(config.notes)]);
+    const text = draftSummary(config.template, cardContext(p, intel, config.template, config.week).facts, ratingOf(p), history.current.length, Math.max(0, chosen.indexOf(p)), history.current);
+    if (!text) { toast.info("No unused takes left for these details. Add your own take or refresh the player data."); return; }
+    history.current = rememberTakes(history.current, [text]);
+    if (user) writeTakeHistory(window.localStorage, user.id, history.current);
+    update({ notes: { ...config.notes, [p.id]: text } });
+  }
   function update(patch: Partial<GraphicConfig>) { setConfig((c) => ({ ...c, ...patch })); }
   function changeTemplate(template: GraphicTemplate) { update({ template, headline: templateInfo(template).title, ids: [], notes: {}, tags: {}, ratings: {}, caption: "", highlights: [], gameId: template === "top_performers" ? "latest" : "" }); }
   function move(index: number, direction: number) { const ids = [...config.ids]; const other = ids[index + direction], current = ids[index]; if (!other || !current) return; ids[index] = other; ids[index + direction] = current; update({ ids }); }
-  async function save() { if (!chosen.length || saving) return; setSaving(true); try { await saveContent({ data: { title: config.headline || info.title, config } }); await queryClient.invalidateQueries({ queryKey: ["admin", "creator-library"] }); toast.success("Graphic saved to your library"); } catch { toast.error("Couldn’t save this graphic"); } finally { setSaving(false); } }
+  async function save() { if (!chosen.length || saving) return; setSaving(true); try { await saveContent({ data: { title: config.headline || info.title, config: resolvedConfig } }); await queryClient.invalidateQueries({ queryKey: ["admin", "creator-library"] }); toast.success("Graphic saved to your library"); } catch { toast.error("Couldn’t save this graphic"); } finally { setSaving(false); } }
   async function copyCaption() {
     const text = [config.headline, config.caption, ...chosen.map((p, i) => `${i + 1}. ${p.name} (${p.pos}, ${p.team})${summaryOf(p) ? ` — ${ratingLabel(config.template, ratingOf(p))}. ${summaryOf(p)}` : ""}`), info.cta, "https://bbsports.app", gameMode ? `${gameLabel}. ${SCORING_PRESETS.find((p) => p.key === config.preset)?.label} from this game’s box score; conversions not included.` : recap ? (isPartial ? `Week ${config.week} PPR so far from live box scores; week still in progress.` : `Week ${config.week} recorded PPR outcomes; not current projections.`) : `${SCORING_PRESETS.find((p) => p.key === config.preset)?.label} public preset projections.`].filter(Boolean).join("\n\n");
     try { await navigator.clipboard.writeText(text); toast.success("Post caption copied"); } catch { toast.error("Couldn’t copy caption"); }
@@ -84,6 +115,6 @@ export default function GraphicBuilder() {
     <div className="space-y-2"><label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={config.safe} onChange={(e) => update({ safe: e.target.checked })} />Story safe margins</label><label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={config.qr} onChange={(e) => update({ qr: e.target.checked })} />App QR code</label></div>
     <div className="flex flex-wrap gap-2"><Button disabled={!chosen.length || saving} onClick={() => void save()}><Save className="h-4 w-4" />{saving ? "Saving…" : "Save graphic"}</Button><Button variant="outline" disabled={!chosen.length} onClick={() => void copyCaption()}><Copy className="h-4 w-4" />Copy caption</Button></div>
   </aside><section className="min-w-0"><div className="mb-3 flex flex-wrap items-center justify-between gap-2"><p className="flex items-center gap-2 text-xs font-bold uppercase text-lab"><Check className="h-4 w-4" />BB Sports · Social edition</p><span className="text-xs text-muted-foreground">{chosen.length}/{maxPlayers} players · {config.format === "story" ? "1080 × 1920" : "1080 × 1080"}</span></div>{chosen.length > 1 && config.template !== "outlook" && <div className="mb-3 space-y-1"><p className="text-[10px] font-bold uppercase text-muted-foreground">Carousel slides · save each one, then post them in order</p><div className="flex gap-1.5 overflow-x-auto pb-1 [scrollbar-width:none]" role="tablist" aria-label="Carousel slides"><Button size="sm" role="tab" aria-selected={!slidePlayer} variant={!slidePlayer ? "secondary" : "outline"} className="shrink-0" onClick={() => setSlide("all")}>1 · All players</Button>{chosen.map((p, i) => <Button key={p.id} size="sm" role="tab" aria-selected={slide === p.id} variant={slide === p.id ? "secondary" : "outline"} className="shrink-0 gap-1.5" onClick={() => setSlide(p.id)}><PlayerPhoto player={p} className="h-5 w-5" />{i + 2} · {p.name.split(" ").slice(-1)[0]}</Button>)}</div></div>}<CreatorStage title={slidePlayer ? `${config.headline || info.title} · #${chosen.indexOf(slidePlayer) + 1}` : (config.headline || info.title)} kicker={gameMode ? `${gameLabel} · ${SCORING_PRESETS.find((p) => p.key === config.preset)?.label}` : `${info.category} · ${recap ? (isPartial ? `Week ${config.week} so far · Live box scores` : `Week ${config.week} recap · Historical PPR`) : `Week ${q.data?.pool.week ?? "—"} · ${SCORING_PRESETS.find((p) => p.key === config.preset)?.label}`}`} caption={config.caption} controls={controls} revealKey={`${config.ids.join(",")}|${slide}`} verdict={reason?.summary ?? null} formatValue={config.format} onFormatChange={(format) => update({ format })} promotion={info.cta} qr={config.qr} social safe={config.safe} footer={gameMode ? "Game box score · Selected scoring preset · Two-point conversions unavailable in this feed" : `${recap ? (isPartial ? "Live box scores · Week still in progress" : "Recorded scoring · Compared to our pre-game projection") : "Public scoring preset · Not your league’s custom scoring"} · ${q.data?.builtAt ? `Snapshot ${new Date(q.data.builtAt).toLocaleDateString()}` : "Loading snapshot"}`}>
-    {chosen.length ? <>{config.template === "outlook" && chosen[0] ? <OutlookGraphic player={chosen[0]} intel={intel} pool={players} age={ageQ.data ?? null} highlights={config.highlights} rating={ratingLabel("outlook", ratingOf(chosen[0]))} summary={summaryOf(chosen[0])} week={config.week} format={config.format} /> : <GraphicPlayers players={slidePlayer ? [slidePlayer] : chosen} rank={slidePlayer ? chosen.indexOf(slidePlayer) : undefined} spotlight={!!slidePlayer} intel={intel} config={config} onDetail={setDetail} />}{reason && <div className="social-comparison"><p className="text-[10px] font-bold uppercase text-lab">The deciding evidence</p>{reason.evidence.slice(0, 2).map((e, i) => <p key={i} className="mt-1 text-xs text-muted-foreground">{e.text}</p>)}</div>}</> : <div className="flex min-h-72 items-center justify-center border-y border-border"><div className="text-center"><Sparkles className="mx-auto h-8 w-8 text-dynasty" /><p className="mt-3 font-display text-3xl">Your players. Your take.</p><p className="mt-2 text-sm text-muted-foreground">No players selected</p></div></div>}
+    {chosen.length ? <>{config.template === "outlook" && chosen[0] ? <OutlookGraphic player={chosen[0]} intel={intel} pool={players} age={ageQ.data ?? null} highlights={config.highlights} rating={ratingLabel("outlook", ratingOf(chosen[0]))} summary={summaryOf(chosen[0])} week={config.week} format={config.format} /> : <GraphicPlayers players={slidePlayer ? [slidePlayer] : chosen} rank={slidePlayer ? chosen.indexOf(slidePlayer) : undefined} spotlight={!!slidePlayer} intel={intel} config={resolvedConfig} onDetail={setDetail} />}{reason && <div className="social-comparison"><p className="text-[10px] font-bold uppercase text-lab">The deciding evidence</p>{reason.evidence.slice(0, 2).map((e, i) => <p key={i} className="mt-1 text-xs text-muted-foreground">{e.text}</p>)}</div>}</> : <div className="flex min-h-72 items-center justify-center border-y border-border"><div className="text-center"><Sparkles className="mx-auto h-8 w-8 text-dynasty" /><p className="mt-3 font-display text-3xl">Your players. Your take.</p><p className="mt-2 text-sm text-muted-foreground">No players selected</p></div></div>}
     </CreatorStage><CreatorPlayerDetail player={players.find((p) => p.id === detail)} intel={intel} onClose={() => setDetail(null)} /></section></div>;
 }

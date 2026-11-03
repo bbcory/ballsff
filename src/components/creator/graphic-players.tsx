@@ -66,7 +66,7 @@ export function GraphicPlayers({ players, intel, config, onDetail, rank, spotlig
       const ctx = cardContext(p, intel, config.template, config.week);
       const rating = config.ratings[p.id] ?? suggestRating(config.template, ctx.facts);
       const n = rank ?? i;
-      const summary = config.notes[p.id] || draftSummary(config.template, ctx.facts, rating, 0, n);
+      const summary = config.notes[p.id] ?? draftSummary(config.template, ctx.facts, rating, 0, n);
       const sections = spotlight ? spotlightSections(p, intel, config, ctx.sections) : ctx.sections;
       const lead = players.length <= 1 || (config.layout === "hero" && i === 0);
       // Big lists keep one section per card so the post stays readable instead of shrinking.
