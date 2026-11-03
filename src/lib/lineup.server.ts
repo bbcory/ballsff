@@ -1,3 +1,4 @@
+import { situationalLiveProjection, LIVE_SCRIPT_LABEL } from "./live-projection";
 /**
  * Lineups, schedule and weekly scoring.
  * Our database owns all of this; Sleeper only supplies player stats.
@@ -157,6 +158,8 @@ export interface PlayerRow {
   projected: number;
   /** Points already scored plus what is still expected from an unfinished game. */
   liveProjected: number;
+  /** Late-game situation driving the live number ("2-min drill", "Overtime"…), empty when normal. */
+  liveScript?: string;
   gameStatus: "pre" | "in" | "post" | "bye";
   period: number;
   clock: string;
@@ -265,12 +268,12 @@ async function rosterWithPoints(leagueId: string, teamIds: string[], season: num
     // A game we cannot currently see (stale feed) is treated as finished, so a
     // frozen scoreboard can never inflate anyone's projection.
     const trustLive = Boolean(game) && game!.status === "in" && !game!.stale;
-    const remainingShare = trustLive ? Math.min(1, Math.max(0, game!.secondsRemaining / 3600)) : 0;
+    const situational = situationalLiveProjection({ points, projected, position: p.position, game: trustLive ? game : null });
     const liveProjected =
       status === "post" || (status === "in" && !trustLive)
         ? points
         : status === "in"
-          ? round(Math.max(points, points + projected * remainingShare))
+          ? situational.liveProjected
           : projected;
 
     const row: PlayerRow = {
@@ -284,6 +287,7 @@ async function rosterWithPoints(leagueId: string, teamIds: string[], season: num
       points,
       projected,
       liveProjected,
+      liveScript: status === "in" && trustLive ? LIVE_SCRIPT_LABEL[situational.script] : "",
       gameStatus: status,
       period: game?.period ?? 0,
       clock: game?.clock ?? "",

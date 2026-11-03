@@ -51,12 +51,12 @@
 - Matchup talk lives in matchup_messages keyed by league/season/week/home team, readable by league members via RLS; Stubs show on profiles only when profiles.stubs_showcase is on and only game facts leave the server — protects attendance privacy.
 - War Room (src/lib/war-room.ts pure, war-room.functions.ts) credits plays only by feed athlete ID + role, QB on team catches, D/ST on takeaways/sacks; rivalry series math is pure in rivalry-series.ts — keeps play identity rules.
 - ESPN history feeds rivalries from past seasons; linked basketball also mirrors confirmed current results. Franchises use stable team IDs or 'former:' labels, never names. ESPN cookies remain service-role-only in league_espn_credentials.
-- ESPN history uses sport-aware provider adapters and stable linked team IDs; basketball ending-year seasons normalize to BB starting years, and daily roster periods retain matchup_week separately so GOAT coaching is evaluated per day without duplicating weekly records. Imports run in bounded resumable chunks; missing basketball trade evidence stays neutral.
+- ESPN history uses sport-aware provider adapters and stable linked team IDs; basketball ending-year seasons normalize to BB starting years, and daily roster periods retain matchup_week separately (per-day GOAT coaching, no duplicate weeks). Imports run in bounded resumable chunks; missing basketball trade evidence stays neutral.
 - GOAT Ladder is pure src/lib/goat-ladder.ts over the same lore shapes (weights in GOAT_WEIGHTS, missing data = neutral half credit) — one formula for every league.
 - What's New: notable user-facing features get a line in RECENT_HIGHLIGHTS (src/lib/whats-new.ts, "Text | /path" adds Take me there) when shipped; admin editor surfaces unpublished ones as "Ready to announce" — skip minor fixes.
 - League invites: league_invites is read-only to clients (RLS select); all writes go through invites.functions.ts so membership/blocks are checked server-side.
 - Notifications: every alert goes through notify()/notifyDigest() in notify.server.ts, which saves it to user_notifications (inbox Activity) and pushes only when prefs, quiet hours and the pure burst cap in notify-burst.ts allow; news pushes are bundled per user per run — stops alert dumps without losing history.
-- Read nested AGENTS.md in src/lib and src/components/* (including creator) before edits.
+- Read nested AGENTS.md (src/lib, src/components/*) before edits.
 - Public welcome lives at the existing root league index's signed-out boundary; never create a second index route or mount league data for guests.
 - Guest Lab reads only scheduled public preset snapshots, never private league/cache keys or admin HQ models; account actions remain authenticated.
 - Manifest-only; no offline shell cache. BrandLogo shares CDN branding across chrome/exports; manifest/push use CDN icons, favicon is a file. BrandSplash/RouteLoading keep separate artwork to avoid logo coupling.
