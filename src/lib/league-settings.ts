@@ -345,3 +345,21 @@ export function scoringLabel(s: ScoringRules) {
   if (s.preset === "standard") return "Standard";
   return "Custom";
 }
+
+/** Switch a draft settings object into knockout shape: $1,000 FAAB, short bench, no trades. */
+export function withKnockoutDefaults(s: LeagueSettings): LeagueSettings {
+  const bench = s.slots.find((x) => x.slot === "BN");
+  const slots = s.slots
+    .filter((x) => x.slot !== "IR")
+    .map((x) => (x.slot === "BN" ? { ...x, count: Math.min(x.count, 3) } : x));
+  if (!bench) slots.push({ slot: "BN", count: 3 });
+  return {
+    ...s,
+    format: "knockout",
+    knockout: { ...s.knockout },
+    teamCount: Math.max(s.teamCount, 12),
+    slots: [...slots, { slot: "IR", count: 1 }],
+    waivers: { ...s.waivers, type: "faab", faab_budget: 1000 },
+    trades: { ...s.trades, deadline_week: 0 },
+  };
+}
