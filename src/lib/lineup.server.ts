@@ -550,6 +550,7 @@ export async function saveLineup(
   opts: { override?: boolean; userId?: string } = {},
 ) {
   const db = await admin();
+  if (!opts.override) await (await import("./knockout.server")).assertNotEliminated(leagueId, teamId);
   const { lineupId } = await ensureLineup(leagueId, teamId, week);
 
   const { data: lineup } = await db.from("lineups").select("status").eq("id", lineupId).maybeSingle();
