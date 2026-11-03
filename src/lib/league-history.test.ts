@@ -26,4 +26,7 @@ describe("league history", () => {
     expect(suggestTeam(["{A}"], new Map([["{A}", "t1"]]))).toBe("t1");
     expect(suggestTeam(["{Z}"], new Map([["{A}", "t1"]]))).toBeNull();
   });
+  it("does not assign historical co-owners with conflicting current teams", () => {
+    expect(suggestTeam(["{A}", "{B}"], new Map([["{A}", "t1"], ["{B}", "t2"]]))).toBeNull();
+  });
 });

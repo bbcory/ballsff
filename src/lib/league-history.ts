@@ -54,9 +54,6 @@ export function formerTeams(franchises: HistoryFranchise[]): { id: string; name:
 
 /** Suggest a mapping from owner GUIDs already linked elsewhere. */
 export function suggestTeam(ownerIds: string[], ownerToTeam: Map<string, string>): string | null {
-  for (const o of ownerIds) {
-    const t = ownerToTeam.get(o);
-    if (t) return t;
-  }
-  return null;
+  const teams = new Set(ownerIds.map((o) => ownerToTeam.get(o)).filter((t): t is string => Boolean(t)));
+  return teams.size === 1 ? [...teams][0] ?? null : null;
 }

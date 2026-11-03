@@ -37,10 +37,11 @@ function Page() {
   const run = useServerFn(importHistory);
   const map = useServerFn(saveHistoryMapping);
   const detail = useServerFn(importHistoryDetail);
-  const { data } = useQuery({ queryKey: ["admin", "league-history", LEAGUE], enabled: isSiteAdmin && Boolean(LEAGUE), queryFn: () => load({ data: { leagueId: LEAGUE } }) });
+  const { data, error } = useQuery({ queryKey: ["admin", "league-history", LEAGUE], enabled: isSiteAdmin && Boolean(LEAGUE), queryFn: () => load({ data: { leagueId: LEAGUE } }) });
   const [swid, setSwid] = useState("");
   const [s2, setS2] = useState("");
   const [busy, setBusy] = useState(false);
+  const [syncStatus, setSyncStatus] = useState("");
   const [edits, setEdits] = useState<Record<string, Edit>>({});
   const refresh = async () => {
     await Promise.all([qc.invalidateQueries({ queryKey: ["admin", "league-history", LEAGUE] }), qc.invalidateQueries({ queryKey: ["lore", LEAGUE] }), qc.invalidateQueries({ queryKey: ["rivalries", LEAGUE] })]);
@@ -48,18 +49,20 @@ function Page() {
 
   async function act(fn: () => Promise<unknown>, ok: string) {
     setBusy(true);
-    try { await fn(); toast.success(ok); await refresh(); } catch (e) { toast.error(e instanceof Error ? e.message : "Failed"); }
-    setBusy(false);
+    try { await fn(); toast.success(ok); setSyncStatus(ok); } catch (e) { const message = e instanceof Error ? e.message : "Failed"; toast.error(message); setSyncStatus(message); }
+    finally { await refresh(); setBusy(false); }
   }
 
   const rows = (data?.franchises ?? []) as any[];
   return (
     <AdminShell title="ESPN League Sync" description={activeLeague?.name ?? "League history"}>
-      <select aria-label="League to sync" className="mb-3 w-full rounded-md border border-border bg-background p-2 text-sm" value={LEAGUE} onChange={(e) => { switchLeague(e.target.value); setEdits({}); setSwid(""); setS2(""); }}>
+      <select disabled={busy} aria-label="League to sync" className="mb-3 w-full rounded-md border border-border bg-background p-2 text-sm" value={LEAGUE} onChange={(e) => { switchLeague(e.target.value); setEdits({}); setSwid(""); setS2(""); setSyncStatus(""); }}>
         <option value="">Select league</option>
         {leagues.filter((l) => l.sport === "nba" || l.sport === "nfl").map((l) => <option key={l.id} value={l.id}>{l.name} · {l.sport === "nba" ? "Basketball" : "Football"}</option>)}
       </select>
       {data?.sourceError && <p className="mb-3 text-sm text-warning">{data.sourceError}</p>}
+      {error && <p role="alert" className="mb-3 text-sm text-destructive">{error.message}</p>}
+      {syncStatus && <p role="status" className="mb-3 text-sm text-muted-foreground">{syncStatus}</p>}
       <section className="space-y-2 rounded-lg border border-border p-3">
         <p className="text-sm text-muted-foreground">ESPN cookies {data?.hasCreds ? "saved ✓" : "not saved yet"}. They stay private on the server.</p>
         <Input type="password" autoComplete="off" placeholder="SWID {XXXXXXXX-...}" value={swid} onChange={(e) => setSwid(e.target.value)} />
@@ -70,18 +73,20 @@ function Page() {
         <Button disabled={busy || !data?.availableSeasons.length} onClick={() => act(async () => {
           const failures: string[] = [];
           for (const season of data?.availableSeasons ?? []) {
+            setSyncStatus(`Syncing ${season} results…`);
             const r = await run({ data: { leagueId: LEAGUE, seasons: [season] } });
             for (const item of r.summary) if (item.error) failures.push(item.error);
           }
           if (failures.length) throw new Error(failures.join("; "));
         }, "Seasons and results synced")}>Sync seasons & results</Button>
         <Button variant="secondary" disabled={busy || !Object.keys(data?.counts ?? {}).length} onClick={() => act(async () => {
-          let rows = 0, picks = 0;
+          let rows = 0;
           for (const season of Object.keys(data?.counts ?? {}).map(Number)) {
             let startPeriod: number | null = 1;
             while (startPeriod != null) {
+              setSyncStatus(`Syncing ${season} · scoring period ${startPeriod}…`);
               const r = await detail({ data: { leagueId: LEAGUE, season, startPeriod } });
-              rows += r.rows; picks = Math.max(picks, r.picks); startPeriod = r.nextPeriod;
+              rows += r.rows; startPeriod = r.nextPeriod;
             }
           }
           toast.message(`${rows} player-periods synced`);
