@@ -357,17 +357,17 @@ export async function publishPowerRankings(leagueId: string) {
   return { id: weekId, week: d.week, count: rows.length };
 }
 
-/** Rollover step: every live football league. */
+/** Tuesday rollover step: every live league, every sport (knockout leagues have no matchups to rank). */
 export async function publishAllFootballRankings() {
   const db = await admin();
-  const { data } = await db.from("leagues").select("id").eq("sport", "nfl").eq("is_test_league", false).limit(25);
+  const { data } = await db.from("leagues").select("id, league_format").eq("is_test_league", false);
   const errors: string[] = [];
-  for (const l of data ?? []) {
+  for (const l of (data ?? []).filter((x) => x.league_format !== "knockout")) {
     try {
       await publishPowerRankings(l.id);
     } catch (e) {
       const m = e instanceof Error ? e.message : "failed";
-      if (!/No games played/.test(m)) errors.push(m);
+      if (!/No games played|no teams|not started/i.test(m)) errors.push(m);
     }
   }
   if (errors.length) throw new Error(errors.slice(0, 3).join(" · "));
