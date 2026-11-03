@@ -2,7 +2,7 @@ import { isHoops } from "@/lib/sports-config";
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { Image, Share2 } from "lucide-react";
+import { Image, Share2, Trophy } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { bbTone, hasBBScore } from "@/lib/bb-score";
