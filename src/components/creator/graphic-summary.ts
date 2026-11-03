@@ -1,118 +1,79 @@
-/**
- * First-person take drafts for social graphics. Built only from facts that
- * exist in the loaded evidence (a missing fact is simply not mentioned) and
- * phrased in rotating patterns so cards on one graphic never read alike.
- */
-import { ordinal, ratingLabel, type GraphicRating, type GraphicTemplate, type SummaryFacts } from "./graphic-model";
+/** Short, fact-led takes. No model calls, invented context or unsupported promises. */
+import { ordinal, type GraphicRating, type GraphicTemplate, type SummaryFacts } from "./graphic-model";
 
 const isNum = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
-const f1 = (n: number) => n.toFixed(1);
+const n = (v: number) => v.toFixed(1);
 function hash(s: string) { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return h >>> 0; }
-function pick<T>(list: T[], seed: number, slot: number): T { return list[(seed + slot * 7) % list.length]!; }
-const oppList = (o?: { opp: string }[] | undefined) => (o ?? []).map((g) => g.opp).join(", ");
+export type SummaryAngle = { key: string; lines: string[]; takes: string[] };
+const recapTemplates = new Set<GraphicTemplate>(["booms", "duds", "top_performers"]);
 
-/** Generic filler, tagged so a sentence backed by this player's numbers always wins. */
-class Generic { constructor(readonly text: string) {} }
-const G = (parts: TemplateStringsArray, ...vals: unknown[]) => new Generic(parts.reduce((a, p, i) => a + p + (i < vals.length ? String(vals[i]) : ""), ""));
-type Opt = string | Generic | null | false | undefined | 0;
-
-export function draftSummary(template: GraphicTemplate, f: SummaryFacts, rating: GraphicRating, variant = 0, index = 0): string {
-  const seed = hash(`${f.name}|${template}`) + variant * 3 + index * 5;
-  const L = f.last, out: string[] = [];
-  // Prefer every sentence that cites this player's own facts; generic lines only fill gaps.
-  const say = (...opts: Opt[]) => {
-    const specific = opts.filter((o): o is string => typeof o === "string" && o.length > 0);
-    const generic = opts.filter((o): o is Generic => o instanceof Generic).map((o) => o.text);
-    const ok = specific.length ? specific : out.length < 2 ? generic : [];
-    if (ok.length) out.push(pick(ok, seed, out.length));
-  };
-  const label = ratingLabel(template, rating);
-  const r = typeof rating === "number" ? rating : 3;
-
-  switch (template) {
-    case "booms": {
-      say(isNum(f.delta) && isNum(f.projected) && f.basis === "projection" && `${L} smashed his ${f1(f.projected)}-point projection by ${f1(f.delta)}.`, isNum(f.points) && `${f1(f.points)} points from ${L}. That's the kind of week that wins matchups.`, f.line && f.line !== "Detailed workload unavailable" && `${L} put up ${f.line}${f.opp ? ` against ${f.opp}` : ""}.`, G`${L} showed up when it mattered.`);
-      if (isNum(f.tdPoints) && isNum(f.points) && f.tdPoints / f.points >= 0.45) say(G`I'll be honest, the touchdowns did a lot of the work (${f.tdPoints} of his points), so I wouldn't chase it blindly.`, G`Most of it came on scores, so I'm not calling it a new normal yet.`);
-      else say(isNum(f.snap) && f.snap >= 75 && `He played ${Math.round(f.snap)}% of the snaps, so this was a real role, not a gadget day.`, isNum(f.tdPoints) && f.tdPoints === 0 && `No touchdown needed. That's pure volume.`, G`This wasn't touchdown luck. The yardage was there.`, G`He earned every point of it.`);
-      if (f.seasonRank?.rank === 1 && f.seasonRank.of >= 3 && r >= 4) say(G`His best game of the year, and I want to see if it sticks.`, G`Easily his high-water mark this season.`, G`A season-best, and a statement.`);
-      else say(r >= 4 && `I'm treating this one as a ${label.toLowerCase()} performance.`, r <= 2 && `Fun week, but I'm calling it a ${label.toLowerCase()} until he does it again.`);
-      break;
+/** Each angle carries its own evidence and restrained interpretation; never mix causes. */
+export function summaryAngles(template: GraphicTemplate, f: SummaryFacts, rating: GraphicRating): SummaryAngle[] {
+  const angles: SummaryAngle[] = [];
+  const add = (key: string, lines: string[], takes: string[] = []) => angles.push({ key, lines, takes });
+  const L = f.last, opponent = f.opp ? ` against ${f.opp}` : "";
+  if (recapTemplates.has(template)) {
+    if (isNum(f.points)) add("points", [`${L} finished with ${n(f.points)} points${opponent}`, `${n(f.points)} points${opponent} for ${L}`, `The final number for ${L}: ${n(f.points)} points${opponent}`, `${L}'s game ended at ${n(f.points)} points${opponent}`]);
+    if (isNum(f.delta) && isNum(f.projected) && f.basis) {
+      const baseline = f.basis === "projection" ? "pre-game projection" : "earlier average";
+      const direction = f.delta >= 0 ? "above" : "below";
+      add("baseline", [`${L} landed ${n(Math.abs(f.delta))} points ${direction} his ${n(f.projected)}-point ${baseline}`, `Compared with his ${n(f.projected)}-point ${baseline}, ${L} finished ${n(Math.abs(f.delta))} ${direction}`, `${n(Math.abs(f.delta))} points ${direction} the ${baseline} for ${L}, which was ${n(f.projected)}`], ["That's the gap I'm looking at, not just the final score", "Useful context before judging this game on points alone"]);
     }
-    case "duds": {
-      say(isNum(f.delta) && isNum(f.projected) && f.basis === "projection" && `${L} came in ${f1(Math.abs(f.delta))} points under his ${f1(f.projected)} projection.`, isNum(f.points) && `Just ${f1(f.points)} points from ${L}. Rough one.`, f.line && f.line !== "Detailed workload unavailable" && `${L} finished with just ${f.line}${f.opp ? ` against ${f.opp}` : ""}.`, G`${L} let a lot of people down this week.`);
-      if (isNum(f.snap) && f.snap < 50) say(G`He only played ${Math.round(f.snap)}% of the snaps, so watch the injury report and the depth chart.`);
-      else say(!f.tdPoints && `No touchdown to bail him out.`, G`There just wasn't much to work with.`, G`The volume never showed up.`);
-      say(rating === 1 && `I'm not worried. One bad week doesn't change his role.`, rating === 2 && `Small concern for me, nothing more yet.`, r >= 4 && `This is a ${label.toLowerCase()} for me. I'd have a backup plan ready.`, rating === 3 && `Worth watching. One more of these and I'm moving.`);
-      break;
+    if (f.line && !/unavailable|no recorded/i.test(f.line)) add("box-score", [`${L}'s line${opponent}: ${f.line}`, `Here's what ${L} actually put up${opponent}: ${f.line}`, `${f.line}${opponent} from ${L}`, `For ${L}, the box score reads ${f.line}${opponent}`]);
+    if (isNum(f.snap)) add("snaps", [`${L} played ${Math.round(f.snap)}% of the snaps${opponent}`, `${Math.round(f.snap)}% of the snaps went to ${L}${opponent}`, `Snap share for ${L}${opponent}: ${Math.round(f.snap)}%`], f.snap < 50 ? ["I'd check the next workload before leaning on him again", "That limited playing time matters more than guessing why it happened"] : ["Playing time is the part I'd carry into the next decision", "I'd look for a similar workload next game"]);
+    if (isNum(f.tdPoints) && isNum(f.points) && f.points > 0) {
+      if (f.tdPoints > 0) add("touchdowns", [`Touchdowns supplied ${n(f.tdPoints)} of ${L}'s ${n(f.points)} points`, `${L} got ${n(f.tdPoints)} of his ${n(f.points)} points from touchdowns`, `Of ${L}'s ${n(f.points)} points, ${n(f.tdPoints)} came on scores`], f.tdPoints / f.points >= 0.45 ? ["I wouldn't count on the same touchdown help next time", "I'd check the workload before expecting a repeat"] : []);
+      else add("touchdowns", [`${L} scored ${n(f.points)} points without a touchdown`, `No touchdown in ${L}'s ${n(f.points)}-point game`, `All ${n(f.points)} of ${L}'s points came without a touchdown`]);
     }
-    case "top_performers": {
-      say(isNum(f.points) && `${f1(f.points)} points from ${L}${f.opp ? ` against ${f.opp}` : ""}. One of the week's best.`, f.line && f.line !== "Detailed workload unavailable" && `${L} went for ${f.line}${f.opp ? ` vs ${f.opp}` : ""}.`, G`${L} put on a show this week.`);
-      say(isNum(f.delta) && isNum(f.projected) && f.basis === "projection" && f.delta > 0 && `That beat his ${f1(f.projected)}-point projection by ${f1(f.delta)}.`, f.seasonRank?.rank === 1 && f.seasonRank.of >= 3 && `His best game of the season so far.`, isNum(f.snap) && f.snap >= 75 && `He played ${Math.round(f.snap)}% of the snaps — a full workload, not a fluke.`, G`The volume matched the score.`);
-      say(r >= 4 && `A ${label.toLowerCase()} performance. That's a weekly award winner.`, r <= 2 && `A ${label.toLowerCase()} week — good, not legendary.`, G`One of the names you needed in your lineup this week.`);
-      break;
-    }
-    case "waiver": {
-      say(isNum(f.rostered) && f.rostered < 25 && `${L} is still sitting there in most leagues (${Math.round(f.rostered)}% rostered).`, G`${L} is my add of the week.`, G`If ${L} is on your wire, go get him.`);
-      say(isNum(f.snapJump) && f.snapJump >= 8 && `His snaps jumped ${Math.round(f.snapJump)} points lately; that's a role change, not noise.`, isNum(f.touchTrend) && f.touchTrend >= 2.5 && isNum(f.recentTouches) && `He's up to ${f1(f.recentTouches)} touches a game, and that's the part I care about.`, f.reasons?.[0] && `What I like: ${f.reasons[0].charAt(0).toLowerCase()}${f.reasons[0].slice(1)}.`);
-      say(isNum(f.easyAhead) && f.easyAhead >= 2 && `And the next few weeks set up nicely (${oppList(f.nextOpps)}).`, typeof rating === "number" && `${label}. I'd spend around ${["0–1", "2–5", "6–12", "15–25", "25–40"][rating - 1]}% of FAAB.`);
-      break;
-    }
-    case "buy_low": {
-      say(G`I'm buying ${L} right now.`, G`${L} is a buy for me.`, G`This is the window to get ${L}.`);
-      say(isNum(f.xfp) && isNum(f.recentPpr) && f.xfp > f.recentPpr && `His usage says ${f1(f.xfp)} points a game; he's scoring ${f1(f.recentPpr)}. That gap closes.`, isNum(f.recentTouches) && isNum(f.seasonTouches) && f.recentTouches >= f.seasonTouches - 1 && `The work hasn't gone anywhere: ${f1(f.recentTouches)} touches a game, right in line with his season.`, isNum(f.recentPpr) && isNum(f.ppg) && `He's at ${f1(f.recentPpr)} over his last three after averaging ${f1(f.ppg)}; the current owner is frustrated.`);
-      say(isNum(f.easyAhead) && f.easyAhead >= 2 && `The schedule opens up too: ${oppList(f.nextOpps)}.`, G`Send an offer before the box score catches up.`, G`Get him before he pops again.`);
-      break;
-    }
-    case "sell_high": {
-      say(G`I'm selling ${L} while the price is this high.`, G`${L} has never had more trade value than right now.`, G`If you have ${L}, it's time to shop him.`);
-      say(isNum(f.tdShare) && f.tdShare >= 0.35 && `${Math.round(f.tdShare * 100)}% of his recent points came on touchdowns, and that's hard to repeat.`, isNum(f.xfp) && isNum(f.recentPpr) && f.recentPpr > f.xfp && `He's scoring ${f1(f.recentPpr)} a game on usage worth about ${f1(f.xfp)}. That's running hot.`, isNum(f.recentPpr) && isNum(f.ppg) && `${f1(f.recentPpr)} a game lately vs ${f1(f.ppg)} on the year. Enjoy it, then cash it in.`);
-      say(isNum(f.hardAhead) && f.hardAhead >= 2 && `And the schedule gets tougher (${oppList(f.nextOpps)}).`, G`Sell to the manager who only reads box scores.`, G`I'd rather sell a week early than a week late.`);
-      break;
-    }
-    case "smash": {
-      const d = f.defense;
-      say(d && `${f.opp} have given up the ${ordinal(d.rank)}-most points to ${f.pos}s, and ${L} gets them this week.`, d && isNum(d.season) && `${L} draws a ${f.opp} defense allowing ${f1(d.season)} a game to ${f.pos}s.`, G`I love this spot for ${L}.`);
-      say(isNum(f.implied) && f.implied >= 24 && `Vegas has ${f.team} at ${f1(f.implied)} implied points, so there's scoring to go around.`, isNum(f.total) && f.total >= 46 && `The game total is ${f1(f.total)}; this should be a shootout.`, d && isNum(d.last3) && isNum(d.season) && d.last3 > d.season && `It's gotten worse lately too: ${f1(d.last3)} allowed over their last three.`);
-      say(f.weather && f.weather !== "Dome" && /wind/.test(f.weather) && `Keep an eye on the weather (${f.weather}).`, G`${label}. He's in my lineup.`, G`I'm starting him everywhere.`);
-      break;
-    }
-    case "panic": {
-      say(isNum(f.slump) && f.slump >= 2 && `${L} has been under his average ${f.slump} straight weeks.`, isNum(f.recentPpr) && isNum(f.ppg) && `${L} is at ${f1(f.recentPpr)} a game lately after averaging ${f1(f.ppg)}.`, G`Everyone's asking me about ${L}.`);
-      if (rating === "hold") say(isNum(f.touchTrend) && f.touchTrend > -1.5 && `But the role is still there, so I'm holding. This is a slump, not a demotion.`, G`I'm holding. The usage hasn't changed enough to panic.`);
-      else if (rating === "bench") say(G`I'm benching him until the production comes back, but I'm not dropping him.`, G`He sits for me this week. Bench, don't cut.`);
-      else say(isNum(f.touchTrend) && f.touchTrend <= -2 && `The touches are drying up (${f1(f.touchTrend)} a game), and that's what scares me. I'm moving on.`, G`I'm moving on. There are better uses of that roster spot.`);
-      say(isNum(f.hardAhead) && f.hardAhead >= 1 && `The next couple (${oppList(f.nextOpps)}) don't help.`, isNum(f.easyAhead) && f.easyAhead >= 1 && `The next couple (${oppList(f.nextOpps)}) at least give him a chance.`);
-      break;
-    }
-    case "plays": {
-      say(G`${L} is one of my favorite plays this week.`, G`I've got ${L} circled this week.`, G`${L} is going off this week. Calling it now.`);
-      say(f.defense && f.defense.rank <= 10 && `${f.opp} give up the ${ordinal(f.defense.rank)}-most to ${f.pos}s.`, isNum(f.implied) && f.implied >= 24 && `${f.team} are implied for ${f1(f.implied)}; points are coming.`, isNum(f.ceiling) && `The ceiling is ${f1(f.ceiling)} and I think he gets close.`);
-      say(isNum(f.boom) && f.boom >= 0.25 && `He's had a blow-up game in ${Math.round(f.boom * 100)}% of his starts.`, G`${label}.`, isNum(f.projection) && `Projected for ${f1(f.projection)}, but I'm taking the over.`);
-      break;
-    }
-    case "risers": {
-      say(isNum(f.rankFrom) && isNum(f.rankTo) && `${L} went from ${f.pos}${f.rankFrom} to ${f.pos}${f.rankTo} this week.`, G`${L} is climbing fast.`, G`Nobody's moving up the board like ${L}.`);
-      say(f.reasons?.[0] && `The reason: ${f.reasons[0].charAt(0).toLowerCase()}${f.reasons[0].slice(1)}.`, isNum(f.touchTrend) && f.touchTrend >= 2 && `His touches are up ${f1(f.touchTrend)} a game over the last two.`, isNum(f.projMove) && f.projMove > 0.5 && `His projection jumped ${f1(f.projMove)} points.`);
-      say(isNum(f.ros) && `I've got him around ${f1(f.ros)} a week the rest of the way.`, G`${label}. Get in now.`);
-      break;
-    }
-    case "playoffs": {
-      say(f.playoffGrade && `${L} has one of the best fantasy playoff schedules out there (${f.playoffGrade}).`, G`${L} is a player I want for the playoff run.`, G`If you're thinking about December, think about ${L}.`);
-      say((f.nextOpps?.length ?? 0) > 0 && `Weeks 15–17: ${oppList(f.nextOpps)}.`, isNum(f.playoffTotal) && `I've got him for ${f1(f.playoffTotal)} points across the playoffs.`);
-      say(isNum(f.recentPpr) && `He's already playing well at ${f1(f.recentPpr)} a game, so the price only goes up.`, G`Trade for him now while nobody is looking at the schedule.`);
-      break;
-    }
-    case "outlook":
-    case "spotlight": {
-      say(isNum(f.ppg) && `${L} is averaging ${f1(f.ppg)} a game, and here's what's behind it.`, G`Let's dig into ${L}.`, G`${L} deserves a closer look.`);
-      say(isNum(f.tdShare) && f.tdShare >= 0.35 && `About ${Math.round(f.tdShare * 100)}% of his points are touchdowns, so there's some volatility baked in.`, isNum(f.recentTouches) && isNum(f.seasonTouches) && f.recentTouches > f.seasonTouches + 1 && `His role is growing: ${f1(f.recentTouches)} touches a game lately vs ${f1(f.seasonTouches)} on the year.`, isNum(f.recentPpr) && isNum(f.ppg) && `He's at ${f1(f.recentPpr)} over his last three.`);
-      say(isNum(f.ceiling) && isNum(f.floor) && `This week I've got his range at ${f1(f.floor)} to ${f1(f.ceiling)}.`, isNum(f.ros) && `I like him around ${f1(f.ros)} a week going forward.`);
-      break;
-    }
-    default: {
-      say(isNum(f.projection) && `${L} projects for ${f1(f.projection)} this week.`, G`${L} is my start.`);
-      say(f.defense && `${f.opp} rank ${ordinal(f.defense.rank)} in points allowed to ${f.pos}s.`, isNum(f.implied) && `His team's implied for ${f1(f.implied)}.`);
-    }
+    if (f.seasonRank && f.seasonRank.of >= 3) add("season-rank", [`This was ${L}'s ${ordinal(f.seasonRank.rank)}-highest score across ${f.seasonRank.of} recorded games`, `${L}'s score ranks ${ordinal(f.seasonRank.rank)} among his ${f.seasonRank.of} recorded games`, `Of ${L}'s ${f.seasonRank.of} recorded games, this score sits ${ordinal(f.seasonRank.rank)}`]);
+    return angles;
   }
-  return out.join(" ").replace(/\s+/g, " ").slice(0, 320);
+  if (template === "waiver" && isNum(f.rostered)) add("availability", [`${L} is ${Math.round(f.rostered)}% rostered on other platforms`, `Outside-league roster rate for ${L}: ${Math.round(f.rostered)}%`, `The roster feed has ${L} at ${Math.round(f.rostered)}%`], ["Check your wire first; those numbers aren't your league", "I'd check whether he's actually available before making a plan"]);
+  if (isNum(f.touchTrend) && f.pos !== "QB" && f.touchTrend !== 0) {
+    const direction = f.touchTrend > 0 ? "up" : "down";
+    add("workload-change", [`${L}'s carries plus targets are ${direction} ${n(Math.abs(f.touchTrend))} a game`, `Carries plus targets for ${L} are ${direction} ${n(Math.abs(f.touchTrend))} per game`, `The workload change for ${L}: ${n(Math.abs(f.touchTrend))} ${direction} in carries plus targets per game`], f.touchTrend > 0 ? ["That's a reason to look closer, not a guaranteed breakout", "I'd rather see more work than rely on another touchdown"] : ["Less work is harder to shrug off than one quiet score", "I'd want the workload back before getting comfortable"]);
+  }
+  if (isNum(f.snapJump) && f.snapJump !== 0) {
+    const direction = f.snapJump > 0 ? "up" : "down";
+    add("snap-change", [`${L}'s snap share moved ${direction} ${Math.round(Math.abs(f.snapJump))} percentage points`, `Snap share is ${direction} ${Math.round(Math.abs(f.snapJump))} percentage points for ${L}`, `${Math.round(Math.abs(f.snapJump))} percentage points ${direction} in snap share for ${L}`], ["That's a playing-time change worth checking against the next game", "I'd start with that role change rather than the score"]);
+  }
+  if (isNum(f.recentTouches) && f.pos !== "QB") add("workload", [`${L} is getting ${n(f.recentTouches)} carries plus targets per game lately`, `Recent carries plus targets for ${L}: ${n(f.recentTouches)} a game`, `${n(f.recentTouches)} carries plus targets a game lately for ${L}`], ["That's the workload I'd use for the next lineup decision", "The work matters; the touchdown count can swing"]);
+  if (isNum(f.recentPpr) && isNum(f.ppg)) add("scoring-trend", [`${L} is at ${n(f.recentPpr)} points a game lately, compared with ${n(f.ppg)} on the season`, `${n(f.recentPpr)} points a game recently for ${L}; his season average is ${n(f.ppg)}`, `${L}'s recent scoring is ${n(f.recentPpr)} per game versus a ${n(f.ppg)} season average`], ["I'd check the role before treating that stretch as the new normal", "A useful comparison, but it doesn't tell us the cause"]);
+  if ((template === "buy_low" || template === "sell_high") && isNum(f.xfp) && isNum(f.recentPpr)) add("usage-gap", [`${L}'s usage-based estimate is ${n(f.xfp)} points a game, compared with ${n(f.recentPpr)} scored`, `${L} is scoring ${n(f.recentPpr)} per game on usage estimated at ${n(f.xfp)}`, `For ${L}, the usage estimate is ${n(f.xfp)} per game and recent scoring is ${n(f.recentPpr)}`], f.xfp > f.recentPpr ? ["I'd ask about a trade, not assume that gap has to close", "There's a case to ask about him without promising a rebound"] : ["I'd hear out offers, but that doesn't tell us his trade price", "I'd separate that scoring run from what someone will actually offer"]);
+  if (isNum(f.tdShare) && f.tdShare >= 0 && f.tdShare <= 1) add("td-share", [`Touchdowns account for ${Math.round(f.tdShare * 100)}% of ${L}'s points in this sample`, `${Math.round(f.tdShare * 100)}% of ${L}'s scoring in this sample came on touchdowns`, `For ${L}, the touchdown share of points here is ${Math.round(f.tdShare * 100)}%`], f.tdShare >= 0.35 ? ["That leaves some room for a quieter game without a score", "I'd avoid expecting touchdowns to show up every week"] : []);
+  if (f.defense && f.opp && isNum(f.defense.season)) add("matchup", [`${L} gets ${f.opp}, allowing ${n(f.defense.season)} points a game to ${f.pos}s`, `${f.opp} allow ${n(f.defense.season)} points per game to ${f.pos}s; they're next for ${L}`, `${L}'s opponent, ${f.opp}, ranks ${ordinal(f.defense.rank)} for most points allowed to ${f.pos}s`], ["Useful matchup context, not a promise he'll hit that number", "I'd still weigh his own workload before setting the lineup"]);
+  if (template === "risers" && isNum(f.rankFrom) && isNum(f.rankTo)) add("rank-move", [`${L} moved from ${f.pos}${f.rankFrom} to ${f.pos}${f.rankTo}`, `${f.pos}${f.rankTo} now for ${L}, up from ${f.pos}${f.rankFrom}`, `The ranking change for ${L}: ${f.pos}${f.rankFrom} to ${f.pos}${f.rankTo}`], ["I'd check what's changed in the role before chasing the move", "The move is real; I'd still look at the workload behind it"]);
+  if (template === "playoffs") {
+    if (isNum(f.playoffTotal)) add("playoff-projection", [`${L} is projected for ${n(f.playoffTotal)} points across the fantasy playoffs`, `The playoff projection adds up to ${n(f.playoffTotal)} points for ${L}`, `${n(f.playoffTotal)} projected playoff points for ${L}`], ["That's an estimate, not points already in the lineup", "I'd use that as planning context, not a guarantee"]);
+    if (f.nextOpps?.length) add("playoff-schedule", [`${L}'s listed playoff opponents are ${f.nextOpps.map((g) => g.opp).join(", ")}`, `The playoff path for ${L}: ${f.nextOpps.map((g) => g.opp).join(", ")}`, `${f.nextOpps.map((g) => g.opp).join(", ")} are on ${L}'s playoff schedule`]);
+  }
+  if (template === "panic" && isNum(f.slump) && f.slump > 0) add("slump", [`${L} has finished below his season average in ${f.slump} straight games`, `${f.slump} straight games below his own season average for ${L}`, `The below-average streak for ${L} is now ${f.slump} games`], rating === "bench" ? ["I'd bench him for now, not turn that into an automatic drop", "I'd keep him on the roster while looking at other starters"] : rating === "hold" ? ["I'm holding, but I'd still check whether the work has changed", "I'd keep him and make the next decision on workload"] : ["I'd look at replacements before making the roster move", "I'd compare the alternatives before cutting anyone"]);
+  if (f.injury?.trim()) add("availability-status", [`${L}'s listed status is ${f.injury}`, `The availability note on ${L} is ${f.injury}`, `${L} has a listed ${f.injury} status`], ["Check the final report before committing a lineup spot", "I wouldn't guess a workload from that status alone"]);
+  if (isNum(f.projection)) add("projection", [`${L} is projected for ${n(f.projection)} points this week`, `${n(f.projection)} projected points this week for ${L}`, `This week's estimate for ${L} is ${n(f.projection)} points`], ["I'd weigh that alongside his role, not use it on its own", "An estimate to work with, not a locked-in score"]);
+  if (isNum(f.ppg)) add("season-average", [`${L} averages ${n(f.ppg)} points a game this season`, `${n(f.ppg)} points per game is ${L}'s season average`, `Season scoring for ${L}: ${n(f.ppg)} a game`]);
+  return angles;
+}
+
+const leadIns = ["", "For this one, ", "Looking at the numbers, ", "The detail I'd start with: ", "My first check here: ", "The number that caught my eye: ", "Keeping it simple, ", "Before the next decision, "];
+const sentence = (s: string) => `${s.replace(/[.!?]+$/, "")}.`;
+const opening = (s: string) => s.toLowerCase().replace(/\d+(?:\.\d+)?/g, "#").split(/\s+/).slice(0, 4).join(" ");
+
+/** Stable during rendering; regeneration explicitly supplies prior drafts to exclude. */
+export function draftSummary(template: GraphicTemplate, f: SummaryFacts, rating: GraphicRating, variant = 0, index = 0, previous: readonly string[] = []): string {
+  const angles = summaryAngles(template, f, rating);
+  if (!angles.length) return `${f.last}: not enough recorded detail for a take yet.`;
+  const candidates: string[] = [];
+  for (const angle of angles) for (const line of angle.lines) for (const lead of leadIns) {
+    const first = sentence(lead ? lead + line.charAt(0).toLowerCase() + line.slice(1) : line);
+    candidates.push(first);
+    for (const take of angle.takes) candidates.push(`${first} ${sentence(take)}`);
+    for (const other of angles) if (other.key !== angle.key) for (const detail of other.lines) candidates.push(`${first} ${sentence(detail)}`);
+  }
+  const seen = new Set(previous.map((s) => s.trim().toLowerCase()));
+  const available = [...new Set(candidates)].filter((s) => s.length <= 260 && !seen.has(s.toLowerCase()));
+  if (!available.length) return ""; // Never recycle a used take to pretend it is fresh.
+  const recentOpenings = new Set(previous.slice(-12).map(opening));
+  const freshStructure = available.filter((s) => !recentOpenings.has(opening(s)));
+  const choices = freshStructure.length ? freshStructure : available;
+  return choices[(hash(`${f.name}|${template}|${index}`) + variant * 17) % choices.length] ?? "";
 }
