@@ -2633,6 +2633,51 @@ export type Database = {
         }
         Relationships: []
       }
+      knockout_results: {
+        Row: {
+          by_commish: boolean
+          created_at: string
+          id: string
+          league_id: string
+          margin: number
+          outcome: string
+          released: Json
+          score: number
+          season: number
+          survivors: number
+          team_id: string
+          week: number
+        }
+        Insert: {
+          by_commish?: boolean
+          created_at?: string
+          id?: string
+          league_id: string
+          margin?: number
+          outcome: string
+          released?: Json
+          score?: number
+          season: number
+          survivors?: number
+          team_id: string
+          week: number
+        }
+        Update: {
+          by_commish?: boolean
+          created_at?: string
+          id?: string
+          league_id?: string
+          margin?: number
+          outcome?: string
+          released?: Json
+          score?: number
+          season?: number
+          survivors?: number
+          team_id?: string
+          week?: number
+        }
+        Relationships: []
+      }
       lab_cache: {
         Row: {
           built_at: string
