@@ -1,40 +1,92 @@
-import type { ReactNode } from "react";
-import { Link } from "@tanstack/react-router";
-import { Shield } from "lucide-react";
+import { useState, type ReactNode } from "react";
+import { Link, useRouterState } from "@tanstack/react-router";
+import { Activity, Award, BarChart3, Bell, FlaskConical, History, LayoutGrid, ListOrdered, Megaphone, MessageSquareText, Radio, Shield, Trophy, Users } from "lucide-react";
+import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 
 import { useAuth } from "@/lib/auth";
 
-const TABS = [
-  { to: "/admin/creator", label: "Creator Studio" },
-  { to: "/admin", label: "Overview" },
-  { to: "/admin/people", label: "People" },
-  { to: "/admin/honors", label: "Honors" },
-  { to: "/admin/engagement", label: "Engagement" },
-  { to: "/admin/notifications", label: "Notifications" },
-  { to: "/admin/leagues", label: "Leagues" },
-  { to: "/admin/league-history", label: "League History" },
-  { to: "/admin/health", label: "Health" },
-  { to: "/admin/trade-lab", label: "Trade Lab" },
-  { to: "/admin/rank-gaps", label: "Rank Gaps" },
-  { to: "/admin/whats-new", label: "What's New" },
-  { to: "/admin/feedback", label: "Feedback" },
+export const ADMIN_GROUPS = [
+  { label: "Content", items: [
+    { to: "/admin/creator", label: "Creator Studio", hint: "Graphics, covers, stream desk", icon: Radio },
+    { to: "/admin/trade-lab", label: "Trade Lab", hint: "Values and fantasy HQ", icon: FlaskConical },
+    { to: "/admin/rank-gaps", label: "Rank Gaps", hint: "Where boards disagree", icon: ListOrdered },
+    { to: "/admin/whats-new", label: "What's New", hint: "Announce features", icon: Megaphone },
+  ] },
+  { label: "Members", items: [
+    { to: "/admin/people", label: "People", hint: "Find any account", icon: Users },
+    { to: "/admin/feedback", label: "Feedback", hint: "What members sent", icon: MessageSquareText },
+    { to: "/admin/honors", label: "Honors", hint: "Award insignia", icon: Award },
+    { to: "/admin/notifications", label: "Notifications", hint: "Alert settings in use", icon: Bell },
+  ] },
+  { label: "Leagues", items: [
+    { to: "/admin", label: "Overview", hint: "Every league and tool", icon: LayoutGrid },
+    { to: "/admin/leagues", label: "League activity", hint: "Who's active", icon: Trophy },
+    { to: "/admin/league-history", label: "League History", hint: "Imported seasons", icon: History },
+  ] },
+  { label: "App health", items: [
+    { to: "/admin/health", label: "Health", hint: "Data feeds and jobs", icon: Activity },
+    { to: "/admin/engagement", label: "Engagement", hint: "Usage trends", icon: BarChart3 },
+  ] },
 ] as const;
 
+/** Two-level nav: pick a group, then a page — replaces one long scrolling strip. */
 export function AdminTabs() {
+  const path = useRouterState({ select: (r) => r.location.pathname }).replace(/\/$/, "") || "/";
+  const groupOf = (p: string) => ADMIN_GROUPS.findIndex((g) => g.items.some((i) => (i.to === "/admin" ? p === "/admin" : p === i.to || p.startsWith(i.to + "/"))));
+  const [open, setOpen] = useState(() => Math.max(0, groupOf(path)));
+  const group = ADMIN_GROUPS[open] ?? ADMIN_GROUPS[0];
   return (
-    <nav className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1 [scrollbar-width:none]">
-      {TABS.map((t) => (
-        <Link
-          key={t.to}
-          to={t.to}
-          activeOptions={{ exact: t.to === "/admin" }}
-          className="shrink-0 rounded-full border border-border bg-surface-2 px-3 py-1.5 text-xs font-semibold text-muted-foreground"
-          activeProps={{ className: "!border-primary !bg-primary !text-primary-foreground" }}
-        >
-          {t.label}
-        </Link>
-      ))}
+    <nav aria-label="Site admin" className="space-y-2">
+      <div className="grid grid-cols-4 gap-1 rounded-lg bg-surface-2 p-1">
+        {ADMIN_GROUPS.map((g, i) => (
+          <button key={g.label} type="button" onClick={() => setOpen(i)} aria-pressed={open === i}
+            className={`rounded-md px-1 py-1.5 text-[11px] font-semibold ${open === i ? "bg-background text-foreground shadow-sm" : "text-muted-foreground"}`}>
+            {g.label}
+          </button>
+        ))}
+      </div>
+      <div className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1 [scrollbar-width:none]">
+        {group.items.map((t) => (
+          <Link key={t.to} to={t.to} activeOptions={{ exact: t.to === "/admin" }}
+            className="flex shrink-0 items-center gap-1.5 rounded-full border border-border bg-surface-2 px-3 py-1.5 text-xs font-semibold text-muted-foreground"
+            activeProps={{ className: "!border-primary !bg-primary !text-primary-foreground" }}>
+            <t.icon className="h-3.5 w-3.5" />{t.label}
+          </Link>
+        ))}
+      </div>
     </nav>
+  );
+}
+
+/** Small shield in the top bar (site admin only) that opens every admin page in one tap. */
+export function AdminQuickMenu({ className }: { className: string }) {
+  const { isSiteAdmin } = useAuth();
+  const [open, setOpen] = useState(false);
+  if (!isSiteAdmin) return null;
+  return (
+    <Sheet open={open} onOpenChange={setOpen}>
+      <SheetTrigger asChild>
+        <button type="button" aria-label="Site admin tools" className={className}><Shield className="h-4 w-4" /></button>
+      </SheetTrigger>
+      <SheetContent side="bottom" className="max-h-[85vh] overflow-y-auto rounded-t-2xl pb-[calc(var(--safe-bottom,0px)+1rem)]">
+        <SheetHeader><SheetTitle>Site admin</SheetTitle></SheetHeader>
+        <div className="mt-3 space-y-4">
+          {ADMIN_GROUPS.map((g) => (
+            <section key={g.label}>
+              <p className="mb-1.5 text-[10px] font-bold uppercase tracking-wide text-muted-foreground">{g.label}</p>
+              <div className="grid grid-cols-2 gap-2">
+                {g.items.map((t) => (
+                  <Link key={t.to} to={t.to} onClick={() => setOpen(false)} className="flex items-start gap-2 rounded-lg border border-border bg-surface-1 p-2.5 active:bg-surface-2">
+                    <t.icon className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
+                    <span className="min-w-0"><span className="block text-sm font-semibold leading-tight">{t.label}</span><span className="block text-[11px] leading-tight text-muted-foreground">{t.hint}</span></span>
+                  </Link>
+                ))}
+              </div>
+            </section>
+          ))}
+        </div>
+      </SheetContent>
+    </Sheet>
   );
 }
 
