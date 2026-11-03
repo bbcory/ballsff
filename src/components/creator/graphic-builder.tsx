@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { ArrowDown, ArrowUp, Check, Copy, FolderOpen, RefreshCw, Save, Sparkles, X } from "lucide-react";
@@ -21,9 +21,12 @@ import { OutlookGraphic } from "./outlook-graphic";
 import { outlookModel } from "./outlook-model";
 import { creatorGameEvidence } from "@/lib/creator-game";
 import { getCreatorPlayerAge } from "@/lib/creator.functions";
+import { useAuth } from "@/lib/auth";
+import { readTakeHistory, rememberTakes, writeTakeHistory } from "./graphic-summary-history";
 
 const initialConfig: GraphicConfig = { kind: "social_graphic", template: "booms", preset: "ppr", ids: [], headline: "Biggest booms of the week", caption: "", week: 1, format: "story", layout: "stack", position: "ALL", notes: {}, tags: {}, ratings: {}, qr: false, safe: true, highlights: [], gameId: "" };
 export default function GraphicBuilder() {
+  const { user } = useAuth();
   const [config, setConfig] = useState<GraphicConfig>(initialConfig), [detail, setDetail] = useState<string | null>(null), [library, setLibrary] = useState(false), [saving, setSaving] = useState(false), [initialized, setInitialized] = useState(false);
   const queryClient = useQueryClient(), load = useServerFn(getGuestLab), saveContent = useServerFn(saveCreatorContent), loadLibrary = useServerFn(getCreatorLibrary);
   const q = useQuery({ queryKey: ["guest-lab", config.preset], queryFn: () => load({ data: { preset: config.preset } }), staleTime: 60_000, refetchInterval: 120_000 });
@@ -52,14 +55,44 @@ export default function GraphicBuilder() {
   const reason = config.template === "start_sit" && chosen.length === 2 ? explainStartSit(chosen, intel ?? null) : null;
   const [slide, setSlide] = useState<string>("all");
   const slidePlayer = chosen.find((p) => p.id === slide) ?? null;
-  const [variants, setVariants] = useState<Record<string, number>>({});
+  const history = useRef<string[]>([]);
+  const [historyAccount, setHistoryAccount] = useState<string | null>(null);
+  const [drafts, setDrafts] = useState<Record<string, { key: string; text: string }>>({});
   const ratingOf = (p: LabPlayer): GraphicRating => config.ratings[p.id] ?? suggestRating(config.template, cardContext(p, intel, config.template, config.week).facts);
-  const summaryOf = (p: LabPlayer) => config.notes[p.id] || draftSummary(config.template, cardContext(p, intel, config.template, config.week).facts, ratingOf(p), variants[p.id] ?? 0, Math.max(0, chosen.indexOf(p)));
-  function redraft(p: LabPlayer) { const v = (variants[p.id] ?? 0) + 1; setVariants({ ...variants, [p.id]: v }); update({ notes: { ...config.notes, [p.id]: draftSummary(config.template, cardContext(p, intel, config.template, config.week).facts, ratingOf(p), v, Math.max(0, chosen.indexOf(p))) } }); }
+  const summaryInputs = chosen.map((p) => ({ id: p.id, facts: cardContext(p, intel, config.template, config.week).facts, rating: ratingOf(p) }));
+  const summaryKey = JSON.stringify([config.template, config.week, config.gameId, summaryInputs]);
+  useEffect(() => {
+    history.current = user ? readTakeHistory(window.localStorage, user.id) : [];
+    setDrafts({}); setHistoryAccount(user?.id ?? null);
+  }, [user?.id]);
+  useEffect(() => {
+    if (!user || historyAccount !== user.id) return;
+    const [, , , inputs] = JSON.parse(summaryKey) as [GraphicTemplate, number, string, typeof summaryInputs];
+    setDrafts((current) => {
+      const next = { ...current };
+      inputs.forEach((input, index) => {
+        if (config.notes[input.id] !== undefined || current[input.id]?.key === summaryKey) return;
+        const text = draftSummary(config.template, input.facts, input.rating, history.current.length, index, history.current);
+        if (text) { next[input.id] = { key: summaryKey, text }; history.current = rememberTakes(history.current, [text]); }
+      });
+      writeTakeHistory(window.localStorage, user.id, history.current);
+      return next;
+    });
+  }, [summaryKey, historyAccount, user?.id, config.notes, config.template]);
+  const summaryOf = (p: LabPlayer) => config.notes[p.id] ?? (drafts[p.id]?.key === summaryKey ? drafts[p.id]?.text ?? "" : "");
+  const resolvedConfig = { ...config, notes: { ...Object.fromEntries(chosen.map((p) => [p.id, summaryOf(p)])), ...config.notes } };
+  function redraft(p: LabPlayer) {
+    history.current = rememberTakes(history.current, [...chosen.map(summaryOf), ...Object.values(config.notes)]);
+    const text = draftSummary(config.template, cardContext(p, intel, config.template, config.week).facts, ratingOf(p), history.current.length, Math.max(0, chosen.indexOf(p)), history.current);
+    if (!text) { toast.info("No unused takes left for these details. Add your own take or refresh the player data."); return; }
+    history.current = rememberTakes(history.current, [text]);
+    if (user) writeTakeHistory(window.localStorage, user.id, history.current);
+    update({ notes: { ...config.notes, [p.id]: text } });
+  }
   function update(patch: Partial<GraphicConfig>) { setConfig((c) => ({ ...c, ...patch })); }
   function changeTemplate(template: GraphicTemplate) { update({ template, headline: templateInfo(template).title, ids: [], notes: {}, tags: {}, ratings: {}, caption: "", highlights: [], gameId: template === "top_performers" ? "latest" : "" }); }
   function move(index: number, direction: number) { const ids = [...config.ids]; const other = ids[index + direction], current = ids[index]; if (!other || !current) return; ids[index] = other; ids[index + direction] = current; update({ ids }); }
-  async function save() { if (!chosen.length || saving) return; setSaving(true); try { await saveContent({ data: { title: config.headline || info.title, config } }); await queryClient.invalidateQueries({ queryKey: ["admin", "creator-library"] }); toast.success("Graphic saved to your library"); } catch { toast.error("Couldn’t save this graphic"); } finally { setSaving(false); } }
+  async function save() { if (!chosen.length || saving) return; setSaving(true); try { await saveContent({ data: { title: config.headline || info.title, config: resolvedConfig } }); await queryClient.invalidateQueries({ queryKey: ["admin", "creator-library"] }); toast.success("Graphic saved to your library"); } catch { toast.error("Couldn’t save this graphic"); } finally { setSaving(false); } }
   async function copyCaption() {
     const text = [config.headline, config.caption, ...chosen.map((p, i) => `${i + 1}. ${p.name} (${p.pos}, ${p.team})${summaryOf(p) ? ` — ${ratingLabel(config.template, ratingOf(p))}. ${summaryOf(p)}` : ""}`), info.cta, "https://bbsports.app", gameMode ? `${gameLabel}. ${SCORING_PRESETS.find((p) => p.key === config.preset)?.label} from this game’s box score; conversions not included.` : recap ? (isPartial ? `Week ${config.week} PPR so far from live box scores; week still in progress.` : `Week ${config.week} recorded PPR outcomes; not current projections.`) : `${SCORING_PRESETS.find((p) => p.key === config.preset)?.label} public preset projections.`].filter(Boolean).join("\n\n");
     try { await navigator.clipboard.writeText(text); toast.success("Post caption copied"); } catch { toast.error("Couldn’t copy caption"); }
