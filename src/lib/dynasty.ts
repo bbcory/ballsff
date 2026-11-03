@@ -3,12 +3,18 @@
  * the rookie draft room and every dynasty screen.
  */
 
-export type LeagueFormat = "redraft" | "keeper" | "dynasty";
+export type LeagueFormat = "redraft" | "keeper" | "dynasty" | "knockout";
+
+/** Formats whose rosters carry over (keeper/dynasty) — knockout is a one-season redraft variant. */
+export function isDynastyFormat(f: string | null | undefined) {
+  return f === "dynasty" || f === "keeper";
+}
 
 export const FORMAT_LABELS: Record<LeagueFormat, string> = {
   redraft: "Redraft",
   keeper: "Keeper",
   dynasty: "Dynasty",
+  knockout: "Knockout",
 };
 
 export type RookieOrderRule = "reverse" | "lottery" | "toilet_bowl" | "manual";
@@ -103,7 +109,7 @@ export function normalizeDynasty(json: unknown): DynastyRules {
 export function normalizeFormat(json: unknown, fallback?: string | null): LeagueFormat {
   const raw = (typeof json === "object" && json ? json : {}) as { format?: string };
   const value = raw.format ?? fallback ?? "redraft";
-  return value === "dynasty" || value === "keeper" ? value : "redraft";
+  return value === "dynasty" || value === "keeper" || value === "knockout" ? value : "redraft";
 }
 
 export function clampDynasty(rules: DynastyRules): DynastyRules {

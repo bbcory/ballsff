@@ -1,3 +1,4 @@
+import { DEFAULT_KNOCKOUT, normalizeKnockout, type KnockoutRules } from "./knockout";
 /**
  * Every knob a league owner can set. Stored in league_settings as JSON, shared
  * by the create wizard, the commissioner settings screen and the scoring engine.
@@ -206,6 +207,7 @@ export interface LeagueSettings {
   college?: CollegeRules;
   format: LeagueFormat;
   dynasty: DynastyRules;
+  knockout: KnockoutRules;
   teamCount: number;
   slots: SlotDef[];
   scoring: ScoringRules;
@@ -222,6 +224,7 @@ export interface LeagueSettings {
 export const DEFAULT_SETTINGS: LeagueSettings = {
   format: "redraft",
   dynasty: DEFAULT_DYNASTY,
+  knockout: DEFAULT_KNOCKOUT,
   teamCount: 10,
   slots: DEFAULT_SLOTS,
   scoring: DEFAULT_SCORING,
@@ -258,6 +261,7 @@ export function normalizeSettings(row: {
     college: normalizeCollegeRules(row?.college_json),
     format: normalizeFormat(row?.dynasty_json, row?.league_format ?? null),
     dynasty: normalizeDynasty(row?.dynasty_json),
+    knockout: normalizeKnockout((row?.dynasty_json as { knockout?: unknown } | null | undefined)?.knockout),
     teamCount: row?.team_count ?? 10,
     slots: slots.length ? slots : DEFAULT_SLOTS,
     scoring,
@@ -293,7 +297,7 @@ export function settingsToRow(s: LeagueSettings) {
     lock_lineups_at: s.lockLineupsAt,
     week_lock_time: s.weekLockTime,
     projection_source: s.projectionSource,
-    dynasty_json: json({ format: s.format, ...s.dynasty }),
+    dynasty_json: json({ ...s.dynasty, format: s.format, knockout: normalizeKnockout(s.knockout) }),
     categories_json: json(s.categories),
   };
 }
