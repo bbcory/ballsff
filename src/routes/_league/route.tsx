@@ -52,6 +52,8 @@ import { OPEN_MENU_EVENT } from "@/components/league/walkthrough";
 import { UsernameGate } from "@/components/league/username-gate";
 import { BadgeReveal } from "@/components/badges/badge-bits";
 import { DynastyGuideAuto } from "@/components/league/dynasty-guide";
+import { KnockoutGuideAuto } from "@/components/league/knockout-guide";
+import { Axe } from "lucide-react";
 import { DraftRevealAuto } from "@/components/draft/order-reveal";
 import { PublicWelcome } from "@/components/public-welcome";
 import { safeReturnPath } from "@/lib/growth";
@@ -196,6 +198,14 @@ function LeagueLayout() {
           : sec,
       )
     : SECTIONS;
+  const { activeLeague: koLeague } = useActiveLeague();
+  if (koLeague?.isKnockout) {
+    sections = sections.map((sec) =>
+      sec.label === "Season"
+        ? { ...sec, items: [{ to: "/knockout", label: "Chopping Block", icon: Axe, hint: "Who's on the block, the Graveyard and the Loot Drop" }, ...sec.items.filter((i) => i.to !== "/playoffs" && i.to !== "/rivalries" && i.to !== "/schedule")] }
+        : sec,
+    );
+  }
   // Commissioner entry point in the menu — only for commissioners of the
   // active league (the role check lives in useCommish; the lock applies too).
   if (commissioner) {
@@ -318,6 +328,7 @@ function LeagueLayout() {
       <UsernameGate />
       <BadgeReveal />
       <DynastyGuideAuto />
+      <KnockoutGuideAuto />
       <DraftRevealAuto />
 
 
