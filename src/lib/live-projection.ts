@@ -138,12 +138,32 @@ export function situationalLiveProjection(input: {
   game: LiveGameFacts | null;
   /** Feed confirmed the player is out for the rest of the game. */
   outForGame?: boolean;
+  /** In-game injury code from the live feed's play text (see LIVE_INJURY_KEY). */
+  liveInjury?: number | undefined;
 }): { liveProjected: number; script: LiveScript } {
   const { points, projected, position, game } = input;
   if (!game) return { liveProjected: points, script: "normal" };
   if (game.status === "pre") return { liveProjected: projected, script: "normal" };
-  if (game.status === "post" || game.stale || input.outForGame) return { liveProjected: points, script: "normal" };
+  if (game.status === "post" || game.stale || input.outForGame || input.liveInjury === LIVE_INJURY.out) return { liveProjected: points, script: "normal" };
   const { share, script } = liveRemainingShare(position, game);
-  const live = points + Math.max(0, projected) * share;
+  const live = points + Math.max(0, projected) * share * liveInjuryFactor(input.liveInjury);
   return { liveProjected: Math.round(Math.max(points, live) * 100) / 100, script };
+}
+
+/** Stat-line key the live feed writes when play text reports an in-game injury. Not a scoring key. */
+export const LIVE_INJURY_KEY = "live_inj";
+/** 1 = ruled out, 2 = doubtful to return, 3 = questionable / hurt on the play (until he returns). */
+export const LIVE_INJURY = { out: 1, doubtful: 2, questionable: 3 } as const;
+
+/** Share of remaining projection kept for an in-game injury. Out = nothing left. */
+export function liveInjuryFactor(code: number | undefined) {
+  if (code === LIVE_INJURY.out) return 0;
+  if (code === LIVE_INJURY.doubtful) return 0.15;
+  if (code === LIVE_INJURY.questionable) return 0.5;
+  return 1;
+}
+
+export function liveInjuryCode(stats: Record<string, number> | null | undefined) {
+  const v = stats?.[LIVE_INJURY_KEY];
+  return typeof v === "number" && v > 0 ? v : undefined;
 }

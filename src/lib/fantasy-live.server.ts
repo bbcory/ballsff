@@ -8,6 +8,8 @@
  */
 import { canonicalTeamCode } from "./nfl-team-codes";
 import { espnJson } from "./espn-http.server";
+import { liveInjuryFeed } from "./live-injuries";
+import { LIVE_INJURY, LIVE_INJURY_KEY } from "./live-projection";
 
 const SUMMARY = "https://site.api.espn.com/apis/site/v2/sports/football/nfl/summary";
 const MIN_INTERVAL_MS = 8_000;
@@ -193,6 +195,19 @@ export function boxToFantasyStats(json: Summary) {
     teamDef.set(team, def);
   }
 
+  // In-game injuries: only what the play text says, resolved to a box-score
+  // athlete ID within the tagged team (or uniquely across both). Latest status wins;
+  // a player who returns to the game is cleared.
+  const ordered = [...(json.drives?.previous ?? []).flatMap((d) => d.plays ?? []), ...(json.drives?.current?.plays ?? [])]
+    .filter((p) => p.valid !== false)
+    .reverse()
+    .map((p) => ({ text: p.text ?? "" }));
+  for (const inj of liveInjuryFeed(ordered)) {
+    const id = resolveInjured(identities, inj.name, inj.team ? canonicalTeamCode(inj.team) : "");
+    if (!id) continue;
+    get(id)[LIVE_INJURY_KEY] = inj.status === "out" ? LIVE_INJURY.out : inj.status === "doubtful" ? LIVE_INJURY.doubtful : LIVE_INJURY.questionable;
+  }
+
   const comps = json.header?.competitions?.[0]?.competitors ?? [];
   const codes = comps.map((c) => canonicalTeamCode(c.team?.abbreviation ?? ""));
   // Net offensive yards and lost fumbles belong to the opponent. Team totals
@@ -226,6 +241,18 @@ export function boxToFantasyStats(json: Summary) {
     teamDef.set(team, def);
   }
   return { athletes, teamDef, state: json.header?.competitions?.[0]?.status?.type?.state ?? "" };
+}
+
+/** Match "K.Winston" / "Kyle Winston" to one box-score athlete ID; ambiguous names resolve to nothing. */
+export function resolveInjured(identities: Array<{ id: string; team: string; name: string }>, name: string, team: string) {
+  const key = norm(name);
+  const pool = team ? identities.filter((x) => x.team === team) : identities;
+  const ids = new Set(
+    pool
+      .filter((x) => norm(x.name) === key || norm(`${x.name.charAt(0)}.${x.name.split(" ").slice(1).join(" ")}`) === key)
+      .map((x) => x.id),
+  );
+  return ids.size === 1 ? [...ids][0] : undefined;
 }
 
 /** Standard ESPN-style points-allowed bracket for the baseline D/ST number. */

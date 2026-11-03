@@ -1,4 +1,4 @@
-import { situationalLiveProjection, LIVE_SCRIPT_LABEL } from "./live-projection";
+import { liveInjuryCode, situationalLiveProjection, LIVE_SCRIPT_LABEL } from "./live-projection";
 /**
  * Lineups, schedule and weekly scoring.
  * Our database owns all of this; Sleeper only supplies player stats.
@@ -268,7 +268,7 @@ async function rosterWithPoints(leagueId: string, teamIds: string[], season: num
     // A game we cannot currently see (stale feed) is treated as finished, so a
     // frozen scoreboard can never inflate anyone's projection.
     const trustLive = Boolean(game) && game!.status === "in" && !game!.stale;
-    const situational = situationalLiveProjection({ points, projected, position: p.position, game: trustLive ? game : null });
+    const situational = situationalLiveProjection({ points, projected, position: p.position, game: trustLive ? game : null, liveInjury: liveInjuryCode(statLine.get(p.id) as Record<string, number> | undefined) });
     const liveProjected =
       status === "post" || (status === "in" && !trustLive)
         ? points
