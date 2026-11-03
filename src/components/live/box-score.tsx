@@ -1,7 +1,6 @@
 import { isHoops } from "@/lib/sports-config";
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Link } from "@tanstack/react-router";
 import { Image, Share2, Trophy } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -10,17 +9,8 @@ import { gameGradesQuery } from "@/lib/bb-score-queries";
 import { orderBoxScoreRows } from "@/lib/box-score-order";
 import { boxScoreQuery } from "@/lib/sports-scores-queries";
 import type { SportKey } from "@/lib/sports-config";
-import { StarterMark } from "@/components/live/player-honor-marks";
+import { TeamBoxTable } from "@/components/live/team-box-table";
 import { BoxScoreShare, type ShareGame } from "@/components/live/box-score-share";
-
-function initials(name: string) {
-  return name
-    .split(/\s+/)
-    .map((part) => part.replace(/[^A-Za-z]/g, "").slice(0, 1))
-    .filter(Boolean)
-    .slice(-2)
-    .join("");
-}
 
 /** The full statistical view of a game, refreshed while it is being played. */
 /** "31-70" / "44.3" style values -> the leading number, main text and a percentage when present. */
@@ -43,6 +33,9 @@ export function BoxScore({ sport, gameId, live, game, competition = "", view = "
   const [sharePlayerId, setSharePlayerId] = useState<string | null>(null);
   const [shareTop, setShareTop] = useState(false);
 
+  const gradeRows = grades.data?.grades ?? [];
+  const gradeByAthlete = useMemo(() => new Map(gradeRows.map(grade => [grade.athleteId, grade])), [gradeRows]);
+
   if (isPending && !data) {
     return (
       <p className="rounded-xl border border-border bg-surface-2 p-4 text-sm text-muted-foreground">
@@ -64,11 +57,7 @@ export function BoxScore({ sport, gameId, live, game, competition = "", view = "
     ?? teams[view === "home" ? 1 : 0] ?? "";
   const activeTeam = sideTeam || (teams.includes(selectedTeam) ? selectedTeam : (teams[0] ?? ""));
   const activeTables = activeTeam ? tables.filter((table) => table.team === activeTeam) : tables;
-  const gradeRows = grades.data?.grades ?? [];
-  const gradeByAthlete = useMemo(
-    () => new Map(gradeRows.map((grade) => [grade.athleteId, grade])),
-    [gradeRows],
-  );
+
 
   if (!linescore && !teamStats && tables.length === 0) {
     if (part === "stats") return null;
@@ -148,18 +137,29 @@ export function BoxScore({ sport, gameId, live, game, competition = "", view = "
       ) : null}
       {view !== "game" && activeTables.length > 0 && (
         <section data-team-view>
+          <div className="mb-3 flex items-center gap-3 border-b border-border/60 pb-3">
+            {(view === "home" ? game.home.logo : game.away.logo) ? <img src={view === "home" ? game.home.logo : game.away.logo} alt="" className="size-10 object-contain" /> : null}
+            <h3 className="font-display text-[20px] text-foreground">{(view === "home" ? game.home.name : game.away.name) || activeTeam}</h3>
+          </div>
+          {teamStats ? <div className="mb-3 flex gap-5 overflow-x-auto border-b border-border/60 pb-3 tabular-nums" aria-label="Team statistics">
+            {h2hRows(teamStats.rows).map(row => {
+              const index = teamStats.columns.findIndex(code => code === activeTeam);
+              const value = splitStat(row.values[index] ?? "");
+              return value.main && value.main !== "—" ? <div key={row.label} className="shrink-0"><span className="block text-[18px] font-bold">{value.main} {value.pct ? <span className="text-[12px] text-muted-foreground">{value.pct}</span> : null}</span><span className="text-[10px] text-muted-foreground">{row.label}</span></div> : null;
+            })}
+          </div> : null}
           {activeTables.map((table, idx) => {
             const orderedRows = orderBoxScoreRows(table.rows, table.columns, table.title, sport, gradeRows);
             const hasStarters = orderedRows.some((r) => r.starter) && orderedRows.some((r) => !r.starter);
             const groups = hasStarters
               ? [{ label: isHoops(sport) ? "Starters" : "Starters", rows: orderedRows.filter((r) => r.starter) }, { label: "Bench", rows: orderedRows.filter((r) => !r.starter) }]
               : [{ label: "", rows: orderedRows }];
-            const logo = linescore?.rows.find((r) => r.team === table.team)?.logo || (view === "home" ? game.home.logo : game.away.logo);
+            
             return (
               <section key={`${table.team}-${table.title}-${idx}`} className="mb-4 last:mb-0">
                 {table.totals.length > 0 ? (
                   <div className="flex items-start gap-3 border-b border-border/60 pb-3">
-                    {logo ? <img src={logo} alt="" className="mt-1 h-11 w-11 shrink-0 object-contain" /> : null}
+                    
                     <div className="min-w-0 flex-1 overflow-x-auto overscroll-x-contain">
                       <p className="text-[12px] font-semibold text-muted-foreground">{activeTables.length > 1 ? table.title : (view === "home" ? game.home.name : game.away.name) || table.team}</p>
                       <StatLine columns={table.columns} values={table.totals} big />
@@ -168,36 +168,7 @@ export function BoxScore({ sport, gameId, live, game, competition = "", view = "
                 ) : activeTables.length > 1 ? (
                   <h3 className="border-b border-border/60 pb-2 font-display text-[16px] uppercase text-foreground">{table.title}</h3>
                 ) : null}
-                {groups.map((group) => group.rows.length === 0 ? null : (
-                  <div key={group.label || "all"}>
-                    {group.label ? <h4 className="pb-1 pt-3 text-[15px] font-semibold text-muted-foreground">{group.label}</h4> : <div className="h-2" />}
-                    <ul>
-                      {group.rows.map((row, rowIndex) => {
-                        const grade = gradeByAthlete.get(row.athleteId);
-                        const openShare = () => { if (!row.athleteId) return; setShareTop(false); setSharePlayerId(row.athleteId); setShareOpen(true); };
-                        return (
-                          <li key={`${row.athleteId || row.name}-${rowIndex}`} role={row.athleteId ? "button" : undefined} tabIndex={row.athleteId ? 0 : undefined} onClick={openShare} onKeyDown={(e) => { if (e.key === "Enter") openShare(); }} className="flex cursor-pointer items-start gap-3 py-2 active:bg-primary/5">
-                            {row.athleteId ? (
-                              <Link onClick={(e) => e.stopPropagation()} to="/live/player/$sport/$playerId" params={{ sport, playerId: row.athleteId }} search={{ date: undefined }} className="mt-0.5 flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-full bg-surface-2 font-display text-[12px] text-muted-foreground" aria-label={`Open ${row.name} profile`}>
-                                {row.headshot ? <img src={row.headshot} alt="" loading="lazy" className="h-full w-full object-cover object-top" /> : initials(row.name)}
-                              </Link>
-                            ) : <span className="mt-0.5 flex size-12 shrink-0 items-center justify-center rounded-full bg-surface-2 font-display text-[12px] text-muted-foreground">{initials(row.name)}</span>}
-                            <div className="min-w-0 flex-1">
-                              <span className="flex min-w-0 items-center gap-1.5 text-[14px] leading-tight">
-                                <span className="truncate font-medium text-foreground">{row.name}</span>
-                                {row.detail ? <span className="shrink-0 text-[12px] text-muted-foreground">· {row.detail}</span> : null}
-                                {grade ? <span className={`shrink-0 rounded border px-1 py-0.5 text-[10px] font-bold leading-none ${bbTone(grade.score)}`} aria-label={`BB Score ${grade.score}`}>{grade.score}</span> : null}
-                              </span>
-                              <div className="overflow-x-auto overscroll-x-contain">
-                                <StatLine columns={table.columns} values={row.values} />
-                              </div>
-                            </div>
-                          </li>
-                        );
-                      })}
-                    </ul>
-                  </div>
-                ))}
+                <TeamBoxTable sport={sport} table={table} groups={groups} grades={gradeByAthlete} onShare={(id) => { setShareTop(false); setSharePlayerId(id); setShareOpen(true); }} />
               </section>
             );
           })}
