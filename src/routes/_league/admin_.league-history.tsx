@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { getHistoryAdmin, importHistory, importHistoryDetail, saveEspnCreds, saveHistoryMapping } from "@/lib/league-history.functions";
 
-const LEAGUE = "f1d20746-4f05-4f58-b75b-8d45d309b832";
+import { useActiveLeague } from "@/lib/active-league";
 
 export const Route = createFileRoute("/_league/admin_/league-history")({
   head: () => ({
@@ -29,18 +29,22 @@ type Edit = { team_id: string | null; former_label: string | null };
 
 function Page() {
   const { isSiteAdmin } = useAuth();
+  const { activeLeagueId, activeLeague, leagues, switchLeague } = useActiveLeague();
+  const LEAGUE = activeLeagueId ?? "";
   const qc = useQueryClient();
   const load = useServerFn(getHistoryAdmin);
   const save = useServerFn(saveEspnCreds);
   const run = useServerFn(importHistory);
   const map = useServerFn(saveHistoryMapping);
   const detail = useServerFn(importHistoryDetail);
-  const { data } = useQuery({ queryKey: ["admin", "league-history"], enabled: isSiteAdmin, queryFn: () => load({ data: { leagueId: LEAGUE } }) });
+  const { data } = useQuery({ queryKey: ["admin", "league-history", LEAGUE], enabled: isSiteAdmin && Boolean(LEAGUE), queryFn: () => load({ data: { leagueId: LEAGUE } }) });
   const [swid, setSwid] = useState("");
   const [s2, setS2] = useState("");
   const [busy, setBusy] = useState(false);
   const [edits, setEdits] = useState<Record<string, Edit>>({});
-  const refresh = () => qc.invalidateQueries({ queryKey: ["admin", "league-history"] });
+  const refresh = async () => {
+    await Promise.all([qc.invalidateQueries({ queryKey: ["admin", "league-history", LEAGUE] }), qc.invalidateQueries({ queryKey: ["lore", LEAGUE] }), qc.invalidateQueries({ queryKey: ["rivalries", LEAGUE] })]);
+  };
 
   async function act(fn: () => Promise<unknown>, ok: string) {
     setBusy(true);
@@ -50,33 +54,40 @@ function Page() {
 
   const rows = (data?.franchises ?? []) as any[];
   return (
-    <AdminShell title="League History" description="Pull Big Balls 2023–2025 from ESPN and link past teams to current managers or former members.">
+    <AdminShell title="ESPN League Sync" description={activeLeague?.name ?? "League history"}>
+      <select aria-label="League to sync" className="mb-3 w-full rounded-md border border-border bg-background p-2 text-sm" value={LEAGUE} onChange={(e) => { switchLeague(e.target.value); setEdits({}); setSwid(""); setS2(""); }}>
+        <option value="">Select league</option>
+        {leagues.filter((l) => l.sport === "nba" || l.sport === "nfl").map((l) => <option key={l.id} value={l.id}>{l.name} · {l.sport === "nba" ? "Basketball" : "Football"}</option>)}
+      </select>
+      {data?.sourceError && <p className="mb-3 text-sm text-warning">{data.sourceError}</p>}
       <section className="space-y-2 rounded-lg border border-border p-3">
         <p className="text-sm text-muted-foreground">ESPN cookies {data?.hasCreds ? "saved ✓" : "not saved yet"}. They stay private on the server.</p>
-        <Input placeholder="SWID {XXXXXXXX-...}" value={swid} onChange={(e) => setSwid(e.target.value)} />
-        <Input placeholder="espn_s2" value={s2} onChange={(e) => setS2(e.target.value)} />
+        <Input type="password" autoComplete="off" placeholder="SWID {XXXXXXXX-...}" value={swid} onChange={(e) => setSwid(e.target.value)} />
+        <Input type="password" autoComplete="off" placeholder="espn_s2" value={s2} onChange={(e) => setS2(e.target.value)} />
         <Button disabled={busy || !swid || !s2} onClick={() => act(() => save({ data: { leagueId: LEAGUE, swid, espnS2: s2 } }).then(() => { setSwid(""); setS2(""); }), "Cookies work and are saved")}>Test & save</Button>
       </section>
       <section className="mt-3 space-y-2">
-        <Button disabled={busy || !data?.hasCreds} onClick={() => act(async () => {
-          const r = await run({ data: { leagueId: LEAGUE, seasons: [2023, 2024, 2025] } });
-          const bad = r.summary.filter((s) => s.error);
-          if (bad.length) throw new Error(bad.map((b) => b.error).join("; "));
-        }, "Seasons imported")}>Fetch 2023–2025 from ESPN</Button>
-        <Button variant="secondary" disabled={busy || !data?.hasCreds} onClick={() => act(async () => {
-          const yrs = Array.from({ length: 13 }, (_, i) => 2010 + i);
-          const r = await run({ data: { leagueId: LEAGUE, seasons: yrs } });
-          const got = r.summary.filter((s) => !s.error && s.games > 0).map((s) => s.season);
-          toast.message(got.length ? `Found ${got.join(", ")}` : "ESPN has nothing before 2023");
-        }, "Earlier seasons checked")}>Try earlier seasons (2010–2022)</Button>
-        <Button variant="secondary" disabled={busy || !data?.hasCreds || !Object.keys(data?.counts ?? {}).length} onClick={() => act(async () => {
-          const parts: string[] = [];
-          for (const y of Object.keys(data?.counts ?? {}).map(Number)) {
-            const r = await detail({ data: { leagueId: LEAGUE, season: y } });
-            parts.push(`${y}: ${r.rows} player-weeks, ${r.picks} picks, ${r.trades} trades`);
+        <Button disabled={busy || !data?.availableSeasons.length} onClick={() => act(async () => {
+          const failures: string[] = [];
+          for (const season of data?.availableSeasons ?? []) {
+            const r = await run({ data: { leagueId: LEAGUE, seasons: [season] } });
+            for (const item of r.summary) if (item.error) failures.push(item.error);
           }
-          toast.message(parts.join(" · "));
-        }, "Box scores, drafts and trades imported")}>Fetch box scores, drafts & trades</Button>
+          if (failures.length) throw new Error(failures.join("; "));
+        }, "Seasons and results synced")}>Sync seasons & results</Button>
+        <Button variant="secondary" disabled={busy || !Object.keys(data?.counts ?? {}).length} onClick={() => act(async () => {
+          let rows = 0, picks = 0;
+          for (const season of Object.keys(data?.counts ?? {}).map(Number)) {
+            let startPeriod: number | null = 1;
+            while (startPeriod != null) {
+              const r = await detail({ data: { leagueId: LEAGUE, season, startPeriod } });
+              rows += r.rows; picks = Math.max(picks, r.picks); startPeriod = r.nextPeriod;
+            }
+          }
+          toast.message(`${rows} player-periods synced`);
+        }, "Player box scores and draft boards synced")}>Sync box scores & drafts</Button>
+        <p className="text-xs text-muted-foreground">Available seasons: {(data?.availableSeasons ?? []).map((y) => data?.source.sport === "nba" ? `${y}–${y + 1}` : String(y)).join(" · ") || "none"}</p>
+        {data?.source.sport === "nba" && <p className="text-xs text-muted-foreground">Daily lineup history feeds GOAT Ladder. Historical trades require confirmed transaction evidence; missing trades stay unrated.</p>}
         <p className="text-xs text-muted-foreground">Games stored: {Object.entries(data?.counts ?? {}).map(([y, n]) => `${y}: ${n}`).join(" · ") || "none"}</p>
       </section>
       {rows.length > 0 && (
