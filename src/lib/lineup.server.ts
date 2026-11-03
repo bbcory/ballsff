@@ -1152,7 +1152,8 @@ export async function snapshotWeekScores(
     .filter((t) => !lockedIds.has(t.id))
     .map((t) => {
       const game = board.games.find((g) => g.home.id === t.id || g.away.id === t.id);
-      const side = game ? (game.home.id === t.id ? game.home : game.away) : null;
+      // No matchup (knockout leagues): the team's own week total still counts.
+      const side = game ? (game.home.id === t.id ? game.home : game.away) : board.teamTotals?.find((x) => x.id === t.id) ?? null;
       return {
         league_id: leagueId,
         team_id: t.id,
