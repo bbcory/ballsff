@@ -64,7 +64,7 @@ export function draftSummary(template: GraphicTemplate, f: SummaryFacts, rating:
   if (!angles.length) return `${f.last}: not enough recorded detail for a take yet.`;
   const candidates: string[] = [];
   for (const angle of angles) for (const line of angle.lines) for (const lead of leadIns) {
-    const first = sentence(lead ? lead + line.charAt(0).toLowerCase() + line.slice(1) : line);
+    const first = sentence(lead ? lead + line : line);
     candidates.push(first);
     for (const take of angle.takes) candidates.push(`${first} ${sentence(take)}`);
     for (const other of angles) if (other.key !== angle.key) for (const detail of other.lines) candidates.push(`${first} ${sentence(detail)}`);
