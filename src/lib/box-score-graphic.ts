@@ -153,3 +153,53 @@ export function graphicFilename(kind: "game" | "player", gameId: string, playerN
   const safe = `bb-sports-${gameId}${suffix}`.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
   return `${safe || "bb-sports-box-score"}.png`;
 }
+
+const col = (columns: string[], values: string[], label: string) => {
+  const i = columns.findIndex((c) => c.trim().toUpperCase() === label);
+  return i >= 0 ? num(values[i] ?? "") : 0;
+};
+
+/** Standard PPR points from a football box score (no bonuses; 2-pt conversions aren't in the feed). */
+export function footballPpr(tables: GraphicTable[], athleteId: string): number {
+  let pts = 0;
+  for (const table of tables) {
+    const row = table.rows.find((r) => r.athleteId === athleteId);
+    if (!row) continue;
+    const get = (label: string) => col(table.columns, row.values, label);
+    switch (graphicCategory(table.title)) {
+      case "PASS": pts += get("YDS") * 0.04 + get("TD") * 4 - get("INT") * 2; break;
+      case "RUSH": pts += get("YDS") * 0.1 + get("TD") * 6; break;
+      case "REC": pts += get("REC") + get("YDS") * 0.1 + get("TD") * 6; break;
+      case "KR": case "PR": case "RET": pts += get("TD") * 6; break;
+      case "FUM": pts -= get("LOST") * 2; break;
+    }
+  }
+  return Math.round(pts * 10) / 10;
+}
+
+export type TopPerformer = GraphicPlayer & { bbScore: number | null; ppr: number | null };
+export type TopRank = "bb" | "ppr";
+
+/** Ranks every athlete in the game: BB Score or PPR (football), falling back to the other, then the stat line weight. */
+export function topPerformers(sport: SportKey, tables: GraphicTable[], grades: Array<{ athleteId: string; score: number }>, rank: TopRank, count = 5): TopPerformer[] {
+  const football = sport === "nfl" || sport === "ncaaf";
+  const scores = new Map(grades.map((g) => [g.athleteId, g.score]));
+  const ids = Array.from(new Set(tables.flatMap((t) => t.rows.map((r) => r.athleteId)).filter(Boolean)));
+  const players = ids.flatMap((id) => {
+    const player = playerForGraphic(sport, tables, id);
+    if (!player || player.stats.length === 0) return [];
+    const weight = football
+      ? tables.reduce((sum, t) => { const row = t.rows.find((r) => r.athleteId === id); return row ? sum + footballGroupWeight(graphicCategory(t.title), t.columns, row.values) : sum; }, 0)
+      : player.stats.reduce((sum, s) => sum + (PRIORITY[s.label] ? num(s.value) : 0), 0);
+    return [{ ...player, bbScore: scores.get(id) ?? null, ppr: football ? footballPpr(tables, id) : null, weight }];
+  });
+  const key = (p: (typeof players)[number]) => {
+    const primary = rank === "ppr" && football ? p.ppr : p.bbScore;
+    const secondary = rank === "ppr" ? p.bbScore : p.ppr;
+    return [primary ?? -Infinity, secondary ?? -Infinity, p.weight];
+  };
+  return players
+    .sort((a, b) => { const ka = key(a), kb = key(b); for (let i = 0; i < 3; i++) if (kb[i]! !== ka[i]!) return kb[i]! - ka[i]!; return 0; })
+    .slice(0, count)
+    .map(({ weight: _w, ...p }) => p);
+}
