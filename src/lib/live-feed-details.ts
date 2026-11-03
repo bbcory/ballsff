@@ -30,9 +30,12 @@ export function footballPlayAthletes(sport: SportKey, play: LivePlay, tables: At
     const on = text.match(/penalty on\s+([^,;]+)/i)?.[1]?.trim();
     if (!on) return lead;
     const needle = normalize(on);
+    const defensive = /defensive|defense|roughing the passer/i.test(text);
+    const offensive = /offensive|offense|false start|intentional grounding/i.test(text);
+    if (!defensive && !offensive) return lead;
     const found = candidates.filter(row => {
       const words = row.name.trim().split(/\s+/);
-      return row.athleteId && (normalize(row.name) === needle || normalize(`${words[0]?.[0] ?? ""}${words.slice(1).join("")}`) === needle);
+      return row.athleteId && (defensive ? row.team !== play.team : row.team === play.team) && (normalize(row.name) === needle || normalize(`${words[0]?.[0] ?? ""}${words.slice(1).join("")}`) === needle);
     });
     const unique = [...new Map(found.map(row => [row.athleteId, row])).values()];
     const row = unique.length === 1 ? unique[0] : undefined;
