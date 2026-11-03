@@ -1,5 +1,8 @@
 # Open work
 
+## Top Performers finished-game correction
+- [ ] Replace weekly-snapshot default with exact-game selection, verified athlete identity and refreshed game box-score scoring; test final-game values and missing-row isolation.
+
 ## Real-inspired live game screens
 - [x] Connected play rows with integrated score/time/down headers, explicit penalty acceptance and team/role-resolved secondary athletes; player stat reads prefer exact athlete IDs.
 - [x] Basketball foul ribbons and evidence-backed turnover/run/made-field-goal chips. In-progress labels require explicit unresolved review/action language; missing yardage never fabricates a status.
