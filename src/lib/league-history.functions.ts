@@ -216,8 +216,12 @@ export const importHistoryDetail = createServerFn({ method: "POST" })
     }
     // Trades: ESPN hides trade items, so rebuild them from roster snapshots.
     const { tradesFromRosters } = await import("./league-lore");
-    const { data: savedRows, error: re } = await a.from("league_history_rosters").select("week,espn_team_id,player_espn_id,player_name,position,slot,points").eq("league_id", leagueId).eq("season", season).order("week").range(0, 999);
-    if (re) throw new Error(re.message);
+    const savedRows: any[] = [];
+    if (source.sport === "nfl" && endPeriod >= lastAvailable) for (let from = 0; ; from += 1000) {
+      const { data: part, error } = await a.from("league_history_rosters").select("week,espn_team_id,player_espn_id,player_name,position,slot,points").eq("league_id", leagueId).eq("season", season).order("id").range(from, from + 999);
+      if (error) throw new Error(error.message);
+      savedRows.push(...(part ?? [])); if (!part || part.length < 1000) break;
+    }
     const lore = (source.sport === "nba" ? [] : savedRows ?? []).map((r: any) => ({ season, week: r.week, team: String(r.espn_team_id), player: r.player_espn_id, name: r.player_name, pos: r.position, slot: r.slot, pts: r.points }));
     const trades = tradesFromRosters(lore, season);
     if (endPeriod >= lastAvailable && source.sport === "nfl") await a.from("league_history_trades").delete().eq("league_id", leagueId).eq("season", season);

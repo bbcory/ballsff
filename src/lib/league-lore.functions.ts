@@ -59,6 +59,9 @@ async function gather(leagueId: string): Promise<Raw> {
     const season = h?.season ?? yr;
     if (h && !imported.has(season)) {
       for (const g of h.games) games.push({ id: `n-${g.week}-${g.home}`, season, week: g.week, homeId: g.home, awayId: g.away, homePts: g.homePts, awayPts: g.awayPts, playoff: g.playoff, box: false });
+    } else if (h) {
+      const covered = new Set(games.filter((g) => g.season === season).map((g) => `${g.week}:${[g.homeId, g.awayId].sort().join(":")}`));
+      for (const g of h.games) if (!covered.has(`${g.week}:${[g.home, g.away].sort().join(":")}`)) games.push({ id: `n-${g.week}-${g.home}`, season, week: g.week, homeId: g.home, awayId: g.away, homePts: g.homePts, awayPts: g.awayPts, playoff: g.playoff, box: false });
     }
   } else if (!imported.has(yr)) {
     const { currentWeek } = await import("./lineup.server");
