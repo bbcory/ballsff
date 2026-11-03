@@ -61,4 +61,3 @@
 - Guest Lab reads only scheduled public preset snapshots, never private league/cache keys or admin HQ models; account actions remain authenticated.
 - Manifest-only; no offline shell cache. BrandLogo shares CDN branding across chrome/exports; manifest/push use CDN icons, favicon is a file. BrandSplash/RouteLoading keep separate artwork to avoid logo coupling.
 - public_lab_snapshots has a DB trigger that rejects updates whose recorded usage weeks go backwards within a season — stops stale/older deployments from erasing newer weeks.
-- NFL live projections use pure src/lib/live-projection.ts (script-aware remaining share: 2-min drill, comeback, clock-kill, OT, possession/red-zone equity) in lineup and player-detail — one live number on every screen; league scoring stays in the pre-game projection.
