@@ -1,0 +1,2 @@
+ALTER TABLE public.power_ranking_weeks DROP CONSTRAINT power_ranking_weeks_season_week_key;
+ALTER TABLE public.power_ranking_weeks ADD CONSTRAINT power_ranking_weeks_league_season_week_key UNIQUE (league_id, season, week);
