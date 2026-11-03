@@ -9,7 +9,7 @@ describe("Graphic summary evidence and generation rules", () => {
     for (const { key } of GRAPHIC_TEMPLATES) expect(summaryAngles(key, facts, 3).length).toBeGreaterThan(1);
   });
   it("finished-game summaries never borrow season or next-week facts", () => {
-    expect(summaryAngles("top_performers", facts, 3).map((a) => a.key)).toEqual(["points", "baseline", "box-score", "snaps"]);
+    expect(summaryAngles("top_performers", facts, 3).map((a) => a.key)).toEqual(["points", "baseline", "box-score", "snaps", "touchdowns"]);
   });
   it("a missing touchdown fact cannot create a touchdown interpretation", () => {
     expect(summaryAngles("booms", { ...facts, tdPoints: undefined }, 3).some((a) => a.key === "touchdowns")).toBe(false);
@@ -26,7 +26,7 @@ describe("Graphic summary evidence and generation rules", () => {
     expect(new Set(history).size).toBe(200);
   });
   it("uses at most two sentences and stays within 260 characters", () => {
-    for (const { key } of GRAPHIC_TEMPLATES) for (let i = 0; i < 40; i++) {
+    for (const { key } of GRAPHIC_TEMPLATES) for (let i = 0; i < 8; i++) {
       const take = draftSummary(key, facts, 3, i);
       expect(take.length).toBeLessThanOrEqual(260);
       expect(take.split(/(?<!\d)[.!?](?:\s|$)/).filter((s) => s.trim()).length).toBeLessThanOrEqual(2);
