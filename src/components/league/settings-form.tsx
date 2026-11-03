@@ -7,6 +7,7 @@ import {
   type LeagueSettings,
   type ScoringRules,
 } from "@/lib/league-settings";
+import { isDynastyFormat } from "@/lib/dynasty";
 import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { Input } from "@/components/ui/input";
