@@ -9,6 +9,7 @@
 - Soccer: one sport key; data/caches scoped by competition.
 - Scheduled hooks use `requireJobToken` + `runJob`, private tokens, leases, fast passes, and staggered slow work.
 - Box scores share one sticky player-identity stat-table layout; feeds own sport-specific categories and columns.
+- Game team tabs use TeamBoxTable with one horizontal scroll surface per category and pinned identities; live-feed-details derives event chips from ordered plays and published totals, never assumed provider status, so scrolling and event evidence remain consistent.
 - Box-score player rows carry stable athlete IDs and rank by BB Score with sport-aware stat fallbacks.
 - Share graphics are generated client-side from loaded box-score data; player cards merge every relevant category by stable athlete ID and omit empty stats.
 - Profiles use season slugs before franchise IDs; Compare shows selected-season teams. Honors require athlete IDs and season evidence — shared IDs span relocations.

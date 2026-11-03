@@ -6,6 +6,7 @@
  * gives the bullet a "Take me there" link.
  */
 export const RECENT_HIGHLIGHTS: string[] = [
+  "Scores game screens: connected play cards, score/time/down headers, passer and receiver stat lines, compact basketball fouls and game-backed streaks; team box scores scroll together with player names pinned",
   "Top Performers graphics: open any game’s box score and share its top 3–5 players ranked by PPR points or BB Score, in square or story size — perfect for TNF and MNF",
   "Creator Studio Graphics Desk: weekly booms/duds, waiver targets, trade radar, rankings and playoff posts with player intel, custom takes, BB Sports branding and square/story exports | /admin/creator",
   "Creator Studio: interactive presentations, clean view, replayable verdict reveals, player details and live chart controls across content, reviews and Intel | /admin/creator",

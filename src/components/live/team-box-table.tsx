@@ -33,7 +33,7 @@ export function TeamBoxTable({ sport, table, groups, grades, onShare }: {
                 <div className="min-w-0 flex-1">
                   {row.athleteId ? <Link to="/live/player/$sport/$playerId" params={{ sport, playerId: row.athleteId }} search={{ date: undefined }} className="block truncate text-[12px] font-semibold" aria-label={`Open ${row.name} profile`}>{row.name}</Link> : <span className="block truncate text-[12px] font-semibold">{row.name}</span>}
                   <div className="mt-1 flex items-center gap-1 text-[10px] text-muted-foreground">
-                    {row.detail}<span>{row.starter ? <StarterMark /> : null}</span>
+                    {row.detail}<span>{row.starter ? <StarterMark sport={sport} /> : null}</span>
                     {grade ? <span className={`rounded border px-1 text-[10px] font-bold ${bbTone(grade.score)}`} aria-label={`BB Score ${grade.score}`}>{grade.score}</span> : null}
                   </div>
                 </div>

@@ -6,7 +6,6 @@ export type PlayAthlete = { id: string; name: string; role: string; team: string
 export type FeedChip = { kind: "run" | "shots" | "turnovers"; label: string };
 
 const normalize = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, "");
-const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 /** Names are matched only inside the relevant team's role-specific box rows. */
 export function footballPlayAthletes(sport: SportKey, play: LivePlay, tables: AthleteTable[]): PlayAthlete[] {
