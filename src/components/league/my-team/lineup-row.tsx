@@ -91,6 +91,11 @@ export function LineupRow({
             <>
               {player?.matchupDetail && <MatchupGradeChip detail={player.matchupDetail} interactive={false} />}
               {player ? player.liveProjected.toFixed(1) : ""}
+              {player?.liveScript ? (
+                <span className="font-bold uppercase text-warning" title={player.liveScript}>
+                  {player.liveScript === "Overtime" ? "OT" : player.liveScript === "2-min drill" ? "2M" : player.liveScript === "Heading to OT" ? "OT?" : player.liveScript === "Blowout" ? "BLW" : player.liveScript === "Comeback mode" ? "CMB" : "CLK"}
+                </span>
+              ) : null}
             </>
           )}
         </span>
