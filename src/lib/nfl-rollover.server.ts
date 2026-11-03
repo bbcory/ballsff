@@ -105,6 +105,8 @@ export async function runNflRollover(mode: "rollover" | "touchup") {
       if (s) await ts.snapshotAndPrior(l.id, s).catch(() => null);
     }
   });
+  // Knockout leagues: once last week is final, the lowest team falls and its roster hits waivers.
+  await step("Knockout chops", async () => { await (await import("./knockout.server")).runAllKnockoutChops(); });
   await step("Power rankings", async () => { await (await import("./power-rankings-ai.server")).publishAllFootballRankings(); });
   await step("Trade retros", async () => {
     const db = (await import("@/integrations/supabase/client.server")).supabaseAdmin;

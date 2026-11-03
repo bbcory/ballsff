@@ -7,6 +7,15 @@ import {
   type LeagueSettings,
   type ScoringRules,
 } from "@/lib/league-settings";
+import { isDynastyFormat } from "@/lib/dynasty";
+import { chopPlan, type KnockoutRules } from "@/lib/knockout";
+
+function knockoutPlanLine(teams: number, r: KnockoutRules) {
+  const plan = [...chopPlan(teams, r)].filter(([, n]) => n > 0);
+  if (!plan.length) return "Not enough weeks for cuts with these settings.";
+  const doubles = plan.filter(([, n]) => n > 1).length;
+  return `Cuts run Week ${plan[0]![0]}–${plan[plan.length - 1]![0]}${doubles ? ` (${doubles} double-cut week${doubles === 1 ? "" : "s"})` : ""}; the final ${r.finalists} play Week ${r.finalWeek}.`;
+}
 import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { Input } from "@/components/ui/input";
@@ -207,7 +216,7 @@ export function LeagueSettingsForm({
                   set({ teamCount, schedule: { ...value.schedule, playoff_teams: Math.min(value.schedule.playoff_teams, teamCount) } });
                 }}
               >
-                {[4, 6, 8, 10, 12, 14, 16].map((n) => <option key={n} value={n}>{n} teams</option>)}
+                {(value.format === "knockout" ? [8, 10, 12, 13, 14, 15, 16, 17, 18] : [4, 6, 8, 10, 12, 14, 16]).map((n) => <option key={n} value={n}>{n} teams</option>)}
               </select>
             )}
           </span>
@@ -228,7 +237,30 @@ export function LeagueSettingsForm({
         </Row>
       </Section>
 
-      {value.format !== "redraft" && (
+      {value.format === "knockout" && (
+        <Section title="🪓 Knockout" hint="No head-to-head. The lowest score each week is knocked out and its roster goes to waivers.">
+          <Row label="No-cut weeks at the start">
+            <select className={selectClass} value={value.knockout.graceWeeks} onChange={(e) => set({ knockout: { ...value.knockout, graceWeeks: Number(e.target.value) } })}>
+              {[0, 1, 2, 3, 4].map((n) => <option key={n} value={n}>{n === 0 ? "None" : `${n} week${n === 1 ? "" : "s"}`}</option>)}
+            </select>
+          </Row>
+          <Row label="Championship week">
+            <select className={selectClass} value={value.knockout.finalWeek} onChange={(e) => set({ knockout: { ...value.knockout, finalWeek: Number(e.target.value) } })}>
+              {[14, 15, 16, 17, 18].map((n) => <option key={n} value={n}>Week {n}</option>)}
+            </select>
+          </Row>
+          <Row label="Teams in the final">
+            <select className={selectClass} value={value.knockout.finalists} onChange={(e) => set({ knockout: { ...value.knockout, finalists: Number(e.target.value) } })}>
+              {[2, 3, 4].map((n) => <option key={n} value={n}>{n} teams</option>)}
+            </select>
+          </Row>
+          <Row label="Allow $0 bids"><Switch aria-label="Allow zero dollar bids" checked={value.knockout.zeroBids} onCheckedChange={(zeroBids) => set({ knockout: { ...value.knockout, zeroBids } })} /></Row>
+          <Row label="Allow trades"><Switch aria-label="Allow trades" checked={value.knockout.tradesAllowed} onCheckedChange={(tradesAllowed) => set({ knockout: { ...value.knockout, tradesAllowed }, trades: { ...value.trades, deadline_week: tradesAllowed ? Math.max(value.trades.deadline_week, 11) : 0 } })} /></Row>
+          <p className="text-[11px] text-muted-foreground">{knockoutPlanLine(value.teamCount, value.knockout)}</p>
+        </Section>
+      )}
+
+      {isDynastyFormat(value.format) && (
         <Section title="👑 Dynasty" hint="Rookie drafts, tradable future picks and the taxi squad. Rookie drafts start after your startup draft is done.">
           <Row label="Rookie draft rounds">
             <select className={selectClass} value={value.dynasty.rookieRounds} onChange={(e) => set({ dynasty: { ...value.dynasty, rookieRounds: Number(e.target.value) } })}>

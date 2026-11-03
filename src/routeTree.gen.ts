@@ -40,6 +40,7 @@ import { Route as LeagueFormulasRouteImport } from './routes/_league/formulas'
 import { Route as LeagueFriendsRouteImport } from './routes/_league/friends'
 import { Route as LeagueHistoryRouteImport } from './routes/_league/history'
 import { Route as LeagueJoinRouteImport } from './routes/_league/join'
+import { Route as LeagueKnockoutRouteImport } from './routes/_league/knockout'
 import { Route as LeagueLeagueSettingsRouteImport } from './routes/_league/league-settings'
 import { Route as LeagueLeaguesRouteImport } from './routes/_league/leagues'
 import { Route as LeagueLineupRouteImport } from './routes/_league/lineup'
@@ -339,6 +340,11 @@ const LeagueHistoryRoute = LeagueHistoryRouteImport.update({
 const LeagueJoinRoute = LeagueJoinRouteImport.update({
   id: '/join',
   path: '/join',
+  getParentRoute: () => LeagueRouteRoute,
+} as any)
+const LeagueKnockoutRoute = LeagueKnockoutRouteImport.update({
+  id: '/knockout',
+  path: '/knockout',
   getParentRoute: () => LeagueRouteRoute,
 } as any)
 const LeagueLeagueSettingsRoute = LeagueLeagueSettingsRouteImport.update({
@@ -1135,6 +1141,7 @@ export interface FileRoutesByFullPath {
   '/friends': typeof LeagueFriendsRoute
   '/history': typeof LeagueHistoryRoute
   '/join': typeof LeagueJoinRoute
+  '/knockout': typeof LeagueKnockoutRoute
   '/league-settings': typeof LeagueLeagueSettingsRoute
   '/leagues': typeof LeagueLeaguesRoute
   '/lineup': typeof LeagueLineupRoute
@@ -1310,6 +1317,7 @@ export interface FileRoutesByTo {
   '/friends': typeof LeagueFriendsRoute
   '/history': typeof LeagueHistoryRoute
   '/join': typeof LeagueJoinRoute
+  '/knockout': typeof LeagueKnockoutRoute
   '/league-settings': typeof LeagueLeagueSettingsRoute
   '/leagues': typeof LeagueLeaguesRoute
   '/lineup': typeof LeagueLineupRoute
@@ -1488,6 +1496,7 @@ export interface FileRoutesById {
   '/_league/friends': typeof LeagueFriendsRoute
   '/_league/history': typeof LeagueHistoryRoute
   '/_league/join': typeof LeagueJoinRoute
+  '/_league/knockout': typeof LeagueKnockoutRoute
   '/_league/league-settings': typeof LeagueLeagueSettingsRoute
   '/_league/leagues': typeof LeagueLeaguesRoute
   '/_league/lineup': typeof LeagueLineupRoute
@@ -1669,6 +1678,7 @@ export interface FileRouteTypes {
     | '/friends'
     | '/history'
     | '/join'
+    | '/knockout'
     | '/league-settings'
     | '/leagues'
     | '/lineup'
@@ -1844,6 +1854,7 @@ export interface FileRouteTypes {
     | '/friends'
     | '/history'
     | '/join'
+    | '/knockout'
     | '/league-settings'
     | '/leagues'
     | '/lineup'
@@ -2021,6 +2032,7 @@ export interface FileRouteTypes {
     | '/_league/friends'
     | '/_league/history'
     | '/_league/join'
+    | '/_league/knockout'
     | '/_league/league-settings'
     | '/_league/leagues'
     | '/_league/lineup'
@@ -2455,6 +2467,13 @@ declare module '@tanstack/react-router' {
       path: '/join'
       fullPath: '/join'
       preLoaderRoute: typeof LeagueJoinRouteImport
+      parentRoute: typeof LeagueRouteRoute
+    }
+    '/_league/knockout': {
+      id: '/_league/knockout'
+      path: '/knockout'
+      fullPath: '/knockout'
+      preLoaderRoute: typeof LeagueKnockoutRouteImport
       parentRoute: typeof LeagueRouteRoute
     }
     '/_league/league-settings': {
@@ -3524,6 +3543,7 @@ interface LeagueRouteRouteChildren {
   LeagueFriendsRoute: typeof LeagueFriendsRoute
   LeagueHistoryRoute: typeof LeagueHistoryRoute
   LeagueJoinRoute: typeof LeagueJoinRoute
+  LeagueKnockoutRoute: typeof LeagueKnockoutRoute
   LeagueLeagueSettingsRoute: typeof LeagueLeagueSettingsRoute
   LeagueLeaguesRoute: typeof LeagueLeaguesRoute
   LeagueLineupRoute: typeof LeagueLineupRoute
@@ -3601,6 +3621,7 @@ const LeagueRouteRouteChildren: LeagueRouteRouteChildren = {
   LeagueFriendsRoute: LeagueFriendsRoute,
   LeagueHistoryRoute: LeagueHistoryRoute,
   LeagueJoinRoute: LeagueJoinRoute,
+  LeagueKnockoutRoute: LeagueKnockoutRoute,
   LeagueLeagueSettingsRoute: LeagueLeagueSettingsRoute,
   LeagueLeaguesRoute: LeagueLeaguesRoute,
   LeagueLineupRoute: LeagueLineupRoute,

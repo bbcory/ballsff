@@ -95,7 +95,7 @@ export const getDraftRoom = createServerFn({ method: "POST" })
         .order("draft_slot"),
       conn.from("leagues").select("name, league_format").eq("id", data.leagueId).maybeSingle(),
     ]);
-    const { normalizeFormat } = await import("./dynasty");
+    const { normalizeFormat, isDynastyFormat } = await import("./dynasty");
 
     const teams: DraftRoomTeam[] = (teamsRow.data ?? []).map((t) => ({
       id: t.id,
@@ -139,11 +139,11 @@ export const getDraftRoom = createServerFn({ method: "POST" })
       isCommish,
       grades: grades.teams,
       leagueName: leagueRow.data?.name ?? "League",
-      isDynasty: normalizeFormat(null, leagueRow.data?.league_format ?? null) !== "redraft",
+      isDynasty: isDynastyFormat(normalizeFormat(null, leagueRow.data?.league_format ?? null)),
       // A brand-new dynasty league runs a full startup draft first; rookie
       // drafts only take over once a draft has been completed.
       rookieMode:
-        normalizeFormat(null, leagueRow.data?.league_format ?? null) !== "redraft" &&
+        isDynastyFormat(normalizeFormat(null, leagueRow.data?.league_format ?? null)) &&
         !!d &&
         (String(d["status"]) === "complete" || d["kind"] === "rookie"),
       now: new Date().toISOString(),

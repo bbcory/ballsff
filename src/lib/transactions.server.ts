@@ -145,6 +145,7 @@ export async function addDropPlayer(opts: {
   const names = await playersByIds([opts.addPlayerId, opts.dropPlayerId].filter(Boolean) as string[]);
   const { week } = await currentWeek();
 
+  if (opts.addPlayerId && !opts.byCommish) await (await import("./knockout.server")).assertNotEliminated(opts.leagueId, opts.teamId);
   if (opts.addPlayerId && !opts.byCommish) {
     const left = await acquisitionsLeft(opts.leagueId, opts.teamId, week);
     if (left !== null && left <= 0) {
@@ -387,6 +388,7 @@ export async function proposeTrade(opts: {
   ) {
     throw new Error("Add at least one player or pick to the trade.");
   }
+  await (await import("./knockout.server")).assertKnockoutTrades(opts.leagueId, [opts.from.teamId, opts.to.teamId]);
   await assertTradesOpen(opts.leagueId);
 
   await teamInLeague(opts.leagueId, opts.from.teamId);

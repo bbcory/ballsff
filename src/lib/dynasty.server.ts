@@ -8,6 +8,7 @@ import {
   clampDynasty,
   normalizeDynasty,
   normalizeFormat,
+  isDynastyFormat,
   pickRange,
   pickValue,
   teamWindow,
@@ -34,7 +35,7 @@ async function leagueMeta(leagueId: string) {
 
 export async function assertDynasty(leagueId: string) {
   const meta = await leagueMeta(leagueId);
-  if (meta.format === "redraft") throw new Error("This is a redraft league.");
+  if (!isDynastyFormat(meta.format)) throw new Error("This is a redraft league.");
   return meta;
 }
 
@@ -778,7 +779,7 @@ export async function listContracts(leagueId: string) {
 export async function dynastyOverview(leagueId: string, userId: string) {
   const db = await admin();
   const { format, rules, season } = await leagueMeta(leagueId);
-  if (format === "redraft") return { format, rules, season, enabled: false as const };
+  if (!isDynastyFormat(format)) return { format, rules, season, enabled: false as const };
   // Older leagues may have no future picks yet; create any missing ones.
   await ensurePickAssets(leagueId).catch(() => null);
 

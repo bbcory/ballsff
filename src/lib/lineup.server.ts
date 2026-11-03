@@ -550,6 +550,7 @@ export async function saveLineup(
   opts: { override?: boolean; userId?: string } = {},
 ) {
   const db = await admin();
+  if (!opts.override) await (await import("./knockout.server")).assertNotEliminated(leagueId, teamId);
   const { lineupId } = await ensureLineup(leagueId, teamId, week);
 
   const { data: lineup } = await db.from("lineups").select("status").eq("id", lineupId).maybeSingle();
@@ -619,6 +620,12 @@ export async function saveLineup(
 /** Randomised, balanced round-robin schedule for the whole regular season. */
 export async function generateSchedule(leagueId: string) {
   const db = await admin();
+  // Knockout leagues are all-play: no head-to-head pairings at all.
+  const { data: fmt } = await db.from("leagues").select("league_format").eq("id", leagueId).maybeSingle();
+  if (fmt?.league_format === "knockout") {
+    await db.from("schedule_matchups").delete().eq("league_id", leagueId);
+    return { weeks: 0, games: 0 };
+  }
   const weeks = await leagueWeeks(leagueId);
   const { data: teams } = await db.from("teams_v2").select("id, draft_slot").eq("league_id", leagueId).order("draft_slot");
   const list = (teams ?? []).map((t) => t.id);
@@ -740,7 +747,7 @@ export async function getScoreboard(leagueId: string, week: number) {
   ]);
 
   const teamIds = (teams ?? []).map((t) => t.id);
-  if (teamIds.length === 0) return { week, season, live: live.live, liveStale: live.stale, liveSyncedAt: live.lastSyncedAt, games: [], teams: [], weeks: await leagueWeeks(leagueId) };
+  if (teamIds.length === 0) return { week, season, live: live.live, liveStale: live.stale, liveSyncedAt: live.lastSyncedAt, games: [], teams: [], teamTotals: [], weeks: await leagueWeeks(leagueId) };
 
   // Every team needs a lineup for the week, otherwise its score would read
   // zero — but only build the ones that are genuinely missing.
@@ -773,6 +780,7 @@ export async function getScoreboard(leagueId: string, week: number) {
     inPlay: number;
     top: TopStarter[];
     lineup?: LineupMark[];
+    bench?: number;
   }
   const totals = new Map<string, Total>();
   // Every started player, kept around so the board can rank the week's best.
@@ -787,11 +795,16 @@ export async function getScoreboard(leagueId: string, week: number) {
     let started = false;
     let yetToPlay = 0;
     let inPlay = 0;
+    let bench = 0;
     const sideStarters: TopStarter[] = [];
     const marks: LineupMark[] = [];
     if (lineup) {
       for (const s of slotRows ?? []) {
-        if (s.lineup_id !== lineup.id || s.slot_type === "BN" || s.slot_type === "IR" || !s.player_id) continue;
+        if (s.lineup_id !== lineup.id || !s.player_id) continue;
+        if (s.slot_type === "BN" || s.slot_type === "IR") {
+          if (s.slot_type === "BN") bench += byId.get(s.player_id)?.points ?? 0;
+          continue;
+        }
         const p = byId.get(s.player_id);
         if (!p) continue;
         started = true;
@@ -824,6 +837,7 @@ export async function getScoreboard(leagueId: string, week: number) {
       inPlay,
       top: sideStarters.slice(0, 3),
       lineup: marks,
+      bench: round(bench),
     });
   }
 
@@ -891,6 +905,8 @@ export async function getScoreboard(leagueId: string, week: number) {
     teams: teams ?? [],
     games: scoredGames,
     topPerformers,
+    /** Every team's week totals, matchup or not — knockout leagues have no games. */
+    teamTotals: (teams ?? []).map((t) => ({ id: t.id, ...(totals.get(t.id) ?? { projected: 0, liveProjected: 0, actual: 0, started: false, yetToPlay: 0, inPlay: 0, top: [] as TopStarter[], bench: 0 }) })),
   };
 }
 
@@ -968,10 +984,15 @@ export async function getMyMatchup(leagueId: string, userId: string, weekArg?: n
     let started = false;
     let yetToPlay = 0;
     let inPlay = 0;
+    let bench = 0;
     const sideStarters: TopStarter[] = [];
     if (lineup) {
       for (const s of slotRows ?? []) {
-        if (s.lineup_id !== lineup.id || s.slot_type === "BN" || s.slot_type === "IR" || !s.player_id) continue;
+        if (s.lineup_id !== lineup.id || !s.player_id) continue;
+        if (s.slot_type === "BN" || s.slot_type === "IR") {
+          if (s.slot_type === "BN") bench += byId.get(s.player_id)?.points ?? 0;
+          continue;
+        }
         const p = byId.get(s.player_id);
         if (!p) continue;
         started = true;
@@ -1138,7 +1159,8 @@ export async function snapshotWeekScores(
     .filter((t) => !lockedIds.has(t.id))
     .map((t) => {
       const game = board.games.find((g) => g.home.id === t.id || g.away.id === t.id);
-      const side = game ? (game.home.id === t.id ? game.home : game.away) : null;
+      // No matchup (knockout leagues): the team's own week total still counts.
+      const side = game ? (game.home.id === t.id ? game.home : game.away) : board.teamTotals?.find((x) => x.id === t.id) ?? null;
       return {
         league_id: leagueId,
         team_id: t.id,

@@ -3,7 +3,7 @@ import { FANTASY_SPORTS, isFantasySport, type FantasySport, type ScoringFormat }
  * League engine — our database is the only source of truth.
  * Sleeper supplies players/stats only; it never owns league state.
  */
-import { clampDynasty } from "./dynasty";
+import { clampDynasty, isDynastyFormat } from "./dynasty";
 import { collegeSlots, normalizeCollegeRules } from "./college-fantasy";
 import { syncNflPlayers, syncNflState, syncSeasonRanks } from "./sleeper.server";
 import {
@@ -105,7 +105,7 @@ export async function createLeague(
   }));
   await db.from("teams_v2").insert(teamRows);
   // Dynasty leagues own future picks from day one so they can be traded.
-  if (safe.format !== "redraft") {
+  if (isDynastyFormat(safe.format)) {
     const { ensurePickAssets } = await import("./dynasty.server");
     await ensurePickAssets(league.id).catch(() => null);
   }
@@ -114,6 +114,15 @@ export async function createLeague(
     { onConflict: "user_id" },
   );
   return { leagueId: league.id };
+}
+
+/** Knockout: any size 4–18 (18 is the classic), FAAB waivers, trades only if allowed. */
+function applyKnockoutShape(s: LeagueSettings) {
+  s.teamCount = Math.min(18, Math.max(4, Math.floor(s.teamCount) || 12));
+  s.waivers.type = "faab";
+  if (!s.knockout.tradesAllowed) s.trades.deadline_week = 0;
+  s.schedule.regular_season_weeks = Math.min(18, Math.max(4, s.knockout.finalWeek));
+  s.schedule.playoff_teams = 2;
 }
 
 /** Clamp anything a client could send into a legal league configuration. */
@@ -131,10 +140,13 @@ export function sanitizeSettings(input: LeagueSettings): LeagueSettings {
     week_lock_time: input.weekLockTime,
     projection_source: input.projectionSource,
     categories_json: input.categories,
-    dynasty_json: { ...input.dynasty, format: input.format },
+    dynasty_json: { ...input.dynasty, format: input.format, knockout: input.knockout },
   });
-  s.teamCount = Math.min(16, Math.max(4, Math.floor(s.teamCount) || 10));
-  if (s.teamCount % 2 === 1) s.teamCount += 1;
+  if (s.format === "knockout") applyKnockoutShape(s);
+  else {
+    s.teamCount = Math.min(16, Math.max(4, Math.floor(s.teamCount) || 10));
+    if (s.teamCount % 2 === 1) s.teamCount += 1;
+  }
   s.slots = s.slots
     .filter((x) => SLOT_ORDER.includes(x.slot))
     .map((x) => ({ slot: x.slot, count: Math.min(12, Math.max(0, Math.floor(x.count) || 0)) }))
@@ -148,11 +160,14 @@ export function sanitizeSettings(input: LeagueSettings): LeagueSettings {
   s.schedule.playoff_teams = Math.min(s.teamCount, Math.max(2, Math.floor(s.schedule.playoff_teams) || 6));
   s.schedule.rivalry.week = Math.min(s.schedule.regular_season_weeks, Math.max(1, Math.floor(s.schedule.rivalry.week) || 1));
   s.schedule.rivalry.name = s.schedule.rivalry.name.trim().slice(0, 32) || "Rivalry Week";
+  if (s.format === "knockout") applyKnockoutShape(s);
   return s;
 }
 
 function sanitizeSettingsForSport(input: LeagueSettings, sport: FantasySport): LeagueSettings {
   if (sport === "nfl") return sanitizeSettings(input);
+  // Knockout runs on the NFL week engine only.
+  if (input.format === "knockout") input = { ...input, format: "redraft" };
   const def = FANTASY_SPORTS[sport];
   const s = normalizeSettings({
     team_count: input.teamCount,
@@ -166,7 +181,7 @@ function sanitizeSettingsForSport(input: LeagueSettings, sport: FantasySport): L
     lock_lineups_at: input.lockLineupsAt,
     week_lock_time: input.weekLockTime,
     projection_source: input.projectionSource,
-    dynasty_json: { ...clampDynasty(input.dynasty), format: input.format },
+    dynasty_json: { ...clampDynasty(input.dynasty), format: input.format, knockout: input.knockout },
     college_json: input.college,
   });
   s.teamCount = Math.min(16, Math.max(4, Math.floor(s.teamCount) || 10));
@@ -230,7 +245,7 @@ export async function saveLeagueSettings(leagueId: string, input: LeagueSettings
 
   // Keep the league row's format in step, and open dynasty's pick assets.
   await db.from("leagues").update({ league_format: safe.format }).eq("id", leagueId);
-  if (safe.format !== "redraft") {
+  if (isDynastyFormat(safe.format)) {
     const { ensurePickAssets } = await import("./dynasty.server");
     await ensurePickAssets(leagueId).catch(() => null);
   }
@@ -428,6 +443,7 @@ export async function listUserLeagues(userId: string) {
         sport: (r.leagues!.sport ?? "nfl") as FantasySport,
         scoringFormat: (r.leagues!.scoring_format ?? "points") as ScoringFormat,
         isDynasty: r.leagues!.league_format === "dynasty" || r.leagues!.league_format === "keeper",
+        isKnockout: r.leagues!.league_format === "knockout",
         myTeamId: mine?.id ?? null,
         myTeamName: mine?.name ?? null,
       };

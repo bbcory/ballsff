@@ -2,6 +2,7 @@
  * Trade hub data: who is shopping whom, untouchables, wants, targets and
  * dynasty picks on the block. Everything here is public inside one league.
  */
+import { isDynastyFormat } from "./dynasty";
 import { getLeagueSettings } from "./engine.server";
 import { loadPlayerValues, marketValuesByPlayer, normalizeGroup } from "./player-value.server";
 import { anchoredValue } from "./trade-lab";
@@ -27,7 +28,7 @@ async function admin() {
 async function leagueSport(leagueId: string) {
   const db = await admin();
   const { data } = await db.from("leagues").select("sport, league_format").eq("id", leagueId).maybeSingle();
-  return { sport: (isDailySport(data?.sport) ? data!.sport : "nfl") as "nfl" | DailySport, dynasty: data?.league_format !== "redraft" };
+  return { sport: (isDailySport(data?.sport) ? data!.sport : "nfl") as "nfl" | DailySport, dynasty: isDynastyFormat(data?.league_format) };
 }
 
 async function valueMap(leagueId: string, sport: "nfl" | DailySport, dynasty: boolean): Promise<Map<string, number>> {

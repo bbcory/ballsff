@@ -10,7 +10,8 @@ import { myLeaguesQuery, teamOwnersQuery } from "@/lib/engine-queries";
 import { useActiveLeague } from "@/lib/active-league";
 import { assignTeamOwner, claimTeam, createLeague, deleteLeague, joinLeague, removeLeagueMember, transferCommissioner } from "@/lib/engine.functions";
 import { useAuth } from "@/lib/auth";
-import { DEFAULT_SETTINGS, settingsForSport, scoringLabel, starterCount, type LeagueSettings } from "@/lib/league-settings";
+import { DEFAULT_SETTINGS, settingsForSport, scoringLabel, starterCount, withKnockoutDefaults, type LeagueSettings } from "@/lib/league-settings";
+import { FORMAT_LABELS } from "@/lib/dynasty";
 import { LeagueSettingsForm } from "@/components/league/settings-form";
 import { PageHeader } from "@/components/league/page-header";
 import { InviteMembersButton } from "@/components/league/invite-sheet";
@@ -187,19 +188,20 @@ function LeaguesPage() {
             </div>
           )}
           <div className="space-y-1.5">
-            <div className="grid grid-cols-2 gap-1.5">
-              {(["redraft", "dynasty"] as const).map((f) => (
-                <button key={f} type="button" onClick={() => setSettings({ ...settings, format: f })}
+            <div className={`grid gap-1.5 ${sport === "nfl" ? "grid-cols-3" : "grid-cols-2"}`}>
+              {(sport === "nfl" ? (["redraft", "dynasty", "knockout"] as const) : (["redraft", "dynasty"] as const)).map((f) => (
+                <button key={f} type="button" onClick={() => setSettings(f === "knockout" ? withKnockoutDefaults(settings) : { ...settings, format: f })}
                   className={`h-9 rounded-md text-xs font-semibold uppercase ${settings.format === f ? "bg-primary text-primary-foreground" : "bg-surface-2 text-muted-foreground"}`}>
-                  {f === "redraft" ? "Redraft" : "Dynasty"}
+                  {f === "redraft" ? "Redraft" : f === "dynasty" ? "Dynasty" : "Knockout"}
                 </button>
               ))}
             </div>
+            {settings.format === "knockout" && <p className="text-[11px] text-muted-foreground">No head-to-head. The lowest score each week is knocked out and its whole roster goes to waivers. $1,000 season budget, 3-spot bench, trades off. Last teams standing play for the title.</p>}
             {settings.format === "dynasty" && <p className="text-[11px] text-muted-foreground">Keep your roster every year. Startup draft ranked by long-term value, then a two-round rookie draft each offseason with picks tradable three years out.</p>}
           </div>
           <p className="text-[11px] text-muted-foreground">
             {sport === "nfl"
-              ? `${settings.teamCount} teams · ${settings.format === "dynasty" ? "Dynasty" : "Redraft"} · ${scoringLabel(settings.scoring)} · ${settings.draft.type === "snake" ? "Snake" : "Linear"} draft · ${starterCount(settings.slots)} starters. You become the commissioner.`
+              ? `${settings.teamCount} teams · ${FORMAT_LABELS[settings.format]} · ${scoringLabel(settings.scoring)} · ${settings.draft.type === "snake" ? "Snake" : "Linear"} draft · ${starterCount(settings.slots)} starters. You become the commissioner.`
               : `${settings.teamCount} teams · ${settings.draft.type === "snake" ? "Snake" : "Linear"} draft · ${starterCount(settings.slots)} starters with daily lineups. You become the commissioner.`}
           </p>
           <div className="flex items-center justify-between gap-3">
@@ -210,7 +212,7 @@ function LeaguesPage() {
               onChange={(e) => setSettings({ ...settings, teamCount: Number(e.target.value), schedule: { ...settings.schedule, playoff_teams: Math.min(settings.schedule.playoff_teams, Number(e.target.value)) } })}
               className="h-10 rounded-md border border-border bg-surface-2 px-2 text-sm"
             >
-              {[4, 6, 8, 10, 12, 14, 16].map((n) => <option key={n} value={n}>{n} teams</option>)}
+              {(settings.format === "knockout" ? [8, 10, 12, 13, 14, 15, 16, 17, 18] : [4, 6, 8, 10, 12, 14, 16]).map((n) => <option key={n} value={n}>{n} teams</option>)}
             </select>
           </div>
           {(

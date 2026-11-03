@@ -3,6 +3,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useLeague } from "@/lib/league-hooks";
 import { PageHeader } from "@/components/league/page-header";
 import { DynastyGuideButton } from "@/components/league/dynasty-guide";
+import { KnockoutGuideButton } from "@/components/league/knockout-guide";
 import { useActiveLeague } from "@/lib/active-league";
 
 export const Route = createFileRoute("/_league/rules")({
@@ -34,6 +35,7 @@ function RulesPage() {
         description="The commissioner keeps this up to date. If it isn't written here, it isn't a rule."
       />
       {activeLeague?.isDynasty && <div className="mb-3"><DynastyGuideButton /></div>}
+      {activeLeague?.isKnockout && <div className="mb-3"><KnockoutGuideButton /></div>}
 
       {data.rules.length === 0 ? (
         <p className="panel px-6 py-12 text-center text-sm text-muted-foreground">
