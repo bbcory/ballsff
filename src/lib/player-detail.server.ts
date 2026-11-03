@@ -1,3 +1,4 @@
+import { situationalLiveProjection } from "./live-projection";
 /**
  * Everything the player quick-view card needs, built entirely on our own data:
  * profile, this week's live line, the season point log, the NFL schedule and
@@ -244,9 +245,9 @@ export async function getPlayerDetail(leagueId: string, playerId: string, userId
   const projected = app
     ? Math.round(app.points * 100) / 100
     : Math.round(scoreStatLine((projRow?.stats_json ?? {}) as StatLine, player.position, scoring) * 100) / 100;
-  const remainingShare = game && game.status === "in" ? Math.min(1, Math.max(0, game.secondsRemaining / 3600)) : 0;
+  // Same situational engine as My Team / matchups so every screen agrees.
   const liveProjected =
-    game?.status === "post" ? thisWeek : game?.status === "in" ? Math.round((thisWeek + projected * remainingShare) * 100) / 100 : projected;
+    game?.status === "post" ? thisWeek : game?.status === "in" ? situationalLiveProjection({ points: thisWeek, projected, position: player.position, game }).liveProjected : projected;
 
   const waiverUntil = waiver?.waiver_until ?? null;
   const onWaivers = Boolean(waiverUntil && new Date(waiverUntil).getTime() > Date.now());
