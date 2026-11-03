@@ -55,6 +55,14 @@ describe("Creator graphic evidence", () => {
   it("waiver candidates require recorded availability below 50 percent", () => {
     expect(graphicCandidates([player("a"), player("b"), player("unknown", 99)], intel, "waiver", 3, "ALL").map((p) => p.id)).toEqual(["a"]);
   });
+  it("top performers rank by that week's recorded points and lead the card with them", () => {
+    const ranked = graphicCandidates([player("a"), player("b")], intel, "top_performers", 3, "ALL");
+    expect(ranked.map((p) => p.id)).toEqual(["a", "b"]);
+    const ctx = cardContext(player("a"), intel, "top_performers", 3);
+    expect(ctx.headline).toMatchObject({ value: "30.0", unit: "Points", tone: "good" });
+    expect(ctx.facts.points).toBe(30);
+    expect(graphicCandidates([player("b")], intel, "top_performers", 2, "ALL")).toEqual([]);
+  });
   it("rank risers require an actual positive rank movement", () => {
     expect(graphicCandidates([{ ...player("a"), rankMove: 3, posRank: 10 }, { ...player("deep"), rankMove: 9, posRank: 120 }, { ...player("b"), rankMove: -2 }, player("unknown")], intel, "risers", 3, "ALL").map((p) => p.id)).toEqual(["a"]);
   });

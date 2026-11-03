@@ -7,7 +7,7 @@
  */
 export const RECENT_HIGHLIGHTS: string[] = [
   "Scores game screens: connected play cards, score/time/down headers, passer and receiver stat lines, compact basketball fouls and game-backed streaks; team box scores scroll together with player names pinned",
-  "Top Performers graphics: open any game’s box score and share its top 3–5 players ranked by PPR points or BB Score, in square or story size — perfect for TNF and MNF",
+  "Top Performers graphics: in Creator Studio’s Graphics Desk, rank the week’s highest scorers with full cards and carousel slides; or open any game’s box score and share its top 3–5 players by PPR or BB Score — perfect for TNF and MNF | /admin/creator",
   "Creator Studio Graphics Desk: weekly booms/duds, waiver targets, trade radar, rankings and playoff posts with player intel, custom takes, BB Sports branding and square/story exports | /admin/creator",
   "Creator Studio: interactive presentations, clean view, replayable verdict reveals, player details and live chart controls across content, reviews and Intel | /admin/creator",
   "Ask Cory: submit Start/Sit decisions, trades and your lineup for a BB Sports stream review | /ask",

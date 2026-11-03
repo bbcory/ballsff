@@ -5,3 +5,4 @@
 - TikTok covers paint directly to a 1080x1920 canvas and reuse the post's chosen players/headline; topic-first typography and supporting portraits share one painter for preview/export so saved images match without extra portrait fetches.
 - Fantasy outlook graphics (outlook-model.ts) build week/ROS/dynasty tiles from loaded preset intel plus admin-fetched nfl_players age; creator-picked highlight keys persist in config.highlights and missing age hides dynasty rather than guessing.
 - Multi-player posts become carousels by rendering GraphicPlayers one player at a time (spotlight adds outlook sections); TikTok mystery covers silhouette the real headshot on canvas — no new data or portraits fetched.
+- Top performers is a recap template: candidates rank by the selected week's recorded PPR (never projections), cards lead with raw points and reuse the saved-projection comparison with the labeled-average fallback.
