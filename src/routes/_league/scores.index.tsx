@@ -14,6 +14,8 @@ import { SectionCard } from "@/components/league/section-card";
 import { useActiveLeague } from "@/lib/active-league";
 import { scoreboardQuery, standingsQuery, weekInfoQuery, leagueBundleQuery, leagueSettingsQuery } from "@/lib/engine-queries";
 import { RivalryBanner } from "@/components/league/rivalry-banner";
+import { ChoppingBlock } from "@/components/league/knockout-panels";
+import { knockoutBoardQuery } from "@/lib/knockout-queries";
 
 export const Route = createFileRoute("/_league/scores/")({
   head: () => ({
@@ -34,7 +36,7 @@ function Skeleton({ className = "" }: { className?: string }) {
 }
 
 function ScoresPage() {
-  const { activeLeagueId } = useActiveLeague();
+  const { activeLeagueId, activeLeague } = useActiveLeague();
   const queryClient = useQueryClient();
   // Paint the last-seen week and scoreboard from the device, then refresh behind it.
   useEffect(() => {
@@ -80,6 +82,8 @@ function ScoresPage() {
   const otherGames = myGame
     ? board.data!.games.filter((g) => g.id !== myGame.id)
     : (board.data?.games ?? []);
+
+  if (activeLeague?.isKnockout) return <KnockoutScores week={week} weeks={weeks} onWeek={setWeek} />;
 
   return (
     <div>
@@ -174,6 +178,25 @@ function ScoresPage() {
           ) : null}
         </>
       )}
+    </div>
+  );
+}
+
+/** Knockout leagues have no matchups: the scoreboard is the Chopping Block. */
+function KnockoutScores({ week, weeks, onWeek }: { week: number | null; weeks: number; onWeek: (w: number) => void }) {
+  const { activeLeagueId } = useActiveLeague();
+  const q = useQuery(knockoutBoardQuery(activeLeagueId, week ?? undefined));
+  return (
+    <div className="space-y-3">
+      <div className="flex items-center justify-between gap-2">
+        <h1 className="font-display text-2xl uppercase tracking-tight">{week != null ? `Week ${week}` : "Scoreboard"}</h1>
+        <select value={week ?? ""} onChange={(e) => onWeek(Number(e.target.value))} className="min-h-9 rounded-lg border border-border bg-surface-2 px-2 text-sm" aria-label="Choose week">
+          {Array.from({ length: weeks }, (_, i) => i + 1).map((w) => <option key={w} value={w}>Week {w}</option>)}
+        </select>
+      </div>
+      {q.isLoading && <div className="panel h-64 animate-pulse" aria-hidden />}
+      {q.data?.enabled && <ChoppingBlock board={q.data} />}
+      <Link to="/knockout" className="block text-center text-xs font-semibold text-primary">Graveyard & Loot Drop</Link>
     </div>
   );
 }

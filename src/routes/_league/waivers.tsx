@@ -77,6 +77,7 @@ function WaiversPage() {
           ) : null
         }
       />
+      <KnockoutLoot />
 
       <section className="panel p-3">
         <h2 className="mb-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">On waivers</h2>
