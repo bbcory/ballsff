@@ -54,3 +54,19 @@ export const getCreatorPlayerAge = createServerFn({ method: "POST" }).middleware
     const { data: row } = await supabaseAdmin.from("nfl_players").select("age, years_exp").eq("id", data.id).maybeSingle();
     return { age: typeof row?.age === "number" ? row.age : null, yearsExp: typeof row?.years_exp === "number" ? row.years_exp : null };
   });
+
+/** Current-season game choices and the selected event's own box score, not a Lab snapshot. */
+export const getCreatorGame = createServerFn({ method: "GET" }).middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => z.object({ gameId: z.string().min(1).max(40), season: z.number().int().min(2000).max(2100) }).parse(input))
+  .handler(async ({ data, context }) => {
+    const { data: admin } = await context.supabase.rpc("has_role", { _user_id: context.userId, _role: "admin" });
+    if (!admin) throw new Error("Site admin only.");
+    const { data: games, error } = await context.supabase.from("nfl_games").select("external_id,season,week,home_team,away_team,kickoff,status").eq("season", data.season).in("status", ["in", "post"]).order("kickoff", { ascending: false }).limit(100);
+    if (error) throw new Error("Could not load games.");
+    const choices = games ?? [];
+    const game = data.gameId === "latest" ? choices.find((g) => g.status === "post") ?? choices[0] : choices.find((g) => g.external_id === data.gameId);
+    if (!game) return { games: choices, game: null, tables: [] };
+    const { getBoxScore } = await import("./sports-scores.server");
+    const box = await getBoxScore("nfl", game.external_id);
+    return { games: choices, game, tables: box.tables };
+  });

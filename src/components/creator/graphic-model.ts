@@ -5,7 +5,7 @@ import type { LabIntel, UsageWeek } from "@/lib/lab-boards";
 export const GRAPHIC_TEMPLATES = [
   { key: "booms", title: "Biggest booms of the week", category: "Weekly recap", tone: "success", cta: "Follow the performances. Win the next decision." },
   { key: "duds", title: "Biggest duds of the week", category: "Weekly recap", tone: "destructive", cta: "Go beyond the box score with BB Sports." },
-  { key: "top_performers", title: "Top performers of the week", category: "Weekly recap", tone: "lab", cta: "Every game's best, ranked. Free on BB Sports." },
+  { key: "top_performers", title: "Top performers", category: "Game recap", tone: "lab", cta: "Every game's best, ranked. Free on BB Sports." },
   { key: "waiver", title: "Waiver wire priorities", category: "Roster moves", tone: "dynasty", cta: "Find your next difference-maker. Free on BB Sports." },
   { key: "buy_low", title: "Top buy-low targets", category: "Trade radar", tone: "lab", cta: "Check the value. Analyze your trade on BB Sports." },
   { key: "sell_high", title: "Top sell-high candidates", category: "Trade radar", tone: "warning", cta: "Know what your players are worth. Try the trade analyzer." },
@@ -35,6 +35,7 @@ export const graphicConfigSchema = z.object({
   notes: z.record(z.string().max(320)), tags: z.record(z.string().max(40)).default({}), ratings: z.record(ratingSchema).default({}), qr: z.boolean(), safe: z.boolean(),
   /** Outlook tiles the creator chose to call out (tile keys from outlook-model). */
   highlights: z.array(z.string().max(20)).max(8).default([]),
+  gameId: z.string().max(40).default(""),
 }).superRefine((c, ctx) => {
   if (new Set(c.ids).size !== c.ids.length) ctx.addIssue({ code: "custom", message: "A player can only appear once." });
 });
@@ -107,6 +108,8 @@ const touches = (u: UsageWeek) => (u.tgt ?? 0) + u.car;
 export function gameLine(u: UsageWeek, pos: string) {
   const parts: string[] = [];
   if (pos === "QB") {
+    if (isNum(u.x?.["pass_yd"])) parts.push(`${u.x["pass_yd"]} pass yd`);
+    if (isNum(u.x?.["pass_td"])) parts.push(`${u.x["pass_td"]} pass TD`);
     if (isNum(u.att)) parts.push(`${u.att} att`);
     if (u.car > 0) parts.push(`${u.car} car${isNum(u.rushYd) ? ` ${u.rushYd} yd` : ""}`);
   } else if (pos === "RB") {
@@ -208,7 +211,7 @@ export function cardContext(player: LabPlayer, intel: LabIntel | null | undefine
     if (game) sections.push({ kind: "facts", title: `The line${oppTeam ? ` vs ${oppTeam}` : ""}`, facts: [{ label: "Box score", value: gameLine(game, player.pos) }, ...(isNum(snap) ? [{ label: "Snaps", value: `${Math.round(snap)}%` }] : []), ...(rank ? [{ label: "Season rank", value: `${ordinal(rank)} of ${played.length}` }] : [])] });
     if (game && d) sections.push({ kind: "compare", title: d.basis === "projection" ? "Projected vs actual" : "Season average vs actual", rows: [{ label: d.basis === "projection" ? "Projected" : "Avg before", value: d.against ?? 0 }, { label: "Scored", value: game.ppr, tone: "good" }] });
     return {
-      headline: { value: numberLabel(game?.ppr), unit: "Points", sub: d ? `${d.basis === "projection" ? "Projected" : "Averaging"} ${numberLabel(d.against)} → scored ${game!.ppr.toFixed(1)}` : "No baseline recorded", tone: "good" },
+      headline: { value: numberLabel(game?.ppr), unit: "Points", sub: d && game ? `${d.basis === "projection" ? "Projected" : "Averaging"} ${numberLabel(d.against)} → scored ${game.ppr.toFixed(1)}` : "No baseline recorded", tone: "good" },
       sections, caution: d?.basis === "average" ? "No saved projection for this game · Compared to his earlier average" : undefined,
       facts: { ...base, opp: oppTeam, points: game?.ppr, projected: d?.against ?? null, delta: d?.value, basis: d?.basis, line: game ? gameLine(game, player.pos) : undefined, snap, seasonRank: rank ? { rank, of: played.length } : undefined },
     };
