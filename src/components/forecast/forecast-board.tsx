@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from "react";
-import { ArrowUpRight, Copy, ListFilter, RefreshCw } from "lucide-react";
+import { ArrowUpRight, Copy, ListFilter, RefreshCw, X } from "lucide-react";
 import { toast } from "sonner";
 import type { LabPlayer } from "@/lib/lab";
 import type { LabIntel } from "@/lib/lab-boards";
@@ -42,8 +42,8 @@ export function ForecastBoard({ players, intel, initialCall, dense = false, call
           </Button></li>;
       })}</ol>}
     <Dialog open={Boolean(selected)} onOpenChange={value => { if (!value) setOpen(null); }}>
-      <DialogContent className="creator-hub max-h-[90dvh] w-[calc(100%-1rem)] max-w-3xl overflow-y-auto overscroll-contain p-0 sm:rounded-md">
-        <div className="sticky top-0 z-10 border-b border-border bg-background px-4 py-4 pr-12"><DialogTitle className="text-sm">{selected?.player.name} · {CALL_LABEL[call]}</DialogTitle><DialogDescription className="mt-1 text-xs">{depth}-team picks · W{intel.week} · Evidence & outlook</DialogDescription></div>
+      <DialogContent className="creator-hub max-h-[90dvh] w-[calc(100%-1rem)] max-w-3xl overflow-y-auto overscroll-contain p-0 sm:rounded-md [&>button]:hidden">
+        <div className="sticky top-0 z-10 border-b border-border bg-background px-4 py-4 pr-14"><Button variant="ghost" size="icon" aria-label="Close player analysis" className="absolute right-2 top-2" onClick={() => setOpen(null)}><X /></Button><DialogTitle className="text-sm">{selected?.player.name} · {CALL_LABEL[call]}</DialogTitle><DialogDescription className="mt-1 text-xs">{depth}-team picks · W{intel.week} · Evidence & outlook</DialogDescription></div>
         {selected && <ForecastDetail key={`${selected.id}:${call}`} f={selected} call={call} />}
       </DialogContent>
     </Dialog>
