@@ -1184,6 +1184,18 @@ export const cancelWaiverClaim = createServerFn({ method: "POST" })
   .inputValidator((d: { claimId: string }) => d)
   .handler(async ({ data, context }) => (await wv()).cancelClaim(data.claimId, context.userId));
 
+/** Save the order a manager wants their pending claims processed in (first = wanted most). */
+export const reorderWaiverClaims = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { leagueId: string; claimIds: string[] }) => ({
+    leagueId: String(d.leagueId),
+    claimIds: (Array.isArray(d.claimIds) ? d.claimIds : []).map(String).slice(0, 100),
+  }))
+  .handler(async ({ data, context }) => {
+    await assertMember(data.leagueId, context.userId);
+    return (await wv()).reorderClaims(data.leagueId, context.userId, data.claimIds);
+  });
+
 /** Commissioner or site admin settles every claim that has cleared waivers. */
 export const processWaiversNow = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])

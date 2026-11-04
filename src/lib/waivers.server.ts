@@ -10,7 +10,7 @@
 import { getLeagueSettings } from "./engine.server";
 import { addDropPlayer } from "./transactions.server";
 import { isDailySport, type DailySport } from "./fantasy-sports";
-import { dropClearAt, gameLockClearAt, isProcessDue, orderClaims, rotatePriority, validBid } from "./waiver-rules";
+import { byTeamRank, dropClearAt, gameLockClearAt, isProcessDue, orderClaims, rotatePriority, validBid, waiverRound } from "./waiver-rules";
 
 type WaiverSport = "nfl" | DailySport;
 
@@ -138,16 +138,53 @@ export async function placeClaim(opts: {
     .maybeSingle();
   if (existing) throw new Error("You already have a claim in for that player.");
 
-  const { error } = await db.from("league_waiver_claims").insert({
-    league_id: opts.leagueId,
-    team_id: team.id,
-    asset_sport: sport,
-    player_key: opts.playerId,
-    drop_player_key: opts.dropPlayerId ?? null,
-    bid,
-    created_by: opts.userId,
-  });
-  if (error) throw new Error("Could not place that claim.");
+  const { data: inserted, error } = await db
+    .from("league_waiver_claims")
+    .insert({
+      league_id: opts.leagueId,
+      team_id: team.id,
+      asset_sport: sport,
+      player_key: opts.playerId,
+      drop_player_key: opts.dropPlayerId ?? null,
+      bid,
+      created_by: opts.userId,
+    })
+    .select("id")
+    .single();
+  if (error || !inserted) throw new Error("Could not place that claim.");
+
+  // New claims go to the bottom of this team's ranking.
+  const untyped = db as unknown as import("@supabase/supabase-js").SupabaseClient;
+  const { data: mine } = await untyped
+    .from("league_waiver_claims")
+    .select("rank")
+    .eq("league_id", opts.leagueId)
+    .eq("team_id", team.id)
+    .eq("status", "pending");
+  const maxRank = Math.max(0, ...((mine ?? []) as { rank: number | null }[]).map((r) => r.rank ?? 0));
+  await untyped.from("league_waiver_claims").update({ rank: maxRank + 1 }).eq("id", inserted.id);
+  return { ok: true as const };
+}
+
+/** Set the order a team wants its pending claims processed in (first = wanted most). */
+export async function reorderClaims(leagueId: string, userId: string, claimIds: string[]) {
+  const db = await admin();
+  const team = await myTeam(leagueId, userId);
+  const { data: pending } = await db
+    .from("league_waiver_claims")
+    .select("id")
+    .eq("league_id", leagueId)
+    .eq("team_id", team.id)
+    .eq("status", "pending");
+  const mine = new Set((pending ?? []).map((c) => c.id));
+  const ordered = [...new Set(claimIds)].filter((id) => mine.has(id));
+  // Any pending claim left out keeps its place after the ones listed.
+  for (const id of mine) if (!ordered.includes(id)) ordered.push(id);
+  const untyped = db as unknown as import("@supabase/supabase-js").SupabaseClient;
+  for (const [i, id] of ordered.entries()) {
+    const { error } = await untyped.from("league_waiver_claims").update({ rank: i + 1 }).eq("id", id).eq("team_id", team.id).eq("status", "pending");
+    if (error) throw new Error("Could not save that order.");
+  }
   return { ok: true as const };
 }
 
@@ -200,8 +237,32 @@ export async function listClaims(leagueId: string, userId: string) {
   const ids = [...new Set([...(claims ?? []).flatMap((c) => [c.player_key, c.drop_player_key].filter(Boolean)), ...(waiverPlayers ?? []).map((w) => w.player_key)])] as string[];
   const meta = await playerMeta(sport, ids);
 
+  // The team's own ranking for pending claims (rank is newer than the generated types).
+  const rankById = new Map<string, number | null>();
+  const pendingIds = (claims ?? []).filter((c) => c.status === "pending").map((c) => c.id);
+  if (pendingIds.length) {
+    const { data: ranks } = await (db as unknown as import("@supabase/supabase-js").SupabaseClient)
+      .from("league_waiver_claims")
+      .select("id, rank")
+      .in("id", pendingIds);
+    for (const r of (ranks ?? []) as { id: string; rank: number | null }[]) rankById.set(r.id, r.rank);
+  }
+  const pendingFirst = [...(claims ?? [])].sort((a, b) => {
+    const ap = a.status === "pending" ? 0 : 1;
+    const bp = b.status === "pending" ? 0 : 1;
+    if (ap !== bp) return ap - bp;
+    if (ap === 0) {
+      return byTeamRank(
+        { id: a.id, team_id: a.team_id, player_key: a.player_key, bid: a.bid, created_at: a.created_at, rank: rankById.get(a.id) ?? null },
+        { id: b.id, team_id: b.team_id, player_key: b.player_key, bid: b.bid, created_at: b.created_at, rank: rankById.get(b.id) ?? null },
+      );
+    }
+    return String(b.created_at).localeCompare(String(a.created_at));
+  });
+
   return {
-    claims: (claims ?? []).map((c) => ({
+    claims: pendingFirst.map((c) => ({
+      rank: c.status === "pending" ? rankById.get(c.id) ?? null : null,
       id: c.id,
       teamId: c.team_id,
       teamName: c.teams_v2?.name ?? "",
@@ -279,20 +340,37 @@ export async function processWaivers(leagueId: string, opts: { force?: boolean }
   let awarded = 0;
   const outcomes: { teamId: string; playerId: string; won: boolean; bid?: number | null; dropPlayerId?: string | null }[] = [];
   const usedDrops = new Set<string>();
-  for (const playerId of targets) {
-    const claims = claimable.filter((c) => c.player_key === playerId);
-    if (claims.length) {
-      const sorted = orderClaims(claims, settings.waivers.type, priority);
+
+  // Each team's own claim ranking (1 = wanted most). The rank column is newer than the
+  // generated types; if it can't be read, claims fall back to the order they were placed.
+  const rankById = new Map<string, number | null>();
+  if (claimable.length) {
+    const { data: ranks } = await (db as unknown as import("@supabase/supabase-js").SupabaseClient)
+      .from("league_waiver_claims")
+      .select("id, rank")
+      .in("id", claimable.map((c) => c.id));
+    for (const r of (ranks ?? []) as { id: string; rank: number | null }[]) rankById.set(r.id, r.rank);
+  }
+
+  // Rounds: every team's top open claim competes; winners move on to their next claim.
+  let open = claimable.map((c) => ({ ...c, rank: rankById.get(c.id) ?? null }));
+  const resolved = (id: string) => {
+    open = open.filter((c) => c.id !== id);
+  };
+  while (open.length) {
+    for (const [playerId, contenders] of waiverRound(open)) {
+      const sorted = orderClaims(contenders, settings.waivers.type, priority);
       let winner: (typeof sorted)[number] | null = null;
       for (const claim of sorted) {
-        if (winner) continue;
+        if (winner) break;
+        resolved(claim.id);
         const bid = Number(claim.bid ?? 0);
         const fail = async (note: string) => {
           await db.from("league_waiver_claims").update({ status: "failed", result_note: note, processed_at: nowIso }).eq("id", claim.id);
           outcomes.push({ teamId: claim.team_id, playerId, won: false });
         };
         if (isFaab && bid > (budget.get(claim.team_id) ?? 0)) { await fail("Bid was more than the remaining budget."); continue; }
-        if (claim.drop_player_key && usedDrops.has(`${claim.team_id}:${claim.drop_player_key}`)) { await fail("The drop player was already used by an earlier claim."); continue; }
+        if (claim.drop_player_key && usedDrops.has(`${claim.team_id}:${claim.drop_player_key}`)) { await fail("The drop player was already used by a higher-ranked claim."); continue; }
         try {
           if (isDailySport(sport)) {
             const { hoopsAddDrop } = await import("./hoops.server");
@@ -318,10 +396,12 @@ export async function processWaivers(leagueId: string, opts: { force?: boolean }
         }
       }
       if (winner) {
+        // The player is gone: every other open claim on him loses, whatever its rank.
         const winBid = Number(winner.bid ?? 0);
         const winName = teams?.find((t) => t.id === winner!.team_id)?.name ?? "another team";
-        for (const claim of sorted) {
-          if (claim.id === winner.id) continue;
+        const losers = open.filter((c) => c.player_key === playerId);
+        for (const claim of [...sorted.filter((c) => c.id !== winner!.id), ...losers]) {
+          resolved(claim.id);
           const { data: cur } = await db.from("league_waiver_claims").select("status").eq("id", claim.id).maybeSingle();
           if (cur?.status !== "pending") continue;
           await db.from("league_waiver_claims").update({
@@ -333,7 +413,9 @@ export async function processWaivers(leagueId: string, opts: { force?: boolean }
         }
       }
     }
+  }
 
+  for (const playerId of targets) {
     await db.from("league_waiver_assets").delete().eq("league_id", leagueId).eq("asset_sport", sport).eq("player_key", playerId).lte("waiver_until", nowIso);
   }
 

@@ -92,3 +92,33 @@ export function rotatePriority(priority: Map<string, number>, winner: string) {
 export function validBid(bid: number, budget: number) {
   return Number.isInteger(bid) && bid >= 0 && bid <= budget;
 }
+
+export interface RankedClaim extends ClaimLike {
+  id: string;
+  player_key: string;
+  /** The team's own order for its claims (1 = wanted most). Null means "in the order placed". */
+  rank?: number | null;
+}
+
+/** A team's claims in the order it wants them: its ranking first, then oldest first. */
+export function byTeamRank<T extends RankedClaim>(a: T, b: T) {
+  const ra = a.rank ?? Number.MAX_SAFE_INTEGER;
+  const rb = b.rank ?? Number.MAX_SAFE_INTEGER;
+  if (ra !== rb) return ra - rb;
+  return String(a.created_at ?? "").localeCompare(String(b.created_at ?? ""));
+}
+
+/**
+ * One processing round: each team's highest-ranked open claim, grouped by
+ * player. Teams claiming the same player in a round are then decided by
+ * `orderClaims` (bid, then waiver priority). Working in rounds means a team
+ * never spends its budget or its drop on a lower choice before its top
+ * choice has been decided.
+ */
+export function waiverRound<T extends RankedClaim>(open: T[]): Map<string, T[]> {
+  const top = new Map<string, T>();
+  for (const c of [...open].sort(byTeamRank)) if (!top.has(c.team_id)) top.set(c.team_id, c);
+  const byPlayer = new Map<string, T[]>();
+  for (const c of top.values()) byPlayer.set(c.player_key, [...(byPlayer.get(c.player_key) ?? []), c]);
+  return byPlayer;
+}

@@ -1,12 +1,13 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
+import { ChevronDown, ChevronUp } from "lucide-react";
 
 import { PageHeader } from "@/components/league/page-header";
 import { Button } from "@/components/ui/button";
 import { useActiveLeague } from "@/lib/active-league";
 import { leagueWaiversQuery } from "@/lib/engine-queries";
-import { cancelWaiverClaim, processWaiversNow } from "@/lib/engine.functions";
+import { cancelWaiverClaim, processWaiversNow, reorderWaiverClaims } from "@/lib/engine.functions";
 import { useOpenPlayer } from "@/lib/player-sheet";
 import { knockoutBoardQuery } from "@/lib/knockout-queries";
 import { LootDrop } from "@/components/league/knockout-panels";
@@ -63,6 +64,19 @@ function WaiversPage() {
   const pending = claims.filter((c) => c.status === "pending");
   const settled = claims.filter((c) => c.status !== "pending");
 
+  const reorder = useMutation({
+    mutationFn: (claimIds: string[]) => reorderWaiverClaims({ data: { leagueId: activeLeagueId!, claimIds } }),
+    onSuccess: refresh,
+    onError: (e: Error) => toast.error(e.message),
+  });
+  const move = (index: number, by: -1 | 1) => {
+    const ids = pending.map((c) => c.id);
+    const target = index + by;
+    if (target < 0 || target >= ids.length) return;
+    [ids[index], ids[target]] = [ids[target]!, ids[index]!];
+    reorder.mutate(ids);
+  };
+
   return (
     <div className="space-y-3">
       <PageHeader
@@ -118,22 +132,59 @@ function WaiversPage() {
         {pending.length === 0 ? (
           <p className="text-sm text-muted-foreground">No claims in yet. Claim a player from Players.</p>
         ) : (
-          <ul className="divide-y divide-border">
-            {pending.map((c) => (
-              <li key={c.id} className="flex items-center justify-between gap-2 py-2">
-                <div className="min-w-0">
-                  <p className="truncate text-sm font-semibold">{c.playerName}</p>
-                  <p className="text-[11px] text-muted-foreground">
-                    <span className="font-bold uppercase text-primary">Pending</span> · {c.teamName}
-                    {c.bid > 0 ? ` · $${c.bid}` : ""}
-                  </p>
-                </div>
-                <Button size="sm" variant="outline" disabled={cancel.isPending} onClick={() => cancel.mutate(c.id)}>
-                  Cancel claim
-                </Button>
-              </li>
-            ))}
-          </ul>
+          <>
+            {pending.length > 1 && (
+              <p className="mb-1 text-[11px] text-muted-foreground">
+                Ranked in the order you want them. Your top claim is settled first, so a lower one never uses your budget or your drop before it.
+              </p>
+            )}
+            <ul className="divide-y divide-border">
+              {pending.map((c, i) => (
+                <li key={c.id} className="flex items-center justify-between gap-2 py-2">
+                  <div className="flex min-w-0 items-center gap-2">
+                    {pending.length > 1 && (
+                      <span className="w-5 shrink-0 text-center text-sm font-bold tabular-nums text-muted-foreground">{i + 1}</span>
+                    )}
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-semibold">{c.playerName}</p>
+                      <p className="text-[11px] text-muted-foreground">
+                        <span className="font-bold uppercase text-primary">Pending</span> · {c.teamName}
+                        {c.bid > 0 ? ` · $${c.bid}` : ""}
+                        {c.dropPlayerName ? ` · drops ${c.dropPlayerName}` : ""}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex shrink-0 items-center gap-1">
+                    {pending.length > 1 && (
+                      <>
+                        <Button
+                          size="icon"
+                          variant="ghost"
+                          aria-label={`Move ${c.playerName} up`}
+                          disabled={i === 0 || reorder.isPending}
+                          onClick={() => move(i, -1)}
+                        >
+                          <ChevronUp />
+                        </Button>
+                        <Button
+                          size="icon"
+                          variant="ghost"
+                          aria-label={`Move ${c.playerName} down`}
+                          disabled={i === pending.length - 1 || reorder.isPending}
+                          onClick={() => move(i, 1)}
+                        >
+                          <ChevronDown />
+                        </Button>
+                      </>
+                    )}
+                    <Button size="sm" variant="outline" disabled={cancel.isPending} onClick={() => cancel.mutate(c.id)}>
+                      Cancel
+                    </Button>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </>
         )}
       </section>
 
