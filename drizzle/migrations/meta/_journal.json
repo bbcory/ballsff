@@ -1065,6 +1065,13 @@
       "when": 1793762238859,
       "tag": "0151_creator_role",
       "breakpoints": true
+    },
+    {
+      "idx": 152,
+      "version": "7",
+      "when": 1793762292713,
+      "tag": "0152_creator_collaborator_access",
+      "breakpoints": true
     }
   ]
 }

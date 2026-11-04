@@ -9773,6 +9773,7 @@ export type Database = {
         }[]
       }
       bb_week_key: { Args: never; Returns: string }
+      can_access_creator_studio: { Args: never; Returns: boolean }
       can_message: { Args: { _me: string; _other: string }; Returns: boolean }
       claim_live_refresh: {
         Args: { p_interval_ms: number; p_key: string }
@@ -9914,6 +9915,10 @@ export type Database = {
           isOneToOne: true
           isSetofReturn: false
         }
+      }
+      set_creator_access: {
+        Args: { grant_access: boolean; target_user: string }
+        Returns: undefined
       }
       set_rivalry_matchups: {
         Args: { _league_id: string; _pairs: Json; _week: number }
