@@ -1,9 +1,11 @@
 # Open work
 
 ## Cross-position prediction context
-- [ ] Add evidence-backed teammate availability/return and quarterback-change context to the shared NFL prediction engine, without changing league projections or inventing timelines/tendencies.
-- [ ] Integrate named, quantified context and missing-data caveats into shared recommendation summaries; preserve starter-value gates and Tuesday refresh.
-- [ ] Run concrete context regressions and verify available live data/UI; record any unavailable authenticated checks.
+- [x] Added team-at-game, completed, athlete-ID-paired teammate workload and receiver-specific QB attempts/target/EPA observations; shrunk, capped overlays leave league projections and replay-tuned base weights unchanged. Measured return-related squeezes block blind buys/breakouts; sells still require starter value. No guessed recovery dates or backup penalties.
+- [x] Shared Lab/Creator summaries prioritize named context, quantify samples and expose missing data; selected buy/sell narratives now use the selected call's evidence direction. Tuesday refresh remains on the existing rollover path. Slot alignment and first-read tendencies are not available and are not invented.
+- [x] 42 focused regressions passed, including Swift/Monangai synthetic role splits, cross-position competition, QB upgrades/downgrades, receiver-specific fits, sparse/missing/team-changed samples and narrative direction. Preview build OK; public phone/desktop boundaries load without errors or overflow.
+- [ ] Fresh public snapshot context/readback after deployment: existing persisted snapshots have no historical team field; the revised scheduled builder supplies it on the next refresh after publishing. Current production Swift classification and newly built snapshot readback are not verified. No publishing performed.
+- [ ] Signed-in Lab/Creator walkthrough: authorized self-session mint has no matching account; another user's session was not selected. Requires the user's preview sign-in.
 
 ## Player pull-depth filters
 - [x] Replaced league-size selectors with exclusive Starter-level / Deeper picks / Deep sleepers bands in shared Lab and Creator recommendations; ratings, sell-high gates and projections preserved. Nine prediction tests pass; preview build OK.
