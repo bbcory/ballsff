@@ -5,6 +5,7 @@ import { useLab, useLabIntel } from "@/components/lab/lab-context";
 import { Card, GradeChip, Loading, PageTitle, PlayerLine, PlayerPicker, Segmented, Why } from "@/components/lab/lab-ui";
 import { SCORING_PRESETS, tiers, type LabPlayer } from "@/lib/lab";
 import { ShapeRadar, ValueCurve } from "@/components/charts/kit";
+import { ApprovedRankings } from "@/components/creator/approved-rankings";
 
 export const Route = createFileRoute("/lab/rankings")({
   head: () => ({
@@ -13,6 +14,8 @@ export const Route = createFileRoute("/lab/rankings")({
       { name: "description", content: "Weekly and rest-of-season fantasy rankings with tiers, trends and player comparison." },
       { property: "og:title", content: "Fantasy Rankings & Tiers — Lab" },
       { property: "og:description", content: "Weekly and rest-of-season rankings with tiers." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
     ],
   }),
   component: RankingsPage,
@@ -36,6 +39,7 @@ function RankingsPage() {
   return (
     <div>
       <PageTitle title="Rankings" sub={league ? `Using ${league.name}'s scoring.` : "Pick a scoring style:"} />
+      {mode !== 'compare' && <ApprovedRankings key={`${pool.season}:${pool.week}:${mode}:${preset}`} season={pool.season} week={pool.week} kind={mode==='week'?'week':'ros'} preset={preset}/>} 
       <div className="sticky top-0 z-10 bg-background py-2">
       <div className="mb-2 flex gap-1 overflow-x-auto">{POS.map((p) => <button type="button" key={p} onClick={() => setPos(p)} className={`shrink-0 rounded-full border px-3 py-2 text-xs ${pos === p ? "border-lab text-lab" : "border-border text-muted-foreground"}`}>{p}</button>)}</div>
       {!league && (

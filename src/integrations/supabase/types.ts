@@ -681,6 +681,110 @@ export type Database = {
         }
         Relationships: []
       }
+      creator_rankings_boards: {
+        Row: {
+          creator_id: string
+          entries: Json
+          feedback: string
+          id: string
+          kind: string
+          preset: string
+          revision: number
+          season: number
+          sport: string
+          status: string
+          title: string
+          updated_at: string
+          week: number
+        }
+        Insert: {
+          creator_id: string
+          entries?: Json
+          feedback?: string
+          id?: string
+          kind: string
+          preset: string
+          revision?: number
+          season: number
+          sport?: string
+          status?: string
+          title: string
+          updated_at?: string
+          week?: number
+        }
+        Update: {
+          creator_id?: string
+          entries?: Json
+          feedback?: string
+          id?: string
+          kind?: string
+          preset?: string
+          revision?: number
+          season?: number
+          sport?: string
+          status?: string
+          title?: string
+          updated_at?: string
+          week?: number
+        }
+        Relationships: []
+      }
+      creator_rankings_publications: {
+        Row: {
+          analyst: string
+          board_id: string
+          creator_id: string
+          entries: Json
+          kind: string
+          preset: string
+          published_at: string
+          revision: number
+          season: number
+          sport: string
+          title: string
+          week: number
+          weight: number
+        }
+        Insert: {
+          analyst: string
+          board_id: string
+          creator_id: string
+          entries: Json
+          kind: string
+          preset: string
+          published_at?: string
+          revision: number
+          season: number
+          sport: string
+          title: string
+          week: number
+          weight?: number
+        }
+        Update: {
+          analyst?: string
+          board_id?: string
+          creator_id?: string
+          entries?: Json
+          kind?: string
+          preset?: string
+          published_at?: string
+          revision?: number
+          season?: number
+          sport?: string
+          title?: string
+          week?: number
+          weight?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "creator_rankings_publications_board_id_fkey"
+            columns: ["board_id"]
+            isOneToOne: true
+            referencedRelation: "creator_rankings_boards"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       daily_lineups: {
         Row: {
           id: string
@@ -9924,6 +10028,30 @@ export type Database = {
           isOneToOne: true
           isSetofReturn: false
         }
+      }
+      review_creator_ranking: {
+        Args: {
+          p_decision: string
+          p_feedback: string
+          p_id: string
+          p_revision: number
+          p_weight: number
+        }
+        Returns: undefined
+      }
+      save_creator_ranking: {
+        Args: {
+          p_entries: Json
+          p_id: string
+          p_kind: string
+          p_preset: string
+          p_revision: number
+          p_season: number
+          p_submit: boolean
+          p_title: string
+          p_week: number
+        }
+        Returns: string
       }
       set_creator_access: {
         Args: { grant_access: boolean; target_user: string }

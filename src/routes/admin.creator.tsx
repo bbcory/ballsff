@@ -18,8 +18,10 @@ import type { IntelSelection } from "@/components/creator/intel-database";
 import { BroadcastPlayer, CreatorStage } from "@/components/creator/stage";
 const IntelDatabase = lazy(() => import("@/components/creator/intel-database"));
 const ContentStudio = lazy(() => import("@/components/creator/content-studio"));
+const RankingsDesk = lazy(() => import("@/components/creator/rankings-desk"));
+const CenterOverview = lazy(() => import("@/components/creator/center-overview"));
 
-export const Route = createFileRoute("/admin/creator")({ head: () => ({ meta: [{ title: "Creator Studio — BB Sports" }, { name:"description",content:"Cory’s private live review desk, content library and BB Sports graphics studio." }, { property:"og:title",content:"Creator Studio — BB Sports" }, { property:"og:description",content:"Private streaming and social content workspace." }, { property:"og:type",content:"website" }, { name:"twitter:card",content:"summary" }, { name:"robots",content:"noindex, nofollow" }] }), component: CreatorRoute });
+export const Route = createFileRoute("/admin/creator")({ head: () => ({ meta: [{ title: "Creator Center — BB Sports" }, { name:"description",content:"BB Sports’ private creator workspace for personal rankings, editorial review, player research and broadcast graphics." }, { property:"og:title",content:"Creator Center — BB Sports" }, { property:"og:description",content:"Personal analyst rankings, editorial approvals and premium content tools." }, { property:"og:type",content:"website" }, { name:"twitter:card",content:"summary" }, { name:"robots",content:"noindex, nofollow" }] }), component: CreatorRoute });
 function CreatorRoute() {
   const { ready, user } = useAuth();
   const access = useQuery({ queryKey: ["creator-access", user?.id], queryFn: () => getCreatorAccess(), enabled: ready && Boolean(user), staleTime: 0, refetchInterval: 60_000 });
@@ -29,10 +31,11 @@ function CreatorRoute() {
   return <Studio />;
 }
 function Studio() {
-  const [tab,setTab] = useState<StudioTab>("content");
+  const [tab,setTab] = useState<StudioTab>("home");
+  const { isSiteAdmin } = useAuth();
   const [contentPlayer, setContentPlayer] = useState<IntelSelection | undefined>();
   function sendToContent(selection: IntelSelection) { setContentPlayer(selection); setTab("content"); }
-  return <CreatorWorkspace tab={tab} onTab={setTab}>{tab === "content" || tab === "library" ? <Suspense fallback={<p className="py-8 text-muted-foreground">Opening content studio…</p>}><ContentStudio key={`${tab}:${contentPlayer?.id ?? ""}`} initial={contentPlayer} library={tab === "library"} onReviews={() => setTab("history")} /></Suspense> : tab === "intel" ? <Suspense fallback={<p className="py-8 text-muted-foreground">Opening intel research…</p>}><IntelDatabase onContent={sendToContent} /></Suspense> : <><Button className="mb-4" variant="outline" onClick={() => setTab(tab === "history" ? "library" : "history")}>{tab === "history" ? "Back to library" : "Review history"}</Button><StreamDesk history={tab === "history"} onContent={sendToContent} /></>}</CreatorWorkspace>;
+  return <CreatorWorkspace tab={tab} onTab={setTab}>{tab === "home" ? <Suspense fallback={<p>Opening your desk…</p>}><CenterOverview onTab={setTab}/></Suspense> : tab === "rankings" || tab === "review" ? <Suspense fallback={<p>Opening rankings…</p>}><RankingsDesk review={tab==='review'}/></Suspense> : tab === "content" || tab === "library" ? <Suspense fallback={<p className="py-8 text-muted-foreground">Opening content studio…</p>}><ContentStudio key={`${tab}:${contentPlayer?.id ?? ""}`} initial={contentPlayer} library={tab === "library"} onReviews={() => { if(isSiteAdmin)setTab("history"); }} /></Suspense> : tab === "intel" ? <Suspense fallback={<p className="py-8 text-muted-foreground">Opening intel research…</p>}><IntelDatabase onContent={sendToContent} /></Suspense> : isSiteAdmin ? <><Button className="mb-4" variant="outline" onClick={() => setTab(tab === "history" ? "library" : "history")}>{tab === "history" ? "Back to library" : "Review history"}</Button><StreamDesk history={tab === "history"} onContent={sendToContent} /></> : null}</CreatorWorkspace>;
 }
 function StreamDesk({ history, onContent }: { history:boolean; onContent:(selection:IntelSelection) => void }) {
   const [lookup, setLookup] = useState<IntelSelection | null>(null);
