@@ -6,7 +6,7 @@ import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { getPersonalRankingBoards, getPublishedCreatorRankings, reviewPersonalRankingBoard, savePersonalRankingBoard } from '@/lib/creator-rankings.functions';
-import { consensusRanks, moveRank, type CreatorRankEntry } from '@/lib/creator-rankings';
+import { consensusRanks, moveRank, rankingEditable, type CreatorRankEntry } from '@/lib/creator-rankings';
 import { getGuestLab } from '@/lib/guest-lab.functions';
 import { SCORING_PRESETS } from '@/lib/lab';
 import { playerInitials } from '@/lib/player-photo';

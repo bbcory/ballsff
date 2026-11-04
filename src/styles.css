@@ -12,6 +12,8 @@
 .creator-graphic .creator-plot { min-height: 288px; }
 .creator-stamp { animation: creator-reveal 180ms ease-out; }
 .creator-hub { background: var(--creator-workspace); color: var(--foreground); }
+.creator-hub[role="dialog"] { background: var(--creator-ink); }
+.creator-graphic { background-color: var(--creator-ink); }
 .creator-masthead { background: var(--creator-masthead); border-bottom: 1px solid var(--border); }
 .creator-graphic { background: var(--creator-stage); box-shadow: var(--creator-shadow); border-top: 3px solid var(--lab); }
 /* Print/recording colors stay legible regardless of account appearance. */
