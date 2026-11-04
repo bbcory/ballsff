@@ -1,0 +1,2 @@
+- Lab workspaces are registered in lab-workspaces.ts over the existing LAB_TOOLS registry; home, tool sheet and workspace header share those groups while original URLs and tool-specific calculations remain intact.
+- Workspace summaries reuse loaded Lab pool/intel; never invent missing evidence or change league scoring to fill screen space.

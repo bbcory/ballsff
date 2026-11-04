@@ -7,7 +7,7 @@ import { forecastDraft } from "./forecast-draft";
 import type { GraphicConfig } from "./graphic-model";
 
 /** Creator recommendations: prediction-engine picks with full evidence and rotating write-ups over the public preset snapshot. */
-export default function ForecastDesk({ onDraft }: { onDraft?: (config: GraphicConfig) => void }) {
+export default function ForecastDesk({ onDraft }: { onDraft?: ((config: GraphicConfig) => void) | undefined }) {
   const [preset, setPreset] = useState<"ppr" | "half" | "std" | "sf" | "tep">("ppr");
   const q = useQuery({ queryKey: ["guest-lab", preset], queryFn: () => getGuestLab({ data: { preset } }), staleTime: 60_000 });
   return <section className="space-y-4">

@@ -13,7 +13,7 @@ type Call = Exclude<ForecastCall, "hold">;
 const CALLS: Call[] = ["breakout", "buy_low", "sell_high"];
 const GROUPS: EvidenceGroup[] = ["Production", "Trend", "Usage", "Efficiency", "Advanced", "Context", "Game script", "Schedule"];
 
-export function ForecastBoard({ players, intel, initialCall, dense = false, calls = CALLS, onDraft }: { players: LabPlayer[]; intel: LabIntel | null; initialCall?: Call; dense?: boolean; calls?: Call[]; onDraft?: (forecast: Forecast, call: Call) => void }) {
+export function ForecastBoard({ players, intel, initialCall, dense = false, calls = CALLS, onDraft }: { players: LabPlayer[]; intel: LabIntel | null; initialCall?: Call; dense?: boolean; calls?: Call[]; onDraft?: ((forecast: Forecast, call: Call) => void) | undefined }) {
   const [call, setCall] = useState<Call>(initialCall ?? calls[0] ?? "breakout");
   const [pos, setPos] = useState("ALL");
   const [open, setOpen] = useState<string | null>(null);

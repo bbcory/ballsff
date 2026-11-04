@@ -12,7 +12,7 @@ const Presentations = lazy(() => import("./content-maker"));
 const Trade = lazy(() => import("./trade-post"));
 const Games = lazy(() => import("./game-post"));
 const Picks = lazy(() => import("./forecast-desk"));
-export default function ContentStudio({ initial, initialDraft, library = false, onReviews, onResearch, onLibrary }: { initial?: IntelSelection | undefined; initialDraft?: GraphicConfig; library?: boolean; onReviews?: () => void; onResearch?: () => void; onLibrary?: () => void }) {
+export default function ContentStudio({ initial, initialDraft, library = false, onReviews, onResearch, onLibrary }: { initial?: IntelSelection | undefined; initialDraft?: GraphicConfig | undefined; library?: boolean; onReviews?: () => void; onResearch?: () => void; onLibrary?: () => void }) {
   const [mode, setMode] = useState(initialDraft ? "graphics" : initial ? "presentations" : library ? "graphics" : "picks"), [saved, setSaved] = useState<unknown>(initialDraft), [version, setVersion] = useState(0), [editing, setEditing] = useState(false);
   const q = useQuery({ queryKey: ["admin", "creator-library"], queryFn: () => getCreatorLibrary(), enabled: library, staleTime: 0 });
   function open(config: unknown) {
