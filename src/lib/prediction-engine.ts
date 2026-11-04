@@ -332,6 +332,20 @@ export type PickTier = "Best of the best" | "Strong" | "Solid";
 export const pickTier = (rating: number): PickTier => (rating >= 80 ? "Best of the best" : rating >= 70 ? "Strong" : "Solid");
 
 /** Ranked candidates per call, best-backed first. */
-export function forecastBoard(all: Forecast[], call: Exclude<ForecastCall, "hold">, pos = "ALL", n = 40) {
-  return all.filter((f) => (pos === "ALL" || f.pos === pos) && f.scores[call] >= 55).sort((a, b) => pickRating(b, call) - pickRating(a, call) || b.scores[call] - a.scores[call]).slice(0, n);
+export type ForecastDepth = 10 | 12;
+export const RELEVANCE_FLOORS: Record<ForecastDepth, Record<string, number>> = {
+  10: { QB: 18, RB: 12, WR: 12, TE: 9 },
+  12: { QB: 15, RB: 9, WR: 9, TE: 7 },
+};
+
+/** Breakout potential may clear the bar through recorded workload, but hot TD scoring alone cannot. */
+export function clearsForecastDepth(f: Pick<Forecast, "pos" | "player" | "metrics">, call: Exclude<ForecastCall, "hold">, teams: ForecastDepth) {
+  const floor = RELEVANCE_FLOORS[teams][f.pos];
+  if (floor === undefined) return false;
+  const relevantPoints = call === "breakout" ? Math.max(f.player.perWeek, f.metrics.expected ?? 0) : f.player.perWeek;
+  return relevantPoints >= floor;
+}
+
+export function forecastBoard(all: Forecast[], call: Exclude<ForecastCall, "hold">, pos = "ALL", n = 40, teams?: ForecastDepth) {
+  return all.filter((f) => (pos === "ALL" || f.pos === pos) && f.scores[call] >= 55 && (teams === undefined || clearsForecastDepth(f, call, teams))).sort((a, b) => pickRating(b, call) - pickRating(a, call) || b.scores[call] - a.scores[call]).slice(0, n);
 }
