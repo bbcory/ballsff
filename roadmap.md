@@ -1,5 +1,10 @@
 # Open work
 
+## D/ST playoff sort and grouping review
+- [ ] Add a Playoffs button to Defense streams using the existing weeks 15–17 schedule evidence and ordering shared with Playoffs; preserve weekly sorts and league availability.
+- [ ] Test schedule ordering/data parity and inspect phone/desktop behavior.
+- [ ] Report overlapping tools and grouping options without implementing additional regrouping.
+
 ## Cross-position prediction context
 - [x] Added team-at-game, completed, athlete-ID-paired teammate workload and receiver-specific QB attempts/target/EPA observations; shrunk, capped overlays leave league projections and replay-tuned base weights unchanged. Measured return-related squeezes block blind buys/breakouts; sells still require starter value. No guessed recovery dates or backup penalties.
 - [x] Shared Lab/Creator summaries prioritize named context, quantify samples and expose missing data; selected buy/sell narratives now use the selected call's evidence direction. Tuesday refresh remains on the existing rollover path. Slot alignment and first-read tendencies are not available and are not invented.
