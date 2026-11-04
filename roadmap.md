@@ -1,5 +1,10 @@
 # Open work
 
+## Premium Creator Studio refinement
+- [ ] Upgrade the Broadcast Pro workspace, clearer phone/desktop navigation and useful overview.
+- [ ] Expand access to existing research evidence with searchable metrics, data tables, source/sample clarity and downloadable records; preserve exclusive admin powers and scoring.
+- [ ] Run creator regressions and verify real-data desktop/phone workflows; report any unavailable signed-in verification.
+
 ## Creator access welcome
 - [x] Creator-access alert through existing preference-aware Activity/push notifications (deduped, existing creators announced on next visit), dedicated shared top-bar icon and account-scoped first-open welcome; server authorization and exclusive admin permissions unchanged. Twelve regressions pass, preview build OK; guest phone has no creator controls, overflow or page errors.
 - [ ] Signed-in creator welcome → studio and notification readback: blocked because a self-session cannot match the requesting account; no other user's session or permissions changed. Not published.
