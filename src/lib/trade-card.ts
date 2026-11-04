@@ -2,8 +2,8 @@
  * High-quality trade share image, drawn on a canvas with a fixed brand palette.
  * Fixed colors (not CSS theme vars) so the export never renders black-on-black.
  */
-export type TradeCardPlayer = { name: string; meta: string; photos: string[]; grade?: number | null; note?: string };
-export type TradeCardSide = { label: string; sub?: string; players: TradeCardPlayer[]; pct?: number | null; winner?: boolean };
+export type TradeCardPlayer = { name: string; meta: string; photos: string[]; grade?: number | null | undefined; note?: string | undefined };
+export type TradeCardSide = { label: string; sub?: string | undefined; players: TradeCardPlayer[]; pct?: number | null; winner?: boolean };
 export type TradeCardStat = { label: string; a: string; b: string; better?: "a" | "b" | null };
 export type TradeCardSpec = {
   kicker: string;

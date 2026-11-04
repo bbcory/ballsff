@@ -229,12 +229,12 @@ function Calculator() {
               void card; void shareLabCard;
               const cardPlayer = (p: LabPlayer, grades: boolean, photos: boolean): TradeCardPlayer => ({ name: p.name, meta: `${p.pos} · ${p.team}`, photos: photos ? playerPhotoSources(p) : [], grade: grades ? p.value : null, note: availability(p.injury) !== "healthy" && p.injury ? p.injury : undefined });
               const fmt = (n: number) => String(Math.round(n * 10) / 10);
-              const build = (on: Record<string, boolean>, format: "post" | "story") => ({
+              const build = (on: Partial<Record<"photos" | "grades" | "split" | "stats" | "lineup" | "notes", boolean>>, format: "post" | "story") => ({
                 kicker: `Trade check${pool.week ? ` · Week ${pool.week}` : ""}`,
                 verdict, headline, format,
                 sides: [
-                  { label: labelGive, sub: personal ? "You give" : "Team A", players: give.map((p) => cardPlayer(p, on.grades!, on.photos!)), pct: on.split ? 100 - getShare : null, winner: favors === "give" },
-                  { label: labelGet.split(" · ")[0]!, sub: personal ? (partner?.name ?? "You get") : "Team B", players: get.map((p) => cardPlayer(p, on.grades!, on.photos!)), pct: on.split ? getShare : null, winner: favors === "get" },
+                  { label: labelGive, sub: personal ? "You give" : "Team A", players: give.map((p) => cardPlayer(p, !!on.grades, !!on.photos)), pct: on.split ? 100 - getShare : null, winner: favors === "give" },
+                  { label: labelGet.split(" · ")[0]!, sub: personal ? (partner?.name ?? "You get") : "Team B", players: get.map((p) => cardPlayer(p, !!on.grades, !!on.photos)), pct: on.split ? getShare : null, winner: favors === "get" },
                 ] as [import("@/lib/trade-card").TradeCardSide, import("@/lib/trade-card").TradeCardSide],
                 showBar: !!on.split,
                 stats: on.stats ? [

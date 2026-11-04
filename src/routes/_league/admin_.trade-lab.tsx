@@ -513,7 +513,7 @@ const TRADE_IMAGE_OPTIONS = [
   { key: "flags", label: "Short-handed / thin-position flags", on: false },
 ];
 
-function tradeImageSpec(on: Record<string, boolean>, format: "post" | "story", x: {
+function tradeImageSpec(on: Partial<Record<"names" | "photos" | "grades" | "ranges" | "split" | "timing" | "lenses" | "fit" | "fair" | "flags", boolean>>, format: "post" | "story", x: {
   nameA: string; nameB: string; result: NonNullable<ReturnType<typeof grade>>; byId: Map<string, LabAsset>;
   deal: { sendA: string[]; sendB: string[]; addA: string[]; addB: string[] }; val: (a: LabAsset) => number; week: number; playoff: boolean;
 }): TradeCardSpec {
