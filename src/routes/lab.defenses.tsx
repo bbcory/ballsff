@@ -74,7 +74,7 @@ function DefensesPage() {
                 <li><b className="text-foreground">Schedule /100</b> — higher means easier weeks 15–17 opponents. The list is sorted by schedule, then projected playoff points.</li>
                 <li><b className="text-foreground">Playoff points</b> — the shared Lab Playoffs estimate, not a separate defense forecast.</li>
               </> : <li><b className="text-foreground">Big number</b> — projected D/ST points for {sort === 1 ? `Week ${fromWeek}` : sort === "next" ? `Week ${fromWeek + 1}` : `the next ${sort} weeks combined`}. The list is sorted by it.</li>}
-              <li><b className="text-foreground">Each box</b> — one week: the opponent (@ = away), projected points, and the <b className="text-foreground">matchup rank</b>.</li>
+              <li><b className="text-foreground">Each box</b> — one week: the opponent (@ = away), projected points{sort === "playoffs" ? "." : <>, and the <b className="text-foreground">matchup rank</b>.</>} </li>
               {sort !== "playoffs" && <li><b className="text-foreground">Matchup rank</b> — how good that opponent is to play against, out of {maxOpp}. <b className="text-success">1/{maxOpp}</b> is the offense that gives up the most points to defenses (sacks, turnovers, low scoring); <b className="text-destructive">{maxOpp}/{maxOpp}</b> is the toughest.</li>}
               <li><b className="text-foreground">ppg</b> — what the defense has scored per game this season. Outlined boxes are the weeks counted in the big number.</li>
             </ul>
