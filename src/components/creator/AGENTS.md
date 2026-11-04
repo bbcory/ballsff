@@ -9,3 +9,4 @@
 - Multi-player posts become carousels by rendering GraphicPlayers one player at a time (spotlight adds outlook sections); TikTok mystery covers silhouette the real headshot on canvas — no new data or portraits fetched.
 - Top performers defaults to an exact current-season ESPN game box score, joins athletes only by espnId and persists gameId; whole-week mode explicitly uses recorded PPR. Game mode applies the selected preset and labels missing conversions, never falling back to cached weekly scores.
 - Guest analyst rankings use approved public snapshots only; the Lab guest boundary must not mount league providers. Submitted ranking editors stay locked through review, with server revision guards preserving approved snapshots during private revisions.
+- ResearchExplorer reuses GRAPH_METRICS and graphPoints over loaded public preset intel for tables and CSV; preserve paired completed-week samples and source labels without additional model or private-data fetches.
