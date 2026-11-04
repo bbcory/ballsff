@@ -224,7 +224,7 @@ function FeaturedTools({ preview }: { preview: Record<string, string | null> }) 
     <section className="mb-4">
       <h2 className="mb-2 text-[11px] font-bold uppercase text-primary">Quick decisions</h2>
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-        {LAB_TOOLS.filter((t) => ["trade", "start-sit", "waivers"].includes(t.key)).map((t) => (
+        {LAB_TOOLS.filter((t) => ["trade", "start-sit", "waivers", "graphs"].includes(t.key)).map((t) => (
           <Link key={t.key} to={t.to} className="flex min-h-24 flex-col justify-between gap-3 rounded-md border border-border bg-surface-1 p-3 hover:border-lab/50">
             <t.icon className="h-5 w-5 text-lab" />
             <span className="min-w-0">
