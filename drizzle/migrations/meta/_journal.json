@@ -1107,6 +1107,13 @@
       "when": 1793766247272,
       "tag": "0157_creator_remove_shared_draft_policies",
       "breakpoints": true
+    },
+    {
+      "idx": 158,
+      "version": "7",
+      "when": 1793766506660,
+      "tag": "0158_creator_ranking_review_lock",
+      "breakpoints": true
     }
   ]
 }
