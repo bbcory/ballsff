@@ -3,6 +3,7 @@ import { Download, ImageIcon, Loader2 } from "lucide-react";
 
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Switch } from "@/components/ui/switch";
+import { Button } from "@/components/ui/button";
 import { tradeCardBlob, type TradeCardSpec } from "@/lib/trade-card";
 
 export type ImageOption = { key: string; label: string; on: boolean };
@@ -23,12 +24,12 @@ export function TradeImageDialog({ open, onOpenChange, options, build, filename 
 
   useEffect(() => {
     if (!open) return;
-    let alive = true; setBusy(true);
+    let alive = true; setBusy(true); setBlob(null);
     void tradeCardBlob(build(on, format)).then((b) => {
       if (!alive) return;
       setBlob(b); setBusy(false);
       setUrl((old) => { if (old) URL.revokeObjectURL(old); return b ? URL.createObjectURL(b) : null; });
-    });
+    }).catch(() => { if (alive) { setBlob(null); setUrl(null); setBusy(false); } });
     return () => { alive = false; };
   }, [open, on, format]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -44,7 +45,7 @@ export function TradeImageDialog({ open, onOpenChange, options, build, filename 
         <DialogHeader><DialogTitle className="flex items-center gap-2"><ImageIcon className="h-4 w-4" /> Save trade image</DialogTitle></DialogHeader>
         <div className="flex gap-1 rounded-xl bg-surface-2 p-1 text-xs font-semibold">
           {(["post", "story"] as const).map((f) => (
-            <button key={f} type="button" onClick={() => setFormat(f)} className={`flex-1 rounded-lg py-1.5 ${format === f ? "bg-background shadow" : "text-muted-foreground"}`}>{f === "post" ? "Post (4:5)" : "Story (9:16)"}</button>
+            <Button key={f} type="button" variant={format === f ? "secondary" : "ghost"} onClick={() => setFormat(f)} className="flex-1">{f === "post" ? "Post (4:5)" : "Story (9:16)"}</Button>
           ))}
         </div>
         <div className="relative mx-auto w-full max-w-[300px] overflow-hidden rounded-xl border border-border bg-surface-2" style={{ aspectRatio: format === "story" ? "9/16" : "4/5" }}>
@@ -61,9 +62,9 @@ export function TradeImageDialog({ open, onOpenChange, options, build, filename 
             ))}
           </div>
         )}
-        <button type="button" disabled={!blob} onClick={() => void save()} className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-primary text-sm font-bold text-primary-foreground disabled:opacity-50">
+        <Button type="button" disabled={!blob || busy} onClick={() => void save()} className="h-11 w-full font-bold">
           <Download className="h-4 w-4" /> Save image
-        </button>
+        </Button>
       </DialogContent>
     </Dialog>
   );
