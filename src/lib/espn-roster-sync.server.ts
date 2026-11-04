@@ -71,6 +71,8 @@ export interface RosterSyncTeamDiff {
   teamId: string;
   teamName: string;
   espnTeamName: string;
+  /** ESPN's own team id, so legacy rows are matched by id, never by name. */
+  espnTeamId?: number;
   adds: { playerId: string; name: string; position: string }[];
   drops: { playerId: string; name: string; position: string }[];
   /** ESPN lineup slot for each matched player (QB, RB, FLEX, D/ST, BE, IR…). */
@@ -89,19 +91,20 @@ export interface TeamRename {
   teamId: string;
   from: string;
   to: string;
+  espnTeamId?: number;
 }
 
 /**
  * Pure: which mapped teams changed their name on ESPN. Whitespace-only
  * differences don't count — ESPN pads some names with trailing spaces.
  */
-export function teamNameRenames(teams: { teamId: string; teamName: string; espnTeamName: string }[]): TeamRename[] {
+export function teamNameRenames(teams: { teamId: string; teamName: string; espnTeamName: string; espnTeamId?: number }[]): TeamRename[] {
   const out: TeamRename[] = [];
   for (const t of teams) {
     const to = t.espnTeamName.trim();
     if (!to || !t.teamName) continue;
     if (normalizeName(t.teamName) === normalizeName(to)) continue;
-    out.push({ teamId: t.teamId, from: t.teamName, to });
+    out.push({ teamId: t.teamId, from: t.teamName, to, ...(t.espnTeamId !== undefined ? { espnTeamId: t.espnTeamId } : {}) });
   }
   return out;
 }
@@ -119,7 +122,10 @@ export async function syncEspnTeamNames(leagueId: string, plan: RosterSyncPlan):
   for (const r of renames) {
     const { error } = await db.from("teams_v2").update({ name: r.to }).eq("id", r.teamId).eq("league_id", leagueId);
     if (error) throw new Error(error.message);
-    await db.from("teams").update({ name: r.to }).eq("name", r.from).not("espn_team_id", "is", null);
+    // Legacy League HQ row: match by ESPN team id only, so a shared name in another league is never touched.
+    if (r.espnTeamId !== undefined && Number.isFinite(r.espnTeamId)) {
+      await db.from("teams").update({ name: r.to }).eq("espn_team_id", r.espnTeamId);
+    }
   }
   return renames;
 }
@@ -219,6 +225,7 @@ export async function previewEspnRosters(leagueId: string): Promise<RosterSyncPl
       teamId,
       teamName: teamNames.get(teamId) ?? espnTeam.name,
       espnTeamName: espnTeam.name,
+      espnTeamId: Number(espnTeam.id),
       adds,
       drops,
       espnSlots,

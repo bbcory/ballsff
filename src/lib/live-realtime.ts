@@ -108,42 +108,51 @@ function mergeGame(game: Record<string, unknown>, row: Record<string, unknown>) 
   };
 }
 
-/** Score changes anywhere in the slate update the board in place. */
-export function useScoreboardRealtime(sport: SportKey, date: string, enabled: boolean) {
+/**
+ * Score changes anywhere in the slate update the board in place.
+ * `keyDate` is the date in the cache key ("" when the server picked the day);
+ * `resolvedDay` is the day actually shown, used to match incoming rows.
+ */
+export function useScoreboardRealtime(
+  sport: SportKey,
+  keyDate: string,
+  enabled: boolean,
+  competition = "",
+  resolvedDay = keyDate,
+) {
   const queryClient = useQueryClient();
   useEffect(() => {
     if (!enabled) return;
+    const key = ["scoreboard", sport, competition, keyDate];
     const channel = supabase
-      .channel(`scoreboard-${sport}-${date}`)
+      .channel(`scoreboard-${sport}-${competition}-${keyDate}`)
       .on(
         "postgres_changes",
         { event: "UPDATE", schema: "public", table: "sport_games", filter: `sport=eq.${sport}` },
         (payload) => {
           const row = payload.new as Record<string, unknown>;
-          if ((row["game_date"] as string) !== date) return;
+          if (sport === "soccer" && (row["competition"] ?? "") !== competition) return;
+          if (resolvedDay && (row["game_date"] as string) !== resolvedDay) return;
           const id = row["external_id"] as string;
           let seen = false;
-          queryClient.setQueryData(
-            ["scoreboard", sport, date],
-            (prev: { games?: Array<Record<string, unknown>> } | undefined) => {
-              if (!prev?.games) return prev;
-              const games = prev.games.map((g) => {
-                if (g["externalId"] !== id) return g;
-                seen = true;
-                return mergeGame(g, row);
-              });
-              return seen ? { ...prev, games, live: games.some((g) => g["status"] === "in") } : prev;
-            },
-          );
-          // A game we have not seen yet means the slate itself changed.
-          if (!seen) void queryClient.invalidateQueries({ queryKey: ["scoreboard", sport, date] });
+          queryClient.setQueryData(key, (prev: { games?: Array<Record<string, unknown>> } | undefined) => {
+            if (!prev?.games) return prev;
+            const games = prev.games.map((g) => {
+              if (g["externalId"] !== id) return g;
+              seen = true;
+              return mergeGame(g, row);
+            });
+            return seen ? { ...prev, games, live: games.some((g) => g["status"] === "in") } : prev;
+          });
+          // A game we have not seen yet on the day we're showing means the slate itself changed.
+          if (!seen && resolvedDay) void queryClient.invalidateQueries({ queryKey: key });
         },
       )
       .subscribe();
     return () => {
       void supabase.removeChannel(channel);
     };
-  }, [sport, date, enabled, queryClient]);
+  }, [sport, competition, keyDate, resolvedDay, enabled, queryClient]);
 }
 
 /** Legacy fantasy live board (nfl_games) — still used by the fantasy side. */

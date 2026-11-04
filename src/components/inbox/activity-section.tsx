@@ -20,7 +20,7 @@ export function useActivity() {
   return useQuery({
     queryKey: ["user-activity", user?.id],
     enabled: Boolean(user),
-    refetchInterval: 30000,
+    refetchInterval: 60_000,
     queryFn: async () => {
       const { data, error } = await supabase
         .from("user_notifications")

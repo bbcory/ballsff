@@ -58,6 +58,7 @@ export function useUnreadChat(
   viewingChat: boolean,
 ): ChatUnread {
   const [state, setState] = useState<ChatUnread>(EMPTY);
+  const [dmThreadIds, setDmThreadIds] = useState<string[]>([]);
 
   const refresh = useCallback(async () => {
     if (!userId) {
@@ -80,17 +81,32 @@ export function useUnreadChat(
       mention = rows.some((r) => Array.isArray(r.mentions) && (r.mentions as string[]).includes(userId));
     }
 
+    // DMs: one read of every last-seen time and one read of recent messages, instead of two queries per thread.
     let dm = 0;
     const { data: threads } = await supabase.from("dm_threads").select("id");
-    for (const thread of threads ?? []) {
-      const since = await lastSeen(userId, `dm:${thread.id}`);
-      const { count } = await supabase
+    const threadIds = (threads ?? []).map((t) => t.id as string);
+    setDmThreadIds((prev) => (prev.join(",") === threadIds.join(",") ? prev : threadIds));
+    if (threadIds.length) {
+      const { data: reads } = await supabase
+        .from("chat_reads")
+        .select("room_key, last_seen_at")
+        .eq("user_id", userId)
+        .in("room_key", threadIds.map((id) => `dm:${id}`));
+      const remote = new Map((reads ?? []).map((r) => [r.room_key as string, r.last_seen_at as string]));
+      const seenFor = (id: string) => {
+        const r = remote.get(`dm:${id}`) ?? EPOCH;
+        const l = localSeen(`dm:${id}`);
+        return r > l ? r : l;
+      };
+      const oldest = threadIds.map(seenFor).sort()[0] ?? EPOCH;
+      const { data: msgs } = await supabase
         .from("dm_messages")
-        .select("id", { count: "exact", head: true })
-        .eq("thread_id", thread.id)
+        .select("thread_id, created_at")
+        .in("thread_id", threadIds)
         .neq("user_id", userId)
-        .gt("created_at", since);
-      dm += count ?? 0;
+        .gt("created_at", oldest)
+        .limit(500);
+      for (const m of msgs ?? []) if ((m.created_at as string) > seenFor(m.thread_id as string)) dm += 1;
     }
     if (dm > 0) mention = true;
 
@@ -100,22 +116,37 @@ export function useUnreadChat(
   useEffect(() => {
     if (!userId) return;
     void refresh();
+    // Bursts of messages trigger one recount, not one per message.
+    let timer: number | undefined;
+    const soon = () => {
+      if (timer !== undefined) window.clearTimeout(timer);
+      timer = window.setTimeout(() => void refresh(), 1_500);
+    };
     const onSeen = () => void refresh();
     window.addEventListener(SEEN_EVENT, onSeen);
-    const channel = supabase
-      .channel("chat-unread")
-      .on("postgres_changes", { event: "INSERT", schema: "public", table: "chat_messages" }, () =>
-        void refresh(),
-      )
-      .on("postgres_changes", { event: "INSERT", schema: "public", table: "dm_messages" }, () =>
-        void refresh(),
-      )
-      .subscribe();
+    // Listen only to this league's room and this user's own DM threads, not every message in the app.
+    let channel = supabase.channel(`chat-unread-${userId}-${leagueId ?? "none"}`);
+    if (leagueId) {
+      channel = channel.on(
+        "postgres_changes",
+        { event: "INSERT", schema: "public", table: "chat_messages", filter: `league_id=eq.${leagueId}` },
+        soon,
+      );
+    }
+    if (dmThreadIds.length) {
+      channel = channel.on(
+        "postgres_changes",
+        { event: "INSERT", schema: "public", table: "dm_messages", filter: `thread_id=in.(${dmThreadIds.slice(0, 100).join(",")})` },
+        soon,
+      );
+    }
+    channel.subscribe();
     return () => {
+      if (timer !== undefined) window.clearTimeout(timer);
       window.removeEventListener(SEEN_EVENT, onSeen);
       void supabase.removeChannel(channel);
     };
-  }, [userId, refresh]);
+  }, [userId, leagueId, dmThreadIds, refresh]);
 
   useEffect(() => {
     if (userId && viewingChat && leagueId) void markRoomSeen(userId, `league:${leagueId}`);

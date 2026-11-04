@@ -28,7 +28,9 @@ describe("Scores news sport isolation", () => {
     const request = vi.fn(async () => Response.json({ articles: [{ id: sport, headline: `${sport} story`, published: "2026-10-09T15:00:00Z" }] }));
     vi.stubGlobal("fetch", request);
     const rows = await latestSportNews(sport);
-    expect(request).toHaveBeenCalledWith(`https://site.api.espn.com/apis/site/v2/sports/${path}/news?limit=50`);
+    // Second argument carries the timeout signal; the URL is what proves sport isolation.
+    expect(request).toHaveBeenCalledWith(`https://site.api.espn.com/apis/site/v2/sports/${path}/news?limit=50`, expect.anything());
+    expect(request).toHaveBeenCalledTimes(1);
     expect(rows.map((r) => r.id)).toEqual([sport]);
   });
 

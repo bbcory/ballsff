@@ -10,6 +10,7 @@ import { currentWeek } from "./lineup.server";
 import { gameStateByTeam, type TeamGameState } from "./nfl-live.server";
 import { ensureDvp, getGradeTable, type GradeTable, type MatchupGradeDetail } from "./matchup-grade.server";
 import { formatStatLine } from "./stat-line";
+import { fetchWithTimeout } from "./http-timeout.server";
 
 
 
@@ -49,7 +50,7 @@ async function playerNews(playerId: string, fullName: string): Promise<NewsItem[
 
   let articles: FeedArticle[] = [];
   try {
-    const res = await fetch(NEWS_FEED, { headers: { accept: "application/json" } });
+    const res = await fetchWithTimeout(NEWS_FEED, { headers: { accept: "application/json" } });
     if (!res.ok) throw new Error(String(res.status));
     articles = ((await res.json()) as { articles?: FeedArticle[] }).articles ?? [];
   } catch {
@@ -117,7 +118,7 @@ async function playerOutlook(
   if (!sleeperId) return [];
   let weeks: Record<string, WeekProjection | null>;
   try {
-    const res = await fetch(
+    const res = await fetchWithTimeout(
       `https://api.sleeper.app/projections/nfl/player/${sleeperId}?season_type=regular&season=${season}&grouping=week`,
       { headers: { accept: "application/json" } },
     );

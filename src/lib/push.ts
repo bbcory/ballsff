@@ -2,9 +2,8 @@
  * Web push registration via Firebase Cloud Messaging.
  * Safe to call anywhere: returns a status instead of throwing when push is
  * unavailable (not configured, unsupported browser, inside an iframe, denied).
+ * The Firebase library loads only when someone turns on web push, not with every page.
  */
-import { initializeApp } from "firebase/app";
-import { getMessaging, getToken, isSupported } from "firebase/messaging";
 
 const appId = import.meta.env["VITE_LOVABLE_CONNECTOR_FIREBASE_MESSAGING_APP_ID"] as
   | string
@@ -354,6 +353,8 @@ export async function enablePush(): Promise<PushResult> {
   if (nativeResult) return nativeResult;
 
   if (!pushConfigured() || !vapidKey) return { status: "not-configured" };
+  const { isSupported, getMessaging, getToken } = await import("firebase/messaging");
+  const { initializeApp } = await import("firebase/app");
   if (!("Notification" in window) || !(await isSupported())) {
     return { status: "unsupported" };
   }

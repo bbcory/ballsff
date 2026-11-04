@@ -1382,18 +1382,42 @@ export interface FeedPlayRow {
 
 }
 
-export async function listGamePlays(sport: SportKey, externalId: string, limit = 80, competition = ""): Promise<FeedPlayRow[]> {
+const PLAY_COLUMNS =
+  "sequence, period, period_label, clock, team, play_type, text, is_scoring, is_turnover, home_score, away_score, athlete_id, athlete_name, athlete_role, down_distance, yard_line, start_pct, end_pct, coord_x, coord_y, shooting_play, shot_made, shot_distance, score_value, assist_name";
+
+/**
+ * Newest plays first. With `afterSequence`, only plays newer than that come
+ * back, plus the latest 10 so recent corrections still reach the screen.
+ */
+export async function listGamePlays(
+  sport: SportKey,
+  externalId: string,
+  limit = 80,
+  competition = "",
+  afterSequence?: number,
+): Promise<FeedPlayRow[]> {
   const db = await publicDb();
-  const { data } = await db
-    .from("game_plays")
-    .select(
-      "sequence, period, period_label, clock, team, play_type, text, is_scoring, is_turnover, home_score, away_score, athlete_id, athlete_name, athlete_role, down_distance, yard_line, start_pct, end_pct, coord_x, coord_y, shooting_play, shot_made, shot_distance, score_value, assist_name",
-    )
-    .eq("sport", sport)
-    .eq("competition", scopeCompetition(sport, competition))
-    .eq("external_game_id", externalId)
-    .order("sequence", { ascending: false })
-    .limit(Math.min(600, Math.max(1, limit)));
+  const base = () =>
+    db
+      .from("game_plays")
+      .select(PLAY_COLUMNS)
+      .eq("sport", sport)
+      .eq("competition", scopeCompetition(sport, competition))
+      .eq("external_game_id", externalId)
+      .order("sequence", { ascending: false });
+  type PlayDbRow = NonNullable<Awaited<ReturnType<typeof base>>["data"]>[number];
+  let data: PlayDbRow[] | null;
+  if (afterSequence !== undefined && Number.isFinite(afterSequence)) {
+    const [newer, latest] = await Promise.all([
+      base().gt("sequence", afterSequence).limit(Math.min(600, Math.max(1, limit))),
+      base().limit(10),
+    ]);
+    const bySeq = new Map<number, PlayDbRow>();
+    for (const p of [...(newer.data ?? []), ...(latest.data ?? [])]) bySeq.set(Number(p.sequence), p);
+    data = [...bySeq.values()].sort((a, b) => Number(b.sequence) - Number(a.sequence));
+  } else {
+    ({ data } = await base().limit(Math.min(600, Math.max(1, limit))));
+  }
   return (data ?? []).map((p) => ({
     sequence: Number(p.sequence),
     period: (p.period as number) ?? 0,

@@ -1,13 +1,16 @@
 import { createServerFn } from "@tanstack/react-start";
 import { fetchEspnBoxscore, fetchEspnLeague } from "./espn.server";
 import { requireSiteAdmin } from "./session.server";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
-export const getEspnLeague = createServerFn({ method: "GET" }).handler(async () => {
+/** Signed-in only: each call reaches ESPN directly. */
+export const getEspnLeague = createServerFn({ method: "GET" }).middleware([requireSupabaseAuth]).handler(async () => {
   return fetchEspnLeague();
 });
 
 export const getEspnBoxscore = createServerFn({ method: "GET" })
-  .inputValidator((data: { week: number; homeTeamId: number }) => data)
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data: { week: number; homeTeamId: number }) => ({ week: Math.max(1, Math.min(25, Math.floor(Number(data.week) || 1))), homeTeamId: Math.floor(Number(data.homeTeamId) || 0) }))
   .handler(async ({ data }) => fetchEspnBoxscore(data.week, data.homeTeamId));
 
 /** Owner-only: mirror the ESPN league's rosters into the featured league. */

@@ -6,6 +6,7 @@
  */
 
 import { stadiumFor } from "./nfl-stadiums";
+import { fetchWithTimeout } from "./http-timeout.server";
 
 async function admin() {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -25,7 +26,7 @@ async function fetchForecast(lat: number, lon: number, kickoff: Date): Promise<F
     `&hourly=temperature_2m,wind_speed_10m,precipitation_probability` +
     `&temperature_unit=fahrenheit&wind_speed_unit=mph&timezone=UTC&start_date=${date}&end_date=${date}`;
   try {
-    const res = await fetch(url, { headers: { accept: "application/json" } });
+    const res = await fetchWithTimeout(url, { headers: { accept: "application/json" } });
     if (!res.ok) return null;
     const json = (await res.json()) as {
       hourly?: { time?: string[]; temperature_2m?: number[]; wind_speed_10m?: number[]; precipitation_probability?: number[] };

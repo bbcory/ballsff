@@ -7,6 +7,7 @@
  */
 
 import { canonicalTeamCode } from "./nfl-team-codes";
+import { fetchWithTimeout } from "./http-timeout.server";
 
 const ODDS_URL = "https://api.the-odds-api.com/v4/sports/americanfootball_nfl/odds";
 
@@ -95,7 +96,7 @@ export async function syncOdds(season: number, week: number): Promise<OddsSyncRe
   const url = `${ODDS_URL}?regions=us&markets=h2h,spreads,totals&oddsFormat=american&apiKey=${key}`;
   let games: OddsGame[];
   try {
-    const res = await fetch(url, { headers: { accept: "application/json" } });
+    const res = await fetchWithTimeout(url, { headers: { accept: "application/json" } });
     if (!res.ok) return { synced: 0, skipped: true, reason: `Odds feed returned ${res.status}` };
     games = (await res.json()) as OddsGame[];
   } catch {

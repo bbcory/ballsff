@@ -8,6 +8,7 @@ const SCOREBOARD = "https://site.api.espn.com/apis/site/v2/sports/football/nfl/s
 
 /** Feed abbreviations that differ from the ones our player table uses. */
 import { canonicalTeamCode } from "./nfl-team-codes";
+import { fetchWithTimeout } from "./http-timeout.server";
 
 const teamCode = canonicalTeamCode;
 
@@ -85,7 +86,7 @@ async function fetchScoreboard(season: number, week: number) {
   const errors: string[] = [];
   for (const source of sources) {
     try {
-      const res = await fetch(source.url, {
+      const res = await fetchWithTimeout(source.url, {
         headers: { accept: "application/json", "user-agent": "curl/8.5.0" },
       });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);

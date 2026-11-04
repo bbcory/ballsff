@@ -1,4 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
 export type GifResult = { id: string; url: string; preview: string; width: number; height: number };
 
@@ -18,6 +19,7 @@ type GiphyItem = {
  * picker can explain itself.
  */
 export const searchGifs = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
   .inputValidator((d: { q: string }) => ({ q: String(d.q ?? "").slice(0, 80) }))
   .handler(async ({ data }) => {
     const key = process.env["GIPHY_API_KEY"];

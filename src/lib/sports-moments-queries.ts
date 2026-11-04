@@ -4,7 +4,7 @@ import { getDayMoments, getGameMoments, getPlayerMoments } from "./sports-moment
 
 export const gameMomentsQuery = (sport: SportKey, gameId: string, live: boolean, competition = "") => queryOptions({
   queryKey: ["sport-moments", "game", sport, competition, gameId], queryFn: () => getGameMoments({ data: { sport, competition, gameId } }),
-  staleTime: live ? 2_000 : 60_000, refetchInterval: live ? 5_000 : false,
+  staleTime: live ? 8_000 : 60_000, refetchInterval: live ? 15_000 : false,
 });
 export const playerMomentsQuery = (sport: SportKey, athleteId: string) => queryOptions({
   queryKey: ["sport-moments", "player", sport, athleteId], queryFn: () => getPlayerMoments({ data: { sport, athleteId } }), staleTime: 60_000,

@@ -10,7 +10,8 @@ const BASE = "https://api.sleeper.app/v1";
 export const FANTASY_POSITIONS = ["QB", "RB", "WR", "TE", "K", "DEF"] as const;
 
 async function getJson<T>(path: string): Promise<T> {
-  const res = await fetch(`${BASE}${path}`, { headers: { accept: "application/json" } });
+  // The full player list is several MB, so Sleeper gets a longer timeout.
+  const res = await fetchWithTimeout(`${BASE}${path}`, { headers: { accept: "application/json" }, timeoutMs: 30_000 });
   if (!res.ok) throw new Error(`Sleeper ${path} failed (${res.status})`);
   return (await res.json()) as T;
 }
@@ -86,6 +87,7 @@ interface SleeperPlayer {
 
 export { resolveInjuryStatus } from "./injury-status";
 import { resolveInjuryStatus } from "./injury-status";
+import { fetchWithTimeout } from "./http-timeout.server";
 
 export interface PlayerSyncResult {
   synced: number;
@@ -214,7 +216,7 @@ export async function syncSeasonRanks(season: number, force = false) {
   for (const pos of FANTASY_POSITIONS) {
     let raw: SeasonProjRow[];
     try {
-      const res = await fetch(
+      const res = await fetchWithTimeout(
         `https://api.sleeper.com/projections/nfl/${season}?season_type=regular&order_by=ppr&position[]=${pos}`,
         { headers: { accept: "application/json" } },
       );

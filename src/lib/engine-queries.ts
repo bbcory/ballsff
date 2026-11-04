@@ -77,7 +77,11 @@ export const draftStateQuery = (leagueId: string | null) =>
     queryKey: ["engine", "draft", leagueId],
     queryFn: () => draftState({ data: { leagueId: leagueId! } }),
     enabled: Boolean(leagueId),
-    refetchInterval: 3000,
+    // Fast only while the draft is actually running; otherwise check in once a minute.
+    refetchInterval: (q) => {
+      const status = (q.state.data as { draft?: { status?: string } | null } | undefined)?.draft?.status;
+      return status === "live" ? 3_000 : 60_000;
+    },
     staleTime: 0,
   });
 

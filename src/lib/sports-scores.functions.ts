@@ -47,7 +47,9 @@ export const getScoreboard = createServerFn({ method: "GET" })
         new Date(g.startTime).getTime() - Date.now() < 20 * 60_000,
     );
     const limit = live || soon ? STALE_LIVE_MS : STALE_IDLE_MS;
-    if (data.force || games.length === 0 || Date.now() - newest > limit) {
+    // A browser "force" counts at most once every 3 s per slate across all servers.
+    const force = data.force && (await (await import("@/lib/shared-refresh.server")).claimRefresh(`force:board:${data.sport}:${data.competition}:${date}`, 3_000));
+    if (force || games.length === 0 || Date.now() - newest > limit) {
       const { gated } = await import("@/lib/refresh-gate.server");
       const { overlayFastLive } = await import("@/lib/sports-scores.server");
       const { hasFastScores } = await import("@/lib/fast-live.server");
@@ -125,20 +127,22 @@ export const pingScoreGame = createServerFn({ method: "POST" })
   }))
   .handler(async ({ data }) => {
     const { claimRefresh } = await import("@/lib/shared-refresh.server");
-    if (!await claimRefresh(`heartbeat:${data.sport}:${data.competition}:${data.gameId}`, 1000)) return { live: true };
+    // `pulled: false` tells the page another viewer is already keeping this game fresh, so it can back off.
+    if (!await claimRefresh(`heartbeat:${data.sport}:${data.competition}:${data.gameId}`, 1000)) return { live: true, pulled: false };
     const { getSportGameRow } = await import("@/lib/sports-scores.server");
     const game = await getSportGameRow(data.sport, data.gameId, data.competition);
-    if (!game || game.status !== "in") return { live: false };
+    if (!game || game.status !== "in") return { live: false, pulled: false };
     await pullGame(data.sport, data.competition, data.gameId, game);
-    return { live: true };
+    return { live: true, pulled: true };
   });
 
 
 export const getScoreGame = createServerFn({ method: "GET" })
-  .inputValidator((input: { sport?: string; competition?: string; gameId: string; force?: boolean }) => ({
+  .inputValidator((input: { sport?: string; competition?: string; gameId: string; force?: boolean; afterSequence?: number }) => ({
     ...clean(input),
     gameId: String(input.gameId).slice(0, 40),
     force: Boolean(input?.force),
+    afterSequence: Number.isFinite(Number(input?.afterSequence)) && input?.afterSequence != null ? Number(input.afterSequence) : undefined,
   }))
   .handler(async ({ data }) => {
     const { getSportGameRow, getGameById, listGamePlays, getGamePreview } = await import(
@@ -148,15 +152,39 @@ export const getScoreGame = createServerFn({ method: "GET" })
     let game = await getSportGameRow(data.sport, data.gameId, data.competition);
     if (!game) game = await getGameById(data.sport, data.gameId, data.competition).catch(() => null);
     if (game) {
-      await pullGame(data.sport, data.competition, data.gameId, game, data.force);
+      // A browser "force" counts at most once every 3 s per game across all servers.
+      const force = data.force && (await (await import("@/lib/shared-refresh.server")).claimRefresh(`force:game:${data.sport}:${data.competition}:${data.gameId}`, 3_000));
+      await pullGame(data.sport, data.competition, data.gameId, game, force);
       if (game.status !== "post") game = (await getSportGameRow(data.sport, data.gameId, data.competition)) ?? game;
     }
-    const plays = game ? await listGamePlays(data.sport, data.gameId, game.status === "post" ? 600 : 100, data.competition) : [];
+    // While live, the page sends the newest play it already has, so only new plays travel.
+    const incremental = Boolean(game && game.status === "in" && data.afterSequence !== undefined);
+    const plays = game
+      ? await listGamePlays(data.sport, data.gameId, game.status === "post" ? 600 : 100, data.competition, incremental ? data.afterSequence : undefined)
+      : [];
     // A game that has not started still deserves a screen worth looking at.
     const preview =
       game && game.status === "pre" ? await getGamePreview(data.sport, data.gameId, data.competition).catch(() => null) : null;
-    return { game, plays, preview };
+    return { game, plays, preview, incremental };
   });
+
+/**
+ * How many games are in progress per sport, for the sport picker badges.
+ * One small read instead of every sport's full scoreboard polling at once.
+ */
+export const getLiveCounts = createServerFn({ method: "GET" }).handler(async () => {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { easternDayKey } = await import("@/lib/sports-config");
+  const { data } = await supabaseAdmin
+    .from("sport_games")
+    .select("sport")
+    .eq("status", "in")
+    .in("game_date", [easternDayKey(new Date(), -1), easternDayKey()])
+    .limit(1000);
+  const counts: Record<string, number> = {};
+  for (const row of data ?? []) counts[row.sport] = (counts[row.sport] ?? 0) + 1;
+  return counts;
+});
 
 /** One league's standings table. Public. */
 export const getStandings = createServerFn({ method: "GET" })

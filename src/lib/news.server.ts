@@ -10,6 +10,7 @@
  * anyone following (or rostering) that player gets a push.
  */
 import { NEWS_PUSH_WINDOW_MS } from "./notify-burst";
+import { fetchWithTimeout } from "./http-timeout.server";
 
 const INJURY_FEED = "https://site.api.espn.com/apis/site/v2/sports/football/nfl/injuries";
 const HEADLINE_FEED = "https://site.api.espn.com/apis/site/v2/sports/football/nfl/news?limit=50";
@@ -114,7 +115,7 @@ interface EspnInjuryGroup {
 
 async function fetchJson<T>(url: string): Promise<T | null> {
   try {
-    const res = await fetch(url, { headers: { accept: "application/json" } });
+    const res = await fetchWithTimeout(url, { headers: { accept: "application/json" } });
     if (!res.ok) return null;
     return (await res.json()) as T;
   } catch {
@@ -249,7 +250,7 @@ function decodeEntities(value: string) {
 async function googleItems(): Promise<IncomingItem[]> {
   let xml = "";
   try {
-    const res = await fetch(GOOGLE_FEED, { headers: { accept: "application/rss+xml" } });
+    const res = await fetchWithTimeout(GOOGLE_FEED, { headers: { accept: "application/rss+xml" } });
     if (!res.ok) return [];
     xml = await res.text();
   } catch {
@@ -523,7 +524,7 @@ export async function latestSportNews(sport: import("./sports-config").SportKey,
   }
   const path = sport === "soccer" ? `soccer/${scope}` : sportConfig(sport).path;
   try {
-    const res = await fetch(`https://site.api.espn.com/apis/site/v2/sports/${path}/news?limit=50`);
+    const res = await fetchWithTimeout(`https://site.api.espn.com/apis/site/v2/sports/${path}/news?limit=50`);
     if (!res.ok) throw new Error("News feed unavailable");
     const json = (await res.json()) as { articles?: any[] };
     const rows = (json.articles ?? []).map((a, i): FeedRow => {
@@ -549,7 +550,7 @@ export async function latestNbaNews(limit = 15): Promise<FeedRow[]> {
   const { blueskyNewsFor, mergeFeeds } = await import("./bluesky-news.server");
   if (!nbaCache || Date.now() - nbaCache.at > 5 * 60_000) {
     try {
-      const res = await fetch("https://site.api.espn.com/apis/site/v2/sports/basketball/nba/news?limit=50");
+      const res = await fetchWithTimeout("https://site.api.espn.com/apis/site/v2/sports/basketball/nba/news?limit=50");
       const json = (await res.json()) as { articles?: any[] };
       const rows = (json.articles ?? []).map((a, i): FeedRow => {
         const text = `${a.headline ?? ""} ${a.description ?? ""}`.toLowerCase();

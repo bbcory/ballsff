@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { CalendarDays, ChevronDown, RefreshCw, Search } from "lucide-react";
 import { CFB_DIVISIONS, isScopedCompetition, normalizeCompetition } from "@/lib/college-divisions";
 import { ScoresSearch } from "@/components/live/scores-search";
@@ -20,7 +20,7 @@ import {
   sportHasTeamProfiles,
   type SportKey,
 } from "@/lib/sports-config";
-import { scoreboardQuery, sportPrefsQuery, standingsQuery } from "@/lib/sports-scores-queries";
+import { liveCountsQuery, scoreboardQuery, sportPrefsQuery, standingsQuery } from "@/lib/sports-scores-queries";
 import { getScoreboard, toggleFavoriteTeam } from "@/lib/sports-scores.functions";
 import { useScoreboardRealtime } from "@/lib/live-realtime";
 import { useAuth } from "@/lib/auth";
@@ -106,16 +106,14 @@ function ScoreboardPage() {
   const activeCompetition = normalizeCompetition(sport, competition);
   const { data, isLoading, dataUpdatedAt, isFetching } = useQuery(scoreboardQuery(sport, keyDate, activeCompetition));
   const day = data?.date ?? date ?? "";
-  // The cache entry is keyed by the requested date, not the resolved one.
-  useScoreboardRealtime(sport, keyDate, true);
+  // The cache entry is keyed by the requested date; realtime matches it by sport, competition and the resolved day.
+  useScoreboardRealtime(sport, keyDate, true, activeCompetition, day);
 
-  // Keep every sport warm and expose its current live count in the selector.
-  const sportScoreboards = useQueries({
-    queries: SPORTS.filter((item) => !isEventSport(item.key)).map((item) => scoreboardQuery(item.key, "", item.key === "soccer" ? DEFAULT_SOCCER_COMPETITION : "")),
-  });
+  // Live count per sport for the selector: one small request a minute, not every sport's full board.
+  const liveCountsData = useQuery(liveCountsQuery).data;
   const liveCounts = useMemo(
-    () => Object.fromEntries(SPORTS.filter((item) => !isEventSport(item.key)).map((item, i) => [item.key, sportScoreboards[i]?.data?.games.filter((game) => game.status === "in").length ?? 0])) as Record<SportKey, number>,
-    [sportScoreboards],
+    () => Object.fromEntries(SPORTS.filter((item) => !isEventSport(item.key)).map((item) => [item.key, liveCountsData?.[item.key] ?? 0])) as Record<SportKey, number>,
+    [liveCountsData],
   );
 
   const standings = useQuery({ ...standingsQuery(sport, activeCompetition), enabled: tab === "standings" });

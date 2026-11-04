@@ -40,7 +40,7 @@ function useTradeActions() {
     queryKey: ["trade-actions", user?.id],
     queryFn: () => myTradeActions(),
     enabled: Boolean(user),
-    refetchInterval: 30000,
+    refetchInterval: 60_000,
   });
 }
 
@@ -88,7 +88,7 @@ export function useInboxCount() {
     queryKey: ["social-inbox", user?.id],
     queryFn: () => getSocialInbox(),
     enabled: Boolean(user),
-    refetchInterval: 30000,
+    refetchInterval: 60_000,
   });
   return (
     (trades.data?.items.length ?? 0) +

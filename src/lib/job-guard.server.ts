@@ -13,7 +13,8 @@
 let cachedToken: { value: string; at: number } | null = null;
 
 async function jobToken(): Promise<string | null> {
-  if (cachedToken && Date.now() - cachedToken.at < 300_000) return cachedToken.value;
+  // Short cache so a rotated (replaced) token stops working within a minute.
+  if (cachedToken && Date.now() - cachedToken.at < 60_000) return cachedToken.value;
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const { data } = await supabaseAdmin
     .from("job_config")
@@ -25,12 +26,28 @@ async function jobToken(): Promise<string | null> {
   return cachedToken.value;
 }
 
+/** Compares two strings in time that doesn't depend on where they first differ. */
+function sameSecret(a: string, b: string) {
+  const enc = new TextEncoder();
+  const x = enc.encode(a);
+  const y = enc.encode(b);
+  let diff = x.length ^ y.length;
+  for (let i = 0; i < Math.max(x.length, y.length); i++) diff |= (x[i] ?? 0) ^ (y[i] ?? 0);
+  return diff === 0;
+}
+
 /** Returns null when the caller is authorized, otherwise the error Response to send. */
 export async function requireJobToken(request: Request): Promise<Response | null> {
   const expected = await jobToken();
   if (!expected) return new Response("Job auth not configured", { status: 500 });
   const presented = request.headers.get("x-job-token");
-  if (!presented || presented !== expected) return new Response("Unauthorized", { status: 401 });
+  if (!presented) return new Response("Unauthorized", { status: 401 });
+  if (!sameSecret(presented, expected)) {
+    // The token may have just been rotated: re-read it once before refusing.
+    cachedToken = null;
+    const fresh = await jobToken();
+    if (!fresh || !sameSecret(presented, fresh)) return new Response("Unauthorized", { status: 401 });
+  }
   return null;
 }
 
