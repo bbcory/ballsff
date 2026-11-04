@@ -10,13 +10,17 @@ export const GRAPHIC_TEMPLATES = [
   { key: "buy_low", title: "Top buy-low targets", category: "Trade radar", tone: "lab", cta: "Check the value. Analyze your trade on BB Sports." },
   { key: "sell_high", title: "Top sell-high candidates", category: "Trade radar", tone: "warning", cta: "Know what your players are worth. Try the trade analyzer." },
   { key: "smash", title: "Matchup watch", category: "Start / Sit", tone: "success", cta: "Better lineup decisions start with better intel." },
-  { key: "panic", title: "Hold, bench or move on?", category: "Roster moves", tone: "destructive", cta: "See the workload behind the score on BB Sports." },
+  { key: "panic", title: "Panic meter", category: "Roster moves", tone: "destructive", cta: "See the workload behind the score on BB Sports." },
   { key: "plays", title: "My plays of the week", category: "Picks", tone: "dynasty", cta: "Set the lineup that wins. Free on BB Sports." },
   { key: "risers", title: "Players on the rise", category: "Rankings", tone: "lab", cta: "Follow ranking movement and the reasons behind it." },
   { key: "playoffs", title: "Fantasy playoff targets", category: "Long view", tone: "dynasty", cta: "Build for the playoff run with BB Sports intel." },
   { key: "spotlight", title: "Player deep dive", category: "Deep dive", tone: "lab", cta: "Your players. The full picture. Free on BB Sports." },
   { key: "outlook", title: "Fantasy outlook", category: "Full outlook", tone: "dynasty", cta: "Now, the season and the future. All on BB Sports." },
   { key: "start_sit", title: "Who gets the start?", category: "Start / Sit", tone: "lab", cta: "Compare the matchup, the workload and the upside." },
+  { key: "waiver_tiers", title: "Waiver tier sheet", category: "Roster moves", tone: "dynasty", cta: "Your Tuesday shortlist. Free on BB Sports." },
+  { key: "matchup_tiers", title: "Weekly start / sit tiers", category: "Start / Sit", tone: "success", cta: "The role. The matchup. The decision. BB Sports." },
+  { key: "shock", title: "One stat worth a second look", category: "Deep dive", tone: "lab", cta: "More than the final score. Free on BB Sports." },
+  { key: "superlatives", title: "Weekly unsung heroes", category: "Weekly recap", tone: "dynasty", cta: "Give the overlooked performances their flowers." },
 ] as const;
 export type GraphicTemplate = typeof GRAPHIC_TEMPLATES[number]["key"];
 const TEMPLATE_KEYS = GRAPHIC_TEMPLATES.map((t) => t.key) as [GraphicTemplate, ...GraphicTemplate[]];
@@ -36,6 +40,7 @@ export const graphicConfigSchema = z.object({
   /** Outlook tiles the creator chose to call out (tile keys from outlook-model). */
   highlights: z.array(z.string().max(20)).max(8).default([]),
   gameId: z.string().max(40).default(""),
+  stat: z.enum(["targets", "carries", "yards", "points", "snap"]).default("targets"),
 }).superRefine((c, ctx) => {
   if (new Set(c.ids).size !== c.ids.length) ctx.addIssue({ code: "custom", message: "A player can only appear once." });
 });
@@ -63,6 +68,10 @@ export const RATING_SCALES: Record<GraphicTemplate, { name: string; labels: stri
   spotlight: { name: "Outlook", labels: ["Fade", "Cautious", "Steady", "Rising", "Elite"] },
   outlook: { name: "Overall outlook", labels: ["Fade", "Cautious", "Steady", "Rising", "Elite"] },
   start_sit: { name: "Confidence", labels: ["Coin flip", "Lean", "Confident", "Strong", "No-brainer"] },
+  waiver_tiers: { name: "Waiver tier", labels: ["Deep stash", "Speculative", "Useful add", "Priority add", "Top priority"] },
+  matchup_tiers: { name: "Lineup tier", labels: ["Bench watch", "Fringe flex", "Starter", "Strong start", "Must start"] },
+  shock: { name: "Your read", labels: ["Concern", "Watch", "Neutral", "Encouraging", "Standout"] },
+  superlatives: { name: "Award", labels: ["Unsung hero", "No-TD hero", "Workload warrior", "Biggest surprise", "Performance of the week"] },
 };
 export const PANIC_CALLS = ["hold", "bench", "move"] as const;
 export const FAAB_RANGE = ["0–1%", "2–5%", "6–12%", "15–25%", "25–40%"];
@@ -191,7 +200,16 @@ function xfpRecent(rows: UsageWeek[]) { return rows.length && rows.every((r) => 
 function baseline(p: LabPlayer, rows: UsageWeek[]) { const x = xfpRecent(rows); return isNum(x) ? (x + p.ppg) / 2 : p.ppg; }
 function tdPts(rows: UsageWeek[]) { return rows.reduce((s, r) => s + (r.tds ?? 0) * 6, 0); }
 
-export function cardContext(player: LabPlayer, intel: LabIntel | null | undefined, template: GraphicTemplate, week: number): CardContext {
+export function cardContext(player: LabPlayer, intel: LabIntel | null | undefined, template: GraphicTemplate, week: number, stat: GraphicConfig["stat"] = "targets"): CardContext {
+  if (template === "waiver_tiers") return cardContext(player, intel, "waiver", week);
+  if (template === "matchup_tiers") return cardContext(player, intel, "plays", week);
+  if (template === "superlatives") return cardContext(player, intel, "top_performers", week);
+  if (template === "shock") {
+    const row = weekEvidence(player, intel, week).game;
+    const value = recordedShockStat(player, intel, week, stat);
+    const label = { targets: "Targets", carries: "Carries", yards: "Scrimmage yards", points: "PPR points", snap: "Snap share" }[stat];
+    return { headline: { value: value === null ? "—" : `${Number.isInteger(value) ? value : value.toFixed(1)}${stat === "snap" ? "%" : ""}`, unit: label, sub: `Week ${week} · Recorded result` }, sections: row ? [{ kind: "facts", title: "The full line", facts: [{ label: "Box score", value: gameLine(row, player.pos) }] }] : [], facts: { name: player.name, last: player.name.split(" ").slice(1).join(" "), pos: player.pos, team: player.team, ...(row && value !== null ? { line: gameLine(row, player.pos), points: row.ppr } : {}) }, caution: value === null ? "This stat is unavailable in the recorded feed" : "Recorded weekly evidence · Not a projection" };
+  }
   const last = player.name.split(" ").slice(1).join(" ") || player.name;
   const base: SummaryFacts = { name: player.name, last, pos: player.pos, team: player.team, opp: player.opp, ppg: player.ppg, injury: player.injury || undefined };
   const all = [...(intel?.usage[player.id] ?? [])].sort((a, b) => a.w - b.w);
@@ -397,6 +415,9 @@ export function cardContext(player: LabPlayer, intel: LabIntel | null | undefine
 
 /** Data-backed starting rating; the creator can change it in one tap. */
 export function suggestRating(template: GraphicTemplate, f: SummaryFacts): GraphicRating {
+  if (template === "waiver_tiers") return suggestRating("waiver", f);
+  if (template === "matchup_tiers") return suggestRating("plays", f);
+  if (template === "superlatives" || template === "shock") return 3;
   const clamp = (n: number) => Math.max(1, Math.min(5, Math.round(n)));
   switch (template) {
     case "booms": return clamp(1 + ((f.delta ?? 0) / Math.max(6, f.projected ?? 10)) * 2);
@@ -417,6 +438,10 @@ export function suggestRating(template: GraphicTemplate, f: SummaryFacts): Graph
 const r0 = (p: LabPlayer, intel: LabIntel | null | undefined) => recentEvidence(p, intel).ppr;
 const RISER_CAP: Record<string, number> = { QB: 20, TE: 20, RB: 40, WR: 48 };
 export function graphicCandidates(players: LabPlayer[], intel: LabIntel | null | undefined, template: GraphicTemplate, week: number, position: string): LabPlayer[] {
+  if (template === "waiver_tiers") return graphicCandidates(players, intel, "waiver", week, position);
+  if (template === "matchup_tiers") return graphicCandidates(players, intel, "plays", week, position);
+  if (template === "superlatives") return graphicCandidates(players, intel, "top_performers", week, position).filter((p) => (intel?.rostered[p.id] ?? 100) < 50);
+  if (template === "shock") return graphicCandidates(players, intel, "top_performers", week, position);
   const pool = players.filter((p) => ["QB", "RB", "WR", "TE"].includes(p.pos) && (position === "ALL" || p.pos === position));
   if (template === "booms" || template === "duds") {
     return pool.map((p) => ({ p, d: weekEvidence(p, intel, week).game ? recapDelta(p, intel, week) : null })).filter(({ d }) => d && (template === "booms" ? d.value > 0 : d.value < 0)).sort((a, b) => template === "booms" ? (b.d!.value) - (a.d!.value) : (a.d!.value) - (b.d!.value)).map(({ p }) => p);
@@ -439,4 +464,12 @@ export function graphicCandidates(players: LabPlayer[], intel: LabIntel | null |
   if (template === "plays") return healthy.filter((p) => p.ceiling > p.week * 1.3).sort((a, b) => b.ceiling - a.ceiling);
   if (template === "playoffs") return healthy.filter((p) => p.playoff.length > 0).sort((a, b) => b.playoffTotal - a.playoffTotal);
   return healthy.sort((a, b) => b.week - a.week);
+}
+
+/** Missing stat fields stay missing, including incomplete yardage categories. */
+export function recordedShockStat(p: LabPlayer, intel: LabIntel | null | undefined, week: number, stat: GraphicConfig["stat"]) {
+  const r = weekEvidence(p, intel, week).game;
+  if (!r) return null;
+  const value = stat === "targets" ? r.tgt : stat === "carries" ? r.car : stat === "points" ? r.ppr : stat === "snap" ? snapOf(p, intel, week) : isNum(r.recYd) && isNum(r.rushYd) ? r.recYd + r.rushYd : null;
+  return isNum(value) ? value : null;
 }

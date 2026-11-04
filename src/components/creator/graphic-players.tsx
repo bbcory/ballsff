@@ -5,18 +5,19 @@ import { PlayerPhoto } from "./player-photo";
 import { cardContext, FAAB_RANGE, ratingLabel, RATING_SCALES, suggestRating, type CardSection, type GraphicConfig, type GraphicRating, type Tone } from "./graphic-model";
 import { draftSummary } from "./graphic-summary";
 
-const toneClass = { booms: "text-success", duds: "text-destructive", top_performers: "text-lab", waiver: "text-dynasty", buy_low: "text-lab", sell_high: "text-warning", smash: "text-success", panic: "text-destructive", plays: "text-dynasty", risers: "text-lab", playoffs: "text-dynasty", spotlight: "text-lab", outlook: "text-dynasty", start_sit: "text-lab" };
+const toneClass = { booms: "text-success", duds: "text-destructive", top_performers: "text-lab", waiver: "text-dynasty", buy_low: "text-lab", sell_high: "text-warning", smash: "text-success", panic: "text-destructive", plays: "text-dynasty", risers: "text-lab", playoffs: "text-dynasty", spotlight: "text-lab", outlook: "text-dynasty", start_sit: "text-lab", waiver_tiers: "text-dynasty", matchup_tiers: "text-success", shock: "text-lab", superlatives: "text-dynasty" };
 const toneText = (t?: Tone) => t === "good" ? "text-success" : t === "bad" ? "text-destructive" : "text-foreground";
 const RATING_CENTRIC = new Set(["buy_low", "sell_high", "panic"]);
 
 export function playerRating(config: GraphicConfig, player: LabPlayer, intel: LabIntel | null | undefined): GraphicRating {
-  return config.ratings[player.id] ?? suggestRating(config.template, cardContext(player, intel, config.template, config.week).facts);
+  return config.ratings[player.id] ?? suggestRating(config.template, cardContext(player, intel, config.template, config.week, config.stat).facts);
 }
 
 function RatingBadge({ template, rating }: { template: GraphicConfig["template"]; rating: GraphicRating }) {
   const label = ratingLabel(template, rating);
+  if (typeof rating === "string" && template === "panic") return <div className={`social-panic-meter social-call-${rating}`}><span className="text-xs font-bold uppercase">Creator’s call</span><b className="block font-display text-3xl">{label}</b><div className="mt-1 flex gap-1" aria-label={label}>{["hold", "bench", "move"].map((call) => <span key={call} className={`h-3 w-8 rounded-sm ${call === rating ? "bg-current" : "bg-muted"}`} />)}</div></div>;
   if (typeof rating === "string") return <div className={`social-rating social-call-${rating}`}><span>{RATING_SCALES[template].name}</span><b>{label}</b></div>;
-  return <div className="social-rating"><span>{RATING_SCALES[template].name}</span><b>{label}</b><i className="social-meter" aria-label={`${rating} of 5`}>{[1, 2, 3, 4, 5].map((n) => <em key={n} className={n <= rating ? "on" : ""} />)}</i>{template === "waiver" && <small>FAAB {FAAB_RANGE[rating - 1]}</small>}</div>;
+  return <div className="social-rating"><span>{RATING_SCALES[template].name}</span><b>{label}</b><i className="social-meter" aria-label={`${rating} of 5`}>{[1, 2, 3, 4, 5].map((n) => <em key={n} className={n <= rating ? "on" : ""} />)}</i>{(template === "waiver" || template === "waiver_tiers") && <small>FAAB {FAAB_RANGE[rating - 1]}</small>}</div>;
 }
 
 export function Section({ s }: { s: CardSection }) {
@@ -61,9 +62,10 @@ function spotlightSections(p: LabPlayer, intel: LabIntel | null | undefined, con
 
 /** rank: position in the full post when this renders one carousel slide (keeps "02" on player two's slide). */
 export function GraphicPlayers({ players, intel, config, onDetail, rank, spotlight = false }: { players: LabPlayer[]; intel: LabIntel | null | undefined; config: GraphicConfig; onDetail: (id: string) => void; rank?: number | undefined; spotlight?: boolean }) {
+  const ordered = ["waiver_tiers", "matchup_tiers"].includes(config.template) ? [...players].sort((a,b) => Number(playerRating(config,b,intel)) - Number(playerRating(config,a,intel))) : players;
   return <div className={`social-player-list ${config.layout === "hero" ? "social-hero-list" : ""}`}>
-    {players.map((p, i) => {
-      const ctx = cardContext(p, intel, config.template, config.week);
+    {ordered.map((p, i) => {
+      const ctx = cardContext(p, intel, config.template, config.week, config.stat);
       const rating = config.ratings[p.id] ?? suggestRating(config.template, ctx.facts);
       const n = rank ?? i;
       const summary = config.notes[p.id] ?? draftSummary(config.template, ctx.facts, rating, 0, n);

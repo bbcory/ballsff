@@ -7,7 +7,7 @@ import { ArrowLeft, Check, Crown, Database, History, Link as LinkIcon, Radio, Sk
 import { toast } from "sonner";
 import { useAuth } from "@/lib/auth";
 import { supabase } from "@/integrations/supabase/client";
-import { getCreatorQueue, reviewCreatorQuestion } from "@/lib/creator.functions";
+import { getCreatorAccess, getCreatorQueue, reviewCreatorQuestion } from "@/lib/creator.functions";
 import { modeLabel, type CreatorMode } from "@/lib/creator";
 import { getGuestLab } from "@/lib/guest-lab.functions";
 import { SCORING_PRESETS, type LabPlayer } from "@/lib/lab";
@@ -17,20 +17,22 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "
 import type { IntelSelection } from "@/components/creator/intel-database";
 import { BroadcastPlayer, CreatorStage } from "@/components/creator/stage";
 const IntelDatabase = lazy(() => import("@/components/creator/intel-database"));
-const ContentMaker = lazy(() => import("@/components/creator/content-maker"));
-const GraphicBuilder = lazy(() => import("@/components/creator/graphic-builder"));
+const ContentStudio = lazy(() => import("@/components/creator/content-studio"));
+
 export const Route = createFileRoute("/admin/creator")({ head: () => ({ meta: [{ title: "Creator Studio — BB Sports" }, { name:"description",content:"Cory’s private live review desk, content library and BB Sports graphics studio." }, { property:"og:title",content:"Creator Studio — BB Sports" }, { property:"og:description",content:"Private streaming and social content workspace." }, { property:"og:type",content:"website" }, { name:"twitter:card",content:"summary" }, { name:"robots",content:"noindex, nofollow" }] }), component: CreatorRoute });
 function CreatorRoute() {
-  const { ready,isSiteAdmin } = useAuth();
-  if (!ready) return <p className="p-6 text-muted-foreground">Opening Studio…</p>;
-  if (!isSiteAdmin) return <main className="mx-auto max-w-md p-6"><h1 className="text-3xl">Creator Studio</h1><p className="mt-3 text-muted-foreground">This workspace is private to the site administrator.</p><Button asChild className="mt-5"><Link to="/login">Sign in</Link></Button></main>;
+  const { ready, user } = useAuth();
+  const access = useQuery({ queryKey: ["creator-access", user?.id], queryFn: () => getCreatorAccess(), enabled: ready && Boolean(user), staleTime: 0, refetchInterval: 60_000 });
+  if (!ready || (user && access.isPending)) return <p className="p-6 text-muted-foreground">Opening Studio…</p>;
+  if (access.isError) return <main className="p-6"><h1 className="text-3xl">Creator Studio</h1><p>Couldn’t check access.</p><Button onClick={() => void access.refetch()}>Retry</Button></main>;
+  if (!access.data) return <main className="mx-auto max-w-md p-6"><h1 className="text-3xl">Creator Studio</h1><p className="mt-3 text-muted-foreground">This workspace is private to the creator team. Ask a site administrator for access.</p><Button asChild className="mt-5"><Link to="/login">Sign in</Link></Button></main>;
   return <Studio />;
 }
 function Studio() {
-  const [tab,setTab] = useState<StudioTab>("queue");
+  const [tab,setTab] = useState<StudioTab>("content");
   const [contentPlayer, setContentPlayer] = useState<IntelSelection | undefined>();
   function sendToContent(selection: IntelSelection) { setContentPlayer(selection); setTab("content"); }
-  return <CreatorWorkspace tab={tab} onTab={setTab}>{tab==="graphics" ? <Suspense fallback={<p className="py-8 text-muted-foreground">Opening graphics desk…</p>}><GraphicBuilder /></Suspense> : tab==="content" ? <Suspense fallback={<p className="py-8 text-muted-foreground">Opening content tools…</p>}><ContentMaker initial={contentPlayer} /></Suspense> : tab==="intel" ? <Suspense fallback={<p className="py-8 text-muted-foreground">Opening intel database…</p>}><IntelDatabase onContent={sendToContent} /></Suspense> : <StreamDesk history={tab==="history"} onContent={sendToContent} />}</CreatorWorkspace>;
+  return <CreatorWorkspace tab={tab} onTab={setTab}>{tab === "content" || tab === "library" ? <Suspense fallback={<p className="py-8 text-muted-foreground">Opening content studio…</p>}><ContentStudio key={`${tab}:${contentPlayer?.id ?? ""}`} initial={contentPlayer} library={tab === "library"} onReviews={() => setTab("history")} /></Suspense> : tab === "intel" ? <Suspense fallback={<p className="py-8 text-muted-foreground">Opening intel research…</p>}><IntelDatabase onContent={sendToContent} /></Suspense> : <><Button className="mb-4" variant="outline" onClick={() => setTab(tab === "history" ? "library" : "history")}>{tab === "history" ? "Back to library" : "Review history"}</Button><StreamDesk history={tab === "history"} onContent={sendToContent} /></>}</CreatorWorkspace>;
 }
 function StreamDesk({ history, onContent }: { history:boolean; onContent:(selection:IntelSelection) => void }) {
   const [lookup, setLookup] = useState<IntelSelection | null>(null);
@@ -56,7 +58,7 @@ function StreamDesk({ history, onContent }: { history:boolean; onContent:(select
     try { await reviewCreatorQuestion({ data:{ id:active.id,status,verdict:status==="pending" ? null:verdict,note } }); await client.invalidateQueries({ queryKey:["admin","creator-queue"] }); setActiveId(null); toast.success(status==="pending" ? "Returned to queue":"Review saved"); } catch { toast.error("Couldn't save review."); } finally { setBusy(false); }
   }
   useEffect(() => {
-    const key=(e:KeyboardEvent) => { if ((e.target as HTMLElement).closest("input,textarea,select") || history || lookup || !active) return; if (e.key==="1" && active.mode!=="lineup") choose("A"); if (e.key==="2" && active.mode!=="lineup") choose("B"); if (e.key==="ArrowRight") { e.preventDefault(); void finish("answered"); } };
+    const key=(e:KeyboardEvent) => { if ((e.target as HTMLElement).closest("input,textarea,select") || history || lookup || !active) return; if (e.key==="1" && active.mode!=="lineup") choose("A"); if (e.key==="2" && active.mode!=="lineup") choose("B"); if ((e.key==="ArrowRight" || e.key==="Enter")) { e.preventDefault(); void finish("answered"); } };
     window.addEventListener("keydown",key); return () => window.removeEventListener("keydown",key);
   });
   const reason=active?.mode==="start_sit" && a[0] && b[0] ? explainStartSit([a[0],b[0]],snapshot.data?.intel ?? null):null;

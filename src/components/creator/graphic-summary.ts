@@ -9,6 +9,9 @@ const recapTemplates = new Set<GraphicTemplate>(["booms", "duds", "top_performer
 
 /** Each angle carries its own evidence and restrained interpretation; never mix causes. */
 export function summaryAngles(template: GraphicTemplate, f: SummaryFacts, rating: GraphicRating): SummaryAngle[] {
+  if (template === "waiver_tiers") return summaryAngles("waiver", f, rating);
+  if (template === "matchup_tiers") return summaryAngles("plays", f, rating);
+  if (template === "superlatives" || template === "shock") return summaryAngles("top_performers", f, rating);
   const angles: SummaryAngle[] = [];
   const add = (key: string, lines: string[], takes: string[] = []) => angles.push({ key, lines, takes });
   const L = f.last, opponent = f.opp ? ` against ${f.opp}` : "";

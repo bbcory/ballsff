@@ -1,5 +1,5 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Bell,
   ChevronRight,
@@ -15,6 +15,7 @@ import {
 import { PageHeader } from "@/components/league/page-header";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/lib/auth";
+import { getCreatorAccess } from "@/lib/creator.functions";
 import { AppearanceEditor } from "@/components/account/appearance-editor";
 
 export const Route = createFileRoute("/_league/settings/")({
@@ -61,7 +62,8 @@ function Row({
 }
 
 export function SettingsPage({ scoresMode = false }: { scoresMode?: boolean } = {}) {
-  const { profile, signOut, isSiteAdmin } = useAuth();
+  const { profile, signOut, isSiteAdmin, user } = useAuth();
+  const studioAccess = useQuery({ queryKey: ["creator-access", user?.id], queryFn: () => getCreatorAccess(), enabled: Boolean(user), staleTime: 0 });
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   async function handleSignOut() {
@@ -82,7 +84,7 @@ export function SettingsPage({ scoresMode = false }: { scoresMode?: boolean } = 
       )}
 
       <section className="panel overflow-hidden p-0">
-        {isSiteAdmin && <Row to="/admin/creator" icon={<Radio className="h-5 w-5" />} title="Creator Studio" hint="Your stream desk and social content" />}
+        {(isSiteAdmin || studioAccess.data) && <Row to="/admin/creator" icon={<Radio className="h-5 w-5" />} title="Creator Studio" hint="Your stream desk and social content" />}
         <Row to="/ask" icon={<MessageSquareHeart className="h-5 w-5" />} title="Ask Cory" hint="Send a Start/Sit, trade or lineup for stream review" />
         {!scoresMode && <Row
           to="/profile"
