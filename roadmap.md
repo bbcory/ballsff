@@ -1,9 +1,10 @@
 # Open work
 
 ## Recommendation access, league depth and studio detail
-- [ ] Open recommendation player details above the screen with accessible close/return behavior.
-- [ ] Share tested 10-team / 12-team relevance filters across Lab and Creator picks; preserve scores, projections and sell-high starter rules.
-- [ ] Refine studio masthead, navigation, desk links and recommendation evidence details; verify phone and desktop with real snapshot data.
+- [x] Player analysis opens in a portaled dialog above the current screen; pinned close control and Escape return to the list. Real-player phone/desktop opening and dismissal verified without overflow or page errors.
+- [x] Shared 10-team / 12-team relevance filters across Lab and Creator, default 10. Floors QB/RB/WR/TE: 18/12/12/9 vs 15/9/9/7. Breakouts may qualify via workload-based expected PPR; buys/sells require projected value. Scores, projections, weekly refresh and handcuff sell exclusions unchanged; 20 regressions pass.
+- [x] Refined masthead rules, navigation feedback, textured work surface, desk accents, editorial counts, portraits, point labels and recommendation data context. Real public snapshot verified in isolated components at 1280px/402px; preview build OK.
+- [ ] Full signed-in Studio walkthrough remains blocked: authorized self-session mint found no matching account. No role changes or another user's session used. Not published.
 
 ## Premium Creator Studio refinement
 - [x] Refined Broadcast Pro palette and button contrast, compact phone workspace menu, icon-led production selectors and overview with editorial counts and published PPR leaders.
