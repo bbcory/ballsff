@@ -32,6 +32,7 @@ function BoardEditor({board,onSaved}:{board?:Board | undefined;onSaved:(id:strin
  const [entries,setEntries]=useState<CreatorRankEntry[]>(board?.entries??[]);const [pos,setPos]=useState('ALL');const [search,setSearch]=useState('');const [busy,setBusy]=useState(false);const [saveState,setSaveState]=useState('');const [status,setStatus]=useState(board?.status??'draft');const [dirty,setDirty]=useState(false);
  const identity=useRef({id:board?.id??null,revision:board?.revision??1});const inFlight=useRef(false);const drag=useRef<number|null>(null);const version=useRef(0);
  const snapshot=useQuery({queryKey:['guest-lab',preset],queryFn:()=>getGuestLab({data:{preset}}),staleTime:60_000});
+ useEffect(()=>{if(!board && !entries.length && snapshot.data){setSeason(snapshot.data.pool.season);setWeek(snapshot.data.pool.week);}},[snapshot.data,board,entries.length]);
  const publications=useQuery({queryKey:['creator-publications',season,week,kind,preset],queryFn:()=>getPublishedCreatorRankings({data:{season,week,kind,preset}}),staleTime:30_000});
  function change(next:CreatorRankEntry[]){setEntries(next);setDirty(true);version.current++;setStatus('draft');}
  async function persist(submit=false){
