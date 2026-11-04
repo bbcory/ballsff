@@ -6,6 +6,8 @@ import { Card, GradeChip, Loading, PageTitle, PlayerLine, PlayerPicker, Segmente
 import { SCORING_PRESETS, tiers, type LabPlayer } from "@/lib/lab";
 import { ShapeRadar, ValueCurve } from "@/components/charts/kit";
 import { ApprovedRankings } from "@/components/creator/approved-rankings";
+import { useQuery } from "@tanstack/react-query";
+import { getCreatorRankingClock } from "@/lib/creator-rankings.functions";
 
 export const Route = createFileRoute("/lab/rankings")({
   head: () => ({
@@ -30,11 +32,12 @@ function RankingsPage() {
   const intel = useLabIntel().data;
   const overall = useMemo(() => new Map((pool?.players ?? []).map((p, i) => [p.id, i + 1])), [pool]);
   const [cmp, setCmp] = useState<LabPlayer[]>([]);
+  const clock=useQuery({queryKey:['creator-ranking-clock'],queryFn:()=>getCreatorRankingClock(),staleTime:60_000});
   const list = useMemo(() => {
     const all = (pool?.players ?? []).filter((p) => pos === "ALL" ? p.pos !== "K" && p.pos !== "DEF" : p.pos === pos);
     return mode === "week" ? [...all].sort((a, b) => b.week - a.week) : all;
   }, [pool, pos, mode]);
-  if (poolLoading || !pool) return <div><PageTitle title="Rankings" sub="BB Sports analysts"/><ApprovedRankings season={2026} week={9} kind={mode==='week'?'week':'ros'} preset={preset}/><Loading /></div>;
+  if (poolLoading || !pool) return <div><PageTitle title="Rankings" sub="BB Sports analysts"/>{clock.data&&<ApprovedRankings season={clock.data.season} week={clock.data.week} kind={mode==='week'?'week':'ros'} preset={preset}/>}<Loading /></div>;
   const grouped = mode === "ros" ? tiers(list.slice(0, 80)) : [list.slice(0, 80)];
   return (
     <div>

@@ -4,6 +4,10 @@ import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
 import { assertStudioAccess } from './creator-access';
 import { rankingSaveSchema, readRankEntries } from './creator-rankings';
 
+export const getCreatorRankingClock=createServerFn({method:'GET'}).handler(async()=>{
+ const {currentWeek}=await import('./lineup.server');return currentWeek();
+});
+
 export const getPersonalRankingBoards=createServerFn({method:'GET'}).middleware([requireSupabaseAuth]).handler(async({context})=>{
  const {data:allowed,error:accessError}=await context.supabase.rpc('can_access_creator_studio');assertStudioAccess(allowed,accessError);
  const {data:admin,error:roleError}=await context.supabase.rpc('has_role',{_user_id:context.userId,_role:'admin'});if(roleError)throw new Error('Could not check review access.');
