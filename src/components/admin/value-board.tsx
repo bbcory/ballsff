@@ -43,12 +43,13 @@ export function ValueBoard({ board, myTeamId, onAdd }: { board: LabBoard; myTeam
   const pool = useMemo(() => board.assets.filter((a) => a.kind !== "pick"), [board]);
   const topAssets = useMemo(() => [...pool].sort((x, y) => y.value - x.value).slice(0, 3), [pool]);
 
+  const needle = q.trim().toLowerCase();
   const rows = useMemo(() => pool
     .filter((a) => pos === "ALL" || a.position === pos || (pos === "DEF" && a.position === "DST"))
     .filter((a) => !team || a.teamId === team)
     .filter((a) => !team && (scope === "all" || (scope === "mine" ? a.teamId === myTeamId : scope === "fa" ? a.kind === "fa" : a.kind === "player")))
-    .filter((a) => !q || a.name.toLowerCase().includes(q) || a.nflTeam.toLowerCase().includes(q))
-    .sort((a, b) => sortVal(b, sort) - sortVal(a, sort)), [pool, pos, scope, sort, myTeamId, team, q]);
+    .filter((a) => !needle || a.name.toLowerCase().includes(needle) || a.nflTeam.toLowerCase().includes(needle))
+    .sort((a, b) => sortVal(b, sort) - sortVal(a, sort)), [pool, pos, scope, sort, myTeamId, team, needle]);
   const max = Math.max(1, ...rows.map((r) => r.value));
 
   const filtersActive = q !== "" || pos !== "ALL" || scope !== "all" || team !== "";
