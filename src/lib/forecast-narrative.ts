@@ -9,7 +9,7 @@ import { CALL_LABEL, type Evidence, type Forecast, type ForecastCall } from "./p
 export interface ForecastWriteup { headline: string; thesis: string; evidence: string[]; counter: string | null; script: string | null; action: string; full: string }
 
 function hash(s: string) { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return h >>> 0; }
-const pick = <T,>(xs: T[], seed: number) => xs[seed % xs.length]!;
+const pick = (xs: string[], seed: number) => xs[seed % xs.length] ?? "";
 const last = (n: string) => n.replace(/\s+(Jr\.?|Sr\.?|II|III|IV|V)$/i, "").split(" ").slice(-1)[0] || n;
 const sent = (s: string) => s.replace(/[.!?]+$/, "") + ".";
 
@@ -41,9 +41,10 @@ function scriptLine(f: Forecast, seed: number) {
   const s = f.script, L = last(f.player.name);
   if (!s.length) return null;
   const ease = s.filter((w) => w.ease !== null);
-  const soft = ease.filter((w) => w.ease! >= 8).map((w) => w.opp), tough = ease.filter((w) => w.ease! <= -8).map((w) => w.opp);
+  const soft = ease.filter((w) => (w.ease ?? 0) >= 8).map((w) => w.opp), tough = ease.filter((w) => (w.ease ?? 0) <= -8).map((w) => w.opp);
   const parts: string[] = [];
-  const w0 = s[0]!;
+  const w0 = s[0];
+  if (!w0) return null;
   if (w0.script === "trailing" && f.pos !== "RB") parts.push(pick([`Week ${w0.week} sets up as a catch-up spot for his offense, which tends to push volume to pass catchers`, `As an underdog in Week ${w0.week}, his team should be throwing late`], seed));
   else if (w0.script === "leading" && f.pos === "RB") parts.push(pick([`Being favored in Week ${w0.week} usually means a clock-killing second half — good for a lead back`, `A Week ${w0.week} lead would hand him late carries`], seed));
   else if (w0.script === "shootout") parts.push(`Week ${w0.week}'s ${w0.total}-point total is one of the more pass-happy spots on the slate`);
@@ -69,9 +70,13 @@ export function forecastWriteup(f: Forecast, opts: { call?: ForecastCall; varian
   const seen = new Set((opts.previous ?? []).map((s) => s.trim().toLowerCase()));
   for (let attempt = 0; attempt < 24; attempt++) {
     const seed = hash(`${f.id}:${call}:${(opts.variant ?? 0) + attempt * 7}`);
-    const order = rotate(f.support.slice(0, 4), seed);
+    // An explicit board selection may differ from the strongest call; never reuse the wrong support.
+    const supports = call === f.call ? f.support : f.evidence.filter(e => e.scale === "context" ? (call === "sell_high" ? e.score < 50 : e.score > 50) : f.support.includes(e));
+    const contextual = supports.filter(e => e.scale === "context");
+    const order = [...contextual.slice(0,1), ...rotate(supports.filter(e => !contextual.includes(e)).slice(0,4),seed)];
     const evidence = order.slice(0, 3).map((e, i) => evidenceLine(e, seed, i));
-    const counter = counterLine(f.against[seed % Math.max(1, Math.min(2, f.against.length))], seed);
+    const opposing = call === f.call ? f.against : f.evidence.filter(e => e.scale === "context" && (call === "sell_high" ? e.score > 50 : e.score < 50));
+    const counter = counterLine(opposing[seed % Math.max(1, Math.min(2, opposing.length))], seed);
     const script = scriptLine(f, seed);
     const t = sent(thesis(f, call, seed));
     const action = actionLine(f, call, seed);
@@ -86,5 +91,5 @@ function rotate<T>(xs: T[], seed: number) {
   if (xs.length < 2) return xs;
   // Keep the strongest first most of the time; swap 2nd/3rd for variety.
   const [a, ...rest] = xs;
-  return seed % 3 === 0 ? [a!, ...rest.reverse()] : xs;
+  return a === undefined ? xs : seed % 3 === 0 ? [a, ...rest.reverse()] : xs;
 }

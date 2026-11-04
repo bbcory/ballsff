@@ -11,10 +11,11 @@ import type { LabPlayer } from "./lab";
 import { isOut } from "./lab";
 import { expectedFromVolume, upcomingScheduleRanks, type LabIntel, type UsageWeek } from "./lab-boards";
 import { availability, depthChart } from "./player-context";
+import { playerForecastContext, type ForecastContext } from "./prediction-context";
 
 export type ForecastCall = "breakout" | "buy_low" | "sell_high" | "hold";
 export type EvidenceGroup = "Production" | "Trend" | "Usage" | "Efficiency" | "Advanced" | "Context" | "Game script" | "Schedule";
-export type SignalKey = "usageLevel" | "usageTrend" | "snapTrend" | "due" | "overperf" | "tdLuck" | "talent" | "explosive" | "script" | "schedule" | "role" | "projTrend" | "form";
+export type SignalKey = "usageLevel" | "usageTrend" | "snapTrend" | "due" | "overperf" | "tdLuck" | "talent" | "explosive" | "script" | "schedule" | "role" | "projTrend" | "form" | "room" | "quarterback" | "weapons";
 
 export interface Evidence {
   key: SignalKey;
@@ -26,6 +27,8 @@ export interface Evidence {
   score: number;
   /** Plain explanation of the number. */
   detail: string;
+  /** Context scores are directional, not position percentiles. */
+  scale?: "context";
 }
 
 export interface ScriptWeek { week: number; opp: string; home: boolean; ease: number | null; implied: number | null; spread: number | null; total: number | null; script: "shootout" | "leading" | "trailing" | "neutral" | null }
@@ -53,6 +56,7 @@ export interface Forecast {
     rz: number | null; tdShare: number | null; games: number; trendPts: number | null; scheduleRank: number | null; teams: number;
   };
   role: string | null;
+  context?: ForecastContext;
 }
 
 /** Weights per call. Positive = signal high supports the call; negative = signal low supports it. */
@@ -64,7 +68,7 @@ export const CALL_WEIGHTS: Record<Exclude<ForecastCall, "hold">, Partial<Record<
 };
 
 export const CALL_LABEL: Record<ForecastCall, string> = { breakout: "Breakout", buy_low: "Buy low", sell_high: "Sell high", hold: "Hold" };
-const GROUP: Record<SignalKey, EvidenceGroup> = { usageLevel: "Usage", usageTrend: "Trend", snapTrend: "Trend", due: "Efficiency", overperf: "Efficiency", tdLuck: "Efficiency", talent: "Advanced", explosive: "Advanced", script: "Game script", schedule: "Schedule", role: "Context", projTrend: "Trend", form: "Production" };
+const GROUP: Record<SignalKey, EvidenceGroup> = { usageLevel: "Usage", usageTrend: "Trend", snapTrend: "Trend", due: "Efficiency", overperf: "Efficiency", tdLuck: "Efficiency", talent: "Advanced", explosive: "Advanced", script: "Game script", schedule: "Schedule", role: "Context", projTrend: "Trend", form: "Production", room: "Context", quarterback: "Context", weapons: "Context" };
 
 const isNum = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
 const mean = (xs: (number | null | undefined)[]) => { const v = xs.filter(isNum); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; };
@@ -93,7 +97,7 @@ function shareOf(pos: string, x: UsageWeek) {
   if (pos === "QB") return null;
   return x.tgtShare;
 }
-const expected = (pos: string, x: UsageWeek) => isNum(x.x?.["xfp"]) ? x.x!["xfp"]! : pos === "QB" ? null : expectedFromVolume(pos, x);
+const expected = (pos: string, x: UsageWeek) => { const value = x.x?.["xfp"]; return isNum(value) ? value : pos === "QB" ? null : expectedFromVolume(pos, x); };
 const epaPerPlay = (pos: string, x: UsageWeek) => {
   if (pos === "QB") return isNum(x.passEpa) && isNum(x.att) && x.att > 0 ? x.passEpa / x.att : null;
   const plays = x.car + (x.tgt ?? 0);
@@ -136,7 +140,7 @@ function rawFor(p: LabPlayer, intel: LabIntel): Raw | null {
     epa: mean(last3.map((x) => epaPerPlay(p.pos, x))),
     explosive: plays > 0 && last3.some((x) => isNum(x.explosive)) ? last3.reduce((s, x) => s + (x.explosive ?? 0), 0) / plays : null,
     rz: rzs.length ? mean(rzs) : null,
-    tdShare: tdRows.length === last3.length && ppr3 > 0 ? (tdRows.reduce((s, x) => s + x.tds!, 0) * 6) / ppr3 : null,
+    tdShare: tdRows.length === last3.length && ppr3 > 0 ? (tdRows.reduce((s, x) => s + (x.tds ?? 0), 0) * 6) / ppr3 : null,
     trendPts: slope(chrono.map((x) => x.ppr)),
   };
 }
@@ -204,7 +208,7 @@ export function buildForecasts(players: LabPlayer[], intel: LabIntel | null, opt
   const pool = players.filter((p) => ["QB", "RB", "WR", "TE"].includes(p.pos) && availability(p.injury) !== "long" && p.perWeek >= 3);
   const raws = pool.map((p) => rawFor(p, intel)).filter((r): r is Raw => r !== null);
   const byPos = new Map<string, Raw[]>();
-  for (const r of raws) (byPos.get(r.p.pos) ?? byPos.set(r.p.pos, []).get(r.p.pos)!).push(r);
+  for (const r of raws) { const list = byPos.get(r.p.pos) ?? []; list.push(r); byPos.set(r.p.pos, list); }
   const sched = new Map(["QB", "RB", "WR", "TE"].map((pos) => [pos, upcomingScheduleRanks(intel, pos, intel.week)]));
   const out: Forecast[] = [];
   const teamsN = opts.teams ?? 12;
@@ -224,6 +228,7 @@ export function buildForecasts(players: LabPlayer[], intel: LabIntel | null, opt
 
     for (const r of list) {
       const p = r.p, role = roles.get(p.id), av = availability(p.injury);
+      const context = playerForecastContext(p, players, intel);
       const sw = scriptOutlook(p, intel);
       const sr = sched.get(pos)?.get(p.team) ?? null, teams = sched.get(pos)?.size ?? 32;
       const sig: Partial<Record<SignalKey, number>> = {};
@@ -249,13 +254,19 @@ export function buildForecasts(players: LabPlayer[], intel: LabIntel | null, opt
         buy_low: scoreCall(sig, CALL_WEIGHTS.buy_low),
         sell_high: scoreCall(sig, CALL_WEIGHTS.sell_high),
       };
+      // Context is an independently capped overlay; replay-tuned base weights remain unchanged.
+      // No fitted-accuracy claim: paired splits are observational, shrunk toward neutral.
+      const contextDelta = Math.max(-12, Math.min(12, context.observations.reduce((s,x) => s + x.direction * 12, 0)));
+      calls.breakout.score = clamp(calls.breakout.score + contextDelta);
+      calls.buy_low.score = clamp(calls.buy_low.score + contextDelta);
+      calls.sell_high.score = clamp(calls.sell_high.score - contextDelta);
       const rank = rankOf.get(p.id) ?? 99;
-      const elite = rank <= ({ QB: 4, RB: 6, WR: 8, TE: 3 } as Record<string, number>)[pos]!;
+      const elite = rank <= (({ QB: 4, RB: 6, WR: 8, TE: 3 } as Record<string, number>)[pos] ?? 0);
       // Gates keep calls meaningful: breakouts need room to climb, buys need a cheaper price, sells need a hot stretch on a relevant player.
       const eligible = {
-        breakout: !elite && !role?.fillIn && !isOut(p.injury),
-        buy_low: r.recent !== null && r.recent < p.perWeek * 1.02 && rank <= startable * 1.3 && !role?.fillIn,
-        sell_high: r.recent !== null && r.recent > p.perWeek * 1.05 && hasStarterValue(p, role, rank, startable),
+        breakout: !elite && !role?.fillIn && !isOut(p.injury) && !context.squeeze,
+        buy_low: r.recent !== null && r.recent < p.perWeek * 1.02 && rank <= startable * 1.3 && !role?.fillIn && !context.squeeze && !isOut(p.injury),
+        sell_high: r.recent !== null && r.recent > p.perWeek * 1.05 && hasStarterValue(p, role, rank, startable) && !isOut(p.injury),
       };
       let call: ForecastCall = "hold", strength = 0;
       for (const k of ["buy_low", "sell_high", "breakout"] as const) {
@@ -267,8 +278,9 @@ export function buildForecasts(players: LabPlayer[], intel: LabIntel | null, opt
       const games = r.u.length;
       const coverage = call === "hold" ? 0.5 : calls[call].coverage;
       const evidence = buildEvidence(sig, r, sw, sr, teams, role?.note ?? null, p);
+      for (const x of context.observations) evidence.push({ key:x.kind, group:"Context", label:x.label, value:`${x.games} paired games`, score:Math.round(50+x.direction*50), detail:x.detail, scale:"context" });
       const w = call === "hold" ? {} : CALL_WEIGHTS[call];
-      const dir = (e: Evidence) => { const wt = w[e.key]; return isNum(wt) ? (wt > 0 ? e.score - 50 : 50 - e.score) * Math.abs(wt) : 0; };
+      const dir = (e: Evidence) => { if(e.scale === "context") return (call === "sell_high" ? 50-e.score : e.score-50)*.3; const wt = w[e.key]; return isNum(wt) ? (wt > 0 ? e.score - 50 : 50 - e.score) * Math.abs(wt) : 0; };
       const support = evidence.filter((e) => dir(e) > 1.2).sort((a, b) => dir(b) - dir(a));
       const against = evidence.filter((e) => dir(e) < -1.2).sort((a, b) => dir(a) - dir(b));
       const agree = support.length + against.length ? support.length / (support.length + against.length) : 0.5;
@@ -280,6 +292,7 @@ export function buildForecasts(players: LabPlayer[], intel: LabIntel | null, opt
       if (isNum(r.tdShare) && r.tdShare >= 0.4) risks.push(`${Math.round(r.tdShare * 100)}% of recent points came on touchdowns.`);
       if (games < 4) risks.push(`Only ${games} games of usage in the sample.`);
       if (isNum(sig.schedule) && sig.schedule <= 20) risks.push("One of the tougher next-four schedules at his spot.");
+      risks.push(...context.gaps);
 
       out.push({
         player: p, id: p.id, pos,
@@ -294,6 +307,7 @@ export function buildForecasts(players: LabPlayer[], intel: LabIntel | null, opt
           trendPts: r.trendPts === null ? null : r1(r.trendPts), scheduleRank: sr, teams,
         },
         role: role?.note ?? null,
+        context,
       });
     }
   }
@@ -318,13 +332,13 @@ function buildEvidence(sig: Partial<Record<SignalKey, number>>, r: Raw, sw: Scri
   const s0 = sw[0];
   if (s0) add("script", "Game script", s0.script === null ? "No line yet" : `${s0.home ? "vs" : "@"} ${s0.opp}${isNum(s0.implied) ? ` · ${s0.implied} implied` : ""}${isNum(s0.spread) ? ` · ${s0.spread > 0 ? "+" : ""}${s0.spread}` : ""}`, s0.script === "shootout" ? `A ${s0.total}-point total points to a shootout — more plays for everyone.` : s0.script === "leading" ? `His team is favored by ${Math.abs(s0.spread ?? 0)}; leads usually mean more running late.` : s0.script === "trailing" ? `His team is a ${s0.spread}-point underdog; trailing usually means more passing.` : "Lines point to a fairly even game.");
   if (sr !== null) add("schedule", "Next 4 schedule", `${ord(sr)} easiest of ${teams}`, `Across the next four weeks his matchups rank ${ord(sr)} easiest of ${teams} for ${p.pos}s.`);
-  if (roleNote || isNum(sig.role)) add("role", "Role", roleNote ? "See note" : sig.role! >= 70 ? "Lead role" : "Shared/backup", roleNote ?? (sig.role! >= 70 ? "He's the lead option in his room." : "He shares work in his room."));
+  if (roleNote || isNum(sig.role)) add("role", "Role", roleNote ? "See note" : (sig.role ?? 0) >= 70 ? "Lead role" : "Shared/backup", roleNote ?? ((sig.role ?? 0) >= 70 ? "He's the lead option in his room." : "He shares work in his room."));
   add("projTrend", "Projection trend", `${p.trend >= 0 ? "+" : ""}${r1(p.trend)}`, `His weekly projection moved ${p.trend >= 0 ? "up" : "down"} ${r1(Math.abs(p.trend))} since last week.`);
   if (r.recent !== null) add("form", "Recent form", `${r1(r.recent)} vs ${r1(p.perWeek)} proj`, `He's averaged ${r1(r.recent)} the last three against a ${r1(p.perWeek)} rest-of-season projection.`);
   return out;
 }
 
-function ord(n: number) { const s = ["th", "st", "nd", "rd"], v = n % 100; return n + (s[(v - 20) % 10] || s[v] || s[0]!); }
+function ord(n: number) { const s = ["th", "st", "nd", "rd"], v = n % 100; return n + (s[(v - 20) % 10] || s[v] || "th"); }
 
 /** Ranking value: the call's score weighted by how much evidence backs it, so thin samples don't top the list. */
 export const pickRating = (f: Forecast, call: Exclude<ForecastCall, "hold">) => Math.round(f.scores[call] * 0.7 + f.confidence * 0.3);
