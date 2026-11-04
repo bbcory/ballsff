@@ -6,6 +6,7 @@ import {
   starterCount,
   type LeagueSettings,
   type ScoringRules,
+  EXTRA_SCORING_FIELDS,
 } from "@/lib/league-settings";
 import { isDynastyFormat } from "@/lib/dynasty";
 import { chopPlan, type KnockoutRules } from "@/lib/knockout";
@@ -479,6 +480,16 @@ export function LeagueSettingsForm({
         {defFields.map((f) => (
           <Row key={f.key} label={f.label}>
             <NumberField value={Number(value.scoring[f.key] ?? 0)}
+              onChange={(e) => setScoring({ [f.key]: num(e.target.value) } as Partial<ScoringRules>)}
+            />
+          </Row>
+        ))}
+      </Section>
+
+      <Section title="Bonuses & extras" hint="Optional. Leave at 0 to skip. Yardage bonuses are paid once per game when a player reaches the mark.">
+        {EXTRA_SCORING_FIELDS.map((f) => (
+          <Row key={f.key} label={`${f.label} (${f.hint})`}>
+            <NumberField value={Number(value.scoring[f.key] ?? 0)} {...(f.hint === "per yard" ? { step: 0.01 } : {})}
               onChange={(e) => setScoring({ [f.key]: num(e.target.value) } as Partial<ScoringRules>)}
             />
           </Row>

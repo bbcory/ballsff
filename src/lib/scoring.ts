@@ -17,6 +17,38 @@ export function receptionValue(scoring: ScoringRules, position: string) {
   return scoring.rec + (position === "TE" ? scoring.rec_te_bonus ?? 0 : 0);
 }
 
+/**
+ * The optional categories (first downs, yardage bonuses, returns, missed
+ * extra points, all fumbles). Every rule defaults to 0, so leagues that never
+ * set them score exactly as before. Each item is [label, count, points each].
+ */
+function extraParts(st: StatLine, position: string, s: ScoringRules): [string, number, number][] {
+  const r = (v: number | undefined) => v ?? 0;
+  const parts: [string, number, number][] = [
+    ["Passing first downs", n(st, "pass_fd"), r(s.pass_fd)],
+    ["Rushing first downs", n(st, "rush_fd"), r(s.rush_fd)],
+    ["Receiving first downs", n(st, "rec_fd"), r(s.rec_fd)],
+    ["300+ passing yards", n(st, "pass_yd") >= 300 ? 1 : 0, r(s.bonus_pass_300)],
+    ["400+ passing yards", n(st, "pass_yd") >= 400 ? 1 : 0, r(s.bonus_pass_400)],
+    ["100+ rushing yards", n(st, "rush_yd") >= 100 ? 1 : 0, r(s.bonus_rush_100)],
+    ["200+ rushing yards", n(st, "rush_yd") >= 200 ? 1 : 0, r(s.bonus_rush_200)],
+    ["100+ receiving yards", n(st, "rec_yd") >= 100 ? 1 : 0, r(s.bonus_rec_100)],
+    ["200+ receiving yards", n(st, "rec_yd") >= 200 ? 1 : 0, r(s.bonus_rec_200)],
+    ["Missed extra points", n(st, "xpmiss"), r(s.xp_miss)],
+    ["Fumbles", n(st, "fum"), r(s.fum)],
+  ];
+  // Team defenses already score returns under their own D/ST rules.
+  if (position !== "DEF") {
+    parts.push(["Return yards", n(st, "kr_yd") + n(st, "pr_yd"), r(s.ret_yd)]);
+    parts.push(["Return TD", n(st, "st_td"), r(s.st_td)]);
+  }
+  return parts;
+}
+
+function extraPoints(st: StatLine, position: string, s: ScoringRules) {
+  return extraParts(st, position, s).reduce((sum, [, count, per]) => sum + count * per, 0);
+}
+
 export function scoreStatLine(stats: StatLine | null | undefined, position: string, s: ScoringRules): number {
   if (!stats) return 0;
   const st = stats;
@@ -37,6 +69,7 @@ export function scoreStatLine(stats: StatLine | null | undefined, position: stri
   pts += n(st, "rec_2pt") * s.rush_rec_2pt;
 
   pts += n(st, "fum_lost") * s.fum_lost;
+  pts += extraPoints(st, position, s);
 
   // Kicking
   const short = n(st, "fgm_0_19") + n(st, "fgm_20_29") + n(st, "fgm_30_39");
@@ -109,6 +142,7 @@ export function scoreBreakdown(stats: StatLine | null | undefined, position: str
   add("Receiving TD", n(st, "rec_td"), s.rec_td);
   add("Receiving 2-pt", n(st, "rec_2pt"), s.rush_rec_2pt);
   add("Fumbles lost", n(st, "fum_lost"), s.fum_lost);
+  for (const [label, count, per] of extraParts(st, position, s)) add(label, count, per);
   add("FG 0-39", n(st, "fgm_0_19") + n(st, "fgm_20_29") + n(st, "fgm_30_39"), s.fg_0_39);
   add("FG 40-49", n(st, "fgm_40_49"), s.fg_40_49);
   add("FG 50+", n(st, "fgm_50_59") + n(st, "fgm_60p"), s.fg_50_plus);

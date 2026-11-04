@@ -6,6 +6,10 @@
  * gives the bullet a "Take me there" link.
  */
 export const RECENT_HIGHLIGHTS: string[] = [
+  "Waivers: rank your claims. Your top claim settles first, so a lower one never spends your budget or your drop before it | /waivers",
+  "Scoring: optional first downs, 100/200-yard and 300/400-yard bonuses, return yards and TDs, missed extra points and all fumbles | /league-settings",
+  "Drafts keep moving when nobody has the room open — expired picks are autopicked by the server every minute",
+  "Stat corrections: last week's results lock Friday morning, and you're notified if a correction flipped your matchup | /scores",
   "Lab: connected discovery, schedule, streaming, matchup, outcome and ranking workspaces; research briefs and Creator model-pick-to-post drafts | /lab",
   "Lab and Creator model picks now consider measured teammate workload and receiver-specific quarterback changes, with named context, sample sizes and honest coverage gaps | /lab/trade-targets",
   "Lab Breakouts and Buy / Sell now run on the new prediction model — usage trends, efficiency, role, game script and schedule, with evidence for and against | /lab/breakouts",

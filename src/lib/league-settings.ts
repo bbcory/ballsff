@@ -91,7 +91,44 @@ export interface ScoringRules {
   def_ya_450_499?: number;
   def_ya_500_549?: number;
   def_ya_550_plus?: number;
+  // More optional categories (zero by default, so existing leagues score exactly as before).
+  /** Points per first down. */
+  pass_fd?: number;
+  rush_fd?: number;
+  rec_fd?: number;
+  /** One-time bonus when a player reaches the yardage in a game. */
+  bonus_pass_300?: number;
+  bonus_pass_400?: number;
+  bonus_rush_100?: number;
+  bonus_rush_200?: number;
+  bonus_rec_100?: number;
+  bonus_rec_200?: number;
+  /** Individual kick and punt return yards (per yard). */
+  ret_yd?: number;
+  /** Individual return or other special-teams touchdown. */
+  st_td?: number;
+  /** Missed extra point (usually negative). */
+  xp_miss?: number;
+  /** Every fumble, lost or not (usually negative; on top of fumbles lost). */
+  fum?: number;
 }
+
+/** The optional scoring categories, with labels, for settings screens and imports. */
+export const EXTRA_SCORING_FIELDS: { key: keyof ScoringRules; label: string; hint: string }[] = [
+  { key: "pass_fd", label: "Passing first down", hint: "per first down" },
+  { key: "rush_fd", label: "Rushing first down", hint: "per first down" },
+  { key: "rec_fd", label: "Receiving first down", hint: "per first down" },
+  { key: "bonus_pass_300", label: "300+ passing yards", hint: "bonus per game" },
+  { key: "bonus_pass_400", label: "400+ passing yards", hint: "bonus per game" },
+  { key: "bonus_rush_100", label: "100+ rushing yards", hint: "bonus per game" },
+  { key: "bonus_rush_200", label: "200+ rushing yards", hint: "bonus per game" },
+  { key: "bonus_rec_100", label: "100+ receiving yards", hint: "bonus per game" },
+  { key: "bonus_rec_200", label: "200+ receiving yards", hint: "bonus per game" },
+  { key: "ret_yd", label: "Return yards (player)", hint: "per yard" },
+  { key: "st_td", label: "Return TD (player)", hint: "per TD" },
+  { key: "xp_miss", label: "Missed extra point", hint: "per miss" },
+  { key: "fum", label: "Fumble (any)", hint: "per fumble" },
+];
 
 const BASE_SCORING: Omit<ScoringRules, "preset" | "rec"> = {
   pass_yd: 0.04,
