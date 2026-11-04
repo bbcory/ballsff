@@ -9,7 +9,7 @@ const Graphics = lazy(() => import("./graphic-builder"));
 const Presentations = lazy(() => import("./content-maker"));
 const Trade = lazy(() => import("./trade-post"));
 const Games = lazy(() => import("./game-post"));
-export default function ContentStudio({ initial, library = false, onReviews }: { initial?: IntelSelection; library?: boolean; onReviews?: () => void }) {
+export default function ContentStudio({ initial, library = false, onReviews }: { initial?: IntelSelection | undefined; library?: boolean; onReviews?: () => void }) {
   const [mode, setMode] = useState(initial ? "presentations" : "graphics"), [saved, setSaved] = useState<unknown>(), [version, setVersion] = useState(0), [editing, setEditing] = useState(false);
   const q = useQuery({ queryKey: ["admin", "creator-library"], queryFn: () => getCreatorLibrary(), enabled: library, staleTime: 0 });
   function open(config: unknown) {

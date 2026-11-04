@@ -13,7 +13,7 @@ import { PlayerPicker, SelectedPlayer } from "./player-picker";
 import { PlayerPhoto } from "./player-photo";
 import { CreatorStage } from "./stage";
 
-export default function TradePostBuilder({ initial }: { initial?: TradePost }) {
+export default function TradePostBuilder({ initial }: { initial?: TradePost | undefined }) {
   const [config, set] = useState<TradePost>(initial ?? { kind: "trade_post", preset: "ppr", a: [], b: [], headline: "Who won this trade?", caption: "" }), [busy, setBusy] = useState(false);
   const load = useServerFn(getGuestLab), save = useServerFn(saveCreatorContent), client = useQueryClient();
   const q = useQuery({ queryKey: ["guest-lab", config.preset], queryFn: () => load({ data: { preset: config.preset } }), staleTime: 60_000 });
