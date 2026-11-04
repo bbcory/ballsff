@@ -10,7 +10,9 @@ import { useOpenPlayer } from "@/lib/player-sheet";
 import { letter, isOut, type LabPlayer } from "@/lib/lab";
 import { normName } from "@/lib/lab-ask";
 import { useLab } from "./lab-context";
-import { LAB_TOOLS, TOOL_GROUPS } from "./lab-tools";
+import { LAB_TOOLS } from "./lab-tools";
+import { LAB_WORKSPACES, STANDALONE_TOOLS, workspaceTools } from "./lab-workspaces";
+import { WorkspaceHeader } from "./workspace-header";
 
 const TABS = [
   { to: "/lab", label: "Home", icon: Home, exact: true },
@@ -35,7 +37,7 @@ export function LabShell({ children }: { children: ReactNode }) {
       <AppTopBar middle={<TeamPicker />} settingsTo="/live/settings" />
       <div className="h-0.5 shrink-0 bg-gradient-to-r from-lab/0 via-lab/80 to-lab/0" />
       <main className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain">
-        <div className="mx-auto w-full max-w-2xl px-3 pb-8 pt-3">{children}</div>
+        <div className="mx-auto w-full max-w-4xl px-3 pb-8 pt-3"><WorkspaceHeader />{children}</div>
       </main>
       <nav className="shrink-0 border-t border-border bg-background pb-[var(--safe-bottom)]">
         <ul className="mx-auto flex max-w-md items-stretch">
@@ -337,22 +339,8 @@ export function ShareButton({ onShare, label = "Share" }: { onShare: () => void;
 export function ToolGrid({ onPick, preview }: { onPick?: () => void; preview?: Record<string, string | null | undefined> }) {
   return (
     <div className="space-y-4">
-      {TOOL_GROUPS.map(({ group, icon: GIcon }) => (
-        <section key={group}>
-          <h2 className="mb-2 flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.18em] text-muted-foreground"><GIcon className="h-3.5 w-3.5 text-primary" />{group}</h2>
-          <div className="grid grid-cols-3 gap-2">
-            {LAB_TOOLS.filter((t) => t.group === group).map((t) => (
-              <Link key={t.key} to={t.to} onClick={onPick} className="group relative flex min-h-[92px] flex-col justify-between overflow-hidden rounded-2xl border border-border bg-gradient-to-br from-surface-2 to-surface-1 p-2.5 active:scale-[0.98]">
-                <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-primary/15 text-primary"><t.icon className="h-4 w-4" /></span>
-                <span className="min-w-0">
-                  <span className="block truncate text-[13px] font-bold leading-tight">{t.label}</span>
-                  <span className="block truncate text-[10px] leading-tight text-muted-foreground">{preview?.[t.key] ?? t.blurb}</span>
-                </span>
-              </Link>
-            ))}
-          </div>
-        </section>
-      ))}
+      <div className="grid gap-x-6 gap-y-4 sm:grid-cols-2">{LAB_WORKSPACES.map((w) => <section key={w.key} className="border-t-2 border-lab/40 pt-3"><Link to={w.to} onClick={onPick} className="flex items-center gap-2 text-sm font-semibold"><w.icon className="h-4 w-4 text-lab" />{w.label}</Link><div className="mt-2 grid grid-cols-2 gap-1">{workspaceTools(w).map((t) => <Link key={t.key} to={t.to} onClick={onPick} className="min-h-10 rounded-md px-2 py-2 text-xs hover:bg-surface-2"><span className="block font-semibold">{t.label}</span>{preview?.[t.key] && <span className="block text-[10px] text-muted-foreground">{preview[t.key]}</span>}</Link>)}</div></section>)}</div>
+      <div className="flex flex-wrap gap-2 border-t border-border pt-3">{STANDALONE_TOOLS.map((t) => <Link key={t.key} to={t.to} onClick={onPick} className="flex min-h-10 items-center gap-2 rounded-md bg-surface-2 px-3 text-xs font-semibold"><t.icon className="h-4 w-4 text-lab" />{t.label}</Link>)}</div>
     </div>
   );
 }

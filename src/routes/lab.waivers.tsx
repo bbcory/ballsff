@@ -125,8 +125,9 @@ function WaiversPage() {
       )}
       {tab === "stream" && (
         <>
-          <Card title={`Defenses for week ${pool.week}`}><div className="divide-y divide-border">{streamers(pickupPool.length ? pickupPool : free, "DEF").filter(matches).map((p) => <PlayerLine key={p.id} p={p} right={<PickupChip grade={grade(p, "stream")} />} />)}</div></Card>
-          <Card title={`Kickers for week ${pool.week}`}><div className="divide-y divide-border">{streamers(pickupPool.length ? pickupPool : free, "K").filter(matches).map((p) => <PlayerLine key={p.id} p={p} right={<PickupChip grade={grade(p, "stream")} />} />)}</div></Card>
+          <div className="mb-3 flex flex-wrap gap-3 border-y border-border py-3"><Link to="/lab/defenses" className="text-xs font-semibold text-lab">Defense planning →</Link><Link to="/lab/kickers" className="text-xs font-semibold text-lab">Kicker planning →</Link><Link to="/lab/playoffs" className="text-xs font-semibold text-lab">Playoff stream plan →</Link></div>
+          <Card title={`Top defenses · week ${pool.week}`}><div className="divide-y divide-border">{streamers(pickupPool.length ? pickupPool : free, "DEF").filter(matches).slice(0, 3).map((p) => <PlayerLine key={p.id} p={p} right={<PickupChip grade={grade(p, "stream")} />} />)}</div></Card>
+          <Card title={`Top kickers · week ${pool.week}`}><div className="divide-y divide-border">{streamers(pickupPool.length ? pickupPool : free, "K").filter(matches).slice(0, 3).map((p) => <PlayerLine key={p.id} p={p} right={<PickupChip grade={grade(p, "stream")} />} />)}</div></Card>
         </>
       )}
       {tab === "stash" && (
