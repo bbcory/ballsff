@@ -238,9 +238,13 @@ export async function previewEspnRosters(leagueId: string): Promise<RosterSyncPl
 export async function applyEspnRosters(leagueId: string, userId: string) {
   const db = await admin();
   const plan = await previewEspnRosters(leagueId);
+  const renames = await syncEspnTeamNames(leagueId, plan);
+  const renameNote = renames.length
+    ? ` Renamed ${renames.map((r) => `${r.from} → ${r.to}`).join(", ")}.`
+    : "";
   if (plan.totalAdds === 0 && plan.totalDrops === 0) {
     const lineups = await mirrorEspnLineups(leagueId, plan);
-    return { ...plan, applied: lineups.updated > 0, lineups, message: `Rosters already match ESPN. ${lineupNote(lineups)}` };
+    return { ...plan, renames, applied: lineups.updated > 0 || renames.length > 0, lineups, message: `Rosters already match ESPN.${renameNote} ${lineupNote(lineups)}` };
   }
 
   // Drops first so players who switched teams have a free spot on the way in.
