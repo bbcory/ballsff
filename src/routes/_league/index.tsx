@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { claimFantasyRewards } from "@/lib/points.functions";
+import { OffseasonCard } from "@/components/league/home/offseason-card";
 import { ArrowRight, Megaphone, Newspaper, Plus, Star, Trash2 } from "lucide-react";
 
 import { useCommish } from "@/lib/commish";
@@ -93,6 +94,7 @@ function FootballDashboard() {
   return (
     <>
       <PinnedNote />
+      <OffseasonCard />
       <KnockoutHomeCard />
       {!activeLeague?.isKnockout && <EngineHero />}
       <TradeOffersStrip leagueId={activeLeagueId} />

@@ -15,6 +15,7 @@ export const RECENT_HIGHLIGHTS: string[] = [
   "Body map: injuries light up on the hurt side (left or right), hockey's upper/lower body listings show the whole area, and Front/Back/Side now turn smoothly | /status/body",
   "Status: search the injury report by player, team or injury, injuries now name the side and type (e.g. Left Knee Sprain), and the report loads instantly | /status",
   "Sharper projections: D/STs now project points and yards allowed from the opponent's Vegas total, yardage bonuses count by their real chance, and live win odds firm up as the clock runs down | /scores",
+  "Off-season home: when football's done, your league home points to your basketball, hockey or baseball leagues, live scores for what's on, dynasty prep, summer mock drafts and Stubs | /",
   "Storylines: every matchup now shows its history — the last meeting, the biggest beatdown, playoff and championship rematches, and first-ever meetings | /war-room",
   "Trade check-ins: four weeks after a deal, and again at season end, both teams hear who's actually winning it — and whether it flipped since the day it happened | /trades?tab=history",
   "Last Place: your commissioner sets the punishment, everyone watches the danger zone, and the loser posts photo proof to the league's Hall of Shame | /punishment",
