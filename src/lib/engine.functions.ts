@@ -217,6 +217,45 @@ export const startLeagueDraft = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
+/** Commissioner: start an auction draft (NFL leagues). */
+export const startAuctionDraftFn = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { leagueId: string; rounds: number; bidSeconds: number; budget: number }) => ({
+    leagueId: String(d.leagueId).slice(0, 40),
+    rounds: Math.min(30, Math.max(1, Math.round(Number(d.rounds) || 15))),
+    bidSeconds: Number(d.bidSeconds) || 20,
+    budget: Number(d.budget) || 200,
+  }))
+  .handler(async ({ data, context }) => {
+    const role = await assertMember(data.leagueId, context.userId);
+    if (role !== "commissioner" && role !== "co_commissioner") throw new Error("Commissioner only.");
+    if ((await leagueSport(data.leagueId)) !== "nfl") throw new Error("Auction drafts are available for football leagues.");
+    const { startAuctionDraft } = await import("./auction.server");
+    await startAuctionDraft(data.leagueId, data.rounds, data.bidSeconds, data.budget);
+    return { ok: true };
+  });
+
+/** Auction: put a player on the block (your turn) or raise the bid. */
+export const auctionActionFn = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { leagueId: string; action: { kind: "nominate"; playerId: string; amount: number } | { kind: "bid"; amount: number } }) => ({
+    leagueId: String(d.leagueId).slice(0, 40),
+    action: d.action.kind === "nominate"
+      ? { kind: "nominate" as const, playerId: String(d.action.playerId).slice(0, 40), amount: Math.round(Number(d.action.amount)) }
+      : { kind: "bid" as const, amount: Math.round(Number(d.action.amount)) },
+  }))
+  .handler(async ({ data, context }) => {
+    await assertMember(data.leagueId, context.userId);
+    const { assertNotDemo } = await import("./demo-account.server");
+    await assertNotDemo(context.userId, "bid");
+    const team = await (await import("./team-access.server")).myTeamInLeague(data.leagueId, context.userId);
+    if (!team) throw new Error("Claim a team to take part in the auction.");
+    const a = await import("./auction.server");
+    return data.action.kind === "nominate"
+      ? a.nominate(data.leagueId, team.id, data.action.playerId, data.action.amount)
+      : a.placeBid(data.leagueId, team.id, data.action.amount);
+  });
+
 /** Commissioner: set the snake order by listing team ids first to last. */
 export const setDraftOrderFn = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])

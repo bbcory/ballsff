@@ -66,6 +66,8 @@ export interface DraftRoomState {
   now: string;
   /** Which sport's engine runs this room. Screens are identical; only rules differ. */
   sport?: "nfl" | "nba" | "nhl" | "mlb" | "ncaaf";
+  /** Auction drafts: budgets, the player on the block and the high bid. */
+  auction?: import("./auction.server").AuctionView | null;
   /** Starting lineup slots for the Team tab (defaults to football's). */
   slots?: { label: string; accepts: string[] }[];
   /** Position filters for the Players tab (defaults to football's). */
@@ -148,6 +150,7 @@ export const getDraftRoom = createServerFn({ method: "POST" })
         !!d &&
         (String(d["status"]) === "complete" || d["kind"] === "rookie"),
       now: new Date().toISOString(),
+      auction: d && String(d["type"]) === "auction" ? await (await import("./auction.server")).auctionView(data.leagueId) : null,
     };
   });
 

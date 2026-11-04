@@ -749,6 +749,7 @@ export async function makePick(opts: {
   const db = await admin();
   const { data: draft } = await db.from("drafts").select("*").eq("league_id", opts.leagueId).maybeSingle();
   if (!draft || draft.status !== "live") throw new Error("The draft is not running.");
+  if (draft.type === "auction") throw new Error("This is an auction draft — nominate or bid instead.");
   if (draft.current_team_id !== opts.teamId && !opts.byCommissioner) throw new Error("It is not your pick.");
 
   const { data: slot } = await db
@@ -947,7 +948,8 @@ export async function autopickFor(leagueId: string, teamId: string) {
   const board = await getAvailableBoard(leagueId, 250);
   const counts = await rosterCounts(leagueId, teamId);
 
-  const { data: draft } = await db.from("drafts").select("id").eq("league_id", leagueId).maybeSingle();
+  const { data: draft } = await db.from("drafts").select("id, type").eq("league_id", leagueId).maybeSingle();
+  if (draft?.type === "auction") throw new Error("Auction drafts don't use autopick — the server nominates for idle teams.");
   const { count: picksLeft } = await db
     .from("draft_picks_v2")
     .select("id", { count: "exact", head: true })
@@ -990,6 +992,7 @@ function softCap(pos: string) {
 export async function sweepExpiredPick(leagueId: string) {
   const db = await admin();
   const { data: draft } = await db.from("drafts").select("*").eq("league_id", leagueId).maybeSingle();
+  if (draft?.type === "auction") return (await import("./auction.server")).sweepAuction(leagueId);
   if (!draft || draft.status !== "live" || !draft.pick_expires_at || !draft.current_team_id) return { autopicked: false };
   if (new Date(draft.pick_expires_at).getTime() > Date.now()) return { autopicked: false };
 

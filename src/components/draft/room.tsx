@@ -9,8 +9,10 @@ import { adminFinishDraft } from "@/lib/engine.functions";
 
 import { getDraftRoom, type DraftRoomState } from "@/lib/draft-room.functions";
 import {
+  auctionActionFn,
   autopickNow,
   makeDraftPick,
+  startAuctionDraftFn,
   saveDraftQueue,
   setDraftOrderFn,
   setDraftStatus,
@@ -30,7 +32,9 @@ import { DraftGrid } from "./grid";
 import { PlayerList } from "./player-list";
 import { QueueList } from "./queue-panel";
 import { TeamTab } from "./team-tab";
-import { DraftSetup } from "./setup";
+import { DraftSetup, type DraftStartOptions } from "./setup";
+import { AuctionBlock } from "./auction-block";
+import { NOMINATION_SECONDS } from "@/lib/auction";
 import { InjuryTag, PlayerHead, PosChip, TierChip } from "./shared";
 
 type Tab = "grid" | "players" | "team";
@@ -49,13 +53,17 @@ export function DraftRoom({ leagueId }: { leagueId: string }) {
   const startRookieFnNfl = useServerFn(startRookieDraftFn);
   const hoopsFn = useServerFn(hoopsDraftActionFn);
   const finishFn = useServerFn(adminFinishDraft);
+  const startAuctionFn = useServerFn(startAuctionDraftFn);
+  const auctionFn = useServerFn(auctionActionFn);
+  const [openingBid, setOpeningBid] = useState("1");
   const { isSiteAdmin } = useAuth();
   const [finishing, setFinishing] = useState(false);
 
   const { data } = useQuery<DraftRoomState>({
     queryKey: ["draft-room", leagueId],
     queryFn: () => roomFn({ data: { leagueId } }),
-    refetchInterval: (q) => (q.state.data?.draft?.status === "live" ? 5000 : 20000),
+    // Auctions move on short bid clocks, so they refresh faster.
+    refetchInterval: (q) => (q.state.data?.draft?.status === "live" ? (q.state.data?.draft?.type === "auction" ? 2000 : 5000) : 20000),
   });
 
   // Same room for every sport — basketball just routes actions to its own engine.
@@ -68,8 +76,10 @@ export function DraftRoom({ leagueId }: { leagueId: string }) {
     nba ? hoopsFn({ data: { leagueId, action: { kind: "tick" } } }) : tickFnNfl(a);
   const saveQueueFn = (a: { data: { leagueId: string; playerIds: string[] } }) =>
     nba ? hoopsFn({ data: { leagueId, action: { kind: "queue", playerIds: a.data.playerIds } } }) : saveQueueFnNfl(a);
-  const startFn = (a: { data: { leagueId: string; rounds: number; secondsPerPick: number } }) =>
-    nba ? hoopsFn({ data: { leagueId, action: { kind: "start", rounds: a.data.rounds, seconds: a.data.secondsPerPick } } }) : startFnNfl(a);
+  const startFn = (a: { data: { leagueId: string; rounds: number; secondsPerPick: number; auction?: DraftStartOptions["auction"] } }) =>
+    a.data.auction && !nba
+      ? startAuctionFn({ data: { leagueId, rounds: a.data.rounds, bidSeconds: a.data.secondsPerPick, budget: a.data.auction.budget } })
+      : nba ? hoopsFn({ data: { leagueId, action: { kind: "start", rounds: a.data.rounds, seconds: a.data.secondsPerPick } } }) : startFnNfl(a);
   const setStatusFn = (a: { data: { leagueId: string; status: "live" | "paused" } }) =>
     nba ? hoopsFn({ data: { leagueId, action: { kind: "status", status: a.data.status } } }) : setStatusFnNfl(a);
   const startRookieFn = (a: { data: { leagueId: string } }) =>
@@ -88,12 +98,15 @@ export function DraftRoom({ leagueId }: { leagueId: string }) {
   const paused = draft?.status === "paused";
   const complete = draft?.status === "complete";
   const rookie = draft?.kind === "rookie";
+  const auction = draft?.type === "auction" ? data?.auction ?? null : null;
+  const myAuctionTeam = auction?.teams.find((t) => t.teamId === data?.myTeamId) ?? null;
 
   const onClockTeam = useMemo(
     () => data?.teams.find((t) => t.id === draft?.currentTeamId) ?? null,
     [data, draft],
   );
-  const myTurn = !!live && !!data?.myTeamId && draft?.currentTeamId === data.myTeamId;
+  // In an auction "my turn" means it's my nomination and nobody is on the block.
+  const myTurn = !!live && !!data?.myTeamId && draft?.currentTeamId === data.myTeamId && (!auction || !auction.player);
   const boardById = useMemo(
     () => new Map((data?.board ?? []).map((p) => [p.id, p])),
     [data],
@@ -107,9 +120,9 @@ export function DraftRoom({ leagueId }: { leagueId: string }) {
   // Keep the clock honest: the server autopicks whoever ran out of time.
   useEffect(() => {
     if (!live) return;
-    const t = setInterval(() => void tickFn({ data: { leagueId } }).then(invalidate).catch(() => null), 15000);
+    const t = setInterval(() => void tickFn({ data: { leagueId } }).then(invalidate).catch(() => null), auction ? 3000 : 15000);
     return () => clearInterval(t);
-  }, [live, leagueId, nba, invalidate]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [live, leagueId, nba, invalidate, !!auction]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Draft just finished while watching: head to my team, where the grade pops up.
   const sawOpenDraft = useRef(false);
@@ -130,7 +143,7 @@ export function DraftRoom({ leagueId }: { leagueId: string }) {
       } catch {
         /* no haptics on this device */
       }
-      toast("You're on the clock!", { description: onClockTeam ? `${onClockTeam.name} — pick ${draft?.currentOverallPick ?? ""}` : undefined });
+      toast(auction ? "Your turn to nominate" : "You're on the clock!", { description: auction ? "Pick a player to put up for bid." : onClockTeam ? `${onClockTeam.name} — pick ${draft?.currentOverallPick ?? ""}` : undefined });
     }
     wasMyTurn.current = myTurn;
   }, [myTurn, onClockTeam, draft]);
@@ -144,7 +157,35 @@ export function DraftRoom({ leagueId }: { leagueId: string }) {
     void saveQueueFn({ data: { leagueId, playerIds: next } }).then(invalidate).catch((e) => toast.error(String(e.message ?? e)));
   };
 
+  const bid = async (amount: number) => {
+    setBusy(true);
+    try {
+      await auctionFn({ data: { leagueId, action: { kind: "bid", amount } } });
+      invalidate();
+    } catch (e) {
+      toast.error(String((e as Error).message ?? e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const nominatePlayer = async (player: DraftBoardPlayer) => {
+    setBusy(true);
+    try {
+      await auctionFn({ data: { leagueId, action: { kind: "nominate", playerId: player.id, amount: Number(openingBid) || 1 } } });
+      toast.success(`${player.name} is up for bid`);
+      setConfirming(null);
+      setOpeningBid("1");
+      invalidate();
+    } catch (e) {
+      toast.error(String((e as Error).message ?? e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const doPick = async (player: DraftBoardPlayer) => {
+    if (auction) return nominatePlayer(player);
     if (!data?.myTeamId) return;
     const teamId = myTurn || !data.isCommish ? data.myTeamId : draft!.currentTeamId!;
     setBusy(true);
@@ -205,14 +246,14 @@ export function DraftRoom({ leagueId }: { leagueId: string }) {
             </p>
             {draft && (
               <p className="num text-sm font-bold leading-tight">
-                Round {round} · Pick {pickNo}
+                {auction ? <>Auction · Player {auction.lotNo}</> : <>Round {round} · Pick {pickNo}</>}
                 {paused && <span className="ml-2 text-warning">PAUSED</span>}
               </p>
             )}
             {!draft && <p className="text-sm font-bold leading-tight">Pre-draft</p>}
           </div>
           {draft && !complete && (
-            <ClockRing expiresAt={draft.pickExpiresAt} secondsPerPick={draft.secondsPerPick} paused={!live} />
+            <ClockRing expiresAt={draft.pickExpiresAt} secondsPerPick={auction ? (auction.player ? auction.bidSeconds : NOMINATION_SECONDS) : draft.secondsPerPick} paused={!live} />
           )}
           <button
             type="button"
@@ -235,6 +276,7 @@ export function DraftRoom({ leagueId }: { leagueId: string }) {
             <TeamLogo name={onClockTeam.name} path={onClockTeam.logoUrl} size={22} />
             <p className="min-w-0 flex-1 truncate text-xs font-semibold">
               {onClockTeam.name}
+              {auction && <span className="ml-1 font-normal text-muted-foreground">{auction.player ? "nominated" : "is nominating"}</span>}
               {myTurn && <span className="ml-2 animate-pulse font-bold uppercase text-primary">You're up</span>}
             </p>
             {isSiteAdmin && (
@@ -267,6 +309,7 @@ export function DraftRoom({ leagueId }: { leagueId: string }) {
                 >
                   {paused ? <Play className="h-3.5 w-3.5" /> : <Pause className="h-3.5 w-3.5" />}
                 </button>
+                {!auction && (
                 <button
                   type="button"
                   aria-label="Force autopick"
@@ -278,6 +321,7 @@ export function DraftRoom({ leagueId }: { leagueId: string }) {
                 >
                   <Zap className="h-3.5 w-3.5" />
                 </button>
+                )}
               </span>
             )}
           </div>
@@ -296,6 +340,10 @@ export function DraftRoom({ leagueId }: { leagueId: string }) {
           </div>
         )}
       </header>
+
+      {auction && live && (
+        <AuctionBlock auction={auction} teams={data.teams} myTeamId={data.myTeamId} nominatorId={draft?.currentTeamId ?? null} busy={busy} onBid={(n) => void bid(n)} />
+      )}
 
       {/* tabs */}
       <div className="flex shrink-0 gap-1 border-b border-border px-3 py-1.5">
@@ -326,9 +374,10 @@ export function DraftRoom({ leagueId }: { leagueId: string }) {
             isDynasty={data.rookieMode}
             myTeamId={data.myTeamId}
             starting={starting}
-            onStart={(rounds, seconds) => {
+            allowAuction={!nba}
+            onStart={(rounds, seconds, options) => {
               setStarting(true);
-              void startFn({ data: { leagueId, rounds, secondsPerPick: seconds } })
+              void startFn({ data: { leagueId, rounds, secondsPerPick: seconds, auction: options.auction } })
                 .then(() => {
                   invalidate();
                   setTab("players");
@@ -386,7 +435,7 @@ export function DraftRoom({ leagueId }: { leagueId: string }) {
           >
             <DialogHeader>
               <DialogTitle className="text-left text-xs font-bold uppercase tracking-[0.18em] text-muted-foreground">
-                {myTurn ? "Confirm pick" : data.isCommish && draft?.currentTeamId ? `Draft for ${onClockTeam?.name ?? "team"}` : "Not your pick"}
+                {auction ? (myTurn ? "Nominate" : "Not your turn to nominate") : myTurn ? "Confirm pick" : data.isCommish && draft?.currentTeamId ? `Draft for ${onClockTeam?.name ?? "team"}` : "Not your pick"}
               </DialogTitle>
             </DialogHeader>
             <div className="flex items-center gap-3 py-2">
@@ -417,13 +466,20 @@ export function DraftRoom({ leagueId }: { leagueId: string }) {
               <Stat label="ADP" value={confirming.adp != null ? String(Math.round(confirming.adp)) : "—"} />
               <Stat label="Value" value={`+${confirming.vor.toFixed(0)}`} />
             </div>
+            {auction && myTurn && (
+              <label className="flex items-center gap-2 text-xs">
+                <span className="text-muted-foreground">Opening bid $</span>
+                <input inputMode="numeric" value={openingBid} onChange={(e) => setOpeningBid(e.target.value.replace(/\D/g, ""))} className="num h-10 w-20 rounded-lg border border-border bg-surface-2 px-2 text-sm" />
+                {myAuctionTeam && <span className="text-muted-foreground">max ${myAuctionTeam.maxBid}</span>}
+              </label>
+            )}
             <button
               type="button"
-              disabled={busy || (!myTurn && !(data.isCommish && !!draft?.currentTeamId))}
+              disabled={busy || (auction ? !myTurn : !myTurn && !(data.isCommish && !!draft?.currentTeamId))}
               onClick={() => void doPick(confirming)}
               className="h-12 w-full rounded-xl bg-primary text-sm font-bold uppercase tracking-widest text-primary-foreground disabled:opacity-40"
             >
-              {busy ? "Drafting…" : `Draft ${confirming.name.split(" ").pop()}`}
+              {busy ? (auction ? "Nominating…" : "Drafting…") : auction ? `Nominate for $${Number(openingBid) || 1}` : `Draft ${confirming.name.split(" ").pop()}`}
             </button>
           </DialogContent>
         )}

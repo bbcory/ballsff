@@ -14,6 +14,9 @@ import { leagueSettingsQuery } from "@/lib/engine-queries";
 import type { DraftRoomTeam } from "@/lib/draft-room.functions";
 
 const SECONDS_CHOICES = [30, 45, 60, 90, 120, 180, 300];
+const BID_SECONDS_CHOICES = [10, 15, 20, 30, 45, 60];
+
+export type DraftStartOptions = { auction: { budget: number } | null };
 
 export function DraftSetup({
   teams,
@@ -24,12 +27,15 @@ export function DraftSetup({
   onSetOrder,
   onStartRookie,
   starting,
+  allowAuction = false,
 }: {
+  /** Football leagues can run an auction instead of a snake. */
+  allowAuction?: boolean;
   teams: DraftRoomTeam[];
   isCommish: boolean;
   isDynasty: boolean;
   myTeamId: string | null;
-  onStart: (rounds: number, seconds: number) => void;
+  onStart: (rounds: number, seconds: number, options: DraftStartOptions) => void;
   onSetOrder: (teamIds: string[]) => void;
   onStartRookie: () => void;
   starting: boolean;
@@ -38,6 +44,9 @@ export function DraftSetup({
   const [order, setOrder] = useState<string[]>(initial);
   const [rounds, setRounds] = useState(15);
   const [seconds, setSeconds] = useState(90);
+  const [format, setFormat] = useState<"snake" | "auction">("snake");
+  const [budget, setBudget] = useState(200);
+  const auction = allowAuction && format === "auction";
 
   const { activeLeagueId } = useActiveLeague();
   const { data: settingsData } = useQuery(leagueSettingsQuery(activeLeagueId));
@@ -73,6 +82,29 @@ export function DraftSetup({
               : "The commissioner sets the order and starts the draft."}
         </p>
 
+        {isCommish && allowAuction && !isDynasty && (
+          <div className="mt-3 grid grid-cols-2 gap-1 rounded-lg bg-surface-2 p-1">
+            {(["snake", "auction"] as const).map((f) => (
+              <button
+                key={f}
+                type="button"
+                onClick={() => {
+                  setFormat(f);
+                  setSeconds(f === "auction" ? 20 : 90);
+                }}
+                className={`h-9 rounded-md text-xs font-bold uppercase tracking-wide ${format === f ? "bg-primary text-primary-foreground" : "text-muted-foreground"}`}
+              >
+                {f === "snake" ? "Snake" : "Auction"}
+              </button>
+            ))}
+          </div>
+        )}
+        {auction && isCommish && (
+          <p className="mt-2 text-[11px] text-muted-foreground">
+            Every team gets the same budget. Teams take turns putting a player up for bid, and the highest bid when the clock runs out wins. "Rounds" is how many players each team ends up with.
+          </p>
+        )}
+
         {isCommish && (
           <div className="mt-3 grid grid-cols-2 gap-2">
             <label className="block">
@@ -87,19 +119,32 @@ export function DraftSetup({
               />
             </label>
             <label className="block">
-              <span className="mb-1 block text-[10px] font-bold uppercase tracking-widest text-muted-foreground">Seconds / pick</span>
+              <span className="mb-1 block text-[10px] font-bold uppercase tracking-widest text-muted-foreground">{auction ? "Bid clock" : "Seconds / pick"}</span>
               <select
                 value={seconds}
                 onChange={(e) => setSeconds(Number(e.target.value))}
                 className="num h-10 w-full rounded-lg border border-border bg-surface-2 px-2 text-sm"
               >
-                {SECONDS_CHOICES.map((s) => (
+                {(auction ? BID_SECONDS_CHOICES : SECONDS_CHOICES).map((s) => (
                   <option key={s} value={s}>
                     {s}s
                   </option>
                 ))}
               </select>
             </label>
+            {auction && (
+              <label className="col-span-2 block">
+                <span className="mb-1 block text-[10px] font-bold uppercase tracking-widest text-muted-foreground">Budget per team ($)</span>
+                <input
+                  type="number"
+                  min={Math.max(10, rounds)}
+                  max={1000}
+                  value={budget}
+                  onChange={(e) => setBudget(Math.max(10, Math.min(1000, Number(e.target.value) || 200)))}
+                  className="num h-10 w-full rounded-lg border border-border bg-surface-2 px-3 text-sm"
+                />
+              </label>
+            )}
           </div>
         )}
       </div>
@@ -177,10 +222,10 @@ export function DraftSetup({
         <button
           type="button"
           disabled={starting || order.length < 2}
-          onClick={() => onStart(rounds, seconds)}
+          onClick={() => onStart(rounds, seconds, { auction: auction ? { budget } : null })}
           className="mt-4 h-12 w-full rounded-xl bg-primary text-sm font-bold uppercase tracking-widest text-primary-foreground disabled:opacity-50"
         >
-          {starting ? "Starting…" : "Start draft"}
+          {starting ? "Starting…" : auction ? "Start auction" : "Start draft"}
         </button>
       )}
     </div>
