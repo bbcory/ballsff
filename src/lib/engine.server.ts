@@ -784,7 +784,9 @@ export async function makePick(opts: {
     throw new Error(`You still need a ${forced === "DEF" ? "defense" : "kicker"} — take one now.`);
   }
 
-  await db
+  // Fill the slot only if it is still empty: a manual pick and an autopick
+  // landing together must not both count.
+  const { data: filled, error: fillError } = await db
     .from("draft_picks_v2")
     .update({
       player_id: opts.playerId,
@@ -792,14 +794,27 @@ export async function makePick(opts: {
       is_autopick: opts.isAutopick ?? false,
       forced_by_commissioner: opts.byCommissioner ?? false,
     })
-    .eq("id", slot.id);
+    .eq("id", slot.id)
+    .is("player_id", null)
+    .select("id");
+  if (fillError) throw new Error(fillError.message);
+  if (!filled?.length) throw new Error("That pick was just made. Refresh the board.");
 
-  await db.from("roster_spots").insert({
+  const { error: rosterError } = await db.from("roster_spots").insert({
     league_id: opts.leagueId,
     team_id: slot.team_id,
     player_id: opts.playerId,
     acquisition: "draft",
   });
+  if (rosterError) {
+    // The same player was taken in another slot a moment ago: reopen this pick.
+    await db
+      .from("draft_picks_v2")
+      .update({ player_id: null, picked_at: null, is_autopick: false, forced_by_commissioner: false })
+      .eq("id", slot.id)
+      .eq("player_id", opts.playerId);
+    throw new Error("That player was just drafted. Pick someone else.");
+  }
 
   // In a rookie draft, burn the pick asset that was just used.
   if (draft.kind === "rookie") {
@@ -966,14 +981,54 @@ function softCap(pos: string) {
   return { QB: 2, TE: 2, K: 1, DEF: 1, RB: 6, WR: 6 }[pos] ?? 99;
 }
 
-/** Called by the client tick: if the clock expired, autopick for whoever is up. */
+/**
+ * If the clock expired, autopick for whoever is up. Called by every open draft
+ * room and by the scheduled draft-clock job, so the expired clock is claimed
+ * first: only one caller gets to make the autopick.
+ */
 export async function sweepExpiredPick(leagueId: string) {
   const db = await admin();
   const { data: draft } = await db.from("drafts").select("*").eq("league_id", leagueId).maybeSingle();
   if (!draft || draft.status !== "live" || !draft.pick_expires_at || !draft.current_team_id) return { autopicked: false };
   if (new Date(draft.pick_expires_at).getTime() > Date.now()) return { autopicked: false };
-  await autopickFor(leagueId, draft.current_team_id);
-  return { autopicked: true };
+
+  const { data: claimed } = await db
+    .from("drafts")
+    .update({ pick_expires_at: null })
+    .eq("id", draft.id)
+    .eq("status", "live")
+    .eq("pick_expires_at", draft.pick_expires_at)
+    .eq("current_overall_pick", draft.current_overall_pick)
+    .select("id");
+  if (!claimed?.length) return { autopicked: false };
+
+  try {
+    await autopickFor(leagueId, draft.current_team_id);
+    return { autopicked: true };
+  } catch (error) {
+    // Give the clock back so the next sweep can try again.
+    await db
+      .from("drafts")
+      .update({ pick_expires_at: new Date(Date.now() + 5_000).toISOString() })
+      .eq("id", draft.id)
+      .eq("current_overall_pick", draft.current_overall_pick)
+      .is("pick_expires_at", null);
+    console.error("draft autopick failed", leagueId, error);
+    return { autopicked: false };
+  }
+}
+
+/** Every live draft whose clock has run out, for the scheduled draft-clock job. */
+export async function expiredDraftLeagues(): Promise<string[]> {
+  const db = await admin();
+  const { data } = await db
+    .from("drafts")
+    .select("league_id")
+    .eq("status", "live")
+    .not("pick_expires_at", "is", null)
+    .lte("pick_expires_at", new Date().toISOString())
+    .limit(50);
+  return (data ?? []).map((d) => d.league_id as string);
 }
 
 /** A member's personal auto-draft queue (used first when their clock expires). */

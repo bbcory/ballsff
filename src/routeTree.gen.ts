@@ -161,6 +161,8 @@ import { Route as LeagueMatchupsWeekHomeRouteImport } from './routes/_league/mat
 import { Route as LeagueScoresWeekHomeRouteImport } from './routes/_league/scores.$week.$home'
 import { Route as ApiPublicHooksBackfillGradesRouteImport } from './routes/api/public/hooks/backfill-grades'
 import { Route as ApiPublicHooksBackfillHistoryRouteImport } from './routes/api/public/hooks/backfill-history'
+import { Route as ApiPublicHooksDraftClockRouteImport } from './routes/api/public/hooks/draft-clock'
+import { Route as ApiPublicHooksLeagueWeeklyRouteImport } from './routes/api/public/hooks/league-weekly'
 import { Route as ApiPublicHooksNflWeekRolloverRouteImport } from './routes/api/public/hooks/nfl-week-rollover'
 import { Route as ApiPublicHooksProcessWaiversRouteImport } from './routes/api/public/hooks/process-waivers'
 import { Route as ApiPublicHooksRebuildProjectionsRouteImport } from './routes/api/public/hooks/rebuild-projections'
@@ -957,6 +959,18 @@ const ApiPublicHooksBackfillHistoryRoute =
     path: '/api/public/hooks/backfill-history',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicHooksDraftClockRoute =
+  ApiPublicHooksDraftClockRouteImport.update({
+    id: '/api/public/hooks/draft-clock',
+    path: '/api/public/hooks/draft-clock',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiPublicHooksLeagueWeeklyRoute =
+  ApiPublicHooksLeagueWeeklyRouteImport.update({
+    id: '/api/public/hooks/league-weekly',
+    path: '/api/public/hooks/league-weekly',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicHooksNflWeekRolloverRoute =
   ApiPublicHooksNflWeekRolloverRouteImport.update({
     id: '/api/public/hooks/nfl-week-rollover',
@@ -1268,6 +1282,8 @@ export interface FileRoutesByFullPath {
   '/scores/$week/$home': typeof LeagueScoresWeekHomeRoute
   '/api/public/hooks/backfill-grades': typeof ApiPublicHooksBackfillGradesRoute
   '/api/public/hooks/backfill-history': typeof ApiPublicHooksBackfillHistoryRoute
+  '/api/public/hooks/draft-clock': typeof ApiPublicHooksDraftClockRoute
+  '/api/public/hooks/league-weekly': typeof ApiPublicHooksLeagueWeeklyRoute
   '/api/public/hooks/nfl-week-rollover': typeof ApiPublicHooksNflWeekRolloverRoute
   '/api/public/hooks/process-waivers': typeof ApiPublicHooksProcessWaiversRoute
   '/api/public/hooks/rebuild-projections': typeof ApiPublicHooksRebuildProjectionsRoute
@@ -1444,6 +1460,8 @@ export interface FileRoutesByTo {
   '/scores/$week/$home': typeof LeagueScoresWeekHomeRoute
   '/api/public/hooks/backfill-grades': typeof ApiPublicHooksBackfillGradesRoute
   '/api/public/hooks/backfill-history': typeof ApiPublicHooksBackfillHistoryRoute
+  '/api/public/hooks/draft-clock': typeof ApiPublicHooksDraftClockRoute
+  '/api/public/hooks/league-weekly': typeof ApiPublicHooksLeagueWeeklyRoute
   '/api/public/hooks/nfl-week-rollover': typeof ApiPublicHooksNflWeekRolloverRoute
   '/api/public/hooks/process-waivers': typeof ApiPublicHooksProcessWaiversRoute
   '/api/public/hooks/rebuild-projections': typeof ApiPublicHooksRebuildProjectionsRoute
@@ -1626,6 +1644,8 @@ export interface FileRoutesById {
   '/_league/scores/$week/$home': typeof LeagueScoresWeekHomeRoute
   '/api/public/hooks/backfill-grades': typeof ApiPublicHooksBackfillGradesRoute
   '/api/public/hooks/backfill-history': typeof ApiPublicHooksBackfillHistoryRoute
+  '/api/public/hooks/draft-clock': typeof ApiPublicHooksDraftClockRoute
+  '/api/public/hooks/league-weekly': typeof ApiPublicHooksLeagueWeeklyRoute
   '/api/public/hooks/nfl-week-rollover': typeof ApiPublicHooksNflWeekRolloverRoute
   '/api/public/hooks/process-waivers': typeof ApiPublicHooksProcessWaiversRoute
   '/api/public/hooks/rebuild-projections': typeof ApiPublicHooksRebuildProjectionsRoute
@@ -1808,6 +1828,8 @@ export interface FileRouteTypes {
     | '/scores/$week/$home'
     | '/api/public/hooks/backfill-grades'
     | '/api/public/hooks/backfill-history'
+    | '/api/public/hooks/draft-clock'
+    | '/api/public/hooks/league-weekly'
     | '/api/public/hooks/nfl-week-rollover'
     | '/api/public/hooks/process-waivers'
     | '/api/public/hooks/rebuild-projections'
@@ -1984,6 +2006,8 @@ export interface FileRouteTypes {
     | '/scores/$week/$home'
     | '/api/public/hooks/backfill-grades'
     | '/api/public/hooks/backfill-history'
+    | '/api/public/hooks/draft-clock'
+    | '/api/public/hooks/league-weekly'
     | '/api/public/hooks/nfl-week-rollover'
     | '/api/public/hooks/process-waivers'
     | '/api/public/hooks/rebuild-projections'
@@ -2165,6 +2189,8 @@ export interface FileRouteTypes {
     | '/_league/scores/$week/$home'
     | '/api/public/hooks/backfill-grades'
     | '/api/public/hooks/backfill-history'
+    | '/api/public/hooks/draft-clock'
+    | '/api/public/hooks/league-weekly'
     | '/api/public/hooks/nfl-week-rollover'
     | '/api/public/hooks/process-waivers'
     | '/api/public/hooks/rebuild-projections'
@@ -2233,6 +2259,8 @@ export interface RootRouteChildren {
   LiveUfcRankingsRoute: typeof LiveUfcRankingsRoute
   ApiPublicHooksBackfillGradesRoute: typeof ApiPublicHooksBackfillGradesRoute
   ApiPublicHooksBackfillHistoryRoute: typeof ApiPublicHooksBackfillHistoryRoute
+  ApiPublicHooksDraftClockRoute: typeof ApiPublicHooksDraftClockRoute
+  ApiPublicHooksLeagueWeeklyRoute: typeof ApiPublicHooksLeagueWeeklyRoute
   ApiPublicHooksNflWeekRolloverRoute: typeof ApiPublicHooksNflWeekRolloverRoute
   ApiPublicHooksProcessWaiversRoute: typeof ApiPublicHooksProcessWaiversRoute
   ApiPublicHooksRebuildProjectionsRoute: typeof ApiPublicHooksRebuildProjectionsRoute
@@ -3328,6 +3356,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicHooksBackfillHistoryRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/hooks/draft-clock': {
+      id: '/api/public/hooks/draft-clock'
+      path: '/api/public/hooks/draft-clock'
+      fullPath: '/api/public/hooks/draft-clock'
+      preLoaderRoute: typeof ApiPublicHooksDraftClockRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/hooks/league-weekly': {
+      id: '/api/public/hooks/league-weekly'
+      path: '/api/public/hooks/league-weekly'
+      fullPath: '/api/public/hooks/league-weekly'
+      preLoaderRoute: typeof ApiPublicHooksLeagueWeeklyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/hooks/nfl-week-rollover': {
       id: '/api/public/hooks/nfl-week-rollover'
       path: '/api/public/hooks/nfl-week-rollover'
@@ -3853,6 +3895,8 @@ const rootRouteChildren: RootRouteChildren = {
   LiveUfcRankingsRoute: LiveUfcRankingsRoute,
   ApiPublicHooksBackfillGradesRoute: ApiPublicHooksBackfillGradesRoute,
   ApiPublicHooksBackfillHistoryRoute: ApiPublicHooksBackfillHistoryRoute,
+  ApiPublicHooksDraftClockRoute: ApiPublicHooksDraftClockRoute,
+  ApiPublicHooksLeagueWeeklyRoute: ApiPublicHooksLeagueWeeklyRoute,
   ApiPublicHooksNflWeekRolloverRoute: ApiPublicHooksNflWeekRolloverRoute,
   ApiPublicHooksProcessWaiversRoute: ApiPublicHooksProcessWaiversRoute,
   ApiPublicHooksRebuildProjectionsRoute: ApiPublicHooksRebuildProjectionsRoute,

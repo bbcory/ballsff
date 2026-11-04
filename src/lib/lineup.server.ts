@@ -592,7 +592,9 @@ export async function saveLineup(
     moved += 1;
     const team = playerInfo.get(playerId)?.nfl_team ?? "";
     const game = games.get(team);
-    if (!opts.override && game && game.status !== "pre") {
+    // Lock at the scheduled kickoff too, so a slow or stalled live feed can't leave a started game open.
+    const kickedOff = Boolean(game?.kickoff && Date.parse(game.kickoff) <= Date.now());
+    if (!opts.override && game && (game.status !== "pre" || kickedOff)) {
       throw new Error("Players cannot move after their NFL game starts.");
     }
   }
@@ -1114,15 +1116,29 @@ export async function getStandings(leagueId: string) {
     return played === 0 ? 0 : (r.wins + r.ties * 0.5) / played;
   };
 
+  // Head-to-head is measured within each group of teams on the same record, so 3+ way ties sort consistently.
+  const tiedGroups = new Map<string, string[]>();
+  for (const r of rows.values()) {
+    const key = winPct(r).toFixed(9);
+    tiedGroups.set(key, [...(tiedGroups.get(key) ?? []), r.id]);
+  }
+  const groupH2h = new Map<string, number>();
+  if (tiebreaker === "head_to_head") {
+    const { headToHeadPct } = await import("./standings-tiebreak");
+    for (const ids of tiedGroups.values()) {
+      if (ids.length < 2) continue;
+      for (const [id, pct] of headToHeadPct(ids, (a, b) => h2h.get(h2hKey(a, b)) ?? 0)) groupH2h.set(id, pct);
+    }
+  }
+
   const standings = [...rows.values()]
     .map((r) => ({ ...r, pointsFor: round(r.pointsFor), pointsAgainst: round(r.pointsAgainst) }))
     .sort((x, y) => {
       const byRecord = winPct(y) - winPct(x);
       if (Math.abs(byRecord) > 1e-9) return byRecord;
       if (tiebreaker === "head_to_head") {
-        const xy = h2h.get(h2hKey(x.id, y.id)) ?? 0;
-        const yx = h2h.get(h2hKey(y.id, x.id)) ?? 0;
-        if (xy !== yx) return yx - xy;
+        const byH2h = (groupH2h.get(y.id) ?? 0.5) - (groupH2h.get(x.id) ?? 0.5);
+        if (Math.abs(byH2h) > 1e-9) return byH2h;
       }
       if (tiebreaker === "points_against") {
         if (x.pointsAgainst !== y.pointsAgainst) return x.pointsAgainst - y.pointsAgainst;
@@ -1172,6 +1188,69 @@ export async function snapshotWeekScores(
     });
   if (rows.length) await db.from("team_week_scores").upsert(rows, { onConflict: "league_id,team_id,week" });
   return { saved: rows.length };
+}
+
+/**
+ * Once the stat-correction window has passed (Friday 6 AM ET), save a week's
+ * scores one last time and mark them final so nothing changes them later.
+ * If a correction flipped a matchup since Tuesday, both managers are told and
+ * the league log records it.
+ */
+export async function finalizeWeekScores(leagueId: string, week: number) {
+  const db = await admin();
+  const [{ data: beforeRows }, { data: matchups }] = await Promise.all([
+    db.from("team_week_scores").select("team_id, actual, is_final").eq("league_id", leagueId).eq("week", week),
+    db.from("schedule_matchups").select("home_team_id, away_team_id").eq("league_id", leagueId).eq("week", week),
+  ]);
+  if ((beforeRows ?? []).length > 0 && (beforeRows ?? []).every((r) => r.is_final)) return { flips: 0, alreadyFinal: true };
+
+  await snapshotWeekScores(leagueId, week);
+  const { data: afterRows } = await db
+    .from("team_week_scores")
+    .select("team_id, actual")
+    .eq("league_id", leagueId)
+    .eq("week", week);
+  await db
+    .from("team_week_scores")
+    .update({ is_final: true, updated_at: new Date().toISOString() })
+    .eq("league_id", leagueId)
+    .eq("week", week);
+
+  const { flippedMatchups } = await import("./stat-corrections");
+  const flips = flippedMatchups(
+    (matchups ?? []) as { home_team_id: string; away_team_id: string }[],
+    new Map((beforeRows ?? []).map((r) => [r.team_id as string, Number(r.actual)])),
+    new Map((afterRows ?? []).map((r) => [r.team_id as string, Number(r.actual)])),
+  );
+  if (!flips.length) return { flips: 0, alreadyFinal: false };
+
+  const { data: teams } = await db.from("teams_v2").select("id, name, owner_user_id").eq("league_id", leagueId);
+  const team = (id: string) => (teams ?? []).find((t) => t.id === id);
+  const { notify } = await import("./notify.server");
+  for (const f of flips) {
+    const home = team(f.home_team_id);
+    const away = team(f.away_team_id);
+    const score = `${home?.name ?? "Home"} ${f.homeAfter.toFixed(2)} – ${away?.name ?? "Away"} ${f.awayAfter.toFixed(2)}`;
+    const result =
+      f.after === "tie" ? "now ends in a tie" : `${(f.after === "home" ? home : away)?.name ?? "A team"} now wins`;
+    await db.from("league_transactions").insert({
+      league_id: leagueId,
+      kind: "stat_correction",
+      team_id: f.home_team_id,
+      other_team_id: f.away_team_id,
+      summary: `Stat correction: Week ${week} result changed — ${result} (${score})`,
+      detail: { week, homeBefore: f.homeBefore, awayBefore: f.awayBefore, homeAfter: f.homeAfter, awayAfter: f.awayAfter },
+    });
+    const owners = [home?.owner_user_id, away?.owner_user_id].filter(Boolean) as string[];
+    if (owners.length) {
+      await notify(owners, "matchup_results", {
+        title: `Week ${week} result changed`,
+        body: `A stat correction changed your matchup: ${result}. Final: ${score}.`,
+        path: "/scores",
+      }).catch(() => null);
+    }
+  }
+  return { flips: flips.length, alreadyFinal: false };
 }
 
 

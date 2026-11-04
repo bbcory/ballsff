@@ -298,30 +298,56 @@ const norm = (n: string) => n.toLowerCase().replace(/\b(jr|sr|ii|iii|iv|v)\b/g, 
 export async function linkByRoster(db: Awaited<ReturnType<typeof admin>>) {
   const { data: missing } = await db
     .from("nfl_players")
-    .select("id, full_name, nfl_team")
+    .select("id, full_name, nfl_team, position")
     .is("espn_id", null)
     .neq("position", "DEF")
     .neq("nfl_team", "FA")
     .eq("is_active", true);
   if (!missing?.length) return 0;
-  const teams = await fetch("https://site.api.espn.com/apis/site/v2/sports/football/nfl/teams", {
+  const { fetchWithTimeout } = await import("./http-timeout.server");
+  const teams = await fetchWithTimeout("https://site.api.espn.com/apis/site/v2/sports/football/nfl/teams", {
     headers: { "user-agent": "Mozilla/5.0" },
   }).then((r) => r.json()).catch(() => null);
-  const byKey = new Map<string, string>();
+  // Team + name + position, and only when exactly one ESPN player has that key.
+  const pos = (p: string) => (p === "PK" ? "K" : p).toUpperCase();
+  const keyOf = (team: string, name: string, position: string) => `${canonicalTeamCode(team)}:${norm(name)}:${pos(position)}`;
+  const espnByKey = new Map<string, string | null>();
   for (const t of teams?.sports?.[0]?.leagues?.[0]?.teams ?? []) {
-    const code = canonicalTeamCode(t.team?.abbreviation ?? "");
-    const roster = await fetch(`https://site.api.espn.com/apis/site/v2/sports/football/nfl/teams/${t.team.id}/roster`, {
+    const code = t.team?.abbreviation ?? "";
+    const roster = await fetchWithTimeout(`https://site.api.espn.com/apis/site/v2/sports/football/nfl/teams/${t.team.id}/roster`, {
       headers: { "user-agent": "Mozilla/5.0" },
     }).then((r) => r.json()).catch(() => null);
-    for (const grp of roster?.athletes ?? []) for (const a of grp.items ?? []) byKey.set(`${code}:${norm(a.fullName ?? "")}`, String(a.id));
+    for (const grp of roster?.athletes ?? []) {
+      for (const a of grp.items ?? []) {
+        const key = keyOf(code, a.fullName ?? "", a.position?.abbreviation ?? "");
+        espnByKey.set(key, espnByKey.has(key) ? null : String(a.id));
+      }
+    }
+  }
+  const ourCount = new Map<string, number>();
+  for (const p of missing) {
+    const key = keyOf(p.nfl_team, p.full_name, p.position ?? "");
+    ourCount.set(key, (ourCount.get(key) ?? 0) + 1);
   }
   let n = 0;
+  const skipped: string[] = [];
   for (const p of missing) {
-    const id = byKey.get(`${canonicalTeamCode(p.nfl_team)}:${norm(p.full_name)}`);
-    if (!id) continue;
-    await db.from("nfl_players").update({ espn_id: id }).eq("id", p.id);
+    const key = keyOf(p.nfl_team, p.full_name, p.position ?? "");
+    const id = espnByKey.get(key);
+    if (!id || ourCount.get(key) !== 1) {
+      if (espnByKey.has(key)) skipped.push(`${p.full_name} (${p.nfl_team})`);
+      continue;
+    }
+    // Never hand one ESPN id to two players.
+    const { data: taken } = await db.from("nfl_players").select("id").eq("espn_id", id).limit(1);
+    if (taken?.length) {
+      skipped.push(`${p.full_name} (${p.nfl_team})`);
+      continue;
+    }
+    await db.from("nfl_players").update({ espn_id: id }).eq("id", p.id).is("espn_id", null);
     n++;
   }
+  if (skipped.length) console.warn("[linkByRoster] ambiguous matches left unlinked for review:", skipped.slice(0, 50));
   return n;
 }
 

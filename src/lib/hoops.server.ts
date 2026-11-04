@@ -551,6 +551,12 @@ async function finishDraft(conn: Db, leagueId: string, teams: Team[], weeks: num
   if (rows.length) await conn.from("hoops_matchups").insert(rows);
 }
 
+/** Scheduled draft clock: autopicks any expired picks even when nobody has the room open. */
+export async function sweepHoopsDraftClock(leagueId: string) {
+  const b = await leagueBundle(leagueId);
+  await advanceDraft(b);
+}
+
 async function advanceDraft(b: Bundle, pool?: HoopsPlayer[]) {
   const { conn, state, league, teams } = b;
   if (state.status !== "drafting") return state;

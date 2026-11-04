@@ -154,24 +154,22 @@ export async function addDropPlayer(opts: {
   }
 
 
+  // Every check runs before anything changes, so a failed add never costs the dropped player.
+  let dropRow: ({ id: string } & Record<string, unknown>) | null = null;
   if (opts.dropPlayerId) {
-    const { error } = await db
+    const { data } = await db
       .from("roster_spots")
-      .delete()
+      .select("*")
       .eq("league_id", opts.leagueId)
       .eq("team_id", opts.teamId)
-      .eq("player_id", opts.dropPlayerId);
-    if (error) throw new Error("Could not drop that player.");
-    await db
-      .from("lineup_slots")
-      .update({ player_id: null })
-      .eq("league_id", opts.leagueId)
-      .eq("player_id", opts.dropPlayerId);
-    const w = await import("./waivers.server");
-    await w.placeOnWaivers(opts.leagueId, opts.dropPlayerId).catch(() => null);
+      .eq("player_id", opts.dropPlayerId)
+      .maybeSingle();
+    if (!data) throw new Error("That player is no longer on your roster.");
+    dropRow = data;
   }
 
   if (opts.addPlayerId) {
+    if (opts.addPlayerId === opts.dropPlayerId) throw new Error("Pick a different player to add.");
     await assertFreeAgent(opts.leagueId, opts.addPlayerId);
     if (!opts.viaWaiver && !opts.byCommish) {
       const w = await import("./waivers.server");
@@ -188,20 +186,42 @@ export async function addDropPlayer(opts: {
       .select("id", { count: "exact", head: true })
       .eq("league_id", opts.leagueId)
       .eq("team_id", opts.teamId);
-    if ((count ?? 0) >= limit) throw new Error("Roster is full — drop someone first.");
+    if ((count ?? 0) - (dropRow ? 1 : 0) >= limit) throw new Error("Roster is full — drop someone first.");
+  }
+
+  if (opts.dropPlayerId && dropRow) {
+    const { error } = await db.from("roster_spots").delete().eq("id", dropRow.id);
+    if (error) throw new Error("Could not drop that player.");
+  }
+
+  if (opts.addPlayerId) {
     const { error } = await db.from("roster_spots").insert({
       league_id: opts.leagueId,
       team_id: opts.teamId,
       player_id: opts.addPlayerId,
       acquisition: opts.byCommish ? "commissioner" : opts.viaWaiver ? "waiver" : "free_agent",
     });
-    if (error) throw new Error("Could not add that player.");
+    if (error) {
+      // Someone else got him first: put the dropped player back.
+      if (dropRow) await db.from("roster_spots").insert(dropRow as never);
+      throw new Error("Could not add that player — he may have just been picked up.");
+    }
     await db
       .from("league_waiver_assets")
       .delete()
       .eq("league_id", opts.leagueId)
       .eq("asset_sport", "nfl")
       .eq("player_key", opts.addPlayerId);
+  }
+
+  if (opts.dropPlayerId && dropRow) {
+    await db
+      .from("lineup_slots")
+      .update({ player_id: null })
+      .eq("league_id", opts.leagueId)
+      .eq("player_id", opts.dropPlayerId);
+    const w = await import("./waivers.server");
+    await w.placeOnWaivers(opts.leagueId, opts.dropPlayerId).catch(() => null);
   }
 
   if (opts.addPlayerId) {
@@ -467,6 +487,7 @@ export async function proposeMultiTrade(opts: {
   const teamIds = [opts.proposerTeamId, ...opts.teamIds.filter((t) => t !== opts.proposerTeamId)];
   const errors = validateMultiTrade(teamIds, opts.items);
   if (errors.length) throw new Error(errors[0]);
+  await (await import("./knockout.server")).assertKnockoutTrades(opts.leagueId, teamIds);
   await assertTradesOpen(opts.leagueId);
   for (const t of teamIds) {
     await teamInLeague(opts.leagueId, t);
@@ -553,12 +574,43 @@ export async function commishExecuteTrade(opts: {
   await db.from("league_trade_items").insert(tradeItemRows(trade.id, opts.leagueId, opts.from, opts.to, sport));
   await insertParties(trade.id, opts.leagueId, opts.from.teamId, [opts.to.teamId], true);
 
-  await executeTrade(opts.leagueId, trade.id, opts.userId);
+  await executeOrThrow(opts.leagueId, trade.id, opts.userId, ["pending"]);
   return { tradeId: trade.id, status: "executed" as const };
 }
 
-async function executeTrade(leagueId: string, tradeId: string, userId: string | null) {
+type ExecuteResult = { ok: true } | { ok: false; reason: string };
+
+/** For user actions: run the trade, or surface why it couldn't go through. */
+async function executeOrThrow(leagueId: string, tradeId: string, userId: string | null, fromStatuses: string[]) {
+  const result = await executeTrade(leagueId, tradeId, userId, fromStatuses);
+  if (!result.ok) throw new Error(result.reason);
+}
+
+/**
+ * Runs a trade exactly once. The trade is claimed first with a single
+ * conditional update (only from the expected statuses), so two accepts or
+ * approvals landing together can't both move players. Every asset is then
+ * re-checked against current rosters: if anything changed hands since the
+ * offer, the trade is cancelled instead of pulling a player off a team that
+ * isn't in the deal.
+ */
+async function executeTrade(
+  leagueId: string,
+  tradeId: string,
+  userId: string | null,
+  fromStatuses: string[],
+): Promise<ExecuteResult> {
   const db = await admin();
+  const { data: claimed, error: claimError } = await db
+    .from("league_trades")
+    .update({ status: "executing" })
+    .eq("id", tradeId)
+    .eq("league_id", leagueId)
+    .in("status", fromStatuses)
+    .select("id");
+  if (claimError) throw new Error(claimError.message);
+  if (!claimed?.length) return { ok: false, reason: "That trade was already handled." };
+
   const sport = await leagueSport(leagueId);
   const { data: items } = await db
     .from("league_trade_items")
@@ -573,6 +625,34 @@ async function executeTrade(leagueId: string, tradeId: string, userId: string | 
     const pickId = i.pick_key ?? i.pick_id;
     return pickId ? [{ ...i, pick_id: pickId }] : [];
   });
+
+  /* Re-check that every sending team still owns what it is sending. */
+  try {
+    const senders = [...new Set((items ?? []).map((i) => i.from_team_id))];
+    for (const teamId of senders) {
+      await teamInLeague(leagueId, teamId);
+      await assertOwnsAll(leagueId, teamId, playerItems.filter((i) => i.from_team_id === teamId).map((i) => i.player_id));
+      await assertOwnsPicks(leagueId, teamId, pickItems.filter((i) => i.from_team_id === teamId).map((i) => i.pick_id));
+    }
+    for (const teamId of new Set((items ?? []).map((i) => i.to_team_id))) await teamInLeague(leagueId, teamId);
+  } catch (e) {
+    const reason = "This trade was cancelled because a player or pick in it changed teams after the offer.";
+    await db
+      .from("league_trades")
+      .update({ status: "cancelled", resolved_at: new Date().toISOString(), resolved_by: userId })
+      .eq("id", tradeId);
+    const { data: t } = await db.from("league_trades").select("from_team_id, to_team_id").eq("id", tradeId).maybeSingle();
+    await log({
+      leagueId,
+      kind: "trade_cancelled",
+      teamId: t?.from_team_id ?? null,
+      otherTeamId: t?.to_team_id ?? null,
+      summary: "Trade cancelled: a player or pick in it changed teams before it went through",
+      detail: { tradeId, error: e instanceof Error ? e.message : String(e) },
+      userId,
+    });
+    return { ok: false, reason };
+  }
 
   /* Grade the deal while the pre-trade rosters are still intact. */
   const sides = [...new Set((items ?? []).map((i) => i.from_team_id))];
@@ -652,6 +732,25 @@ async function executeTrade(leagueId: string, tradeId: string, userId: string | 
     detail: { tradeId },
     userId,
   });
+  return { ok: true };
+}
+
+/**
+ * A commissioner shouldn't approve or veto a deal their own team is in. If the
+ * league has another commissioner or co-commissioner, that person has to do it;
+ * a league with only one commissioner still lets them act so trades never stall.
+ */
+async function assertNotOwnTradeReview(leagueId: string, userId: string, partyTeamIds: string[], myTeamIds: string[]) {
+  if (!myTeamIds.some((t) => partyTeamIds.includes(t))) return;
+  const db = await admin();
+  const { count } = await db
+    .from("league_members")
+    .select("id", { count: "exact", head: true })
+    .eq("league_id", leagueId)
+    .eq("status", "active")
+    .in("role", ["commissioner", "co_commissioner"])
+    .neq("user_id", userId);
+  if ((count ?? 0) > 0) throw new Error("Another commissioner has to review trades involving your team.");
 }
 
 /**
@@ -673,30 +772,40 @@ export async function respondToTrade(opts: {
     .eq("id", opts.tradeId)
     .maybeSingle();
   if (!trade || trade.league_id !== opts.leagueId) throw new Error("That trade does not exist.");
-  if (trade.status === "executed") throw new Error("That trade is already done.");
+  if (trade.status === "executed" || trade.status === "executing") throw new Error("That trade is already done.");
 
   const mine = (id: string) => opts.myTeamIds.includes(id);
   const parties = await tradeParties(trade.id, trade);
   const myParty = parties.find((p) => !p.isProposer && mine(p.teamId));
 
+  /** Moves the trade to a final status only if it is still open, so a resolved trade can't be reopened. */
+  const close = async (status: string, from: string[]) => {
+    const { data: rows, error } = await db
+      .from("league_trades")
+      .update({ status, resolved_at: new Date().toISOString(), resolved_by: opts.userId })
+      .eq("id", trade.id)
+      .in("status", from)
+      .select("id");
+    if (error) throw new Error(error.message);
+    if (!rows?.length) throw new Error("That trade was already handled.");
+  };
+
   if (opts.action === "cancel") {
     if (!mine(trade.from_team_id) && !opts.isCommish) throw new Error("Only the proposing team can cancel.");
-    await db.from("league_trades").update({ status: "cancelled", resolved_at: new Date().toISOString() }).eq("id", trade.id);
+    await close("cancelled", ["pending", "in_review"]);
     return { status: "cancelled" as const };
   }
 
   if (opts.action === "reject") {
     if (!myParty && !opts.isCommish) throw new Error("Only a team in the deal can turn it down.");
-    await db.from("league_trades").update({ status: "rejected", resolved_at: new Date().toISOString() }).eq("id", trade.id);
+    await close("rejected", ["pending"]);
     return { status: "rejected" as const };
   }
 
   if (opts.action === "veto") {
     if (!opts.isCommish) throw new Error("Commissioner only.");
-    await db
-      .from("league_trades")
-      .update({ status: "vetoed", resolved_at: new Date().toISOString(), resolved_by: opts.userId })
-      .eq("id", trade.id);
+    await assertNotOwnTradeReview(opts.leagueId, opts.userId, parties.map((p) => p.teamId), opts.myTeamIds);
+    await close("vetoed", ["pending", "in_review"]);
     await log({
       leagueId: opts.leagueId,
       kind: "trade_veto",
@@ -711,7 +820,9 @@ export async function respondToTrade(opts: {
 
   if (opts.action === "approve") {
     if (!opts.isCommish) throw new Error("Commissioner only.");
-    await executeTrade(opts.leagueId, trade.id, opts.userId);
+    if (trade.status !== "in_review") throw new Error("Only trades that every team accepted can be approved.");
+    await assertNotOwnTradeReview(opts.leagueId, opts.userId, parties.map((p) => p.teamId), opts.myTeamIds);
+    await executeOrThrow(opts.leagueId, trade.id, opts.userId, ["in_review"]);
     return { status: "executed" as const };
   }
 
@@ -730,12 +841,18 @@ export async function respondToTrade(opts: {
   }
   const settings = await getLeagueSettings(opts.leagueId);
   if (settings.trades.review === "none") {
-    await executeTrade(opts.leagueId, trade.id, opts.userId);
+    await executeOrThrow(opts.leagueId, trade.id, opts.userId, ["pending"]);
     return { status: "executed" as const };
   }
   const hours = Math.max(1, Math.floor(settings.trades.review_hours ?? 24));
   const reviewUntil = new Date(Date.now() + hours * 3_600_000).toISOString();
-  await db.from("league_trades").update({ status: "in_review", review_until: reviewUntil }).eq("id", trade.id);
+  const { data: moved } = await db
+    .from("league_trades")
+    .update({ status: "in_review", review_until: reviewUntil })
+    .eq("id", trade.id)
+    .eq("status", "pending")
+    .select("id");
+  if (!moved?.length) return { status: "in_review" as const, reviewUntil };
   await log({
     leagueId: opts.leagueId,
     kind: "trade_review",
@@ -767,6 +884,17 @@ export async function voteOnTrade(opts: {
   if (!trade || trade.league_id !== opts.leagueId) throw new Error("That trade does not exist.");
   if (trade.status !== "in_review") throw new Error("That trade is not open for voting.");
 
+  // Teams in the deal don't get a say in vetoing it.
+  const parties = await tradeParties(trade.id, trade);
+  const { data: owned } = await db
+    .from("teams_v2")
+    .select("id")
+    .eq("league_id", opts.leagueId)
+    .eq("owner_user_id", opts.userId);
+  if ((owned ?? []).some((t) => parties.some((p) => p.teamId === t.id))) {
+    throw new Error("Teams in this trade can't vote on it.");
+  }
+
   await db.from("league_trade_votes").upsert(
     { league_id: opts.leagueId, trade_id: opts.tradeId, user_id: opts.userId, vote: opts.vote },
     { onConflict: "trade_id,user_id" },
@@ -784,7 +912,8 @@ export async function voteOnTrade(opts: {
     await db
       .from("league_trades")
       .update({ status: "vetoed", resolved_at: new Date().toISOString() })
-      .eq("id", opts.tradeId);
+      .eq("id", opts.tradeId)
+      .eq("status", "in_review");
     await log({
       leagueId: opts.leagueId,
       kind: "trade_veto",
@@ -824,16 +953,14 @@ export async function settleDueTrades(leagueId: string) {
         .eq("trade_id", t.id)
         .eq("vote", "veto");
       if ((count ?? 0) >= Math.max(1, Math.floor(settings.trades.votes_to_veto ?? 4))) {
-        await db.from("league_trades").update({ status: "vetoed", resolved_at: new Date().toISOString() }).eq("id", t.id);
+        await db.from("league_trades").update({ status: "vetoed", resolved_at: new Date().toISOString() }).eq("id", t.id).eq("status", "in_review");
         continue;
       }
-      await executeTrade(leagueId, t.id, null);
-      settled++;
+      if ((await executeTrade(leagueId, t.id, null, ["in_review"])).ok) settled++;
       continue;
     }
     if (settings.trades.review === "commissioner") continue; // waits on a person
-    await executeTrade(leagueId, t.id, null);
-    settled++;
+    if ((await executeTrade(leagueId, t.id, null, ["in_review"])).ok) settled++;
   }
   return { settled };
 }

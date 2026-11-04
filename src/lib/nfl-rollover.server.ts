@@ -101,30 +101,15 @@ export async function runNflRollover(mode: "rollover" | "touchup") {
     for (const p of SCORING_PRESETS) await refreshPublicLab(p.key);
   });
   if (mode === "rollover") await step("Breakout calls", async () => { await (await import("./breakout.server")).recordBreakoutCalls(); });
-  // Touch-up re-writes after stat corrections; weeks the commissioner posted by hand are left alone.
-  await step("Team strength snapshots", async () => {
-    const db = (await import("@/integrations/supabase/client.server")).supabaseAdmin;
-    const { data: lgs } = await db.from("leagues").select("id, sport");
-    const ts = await import("./team-strength.server");
-    for (const l of (lgs ?? []).filter((x) => !x.sport || x.sport === "nfl")) {
-      const s = await ts.computeLeagueStrength(l.id).catch(() => null);
-      if (s) await ts.snapshotAndPrior(l.id, s).catch(() => null);
-    }
+  // Per-league work (team strength, knockout cuts, power rankings, trade retros,
+  // superlatives) is queued, one row per league, and worked off by the
+  // league-weekly job a few leagues at a time. Each league's result is recorded
+  // in league_weekly_jobs instead of being silently swallowed.
+  await step("Queue league weekly jobs", async () => {
+    await (await import("./league-weekly.server")).queueLeagueWeekly(season, week, mode);
   });
-  // Knockout leagues: once last week is final, the lowest team falls and its roster hits waivers.
-  await step("Knockout chops", async () => { await (await import("./knockout.server")).runAllKnockoutChops(); });
-  await step("Power rankings", async () => { await (await import("./power-rankings-ai.server")).publishAllFootballRankings(); });
-  await step("Trade retros", async () => {
-    const db = (await import("@/integrations/supabase/client.server")).supabaseAdmin;
-    const { data: lgs } = await db.from("leagues").select("id, sport");
-    const th = await import("./trade-history.server");
-    for (const l of (lgs ?? []).filter((x) => !x.sport || x.sport === "nfl")) await th.writeTradeRetros(l.id).catch(() => null);
-  });
-  await step("Superlatives", async () => {
-    const db = (await import("@/integrations/supabase/client.server")).supabaseAdmin;
-    const { data: lgs } = await db.from("leagues").select("id, sport");
-    const sp = await import("./superlatives.server");
-    for (const l of (lgs ?? []).filter((x) => !x.sport || x.sport === "nfl")) await sp.recordSuperlatives(l.id).catch(() => null);
+  await step("Start league weekly jobs", async () => {
+    await (await import("./league-weekly.server")).processLeagueWeeklyQueue(60_000);
   });
   (await import("./player-value.server")).clearPlayerValueCache();
 
