@@ -44,7 +44,7 @@ function BreakoutsPage() {
         <Chip active={sport === "nfl"} onClick={() => void navigate({ search: {} })}>Football</Chip>
         {LAB_DAILY_SPORTS.map((s) => <Chip key={s.key} active={sport === s.key} onClick={() => void navigate({ search: { sport: s.key } })}>{s.label}</Chip>)}
         {sport !== "nfl" && <><span className="mx-1 w-px shrink-0 bg-border" />
-        <Chip active={mode === "next"} onClick={() => setMode("next")}>{sport === "nfl" ? "Next 3 weeks" : "Next 2 weeks"}</Chip>
+        <Chip active={mode === "next"} onClick={() => setMode("next")}>Next 2 weeks</Chip>
         <Chip active={mode === "ros"} onClick={() => setMode("ros")}>Rest of season</Chip>
         <Chip active={longs} onClick={() => setLongs(!longs)}>Long shots</Chip></>}
       </>}>
