@@ -1,5 +1,11 @@
 # Open work
 
+## Expanded Creator Center
+- [ ] Private personal ranking boards, autosave, ordering/tiers/notes and baseline import.
+- [ ] Admin-only rolling review, feedback, publish/unpublish and revision-safe public snapshots.
+- [ ] Approved analyst/consensus lens in Lab and league player rankings; export approved boards.
+- [ ] Premium role-aware Studio navigation and real signed-in phone/desktop workflow verification.
+
 ## Creator Studio overhaul
 - [x] Dedicated creator role, RLS and server checks; admin-only account/name/exact-email search, creator-only grant/revoke, safe Studio and Settings entry. No broader admin privileges granted.
 - [x] Four unified hubs, categorized content, shared typed library, immediate mobile preview and canvas save/caption/download actions.
