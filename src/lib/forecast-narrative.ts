@@ -4,7 +4,7 @@
  * anything in `previous`, so regenerating never recycles a used take.
  * Casual, specific, no invented facts, no betting language.
  */
-import { CALL_LABEL, type Evidence, type Forecast, type ForecastCall } from "./prediction-engine";
+import { CALL_LABEL, CALL_WEIGHTS, type Evidence, type Forecast, type ForecastCall } from "./prediction-engine";
 
 export interface ForecastWriteup { headline: string; thesis: string; evidence: string[]; counter: string | null; script: string | null; action: string; full: string }
 
@@ -71,11 +71,13 @@ export function forecastWriteup(f: Forecast, opts: { call?: ForecastCall; varian
   for (let attempt = 0; attempt < 24; attempt++) {
     const seed = hash(`${f.id}:${call}:${(opts.variant ?? 0) + attempt * 7}`);
     // An explicit board selection may differ from the strongest call; never reuse the wrong support.
-    const supports = call === f.call ? f.support : f.evidence.filter(e => e.scale === "context" ? (call === "sell_high" ? e.score < 50 : e.score > 50) : f.support.includes(e));
+    const weights = call === "hold" ? {} : CALL_WEIGHTS[call];
+    const direction = (e: Evidence) => { const weight = weights[e.key]; return e.scale === "context" ? (call === "sell_high" ? 50-e.score : e.score-50)*.3 : typeof weight === "number" ? (weight>0 ? e.score-50 : 50-e.score)*Math.abs(weight) : 0; };
+    const supports = f.evidence.filter(e=>direction(e)>1.2).sort((a,b)=>direction(b)-direction(a));
     const contextual = supports.filter(e => e.scale === "context");
     const order = [...contextual.slice(0,1), ...rotate(supports.filter(e => !contextual.includes(e)).slice(0,4),seed)];
     const evidence = order.slice(0, 3).map((e, i) => evidenceLine(e, seed, i));
-    const opposing = call === f.call ? f.against : f.evidence.filter(e => e.scale === "context" && (call === "sell_high" ? e.score > 50 : e.score < 50));
+    const opposing = f.evidence.filter(e=>direction(e)<-1.2).sort((a,b)=>direction(a)-direction(b));
     const counter = counterLine(opposing[seed % Math.max(1, Math.min(2, opposing.length))], seed);
     const script = scriptLine(f, seed);
     const t = sent(thesis(f, call, seed));
