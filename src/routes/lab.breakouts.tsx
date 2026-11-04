@@ -21,9 +21,9 @@ export const Route = createFileRoute("/lab/breakouts")({
   head: () => ({
     meta: [
       { title: "Breakouts — Lab | BB Sports" },
-      { name: "description", content: "Bold breakout calls in Safe, Bold and Long shot tiers, built from role growth, efficiency, points due, depth-chart openings and schedule." },
+      { name: "description", content: "Ranked breakout candidates backed by workload trends, quarterback fit, teammate context, efficiency and schedule evidence." },
       { property: "og:title", content: "Breakouts — Lab" },
-      { property: "og:description", content: "Who's about to outplay his rank — with the reasons, the risks and a running track record." },
+      { property: "og:description", content: "Who's positioned to outplay his rank, with measured context, sample sizes and opposing evidence." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],

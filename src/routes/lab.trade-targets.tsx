@@ -9,9 +9,9 @@ export const Route = createFileRoute("/lab/trade-targets")({
   head: () => ({
     meta: [
       { title: "Buy Low / Sell High — Lab | BB Sports" },
-      { name: "description", content: "Players whose usage and points are out of sync, for trade targets." },
+      { name: "description", content: "Ranked buy-low and sell-high candidates with usage evidence, teammate workload, quarterback fit and genuine starter value." },
       { property: "og:title", content: "Buy Low / Sell High — Lab" },
-      { property: "og:description", content: "Players whose usage and points are out of sync, for trade targets." },
+      { property: "og:description", content: "Context-aware trade targets backed by workload, quarterback changes and honest evidence coverage." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],

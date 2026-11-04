@@ -9,6 +9,8 @@ import { availability, depthChart } from "./player-context";
 
 export interface UsageWeek {
   w: number;
+  /** Team at the time of the recorded game; never borrow pre-trade usage for team context. */
+  team?: string;
   tgt: number | null;
   tgtShare: number | null;
   air: number | null;
