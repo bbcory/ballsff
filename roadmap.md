@@ -1,5 +1,9 @@
 # Open work
 
+## Creator access welcome
+- [x] Creator-access alert through existing preference-aware Activity/push notifications (deduped, existing creators announced on next visit), dedicated shared top-bar icon and account-scoped first-open welcome; server authorization and exclusive admin permissions unchanged. Twelve regressions pass, preview build OK; guest phone has no creator controls, overflow or page errors.
+- [ ] Signed-in creator welcome → studio and notification readback: blocked because a self-session cannot match the requesting account; no other user's session or permissions changed. Not published.
+
 ## Expanded Creator Center
 - [x] Private NFL weekly/ROS personal boards with autosave, ordering, tiers, notes and BB/approved-board baselines.
 - [x] Admin-only rolling review, feedback, publish/unpublish, pending edit locks and revision-safe frozen snapshots; creator access never grants admin.
